@@ -38,3 +38,30 @@ export function pickTextFile(accept: string): Promise<{ name: string; text: stri
     input.click();
   });
 }
+
+/** Ouvre une image choisie par l'utilisateur (couverture…). */
+export function pickImageFile(): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+/**
+ * Réduit une image et la convertit en `data:` JPEG : elle est alors stockée avec la page
+ * (hors ligne, sans fichier séparé) pour quelques centaines de Ko.
+ */
+export async function imageToDataUrl(file: Blob, maxWidth = 1800, quality = 0.85): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxWidth / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", quality);
+}

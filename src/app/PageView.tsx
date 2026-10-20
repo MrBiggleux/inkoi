@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { PageIcon } from "@/components/PageIcon";
+import { PageCover } from "@/features/cover/PageCover";
 import { storage } from "@/lib/storage";
-import type { Page } from "@/lib/types";
+import type { Page, PageCover as Cover } from "@/lib/types";
 import { useUiStore } from "@/store/ui";
 import { useWorkspace } from "@/store/workspace";
 import { FolderView } from "./FolderView";
@@ -33,6 +34,7 @@ export function PageView() {
   const currentId = useWorkspace((s) => s.currentId);
   const revision = useWorkspace((s) => (currentId ? (s.revisions[currentId] ?? 0) : 0));
   const create = useWorkspace((s) => s.create);
+  const update = useWorkspace((s) => s.update);
   const setTemplatesOpen = useUiStore((s) => s.setTemplatesOpen);
   const [page, setPage] = useState<Page | null>(null);
 
@@ -45,20 +47,28 @@ export function PageView() {
     };
   }, [currentId, revision]);
 
+  const changeCover = (cover: Cover | null) => {
+    if (!page) return;
+    setPage({ ...page, cover });
+    void update(page.id, { cover });
+  };
+
   const wide = page?.kind === "database" || page?.kind === "spreadsheet" || page?.kind === "folder";
 
   return (
     <div className="page-scroll">
+      {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
+      {page?.cover && <PageCover key={page.id} cover={page.cover} onChange={changeCover} />}
       <AnimatePresence mode="wait">
         {page ? (
           <motion.article
             key={`${page.id}:${revision}`}
-            className={`page page-${page.kind}${wide ? " wide" : ""}`}
+            className={`page page-${page.kind}${wide ? " wide" : ""}${page.cover ? " has-cover" : ""}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
           >
-            <PageHeader page={page} />
+            <PageHeader page={page} onCoverChange={changeCover} />
             <Suspense fallback={<div className="loading-bar" />}>
               <Editor page={page} />
             </Suspense>

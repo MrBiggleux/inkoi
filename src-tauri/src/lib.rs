@@ -25,6 +25,15 @@ pub fn run() {
             let store = SqliteStore::open(data_dir.join("notylus.db"))?;
 
             let mut connectors = ConnectorRegistry::with_builtins();
+            for info in connectors.list() {
+                if let (Ok(connector), Some(saved)) = (
+                    connectors.get(&info.manifest.id),
+                    commands::saved_connector_config(&store, &info.manifest.id),
+                ) {
+                    // Des réglages devenus invalides (nouvelle version) sont ignorés plutôt que bloquants.
+                    let _ = connector.configure(saved);
+                }
+            }
             for id in commands::enabled_connectors(&store) {
                 // Un connecteur disparu depuis la dernière session est ignoré.
                 let _ = connectors.set_enabled(&id, true);
@@ -47,6 +56,8 @@ pub fn run() {
             commands::ai_complete,
             commands::list_connectors,
             commands::set_connector_enabled,
+            commands::get_connector_config,
+            commands::set_connector_config,
             commands::invoke_connector,
             commands::write_file,
             commands::link_preview,

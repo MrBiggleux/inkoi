@@ -15,7 +15,8 @@ use crate::model::{NewPage, Page, PageKind, PagePatch, PageSummary};
 
 /// Migrations appliquées dans l'ordre ; l'index + 1 est stocké dans
 /// `PRAGMA user_version`. Ne jamais modifier une migration déjà publiée.
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
     CREATE TABLE pages (
         id          TEXT PRIMARY KEY,
         parent_id   TEXT REFERENCES pages(id) ON DELETE CASCADE,
@@ -32,7 +33,11 @@ const MIGRATIONS: &[&str] = &[r#"
         key   TEXT PRIMARY KEY,
         value TEXT NOT NULL
     );
-"#];
+"#,
+    r#"
+    ALTER TABLE pages ADD COLUMN cover TEXT;
+"#,
+];
 
 pub struct SqliteStore {
     conn: Connection,
@@ -79,16 +84,18 @@ impl SqliteStore {
     pub fn get_page(&self, id: &str) -> Result<Page> {
         self.conn
             .query_row(
-                "SELECT id, parent_id, title, icon, kind, content, position, created_at, updated_at
+                "SELECT id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover
                  FROM pages WHERE id = ?1",
                 [id],
                 |row| {
                     let content: String = row.get(5)?;
+                    let cover: Option<String> = row.get(9)?;
                     Ok(Page {
                         id: row.get(0)?,
                         parent_id: row.get(1)?,
                         title: row.get(2)?,
                         icon: row.get(3)?,
+                        cover: cover.and_then(|c| serde_json::from_str(&c).ok()),
                         kind: PageKind::parse(&row.get::<_, String>(4)?),
                         content: serde_json::from_str(&content).unwrap_or_default(),
                         position: row.get(6)?,
@@ -116,6 +123,7 @@ impl SqliteStore {
             parent_id: new.parent_id,
             title: new.title,
             icon: new.icon,
+            cover: None,
             kind: new.kind,
             content: serde_json::Value::Null,
             position,
@@ -160,10 +168,13 @@ impl SqliteStore {
         if let Some(position) = patch.position {
             page.position = position;
         }
+        if let Some(cover) = patch.cover {
+            page.cover = cover;
+        }
         page.updated_at = Utc::now();
         self.conn.execute(
             "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, content = ?5,
-                              position = ?6, updated_at = ?7
+                              position = ?6, updated_at = ?7, cover = ?8
              WHERE id = ?1",
             params![
                 page.id,
@@ -173,6 +184,7 @@ impl SqliteStore {
                 page.content.to_string(),
                 page.position,
                 page.updated_at.to_rfc3339(),
+                page.cover.as_ref().map(|c| c.to_string()),
             ],
         )?;
         Ok(page)
@@ -250,6 +262,26 @@ mod tests {
         assert_eq!(updated.title, "Bienvenue");
         assert_eq!(store.get_page(&page.id).unwrap().content, json!({"type": "doc"}));
         assert_eq!(store.list_pages().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn cover_is_set_and_removed() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let page = store.create_page(new_page(None, "Voyage")).unwrap();
+        assert_eq!(page.cover, None);
+        let cover = json!({"type": "gradient", "value": "aurore", "y": 40});
+        let patch: PagePatch = serde_json::from_value(json!({ "cover": cover })).unwrap();
+        store.update_page(&page.id, patch).unwrap();
+        assert_eq!(store.get_page(&page.id).unwrap().cover, Some(cover));
+        // Un patch sans `cover` la conserve, `cover: null` la retire.
+        store
+            .update_page(&page.id, serde_json::from_value(json!({ "title": "Japon" })).unwrap())
+            .unwrap();
+        assert!(store.get_page(&page.id).unwrap().cover.is_some());
+        store
+            .update_page(&page.id, serde_json::from_value(json!({ "cover": null })).unwrap())
+            .unwrap();
+        assert_eq!(store.get_page(&page.id).unwrap().cover, None);
     }
 
     #[test]

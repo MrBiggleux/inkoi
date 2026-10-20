@@ -46,6 +46,9 @@ pub struct Page {
     pub parent_id: Option<String>,
     pub title: String,
     pub icon: Option<String>,
+    /// Image de couverture (dégradé, couleur ou image), JSON opaque pour le cœur.
+    #[serde(default)]
+    pub cover: Option<serde_json::Value>,
     pub kind: PageKind,
     pub content: serde_json::Value,
     pub position: f64,
@@ -89,6 +92,9 @@ pub struct PagePatch {
     pub parent_id: Option<Option<String>>,
     pub content: Option<serde_json::Value>,
     pub position: Option<f64>,
+    /// `Some(None)` retire la couverture.
+    #[serde(default, with = "double_option")]
+    pub cover: Option<Option<serde_json::Value>>,
 }
 
 /// Distingue « champ absent » de « champ à null » lors de la désérialisation.

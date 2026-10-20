@@ -27,13 +27,16 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
 ## Fonctionnalités
 
 - 🗂️ **Pages et dossiers** : arborescence, glisser-déposer pour ranger, « Déplacer vers… », fil d'Ariane, duplication
-- 📄 **Documents** : titres, listes, tâches, citations, code, surlignage, menu `/`, **blocs de calcul** évalués en direct
+- 📄 **Documents** : titres, listes, tâches, citations, code, **couleur du texte et surlignage** (nuancier ou couleur libre),
+  menu `/`, **blocs de calcul** avec aide et autocomplétion des fonctions, **calcul dans le texte** (`12 × 3 =` puis espace)
+- 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
   carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir
 - 🗃️ **Bases de données** : propriétés typées (texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **formule**),
   vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris),
-  **calendrier** ; filtres, tris, recherche, fiche détaillée avec notes, import/export CSV
+  **calendrier** ; filtres, tris, recherche, fiche détaillée avec notes (navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
+  import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
   (en retard, aujourd'hui, demain…) avec coche rapide
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
@@ -42,11 +45,15 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
 - 🧩 **Modèles** : 18 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
-- 🎨 **Interface** : thèmes Nuit / Jour / Papier / Graphite / Fjord / Encre de nuit, suivi du thème système, couleurs, polices,
+- 🎨 **Interface** : thèmes Nuit / Jour / Papier / Graphite / Fjord / Encre de nuit, suivi du thème système, couleurs
+  (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON
 - ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches
-- 🔌 **Connecteurs** : système de permissions + connecteur Webhook (n8n, Zapier, Make…)
-- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`), barre latérale (`Ctrl/⌘ + \`)
+- 🔌 **Connecteurs** : système de permissions, connecteur Webhook (n8n, Zapier, Make…) et connecteur **Jira**
+  (Cloud ou auto-hébergé Server / Data Center, plusieurs sites) : commande `/Ticket Jira` avec recherche, ou collage
+  d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité
+- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`), barre latérale (`Ctrl/⌘ + \`) redimensionnable en glissant son bord
+  (double-clic : largeur par défaut, glisser presque à zéro : repliée)
 
 La suite est suivie dans la [roadmap (#1)](../../issues/1), ses sous-issues et le tableau GitHub Projects.
 

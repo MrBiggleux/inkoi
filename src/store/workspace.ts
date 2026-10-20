@@ -1,12 +1,13 @@
 import { create } from "zustand";
 import { storage } from "@/lib/storage";
-import type { Page, PageKind, PagePatch, PageSummary } from "@/lib/types";
+import type { Page, PageCover, PageKind, PagePatch, PageSummary } from "@/lib/types";
 
 /** Contenu initial d'une page créée (modèle, duplication, import). */
 export interface PageInit {
   title?: string;
   icon?: string | null;
   content?: unknown;
+  cover?: PageCover | null;
 }
 
 interface WorkspaceState {
@@ -35,7 +36,7 @@ const LAST_PAGE_KEY = "ui.lastPage";
 // et deux chargements concurrents créeraient deux pages d'accueil.
 let loading: Promise<void> | null = null;
 
-const toSummary = ({ content: _content, createdAt: _createdAt, ...summary }: Page): PageSummary => summary;
+const toSummary = ({ content: _content, createdAt: _createdAt, cover: _cover, ...summary }: Page): PageSummary => summary;
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   pages: [],
@@ -66,7 +67,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   async create(kind, parentId = null, init = {}) {
     let page = await storage.createPage({ kind, parentId, title: init.title ?? "", icon: init.icon ?? null });
-    if (init.content !== undefined) page = await storage.updatePage(page.id, { content: init.content });
+    const patch: PagePatch = {
+      ...(init.content !== undefined && { content: init.content }),
+      ...(init.cover && { cover: init.cover }),
+    };
+    if (Object.keys(patch).length) page = await storage.updatePage(page.id, patch);
     set({ pages: [...get().pages, toSummary(page)] });
     get().open(page.id);
     return page;
@@ -96,6 +101,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       title: source.title ? `${source.title} (copie)` : "",
       icon: source.icon,
       content: source.content,
+      cover: source.cover,
     });
     return copy;
   },

@@ -177,6 +177,7 @@
 /* --- Panneau latéral ------------------------------------------------------------ */
 
 .side-shell {
+  position: relative;
   flex: none;
   overflow: hidden;
   border-right: var(--border);
@@ -189,6 +190,52 @@
 .side-backdrop,
 .side-switch {
   display: none;
+}
+
+/* Poignée de redimensionnement sur le bord intérieur de la barre */
+.side-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.side-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background var(--motion-duration) 0.1s;
+}
+.side-resizer:hover::after,
+.side-resizer:focus-visible::after,
+.resizing-sidebar .side-resizer::after {
+  background: var(--color-accent);
+}
+[data-sidebar-side="right"] .side-resizer,
+[data-sidebar-side="right"] .side-resizer::after {
+  right: auto;
+  left: 0;
+}
+/* Relâcher ici replie la barre : on l'annonce en estompant son contenu
+   (l'opacité de la barre elle-même est pilotée par son animation d'ouverture). */
+.side-shell > :not(.side-resizer) {
+  transition: opacity var(--motion-duration);
+}
+.side-shell:has(.side-resizer.collapsing) > :not(.side-resizer) {
+  opacity: 0.35;
+}
+.resizing-sidebar,
+.resizing-sidebar * {
+  cursor: col-resize !important;
+  user-select: none;
 }
 .side-panel {
   display: flex;
@@ -919,21 +966,9 @@
 }
 .color-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px 14px;
-  margin-bottom: 8px;
-}
-.color-field {
-  display: flex;
-  align-items: center;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 8px;
-  font-size: 12px;
-}
-.color-chip {
-  width: 34px;
-  height: 26px;
-  border: var(--border);
-  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
 }
 .range {
   display: flex;
@@ -1025,6 +1060,10 @@
 /* --- Mobile ------------------------------------------------------------------------- */
 
 @media (max-width: 720px) {
+  /* La barre recouvre la page : pas de redimensionnement. */
+  .side-resizer {
+    display: none;
+  }
   .brand span,
   .search-trigger span,
   .search-trigger .kbd,

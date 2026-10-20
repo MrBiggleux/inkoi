@@ -8,6 +8,7 @@ export async function seedWorkspace(): Promise<void> {
     kind: "document",
     title: "Bienvenue dans Notylus",
     icon: "👋",
+    cover: { type: "gradient", value: "aurore" },
     content: doc(
       p("Vos notes restent sur votre appareil. ", b("Aucun compte, aucun abonnement.")),
       h(2, "Pour commencer"),
@@ -20,7 +21,8 @@ export async function seedWorkspace(): Promise<void> {
         "Ouvrez la palette de commandes avec Ctrl/⌘ + K",
       ),
       h(2, "Calculs dans le texte"),
-      p("Les blocs de calcul se mettent à jour à mesure que vous tapez :"),
+      p("Tapez une opération suivie de « = » et d'une espace, le résultat s'ajoute : 1250 * 12 = 15000"),
+      p("Les blocs de calcul (« / » puis Calcul) se mettent à jour à mesure que vous tapez ; le bouton ? liste les fonctions :"),
       calc("SOMME(120; 45,5; 18) * 1.2".replace("45,5", "45.5")),
     ),
   };

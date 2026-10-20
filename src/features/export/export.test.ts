@@ -302,3 +302,58 @@ describe("aperçus de liens", () => {
     expect(docToMarkdown("Notes", doc({ url: "" }))).not.toContain(">");
   });
 });
+
+describe("couleurs du texte", () => {
+  const doc = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "rouge", marks: [{ type: "textStyle", attrs: { color: "#E5534B" } }] },
+          { type: "text", text: " et " },
+          { type: "text", text: "surligné", marks: [{ type: "highlight", attrs: { color: "rgba(59, 130, 246, 0.28)" } }] },
+          { type: "text", text: " piège", marks: [{ type: "textStyle", attrs: { color: "red;background:url(x)" } }] },
+        ],
+      },
+    ],
+  };
+
+  it("HTML : couleurs normalisées, valeurs douteuses ignorées", () => {
+    const html = docToHtml("Notes", doc);
+    expect(html).toContain('<span style="color: #e5534b">rouge</span>');
+    expect(html).toContain('<mark style="background-color: rgba(59, 130, 246, 0.28)">surligné</mark>');
+    expect(html).not.toContain("url(x)");
+  });
+
+  it("Markdown : couleur en HTML en ligne, surlignage en ==", () => {
+    const md = docToMarkdown("Notes", doc);
+    expect(md).toContain('<span style="color: #e5534b">rouge</span>');
+    expect(md).toContain("==surligné==");
+  });
+});
+
+describe("tickets Jira", () => {
+  const issue = {
+    key: "PAY-42",
+    summary: "Bouton « Payer » inactif",
+    url: "https://acme.atlassian.net/browse/PAY-42",
+    siteName: "Acme",
+    status: { name: "En cours", category: "indeterminate" },
+    issueType: { name: "Bug" },
+    assignee: { name: "Camille Martin" },
+    priority: { name: "Haute" },
+  };
+  const doc = (attrs: Record<string, unknown>) => ({ type: "doc", content: [{ type: "jiraIssue", attrs }] });
+
+  it("Markdown : clé, titre lié et détails", () => {
+    const md = docToMarkdown("Notes", doc({ reference: "PAY-42", issue }));
+    expect(md).toContain("[**PAY-42 — Bouton « Payer » inactif**](https://acme.atlassian.net/browse/PAY-42)");
+    expect(md).toContain("En cours · Bug · assigné à Camille Martin · priorité haute");
+  });
+
+  it("HTML : carte avec le site, et référence seule si le ticket n'a jamais été chargé", () => {
+    expect(docToHtml("Notes", doc({ reference: "PAY-42", issue }))).toContain("Jira · Acme");
+    expect(docToHtml("Notes", doc({ reference: "PAY-7", issue: null }))).toContain("PAY-7");
+  });
+});

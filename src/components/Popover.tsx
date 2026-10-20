@@ -76,8 +76,12 @@ export function useAnchor() {
   return {
     anchor,
     open: (event: { currentTarget: EventTarget }) => setAnchor(event.currentTarget as HTMLElement),
-    toggle: (event: { currentTarget: EventTarget }) =>
-      setAnchor((current) => (current ? null : (event.currentTarget as HTMLElement))),
+    toggle: (event: { currentTarget: EventTarget }) => {
+      // Lu tout de suite : React peut exécuter la fonction de mise à jour après l'événement,
+      // quand `currentTarget` vaut déjà `null` (le menu ne s'ouvrait alors pas).
+      const target = event.currentTarget as HTMLElement;
+      setAnchor((current) => (current ? null : target));
+    },
     close: () => setAnchor(null),
   };
 }

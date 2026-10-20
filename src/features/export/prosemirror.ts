@@ -1,4 +1,5 @@
-import { evaluateExpression, formatValue, isError } from "@/lib/formula";
+import { safeColor } from "@/lib/color";
+import { evaluateExpression, formatValue, isError, normalizeInline } from "@/lib/formula";
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
 export interface PMNode {
@@ -44,6 +45,16 @@ export function hasMark(node: PMNode, type: string): boolean {
   return !!node.marks?.some((m) => m.type === type);
 }
 
+/** Couleur du texte (marque `textStyle`), normalisée ; `null` si absente. */
+export function textColor(node: PMNode): string | null {
+  return safeColor(node.marks?.find((m) => m.type === "textStyle")?.attrs?.color);
+}
+
+/** Couleur de surlignage choisie ; `null` pour le surlignage par défaut ou en l'absence de marque. */
+export function highlightColor(node: PMNode): string | null {
+  return safeColor(node.marks?.find((m) => m.type === "highlight")?.attrs?.color);
+}
+
 export function linkHref(node: PMNode): string | null {
   const href = node.marks?.find((m) => m.type === "link")?.attrs?.href;
   return typeof href === "string" && href ? href : null;
@@ -57,11 +68,36 @@ export function safeHref(href: string): string | null {
   return null;
 }
 
+/** Ticket Jira : « KEY — titre » lié, puis statut, type, personne assignée et priorité. */
+function jiraParts(node: PMNode): { title: PMNode[]; description: PMNode[]; site: string } | null {
+  const issue = node.attrs?.issue as
+    | { key: string; summary: string; url: string; siteName: string; status?: { name: string } | null; issueType?: { name: string } | null; assignee?: { name: string } | null; priority?: { name: string } | null }
+    | null
+    | undefined;
+  const reference = typeof node.attrs?.reference === "string" ? node.attrs.reference : "";
+  if (!issue) {
+    if (!reference) return null;
+    const href = /^https?:\/\//.test(reference) ? reference : null;
+    return { title: [{ type: "text", text: reference, marks: href ? [{ type: "link", attrs: { href } }, { type: "bold" }] : [{ type: "bold" }] }], description: [], site: "Jira" };
+  }
+  const details = [
+    issue.status?.name,
+    issue.issueType?.name,
+    issue.assignee ? `assigné à ${issue.assignee.name}` : "non assigné",
+    issue.priority ? `priorité ${issue.priority.name.toLowerCase()}` : null,
+  ].filter(Boolean);
+  return {
+    title: [{ type: "text", text: `${issue.key} — ${issue.summary}`, marks: [{ type: "link", attrs: { href: issue.url } }, { type: "bold" }] }],
+    description: [{ type: "text", text: details.join(" · ") }],
+    site: `Jira · ${issue.siteName}`,
+  };
+}
+
 /** Bloc `calc` : `expr = résultat`. */
 export function calcParts(node: PMNode): { expr: string; result: string } {
   const expr = String(node.attrs?.expr ?? "").trim();
   if (!expr) return { expr: "", result: "" };
-  const value = evaluateExpression(expr);
+  const value = evaluateExpression(normalizeInline(expr));
   return { expr, result: isError(value) ? value.code : formatValue(value) };
 }
 
@@ -82,6 +118,7 @@ export const isChecked = (node: PMNode): boolean => node.attrs?.checked === true
  * pour réutiliser l'échappement et le filtrage des liens de chaque format.
  */
 export function linkPreviewParts(node: PMNode): { title: PMNode[]; description: PMNode[]; site: string } | null {
+  if (node.type === "jiraIssue") return jiraParts(node);
   const url = typeof node.attrs?.url === "string" ? node.attrs.url.trim() : "";
   if (!url) return null;
   const text = (key: string) => (typeof node.attrs?.[key] === "string" ? (node.attrs[key] as string).trim() : "");

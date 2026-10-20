@@ -797,3 +797,40 @@ tr:hover .cell-placeholder,
     grid-template-columns: 110px 1fr;
   }
 }
+
+/* --- Fiche : position, navigation et ajout en fin de base ---------------------------- */
+
+.row-position {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.drawer-foot {
+  padding: 10px 14px 14px;
+  border-top: var(--border);
+}
+.add-row-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration),
+    color var(--motion-duration),
+    border-color var(--motion-duration);
+}
+.add-row-end:hover {
+  border-color: var(--color-accent);
+  background: var(--accent-soft);
+  color: var(--color-text);
+}
+.add-row-end .kbd {
+  margin-left: auto;
+}

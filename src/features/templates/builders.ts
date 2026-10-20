@@ -7,13 +7,14 @@ import type { ChartSpec, SheetCell, SheetContent } from "@/features/spreadsheet/
 import { toRef } from "@/lib/formula";
 import { uid } from "@/lib/id";
 import { isoDate, isoDateTime } from "@/lib/time";
-import type { NotebookContent, PageKind, PaperColor, PaperStyle } from "@/lib/types";
+import type { NotebookContent, PageCover, PageKind, PaperColor, PaperStyle } from "@/lib/types";
 
 /** Page produite par un modèle, avec ses éventuelles sous-pages. */
 export interface TemplatePage {
   kind: PageKind;
   title: string;
   icon?: string;
+  cover?: PageCover;
   content?: unknown;
   children?: TemplatePage[];
 }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { DEFAULT_THEME, pairedTheme, parseTheme, themeToCssVars, type Theme } from "@/features/theme/tokens";
+import { clampSidebarWidth, DEFAULT_THEME, keepSidebarLayout, pairedTheme, parseTheme, themeToCssVars, type Theme } from "@/features/theme/tokens";
 import { storage } from "@/lib/storage";
 
 const THEME_KEY = "ui.theme";
@@ -12,6 +12,10 @@ interface ThemeState {
   load: () => Promise<void>;
   /** Remplace le thème (préréglage, import) ou le modifie via une fonction. */
   setTheme: (next: Theme | ((current: Theme) => Theme)) => void;
+  /** Applique un préréglage en conservant la disposition de la barre latérale. */
+  applyPreset: (preset: Theme) => void;
+  /** Largeur de la barre latérale (poignée de redimensionnement), sans créer de thème « perso ». */
+  setSidebarWidth: (width: number) => void;
   /** Passe au thème de luminosité opposée (bouton soleil / lune). */
   toggleDark: () => void;
   setFollowSystem: (follow: boolean) => void;
@@ -42,10 +46,18 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     saveTimer = setTimeout(() => void storage.setSetting(THEME_KEY, theme), 300);
   },
 
+  applyPreset(preset) {
+    get().setTheme(keepSidebarLayout(preset, get().theme));
+  },
+
+  setSidebarWidth(width) {
+    get().setTheme((t) => ({ ...t, layout: { ...t.layout, sidebarWidth: clampSidebarWidth(width) } }));
+  },
+
   toggleDark() {
     // Choisir manuellement la luminosité désactive le suivi du système.
     get().setFollowSystem(false);
-    get().setTheme(pairedTheme(get().theme));
+    get().applyPreset(pairedTheme(get().theme));
   },
 
   setFollowSystem(followSystem) {
@@ -56,7 +68,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
 
   syncWithSystem(systemDark) {
     const { followSystem, theme } = get();
-    if (followSystem && theme.dark !== systemDark) get().setTheme(pairedTheme(theme));
+    if (followSystem && theme.dark !== systemDark) get().applyPreset(pairedTheme(theme));
   },
 }));
 

@@ -1,9 +1,10 @@
 import { Check, Download, Upload } from "lucide-react";
+import { ColorField, DEFAULT_SWATCHES } from "@/components/ColorPicker";
 import { Segmented, Setting, Switch } from "@/components/ui";
 import { pickTextFile, saveFile } from "@/lib/files";
 import { useThemeStore } from "@/store/theme";
 import { toast } from "@/store/toasts";
-import { FONT_STACKS, PRESETS, parseTheme, type FontStack, type Theme, type ThemeColors } from "./tokens";
+import { FONT_STACKS, PRESETS, parseTheme, SIDEBAR_WIDTH, type FontStack, type Theme, type ThemeColors } from "./tokens";
 
 const COLOR_LABELS: Record<keyof ThemeColors, string> = {
   bg: "Fond",
@@ -32,6 +33,12 @@ const FONT_LABELS: Record<FontStack, string> = {
   slab: "Slab",
   mono: "Monospace",
 };
+
+/** Nuancier : les accents du thème actuel et des préréglages, puis la palette par défaut. */
+function swatchesFor(theme: Theme): string[] {
+  const all = [...[theme, ...PRESETS].map((t) => t.colors.accent), ...DEFAULT_SWATCHES];
+  return [...new Set(all.filter((c) => c.startsWith("#")).map((c) => c.toLowerCase()))].slice(0, 18);
+}
 
 function Range(props: { value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
   return (
@@ -79,12 +86,15 @@ function PresetCard({ preset, active, onSelect }: { preset: Theme; active: boole
 }
 
 export function ThemeEditor() {
-  const { theme, setTheme, followSystem, setFollowSystem } = useThemeStore();
+  const { theme, setTheme, applyPreset, followSystem, setFollowSystem } = useThemeStore();
 
-  /** Modifie une section du thème ; un préréglage modifié devient un thème personnel. */
+  /**
+   * Modifie une section du thème ; un préréglage modifié devient un thème personnel,
+   * sauf pour la disposition, qui n'en change pas l'apparence.
+   */
   function patch<K extends keyof Theme>(section: K, value: Partial<Theme[K]> | Theme[K]) {
     setTheme((t) => {
-      const isPreset = PRESETS.some((p) => p.id === t.id);
+      const isPreset = section !== "layout" && PRESETS.some((p) => p.id === t.id);
       const current = t[section];
       const next = typeof current === "object" ? { ...current, ...(value as object) } : value;
       return { ...t, ...(isPreset && { id: "custom", name: `${t.name} (perso)` }), [section]: next };
@@ -117,7 +127,7 @@ export function ThemeEditor() {
         <p className="hint">Un point de départ, que tout ce qui suit permet d'ajuster.</p>
         <div className="presets">
           {PRESETS.map((preset) => (
-            <PresetCard key={preset.id} preset={preset} active={theme.id === preset.id} onSelect={() => setTheme(preset)} />
+            <PresetCard key={preset.id} preset={preset} active={theme.id === preset.id} onSelect={() => applyPreset(preset)} />
           ))}
         </div>
         <Setting title="Suivre le système" desc="Bascule entre le thème clair et le thème sombre associé">
@@ -139,14 +149,15 @@ export function ThemeEditor() {
         <h3>Couleurs</h3>
         <div className="color-grid">
           {(Object.keys(COLOR_LABELS) as (keyof ThemeColors)[]).map((key) => (
-            <label key={key} className="color-field">
-              {/^#[0-9a-f]{6}$/i.test(theme.colors[key]) ? (
-                <input type="color" value={theme.colors[key]} onChange={(e) => patch("colors", { [key]: e.target.value })} />
-              ) : (
-                <span className="color-chip" style={{ background: theme.colors[key] }} />
-              )}
-              <span>{COLOR_LABELS[key]}</span>
-            </label>
+            <ColorField
+              key={key}
+              label={COLOR_LABELS[key]}
+              value={theme.colors[key]}
+              // Toutes les couleurs acceptent la transparence (sélection, survol, bordures…).
+              alpha
+              swatches={swatchesFor(theme)}
+              onChange={(value) => patch("colors", { [key]: value })}
+            />
           ))}
         </div>
         <Setting title="Thème sombre" desc="Indique aux composants système (barres de défilement, champs) d'utiliser leur variante sombre">
@@ -200,8 +211,8 @@ export function ThemeEditor() {
         <Setting title="Barre latérale">
           <Segmented value={layout.sidebarSide} options={[{ value: "left", label: "À gauche" }, { value: "right", label: "À droite" }]} onChange={(v) => patch("layout", { sidebarSide: v })} />
         </Setting>
-        <Setting title="Largeur de la barre">
-          <Range value={layout.sidebarWidth} min={200} max={400} step={4} unit=" px" onChange={(v) => patch("layout", { sidebarWidth: v })} />
+        <Setting title="Largeur de la barre" desc="Ou faites glisser son bord ; double-clic pour revenir à la largeur par défaut">
+          <Range value={layout.sidebarWidth} min={SIDEBAR_WIDTH.min} max={SIDEBAR_WIDTH.max} step={4} unit=" px" onChange={(v) => patch("layout", { sidebarWidth: v })} />
         </Setting>
         <Setting title="Largeur du texte" desc="Documents et carnets">
           <Segmented

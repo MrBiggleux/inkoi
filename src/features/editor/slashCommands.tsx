@@ -1,7 +1,7 @@
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import { ReactRenderer } from "@tiptap/react";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
-import { useEffect, useImperativeHandle, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
 interface SlashItem {
   title: string;
@@ -30,10 +30,17 @@ const ITEMS: SlashItem[] = [
     run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "linkPreview", attrs: { url: "" } }).run(),
   },
   {
+    title: "Ticket Jira",
+    hint: "Clé, adresse ou recherche dans Jira",
+    icon: "J",
+    keywords: ["jira", "ticket", "issue", "atlassian", "bug", "story", "tache"],
+    run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "jiraIssue", attrs: { reference: "" } }).run(),
+  },
+  {
     title: "Calcul",
-    hint: "Formule calculée en direct",
+    hint: "Formule calculée en direct, avec aide",
     icon: "=",
-    keywords: ["calc", "formule", "math", "somme", "calculer"],
+    keywords: ["calc", "formule", "math", "somme", "calculer", "calculatrice", "operation", "fonction", "aide"],
     run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "calc", attrs: { expr: "" } }).run(),
   },
 ];
@@ -57,7 +64,12 @@ interface MenuProps extends SuggestionProps<SlashItem, SlashItem> {
 // React 19 : `ref` est une prop comme les autres, plus besoin de forwardRef.
 function SlashMenu({ items, command, ref }: MenuProps) {
   const [selected, setSelected] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => setSelected(0), [items]);
+  // Au clavier, l'élément choisi reste visible même si la liste défile.
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
 
   useImperativeHandle(ref, () => ({
     onKeyDown: ({ event }) => {
@@ -72,7 +84,7 @@ function SlashMenu({ items, command, ref }: MenuProps) {
 
   if (items.length === 0) return <div className="slash-menu slash-empty">Aucun bloc</div>;
   return (
-    <div className="slash-menu" role="listbox">
+    <div ref={list} className="slash-menu" role="listbox">
       {items.map((item, index) => (
         <button
           key={item.title}
@@ -96,11 +108,32 @@ function SlashMenu({ items, command, ref }: MenuProps) {
   );
 }
 
+const GAP = 6;
+const MARGIN = 8;
+const MAX_HEIGHT = 340;
+
+/**
+ * Place le menu sous le curseur, ou au-dessus quand la place manque (bas de page) ;
+ * sa hauteur est bornée à l'espace disponible pour que rien ne sorte de l'écran.
+ */
 function place(element: HTMLElement, rect: DOMRect | null | undefined) {
   if (!rect) return;
-  element.style.left = `${rect.left}px`;
-  element.style.top = `${rect.bottom + 6}px`;
+  const menu = element.firstElementChild as HTMLElement | null;
+  if (!menu) return;
+  const below = window.innerHeight - rect.bottom - GAP - MARGIN;
+  const above = rect.top - GAP - MARGIN;
+  menu.style.maxHeight = "";
+  const natural = Math.min(menu.scrollHeight, MAX_HEIGHT);
+  const showBelow = natural <= below || below >= above;
+  const height = Math.min(natural, showBelow ? below : above);
+  menu.style.maxHeight = `${height}px`;
+  element.style.top = `${showBelow ? rect.bottom + GAP : rect.top - GAP - height}px`;
+  element.style.left = `${Math.max(MARGIN, Math.min(rect.left, window.innerWidth - menu.offsetWidth - MARGIN))}px`;
+  element.style.visibility = "";
 }
+
+/** Après le rendu React (contenu et donc hauteur à jour). */
+const placeSoon = (element: HTMLElement, rect: DOMRect | null | undefined) => requestAnimationFrame(() => place(element, rect));
 
 /** Menu « / » pour insérer des blocs, à la Notion / Craft. */
 export const SlashCommands = Extension.create({
@@ -120,12 +153,14 @@ export const SlashCommands = Extension.create({
             onStart(props) {
               renderer = new ReactRenderer(SlashMenu, { props, editor: props.editor });
               renderer.element.classList.add("slash-anchor");
+              // Masqué jusqu'à son placement, mesuré après le premier rendu.
+              renderer.element.style.visibility = "hidden";
               document.body.append(renderer.element);
-              place(renderer.element, props.clientRect?.());
+              placeSoon(renderer.element, props.clientRect?.());
             },
             onUpdate(props) {
               renderer?.updateProps(props);
-              if (renderer) place(renderer.element, props.clientRect?.());
+              if (renderer) placeSoon(renderer.element, props.clientRect?.());
             },
             onKeyDown(props) {
               if (props.event.key === "Escape") {

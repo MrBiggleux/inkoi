@@ -2,11 +2,17 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui";
 import { connectorsAvailable, describePermission, listConnectors, setConnectorEnabled, type ConnectorInfo } from "@/lib/connectors";
+import { useJira } from "@/lib/jira";
+import { JiraSettings } from "./JiraSettings";
 
 export function ConnectorsSettings() {
   const [connectors, setConnectors] = useState<ConnectorInfo[]>([]);
 
-  const refresh = () => void listConnectors().then(setConnectors);
+  const refresh = () => {
+    void listConnectors().then(setConnectors);
+    // L'éditeur (collage, commande « / ») suit l'activation de Jira.
+    void useJira.getState().load();
+  };
   useEffect(refresh, []);
 
   return (
@@ -36,10 +42,11 @@ export function ConnectorsSettings() {
             <ul className="permissions">
               {c.permissions.map((p, i) => (
                 <li key={i}>
-                  <ShieldCheck size={13} /> {describePermission(p)}
+                  <ShieldCheck size={13} /> {c.id === "jira" && p.kind === "network" ? "Accès réseau : uniquement vos sites Jira" : describePermission(p)}
                 </li>
               ))}
             </ul>
+            {c.id === "jira" && c.enabled && <JiraSettings />}
           </div>
         ))}
       </div>

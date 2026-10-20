@@ -1,0 +1,186 @@
+/* --- Sélecteur de couleur ------------------------------------------------------------ */
+
+/* Damier visible sous les couleurs transparentes. */
+.color-picker,
+.color-field {
+  --checker: repeating-conic-gradient(#c8ccd4 0% 25%, #ffffff 0% 50%) 50% / 10px 10px;
+}
+
+.color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 248px;
+}
+.cp-area {
+  position: relative;
+  height: 156px;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, transparent),
+    var(--cp-hue);
+  cursor: crosshair;
+  touch-action: none;
+  outline-offset: 2px;
+}
+.cp-thumb {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    0 2px 6px rgb(0 0 0 / 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cp-area:active .cp-thumb {
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+.cp-sliders {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cp-preview {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--swatch), var(--swatch)),
+    var(--checker);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.cp-ranges {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
+.cp-hue,
+.cp-alpha {
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+}
+.cp-hue {
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.cp-alpha {
+  background:
+    linear-gradient(to right, transparent, var(--opaque)),
+    var(--checker);
+}
+.cp-hue::-webkit-slider-thumb,
+.cp-alpha::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 4px rgb(0 0 0 / 0.3);
+  appearance: none;
+}
+.cp-hue::-moz-range-thumb,
+.cp-alpha::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
+}
+
+.cp-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cp-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.cp-percent {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20px, 1fr));
+  gap: 6px;
+}
+.cp-swatch {
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+.cp-swatch:hover {
+  transform: scale(1.15);
+}
+.cp-swatch.active {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+
+/* Pastille + libellé (paramètres) */
+.color-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-duration), background var(--motion-duration);
+}
+.color-field:hover,
+.color-field[aria-expanded="true"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
+}
+.color-swatch {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(var(--swatch), var(--swatch)),
+    var(--checker);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+.color-field-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.color-field-text small {
+  overflow: hidden;
+  color: var(--color-text-faint);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.color-popover {
+  max-width: none;
+}

@@ -1,20 +1,38 @@
-import { Copy, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Plus, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { modKey } from "@/lib/platform";
 import { relativeTime } from "@/lib/time";
 import { useUiStore } from "@/store/ui";
 import { Cell } from "./Cell";
 import { useDatabase } from "./context";
 import { PropertyIcon } from "./icons";
-import { deleteRow, duplicateRow, setCell, updateRow } from "./ops";
+import { addRow, deleteRow, duplicateRow, setCell, updateRow } from "./ops";
 import { titleProperty } from "./values";
 
 /** Détail d'une ligne : toutes ses propriétés et des notes libres. */
 export function RowDrawer({ rowId }: { rowId: string | null }) {
-  const { db, change } = useDatabase();
+  const { db, view, rows, change, openRow } = useDatabase();
   const setOpenRow = useUiStore((s) => s.setOpenRow);
   const row = db.rows.find((r) => r.id === rowId);
   const title = titleProperty(db);
   const close = () => setOpenRow(null);
+  // Navigation dans l'ordre de la vue active (filtres et tris compris).
+  const index = rows.findIndex((r) => r.id === rowId);
+  const previous = index > 0 ? rows[index - 1] : undefined;
+  const next = index >= 0 ? rows[index + 1] : undefined;
+
+  /** Ajoute une ligne à la fin de la base et ouvre sa fiche, pour saisir plusieurs lignes d'affilée. */
+  const addAtEnd = () => {
+    // Dans le kanban, la nouvelle carte rejoint la colonne de la fiche en cours plutôt que « Sans statut ».
+    const group = view.type === "board" && view.groupBy && row ? row.cells[view.groupBy] : undefined;
+    let id = "";
+    change((d) => {
+      const [updated, created] = addRow(d, group !== undefined && view.groupBy ? { [view.groupBy]: group } : {});
+      id = created.id;
+      return updated;
+    });
+    openRow(id);
+  };
 
   return (
     <AnimatePresence>
@@ -27,11 +45,29 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
             initial={{ x: 40, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}
-            onKeyDown={(e) => e.key === "Escape" && close()}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") close();
+              // Ctrl/⌘ + Entrée : ligne suivante vierge, comme dans un formulaire de saisie.
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                (document.activeElement as HTMLElement | null)?.blur();
+                addAtEnd();
+              }
+            }}
           >
             <header className="drawer-head">
               <span className="faint">Fiche</span>
+              {index >= 0 && (
+                <span className="faint row-position">
+                  {index + 1} / {rows.length}
+                </span>
+              )}
               <span className="spacer" />
+              <button className="icon-btn" title="Fiche précédente" disabled={!previous} onClick={() => previous && openRow(previous.id)}>
+                <ChevronUp size={16} />
+              </button>
+              <button className="icon-btn" title="Fiche suivante" disabled={!next} onClick={() => next && openRow(next.id)}>
+                <ChevronDown size={16} />
+              </button>
               <button className="icon-btn" title="Dupliquer" onClick={() => change((d) => duplicateRow(d, row.id))}>
                 <Copy size={15} />
               </button>
@@ -88,6 +124,13 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                 Créée {relativeTime(row.createdAt)} · modifiée {relativeTime(row.updatedAt)}
               </p>
             </div>
+            <footer className="drawer-foot">
+              <button className="add-row-end" onClick={addAtEnd}>
+                <Plus size={15} />
+                Nouvelle ligne
+                <span className="kbd">{modKey} ↵</span>
+              </button>
+            </footer>
           </motion.aside>
         </>
       )}

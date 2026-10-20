@@ -5,6 +5,7 @@
 export { evaluateExpression, referencedCells } from "./evaluate";
 export { formatValue, type ValueFormat } from "./format";
 export { FUNCTIONS_HELP } from "./functions";
+export { normalizeInline } from "./inline";
 export { colToLetters, expandRange, lettersToCol, parseRef, toRef } from "./refs";
 export { evaluateSheet } from "./sheet";
 export {

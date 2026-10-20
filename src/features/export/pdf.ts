@@ -1,3 +1,4 @@
+import { solidHex } from "@/lib/color";
 import type {
   Content,
   ContentTable,
@@ -15,11 +16,13 @@ import {
   docBlocks,
   hasMark,
   headingLevel,
+  highlightColor,
   isChecked,
   isInlineContainer,
   linkHref,
   orderedStart,
   safeHref,
+  textColor,
   type PMNode,
 } from "./prosemirror";
 import { notebookSvgBody } from "./svg";
@@ -74,7 +77,8 @@ function textToPdf(node: PMNode, extra: ContentText | object = {}): ContentText 
     ...(hasMark(node, "bold") && { bold: true }),
     ...(hasMark(node, "italic") && { italics: true }),
     ...(code && { font: monoFont(text), fontSize: 9.5, background: CODE_FILL }),
-    ...(hasMark(node, "highlight") && { background: HIGHLIGHT_FILL }),
+    ...(hasMark(node, "highlight") && { background: solidHex(highlightColor(node)) ?? HIGHLIGHT_FILL }),
+    ...(textColor(node) && { color: solidHex(textColor(node))! }),
     ...(link && { link, color: ACCENT, decoration: "underline" as const }),
     ...(decoration.length && !link && { decoration: decoration.length === 1 ? decoration[0] : [...decoration] }),
     ...extra,
@@ -194,6 +198,7 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
         canvas: [{ type: "line", x1: 0, y1: 0, x2: A4.width - 2 * MARGIN, y2: 0, lineWidth: 0.75, lineColor: BORDER }],
         margin: [0, 8, 0, 14],
       };
+    case "jiraIssue":
     case "linkPreview": {
       const parts = linkPreviewParts(node);
       if (!parts) return { text: "" };

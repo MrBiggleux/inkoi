@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { Check, Link2, Link2Off, Pencil, Rows3 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FloatingLinkCard, useHoverCard } from "@/components/LinkCard";
+import { jiraReferenceIn } from "@/lib/jira";
 import { toUrl } from "@/lib/links";
 
 interface LinkTarget {
@@ -132,7 +133,9 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
               onClick={() => {
                 const $pos = editor.state.doc.resolve(target.pos);
                 const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
-                editor.chain().focus().insertContentAt(after, { type: "linkPreview", attrs: { url: target.url, status: "loading" } }).run();
+                const jira = jiraReferenceIn(target.url);
+                const block = jira ? { type: "jiraIssue", attrs: { reference: jira, status: "loading" } } : { type: "linkPreview", attrs: { url: target.url, status: "loading" } };
+                editor.chain().focus().insertContentAt(after, block).run();
                 done();
               }}
             >

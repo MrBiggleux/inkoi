@@ -14,4 +14,7 @@ thiserror.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
-tokio.workspace = true
+tokio = { workspace = true, features = ["net", "io-util"] }
+
+[[example]]
+name = "jira"

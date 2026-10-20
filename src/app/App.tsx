@@ -4,6 +4,7 @@ import { Toasts } from "@/components/Toasts";
 import { Segmented } from "@/components/ui";
 import { SettingsDrawer } from "@/features/settings/SettingsDrawer";
 import { useHotkey } from "@/lib/hooks";
+import { useJira } from "@/lib/jira";
 import { startReminderLoop, useAgenda } from "@/store/agenda";
 import { applyTheme, useThemeStore } from "@/store/theme";
 import { useUiStore } from "@/store/ui";
@@ -12,8 +13,9 @@ import { ActivityBar } from "./ActivityBar";
 import { AgendaPanel } from "./AgendaPanel";
 import { CommandPalette } from "./CommandPalette";
 import { MoveDialog } from "./MoveDialog";
-import { PageView } from "./PageView";
 import { PagesPanel } from "./PagesPanel";
+import { PageView } from "./PageView";
+import { SidebarResizer } from "./SidebarResizer";
 import { TitleBar } from "./TitleBar";
 
 const TemplateBrowser = lazy(() => import("@/features/templates/TemplateBrowser").then((m) => ({ default: m.TemplateBrowser })));
@@ -33,6 +35,8 @@ export function App() {
   useEffect(() => {
     void loadTheme();
     void loadWorkspace().then(() => useAgenda.getState().loadAll());
+    // Connecteur Jira : l'éditeur reconnaît alors les références collées.
+    void useJira.getState().load();
     return startReminderLoop();
   }, [loadTheme, loadWorkspace]);
 
@@ -78,6 +82,7 @@ export function App() {
                   />
                 </div>
                 {sidePanel === "pages" ? <PagesPanel /> : <AgendaPanel />}
+                <SidebarResizer />
               </motion.aside>
             )}
           </AnimatePresence>

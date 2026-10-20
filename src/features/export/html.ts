@@ -9,11 +9,13 @@ import {
   docBlocks,
   hasMark,
   headingLevel,
+  highlightColor,
   isChecked,
   isInlineContainer,
   linkHref,
   orderedStart,
   safeHref,
+  textColor,
   type PMNode,
 } from "./prosemirror";
 import { notebookSvgBody } from "./svg";
@@ -28,7 +30,12 @@ function textToHtml(node: PMNode): string {
   if (hasMark(node, "italic")) out = `<em>${out}</em>`;
   if (hasMark(node, "underline")) out = `<u>${out}</u>`;
   if (hasMark(node, "strike")) out = `<s>${out}</s>`;
-  if (hasMark(node, "highlight")) out = `<mark>${out}</mark>`;
+  if (hasMark(node, "highlight")) {
+    const background = highlightColor(node);
+    out = background ? `<mark style="background-color: ${background}">${out}</mark>` : `<mark>${out}</mark>`;
+  }
+  const color = textColor(node);
+  if (color) out = `<span style="color: ${color}">${out}</span>`;
   const href = linkHref(node);
   const safe = href && safeHref(href);
   if (safe) out = `<a href="${escapeHtml(safe)}">${out}</a>`;
@@ -98,6 +105,7 @@ export function blockToHtml(node: PMNode): string {
       if (!expr) return "";
       return `<p class="calc"><code>${escapeHtml(expr)}</code> = <strong>${escapeHtml(result)}</strong></p>`;
     }
+    case "jiraIssue":
     case "linkPreview": {
       const parts = linkPreviewParts(node);
       if (!parts) return "";

@@ -92,6 +92,7 @@ const projectTemplate: Template = {
   build: () => ({
     kind: "database",
     title: "Projet Atlas",
+    cover: { type: "gradient", value: "aurore" },
     icon: "🚀",
     content: database(
       [
@@ -182,7 +183,7 @@ const readingTemplate: Template = {
       ],
     );
     content.views[1].aggregates = { [content.properties[4].id]: "average" };
-    return { kind: "database", title: "Ma bibliothèque", icon: "📚", content };
+    return { kind: "database", title: "Ma bibliothèque", icon: "📚", cover: { type: "gradient", value: "sable" }, content };
   },
 };
 
@@ -317,6 +318,7 @@ const journalTemplate: Template = {
   build: () => ({
     kind: "document",
     title: new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }),
+    cover: { type: "gradient", value: "peche" },
     icon: "📔",
     content: doc(
       h(2, "☀️ Ce matin"),
@@ -344,6 +346,7 @@ const weekTemplate: Template = {
   build: () => ({
     kind: "document",
     title: "Ma semaine",
+    cover: { type: "gradient", value: "lavande" },
     icon: "📅",
     content: doc(
       h(2, "🎯 Objectifs"),
@@ -459,6 +462,7 @@ const tripTemplate: Template = {
   build: () => ({
     kind: "folder",
     title: "Voyage à Lisbonne",
+    cover: { type: "gradient", value: "lagon" },
     icon: "✈️",
     children: [
       {

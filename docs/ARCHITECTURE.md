@@ -50,9 +50,13 @@ Le reste de l'interface ignore sur quelle plateforme elle tourne.
 
 ## Modèle de données
 
-- **Page** : `id`, `parentId` (arborescence), `title`, `icon`, `kind`, `content` (JSON), `position`.
+- **Page** : `id`, `parentId` (arborescence), `title`, `icon`, `kind`, `content` (JSON), `position`, `cover`.
+  `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y }` ; les images importées sont
+  réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
   `kind` vaut `document`, `notebook`, `database`, `spreadsheet` ou `folder` (dossier sans contenu).
-- Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul).
+- Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul, les marques `textStyle`
+  (couleur) et `highlight` (couleur de surlignage)). Le calcul dans le texte est une règle de saisie (`inlineCalc.ts`) :
+  il n'ajoute que du texte. L'italique `*…*` suit la règle Markdown (pas d'espace intérieur) pour ne pas avaler les `*`.
 - Carnet : `content` = `{ paper, paperColor, strokes[] }`, chaque tracé = outil, couleur, taille, points `{x, y, p}` en
   coordonnées de page (indépendantes du zoom). Les papiers sont générés en SVG (`features/ink/paper.ts`) : le même
   dessin sert à l'écran, dans les miniatures et dans les exports PDF.
@@ -120,6 +124,17 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 
 Un connecteur publie un **manifeste** (identité, permissions, actions décrites par un schéma JSON) et implémente
 `invoke(action, input)`. Il est désactivé par défaut ; l'utilisateur l'active après avoir vu ses permissions.
+
+Un connecteur peut avoir des **réglages** (`config()` / `configure()`) : l'application les enregistre
+(`connectors.config.<id>`) et les recharge au démarrage ; l'interface ne reçoit qu'une version sans secrets.
+
+**Jira** (`crates/notylus-connectors/src/jira`) : plusieurs sites, Cloud (e-mail + jeton d'API) ou auto-hébergé
+(jeton d'accès personnel, identifiant + mot de passe) ou public (anonyme). Les tickets passent par l'API REST v2,
+commune aux deux ; la recherche par `/rest/api/3/search/jql` sur Cloud et `/rest/api/2/search` en auto-hébergé.
+Une adresse choisit son site d'elle-même (hôte + chemin de base). Le bloc `jiraIssue` de l'éditeur garde la dernière
+version du ticket (affichage hors ligne, exports) et la recharge si elle date de plus de 10 minutes. Essai en direct :
+`cargo run -p notylus-connectors --example jira -- https://issues.apache.org/jira HADOOP-1`.
+Les jetons sont stockés dans la base locale, comme la clé d'IA, en attendant le trousseau du système (#6).
 
 Les actions étant décrites en JSON Schema, elles pourront être exposées directement à l'IA comme outils.
 Étape suivante prévue : un connecteur générique **MCP** (Model Context Protocol) pour brancher n'importe quel

@@ -1,9 +1,12 @@
 import { mergeAttributes, Node } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { Copy, ExternalLink, Link2, Link2Off, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { copyLink, LinkCard } from "@/components/LinkCard";
+import { jiraReferenceIn } from "@/lib/jira";
 import { basicPreview, fetchLinkPreview, openExternal, toUrl, type LinkPreview } from "@/lib/links";
 
 type Status = "loading" | "ready" | "error";
@@ -112,6 +115,16 @@ const pick = (preview: LinkPreview) => ({
   ...Object.fromEntries(PREVIEW_ATTRS.map((key) => [key, preview[key] ?? null])),
 });
 
+/** Remplace la ligne vide du curseur par un bloc, suivi d'un paragraphe où continuer à écrire. */
+function insertBlock(view: EditorView, block: PMNode) {
+  const { state } = view;
+  const { $from } = state.selection;
+  const start = $from.before();
+  const tr = state.tr.replaceWith(start, $from.after(), [block, state.schema.nodes.paragraph.create()]);
+  tr.setSelection(TextSelection.near(tr.doc.resolve(start + block.nodeSize + 1)));
+  view.dispatch(tr.scrollIntoView());
+}
+
 /**
  * Bloc « aperçu de lien » (signet) : titre, description et image de la page,
  * enregistrés dans le document pour rester affichables hors-ligne.
@@ -150,26 +163,28 @@ export const LinkPreviewBlock = Node.create({
         key: new PluginKey("linkPaste"),
         props: {
           // Coller une adresse : aperçu dans une ligne vide, lien sur une sélection, lien dans le texte sinon.
+          // Une adresse de ticket d'un site Jira configuré, ou une clé seule (PROJ-123), donne une carte Jira.
           handlePaste: (view, event) => {
             const text = event.clipboardData?.getData("text/plain") ?? "";
+            const { state } = view;
+            const { $from, empty, from, to } = state.selection;
+            const parent = $from.parent;
+            const emptyLine = empty && parent.type.name === "paragraph" && parent.content.size === 0 && $from.depth === 1;
+            const jira = jiraReferenceIn(text);
+            if (jira && emptyLine && state.schema.nodes.jiraIssue) {
+              insertBlock(view, state.schema.nodes.jiraIssue.create({ reference: jira, status: "loading" }));
+              return true;
+            }
             const url = toUrl(text);
             const linkMark = view.state.schema.marks.link;
             if (!url || !linkMark) return false;
-            const { state } = view;
-            const { $from, empty, from, to } = state.selection;
             const mark = linkMark.create({ href: url });
             if (!empty) {
               view.dispatch(state.tr.addMark(from, to, mark));
               return true;
             }
-            const parent = $from.parent;
-            if (parent.type.name === "paragraph" && parent.content.size === 0 && $from.depth === 1) {
-              const start = $from.before();
-              const block = type.create({ url, status: "loading" });
-              const tr = state.tr.replaceWith(start, $from.after(), [block, state.schema.nodes.paragraph.create()]);
-              // Curseur dans le paragraphe qui suit l'aperçu, pour continuer à écrire.
-              tr.setSelection(TextSelection.near(tr.doc.resolve(start + block.nodeSize + 1)));
-              view.dispatch(tr.scrollIntoView());
+            if (emptyLine) {
+              insertBlock(view, type.create({ url, status: "loading" }));
               return true;
             }
             view.dispatch(state.tr.replaceSelectionWith(state.schema.text(text.trim(), [mark]), false));

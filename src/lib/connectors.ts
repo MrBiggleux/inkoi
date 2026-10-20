@@ -25,8 +25,14 @@ export const listConnectors = (): Promise<ConnectorInfo[]> =>
 export const setConnectorEnabled = (id: string, enabled: boolean): Promise<void> =>
   invoke("set_connector_enabled", { id, enabled });
 
-export const invokeConnector = (id: string, action: string, input: unknown): Promise<unknown> =>
+export const invokeConnector = <T = unknown>(id: string, action: string, input: unknown): Promise<T> =>
   invoke("invoke_connector", { id, action, input });
+
+/** Réglages d'un connecteur, secrets masqués (`null` s'il n'en a pas). */
+export const getConnectorConfig = <T>(id: string): Promise<T | null> => invoke("get_connector_config", { id });
+
+/** Enregistre des réglages ; renvoie leur version masquée. */
+export const setConnectorConfig = <T>(id: string, config: T): Promise<T | null> => invoke("set_connector_config", { id, config });
 
 export function describePermission(permission: Permission): string {
   switch (permission.kind) {

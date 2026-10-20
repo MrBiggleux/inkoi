@@ -25,7 +25,7 @@ function promisify<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-function toSummary({ content: _content, createdAt: _createdAt, ...summary }: Page): PageSummary {
+function toSummary({ content: _content, createdAt: _createdAt, cover: _cover, ...summary }: Page): PageSummary {
   return summary;
 }
 
@@ -64,6 +64,7 @@ export function createIndexedDbStorage(): Storage {
         icon: input.icon ?? null,
         kind: input.kind,
         content: null,
+        cover: null,
         position: Math.max(0, ...siblings.map((p) => p.position)) + 1,
         createdAt: now,
         updatedAt: now,

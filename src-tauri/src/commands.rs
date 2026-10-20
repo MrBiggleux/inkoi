@@ -27,6 +27,15 @@ fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> no
     f(&store).map_err(|e| e.to_string())
 }
 
+/// Réglages d'un connecteur (secrets compris), enregistrés à part de leur activation.
+fn connector_config_key(id: &str) -> String {
+    format!("connectors.config.{id}")
+}
+
+pub fn saved_connector_config(store: &SqliteStore, id: &str) -> Option<Value> {
+    store.get_setting(&connector_config_key(id)).ok().flatten()
+}
+
 pub fn enabled_connectors(store: &SqliteStore) -> Vec<String> {
     store
         .get_setting(ENABLED_CONNECTORS_KEY)
@@ -92,6 +101,22 @@ pub async fn set_connector_enabled(state: State<'_, AppState>, id: String, enabl
     registry.set_enabled(&id, enabled).map_err(|e| e.to_string())?;
     let ids = serde_json::json!(registry.enabled_ids());
     with_store(&state, |s| s.set_setting(ENABLED_CONNECTORS_KEY, &ids))
+}
+
+/// Réglages d'un connecteur pour l'interface : les secrets n'en sortent pas.
+#[tauri::command]
+pub async fn get_connector_config(state: State<'_, AppState>, id: String) -> CmdResult<Option<Value>> {
+    let connector = state.connectors.read().await.get(&id).map_err(|e| e.to_string())?;
+    Ok(connector.config())
+}
+
+/// Valide et applique des réglages, les enregistre, puis renvoie leur version sans secrets.
+#[tauri::command]
+pub async fn set_connector_config(state: State<'_, AppState>, id: String, config: Value) -> CmdResult<Option<Value>> {
+    let connector = state.connectors.read().await.get(&id).map_err(|e| e.to_string())?;
+    let stored = connector.configure(config).map_err(|e| e.to_string())?;
+    with_store(&state, |s| s.set_setting(&connector_config_key(&id), &stored))?;
+    Ok(connector.config())
 }
 
 #[tauri::command]

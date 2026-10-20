@@ -22,7 +22,7 @@ const KINDS: PageKind[] = ["document", "notebook", "database", "spreadsheet", "f
 export function CommandPalette() {
   const { paletteOpen, setPaletteOpen, toggleSidebar, openSettings, showPanel, setTemplatesOpen } = useUiStore();
   const { pages, open, create } = useWorkspace();
-  const { setTheme, toggleDark } = useThemeStore();
+  const { applyPreset, toggleDark } = useThemeStore();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
 
@@ -57,10 +57,10 @@ export function CommandPalette() {
         label: `Thème : ${t.name}`,
         hint: "Apparence",
         icon: <span className="theme-dot" style={{ background: t.colors.accent, borderColor: t.colors.bg }} />,
-        run: () => setTheme(t),
+        run: () => applyPreset(t),
       })),
     ],
-    [pages, open, create, toggleSidebar, openSettings, setTheme, toggleDark, showPanel, setTemplatesOpen],
+    [pages, open, create, toggleSidebar, openSettings, applyPreset, toggleDark, showPanel, setTemplatesOpen],
   );
 
   const results = useMemo(() => {

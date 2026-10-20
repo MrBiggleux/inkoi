@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_THEME, PRESETS, pairedTheme, parseTheme, themeToCssVars } from "./tokens";
+import { clampSidebarWidth, DEFAULT_THEME, keepSidebarLayout, PRESETS, pairedTheme, parseTheme, SIDEBAR_WIDTH, themeToCssVars } from "./tokens";
 
 describe("themeToCssVars", () => {
   it("convertit les couleurs en kebab-case", () => {
@@ -47,5 +47,21 @@ describe("parseTheme", () => {
 describe("pairedTheme", () => {
   it("associe chaque préréglage à un préréglage de luminosité opposée", () => {
     for (const preset of PRESETS) expect(pairedTheme(preset).dark).toBe(!preset.dark);
+  });
+});
+
+describe("barre latérale", () => {
+  it("borne la largeur", () => {
+    expect(clampSidebarWidth(90)).toBe(SIDEBAR_WIDTH.min);
+    expect(clampSidebarWidth(9000)).toBe(SIDEBAR_WIDTH.max);
+    expect(clampSidebarWidth(301.6)).toBe(302);
+  });
+
+  it("garde largeur et côté en changeant de thème", () => {
+    const current = { ...DEFAULT_THEME, layout: { ...DEFAULT_THEME.layout, sidebarWidth: 380, sidebarSide: "right" as const } };
+    const next = keepSidebarLayout(pairedTheme(current), current);
+    expect(next.dark).toBe(!current.dark);
+    expect(next.layout.sidebarWidth).toBe(380);
+    expect(next.layout.sidebarSide).toBe("right");
   });
 });

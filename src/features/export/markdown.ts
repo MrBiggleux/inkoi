@@ -10,6 +10,7 @@ import {
   isInlineContainer,
   linkHref,
   orderedStart,
+  textColor,
   type PMNode,
 } from "./prosemirror";
 
@@ -49,6 +50,9 @@ function textToMarkdown(node: PMNode): string {
   if (hasMark(node, "strike")) out = wrap(out, "~~");
   if (hasMark(node, "underline")) out = wrap(out, "<u>", "</u>");
   if (hasMark(node, "highlight")) out = wrap(out, "==");
+  // Pas de couleur en Markdown standard : un <span> en ligne, compris par Obsidian, GitHub, Typora…
+  const color = textColor(node);
+  if (color) out = wrap(out, `<span style="color: ${color}">`, "</span>");
   const href = linkHref(node);
   if (href) out = `[${out}](${href.replace(/[()\s]/g, encodeURIComponent)})`;
   return out;
@@ -123,6 +127,7 @@ export function blockToMarkdown(node: PMNode): string {
       const text = calcText(node);
       return text ? inlineCode(text) : "";
     }
+    case "jiraIssue":
     case "linkPreview": {
       const parts = linkPreviewParts(node);
       if (!parts) return "";

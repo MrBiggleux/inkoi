@@ -6,6 +6,7 @@
 //! exposer telles quelles à l'IA sous forme d'outils (et, à terme, de
 //! brancher des serveurs MCP comme connecteurs).
 
+pub mod jira;
 mod webhook;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
+pub use jira::JiraConnector;
 pub use webhook::WebhookConnector;
 
 #[derive(Debug, Error)]
@@ -71,6 +73,17 @@ pub struct ConnectorManifest {
 pub trait Connector: Send + Sync {
     fn manifest(&self) -> &ConnectorManifest;
     async fn invoke(&self, action: &str, input: Value) -> Result<Value>;
+
+    /// Réglages présentés à l'interface, secrets masqués ; `None` si le connecteur n'en a pas.
+    fn config(&self) -> Option<Value> {
+        None
+    }
+
+    /// Applique des réglages (validés par le connecteur) et renvoie la version à enregistrer,
+    /// secrets compris, que l'application rechargera au démarrage.
+    fn configure(&self, _config: Value) -> Result<Value> {
+        Err(ConnectorError::InvalidInput("ce connecteur n'a pas de réglages".into()))
+    }
 }
 
 /// État d'un connecteur tel que présenté à l'interface.
@@ -93,6 +106,7 @@ impl ConnectorRegistry {
     pub fn with_builtins() -> Self {
         let mut registry = Self::default();
         registry.register(Arc::new(WebhookConnector::new()));
+        registry.register(Arc::new(JiraConnector::new()));
         registry
     }
 
@@ -124,6 +138,14 @@ impl ConnectorRegistry {
 
     pub fn enabled_ids(&self) -> Vec<String> {
         self.enabled.iter().cloned().collect()
+    }
+
+    /// Renvoie un connecteur, activé ou non (pour ses réglages).
+    pub fn get(&self, id: &str) -> Result<Arc<dyn Connector>> {
+        self.connectors
+            .get(id)
+            .cloned()
+            .ok_or_else(|| ConnectorError::UnknownConnector(id.to_owned()))
     }
 
     /// Renvoie un connecteur activé. Le `Arc` permet d'appeler `invoke`
@@ -195,6 +217,6 @@ mod tests {
             registry.set_enabled("nope", true),
             Err(ConnectorError::UnknownConnector(_))
         ));
-        assert_eq!(registry.list().len(), 1);
+        assert_eq!(registry.list().len(), 2);
     }
 }

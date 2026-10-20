@@ -77,6 +77,11 @@ export interface Theme {
   customCss: string;
 }
 
+/** Bornes de la barre latérale, communes au réglage et à la poignée de redimensionnement. */
+export const SIDEBAR_WIDTH = { min: 200, max: 480, default: 264 } as const;
+
+export const clampSidebarWidth = (width: number) => Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+
 const base: Omit<Theme, "id" | "name" | "dark" | "colors"> = {
   typography: {
     uiFont: "inter",
@@ -90,7 +95,7 @@ const base: Omit<Theme, "id" | "name" | "dark" | "colors"> = {
   shape: { radius: 8, borderWidth: 1, shadow: "soft" },
   density: "comfortable",
   motion: { enabled: true, duration: 1 },
-  layout: { sidebarSide: "left", sidebarWidth: 264, contentWidth: "medium" },
+  layout: { sidebarSide: "left", sidebarWidth: SIDEBAR_WIDTH.default, contentWidth: "medium" },
   customCss: "",
 };
 
@@ -255,6 +260,15 @@ export const THEME_PAIRS: Record<string, string> = {
 };
 
 /** Préréglage de l'autre luminosité ; à défaut, Jour ou Nuit. */
+/**
+ * Applique un thème en gardant la disposition de la barre latérale choisie par l'utilisateur :
+ * passer de « Nuit » à « Jour » ne doit pas lui rendre sa largeur par défaut.
+ */
+export function keepSidebarLayout(next: Theme, current: Theme): Theme {
+  const { sidebarSide, sidebarWidth } = current.layout;
+  return { ...next, layout: { ...next.layout, sidebarSide, sidebarWidth } };
+}
+
 export function pairedTheme(theme: Theme): Theme {
   const pairId = THEME_PAIRS[theme.id];
   return PRESETS.find((p) => p.id === pairId) ?? PRESETS.find((p) => p.id === (theme.dark ? "jour" : "nuit"))!;

@@ -1,3 +1,4 @@
+import { solidHex } from "@/lib/color";
 import {
   AlignmentType,
   BorderStyle,
@@ -29,11 +30,13 @@ import {
   docBlocks,
   hasMark,
   headingLevel,
+  highlightColor,
   isChecked,
   isInlineContainer,
   linkHref,
   orderedStart,
   safeHref,
+  textColor,
   type PMNode,
 } from "./prosemirror";
 import type { TableData } from "./table";
@@ -107,6 +110,8 @@ class Numbering {
 
 function runOptions(node: PMNode): IRunOptions {
   const code = hasMark(node, "code");
+  const color = solidHex(textColor(node))?.slice(1);
+  const highlight = solidHex(highlightColor(node))?.slice(1) ?? HIGHLIGHT_FILL;
   return {
     text: node.text ?? "",
     bold: hasMark(node, "bold") || undefined,
@@ -115,8 +120,9 @@ function runOptions(node: PMNode): IRunOptions {
     underline: hasMark(node, "underline") ? {} : undefined,
     font: code ? MONO_FONT : undefined,
     size: code ? SIZE.code : undefined,
+    color,
     shading: hasMark(node, "highlight")
-      ? { type: ShadingType.CLEAR, color: "auto", fill: HIGHLIGHT_FILL }
+      ? { type: ShadingType.CLEAR, color: "auto", fill: highlight }
       : code
         ? { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL }
         : undefined,
@@ -230,6 +236,7 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
           children: [],
         }),
       ];
+    case "jiraIssue":
     case "linkPreview": {
       const parts = linkPreviewParts(node);
       if (!parts) return [];
