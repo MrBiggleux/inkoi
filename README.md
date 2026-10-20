@@ -1,1 +1,121 @@
-# notylus
+<p align="center">
+  <img src="public/icon.svg" width="96" alt="Notylus" />
+</p>
+
+<h1 align="center">Notylus</h1>
+
+<p align="center">
+  Documents à blocs, carnets manuscrits et IA — <strong>local-first, sans abonnement</strong>.<br/>
+  Windows · macOS · Linux · Android · iOS · navigateur
+</p>
+
+---
+
+Notylus réunit dans une seule application ce qu'on trouve d'habitude dans plusieurs :
+
+| Inspiration          | Dans Notylus                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| **Notion**           | pages et dossiers, blocs, menu `/`, bases de données (tableau, kanban, calendrier)        |
+| **Craft**            | rendu soigné, typographie, thèmes très personnalisables, animations                     |
+| **GoodNotes**        | carnets manuscrits : stylet avec pression, 16 papiers (partition, Cornell, millimétré…) |
+| **Excel / Numbers**  | tableur avec formules (noms français), graphiques                                       |
+| **Todoist / Rappels**| tâches avec échéances, rappels et notifications système                                  |
+
+Vos données restent sur votre appareil (SQLite sur desktop/mobile, IndexedDB dans le navigateur).
+L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama, LM Studio).
+
+## Fonctionnalités
+
+- 🗂️ **Pages et dossiers** : arborescence, glisser-déposer pour ranger, « Déplacer vers… », fil d'Ariane, duplication
+- 📄 **Documents** : titres, listes, tâches, citations, code, surlignage, menu `/`, **blocs de calcul** évalués en direct
+- 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
+  vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
+  carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir
+- 🗃️ **Bases de données** : propriétés typées (texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **formule**),
+  vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris),
+  **calendrier** ; filtres, tris, recherche, fiche détaillée avec notes, import/export CSV
+- ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
+  (en retard, aujourd'hui, demain…) avec coche rapide
+- 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
+  formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau)
+- ✍️ **Carnets manuscrits** : pression du stylet, événements regroupés, bouton gomme, mode « stylet seul », 16 papiers
+  (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
+- 🧩 **Modèles** : 18 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition…) et modèles personnels
+- 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
+- 🎨 **Interface** : thèmes Nuit / Jour / Papier / Graphite / Fjord / Encre de nuit, suivi du thème système, couleurs, polices,
+  densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON
+- ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches
+- 🔌 **Connecteurs** : système de permissions + connecteur Webhook (n8n, Zapier, Make…)
+- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`), barre latérale (`Ctrl/⌘ + \`)
+
+La suite est suivie dans la [roadmap (#1)](../../issues/1), ses sous-issues et le tableau GitHub Projects.
+
+## Suivi du projet
+
+Une fois pour toutes, avec la [GitHub CLI](https://cli.github.com) :
+
+```bash
+gh auth login && gh auth refresh -s project
+./scripts/setup-github-project.sh
+```
+
+Le script crée les labels (`area: …`, `phase: …`), les applique aux issues, crée le tableau
+**Notylus — Roadmap** dans GitHub Projects et y ajoute les issues ouvertes. Il affiche ensuite les deux
+commandes qui activent l'ajout automatique des nouvelles issues au tableau ([`project.yml`](.github/workflows/project.yml)).
+
+## Démarrer
+
+Prérequis : [Rust](https://rustup.rs), Node 22+, pnpm, et les [dépendances système de Tauri](https://v2.tauri.app/start/prerequisites/).
+
+```bash
+pnpm install
+pnpm dev          # version navigateur sur http://localhost:1420
+pnpm tauri dev    # application de bureau
+```
+
+Mobile (après installation d'Android Studio / Xcode) :
+
+```bash
+pnpm tauri android init && pnpm tauri android dev
+pnpm tauri ios init && pnpm tauri ios dev     # macOS uniquement
+```
+
+Tests et vérifications :
+
+```bash
+pnpm typecheck && pnpm test
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+```
+
+## Publier une version
+
+Pousser un tag `vX.Y.Z` déclenche [`release.yml`](.github/workflows/release.yml) :
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+La version est reprise du tag (aucun fichier à modifier), puis la CI construit et joint à une release GitHub :
+macOS (Apple Silicon + Intel), Windows, Linux (x64 + ARM64), un APK Android non signé et l'archive de la version web.
+Un tag `vX.Y.Z-beta.1` produit une pré-release.
+
+## Architecture
+
+Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). En bref :
+
+```
+src/app/             Coque : barre de titre, barre d'activité, arborescence, agenda, palette
+src/features/        editor · ink · database · spreadsheet · templates · export · theme · ai
+src/lib/formula/     Moteur de formules (tableur, bases de données, blocs de calcul)
+src/                 Interface React + TypeScript (partagée desktop / mobile / web)
+src-tauri/           Application Tauri 2 : commandes IPC vers le cœur Rust
+crates/notylus-core  Modèle (pages, encre) + stockage SQLite
+crates/notylus-ai    Fournisseurs IA (Claude, OpenAI-compatible, Ollama)
+crates/notylus-connectors  Connecteurs et permissions
+crates/notylus-links Aperçus de liens (Open Graph, oEmbed)
+```
+
+## Licence
+
+[MIT](LICENSE)

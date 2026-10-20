@@ -1,0 +1,109 @@
+/**
+ * Modèle d'une base de données (page de type `database`).
+ * Tout est stocké dans le contenu JSON de la page : propriétés (colonnes),
+ * lignes et vues (tableau, kanban, calendrier).
+ */
+
+export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
+
+export const TAG_COLORS: TagColor[] = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
+
+export type PropertyType =
+  | "title"
+  | "text"
+  | "number"
+  | "select"
+  | "multiSelect"
+  | "date"
+  | "checkbox"
+  | "url"
+  | "email"
+  | "phone"
+  | "formula";
+
+export interface SelectOption {
+  id: string;
+  name: string;
+  color: TagColor;
+  /** Une ligne dans cette option est considérée comme terminée (rappels, progression). */
+  done?: boolean;
+}
+
+/** Délai du rappel avant la date : aucun, à l'heure, ou N minutes avant. */
+export type ReminderOffset = "none" | "0" | "5" | "15" | "60" | "1440";
+
+export interface Property {
+  id: string;
+  name: string;
+  type: PropertyType;
+  /** Options des propriétés `select` et `multiSelect` (étiquettes, colonnes du kanban). */
+  options?: SelectOption[];
+  numberFormat?: "number" | "currency" | "percent";
+  /** Expression des propriétés `formula`, ex. `prop("Prix") * prop("Quantité")`. */
+  formula?: string;
+  /** Les dates incluent l'heure. */
+  withTime?: boolean;
+  reminder?: ReminderOffset;
+}
+
+/**
+ * Valeur d'une cellule selon le type de propriété :
+ * - title, text, url, email, phone : string
+ * - number : number
+ * - select : id d'option (string)
+ * - multiSelect : ids d'options (string[])
+ * - date : ISO local `YYYY-MM-DD` ou `YYYY-MM-DDTHH:mm`
+ * - checkbox : boolean
+ * - formula : non stockée (calculée)
+ */
+export type CellValue = string | number | boolean | string[] | null;
+
+export interface Row {
+  id: string;
+  cells: Record<string, CellValue>;
+  /** Notes libres affichées dans le détail de la ligne. */
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ViewType = "table" | "board" | "calendar";
+
+export type FilterOperator = "contains" | "equals" | "notEquals" | "greater" | "less" | "isEmpty" | "isNotEmpty" | "isChecked" | "isNotChecked";
+
+export interface Filter {
+  id: string;
+  propertyId: string;
+  operator: FilterOperator;
+  value?: string;
+}
+
+export interface Sort {
+  propertyId: string;
+  direction: "asc" | "desc";
+}
+
+export type AggregateKind = "none" | "count" | "filled" | "sum" | "average" | "min" | "max" | "checked";
+
+export interface View {
+  id: string;
+  name: string;
+  type: ViewType;
+  /** Propriété `select` qui définit les colonnes du kanban. */
+  groupBy?: string;
+  /** Propriété `date` utilisée par le calendrier. */
+  dateProperty?: string;
+  /** Propriétés masquées dans cette vue. */
+  hidden?: string[];
+  filters?: Filter[];
+  sorts?: Sort[];
+  /** Calcul affiché au pied de chaque colonne du tableau. */
+  aggregates?: Record<string, AggregateKind>;
+}
+
+export interface DatabaseContent {
+  properties: Property[];
+  rows: Row[];
+  views: View[];
+  activeViewId?: string;
+}

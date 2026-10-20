@@ -1,0 +1,79 @@
+import { MoreHorizontal, SmilePlus } from "lucide-react";
+import { useState } from "react";
+import { KIND_INFO, PageIcon } from "@/components/PageIcon";
+import { Popover, useAnchor } from "@/components/Popover";
+import { useDebouncedCallback } from "@/lib/hooks";
+import { relativeTime } from "@/lib/time";
+import type { Page } from "@/lib/types";
+import { useWorkspace } from "@/store/workspace";
+import { PageMenu } from "./PageMenu";
+
+const ICONS = [
+  "📄", "📝", "📓", "✏️", "💡", "📌", "✅", "📅", "🎯", "🚀", "📚", "🧠",
+  "🎨", "🎵", "🌱", "🏠", "💼", "🔬", "🧪", "⭐", "❤️", "🔥", "🌍", "☕",
+  "📊", "💰", "🗂️", "📁", "🧾", "🛒", "✈️", "🏋️", "🎓", "🧩", "🗓️", "📈",
+];
+
+export function PageHeader({ page }: { page: Page }) {
+  const summary = useWorkspace((s) => s.pages.find((p) => p.id === page.id));
+  const update = useWorkspace((s) => s.update);
+  const [title, setTitle] = useState(page.title);
+  const [icon, setIcon] = useState(page.icon);
+  const picker = useAnchor();
+  const menu = useAnchor();
+  const saveTitle = useDebouncedCallback((value: string) => void update(page.id, { title: value }), 400);
+
+  const chooseIcon = (value: string | null) => {
+    setIcon(value);
+    picker.close();
+    void update(page.id, { icon: value });
+  };
+
+  return (
+    <header className="page-header">
+      <div className="page-header-top">
+        <button className="page-icon" onClick={picker.toggle} aria-label="Changer l'icône">
+          {icon ? icon : <PageIcon kind={page.kind} size={30} />}
+        </button>
+        <div className="page-meta">
+          <span className={`kind-pill kind-${page.kind}`}>
+            <PageIcon kind={page.kind} size={12} />
+            {KIND_INFO[page.kind].label}
+          </span>
+          {summary && <span className="faint">Modifié {relativeTime(summary.updatedAt)}</span>}
+        </div>
+        <div className="spacer" />
+        <button className="icon-btn" title="Actions de la page" onClick={menu.toggle}>
+          <MoreHorizontal size={17} />
+        </button>
+        {summary && <PageMenu page={summary} anchor={menu.anchor} onClose={menu.close} />}
+      </div>
+      <input
+        className="page-title"
+        value={title}
+        placeholder="Sans titre"
+        onChange={(e) => {
+          setTitle(e.target.value);
+          saveTitle(e.target.value);
+        }}
+      />
+      <Popover anchor={picker.anchor} onClose={picker.close} className="icon-grid">
+        <div className="icon-grid-head">
+          <SmilePlus size={14} /> Icône de la page
+        </div>
+        <div className="icon-grid-items">
+          {ICONS.map((i) => (
+            <button key={i} onClick={() => chooseIcon(i)}>
+              {i}
+            </button>
+          ))}
+        </div>
+        {icon && (
+          <button className="btn small ghost icon-remove" onClick={() => chooseIcon(null)}>
+            Utiliser l'icône du type
+          </button>
+        )}
+      </Popover>
+    </header>
+  );
+}

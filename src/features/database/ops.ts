@@ -1,0 +1,530 @@
+/**
+ * Opérations pures sur une base de données : chaque fonction renvoie une
+ * nouvelle copie (immutabilité, comme attendu par React).
+ */
+import { isError, parseLiteral, toNumber, type FormulaValue } from "@/lib/formula";
+import { uid } from "@/lib/id";
+import type {
+  AggregateKind,
+  CellValue,
+  DatabaseContent,
+  Filter,
+  Property,
+  PropertyType,
+  Row,
+  SelectOption,
+  TagColor,
+  View,
+} from "./model";
+import { TAG_COLORS } from "./model";
+import { cellText, cellValue, titleProperty } from "./values";
+
+const now = () => new Date().toISOString();
+
+export const option = (name: string, color: TagColor, done = false): SelectOption => ({ id: uid(), name, color, ...(done && { done }) });
+
+/** Base par défaut : une liste de tâches avec statut, étiquettes et échéance. */
+export function createDatabase(): DatabaseContent {
+  const title: Property = { id: uid(), name: "Nom", type: "title" };
+  const status: Property = {
+    id: uid(),
+    name: "Statut",
+    type: "select",
+    options: [option("À faire", "gray"), option("En cours", "blue"), option("Terminé", "green", true)],
+  };
+  const tags: Property = { id: uid(), name: "Étiquettes", type: "multiSelect", options: [] };
+  const due: Property = { id: uid(), name: "Échéance", type: "date", reminder: "none" };
+  const views: View[] = [
+    { id: uid(), name: "Tableau", type: "table" },
+    { id: uid(), name: "Kanban", type: "board", groupBy: status.id },
+    { id: uid(), name: "Calendrier", type: "calendar", dateProperty: due.id },
+  ];
+  return { properties: [title, status, tags, due], rows: [], views, activeViewId: views[0].id };
+}
+
+/** Garantit une structure exploitable (contenu vide, ancien ou importé). */
+export function readDatabase(content: unknown): DatabaseContent {
+  const db = content as Partial<DatabaseContent> | null;
+  if (!db?.properties?.length) return createDatabase();
+  const views = db.views?.length ? db.views : [{ id: uid(), name: "Tableau", type: "table" as const }];
+  return { properties: db.properties, rows: db.rows ?? [], views, activeViewId: db.activeViewId ?? views[0].id };
+}
+
+export function activeView(db: DatabaseContent): View {
+  return db.views.find((v) => v.id === db.activeViewId) ?? db.views[0];
+}
+
+// --- Lignes ---------------------------------------------------------------------
+
+export function addRow(db: DatabaseContent, cells: Record<string, CellValue> = {}, index?: number): [DatabaseContent, Row] {
+  const row: Row = { id: uid(), cells, createdAt: now(), updatedAt: now() };
+  const rows = [...db.rows];
+  rows.splice(index ?? rows.length, 0, row);
+  return [{ ...db, rows }, row];
+}
+
+export function updateRow(db: DatabaseContent, rowId: string, patch: Partial<Pick<Row, "cells" | "notes">>): DatabaseContent {
+  return {
+    ...db,
+    rows: db.rows.map((r) =>
+      r.id === rowId ? { ...r, ...patch, cells: { ...r.cells, ...patch.cells }, updatedAt: now() } : r,
+    ),
+  };
+}
+
+export const setCell = (db: DatabaseContent, rowId: string, propertyId: string, value: CellValue) =>
+  updateRow(db, rowId, { cells: { [propertyId]: value } });
+
+export const deleteRow = (db: DatabaseContent, rowId: string): DatabaseContent => ({
+  ...db,
+  rows: db.rows.filter((r) => r.id !== rowId),
+});
+
+export function duplicateRow(db: DatabaseContent, rowId: string): DatabaseContent {
+  const index = db.rows.findIndex((r) => r.id === rowId);
+  if (index < 0) return db;
+  return addRow(db, structuredClone(db.rows[index].cells), index + 1)[0];
+}
+
+/** Déplace une ligne avant `beforeId` (ou à la fin), en changeant éventuellement une cellule (kanban). */
+export function moveRow(
+  db: DatabaseContent,
+  rowId: string,
+  beforeId: string | null,
+  change?: { propertyId: string; value: CellValue },
+): DatabaseContent {
+  const row = db.rows.find((r) => r.id === rowId);
+  if (!row) return db;
+  const moved = change ? { ...row, cells: { ...row.cells, [change.propertyId]: change.value }, updatedAt: now() } : row;
+  const rows = db.rows.filter((r) => r.id !== rowId);
+  const index = beforeId ? rows.findIndex((r) => r.id === beforeId) : -1;
+  rows.splice(index < 0 ? rows.length : index, 0, moved);
+  return { ...db, rows };
+}
+
+// --- Propriétés -----------------------------------------------------------------
+
+export const PROPERTY_LABELS: Record<PropertyType, string> = {
+  title: "Titre",
+  text: "Texte",
+  number: "Nombre",
+  select: "Sélection",
+  multiSelect: "Étiquettes",
+  date: "Date",
+  checkbox: "Case à cocher",
+  url: "Lien",
+  email: "E-mail",
+  phone: "Téléphone",
+  formula: "Formule",
+};
+
+export function addProperty(db: DatabaseContent, type: PropertyType, name = PROPERTY_LABELS[type]): [DatabaseContent, Property] {
+  const property: Property = {
+    id: uid(),
+    name: uniqueName(db, name),
+    type,
+    ...((type === "select" || type === "multiSelect") && { options: [] }),
+    ...(type === "number" && { numberFormat: "number" as const }),
+    ...(type === "formula" && { formula: "" }),
+    ...(type === "date" && { reminder: "none" as const }),
+  };
+  return [{ ...db, properties: [...db.properties, property] }, property];
+}
+
+function uniqueName(db: DatabaseContent, name: string): string {
+  const names = new Set(db.properties.map((p) => p.name));
+  let candidate = name;
+  for (let i = 2; names.has(candidate); i++) candidate = `${name} ${i}`;
+  return candidate;
+}
+
+export function updateProperty(db: DatabaseContent, propertyId: string, patch: Partial<Property>): DatabaseContent {
+  const before = db.properties.find((p) => p.id === propertyId);
+  if (!before) return db;
+  const after = { ...before, ...patch };
+  let rows = db.rows;
+  if (patch.type && patch.type !== before.type) {
+    // Changement de type : on convertit les valeurs existantes au mieux.
+    if ((after.type === "select" || after.type === "multiSelect") && !after.options) after.options = [];
+    const converted = convertValues(db, before, after);
+    after.options = converted.options;
+    rows = converted.rows;
+  }
+  return { ...db, properties: db.properties.map((p) => (p.id === propertyId ? after : p)), rows };
+}
+
+function convertValues(db: DatabaseContent, before: Property, after: Property): { rows: Row[]; options?: SelectOption[] } {
+  const options = [...(after.options ?? [])];
+  const optionFor = (name: string) => {
+    let found = options.find((o) => o.name.toLowerCase() === name.toLowerCase());
+    if (!found) {
+      found = option(name, TAG_COLORS[options.length % TAG_COLORS.length]);
+      options.push(found);
+    }
+    return found.id;
+  };
+  const rows = db.rows.map((row) => {
+    const text = cellText(db, row, before);
+    let value: CellValue = null;
+    switch (after.type) {
+      case "number": {
+        const n = parseLiteral(text);
+        value = typeof n === "number" ? n : null;
+        break;
+      }
+      case "checkbox":
+        value = ["✓", "oui", "vrai", "true", "1", "x"].includes(text.trim().toLowerCase());
+        break;
+      case "select":
+        value = text ? optionFor(text.split(",")[0].trim()) : null;
+        break;
+      case "multiSelect":
+        value = text ? text.split(",").map((t) => optionFor(t.trim())).filter(Boolean) : [];
+        break;
+      case "date":
+        value = /^\d{4}-\d{2}-\d{2}/.test(String(row.cells[before.id] ?? "")) ? String(row.cells[before.id]) : null;
+        break;
+      case "formula":
+        value = null;
+        break;
+      default:
+        value = text || null;
+    }
+    return { ...row, cells: { ...row.cells, [before.id]: value } };
+  });
+  return { rows, options: after.type === "select" || after.type === "multiSelect" ? options : after.options };
+}
+
+export function deleteProperty(db: DatabaseContent, propertyId: string): DatabaseContent {
+  const property = db.properties.find((p) => p.id === propertyId);
+  if (!property || property.type === "title") return db;
+  return {
+    ...db,
+    properties: db.properties.filter((p) => p.id !== propertyId),
+    rows: db.rows.map((r) => {
+      const { [propertyId]: _removed, ...cells } = r.cells;
+      return { ...r, cells };
+    }),
+    views: db.views.map((v) => ({
+      ...v,
+      groupBy: v.groupBy === propertyId ? undefined : v.groupBy,
+      dateProperty: v.dateProperty === propertyId ? undefined : v.dateProperty,
+      filters: v.filters?.filter((f) => f.propertyId !== propertyId),
+      sorts: v.sorts?.filter((s) => s.propertyId !== propertyId),
+    })),
+  };
+}
+
+export function moveProperty(db: DatabaseContent, propertyId: string, offset: -1 | 1): DatabaseContent {
+  const properties = [...db.properties];
+  const index = properties.findIndex((p) => p.id === propertyId);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= properties.length) return db;
+  [properties[index], properties[target]] = [properties[target], properties[index]];
+  return { ...db, properties };
+}
+
+// --- Options (étiquettes, colonnes du kanban) -----------------------------------------
+
+export function addOption(db: DatabaseContent, propertyId: string, name: string, color?: TagColor): [DatabaseContent, SelectOption] {
+  const property = db.properties.find((p) => p.id === propertyId)!;
+  const existing = property.options ?? [];
+  const created = option(name, color ?? TAG_COLORS[(existing.length + 1) % TAG_COLORS.length]);
+  return [updateProperty(db, propertyId, { options: [...existing, created] }), created];
+}
+
+export function updateOption(db: DatabaseContent, propertyId: string, optionId: string, patch: Partial<SelectOption>): DatabaseContent {
+  const property = db.properties.find((p) => p.id === propertyId)!;
+  return updateProperty(db, propertyId, {
+    options: property.options?.map((o) => (o.id === optionId ? { ...o, ...patch } : o)),
+  });
+}
+
+export function deleteOption(db: DatabaseContent, propertyId: string, optionId: string): DatabaseContent {
+  const property = db.properties.find((p) => p.id === propertyId)!;
+  const updated = updateProperty(db, propertyId, { options: property.options?.filter((o) => o.id !== optionId) });
+  return {
+    ...updated,
+    rows: updated.rows.map((r) => {
+      const value = r.cells[propertyId];
+      if (value === optionId) return { ...r, cells: { ...r.cells, [propertyId]: null } };
+      if (Array.isArray(value) && value.includes(optionId)) {
+        return { ...r, cells: { ...r.cells, [propertyId]: value.filter((v) => v !== optionId) } };
+      }
+      return r;
+    }),
+  };
+}
+
+export function moveOption(db: DatabaseContent, propertyId: string, optionId: string, offset: -1 | 1): DatabaseContent {
+  const property = db.properties.find((p) => p.id === propertyId)!;
+  const options = [...(property.options ?? [])];
+  const index = options.findIndex((o) => o.id === optionId);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= options.length) return db;
+  [options[index], options[target]] = [options[target], options[index]];
+  return updateProperty(db, propertyId, { options });
+}
+
+// --- Vues -------------------------------------------------------------------------
+
+export function updateView(db: DatabaseContent, viewId: string, patch: Partial<View>): DatabaseContent {
+  return { ...db, views: db.views.map((v) => (v.id === viewId ? { ...v, ...patch } : v)) };
+}
+
+export function addView(db: DatabaseContent, type: View["type"]): DatabaseContent {
+  const names = { table: "Tableau", board: "Kanban", calendar: "Calendrier" };
+  const view: View = {
+    id: uid(),
+    name: names[type],
+    type,
+    ...(type === "board" && { groupBy: db.properties.find((p) => p.type === "select")?.id }),
+    ...(type === "calendar" && { dateProperty: db.properties.find((p) => p.type === "date")?.id }),
+  };
+  return { ...db, views: [...db.views, view], activeViewId: view.id };
+}
+
+export function deleteView(db: DatabaseContent, viewId: string): DatabaseContent {
+  if (db.views.length <= 1) return db;
+  const views = db.views.filter((v) => v.id !== viewId);
+  return { ...db, views, activeViewId: db.activeViewId === viewId ? views[0].id : db.activeViewId };
+}
+
+const normalize = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+function matchesFilter(db: DatabaseContent, row: Row, filter: Filter): boolean {
+  const property = db.properties.find((p) => p.id === filter.propertyId);
+  if (!property) return true;
+  const raw = cellValue(db, row, property);
+  const text = normalize(cellText(db, row, property));
+  const expected = normalize(filter.value ?? "");
+  const empty = raw === null || raw === "" || (Array.isArray(raw) && raw.length === 0);
+  switch (filter.operator) {
+    case "contains":
+      return text.includes(expected);
+    case "equals":
+      return text === expected;
+    case "notEquals":
+      return text !== expected;
+    case "greater":
+    case "less": {
+      if (empty) return false;
+      if (property.type === "date") {
+        const value = String(raw);
+        return filter.operator === "greater" ? value > (filter.value ?? "") : value < (filter.value ?? "");
+      }
+      const a = toNumber(raw as FormulaValue);
+      const b = toNumber(parseLiteral(filter.value ?? ""));
+      if (isError(a) || isError(b)) return false;
+      return filter.operator === "greater" ? a > b : a < b;
+    }
+    case "isEmpty":
+      return empty;
+    case "isNotEmpty":
+      return !empty;
+    case "isChecked":
+      return raw === true;
+    case "isNotChecked":
+      return raw !== true;
+  }
+}
+
+function compareValues(db: DatabaseContent, a: Row, b: Row, property: Property): number {
+  const va = cellValue(db, a, property);
+  const vb = cellValue(db, b, property);
+  const emptyA = va === null || va === "";
+  const emptyB = vb === null || vb === "";
+  if (emptyA || emptyB) return emptyA === emptyB ? 0 : emptyA ? 1 : -1; // vides en dernier
+  if (property.type === "select") {
+    // Ordre des options (ordre des colonnes du kanban) plutôt qu'ordre alphabétique.
+    const order = (v: unknown) => property.options?.findIndex((o) => o.id === v) ?? 0;
+    return order(va) - order(vb);
+  }
+  if (typeof va === "number" && typeof vb === "number") return va - vb;
+  if (typeof va === "boolean" && typeof vb === "boolean") return Number(va) - Number(vb);
+  return cellText(db, a, property).localeCompare(cellText(db, b, property), "fr", { numeric: true });
+}
+
+/** Lignes visibles d'une vue : filtres, recherche plein texte et tris appliqués. */
+export function visibleRows(db: DatabaseContent, view: View, search = ""): Row[] {
+  const query = normalize(search.trim());
+  let rows = db.rows.filter((row) => (view.filters ?? []).every((f) => matchesFilter(db, row, f)));
+  if (query) {
+    rows = rows.filter((row) =>
+      db.properties.some((p) => normalize(cellText(db, row, p)).includes(query)) || normalize(row.notes ?? "").includes(query),
+    );
+  }
+  const sorts = (view.sorts ?? []).flatMap((s) => {
+    const property = db.properties.find((p) => p.id === s.propertyId);
+    return property ? [{ property, direction: s.direction === "asc" ? 1 : -1 }] : [];
+  });
+  if (sorts.length) {
+    rows = [...rows].sort((a, b) => {
+      for (const { property, direction } of sorts) {
+        const result = compareValues(db, a, b, property);
+        if (result) return result * direction;
+      }
+      return 0;
+    });
+  }
+  return rows;
+}
+
+/** Colonnes du kanban : une par option, plus « Sans valeur » en tête. */
+export function groupRows(rows: Row[], property: Property): { option: SelectOption | null; rows: Row[] }[] {
+  const options = property.options ?? [];
+  const known = new Set(options.map((o) => o.id));
+  return [
+    { option: null, rows: rows.filter((r) => !known.has(String(r.cells[property.id] ?? ""))) },
+    ...options.map((o) => ({ option: o, rows: rows.filter((r) => r.cells[property.id] === o.id) })),
+  ];
+}
+
+export const AGGREGATE_LABELS: Record<AggregateKind, string> = {
+  none: "Aucun",
+  count: "Nombre",
+  filled: "Remplis",
+  sum: "Somme",
+  average: "Moyenne",
+  min: "Min",
+  max: "Max",
+  checked: "Cochés",
+};
+
+export function aggregatesFor(property: Property): AggregateKind[] {
+  if (property.type === "number" || property.type === "formula") return ["none", "count", "sum", "average", "min", "max"];
+  if (property.type === "checkbox") return ["none", "count", "checked"];
+  return ["none", "count", "filled"];
+}
+
+export function aggregate(db: DatabaseContent, rows: Row[], property: Property, kind: AggregateKind): number | null {
+  if (kind === "none") return null;
+  if (kind === "count") return rows.length;
+  const values = rows.map((r) => cellValue(db, r, property));
+  if (kind === "filled") return values.filter((v) => v !== null && v !== "" && !(Array.isArray(v) && !v.length)).length;
+  if (kind === "checked") return values.filter((v) => v === true).length;
+  const numbers = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (!numbers.length) return null;
+  switch (kind) {
+    case "sum":
+      return numbers.reduce((a, b) => a + b, 0);
+    case "average":
+      return numbers.reduce((a, b) => a + b, 0) / numbers.length;
+    case "min":
+      return Math.min(...numbers);
+    case "max":
+      return Math.max(...numbers);
+  }
+}
+
+// --- Import CSV --------------------------------------------------------------------
+
+/** Analyse un CSV (séparateur `;` ou `,` détecté, guillemets RFC 4180). */
+export function parseCsv(text: string): string[][] {
+  const source = text.replace(/^﻿/, "");
+  const firstLine = source.split(/\r?\n/, 1)[0] ?? "";
+  const separator = (firstLine.match(/;/g)?.length ?? 0) >= (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    if (quoted) {
+      if (c === '"' && source[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === separator) {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && source[i + 1] === "\n") i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else field += c;
+  }
+  if (field || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((cell) => cell.trim() !== ""));
+}
+
+/** Crée une base à partir d'un CSV : la première ligne donne les noms des colonnes, tout en texte. */
+export function databaseFromCsv(text: string): DatabaseContent {
+  const [header = [], ...lines] = parseCsv(text);
+  const properties: Property[] = header.map((name, index) => ({
+    id: uid(),
+    name: name.trim() || `Colonne ${index + 1}`,
+    type: index === 0 ? "title" : "text",
+  }));
+  if (!properties.length) return createDatabase();
+  let db: DatabaseContent = { properties, rows: [], views: [{ id: uid(), name: "Tableau", type: "table" }] };
+  db.activeViewId = db.views[0].id;
+  for (const line of lines) {
+    db = addRow(db, Object.fromEntries(properties.map((p, i) => [p.id, line[i]?.trim() || null])))[0];
+  }
+  // Colonnes entièrement numériques → type Nombre.
+  for (const property of properties.slice(1)) {
+    const values = db.rows.map((r) => r.cells[property.id]).filter((v) => v !== null);
+    if (values.length && values.every((v) => typeof parseLiteral(String(v)) === "number")) {
+      db = updateProperty(db, property.id, { type: "number" });
+    }
+  }
+  return db;
+}
+
+export { titleProperty };
+
+/** Ajoute les lignes d'un CSV : colonnes associées par nom, colonnes inconnues créées en texte. */
+export function importCsvInto(db: DatabaseContent, text: string): [DatabaseContent, number] {
+  const [header = [], ...lines] = parseCsv(text);
+  let next = db;
+  const columns = header.map((name) => {
+    const clean = name.trim();
+    const existing = next.properties.find((p) => p.name.toLowerCase() === clean.toLowerCase());
+    if (existing) return existing;
+    let created: Property;
+    [next, created] = addProperty(next, "text", clean || "Colonne");
+    return created;
+  });
+  for (const line of lines) {
+    const cells: Record<string, CellValue> = {};
+    columns.forEach((property, i) => {
+      const raw = line[i]?.trim() ?? "";
+      if (!raw || property.type === "formula") return;
+      cells[property.id] = csvValue(property, raw, (name) => {
+        let created: SelectOption;
+        [next, created] = addOption(next, property.id, name);
+        return created.id;
+      }, next);
+    });
+    next = addRow(next, cells)[0];
+  }
+  return [next, lines.length];
+}
+
+function csvValue(property: Property, raw: string, createOption: (name: string) => string, db: DatabaseContent): CellValue {
+  const optionId = (name: string) =>
+    db.properties.find((p) => p.id === property.id)?.options?.find((o) => o.name.toLowerCase() === name.toLowerCase())?.id ??
+    createOption(name);
+  switch (property.type) {
+    case "number": {
+      const n = parseLiteral(raw);
+      return typeof n === "number" ? n : null;
+    }
+    case "checkbox":
+      return ["✓", "oui", "vrai", "true", "1", "x"].includes(raw.toLowerCase());
+    case "select":
+      return optionId(raw);
+    case "multiSelect":
+      return raw.split(",").map((t) => t.trim()).filter(Boolean).map(optionId);
+    default:
+      return raw;
+  }
+}

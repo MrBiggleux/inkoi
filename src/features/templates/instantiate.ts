@@ -1,0 +1,23 @@
+import { storage } from "@/lib/storage";
+import type { Page } from "@/lib/types";
+import { useWorkspace } from "@/store/workspace";
+import type { TemplatePage } from "./builders";
+
+/** Crée la page d'un modèle et ses sous-pages, puis ouvre la page principale. */
+export async function instantiate(template: TemplatePage, parentId: string | null = null): Promise<Page> {
+  const { create } = useWorkspace.getState();
+  const page = await create(template.kind, parentId, { title: template.title, icon: template.icon ?? null, content: template.content });
+  for (const child of template.children ?? []) await createTree(child, page.id);
+  if (template.children?.length) {
+    // Les sous-pages ont été créées sans passer par le store : on recharge l'arborescence.
+    useWorkspace.setState({ pages: await storage.listPages() });
+  }
+  return page;
+}
+
+/** Création directe en base, sans passer par le store ni ouvrir chaque page. */
+export async function createTree(template: TemplatePage, parentId: string | null): Promise<void> {
+  let page = await storage.createPage({ kind: template.kind, parentId, title: template.title, icon: template.icon ?? null });
+  if (template.content !== undefined) page = await storage.updatePage(page.id, { content: template.content });
+  for (const child of template.children ?? []) await createTree(child, page.id);
+}

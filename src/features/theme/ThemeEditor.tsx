@@ -1,0 +1,240 @@
+import { Check, Download, Upload } from "lucide-react";
+import { Segmented, Setting, Switch } from "@/components/ui";
+import { pickTextFile, saveFile } from "@/lib/files";
+import { useThemeStore } from "@/store/theme";
+import { toast } from "@/store/toasts";
+import { FONT_STACKS, PRESETS, parseTheme, type FontStack, type Theme, type ThemeColors } from "./tokens";
+
+const COLOR_LABELS: Record<keyof ThemeColors, string> = {
+  bg: "Fond",
+  surface: "Surfaces",
+  surfaceAlt: "Surfaces secondaires",
+  hover: "Survol",
+  text: "Texte",
+  textMuted: "Texte atténué",
+  textFaint: "Texte discret",
+  border: "Bordures",
+  borderStrong: "Bordures marquées",
+  accent: "Accent",
+  accentText: "Texte sur accent",
+  selection: "Sélection",
+  danger: "Danger",
+  success: "Succès",
+  warning: "Avertissement",
+};
+
+const FONT_LABELS: Record<FontStack, string> = {
+  inter: "Inter",
+  system: "Système",
+  humanist: "Humaniste",
+  geometric: "Géométrique",
+  serif: "Sérif",
+  slab: "Slab",
+  mono: "Monospace",
+};
+
+function Range(props: { value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
+  return (
+    <span className="range">
+      <input type="range" min={props.min} max={props.max} step={props.step ?? 1} value={props.value} onChange={(e) => props.onChange(Number(e.target.value))} />
+      <output>
+        {props.value}
+        {props.unit}
+      </output>
+    </span>
+  );
+}
+
+function FontSelect({ value, onChange }: { value: FontStack; onChange: (f: FontStack) => void }) {
+  return (
+    <select className="select" value={value} onChange={(e) => onChange(e.target.value as FontStack)}>
+      {(Object.keys(FONT_STACKS) as FontStack[]).map((f) => (
+        <option key={f} value={f}>
+          {FONT_LABELS[f]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function PresetCard({ preset, active, onSelect }: { preset: Theme; active: boolean; onSelect: () => void }) {
+  const { colors } = preset;
+  return (
+    <button className={`preset${active ? " active" : ""}`} onClick={onSelect} style={{ background: colors.bg, color: colors.text }}>
+      <span className="preset-window" style={{ background: colors.surface, borderColor: colors.border, borderRadius: preset.shape.radius / 2 }}>
+        <span className="preset-side" style={{ background: colors.surfaceAlt }} />
+        <span className="preset-lines">
+          <span style={{ background: colors.text, width: "55%" }} />
+          <span style={{ background: colors.textMuted, width: "80%" }} />
+          <span style={{ background: colors.textMuted, width: "65%" }} />
+          <span style={{ background: colors.accent, width: "30%" }} />
+        </span>
+      </span>
+      <span className="preset-name" style={{ fontFamily: FONT_STACKS[preset.typography.contentFont] }}>
+        {preset.name}
+        {active && <Check size={13} />}
+      </span>
+    </button>
+  );
+}
+
+export function ThemeEditor() {
+  const { theme, setTheme, followSystem, setFollowSystem } = useThemeStore();
+
+  /** Modifie une section du thème ; un préréglage modifié devient un thème personnel. */
+  function patch<K extends keyof Theme>(section: K, value: Partial<Theme[K]> | Theme[K]) {
+    setTheme((t) => {
+      const isPreset = PRESETS.some((p) => p.id === t.id);
+      const current = t[section];
+      const next = typeof current === "object" ? { ...current, ...(value as object) } : value;
+      return { ...t, ...(isPreset && { id: "custom", name: `${t.name} (perso)` }), [section]: next };
+    });
+  }
+
+  const exportTheme = async () => {
+    const blob = new Blob([JSON.stringify(theme, null, 2)], { type: "application/json" });
+    const name = `${theme.name.replace(/\W+/g, "-").toLowerCase() || "theme"}.notylus-theme.json`;
+    if (await saveFile(name, blob)) toast("Thème exporté", "success");
+  };
+
+  const importTheme = async () => {
+    const file = await pickTextFile("application/json,.json");
+    if (!file) return;
+    try {
+      setTheme(parseTheme(JSON.parse(file.text)));
+      toast("Thème importé", "success");
+    } catch {
+      toast("Ce fichier n'est pas un thème valide.", "error");
+    }
+  };
+
+  const { typography: t, shape, motion, layout } = theme;
+
+  return (
+    <div className="theme-editor">
+      <section className="section">
+        <h3>Thèmes</h3>
+        <p className="hint">Un point de départ, que tout ce qui suit permet d'ajuster.</p>
+        <div className="presets">
+          {PRESETS.map((preset) => (
+            <PresetCard key={preset.id} preset={preset} active={theme.id === preset.id} onSelect={() => setTheme(preset)} />
+          ))}
+        </div>
+        <Setting title="Suivre le système" desc="Bascule entre le thème clair et le thème sombre associé">
+          <Switch on={followSystem} onChange={setFollowSystem} />
+        </Setting>
+        <Setting title="Partager" desc="Un thème est un simple fichier JSON">
+          <div className="row">
+            <button className="btn small" onClick={exportTheme}>
+              <Download size={13} /> Exporter
+            </button>
+            <button className="btn small" onClick={importTheme}>
+              <Upload size={13} /> Importer
+            </button>
+          </div>
+        </Setting>
+      </section>
+
+      <section className="section">
+        <h3>Couleurs</h3>
+        <div className="color-grid">
+          {(Object.keys(COLOR_LABELS) as (keyof ThemeColors)[]).map((key) => (
+            <label key={key} className="color-field">
+              {/^#[0-9a-f]{6}$/i.test(theme.colors[key]) ? (
+                <input type="color" value={theme.colors[key]} onChange={(e) => patch("colors", { [key]: e.target.value })} />
+              ) : (
+                <span className="color-chip" style={{ background: theme.colors[key] }} />
+              )}
+              <span>{COLOR_LABELS[key]}</span>
+            </label>
+          ))}
+        </div>
+        <Setting title="Thème sombre" desc="Indique aux composants système (barres de défilement, champs) d'utiliser leur variante sombre">
+          <Switch on={theme.dark} onChange={(v) => patch("dark", v)} />
+        </Setting>
+      </section>
+
+      <section className="section">
+        <h3>Typographie</h3>
+        <Setting title="Police de l'interface">
+          <FontSelect value={t.uiFont} onChange={(v) => patch("typography", { uiFont: v })} />
+        </Setting>
+        <Setting title="Police du contenu">
+          <FontSelect value={t.contentFont} onChange={(v) => patch("typography", { contentFont: v })} />
+        </Setting>
+        <Setting title="Police du code">
+          <FontSelect value={t.monoFont} onChange={(v) => patch("typography", { monoFont: v })} />
+        </Setting>
+        <Setting title="Taille du texte">
+          <Range value={t.baseSize} min={13} max={24} unit=" px" onChange={(v) => patch("typography", { baseSize: v })} />
+        </Setting>
+        <Setting title="Interlignage">
+          <Range value={t.lineHeight} min={1.2} max={2.2} step={0.05} onChange={(v) => patch("typography", { lineHeight: v })} />
+        </Setting>
+        <Setting title="Graisse des titres">
+          <Range value={t.headingWeight} min={400} max={900} step={50} onChange={(v) => patch("typography", { headingWeight: v })} />
+        </Setting>
+        <Setting title="Échelle des titres" desc="Rapport de taille entre deux niveaux de titre">
+          <Range value={t.headingScale} min={1.1} max={1.6} step={0.025} onChange={(v) => patch("typography", { headingScale: v })} />
+        </Setting>
+      </section>
+
+      <section className="section">
+        <h3>Formes et densité</h3>
+        <Setting title="Arrondi des angles">
+          <Range value={shape.radius} min={0} max={20} unit=" px" onChange={(v) => patch("shape", { radius: v })} />
+        </Setting>
+        <Setting title="Épaisseur des bordures">
+          <Range value={shape.borderWidth} min={0} max={3} unit=" px" onChange={(v) => patch("shape", { borderWidth: v })} />
+        </Setting>
+        <Setting title="Ombres">
+          <Segmented value={shape.shadow} options={[{ value: "none", label: "Aucune" }, { value: "soft", label: "Douces" }, { value: "strong", label: "Marquées" }]} onChange={(v) => patch("shape", { shadow: v })} />
+        </Setting>
+        <Setting title="Densité">
+          <Segmented value={theme.density} options={[{ value: "compact", label: "Compacte" }, { value: "comfortable", label: "Confort" }, { value: "spacious", label: "Aérée" }]} onChange={(v) => patch("density", v)} />
+        </Setting>
+      </section>
+
+      <section className="section">
+        <h3>Disposition</h3>
+        <Setting title="Barre latérale">
+          <Segmented value={layout.sidebarSide} options={[{ value: "left", label: "À gauche" }, { value: "right", label: "À droite" }]} onChange={(v) => patch("layout", { sidebarSide: v })} />
+        </Setting>
+        <Setting title="Largeur de la barre">
+          <Range value={layout.sidebarWidth} min={200} max={400} step={4} unit=" px" onChange={(v) => patch("layout", { sidebarWidth: v })} />
+        </Setting>
+        <Setting title="Largeur du texte" desc="Documents et carnets">
+          <Segmented
+            value={layout.contentWidth}
+            options={[{ value: "narrow", label: "Étroite" }, { value: "medium", label: "Moyenne" }, { value: "wide", label: "Large" }, { value: "full", label: "Pleine" }]}
+            onChange={(v) => patch("layout", { contentWidth: v })}
+          />
+        </Setting>
+      </section>
+
+      <section className="section">
+        <h3>Animations</h3>
+        <Setting title="Activer les animations">
+          <Switch on={motion.enabled} onChange={(v) => patch("motion", { enabled: v })} />
+        </Setting>
+        <Setting title="Durée" desc="Multiplicateur de la durée des transitions">
+          <Range value={motion.duration} min={0.5} max={2} step={0.1} unit="×" onChange={(v) => patch("motion", { duration: v })} />
+        </Setting>
+      </section>
+
+      <section className="section">
+        <h3>CSS personnalisé</h3>
+        <p className="hint">Pour aller plus loin : ce CSS est appliqué après le thème.</p>
+        <textarea
+          className="input mono"
+          rows={6}
+          spellCheck={false}
+          value={theme.customCss}
+          placeholder={".prose h1 { letter-spacing: -0.02em; }"}
+          onChange={(e) => patch("customCss", e.target.value)}
+          style={{ width: "100%" }}
+        />
+      </section>
+    </div>
+  );
+}

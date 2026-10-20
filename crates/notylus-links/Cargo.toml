@@ -1,0 +1,16 @@
+[package]
+name = "notylus-links"
+description = "Aperçus enrichis des liens (Open Graph, Twitter Cards, icônes)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest.workspace = true
+scraper = "0.27"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

@@ -1,0 +1,32 @@
+name: 🐛 Bug
+description: Quelque chose ne fonctionne pas comme prévu
+labels: ["type: bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Que se passe-t-il ?
+      description: Décrivez le problème et ce que vous attendiez.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Ouvrir un carnet
+        2. Écrire au stylet
+        3. …
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plateforme
+      multiple: true
+      options: [Windows, macOS, Linux, Android, iOS, Navigateur]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: v0.1.0

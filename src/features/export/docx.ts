@@ -1,0 +1,436 @@
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  ExternalHyperlink,
+  Footer,
+  HeadingLevel,
+  LevelFormat,
+  Packer,
+  PageNumber,
+  PageOrientation,
+  Paragraph,
+  ShadingType,
+  Tab,
+  Table,
+  TableCell,
+  TableLayoutType,
+  TableRow,
+  TextRun,
+  WidthType,
+  type ILevelsOptions,
+  type IRunOptions,
+  type ParagraphChild,
+} from "docx";
+import {
+  calcParts,
+  linkPreviewParts,
+  children,
+  docBlocks,
+  hasMark,
+  headingLevel,
+  isChecked,
+  isInlineContainer,
+  linkHref,
+  orderedStart,
+  safeHref,
+  type PMNode,
+} from "./prosemirror";
+import type { TableData } from "./table";
+
+// Couleurs sans « # » (format attendu par docx).
+const ACCENT = "5B4BDB";
+const TEXT = "1F2328";
+const MUTED = "6B7080";
+const BORDER = "D9D8E3";
+const HEADER_FILL = "EFEDFB";
+const HEADER_TEXT = "2D2670";
+const CODE_FILL = "F4F4F8";
+const HIGHLIGHT_FILL = "FFF3A3";
+
+const BODY_FONT = "Calibri";
+const MONO_FONT = "Consolas";
+const SYMBOL_FONT = "Segoe UI Symbol";
+/** Tailles en demi-points. */
+const SIZE = { body: 22, small: 18, table: 19, code: 19, title: 52, h1: 40, h2: 32, h3: 26 };
+
+/** A4 et marges de 18 mm, en twips (1/20 pt). */
+const PAGE = { width: 11906, height: 16838, margin: 1020 };
+/** Retrait d'un niveau de liste. */
+const LIST_INDENT = 360;
+
+const BULLETS = ["•", "◦", "▪"];
+const ORDERED_FORMATS = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
+
+type Block = Paragraph | Table;
+
+interface Context {
+  depth: number;
+  quote: boolean;
+}
+
+/** Collecte des définitions de numérotation (une par liste numérotée pour relancer la numérotation). */
+class Numbering {
+  private ordered: { reference: string; levels: ILevelsOptions[] }[] = [];
+
+  orderedReference(start: number): string {
+    const reference = `ordered-${this.ordered.length + 1}`;
+    const levels = Array.from({ length: 9 }, (_, level) => ({
+      level,
+      format: ORDERED_FORMATS[level % 3],
+      text: `%${level + 1}.`,
+      alignment: AlignmentType.START,
+      start,
+      style: { paragraph: { indent: { left: LIST_INDENT * (level + 1), hanging: LIST_INDENT } } },
+    }));
+    this.ordered.push({ reference, levels });
+    return reference;
+  }
+
+  config() {
+    const bullets = {
+      reference: "bullets",
+      levels: Array.from({ length: 9 }, (_, level) => ({
+        level,
+        format: LevelFormat.BULLET,
+        text: BULLETS[level % 3],
+        alignment: AlignmentType.START,
+        style: {
+          paragraph: { indent: { left: LIST_INDENT * (level + 1), hanging: LIST_INDENT } },
+          run: { color: ACCENT },
+        },
+      })),
+    };
+    return [bullets, ...this.ordered];
+  }
+}
+
+function runOptions(node: PMNode): IRunOptions {
+  const code = hasMark(node, "code");
+  return {
+    text: node.text ?? "",
+    bold: hasMark(node, "bold") || undefined,
+    italics: hasMark(node, "italic") || undefined,
+    strike: hasMark(node, "strike") || undefined,
+    underline: hasMark(node, "underline") ? {} : undefined,
+    font: code ? MONO_FONT : undefined,
+    size: code ? SIZE.code : undefined,
+    shading: hasMark(node, "highlight")
+      ? { type: ShadingType.CLEAR, color: "auto", fill: HIGHLIGHT_FILL }
+      : code
+        ? { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL }
+        : undefined,
+  };
+}
+
+function inlineRuns(nodes: PMNode[], extra: IRunOptions = {}): ParagraphChild[] {
+  const runs: ParagraphChild[] = [];
+  for (const node of nodes) {
+    if (node.type === "hardBreak") {
+      runs.push(new TextRun({ break: 1 }));
+    } else if (node.type === "text") {
+      const href = linkHref(node);
+      const safe = href && safeHref(href);
+      if (safe) {
+        const run = new TextRun({ ...runOptions(node), ...extra, color: ACCENT, underline: {} });
+        runs.push(new ExternalHyperlink({ link: safe, children: [run] }));
+      } else {
+        runs.push(new TextRun({ ...runOptions(node), ...extra }));
+      }
+    } else {
+      runs.push(...inlineRuns(children(node), extra));
+    }
+  }
+  return runs;
+}
+
+const quoteStyle = (ctx: Context) => (ctx.quote ? "Quote" : undefined);
+
+/** `trailing` : le dernier paragraphe de la liste prend l'espacement normal d'un paragraphe. */
+function listBlocks(list: PMNode, ctx: Context, numbering: Numbering, trailing = true): Block[] {
+  const blocks: Block[] = [];
+  const reference = list.type === "orderedList" ? numbering.orderedReference(orderedStart(list)) : "bullets";
+  const task = list.type === "taskList";
+  const left = LIST_INDENT * (ctx.depth + 1);
+  const items = children(list);
+  items.forEach((item, n) => {
+    const done = task && isChecked(item);
+    const parts = children(item);
+    parts.forEach((child, i) => {
+      const last = trailing && n === items.length - 1 && i === parts.length - 1;
+      const spacing = { after: last ? 140 : 60 };
+      if (child.type.endsWith("List")) {
+        blocks.push(...listBlocks(child, { ...ctx, depth: ctx.depth + 1 }, numbering, last));
+      } else if (child.type !== "paragraph" && !isInlineContainer(child)) {
+        blocks.push(...blockToDocx(child, ctx, numbering));
+      } else if (i === 0 && !task) {
+        blocks.push(
+          new Paragraph({
+            style: quoteStyle(ctx),
+            numbering: { reference, level: Math.min(ctx.depth, 8) },
+            spacing,
+            children: inlineRuns(children(child)),
+          }),
+        );
+      } else {
+        // Tâche : case ☐ / ☑ suivie d'une tabulation ; paragraphe suivant d'un élément : simple retrait.
+        const box = task && i === 0;
+        // U+FE0E : présentation texte (sinon ☑ s'affiche en emoji coloré).
+        const symbol = new TextRun({ text: done ? "☑\uFE0E" : "☐\uFE0E", font: SYMBOL_FONT, color: ACCENT });
+        const prefix = box ? [symbol, new TextRun({ children: [new Tab()] })] : [];
+        blocks.push(
+          new Paragraph({
+            style: quoteStyle(ctx),
+            indent: { left, hanging: box ? LIST_INDENT : 0 },
+            tabStops: [{ type: "left", position: left }],
+            spacing,
+            children: [...prefix, ...inlineRuns(children(child), done ? { color: MUTED, strike: true } : {})],
+          }),
+        );
+      }
+    });
+  });
+  return blocks;
+}
+
+const HEADINGS = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3];
+
+function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] {
+  switch (node.type) {
+    case "paragraph":
+      return [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns(children(node)) })];
+    case "heading":
+      return [new Paragraph({ heading: HEADINGS[headingLevel(node) - 1], children: inlineRuns(children(node)) })];
+    case "bulletList":
+    case "orderedList":
+    case "taskList":
+      return listBlocks(node, ctx, numbering);
+    case "listItem":
+    case "taskItem":
+      return listBlocks({ type: "bulletList", content: [node] }, ctx, numbering);
+    case "blockquote":
+      return children(node).flatMap((child) => blockToDocx(child, { ...ctx, quote: true }, numbering));
+    case "codeBlock": {
+      const lines = children(node)
+        .map((c) => c.text ?? "")
+        .join("")
+        .split("\n");
+      return [
+        new Paragraph({
+          style: "Code",
+          children: lines.map((line, i) => new TextRun({ text: line, break: i > 0 ? 1 : undefined })),
+        }),
+      ];
+    }
+    case "horizontalRule":
+      return [
+        new Paragraph({
+          border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: BORDER, space: 1 } },
+          spacing: { before: 120, after: 240 },
+          children: [],
+        }),
+      ];
+    case "linkPreview": {
+      const parts = linkPreviewParts(node);
+      if (!parts) return [];
+      return [
+        new Paragraph({ style: quoteStyle(ctx), spacing: { before: 120 }, children: inlineRuns(parts.title) }),
+        ...(parts.description.length ? [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns(parts.description, { color: MUTED }) })] : []),
+        new Paragraph({ style: quoteStyle(ctx), spacing: { after: 160 }, children: [new TextRun({ text: parts.site, size: SIZE.code, color: MUTED })] }),
+      ];
+    }
+    case "calc": {
+      const { expr, result } = calcParts(node);
+      if (!expr) return [];
+      return [
+        new Paragraph({
+          style: quoteStyle(ctx),
+          children: [
+            new TextRun({
+              text: expr,
+              font: MONO_FONT,
+              size: SIZE.code,
+              shading: { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL },
+            }),
+            new TextRun({ text: " = " }),
+            new TextRun({ text: result, bold: true, color: ACCENT }),
+          ],
+        }),
+      ];
+    }
+    case "text":
+    case "hardBreak":
+      return [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns([node]) })];
+    default:
+      if (isInlineContainer(node)) {
+        return [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns(children(node)) })];
+      }
+      return children(node).flatMap((child) => blockToDocx(child, ctx, numbering));
+  }
+}
+
+const cellBorder = { style: BorderStyle.SINGLE, size: 4, color: BORDER };
+const CELL_BORDERS = { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder };
+
+/** Au-delà de 6 colonnes, la page passe en paysage. */
+export const isWideTable = (table: TableData) => table.headers.length > 6;
+
+function tableBlocks(table: TableData, contentWidth: number): Block[] {
+  const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
+  if (width === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: "Tableau vide", color: MUTED, italics: true })] })];
+  }
+  const colWidth = Math.floor(contentWidth / width);
+  const cell = (text: string, opts: { header?: boolean; bold?: boolean; align?: string }) =>
+    new TableCell({
+      borders: CELL_BORDERS,
+      shading: opts.header ? { type: ShadingType.CLEAR, color: "auto", fill: HEADER_FILL } : undefined,
+      margins: { top: 60, bottom: 60, left: 100, right: 100 },
+      width: { size: colWidth, type: WidthType.DXA },
+      children: text.split(/\r?\n/).map(
+        (line) =>
+          new Paragraph({
+            spacing: { after: 0, line: 252 },
+            alignment:
+              opts.align === "right" ? AlignmentType.RIGHT : opts.align === "center" ? AlignmentType.CENTER : undefined,
+            children: [
+              new TextRun({
+                text: line,
+                size: SIZE.table,
+                bold: opts.header || opts.bold || undefined,
+                color: opts.header ? HEADER_TEXT : undefined,
+              }),
+            ],
+          }),
+      ),
+    });
+  const header = new TableRow({
+    tableHeader: true,
+    cantSplit: true,
+    children: Array.from({ length: width }, (_, i) =>
+      cell(table.headers[i] ?? "", { header: true, align: table.align?.[0]?.[i] }),
+    ),
+  });
+  const rows = table.rows.map(
+    (row, r) =>
+      new TableRow({
+        cantSplit: true,
+        children: Array.from({ length: width }, (_, c) =>
+          cell(row[c] ?? "", { bold: table.bold?.[r]?.[c], align: table.align?.[r]?.[c] }),
+        ),
+      }),
+  );
+  return [
+    new Table({
+      rows: [header, ...rows],
+      width: { size: colWidth * width, type: WidthType.DXA },
+      columnWidths: Array.from({ length: width }, () => colWidth),
+      layout: TableLayoutType.FIXED,
+    }),
+  ];
+}
+
+function buildDocument(heading: string, body: Block[], numbering: Numbering, landscape = false): Document {
+  const footer = new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: SIZE.small, color: MUTED }),
+        ],
+      }),
+    ],
+  });
+  return new Document({
+    title: heading,
+    creator: "Notylus",
+    styles: {
+      default: {
+        document: {
+          run: { font: BODY_FONT, size: SIZE.body, color: TEXT },
+          paragraph: { spacing: { after: 140, line: 288 } },
+        },
+        title: {
+          run: { font: BODY_FONT, size: SIZE.title, bold: true, color: "14161A" },
+          paragraph: {
+            spacing: { after: 320 },
+            border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 6 } },
+          },
+        },
+        heading1: {
+          run: { font: BODY_FONT, size: SIZE.h1, bold: true, color: "14161A" },
+          paragraph: { spacing: { before: 360, after: 140 }, keepNext: true },
+        },
+        heading2: {
+          run: { font: BODY_FONT, size: SIZE.h2, bold: true, color: "14161A" },
+          paragraph: { spacing: { before: 300, after: 120 }, keepNext: true },
+        },
+        heading3: {
+          run: { font: BODY_FONT, size: SIZE.h3, bold: true, color: HEADER_TEXT },
+          paragraph: { spacing: { before: 240, after: 100 }, keepNext: true },
+        },
+        hyperlink: { run: { color: ACCENT, underline: {} } },
+      },
+      paragraphStyles: [
+        {
+          id: "Code",
+          name: "Code",
+          basedOn: "Normal",
+          run: { font: MONO_FONT, size: SIZE.code },
+          paragraph: {
+            spacing: { before: 60, after: 200, line: 264 },
+            shading: { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL },
+            border: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
+              left: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
+              right: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
+            },
+            indent: { left: 120, right: 120 },
+          },
+        },
+        {
+          id: "Quote",
+          name: "Quote",
+          basedOn: "Normal",
+          run: { italics: true, color: "4B5060" },
+          paragraph: {
+            indent: { left: 360 },
+            border: { left: { style: BorderStyle.SINGLE, size: 18, color: ACCENT, space: 10 } },
+          },
+        },
+      ],
+    },
+    numbering: { config: numbering.config() },
+    sections: [
+      {
+        properties: {
+          page: {
+            size: landscape
+              ? { width: PAGE.width, height: PAGE.height, orientation: PageOrientation.LANDSCAPE }
+              : { width: PAGE.width, height: PAGE.height },
+            margin: { top: PAGE.margin, bottom: PAGE.margin, left: PAGE.margin, right: PAGE.margin },
+          },
+        },
+        footers: { default: footer },
+        children: [new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(heading)] }), ...body],
+      },
+    ],
+  });
+}
+
+export function docToDocx(heading: string, content: unknown): Document {
+  const numbering = new Numbering();
+  const body = docBlocks(content).flatMap((node) => blockToDocx(node, { depth: 0, quote: false }, numbering));
+  return buildDocument(heading, body, numbering);
+}
+
+export function tableToDocx(heading: string, table: TableData): Document {
+  const landscape = isWideTable(table);
+  const contentWidth = (landscape ? PAGE.height : PAGE.width) - 2 * PAGE.margin;
+  return buildDocument(heading, tableBlocks(table, contentWidth), new Numbering(), landscape);
+}
+
+export async function docxBlob(document: Document): Promise<Blob> {
+  return Packer.toBlob(document);
+}

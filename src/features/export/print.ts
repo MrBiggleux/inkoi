@@ -1,0 +1,33 @@
+import type { Page } from "@/lib/types";
+import { pageToHtml } from "./html";
+
+/** Imprime la page via un iframe caché contenant le HTML exporté (styles d'impression A4). */
+export async function printPage(page: Page): Promise<void> {
+  const html = pageToHtml(page);
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  Object.assign(frame.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "0" });
+  document.body.appendChild(frame);
+  try {
+    await new Promise<void>((resolve) => {
+      frame.addEventListener("load", () => resolve(), { once: true });
+      frame.srcdoc = html;
+    });
+    const win = frame.contentWindow;
+    if (!win) throw new Error("Impression impossible : fenêtre d'impression indisponible.");
+    // Laisse le temps aux polices système de se charger avant la mise en page.
+    await win.document.fonts?.ready;
+    await new Promise<void>((resolve) => {
+      // `afterprint` n'est pas émis partout (WebKit) : on libère aussi après un délai de sécurité.
+      const done = () => resolve();
+      win.addEventListener("afterprint", done, { once: true });
+      win.focus();
+      win.print();
+      setTimeout(done, 1000);
+    });
+  } finally {
+    // Retrait différé : certains moteurs impriment de façon asynchrone après `print()`.
+    setTimeout(() => frame.remove(), 60_000);
+  }
+}

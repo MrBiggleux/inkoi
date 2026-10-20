@@ -1,0 +1,131 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+/// Type de page : document à blocs (façon Notion/Craft), carnet manuscrit
+/// (façon GoodNotes), base de données, tableur ou dossier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PageKind {
+    Document,
+    Notebook,
+    Database,
+    Spreadsheet,
+    Folder,
+}
+
+impl PageKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PageKind::Document => "document",
+            PageKind::Notebook => "notebook",
+            PageKind::Database => "database",
+            PageKind::Spreadsheet => "spreadsheet",
+            PageKind::Folder => "folder",
+        }
+    }
+
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "notebook" => PageKind::Notebook,
+            "database" => PageKind::Database,
+            "spreadsheet" => PageKind::Spreadsheet,
+            "folder" => PageKind::Folder,
+            _ => PageKind::Document,
+        }
+    }
+}
+
+/// Page complète, contenu inclus.
+///
+/// `content` est un JSON opaque pour le cœur : document ProseMirror pour les
+/// documents, `NotebookContent` pour les carnets.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub title: String,
+    pub icon: Option<String>,
+    pub kind: PageKind,
+    pub content: serde_json::Value,
+    pub position: f64,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Version légère d'une page pour l'arborescence de la barre latérale.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSummary {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub title: String,
+    pub icon: Option<String>,
+    pub kind: PageKind,
+    pub position: f64,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewPage {
+    pub parent_id: Option<String>,
+    #[serde(default)]
+    pub title: String,
+    pub icon: Option<String>,
+    pub kind: PageKind,
+}
+
+/// Mise à jour partielle : seuls les champs présents sont modifiés.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PagePatch {
+    pub title: Option<String>,
+    /// `Some(None)` retire l'icône.
+    #[serde(default, with = "double_option")]
+    pub icon: Option<Option<String>>,
+    /// `Some(None)` remonte la page à la racine.
+    #[serde(default, with = "double_option")]
+    pub parent_id: Option<Option<String>>,
+    pub content: Option<serde_json::Value>,
+    pub position: Option<f64>,
+}
+
+/// Distingue « champ absent » de « champ à null » lors de la désérialisation.
+mod double_option {
+    use serde::{Deserialize, Deserializer};
+
+    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+    where
+        T: Deserialize<'de>,
+        D: Deserializer<'de>,
+    {
+        Option::<T>::deserialize(deserializer).map(Some)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_kind_roundtrip() {
+        for kind in [
+            PageKind::Document,
+            PageKind::Notebook,
+            PageKind::Database,
+            PageKind::Spreadsheet,
+            PageKind::Folder,
+        ] {
+            assert_eq!(PageKind::parse(kind.as_str()), kind);
+            assert_eq!(serde_json::to_value(kind).unwrap(), kind.as_str());
+        }
+    }
+
+    #[test]
+    fn patch_distinguishes_missing_and_null() {
+        let patch: PagePatch = serde_json::from_str(r#"{"icon": null}"#).unwrap();
+        assert_eq!(patch.icon, Some(None));
+        assert_eq!(patch.parent_id, None);
+    }
+}

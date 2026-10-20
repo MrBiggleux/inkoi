@@ -1,0 +1,13 @@
+//! Cœur de Notylus : modèle de domaine (pages, encre) et stockage local.
+//!
+//! Ce crate ne dépend d'aucun runtime graphique : il est partagé par l'app
+//! Tauri (desktop + mobile) et pourra être compilé en WebAssembly plus tard.
+
+pub mod error;
+pub mod ink;
+pub mod model;
+pub mod store;
+
+pub use error::{CoreError, Result};
+pub use model::{NewPage, Page, PageKind, PagePatch, PageSummary};
+pub use store::SqliteStore;

@@ -1,0 +1,21 @@
+name: ✨ Fonctionnalité
+description: Proposer une nouvelle fonctionnalité ou une amélioration
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Besoin
+      description: Quel problème cette fonctionnalité résout-elle ?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposition
+      description: Comment l'imaginez-vous ?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Domaine
+      options: [Éditeur, Encre / stylet, Interface / thèmes, IA, Connecteurs, Stockage / sync, Mobile, Build / CI]

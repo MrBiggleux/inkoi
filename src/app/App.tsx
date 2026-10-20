@@ -1,0 +1,104 @@
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Suspense, lazy, useEffect } from "react";
+import { Toasts } from "@/components/Toasts";
+import { Segmented } from "@/components/ui";
+import { SettingsDrawer } from "@/features/settings/SettingsDrawer";
+import { useHotkey } from "@/lib/hooks";
+import { startReminderLoop, useAgenda } from "@/store/agenda";
+import { applyTheme, useThemeStore } from "@/store/theme";
+import { useUiStore } from "@/store/ui";
+import { useWorkspace } from "@/store/workspace";
+import { ActivityBar } from "./ActivityBar";
+import { AgendaPanel } from "./AgendaPanel";
+import { CommandPalette } from "./CommandPalette";
+import { MoveDialog } from "./MoveDialog";
+import { PageView } from "./PageView";
+import { PagesPanel } from "./PagesPanel";
+import { TitleBar } from "./TitleBar";
+
+const TemplateBrowser = lazy(() => import("@/features/templates/TemplateBrowser").then((m) => ({ default: m.TemplateBrowser })));
+const ExportDialog = lazy(() => import("@/features/export/ExportDialog").then((m) => ({ default: m.ExportDialog })));
+const SaveTemplateDialog = lazy(() =>
+  import("@/features/templates/SaveTemplateDialog").then((m) => ({ default: m.SaveTemplateDialog })),
+);
+
+export function App() {
+  const theme = useThemeStore((s) => s.theme);
+  const loadTheme = useThemeStore((s) => s.load);
+  const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
+  const loadWorkspace = useWorkspace((s) => s.load);
+  const loaded = useWorkspace((s) => s.loaded);
+  const { sidebarOpen, sidePanel, templatesOpen, dialog, toggleSidebar, setPaletteOpen } = useUiStore();
+
+  useEffect(() => {
+    void loadTheme();
+    void loadWorkspace().then(() => useAgenda.getState().loadAll());
+    return startReminderLoop();
+  }, [loadTheme, loadWorkspace]);
+
+  useEffect(() => applyTheme(theme), [theme]);
+
+  // Bascule clair / sombre quand le système change (si le suivi est activé).
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => syncWithSystem(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [syncWithSystem]);
+
+  useHotkey("k", () => setPaletteOpen(true));
+  useHotkey("\\", toggleSidebar);
+
+  return (
+    // Les animations suivent le thème : désactivables ou accélérables.
+    <MotionConfig
+      reducedMotion={theme.motion.enabled ? "user" : "always"}
+      transition={{ duration: 0.2 * theme.motion.duration, ease: [0.2, 0.8, 0.2, 1] }}
+    >
+      <div className="app">
+        <TitleBar />
+        <div className="workbench">
+          <ActivityBar />
+          <AnimatePresence initial={false}>
+            {sidebarOpen && (
+              <motion.aside
+                className="side-shell"
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: "var(--sidebar-width)", opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+              >
+                <div className="side-switch">
+                  <Segmented
+                    value={sidePanel}
+                    options={[
+                      { value: "pages", label: "Pages" },
+                      { value: "agenda", label: "Tâches et rappels" },
+                    ]}
+                    onChange={(panel) => useUiStore.setState({ sidePanel: panel })}
+                  />
+                </div>
+                {sidePanel === "pages" ? <PagesPanel /> : <AgendaPanel />}
+              </motion.aside>
+            )}
+          </AnimatePresence>
+          {/* Fond assombri, visible uniquement sur petit écran (voir CSS) : un toucher referme la barre. */}
+          <AnimatePresence>
+            {sidebarOpen && (
+              <motion.div className="side-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={toggleSidebar} />
+            )}
+          </AnimatePresence>
+          <main className="main">{loaded && <PageView />}</main>
+        </div>
+      </div>
+      <CommandPalette />
+      <SettingsDrawer />
+      <MoveDialog />
+      <Suspense fallback={null}>
+        {templatesOpen && <TemplateBrowser />}
+        {dialog?.type === "export" && <ExportDialog pageId={dialog.pageId} />}
+        {dialog?.type === "saveTemplate" && <SaveTemplateDialog pageId={dialog.pageId} />}
+      </Suspense>
+      <Toasts />
+    </MotionConfig>
+  );
+}

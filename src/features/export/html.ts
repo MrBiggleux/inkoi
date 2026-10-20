@@ -1,0 +1,244 @@
+import { PAGE_HEIGHT, PAGE_WIDTH } from "@/features/ink/strokes";
+import type { Page } from "@/lib/types";
+import { escapeHtml } from "./escape";
+import { pageHeading } from "./filename";
+import {
+  calcParts,
+  linkPreviewParts,
+  children,
+  docBlocks,
+  hasMark,
+  headingLevel,
+  isChecked,
+  isInlineContainer,
+  linkHref,
+  orderedStart,
+  safeHref,
+  type PMNode,
+} from "./prosemirror";
+import { notebookSvgBody } from "./svg";
+import { pageTable, type TableData } from "./table";
+
+export const ACCENT = "#5b4bdb";
+
+function textToHtml(node: PMNode): string {
+  let out = escapeHtml(node.text ?? "");
+  if (hasMark(node, "code")) out = `<code>${out}</code>`;
+  if (hasMark(node, "bold")) out = `<strong>${out}</strong>`;
+  if (hasMark(node, "italic")) out = `<em>${out}</em>`;
+  if (hasMark(node, "underline")) out = `<u>${out}</u>`;
+  if (hasMark(node, "strike")) out = `<s>${out}</s>`;
+  if (hasMark(node, "highlight")) out = `<mark>${out}</mark>`;
+  const href = linkHref(node);
+  const safe = href && safeHref(href);
+  if (safe) out = `<a href="${escapeHtml(safe)}">${out}</a>`;
+  return out;
+}
+
+export function inlineToHtml(nodes: PMNode[]): string {
+  return nodes
+    .map((node) => {
+      if (node.type === "text") return textToHtml(node);
+      if (node.type === "hardBreak") return "<br>";
+      return inlineToHtml(children(node));
+    })
+    .join("");
+}
+
+/** Contenu d'un élément de liste : un seul paragraphe est rendu sans balise `<p>` (liste compacte). */
+function itemBody(item: PMNode): string {
+  const parts = children(item);
+  if (parts.length === 1 && parts[0].type === "paragraph") return inlineToHtml(children(parts[0]));
+  return blocksToHtml(parts);
+}
+
+export function blockToHtml(node: PMNode): string {
+  switch (node.type) {
+    case "paragraph": {
+      const inner = inlineToHtml(children(node));
+      return inner ? `<p>${inner}</p>` : `<p class="empty"></p>`;
+    }
+    case "heading": {
+      // Le titre de la page est le seul <h1> : les titres du document descendent d'un niveau.
+      const tag = `h${headingLevel(node) + 1}`;
+      return `<${tag}>${inlineToHtml(children(node))}</${tag}>`;
+    }
+    case "bulletList":
+      return `<ul>${children(node).map((li) => `<li>${itemBody(li)}</li>`).join("")}</ul>`;
+    case "orderedList": {
+      const start = orderedStart(node);
+      const attr = start === 1 ? "" : ` start="${start}"`;
+      return `<ol${attr}>${children(node).map((li) => `<li>${itemBody(li)}</li>`).join("")}</ol>`;
+    }
+    case "taskList":
+      return `<ul class="tasks">${children(node)
+        .map((li) => {
+          const done = isChecked(li);
+          return (
+            `<li class="task${done ? " done" : ""}"><span class="box" aria-hidden="true">${done ? "☑" : "☐"}</span>` +
+            `<div>${itemBody(li)}</div></li>`
+          );
+        })
+        .join("")}</ul>`;
+    case "listItem":
+    case "taskItem":
+      return `<ul><li>${itemBody(node)}</li></ul>`;
+    case "blockquote":
+      return `<blockquote>${blocksToHtml(children(node))}</blockquote>`;
+    case "codeBlock": {
+      const code = children(node).map((c) => c.text ?? "").join("");
+      const language = typeof node.attrs?.language === "string" ? node.attrs.language : "";
+      const attr = language ? ` class="language-${escapeHtml(language)}" data-language="${escapeHtml(language)}"` : "";
+      return `<pre><code${attr}>${escapeHtml(code)}</code></pre>`;
+    }
+    case "horizontalRule":
+      return "<hr>";
+    case "calc": {
+      const { expr, result } = calcParts(node);
+      if (!expr) return "";
+      return `<p class="calc"><code>${escapeHtml(expr)}</code> = <strong>${escapeHtml(result)}</strong></p>`;
+    }
+    case "linkPreview": {
+      const parts = linkPreviewParts(node);
+      if (!parts) return "";
+      const description = parts.description.length ? `<span class="description">${inlineToHtml(parts.description)}</span>` : "";
+      return `<div class="link-preview"><span>${inlineToHtml(parts.title)}</span>${description}<span class="site">${escapeHtml(parts.site)}</span></div>`;
+    }
+    case "text":
+    case "hardBreak":
+      return `<p>${inlineToHtml([node])}</p>`;
+    default:
+      if (isInlineContainer(node)) return `<p>${inlineToHtml(children(node))}</p>`;
+      return blocksToHtml(children(node));
+  }
+}
+
+export function blocksToHtml(nodes: PMNode[]): string {
+  return nodes.map(blockToHtml).join("\n");
+}
+
+export function tableToHtml(table: TableData): string {
+  if (table.headers.length === 0 && table.rows.length === 0) return `<p class="muted">Tableau vide</p>`;
+  const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
+  const cell = (tag: "th" | "td", text: string, bold?: boolean, align?: string) => {
+    const style = align && align !== "left" ? ` style="text-align:${align}"` : "";
+    const content = escapeHtml(text).replace(/\r?\n/g, "<br>");
+    return `<${tag}${style}>${bold ? `<strong>${content}</strong>` : content}</${tag}>`;
+  };
+  const head = Array.from({ length: width }, (_, i) =>
+    cell("th", table.headers[i] ?? "", false, table.align?.[0]?.[i]),
+  ).join("");
+  const body = table.rows
+    .map(
+      (row, r) =>
+        `<tr>${Array.from({ length: width }, (_, c) =>
+          cell("td", row[c] ?? "", table.bold?.[r]?.[c], table.align?.[r]?.[c]),
+        ).join("")}</tr>`,
+    )
+    .join("\n");
+  return `<table>\n<thead><tr>${head}</tr></thead>\n<tbody>\n${body}\n</tbody>\n</table>`;
+}
+
+const STYLES = `
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0 auto; padding: 40px 24px 64px; max-width: 760px; background: #fff; color: #1f2328;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+h1, h2, h3, h4 { line-height: 1.25; font-weight: 650; margin: 1.6em 0 0.5em; color: #14161a; }
+h1 { font-size: 2em; margin-top: 0; padding-bottom: 0.3em; border-bottom: 2px solid ${ACCENT}; }
+h2 { font-size: 1.5em; }
+h3 { font-size: 1.25em; }
+h4 { font-size: 1.05em; }
+p { margin: 0 0 0.75em; }
+p.empty { min-height: 1em; }
+a { color: ${ACCENT}; text-decoration: underline; text-underline-offset: 2px; }
+mark { background: #fff3a3; color: inherit; padding: 0 2px; border-radius: 2px; }
+code, pre {
+  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+code { font-size: 0.875em; background: #f2f1f8; padding: 0.15em 0.35em; border-radius: 4px; }
+pre { background: #f6f6f9; border: 1px solid #e4e3ee; border-radius: 6px; padding: 12px 14px; overflow-x: auto;
+  white-space: pre-wrap; word-break: break-word; margin: 0 0 1em; line-height: 1.45; }
+pre code { background: none; padding: 0; font-size: 0.85em; }
+blockquote { margin: 0 0 1em; padding: 0.25em 1em; border-left: 3px solid ${ACCENT}; color: #4b5060; font-style: italic; }
+blockquote p:last-child { margin-bottom: 0; }
+ul, ol { margin: 0 0 0.75em; padding-left: 1.6em; }
+li { margin: 0.2em 0; }
+li > ul, li > ol { margin-bottom: 0; }
+li > p, li > div > p { margin: 0 0 0.2em; }
+ul.tasks { list-style: none; padding-left: 0.2em; }
+ul.tasks li { display: flex; gap: 0.5em; align-items: baseline; }
+ul.tasks .box { flex: none; color: ${ACCENT}; }
+ul.tasks li.done > div { color: #8a8f99; text-decoration: line-through; }
+hr { border: 0; border-top: 1px solid #dcdbe6; margin: 1.5em 0; }
+.calc code { font-size: 0.95em; }
+.link-preview { display: flex; flex-direction: column; gap: 2px; margin: 0.8em 0; padding: 10px 14px; border: 1px solid #d9dce5; border-radius: 8px; }
+.link-preview .description { color: #555b6e; font-size: 0.92em; }
+.link-preview .site { color: #8a90a2; font-size: 0.82em; }
+.muted { color: #8a8f99; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 1em; font-size: 0.9em; }
+th, td { border: 1px solid #d9d8e3; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #efedfb; color: #2d2670; font-weight: 600; }
+tbody tr:nth-child(even) td { background: #fafaff; }
+@page { size: A4; margin: 18mm; }
+@media print {
+  body { padding: 0; max-width: none; font-size: 11pt; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  pre, blockquote, tr, img, li { break-inside: avoid; }
+  thead { display: table-header-group; }
+  a { color: inherit; }
+}
+`;
+
+const NOTEBOOK_STYLES = `
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; }
+svg { display: block; width: 100%; height: auto; }
+@page { size: A4; margin: 0; }
+@media print { svg { width: 210mm; height: 297mm; } }
+`;
+
+function htmlDocument(title: string, body: string, styles = STYLES): string {
+  return (
+    `<!DOCTYPE html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
+    `<meta name="generator" content="Notylus">\n<title>${escapeHtml(title)}</title>\n` +
+    `<style>${styles}</style>\n</head>\n<body>\n${body}\n</body>\n</html>\n`
+  );
+}
+
+export function docToHtml(heading: string, content: unknown): string {
+  return htmlDocument(heading, `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(docBlocks(content))}`);
+}
+
+export function tablePageToHtml(heading: string, table: TableData): string {
+  return htmlDocument(heading, `<h1>${escapeHtml(heading)}</h1>\n${tableToHtml(table)}`);
+}
+
+/** Carnet : la page dessinée occupe toute la feuille A4 (pas de titre, comme à l'écran). */
+export function notebookToHtml(heading: string, content: unknown): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}" role="img" ` +
+    `aria-label="${escapeHtml(heading)}">${notebookSvgBody(content)}</svg>`;
+  return htmlDocument(heading, svg, NOTEBOOK_STYLES);
+}
+
+/** HTML autonome de n'importe quelle page exportable. */
+export function pageToHtml(page: Page): string {
+  const heading = pageHeading(page);
+  switch (page.kind) {
+    case "document":
+      return docToHtml(heading, page.content);
+    case "notebook":
+      return notebookToHtml(heading, page.content);
+    case "database":
+    case "spreadsheet":
+      return tablePageToHtml(heading, pageTable(page));
+    default:
+      throw new Error("Ce type de page ne peut pas être exporté.");
+  }
+}

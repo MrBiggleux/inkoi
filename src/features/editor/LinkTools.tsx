@@ -1,0 +1,177 @@
+import type { Editor } from "@tiptap/core";
+import { Check, Link2, Link2Off, Pencil, Rows3 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FloatingLinkCard, useHoverCard } from "@/components/LinkCard";
+import { toUrl } from "@/lib/links";
+
+interface LinkTarget {
+  url: string;
+  rect: DOMRect;
+  /** Position dans le document, pour modifier ou retirer ce lien. */
+  pos: number;
+}
+
+/** Sélectionne tout le lien qui contient `pos`. */
+const selectLinkAt = (editor: Editor, pos: number) => editor.chain().focus().setTextSelection(pos).extendMarkRange("link");
+
+/** Champ d'édition d'une adresse (barre de mise en forme, carte de survol). */
+function UrlInput({ initial, onSubmit, onCancel }: { initial: string; onSubmit: (url: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial);
+  const url = toUrl(value);
+  return (
+    <div className="link-input">
+      <Link2 size={14} />
+      <input
+        autoFocus
+        value={value}
+        placeholder="https://…"
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && url) {
+            e.preventDefault();
+            onSubmit(url);
+          }
+          if (e.key === "Escape") onCancel();
+        }}
+      />
+      <button className="icon-btn small" disabled={!url} title="Appliquer" onMouseDown={(e) => e.preventDefault()} onClick={() => url && onSubmit(url)}>
+        <Check size={14} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Aperçu enrichi des liens du texte : au survol de la souris, ou quand le curseur
+ * est dans un lien (clavier, écran tactile). Ctrl/⌘ + clic ouvre directement le lien.
+ */
+export function EditorLinkHover({ editor }: { editor: Editor }) {
+  const card = useHoverCard<LinkTarget>();
+  const [editing, setEditing] = useState(false);
+  const { show, hide, close } = card;
+
+  useEffect(() => {
+    let dom: HTMLElement | null = null;
+    const onOver = (event: MouseEvent) => {
+      const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+      if (!anchor || !dom?.contains(anchor)) return;
+      show({ url: anchor.href, rect: anchor.getBoundingClientRect(), pos: editor.view.posAtDOM(anchor, 0) });
+    };
+    const onOut = (event: MouseEvent) => {
+      if ((event.target as HTMLElement).closest("a[href]")) hide();
+    };
+    const onSelection = () => {
+      const { empty, from } = editor.state.selection;
+      // Le curseur quitte le lien : la carte se referme comme après un survol.
+      if (!empty || !editor.isFocused || !editor.isActive("link")) return hide();
+      const href = editor.getAttributes("link").href as string | undefined;
+      const coords = editor.view.coordsAtPos(from);
+      if (href) show({ url: href, rect: new DOMRect(coords.left, coords.top, 1, coords.bottom - coords.top), pos: from }, 0);
+    };
+    // La vue ProseMirror n'existe qu'une fois l'éditeur monté : y accéder avant lève une erreur.
+    const attach = () => {
+      if (dom || editor.isDestroyed) return;
+      dom = editor.view.dom;
+      dom.addEventListener("mouseover", onOver);
+      dom.addEventListener("mouseout", onOut);
+    };
+    if (editor.isInitialized) attach();
+    else editor.on("create", attach);
+    editor.on("selectionUpdate", onSelection);
+    return () => {
+      dom?.removeEventListener("mouseover", onOver);
+      dom?.removeEventListener("mouseout", onOut);
+      editor.off("create", attach);
+      editor.off("selectionUpdate", onSelection);
+    };
+  }, [editor, show, hide]);
+
+  useEffect(() => setEditing(false), [card.target]);
+
+  const target = card.target;
+  if (!target) return null;
+
+  const done = () => {
+    setEditing(false);
+    close();
+  };
+
+  return (
+    <FloatingLinkCard
+      url={target.url}
+      rect={target.rect}
+      onPointerEnter={card.keep}
+      onPointerLeave={() => !editing && card.hide()}
+      actions={
+        editing ? (
+          <UrlInput
+            initial={target.url}
+            onCancel={() => setEditing(false)}
+            onSubmit={(url) => {
+              selectLinkAt(editor, target.pos).setLink({ href: url }).run();
+              done();
+            }}
+          />
+        ) : (
+          <>
+            <button className="btn small ghost" onClick={() => setEditing(true)}>
+              <Pencil size={13} /> Modifier
+            </button>
+            <button
+              className="btn small ghost"
+              onClick={() => {
+                selectLinkAt(editor, target.pos).unsetLink().run();
+                done();
+              }}
+            >
+              <Link2Off size={13} /> Retirer
+            </button>
+            <button
+              className="btn small ghost"
+              title="Ajoute un bloc d'aperçu sous le paragraphe"
+              onClick={() => {
+                const $pos = editor.state.doc.resolve(target.pos);
+                const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
+                editor.chain().focus().insertContentAt(after, { type: "linkPreview", attrs: { url: target.url, status: "loading" } }).run();
+                done();
+              }}
+            >
+              <Rows3 size={13} /> Afficher en aperçu
+            </button>
+          </>
+        )
+      }
+    />
+  );
+}
+
+/** Bouton « Lien » de la barre de mise en forme, avec saisie de l'adresse sur place. */
+export function LinkButton({ editor }: { editor: Editor }) {
+  const [editing, setEditing] = useState(false);
+  const active = editor.isActive("link");
+
+  if (editing) {
+    return (
+      <UrlInput
+        initial={(editor.getAttributes("link").href as string | undefined) ?? ""}
+        onCancel={() => setEditing(false)}
+        onSubmit={(url) => {
+          editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <button title={active ? "Modifier le lien" : "Ajouter un lien"} className={active ? "is-active" : ""} onClick={() => setEditing(true)}>
+        <Link2 size={15} />
+      </button>
+      {active && (
+        <button title="Retirer le lien" onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}>
+          <Link2Off size={15} />
+        </button>
+      )}
+    </>
+  );
+}

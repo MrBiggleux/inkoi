@@ -1,0 +1,304 @@
+import { describe, expect, it } from "vitest";
+import { formatValue } from "@/lib/formula";
+import { CSV_BOM, csvField, tableToCsv } from "./csv";
+import { exportFilename, pageHeading, slugify } from "./filename";
+import { escapeHtml } from "./escape";
+import { docToHtml, pageToHtml, tableToHtml } from "./html";
+import { exportFormatsFor, exportPage, FORMAT_LABELS } from "./index";
+import { docToMarkdown, escapeMarkdown, tableToMarkdown } from "./markdown";
+import { notebookToSvg } from "./svg";
+import { databaseTable, spreadsheetTable } from "./table";
+import { makePage, SAMPLE_DATABASE, SAMPLE_DOC, SAMPLE_NOTEBOOK, SAMPLE_SHEET } from "./test-fixtures";
+
+async function blobText(blob: Blob): Promise<string> {
+  return new TextDecoder().decode(await blob.arrayBuffer());
+}
+
+describe("exportFormatsFor", () => {
+  it("propose les formats adaptés à chaque type de page", () => {
+    expect(exportFormatsFor("document")).toEqual(["pdf", "docx", "markdown", "html"]);
+    expect(exportFormatsFor("notebook")).toEqual(["pdf", "svg"]);
+    expect(exportFormatsFor("database")).toEqual(["pdf", "docx", "markdown", "html", "csv"]);
+    expect(exportFormatsFor("spreadsheet")).toEqual(["pdf", "docx", "markdown", "html", "csv"]);
+    expect(exportFormatsFor("folder")).toEqual([]);
+  });
+
+  it("libellés et extensions", () => {
+    expect(FORMAT_LABELS.docx.label).toBe("Word (.docx)");
+    expect(FORMAT_LABELS.markdown.extension).toBe("md");
+    expect(FORMAT_LABELS.svg.mime).toBe("image/svg+xml");
+  });
+});
+
+describe("noms de fichiers", () => {
+  it("retire les accents et la ponctuation", () => {
+    expect(slugify("Réunion d'équipe : été 2026 !")).toBe("reunion-d-equipe-ete-2026");
+    expect(slugify("Cœur & âme")).toBe("coeur-ame");
+    expect(exportFilename("Mes notes", "pdf")).toBe("mes-notes.pdf");
+  });
+
+  it("utilise « sans-titre » par défaut", () => {
+    expect(slugify("   ")).toBe("sans-titre");
+    expect(slugify("📝")).toBe("sans-titre");
+  });
+
+  it("titre affiché avec l'icône", () => {
+    expect(pageHeading({ title: "Plan", icon: "🚀" })).toBe("🚀 Plan");
+    expect(pageHeading({ title: "", icon: null })).toBe("Sans titre");
+  });
+});
+
+describe("Markdown", () => {
+  const md = docToMarkdown("📝 Réunion", SAMPLE_DOC);
+
+  it("titre H1 puis titres décalés d'un niveau", () => {
+    expect(md.startsWith("# 📝 Réunion\n")).toBe(true);
+    expect(md).toContain("\n## Ordre du jour\n");
+    expect(md).toContain("\n### Listes\n");
+    expect(md).toContain("\n#### Divers\n");
+  });
+
+  it("marques et liens", () => {
+    expect(md).toContain(
+      "Texte **gras**, *italique*, ~~barré~~, <u>souligné</u>, ==surligné==, `code` et un [lien](https://notylus.app).",
+    );
+  });
+
+  it("saut de ligne et échappement", () => {
+    expect(md).toContain('Ligne 1\\\nLigne 2 avec \\<balise\\> & "guillemets"');
+    expect(escapeMarkdown("a*b_c[d]")).toBe("a\\*b\\_c\\[d\\]");
+  });
+
+  it("listes imbriquées, numérotées et tâches", () => {
+    expect(md).toContain("- Premier point\n- Deuxième point\n  - Sous-point");
+    expect(md).toContain("3. Trois\n4. Quatre\n   1. Imbriqué");
+    expect(md).toContain("- [x] Préparer les slides\n- [ ] Envoyer le compte rendu");
+  });
+
+  it("citation, code, séparateur, calcul et nœud inconnu", () => {
+    expect(md).toContain("> Une citation inspirante.");
+    expect(md).toContain('```ts\nconst total = prix * 2;\nconsole.log("ok");\n```');
+    expect(md).toContain("\n---\n");
+    expect(md).toContain("`2 + 3 * 4 = 14`");
+    expect(md).toContain("Contenu d'un nœud inconnu");
+  });
+
+  it("clôture de code plus longue que le contenu", () => {
+    const doc = { type: "doc", content: [{ type: "codeBlock", content: [{ type: "text", text: "```\nx\n```" }] }] };
+    expect(docToMarkdown("T", doc)).toContain("````\n```\nx\n```\n````");
+  });
+
+  it("protège les débuts de ligne ambigus", () => {
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "# pas un titre" }] }] };
+    expect(docToMarkdown("T", doc)).toContain("\\# pas un titre");
+  });
+
+  it("document vide", () => {
+    expect(docToMarkdown("Vide", null)).toBe("# Vide\n");
+  });
+
+  it("tableau GFM avec échappement des barres verticales", () => {
+    const out = tableToMarkdown({ headers: ["A", "B"], rows: [["x|y", "1"], ["multi\nligne", "2"]] });
+    expect(out).toBe("| A | B |\n| --- | --- |\n| x\\|y | 1 |\n| multi<br>ligne | 2 |");
+  });
+});
+
+describe("HTML", () => {
+  const html = docToHtml("📝 Réunion <test>", SAMPLE_DOC);
+
+  it("document autonome avec titre", () => {
+    expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
+    expect(html).toContain('<html lang="fr">');
+    expect(html).toContain("<title>📝 Réunion &lt;test&gt;</title>");
+    expect(html).toContain("<h1>📝 Réunion &lt;test&gt;</h1>");
+    expect(html).toContain("@page { size: A4; margin: 18mm; }");
+  });
+
+  it("échappe le contenu", () => {
+    expect(html).toContain("Ligne 1<br>Ligne 2 avec &lt;balise&gt; &amp; &quot;guillemets&quot;");
+    expect(escapeHtml('<a href="x">&</a>')).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;");
+  });
+
+  it("rend les blocs", () => {
+    expect(html).toContain("<h2>Ordre du jour</h2>");
+    expect(html).toContain('<a href="https://notylus.app">lien</a>');
+    expect(html).toContain("<mark>surligné</mark>");
+    expect(html).toContain('<ol start="3"><li>Trois</li>');
+    expect(html).toContain("☑");
+    expect(html).toContain("☐");
+    expect(html).toContain('<pre><code class="language-ts" data-language="ts">');
+    expect(html).toContain("<code>2 + 3 * 4</code> = <strong>14</strong>");
+    expect(html).toContain("<blockquote><p>Une citation inspirante.</p></blockquote>");
+  });
+
+  it("neutralise les liens javascript:", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }],
+        },
+      ],
+    };
+    expect(docToHtml("T", doc)).not.toContain("javascript:");
+  });
+
+  it("tableau avec en-tête", () => {
+    const out = tableToHtml({ headers: ["Nom"], rows: [["<b>"]], bold: [[true]] });
+    expect(out).toContain("<thead><tr><th>Nom</th></tr></thead>");
+    expect(out).toContain("<td><strong>&lt;b&gt;</strong></td>");
+  });
+
+  it("carnet : SVG pleine page", () => {
+    const out = pageToHtml(makePage("notebook", SAMPLE_NOTEBOOK));
+    expect(out).toContain("<svg");
+    expect(out).toContain("@page { size: A4; margin: 0; }");
+  });
+});
+
+describe("CSV", () => {
+  it("guillemets RFC 4180", () => {
+    expect(csvField("simple")).toBe("simple");
+    expect(csvField("a;b")).toBe('"a;b"');
+    expect(csvField('dit "bonjour"')).toBe('"dit ""bonjour"""');
+    expect(csvField("deux\nlignes")).toBe('"deux\nlignes"');
+  });
+
+  it("BOM UTF-8, séparateur « ; » et CRLF", () => {
+    const csv = tableToCsv({ headers: ["Nom", "Note"], rows: [["Élise", "12,5"]] });
+    expect(csv.startsWith(CSV_BOM)).toBe(true);
+    expect(csv).toBe(`${CSV_BOM}Nom;Note\r\nÉlise;12,5\r\n`);
+  });
+});
+
+describe("tableaux", () => {
+  it("base de données : propriétés visibles et valeurs formatées", () => {
+    const table = databaseTable(SAMPLE_DATABASE);
+    expect(table.headers).toEqual(["Nom", "Statut", "Étiquettes", "Échéance", "Validé", "Prix", "Quantité", "Total"]);
+    const [first, second] = table.rows;
+    expect(first[0]).toBe("Devis; client");
+    expect(first[1]).toBe("Terminé");
+    expect(first[2]).toBe("Urgent, Client");
+    expect(first[3]).toMatch(/21 oct\.? 2026/);
+    expect(first[4]).toBe("✓");
+    expect(first[7]).toBe("36");
+    expect(second[2]).toBe("");
+    expect(second[4]).toBe("");
+    expect(second[7]).toBe("10");
+    expect(table.align?.[0][7]).toBe("right");
+  });
+
+  it("base de données → CSV", () => {
+    const csv = tableToCsv(databaseTable(SAMPLE_DATABASE));
+    expect(csv.split("\r\n")[1].startsWith('"Devis; client";Terminé;Urgent, Client;')).toBe(true);
+  });
+
+  it("tableur : formules calculées et plage utilisée", () => {
+    const table = spreadsheetTable(SAMPLE_SHEET);
+    expect(table.headers).toEqual(["Article", "Prix", "Qté", "Total"]);
+    expect(table.rows).toEqual([
+      ["Stylo", "2", "10", "20"],
+      ["Cahier", "4", "3", "12"],
+      ["Total", "", "", "32"],
+    ]);
+    expect(table.bold?.[2]).toEqual([true, false, false, true]);
+    expect(table.align?.[0][3]).toBe("right");
+  });
+
+  it("tableur : lignes et colonnes vides finales retirées, plage depuis A1", () => {
+    const table = spreadsheetTable({ cells: { B3: { v: "x" }, A1: { v: "" } }, rows: 50, cols: 12, charts: [] });
+    expect(table.headers).toEqual(["", ""]);
+    expect(table.rows).toEqual([
+      ["", ""],
+      ["", "x"],
+    ]);
+  });
+
+  it("tableur : erreurs et formats", () => {
+    const table = spreadsheetTable({
+      cells: { A1: { v: "Val" }, A2: { v: "=1/0" }, A3: { v: "0,5", format: "percent" } },
+      rows: 10,
+      cols: 5,
+      charts: [],
+    });
+    expect(table.rows[0][0]).toBe("#DIV/0!");
+    expect(table.rows[1][0]).toBe(formatValue(0.5, "percent"));
+  });
+
+  it("tableur vide", () => {
+    expect(spreadsheetTable(null)).toEqual({ headers: [], rows: [], bold: [], align: [] });
+  });
+});
+
+describe("SVG du carnet", () => {
+  it("papier + tracés, surligneur translucide", () => {
+    const svg = notebookToSvg("Croquis & idées", SAMPLE_NOTEBOOK);
+    expect(svg).toContain('viewBox="0 0 1000 1414"');
+    expect(svg).toContain("<title>Croquis &amp; idées</title>");
+    expect(svg).toContain('fill="#1d3b8f"');
+    expect(svg).toContain('fill="#ffd400" fill-opacity="0.35"');
+    expect(svg.match(/<svg\b/g)).toHaveLength(1);
+  });
+});
+
+describe("exportPage", () => {
+  it("Markdown d'un document", async () => {
+    const result = await exportPage(makePage("document", SAMPLE_DOC), "markdown");
+    expect(result.filename).toBe("reunion-d-equipe.md");
+    expect(result.mime).toBe(FORMAT_LABELS.markdown.mime);
+    expect(await blobText(result.data)).toContain("# 📝 Réunion d'équipe");
+  });
+
+  it("CSV d'un tableur", async () => {
+    const result = await exportPage(makePage("spreadsheet", SAMPLE_SHEET, "Budget"), "csv");
+    expect(result.filename).toBe("budget.csv");
+    expect(await blobText(result.data)).toContain("Stylo;2;10;20");
+  });
+
+  it("refuse un format incompatible", async () => {
+    await expect(exportPage(makePage("notebook", SAMPLE_NOTEBOOK), "csv")).rejects.toThrow(/indisponible/);
+    await expect(exportPage(makePage("folder", null), "pdf")).rejects.toThrow();
+  });
+
+  it("DOCX d'un document et d'une base", async () => {
+    for (const page of [makePage("document", SAMPLE_DOC), makePage("database", SAMPLE_DATABASE)]) {
+      const result = await exportPage(page, "docx");
+      expect(result.mime).toBe(FORMAT_LABELS.docx.mime);
+      expect(result.filename.endsWith(".docx")).toBe(true);
+      const bytes = new Uint8Array(await result.data.arrayBuffer());
+      expect(bytes.length).toBeGreaterThan(1000);
+      expect(String.fromCharCode(bytes[0], bytes[1])).toBe("PK");
+    }
+  });
+});
+
+describe("aperçus de liens", () => {
+  const doc = (attrs: Record<string, unknown>) => ({ type: "doc", content: [{ type: "linkPreview", attrs }] });
+  const preview = {
+    url: "https://www.exemple.fr/article",
+    title: "Un <titre> & plus",
+    description: "Résumé de l'article",
+    siteName: "Le Journal",
+  };
+
+  it("s'exporte en Markdown sous forme de citation liée", () => {
+    const md = docToMarkdown("Notes", doc(preview));
+    expect(md).toContain("> [**Un \\<titre\\> & plus**](https://www.exemple.fr/article)");
+    expect(md).toContain("> Résumé de l'article");
+  });
+
+  it("s'exporte en HTML, échappé, avec le site", () => {
+    const html = docToHtml("Notes", doc(preview));
+    expect(html).toContain('class="link-preview"');
+    expect(html).toContain('href="https://www.exemple.fr/article"');
+    expect(html).toContain("Un &lt;titre&gt; &amp; plus");
+    expect(html).toContain("Le Journal");
+  });
+
+  it("utilise l'adresse et le domaine sans métadonnées, et neutralise les liens dangereux", () => {
+    expect(docToHtml("Notes", doc({ url: "https://www.site.fr/x" }))).toContain(">site.fr<");
+    expect(docToHtml("Notes", doc({ url: "javascript:alert(1)", title: "piège" }))).not.toContain("javascript:");
+    expect(docToMarkdown("Notes", doc({ url: "" }))).not.toContain(">");
+  });
+});

@@ -1,0 +1,48 @@
+import { ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Switch } from "@/components/ui";
+import { connectorsAvailable, describePermission, listConnectors, setConnectorEnabled, type ConnectorInfo } from "@/lib/connectors";
+
+export function ConnectorsSettings() {
+  const [connectors, setConnectors] = useState<ConnectorInfo[]>([]);
+
+  const refresh = () => void listConnectors().then(setConnectors);
+  useEffect(refresh, []);
+
+  return (
+    <div className="section">
+      <h3>Connecteurs</h3>
+      <p className="hint">
+        Les connecteurs relient Notylus à d'autres applications. Chacun doit être activé explicitement, après lecture de ses permissions.
+      </p>
+      {!connectorsAvailable && <p className="muted">Les connecteurs sont disponibles dans l'application de bureau et mobile.</p>}
+      <div className="connector-list">
+        {connectors.map((c) => (
+          <div key={c.id} className="card">
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              <div style={{ flex: 1 }}>
+                <strong>{c.name}</strong> <small className="faint">v{c.version}</small>
+                <div className="muted">{c.description}</div>
+              </div>
+              <Switch
+                on={c.enabled}
+                label={`Activer ${c.name}`}
+                onChange={async (on) => {
+                  await setConnectorEnabled(c.id, on);
+                  refresh();
+                }}
+              />
+            </div>
+            <ul className="permissions">
+              {c.permissions.map((p, i) => (
+                <li key={i}>
+                  <ShieldCheck size={13} /> {describePermission(p)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

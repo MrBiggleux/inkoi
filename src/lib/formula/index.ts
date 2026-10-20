@@ -1,0 +1,18 @@
+/**
+ * Moteur de formules façon tableur (tableaux, bases de données).
+ * Syntaxe Excel, noms de fonctions anglais ou français, séparateur « , » ou « ; ».
+ */
+export { evaluateExpression, referencedCells } from "./evaluate";
+export { formatValue, type ValueFormat } from "./format";
+export { FUNCTIONS_HELP } from "./functions";
+export { colToLetters, expandRange, lettersToCol, parseRef, toRef } from "./refs";
+export { evaluateSheet } from "./sheet";
+export {
+  type ErrorCode,
+  type EvalContext,
+  FormulaError,
+  type FormulaValue,
+  isError,
+  parseLiteral,
+  toNumber,
+} from "./values";

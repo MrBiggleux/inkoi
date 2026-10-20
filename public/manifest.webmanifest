@@ -1,0 +1,10 @@
+{
+  "name": "Notylus",
+  "short_name": "Notylus",
+  "description": "Notes, documents et carnets manuscrits — local-first",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#6d5dfc",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

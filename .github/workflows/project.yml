@@ -1,0 +1,19 @@
+name: Projet GitHub
+
+# Ajoute automatiquement chaque nouvelle issue au tableau GitHub Projects.
+# Prérequis (une seule fois) :
+#   - variable de dépôt PROJECT_URL : https://github.com/users/MrBiggleux/projects/<n>
+#   - secret PROJECT_TOKEN : jeton (classic) avec les droits `project` et `repo`
+on:
+  issues:
+    types: [opened, reopened, transferred]
+
+jobs:
+  add-to-project:
+    if: vars.PROJECT_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/add-to-project@v1.0.2
+        with:
+          project-url: ${{ vars.PROJECT_URL }}
+          github-token: ${{ secrets.PROJECT_TOKEN }}

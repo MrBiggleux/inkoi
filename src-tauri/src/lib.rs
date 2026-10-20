@@ -1,0 +1,56 @@
+//! Application Tauri : expose le cœur Rust au frontend via des commandes IPC.
+
+mod commands;
+
+use std::sync::Mutex;
+
+use notylus_connectors::ConnectorRegistry;
+use notylus_core::SqliteStore;
+use tauri::Manager;
+
+pub struct AppState {
+    pub store: Mutex<SqliteStore>,
+    pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let store = SqliteStore::open(data_dir.join("notylus.db"))?;
+
+            let mut connectors = ConnectorRegistry::with_builtins();
+            for id in commands::enabled_connectors(&store) {
+                // Un connecteur disparu depuis la dernière session est ignoré.
+                let _ = connectors.set_enabled(&id, true);
+            }
+
+            app.manage(AppState {
+                store: Mutex::new(store),
+                connectors: tokio::sync::RwLock::new(connectors),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::list_pages,
+            commands::get_page,
+            commands::create_page,
+            commands::update_page,
+            commands::delete_page,
+            commands::get_setting,
+            commands::set_setting,
+            commands::ai_complete,
+            commands::list_connectors,
+            commands::set_connector_enabled,
+            commands::invoke_connector,
+            commands::write_file,
+            commands::link_preview,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement de Notylus");
+}
