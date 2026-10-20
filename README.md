@@ -73,6 +73,10 @@ pnpm dev          # version navigateur sur http://localhost:1420
 pnpm tauri dev    # application de bureau
 ```
 
+> Sous Windows, si un message `…\node_modules\.bin\..\pnpm\pnpm n'est pas reconnu` apparaît, une installation
+> partielle de pnpm traîne dans le projet : supprimer `node_modules`, puis relancer `pnpm install`
+> (ou `npm run tauri dev`, qui n'a pas besoin de pnpm).
+
 Mobile (après installation d'Android Studio / Xcode) :
 
 ```bash
