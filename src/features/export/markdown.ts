@@ -4,6 +4,7 @@ import {
   linkPreviewParts,
   children,
   docBlocks,
+  imageParts,
   hasMark,
   headingLevel,
   isChecked,
@@ -133,6 +134,14 @@ export function blockToMarkdown(node: PMNode): string {
       if (!parts) return "";
       const lines = [inlineToMarkdown(parts.title), ...(parts.description.length ? [inlineToMarkdown(parts.description)] : [])];
       return lines.map((line) => `> ${line}`).join("  \n");
+    }
+    case "dataTable":
+      return tableToMarkdown(node.attrs?.table as TableData);
+    case "image": {
+      const image = imageParts(node);
+      if (!image) return "";
+      const alt = image.alt.replace(/[[\]]/g, "");
+      return `![${alt}](${image.src.replace(/[()\s]/g, encodeURIComponent)})${image.caption ? `\n*${escapeMarkdown(image.caption)}*` : ""}`;
     }
     case "text":
     case "hardBreak":

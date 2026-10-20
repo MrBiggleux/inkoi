@@ -2,15 +2,26 @@ import type { Page, PageSummary } from "../types";
 import type { Storage } from "./types";
 
 const DB_NAME = "notylus";
-const DB_VERSION = 1;
+// v2 : pièces jointes.
+const DB_VERSION = 2;
+
+type StoreName = "pages" | "settings" | "attachments";
+
+interface StoredAttachment {
+  id: string;
+  name: string;
+  data: Blob;
+}
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      db.createObjectStore("pages", { keyPath: "id" });
-      db.createObjectStore("settings");
+      // Chaque magasin n'est créé qu'une fois : la mise à jour d'une base existante garde ses pages.
+      if (!db.objectStoreNames.contains("pages")) db.createObjectStore("pages", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings");
+      if (!db.objectStoreNames.contains("attachments")) db.createObjectStore("attachments", { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -33,7 +44,16 @@ function toSummary({ content: _content, createdAt: _createdAt, cover: _cover, ..
 export function createIndexedDbStorage(): Storage {
   const dbPromise = openDb();
 
-  async function store(name: "pages" | "settings", mode: IDBTransactionMode = "readonly") {
+  // Une adresse `blob:` par pièce jointe et par session, réutilisée par tous les blocs qui l'affichent.
+  const urls = new Map<string, Promise<string>>();
+
+  async function attachment(id: string): Promise<StoredAttachment> {
+    const found = await promisify<StoredAttachment | undefined>((await store("attachments")).get(id));
+    if (!found) throw new Error(`pièce jointe introuvable : ${id}`);
+    return found;
+  }
+
+  async function store(name: StoreName, mode: IDBTransactionMode = "readonly") {
     return (await dbPromise).transaction(name, mode).objectStore(name);
   }
 
@@ -111,6 +131,26 @@ export function createIndexedDbStorage(): Storage {
 
     async setSetting(key, value) {
       await promisify((await store("settings", "readwrite")).put(value, key));
+    },
+
+    async saveAttachment(data, name) {
+      const id = crypto.randomUUID();
+      await promisify((await store("attachments", "readwrite")).add({ id, name, data } satisfies StoredAttachment));
+      return id;
+    },
+
+    attachmentUrl(id) {
+      if (!urls.has(id)) {
+        const url = attachment(id).then((a) => URL.createObjectURL(a.data));
+        // Un échec n'est pas mémorisé : un nouvel essai relira la base.
+        url.catch(() => urls.delete(id));
+        urls.set(id, url);
+      }
+      return urls.get(id)!;
+    },
+
+    async openAttachment(id) {
+      window.open(await this.attachmentUrl(id), "_blank", "noopener");
     },
   };
 }

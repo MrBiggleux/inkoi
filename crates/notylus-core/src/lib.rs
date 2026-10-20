@@ -9,5 +9,5 @@ pub mod model;
 pub mod store;
 
 pub use error::{CoreError, Result};
-pub use model::{NewPage, Page, PageKind, PagePatch, PageSummary};
+pub use model::{NewPage, Page, PageKind, PagePatch, PageSummary, SyncRow};
 pub use store::SqliteStore;

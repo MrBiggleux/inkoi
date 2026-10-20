@@ -1,6 +1,7 @@
 //! Application Tauri : expose le cœur Rust au frontend via des commandes IPC.
 
 mod commands;
+mod sync;
 
 use std::sync::Mutex;
 
@@ -11,6 +12,7 @@ use tauri::Manager;
 pub struct AppState {
     pub store: Mutex<SqliteStore>,
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
+    pub sync: sync::SyncHandle,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -39,7 +41,9 @@ pub fn run() {
                 let _ = connectors.set_enabled(&id, true);
             }
 
+            let sync = sync::restore(&store);
             app.manage(AppState {
+                sync,
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
             });
@@ -60,7 +64,16 @@ pub fn run() {
             commands::set_connector_config,
             commands::invoke_connector,
             commands::write_file,
+            commands::save_attachment,
+            commands::attachment_path,
             commands::link_preview,
+            sync::sync_status,
+            sync::sync_inspect,
+            sync::sync_connect,
+            sync::sync_unlock,
+            sync::sync_now,
+            sync::sync_configure,
+            sync::sync_disconnect,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Notylus");

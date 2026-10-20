@@ -1,139 +1,99 @@
 import { Extension, type Editor, type Range } from "@tiptap/core";
-import { ReactRenderer } from "@tiptap/react";
-import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import Suggestion from "@tiptap/suggestion";
+import { useJira } from "@/lib/jira";
+import { insertColumns, insertTable, insertToggle } from "./blocks";
+import { floatingMenu, normalize, type MenuChoice } from "./floatingMenu";
+import { createSubpage } from "./pageLinks";
 
-interface SlashItem {
-  title: string;
-  hint: string;
-  icon: string;
+interface SlashItem extends MenuChoice {
   keywords: string[];
   run: (editor: Editor, range: Range) => void;
+  /** Commande d'un connecteur : proposée seulement quand il est activé. */
+  available?: () => boolean;
 }
 
-const ITEMS: SlashItem[] = [
-  { title: "Texte", hint: "Paragraphe simple", icon: "¶", keywords: ["paragraphe", "text"], run: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run() },
-  { title: "Titre 1", hint: "Grand titre de section", icon: "H1", keywords: ["h1", "heading"], run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 1 }).run() },
-  { title: "Titre 2", hint: "Titre moyen", icon: "H2", keywords: ["h2", "heading"], run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 2 }).run() },
-  { title: "Titre 3", hint: "Petit titre", icon: "H3", keywords: ["h3", "heading"], run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 3 }).run() },
-  { title: "Liste à puces", hint: "Liste simple", icon: "•", keywords: ["ul", "bullet", "puce"], run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run() },
-  { title: "Liste numérotée", hint: "Liste ordonnée", icon: "1.", keywords: ["ol", "ordered", "numéro"], run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run() },
-  { title: "Tâches", hint: "Liste de cases à cocher", icon: "☑", keywords: ["todo", "task", "checkbox", "tâche"], run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
-  { title: "Citation", hint: "Mettre en exergue", icon: "❝", keywords: ["quote", "blockquote"], run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
-  { title: "Code", hint: "Bloc de code", icon: "</>", keywords: ["code", "pre"], run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
-  { title: "Séparateur", hint: "Ligne horizontale", icon: "—", keywords: ["hr", "divider", "ligne"], run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
-  {
-    title: "Aperçu de lien",
-    hint: "Carte avec titre, image et site",
-    icon: "🔗",
-    keywords: ["lien", "link", "signet", "bookmark", "url", "web", "embed", "video", "youtube"],
-    run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "linkPreview", attrs: { url: "" } }).run(),
-  },
-  {
-    title: "Ticket Jira",
-    hint: "Clé, adresse ou recherche dans Jira",
-    icon: "J",
-    keywords: ["jira", "ticket", "issue", "atlassian", "bug", "story", "tache"],
-    run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "jiraIssue", attrs: { reference: "" } }).run(),
-  },
-  {
-    title: "Calcul",
-    hint: "Formule calculée en direct, avec aide",
-    icon: "=",
-    keywords: ["calc", "formule", "math", "somme", "calculer", "calculatrice", "operation", "fonction", "aide"],
-    run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "calc", attrs: { expr: "" } }).run(),
-  },
+type Spec = Omit<SlashItem, "key" | "group">;
+
+/** Groupes du menu, dans l'ordre d'affichage. */
+const GROUPS: [string, Spec[]][] = [
+  [
+    "Blocs de base",
+    [
+      { title: "Texte", hint: "Paragraphe simple", icon: "¶", keywords: ["paragraphe", "text"], run: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run() },
+      { title: "Titre 1", hint: "Grand titre de section", icon: "H1", keywords: ["h1", "heading"], run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 1 }).run() },
+      { title: "Titre 2", hint: "Titre moyen", icon: "H2", keywords: ["h2", "heading"], run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 2 }).run() },
+      { title: "Titre 3", hint: "Petit titre", icon: "H3", keywords: ["h3", "heading"], run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 3 }).run() },
+      { title: "Liste à puces", hint: "Liste simple", icon: "•", keywords: ["ul", "bullet", "puce"], run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run() },
+      { title: "Liste numérotée", hint: "Liste ordonnée", icon: "1.", keywords: ["ol", "ordered", "numéro"], run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run() },
+      { title: "Tâches", hint: "Liste de cases à cocher", icon: "☑", keywords: ["todo", "task", "checkbox", "tâche"], run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
+      { title: "Bloc dépliant", hint: "Contenu masqué sous un titre", icon: "▸", keywords: ["toggle", "depliant", "details", "accordeon", "replier"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e)) },
+      { title: "Titre dépliant 1", hint: "Grand titre qui se replie", icon: "▸1", keywords: ["toggle heading", "titre", "h1", "depliant"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e, 1)) },
+      { title: "Titre dépliant 2", hint: "Titre moyen qui se replie", icon: "▸2", keywords: ["toggle heading", "titre", "h2", "depliant"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e, 2)) },
+      { title: "Titre dépliant 3", hint: "Petit titre qui se replie", icon: "▸3", keywords: ["toggle heading", "titre", "h3", "depliant"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e, 3)) },
+      { title: "Citation", hint: "Mettre en exergue", icon: "❝", keywords: ["quote", "blockquote"], run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
+      { title: "Encadré", hint: "Note, conseil, alerte avec icône", icon: "💡", keywords: ["callout", "encadre", "note", "info", "alerte", "conseil", "attention"], run: (e, r) => e.chain().focus().deleteRange(r).wrapIn("callout").run() },
+      { title: "Séparateur", hint: "Ligne horizontale", icon: "—", keywords: ["hr", "divider", "ligne"], run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
+    ],
+  ],
+  [
+    "Pages",
+    [
+      { title: "Page", hint: "Nouvelle sous-page, ouverte aussitôt", icon: "📄", keywords: ["page", "sous-page", "subpage", "nouvelle page"], run: (e, r) => void createSubpage(e, r) },
+      { title: "Lien vers une page", hint: "Mentionner une page (ou tapez [[)", icon: "↗", keywords: ["lien", "page", "mention", "link", "[["], run: (e, r) => e.chain().focus().deleteRange(r).insertContent("[[").run() },
+    ],
+  ],
+  [
+    "Médias",
+    [
+      { title: "Image", hint: "Importer, coller ou glisser une image", icon: "🖼", keywords: ["image", "photo", "picture", "img", "capture"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "image", attrs: { src: null } }).run() },
+      { title: "Fichier, PDF, audio ou vidéo", hint: "Lecteur intégré selon le type", icon: "📎", keywords: ["fichier", "file", "pdf", "video", "audio", "son", "musique", "piece jointe", "attachment"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "attachment" }).run() },
+      { title: "Aperçu de lien", hint: "Carte avec titre, image et site", icon: "🔗", keywords: ["lien", "link", "signet", "bookmark", "url", "web", "embed", "youtube"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "linkPreview", attrs: { url: "" } }).run() },
+    ],
+  ],
+  [
+    "Mise en page",
+    [
+      { title: "Tableau", hint: "Lignes et colonnes, en-tête", icon: "▦", keywords: ["table", "tableau", "grille", "grid"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertTable(e)) },
+      { title: "2 colonnes", hint: "Côte à côte, redimensionnables", icon: "◫", keywords: ["colonnes", "columns", "layout", "cote a cote"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 2)) },
+      { title: "3 colonnes", hint: "Trois blocs côte à côte", icon: "▥", keywords: ["colonnes", "columns", "layout"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 3)) },
+      { title: "4 colonnes", hint: "Quatre blocs côte à côte", icon: "▦", keywords: ["colonnes", "columns", "layout"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 4)) },
+    ],
+  ],
+  [
+    "Avancé",
+    [
+      { title: "Code", hint: "Bloc de code", icon: "</>", keywords: ["code", "pre"], run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
+      {
+        title: "Calcul",
+        hint: "Formule calculée en direct, avec aide",
+        icon: "=",
+        keywords: ["calc", "formule", "math", "somme", "calculer", "calculatrice", "operation", "fonction", "aide"],
+        run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "calc", attrs: { expr: "" } }).run(),
+      },
+    ],
+  ],
+  [
+    "Connecteurs",
+    [
+      {
+        title: "Ticket Jira",
+        hint: "Clé, adresse ou recherche dans Jira",
+        icon: "J",
+        keywords: ["jira", "ticket", "issue", "atlassian", "bug", "story", "tache"],
+        run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "jiraIssue", attrs: { reference: "" } }).run(),
+        available: () => useJira.getState().enabled,
+      },
+    ],
+  ],
 ];
 
-/** Compare sans tenir compte de la casse ni des accents. */
-const normalize = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+export const SLASH_ITEMS: SlashItem[] = GROUPS.flatMap(([group, items]) => items.map((item) => ({ ...item, group, key: item.title })));
 
-function filterItems(query: string): SlashItem[] {
+/** Commandes correspondant à la saisie (titre ou mot-clé, sans accents ni casse) et disponibles. */
+export function filterItems(query: string): SlashItem[] {
   const q = normalize(query);
-  return ITEMS.filter((item) => [item.title, ...item.keywords].some((k) => normalize(k).includes(q)));
+  return SLASH_ITEMS.filter((item) => (item.available?.() ?? true) && [item.title, ...item.keywords].some((k) => normalize(k).includes(q)));
 }
-
-interface MenuHandle {
-  onKeyDown: (props: SuggestionKeyDownProps) => boolean;
-}
-
-interface MenuProps extends SuggestionProps<SlashItem, SlashItem> {
-  ref?: Ref<MenuHandle>;
-}
-
-// React 19 : `ref` est une prop comme les autres, plus besoin de forwardRef.
-function SlashMenu({ items, command, ref }: MenuProps) {
-  const [selected, setSelected] = useState(0);
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => setSelected(0), [items]);
-  // Au clavier, l'élément choisi reste visible même si la liste défile.
-  useEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
-
-  useImperativeHandle(ref, () => ({
-    onKeyDown: ({ event }) => {
-      if (items.length === 0) return false;
-      if (event.key === "ArrowDown") setSelected((i) => (i + 1) % items.length);
-      else if (event.key === "ArrowUp") setSelected((i) => (i - 1 + items.length) % items.length);
-      else if (event.key === "Enter") command(items[selected]);
-      else return false;
-      return true;
-    },
-  }));
-
-  if (items.length === 0) return <div className="slash-menu slash-empty">Aucun bloc</div>;
-  return (
-    <div ref={list} className="slash-menu" role="listbox">
-      {items.map((item, index) => (
-        <button
-          key={item.title}
-          role="option"
-          aria-selected={index === selected}
-          className={index === selected ? "is-selected" : ""}
-          onMouseEnter={() => setSelected(index)}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            command(item);
-          }}
-        >
-          <span className="slash-icon">{item.icon}</span>
-          <span>
-            <strong>{item.title}</strong>
-            <small>{item.hint}</small>
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const GAP = 6;
-const MARGIN = 8;
-const MAX_HEIGHT = 340;
-
-/**
- * Place le menu sous le curseur, ou au-dessus quand la place manque (bas de page) ;
- * sa hauteur est bornée à l'espace disponible pour que rien ne sorte de l'écran.
- */
-function place(element: HTMLElement, rect: DOMRect | null | undefined) {
-  if (!rect) return;
-  const menu = element.firstElementChild as HTMLElement | null;
-  if (!menu) return;
-  const below = window.innerHeight - rect.bottom - GAP - MARGIN;
-  const above = rect.top - GAP - MARGIN;
-  menu.style.maxHeight = "";
-  const natural = Math.min(menu.scrollHeight, MAX_HEIGHT);
-  const showBelow = natural <= below || below >= above;
-  const height = Math.min(natural, showBelow ? below : above);
-  menu.style.maxHeight = `${height}px`;
-  element.style.top = `${showBelow ? rect.bottom + GAP : rect.top - GAP - height}px`;
-  element.style.left = `${Math.max(MARGIN, Math.min(rect.left, window.innerWidth - menu.offsetWidth - MARGIN))}px`;
-  element.style.visibility = "";
-}
-
-/** Après le rendu React (contenu et donc hauteur à jour). */
-const placeSoon = (element: HTMLElement, rect: DOMRect | null | undefined) => requestAnimationFrame(() => place(element, rect));
 
 /** Menu « / » pour insérer des blocs, à la Notion / Craft. */
 export const SlashCommands = Extension.create({
@@ -145,39 +105,16 @@ export const SlashCommands = Extension.create({
         editor: this.editor,
         char: "/",
         startOfLine: false,
+        // « /titre dépliant 2 », « /2 colonnes » : les espaces font partie de la recherche…
+        allowSpaces: true,
+        // …tant qu'elle trouve quelque chose ; sinon c'est une phrase ordinaire et le menu se ferme.
+        allow: ({ state, range }) => {
+          const query = state.doc.textBetween(range.from, range.to).slice(1);
+          return !query.includes(" ") || filterItems(query).length > 0;
+        },
         items: ({ query }) => filterItems(query),
         command: ({ editor, range, props }) => props.run(editor, range),
-        render: () => {
-          let renderer: ReactRenderer<MenuHandle, MenuProps> | undefined;
-          return {
-            onStart(props) {
-              renderer = new ReactRenderer(SlashMenu, { props, editor: props.editor });
-              renderer.element.classList.add("slash-anchor");
-              // Masqué jusqu'à son placement, mesuré après le premier rendu.
-              renderer.element.style.visibility = "hidden";
-              document.body.append(renderer.element);
-              placeSoon(renderer.element, props.clientRect?.());
-            },
-            onUpdate(props) {
-              renderer?.updateProps(props);
-              if (renderer) placeSoon(renderer.element, props.clientRect?.());
-            },
-            onKeyDown(props) {
-              if (props.event.key === "Escape") {
-                renderer?.destroy();
-                renderer?.element.remove();
-                renderer = undefined;
-                return true;
-              }
-              return renderer?.ref?.onKeyDown(props) ?? false;
-            },
-            onExit() {
-              renderer?.destroy();
-              renderer?.element.remove();
-              renderer = undefined;
-            },
-          };
-        },
+        render: floatingMenu<SlashItem>("Aucun bloc"),
       }),
     ];
   },

@@ -6,6 +6,7 @@ import {
   ExternalHyperlink,
   Footer,
   HeadingLevel,
+  ImageRun,
   LevelFormat,
   Packer,
   PageNumber,
@@ -28,6 +29,8 @@ import {
   linkPreviewParts,
   children,
   docBlocks,
+  imageParts,
+  isEmbeddableImage,
   hasMark,
   headingLevel,
   highlightColor,
@@ -265,6 +268,10 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
         }),
       ];
     }
+    case "dataTable":
+      return tableBlocks(node.attrs?.table as TableData, PAGE.width - 2 * PAGE.margin);
+    case "image":
+      return imageBlocks(node);
     case "text":
     case "hardBreak":
       return [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns([node]) })];
@@ -274,6 +281,41 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
       }
       return children(node).flatMap((child) => blockToDocx(child, ctx, numbering));
   }
+}
+
+/** Largeur utile de la page, en pixels (1 px = 15 twips). */
+const CONTENT_PX = (PAGE.width - 2 * PAGE.margin) / 15;
+
+/** Image intégrée (PNG, JPEG) à sa largeur relative, légende dessous ; lien pour une image distante. */
+function imageBlocks(node: PMNode): Block[] {
+  const image = imageParts(node);
+  if (!image) return [];
+  const caption = image.caption
+    ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: image.caption, italics: true, color: MUTED, size: SIZE.code })] })]
+    : [];
+  if (!isEmbeddableImage(image.src)) {
+    const href = safeHref(image.src);
+    const label = new TextRun({ text: `🖼 ${image.alt || "Image"}`, color: ACCENT });
+    return [new Paragraph({ children: [href ? new ExternalHyperlink({ link: href, children: [label] }) : label] }), ...caption];
+  }
+  const [header, base64] = image.src.split(",");
+  const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const width = Math.round((CONTENT_PX * image.width) / 100);
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 120, after: caption.length ? 60 : 200 },
+      children: [
+        new ImageRun({
+          type: /png/i.test(header) ? "png" : "jpg",
+          data,
+          transformation: { width, height: Math.round(width * (image.ratio ?? 0.6)) },
+          altText: { name: image.alt || "Image", description: image.caption || image.alt, title: image.alt },
+        }),
+      ],
+    }),
+    ...caption,
+  ];
 }
 
 const cellBorder = { style: BorderStyle.SINGLE, size: 4, color: BORDER };

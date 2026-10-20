@@ -357,3 +357,63 @@ describe("tickets Jira", () => {
     expect(docToHtml("Notes", doc({ reference: "PAY-7", issue: null }))).toContain("PAY-7");
   });
 });
+
+describe("blocs de mise en page", () => {
+  const p = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  const doc = {
+    type: "doc",
+    content: [
+      { type: "callout", attrs: { emoji: "⚠️", color: "yellow" }, content: [p("Sauvegardez avant la mise à jour.")] },
+      {
+        type: "details",
+        attrs: { heading: 2, open: true },
+        content: [
+          { type: "detailsSummary", content: [{ type: "text", text: "Détails techniques" }] },
+          { type: "detailsContent", content: [p("Contenu replié")] },
+        ],
+      },
+      {
+        type: "columns",
+        attrs: { widths: [0.6, 0.4] },
+        content: [
+          { type: "column", content: [p("Colonne gauche")] },
+          { type: "column", content: [p("Colonne droite")] },
+        ],
+      },
+      {
+        type: "table",
+        content: [
+          { type: "tableRow", content: [{ type: "tableHeader", content: [p("Ville")] }, { type: "tableHeader", content: [p("Jours")] }] },
+          { type: "tableRow", content: [{ type: "tableCell", content: [p("Lisbonne")] }, { type: "tableCell", content: [p("4")] }] },
+        ],
+      },
+      { type: "paragraph", content: [{ type: "text", text: "Voir " }, { type: "pageMention", attrs: { pageId: "x", title: "Budget" } }] },
+      { type: "pageLink", attrs: { pageId: "y", title: "Itinéraire" } },
+      { type: "attachment", attrs: { id: "a", name: "billet.pdf", mime: "application/pdf", size: 245760 } },
+      { type: "image", attrs: { src: "https://exemple.fr/photo.jpg", alt: "Tage", caption: "Coucher de soleil", width: 60 } },
+      { type: "image", attrs: { src: "javascript:alert(1)", alt: "piège" } },
+    ],
+  };
+
+  it("Markdown", () => {
+    const md = docToMarkdown("Voyage", doc);
+    expect(md).toContain("> ⚠️ Sauvegardez avant la mise à jour.");
+    expect(md).toContain("### Détails techniques");
+    expect(md).toContain("Contenu replié");
+    expect(md).toContain("Colonne gauche\n\nColonne droite");
+    expect(md).toContain("| Ville | Jours |");
+    expect(md).toContain("| Lisbonne | 4 |");
+    expect(md).toContain("Voir Budget");
+    expect(md).toContain("**📄 Itinéraire**");
+    expect(md).toContain("📎 billet.pdf (240 Ko)");
+    expect(md).toContain("![Tage](https://exemple.fr/photo.jpg)\n*Coucher de soleil*");
+  });
+
+  it("HTML : tableau, figure, et images douteuses ignorées", () => {
+    const html = docToHtml("Voyage", doc);
+    expect(html).toContain("<th>Ville</th>");
+    expect(html).toContain('<figure style="width: 60%"><img src="https://exemple.fr/photo.jpg" alt="Tage"><figcaption>Coucher de soleil</figcaption></figure>');
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain("<h3>Détails techniques</h3>");
+  });
+});

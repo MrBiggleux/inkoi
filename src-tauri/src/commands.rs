@@ -7,6 +7,7 @@ use notylus_ai::{provider_from_config, Completion, CompletionRequest, ProviderCo
 use notylus_connectors::ConnectorInfo;
 use notylus_core::{NewPage, Page, PagePatch, PageSummary, SqliteStore};
 use notylus_links::LinkPreview;
+use notylus_sync::is_attachment_id;
 use percent_encoding::percent_decode_str;
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
@@ -153,8 +154,90 @@ pub fn write_file(request: Request<'_>) -> CmdResult<()> {
     std::fs::write(path.as_ref(), data).map_err(|e| format!("écriture impossible : {e}"))
 }
 
+/// Nom de fichier d'une pièce jointe : identifiant unique + extension d'origine (assainie).
+fn attachment_file_name(original: &str) -> String {
+    let extension: String = original
+        .rsplit_once('.')
+        .map(|(_, ext)| {
+            ext.chars()
+                .filter(char::is_ascii_alphanumeric)
+                .take(8)
+                .collect::<String>()
+        })
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let id = uuid::Uuid::new_v4();
+    if extension.is_empty() {
+        id.to_string()
+    } else {
+        format!("{id}.{extension}")
+    }
+}
+
+pub(crate) fn attachments_dir(app: &tauri::AppHandle) -> CmdResult<std::path::PathBuf> {
+    use tauri::Manager;
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("attachments");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("dossier des pièces jointes : {e}"))?;
+    Ok(dir)
+}
+
+/// Enregistre une pièce jointe (PDF, audio, vidéo…) dans le dossier de l'application.
+///
+/// Le contenu arrive en binaire brut, son nom d'origine (encodé) dans l'en-tête `x-name` ;
+/// renvoie l'identifiant du fichier, à garder dans le document.
+#[tauri::command]
+pub fn save_attachment(app: tauri::AppHandle, request: Request<'_>) -> CmdResult<String> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("contenu binaire attendu".into());
+    };
+    let name = request
+        .headers()
+        .get("x-name")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned())
+        .unwrap_or_default();
+    let id = attachment_file_name(&name);
+    std::fs::write(attachments_dir(&app)?.join(&id), data).map_err(|e| format!("écriture impossible : {e}"))?;
+    Ok(id)
+}
+
+/// Chemin d'une pièce jointe, pour la lire (protocole `asset:`) ou l'ouvrir avec l'application du système.
+#[tauri::command]
+pub fn attachment_path(app: tauri::AppHandle, id: String) -> CmdResult<String> {
+    if !is_attachment_id(&id) {
+        return Err("identifiant de pièce jointe invalide".into());
+    }
+    Ok(attachments_dir(&app)?.join(id).to_string_lossy().into_owned())
+}
+
 /// Aperçu enrichi d'un lien (titre, description, image…), récupéré côté Rust : pas de CORS.
 #[tauri::command]
 pub async fn link_preview(url: String) -> CmdResult<LinkPreview> {
     notylus_links::fetch_preview(&url).await.map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attachment_names_keep_a_safe_extension() {
+        assert!(attachment_file_name("Compte rendu.PDF").ends_with(".pdf"));
+        assert!(attachment_file_name("clip.mp4").ends_with(".mp4"));
+        let odd = attachment_file_name("../../etc/passwd");
+        assert!(is_attachment_id(&odd), "{odd}");
+        assert!(!attachment_file_name("sans-extension").contains('.'));
+    }
+
+    #[test]
+    fn attachment_ids_cannot_escape_the_folder() {
+        for bad in ["", "../notylus.db", "a/b.pdf", "..", ".cache", "a\\b", "x..pdf"] {
+            assert!(!is_attachment_id(bad), "{bad}");
+        }
+        assert!(is_attachment_id("3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.pdf"));
+    }
 }

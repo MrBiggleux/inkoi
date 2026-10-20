@@ -1,0 +1,201 @@
+/* --- Images et pièces jointes ------------------------------------------------------------ */
+
+.media-block {
+  margin: calc(var(--space) * 1.2) 0;
+}
+.media-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  transition:
+    border-color var(--motion-duration),
+    background var(--motion-duration);
+}
+.media-drop.dragging {
+  border-color: var(--color-accent);
+  background: var(--accent-soft);
+}
+.media-drop.loading {
+  animation: pulse 1.1s ease-in-out infinite;
+}
+.media-drop-text {
+  flex: 1;
+  min-width: 180px;
+}
+.media-link {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+}
+.media-link .input {
+  flex: 1;
+}
+
+.image-block figure {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  transition: width 0.12s var(--ease);
+}
+.image-block img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.image-block figure.sized img {
+  width: 100%;
+}
+.image-block.selected img {
+  box-shadow:
+    0 0 0 2px var(--color-accent),
+    0 0 0 5px var(--accent-soft);
+}
+.image-resizer {
+  position: absolute;
+  right: -6px;
+  bottom: 28px;
+  width: 12px;
+  height: 40px;
+  border: 2px solid var(--color-surface);
+  border-radius: 6px;
+  background: var(--color-accent);
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity var(--motion-duration);
+}
+.image-block:hover .image-resizer,
+.image-block.selected .image-resizer {
+  opacity: 1;
+}
+.image-size {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+.image-caption {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 2px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity var(--motion-duration);
+}
+.image-caption.filled,
+.image-block:hover .image-caption,
+.image-block.selected .image-caption,
+.image-caption:focus {
+  opacity: 1;
+}
+@media (hover: none) {
+  .image-resizer {
+    display: none;
+  }
+  .image-caption {
+    opacity: 1;
+  }
+}
+
+.attachment {
+  overflow: hidden;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-family: var(--font-ui);
+}
+.attachment.selected {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.attachment-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.attachment-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.attachment.kind-pdf .attachment-icon {
+  background: color-mix(in srgb, var(--hue-red) 16%, transparent);
+  color: var(--hue-red);
+}
+.attachment.kind-audio .attachment-icon {
+  background: color-mix(in srgb, var(--hue-green) 16%, transparent);
+  color: var(--hue-green);
+}
+.attachment.kind-video .attachment-icon {
+  background: color-mix(in srgb, var(--hue-purple) 16%, transparent);
+  color: var(--hue-purple);
+}
+.attachment-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-size {
+  color: var(--color-text-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.attachment-error {
+  margin: 0;
+  padding: 0 12px 10px;
+  color: var(--color-danger);
+  font-size: 12px;
+}
+.attachment-pdf {
+  display: block;
+  width: 100%;
+  height: min(70vh, 640px);
+  border: none;
+  border-top: var(--border);
+  background: var(--color-surface-alt);
+}
+.attachment-audio {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 12px;
+}
+.attachment-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  border-top: var(--border);
+  background: #000;
+}

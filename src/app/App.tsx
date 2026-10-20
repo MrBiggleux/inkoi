@@ -6,6 +6,7 @@ import { SettingsDrawer } from "@/features/settings/SettingsDrawer";
 import { useHotkey } from "@/lib/hooks";
 import { useJira } from "@/lib/jira";
 import { startReminderLoop, useAgenda } from "@/store/agenda";
+import { startSyncLoop } from "@/store/sync";
 import { applyTheme, useThemeStore } from "@/store/theme";
 import { useUiStore } from "@/store/ui";
 import { useWorkspace } from "@/store/workspace";
@@ -37,7 +38,18 @@ export function App() {
     void loadWorkspace().then(() => useAgenda.getState().loadAll());
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
     void useJira.getState().load();
-    return startReminderLoop();
+    const stopReminders = startReminderLoop();
+    // Synchronisation automatique, une fois l'espace de travail chargé.
+    let stopSync: (() => void) | undefined;
+    let stopped = false;
+    void loadWorkspace().then(() => {
+      if (!stopped) stopSync = startSyncLoop();
+    });
+    return () => {
+      stopped = true;
+      stopReminders();
+      stopSync?.();
+    };
   }, [loadTheme, loadWorkspace]);
 
   useEffect(() => applyTheme(theme), [theme]);

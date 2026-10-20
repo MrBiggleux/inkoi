@@ -1,4 +1,5 @@
 import { CalendarCheck, Files, LayoutTemplate, Search, Settings } from "lucide-react";
+import { SyncIndicator } from "@/features/sync/SyncIndicator";
 import { modKey } from "@/lib/platform";
 import { useAgenda } from "@/store/agenda";
 import { useUiStore } from "@/store/ui";
@@ -30,6 +31,7 @@ export function ActivityBar() {
         <Search size={19} />
       </button>
       <div className="spacer" />
+      <SyncIndicator />
       <button className="activity-btn" title="Réglages" onClick={() => openSettings()}>
         <Settings size={19} />
       </button>

@@ -14,6 +14,7 @@ notylus-core = { path = "crates/notylus-core" }
 notylus-ai = { path = "crates/notylus-ai" }
 notylus-connectors = { path = "crates/notylus-connectors" }
 notylus-links = { path = "crates/notylus-links" }
+notylus-sync = { path = "crates/notylus-sync" }
 
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
@@ -31,3 +32,10 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Dérivation de la clé du coffre : lente sans optimisations, même en développement.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

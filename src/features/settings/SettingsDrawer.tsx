@@ -1,12 +1,14 @@
-import { Bot, Palette, Plug, X } from "lucide-react";
+import { Bot, FolderSync, Palette, Plug, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { AiSettings } from "@/features/ai/AiSettings";
 import { ConnectorsSettings } from "@/features/connectors/ConnectorsSettings";
+import { SyncSettings } from "@/features/sync/SyncSettings";
 import { ThemeEditor } from "@/features/theme/ThemeEditor";
 import { useUiStore, type SettingsTab } from "@/store/ui";
 
 const TABS: { id: SettingsTab; label: string; icon: typeof Palette }[] = [
   { id: "appearance", label: "Apparence", icon: Palette },
+  { id: "sync", label: "Synchronisation", icon: FolderSync },
   { id: "ai", label: "Intelligence artificielle", icon: Bot },
   { id: "connectors", label: "Connecteurs", icon: Plug },
 ];
@@ -44,6 +46,7 @@ export function SettingsDrawer() {
             </nav>
             <div className="drawer-body">
               {settingsTab === "appearance" && <ThemeEditor />}
+              {settingsTab === "sync" && <SyncSettings />}
               {settingsTab === "ai" && <AiSettings />}
               {settingsTab === "connectors" && <ConnectorsSettings />}
             </div>

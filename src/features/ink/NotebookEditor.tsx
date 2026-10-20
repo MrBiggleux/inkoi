@@ -1,9 +1,9 @@
 import { Eraser, Hand, Highlighter, PenTool, Redo2, ScrollText, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useAnchor } from "@/components/Popover";
-import { useDebouncedCallback, useHotkey } from "@/lib/hooks";
+import { useHotkey } from "@/lib/hooks";
 import type { InkPoint, InkStroke, InkTool, NotebookContent, Page, PaperColor, PaperStyle } from "@/lib/types";
-import { useWorkspace } from "@/store/workspace";
+import { usePageSaver } from "@/store/workspace";
 import { PAPERS, paletteOf, paperDataUri } from "./paper";
 import { PaperPicker } from "./PaperPicker";
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, readNotebook, strokeHit } from "./strokes";
@@ -24,7 +24,6 @@ const ERASER_RADIUS = 10;
 const PEN_ERASER_BUTTON = 32;
 
 export function NotebookEditor({ page }: { page: Page }) {
-  const update = useWorkspace((s) => s.update);
   const [notebook, setNotebook] = useState<NotebookContent>(() => readNotebook(page.content));
   const [tool, setTool] = useState<Tool>("pen");
   const defaultInk = paletteOf(notebook.paperColor).defaultInk;
@@ -42,7 +41,7 @@ export function NotebookEditor({ page }: { page: Page }) {
   const [scale, setScale] = useState(1);
   const drawing = useRef<{ stroke: InkStroke | null; erasing: boolean; before: InkStroke[] } | null>(null);
 
-  const save = useDebouncedCallback((content: NotebookContent) => void update(page.id, { content }), 800);
+  const save = usePageSaver<NotebookContent>(page, 800);
 
   const commit = (strokes: InkStroke[], before: InkStroke[]) => {
     const next = { ...notebook, strokes };

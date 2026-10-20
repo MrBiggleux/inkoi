@@ -28,7 +28,18 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
 
 - 🗂️ **Pages et dossiers** : arborescence, glisser-déposer pour ranger, « Déplacer vers… », fil d'Ariane, duplication
 - 📄 **Documents** : titres, listes, tâches, citations, code, **couleur du texte et surlignage** (nuancier ou couleur libre),
-  menu `/`, **blocs de calcul** avec aide et autocomplétion des fonctions, **calcul dans le texte** (`12 × 3 =` puis espace)
+  menu `/` classé par groupes, **blocs de calcul** avec aide et autocomplétion des fonctions, **calcul dans le texte**
+  (`12 × 3 =` puis espace)
+- 🧱 **Blocs** : blocs et titres **dépliants**, **encadrés** (emoji et teinte), **tableaux** (en-tête, ajout/suppression
+  de lignes et colonnes, largeurs ajustables), **2 à 4 colonnes** redimensionnables
+- 🖼️ **Médias** : **images** importées, collées ou glissées (taille réglable, légende), **fichiers joints** avec lecteur
+  intégré pour les PDF, l'audio et la vidéo
+- 📑 **Liens entre pages** : `/Page` crée une sous-page, `[[` mentionne une page (ou la crée), titres toujours à jour,
+  **rétroliens** (« Mentionnée dans… ») en bas de page
+- ⠿ **Poignée de bloc** : `+` pour insérer, glisser pour déplacer (`Alt` pour copier), menu Transformer en, Couleur
+  (texte ou fond), Dupliquer, Monter / Descendre, Supprimer
+- Ⓜ️ **Markdown interprété** : coller `# Titre`, des listes, un tableau… donne la mise en forme correspondante ;
+  commande « Interpréter le Markdown » pour un texte déjà saisi
 - 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
@@ -52,6 +63,11 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
 - 🔌 **Connecteurs** : système de permissions, connecteur Webhook (n8n, Zapier, Make…) et connecteur **Jira**
   (Cloud ou auto-hébergé Server / Data Center, plusieurs sites) : commande `/Ticket Jira` avec recherche, ou collage
   d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité
+  ; les commandes `/` d'un connecteur n'apparaissent que s'il est activé
+- 🔄 **Synchronisation entre appareils**, chiffrée de bout en bout : par un dossier que vous synchronisez déjà
+  (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
+  dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page
+  modifiée sur deux appareils garde la version la plus récente et conserve l'autre dans une copie
 - ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`), barre latérale (`Ctrl/⌘ + \`) redimensionnable en glissant son bord
   (double-clic : largeur par défaut, glisser presque à zéro : repliée)
 

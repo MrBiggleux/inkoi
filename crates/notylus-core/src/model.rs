@@ -97,6 +97,20 @@ pub struct PagePatch {
     pub cover: Option<Option<serde_json::Value>>,
 }
 
+/// État de synchronisation d'une page sur cet appareil.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyncRow {
+    pub page_id: String,
+    /// Vecteur de versions (JSON) de la dernière version échangée.
+    pub vv: String,
+    /// Empreinte du contenu de cette version.
+    pub hash: String,
+    /// `updated_at` local à ce moment : une page plus récente a peut-être changé.
+    pub updated_at: String,
+    /// La page a été supprimée (localement ou par un autre appareil).
+    pub deleted: bool,
+}
+
 /// Distingue « champ absent » de « champ à null » lors de la désérialisation.
 mod double_option {
     use serde::{Deserialize, Deserializer};

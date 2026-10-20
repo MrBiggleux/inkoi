@@ -6,17 +6,22 @@ import { Placeholder, TrailingNode } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Code, Highlighter, Italic as ItalicIcon, Strikethrough } from "lucide-react";
+import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } from "lucide-react";
+import { NodeSelection } from "@tiptap/pm/state";
 import { AiSelectionMenu } from "@/features/ai/AiSelectionMenu";
-import { useDebouncedCallback } from "@/lib/hooks";
 import { openExternal } from "@/lib/links";
 import type { Page } from "@/lib/types";
-import { useWorkspace } from "@/store/workspace";
+import { usePageSaver } from "@/store/workspace";
+import { BlockColor, BlockHandle } from "./BlockHandle";
+import { Callout, Column, Columns, TableMenu, tableExtensions, toggleExtensions } from "./blocks";
 import { CalcBlock } from "./CalcBlock";
 import { InlineCalc } from "./inlineCalc";
 import { Italic } from "./italic";
 import { JiraIssueBlock } from "./JiraIssueBlock";
 import { LinkPreviewBlock } from "./LinkPreviewBlock";
+import { interpretMarkdown, markdownExtensions } from "./markdown";
+import { mediaExtensions } from "./media";
+import { Backlinks, PageContext, pageLinkExtensions } from "./pageLinks";
 import { EditorLinkHover, LinkButton } from "./LinkTools";
 import { SlashCommands } from "./slashCommands";
 import { TextColorMenu } from "./TextColorMenu";
@@ -31,8 +36,7 @@ const MARKS = [
 ] as const;
 
 export function DocumentEditor({ page }: { page: Page }) {
-  const update = useWorkspace((s) => s.update);
-  const save = useDebouncedCallback((content: JSONContent) => void update(page.id, { content }), 600);
+  const save = usePageSaver<JSONContent>(page, 600);
 
   const editor = useEditor({
     extensions: [
@@ -56,6 +60,17 @@ export function DocumentEditor({ page }: { page: Page }) {
       InlineCalc,
       LinkPreviewBlock,
       JiraIssueBlock,
+      // Blocs de mise en page et médias (menu « / »).
+      ...toggleExtensions,
+      Callout,
+      Columns,
+      Column,
+      ...tableExtensions,
+      ...mediaExtensions,
+      ...pageLinkExtensions,
+      PageContext.configure({ pageId: page.id }),
+      BlockColor,
+      ...markdownExtensions,
       SlashCommands,
     ],
     content: (page.content as JSONContent | null) ?? "",
@@ -79,7 +94,18 @@ export function DocumentEditor({ page }: { page: Page }) {
 
   return (
     <>
-      <BubbleMenu editor={editor} className="bubble-menu">
+      <BubbleMenu
+        editor={editor}
+        className="bubble-menu"
+        shouldShow={({ editor, state, from, to }) => {
+          const { selection } = state;
+          if (!editor.isEditable || selection.empty || selection instanceof NodeSelection) return false;
+          // Saisie dans un bloc spécial (calcul, recherche Jira, légende…) : pas de mise en forme.
+          const active = document.activeElement;
+          if (active && active !== editor.view.dom && editor.view.dom.contains(active)) return false;
+          return editor.view.hasFocus() && state.doc.textBetween(from, to).trim().length > 0;
+        }}
+      >
         {MARKS.map(({ mark, icon: Icon, title }) => (
           <button
             key={mark}
@@ -92,10 +118,18 @@ export function DocumentEditor({ page }: { page: Page }) {
         ))}
         <TextColorMenu editor={editor} />
         <LinkButton editor={editor} />
+        <button title="Interpréter le Markdown (# titres, listes, **gras**…)" onClick={() => interpretMarkdown(editor)}>
+          <Hash size={15} />
+        </button>
         <span className="separator" />
         <AiSelectionMenu editor={editor} />
       </BubbleMenu>
-      <EditorContent editor={editor} />
+      <TableMenu editor={editor} />
+      {/* La marge gauche fait partie de la zone : la poignée de bloc y reste visible au survol. */}
+      <div className="editor-shell">
+        <BlockHandle editor={editor} />
+        <EditorContent editor={editor} />
+      </div>
       <button
         className="editor-tail"
         tabIndex={-1}
@@ -106,9 +140,12 @@ export function DocumentEditor({ page }: { page: Page }) {
           const chain = editor.chain();
           if (!(last?.type.name === "paragraph" && last.content.size === 0)) chain.insertContentAt(editor.state.doc.content.size, { type: "paragraph" });
           chain.focus("end").run();
+          // `focus()` de TipTap attend l'image suivante : on donne le focus tout de suite pour ne perdre aucune frappe.
+          editor.view.focus();
         }}
       />
       <EditorLinkHover editor={editor} />
+      <Backlinks pageId={page.id} />
     </>
   );
 }

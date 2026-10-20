@@ -14,6 +14,8 @@ import {
   linkPreviewParts,
   children,
   docBlocks,
+  imageParts,
+  isEmbeddableImage,
   hasMark,
   headingLevel,
   highlightColor,
@@ -222,6 +224,16 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
         ],
         style: "paragraph",
       };
+    }
+    case "dataTable":
+      return tableToPdf(node.attrs?.table as TableData);
+    case "image": {
+      const image = imageParts(node);
+      if (!image) return { text: "" };
+      const caption = image.caption ? [{ text: pdfText(image.caption), italics: true, color: MUTED, fontSize: 9, alignment: "center" as const }] : [];
+      // pdfmake ne lit que le PNG et le JPEG ; une image distante devient un lien.
+      if (!isEmbeddableImage(image.src)) return { stack: [{ text: pdfText(`🖼 ${image.alt || "Image"}`), link: safeHref(image.src) ?? undefined, color: ACCENT }, ...caption], margin: [0, 4, 0, 10] };
+      return { stack: [{ image: image.src, width: ((A4.width - 2 * MARGIN) * image.width) / 100, alignment: "center" }, ...caption], margin: [0, 4, 0, 12] };
     }
     case "text":
     case "hardBreak":

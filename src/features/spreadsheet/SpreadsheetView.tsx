@@ -13,10 +13,9 @@ import {
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Segmented } from "@/components/ui";
 import { colToLetters, evaluateSheet, formatValue, FUNCTIONS_HELP, isError, referencedCells, toRef } from "@/lib/formula";
-import { useDebouncedCallback } from "@/lib/hooks";
 import { uid } from "@/lib/id";
 import type { Page } from "@/lib/types";
-import { useWorkspace } from "@/store/workspace";
+import { usePageSaver } from "@/store/workspace";
 import { Chart } from "./Chart";
 import type { ChartType, SheetCell, SheetContent } from "./model";
 import {
@@ -45,7 +44,6 @@ const CHART_LABELS: Record<ChartType, string> = { bar: "Barres", line: "Courbes"
 const single = (pos: CellPos): Selection => ({ anchor: pos, focus: pos });
 
 export function SpreadsheetView({ page }: { page: Page }) {
-  const update = useWorkspace((s) => s.update);
   const [sheet, setSheet] = useState<SheetContent>(() => readSheet(page.content));
   const sheetRef = useRef(sheet);
   const history = useRef<{ undo: SheetContent[]; redo: SheetContent[] }>({ undo: [], redo: [] });
@@ -55,7 +53,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
   const dragging = useRef(false);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const save = useDebouncedCallback((content: SheetContent) => void update(page.id, { content }), 500);
+  const save = usePageSaver<SheetContent>(page, 500);
 
   const commit = useCallback(
     (next: SheetContent, record = true) => {

@@ -7,6 +7,7 @@ import {
   linkPreviewParts,
   children,
   docBlocks,
+  imageParts,
   hasMark,
   headingLevel,
   highlightColor,
@@ -112,6 +113,15 @@ export function blockToHtml(node: PMNode): string {
       const description = parts.description.length ? `<span class="description">${inlineToHtml(parts.description)}</span>` : "";
       return `<div class="link-preview"><span>${inlineToHtml(parts.title)}</span>${description}<span class="site">${escapeHtml(parts.site)}</span></div>`;
     }
+    case "dataTable":
+      return tableToHtml(node.attrs?.table as TableData);
+    case "image": {
+      const image = imageParts(node);
+      // Seules les images intégrées ou en https sont reprises (pas de `javascript:`…).
+      if (!image || !/^(data:image\/|https:\/\/)/i.test(image.src)) return "";
+      const caption = image.caption ? `<figcaption>${escapeHtml(image.caption)}</figcaption>` : "";
+      return `<figure style="width: ${image.width}%"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}">${caption}</figure>`;
+    }
     case "text":
     case "hardBreak":
       return `<p>${inlineToHtml([node])}</p>`;
@@ -184,6 +194,9 @@ ul.tasks .box { flex: none; color: ${ACCENT}; }
 ul.tasks li.done > div { color: #8a8f99; text-decoration: line-through; }
 hr { border: 0; border-top: 1px solid #dcdbe6; margin: 1.5em 0; }
 .calc code { font-size: 0.95em; }
+figure { margin: 1.2em auto; max-width: 100%; }
+figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
+figcaption { margin-top: 6px; color: #6b7080; font-size: 0.9em; text-align: center; }
 .link-preview { display: flex; flex-direction: column; gap: 2px; margin: 0.8em 0; padding: 10px 14px; border: 1px solid #d9dce5; border-radius: 8px; }
 .link-preview .description { color: #555b6e; font-size: 0.92em; }
 .link-preview .site { color: #8a90a2; font-size: 0.82em; }

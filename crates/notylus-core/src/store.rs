@@ -1,8 +1,8 @@
 //! Stockage local SQLite (un fichier par espace de travail).
 //!
 //! Les données restent sur l'appareil : aucun compte, aucun abonnement.
-//! La synchronisation entre appareils viendra plus tard (CRDT), sans changer
-//! cette API.
+//! La synchronisation entre appareils (`notylus-sync`) garde ici son état :
+//! version connue de chaque page et fichiers distants déjà lus.
 
 use std::path::Path;
 
@@ -11,7 +11,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
 use crate::error::{CoreError, Result};
-use crate::model::{NewPage, Page, PageKind, PagePatch, PageSummary};
+use crate::model::{NewPage, Page, PageKind, PagePatch, PageSummary, SyncRow};
 
 /// Migrations appliquées dans l'ordre ; l'index + 1 est stocké dans
 /// `PRAGMA user_version`. Ne jamais modifier une migration déjà publiée.
@@ -36,6 +36,19 @@ const MIGRATIONS: &[&str] = &[
 "#,
     r#"
     ALTER TABLE pages ADD COLUMN cover TEXT;
+"#,
+    r#"
+    CREATE TABLE sync_pages (
+        page_id     TEXT PRIMARY KEY,
+        vv          TEXT NOT NULL,
+        hash        TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        deleted     INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE sync_files (
+        path   TEXT PRIMARY KEY,
+        stamp  TEXT NOT NULL
+    );
 "#,
 ];
 
@@ -210,6 +223,118 @@ impl SqliteStore {
         }
     }
 
+    /// Exécute `f` dans une transaction : tout est enregistré, ou rien.
+    pub fn transaction<T>(&self, f: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
+        let tx = self.conn.unchecked_transaction()?;
+        let value = f(self)?;
+        tx.commit()?;
+        Ok(value)
+    }
+
+    /// Écrit une page reçue d'un autre appareil telle quelle (identifiant et dates compris).
+    ///
+    /// Un parent absent, ou qui ferait de la page sa propre descendante, est remplacé par la racine.
+    pub fn import_page(&self, page: &Page) -> Result<()> {
+        let parent_id = page
+            .parent_id
+            .as_deref()
+            .filter(|parent| self.ensure_not_descendant(&page.id, parent).is_ok());
+        self.conn.execute(
+            "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT(id) DO UPDATE SET
+                parent_id = excluded.parent_id, title = excluded.title, icon = excluded.icon,
+                kind = excluded.kind, content = excluded.content, position = excluded.position,
+                created_at = excluded.created_at, updated_at = excluded.updated_at, cover = excluded.cover",
+            params![
+                page.id,
+                parent_id,
+                page.title,
+                page.icon,
+                page.kind.as_str(),
+                page.content.to_string(),
+                page.position,
+                page.created_at.to_rfc3339(),
+                page.updated_at.to_rfc3339(),
+                page.cover.as_ref().map(|c| c.to_string()),
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Supprime une page sans ses sous-pages, remontées d'un niveau (suppression reçue d'un
+    /// autre appareil : chaque sous-page supprimée là-bas arrive avec sa propre suppression).
+    /// Renvoie les sous-pages déplacées.
+    pub fn remove_page_keep_children(&self, id: &str) -> Result<Vec<String>> {
+        let parent: Option<Option<String>> = self
+            .conn
+            .query_row("SELECT parent_id FROM pages WHERE id = ?1", [id], |r| r.get(0))
+            .optional()?;
+        let Some(parent) = parent else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self.conn.prepare("SELECT id FROM pages WHERE parent_id = ?1")?;
+        let children = stmt
+            .query_map([id], |r| r.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        self.conn.execute(
+            "UPDATE pages SET parent_id = ?2, updated_at = ?3 WHERE parent_id = ?1",
+            params![id, parent, Utc::now().to_rfc3339()],
+        )?;
+        self.conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+        Ok(children)
+    }
+
+    /// État de synchronisation de chaque page connue (supprimées comprises).
+    pub fn sync_rows(&self) -> Result<Vec<SyncRow>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT page_id, vv, hash, updated_at, deleted FROM sync_pages")?;
+        let rows = stmt.query_map([], |row| {
+            Ok(SyncRow {
+                page_id: row.get(0)?,
+                vv: row.get(1)?,
+                hash: row.get(2)?,
+                updated_at: row.get(3)?,
+                deleted: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn put_sync_row(&self, row: &SyncRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO sync_pages (page_id, vv, hash, updated_at, deleted) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(page_id) DO UPDATE SET
+                vv = excluded.vv, hash = excluded.hash, updated_at = excluded.updated_at, deleted = excluded.deleted",
+            params![row.page_id, row.vv, row.hash, row.updated_at, row.deleted],
+        )?;
+        Ok(())
+    }
+
+    /// Empreintes (date, taille) des fichiers distants déjà lus, par chemin relatif.
+    pub fn sync_file_stamps(&self) -> Result<std::collections::HashMap<String, String>> {
+        let mut stmt = self.conn.prepare("SELECT path, stamp FROM sync_files")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn put_sync_file_stamp(&self, path: &str, stamp: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO sync_files (path, stamp) VALUES (?1, ?2)
+             ON CONFLICT(path) DO UPDATE SET stamp = excluded.stamp",
+            params![path, stamp],
+        )?;
+        Ok(())
+    }
+
+    /// Oublie tout l'état de synchronisation (appareil déconnecté de son dossier).
+    pub fn clear_sync_state(&self) -> Result<()> {
+        self.conn
+            .execute_batch("DELETE FROM sync_pages; DELETE FROM sync_files;")?;
+        Ok(())
+    }
+
     pub fn get_setting(&self, key: &str) -> Result<Option<serde_json::Value>> {
         let raw: Option<String> = self
             .conn
@@ -337,6 +462,65 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(store.update_page(&other.id, patch).unwrap().parent_id, Some(folder.id));
+    }
+
+    #[test]
+    fn import_keeps_ids_and_falls_back_to_root() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let mut page = store.create_page(new_page(None, "Ailleurs")).unwrap();
+        store.delete_page(&page.id).unwrap();
+        page.parent_id = Some("absente".into());
+        page.title = "Reçue".into();
+        store.import_page(&page).unwrap();
+        let imported = store.get_page(&page.id).unwrap();
+        assert_eq!(imported.title, "Reçue");
+        assert_eq!(imported.parent_id, None);
+        assert_eq!(imported.updated_at, page.updated_at);
+
+        // Une boucle (A sous B reçu alors que B est sous A) est évitée.
+        let child = store.create_page(new_page(Some(page.id.clone()), "Enfant")).unwrap();
+        page.parent_id = Some(child.id.clone());
+        store.import_page(&page).unwrap();
+        assert_eq!(store.get_page(&page.id).unwrap().parent_id, None);
+    }
+
+    #[test]
+    fn remote_delete_keeps_children() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let root = store.create_page(new_page(None, "Racine")).unwrap();
+        let folder = store.create_page(new_page(Some(root.id.clone()), "Dossier")).unwrap();
+        let child = store.create_page(new_page(Some(folder.id.clone()), "Enfant")).unwrap();
+        assert_eq!(
+            store.remove_page_keep_children(&folder.id).unwrap(),
+            vec![child.id.clone()]
+        );
+        assert_eq!(store.get_page(&child.id).unwrap().parent_id, Some(root.id));
+        assert!(store.remove_page_keep_children("inconnue").unwrap().is_empty());
+    }
+
+    #[test]
+    fn sync_state_roundtrip() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let row = SyncRow {
+            page_id: "p".into(),
+            vv: r#"{"a":1}"#.into(),
+            hash: "h".into(),
+            updated_at: "t".into(),
+            deleted: false,
+        };
+        store.put_sync_row(&row).unwrap();
+        store
+            .put_sync_row(&SyncRow {
+                deleted: true,
+                ..row.clone()
+            })
+            .unwrap();
+        assert_eq!(store.sync_rows().unwrap(), vec![SyncRow { deleted: true, ..row }]);
+        store.put_sync_file_stamp("devices/a/p.enc", "1:2").unwrap();
+        assert_eq!(store.sync_file_stamps().unwrap().len(), 1);
+        store.clear_sync_state().unwrap();
+        assert!(store.sync_rows().unwrap().is_empty());
+        assert!(store.sync_file_stamps().unwrap().is_empty());
     }
 
     #[test]

@@ -1,6 +1,18 @@
+import { useRef } from "react";
 import { create } from "zustand";
+import { useDebouncedCallback } from "@/lib/hooks";
 import { storage } from "@/lib/storage";
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from "@/lib/types";
+import { useToasts } from "./toasts";
+
+/**
+ * Version de la page sur laquelle un éditeur travaille : si elle a été remplacée entre-temps
+ * (synchronisation, agenda), sa sauvegarde ne l'écrase pas mais devient une copie.
+ */
+export interface EditBase {
+  revision: number;
+  page: Pick<Page, "kind" | "title" | "icon" | "parentId">;
+}
 
 /** Contenu initial d'une page créée (modèle, duplication, import). */
 export interface PageInit {
@@ -21,13 +33,16 @@ interface WorkspaceState {
   revisions: Record<string, number>;
   load: () => Promise<void>;
   open: (id: string | null) => void;
-  create: (kind: PageKind, parentId?: string | null, init?: PageInit) => Promise<Page>;
-  update: (id: string, patch: PagePatch) => Promise<Page>;
+  /** Crée une page et l'ouvre (sauf `open: false`, ex. sous-page insérée avant d'y aller). */
+  create: (kind: PageKind, parentId?: string | null, init?: PageInit, options?: { open?: boolean }) => Promise<Page>;
+  update: (id: string, patch: PagePatch, base?: EditBase) => Promise<Page>;
   /** Modifie le contenu d'une page depuis l'extérieur de son éditeur. */
   updateContent: (id: string, content: unknown) => Promise<void>;
   move: (id: string, parentId: string | null) => Promise<void>;
   duplicate: (id: string) => Promise<Page>;
   remove: (id: string) => Promise<void>;
+  /** Relit l'arborescence après une synchronisation et recharge les pages modifiées. */
+  refresh: (changed: string[]) => Promise<void>;
 }
 
 const LAST_PAGE_KEY = "ui.lastPage";
@@ -35,6 +50,18 @@ const LAST_PAGE_KEY = "ui.lastPage";
 // Partagé entre les appels : StrictMode exécute les effets deux fois en développement,
 // et deux chargements concurrents créeraient deux pages d'accueil.
 let loading: Promise<void> | null = null;
+
+// Écritures en cours, attendues avant une synchronisation.
+const writes = new Set<Promise<unknown>>();
+
+function track<T>(write: Promise<T>): Promise<T> {
+  writes.add(write);
+  void write.finally(() => writes.delete(write)).catch(() => undefined);
+  return write;
+}
+
+/** Attend la fin des écritures lancées (sauvegardes retardées comprises une fois déclenchées). */
+export const settleWrites = () => Promise.allSettled([...writes]).then(() => undefined);
 
 const toSummary = ({ content: _content, createdAt: _createdAt, cover: _cover, ...summary }: Page): PageSummary => summary;
 
@@ -65,7 +92,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     void storage.setSetting(LAST_PAGE_KEY, id);
   },
 
-  async create(kind, parentId = null, init = {}) {
+  async create(kind, parentId = null, init = {}, { open = true } = {}) {
     let page = await storage.createPage({ kind, parentId, title: init.title ?? "", icon: init.icon ?? null });
     const patch: PagePatch = {
       ...(init.content !== undefined && { content: init.content }),
@@ -73,12 +100,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     };
     if (Object.keys(patch).length) page = await storage.updatePage(page.id, patch);
     set({ pages: [...get().pages, toSummary(page)] });
-    get().open(page.id);
+    if (open) get().open(page.id);
     return page;
   },
 
-  async update(id, patch) {
-    const page = await storage.updatePage(id, patch);
+  async update(id, patch, base) {
+    if (base && patch.content !== undefined && base.revision !== (get().revisions[id] ?? 0)) {
+      return keepStaleEdit(patch.content, base);
+    }
+    const page = await track(storage.updatePage(id, patch));
     // Seuls les champs de la barre latérale sont recopiés dans la liste.
     set({ pages: get().pages.map((p) => (p.id === id ? toSummary(page) : p)) });
     return page;
@@ -106,6 +136,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return copy;
   },
 
+  async refresh(changed) {
+    const pages = await storage.listPages();
+    const revisions = { ...get().revisions };
+    for (const id of changed) revisions[id] = (revisions[id] ?? 0) + 1;
+    set({ pages, revisions });
+    const { currentId } = get();
+    if (currentId && !pages.some((p) => p.id === currentId)) get().open(childrenOf(pages, null)[0]?.id ?? null);
+  },
+
   async remove(id) {
     await storage.deletePage(id);
     const pages = await storage.listPages();
@@ -114,6 +153,36 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     if (!pages.some((p) => p.id === currentId)) get().open(childrenOf(pages, null)[0]?.id ?? null);
   },
 }));
+
+/**
+ * Sauvegarde différée du contenu d'une page ouverte, protégée contre l'écrasement d'une
+ * version plus récente (arrivée d'un autre appareil pendant la saisie).
+ */
+export function usePageSaver<T>(page: Page, delay: number, after?: (content: T) => void) {
+  const update = useWorkspace((s) => s.update);
+  // Révision au montage : l'éditeur est recréé quand elle change.
+  const revision = useRef(useWorkspace.getState().revisions[page.id] ?? 0);
+  return useDebouncedCallback((content: T) => {
+    void update(page.id, { content }, { revision: revision.current, page });
+    after?.(content);
+  }, delay);
+}
+
+/** Saisie faite sur une version remplacée entre-temps : gardée dans une copie, rien n'est perdu. */
+async function keepStaleEdit(content: unknown, base: EditBase): Promise<Page> {
+  const { create, open } = useWorkspace.getState();
+  const title = `${base.page.title || "Sans titre"} (modifications locales)`;
+  const copy = await create(base.page.kind, base.page.parentId, { title, icon: base.page.icon, content }, { open: false });
+  useToasts.getState().push(
+    {
+      kind: "info",
+      message: `« ${base.page.title || "Sans titre"} » a changé sur un autre appareil pendant votre saisie : vos dernières modifications sont dans une copie.`,
+      action: { label: "Ouvrir la copie", run: () => open(copy.id) },
+    },
+    10000,
+  );
+  return copy;
+}
 
 /** Enfants directs d'une page, dans l'ordre de la barre latérale. */
 export function childrenOf(pages: PageSummary[], parentId: string | null): PageSummary[] {

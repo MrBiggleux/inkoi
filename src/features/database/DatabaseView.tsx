@@ -1,9 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useDebouncedCallback } from "@/lib/hooks";
 import type { Page } from "@/lib/types";
 import { useAgenda } from "@/store/agenda";
 import { useUiStore } from "@/store/ui";
-import { useWorkspace } from "@/store/workspace";
+import { usePageSaver } from "@/store/workspace";
 import { BoardView } from "./BoardView";
 import { CalendarView } from "./CalendarView";
 import { DatabaseContext, type DatabaseContextValue } from "./context";
@@ -15,16 +14,12 @@ import { Toolbar } from "./Toolbar";
 import "./database.css";
 
 export function DatabaseView({ page }: { page: Page }) {
-  const update = useWorkspace((s) => s.update);
   const [db, setDb] = useState<DatabaseContent>(() => readDatabase(page.content));
   const dbRef = useRef(db);
   const [search, setSearch] = useState("");
   const { openRow, setOpenRow } = useUiStore();
 
-  const save = useDebouncedCallback((content: DatabaseContent) => {
-    void update(page.id, { content });
-    useAgenda.getState().updateDatabase(page.id, content);
-  }, 500);
+  const save = usePageSaver<DatabaseContent>(page, 500, (content) => useAgenda.getState().updateDatabase(page.id, content));
 
   // Les modifications partent de la dernière version (ref) : plusieurs changements
   // rapprochés ne s'écrasent pas, et la sauvegarde reste hors du rendu.

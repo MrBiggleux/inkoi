@@ -65,3 +65,41 @@ export async function imageToDataUrl(file: Blob, maxWidth = 1800, quality = 0.85
   bitmap.close();
   return canvas.toDataURL("image/jpeg", quality);
 }
+
+/** Lit un fichier tel quel en adresse `data:`. */
+export function fileToDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Image prête à être insérée : adresse `data:` et proportions (hauteur / largeur). */
+export interface PreparedImage {
+  src: string;
+  ratio: number | null;
+}
+
+/**
+ * Image insérée dans un document : réduite à 1800 px de large. Les photos passent en JPEG,
+ * les captures et logos en PNG (transparence gardée) ; GIF animés et SVG restent intacts.
+ * JPEG et PNG sont aussi les formats acceptés par les exports Word et PDF.
+ */
+export async function prepareImage(file: File): Promise<PreparedImage> {
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  const ratio = bitmap ? bitmap.height / bitmap.width : null;
+  if (!bitmap || file.type === "image/gif" || file.type === "image/svg+xml") {
+    bitmap?.close();
+    return { src: await fileToDataUrl(file), ratio };
+  }
+  const scale = Math.min(1, 1800 / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const src = file.type === "image/jpeg" ? canvas.toDataURL("image/jpeg", 0.85) : canvas.toDataURL("image/png");
+  return { src, ratio };
+}

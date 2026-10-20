@@ -12,4 +12,13 @@ export interface Storage {
   deletePage(id: string): Promise<void>;
   getSetting<T>(key: string): Promise<T | null>;
   setSetting<T>(key: string, value: T): Promise<void>;
+  /**
+   * Pièces jointes (PDF, audio, vidéo…) : gardées hors des pages pour ne pas les alourdir.
+   * Renvoie l'identifiant à enregistrer dans le document.
+   */
+  saveAttachment(data: Blob, name: string): Promise<string>;
+  /** Adresse lisible par `<video>`, `<audio>`, `<iframe>`… */
+  attachmentUrl(id: string): Promise<string>;
+  /** Ouvre la pièce jointe avec l'application du système (app) ou dans un onglet (web). */
+  openAttachment(id: string, name: string): Promise<void>;
 }

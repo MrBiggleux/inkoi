@@ -42,6 +42,7 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 │ notylus-ai          HTTP     │
 │ notylus-connectors  HTTP…    │
 │ notylus-links       HTTP     │
+│ notylus-sync        dossier  │
 └──────────────────────────────┘
 ```
 
@@ -57,6 +58,20 @@ Le reste de l'interface ignore sur quelle plateforme elle tourne.
 - Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul, les marques `textStyle`
   (couleur) et `highlight` (couleur de surlignage)). Le calcul dans le texte est une règle de saisie (`inlineCalc.ts`) :
   il n'ajoute que du texte. L'italique `*…*` suit la règle Markdown (pas d'espace intérieur) pour ne pas avaler les `*`.
+- Blocs du document (`features/editor/blocks.tsx`, `media.tsx`, `pageLinks.tsx`) : `details` (dépliant, attribut
+  `heading` pour les titres dépliants), `callout` (emoji, teinte), `columns` > `column` (largeurs relatives dans
+  `widths`), tables TipTap, `image` (`data:` PNG/JPEG réduite à 1800 px, `width` en %, `caption`), `attachment`
+  (référence `{ id, name, mime, size }`), `pageLink` (sous-page) et `pageMention` (`[[`, en ligne). Les titres des
+  pages liées sont lus en direct dans l'arborescence ; l'attribut `title` n'est qu'une copie pour l'export. Les
+  rétroliens sont calculés en parcourant les documents (`linkedPageIds`). L'attribut global `background` (`data-bg`)
+  colore le fond d'un bloc.
+- **Pièces jointes** : hors du JSON des pages. Sur desktop, commande `save_attachment` (corps binaire brut, nom dans
+  l'en-tête `x-name`) → `<données de l'app>/attachments/<uuid>.<ext>` ; lecture par le protocole `asset:` (portée
+  limitée à ce dossier, `convertFileSrc`), ouverture par l'application du système (`opener`, même portée). Navigateur :
+  magasin `attachments` d'IndexedDB (version 2) et URL `blob:`.
+- **Markdown** (`features/editor/markdown.ts`, `@tiptap/markdown`) : le texte brut collé qui ressemble à du Markdown est
+  interprété, sauf si le presse-papiers porte déjà du HTML mis en forme ou si le curseur est dans un bloc de code. La
+  commande « Interpréter le Markdown » remplace les blocs sélectionnés par leur interprétation.
 - Carnet : `content` = `{ paper, paperColor, strokes[] }`, chaque tracé = outil, couleur, taille, points `{x, y, p}` en
   coordonnées de page (indépendantes du zoom). Les papiers sont générés en SVG (`features/ink/paper.ts`) : le même
   dessin sert à l'écran, dans les miniatures et dans les exports PDF.
@@ -88,7 +103,51 @@ est ouverte.
 (`docx`), PDF (`pdfmake`, chargé à la demande), CSV (séparateur `;` + BOM pour Excel en français), SVG pour les
 carnets. L'enregistrement passe par la boîte de dialogue native (`tauri-plugin-dialog` + commande `write_file`
 recevant le fichier en binaire brut) ou par un téléchargement dans le navigateur.
+Avant l'export, `simplify()` (`prosemirror.ts`) ramène les blocs riches à des blocs simples que tous les formats
+savent écrire : encadré → citation avec emoji, dépliant → titre ou paragraphe gras + contenu, colonnes mises à plat,
+tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
+Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`).
+
+## Synchronisation
+
+`crates/notylus-sync` (sans Tauri) synchronise la base avec un **coffre** : un dossier que l'utilisateur synchronise
+déjà par ailleurs (OneDrive, Google Drive pour ordinateur, partage du NAS, Syncthing…). Aucun serveur Notylus.
+
+```
+Notylus/notylus-sync.json                   en-tête en clair : paramètres Argon2id, sel, texte de contrôle
+Notylus/devices/<appareil>/device.enc       nom de l'appareil, dernière synchronisation
+Notylus/devices/<appareil>/pages/<nom>.enc  dernière version de chaque page écrite par cet appareil
+Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
+```
+
+- **Chiffrement** : clé de 32 octets dérivée de la phrase secrète (Argon2id, 64 Mio, 3 passes), sous-clés HMAC-SHA256
+  pour le chiffrement et les noms. Chaque fichier est compressé puis scellé avec XChaCha20-Poly1305 (nonce aléatoire,
+  nature du fichier authentifiée) ; les noms sont un HMAC de l'identifiant. Le stockage ne voit ni titres, ni contenu,
+  ni types de pièces jointes. La phrase n'est jamais écrite ; la clé dérivée peut être gardée dans le trousseau du
+  système (crate `keyring` : Gestionnaire d'identifiants Windows, Trousseau Apple, trousseau du noyau Linux).
+- **Un dossier par appareil** : un appareil n'écrit que dans le sien, le client de synchronisation ne voit donc jamais
+  deux appareils modifier le même fichier (pas de « copie en conflit » OneDrive). Écritures atomiques (fichier
+  temporaire puis renommage) ; un fichier incomplet échoue au déchiffrement et sera relu au passage suivant.
+- **Versions** : chaque version de page porte un vecteur de versions (un compteur par appareil, compteur réservé avant
+  écriture). Une page modifiée sur deux appareils entre deux passages donne deux versions parallèles : la gagnante est
+  choisie de façon déterministe (page existante > suppression, puis modification la plus récente, puis empreinte), la
+  perdante devient une page « (version en conflit) » dont l'identifiant dérive de la version, et une version de fusion
+  est publiée. Tous les appareils convergent sans ping-pong, même s'ils résolvent le même conflit en parallèle.
+  Une différence de titre ou de place seule ne crée pas de copie.
+- **Suppressions** : version « supprimée » ; une modification l'emporte sur une suppression parallèle. Les sous-pages
+  encore présentes d'une page supprimée ailleurs remontent d'un niveau.
+- **État local** (migration n° 3) : `sync_pages` (vecteur et empreinte de la dernière version échangée, `updated_at`
+  pour repérer vite les pages modifiées) et `sync_files` (date et taille des fichiers distants déjà lus).
+- **Déroulé d'un passage** : lecture des fichiers distants sans verrou, état local (verrou), plan (fonction pure),
+  écriture des fichiers, puis application en transaction des pages qui n'ont pas changé entre-temps (les autres
+  attendent le passage suivant).
+- **Interface** (`store/sync.ts`) : passage au démarrage, chaque minute, au retour sur la fenêtre et 10 s après une
+  modification. Les sauvegardes retardées des éditeurs partent d'abord (`flushPendingSaves`), puis les pages reçues
+  sont rechargées. Une sauvegarde faite sur une version remplacée entre-temps (`usePageSaver`) n'écrase rien : elle
+  devient une page « (modifications locales) ».
+- Limites actuelles : fusion à l'échelle de la page (pas encore de CRDT par bloc), pièces jointes jamais supprimées
+  du coffre, réglages (thème, connecteurs) propres à chaque appareil, pas de changement de phrase secrète.
 
 ## Aperçus de liens
 

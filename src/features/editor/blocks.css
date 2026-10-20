@@ -1,0 +1,317 @@
+/* --- Blocs dépliants --------------------------------------------------------------------- */
+
+.prose [data-type="details"] {
+  display: flex;
+  gap: 4px;
+  margin: calc(var(--space) * 0.6) 0;
+}
+.prose [data-type="details"] > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 1.6em;
+  margin-left: -4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.prose [data-type="details"] > button::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid currentColor;
+  transition: transform var(--motion-duration) var(--ease);
+}
+.prose [data-type="details"].is-open > button::before {
+  transform: rotate(90deg);
+}
+.prose [data-type="details"] > button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+.prose [data-type="details"] > div {
+  flex: 1;
+  min-width: 0;
+}
+.prose [data-type="details"] summary {
+  display: block;
+  font-weight: 600;
+  list-style: none;
+}
+.prose [data-type="details"] summary::-webkit-details-marker {
+  display: none;
+}
+.prose [data-type="details"] summary:empty::before {
+  content: "Titre du bloc dépliant";
+  color: var(--color-text-faint);
+  font-weight: 400;
+  pointer-events: none;
+}
+.prose [data-type="detailsContent"] {
+  margin-top: 2px;
+}
+.prose [data-type="detailsContent"] > :first-child {
+  margin-top: 0;
+}
+
+/* Titres dépliants : le résumé prend le style du titre. */
+.prose [data-type="details"][data-heading] > button {
+  height: 1.3em;
+  margin-top: calc(var(--space) * 1.6);
+}
+.prose [data-type="details"][data-heading] summary {
+  margin-top: calc(var(--space) * 1.6);
+  font-family: var(--font-content);
+  font-weight: var(--heading-weight);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.prose [data-type="details"][data-heading="1"] summary {
+  font-size: calc(1em * var(--heading-scale) * var(--heading-scale) * var(--heading-scale));
+}
+.prose [data-type="details"][data-heading="2"] summary {
+  font-size: calc(1em * var(--heading-scale) * var(--heading-scale));
+}
+.prose [data-type="details"][data-heading="3"] summary {
+  font-size: calc(1em * var(--heading-scale));
+}
+.prose [data-type="details"][data-heading] > button {
+  font-size: calc(1em * var(--heading-scale));
+}
+
+/* --- Encadrés ---------------------------------------------------------------------------- */
+
+.callout {
+  --tone: var(--hue-blue);
+  display: flex;
+  gap: 10px;
+  margin: calc(var(--space) * 1.1) 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--tone) 10%, var(--color-surface));
+}
+.callout[data-color="gray"] {
+  --tone: var(--hue-gray);
+}
+.callout[data-color="green"] {
+  --tone: var(--hue-green);
+}
+.callout[data-color="yellow"] {
+  --tone: var(--hue-yellow);
+}
+.callout[data-color="orange"] {
+  --tone: var(--hue-orange);
+}
+.callout[data-color="red"] {
+  --tone: var(--hue-red);
+}
+.callout[data-color="purple"] {
+  --tone: var(--hue-purple);
+}
+.callout[data-color="pink"] {
+  --tone: var(--hue-pink);
+}
+.callout-emoji {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -2px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--motion-duration), transform 0.15s var(--ease);
+}
+.callout-emoji:hover {
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+  transform: scale(1.08);
+}
+.callout-content {
+  flex: 1;
+  min-width: 0;
+}
+.callout-content > :first-child {
+  margin-top: 0;
+}
+.callout-content > :last-child {
+  margin-bottom: 0;
+}
+.callout-picker {
+  width: 252px;
+  padding: 8px;
+}
+.callout-emojis {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+}
+.callout-emojis button {
+  aspect-ratio: 1;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 17px;
+  cursor: pointer;
+}
+.callout-emojis button:hover,
+.callout-emojis button.active {
+  background: var(--color-hover);
+}
+.callout-tones {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--border);
+}
+.callout-tones button {
+  --tone: var(--hue-blue);
+  width: 22px;
+  height: 22px;
+  border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 35%, var(--color-surface));
+  cursor: pointer;
+}
+.callout-tones button[data-color="gray"] {
+  --tone: var(--hue-gray);
+}
+.callout-tones button[data-color="green"] {
+  --tone: var(--hue-green);
+}
+.callout-tones button[data-color="yellow"] {
+  --tone: var(--hue-yellow);
+}
+.callout-tones button[data-color="orange"] {
+  --tone: var(--hue-orange);
+}
+.callout-tones button[data-color="red"] {
+  --tone: var(--hue-red);
+}
+.callout-tones button[data-color="purple"] {
+  --tone: var(--hue-purple);
+}
+.callout-tones button[data-color="pink"] {
+  --tone: var(--hue-pink);
+}
+.callout-tones button.active {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--tone);
+}
+
+/* --- Colonnes ---------------------------------------------------------------------------- */
+
+.columns-block {
+  position: relative;
+  margin: calc(var(--space) * 1.1) 0;
+}
+.columns-grid {
+  display: grid;
+  gap: calc(var(--space) * 2.4);
+}
+.prose [data-column] {
+  min-width: 0;
+}
+.prose [data-column] > :first-child {
+  margin-top: 0;
+}
+.columns-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 14px;
+  margin-left: -7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.columns-resizer::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 6px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background var(--motion-duration);
+}
+.columns-block:hover .columns-resizer::after {
+  background: var(--color-border);
+}
+.columns-resizer:hover::after,
+.columns-block.resizing .columns-resizer::after {
+  background: var(--color-accent);
+}
+@media (max-width: 720px) {
+  /* Sur téléphone, les colonnes s'empilent. */
+  .columns-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .columns-resizer {
+    display: none;
+  }
+}
+
+/* --- Tableaux ---------------------------------------------------------------------------- */
+
+.prose .tableWrapper {
+  margin: calc(var(--space) * 1.2) 0;
+  overflow-x: auto;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.95em;
+}
+.prose th,
+.prose td {
+  position: relative;
+  min-width: 60px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-strong);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  background: var(--color-surface-alt);
+  font-weight: 600;
+}
+.prose td > p,
+.prose th > p {
+  margin: 0;
+}
+.prose .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+.prose .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+.prose.resize-cursor {
+  cursor: col-resize;
+}
+.table-menu button.danger:hover {
+  color: var(--color-danger);
+}

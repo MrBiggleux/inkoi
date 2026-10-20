@@ -1,5 +1,7 @@
+import { formatSize } from "@/lib/attachments";
 import { safeColor } from "@/lib/color";
 import { evaluateExpression, formatValue, isError, normalizeInline } from "@/lib/formula";
+import type { TableData } from "./table";
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
 export interface PMNode {
@@ -19,21 +21,93 @@ export interface PMMark {
 export function docBlocks(content: unknown): PMNode[] {
   const doc = content as PMNode | null;
   if (!doc || typeof doc !== "object" || !Array.isArray(doc.content)) return [];
-  return doc.content.filter((node): node is PMNode => !!node && typeof node.type === "string");
+  return doc.content.filter((node): node is PMNode => !!node && typeof node.type === "string").flatMap(simplify);
 }
+
+/** Texte brut d'un nœud et de ses descendants (paragraphes séparés par un saut de ligne). */
+export function plainText(node: PMNode): string {
+  if (node.type === "text") return node.text ?? "";
+  if (node.type === "hardBreak") return "\n";
+  if (node.type === "pageMention") return String(node.attrs?.title || "Page");
+  const parts = children(node).map(plainText);
+  return isInlineContainer(node) || !children(node).length ? parts.join("") : parts.filter(Boolean).join("\n");
+}
+
+/** Tableau d'un document, au format neutre des exports (la ligne d'en-tête devient `headers`). */
+export function docTable(node: PMNode): TableData {
+  const rows = children(node).map((row) => children(row));
+  const hasHeader = rows[0]?.length > 0 && rows[0].every((cell) => cell.type === "tableHeader");
+  const text = (cells: PMNode[]) => cells.map(plainText);
+  return hasHeader ? { headers: text(rows[0]), rows: rows.slice(1).map(text) } : { headers: [], rows: rows.map(text) };
+}
+
+const textNode = (text: string, marks?: PMMark[]): PMNode => ({ type: "text", text, ...(marks?.length && { marks }) });
+
+/**
+ * Ramène les blocs propres à l'éditeur à ceux que tous les formats savent rendre : un encadré
+ * devient une citation, un bloc dépliant son titre suivi du contenu, des colonnes leur contenu
+ * à la suite… Seuls les tableaux (`dataTable`) et les images ont un rendu dédié par format.
+ */
+function simplify(node: PMNode): PMNode[] {
+  const inner = () => children(node).flatMap(simplify);
+  switch (node.type) {
+    case "callout": {
+      const [first, ...rest] = inner();
+      const emoji = textNode(`${String(node.attrs?.emoji ?? "💡")} `);
+      const lead = first?.type === "paragraph" ? { ...first, content: [emoji, ...children(first)] } : { type: "paragraph", content: [emoji] };
+      return [{ type: "blockquote", content: [lead, ...(first?.type === "paragraph" ? rest : first ? [first, ...rest] : rest)] }];
+    }
+    case "details": {
+      const summary = children(node).find((c) => c.type === "detailsSummary");
+      const body = children(node).find((c) => c.type === "detailsContent");
+      const level = Number(node.attrs?.heading) || 0;
+      const title = (summary ? children(summary) : []).flatMap(simplify);
+      const head: PMNode = level
+        ? { type: "heading", attrs: { level }, content: title }
+        : { type: "paragraph", content: title.map((t) => (t.type === "text" ? { ...t, marks: [...(t.marks ?? []), { type: "bold" }] } : t)) };
+      return [head, ...(body ? children(body).flatMap(simplify) : [])];
+    }
+    case "columns":
+    case "column":
+    case "detailsContent":
+      return inner();
+    case "table":
+      return [{ type: "dataTable", attrs: { table: docTable(node) } }];
+    case "pageLink":
+      return [{ type: "paragraph", content: [textNode(`📄 ${String(node.attrs?.title || "Page")}`, [{ type: "bold" }])] }];
+    case "pageMention":
+      return [textNode(String(node.attrs?.title || "Page"), node.marks)];
+    case "attachment": {
+      const name = String(node.attrs?.name || "Fichier");
+      const size = Number(node.attrs?.size) || 0;
+      return [{ type: "paragraph", content: [textNode(`📎 ${name}${size ? ` (${formatSize(size)})` : ""}`)] }];
+    }
+    default:
+      return node.content ? [{ ...node, content: inner() }] : [node];
+  }
+}
+
+/** Image du document : adresse, texte alternatif, légende, largeur (%) et proportions. */
+export function imageParts(node: PMNode): { src: string; alt: string; caption: string; width: number; ratio: number | null } | null {
+  const src = typeof node.attrs?.src === "string" ? node.attrs.src : "";
+  if (!src) return null;
+  return {
+    src,
+    alt: String(node.attrs?.alt ?? ""),
+    caption: String(node.attrs?.caption ?? ""),
+    width: Math.min(100, Math.max(10, Number(node.attrs?.width) || 100)),
+    ratio: Number(node.attrs?.ratio) || null,
+  };
+}
+
+/** Image intégrée (`data:`) dans un format lisible par Word et pdfmake. */
+export const isEmbeddableImage = (src: string) => /^data:image\/(png|jpe?g);base64,/i.test(src);
 
 export const children = (node: PMNode): PMNode[] => node.content ?? [];
 
 /** Vrai si le nœud contient du texte en ligne (paragraphe-like) plutôt que des blocs. */
 export function isInlineContainer(node: PMNode): boolean {
   return children(node).some((c) => c.type === "text" || c.type === "hardBreak");
-}
-
-/** Texte brut d'un nœud et de ses descendants. */
-export function plainText(node: PMNode): string {
-  if (node.type === "text") return node.text ?? "";
-  if (node.type === "hardBreak") return "\n";
-  return children(node).map(plainText).join("");
 }
 
 export function headingLevel(node: PMNode): 1 | 2 | 3 {
