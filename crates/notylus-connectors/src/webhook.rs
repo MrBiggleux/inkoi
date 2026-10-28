@@ -1,13 +1,19 @@
+use std::time::Duration;
+
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
 use crate::{ActionSpec, Connector, ConnectorError, ConnectorManifest, Permission, Result};
 
+const TIMEOUT: Duration = Duration::from_secs(15);
+
 /// Envoie une page (ou n'importe quel JSON) vers une URL : Zapier, n8n,
 /// Make, Home Assistant, un script maison…
+///
+/// Seules les adresses de l'internet public sont acceptées (`notylus-net`) : ni l'ordinateur,
+/// ni le réseau local. Un accès local explicite (n8n auto-hébergé…) demandera un réglage dédié.
 pub struct WebhookConnector {
     manifest: ConnectorManifest,
-    client: reqwest::Client,
 }
 
 impl WebhookConnector {
@@ -38,7 +44,6 @@ impl WebhookConnector {
                     }),
                 }],
             },
-            client: reqwest::Client::new(),
         }
     }
 }
@@ -61,10 +66,15 @@ impl Connector for WebhookConnector {
         }
         let url = input["url"]
             .as_str()
-            .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+            .and_then(|u| reqwest::Url::parse(u).ok())
+            .filter(|u| matches!(u.scheme(), "http" | "https"))
             .ok_or_else(|| ConnectorError::InvalidInput("`url` doit être une URL http(s)".into()))?;
-        let response = self
-            .client
+        notylus_net::check_url(&url).map_err(|e| ConnectorError::InvalidInput(e.into()))?;
+        // Client construit à chaque envoi : un webhook est rare, et une erreur d'initialisation
+        // (TLS) devient une erreur d'envoi plutôt qu'un client sans protection.
+        let client = notylus_net::public_client(reqwest::Client::builder().timeout(TIMEOUT), 5)
+            .map_err(|e| ConnectorError::Failed(e.to_string()))?;
+        let response = client
             .post(url)
             .json(&input["payload"])
             .send()
@@ -84,5 +94,20 @@ mod tests {
             .invoke("post", json!({"url": "file:///etc/passwd", "payload": {}}))
             .await;
         assert!(matches!(result, Err(ConnectorError::InvalidInput(_))));
+    }
+
+    #[tokio::test]
+    async fn rejects_local_and_private_addresses() {
+        for url in [
+            "http://127.0.0.1:5678/webhook",
+            "http://[::1]/",
+            "http://192.168.1.10/",
+            "http://169.254.169.254/latest/meta-data",
+        ] {
+            let result = WebhookConnector::new()
+                .invoke("post", json!({"url": url, "payload": {}}))
+                .await;
+            assert!(matches!(result, Err(ConnectorError::InvalidInput(_))), "{url}");
+        }
     }
 }

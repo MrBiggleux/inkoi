@@ -15,6 +15,7 @@ notylus-ai = { path = "crates/notylus-ai" }
 notylus-connectors = { path = "crates/notylus-connectors" }
 notylus-links = { path = "crates/notylus-links" }
 notylus-sync = { path = "crates/notylus-sync" }
+notylus-net = { path = "crates/notylus-net" }
 
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }

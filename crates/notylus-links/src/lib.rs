@@ -1,8 +1,9 @@
 //! Aperçus enrichis des liens : titre, description, image, site et icône d'une page web.
 //!
 //! La récupération se fait côté Rust (pas de restriction CORS, contrairement au
-//! navigateur) avec des garde-fous : http(s) uniquement, délai court, taille lue
-//! limitée et arrêt dès la fin de l'en-tête HTML, seul utile ici.
+//! navigateur) avec des garde-fous : http(s) uniquement, internet public seulement (ni
+//! l'ordinateur, ni le réseau local : `notylus-net`), délai court, taille lue limitée et arrêt
+//! dès la fin de l'en-tête HTML, seul utile ici.
 
 mod oembed;
 mod parse;
@@ -10,7 +11,7 @@ mod parse;
 use std::time::Duration;
 
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE};
-use reqwest::{redirect, Url};
+use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -25,6 +26,9 @@ const USER_AGENT: &str = "Mozilla/5.0 (compatible; Notylus/0.2; +https://github.
 pub enum LinkError {
     #[error("adresse invalide : {0}")]
     InvalidUrl(String),
+    /// Ordinateur local, réseau privé, adresse réservée : jamais d'aperçu (protection SSRF).
+    #[error("{}", notylus_net::NOT_PUBLIC)]
+    NotPublic,
     #[error("la page a répondu {0}")]
     Status(u16),
     #[error("page inaccessible : {0}")]
@@ -66,11 +70,8 @@ pub fn normalize_url(input: &str) -> Result<Url> {
 /// Télécharge le début de la page et en extrait l'aperçu.
 pub async fn fetch_preview(input: &str) -> Result<LinkPreview> {
     let url = normalize_url(input)?;
-    let client = reqwest::Client::builder()
-        .timeout(TIMEOUT)
-        .redirect(redirect::Policy::limited(5))
-        .user_agent(USER_AGENT)
-        .build()?;
+    notylus_net::check_url(&url).map_err(|_| LinkError::NotPublic)?;
+    let client = notylus_net::public_client(reqwest::Client::builder().timeout(TIMEOUT).user_agent(USER_AGENT), 5)?;
 
     // Vidéo, musique : l'API oEmbed du site est plus fiable que sa page (souvent protégée contre les robots).
     if let Some(endpoint) = oembed::endpoint(&url) {
@@ -183,5 +184,17 @@ mod tests {
             Some("https://www.exemple.fr/photos/plage.jpg")
         );
         assert_eq!(preview.site_name.as_deref(), Some("exemple.fr"));
+    }
+
+    #[tokio::test]
+    async fn refuses_local_and_private_addresses() {
+        for url in [
+            "http://127.0.0.1:8080/admin",
+            "http://[::1]/",
+            "http://10.0.0.1/",
+            "169.254.169.254/latest/meta-data",
+        ] {
+            assert!(matches!(fetch_preview(url).await, Err(LinkError::NotPublic)), "{url}");
+        }
     }
 }

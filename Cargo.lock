@@ -2555,6 +2555,7 @@ name = "notylus-connectors"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "notylus-net",
  "reqwest",
  "serde",
  "serde_json",
@@ -2578,12 +2579,22 @@ dependencies = [
 name = "notylus-links"
 version = "0.1.0"
 dependencies = [
+ "notylus-net",
  "reqwest",
  "scraper",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "notylus-net"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "tokio",
+ "url",
 ]
 
 [[package]]

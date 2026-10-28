@@ -172,7 +172,9 @@ Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
 - `crates/notylus-links` (sans Tauri) récupère l'aperçu d'une adresse : l'API **oEmbed** du site si elle est connue
   (YouTube, Vimeo, Dailymotion, Spotify, SoundCloud), sinon la page HTML lue jusqu'à `</head>` (1 Mo au plus,
   8 s, 5 redirections) puis analysée : Open Graph → Twitter Cards → `<title>` / `meta description`, icône la plus
-  nette. Seuls `http` et `https` sont acceptés. `cargo run -p notylus-links --example apercu -- <url>` pour tester.
+  nette. Seuls `http` et `https` sont acceptés, et seulement vers l'internet public : `crates/notylus-net` refuse
+  l'ordinateur, le réseau local et les adresses réservées, à la résolution DNS comme à chaque redirection (SSRF).
+  Le connecteur Webhook suit la même règle. `cargo run -p notylus-links --example apercu -- <url>` pour tester.
 - Commande Tauri `link_preview` ; les images des aperçus viennent des sites (`img-src https:` dans la CSP) et les
   liens s'ouvrent dans le navigateur du système (`tauri-plugin-opener`).
 - Navigateur : le CORS interdit de lire les pages des autres sites. Seules les API oEmbed ouvertes (YouTube, Vimeo)

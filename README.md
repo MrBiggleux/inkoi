@@ -150,6 +150,7 @@ crates/notylus-core  Modèle (pages, encre) + stockage SQLite
 crates/notylus-ai    Fournisseurs IA (Claude, OpenAI-compatible, Ollama)
 crates/notylus-connectors  Connecteurs et permissions
 crates/notylus-links Aperçus de liens (Open Graph, oEmbed)
+crates/notylus-net   Requêtes sortantes limitées à l'internet public
 ```
 
 ## Licence
