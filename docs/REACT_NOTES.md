@@ -27,3 +27,20 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **React 19** : `ref` est une prop ordinaire, `forwardRef` n'est plus nécessaire (`slashCommands.tsx`).
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
+
+## Notions qui arriveront avec la refonte (phase 1 et suivantes)
+
+- **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React
+  (media queries `prefers-contrast`, `forced-colors`, ancre de l'adresse). C'est l'équivalent d'un
+  `Observable` auquel on s'abonne dans un service Angular, sans effet manuel. Gitsune l'utilise
+  dans `useTheme.ts`.
+- **Transitions d'élément partagé** (`layoutId` de Motion) : deux composants qui portent le même
+  `layoutId` s'animent l'un vers l'autre, par exemple la couverture d'un carnet qui devient la
+  page ouverte. C'est l'équivalent des animations `:enter` / `:leave` d'Angular entre deux routes,
+  sans écrire les états.
+- **`key` pour remonter un arbre** : changer la `key` d'un composant racine jette tout son état.
+  Le journal verrouillé l'utilisera pour qu'aucune donnée déchiffrée ne survive au verrouillage
+  (patron repris de Kagiryu).
+- **Types déduits d'un objet littéral** (`Paths<typeof fr>`) : l'i18n de la suite déduit l'union
+  des clés de traduction depuis le fichier français. Une clé inconnue ne compile pas, comme un
+  `nameof()` C# vérifié par le compilateur.

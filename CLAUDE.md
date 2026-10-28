@@ -1,0 +1,117 @@
+# Notylus — notes pour les agents
+
+Notes, documents à blocs, carnets au stylet, diagrammes, projets et tableaux de bord, en local
+d'abord : Tauri 2 + React 19 / TypeScript (Vite) + cœur Rust (SQLite). Application de la suite
+**Bestiaire** : Gitsune est la référence pour les conventions communes.
+
+À lire avant tout changement :
+
+- [docs/VISION.md](docs/VISION.md) ;
+- [docs/ROADMAP.md](docs/ROADMAP.md) ;
+- [docs/AUDIT.md](docs/AUDIT.md) ;
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ;
+- les décisions de [docs/adr/](docs/adr/) (0001 à 0015 acceptées le 28 octobre 2026). Une
+  nouvelle décision au statut « proposé » ne s'implémente pas avant d'être acceptée.
+
+**Nom** : l'application sera renommée **Inkoi** (ADR 0015) par une PR dédiée de la phase 1.
+D'ici là, ne rien renommer au coup par coup.
+
+## Organisation du code
+
+- **Cœur** : `crates/notylus-core` (modèle, SQLite, migrations `PRAGMA user_version`),
+  `notylus-ai`, `notylus-connectors`, `notylus-links`, `notylus-sync` (coffre chiffré). Ils sont
+  sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
+- **Interface** : `src/app` (coque), `src/features/*`, `src/store` (Zustand), `src/lib`. Les
+  fondations reprises de la suite iront dans `src/bestiaire/` et `crates/bestiaire-*`, sans
+  dépendance vers le reste de l'application (ADR 0001).
+- **Contrat interface ↔ moteur** : aujourd'hui `src/lib/storage/types.ts`. Cible :
+  `src/lib/backend/index.ts` + `tauri.ts` + `demo.ts` (ADR 0004). Ajouter une commande touche
+  plusieurs endroits à garder alignés :
+  - `src-tauri/src/commands.rs` (et `generate_handler!`) ;
+  - les capabilities ;
+  - le contrat TS ;
+  - le moteur démo.
+
+  Les types Rust sont sérialisés en camelCase.
+- **Le cœur Rust est la source de vérité** pour toute règle d'intégrité : cycles, positions,
+  cascade, relations, index. Ne pas la réécrire en TypeScript (ADR 0006).
+
+## Règles
+
+- **Langue** : textes de l'interface, commentaires, docs, issues et PR en français. Les titres de
+  PR et les commits suivent les Conventional Commits. Quelques « astuce React : … » en
+  commentaire sont bienvenus (l'auteur vient d'Angular et de C#), et `docs/REACT_NOTES.md` est à
+  compléter.
+- **Textes visibles** : à terme, toujours dans les trois langues (FR comme référence typée, EN,
+  serbe latin). Ne pas ajouter de nouvelle chaîne en dur une fois l'i18n en place (épique F3).
+- **Couleurs** : jamais de couleur en dur dans un composant ou un CSS de fonctionnalité. Elles
+  passent par les jetons de thème (`src/features/theme/tokens.ts` aujourd'hui, puis
+  `src/styles/themes.css` avec `data-kind` / `data-palette`, ADR 0010). L'apparence par objet
+  s'applique en variables locales et s'efface devant le contraste élevé.
+- **Listes déroulantes** : ne plus ajouter de `<select>` natif ni de `confirm()`. Cible :
+  `Select` / `Combobox` / `Modal` de la suite.
+- **Accessibilité** : chaque nouvelle fonction est utilisable au clavier, respecte « réduire les
+  animations » et garde des zones de toucher d'au moins 44 px.
+- **Secrets** : clés et jetons uniquement dans le trousseau du système (crate `keyring`), jamais
+  en base, dans un fichier ou dans l'interface. L'interface ne reçoit que des booléens (`hasToken`).
+- **IA** : désactivée par défaut. Seul le contenu choisi par l'utilisateur est envoyé. Le journal
+  verrouillé ne part jamais. Toute écriture par un outil demande une confirmation.
+- **Données** : aucune perte. Chaque migration se fait en transaction, précédée d'une sauvegarde
+  automatique, et elle est testée sur une base v0.1 réelle. Un contenu illisible est mis en
+  quarantaine, jamais remplacé.
+- **Pas de régression** : toutes les fonctions listées dans le README doivent continuer de
+  marcher à chaque PR.
+
+## Performances
+
+Les cibles et le jeu de données de référence sont dans l'ADR 0007 : 5 000 pages, un document de
+2 000 blocs, un carnet de 200 pages, une base de 20 000 lignes. Mesurer avant et après tout
+changement sur un chemin chaud. L'exemple `cargo run --release -p notylus-core --example perf`
+est livré en phase 3.
+
+- **Cœur** : aucun parcours de toutes les pages pour une opération courante ; utiliser les tables
+  indexées (relations, tâches, FTS5). Travail lourd hors du fil de l'interface.
+- **Réseau** : aucune requête par ligne (lots, GraphQL avec alias, cache, debounce).
+- **Interface** :
+  - listes longues virtualisées ;
+  - lignes en `memo` avec des props stables ;
+  - sélecteurs Zustand étroits ;
+  - vues lourdes chargées par `React.lazy` ;
+  - encre : seul le tracé en cours est redessiné.
+
+## Vérifications
+
+Aujourd'hui (pnpm) :
+
+```bash
+pnpm typecheck && pnpm test
+```
+
+```bash
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+```
+
+Sous Linux, `src-tauri` exige `dist/` :
+
+```bash
+mkdir -p dist && touch dist/index.html
+```
+
+Après le passage à npm (épique F1, ADR 0011) :
+
+```bash
+npm run format:check && npm run lint && npm run typecheck && npm test
+```
+
+## GitHub et CI
+
+- Une branche par issue. PR en **brouillon** tant qu'elle n'est pas prête, avec `Closes #n` dans
+  la description. Fusion en squash.
+- **Dépôt privé, minutes Actions limitées** : tout vérifier en local avant de pousser, regrouper
+  les commits en un seul push, ne jamais pousser de commit vide ni relancer un job pour rien.
+  macOS compte ×10 et Windows ×2.
+- Installateurs : Windows, Linux et macOS Apple Silicon. Jamais de macOS Intel ni d'universel.
+- Backlog : [docs/ROADMAP.md](docs/ROADMAP.md). Il sera ensuite tenu dans
+  `scripts/github/backlog.mjs` (ADR 0014).
+- Les sessions cloud n'ont pas accès à GraphQL : le tableau GitHub Projects se gère depuis le
+  poste de l'auteur.

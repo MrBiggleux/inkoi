@@ -1,0 +1,179 @@
+<!doctype html>
+<!--
+  Maquettes de direction visuelle de Notylus (phase 0, docs/DESIGN.md).
+  Un seul gabarit, trois pistes : seules les variables CSS (jetons) et quelques règles par piste
+  changent, pour montrer que tout reste piloté par les thèmes (data-kind / data-piste sur <html>).
+  Ouvrir : index.html?piste=a|b|c&kind=light|dark#bibliotheque|dossier|accueil|journal
+  Aucune ressource extérieure : polices du système, motifs en CSS, dessins en SVG.
+-->
+<html lang="fr" data-piste="a" data-kind="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notylus — maquettes</title>
+    <link rel="stylesheet" href="maquettes.css" />
+  </head>
+  <body>
+    <!-- ───────────── 1. Bibliothèque ───────────── -->
+    <section class="ecran" id="bibliotheque">
+      <aside class="rail">
+        <span class="logo">N</span>
+        <i class="ico on" title="Bibliothèque"></i><i class="ico"></i><i class="ico"></i><i class="ico"></i>
+        <i class="ico bas"></i>
+      </aside>
+      <nav class="barre">
+        <div class="recherche">Rechercher <kbd>Ctrl K</kbd></div>
+        <p class="titre-barre">Bibliothèque</p>
+        <a class="lien on">Tout</a><a class="lien">Carnets</a><a class="lien">Documents</a><a class="lien">Journal</a>
+        <p class="titre-barre">Dossiers</p>
+        <a class="lien"><b class="pastille" style="--p: var(--c1)"></b>Cours de japonais</a>
+        <a class="lien"><b class="pastille" style="--p: var(--c2)"></b>Projet Atlas</a>
+        <a class="lien"><b class="pastille" style="--p: var(--c3)"></b>Voyages</a>
+        <a class="lien"><b class="pastille" style="--p: var(--c4)"></b>Recettes</a>
+        <p class="titre-barre">Dossiers intelligents</p>
+        <a class="lien">✦ Modifiés cette semaine</a><a class="lien">✦ Étiquette « idée »</a>
+      </nav>
+      <main class="contenu">
+        <header class="entete">
+          <div>
+            <p class="surtitre">Mardi 28 octobre</p>
+            <h1>Bibliothèque</h1>
+          </div>
+          <div class="actions">
+            <span class="puce on">Couvertures</span><span class="puce">Liste</span>
+            <span class="puce">Trier : récents ▾</span><span class="bouton">+ Nouveau carnet</span>
+          </div>
+        </header>
+        <h2 class="rayon">Épinglés</h2>
+        <div class="etagere">
+          <figure class="carnet" style="--cv: var(--c1)"><div class="couv motif-lin"><span class="etiquette">Japonais N4</span><span class="elastique"></span></div><figcaption>Japonais N4<small>42 pages · hier</small></figcaption></figure>
+          <figure class="carnet" style="--cv: var(--c2)"><div class="couv motif-points"><span class="etiquette">Bullet journal 2026</span><span class="ruban"></span></div><figcaption>Bullet journal 2026<small>118 pages · aujourd'hui</small></figcaption></figure>
+          <figure class="carnet" style="--cv: var(--c5)"><div class="couv motif-vagues"><span class="etiquette">Journal</span><span class="cadenas">🔒</span></div><figcaption>Journal intime<small>verrouillé</small></figcaption></figure>
+          <figure class="carnet" style="--cv: var(--c3)"><div class="couv image-voyage"><span class="etiquette">Kyoto 2027</span></div><figcaption>Carnet de voyage<small>12 pages · 3 j</small></figcaption></figure>
+          <figure class="carnet" style="--cv: var(--c4)"><div class="couv motif-carreaux"><span class="etiquette">Recettes</span><span class="elastique"></span></div><figcaption>Recettes<small>27 pages · 1 sem.</small></figcaption></figure>
+          <figure class="carnet dessine" style="--cv: var(--c6)"><div class="couv"><svg viewBox="0 0 100 140" class="gribouillis"><path d="M18 96c10-26 22-44 34-44s10 22 22 22 10-30 10-30" /><circle cx="70" cy="34" r="9" /><path d="M14 118h72" /></svg><span class="etiquette">Croquis</span></div><figcaption>Croquis<small>couverture dessinée</small></figcaption></figure>
+        </div>
+        <h2 class="rayon">Récents</h2>
+        <div class="etagere petite">
+          <figure class="page"><div class="feuille lignee"><svg viewBox="0 0 100 70"><path d="M8 14h60M8 24h74M8 34h40M8 44h66" /></svg></div><figcaption>Réunion produit<small>document · 10:12</small></figcaption></figure>
+          <figure class="page"><div class="feuille quadrillee"><svg viewBox="0 0 100 70"><circle cx="50" cy="35" r="9" /><path d="M50 26V12M50 44v14M41 35H22M59 35h20" /><rect x="10" y="6" width="22" height="10" rx="3" /><rect x="70" y="54" width="22" height="10" rx="3" /></svg></div><figcaption>Idées Atlas<small>carte mentale · hier</small></figcaption></figure>
+          <figure class="page"><div class="feuille"><svg viewBox="0 0 100 70"><rect x="10" y="40" width="10" height="22" /><rect x="26" y="28" width="10" height="34" /><rect x="42" y="46" width="10" height="16" /><rect x="58" y="18" width="10" height="44" /><rect x="74" y="34" width="10" height="28" /></svg></div><figcaption>Budget<small>tableau de bord · lun.</small></figcaption></figure>
+          <figure class="page"><div class="feuille pointillee"><svg viewBox="0 0 100 70"><path d="M10 16h4M20 16h50M10 30h4M20 30h38M10 44h4M20 44h56" /></svg></div><figcaption>Journal — 27 oct.<small>page du jour</small></figcaption></figure>
+        </div>
+      </main>
+    </section>
+
+    <!-- ───────────── 2. Dossier ───────────── -->
+    <section class="ecran" id="dossier">
+      <aside class="rail"><span class="logo">N</span><i class="ico on"></i><i class="ico"></i><i class="ico"></i><i class="ico"></i><i class="ico bas"></i></aside>
+      <nav class="barre">
+        <div class="recherche">Rechercher <kbd>Ctrl K</kbd></div>
+        <p class="titre-barre">Bibliothèque</p>
+        <a class="lien">Tout</a><a class="lien">Carnets</a>
+        <p class="titre-barre">Dossiers</p>
+        <a class="lien on"><b class="pastille" style="--p: var(--c3)"></b>Voyages</a>
+        <a class="lien sous">Kyoto 2027</a><a class="lien sous">Islande</a><a class="lien sous">Week-ends</a>
+        <a class="lien"><b class="pastille" style="--p: var(--c1)"></b>Cours de japonais</a>
+        <a class="lien"><b class="pastille" style="--p: var(--c4)"></b>Recettes</a>
+      </nav>
+      <main class="contenu sans-marge">
+        <div class="banniere image-voyage"><span class="tampon">旅</span></div>
+        <div class="dossier-tete">
+          <span class="icone-dossier" style="--p: var(--c3)">✈</span>
+          <div>
+            <h1>Voyages</h1>
+            <p class="meta">3 sous-dossiers · 14 éléments · couleur, icône et image choisies</p>
+          </div>
+          <div class="actions"><span class="puce on">Grille</span><span class="puce">Liste</span><span class="puce">📌 Épinglés d'abord</span><span class="bouton">+ Ajouter</span></div>
+        </div>
+        <div class="grille-dossier">
+          <figure class="sous-dossier" style="--p: var(--c3)"><div class="onglet"></div><div class="pochette"><span>Kyoto 2027</span><small>6 éléments</small></div></figure>
+          <figure class="sous-dossier" style="--p: var(--c5)"><div class="onglet"></div><div class="pochette"><span>Islande</span><small>5 éléments</small></div></figure>
+          <figure class="sous-dossier" style="--p: var(--c2)"><div class="onglet"></div><div class="pochette"><span>Week-ends</span><small>3 éléments</small></div></figure>
+          <figure class="carnet" style="--cv: var(--c3)"><div class="couv image-voyage"><span class="etiquette">Itinéraire</span></div><figcaption>Itinéraire<small>carnet · carte</small></figcaption></figure>
+          <figure class="carnet" style="--cv: var(--c6)"><div class="couv motif-lin"><span class="etiquette">Croquis de voyage</span><span class="elastique"></span></div><figcaption>Croquis de voyage<small>carnet · 9 pages</small></figcaption></figure>
+          <figure class="page"><div class="feuille lignee"><svg viewBox="0 0 100 70"><path d="M8 14h60M8 24h74M8 34h40M8 44h66" /></svg></div><figcaption>Valise<small>liste · 21 cases</small></figcaption></figure>
+          <figure class="page"><div class="feuille"><svg viewBox="0 0 100 70"><rect x="8" y="8" width="84" height="54" rx="4" /><path d="M8 24h84M36 8v54M64 8v54" /></svg></div><figcaption>Budget voyage<small>base · 18 lignes</small></figcaption></figure>
+        </div>
+      </main>
+    </section>
+
+    <!-- ───────────── 3. Accueil ───────────── -->
+    <section class="ecran" id="accueil">
+      <aside class="rail"><span class="logo">N</span><i class="ico on"></i><i class="ico"></i><i class="ico"></i><i class="ico"></i><i class="ico bas"></i></aside>
+      <main class="contenu plein">
+        <header class="entete">
+          <div>
+            <p class="surtitre">Mardi 28 octobre · 18:40</p>
+            <h1>Bonsoir.</h1>
+          </div>
+          <div class="actions"><span class="puce">Personnaliser l'accueil</span><span class="bouton">✎ Page du jour</span></div>
+        </header>
+        <div class="bento">
+          <article class="tuile jour washi">
+            <h3>Page du jour</h3>
+            <p class="ecriture">Matinée calme. Fini le chapitre 4 du manuel, il reste les kanji de la leçon…</p>
+            <p class="meta">Humeur 🙂 · ☁ 12° · 2 photos</p>
+          </article>
+          <article class="tuile citation">
+            <p>« Écrire, c'est une façon de parler sans être interrompu. »</p>
+            <small>Jules Renard</small>
+          </article>
+          <article class="tuile taches">
+            <h3>Aujourd'hui</h3>
+            <ul><li class="fait">Relire le compte rendu</li><li>Envoyer le devis Atlas</li><li>Réserver le ryokan</li><li class="migre">Appeler le garage</li></ul>
+          </article>
+          <article class="tuile recents">
+            <h3>Récents</h3>
+            <div class="mini-etagere">
+              <span class="mini" style="--cv: var(--c1)"></span><span class="mini" style="--cv: var(--c2)"></span><span class="mini" style="--cv: var(--c5)"></span><span class="mini" style="--cv: var(--c3)"></span><span class="mini" style="--cv: var(--c4)"></span>
+            </div>
+          </article>
+          <article class="tuile habitudes">
+            <h3>Habitudes · octobre</h3>
+            <div class="grille-habitudes"></div>
+          </article>
+          <article class="tuile souvenir">
+            <h3>Il y a un an</h3>
+            <div class="photo image-voyage"></div>
+            <p class="meta">28 oct. 2025 · « Premier jour à Lisbonne »</p>
+          </article>
+        </div>
+      </main>
+    </section>
+
+    <!-- ───────────── 4. Journal ───────────── -->
+    <section class="ecran" id="journal">
+      <aside class="rail"><span class="logo">N</span><i class="ico on"></i><i class="ico"></i><i class="ico"></i><i class="ico"></i><i class="ico bas"></i></aside>
+      <nav class="barre calendrier">
+        <p class="titre-barre">Journal intime <span class="verrou">🔓 déverrouillé</span></p>
+        <div class="mois">
+          <b>Octobre 2026</b>
+          <div class="jours"></div>
+        </div>
+        <p class="titre-barre">Ce jour-là</p>
+        <a class="lien">28 oct. 2025 — Lisbonne</a><a class="lien">28 oct. 2024 — Déménagement</a>
+      </nav>
+      <main class="contenu journal-page">
+        <article class="feuille-journal">
+          <span class="washi-coin"></span>
+          <header>
+            <p class="surtitre">Mardi</p>
+            <h1>28 octobre 2026</h1>
+            <p class="meta"><span class="humeurs"><b>😞</b><b>😐</b><b class="on">🙂</b><b>😄</b></span> · ☁ 12 °C, saisi à la main</p>
+          </header>
+          <p class="ecriture">Matinée calme. Fini le chapitre 4 du manuel, il reste les kanji de la leçon. Déjeuner avec Camille : on reparle du voyage à Kyoto, elle propose la deuxième semaine d'avril pour les cerisiers.</p>
+          <div class="photos"><span class="polaroid image-voyage"></span><span class="polaroid image-mer"></span></div>
+          <p class="ecriture">Le soir, essayé le nouveau stylo sur le carnet pointillé. La pression est bien plus naturelle.</p>
+          <svg class="encre" viewBox="0 0 400 60"><path d="M6 40c18-30 30-30 40-6s20 20 34-4 24-18 30 2 12 16 26-6M150 34c10 0 14-14 24-14s8 20 22 18 12-16 22-12" /></svg>
+          <footer class="meta">Jamais envoyé à l'IA · exclu de la recherche quand le journal est verrouillé</footer>
+        </article>
+      </main>
+    </section>
+    <script>
+      // Piste et mode lus dans l'adresse : ?piste=b&kind=dark
+      const q = new URLSearchParams(location.search);
+      document.documentElement.dataset.piste = q.get('piste') ?? 'a';
+      document.documentElement.dataset.kind = q.get('kind') ?? 'light';
+    </script>
+  </body>
+</html>

@@ -1,0 +1,297 @@
+/* Maquettes de direction visuelle — jetons par piste, puis gabarit commun.
+   Les couleurs ne vivent que dans les blocs de jetons (règle du Bestiaire). */
+
+/* ───────────── Jetons : piste A « Papeterie » ───────────── */
+[data-piste='a'][data-kind='light'] {
+  --fond: #f3eee4;
+  --fond-2: #ebe4d6;
+  --surface: #fbf8f2;
+  --texte: #2b2620;
+  --texte-2: #6b6256;
+  --trait: #d9cfbd;
+  --accent: #b5532f;
+  --sur-accent: #fffaf3;
+  --ombre: 0 1px 0 #fffaf3 inset, 0 10px 24px -14px #3b2a1580;
+  --bois: #c9b28c;
+  --papier: #fffdf7;
+  --encre: #23324d;
+  --c1: #3d5a80; --c2: #b5532f; --c3: #6a8d73; --c4: #c9a227; --c5: #7a4e6d; --c6: #4d4d4d;
+}
+[data-piste='a'][data-kind='dark'] {
+  --fond: #1c1a22;
+  --fond-2: #24212b;
+  --surface: #2a2631;
+  --texte: #ece4d6;
+  --texte-2: #a89f92;
+  --trait: #3b3542;
+  --accent: #e08a5f;
+  --sur-accent: #1c1a22;
+  --ombre: 0 12px 26px -14px #000c;
+  --bois: #3a3026;
+  --papier: #2f2b35;
+  --encre: #cfd9ef;
+  --c1: #5b7bab; --c2: #c96a43; --c3: #7fa489; --c4: #c9a74a; --c5: #9a6a8c; --c6: #77736d;
+}
+[data-piste='a'] {
+  --police-titre: 'Iowan Old Style', 'Palatino Linotype', Georgia, 'DejaVu Serif', serif;
+  --police: 'Segoe UI', 'Helvetica Neue', 'Liberation Sans', sans-serif;
+  --police-main: 'Segoe Print', 'Bradley Hand', 'DejaVu Serif', cursive;
+  --rayon: 6px;
+  --rayon-couv: 3px 8px 8px 3px;
+}
+
+/* ───────────── Jetons : piste B « Studio » ───────────── */
+[data-piste='b'][data-kind='light'] {
+  --fond: #f4f5f8;
+  --fond-2: #eceef3;
+  --surface: #ffffffd9;
+  --texte: #15171c;
+  --texte-2: #636a78;
+  --trait: #e2e5ec;
+  --accent: #5b5bf6;
+  --sur-accent: #ffffff;
+  --ombre: 0 18px 40px -22px #2a2f4a59, 0 1px 2px #2a2f4a14;
+  --bois: transparent;
+  --papier: #ffffff;
+  --encre: #27306b;
+  --c1: #6c63ff; --c2: #ff7a59; --c3: #18b7a0; --c4: #ffc04d; --c5: #e0559b; --c6: #3f4656;
+}
+[data-piste='b'][data-kind='dark'] {
+  --fond: #0f1115;
+  --fond-2: #161920;
+  --surface: #1b1e26d9;
+  --texte: #eef0f5;
+  --texte-2: #9aa1b2;
+  --trait: #272b35;
+  --accent: #8a8aff;
+  --sur-accent: #0f1115;
+  --ombre: 0 18px 40px -20px #000;
+  --bois: transparent;
+  --papier: #1d2029;
+  --encre: #c9d0ff;
+  --c1: #7d75ff; --c2: #ff8a6b; --c3: #2cc9b1; --c4: #ffc966; --c5: #ec6aab; --c6: #5a6273;
+}
+[data-piste='b'] {
+  --police-titre: 'Inter', 'Segoe UI Variable Display', 'Segoe UI', 'Liberation Sans', sans-serif;
+  --police: 'Inter', 'Segoe UI', 'Liberation Sans', sans-serif;
+  --police-main: 'Segoe Print', 'Bradley Hand', cursive;
+  --rayon: 16px;
+  --rayon-couv: 14px;
+}
+
+/* ───────────── Jetons : piste C « Lanterne » (palette du site Bestiaire) ───────────── */
+[data-piste='c'][data-kind='dark'] {
+  --fond: #0c0e14;
+  --fond-2: #12151e;
+  --surface: #171b26;
+  --texte: #ece6d8;
+  --texte-2: #9d978b;
+  --trait: #262b38;
+  --accent: #f6c65b;
+  --sur-accent: #1a1405;
+  --ombre: 0 16px 34px -16px #000, 0 0 0 1px #f6c65b14;
+  --bois: #f6c65b26;
+  --papier: #161a24;
+  --encre: #f3dfa8;
+  --halo-1: #7b5cff33; --halo-2: #19b6a633; --halo-3: #ff6a3d22;
+  --c1: #22406e; --c2: #6e2a2a; --c3: #1f5a4f; --c4: #6b4f16; --c5: #4a2a63; --c6: #2a2e38;
+}
+[data-piste='c'][data-kind='light'] {
+  --fond: #f6f3ec;
+  --fond-2: #eee9de;
+  --surface: #fffdf8;
+  --texte: #1f1b14;
+  --texte-2: #6d665a;
+  --trait: #e0d8c7;
+  --accent: #9a5f0c;
+  --sur-accent: #fffaf0;
+  --ombre: 0 14px 28px -18px #5a3f0d66;
+  --bois: #c58a1c33;
+  --papier: #fffdf8;
+  --encre: #3a2a0c;
+  --halo-1: #7b5cff1a; --halo-2: #19b6a61a; --halo-3: #ff6a3d14;
+  --c1: #2f5590; --c2: #9b3b32; --c3: #2f7a69; --c4: #a8781f; --c5: #6b4290; --c6: #4a4f5c;
+}
+[data-piste='c'] {
+  --police-titre: 'Iowan Old Style', 'Palatino Linotype', Georgia, 'DejaVu Serif', serif;
+  --police: 'Segoe UI', 'Helvetica Neue', 'Liberation Sans', sans-serif;
+  --police-main: 'Segoe Print', 'Bradley Hand', cursive;
+  --rayon: 10px;
+  --rayon-couv: 4px 10px 10px 4px;
+}
+
+/* ───────────── Gabarit commun ───────────── */
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--fond); color: var(--texte); font: 14px/1.5 var(--police); }
+.ecran {
+  width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative;
+  background: var(--fond);
+}
+[data-piste='c'] .ecran {
+  background:
+    radial-gradient(600px 400px at 85% -5%, var(--halo-1), transparent 70%),
+    radial-gradient(500px 380px at 10% 105%, var(--halo-2), transparent 70%),
+    radial-gradient(400px 300px at 60% 60%, var(--halo-3), transparent 70%),
+    var(--fond);
+}
+.rail {
+  width: 56px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 14px 0; border-right: 1px solid var(--trait);
+}
+.logo {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 700;
+  background: var(--accent); color: var(--sur-accent); font-family: var(--police-titre); margin-bottom: 10px;
+}
+.ico { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--texte-2); opacity: .55; }
+.ico.on { border-color: var(--accent); opacity: 1; }
+.ico.bas { margin-top: auto; border-radius: 50%; }
+.barre {
+  width: 250px; padding: 16px 12px; border-right: 1px solid var(--trait); background: var(--fond-2);
+  display: flex; flex-direction: column; gap: 2px;
+}
+[data-piste='b'] .barre { background: transparent; }
+.recherche {
+  display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; margin-bottom: 14px;
+  border: 1px solid var(--trait); border-radius: var(--rayon); color: var(--texte-2); background: var(--surface);
+}
+kbd { font: 11px var(--police); border: 1px solid var(--trait); border-radius: 4px; padding: 0 4px; }
+.titre-barre {
+  font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texte-2);
+  margin: 14px 8px 6px; display: flex; justify-content: space-between;
+}
+.lien { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: var(--rayon); color: var(--texte); }
+.lien.on { background: var(--surface); box-shadow: var(--ombre); font-weight: 600; }
+.lien.sous { padding-left: 30px; color: var(--texte-2); }
+.pastille { width: 10px; height: 10px; border-radius: 3px; background: var(--p); }
+.contenu { flex: 1; padding: 34px 44px; overflow: hidden; }
+.contenu.sans-marge { padding: 0; }
+.entete { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 26px; }
+.surtitre { color: var(--texte-2); font-size: 13px; }
+h1 { font: 600 34px/1.15 var(--police-titre); letter-spacing: -.01em; }
+[data-piste='b'] h1 { font-weight: 700; letter-spacing: -.03em; }
+h2.rayon { font: 600 13px var(--police); color: var(--texte-2); text-transform: uppercase; letter-spacing: .08em; margin: 8px 0 14px; }
+h3 { font: 600 13px var(--police); color: var(--texte-2); margin-bottom: 10px; }
+.actions { display: flex; gap: 8px; align-items: center; }
+.puce { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--trait); color: var(--texte-2); background: var(--surface); font-size: 13px; }
+.puce.on { color: var(--texte); border-color: var(--accent); }
+.bouton { padding: 7px 14px; border-radius: var(--rayon); background: var(--accent); color: var(--sur-accent); font-weight: 600; font-size: 13px; }
+.meta { color: var(--texte-2); font-size: 12.5px; }
+
+/* Étagère et carnets */
+.etagere { display: flex; gap: 30px; align-items: flex-end; padding: 0 6px 18px; margin-bottom: 26px; position: relative; }
+.etagere::after {
+  content: ''; position: absolute; left: -10px; right: -10px; bottom: 0; height: 10px; border-radius: 3px;
+  background: var(--bois); box-shadow: 0 8px 14px -8px #0006;
+}
+[data-piste='b'] .etagere::after { display: none; }
+.carnet { width: 132px; }
+.couv {
+  height: 182px; border-radius: var(--rayon-couv); position: relative; overflow: hidden;
+  background: var(--cv); box-shadow: var(--ombre), inset 9px 0 0 #0000002e, inset 10px 0 0 #ffffff1f;
+}
+.carnet:hover .couv, .carnet:first-child .couv { transform: translateY(-6px) rotate(-1deg); }
+.etiquette {
+  position: absolute; left: 22px; right: 12px; top: 26px; padding: 7px 8px; font: 600 12px/1.25 var(--police-titre);
+  background: var(--papier); color: var(--texte); border-radius: 3px; text-align: center;
+}
+[data-piste='b'] .etiquette { background: #ffffff2e; color: #fff; backdrop-filter: blur(6px); text-align: left; top: auto; bottom: 14px; font: 600 13px var(--police); }
+[data-piste='c'] .etiquette { background: transparent; color: var(--accent); border: 1px solid var(--accent); font-style: italic; }
+.elastique { position: absolute; right: 16px; top: 0; bottom: 0; width: 7px; background: #00000059; box-shadow: 1px 0 0 #ffffff26; }
+.ruban { position: absolute; right: 26px; bottom: -6px; width: 12px; height: 40px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.cadenas { position: absolute; right: 10px; bottom: 10px; font-size: 16px; }
+.motif-lin { background-image: repeating-linear-gradient(0deg, #ffffff12 0 2px, transparent 2px 4px), repeating-linear-gradient(90deg, #00000014 0 2px, transparent 2px 5px); }
+.motif-points { background-image: radial-gradient(#ffffff38 1.4px, transparent 1.6px); background-size: 12px 12px; }
+.motif-vagues { background-image: radial-gradient(circle at 50% 100%, transparent 14px, #ffffff1f 15px 17px, transparent 18px); background-size: 24px 14px; }
+.motif-carreaux { background-image: linear-gradient(#ffffff1a 1px, transparent 1px), linear-gradient(90deg, #ffffff1a 1px, transparent 1px); background-size: 14px 14px; }
+.image-voyage { background: linear-gradient(180deg, #f4b48a 0%, #e98a7a 38%, #6c5b8e 62%, #2f3b5f 63%, #3c4f78 100%); }
+.image-mer { background: linear-gradient(180deg, #bfe3f0 0%, #8fc7da 50%, #2f7f9a 51%, #1d5c74 100%); }
+[data-piste='c'] .couv::before { content: ''; position: absolute; inset: 8px 8px 8px 16px; border: 1px solid #f6c65b55; border-radius: 3px; }
+.dessine .couv { background: var(--papier); }
+.gribouillis { position: absolute; inset: 40px 10px 10px 18px; fill: none; stroke: var(--encre); stroke-width: 2.4; stroke-linecap: round; }
+figcaption { margin-top: 10px; font-weight: 600; font-size: 13px; }
+figcaption small { display: block; font-weight: 400; color: var(--texte-2); font-size: 12px; }
+.etagere.petite { gap: 22px; }
+.page { width: 190px; }
+.feuille {
+  height: 124px; border-radius: var(--rayon); background: var(--papier); border: 1px solid var(--trait); box-shadow: var(--ombre);
+  display: grid; place-items: center;
+}
+.feuille svg { width: 80%; fill: none; stroke: var(--texte-2); stroke-width: 2; stroke-linecap: round; }
+.lignee { background-image: repeating-linear-gradient(transparent 0 13px, var(--trait) 13px 14px); }
+.quadrillee { background-image: linear-gradient(var(--trait) 1px, transparent 1px), linear-gradient(90deg, var(--trait) 1px, transparent 1px); background-size: 12px 12px; }
+.pointillee { background-image: radial-gradient(var(--trait) 1.2px, transparent 1.4px); background-size: 12px 12px; }
+
+/* Dossier */
+.banniere { height: 190px; position: relative; }
+.tampon {
+  position: absolute; right: 48px; bottom: -26px; width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center;
+  font: 700 30px var(--police-titre); color: var(--c2); background: var(--papier); border: 3px solid var(--c2); transform: rotate(-8deg);
+}
+.dossier-tete { display: flex; align-items: center; gap: 18px; padding: 22px 44px 26px; }
+.dossier-tete .actions { margin-left: auto; }
+.icone-dossier { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; color: #fff; background: var(--p); margin-top: -40px; box-shadow: var(--ombre); }
+.grille-dossier { display: flex; flex-wrap: wrap; gap: 26px; padding: 0 44px; align-items: flex-end; }
+.sous-dossier { width: 170px; position: relative; }
+.onglet { width: 70px; height: 16px; border-radius: 6px 6px 0 0; background: var(--p); filter: brightness(.85); }
+.pochette {
+  height: 120px; border-radius: 0 var(--rayon) var(--rayon) var(--rayon); background: var(--p); color: #fff; padding: 14px;
+  display: flex; flex-direction: column; justify-content: flex-end; box-shadow: var(--ombre);
+  background-image: linear-gradient(160deg, #ffffff2e, transparent 60%);
+}
+.pochette span { font: 600 16px var(--police-titre); }
+.pochette small { opacity: .8; }
+
+/* Accueil */
+.contenu.plein { padding: 40px 56px; }
+.bento { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; grid-template-rows: 280px 280px; gap: 20px; }
+.souvenir { grid-row: span 2; grid-column: 4; grid-row-start: 1; }
+.tuile { background: var(--surface); border: 1px solid var(--trait); border-radius: calc(var(--rayon) + 6px); padding: 20px 22px; box-shadow: var(--ombre); position: relative; overflow: hidden; }
+[data-piste='b'] .tuile { backdrop-filter: blur(12px); }
+.jour { grid-row: span 2; background-color: var(--papier); background-image: repeating-linear-gradient(transparent 0 31px, var(--trait) 31px 32px); background-position: 0 70px; }
+.ecriture { font: 20px/32px var(--police-main); color: var(--encre); margin: 14px 0; }
+.washi::before {
+  content: ''; position: absolute; top: -6px; left: 40%; width: 120px; height: 26px; transform: rotate(-4deg);
+  background: repeating-linear-gradient(45deg, var(--c4) 0 8px, var(--c2) 8px 16px); opacity: .55;
+}
+.citation { display: flex; flex-direction: column; justify-content: center; }
+.citation p { font: italic 22px/1.35 var(--police-titre); }
+.citation small { color: var(--texte-2); margin-top: 10px; }
+.taches ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+.taches li::before { content: '•'; display: inline-block; width: 18px; color: var(--accent); font-weight: 700; }
+.taches li.fait { color: var(--texte-2); text-decoration: line-through; }
+.taches li.fait::before { content: '×'; }
+.taches li.migre::before { content: '>'; }
+.mini-etagere { display: flex; gap: 10px; align-items: flex-end; height: 150px; }
+.mini { width: 44px; height: 128px; border-radius: 3px 6px 6px 3px; background: var(--cv); box-shadow: var(--ombre), inset 5px 0 0 #0000002e; }
+.mini:nth-child(2) { height: 140px; } .mini:nth-child(4) { height: 118px; transform: rotate(4deg); transform-origin: bottom left; }
+.grille-habitudes {
+  height: 150px; border-radius: 8px;
+  background:
+    radial-gradient(circle, var(--accent) 5px, transparent 6px) 0 0 / 24px 24px,
+    radial-gradient(circle, var(--trait) 5px, transparent 6px) 12px 12px / 24px 24px;
+}
+.souvenir .photo { height: 470px; border-radius: 8px; margin-bottom: 10px; }
+
+/* Journal */
+.calendrier .mois { padding: 6px 8px; }
+.jours {
+  margin-top: 10px; height: 180px; border-radius: 8px;
+  background:
+    radial-gradient(circle, var(--accent) 4px, transparent 5px) 0 0 / 30px 30px,
+    radial-gradient(circle, var(--trait) 3px, transparent 4px) 15px 15px / 30px 30px;
+}
+.verrou { text-transform: none; letter-spacing: 0; color: var(--accent); }
+.journal-page { display: grid; place-items: start center; background: var(--fond-2); }
+[data-piste='c'] .journal-page { background: transparent; }
+.feuille-journal {
+  width: 760px; min-height: 840px; padding: 56px 70px; background-color: var(--papier); border-radius: 4px; position: relative;
+  box-shadow: var(--ombre); background-image: radial-gradient(var(--trait) 1.2px, transparent 1.4px); background-size: 22px 22px;
+}
+.feuille-journal h1 { font-size: 38px; }
+.humeurs b { opacity: .35; } .humeurs b.on { opacity: 1; }
+.photos { display: flex; gap: 22px; margin: 18px 0 8px; }
+.polaroid { width: 210px; height: 160px; border: 10px solid #fff; border-bottom-width: 30px; box-shadow: var(--ombre); transform: rotate(-3deg); }
+.polaroid + .polaroid { transform: rotate(2.5deg); }
+.encre { width: 420px; fill: none; stroke: var(--encre); stroke-width: 2.6; stroke-linecap: round; }
+.washi-coin { position: absolute; top: 18px; right: -14px; width: 130px; height: 28px; transform: rotate(32deg); background: repeating-linear-gradient(90deg, var(--c3) 0 10px, var(--c4) 10px 20px); opacity: .6; }
+.feuille-journal footer { position: absolute; bottom: 24px; left: 70px; }
