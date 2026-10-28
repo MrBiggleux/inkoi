@@ -121,16 +121,20 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 
 ## Publier une version
 
-Pousser un tag `vX.Y.Z` déclenche [`release.yml`](.github/workflows/release.yml) :
+Les versions suivent les titres des PR fusionnées en squash (Conventional Commits, vérifiés par
+[`pr-title.yml`](.github/workflows/pr-title.yml)). [release-please](https://github.com/googleapis/release-please)
+tient à jour une PR « chore(main): release x.y.z » avec le [CHANGELOG](CHANGELOG.md) et les numéros de version
+(`package.json`, `Cargo.toml`, `Cargo.lock`). La fusionner crée le tag et la release GitHub, puis
+[`release.yml`](.github/workflows/release.yml) construit et joint les installateurs Windows, macOS (Apple Silicon)
+et Linux. Les versions sont des préversions (`0.2.0-beta.1`…) tant que `"prerelease": true` dans
+[`release-please-config.json`](release-please-config.json).
 
-```bash
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-La version est reprise du tag (aucun fichier à modifier), puis la CI construit et joint à une release GitHub :
-macOS (Apple Silicon), Windows, Linux (x64 + ARM64), un APK Android non signé et l'archive de la version web.
-Un tag `vX.Y.Z-beta.1` produit une pré-release.
+| Titre de la PR                     | Effet sur la version (avant 1.0) | Section du CHANGELOG |
+| ---------------------------------- | -------------------------------- | -------------------- |
+| `feat: …`                          | 0.1.0 → 0.2.0                    | ✨ Nouveautés        |
+| `fix: …`, `perf: …`                | 0.1.0 → 0.1.1                    | 🐛 / ⚡              |
+| `refactor:`, `docs:`, `build:`     | 0.1.0 → 0.1.1                    | ♻️ / 📚 / 📦         |
+| `ci:`, `test:`, `style:`, `chore:` | aucune release à elles seules    | masquées             |
 
 ## Architecture
 
