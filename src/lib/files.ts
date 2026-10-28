@@ -7,13 +7,12 @@ import { isTauri } from "./platform";
  */
 export async function saveFile(filename: string, data: Blob): Promise<boolean> {
   if (isTauri) {
-    const { save } = await import("@tauri-apps/plugin-dialog");
-    const extension = filename.split(".").pop() ?? "";
-    const path = await save({ defaultPath: filename, filters: [{ name: extension.toUpperCase(), extensions: [extension] }] });
-    if (!path) return false;
-    await invoke("write_file", new Uint8Array(await data.arrayBuffer()), {
-      headers: { "x-path": encodeURIComponent(path) },
-    });
+    // Le cœur ouvre lui-même la boîte de dialogue et ne renvoie qu'un jeton à usage unique :
+    // l'interface ne peut pas écrire ailleurs qu'à l'emplacement choisi par l'utilisateur.
+    const extension = filename.includes(".") ? (filename.split(".").pop() ?? "") : "";
+    const token = await invoke<string | null>("choose_save_path", { fileName: filename, extension });
+    if (!token) return false;
+    await invoke("write_file", new Uint8Array(await data.arrayBuffer()), { headers: { "x-token": token } });
     return true;
   }
   const link = document.createElement("a");

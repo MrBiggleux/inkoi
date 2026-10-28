@@ -1,6 +1,7 @@
 //! Application Tauri : expose le cœur Rust au frontend via des commandes IPC.
 
 mod commands;
+mod save_targets;
 mod settings_access;
 mod sync;
 
@@ -14,6 +15,8 @@ pub struct AppState {
     pub store: Mutex<SqliteStore>,
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
     pub sync: sync::SyncHandle,
+    /// Emplacements choisis dans « Enregistrer sous », en attente d'écriture.
+    pub save_targets: save_targets::SaveTargets,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -47,6 +50,7 @@ pub fn run() {
                 sync,
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
+                save_targets: save_targets::SaveTargets::default(),
             });
             Ok(())
         })
@@ -65,6 +69,7 @@ pub fn run() {
             commands::set_connector_config,
             commands::invoke_connector,
             commands::write_file,
+            commands::choose_save_path,
             commands::save_attachment,
             commands::attachment_path,
             commands::link_preview,

@@ -11,10 +11,11 @@ use notylus_sync::is_attachment_id;
 use percent_encoding::percent_decode_str;
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::State;
+use tauri::{State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::settings_access::{self, AI_PROVIDER_KEY};
-use crate::AppState;
+use crate::{save_targets, AppState};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -153,20 +154,48 @@ pub async fn invoke_connector(
 
 /// Écrit un fichier exporté à l'emplacement choisi dans la boîte de dialogue « Enregistrer ».
 ///
-/// Le contenu arrive en binaire brut (pas de sérialisation JSON d'un tableau d'octets) ;
-/// le chemin, encodé avec `encodeURIComponent`, passe dans l'en-tête `x-path`.
+/// Le contenu arrive en binaire brut (pas de sérialisation JSON d'un tableau d'octets).
+/// L'emplacement n'est jamais donné par l'interface : l'en-tête `x-token` porte le jeton à
+/// usage unique obtenu par `choose_save_path`, après le choix de l'utilisateur.
 #[tauri::command]
-pub fn write_file(request: Request<'_>) -> CmdResult<()> {
+pub fn write_file(state: State<'_, AppState>, request: Request<'_>) -> CmdResult<()> {
     let InvokeBody::Raw(data) = request.body() else {
         return Err("contenu binaire attendu".into());
     };
-    let encoded = request
+    let token = request
         .headers()
-        .get("x-path")
+        .get("x-token")
         .and_then(|v| v.to_str().ok())
-        .ok_or("chemin manquant")?;
-    let path = percent_decode_str(encoded).decode_utf8().map_err(|e| e.to_string())?;
-    std::fs::write(path.as_ref(), data).map_err(|e| format!("écriture impossible : {e}"))
+        .ok_or("emplacement non autorisé : choisissez-le dans la boîte de dialogue")?;
+    state.save_targets.write(token, data)
+}
+
+/// Ouvre la boîte de dialogue « Enregistrer sous » et renvoie un jeton à usage unique pour
+/// l'emplacement choisi (`None` si l'utilisateur annule). Voir `save_targets`.
+#[tauri::command]
+pub async fn choose_save_path(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    file_name: String,
+    extension: String,
+) -> CmdResult<Option<String>> {
+    let extension = save_targets::clean_extension(&extension);
+    let mut dialog = window.dialog().file().set_parent(&window).set_file_name(file_name);
+    if !extension.is_empty() {
+        dialog = dialog.add_filter(extension.to_uppercase(), &[extension.as_str()]);
+    }
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    dialog.save_file(move |path| {
+        let _ = sender.send(path);
+    });
+    let Some(path) = receiver
+        .await
+        .map_err(|_| "boîte de dialogue interrompue".to_string())?
+    else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    Ok(Some(state.save_targets.grant(path)))
 }
 
 /// Nom de fichier d'une pièce jointe : identifiant unique + extension d'origine (assainie).

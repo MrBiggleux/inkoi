@@ -119,8 +119,10 @@ est ouverte.
 
 `features/export/` convertit chaque type de page : Markdown, HTML autonome (aussi utilisé pour l'impression), Word
 (`docx`), PDF (`pdfmake`, chargé à la demande), CSV (séparateur `;` + BOM pour Excel en français), SVG pour les
-carnets. L'enregistrement passe par la boîte de dialogue native (`tauri-plugin-dialog` + commande `write_file`
-recevant le fichier en binaire brut) ou par un téléchargement dans le navigateur.
+carnets. L'enregistrement passe par la boîte de dialogue native ou par un téléchargement dans le navigateur.
+Dans l'application, l'interface ne fournit jamais de chemin. `choose_save_path` ouvre le dialogue côté Rust et
+renvoie un jeton à usage unique. `write_file` reçoit ensuite le fichier en binaire brut avec ce jeton (en-tête
+`x-token`) et n'écrit qu'à l'emplacement choisi (`src-tauri/src/save_targets.rs`).
 Avant l'export, `simplify()` (`prosemirror.ts`) ramène les blocs riches à des blocs simples que tous les formats
 savent écrire : encadré → citation avec emoji, dépliant → titre ou paragraphe gras + contenu, colonnes mises à plat,
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
