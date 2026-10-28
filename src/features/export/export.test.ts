@@ -417,3 +417,48 @@ describe("blocs de mise en page", () => {
     expect(html).toContain("<h3>Détails techniques</h3>");
   });
 });
+
+describe("blocs riches (priorité 2)", () => {
+  const p = (...content: object[]) => ({ type: "paragraph", content });
+  const t = (text: string) => ({ type: "text", text });
+  const doc = {
+    type: "doc",
+    content: [
+      { type: "tableOfContents" },
+      { type: "heading", attrs: { level: 1 }, content: [t("Objectifs")] },
+      { type: "heading", attrs: { level: 2 }, content: [t("Planning")] },
+      p(t("Énergie : "), { type: "mathInline", attrs: { latex: "E = mc^2" } }),
+      { type: "mathBlock", attrs: { latex: "\\frac{1}{3}" } },
+      p(t("Point "), { type: "dateMention", attrs: { id: "d", date: "2026-10-22", time: "09:00", reminder: "0" } }, t(" avec "), { type: "personMention", attrs: { name: "Marie" } }),
+      { type: "mermaid", attrs: { code: "flowchart LR\n  a --> b" } },
+      { type: "embed", attrs: { url: "https://youtu.be/dQw4w9WgXcQ" } },
+      { type: "databaseView", attrs: { pageId: "db" } },
+      { type: "drawing", attrs: { height: 200, strokes: [{ id: "s", tool: "pen", color: "currentColor", size: 6, points: [{ x: 10, y: 10, p: 0.5 }, { x: 200, y: 120, p: 0.5 }] }] } },
+    ],
+  };
+
+  it("Markdown", () => {
+    const md = docToMarkdown("Plan", doc);
+    expect(md).toMatch(/- Objectifs\n-  Planning/);
+    expect(md).toContain("Énergie : $E = mc^2$");
+    expect(md).toContain("$$\n\\frac{1}{3}\n$$");
+    expect(md).toContain("🔔 jeudi 22 octobre 2026 à 09:00 avec @Marie");
+    expect(md).toContain("```mermaid\nflowchart LR");
+    expect(md).toContain("▶ YouTube : [https://youtu.be/dQw4w9WgXcQ](https://youtu.be/dQw4w9WgXcQ)");
+    expect(md).toContain("![Dessin](data:image/svg+xml;base64,");
+  });
+
+  it("HTML : équations en MathML, dessin en SVG", () => {
+    const html = docToHtml("Plan", doc);
+    expect(html).toContain("<math");
+    expect(html).toContain('class="math"');
+    expect(html).toContain('src="data:image/svg+xml;base64,');
+    expect(atob(html.match(/data:image\/svg\+xml;base64,([^"]+)/)![1])).toContain('fill="#1f2328"');
+  });
+
+  it("Word et PDF", async () => {
+    const page = makePage("document", doc, "Plan");
+    expect((await exportPage(page, "docx")).data.size).toBeGreaterThan(1000);
+    expect((await exportPage(page, "pdf")).data.size).toBeGreaterThan(1000);
+  }, 30_000);
+});

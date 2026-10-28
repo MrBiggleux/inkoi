@@ -65,8 +65,20 @@ describe("menu « / »", () => {
     expect(titles("callout")).toContain("Encadré");
     expect(titles("tableau")).toContain("Tableau");
     expect(titles("video")).toContain("Fichier, PDF, audio ou vidéo");
-    expect(titles("colonnes")).toEqual(["2 colonnes", "3 colonnes", "4 colonnes"]);
+    expect(titles("colonnes").slice(0, 3)).toEqual(["2 colonnes", "3 colonnes", "4 colonnes"]);
     expect(titles("sous-page")).toContain("Page");
+  });
+
+  it("commandes de priorité 2", () => {
+    const titles = (q: string) => filterItems(q).map((i) => i.title);
+    expect(titles("sommaire")).toEqual(["Table des matières"]);
+    expect(titles("latex")).toEqual(["Équation", "Équation en ligne"]);
+    expect(titles("mermaid")).toEqual(["Diagramme Mermaid"]);
+    expect(titles("figma")).toEqual(["Intégration"]);
+    expect(titles("kanban")).toContain("Kanban de base");
+    expect(titles("rappel")).toContain("Rappel");
+    expect(titles("croquis")).toEqual(["Dessin"]);
+    expect(titles("emoji")).toEqual(["Emoji"]);
   });
 
   it("commandes d'un connecteur masquées quand il est désactivé", () => {

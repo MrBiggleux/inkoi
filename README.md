@@ -36,8 +36,16 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
   intégré pour les PDF, l'audio et la vidéo
 - 📑 **Liens entre pages** : `/Page` crée une sous-page, `[[` mentionne une page (ou la crée), titres toujours à jour,
   **rétroliens** (« Mentionnée dans… ») en bas de page
-- ⠿ **Poignée de bloc** : `+` pour insérer, glisser pour déplacer (`Alt` pour copier), menu Transformer en, Couleur
-  (texte ou fond), Dupliquer, Monter / Descendre, Supprimer
+- 🧮 **Blocs avancés** : **table des matières** à jour en direct, **équations** LaTeX (KaTeX) en bloc ou en ligne
+  (`$E = mc^2$`), **diagrammes Mermaid** avec aperçu en direct, **intégrations** (YouTube, Vimeo, Figma, Google Maps,
+  CodePen, Spotify, Google Docs…), **dessin** au stylet au milieu d'un document, **vue d'une base de données**
+  (tableau, kanban, calendrier) dans une page
+- 💻 **Code** : coloration syntaxique (30 langages, détection automatique), choix du langage, bouton Copier
+- 📅 **Dates, rappels et mentions** : `@` propose dates (« demain 9h » crée un rappel), pages et personnes ;
+  `/Rappel` ; les rappels et les dates écrites dans une tâche apparaissent dans le panneau Tâches ; emojis avec `:`
+  (`:fusée:` donne 🚀, noms français et anglais)
+- ⠿ **Poignée de bloc** : `+` pour insérer, glisser pour déplacer un bloc ou une ligne de liste (repère d'insertion,
+  `Ctrl` / `⌥` pour copier), menu Transformer en, Couleur (texte ou fond), Dupliquer, Monter / Descendre, Supprimer
 - Ⓜ️ **Markdown interprété** : coller `# Titre`, des listes, un tableau… donne la mise en forme correspondante ;
   commande « Interpréter le Markdown » pour un texte déjà saisi
 - 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
@@ -56,7 +64,8 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
 - 🧩 **Modèles** : 18 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
-- 🎨 **Interface** : thèmes Nuit / Jour / Papier / Graphite / Fjord / Encre de nuit, suivi du thème système, couleurs
+- 🎨 **Interface** : thèmes Nuit / Jour / Papier / Graphite / Fjord / Encre de nuit et thèmes d'éditeurs de code
+  (Darcula, IntelliJ clair, One Dark, Nord, Solarized, GitHub) avec leur coloration syntaxique, suivi du thème système, couleurs
   (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON
 - ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches
@@ -124,7 +133,7 @@ git push origin v0.2.0
 ```
 
 La version est reprise du tag (aucun fichier à modifier), puis la CI construit et joint à une release GitHub :
-macOS (Apple Silicon + Intel), Windows, Linux (x64 + ARM64), un APK Android non signé et l'archive de la version web.
+macOS (Apple Silicon), Windows, Linux (x64 + ARM64), un APK Android non signé et l'archive de la version web.
 Un tag `vX.Y.Z-beta.1` produit une pré-release.
 
 ## Architecture

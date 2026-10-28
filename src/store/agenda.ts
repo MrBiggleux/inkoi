@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { agendaItems, bucketOf, dueReminders, reminderKey, type AgendaItem } from "@/features/database/agenda";
 import type { DatabaseContent } from "@/features/database/model";
+import { documentAgendaItems } from "@/features/editor/docAgenda";
 import { notify } from "@/lib/notify";
 import { storage } from "@/lib/storage";
 import { useToasts } from "./toasts";
@@ -16,6 +17,8 @@ interface AgendaState {
   loadAll: () => Promise<void>;
   /** Appelé à chaque sauvegarde d'une base de données. */
   updateDatabase: (pageId: string, db: DatabaseContent | null) => void;
+  /** Appelé à chaque sauvegarde d'un document (dates avec rappel, dates dans les tâches). */
+  updateDocument: (pageId: string, content: unknown) => void;
 }
 
 const countUrgent = (items: AgendaItem[]) =>
@@ -26,9 +29,17 @@ export const useAgenda = create<AgendaState>((set, get) => ({
   urgentCount: 0,
 
   async loadAll() {
-    const databases = (await storage.listPages()).filter((p) => p.kind === "database");
-    const pages = await Promise.all(databases.map((p) => storage.getPage(p.id)));
-    const items = pages.flatMap((p) => (p.content ? agendaItems(p.id, p.content as DatabaseContent) : []));
+    const sources = (await storage.listPages()).filter((p) => p.kind === "database" || p.kind === "document");
+    const pages = await Promise.all(sources.map((p) => storage.getPage(p.id)));
+    const items = pages.flatMap((p) => {
+      if (!p.content) return [];
+      return p.kind === "database" ? agendaItems(p.id, p.content as DatabaseContent) : documentAgendaItems(p.id, p.content);
+    });
+    set({ items, urgentCount: countUrgent(items) });
+  },
+
+  updateDocument(pageId, content) {
+    const items = [...get().items.filter((i) => i.pageId !== pageId), ...documentAgendaItems(pageId, content)];
     set({ items, urgentCount: countUrgent(items) });
   },
 

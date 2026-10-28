@@ -32,8 +32,17 @@ s'exportent en JSON. Il n'y a ni contraste élevé, ni test de contraste.
 
 1. **Palette du Bestiaire** (`src/styles/themes.css`). Elle définit `data-kind` et
    `data-palette` et nomme les jetons comme la suite (`--bg`, `--surface`, `--text`, `--accent`…).
-   - Les palettes fournies : Papeterie (clair, sombre), Lanterne (sombre, clair), plus les
-     équivalents des six thèmes actuels (Nuit, Jour, Papier, Graphite, Fjord, Encre de nuit).
+   - Les palettes fournies : Papeterie (clair, sombre) et Lanterne (sombre, clair), plus
+     quelques variantes dans le même esprit grand public (DESIGN §2). Les six thèmes actuels
+     (Nuit, Jour, Papier, Graphite, Fjord, Encre de nuit) servent de cibles de migration. On ne
+     garde que ceux qui tiennent la direction visuelle.
+   - **Pas de thèmes d'éditeurs de code** (Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ)
+     dans la galerie de l'application. Ils font « outil de développement », alors que Notylus
+     vise une application grand public, élégante et puissante (décision de l'auteur, 28 octobre
+     2026). Leurs palettes syntaxiques restent proposées **seulement pour colorer les blocs de
+     code** : réglage « Coloration du code », automatique par défaut et suivant le thème. Les
+     thèmes personnels qui les utilisent sont migrés vers la palette la plus proche, en gardant
+     leur coloration du code.
    - Deux thèmes à contraste élevé.
    - Tests WCAG repris de `gitsune/src/lib/themes.test.ts`.
 2. **Réglages de l'utilisateur**, appliqués par-dessus :

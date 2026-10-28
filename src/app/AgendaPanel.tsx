@@ -1,6 +1,7 @@
 import { Bell, CalendarClock, Check } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { PageIcon } from "@/components/PageIcon";
+import { setMentionDone } from "@/features/editor/docAgenda";
 import { BUCKET_LABELS, bucketOf, setRowDone, type AgendaBucket, type AgendaItem } from "@/features/database/agenda";
 import type { DatabaseContent } from "@/features/database/model";
 import { formatDate } from "@/features/database/values";
@@ -30,6 +31,13 @@ export function AgendaPanel() {
 
   const toggleDone = async (item: AgendaItem) => {
     const page = await storage.getPage(item.pageId);
+    // Date écrite dans un document : la tâche qui la contient est cochée.
+    if (item.propertyId === "mention") {
+      const content = setMentionDone(page.content, item.rowId, !item.done);
+      await updateContent(item.pageId, content);
+      useAgenda.getState().updateDocument(item.pageId, content);
+      return;
+    }
     const db = setRowDone(page.content as DatabaseContent, item.rowId, !item.done);
     await updateContent(item.pageId, db);
     useAgenda.getState().updateDatabase(item.pageId, db);
@@ -70,7 +78,7 @@ export function AgendaPanel() {
                     className="agenda-main"
                     onClick={() => {
                       open(item.pageId);
-                      setOpenRow({ pageId: item.pageId, rowId: item.rowId });
+                      if (item.propertyId !== "mention") setOpenRow({ pageId: item.pageId, rowId: item.rowId });
                       closeSidebarOnMobile();
                     }}
                   >

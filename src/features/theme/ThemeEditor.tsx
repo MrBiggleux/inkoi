@@ -4,7 +4,7 @@ import { Segmented, Setting, Switch } from "@/components/ui";
 import { pickTextFile, saveFile } from "@/lib/files";
 import { useThemeStore } from "@/store/theme";
 import { toast } from "@/store/toasts";
-import { FONT_STACKS, PRESETS, parseTheme, SIDEBAR_WIDTH, type FontStack, type Theme, type ThemeColors } from "./tokens";
+import { FONT_STACKS, IDE_THEMES, PRESETS, parseTheme, SIDEBAR_WIDTH, type FontStack, type SyntaxColors, type Theme, type ThemeColors } from "./tokens";
 
 const COLOR_LABELS: Record<keyof ThemeColors, string> = {
   bg: "Fond",
@@ -23,6 +23,48 @@ const COLOR_LABELS: Record<keyof ThemeColors, string> = {
   success: "Succès",
   warning: "Avertissement",
 };
+
+const SYNTAX_LABELS: Record<keyof SyntaxColors, string> = {
+  keyword: "Mots-clés",
+  string: "Chaînes",
+  number: "Nombres",
+  comment: "Commentaires",
+  type: "Types",
+  function: "Fonctions",
+  property: "Propriétés",
+  constant: "Constantes",
+  link: "Liens",
+};
+
+/** Petit extrait de code pour juger la coloration syntaxique. */
+function SyntaxPreview({ syntax }: { syntax: SyntaxColors }) {
+  const c = (key: keyof SyntaxColors, text: string) => <span style={{ color: syntax[key] }}>{text}</span>;
+  return (
+    <pre className="syntax-preview">
+      {c("comment", "// Total des dépenses du mois")}
+      {"\n"}
+      {c("keyword", "export function ")}
+      {c("function", "total")}
+      {"(lignes: "}
+      {c("type", "Ligne")}
+      {"[]) {\n  "}
+      {c("keyword", "const ")}
+      {"taux = "}
+      {c("number", "0.2")}
+      {", devise = "}
+      {c("string", '"EUR"')}
+      {";\n  "}
+      {c("keyword", "return ")}
+      {"lignes."}
+      {c("function", "reduce")}
+      {"((s, l) => s + l."}
+      {c("property", "montant")}
+      {", "}
+      {c("constant", "0")}
+      {");\n}"}
+    </pre>
+  );
+}
 
 const FONT_LABELS: Record<FontStack, string> = {
   inter: "Inter",
@@ -72,8 +114,14 @@ function PresetCard({ preset, active, onSelect }: { preset: Theme; active: boole
         <span className="preset-side" style={{ background: colors.surfaceAlt }} />
         <span className="preset-lines">
           <span style={{ background: colors.text, width: "55%" }} />
-          <span style={{ background: colors.textMuted, width: "80%" }} />
-          <span style={{ background: colors.textMuted, width: "65%" }} />
+          <span className="preset-code">
+            <span style={{ background: preset.syntax.keyword, width: "22%" }} />
+            <span style={{ background: preset.syntax.function, width: "40%" }} />
+          </span>
+          <span className="preset-code">
+            <span style={{ background: preset.syntax.property, width: "30%" }} />
+            <span style={{ background: preset.syntax.string, width: "35%" }} />
+          </span>
           <span style={{ background: colors.accent, width: "30%" }} />
         </span>
       </span>
@@ -125,8 +173,15 @@ export function ThemeEditor() {
       <section className="section">
         <h3>Thèmes</h3>
         <p className="hint">Un point de départ, que tout ce qui suit permet d'ajuster.</p>
+        <p className="preset-group">Notylus</p>
         <div className="presets">
-          {PRESETS.map((preset) => (
+          {PRESETS.filter((p) => !IDE_THEMES.has(p.id)).map((preset) => (
+            <PresetCard key={preset.id} preset={preset} active={theme.id === preset.id} onSelect={() => applyPreset(preset)} />
+          ))}
+        </div>
+        <p className="preset-group">Éditeurs de code</p>
+        <div className="presets">
+          {PRESETS.filter((p) => IDE_THEMES.has(p.id)).map((preset) => (
             <PresetCard key={preset.id} preset={preset} active={theme.id === preset.id} onSelect={() => applyPreset(preset)} />
           ))}
         </div>
@@ -163,6 +218,17 @@ export function ThemeEditor() {
         <Setting title="Thème sombre" desc="Indique aux composants système (barres de défilement, champs) d'utiliser leur variante sombre">
           <Switch on={theme.dark} onChange={(v) => patch("dark", v)} />
         </Setting>
+      </section>
+
+      <section className="section">
+        <h3>Coloration syntaxique</h3>
+        <p className="hint">Couleurs des blocs de code.</p>
+        <SyntaxPreview syntax={theme.syntax} />
+        <div className="color-grid">
+          {(Object.keys(SYNTAX_LABELS) as (keyof SyntaxColors)[]).map((key) => (
+            <ColorField key={key} label={SYNTAX_LABELS[key]} value={theme.syntax[key]} swatches={swatchesFor(theme)} onChange={(value) => patch("syntax", { [key]: value })} />
+          ))}
+        </div>
       </section>
 
       <section className="section">

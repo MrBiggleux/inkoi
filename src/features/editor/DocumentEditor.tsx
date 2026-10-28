@@ -11,10 +11,20 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { AiSelectionMenu } from "@/features/ai/AiSelectionMenu";
 import { openExternal } from "@/lib/links";
 import type { Page } from "@/lib/types";
+import { useAgenda } from "@/store/agenda";
 import { usePageSaver } from "@/store/workspace";
 import { BlockColor, BlockHandle } from "./BlockHandle";
 import { Callout, Column, Columns, TableMenu, tableExtensions, toggleExtensions } from "./blocks";
 import { CalcBlock } from "./CalcBlock";
+import { CodeBlock } from "./codeBlock";
+import { DatabaseInline } from "./databaseView";
+import { DrawingBlock } from "./drawing";
+import { EmbedBlock } from "./embed";
+import { EmojiSuggest } from "./emoji";
+import { mathExtensions } from "./math";
+import { mentionExtensions } from "./mentions";
+import { MermaidBlock } from "./mermaid";
+import { TableOfContents } from "./toc";
 import { InlineCalc } from "./inlineCalc";
 import { Italic } from "./italic";
 import { JiraIssueBlock } from "./JiraIssueBlock";
@@ -26,6 +36,7 @@ import { EditorLinkHover, LinkButton } from "./LinkTools";
 import { SlashCommands } from "./slashCommands";
 import { TextColorMenu } from "./TextColorMenu";
 import "./editor.css";
+import "./rich.css";
 
 const MARKS = [
   { mark: "bold", icon: Bold, title: "Gras" },
@@ -36,7 +47,7 @@ const MARKS = [
 ] as const;
 
 export function DocumentEditor({ page }: { page: Page }) {
-  const save = usePageSaver<JSONContent>(page, 600);
+  const save = usePageSaver<JSONContent>(page, 600, (content) => useAgenda.getState().updateDocument(page.id, content));
 
   const editor = useEditor({
     extensions: [
@@ -44,6 +55,9 @@ export function DocumentEditor({ page }: { page: Page }) {
         italic: false,
         // Les liens s'ouvrent par Ctrl/⌘ + clic ou depuis leur carte d'aperçu ; le collage d'une
         // adresse est géré par LinkPreviewBlock (aperçu enrichi dans une ligne vide).
+        dropcursor: { class: "drop-cursor", width: 2 },
+        // Remplacé par le bloc coloré (codeBlock.tsx).
+        codeBlock: false,
         link: { openOnClick: false, linkOnPaste: false, autolink: true, defaultProtocol: "https", HTMLAttributes: { target: null, rel: "noopener noreferrer" } },
       }),
       // Surlignage multicolore et couleur du texte (menu « A » de la barre de sélection).
@@ -69,6 +83,15 @@ export function DocumentEditor({ page }: { page: Page }) {
       ...mediaExtensions,
       ...pageLinkExtensions,
       PageContext.configure({ pageId: page.id }),
+      CodeBlock,
+      TableOfContents,
+      ...mathExtensions,
+      MermaidBlock,
+      EmbedBlock,
+      DrawingBlock,
+      DatabaseInline,
+      ...mentionExtensions,
+      EmojiSuggest,
       BlockColor,
       ...markdownExtensions,
       SlashCommands,

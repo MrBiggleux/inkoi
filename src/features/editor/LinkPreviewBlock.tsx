@@ -3,9 +3,10 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { Copy, ExternalLink, Link2, Link2Off, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Frame, Link2, Link2Off, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { copyLink, LinkCard } from "@/components/LinkCard";
+import { toEmbed } from "@/lib/embed";
 import { jiraReferenceIn } from "@/lib/jira";
 import { basicPreview, fetchLinkPreview, openExternal, toUrl, type LinkPreview } from "@/lib/links";
 
@@ -98,6 +99,18 @@ function LinkPreviewView({ node, updateAttributes, deleteNode, editor, getPos, s
         >
           <RefreshCw size={14} />
         </button>
+        {toEmbed(url) && (
+          <button
+            className="icon-btn small"
+            title={`Intégrer le lecteur ${toEmbed(url)!.provider}`}
+            onClick={() => {
+              const pos = getPos();
+              if (typeof pos === "number") editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: "embed", attrs: { url } }).run();
+            }}
+          >
+            <Frame size={14} />
+          </button>
+        )}
         <button className="icon-btn small" title="Remplacer par un lien simple" onClick={toInlineLink}>
           <Link2Off size={14} />
         </button>

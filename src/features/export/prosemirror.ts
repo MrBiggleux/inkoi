@@ -1,6 +1,10 @@
 import { formatSize } from "@/lib/attachments";
 import { safeColor } from "@/lib/color";
 import { evaluateExpression, formatValue, isError, normalizeInline } from "@/lib/formula";
+import { formatAbsoluteDate } from "@/lib/naturalDate";
+import { toEmbed } from "@/lib/embed";
+import { drawingSvg } from "@/features/ink/drawingSvg";
+import type { InkStroke } from "@/lib/types";
 import type { TableData } from "./table";
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
@@ -21,7 +25,16 @@ export interface PMMark {
 export function docBlocks(content: unknown): PMNode[] {
   const doc = content as PMNode | null;
   if (!doc || typeof doc !== "object" || !Array.isArray(doc.content)) return [];
-  return doc.content.filter((node): node is PMNode => !!node && typeof node.type === "string").flatMap(simplify);
+  const blocks = doc.content.filter((node): node is PMNode => !!node && typeof node.type === "string").flatMap(simplify);
+  // Table des matières : la liste des titres du document.
+  const headings = blocks.filter((b) => b.type === "heading" && plainText(b).trim());
+  return blocks.flatMap((b) =>
+    b.type !== "tableOfContents"
+      ? [b]
+      : headings.length
+        ? [{ type: "bulletList", content: headings.map((h) => ({ type: "listItem", content: [{ type: "paragraph", content: [textNode(`${"\u2003".repeat(Math.max(0, Number(h.attrs?.level ?? 1) - 1))}${plainText(h)}`)] }] })) }]
+        : [],
+  );
 }
 
 /** Texte brut d'un nœud et de ses descendants (paragraphes séparés par un saut de ligne). */
@@ -81,6 +94,38 @@ function simplify(node: PMNode): PMNode[] {
       const name = String(node.attrs?.name || "Fichier");
       const size = Number(node.attrs?.size) || 0;
       return [{ type: "paragraph", content: [textNode(`📎 ${name}${size ? ` (${formatSize(size)})` : ""}`)] }];
+    }
+    case "dateMention": {
+      const date = String(node.attrs?.date ?? "");
+      if (!date) return [];
+      const text = formatAbsoluteDate({ date, time: (node.attrs?.time as string | null) ?? null });
+      const bell = node.attrs?.reminder && node.attrs.reminder !== "none" ? "🔔 " : "";
+      return [textNode(`${bell}${text}`, node.marks)];
+    }
+    case "personMention":
+      return [textNode(`@${String(node.attrs?.name ?? "")}`, node.marks)];
+    case "mathInline":
+      return [textNode(String(node.attrs?.latex ?? ""), [...(node.marks ?? []), { type: "math" }])];
+    case "mathBlock":
+      return [{ type: "codeBlock", attrs: { language: "latex", math: true }, content: [textNode(String(node.attrs?.latex ?? ""))] }];
+    case "mermaid":
+      return [{ type: "codeBlock", attrs: { language: "mermaid" }, content: [textNode(String(node.attrs?.code ?? ""))] }];
+    case "embed": {
+      const url = String(node.attrs?.url ?? "");
+      if (!url) return [];
+      const provider = toEmbed(url)?.provider ?? "Intégration";
+      return [{ type: "paragraph", content: [textNode(`▶ ${provider} : `), textNode(url, [{ type: "link", attrs: { href: url } }])] }];
+    }
+    case "databaseView":
+      return [{ type: "paragraph", content: [textNode("▤ Vue d'une base de données (exportez la base pour son contenu)", [{ type: "italic" }])] }];
+    case "drawing": {
+      const strokes = (node.attrs?.strokes ?? []) as InkStroke[];
+      if (!strokes.length) return [];
+      const height = Number(node.attrs?.height) || 360;
+      const svg = drawingSvg(strokes, height);
+      // Le SVG produit n'est fait que de caractères ASCII : btoa suffit.
+      const src = `data:image/svg+xml;base64,${btoa(svg)}`;
+      return [{ type: "image", attrs: { src, alt: "Dessin", width: 100, ratio: height / 1000 } }];
     }
     default:
       return node.content ? [{ ...node, content: inner() }] : [node];

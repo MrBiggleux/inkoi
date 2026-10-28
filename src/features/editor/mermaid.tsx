@@ -1,0 +1,160 @@
+import { mergeAttributes, Node } from "@tiptap/core";
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
+import { Code2, Eye, Workflow } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useThemeStore } from "@/store/theme";
+
+export const MERMAID_SAMPLE = `flowchart LR
+  idee[Idée] --> choix{Retenue ?}
+  choix -->|Oui| projet[Projet]
+  choix -->|Non| archive[Archives]`;
+
+let counter = 0;
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Diagramme Mermaid en SVG. La bibliothèque (lourde) est chargée à la première utilisation ;
+ * les rendus passent l'un après l'autre (Mermaid n'aime pas les rendus simultanés).
+ */
+export function renderMermaid(code: string, dark: boolean): Promise<string> {
+  const run = async () => {
+    const { default: mermaid } = await import("mermaid");
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: dark ? "dark" : "default",
+      fontFamily: "Inter, system-ui, sans-serif",
+    });
+    const id = `mermaid-${++counter}`;
+    try {
+      const { svg } = await mermaid.render(id, code);
+      return svg;
+    } finally {
+      // En cas d'erreur, Mermaid laisse son SVG de diagnostic dans la page.
+      document.getElementById(`d${id}`)?.remove();
+    }
+  };
+  const result = queue.then(run, run);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeViewProps) {
+  const code = String(node.attrs.code ?? "");
+  const dark = useThemeStore((s) => s.theme.dark);
+  const [editing, setEditing] = useState(!code);
+  const [draft, setDraft] = useState(code || MERMAID_SAMPLE);
+  const [svg, setSvg] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const source = editing ? draft : code;
+
+  // Aperçu en direct, un instant après la dernière frappe.
+  useEffect(() => {
+    if (!source.trim()) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      renderMermaid(source, dark).then(
+        (out) => {
+          if (cancelled) return;
+          setSvg(out);
+          setError(null);
+        },
+        (e: unknown) => !cancelled && setError(e instanceof Error ? e.message.split("\n").slice(0, 3).join("\n") : String(e)),
+      );
+    }, editing ? 300 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [source, dark, editing]);
+
+  useEffect(() => {
+    if (editing) area.current?.focus();
+  }, [editing]);
+
+  const save = () => {
+    updateAttributes({ code: draft });
+    setEditing(false);
+  };
+
+  return (
+    <NodeViewWrapper className={`mermaid-block${selected ? " is-selected" : ""}${editing ? " editing" : ""}`} contentEditable={false}>
+      <div className="mermaid-bar">
+        <span>
+          <Workflow size={14} /> Diagramme
+        </span>
+        {editor.isEditable &&
+          (editing ? (
+            <button type="button" className="btn small" onClick={save}>
+              <Eye size={13} /> Terminer
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn small ghost"
+              onClick={() => {
+                setDraft(code);
+                setEditing(true);
+              }}
+            >
+              <Code2 size={13} /> Modifier
+            </button>
+          ))}
+      </div>
+      <div className="mermaid-body">
+        {editing && (
+          <textarea
+            ref={area}
+            className="mermaid-code"
+            value={draft}
+            spellCheck={false}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+                e.preventDefault();
+                save();
+              }
+              if (e.key === "Tab") {
+                e.preventDefault();
+                const el = e.currentTarget;
+                const at = el.selectionStart;
+                setDraft(`${draft.slice(0, at)}  ${draft.slice(el.selectionEnd)}`);
+                requestAnimationFrame(() => el.setSelectionRange(at + 2, at + 2));
+              }
+            }}
+          />
+        )}
+        <div className="mermaid-preview" onDoubleClick={() => editor.isEditable && !editing && (setDraft(code), setEditing(true))}>
+          {error ? <pre className="mermaid-error">{error}</pre> : svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="loading-bar" />}
+        </div>
+      </div>
+      {editing && <p className="mermaid-hint">Syntaxe Mermaid : flowchart, sequenceDiagram, gantt, classDiagram, pie… · Ctrl + Entrée pour terminer</p>}
+    </NodeViewWrapper>
+  );
+}
+
+/** Diagramme Mermaid (organigramme, séquence, Gantt…) avec aperçu en direct. */
+export const MermaidBlock = Node.create({
+  name: "mermaid",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return { code: { default: "", parseHTML: (el) => el.textContent ?? "" } };
+  },
+
+  parseHTML() {
+    return [{ tag: 'pre[data-type="mermaid"]' }];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    return ["pre", mergeAttributes(HTMLAttributes, { "data-type": "mermaid" }), node.attrs.code];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(MermaidView);
+  },
+});

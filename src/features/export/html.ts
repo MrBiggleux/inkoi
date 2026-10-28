@@ -1,3 +1,5 @@
+import katex from "katex";
+import { highlightHtml } from "@/lib/highlight";
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/features/ink/strokes";
 import type { Page } from "@/lib/types";
 import { escapeHtml } from "./escape";
@@ -24,8 +26,17 @@ import { pageTable, type TableData } from "./table";
 
 export const ACCENT = "#5b4bdb";
 
+function mathMl(latex: string, displayMode: boolean): string {
+  try {
+    return katex.renderToString(latex, { displayMode, output: "mathml", throwOnError: false });
+  } catch {
+    return `<code>${escapeHtml(latex)}</code>`;
+  }
+}
+
 function textToHtml(node: PMNode): string {
-  let out = escapeHtml(node.text ?? "");
+  // Équation : MathML, lu nativement par les navigateurs.
+  let out = hasMark(node, "math") ? mathMl(node.text ?? "", false) : escapeHtml(node.text ?? "");
   if (hasMark(node, "code")) out = `<code>${out}</code>`;
   if (hasMark(node, "bold")) out = `<strong>${out}</strong>`;
   if (hasMark(node, "italic")) out = `<em>${out}</em>`;
@@ -95,9 +106,11 @@ export function blockToHtml(node: PMNode): string {
       return `<blockquote>${blocksToHtml(children(node))}</blockquote>`;
     case "codeBlock": {
       const code = children(node).map((c) => c.text ?? "").join("");
+      if (node.attrs?.math) return `<div class="math">${mathMl(code, true)}</div>`;
       const language = typeof node.attrs?.language === "string" ? node.attrs.language : "";
       const attr = language ? ` class="language-${escapeHtml(language)}" data-language="${escapeHtml(language)}"` : "";
-      return `<pre><code${attr}>${escapeHtml(code)}</code></pre>`;
+      // Couleurs de highlight.js (palette claire, comme à l'impression).
+      return `<pre><code${attr}>${highlightHtml(code, language)}</code></pre>`;
     }
     case "horizontalRule":
       return "<hr>";
@@ -182,6 +195,15 @@ code { font-size: 0.875em; background: #f2f1f8; padding: 0.15em 0.35em; border-r
 pre { background: #f6f6f9; border: 1px solid #e4e3ee; border-radius: 6px; padding: 12px 14px; overflow-x: auto;
   white-space: pre-wrap; word-break: break-word; margin: 0 0 1em; line-height: 1.45; }
 pre code { background: none; padding: 0; font-size: 0.85em; }
+.hljs-keyword, .hljs-selector-tag, .hljs-section { color: #cf222e; }
+.hljs-string, .hljs-regexp, .hljs-addition { color: #0a3069; }
+.hljs-number, .hljs-literal, .hljs-built_in, .hljs-variable, .hljs-symbol, .hljs-meta { color: #0550ae; }
+.hljs-comment, .hljs-quote { color: #6a737d; font-style: italic; }
+.hljs-type, .hljs-title.class_ { color: #953800; }
+.hljs-title, .hljs-title.function_ { color: #8250df; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-name, .hljs-tag { color: #116329; }
+.hljs-deletion { color: #82071e; }
+.math { margin: 0 0 1em; text-align: center; font-size: 1.15em; }
 blockquote { margin: 0 0 1em; padding: 0.25em 1em; border-left: 3px solid ${ACCENT}; color: #4b5060; font-style: italic; }
 blockquote p:last-child { margin-bottom: 0; }
 ul, ol { margin: 0 0 0.75em; padding-left: 1.6em; }

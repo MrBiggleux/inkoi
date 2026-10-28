@@ -162,6 +162,12 @@ papier, accent, couverture) se superpose localement. Voir ADR 0010.
 
 ## 3. Principes de design pour la suite
 
+0. **Grand public d'abord, puissant ensuite.** Notylus doit ressembler à une belle application
+   d'écriture, pas à un IDE. Les codes visuels des outils de développement (thèmes Darcula ou
+   One Dark, barre d'activité, panneaux gris, en-têtes en capitales) sont proscrits de
+   l'interface par défaut. La puissance (panneaux, raccourcis, CSS libre, coloration du code)
+   reste accessible, sans s'imposer.
+
 1. **Un objet a l'air de ce qu'il est.** Un carnet a une couverture et des pages. Un dossier est
    une pochette. Un diagramme montre un aperçu de ses nœuds. Un tableau de bord montre ses
    indicateurs.

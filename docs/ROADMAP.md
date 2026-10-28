@@ -305,7 +305,9 @@ jour au lieu d'être dupliquée.
 - `feat(ink): images et zones de texte dans les pages` (M).
 - `feat(ink): importer un PDF pour l'annoter et exporter le carnet annoté` (L). **Reprend #12**
   (partie PDF).
-- `feat(editor): blocs d'encre dans les documents` (M). **Ferme #10**.
+- `feat(editor): bloc dessin unifié avec le moteur des carnets` (M). Le bloc dessin existe depuis
+  l'intégration de la branche oubliée ; il reste à partager les outils des carnets (lasso, papier)
+  et l'insertion au stylet. **Ferme #10**.
 - `feat(sync): synchronisation des carnets tracé par tracé` (M, après B3).
 
 **D5. Journal intime**

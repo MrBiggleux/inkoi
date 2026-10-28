@@ -1,0 +1,434 @@
+/* Blocs riches : table des matières, équations, diagrammes, intégrations, dessins, mentions. */
+
+.toc-block,
+.mermaid-block,
+.embed-block,
+.drawing-block,
+.db-inline,
+.math-block {
+  margin: 0.9em 0;
+}
+.toc-block.is-selected,
+.mermaid-block.is-selected,
+.embed-block.is-selected,
+.drawing-block.is-selected,
+.db-inline.is-selected,
+.math-block.is-selected .math-render,
+.math-inline.is-selected .math-render {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-radius: var(--radius);
+}
+
+/* --- Table des matières ---------------------------------------------------------- */
+
+.toc-block {
+  padding: 10px 6px 8px;
+  border-left: 2px solid var(--color-border-strong);
+  font-family: var(--font-ui);
+}
+.toc-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px 8px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.toc-block nav {
+  display: grid;
+}
+.toc-entry {
+  padding: 3px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.92em;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-duration), color var(--motion-duration);
+}
+.toc-entry:hover {
+  background: var(--color-hover);
+  color: var(--color-accent);
+}
+.toc-empty {
+  margin: 2px 8px;
+  color: var(--color-text-faint);
+  font-size: 0.9em;
+}
+
+/* --- Équations ------------------------------------------------------------------- */
+
+.math-inline .math-render,
+.math-block .math-render {
+  cursor: pointer;
+  transition: background var(--motion-duration);
+}
+.math-inline .math-render {
+  padding: 0 2px;
+  border-radius: 4px;
+}
+.math-block .math-render {
+  display: block;
+  padding: 10px;
+  border-radius: var(--radius);
+  text-align: center;
+}
+.math-render:hover {
+  background: var(--color-hover);
+}
+.math-render.has-error {
+  color: var(--color-danger);
+}
+.math-placeholder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-text-faint);
+  font: 500 0.85em var(--font-ui);
+}
+.math-popover {
+  width: min(440px, calc(100vw - 32px));
+  padding: 10px;
+}
+.math-editor {
+  display: grid;
+  gap: 8px;
+}
+.math-editor textarea {
+  width: 100%;
+  resize: vertical;
+}
+.math-preview {
+  min-height: 34px;
+  padding: 8px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-alt);
+  text-align: center;
+}
+.math-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 12px;
+}
+.math-editor .row {
+  justify-content: space-between;
+}
+
+/* --- Diagrammes Mermaid ------------------------------------------------------------- */
+
+.mermaid-block {
+  overflow: hidden;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.mermaid-bar,
+.embed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  border-bottom: var(--border);
+  color: var(--color-text-faint);
+  font: 500 12px var(--font-ui);
+}
+.mermaid-bar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mermaid-body {
+  display: grid;
+}
+.mermaid-block.editing .mermaid-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+}
+.mermaid-code {
+  min-height: 220px;
+  padding: 12px;
+  border: none;
+  border-right: var(--border);
+  outline: none;
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  font: 13px/1.55 var(--font-mono);
+  resize: vertical;
+  tab-size: 2;
+}
+.mermaid-preview {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 16px;
+  overflow-x: auto;
+}
+.mermaid-preview svg {
+  max-width: 100%;
+  height: auto;
+  animation: fade-in calc(var(--motion-duration) * 1.5) var(--ease);
+}
+.mermaid-error {
+  margin: 0;
+  color: var(--color-danger);
+  font: 12px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+}
+.mermaid-hint {
+  margin: 0;
+  padding: 6px 12px;
+  border-top: var(--border);
+  color: var(--color-text-faint);
+  font: 11.5px var(--font-ui);
+}
+@media (max-width: 720px) {
+  .mermaid-block.editing .mermaid-body {
+    grid-template-columns: 1fr;
+  }
+  .mermaid-code {
+    border-right: none;
+    border-bottom: var(--border);
+  }
+}
+
+/* --- Intégrations -------------------------------------------------------------------- */
+
+.embed-block:not(.empty) {
+  position: relative;
+  overflow: hidden;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.embed-bar span {
+  flex: 1;
+}
+.embed-block iframe {
+  display: block;
+  width: 100%;
+  border: none;
+  background: var(--color-surface-alt);
+}
+.embed-resizer,
+.drawing-resizer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 8px;
+  cursor: ns-resize;
+}
+.embed-resizer:hover,
+.drawing-resizer:hover {
+  background: var(--accent-soft);
+}
+.embed-error {
+  margin: 6px 2px 0;
+  color: var(--color-danger);
+  font: 12px var(--font-ui);
+}
+
+/* --- Dessins ------------------------------------------------------------------------- */
+
+.drawing-block {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  transition: border-color var(--motion-duration), background var(--motion-duration);
+}
+.drawing-block:hover,
+.drawing-block.active {
+  border-color: var(--color-border);
+}
+.drawing-block.active {
+  background: var(--color-surface);
+}
+.drawing-bar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transition: opacity var(--motion-duration);
+}
+.drawing-block:hover .drawing-bar,
+.drawing-block.active .drawing-bar {
+  opacity: 1;
+}
+.drawing-bar .icon-btn.on {
+  background: var(--accent-soft);
+  color: var(--color-accent);
+}
+.drawing-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--color-border);
+}
+.drawing-color {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.drawing-color.on {
+  border-color: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+.drawing-size {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+.drawing-size span {
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+.drawing-size.on {
+  background: var(--accent-soft);
+}
+.drawing-surface {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--color-text);
+  touch-action: none;
+}
+.drawing-block.active .drawing-surface {
+  cursor: crosshair;
+}
+.drawing-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--color-text-faint);
+  font: 13px var(--font-ui);
+  pointer-events: none;
+}
+
+/* --- Vue de base de données ------------------------------------------------------------ */
+
+.db-inline {
+  padding: 8px 0;
+  border-top: var(--border);
+  border-bottom: var(--border);
+  font-family: var(--font-ui);
+}
+.db-inline-head {
+  margin-bottom: 6px;
+}
+.db-inline-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: 600 1.05em var(--font-ui);
+  cursor: pointer;
+}
+.db-inline-title:hover {
+  background: var(--color-hover);
+}
+.db-inline-title svg:last-child {
+  color: var(--color-text-faint);
+}
+.db-inline .database {
+  overflow-x: auto;
+}
+.db-inline-picker p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+}
+.db-inline-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* --- Puces de date et de personne ----------------------------------------------------- */
+
+.date-chip,
+.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font: 500 0.88em var(--font-ui);
+  vertical-align: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-duration), color var(--motion-duration);
+}
+.date-chip {
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+}
+.date-chip:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+.date-chip.today {
+  background: var(--accent-soft);
+  color: var(--color-accent);
+}
+.date-chip.overdue {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger);
+}
+.date-chip.done {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.person-chip {
+  background: color-mix(in srgb, var(--hue-blue, #3e63dd) 14%, transparent);
+  color: var(--hue-blue, #3e63dd);
+  cursor: default;
+}
+.ProseMirror-selectednode .date-chip,
+.ProseMirror-selectednode .person-chip {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+.date-popover {
+  width: 240px;
+  padding: 10px;
+}
+.date-editor .field {
+  margin-bottom: 8px;
+}

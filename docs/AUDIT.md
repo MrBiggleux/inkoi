@@ -216,3 +216,35 @@ rm package-lock.json
 - **`.idea/`** : à ignorer.
 - **`package-lock.json`** : à supprimer pour l'instant. Il sera régénéré proprement lors du passage
   à npm (ADR 0011).
+
+## 8. Branche intégrée après l'audit
+
+La branche `claude/notion-craft-goodotes-clone-m46pbe` (4 commits partis de `77c91f0`) n'avait pas
+été fusionnée. Elle a été intégrée après la phase 0. Ce qu'elle change pour l'audit :
+
+- **Ajouts** :
+  - commandes `/` de priorité 2 : mentions `@` et dates en langage naturel (`src/lib/naturalDate.ts`),
+    table des matières, KaTeX, Mermaid (`securityLevel: "strict"`), intégrations (liste d'hôtes
+    autorisés dans `frame-src`), emojis, vue de base en ligne, **bloc dessin**
+    (`src/features/editor/drawing.tsx`, sur le moteur d'encre) ;
+  - coloration syntaxique (lowlight, 30 langages) ;
+  - **8 thèmes d'éditeurs de code** (Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ). Ils
+    ne seront pas gardés comme thèmes de l'application, car ils font trop « outil de
+    développement ». Leurs palettes ne serviront plus qu'à colorer les blocs de code
+    (ADR 0010, issue #65).
+- **Glisser-déposer** :
+  - `dragDropEnabled: false` (`tauri.conf.json`) : le glisser-déposer HTML5 refonctionne sous macOS ;
+  - la poignée de bloc fonctionne aux événements de pointeur (`blockDrag.ts`) ;
+  - l'arbre des pages reste en glisser-déposer HTML5 (#4).
+- **CI** :
+  - brouillons ignorés, délais maximaux par job, plus de build sur un push vers `main` ;
+  - plus de macOS Intel dans la release ;
+  - restent à faire : filtres par chemins, macOS à la demande, titre de PR (#55), publication
+    locale (#57).
+- **Dette ajoutée** :
+  - 2 `<select>` natifs de plus (`codeBlock.tsx`, `mentions.tsx`), soit 16 au total ;
+  - environ 18 couleurs en dur (palette du bloc dessin, `rich.css`).
+
+  Elles sont ajoutées au périmètre de #69 et #66.
+- **Poids** : le morceau `DocumentEditor` pèse environ 725 Ko (lowlight, KaTeX). Mermaid charge
+  `elk` (1,4 Mo) à la demande. À mesurer avec l'exemple de perf (#93).

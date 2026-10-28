@@ -67,7 +67,7 @@ const CHECK_SVG =
 
 function textToPdf(node: PMNode, extra: ContentText | object = {}): ContentText {
   const text = pdfText(node.text ?? "");
-  const code = hasMark(node, "code");
+  const code = hasMark(node, "code") || hasMark(node, "math");
   const decoration = [
     ...(hasMark(node, "underline") ? (["underline"] as const) : []),
     ...(hasMark(node, "strike") ? (["lineThrough"] as const) : []),
@@ -231,6 +231,11 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
       const image = imageParts(node);
       if (!image) return { text: "" };
       const caption = image.caption ? [{ text: pdfText(image.caption), italics: true, color: MUTED, fontSize: 9, alignment: "center" as const }] : [];
+      // Dessin : SVG, que pdfmake sait tracer.
+      if (image.src.startsWith("data:image/svg+xml;base64,")) {
+        const svg = atob(image.src.split(",")[1]);
+        return { stack: [{ svg, width: ((A4.width - 2 * MARGIN) * image.width) / 100, alignment: "center" }, ...caption], margin: [0, 4, 0, 12] };
+      }
       // pdfmake ne lit que le PNG et le JPEG ; une image distante devient un lien.
       if (!isEmbeddableImage(image.src)) return { stack: [{ text: pdfText(`🖼 ${image.alt || "Image"}`), link: safeHref(image.src) ?? undefined, color: ACCENT }, ...caption], margin: [0, 4, 0, 10] };
       return { stack: [{ image: image.src, width: ((A4.width - 2 * MARGIN) * image.width) / 100, alignment: "center" }, ...caption], margin: [0, 4, 0, 12] };

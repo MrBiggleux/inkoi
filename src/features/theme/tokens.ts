@@ -41,11 +41,25 @@ export interface ThemeColors {
   warning: string;
 }
 
+/** Coloration syntaxique des blocs de code. */
+export interface SyntaxColors {
+  keyword: string;
+  string: string;
+  number: string;
+  comment: string;
+  type: string;
+  function: string;
+  property: string;
+  constant: string;
+  link: string;
+}
+
 export interface Theme {
   id: string;
   name: string;
   dark: boolean;
   colors: ThemeColors;
+  syntax: SyntaxColors;
   typography: {
     uiFont: FontStack;
     contentFont: FontStack;
@@ -82,7 +96,31 @@ export const SIDEBAR_WIDTH = { min: 200, max: 480, default: 264 } as const;
 
 export const clampSidebarWidth = (width: number) => Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
 
-const base: Omit<Theme, "id" | "name" | "dark" | "colors"> = {
+/** Palettes syntaxiques de base, sombre et claire. */
+const SYNTAX_DARK: SyntaxColors = {
+  keyword: "#a594ff",
+  string: "#3fbf8f",
+  number: "#5aa2f0",
+  comment: "#7a8197",
+  type: "#e0b45c",
+  function: "#82aaff",
+  property: "#d08ce8",
+  constant: "#f78c6c",
+  link: "#7fb6d9",
+};
+const SYNTAX_LIGHT: SyntaxColors = {
+  keyword: "#5b3fd6",
+  string: "#137a52",
+  number: "#1f63c4",
+  comment: "#6c7286",
+  type: "#9a5b00",
+  function: "#2f55c9",
+  property: "#9334b8",
+  constant: "#c2410c",
+  link: "#2b6f99",
+};
+
+const base: Omit<Theme, "id" | "name" | "dark" | "colors" | "syntax"> = {
   typography: {
     uiFont: "inter",
     contentFont: "inter",
@@ -99,12 +137,49 @@ const base: Omit<Theme, "id" | "name" | "dark" | "colors"> = {
   customCss: "",
 };
 
+const COLOR_KEYS: (keyof ThemeColors)[] = [
+  "bg",
+  "surface",
+  "surfaceAlt",
+  "hover",
+  "text",
+  "textMuted",
+  "textFaint",
+  "border",
+  "borderStrong",
+  "accent",
+  "accentText",
+  "danger",
+  "success",
+  "warning",
+];
+const SYNTAX_KEYS: (keyof SyntaxColors)[] = ["keyword", "string", "number", "comment", "type", "function", "property", "constant", "link"];
+
+/** Thème d'éditeur de code : couleurs dans l'ordre de COLOR_KEYS (sans la sélection, déduite de l'accent). */
+function ide(id: string, name: string, dark: boolean, palette: { colors: string[]; syntax: string[] }): Theme {
+  const colors = Object.fromEntries(COLOR_KEYS.map((key, i) => [key, palette.colors[i]])) as unknown as ThemeColors;
+  colors.selection = `color-mix(in srgb, ${colors.accent} ${dark ? 30 : 20}%, transparent)`;
+  return {
+    ...base,
+    id,
+    name,
+    dark,
+    shape: { ...base.shape, radius: 6 },
+    colors,
+    syntax: Object.fromEntries(SYNTAX_KEYS.map((key, i) => [key, palette.syntax[i]])) as unknown as SyntaxColors,
+  };
+}
+
+/** Thèmes repris des éditeurs de code, regroupés à part dans les réglages. */
+export const IDE_THEMES = new Set(["darcula", "one-dark", "nord", "solarized-dark", "github-dark", "intellij-light", "github-light", "solarized-light"]);
+
 export const PRESETS: Theme[] = [
   {
     ...base,
     id: "nuit",
     name: "Nuit",
     dark: true,
+    syntax: SYNTAX_DARK,
     colors: {
       bg: "#0f1117",
       surface: "#161923",
@@ -128,6 +203,7 @@ export const PRESETS: Theme[] = [
     id: "jour",
     name: "Jour",
     dark: false,
+    syntax: SYNTAX_LIGHT,
     colors: {
       bg: "#f7f8fb",
       surface: "#ffffff",
@@ -153,6 +229,7 @@ export const PRESETS: Theme[] = [
     dark: false,
     typography: { ...base.typography, contentFont: "serif", baseSize: 17, lineHeight: 1.65, headingWeight: 650 },
     shape: { radius: 10, borderWidth: 1, shadow: "soft" },
+    syntax: SYNTAX_LIGHT,
     colors: {
       bg: "#f7f5f0",
       surface: "#fffdf9",
@@ -177,6 +254,7 @@ export const PRESETS: Theme[] = [
     name: "Graphite",
     dark: true,
     typography: { ...base.typography, contentFont: "serif", baseSize: 17, lineHeight: 1.65 },
+    syntax: SYNTAX_DARK,
     colors: {
       bg: "#18181b",
       surface: "#1f1f23",
@@ -203,6 +281,7 @@ export const PRESETS: Theme[] = [
     typography: { ...base.typography, contentFont: "humanist" },
     shape: { radius: 14, borderWidth: 1, shadow: "soft" },
     layout: { ...base.layout, contentWidth: "wide" },
+    syntax: SYNTAX_LIGHT,
     colors: {
       bg: "#eef3f6",
       surface: "#ffffff",
@@ -229,6 +308,7 @@ export const PRESETS: Theme[] = [
     typography: { ...base.typography, uiFont: "geometric", contentFont: "geometric", headingScale: 1.333 },
     shape: { radius: 4, borderWidth: 1, shadow: "strong" },
     density: "compact",
+    syntax: SYNTAX_DARK,
     colors: {
       bg: "#0d1321",
       surface: "#131b2e",
@@ -247,6 +327,39 @@ export const PRESETS: Theme[] = [
       warning: "#fbbf24",
     },
   },
+  // --- Thèmes d'éditeurs de code (palettes reprises de Loggy) ---
+  ide("darcula", "Darcula", true, {
+    colors: ["#2b2b2b", "#313335", "#3c3f41", "#4b4f52", "#bbbbbb", "#9a9a9a", "#7c7c7c", "#4a4d50", "#5e6164", "#4a88c7", "#ffffff", "#ff6b68", "#85a373", "#e0a84e"],
+    syntax: ["#d38a4c", "#85a373", "#749fc0", "#9a9a9a", "#e8bf6a", "#ffc66d", "#ac90ba", "#d38a4c", "#8fa9c4"],
+  }),
+  ide("one-dark", "One Dark", true, {
+    colors: ["#282c34", "#21252b", "#2c313a", "#333842", "#d7dae0", "#9da5b4", "#6f7581", "#181a1f", "#3e4451", "#61afef", "#282c34", "#e17079", "#98c379", "#d19a66"],
+    syntax: ["#c678dd", "#98c379", "#d19a66", "#8e939c", "#e5c07b", "#61afef", "#e17079", "#d19a66", "#56b6c2"],
+  }),
+  ide("nord", "Nord", true, {
+    colors: ["#2e3440", "#3b4252", "#343a47", "#434c5e", "#eceff4", "#b4bccb", "#808da5", "#434c5e", "#4c566a", "#88c0d0", "#2e3440", "#d89fa5", "#a3be8c", "#daa08e"],
+    syntax: ["#97b1cc", "#a3be8c", "#c3a5be", "#a5aec0", "#ebcb8b", "#88c0d0", "#8fbcbb", "#daa08e", "#98b0cd"],
+  }),
+  ide("solarized-dark", "Solarized sombre", true, {
+    colors: ["#002b36", "#073642", "#04313c", "#0d4351", "#c0cbcb", "#93a1a1", "#6c8288", "#0e4452", "#1a5463", "#268bd2", "#ffffff", "#e87674", "#8da200", "#eb7848"],
+    syntax: ["#8da200", "#2ca9a0", "#e175a9", "#899ca1", "#c09100", "#429fe1", "#9093da", "#e57c4d", "#93a1a1"],
+  }),
+  ide("github-dark", "GitHub sombre", true, {
+    colors: ["#0d1117", "#161b22", "#1c2128", "#262c36", "#e6edf3", "#9198a1", "#6e7681", "#30363d", "#3d444d", "#2f81f7", "#ffffff", "#f85149", "#3fb950", "#d29922"],
+    syntax: ["#ff7b72", "#a5d6ff", "#79c0ff", "#8b949e", "#ffa657", "#d2a8ff", "#7ee787", "#79c0ff", "#a5d6ff"],
+  }),
+  ide("intellij-light", "IntelliJ clair", false, {
+    colors: ["#ffffff", "#f7f8fa", "#f2f3f5", "#e8eaf0", "#1e1f22", "#5e626e", "#8c909c", "#ebecf0", "#c9ccd6", "#3574f0", "#ffffff", "#d82d3e", "#1e8339", "#9e6603"],
+    syntax: ["#0033b3", "#067d17", "#1750eb", "#727272", "#7a5b00", "#00627a", "#871094", "#0033b3", "#3a6e8f"],
+  }),
+  ide("github-light", "GitHub clair", false, {
+    colors: ["#f6f8fa", "#ffffff", "#f0f3f6", "#e8ecf0", "#1f2328", "#59636e", "#818b98", "#d8dee4", "#afb8c1", "#0969da", "#ffffff", "#cf222e", "#1a7f37", "#bc4c00"],
+    syntax: ["#cf222e", "#0a3069", "#0550ae", "#6a737d", "#953800", "#8250df", "#116329", "#0550ae", "#0a3069"],
+  }),
+  ide("solarized-light", "Solarized clair", false, {
+    colors: ["#f5efdc", "#fdf6e3", "#eee8d5", "#e8e1cc", "#3c4f55", "#5c7076", "#7b8d8f", "#e2dbc4", "#cfc7ae", "#268bd2", "#ffffff", "#d22623", "#647400", "#ac5400"],
+    syntax: ["#647400", "#1c7972", "#c02a74", "#607072", "#896600", "#1e71ac", "#5a5fba", "#b8410f", "#4f6a70"],
+  }),
 ];
 
 /** Thème clair ou sombre équivalent, pour la bascule rapide et le suivi du système. */
@@ -257,6 +370,14 @@ export const THEME_PAIRS: Record<string, string> = {
   graphite: "papier",
   fjord: "encre",
   encre: "fjord",
+  darcula: "intellij-light",
+  "intellij-light": "darcula",
+  "github-dark": "github-light",
+  "github-light": "github-dark",
+  "solarized-dark": "solarized-light",
+  "solarized-light": "solarized-dark",
+  "one-dark": "github-light",
+  nord: "fjord",
 };
 
 /** Préréglage de l'autre luminosité ; à défaut, Jour ou Nuit. */
@@ -290,8 +411,10 @@ export function themeToCssVars(theme: Theme): Record<string, string> {
   const colorVars = Object.fromEntries(
     Object.entries(colors).map(([key, value]) => [`--color-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, value]),
   );
+  const syntaxVars = Object.fromEntries(Object.entries(theme.syntax).map(([key, value]) => [`--syn-${key}`, value]));
   return {
     ...colorVars,
+    ...syntaxVars,
     "--font-ui": FONT_STACKS[t.uiFont],
     "--font-content": FONT_STACKS[t.contentFont],
     "--font-mono": FONT_STACKS[t.monoFont],

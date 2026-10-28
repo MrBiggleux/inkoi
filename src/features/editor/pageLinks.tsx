@@ -22,7 +22,7 @@ export const PageContext = Extension.create<{ pageId: string | null }, { pageId:
   },
 });
 
-const currentPageId = (editor: Editor): string | null =>
+export const currentPageId = (editor: Editor): string | null =>
   (editor.storage as unknown as Record<string, { pageId?: string | null }>).pageContext?.pageId ?? null;
 
 /** Titre affiché d'une page, avec un repli si elle n'a pas de nom. */
@@ -181,7 +181,7 @@ export const PageMention = Node.create({
 });
 
 /** « Créer “Titre” » depuis « [[ » : nouvelle sous-page, mentionnée sans quitter la page en cours. */
-async function createMentionedPage(editor: Editor, range: Range, title: string) {
+export async function createMentionedPage(editor: Editor, range: Range, title: string) {
   const { create } = useWorkspace.getState();
   const page = await create("document", currentPageId(editor), { title }, { open: false });
   editor

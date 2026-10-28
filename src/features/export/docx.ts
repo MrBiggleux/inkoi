@@ -112,7 +112,7 @@ class Numbering {
 }
 
 function runOptions(node: PMNode): IRunOptions {
-  const code = hasMark(node, "code");
+  const code = hasMark(node, "code") || hasMark(node, "math");
   const color = solidHex(textColor(node))?.slice(1);
   const highlight = solidHex(highlightColor(node))?.slice(1) ?? HIGHLIGHT_FILL;
   return {

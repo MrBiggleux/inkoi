@@ -65,6 +65,24 @@ Le reste de l'interface ignore sur quelle plateforme elle tourne.
   pages liées sont lus en direct dans l'arborescence ; l'attribut `title` n'est qu'une copie pour l'export. Les
   rétroliens sont calculés en parcourant les documents (`linkedPageIds`). L'attribut global `background` (`data-bg`)
   colore le fond d'un bloc.
+- Blocs avancés : `tableOfContents` (calculé en direct, `headingsOf`), `mathInline` / `mathBlock` (attribut `latex`,
+  rendu KaTeX), `mermaid` (attribut `code`, bibliothèque chargée à la demande, rendus en file), `embed` (adresse
+  d'origine ; `lib/embed.ts` en déduit l'adresse du lecteur, et la CSP `frame-src` n'autorise que ces services),
+  `drawing` (tracés de l'encre des carnets dans le JSON, largeur logique 1000), `databaseView` (`pageId` d'une base,
+  `viewId` propre au bloc : changer de vue dans le document ne change pas celle de la base), `codeBlock` coloré par
+  lowlight (highlight.js) avec les couleurs `--syn-*` du thème.
+- Mentions : `dateMention` (`id`, `date`, `time`, `reminder`, `done`), `personMention` (`name`, personnes retenues
+  dans le réglage `mentions.people`), menu `@` (`lib/naturalDate.ts` comprend « demain 9h », « lundi », « 25/12 »…).
+  `docAgenda.ts` tire des documents les échéances du panneau Tâches : dates avec rappel, et dates écrites dans une
+  tâche (cocher depuis le panneau coche la tâche).
+- Glisser-déposer par la poignée (`blockDrag.ts`) : aux **événements de pointeur** (souris, doigt, stylet), pas au
+  glisser-déposer HTML5 qui dépend du WebView. Cible = élément de liste, bloc d'une colonne ou bloc de premier
+  niveau ; dépôt avant ou après selon la moitié visée (et non la position dans le texte, comme par défaut dans
+  ProseMirror) ; un élément de liste sorti de sa liste y est enveloppé, un paragraphe déposé dans une liste en devient
+  un élément ; défilement automatique près des bords, Échap annule, `⌥` / `Ctrl` copie.
+- `dragDropEnabled: false` (tauri.conf.json) : sinon Tauri capte tous les glisser-déposer du WebView pour ses
+  événements de fichiers (sous macOS, WebKit ne reçoit alors plus ni `dragover` ni `drop`) ; les fichiers déposés
+  depuis le Finder ou l'Explorateur arrivent ainsi dans l'éditeur par le glisser-déposer HTML5.
 - **Pièces jointes** : hors du JSON des pages. Sur desktop, commande `save_attachment` (corps binaire brut, nom dans
   l'en-tête `x-name`) → `<données de l'app>/attachments/<uuid>.<ext>` ; lecture par le protocole `asset:` (portée
   limitée à ce dossier, `convertFileSrc`), ouverture par l'application du système (`opener`, même portée). Navigateur :
@@ -204,3 +222,5 @@ serveur MCP existant (Google Drive, GitHub, Slack…).
 Un thème (`src/features/theme/tokens.ts`) est un objet JSON complet converti en variables CSS sur `:root`.
 Tout le CSS consomme ces variables : changer un réglage met à jour l'interface sans rechargement.
 `parseTheme` complète les thèmes partiels ou anciens, ce qui rend l'import/export robuste aux évolutions.
+Chaque thème porte aussi une palette `syntax` (`--syn-keyword`, `--syn-string`…) pour les blocs de code ; les thèmes
+d'éditeurs (Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ) reprennent les palettes de Loggy.

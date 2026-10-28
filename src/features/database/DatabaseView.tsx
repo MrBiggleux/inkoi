@@ -13,7 +13,17 @@ import { TableView } from "./TableView";
 import { Toolbar } from "./Toolbar";
 import "./database.css";
 
-export function DatabaseView({ page }: { page: Page }) {
+interface DatabaseViewProps {
+  page: Page;
+  /**
+   * Vue affichée dans un document (vue en ligne) : choisie par le bloc, sans changer la vue
+   * active de la base elle-même. Un changement de vue est signalé par `onViewChange`.
+   */
+  viewId?: string | null;
+  onViewChange?: (viewId: string) => void;
+}
+
+export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) {
   const [db, setDb] = useState<DatabaseContent>(() => readDatabase(page.content));
   const dbRef = useRef(db);
   const [search, setSearch] = useState("");
@@ -25,16 +35,22 @@ export function DatabaseView({ page }: { page: Page }) {
   // rapprochés ne s'écrasent pas, et la sauvegarde reste hors du rendu.
   const change = useCallback(
     (fn: (current: DatabaseContent) => DatabaseContent) => {
-      const next = fn(dbRef.current);
+      let next = fn(dbRef.current);
       if (next === dbRef.current) return;
+      if (onViewChange && next.activeViewId !== dbRef.current.activeViewId) {
+        if (next.activeViewId) onViewChange(next.activeViewId);
+        next = { ...next, activeViewId: dbRef.current.activeViewId };
+        // Seule la vue a changé : rien à enregistrer dans la base.
+        if (Object.keys(next).every((k) => next[k as keyof DatabaseContent] === dbRef.current[k as keyof DatabaseContent])) return;
+      }
       dbRef.current = next;
       setDb(next);
       save(next);
     },
-    [save],
+    [save, onViewChange],
   );
 
-  const view = activeView(db);
+  const view = (viewId && db.views.find((v) => v.id === viewId)) || activeView(db);
   const rows = useMemo(() => visibleRows(db, view, search), [db, view, search]);
   const context = useMemo<DatabaseContextValue>(
     () => ({ pageId: page.id, db, view, rows, change, openRow: (rowId) => setOpenRow({ pageId: page.id, rowId }) }),

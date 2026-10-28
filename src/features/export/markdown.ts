@@ -44,6 +44,7 @@ function wrap(text: string, before: string, after = before): string {
 
 function textToMarkdown(node: PMNode): string {
   const raw = node.text ?? "";
+  if (hasMark(node, "math")) return `$${raw}$`;
   if (hasMark(node, "code")) return inlineCode(raw);
   let out = escapeMarkdown(raw);
   if (hasMark(node, "bold")) out = wrap(out, "**");
@@ -118,6 +119,7 @@ export function blockToMarkdown(node: PMNode): string {
         .join("\n");
     case "codeBlock": {
       const code = children(node).map((c) => c.text ?? "").join("");
+      if (node.attrs?.math) return `$$\n${code}\n$$`;
       const marks = fence(code);
       const language = typeof node.attrs?.language === "string" ? node.attrs.language : "";
       return `${marks}${language}\n${code}\n${marks}`;

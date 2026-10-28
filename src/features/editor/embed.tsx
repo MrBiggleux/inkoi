@@ -1,0 +1,141 @@
+import { mergeAttributes, Node } from "@tiptap/core";
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
+import { ExternalLink, Frame, Link2, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { EMBED_PROVIDERS, toEmbed } from "@/lib/embed";
+import { openExternal, toUrl } from "@/lib/links";
+
+const MIN_HEIGHT = 120;
+const MAX_HEIGHT = 1200;
+
+function EmbedView({ node, updateAttributes, deleteNode, selected, editor, getPos }: ReactNodeViewProps) {
+  const url = String(node.attrs.url ?? "");
+  const embed = url ? toEmbed(url) : null;
+  const height = Number(node.attrs.height) || embed?.height || 400;
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = () => {
+    const address = toUrl(value);
+    const found = address && toEmbed(address);
+    if (!found) {
+      setError(`Adresse non reconnue. Services pris en charge : ${EMBED_PROVIDERS.join(", ")}.`);
+      return;
+    }
+    updateAttributes({ url: address, height: found.height });
+  };
+
+  // Hauteur réglable en tirant le bord inférieur.
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startY = event.clientY;
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const frame = target.parentElement?.querySelector("iframe");
+    const onMove = (e: PointerEvent) => {
+      const next = Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + e.clientY - startY)));
+      if (frame) frame.style.height = `${next}px`;
+    };
+    const onUp = (e: PointerEvent) => {
+      target.removeEventListener("pointermove", onMove);
+      target.removeEventListener("pointerup", onUp);
+      updateAttributes({ height: Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + e.clientY - startY))) });
+    };
+    target.addEventListener("pointermove", onMove);
+    target.addEventListener("pointerup", onUp);
+  };
+
+  if (!embed) {
+    return (
+      <NodeViewWrapper className="embed-block empty" contentEditable={false}>
+        <div className="link-empty">
+          <Frame size={16} />
+          <input
+            autoFocus={!url}
+            value={value || url}
+            placeholder="Adresse YouTube, Vimeo, Figma, Google Maps, CodePen, Spotify…"
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError(null);
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") submit();
+              if (e.key === "Escape" || (e.key === "Backspace" && !value)) deleteNode();
+            }}
+          />
+          <button type="button" className="btn small primary" onClick={submit}>
+            Intégrer
+          </button>
+        </div>
+        {error && <p className="embed-error">{error}</p>}
+      </NodeViewWrapper>
+    );
+  }
+
+  return (
+    <NodeViewWrapper className={`embed-block${selected ? " is-selected" : ""}`} contentEditable={false}>
+      <div className="embed-bar">
+        <span>{embed.provider}</span>
+        <button type="button" className="icon-btn small" title="Ouvrir dans le navigateur" onClick={() => void openExternal(url)}>
+          <ExternalLink size={13} />
+        </button>
+        {editor.isEditable && (
+          <>
+            <button
+              type="button"
+              className="icon-btn small"
+              title="Afficher en aperçu de lien"
+              onClick={() => {
+                const pos = getPos();
+                if (typeof pos === "number") editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: "linkPreview", attrs: { url } }).run();
+              }}
+            >
+              <Link2 size={13} />
+            </button>
+            <button type="button" className="icon-btn small" title="Supprimer" onClick={deleteNode}>
+              <Trash2 size={13} />
+            </button>
+          </>
+        )}
+      </div>
+      <iframe
+        src={embed.src}
+        title={embed.provider}
+        style={{ height }}
+        loading="lazy"
+        referrerPolicy="strict-origin-when-cross-origin"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
+        allow="fullscreen; picture-in-picture; encrypted-media; clipboard-write"
+      />
+      {editor.isEditable && <div className="embed-resizer" title="Glisser pour changer la hauteur" onPointerDown={startResize} />}
+    </NodeViewWrapper>
+  );
+}
+
+/** Contenu d'un service en ligne affiché dans la page (vidéo, maquette Figma, carte…). */
+export const EmbedBlock = Node.create({
+  name: "embed",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      url: { default: "" },
+      height: { default: null },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-type="embed"]', getAttrs: (el) => ({ url: el.getAttribute("data-url") ?? "" }) }];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "embed", "data-url": node.attrs.url })];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(EmbedView);
+  },
+});

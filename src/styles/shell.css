@@ -958,6 +958,34 @@
   border-radius: 2px;
   opacity: 0.8;
 }
+.preset-code {
+  display: flex;
+  gap: 4px;
+  opacity: 1 !important;
+  background: none !important;
+}
+.preset-code span {
+  height: 4px;
+  border-radius: 2px;
+}
+.preset-group {
+  margin: 12px 0 6px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.syntax-preview {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+}
 .preset-name {
   display: flex;
   align-items: center;

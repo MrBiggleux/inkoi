@@ -3,6 +3,7 @@ import Suggestion from "@tiptap/suggestion";
 import { useJira } from "@/lib/jira";
 import { insertColumns, insertTable, insertToggle } from "./blocks";
 import { floatingMenu, normalize, type MenuChoice } from "./floatingMenu";
+import { dateMentionContent } from "./mentions";
 import { createSubpage } from "./pageLinks";
 
 interface SlashItem extends MenuChoice {
@@ -13,6 +14,14 @@ interface SlashItem extends MenuChoice {
 }
 
 type Spec = Omit<SlashItem, "key" | "group">;
+
+/**
+ * Insère un bloc autonome (diagramme, dessin…) suivi d'une ligne vide où placer le curseur :
+ * sans elle, le bloc resterait sélectionné et la frappe suivante le remplacerait.
+ */
+function insertBlock(editor: Editor, range: Range, node: Record<string, unknown>) {
+  editor.chain().focus().insertContentAt(range, [node, { type: "paragraph" }]).run();
+}
 
 /** Groupes du menu, dans l'ordre d'affichage. */
 const GROUPS: [string, Spec[]][] = [
@@ -43,11 +52,38 @@ const GROUPS: [string, Spec[]][] = [
     ],
   ],
   [
+    "Dates et mentions",
+    [
+      { title: "Date", hint: "Tapez « demain », « lundi 14h », « 25/12 »…", icon: "📅", keywords: ["date", "jour", "echeance", "calendrier", "@"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent("@").run() },
+      {
+        title: "Rappel",
+        hint: "Notification et panneau Tâches",
+        icon: "🔔",
+        keywords: ["rappel", "reminder", "alarme", "notification", "echeance", "tache"],
+        run: (e, r) => {
+          const tomorrow = new Date(Date.now() + 86_400_000);
+          const date = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+          e.chain().focus().deleteRange(r).insertContent([dateMentionContent({ date, time: "09:00" }, "0"), { type: "text", text: " " }]).run();
+        },
+      },
+      { title: "Mentionner", hint: "Une personne, une page ou une date (@)", icon: "@", keywords: ["mention", "personne", "people", "arobase", "@"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent("@").run() },
+      { title: "Emoji", hint: "Tapez « : » puis un nom (:fusée:)", icon: "😀", keywords: ["emoji", "smiley", "emoticone", "icone"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent(":").run() },
+    ],
+  ],
+  [
     "Médias",
     [
       { title: "Image", hint: "Importer, coller ou glisser une image", icon: "🖼", keywords: ["image", "photo", "picture", "img", "capture"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "image", attrs: { src: null } }).run() },
       { title: "Fichier, PDF, audio ou vidéo", hint: "Lecteur intégré selon le type", icon: "📎", keywords: ["fichier", "file", "pdf", "video", "audio", "son", "musique", "piece jointe", "attachment"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "attachment" }).run() },
-      { title: "Aperçu de lien", hint: "Carte avec titre, image et site", icon: "🔗", keywords: ["lien", "link", "signet", "bookmark", "url", "web", "embed", "youtube"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "linkPreview", attrs: { url: "" } }).run() },
+      { title: "Aperçu de lien", hint: "Carte avec titre, image et site", icon: "🔗", keywords: ["lien", "link", "signet", "bookmark", "url", "web"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "linkPreview", attrs: { url: "" } }).run() },
+      {
+        title: "Intégration",
+        hint: "YouTube, Vimeo, Figma, Google Maps, CodePen, Spotify…",
+        icon: "▣",
+        keywords: ["integration", "embed", "iframe", "youtube", "video", "figma", "maps", "carte", "codepen", "spotify", "lecteur"],
+        run: (e, r) => insertBlock(e, r, { type: "embed" }),
+      },
+      { title: "Dessin", hint: "Croquis au stylet ou à la souris", icon: "✎", keywords: ["dessin", "croquis", "encre", "stylet", "drawing", "sketch", "main levee"], run: (e, r) => insertBlock(e, r, { type: "drawing" }) },
     ],
   ],
   [
@@ -57,12 +93,16 @@ const GROUPS: [string, Spec[]][] = [
       { title: "2 colonnes", hint: "Côte à côte, redimensionnables", icon: "◫", keywords: ["colonnes", "columns", "layout", "cote a cote"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 2)) },
       { title: "3 colonnes", hint: "Trois blocs côte à côte", icon: "▥", keywords: ["colonnes", "columns", "layout"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 3)) },
       { title: "4 colonnes", hint: "Quatre blocs côte à côte", icon: "▦", keywords: ["colonnes", "columns", "layout"], run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 4)) },
+      { title: "Table des matières", hint: "Titres du document, à jour en direct", icon: "☰", keywords: ["table des matieres", "sommaire", "toc", "plan", "titres"], run: (e, r) => insertBlock(e, r, { type: "tableOfContents" }) },
     ],
   ],
   [
     "Avancé",
     [
-      { title: "Code", hint: "Bloc de code", icon: "</>", keywords: ["code", "pre"], run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
+      { title: "Code", hint: "Coloration syntaxique, 30 langages", icon: "</>", keywords: ["code", "pre", "programme", "syntaxe"], run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
+      { title: "Équation", hint: "Formule LaTeX centrée (ou $$ puis espace)", icon: "∑", keywords: ["equation", "math", "latex", "katex", "formule", "tex"], run: (e, r) => insertBlock(e, r, { type: "mathBlock", attrs: { latex: "" } }) },
+      { title: "Équation en ligne", hint: "Dans le texte (ou $x^2$)", icon: "√", keywords: ["equation", "math", "latex", "inline", "formule"], run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "mathInline", attrs: { latex: "" } }).run() },
+      { title: "Diagramme Mermaid", hint: "Organigramme, séquence, Gantt… en direct", icon: "⎇", keywords: ["mermaid", "diagramme", "schema", "graphe", "flowchart", "gantt", "sequence", "organigramme"], run: (e, r) => insertBlock(e, r, { type: "mermaid", attrs: { code: "" } }) },
       {
         title: "Calcul",
         hint: "Formule calculée en direct, avec aide",
@@ -70,6 +110,14 @@ const GROUPS: [string, Spec[]][] = [
         keywords: ["calc", "formule", "math", "somme", "calculer", "calculatrice", "operation", "fonction", "aide"],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "calc", attrs: { expr: "" } }).run(),
       },
+    ],
+  ],
+  [
+    "Bases de données",
+    [
+      { title: "Vue de base", hint: "Une base existante, dans ce document", icon: "▤", keywords: ["base", "database", "vue", "tableau", "table", "bdd"], run: (e, r) => insertBlock(e, r, { type: "databaseView" }) },
+      { title: "Kanban de base", hint: "Une base en colonnes, dans ce document", icon: "▥", keywords: ["kanban", "board", "base", "colonnes", "tableau"], run: (e, r) => insertBlock(e, r, { type: "databaseView", attrs: { prefer: "board" } }) },
+      { title: "Calendrier de base", hint: "Les dates d'une base, dans ce document", icon: "🗓", keywords: ["calendrier", "calendar", "base", "agenda"], run: (e, r) => insertBlock(e, r, { type: "databaseView", attrs: { prefer: "calendar" } }) },
     ],
   ],
   [

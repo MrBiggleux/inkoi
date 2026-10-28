@@ -65,3 +65,25 @@ describe("barre latérale", () => {
     expect(next.layout.sidebarSide).toBe("right");
   });
 });
+
+describe("thèmes d'éditeurs de code", () => {
+  it("chaque préréglage a une palette syntaxique complète, exportée en variables", () => {
+    for (const preset of PRESETS) {
+      expect(Object.values(preset.syntax).every((c) => /^#[0-9a-f]{6}$/i.test(c))).toBe(true);
+      expect(themeToCssVars(preset)["--syn-keyword"]).toBe(preset.syntax.keyword);
+    }
+    expect(PRESETS.map((p) => p.name)).toEqual(expect.arrayContaining(["Darcula", "One Dark", "Nord", "IntelliJ clair"]));
+  });
+
+  it("bascule clair / sombre vers le thème associé", () => {
+    const darcula = PRESETS.find((p) => p.id === "darcula")!;
+    expect(pairedTheme(darcula).id).toBe("intellij-light");
+    expect(pairedTheme(pairedTheme(darcula)).id).toBe("darcula");
+    for (const preset of PRESETS) expect(pairedTheme(preset).dark).toBe(!preset.dark);
+  });
+
+  it("un ancien thème enregistré reçoit la palette syntaxique de son préréglage", () => {
+    const { syntax: _syntax, ...old } = PRESETS.find((p) => p.id === "nord")!;
+    expect(parseTheme(old).syntax.keyword).toBe("#97b1cc");
+  });
+});

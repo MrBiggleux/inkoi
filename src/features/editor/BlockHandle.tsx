@@ -1,9 +1,10 @@
 import { Extension, type Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import type { Node as PMNode } from "@tiptap/pm/model";
 import { ArrowDown, ArrowUp, Columns2, Copy, GripVertical, Hash, Palette, Plus, Repeat2, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Popover } from "@/components/Popover";
+import { isMac } from "@/lib/platform";
+import { beginBlockDrag, blockAt, ITEM_TYPES, type BlockTarget } from "./blockDrag";
 import { CALLOUT_TONES, insertToggle, TONE_LABELS, unwrapColumns, type CalloutTone } from "./blocks";
 import { interpretMarkdown, looksLikeMarkdown } from "./markdown";
 
@@ -68,30 +69,10 @@ const TEXT_COLORS: { label: string; value: string | null }[] = [
   { label: "Rouge", value: "#e5534b" },
 ];
 
-interface Target {
-  pos: number;
-  node: PMNode;
-  dom: HTMLElement;
-}
+type Target = BlockTarget;
 
-/** Bloc de premier niveau sous le pointeur (à la hauteur du pointeur, quelle que soit la marge). */
-function blockAt(editor: Editor, y: number): Target | null {
-  const { view } = editor;
-  const box = view.dom.getBoundingClientRect();
-  const found = view.posAtCoords({ left: box.left + Math.min(40, box.width / 2), top: y });
-  if (!found) return null;
-  const $pos = view.state.doc.resolve(found.inside >= 0 ? found.inside : found.pos);
-  if ($pos.depth === 0) {
-    const node = view.state.doc.nodeAt(found.inside >= 0 ? found.inside : found.pos);
-    const pos = found.inside >= 0 ? found.inside : found.pos;
-    const dom = node ? (view.nodeDOM(pos) as HTMLElement | null) : null;
-    return node && dom ? { pos, node, dom } : null;
-  }
-  const pos = $pos.before(1);
-  const node = view.state.doc.nodeAt(pos);
-  const dom = view.nodeDOM(pos) as HTMLElement | null;
-  return node && dom instanceof HTMLElement ? { pos, node, dom } : null;
-}
+/** Largeur de la poignée (« + » et « ⋮⋮ ») et espace avant le bloc. */
+const HANDLE_WIDTH = 46;
 
 /**
  * Poignée à gauche de chaque bloc : « + » pour insérer un bloc en dessous, « ⋮⋮ » pour le
@@ -99,10 +80,14 @@ function blockAt(editor: Editor, y: number): Target | null {
  */
 export function BlockHandle({ editor }: { editor: Editor }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const [top, setTop] = useState(0);
+  const [place, setPlace] = useState<{ top: number; left: number | null }>({ top: 0, left: null });
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [panel, setPanel] = useState<"main" | "transform" | "color">("main");
   const root = useRef<HTMLDivElement>(null);
+  const targetRef = useRef<Target | null>(null);
+  targetRef.current = target;
+  // Vrai juste après un glisser : le clic qui le termine n'ouvre pas le menu.
+  const dragged = useRef(false);
 
   useEffect(() => {
     if (editor.isDestroyed) return;
@@ -112,14 +97,25 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     const onMove = (event: MouseEvent) => {
       if (menu || !editor.isEditable || editor.isDestroyed || !editor.isInitialized) return;
       if ((event.target as HTMLElement).closest(".block-handle")) return;
-      const found = blockAt(editor, event.clientY);
+      // En allant vers la poignée (à gauche du bloc, à sa hauteur), on garde le bloc visé.
+      const current = targetRef.current;
+      if (current?.dom.isConnected) {
+        const r = current.dom.getBoundingClientRect();
+        if (event.clientX < r.left && event.clientY >= r.top && event.clientY <= r.bottom) return;
+      }
+      const found = blockAt(editor.view, event.clientX, event.clientY);
       if (!found) return;
       setTarget(found);
-      const areaTop = area.getBoundingClientRect().top;
+      const areaBox = area.getBoundingClientRect();
+      const box = found.dom.getBoundingClientRect();
       // Aligné sur la première ligne du bloc (les titres sont plus hauts).
       const style = getComputedStyle(found.dom);
       const line = Math.min(parseFloat(style.lineHeight) || 24, found.dom.offsetHeight);
-      setTop(found.dom.getBoundingClientRect().top - areaTop + parseFloat(style.paddingTop || "0") + line / 2);
+      const top = box.top - areaBox.top + parseFloat(style.paddingTop || "0") + line / 2;
+      // Bloc imbriqué (élément de liste, colonne) : poignée juste à sa gauche, puce comprise.
+      const nested = editor.state.doc.resolve(found.pos).depth > 0;
+      const marker = ITEM_TYPES.has(found.node.type.name) ? parseFloat(getComputedStyle(found.dom.parentElement!).paddingLeft || "0") : 0;
+      setPlace({ top, left: nested ? box.left - marker - areaBox.left - HANDLE_WIDTH : null });
     };
     const onLeave = () => !menu && setTarget(null);
     area.addEventListener("mousemove", onMove);
@@ -154,33 +150,33 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     const t = current();
     if (!t) return;
     const after = t.pos + t.node.nodeSize;
-    // Ligne vide sous le bloc, avec « / » pour choisir directement le type de bloc.
-    editor.chain().insertContentAt(after, { type: "paragraph", content: [{ type: "text", text: "/" }] }).setTextSelection(after + 2).focus().run();
+    const slash = { type: "paragraph", content: [{ type: "text", text: "/" }] };
+    // Ligne vide sous le bloc (nouvel élément dans une liste), avec « / » pour choisir le type de bloc.
+    if (ITEM_TYPES.has(t.node.type.name)) {
+      editor.chain().insertContentAt(after, { type: t.node.type.name, content: [slash] }).setTextSelection(after + 3).focus().run();
+    } else {
+      editor.chain().insertContentAt(after, slash).setTextSelection(after + 2).focus().run();
+    }
   };
 
-  const onDragStart = (event: DragEvent) => {
+  // Un appui suivi d'un déplacement glisse le bloc ; un simple clic ouvre ses actions.
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const t = current();
-    if (!t) return;
-    const { view } = editor;
-    const selection = NodeSelection.create(view.state.doc, t.pos);
-    view.dispatch(view.state.tr.setSelection(selection));
-    const slice = selection.content();
-    const { dom, text } = view.serializeForClipboard(slice);
-    event.dataTransfer.clearData();
-    event.dataTransfer.setData("text/html", dom.innerHTML);
-    event.dataTransfer.setData("text/plain", text);
-    event.dataTransfer.effectAllowed = "copyMove";
-    event.dataTransfer.setDragImage(t.dom, 0, 0);
-    // ProseMirror déplace alors le bloc là où il est déposé (Alt : copie).
-    view.dragging = { slice, move: !event.altKey };
+    if (!t || event.button !== 0) return;
+    event.preventDefault();
+    dragged.current = false;
+    beginBlockDrag(editor.view, t, event.nativeEvent, (moved) => {
+      dragged.current = moved;
+      if (moved) setTarget(null);
+    });
   };
 
   const move = (direction: -1 | 1) => {
     const t = current();
     if (!t) return;
+    // Parmi ses voisins : blocs de la page, éléments de la même liste, blocs de la même colonne.
     const $pos = editor.state.doc.resolve(t.pos);
-    const index = $pos.index(0);
-    const sibling = editor.state.doc.maybeChild(index + direction);
+    const sibling = $pos.parent.maybeChild($pos.index() + direction);
     if (!sibling) return;
     const tr = editor.state.tr.delete(t.pos, t.pos + t.node.nodeSize);
     const insertAt = direction === -1 ? t.pos - sibling.nodeSize : t.pos + sibling.nodeSize;
@@ -221,20 +217,30 @@ export function BlockHandle({ editor }: { editor: Editor }) {
 
   return (
     <div ref={root} className="block-handle-anchor">
-      <div className="block-handle" style={{ top }} contentEditable={false}>
+      <div className="block-handle" style={{ top: place.top, left: place.left ?? undefined }} contentEditable={false}>
         <button className="block-handle-btn" title="Ajouter un bloc en dessous" aria-label="Ajouter un bloc en dessous" onClick={addBelow}>
           <Plus size={15} />
         </button>
-        <button
+        
+        <div
+          role="button"
+          tabIndex={0}
           className="block-handle-btn grip"
-          draggable
-          title="Glisser pour déplacer · clic : actions du bloc"
+          title={`Glisser pour déplacer (${isMac ? "⌥" : "Ctrl"} : copier) · clic : actions du bloc`}
           aria-label="Actions du bloc"
-          onDragStart={onDragStart}
-          onClick={(e) => setMenu(menu ? null : e.currentTarget)}
+          onPointerDown={onPointerDown}
+          onClick={(e) => {
+            // Fin d'un glisser : pas de menu.
+            if (dragged.current) {
+              dragged.current = false;
+              return;
+            }
+            setMenu(menu ? null : e.currentTarget);
+          }}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setMenu(e.currentTarget))}
         >
           <GripVertical size={15} />
-        </button>
+        </div>
       </div>
       <Popover anchor={menu} onClose={close} placement="right-start" className="block-menu">
         {panel === "main" && (
