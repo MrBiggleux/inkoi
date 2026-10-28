@@ -1,0 +1,6 @@
+# Commits de pur reformatage, ignorés par `git blame` (GitHub les ignore d'office ; en local :
+# git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# build: passage à npm, ESLint et Prettier de la suite (#150) : reformatage Prettier de tout le
+# dépôt, fusionné en squash avec quelques corrections du lint.
+3baa15af1452184a9aea372a5d17739116d7a2d5

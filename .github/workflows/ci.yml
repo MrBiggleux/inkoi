@@ -1,25 +1,79 @@
+# Économie des minutes Actions (dépôt privé : macOS compte ×10, Windows ×2), comme dans le reste
+# de la suite :
+# - pas de CI sur `main` après fusion : la PR a déjà tout vérifié ;
+# - PR en brouillon ignorées (la CI part au passage « Prête pour relecture ») ;
+# - chaque job ne tourne que si les fichiers qui le concernent ont changé (job `changes`) ;
+# - cœur et synchronisation sous Windows seulement s'ils changent (renommages atomiques,
+#   chemins) ; sous macOS : workflow à part (`ci-macos.yml`, étiquette `ci:macos` ou à la demande) ;
+# - délai maximal par job, pour qu'un job bloqué ne consomme pas des heures.
+# Sans CI sur main, le cache Rust part de zéro au premier push d'une PR (les suivants le
+# réutilisent) ; lancer la CI à la demande sur main le réchauffe pour toutes les PR.
 name: CI
 
-# Vérifie les PR seulement : un push sur main a déjà été vérifié par sa PR. Les PR en
-# brouillon sont ignorées, et vérifiées dès qu'elles passent en « prête pour relecture ».
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
+  changes:
+    name: Fichiers modifiés
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
+      rust: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.rust == 'true' }}
+      core: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.core == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            frontend:
+              - 'src/**'
+              - 'public/**'
+              - 'scripts/**'
+              - 'index.html'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'vite.config.ts'
+              - 'tsconfig*.json'
+              - 'eslint.config.js'
+              - '.prettier*'
+              - '.github/workflows/ci.yml'
+            rust:
+              - 'crates/**'
+              - 'src-tauri/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/ci.yml'
+            core:
+              - 'crates/notylus-core/**'
+              - 'crates/notylus-sync/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+
   frontend:
-    if: ${{ !github.event.pull_request.draft }}
-    name: Frontend (format, lint, typecheck, tests, build)
+    name: Interface (format, lint, types, tests, build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -31,22 +85,38 @@ jobs:
       - run: npm run build
 
   rust:
-    if: ${{ !github.event.pull_request.draft }}
-    name: Rust (fmt, clippy, tests)
-    runs-on: ubuntu-22.04
+    name: Cœur Rust (fmt, clippy, tests)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Dépendances système Tauri
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dépendances système de Tauri
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - uses: dtolnay/rust-toolchain@stable
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      # `tauri::generate_context!` embarque le frontend : un dossier vide suffit ici.
-      - run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # La macro `generate_context!` de Tauri exige que le dossier de l'interface existe.
+      - run: mkdir -p dist && touch dist/index.html
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+
+  core-windows:
+    name: Cœur et synchronisation sous Windows
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p notylus-core -p notylus-sync
