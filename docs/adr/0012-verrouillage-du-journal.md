@@ -22,11 +22,11 @@ Kagiryu, le gestionnaire de mots de passe de la suite, est **en phase de concept
 
 ## Options
 
-| | Phrase secrète propre | Biométrie du système | Lien avec Kagiryu |
-| --- | --- | --- | --- |
-| Disponibilité | Immédiate (crypto de `notylus-sync`) | Windows Hello, Touch ID, Face ID : du code par plateforme (`windows`, `objc2`, ou un plugin Tauri biométrique) | Dépend d'un produit non livré, et d'une communication entre deux applications |
-| Récupération en cas d'oubli | Aucune (choix assumé et expliqué), ou clé de secours imprimable | Toujours adossée à une phrase secrète ou à une clé de secours | Via Kagiryu |
-| Complexité | Faible | Moyenne | Élevée (IPC entre applications, modèle de menace commun) |
+|                             | Phrase secrète propre                                           | Biométrie du système                                                                                           | Lien avec Kagiryu                                                             |
+| --------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Disponibilité               | Immédiate (crypto de `notylus-sync`)                            | Windows Hello, Touch ID, Face ID : du code par plateforme (`windows`, `objc2`, ou un plugin Tauri biométrique) | Dépend d'un produit non livré, et d'une communication entre deux applications |
+| Récupération en cas d'oubli | Aucune (choix assumé et expliqué), ou clé de secours imprimable | Toujours adossée à une phrase secrète ou à une clé de secours                                                  | Via Kagiryu                                                                   |
+| Complexité                  | Faible                                                          | Moyenne                                                                                                        | Élevée (IPC entre applications, modèle de menace commun)                      |
 
 ## Choix proposé : phrase secrète propre d'abord, biométrie ensuite, Kagiryu en option plus tard
 

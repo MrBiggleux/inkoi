@@ -2,18 +2,18 @@
 
 Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angular / AngularJS.
 
-| Angular                         | React (dans ce dépôt)                                             | Exemple                                  |
-| ------------------------------- | ----------------------------------------------------------------- | ---------------------------------------- |
-| Composant + template            | Fonction qui retourne du JSX                                      | `src/app/Sidebar.tsx`                    |
-| `@Input()`                      | Props (paramètre de la fonction)                                  | `PageHeader({ page })`                   |
-| `@Output()` + `EventEmitter`    | Callback passée en prop                                           | `onChange` de `Segmented`                |
-| Service injectable (singleton)  | Store Zustand (`create(...)`) utilisé via un hook                 | `src/store/workspace.ts`                 |
-| `ngOnInit` / `ngOnDestroy`      | `useEffect(() => { …; return () => cleanup }, [deps])`            | `PageView.tsx`                           |
-| `ChangeDetection`               | Re-rendu quand l'état (`useState`) ou les props changent          | —                                        |
-| `ViewChild`                     | `useRef`                                                          | canvas de `NotebookEditor.tsx`           |
-| Pipe pur                        | Calcul mémoïsé avec `useMemo`                                     | filtre de `CommandPalette.tsx`           |
-| Lazy loading de module          | `React.lazy` + `<Suspense>`                                       | éditeurs dans `PageView.tsx`             |
-| `*ngIf` + animations            | `{cond && <X/>}` dans `<AnimatePresence>` (Motion)               | `SettingsDialog.tsx`                     |
+| Angular                        | React (dans ce dépôt)                                    | Exemple                        |
+| ------------------------------ | -------------------------------------------------------- | ------------------------------ |
+| Composant + template           | Fonction qui retourne du JSX                             | `src/app/Sidebar.tsx`          |
+| `@Input()`                     | Props (paramètre de la fonction)                         | `PageHeader({ page })`         |
+| `@Output()` + `EventEmitter`   | Callback passée en prop                                  | `onChange` de `Segmented`      |
+| Service injectable (singleton) | Store Zustand (`create(...)`) utilisé via un hook        | `src/store/workspace.ts`       |
+| `ngOnInit` / `ngOnDestroy`     | `useEffect(() => { …; return () => cleanup }, [deps])`   | `PageView.tsx`                 |
+| `ChangeDetection`              | Re-rendu quand l'état (`useState`) ou les props changent | —                              |
+| `ViewChild`                    | `useRef`                                                 | canvas de `NotebookEditor.tsx` |
+| Pipe pur                       | Calcul mémoïsé avec `useMemo`                            | filtre de `CommandPalette.tsx` |
+| Lazy loading de module         | `React.lazy` + `<Suspense>`                              | éditeurs dans `PageView.tsx`   |
+| `*ngIf` + animations           | `{cond && <X/>}` dans `<AnimatePresence>` (Motion)       | `SettingsDialog.tsx`           |
 
 ## Pièges classiques
 

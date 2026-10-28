@@ -24,20 +24,20 @@ synthétique **déterministe** (graine fixe) qui contient :
 
 ## Cibles (machine de référence : portable milieu de gamme, 4 cœurs, SSD)
 
-| Opération | Cible |
-| --- | --- |
-| Démarrage de l'application jusqu'à l'accueil affiché | < 800 ms |
-| Ouverture d'un document de 2 000 blocs | < 300 ms |
-| Frappe dans ce document | aucune tâche longue > 50 ms (profil Chromium) |
-| Enregistrement (relations et index compris) | < 30 ms, sans bloquer l'interface |
-| Rétroliens d'une page | < 5 ms |
-| Recherche plein texte (5 000 pages) | < 50 ms pour les 50 premiers résultats |
-| Ouverture d'un carnet de 200 pages | < 400 ms, miniatures à la demande |
-| Latence du trait (du pointeur à l'écran) | < 16 ms, soit une image à 60 Hz ; < 9 ms visé à 120 Hz (iPad) |
-| Base de 20 000 lignes : vue tableau | défilement à 60 i/s (virtualisation), filtre ou tri < 100 ms |
-| Tableau de bord de 6 widgets sur cette base | < 200 ms |
-| Passage de synchronisation sans changement | < 300 ms |
-| Taille de l'installateur Windows | < 15 Mo |
+| Opération                                            | Cible                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------- |
+| Démarrage de l'application jusqu'à l'accueil affiché | < 800 ms                                                      |
+| Ouverture d'un document de 2 000 blocs               | < 300 ms                                                      |
+| Frappe dans ce document                              | aucune tâche longue > 50 ms (profil Chromium)                 |
+| Enregistrement (relations et index compris)          | < 30 ms, sans bloquer l'interface                             |
+| Rétroliens d'une page                                | < 5 ms                                                        |
+| Recherche plein texte (5 000 pages)                  | < 50 ms pour les 50 premiers résultats                        |
+| Ouverture d'un carnet de 200 pages                   | < 400 ms, miniatures à la demande                             |
+| Latence du trait (du pointeur à l'écran)             | < 16 ms, soit une image à 60 Hz ; < 9 ms visé à 120 Hz (iPad) |
+| Base de 20 000 lignes : vue tableau                  | défilement à 60 i/s (virtualisation), filtre ou tri < 100 ms  |
+| Tableau de bord de 6 widgets sur cette base          | < 200 ms                                                      |
+| Passage de synchronisation sans changement           | < 300 ms                                                      |
+| Taille de l'installateur Windows                     | < 15 Mo                                                       |
 
 ## Règles (dans `CLAUDE.md`)
 

@@ -35,14 +35,14 @@ Les dépôts sont **privés** et les minutes Actions comptées.
 
 ## Options
 
-| | (a) Copie, comme aujourd'hui | (b) Modules autonomes dans Notylus, prêts à extraire | (c) Dépôt commun (crates + paquet npm en dépendance git) |
-| --- | --- | --- | --- |
-| Mise en place | Nulle | Faible : découper au moment de la copie | Forte : nouveau dépôt, CI, versions, documentation |
-| Correction d'un bogue commun | À reporter à la main dans 6 à 8 dépôts | Idem, mais dans un dossier bien délimité, donc facile à comparer (`diff -r`) | Une PR, puis une montée de version dans chaque application |
-| CI privée | Rien à changer | Rien à changer | Dépendances git privées : jeton ou clé de déploiement dans **chaque** dépôt, cache Cargo ou npm plus fragile |
-| Évolution propre à une application | Libre | Libre, à l'aide de paramètres (`AppIdentity`) | Il faut l'anticiper dans l'API commune ou forker |
-| Risque | Dérive silencieuse entre les copies | Dérive visible, mais toujours manuelle | Couplage : une montée de version peut casser plusieurs applications |
-| Coût estimé pour Notylus | ~0 | +1 à 2 jours sur la phase 1 | +1 à 2 semaines, et un travail sur **toutes** les applications |
+|                                    | (a) Copie, comme aujourd'hui           | (b) Modules autonomes dans Notylus, prêts à extraire                         | (c) Dépôt commun (crates + paquet npm en dépendance git)                                                     |
+| ---------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Mise en place                      | Nulle                                  | Faible : découper au moment de la copie                                      | Forte : nouveau dépôt, CI, versions, documentation                                                           |
+| Correction d'un bogue commun       | À reporter à la main dans 6 à 8 dépôts | Idem, mais dans un dossier bien délimité, donc facile à comparer (`diff -r`) | Une PR, puis une montée de version dans chaque application                                                   |
+| CI privée                          | Rien à changer                         | Rien à changer                                                               | Dépendances git privées : jeton ou clé de déploiement dans **chaque** dépôt, cache Cargo ou npm plus fragile |
+| Évolution propre à une application | Libre                                  | Libre, à l'aide de paramètres (`AppIdentity`)                                | Il faut l'anticiper dans l'API commune ou forker                                                             |
+| Risque                             | Dérive silencieuse entre les copies    | Dérive visible, mais toujours manuelle                                       | Couplage : une montée de version peut casser plusieurs applications                                          |
+| Coût estimé pour Notylus           | ~0                                     | +1 à 2 jours sur la phase 1                                                  | +1 à 2 semaines, et un travail sur **toutes** les applications                                               |
 
 ## Choix proposé : (b), en visant (c) plus tard
 

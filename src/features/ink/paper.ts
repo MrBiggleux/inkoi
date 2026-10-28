@@ -3,9 +3,9 @@
  * en unités de page. Uniquement des chemins explicites (pas de <pattern>) pour
  * un rendu identique en <img> et dans pdfmake (svg-to-pdfkit).
  */
-import type { PaperColor, PaperStyle } from "@/lib/types";
+import type { PaperColor, PaperStyle } from '@/lib/types';
 
-export type PaperCategory = "ecriture" | "quadrillage" | "musique" | "organisation" | "dessin";
+export type PaperCategory = 'ecriture' | 'quadrillage' | 'musique' | 'organisation' | 'dessin';
 
 export interface PaperInfo {
   id: PaperStyle;
@@ -15,45 +15,100 @@ export interface PaperInfo {
 }
 
 export const PAPER_CATEGORIES: { id: PaperCategory; label: string }[] = [
-  { id: "ecriture", label: "Écriture" },
-  { id: "quadrillage", label: "Quadrillages" },
-  { id: "musique", label: "Musique" },
-  { id: "organisation", label: "Organisation" },
-  { id: "dessin", label: "Dessin" },
+  { id: 'ecriture', label: 'Écriture' },
+  { id: 'quadrillage', label: 'Quadrillages' },
+  { id: 'musique', label: 'Musique' },
+  { id: 'organisation', label: 'Organisation' },
+  { id: 'dessin', label: 'Dessin' },
 ];
 
 export const PAPERS: PaperInfo[] = [
-  { id: "blank", label: "Vierge", category: "dessin", description: "Page unie, sans motif." },
-  { id: "lined", label: "Lignée", category: "ecriture", description: "Lignes horizontales régulières." },
+  { id: 'blank', label: 'Vierge', category: 'dessin', description: 'Page unie, sans motif.' },
   {
-    id: "linedWide",
-    label: "Grands interlignes",
-    category: "ecriture",
-    description: "Lignes espacées pour écrire gros.",
+    id: 'lined',
+    label: 'Lignée',
+    category: 'ecriture',
+    description: 'Lignes horizontales régulières.',
   },
-  { id: "college", label: "Cahier (marge)", category: "ecriture", description: "Lignes, en-tête et marge rouge." },
   {
-    id: "calligraphy",
-    label: "Calligraphie / Seyès",
-    category: "ecriture",
-    description: "Réglure française : interlignes fins, verticales et marge.",
+    id: 'linedWide',
+    label: 'Grands interlignes',
+    category: 'ecriture',
+    description: 'Lignes espacées pour écrire gros.',
   },
-  { id: "grid", label: "Carreaux", category: "quadrillage", description: "Grands carreaux réguliers." },
-  { id: "gridSmall", label: "Petits carreaux", category: "quadrillage", description: "Quadrillage fin de 5 mm." },
-  { id: "dots", label: "Pointillés", category: "quadrillage", description: "Grille de points discrète." },
-  { id: "graph", label: "Millimétré", category: "quadrillage", description: "Graduations fines et repères forts." },
-  { id: "isometric", label: "Isométrique", category: "dessin", description: "Trame à 30° pour la perspective." },
-  { id: "hexagon", label: "Hexagones", category: "dessin", description: "Nid d'abeille pour schémas et cartes." },
-  { id: "music", label: "Partition", category: "musique", description: "Portées de cinq lignes." },
-  { id: "tablature", label: "Tablature guitare", category: "musique", description: "Portées de six cordes." },
-  { id: "tasks", label: "Liste de tâches", category: "organisation", description: "Case à cocher sur chaque ligne." },
   {
-    id: "cornell",
-    label: "Cornell",
-    category: "organisation",
+    id: 'college',
+    label: 'Cahier (marge)',
+    category: 'ecriture',
+    description: 'Lignes, en-tête et marge rouge.',
+  },
+  {
+    id: 'calligraphy',
+    label: 'Calligraphie / Seyès',
+    category: 'ecriture',
+    description: 'Réglure française : interlignes fins, verticales et marge.',
+  },
+  {
+    id: 'grid',
+    label: 'Carreaux',
+    category: 'quadrillage',
+    description: 'Grands carreaux réguliers.',
+  },
+  {
+    id: 'gridSmall',
+    label: 'Petits carreaux',
+    category: 'quadrillage',
+    description: 'Quadrillage fin de 5 mm.',
+  },
+  {
+    id: 'dots',
+    label: 'Pointillés',
+    category: 'quadrillage',
+    description: 'Grille de points discrète.',
+  },
+  {
+    id: 'graph',
+    label: 'Millimétré',
+    category: 'quadrillage',
+    description: 'Graduations fines et repères forts.',
+  },
+  {
+    id: 'isometric',
+    label: 'Isométrique',
+    category: 'dessin',
+    description: 'Trame à 30° pour la perspective.',
+  },
+  {
+    id: 'hexagon',
+    label: 'Hexagones',
+    category: 'dessin',
+    description: "Nid d'abeille pour schémas et cartes.",
+  },
+  { id: 'music', label: 'Partition', category: 'musique', description: 'Portées de cinq lignes.' },
+  {
+    id: 'tablature',
+    label: 'Tablature guitare',
+    category: 'musique',
+    description: 'Portées de six cordes.',
+  },
+  {
+    id: 'tasks',
+    label: 'Liste de tâches',
+    category: 'organisation',
+    description: 'Case à cocher sur chaque ligne.',
+  },
+  {
+    id: 'cornell',
+    label: 'Cornell',
+    category: 'organisation',
     description: "En-tête, colonne d'indices, notes et résumé.",
   },
-  { id: "storyboard", label: "Storyboard", category: "dessin", description: "Six cases 16:9 avec légendes." },
+  {
+    id: 'storyboard',
+    label: 'Storyboard',
+    category: 'dessin',
+    description: 'Six cases 16:9 avec légendes.',
+  },
 ];
 
 export interface PaperPalette {
@@ -67,53 +122,53 @@ export interface PaperPalette {
 
 export const PAPER_COLORS: { id: PaperColor; label: string; palette: PaperPalette }[] = [
   {
-    id: "white",
-    label: "Blanc",
+    id: 'white',
+    label: 'Blanc',
     palette: {
-      background: "#ffffff",
-      line: "#cbd7e8",
-      strongLine: "#a7b9d1",
-      accent: "#e8a3a3",
-      defaultInk: "#1f2937",
+      background: '#ffffff',
+      line: '#cbd7e8',
+      strongLine: '#a7b9d1',
+      accent: '#e8a3a3',
+      defaultInk: '#1f2937',
     },
   },
   {
-    id: "cream",
-    label: "Crème",
+    id: 'cream',
+    label: 'Crème',
     palette: {
-      background: "#fffdf6",
-      line: "#d3dae3",
-      strongLine: "#b2bfcf",
-      accent: "#e6a59c",
-      defaultInk: "#2b2926",
+      background: '#fffdf6',
+      line: '#d3dae3',
+      strongLine: '#b2bfcf',
+      accent: '#e6a59c',
+      defaultInk: '#2b2926',
     },
   },
   {
-    id: "gray",
-    label: "Gris",
+    id: 'gray',
+    label: 'Gris',
     palette: {
-      background: "#f3f4f6",
-      line: "#cdd4de",
-      strongLine: "#aab4c3",
-      accent: "#e3a0a0",
-      defaultInk: "#1f2937",
+      background: '#f3f4f6',
+      line: '#cdd4de',
+      strongLine: '#aab4c3',
+      accent: '#e3a0a0',
+      defaultInk: '#1f2937',
     },
   },
   {
-    id: "dark",
-    label: "Ardoise",
+    id: 'dark',
+    label: 'Ardoise',
     palette: {
-      background: "#1e2230",
-      line: "#373f55",
-      strongLine: "#4f5a76",
-      accent: "#8c5560",
-      defaultInk: "#f1f3f9",
+      background: '#1e2230',
+      line: '#373f55',
+      strongLine: '#4f5a76',
+      accent: '#8c5560',
+      defaultInk: '#f1f3f9',
     },
   },
 ];
 
 export function paletteOf(color: PaperColor | undefined): PaperPalette {
-  const found = PAPER_COLORS.find((c) => c.id === (color ?? "cream"));
+  const found = PAPER_COLORS.find((c) => c.id === (color ?? 'cream'));
   return (found ?? PAPER_COLORS[1]).palette;
 }
 
@@ -143,11 +198,13 @@ function steps(from: number, to: number, step: number): number[] {
   return out;
 }
 
-const hLines = (ys: number[], x1: number, x2: number) => ys.map((y) => `M${n(x1)} ${n(y)}H${n(x2)}`).join("");
-const vLines = (xs: number[], y1: number, y2: number) => xs.map((x) => `M${n(x)} ${n(y1)}V${n(y2)}`).join("");
+const hLines = (ys: number[], x1: number, x2: number) =>
+  ys.map((y) => `M${n(x1)} ${n(y)}H${n(x2)}`).join('');
+const vLines = (xs: number[], y1: number, y2: number) =>
+  xs.map((x) => `M${n(x)} ${n(y1)}V${n(y2)}`).join('');
 
-function path(d: string, color: string, width: number, extra = ""): string {
-  if (!d) return "";
+function path(d: string, color: string, width: number, extra = ''): string {
+  if (!d) return '';
   return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"${extra}/>`;
 }
 
@@ -168,14 +225,14 @@ function clip(x1: number, y1: number, x2: number, y2: number, w: number, h: numb
   ];
   for (const [pp, q] of edges) {
     if (pp === 0) {
-      if (q < 0) return "";
+      if (q < 0) return '';
       continue;
     }
     const r = q / pp;
     if (pp < 0) t0 = Math.max(t0, r);
     else t1 = Math.min(t1, r);
   }
-  if (t0 >= t1) return "";
+  if (t0 >= t1) return '';
   return `M${n(x1 + t0 * dx)} ${n(y1 + t0 * dy)}L${n(x1 + t1 * dx)} ${n(y1 + t1 * dy)}`;
 }
 
@@ -225,7 +282,9 @@ function dots({ w, h, p }: Ctx): string {
   const cols = steps(x0, w - 1, step).length;
   // Points = segments quasi nuls à bouts ronds : bien plus compact que des cercles.
   const row = (y: number) => `M${n(x0)} ${n(y)}h.1` + `m${n(step - 0.1)} 0h.1`.repeat(cols - 1);
-  const d = steps(y0, h - 1, step).map(row).join("");
+  const d = steps(y0, h - 1, step)
+    .map(row)
+    .join('');
   return path(d, p.strongLine, 3.2, ' stroke-linecap="round"');
 }
 
@@ -242,7 +301,8 @@ function graph({ w, h, p }: Ctx): string {
   return (
     path(vLines(fx, y0, y0 + gh) + hLines(fy, x0, x0 + gw), p.line, THIN) +
     path(
-      vLines(steps(x0, x0 + gw, major), y0, y0 + gh) + hLines(steps(y0, y0 + gh, major), x0, x0 + gw),
+      vLines(steps(x0, x0 + gw, major), y0, y0 + gh) +
+        hLines(steps(y0, y0 + gh, major), x0, x0 + gw),
       p.strongLine,
       1.1,
     )
@@ -276,11 +336,12 @@ function hexagon({ w, h, p }: Ctx): string {
   const left = (w - cols * 2 * hw) / 2;
   const top = TOP + (h - TOP - BOTTOM - (rows - 1) * 1.5 * r - 2 * r) / 2;
   const cell = `l${n(hw)} ${n(-r / 2)}l${n(hw)} ${n(r / 2)}v${r}l${n(-hw)} ${n(r / 2)}l${n(-hw)} ${n(-r / 2)}z`;
-  let d = "";
+  let d = '';
   for (let j = 0; j < rows; j++) {
     const odd = j % 2 === 1;
     const y = top + j * 1.5 * r + r / 2;
-    for (let i = 0; i < (odd ? cols - 1 : cols); i++) d += `M${n(left + (odd ? hw : 0) + i * 2 * hw)} ${n(y)}${cell}`;
+    for (let i = 0; i < (odd ? cols - 1 : cols); i++)
+      d += `M${n(left + (odd ? hw : 0) + i * 2 * hw)} ${n(y)}${cell}`;
   }
   return path(d, p.line, 1.1, ' stroke-linejoin="round"');
 }
@@ -295,8 +356,8 @@ function storyboard({ w, h, p }: Ctx): string {
   const gap = 64;
   const header = 120;
   const top = header + (h - BOTTOM - header - (3 * block + 2 * gap)) / 2;
-  let frames = "";
-  let lines = "";
+  let frames = '';
+  let lines = '';
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 2; col++) {
       const x = side + col * (fw + gutter);
@@ -319,15 +380,21 @@ function storyboard({ w, h, p }: Ctx): string {
 // --- Musique ---
 
 /** Portées de `count` lignes, réparties et centrées verticalement. */
-function staves({ w, h, p }: Ctx, count: number, gap: number, pitch: number, label?: string): string {
+function staves(
+  { w, h, p }: Ctx,
+  count: number,
+  gap: number,
+  pitch: number,
+  label?: string,
+): string {
   const height = (count - 1) * gap;
   const n0 = Math.floor((h - TOP - BOTTOM - height) / pitch) + 1;
   const top = (h - (n0 - 1) * pitch - height) / 2;
   const x1 = 70;
   const x2 = w - 70;
-  let lines = "";
-  let bars = "";
-  let labels = "";
+  let lines = '';
+  let bars = '';
+  let labels = '';
   for (let s = 0; s < n0; s++) {
     const y = top + s * pitch;
     lines += hLines(steps(y, y + height, gap), x1, x2);
@@ -345,7 +412,7 @@ function staves({ w, h, p }: Ctx, count: number, gap: number, pitch: number, lab
   const text = labels
     ? `<g font-family="sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="${p.strongLine}">` +
       `${labels}</g>`
-    : "";
+    : '';
   return path(lines, p.strongLine, 1.1) + path(bars, p.strongLine, 1.5) + text;
 }
 
@@ -355,7 +422,9 @@ function tasks({ w, h, p }: Ctx): string {
   const row = 48;
   const header = TOP + 40;
   const ys = steps(header + row, h - BOTTOM, row);
-  const boxes = ys.map((y) => `<rect x="56" y="${n(y - 31)}" width="22" height="22" rx="4"/>`).join("");
+  const boxes = ys
+    .map((y) => `<rect x="56" y="${n(y - 31)}" width="22" height="22" rx="4"/>`)
+    .join('');
   return (
     path(hLines([header], 56, w - 56), p.strongLine, STRONG) +
     path(hLines(ys, 96, w - 56), p.line, NORMAL) +
@@ -376,37 +445,37 @@ function cornell({ w, h, p }: Ctx): string {
 
 function pattern(style: PaperStyle, ctx: Ctx): string {
   switch (style) {
-    case "blank":
-      return "";
-    case "lined":
+    case 'blank':
+      return '';
+    case 'lined':
       return ruled(ctx, 34);
-    case "linedWide":
+    case 'linedWide':
       return ruled(ctx, 46);
-    case "college":
+    case 'college':
       return college(ctx);
-    case "calligraphy":
+    case 'calligraphy':
       return calligraphy(ctx);
-    case "grid":
+    case 'grid':
       return grid(ctx, 40, 1);
-    case "gridSmall":
+    case 'gridSmall':
       return grid(ctx, 20, 0.8);
-    case "dots":
+    case 'dots':
       return dots(ctx);
-    case "graph":
+    case 'graph':
       return graph(ctx);
-    case "isometric":
+    case 'isometric':
       return isometric(ctx);
-    case "hexagon":
+    case 'hexagon':
       return hexagon(ctx);
-    case "music":
+    case 'music':
       return staves(ctx, 5, 10, 110);
-    case "tablature":
-      return staves(ctx, 6, 12, 124, "TAB");
-    case "tasks":
+    case 'tablature':
+      return staves(ctx, 6, 12, 124, 'TAB');
+    case 'tasks':
       return tasks(ctx);
-    case "cornell":
+    case 'cornell':
       return cornell(ctx);
-    case "storyboard":
+    case 'storyboard':
       return storyboard(ctx);
   }
 }
@@ -423,6 +492,10 @@ export function paperSvg(style: PaperStyle, color?: PaperColor, size = DEFAULT_S
 }
 
 /** `data:image/svg+xml;utf8,...` encodé pour un usage en <img src> / background-image. */
-export function paperDataUri(style: PaperStyle, color?: PaperColor, size?: { width: number; height: number }): string {
+export function paperDataUri(
+  style: PaperStyle,
+  color?: PaperColor,
+  size?: { width: number; height: number },
+): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(paperSvg(style, color, size))}`;
 }

@@ -1,17 +1,17 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import type { Page } from "@/lib/types";
-import { useAgenda } from "@/store/agenda";
-import { useUiStore } from "@/store/ui";
-import { usePageSaver } from "@/store/workspace";
-import { BoardView } from "./BoardView";
-import { CalendarView } from "./CalendarView";
-import { DatabaseContext, type DatabaseContextValue } from "./context";
-import type { DatabaseContent } from "./model";
-import { activeView, readDatabase, visibleRows } from "./ops";
-import { RowDrawer } from "./RowDrawer";
-import { TableView } from "./TableView";
-import { Toolbar } from "./Toolbar";
-import "./database.css";
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { Page } from '@/lib/types';
+import { useAgenda } from '@/store/agenda';
+import { useUiStore } from '@/store/ui';
+import { usePageSaver } from '@/store/workspace';
+import { BoardView } from './BoardView';
+import { CalendarView } from './CalendarView';
+import { DatabaseContext, type DatabaseContextValue } from './context';
+import type { DatabaseContent } from './model';
+import { activeView, readDatabase, visibleRows } from './ops';
+import { RowDrawer } from './RowDrawer';
+import { TableView } from './TableView';
+import { Toolbar } from './Toolbar';
+import './database.css';
 
 interface DatabaseViewProps {
   page: Page;
@@ -26,10 +26,12 @@ interface DatabaseViewProps {
 export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) {
   const [db, setDb] = useState<DatabaseContent>(() => readDatabase(page.content));
   const dbRef = useRef(db);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState('');
   const { openRow, setOpenRow } = useUiStore();
 
-  const save = usePageSaver<DatabaseContent>(page, 500, (content) => useAgenda.getState().updateDatabase(page.id, content));
+  const save = usePageSaver<DatabaseContent>(page, 500, (content) =>
+    useAgenda.getState().updateDatabase(page.id, content),
+  );
 
   // Les modifications partent de la dernière version (ref) : plusieurs changements
   // rapprochés ne s'écrasent pas, et la sauvegarde reste hors du rendu.
@@ -41,7 +43,12 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
         if (next.activeViewId) onViewChange(next.activeViewId);
         next = { ...next, activeViewId: dbRef.current.activeViewId };
         // Seule la vue a changé : rien à enregistrer dans la base.
-        if (Object.keys(next).every((k) => next[k as keyof DatabaseContent] === dbRef.current[k as keyof DatabaseContent])) return;
+        if (
+          Object.keys(next).every(
+            (k) => next[k as keyof DatabaseContent] === dbRef.current[k as keyof DatabaseContent],
+          )
+        )
+          return;
       }
       dbRef.current = next;
       setDb(next);
@@ -53,7 +60,14 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
   const view = (viewId && db.views.find((v) => v.id === viewId)) || activeView(db);
   const rows = useMemo(() => visibleRows(db, view, search), [db, view, search]);
   const context = useMemo<DatabaseContextValue>(
-    () => ({ pageId: page.id, db, view, rows, change, openRow: (rowId) => setOpenRow({ pageId: page.id, rowId }) }),
+    () => ({
+      pageId: page.id,
+      db,
+      view,
+      rows,
+      change,
+      openRow: (rowId) => setOpenRow({ pageId: page.id, rowId }),
+    }),
     [page.id, db, view, rows, change, setOpenRow],
   );
 
@@ -61,11 +75,15 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
     <DatabaseContext.Provider value={context}>
       <div className="database">
         <Toolbar search={search} onSearch={setSearch} />
-        {view.type === "table" && <TableView />}
-        {view.type === "board" && <BoardView />}
-        {view.type === "calendar" && <CalendarView />}
-        {view.type !== "calendar" && rows.length === 0 && (
-          <p className="faint db-empty">{search || view.filters?.length ? "Aucune ligne ne correspond." : "Aucune ligne pour l'instant."}</p>
+        {view.type === 'table' && <TableView />}
+        {view.type === 'board' && <BoardView />}
+        {view.type === 'calendar' && <CalendarView />}
+        {view.type !== 'calendar' && rows.length === 0 && (
+          <p className="faint db-empty">
+            {search || view.filters?.length
+              ? 'Aucune ligne ne correspond.'
+              : "Aucune ligne pour l'instant."}
+          </p>
         )}
       </div>
       <RowDrawer rowId={openRow?.pageId === page.id ? openRow.rowId : null} />

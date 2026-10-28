@@ -20,16 +20,16 @@ Notylus était d'abord un clone gratuit et hors ligne de Notion et de Craft. Il 
 
 ## Les huit piliers
 
-| # | Pilier | Ce que cela veut dire concrètement |
-| --- | --- | --- |
-| 1 | **Écrire** | Les documents à blocs actuels, en mieux : recherche plein texte, relations indexées, fusion bloc par bloc entre appareils. |
-| 2 | **Penser en schémas** | Cartes mentales (clavier d'abord), organigrammes et flux, tableau blanc libre. Un diagramme est une page **et** un bloc insérable. |
-| 3 | **Piloter** | Une page « Projet » qui rassemble idées, documents, diagrammes, roadmap (frise / Gantt), jalons et tâches. |
-| 4 | **Se connecter à GitHub** | Issues et GitHub Projects consultables hors ligne, modifiables, reliés aux éléments de roadmap et aux blocs. |
-| 5 | **Écrire à la main** | De vrais carnets au stylet, façon GoodNotes : pages multiples, lasso, PDF annotés, iPad et tablettes Windows. |
-| 6 | **L'IA partout, avec votre clé** | Relecture, rédaction, reformulation, génération de diagrammes, de bases et de tableaux de bord. Aucun contenu n'est envoyé sans action explicite. |
-| 7 | **Des tableaux de bord** | Indicateurs, graphiques, listes filtrées et frises, branchés sur les bases de données puis sur GitHub. |
-| 8 | **Toutes les façons de prendre des notes** | Journal intime, bullet journal, réunion, lecture, voyage, recettes, Cornell… Chacune a sa mise en page et ses outils. |
+| #   | Pilier                                     | Ce que cela veut dire concrètement                                                                                                                |
+| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Écrire**                                 | Les documents à blocs actuels, en mieux : recherche plein texte, relations indexées, fusion bloc par bloc entre appareils.                        |
+| 2   | **Penser en schémas**                      | Cartes mentales (clavier d'abord), organigrammes et flux, tableau blanc libre. Un diagramme est une page **et** un bloc insérable.                |
+| 3   | **Piloter**                                | Une page « Projet » qui rassemble idées, documents, diagrammes, roadmap (frise / Gantt), jalons et tâches.                                        |
+| 4   | **Se connecter à GitHub**                  | Issues et GitHub Projects consultables hors ligne, modifiables, reliés aux éléments de roadmap et aux blocs.                                      |
+| 5   | **Écrire à la main**                       | De vrais carnets au stylet, façon GoodNotes : pages multiples, lasso, PDF annotés, iPad et tablettes Windows.                                     |
+| 6   | **L'IA partout, avec votre clé**           | Relecture, rédaction, reformulation, génération de diagrammes, de bases et de tableaux de bord. Aucun contenu n'est envoyé sans action explicite. |
+| 7   | **Des tableaux de bord**                   | Indicateurs, graphiques, listes filtrées et frises, branchés sur les bases de données puis sur GitHub.                                            |
+| 8   | **Toutes les façons de prendre des notes** | Journal intime, bullet journal, réunion, lecture, voyage, recettes, Cornell… Chacune a sa mise en page et ses outils.                             |
 
 Un neuvième pilier les traverse tous : **la personnalisation et le plaisir d'usage** (chantier D).
 Bibliothèque de carnets avec couvertures, dossiers personnalisables, accueil personnel,
@@ -38,12 +38,12 @@ et respecte les réglages d'accessibilité.
 
 ## Pour qui
 
-| Profil | Ce qu'il attend | Piliers clés |
-| --- | --- | --- |
-| **Le développeur indépendant ou en petite équipe** (l'auteur en premier) | Passer de l'idée aux issues sans quitter son outil de notes, travailler hors ligne. | 2, 3, 4, 6, 7 |
-| **L'étudiant ou l'apprenant** | Annoter des PDF de cours au stylet, faire des fiches Cornell, réviser, retrouver une note manuscrite par la recherche. | 1, 5, 8 |
-| **Le journaliste du quotidien** (journal, bullet journal) | Un carnet beau et intime, verrouillable, qui donne envie d'y revenir chaque jour. | 5, 8, D |
-| **Le « gestionnaire de sa vie »** (budget, voyages, recettes, habitudes) | Des modèles soignés, des bases et des tableaux de bord sans formule compliquée. | 1, 7, 8 |
+| Profil                                                                   | Ce qu'il attend                                                                                                        | Piliers clés  |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **Le développeur indépendant ou en petite équipe** (l'auteur en premier) | Passer de l'idée aux issues sans quitter son outil de notes, travailler hors ligne.                                    | 2, 3, 4, 6, 7 |
+| **L'étudiant ou l'apprenant**                                            | Annoter des PDF de cours au stylet, faire des fiches Cornell, réviser, retrouver une note manuscrite par la recherche. | 1, 5, 8       |
+| **Le journaliste du quotidien** (journal, bullet journal)                | Un carnet beau et intime, verrouillable, qui donne envie d'y revenir chaque jour.                                      | 5, 8, D       |
+| **Le « gestionnaire de sa vie »** (budget, voyages, recettes, habitudes) | Des modèles soignés, des bases et des tableaux de bord sans formule compliquée.                                        | 1, 7, 8       |
 
 Ce n'est **pas** un outil d'équipe en temps réel : la collaboration passe par GitHub, ou par le
 partage d'un coffre synchronisé entre ses propres appareils.

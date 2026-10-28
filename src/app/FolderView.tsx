@@ -1,11 +1,11 @@
-import { FolderPlus, Plus } from "lucide-react";
-import { motion } from "motion/react";
-import { KIND_INFO, PageIcon } from "@/components/PageIcon";
-import { useAnchor } from "@/components/Popover";
-import { relativeTime } from "@/lib/time";
-import type { Page } from "@/lib/types";
-import { childrenOf, useWorkspace } from "@/store/workspace";
-import { NewPageMenu } from "./NewPageMenu";
+import { FolderPlus, Plus } from 'lucide-react';
+import { motion } from 'motion/react';
+import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { useAnchor } from '@/components/Popover';
+import { relativeTime } from '@/lib/time';
+import type { Page } from '@/lib/types';
+import { childrenOf, useWorkspace } from '@/store/workspace';
+import { NewPageMenu } from './NewPageMenu';
 
 /** Contenu d'un dossier : ses pages sous forme de cartes. */
 export function FolderView({ page }: { page: Page }) {
@@ -17,10 +17,10 @@ export function FolderView({ page }: { page: Page }) {
     <div className="folder-view">
       <div className="folder-toolbar">
         <span className="muted">
-          {children.length} élément{children.length > 1 ? "s" : ""}
+          {children.length} élément{children.length > 1 ? 's' : ''}
         </span>
         <div className="spacer" />
-        <button className="btn" onClick={() => void create("folder", page.id)}>
+        <button className="btn" onClick={() => void create('folder', page.id)}>
           <FolderPlus size={15} /> Sous-dossier
         </button>
         <button className="btn primary" onClick={addMenu.toggle}>
@@ -48,7 +48,7 @@ export function FolderView({ page }: { page: Page }) {
               <span className={`page-card-icon kind-bg-${child.kind}`}>
                 <PageIcon kind={child.kind} icon={child.icon} size={22} />
               </span>
-              <strong>{child.title || "Sans titre"}</strong>
+              <strong>{child.title || 'Sans titre'}</strong>
               <small className="muted">
                 {KIND_INFO[child.kind].label} · {relativeTime(child.updatedAt)}
               </small>

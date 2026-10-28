@@ -1,21 +1,27 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import type { Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
-import type { EditorView } from "@tiptap/pm/view";
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { Copy, ExternalLink, Frame, Link2, Link2Off, RefreshCw, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { copyLink, LinkCard } from "@/components/LinkCard";
-import { toEmbed } from "@/lib/embed";
-import { jiraReferenceIn } from "@/lib/jira";
-import { basicPreview, fetchLinkPreview, openExternal, toUrl, type LinkPreview } from "@/lib/links";
+import { mergeAttributes, Node } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
+import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { Copy, ExternalLink, Frame, Link2, Link2Off, RefreshCw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { copyLink, LinkCard } from '@/components/LinkCard';
+import { toEmbed } from '@/lib/embed';
+import { jiraReferenceIn } from '@/lib/jira';
+import { basicPreview, fetchLinkPreview, openExternal, toUrl, type LinkPreview } from '@/lib/links';
 
-type Status = "loading" | "ready" | "error";
+type Status = 'loading' | 'ready' | 'error';
 
-const PREVIEW_ATTRS = ["title", "description", "image", "siteName", "favicon", "kind"] as const;
+const PREVIEW_ATTRS = ['title', 'description', 'image', 'siteName', 'favicon', 'kind'] as const;
 
-function EmptyLink({ onSubmit, onCancel }: { onSubmit: (url: string) => void; onCancel: () => void }) {
-  const [value, setValue] = useState("");
+function EmptyLink({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (url: string) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState('');
   const url = toUrl(value);
   return (
     <div className="link-empty" contentEditable={false}>
@@ -28,8 +34,8 @@ function EmptyLink({ onSubmit, onCancel }: { onSubmit: (url: string) => void; on
         // Les touches restent dans le champ au lieu de piloter l'éditeur.
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === "Enter" && url) onSubmit(url);
-          if (e.key === "Escape" || (e.key === "Backspace" && !value)) onCancel();
+          if (e.key === 'Enter' && url) onSubmit(url);
+          if (e.key === 'Escape' || (e.key === 'Backspace' && !value)) onCancel();
         }}
       />
       <button className="btn small primary" disabled={!url} onClick={() => url && onSubmit(url)}>
@@ -40,16 +46,23 @@ function EmptyLink({ onSubmit, onCancel }: { onSubmit: (url: string) => void; on
 }
 
 /** Vue du bloc : saisie de l'adresse, chargement, puis carte enrichie et ses actions. */
-function LinkPreviewView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
-  const url = String(node.attrs.url ?? "");
+function LinkPreviewView({
+  node,
+  updateAttributes,
+  deleteNode,
+  editor,
+  getPos,
+  selected,
+}: NodeViewProps) {
+  const url = String(node.attrs.url ?? '');
   const status = node.attrs.status as Status;
 
   useEffect(() => {
-    if (!url || status !== "loading") return;
+    if (!url || status !== 'loading') return;
     let cancelled = false;
     fetchLinkPreview(url)
-      .then((preview) => !cancelled && updateAttributes({ ...pick(preview), status: "ready" }))
-      .catch(() => !cancelled && updateAttributes({ ...pick(basicPreview(url)), status: "error" }));
+      .then((preview) => !cancelled && updateAttributes({ ...pick(preview), status: 'ready' }))
+      .catch(() => !cancelled && updateAttributes({ ...pick(basicPreview(url)), status: 'error' }));
     return () => {
       cancelled = true;
     };
@@ -58,35 +71,58 @@ function LinkPreviewView({ node, updateAttributes, deleteNode, editor, getPos, s
   if (!url) {
     return (
       <NodeViewWrapper className="link-block">
-        <EmptyLink onSubmit={(value) => updateAttributes({ url: value, status: "loading" })} onCancel={deleteNode} />
+        <EmptyLink
+          onSubmit={(value) => updateAttributes({ url: value, status: 'loading' })}
+          onCancel={deleteNode}
+        />
       </NodeViewWrapper>
     );
   }
 
-  const preview: LinkPreview = { url, ...Object.fromEntries(PREVIEW_ATTRS.map((key) => [key, node.attrs[key]])) };
+  const preview: LinkPreview = {
+    url,
+    ...Object.fromEntries(PREVIEW_ATTRS.map((key) => [key, node.attrs[key]])),
+  };
 
   /** Remplace le bloc par un simple lien dans un paragraphe. */
   const toInlineLink = () => {
     const pos = getPos();
-    if (typeof pos !== "number") return;
+    if (typeof pos !== 'number') return;
     editor
       .chain()
       .focus()
       .insertContentAt(
         { from: pos, to: pos + node.nodeSize },
-        { type: "paragraph", content: [{ type: "text", text: preview.title || url, marks: [{ type: "link", attrs: { href: url } }] }] },
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: preview.title || url,
+              marks: [{ type: 'link', attrs: { href: url } }],
+            },
+          ],
+        },
       )
       .run();
   };
 
   return (
-    <NodeViewWrapper className={`link-block${selected ? " selected" : ""}`} data-drag-handle>
-      <LinkCard preview={preview} loading={status === "loading"} onOpen={() => void openExternal(url)} />
+    <NodeViewWrapper className={`link-block${selected ? ' selected' : ''}`} data-drag-handle>
+      <LinkCard
+        preview={preview}
+        loading={status === 'loading'}
+        onOpen={() => void openExternal(url)}
+      />
       <div className="link-block-actions" contentEditable={false}>
         <button className="icon-btn small" title="Ouvrir" onClick={() => void openExternal(url)}>
           <ExternalLink size={14} />
         </button>
-        <button className="icon-btn small" title="Copier le lien" onClick={() => void copyLink(url)}>
+        <button
+          className="icon-btn small"
+          title="Copier le lien"
+          onClick={() => void copyLink(url)}
+        >
           <Copy size={14} />
         </button>
         <button
@@ -94,7 +130,7 @@ function LinkPreviewView({ node, updateAttributes, deleteNode, editor, getPos, s
           title="Actualiser l'aperçu"
           onClick={() => {
             void fetchLinkPreview(url, true).catch(() => undefined);
-            updateAttributes({ status: "loading" });
+            updateAttributes({ status: 'loading' });
           }}
         >
           <RefreshCw size={14} />
@@ -105,20 +141,34 @@ function LinkPreviewView({ node, updateAttributes, deleteNode, editor, getPos, s
             title={`Intégrer le lecteur ${toEmbed(url)!.provider}`}
             onClick={() => {
               const pos = getPos();
-              if (typeof pos === "number") editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: "embed", attrs: { url } }).run();
+              if (typeof pos === 'number')
+                editor
+                  .chain()
+                  .focus()
+                  .insertContentAt(
+                    { from: pos, to: pos + node.nodeSize },
+                    { type: 'embed', attrs: { url } },
+                  )
+                  .run();
             }}
           >
             <Frame size={14} />
           </button>
         )}
-        <button className="icon-btn small" title="Remplacer par un lien simple" onClick={toInlineLink}>
+        <button
+          className="icon-btn small"
+          title="Remplacer par un lien simple"
+          onClick={toInlineLink}
+        >
           <Link2Off size={14} />
         </button>
         <button className="icon-btn small" title="Supprimer" onClick={deleteNode}>
           <Trash2 size={14} />
         </button>
       </div>
-      {status === "error" && <p className="link-error">Aperçu indisponible : la page n'a pas pu être lue.</p>}
+      {status === 'error' && (
+        <p className="link-error">Aperçu indisponible : la page n'a pas pu être lue.</p>
+      )}
     </NodeViewWrapper>
   );
 }
@@ -133,7 +183,10 @@ function insertBlock(view: EditorView, block: PMNode) {
   const { state } = view;
   const { $from } = state.selection;
   const start = $from.before();
-  const tr = state.tr.replaceWith(start, $from.after(), [block, state.schema.nodes.paragraph.create()]);
+  const tr = state.tr.replaceWith(start, $from.after(), [
+    block,
+    state.schema.nodes.paragraph.create(),
+  ]);
   tr.setSelection(TextSelection.near(tr.doc.resolve(start + block.nodeSize + 1)));
   view.dispatch(tr.scrollIntoView());
 }
@@ -143,26 +196,35 @@ function insertBlock(view: EditorView, block: PMNode) {
  * enregistrés dans le document pour rester affichables hors-ligne.
  */
 export const LinkPreviewBlock = Node.create({
-  name: "linkPreview",
-  group: "block",
+  name: 'linkPreview',
+  group: 'block',
   atom: true,
   draggable: true,
   selectable: true,
 
   addAttributes() {
     return {
-      url: { default: "" },
-      status: { default: "loading" },
+      url: { default: '' },
+      status: { default: 'loading' },
       ...Object.fromEntries(PREVIEW_ATTRS.map((key) => [key, { default: null }])),
     };
   },
 
   parseHTML() {
-    return [{ tag: "div[data-link-preview]", getAttrs: (el) => ({ url: (el as HTMLElement).getAttribute("data-url") ?? "" }) }];
+    return [
+      {
+        tag: 'div[data-link-preview]',
+        getAttrs: (el) => ({ url: (el as HTMLElement).getAttribute('data-url') ?? '' }),
+      },
+    ];
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-link-preview": "", "data-url": node.attrs.url }), node.attrs.title ?? node.attrs.url];
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, { 'data-link-preview': '', 'data-url': node.attrs.url }),
+      node.attrs.title ?? node.attrs.url,
+    ];
   },
 
   addNodeView() {
@@ -173,19 +235,26 @@ export const LinkPreviewBlock = Node.create({
     const type = this.type;
     return [
       new Plugin({
-        key: new PluginKey("linkPaste"),
+        key: new PluginKey('linkPaste'),
         props: {
           // Coller une adresse : aperçu dans une ligne vide, lien sur une sélection, lien dans le texte sinon.
           // Une adresse de ticket d'un site Jira configuré, ou une clé seule (PROJ-123), donne une carte Jira.
           handlePaste: (view, event) => {
-            const text = event.clipboardData?.getData("text/plain") ?? "";
+            const text = event.clipboardData?.getData('text/plain') ?? '';
             const { state } = view;
             const { $from, empty, from, to } = state.selection;
             const parent = $from.parent;
-            const emptyLine = empty && parent.type.name === "paragraph" && parent.content.size === 0 && $from.depth === 1;
+            const emptyLine =
+              empty &&
+              parent.type.name === 'paragraph' &&
+              parent.content.size === 0 &&
+              $from.depth === 1;
             const jira = jiraReferenceIn(text);
             if (jira && emptyLine && state.schema.nodes.jiraIssue) {
-              insertBlock(view, state.schema.nodes.jiraIssue.create({ reference: jira, status: "loading" }));
+              insertBlock(
+                view,
+                state.schema.nodes.jiraIssue.create({ reference: jira, status: 'loading' }),
+              );
               return true;
             }
             const url = toUrl(text);
@@ -197,10 +266,12 @@ export const LinkPreviewBlock = Node.create({
               return true;
             }
             if (emptyLine) {
-              insertBlock(view, type.create({ url, status: "loading" }));
+              insertBlock(view, type.create({ url, status: 'loading' }));
               return true;
             }
-            view.dispatch(state.tr.replaceSelectionWith(state.schema.text(text.trim(), [mark]), false));
+            view.dispatch(
+              state.tr.replaceSelectionWith(state.schema.text(text.trim(), [mark]), false),
+            );
             return true;
           },
         },

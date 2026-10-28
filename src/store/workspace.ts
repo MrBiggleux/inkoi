@@ -1,9 +1,9 @@
-import { useRef } from "react";
-import { create } from "zustand";
-import { useDebouncedCallback } from "@/lib/hooks";
-import { storage } from "@/lib/storage";
-import type { Page, PageCover, PageKind, PagePatch, PageSummary } from "@/lib/types";
-import { useToasts } from "./toasts";
+import { useRef } from 'react';
+import { create } from 'zustand';
+import { useDebouncedCallback } from '@/lib/hooks';
+import { storage } from '@/lib/storage';
+import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
+import { useToasts } from './toasts';
 
 /**
  * Version de la page sur laquelle un éditeur travaille : si elle a été remplacée entre-temps
@@ -11,7 +11,7 @@ import { useToasts } from "./toasts";
  */
 export interface EditBase {
   revision: number;
-  page: Pick<Page, "kind" | "title" | "icon" | "parentId">;
+  page: Pick<Page, 'kind' | 'title' | 'icon' | 'parentId'>;
 }
 
 /** Contenu initial d'une page créée (modèle, duplication, import). */
@@ -34,7 +34,12 @@ interface WorkspaceState {
   load: () => Promise<void>;
   open: (id: string | null) => void;
   /** Crée une page et l'ouvre (sauf `open: false`, ex. sous-page insérée avant d'y aller). */
-  create: (kind: PageKind, parentId?: string | null, init?: PageInit, options?: { open?: boolean }) => Promise<Page>;
+  create: (
+    kind: PageKind,
+    parentId?: string | null,
+    init?: PageInit,
+    options?: { open?: boolean },
+  ) => Promise<Page>;
   update: (id: string, patch: PagePatch, base?: EditBase) => Promise<Page>;
   /** Modifie le contenu d'une page depuis l'extérieur de son éditeur. */
   updateContent: (id: string, content: unknown) => Promise<void>;
@@ -45,7 +50,7 @@ interface WorkspaceState {
   refresh: (changed: string[]) => Promise<void>;
 }
 
-const LAST_PAGE_KEY = "ui.lastPage";
+const LAST_PAGE_KEY = 'ui.lastPage';
 
 // Partagé entre les appels : StrictMode exécute les effets deux fois en développement,
 // et deux chargements concurrents créeraient deux pages d'accueil.
@@ -63,7 +68,12 @@ function track<T>(write: Promise<T>): Promise<T> {
 /** Attend la fin des écritures lancées (sauvegardes retardées comprises une fois déclenchées). */
 export const settleWrites = () => Promise.allSettled([...writes]).then(() => undefined);
 
-const toSummary = ({ content: _content, createdAt: _createdAt, cover: _cover, ...summary }: Page): PageSummary => summary;
+const toSummary = ({
+  content: _content,
+  createdAt: _createdAt,
+  cover: _cover,
+  ...summary
+}: Page): PageSummary => summary;
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   pages: [],
@@ -75,13 +85,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     loading ??= (async () => {
       let pages = await storage.listPages();
       if (pages.length === 0) {
-        const { seedWorkspace } = await import("@/features/templates/seed");
+        const { seedWorkspace } = await import('@/features/templates/seed');
         await seedWorkspace();
         pages = await storage.listPages();
       }
       const last = await storage.getSetting<string>(LAST_PAGE_KEY);
       // Sans page mémorisée : la première page racine (les positions sont propres à chaque niveau).
-      const currentId = pages.some((p) => p.id === last) ? last : (childrenOf(pages, null)[0]?.id ?? null);
+      const currentId = pages.some((p) => p.id === last)
+        ? last
+        : (childrenOf(pages, null)[0]?.id ?? null);
       set({ pages, currentId, loaded: true });
     })();
     return loading;
@@ -93,7 +105,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   async create(kind, parentId = null, init = {}, { open = true } = {}) {
-    let page = await storage.createPage({ kind, parentId, title: init.title ?? "", icon: init.icon ?? null });
+    let page = await storage.createPage({
+      kind,
+      parentId,
+      title: init.title ?? '',
+      icon: init.icon ?? null,
+    });
     const patch: PagePatch = {
       ...(init.content !== undefined && { content: init.content }),
       ...(init.cover && { cover: init.cover }),
@@ -128,7 +145,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   async duplicate(id) {
     const source = await storage.getPage(id);
     const copy = await get().create(source.kind, source.parentId, {
-      title: source.title ? `${source.title} (copie)` : "",
+      title: source.title ? `${source.title} (copie)` : '',
       icon: source.icon,
       content: source.content,
       cover: source.cover,
@@ -142,7 +159,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     for (const id of changed) revisions[id] = (revisions[id] ?? 0) + 1;
     set({ pages, revisions });
     const { currentId } = get();
-    if (currentId && !pages.some((p) => p.id === currentId)) get().open(childrenOf(pages, null)[0]?.id ?? null);
+    if (currentId && !pages.some((p) => p.id === currentId))
+      get().open(childrenOf(pages, null)[0]?.id ?? null);
   },
 
   async remove(id) {
@@ -171,13 +189,18 @@ export function usePageSaver<T>(page: Page, delay: number, after?: (content: T) 
 /** Saisie faite sur une version remplacée entre-temps : gardée dans une copie, rien n'est perdu. */
 async function keepStaleEdit(content: unknown, base: EditBase): Promise<Page> {
   const { create, open } = useWorkspace.getState();
-  const title = `${base.page.title || "Sans titre"} (modifications locales)`;
-  const copy = await create(base.page.kind, base.page.parentId, { title, icon: base.page.icon, content }, { open: false });
+  const title = `${base.page.title || 'Sans titre'} (modifications locales)`;
+  const copy = await create(
+    base.page.kind,
+    base.page.parentId,
+    { title, icon: base.page.icon, content },
+    { open: false },
+  );
   useToasts.getState().push(
     {
-      kind: "info",
-      message: `« ${base.page.title || "Sans titre"} » a changé sur un autre appareil pendant votre saisie : vos dernières modifications sont dans une copie.`,
-      action: { label: "Ouvrir la copie", run: () => open(copy.id) },
+      kind: 'info',
+      message: `« ${base.page.title || 'Sans titre'} » a changé sur un autre appareil pendant votre saisie : vos dernières modifications sont dans une copie.`,
+      action: { label: 'Ouvrir la copie', run: () => open(copy.id) },
     },
     10000,
   );
@@ -193,7 +216,11 @@ export function childrenOf(pages: PageSummary[], parentId: string | null): PageS
 export function ancestorsOf(pages: PageSummary[], id: string): PageSummary[] {
   const byId = new Map(pages.map((p) => [p.id, p]));
   const path: PageSummary[] = [];
-  for (let current = byId.get(id); current; current = current.parentId ? byId.get(current.parentId) : undefined) {
+  for (
+    let current = byId.get(id);
+    current;
+    current = current.parentId ? byId.get(current.parentId) : undefined
+  ) {
     path.unshift(current);
   }
   return path;

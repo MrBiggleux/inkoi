@@ -1,53 +1,55 @@
-import type { JSONContent } from "@tiptap/core";
-import Highlight from "@tiptap/extension-highlight";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Color, TextStyle } from "@tiptap/extension-text-style";
-import { Placeholder, TrailingNode } from "@tiptap/extensions";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
-import StarterKit from "@tiptap/starter-kit";
-import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } from "lucide-react";
-import { NodeSelection } from "@tiptap/pm/state";
-import { AiSelectionMenu } from "@/features/ai/AiSelectionMenu";
-import { openExternal } from "@/lib/links";
-import type { Page } from "@/lib/types";
-import { useAgenda } from "@/store/agenda";
-import { usePageSaver } from "@/store/workspace";
-import { BlockColor, BlockHandle } from "./BlockHandle";
-import { Callout, Column, Columns, TableMenu, tableExtensions, toggleExtensions } from "./blocks";
-import { CalcBlock } from "./CalcBlock";
-import { CodeBlock } from "./codeBlock";
-import { DatabaseInline } from "./databaseView";
-import { DrawingBlock } from "./drawing";
-import { EmbedBlock } from "./embed";
-import { EmojiSuggest } from "./emoji";
-import { mathExtensions } from "./math";
-import { mentionExtensions } from "./mentions";
-import { MermaidBlock } from "./mermaid";
-import { TableOfContents } from "./toc";
-import { InlineCalc } from "./inlineCalc";
-import { Italic } from "./italic";
-import { JiraIssueBlock } from "./JiraIssueBlock";
-import { LinkPreviewBlock } from "./LinkPreviewBlock";
-import { interpretMarkdown, markdownExtensions } from "./markdown";
-import { mediaExtensions } from "./media";
-import { Backlinks, PageContext, pageLinkExtensions } from "./pageLinks";
-import { EditorLinkHover, LinkButton } from "./LinkTools";
-import { SlashCommands } from "./slashCommands";
-import { TextColorMenu } from "./TextColorMenu";
-import "./editor.css";
-import "./rich.css";
+import type { JSONContent } from '@tiptap/core';
+import Highlight from '@tiptap/extension-highlight';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Color, TextStyle } from '@tiptap/extension-text-style';
+import { Placeholder, TrailingNode } from '@tiptap/extensions';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
+import StarterKit from '@tiptap/starter-kit';
+import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } from 'lucide-react';
+import { NodeSelection } from '@tiptap/pm/state';
+import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
+import { openExternal } from '@/lib/links';
+import type { Page } from '@/lib/types';
+import { useAgenda } from '@/store/agenda';
+import { usePageSaver } from '@/store/workspace';
+import { BlockColor, BlockHandle } from './BlockHandle';
+import { Callout, Column, Columns, TableMenu, tableExtensions, toggleExtensions } from './blocks';
+import { CalcBlock } from './CalcBlock';
+import { CodeBlock } from './codeBlock';
+import { DatabaseInline } from './databaseView';
+import { DrawingBlock } from './drawing';
+import { EmbedBlock } from './embed';
+import { EmojiSuggest } from './emoji';
+import { mathExtensions } from './math';
+import { mentionExtensions } from './mentions';
+import { MermaidBlock } from './mermaid';
+import { TableOfContents } from './toc';
+import { InlineCalc } from './inlineCalc';
+import { Italic } from './italic';
+import { JiraIssueBlock } from './JiraIssueBlock';
+import { LinkPreviewBlock } from './LinkPreviewBlock';
+import { interpretMarkdown, markdownExtensions } from './markdown';
+import { mediaExtensions } from './media';
+import { Backlinks, PageContext, pageLinkExtensions } from './pageLinks';
+import { EditorLinkHover, LinkButton } from './LinkTools';
+import { SlashCommands } from './slashCommands';
+import { TextColorMenu } from './TextColorMenu';
+import './editor.css';
+import './rich.css';
 
 const MARKS = [
-  { mark: "bold", icon: Bold, title: "Gras" },
-  { mark: "italic", icon: ItalicIcon, title: "Italique" },
-  { mark: "strike", icon: Strikethrough, title: "Barré" },
-  { mark: "code", icon: Code, title: "Code" },
-  { mark: "highlight", icon: Highlighter, title: "Surligner" },
+  { mark: 'bold', icon: Bold, title: 'Gras' },
+  { mark: 'italic', icon: ItalicIcon, title: 'Italique' },
+  { mark: 'strike', icon: Strikethrough, title: 'Barré' },
+  { mark: 'code', icon: Code, title: 'Code' },
+  { mark: 'highlight', icon: Highlighter, title: 'Surligner' },
 ] as const;
 
 export function DocumentEditor({ page }: { page: Page }) {
-  const save = usePageSaver<JSONContent>(page, 600, (content) => useAgenda.getState().updateDocument(page.id, content));
+  const save = usePageSaver<JSONContent>(page, 600, (content) =>
+    useAgenda.getState().updateDocument(page.id, content),
+  );
 
   const editor = useEditor({
     extensions: [
@@ -55,10 +57,16 @@ export function DocumentEditor({ page }: { page: Page }) {
         italic: false,
         // Les liens s'ouvrent par Ctrl/⌘ + clic ou depuis leur carte d'aperçu ; le collage d'une
         // adresse est géré par LinkPreviewBlock (aperçu enrichi dans une ligne vide).
-        dropcursor: { class: "drop-cursor", width: 2 },
+        dropcursor: { class: 'drop-cursor', width: 2 },
         // Remplacé par le bloc coloré (codeBlock.tsx).
         codeBlock: false,
-        link: { openOnClick: false, linkOnPaste: false, autolink: true, defaultProtocol: "https", HTMLAttributes: { target: null, rel: "noopener noreferrer" } },
+        link: {
+          openOnClick: false,
+          linkOnPaste: false,
+          autolink: true,
+          defaultProtocol: 'https',
+          HTMLAttributes: { target: null, rel: 'noopener noreferrer' },
+        },
       }),
       // Surlignage multicolore et couleur du texte (menu « A » de la barre de sélection).
       Highlight.configure({ multicolor: true }),
@@ -66,7 +74,7 @@ export function DocumentEditor({ page }: { page: Page }) {
       Color,
       TaskList,
       TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: "Écrivez, ou tapez « / » pour insérer un bloc…" }),
+      Placeholder.configure({ placeholder: 'Écrivez, ou tapez « / » pour insérer un bloc…' }),
       // Garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir continuer à écrire.
       TrailingNode,
       Italic,
@@ -96,11 +104,11 @@ export function DocumentEditor({ page }: { page: Page }) {
       ...markdownExtensions,
       SlashCommands,
     ],
-    content: (page.content as JSONContent | null) ?? "",
+    content: (page.content as JSONContent | null) ?? '',
     editorProps: {
-      attributes: { class: "prose", spellcheck: "true" },
+      attributes: { class: 'prose', spellcheck: 'true' },
       handleClick: (_view, _pos, event) => {
-        const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+        const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
         if (!anchor || !(event.ctrlKey || event.metaKey)) return false;
         void openExternal(anchor.href);
         return true;
@@ -112,7 +120,8 @@ export function DocumentEditor({ page }: { page: Page }) {
   // Ne re-rend la barre que lorsque l'état des marques change.
   const active = useEditorState({
     editor,
-    selector: ({ editor }) => Object.fromEntries(MARKS.map(({ mark }) => [mark, editor.isActive(mark)])),
+    selector: ({ editor }) =>
+      Object.fromEntries(MARKS.map(({ mark }) => [mark, editor.isActive(mark)])),
   });
 
   return (
@@ -122,10 +131,12 @@ export function DocumentEditor({ page }: { page: Page }) {
         className="bubble-menu"
         shouldShow={({ editor, state, from, to }) => {
           const { selection } = state;
-          if (!editor.isEditable || selection.empty || selection instanceof NodeSelection) return false;
+          if (!editor.isEditable || selection.empty || selection instanceof NodeSelection)
+            return false;
           // Saisie dans un bloc spécial (calcul, recherche Jira, légende…) : pas de mise en forme.
           const active = document.activeElement;
-          if (active && active !== editor.view.dom && editor.view.dom.contains(active)) return false;
+          if (active && active !== editor.view.dom && editor.view.dom.contains(active))
+            return false;
           return editor.view.hasFocus() && state.doc.textBetween(from, to).trim().length > 0;
         }}
       >
@@ -133,7 +144,7 @@ export function DocumentEditor({ page }: { page: Page }) {
           <button
             key={mark}
             title={title}
-            className={active[mark] ? "is-active" : ""}
+            className={active[mark] ? 'is-active' : ''}
             onClick={() => editor.chain().focus().toggleMark(mark).run()}
           >
             <Icon size={15} />
@@ -141,7 +152,10 @@ export function DocumentEditor({ page }: { page: Page }) {
         ))}
         <TextColorMenu editor={editor} />
         <LinkButton editor={editor} />
-        <button title="Interpréter le Markdown (# titres, listes, **gras**…)" onClick={() => interpretMarkdown(editor)}>
+        <button
+          title="Interpréter le Markdown (# titres, listes, **gras**…)"
+          onClick={() => interpretMarkdown(editor)}
+        >
           <Hash size={15} />
         </button>
         <span className="separator" />
@@ -161,8 +175,9 @@ export function DocumentEditor({ page }: { page: Page }) {
           // Comme Notion : un clic sous le texte reprend la dernière ligne vide ou en crée une.
           const last = editor.state.doc.lastChild;
           const chain = editor.chain();
-          if (!(last?.type.name === "paragraph" && last.content.size === 0)) chain.insertContentAt(editor.state.doc.content.size, { type: "paragraph" });
-          chain.focus("end").run();
+          if (!(last?.type.name === 'paragraph' && last.content.size === 0))
+            chain.insertContentAt(editor.state.doc.content.size, { type: 'paragraph' });
+          chain.focus('end').run();
           // `focus()` de TipTap attend l'image suivante : on donne le focus tout de suite pour ne perdre aucune frappe.
           editor.view.focus();
         }}

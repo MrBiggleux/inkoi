@@ -8,6 +8,6 @@ Closes #
 
 ## Vérifications
 
-- [ ] `pnpm typecheck && pnpm test`
+- [ ] `npm run format:check && npm run lint && npm run typecheck && npm test`
 - [ ] `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
-- [ ] Testé dans l'app (`pnpm tauri dev`) et/ou le navigateur (`pnpm dev`)
+- [ ] Testé dans l'app (`npm run app`) et/ou le navigateur (`npm run dev`)

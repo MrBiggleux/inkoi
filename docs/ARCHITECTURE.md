@@ -4,14 +4,14 @@
 
 ### Pourquoi Tauri 2 (et pas Electron, ni une UI 100 % Rust)
 
-| Critère                       | Tauri 2                                    | Electron              | UI Rust native (egui, Iced, Slint) |
-| ----------------------------- | ------------------------------------------ | --------------------- | ---------------------------------- |
-| Windows / macOS / Linux        | ✅                                          | ✅                     | ✅                                  |
-| **Android / iOS**              | ✅ (officiel depuis la v2)                  | ❌                     | partiel                            |
-| **Navigateur**                 | ✅ même frontend                            | ✅                     | ❌ (ou WASM limité)                 |
-| Taille / mémoire               | ~10 Mo, WebView du système                 | ~150 Mo, Chromium     | très léger                         |
-| Éditeur riche, encre, thèmes  | écosystème web (ProseMirror, Canvas, CSS) | idem                  | tout à réécrire                    |
-| Cœur en Rust                   | ✅                                          | ❌ (Node)              | ✅                                  |
+| Critère                      | Tauri 2                                   | Electron          | UI Rust native (egui, Iced, Slint) |
+| ---------------------------- | ----------------------------------------- | ----------------- | ---------------------------------- |
+| Windows / macOS / Linux      | ✅                                        | ✅                | ✅                                 |
+| **Android / iOS**            | ✅ (officiel depuis la v2)                | ❌                | partiel                            |
+| **Navigateur**               | ✅ même frontend                          | ✅                | ❌ (ou WASM limité)                |
+| Taille / mémoire             | ~10 Mo, WebView du système                | ~150 Mo, Chromium | très léger                         |
+| Éditeur riche, encre, thèmes | écosystème web (ProseMirror, Canvas, CSS) | idem              | tout à réécrire                    |
+| Cœur en Rust                 | ✅                                        | ❌ (Node)         | ✅                                 |
 
 Tauri est le seul choix qui coche à la fois **Rust**, **mobile** et **navigateur** avec une seule base de code
 d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) restent dans le cœur Rust.
@@ -127,6 +127,7 @@ Avant l'export, `simplify()` (`prosemirror.ts`) ramène les blocs riches à des 
 savent écrire : encadré → citation avec emoji, dépliant → titre ou paragraphe gras + contenu, colonnes mises à plat,
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
+
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`).
 
 ## Synchronisation

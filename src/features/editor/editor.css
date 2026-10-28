@@ -201,24 +201,24 @@
   border: none;
   border-top: var(--border);
 }
-.prose ul[data-type="taskList"] {
+.prose ul[data-type='taskList'] {
   padding-left: 0.1em;
   list-style: none;
 }
-.prose ul[data-type="taskList"] li {
+.prose ul[data-type='taskList'] li {
   display: flex;
   align-items: flex-start;
   gap: 10px;
 }
-.prose ul[data-type="taskList"] li > label {
+.prose ul[data-type='taskList'] li > label {
   margin-top: 0.28em;
 }
-.prose ul[data-type="taskList"] input[type="checkbox"] {
+.prose ul[data-type='taskList'] input[type='checkbox'] {
   width: 16px;
   height: 16px;
   cursor: pointer;
 }
-.prose ul[data-type="taskList"] li[data-checked="true"] > div {
+.prose ul[data-type='taskList'] li[data-checked='true'] > div {
   color: var(--color-text-faint);
   text-decoration: line-through;
   transition: color var(--motion-duration);
@@ -240,7 +240,9 @@
   background: var(--color-surface);
   font-family: var(--font-mono);
   font-size: 0.9em;
-  transition: border-color var(--motion-duration), box-shadow var(--motion-duration);
+  transition:
+    border-color var(--motion-duration),
+    box-shadow var(--motion-duration);
 }
 .calc-block:focus-within,
 .calc-block.selected {
@@ -382,7 +384,9 @@
   font-family: var(--font-mono);
   font-size: 14px;
   cursor: pointer;
-  transition: transform 0.12s var(--ease), border-color var(--motion-duration);
+  transition:
+    transform 0.12s var(--ease),
+    border-color var(--motion-duration);
 }
 .calc-chips button:hover {
   border-color: var(--color-accent);
@@ -681,7 +685,7 @@
   cursor: pointer;
 }
 .tc-trigger:hover,
-.tc-trigger[aria-expanded="true"] {
+.tc-trigger[aria-expanded='true'] {
   background: var(--color-hover);
   color: var(--color-text);
 }
@@ -839,7 +843,10 @@
   background: var(--color-accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
   pointer-events: none;
-  transition: top 80ms var(--ease), left 80ms var(--ease), width 80ms var(--ease);
+  transition:
+    top 80ms var(--ease),
+    left 80ms var(--ease),
+    width 80ms var(--ease);
 }
 body.block-dragging .drop-cursor {
   display: none;
@@ -874,7 +881,7 @@ body.block-dragging * {
   animation: fade-in 0.12s var(--ease);
 }
 .block-drag-ghost.copy::after {
-  content: "+";
+  content: '+';
   position: absolute;
   top: 4px;
   right: 6px;
@@ -968,25 +975,25 @@ body.block-dragging * {
 .bg-swatch {
   background: color-mix(in srgb, var(--tone) 30%, var(--color-surface)) !important;
 }
-[data-bg="blue"] {
+[data-bg='blue'] {
   --tone: var(--hue-blue);
 }
-[data-bg="green"] {
+[data-bg='green'] {
   --tone: var(--hue-green);
 }
-[data-bg="yellow"] {
+[data-bg='yellow'] {
   --tone: var(--hue-yellow);
 }
-[data-bg="orange"] {
+[data-bg='orange'] {
   --tone: var(--hue-orange);
 }
-[data-bg="red"] {
+[data-bg='red'] {
   --tone: var(--hue-red);
 }
-[data-bg="purple"] {
+[data-bg='purple'] {
   --tone: var(--hue-purple);
 }
-[data-bg="pink"] {
+[data-bg='pink'] {
   --tone: var(--hue-pink);
 }
 

@@ -1,6 +1,6 @@
-import { ReactRenderer } from "@tiptap/react";
-import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion";
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { ReactRenderer } from '@tiptap/react';
+import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 
 /** Choix d'un menu flottant (« / », « [[ »…). */
 export interface MenuChoice {
@@ -25,18 +25,20 @@ interface ChoiceMenuProps<T extends MenuChoice> extends SuggestionProps<T, T> {
 function ChoiceMenu<T extends MenuChoice>({ items, command, ref, empty }: ChoiceMenuProps<T>) {
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => setSelected(0), [items]);
+  useEffect(() => {
+    setSelected(0);
+  }, [items]);
   // Au clavier, l'élément choisi reste visible même si la liste défile.
   useEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
 
   useImperativeHandle(ref, () => ({
     onKeyDown: ({ event }) => {
       if (items.length === 0) return false;
-      if (event.key === "ArrowDown") setSelected((i) => (i + 1) % items.length);
-      else if (event.key === "ArrowUp") setSelected((i) => (i - 1 + items.length) % items.length);
-      else if (event.key === "Enter" || event.key === "Tab") command(items[selected]);
+      if (event.key === 'ArrowDown') setSelected((i) => (i + 1) % items.length);
+      else if (event.key === 'ArrowUp') setSelected((i) => (i - 1 + items.length) % items.length);
+      else if (event.key === 'Enter' || event.key === 'Tab') command(items[selected]);
       else return false;
       return true;
     },
@@ -47,11 +49,13 @@ function ChoiceMenu<T extends MenuChoice>({ items, command, ref, empty }: Choice
     <div ref={list} className="slash-menu" role="listbox">
       {items.map((item, index) => (
         <div key={item.key} className="slash-entry">
-          {item.group && item.group !== items[index - 1]?.group && <p className="slash-group">{item.group}</p>}
+          {item.group && item.group !== items[index - 1]?.group && (
+            <p className="slash-group">{item.group}</p>
+          )}
           <button
             role="option"
             aria-selected={index === selected}
-            className={index === selected ? "is-selected" : ""}
+            className={index === selected ? 'is-selected' : ''}
             // Mouvement réel seulement : un menu qui apparaît sous la souris ne change pas le choix.
             onMouseMove={() => index !== selected && setSelected(index)}
             onMouseDown={(e) => {
@@ -85,18 +89,19 @@ function place(element: HTMLElement, rect: DOMRect | null | undefined) {
   if (!menu) return;
   const below = window.innerHeight - rect.bottom - GAP - MARGIN;
   const above = rect.top - GAP - MARGIN;
-  menu.style.maxHeight = "";
+  menu.style.maxHeight = '';
   const natural = Math.min(menu.scrollHeight, MAX_HEIGHT);
   const showBelow = natural <= below || below >= above;
   const height = Math.min(natural, showBelow ? below : above);
   menu.style.maxHeight = `${height}px`;
   element.style.top = `${showBelow ? rect.bottom + GAP : rect.top - GAP - height}px`;
   element.style.left = `${Math.max(MARGIN, Math.min(rect.left, window.innerWidth - menu.offsetWidth - MARGIN))}px`;
-  element.style.visibility = "";
+  element.style.visibility = '';
 }
 
 /** Après le rendu React (contenu et donc hauteur à jour). */
-const placeSoon = (element: HTMLElement, rect: DOMRect | null | undefined) => requestAnimationFrame(() => place(element, rect));
+const placeSoon = (element: HTMLElement, rect: DOMRect | null | undefined) =>
+  requestAnimationFrame(() => place(element, rect));
 
 /** Rendu d'une suggestion TipTap sous forme de menu flottant, au clavier comme à la souris. */
 export function floatingMenu<T extends MenuChoice>(empty: string) {
@@ -109,10 +114,13 @@ export function floatingMenu<T extends MenuChoice>(empty: string) {
     };
     return {
       onStart(props: SuggestionProps<T, T>) {
-        renderer = new ReactRenderer(ChoiceMenu<T>, { props: { ...props, empty }, editor: props.editor });
-        renderer.element.classList.add("slash-anchor");
+        renderer = new ReactRenderer(ChoiceMenu<T>, {
+          props: { ...props, empty },
+          editor: props.editor,
+        });
+        renderer.element.classList.add('slash-anchor');
         // Masqué jusqu'à son placement, mesuré après le premier rendu.
-        renderer.element.style.visibility = "hidden";
+        renderer.element.style.visibility = 'hidden';
         document.body.append(renderer.element);
         placeSoon(renderer.element, props.clientRect?.());
       },
@@ -121,7 +129,7 @@ export function floatingMenu<T extends MenuChoice>(empty: string) {
         if (renderer) placeSoon(renderer.element, props.clientRect?.());
       },
       onKeyDown(props: SuggestionKeyDownProps) {
-        if (props.event.key === "Escape") {
+        if (props.event.key === 'Escape') {
           close();
           return true;
         }
@@ -133,4 +141,8 @@ export function floatingMenu<T extends MenuChoice>(empty: string) {
 }
 
 /** Compare sans tenir compte de la casse ni des accents. */
-export const normalize = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+export const normalize = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();

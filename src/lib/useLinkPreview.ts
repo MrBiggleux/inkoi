@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { basicPreview, fetchLinkPreview, type LinkPreview } from "./links";
+import { useEffect, useState } from 'react';
+import { basicPreview, fetchLinkPreview, type LinkPreview } from './links';
 
 interface State {
   preview: LinkPreview | null;
@@ -17,7 +17,9 @@ export function useLinkPreview(url: string | null): State {
     setState({ preview: basicPreview(url), loading: true, failed: false });
     fetchLinkPreview(url)
       .then((preview) => !cancelled && setState({ preview, loading: false, failed: false }))
-      .catch(() => !cancelled && setState({ preview: basicPreview(url), loading: false, failed: true }));
+      .catch(
+        () => !cancelled && setState({ preview: basicPreview(url), loading: false, failed: true }),
+      );
     return () => {
       cancelled = true;
     };

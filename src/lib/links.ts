@@ -1,5 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import { isTauri } from "./platform";
+import { invoke } from '@tauri-apps/api/core';
+import { isTauri } from './platform';
 
 /** Miroir de `notylus_links::LinkPreview`. */
 export interface LinkPreview {
@@ -13,7 +13,8 @@ export interface LinkPreview {
 }
 
 /** Extensions de fichiers qu'on ne prend pas pour un domaine (`rapport.pdf`). */
-const FILE_EXTENSIONS = /\.(txt|pdf|docx?|xlsx?|pptx?|csv|json|md|png|jpe?g|gif|svg|webp|zip|exe|mp3|mp4|mov|html?|js|ts|rs)$/i;
+const FILE_EXTENSIONS =
+  /\.(txt|pdf|docx?|xlsx?|pptx?|csv|json|md|png|jpe?g|gif|svg|webp|zip|exe|mp3|mp4|mov|html?|js|ts|rs)$/i;
 
 /**
  * Reconnaît une adresse web saisie ou collée (`https://…`, `www.…`, `exemple.fr/page`)
@@ -24,13 +25,14 @@ export function toUrl(text: string): string | null {
   if (!value || /\s/.test(value)) return null;
   const candidate = /^https?:\/\//i.test(value)
     ? value
-    : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?#].*)?$/i.test(value) && !FILE_EXTENSIONS.test(value)
+    : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?#].*)?$/i.test(value) &&
+        !FILE_EXTENSIONS.test(value)
       ? `https://${value}`
       : null;
   if (!candidate) return null;
   try {
     const url = new URL(candidate);
-    return url.hostname.includes(".") ? url.toString() : null;
+    return url.hostname.includes('.') ? url.toString() : null;
   } catch {
     return null;
   }
@@ -39,7 +41,7 @@ export function toUrl(text: string): string | null {
 /** Nom de domaine affiché, sans « www. ». */
 export function domainOf(url: string): string {
   try {
-    return new URL(url).hostname.replace(/^www\./, "");
+    return new URL(url).hostname.replace(/^www\./, '');
   } catch {
     return url;
   }
@@ -47,7 +49,7 @@ export function domainOf(url: string): string {
 
 export const faviconOf = (url: string): string | null => {
   try {
-    return new URL("/favicon.ico", url).toString();
+    return new URL('/favicon.ico', url).toString();
   } catch {
     return null;
   }
@@ -55,8 +57,8 @@ export const faviconOf = (url: string): string | null => {
 
 /** Sites dont l'API oEmbed accepte les appels depuis le navigateur (CORS). */
 const BROWSER_OEMBED: [RegExp, string][] = [
-  [/(^|\.)(youtube\.com|youtu\.be)$/, "https://www.youtube.com/oembed?format=json&url="],
-  [/(^|\.)vimeo\.com$/, "https://vimeo.com/api/oembed.json?url="],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, 'https://www.youtube.com/oembed?format=json&url='],
+  [/(^|\.)vimeo\.com$/, 'https://vimeo.com/api/oembed.json?url='],
 ];
 
 export function oembedEndpoint(url: string): string | null {
@@ -66,7 +68,11 @@ export function oembedEndpoint(url: string): string | null {
 }
 
 /** Aperçu minimal, toujours disponible : domaine et icône du site. */
-export const basicPreview = (url: string): LinkPreview => ({ url, siteName: domainOf(url), favicon: faviconOf(url) });
+export const basicPreview = (url: string): LinkPreview => ({
+  url,
+  siteName: domainOf(url),
+  favicon: faviconOf(url),
+});
 
 /**
  * Version navigateur : seules les API oEmbed ouvertes au CORS sont lisibles,
@@ -94,7 +100,9 @@ const cache = new Map<string, Promise<LinkPreview>>();
 
 export function fetchLinkPreview(url: string, refresh = false): Promise<LinkPreview> {
   if (!refresh && cache.has(url)) return cache.get(url)!;
-  const request = (isTauri ? invoke<LinkPreview>("link_preview", { url }) : previewInBrowser(url)).catch((error) => {
+  const request = (
+    isTauri ? invoke<LinkPreview>('link_preview', { url }) : previewInBrowser(url)
+  ).catch((error) => {
     cache.delete(url);
     throw error;
   });
@@ -105,9 +113,9 @@ export function fetchLinkPreview(url: string, refresh = false): Promise<LinkPrev
 /** Ouvre un lien dans le navigateur du système (l'app) ou un nouvel onglet (web). */
 export async function openExternal(url: string): Promise<void> {
   if (isTauri) {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
     await openUrl(url);
   } else {
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 }

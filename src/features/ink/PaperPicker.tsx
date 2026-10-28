@@ -1,6 +1,6 @@
-import { Popover } from "@/components/Popover";
-import type { PaperColor, PaperStyle } from "@/lib/types";
-import { PAPER_CATEGORIES, PAPER_COLORS, PAPERS, paperDataUri } from "./paper";
+import { Popover } from '@/components/Popover';
+import type { PaperColor, PaperStyle } from '@/lib/types';
+import { PAPER_CATEGORIES, PAPER_COLORS, PAPERS, paperDataUri } from './paper';
 
 interface PaperPickerProps {
   paper: PaperStyle;
@@ -18,7 +18,7 @@ export function PaperPicker({ paper, color, anchor, onClose, onChange }: PaperPi
         {PAPER_COLORS.map((c) => (
           <button
             key={c.id}
-            className={`paper-color${c.id === color ? " active" : ""}`}
+            className={`paper-color${c.id === color ? ' active' : ''}`}
             style={{ background: c.palette.background }}
             title={c.label}
             onClick={() => onChange(paper, c.id)}
@@ -35,7 +35,7 @@ export function PaperPicker({ paper, color, anchor, onClose, onChange }: PaperPi
             {PAPERS.filter((p) => p.category === category.id).map((p) => (
               <button
                 key={p.id}
-                className={`paper-option${p.id === paper ? " active" : ""}`}
+                className={`paper-option${p.id === paper ? ' active' : ''}`}
                 title={p.description}
                 onClick={() => onChange(p.id, color)}
               >

@@ -1,10 +1,10 @@
-import { colToLetters, evaluateSheet, formatValue, isError, parseRef } from "@/lib/formula";
-import type { Page } from "@/lib/types";
-import type { DatabaseContent, Property } from "@/features/database/model";
-import { cellText } from "@/features/database/values";
-import type { SheetCell, SheetContent } from "@/features/spreadsheet/model";
+import { colToLetters, evaluateSheet, formatValue, isError, parseRef } from '@/lib/formula';
+import type { Page } from '@/lib/types';
+import type { DatabaseContent, Property } from '@/features/database/model';
+import { cellText } from '@/features/database/values';
+import type { SheetCell, SheetContent } from '@/features/spreadsheet/model';
 
-export type CellAlign = "left" | "center" | "right";
+export type CellAlign = 'left' | 'center' | 'right';
 
 /** Tableau neutre, commun aux bases de données et aux tableurs, prêt pour tous les formats. */
 export interface TableData {
@@ -17,8 +17,8 @@ export interface TableData {
 }
 
 function propertyAlign(property: Property): CellAlign {
-  if (property.type === "number" || property.type === "formula") return "right";
-  return property.type === "checkbox" ? "center" : "left";
+  if (property.type === 'number' || property.type === 'formula') return 'right';
+  return property.type === 'checkbox' ? 'center' : 'left';
 }
 
 function readDatabase(content: unknown): DatabaseContent {
@@ -36,7 +36,7 @@ export function databaseTable(content: unknown): TableData {
   const db = readDatabase(content);
   const view = db.views.find((v) => v.id === db.activeViewId) ?? db.views[0];
   const hidden = new Set(view?.hidden ?? []);
-  const properties = db.properties.filter((p) => p.type === "title" || !hidden.has(p.id));
+  const properties = db.properties.filter((p) => p.type === 'title' || !hidden.has(p.id));
   return {
     headers: properties.map((p) => p.name),
     rows: db.rows.map((row) => properties.map((p) => cellText(db, row, p))),
@@ -46,7 +46,12 @@ export function databaseTable(content: unknown): TableData {
 
 function readSheet(content: unknown): SheetContent {
   const sheet = content as Partial<SheetContent> | null;
-  return { cells: sheet?.cells ?? {}, rows: sheet?.rows ?? 0, cols: sheet?.cols ?? 0, charts: sheet?.charts ?? [] };
+  return {
+    cells: sheet?.cells ?? {},
+    rows: sheet?.rows ?? 0,
+    cols: sheet?.cols ?? 0,
+    charts: sheet?.charts ?? [],
+  };
 }
 
 /**
@@ -69,7 +74,7 @@ export function spreadsheetTable(content: unknown): TableData {
     const cell = sheet.cells[ref];
     const value = values[ref];
     const text = isError(value) ? value.code : formatValue(value ?? null, cell.format);
-    if (text === "") continue;
+    if (text === '') continue;
     (grid[pos.row] ??= [])[pos.col] = text;
     (cells[pos.row] ??= [])[pos.col] = cell;
     lastRow = Math.max(lastRow, pos.row);
@@ -84,11 +89,14 @@ export function spreadsheetTable(content: unknown): TableData {
     const rowBold: boolean[] = [];
     const rowAlign: CellAlign[] = [];
     for (let c = 0; c <= lastCol; c++) {
-      const text = grid[r]?.[c] ?? "";
+      const text = grid[r]?.[c] ?? '';
       const cell = cells[r]?.[c];
       row.push(text);
       rowBold.push(!!cell?.bold);
-      rowAlign.push(cell?.align ?? (typeof values[`${colToLetters(c)}${r + 1}`] === "number" ? "right" : "left"));
+      rowAlign.push(
+        cell?.align ??
+          (typeof values[`${colToLetters(c)}${r + 1}`] === 'number' ? 'right' : 'left'),
+      );
     }
     rows.push(row);
     bold.push(rowBold);
@@ -99,7 +107,7 @@ export function spreadsheetTable(content: unknown): TableData {
 }
 
 export function pageTable(page: Page): TableData {
-  if (page.kind === "database") return databaseTable(page.content);
-  if (page.kind === "spreadsheet") return spreadsheetTable(page.content);
+  if (page.kind === 'database') return databaseTable(page.content);
+  if (page.kind === 'spreadsheet') return spreadsheetTable(page.content);
   throw new Error(`Pas de tableau pour une page de type ${page.kind}`);
 }

@@ -1,6 +1,6 @@
 /* Notylus — système de design. Toutes les valeurs viennent du thème (features/theme/tokens.ts). */
 
-@import "@fontsource-variable/inter";
+@import '@fontsource-variable/inter';
 
 :root {
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -28,7 +28,7 @@
   --tag-mix: white;
 }
 
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   --accent-strong: color-mix(in srgb, var(--color-accent) 85%, black);
   --tag-mix: black;
   --kind-document: #2563eb;
@@ -220,10 +220,10 @@ textarea.mono {
   border-color: var(--color-accent);
   background: var(--color-surface);
 }
-input[type="checkbox"] {
+input[type='checkbox'] {
   accent-color: var(--color-accent);
 }
-input[type="color"] {
+input[type='color'] {
   width: 34px;
   height: 26px;
   padding: 0;
@@ -232,7 +232,7 @@ input[type="color"] {
   background: none;
   cursor: pointer;
 }
-input[type="range"] {
+input[type='range'] {
   accent-color: var(--color-accent);
 }
 
@@ -266,7 +266,7 @@ input[type="range"] {
   transition: background 0.2s;
 }
 .switch::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 2px;
   left: 2px;
@@ -370,14 +370,30 @@ input[type="range"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tag[data-color="brown"] { --hue: var(--hue-brown); }
-.tag[data-color="orange"] { --hue: var(--hue-orange); }
-.tag[data-color="yellow"] { --hue: var(--hue-yellow); }
-.tag[data-color="green"] { --hue: var(--hue-green); }
-.tag[data-color="blue"] { --hue: var(--hue-blue); }
-.tag[data-color="purple"] { --hue: var(--hue-purple); }
-.tag[data-color="pink"] { --hue: var(--hue-pink); }
-.tag[data-color="red"] { --hue: var(--hue-red); }
+.tag[data-color='brown'] {
+  --hue: var(--hue-brown);
+}
+.tag[data-color='orange'] {
+  --hue: var(--hue-orange);
+}
+.tag[data-color='yellow'] {
+  --hue: var(--hue-yellow);
+}
+.tag[data-color='green'] {
+  --hue: var(--hue-green);
+}
+.tag[data-color='blue'] {
+  --hue: var(--hue-blue);
+}
+.tag[data-color='purple'] {
+  --hue: var(--hue-purple);
+}
+.tag[data-color='pink'] {
+  --hue: var(--hue-pink);
+}
+.tag[data-color='red'] {
+  --hue: var(--hue-red);
+}
 .swatch-dot {
   width: 12px;
   height: 12px;
@@ -389,11 +405,21 @@ input[type="range"] {
 .kind-icon {
   flex: none;
 }
-.kind-document { color: var(--kind-document); }
-.kind-notebook { color: var(--kind-notebook); }
-.kind-database { color: var(--kind-database); }
-.kind-spreadsheet { color: var(--kind-spreadsheet); }
-.kind-folder { color: var(--kind-folder); }
+.kind-document {
+  color: var(--kind-document);
+}
+.kind-notebook {
+  color: var(--kind-notebook);
+}
+.kind-database {
+  color: var(--kind-database);
+}
+.kind-spreadsheet {
+  color: var(--kind-spreadsheet);
+}
+.kind-folder {
+  color: var(--kind-folder);
+}
 .page-emoji {
   display: inline-grid;
   place-items: center;

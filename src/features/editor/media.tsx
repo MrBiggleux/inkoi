@@ -1,20 +1,37 @@
-import { mergeAttributes, Node, type Editor } from "@tiptap/core";
-import { FileHandler } from "@tiptap/extension-file-handler";
-import Image from "@tiptap/extension-image";
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { ExternalLink, FileAudio, FileText, FileVideo, ImagePlus, Link2, Paperclip, Upload } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from "react";
-import { attachmentKind, attachmentUrl, formatSize, openAttachment, saveAttachment, type AttachmentRef } from "@/lib/attachments";
-import { pickImageFile, prepareImage } from "@/lib/files";
-import { toast } from "@/store/toasts";
-import "./media.css";
+import { mergeAttributes, Node, type Editor } from '@tiptap/core';
+import { FileHandler } from '@tiptap/extension-file-handler';
+import Image from '@tiptap/extension-image';
+import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import {
+  ExternalLink,
+  FileAudio,
+  FileText,
+  FileVideo,
+  ImagePlus,
+  Link2,
+  Paperclip,
+  Upload,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import {
+  attachmentKind,
+  attachmentUrl,
+  formatSize,
+  openAttachment,
+  saveAttachment,
+  type AttachmentRef,
+} from '@/lib/attachments';
+import { pickImageFile, prepareImage } from '@/lib/files';
+import { toast } from '@/store/toasts';
+import './media.css';
 
 /**
  * Un fichier glissé sur une zone d'import est pour elle seule : ProseMirror ne doit pas
  * l'insérer une seconde fois à l'emplacement du dépôt.
  */
 const stopDropZoneEvents = ({ event }: { event: Event }) =>
-  /^(drag|drop)/.test(event.type) && !!(event.target as HTMLElement | null)?.closest?.(".media-drop");
+  /^(drag|drop)/.test(event.type) &&
+  !!(event.target as HTMLElement | null)?.closest?.('.media-drop');
 
 const IMAGE_URL = /^https:\/\/\S+\.(png|jpe?g|gif|webp|avif|svg)(\?\S*)?$/i;
 
@@ -24,8 +41,8 @@ export const isImageUrl = (text: string) => IMAGE_URL.test(text.trim());
 /** Ouvre le sélecteur de fichiers du système. */
 function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
+    const input = document.createElement('input');
+    input.type = 'file';
     input.accept = accept;
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.oncancel = () => resolve(null);
@@ -34,11 +51,19 @@ function pickFile(accept: string): Promise<File | null> {
 }
 
 /** Zone d'import commune aux images et aux fichiers : bouton, glisser-déposer et, pour les images, lien. */
-function DropZone({ kind, onFile, onUrl }: { kind: "image" | "file"; onFile: (file: File) => void; onUrl?: (url: string) => void }) {
+function DropZone({
+  kind,
+  onFile,
+  onUrl,
+}: {
+  kind: 'image' | 'file';
+  onFile: (file: File) => void;
+  onUrl?: (url: string) => void;
+}) {
   const [dragging, setDragging] = useState(false);
   const [linking, setLinking] = useState(false);
-  const [url, setUrl] = useState("");
-  const Icon = kind === "image" ? ImagePlus : Paperclip;
+  const [url, setUrl] = useState('');
+  const Icon = kind === 'image' ? ImagePlus : Paperclip;
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -50,7 +75,7 @@ function DropZone({ kind, onFile, onUrl }: { kind: "image" | "file"; onFile: (fi
 
   return (
     <div
-      className={`media-drop${dragging ? " dragging" : ""}`}
+      className={`media-drop${dragging ? ' dragging' : ''}`}
       contentEditable={false}
       onDragOver={(e) => {
         e.preventDefault();
@@ -66,10 +91,17 @@ function DropZone({ kind, onFile, onUrl }: { kind: "image" | "file"; onFile: (fi
           onSubmit={(e) => {
             e.preventDefault();
             if (isImageUrl(url) || /^https:\/\//.test(url.trim())) onUrl(url.trim());
-            else toast("Indiquez l'adresse https:// d'une image.", "error");
+            else toast("Indiquez l'adresse https:// d'une image.", 'error');
           }}
         >
-          <input className="input" autoFocus placeholder="https://…/image.png" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+          <input
+            className="input"
+            autoFocus
+            placeholder="https://…/image.png"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => e.stopPropagation()}
+          />
           <button className="btn small primary" type="submit">
             Insérer
           </button>
@@ -77,16 +109,18 @@ function DropZone({ kind, onFile, onUrl }: { kind: "image" | "file"; onFile: (fi
       ) : (
         <>
           <span className="media-drop-text">
-            {kind === "image" ? "Glissez une image ici, collez-la, ou" : "Glissez un fichier (PDF, audio, vidéo…) ici, ou"}
+            {kind === 'image'
+              ? 'Glissez une image ici, collez-la, ou'
+              : 'Glissez un fichier (PDF, audio, vidéo…) ici, ou'}
           </span>
           <button
             className="btn small primary"
             onClick={async () => {
-              const file = kind === "image" ? await pickImageFile() : await pickFile("*/*");
+              const file = kind === 'image' ? await pickImageFile() : await pickFile('*/*');
               if (file) onFile(file);
             }}
           >
-            <Upload size={13} /> {kind === "image" ? "Importer" : "Choisir un fichier"}
+            <Upload size={13} /> {kind === 'image' ? 'Importer' : 'Choisir un fichier'}
           </button>
           {onUrl && (
             <button className="btn small ghost" onClick={() => setLinking(true)}>
@@ -109,13 +143,13 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
   const [draft, setDraft] = useState<number | null>(null);
 
   const load = async (file: File) => {
-    if (!file.type.startsWith("image/")) return toast("Ce fichier n'est pas une image.", "error");
+    if (!file.type.startsWith('image/')) return toast("Ce fichier n'est pas une image.", 'error');
     setBusy(true);
     try {
       const { src, ratio } = await prepareImage(file);
-      updateAttributes({ src, ratio, alt: file.name.replace(/\.[^.]+$/, "") });
+      updateAttributes({ src, ratio, alt: file.name.replace(/\.[^.]+$/, '') });
     } catch {
-      toast("Impossible de lire cette image.", "error");
+      toast('Impossible de lire cette image.', 'error');
     } finally {
       setBusy(false);
     }
@@ -131,37 +165,57 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
     if (!container || !start) return;
     let latest = width;
     const move = (e: globalThis.PointerEvent) => {
-      latest = Math.round(Math.min(100, Math.max(15, ((start.width + e.clientX - event.clientX) / container.width) * 100)));
+      latest = Math.round(
+        Math.min(
+          100,
+          Math.max(15, ((start.width + e.clientX - event.clientX) / container.width) * 100),
+        ),
+      );
       setDraft(latest);
     };
     const up = () => {
-      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener('pointermove', move);
       setDraft(null);
       updateAttributes({ width: latest >= 100 ? null : latest });
     };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up, { once: true });
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up, { once: true });
   };
 
   if (!src) {
     return (
       <NodeViewWrapper className="media-block">
-        {busy ? <div className="media-drop loading">Préparation de l'image…</div> : <DropZone kind="image" onFile={load} onUrl={(url) => updateAttributes({ src: url })} />}
+        {busy ? (
+          <div className="media-drop loading">Préparation de l'image…</div>
+        ) : (
+          <DropZone kind="image" onFile={load} onUrl={(url) => updateAttributes({ src: url })} />
+        )}
       </NodeViewWrapper>
     );
   }
 
   return (
-    <NodeViewWrapper className={`media-block image-block${selected ? " selected" : ""}`}>
+    <NodeViewWrapper className={`media-block image-block${selected ? ' selected' : ''}`}>
       {/* Sans largeur choisie, l'image garde sa taille réelle (sans dépasser la colonne). */}
-      <figure ref={frame} className={draft ?? node.attrs.width ? "sized" : ""} style={draft ?? node.attrs.width ? { width: `${draft ?? width}%` } : undefined} data-drag-handle>
-        <img src={src} alt={node.attrs.alt ?? ""} draggable={false} />
-        <span className="image-resizer" contentEditable={false} title="Redimensionner · double-clic : pleine largeur" onPointerDown={resize} onDoubleClick={() => updateAttributes({ width: null })} />
+      <figure
+        ref={frame}
+        className={(draft ?? node.attrs.width) ? 'sized' : ''}
+        style={(draft ?? node.attrs.width) ? { width: `${draft ?? width}%` } : undefined}
+        data-drag-handle
+      >
+        <img src={src} alt={node.attrs.alt ?? ''} draggable={false} />
+        <span
+          className="image-resizer"
+          contentEditable={false}
+          title="Redimensionner · double-clic : pleine largeur"
+          onPointerDown={resize}
+          onDoubleClick={() => updateAttributes({ width: null })}
+        />
         {draft !== null && <span className="image-size">{draft} %</span>}
         <input
-          className={`image-caption${node.attrs.caption ? " filled" : ""}`}
+          className={`image-caption${node.attrs.caption ? ' filled' : ''}`}
           contentEditable={false}
-          value={node.attrs.caption ?? ""}
+          value={node.attrs.caption ?? ''}
           placeholder="Ajouter une légende…"
           onChange={(e) => updateAttributes({ caption: e.target.value || null })}
           onKeyDown={(e) => e.stopPropagation()}
@@ -178,15 +232,21 @@ export const ImageBlock = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      caption: { default: null, parseHTML: (el) => el.getAttribute("data-caption") },
-      width: { default: null, parseHTML: (el) => Number(el.getAttribute("data-width")) || null },
+      caption: { default: null, parseHTML: (el) => el.getAttribute('data-caption') },
+      width: { default: null, parseHTML: (el) => Number(el.getAttribute('data-width')) || null },
       // Hauteur / largeur de l'image d'origine : sert à la dimensionner dans les exports Word et PDF.
       ratio: { default: null },
     };
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    return ["img", mergeAttributes(HTMLAttributes, { "data-caption": node.attrs.caption, "data-width": node.attrs.width })];
+    return [
+      'img',
+      mergeAttributes(HTMLAttributes, {
+        'data-caption': node.attrs.caption,
+        'data-width': node.attrs.width,
+      }),
+    ];
   },
 
   addNodeView() {
@@ -203,11 +263,11 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const kind = ref.id ? attachmentKind(ref.mime, ref.name) : "file";
+  const kind = ref.id ? attachmentKind(ref.mime, ref.name) : 'file';
   const Icon = KIND_ICON[kind];
 
   useEffect(() => {
-    if (!ref.id || kind === "file") return;
+    if (!ref.id || kind === 'file') return;
     let cancelled = false;
     attachmentUrl(ref.id)
       .then((u) => !cancelled && setUrl(u))
@@ -230,7 +290,7 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
               try {
                 updateAttributes(await saveAttachment(file));
               } catch (e) {
-                toast(`Impossible d'enregistrer le fichier : ${e}`, "error");
+                toast(`Impossible d'enregistrer le fichier : ${e}`, 'error');
               } finally {
                 setBusy(false);
               }
@@ -242,7 +302,10 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
   }
 
   return (
-    <NodeViewWrapper className={`media-block attachment kind-${kind}${selected ? " selected" : ""}`} data-drag-handle>
+    <NodeViewWrapper
+      className={`media-block attachment kind-${kind}${selected ? ' selected' : ''}`}
+      data-drag-handle
+    >
       <div className="attachment-head" contentEditable={false}>
         <span className="attachment-icon">
           <Icon size={16} />
@@ -251,38 +314,54 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
           {ref.name}
         </span>
         <span className="attachment-size">{formatSize(ref.size)}</span>
-        <button className="btn small ghost" onClick={() => void openAttachment(ref).catch((e) => toast(String(e), "error"))}>
+        <button
+          className="btn small ghost"
+          onClick={() => void openAttachment(ref).catch((e) => toast(String(e), 'error'))}
+        >
           <ExternalLink size={13} /> Ouvrir
         </button>
       </div>
       {error && <p className="attachment-error">Fichier introuvable sur cet appareil.</p>}
-      {url && kind === "pdf" && <iframe className="attachment-pdf" src={url} title={ref.name} />}
-      {url && kind === "audio" && <audio className="attachment-audio" src={url} controls preload="metadata" />}
-      {url && kind === "video" && <video className="attachment-video" src={url} controls preload="metadata" />}
+      {url && kind === 'pdf' && <iframe className="attachment-pdf" src={url} title={ref.name} />}
+      {url && kind === 'audio' && (
+        <audio className="attachment-audio" src={url} controls preload="metadata" />
+      )}
+      {url && kind === 'video' && (
+        <video className="attachment-video" src={url} controls preload="metadata" />
+      )}
     </NodeViewWrapper>
   );
 }
 
 /** Fichier joint : lecteur intégré pour les PDF, sons et vidéos, carte simple pour le reste. */
 export const AttachmentBlock = Node.create({
-  name: "attachment",
-  group: "block",
+  name: 'attachment',
+  group: 'block',
   atom: true,
   draggable: true,
 
   addAttributes() {
     return {
       id: { default: null },
-      name: { default: "" },
-      mime: { default: "" },
+      name: { default: '' },
+      mime: { default: '' },
       size: { default: 0 },
     };
   },
 
-  parseHTML: () => [{ tag: "div[data-attachment]", getAttrs: (el) => ({ id: el.getAttribute("data-attachment"), name: el.textContent ?? "" }) }],
+  parseHTML: () => [
+    {
+      tag: 'div[data-attachment]',
+      getAttrs: (el) => ({ id: el.getAttribute('data-attachment'), name: el.textContent ?? '' }),
+    },
+  ],
 
   renderHTML({ node, HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-attachment": node.attrs.id }), node.attrs.name];
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, { 'data-attachment': node.attrs.id }),
+      node.attrs.name,
+    ];
   },
 
   addNodeView() {
@@ -296,13 +375,16 @@ export const AttachmentBlock = Node.create({
 async function insertFiles(editor: Editor, files: File[], pos?: number) {
   for (const file of files) {
     try {
-      const node = file.type.startsWith("image/")
-        ? { type: "image", attrs: { ...(await prepareImage(file)), alt: file.name.replace(/\.[^.]+$/, "") } }
-        : { type: "attachment", attrs: await saveAttachment(file) };
+      const node = file.type.startsWith('image/')
+        ? {
+            type: 'image',
+            attrs: { ...(await prepareImage(file)), alt: file.name.replace(/\.[^.]+$/, '') },
+          }
+        : { type: 'attachment', attrs: await saveAttachment(file) };
       if (pos === undefined) editor.chain().focus().insertContent(node).run();
       else editor.chain().focus().insertContentAt(pos, node).run();
     } catch (e) {
-      toast(`« ${file.name} » n'a pas pu être ajouté : ${e}`, "error");
+      toast(`« ${file.name} » n'a pas pu être ajouté : ${e}`, 'error');
     }
   }
 }

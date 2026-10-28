@@ -1,31 +1,39 @@
-import { AnimatePresence, motion } from "motion/react";
-import { Suspense, lazy, useEffect, useState } from "react";
-import { PageIcon } from "@/components/PageIcon";
-import { PageCover } from "@/features/cover/PageCover";
-import { storage } from "@/lib/storage";
-import type { Page, PageCover as Cover } from "@/lib/types";
-import { useUiStore } from "@/store/ui";
-import { useWorkspace } from "@/store/workspace";
-import { FolderView } from "./FolderView";
-import { PageHeader } from "./PageHeader";
+import { AnimatePresence, motion } from 'motion/react';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { PageIcon } from '@/components/PageIcon';
+import { PageCover } from '@/features/cover/PageCover';
+import { storage } from '@/lib/storage';
+import type { Page, PageCover as Cover } from '@/lib/types';
+import { useUiStore } from '@/store/ui';
+import { useWorkspace } from '@/store/workspace';
+import { FolderView } from './FolderView';
+import { PageHeader } from './PageHeader';
 
 // Chargés à la demande : chaque éditeur n'est téléchargé qu'à sa première utilisation.
-const DocumentEditor = lazy(() => import("@/features/editor/DocumentEditor").then((m) => ({ default: m.DocumentEditor })));
-const NotebookEditor = lazy(() => import("@/features/ink/NotebookEditor").then((m) => ({ default: m.NotebookEditor })));
-const DatabaseView = lazy(() => import("@/features/database/DatabaseView").then((m) => ({ default: m.DatabaseView })));
-const SpreadsheetView = lazy(() => import("@/features/spreadsheet/SpreadsheetView").then((m) => ({ default: m.SpreadsheetView })));
+const DocumentEditor = lazy(() =>
+  import('@/features/editor/DocumentEditor').then((m) => ({ default: m.DocumentEditor })),
+);
+const NotebookEditor = lazy(() =>
+  import('@/features/ink/NotebookEditor').then((m) => ({ default: m.NotebookEditor })),
+);
+const DatabaseView = lazy(() =>
+  import('@/features/database/DatabaseView').then((m) => ({ default: m.DatabaseView })),
+);
+const SpreadsheetView = lazy(() =>
+  import('@/features/spreadsheet/SpreadsheetView').then((m) => ({ default: m.SpreadsheetView })),
+);
 
 function Editor({ page }: { page: Page }) {
   switch (page.kind) {
-    case "document":
+    case 'document':
       return <DocumentEditor page={page} />;
-    case "notebook":
+    case 'notebook':
       return <NotebookEditor page={page} />;
-    case "database":
+    case 'database':
       return <DatabaseView page={page} />;
-    case "spreadsheet":
+    case 'spreadsheet':
       return <SpreadsheetView page={page} />;
-    case "folder":
+    case 'folder':
       return <FolderView page={page} />;
   }
 }
@@ -53,7 +61,7 @@ export function PageView() {
     void update(page.id, { cover });
   };
 
-  const wide = page?.kind === "database" || page?.kind === "spreadsheet" || page?.kind === "folder";
+  const wide = page?.kind === 'database' || page?.kind === 'spreadsheet' || page?.kind === 'folder';
 
   return (
     <div className="page-scroll">
@@ -63,7 +71,7 @@ export function PageView() {
         {page ? (
           <motion.article
             key={`${page.id}:${revision}`}
-            className={`page page-${page.kind}${wide ? " wide" : ""}${page.cover ? " has-cover" : ""}`}
+            className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
@@ -74,14 +82,26 @@ export function PageView() {
             </Suspense>
           </motion.article>
         ) : (
-          <motion.div key="empty" className="empty-state" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <motion.div
+            key="empty"
+            className="empty-state"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+          >
             <img src="/icon.svg" alt="" />
             <h1>Aucune page ouverte</h1>
             <p className="muted">Créez une page vierge ou partez d'un modèle.</p>
             <div className="row">
-              {(["document", "notebook", "database", "spreadsheet"] as const).map((kind) => (
+              {(['document', 'notebook', 'database', 'spreadsheet'] as const).map((kind) => (
                 <button key={kind} className="btn" onClick={() => create(kind)}>
-                  <PageIcon kind={kind} size={15} /> {kind === "document" ? "Document" : kind === "notebook" ? "Carnet" : kind === "database" ? "Base" : "Tableur"}
+                  <PageIcon kind={kind} size={15} />{' '}
+                  {kind === 'document'
+                    ? 'Document'
+                    : kind === 'notebook'
+                      ? 'Carnet'
+                      : kind === 'database'
+                        ? 'Base'
+                        : 'Tableur'}
                 </button>
               ))}
               <button className="btn primary" onClick={() => setTemplatesOpen(true)}>

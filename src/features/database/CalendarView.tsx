@@ -1,14 +1,23 @@
-import { DndContext, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
-import { isoDate } from "@/lib/time";
-import { useDatabase } from "./context";
-import type { Property, Row } from "./model";
-import { addProperty, addRow, setCell, updateView } from "./ops";
-import { isRowDone } from "./agenda";
-import { titleProperty } from "./values";
+import {
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { isoDate } from '@/lib/time';
+import { useDatabase } from './context';
+import type { Property, Row } from './model';
+import { addProperty, addRow, setCell, updateView } from './ops';
+import { isRowDone } from './agenda';
+import { titleProperty } from './values';
 
-const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
 /** 6 semaines complètes (lundi → dimanche) couvrant le mois. */
 function monthGrid(year: number, month: number): Date[] {
@@ -22,9 +31,14 @@ function initialMonth(rows: Row[], propertyId: string | undefined) {
   const now = new Date();
   const current = isoDate(now).slice(0, 7);
   const dates = propertyId
-    ? rows.map((r) => r.cells[propertyId]).filter((v): v is string => typeof v === "string" && !!v).sort()
+    ? rows
+        .map((r) => r.cells[propertyId])
+        .filter((v): v is string => typeof v === 'string' && !!v)
+        .sort()
     : [];
-  const target = dates.some((d) => d.startsWith(current)) ? null : dates.find((d) => d.slice(0, 7) > current);
+  const target = dates.some((d) => d.startsWith(current))
+    ? null
+    : dates.find((d) => d.slice(0, 7) > current);
   return target
     ? { year: Number(target.slice(0, 4)), month: Number(target.slice(5, 7)) - 1 }
     : { year: now.getFullYear(), month: now.getMonth() };
@@ -39,7 +53,7 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
   return (
     <button
       ref={setNodeRef}
-      className={`event-chip${done ? " done" : ""}${isDragging ? " dragging" : ""}`}
+      className={`event-chip${done ? ' done' : ''}${isDragging ? ' dragging' : ''}`}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       {...attributes}
       {...listeners}
@@ -48,20 +62,30 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
         openRow(row.id);
       }}
     >
-      {value.includes("T") && <span className="event-time">{value.slice(11, 16)}</span>}
-      <span>{String(row.cells[title.id] ?? "") || "Sans titre"}</span>
+      {value.includes('T') && <span className="event-time">{value.slice(11, 16)}</span>}
+      <span>{String(row.cells[title.id] ?? '') || 'Sans titre'}</span>
     </button>
   );
 }
 
-function Day({ date, month, rows, property }: { date: Date; month: number; rows: Row[]; property: Property }) {
+function Day({
+  date,
+  month,
+  rows,
+  property,
+}: {
+  date: Date;
+  month: number;
+  rows: Row[];
+  property: Property;
+}) {
   const { change, openRow } = useDatabase();
   const key = isoDate(date);
   const { setNodeRef, isOver } = useDroppable({ id: key });
   const today = key === isoDate(new Date());
 
   const add = () => {
-    let id = "";
+    let id = '';
     change((d) => {
       const [next, row] = addRow(d, { [property.id]: property.withTime ? `${key}T09:00` : key });
       id = row.id;
@@ -73,7 +97,7 @@ function Day({ date, month, rows, property }: { date: Date; month: number; rows:
   return (
     <div
       ref={setNodeRef}
-      className={`day${date.getMonth() !== month ? " outside" : ""}${today ? " today" : ""}${isOver ? " over" : ""}`}
+      className={`day${date.getMonth() !== month ? ' outside' : ''}${today ? ' today' : ''}${isOver ? ' over' : ''}`}
       onDoubleClick={add}
     >
       <div className="day-head">
@@ -98,7 +122,7 @@ export function CalendarView() {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
   );
-  const dates = db.properties.filter((p) => p.type === "date");
+  const dates = db.properties.filter((p) => p.type === 'date');
   const property = dates.find((p) => p.id === view.dateProperty) ?? dates[0];
 
   const byDay = useMemo(() => {
@@ -106,11 +130,12 @@ export function CalendarView() {
     if (!property) return map;
     for (const row of rows) {
       const value = row.cells[property.id];
-      if (typeof value !== "string" || !value) continue;
+      if (typeof value !== 'string' || !value) continue;
       const day = value.slice(0, 10);
       map.set(day, [...(map.get(day) ?? []), row]);
     }
-    for (const list of map.values()) list.sort((a, b) => String(a.cells[property.id]).localeCompare(String(b.cells[property.id])));
+    for (const list of map.values())
+      list.sort((a, b) => String(a.cells[property.id]).localeCompare(String(b.cells[property.id])));
     return map;
   }, [rows, property]);
 
@@ -122,7 +147,7 @@ export function CalendarView() {
           className="btn primary"
           onClick={() =>
             change((d) => {
-              const [next, date] = addProperty(d, "date", "Date");
+              const [next, date] = addProperty(d, 'date', 'Date');
               return updateView(next, view.id, { dateProperty: date.id });
             })
           }
@@ -142,13 +167,16 @@ export function CalendarView() {
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over) return;
     const row = db.rows.find((r) => r.id === active.id);
-    const previous = row ? String(row.cells[property.id] ?? "") : "";
+    const previous = row ? String(row.cells[property.id] ?? '') : '';
     // Conserve l'heure en changeant de jour.
-    const next = previous.includes("T") ? `${over.id}${previous.slice(10)}` : String(over.id);
+    const next = previous.includes('T') ? `${over.id}${previous.slice(10)}` : String(over.id);
     if (row && next !== previous) change((d) => setCell(d, row.id, property.id, next));
   };
 
-  const label = new Date(cursor.year, cursor.month, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const label = new Date(cursor.year, cursor.month, 1).toLocaleDateString('fr-FR', {
+    month: 'long',
+    year: 'numeric',
+  });
   const undated = rows.filter((r) => !r.cells[property.id]).length;
 
   return (
@@ -172,7 +200,14 @@ export function CalendarView() {
         </button>
         <span className="spacer" />
         {dates.length > 1 && (
-          <select className="select" value={property.id} onChange={(e) => change((d) => updateView(d, view.id, { dateProperty: e.target.value }))}>
+          // eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69)
+          <select
+            className="select"
+            value={property.id}
+            onChange={(e) =>
+              change((d) => updateView(d, view.id, { dateProperty: e.target.value }))
+            }
+          >
             {dates.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -190,7 +225,13 @@ export function CalendarView() {
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="calendar-grid">
           {monthGrid(cursor.year, cursor.month).map((date) => (
-            <Day key={isoDate(date)} date={date} month={cursor.month} rows={byDay.get(isoDate(date)) ?? []} property={property} />
+            <Day
+              key={isoDate(date)}
+              date={date}
+              month={cursor.month}
+              rows={byDay.get(isoDate(date)) ?? []}
+              property={property}
+            />
           ))}
         </div>
       </DndContext>

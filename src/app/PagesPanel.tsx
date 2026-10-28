@@ -1,16 +1,16 @@
-import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useState, type DragEvent } from "react";
-import { PageIcon } from "@/components/PageIcon";
-import { useAnchor } from "@/components/Popover";
-import type { PageSummary } from "@/lib/types";
-import { toast } from "@/store/toasts";
-import { useUiStore } from "@/store/ui";
-import { childrenOf, isSelfOrDescendant, useWorkspace } from "@/store/workspace";
-import { NewPageMenu } from "./NewPageMenu";
-import { PageMenu } from "./PageMenu";
+import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useState, type DragEvent } from 'react';
+import { PageIcon } from '@/components/PageIcon';
+import { useAnchor } from '@/components/Popover';
+import type { PageSummary } from '@/lib/types';
+import { toast } from '@/store/toasts';
+import { useUiStore } from '@/store/ui';
+import { childrenOf, isSelfOrDescendant, useWorkspace } from '@/store/workspace';
+import { NewPageMenu } from './NewPageMenu';
+import { PageMenu } from './PageMenu';
 
-const DRAG_TYPE = "application/x-notylus-page";
+const DRAG_TYPE = 'application/x-notylus-page';
 
 /** Page en cours de glissement (dataTransfer n'est pas lisible pendant dragover). */
 let draggedId: string | null = null;
@@ -19,7 +19,9 @@ function useDropTarget(targetId: string | null) {
   const { pages, move } = useWorkspace();
   const [over, setOver] = useState(false);
   const canDrop = () =>
-    !!draggedId && draggedId !== targetId && (targetId === null || !isSelfOrDescendant(pages, draggedId, targetId));
+    !!draggedId &&
+    draggedId !== targetId &&
+    (targetId === null || !isSelfOrDescendant(pages, draggedId, targetId));
 
   return {
     over,
@@ -28,7 +30,7 @@ function useDropTarget(targetId: string | null) {
         if (!canDrop()) return;
         event.preventDefault();
         event.stopPropagation();
-        event.dataTransfer.dropEffect = "move";
+        event.dataTransfer.dropEffect = 'move';
         setOver(true);
       },
       onDragLeave: () => setOver(false),
@@ -39,7 +41,11 @@ function useDropTarget(targetId: string | null) {
         const id = event.dataTransfer.getData(DRAG_TYPE);
         if (id && canDrop()) {
           const target = pages.find((p) => p.id === targetId);
-          void move(id, targetId).then(() => toast(target ? `Déplacé dans « ${target.title || "Sans titre"} »` : "Déplacé à la racine"));
+          void move(id, targetId).then(() =>
+            toast(
+              target ? `Déplacé dans « ${target.title || 'Sans titre'} »` : 'Déplacé à la racine',
+            ),
+          );
         }
       },
     },
@@ -49,7 +55,7 @@ function useDropTarget(targetId: string | null) {
 function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
   const { pages, currentId, open, update } = useWorkspace();
   const closeSidebarOnMobile = useUiStore((s) => s.closeSidebarOnMobile);
-  const [expanded, setExpanded] = useState(depth === 0 || page.kind === "folder");
+  const [expanded, setExpanded] = useState(depth === 0 || page.kind === 'folder');
   const [renaming, setRenaming] = useState(false);
   const menu = useAnchor();
   const addMenu = useAnchor();
@@ -59,13 +65,13 @@ function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
   return (
     <li>
       <div
-        className={`tree-row${page.id === currentId ? " active" : ""}${drop.over ? " drop-inside" : ""}`}
+        className={`tree-row${page.id === currentId ? ' active' : ''}${drop.over ? ' drop-inside' : ''}`}
         style={{ paddingLeft: 6 + depth * 14 }}
         draggable={!renaming}
         onDragStart={(e) => {
           draggedId = page.id;
           e.dataTransfer.setData(DRAG_TYPE, page.id);
-          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.effectAllowed = 'move';
         }}
         onDragEnd={() => (draggedId = null)}
         {...drop.handlers}
@@ -76,8 +82,8 @@ function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
         onDoubleClick={() => setRenaming(true)}
       >
         <button
-          className={`tree-toggle${children.length ? "" : " empty"}`}
-          aria-label={expanded ? "Replier" : "Déplier"}
+          className={`tree-toggle${children.length ? '' : ' empty'}`}
+          aria-label={expanded ? 'Replier' : 'Déplier'}
           onClick={(e) => {
             e.stopPropagation();
             setExpanded((v) => !v);
@@ -97,14 +103,16 @@ function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
               if (e.target.value !== page.title) void update(page.id, { title: e.target.value });
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") setRenaming(false);
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') setRenaming(false);
             }}
           />
         ) : (
-          <span className="tree-title">{page.title || "Sans titre"}</span>
+          <span className="tree-title">{page.title || 'Sans titre'}</span>
         )}
-        {page.kind === "folder" && children.length > 0 && <span className="tree-count">{children.length}</span>}
+        {page.kind === 'folder' && children.length > 0 && (
+          <span className="tree-count">{children.length}</span>
+        )}
         <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
           <button className="icon-btn small" title="Ajouter dedans" onClick={addMenu.toggle}>
             <Plus size={14} />
@@ -123,10 +131,19 @@ function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
         parentId={page.id}
         placement="right-start"
       />
-      <PageMenu page={page} anchor={menu.anchor} onClose={menu.close} onRename={() => setRenaming(true)} />
+      <PageMenu
+        page={page}
+        anchor={menu.anchor}
+        onClose={menu.close}
+        onRename={() => setRenaming(true)}
+      />
       <AnimatePresence initial={false}>
         {expanded && children.length > 0 && (
-          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+          <motion.ul
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+          >
             {children.map((child) => (
               <TreeItem key={child.id} page={child} depth={depth + 1} />
             ))}
@@ -151,13 +168,15 @@ export function PagesPanel() {
         </button>
         <NewPageMenu anchor={addMenu.anchor} onClose={addMenu.close} placement="bottom-end" />
       </header>
-      <div className={`tree-scroll${rootDrop.over ? " drop-root" : ""}`} {...rootDrop.handlers}>
+      <div className={`tree-scroll${rootDrop.over ? ' drop-root' : ''}`} {...rootDrop.handlers}>
         <ul className="tree">
           {childrenOf(pages, null).map((page) => (
             <TreeItem key={page.id} page={page} depth={0} />
           ))}
         </ul>
-        <p className="tree-hint">Glissez une page sur une autre ou sur un dossier pour l'y ranger.</p>
+        <p className="tree-hint">
+          Glissez une page sur une autre ou sur un dossier pour l'y ranger.
+        </p>
       </div>
     </div>
   );

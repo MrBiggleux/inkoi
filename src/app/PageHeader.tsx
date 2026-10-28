@@ -1,21 +1,60 @@
-import { ImagePlus, MoreHorizontal, SmilePlus } from "lucide-react";
-import { useState } from "react";
-import { KIND_INFO, PageIcon } from "@/components/PageIcon";
-import { CoverPicker } from "@/features/cover/PageCover";
-import { Popover, useAnchor } from "@/components/Popover";
-import { useDebouncedCallback } from "@/lib/hooks";
-import { relativeTime } from "@/lib/time";
-import type { Page, PageCover } from "@/lib/types";
-import { useWorkspace } from "@/store/workspace";
-import { PageMenu } from "./PageMenu";
+import { ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
+import { useState } from 'react';
+import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { CoverPicker } from '@/features/cover/PageCover';
+import { Popover, useAnchor } from '@/components/Popover';
+import { useDebouncedCallback } from '@/lib/hooks';
+import { relativeTime } from '@/lib/time';
+import type { Page, PageCover } from '@/lib/types';
+import { useWorkspace } from '@/store/workspace';
+import { PageMenu } from './PageMenu';
 
 const ICONS = [
-  "📄", "📝", "📓", "✏️", "💡", "📌", "✅", "📅", "🎯", "🚀", "📚", "🧠",
-  "🎨", "🎵", "🌱", "🏠", "💼", "🔬", "🧪", "⭐", "❤️", "🔥", "🌍", "☕",
-  "📊", "💰", "🗂️", "📁", "🧾", "🛒", "✈️", "🏋️", "🎓", "🧩", "🗓️", "📈",
+  '📄',
+  '📝',
+  '📓',
+  '✏️',
+  '💡',
+  '📌',
+  '✅',
+  '📅',
+  '🎯',
+  '🚀',
+  '📚',
+  '🧠',
+  '🎨',
+  '🎵',
+  '🌱',
+  '🏠',
+  '💼',
+  '🔬',
+  '🧪',
+  '⭐',
+  '❤️',
+  '🔥',
+  '🌍',
+  '☕',
+  '📊',
+  '💰',
+  '🗂️',
+  '📁',
+  '🧾',
+  '🛒',
+  '✈️',
+  '🏋️',
+  '🎓',
+  '🧩',
+  '🗓️',
+  '📈',
 ];
 
-export function PageHeader({ page, onCoverChange }: { page: Page; onCoverChange: (cover: PageCover | null) => void }) {
+export function PageHeader({
+  page,
+  onCoverChange,
+}: {
+  page: Page;
+  onCoverChange: (cover: PageCover | null) => void;
+}) {
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === page.id));
   const update = useWorkspace((s) => s.update);
   const [title, setTitle] = useState(page.title);
@@ -23,7 +62,10 @@ export function PageHeader({ page, onCoverChange }: { page: Page; onCoverChange:
   const picker = useAnchor();
   const menu = useAnchor();
   const coverPicker = useAnchor();
-  const saveTitle = useDebouncedCallback((value: string) => void update(page.id, { title: value }), 400);
+  const saveTitle = useDebouncedCallback(
+    (value: string) => void update(page.id, { title: value }),
+    400,
+  );
 
   const chooseIcon = (value: string | null) => {
     setIcon(value);
@@ -50,7 +92,12 @@ export function PageHeader({ page, onCoverChange }: { page: Page; onCoverChange:
             <ImagePlus size={14} /> Ajouter une couverture
           </button>
         )}
-        <CoverPicker anchor={coverPicker.anchor} onClose={coverPicker.close} onPick={onCoverChange} current={null} />
+        <CoverPicker
+          anchor={coverPicker.anchor}
+          onClose={coverPicker.close}
+          onPick={onCoverChange}
+          current={null}
+        />
         <button className="icon-btn" title="Actions de la page" onClick={menu.toggle}>
           <MoreHorizontal size={17} />
         </button>

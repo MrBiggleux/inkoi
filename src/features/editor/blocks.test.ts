@@ -1,21 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from 'vitest';
 
 // Le stockage (IndexedDB) n'existe pas dans l'environnement de test.
-vi.mock("@/lib/storage", () => ({ storage: {} }));
+vi.mock('@/lib/storage', () => ({ storage: {} }));
 
-const { columnWidths, resizeColumns } = await import("./blocks");
-const { linkedPageIds, pageChoices } = await import("./pageLinks");
-const { filterItems } = await import("./slashCommands");
-const { useJira } = await import("@/lib/jira");
+const { columnWidths, resizeColumns } = await import('./blocks');
+const { linkedPageIds, pageChoices } = await import('./pageLinks');
+const { filterItems } = await import('./slashCommands');
+const { useJira } = await import('@/lib/jira');
 
-describe("colonnes", () => {
-  it("largeurs normalisées, parts égales par défaut", () => {
+describe('colonnes', () => {
+  it('largeurs normalisées, parts égales par défaut', () => {
     expect(columnWidths(null, 3)).toEqual([1 / 3, 1 / 3, 1 / 3]);
     expect(columnWidths([3, 1], 2)).toEqual([0.75, 0.25]);
     expect(columnWidths([0.5, 0.5], 3)).toEqual([1 / 3, 1 / 3, 1 / 3]);
   });
 
-  it("redimensionnement borné entre deux colonnes voisines", () => {
+  it('redimensionnement borné entre deux colonnes voisines', () => {
     const widths = resizeColumns([0.5, 0.5], 0, 0.2);
     expect(widths[0]).toBeCloseTo(0.7);
     expect(widths[1]).toBeCloseTo(0.3);
@@ -26,65 +26,69 @@ describe("colonnes", () => {
   });
 });
 
-describe("liens entre pages", () => {
+describe('liens entre pages', () => {
   const page = (id: string, title: string, updatedAt: string, parentId: string | null = null) => ({
     id,
     title,
     parentId,
     icon: null,
-    kind: "document" as const,
+    kind: 'document' as const,
     position: 1,
     updatedAt,
   });
-  const pages = [page("a", "Budget vacances", "2026-10-01"), page("b", "Itinéraire", "2026-10-03", "a"), page("c", "Courses", "2026-10-02")];
+  const pages = [
+    page('a', 'Budget vacances', '2026-10-01'),
+    page('b', 'Itinéraire', '2026-10-03', 'a'),
+    page('c', 'Courses', '2026-10-02'),
+  ];
 
   it("propositions de « [[ » : recherche sans accents, plus récentes d'abord, page en cours exclue", () => {
-    expect(pageChoices(pages, "", "c").map((c) => c.key)).toEqual(["b", "a"]);
-    const found = pageChoices(pages, "itine", null);
-    expect(found[0]).toMatchObject({ pageId: "b", hint: "Budget vacances" });
-    expect(found.at(-1)).toMatchObject({ create: "itine", title: "Créer « itine »" });
+    expect(pageChoices(pages, '', 'c').map((c) => c.key)).toEqual(['b', 'a']);
+    const found = pageChoices(pages, 'itine', null);
+    expect(found[0]).toMatchObject({ pageId: 'b', hint: 'Budget vacances' });
+    expect(found.at(-1)).toMatchObject({ create: 'itine', title: 'Créer « itine »' });
   });
 
-  it("rétroliens : mentions et blocs « page », à toute profondeur", () => {
+  it('rétroliens : mentions et blocs « page », à toute profondeur', () => {
     const content = {
-      type: "doc",
+      type: 'doc',
       content: [
-        { type: "paragraph", content: [{ type: "pageMention", attrs: { pageId: "a" } }] },
-        { type: "callout", content: [{ type: "pageLink", attrs: { pageId: "b" } }] },
+        { type: 'paragraph', content: [{ type: 'pageMention', attrs: { pageId: 'a' } }] },
+        { type: 'callout', content: [{ type: 'pageLink', attrs: { pageId: 'b' } }] },
       ],
     };
-    expect([...linkedPageIds(content)].sort()).toEqual(["a", "b"]);
+    expect([...linkedPageIds(content)].sort()).toEqual(['a', 'b']);
     expect(linkedPageIds(null).size).toBe(0);
   });
 });
 
-describe("menu « / »", () => {
-  it("nouvelles commandes trouvables par mot-clé", () => {
+describe('menu « / »', () => {
+  it('nouvelles commandes trouvables par mot-clé', () => {
     const titles = (q: string) => filterItems(q).map((i) => i.title);
-    expect(titles("toggle")).toContain("Bloc dépliant");
-    expect(titles("callout")).toContain("Encadré");
-    expect(titles("tableau")).toContain("Tableau");
-    expect(titles("video")).toContain("Fichier, PDF, audio ou vidéo");
-    expect(titles("colonnes").slice(0, 3)).toEqual(["2 colonnes", "3 colonnes", "4 colonnes"]);
-    expect(titles("sous-page")).toContain("Page");
+    expect(titles('toggle')).toContain('Bloc dépliant');
+    expect(titles('callout')).toContain('Encadré');
+    expect(titles('tableau')).toContain('Tableau');
+    expect(titles('video')).toContain('Fichier, PDF, audio ou vidéo');
+    expect(titles('colonnes').slice(0, 3)).toEqual(['2 colonnes', '3 colonnes', '4 colonnes']);
+    expect(titles('sous-page')).toContain('Page');
   });
 
-  it("commandes de priorité 2", () => {
+  it('commandes de priorité 2', () => {
     const titles = (q: string) => filterItems(q).map((i) => i.title);
-    expect(titles("sommaire")).toEqual(["Table des matières"]);
-    expect(titles("latex")).toEqual(["Équation", "Équation en ligne"]);
-    expect(titles("mermaid")).toEqual(["Diagramme Mermaid"]);
-    expect(titles("figma")).toEqual(["Intégration"]);
-    expect(titles("kanban")).toContain("Kanban de base");
-    expect(titles("rappel")).toContain("Rappel");
-    expect(titles("croquis")).toEqual(["Dessin"]);
-    expect(titles("emoji")).toEqual(["Emoji"]);
+    expect(titles('sommaire')).toEqual(['Table des matières']);
+    expect(titles('latex')).toEqual(['Équation', 'Équation en ligne']);
+    expect(titles('mermaid')).toEqual(['Diagramme Mermaid']);
+    expect(titles('figma')).toEqual(['Intégration']);
+    expect(titles('kanban')).toContain('Kanban de base');
+    expect(titles('rappel')).toContain('Rappel');
+    expect(titles('croquis')).toEqual(['Dessin']);
+    expect(titles('emoji')).toEqual(['Emoji']);
   });
 
   it("commandes d'un connecteur masquées quand il est désactivé", () => {
     useJira.setState({ enabled: false });
-    expect(filterItems("jira")).toEqual([]);
+    expect(filterItems('jira')).toEqual([]);
     useJira.setState({ enabled: true });
-    expect(filterItems("jira").map((i) => i.title)).toEqual(["Ticket Jira"]);
+    expect(filterItems('jira').map((i) => i.title)).toEqual(['Ticket Jira']);
   });
 });

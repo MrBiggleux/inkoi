@@ -8,7 +8,7 @@ const REF = /^\$?([A-Za-z]{1,3})\$?(\d+)$/;
 /** 0 → "A", 25 → "Z", 26 → "AA". */
 export function colToLetters(index: number): string {
   let n = Math.floor(index) + 1;
-  let s = "";
+  let s = '';
   while (n > 0) {
     const r = (n - 1) % 26;
     s = String.fromCharCode(65 + r) + s;
@@ -19,7 +19,7 @@ export function colToLetters(index: number): string {
 
 /** "A" → 0, "AA" → 26 ; -1 si les lettres sont invalides. */
 export function lettersToCol(letters: string): number {
-  if (letters === "") return -1;
+  if (letters === '') return -1;
   let n = 0;
   for (const ch of letters.toUpperCase()) {
     const c = ch.charCodeAt(0) - 64;
@@ -66,7 +66,7 @@ export function rangeBounds(
 
 /** "A1:B2" → [["A1","B1"],["A2","B2"]] (lignes de références) ; [] si invalide. */
 export function expandRange(range: string): string[][] {
-  const [from, to = from, ...rest] = range.split(":");
+  const [from, to = from, ...rest] = range.split(':');
   const b = rest.length === 0 ? rangeBounds(from, to) : null;
   if (!b) return [];
   const rows: string[][] = [];

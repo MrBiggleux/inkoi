@@ -1,4 +1,4 @@
-import { solidHex } from "@/lib/color";
+import { solidHex } from '@/lib/color';
 import {
   AlignmentType,
   BorderStyle,
@@ -23,7 +23,7 @@ import {
   type ILevelsOptions,
   type IRunOptions,
   type ParagraphChild,
-} from "docx";
+} from 'docx';
 import {
   calcParts,
   linkPreviewParts,
@@ -41,22 +41,22 @@ import {
   safeHref,
   textColor,
   type PMNode,
-} from "./prosemirror";
-import type { TableData } from "./table";
+} from './prosemirror';
+import type { TableData } from './table';
 
 // Couleurs sans « # » (format attendu par docx).
-const ACCENT = "5B4BDB";
-const TEXT = "1F2328";
-const MUTED = "6B7080";
-const BORDER = "D9D8E3";
-const HEADER_FILL = "EFEDFB";
-const HEADER_TEXT = "2D2670";
-const CODE_FILL = "F4F4F8";
-const HIGHLIGHT_FILL = "FFF3A3";
+const ACCENT = '5B4BDB';
+const TEXT = '1F2328';
+const MUTED = '6B7080';
+const BORDER = 'D9D8E3';
+const HEADER_FILL = 'EFEDFB';
+const HEADER_TEXT = '2D2670';
+const CODE_FILL = 'F4F4F8';
+const HIGHLIGHT_FILL = 'FFF3A3';
 
-const BODY_FONT = "Calibri";
-const MONO_FONT = "Consolas";
-const SYMBOL_FONT = "Segoe UI Symbol";
+const BODY_FONT = 'Calibri';
+const MONO_FONT = 'Consolas';
+const SYMBOL_FONT = 'Segoe UI Symbol';
 /** Tailles en demi-points. */
 const SIZE = { body: 22, small: 18, table: 19, code: 19, title: 52, h1: 40, h2: 32, h3: 26 };
 
@@ -65,7 +65,7 @@ const PAGE = { width: 11906, height: 16838, margin: 1020 };
 /** Retrait d'un niveau de liste. */
 const LIST_INDENT = 360;
 
-const BULLETS = ["•", "◦", "▪"];
+const BULLETS = ['•', '◦', '▪'];
 const ORDERED_FORMATS = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
 
 type Block = Paragraph | Table;
@@ -95,7 +95,7 @@ class Numbering {
 
   config() {
     const bullets = {
-      reference: "bullets",
+      reference: 'bullets',
       levels: Array.from({ length: 9 }, (_, level) => ({
         level,
         format: LevelFormat.BULLET,
@@ -112,22 +112,22 @@ class Numbering {
 }
 
 function runOptions(node: PMNode): IRunOptions {
-  const code = hasMark(node, "code") || hasMark(node, "math");
+  const code = hasMark(node, 'code') || hasMark(node, 'math');
   const color = solidHex(textColor(node))?.slice(1);
   const highlight = solidHex(highlightColor(node))?.slice(1) ?? HIGHLIGHT_FILL;
   return {
-    text: node.text ?? "",
-    bold: hasMark(node, "bold") || undefined,
-    italics: hasMark(node, "italic") || undefined,
-    strike: hasMark(node, "strike") || undefined,
-    underline: hasMark(node, "underline") ? {} : undefined,
+    text: node.text ?? '',
+    bold: hasMark(node, 'bold') || undefined,
+    italics: hasMark(node, 'italic') || undefined,
+    strike: hasMark(node, 'strike') || undefined,
+    underline: hasMark(node, 'underline') ? {} : undefined,
     font: code ? MONO_FONT : undefined,
     size: code ? SIZE.code : undefined,
     color,
-    shading: hasMark(node, "highlight")
-      ? { type: ShadingType.CLEAR, color: "auto", fill: highlight }
+    shading: hasMark(node, 'highlight')
+      ? { type: ShadingType.CLEAR, color: 'auto', fill: highlight }
       : code
-        ? { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL }
+        ? { type: ShadingType.CLEAR, color: 'auto', fill: CODE_FILL }
         : undefined,
   };
 }
@@ -135,9 +135,9 @@ function runOptions(node: PMNode): IRunOptions {
 function inlineRuns(nodes: PMNode[], extra: IRunOptions = {}): ParagraphChild[] {
   const runs: ParagraphChild[] = [];
   for (const node of nodes) {
-    if (node.type === "hardBreak") {
+    if (node.type === 'hardBreak') {
       runs.push(new TextRun({ break: 1 }));
-    } else if (node.type === "text") {
+    } else if (node.type === 'text') {
       const href = linkHref(node);
       const safe = href && safeHref(href);
       if (safe) {
@@ -153,13 +153,14 @@ function inlineRuns(nodes: PMNode[], extra: IRunOptions = {}): ParagraphChild[] 
   return runs;
 }
 
-const quoteStyle = (ctx: Context) => (ctx.quote ? "Quote" : undefined);
+const quoteStyle = (ctx: Context) => (ctx.quote ? 'Quote' : undefined);
 
 /** `trailing` : le dernier paragraphe de la liste prend l'espacement normal d'un paragraphe. */
 function listBlocks(list: PMNode, ctx: Context, numbering: Numbering, trailing = true): Block[] {
   const blocks: Block[] = [];
-  const reference = list.type === "orderedList" ? numbering.orderedReference(orderedStart(list)) : "bullets";
-  const task = list.type === "taskList";
+  const reference =
+    list.type === 'orderedList' ? numbering.orderedReference(orderedStart(list)) : 'bullets';
+  const task = list.type === 'taskList';
   const left = LIST_INDENT * (ctx.depth + 1);
   const items = children(list);
   items.forEach((item, n) => {
@@ -168,9 +169,9 @@ function listBlocks(list: PMNode, ctx: Context, numbering: Numbering, trailing =
     parts.forEach((child, i) => {
       const last = trailing && n === items.length - 1 && i === parts.length - 1;
       const spacing = { after: last ? 140 : 60 };
-      if (child.type.endsWith("List")) {
+      if (child.type.endsWith('List')) {
         blocks.push(...listBlocks(child, { ...ctx, depth: ctx.depth + 1 }, numbering, last));
-      } else if (child.type !== "paragraph" && !isInlineContainer(child)) {
+      } else if (child.type !== 'paragraph' && !isInlineContainer(child)) {
         blocks.push(...blockToDocx(child, ctx, numbering));
       } else if (i === 0 && !task) {
         blocks.push(
@@ -185,15 +186,22 @@ function listBlocks(list: PMNode, ctx: Context, numbering: Numbering, trailing =
         // Tâche : case ☐ / ☑ suivie d'une tabulation ; paragraphe suivant d'un élément : simple retrait.
         const box = task && i === 0;
         // U+FE0E : présentation texte (sinon ☑ s'affiche en emoji coloré).
-        const symbol = new TextRun({ text: done ? "☑\uFE0E" : "☐\uFE0E", font: SYMBOL_FONT, color: ACCENT });
+        const symbol = new TextRun({
+          text: done ? '☑\uFE0E' : '☐\uFE0E',
+          font: SYMBOL_FONT,
+          color: ACCENT,
+        });
         const prefix = box ? [symbol, new TextRun({ children: [new Tab()] })] : [];
         blocks.push(
           new Paragraph({
             style: quoteStyle(ctx),
             indent: { left, hanging: box ? LIST_INDENT : 0 },
-            tabStops: [{ type: "left", position: left }],
+            tabStops: [{ type: 'left', position: left }],
             spacing,
-            children: [...prefix, ...inlineRuns(children(child), done ? { color: MUTED, strike: true } : {})],
+            children: [
+              ...prefix,
+              ...inlineRuns(children(child), done ? { color: MUTED, strike: true } : {}),
+            ],
           }),
         );
       }
@@ -206,32 +214,41 @@ const HEADINGS = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.H
 
 function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] {
   switch (node.type) {
-    case "paragraph":
+    case 'paragraph':
       return [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns(children(node)) })];
-    case "heading":
-      return [new Paragraph({ heading: HEADINGS[headingLevel(node) - 1], children: inlineRuns(children(node)) })];
-    case "bulletList":
-    case "orderedList":
-    case "taskList":
-      return listBlocks(node, ctx, numbering);
-    case "listItem":
-    case "taskItem":
-      return listBlocks({ type: "bulletList", content: [node] }, ctx, numbering);
-    case "blockquote":
-      return children(node).flatMap((child) => blockToDocx(child, { ...ctx, quote: true }, numbering));
-    case "codeBlock": {
-      const lines = children(node)
-        .map((c) => c.text ?? "")
-        .join("")
-        .split("\n");
+    case 'heading':
       return [
         new Paragraph({
-          style: "Code",
-          children: lines.map((line, i) => new TextRun({ text: line, break: i > 0 ? 1 : undefined })),
+          heading: HEADINGS[headingLevel(node) - 1],
+          children: inlineRuns(children(node)),
+        }),
+      ];
+    case 'bulletList':
+    case 'orderedList':
+    case 'taskList':
+      return listBlocks(node, ctx, numbering);
+    case 'listItem':
+    case 'taskItem':
+      return listBlocks({ type: 'bulletList', content: [node] }, ctx, numbering);
+    case 'blockquote':
+      return children(node).flatMap((child) =>
+        blockToDocx(child, { ...ctx, quote: true }, numbering),
+      );
+    case 'codeBlock': {
+      const lines = children(node)
+        .map((c) => c.text ?? '')
+        .join('')
+        .split('\n');
+      return [
+        new Paragraph({
+          style: 'Code',
+          children: lines.map(
+            (line, i) => new TextRun({ text: line, break: i > 0 ? 1 : undefined }),
+          ),
         }),
       ];
     }
-    case "horizontalRule":
+    case 'horizontalRule':
       return [
         new Paragraph({
           border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: BORDER, space: 1 } },
@@ -239,17 +256,32 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
           children: [],
         }),
       ];
-    case "jiraIssue":
-    case "linkPreview": {
+    case 'jiraIssue':
+    case 'linkPreview': {
       const parts = linkPreviewParts(node);
       if (!parts) return [];
       return [
-        new Paragraph({ style: quoteStyle(ctx), spacing: { before: 120 }, children: inlineRuns(parts.title) }),
-        ...(parts.description.length ? [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns(parts.description, { color: MUTED }) })] : []),
-        new Paragraph({ style: quoteStyle(ctx), spacing: { after: 160 }, children: [new TextRun({ text: parts.site, size: SIZE.code, color: MUTED })] }),
+        new Paragraph({
+          style: quoteStyle(ctx),
+          spacing: { before: 120 },
+          children: inlineRuns(parts.title),
+        }),
+        ...(parts.description.length
+          ? [
+              new Paragraph({
+                style: quoteStyle(ctx),
+                children: inlineRuns(parts.description, { color: MUTED }),
+              }),
+            ]
+          : []),
+        new Paragraph({
+          style: quoteStyle(ctx),
+          spacing: { after: 160 },
+          children: [new TextRun({ text: parts.site, size: SIZE.code, color: MUTED })],
+        }),
       ];
     }
-    case "calc": {
+    case 'calc': {
       const { expr, result } = calcParts(node);
       if (!expr) return [];
       return [
@@ -260,20 +292,20 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
               text: expr,
               font: MONO_FONT,
               size: SIZE.code,
-              shading: { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL },
+              shading: { type: ShadingType.CLEAR, color: 'auto', fill: CODE_FILL },
             }),
-            new TextRun({ text: " = " }),
+            new TextRun({ text: ' = ' }),
             new TextRun({ text: result, bold: true, color: ACCENT }),
           ],
         }),
       ];
     }
-    case "dataTable":
+    case 'dataTable':
       return tableBlocks(node.attrs?.table as TableData, PAGE.width - 2 * PAGE.margin);
-    case "image":
+    case 'image':
       return imageBlocks(node);
-    case "text":
-    case "hardBreak":
+    case 'text':
+    case 'hardBreak':
       return [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns([node]) })];
     default:
       if (isInlineContainer(node)) {
@@ -291,14 +323,27 @@ function imageBlocks(node: PMNode): Block[] {
   const image = imageParts(node);
   if (!image) return [];
   const caption = image.caption
-    ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: image.caption, italics: true, color: MUTED, size: SIZE.code })] })]
+    ? [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new TextRun({ text: image.caption, italics: true, color: MUTED, size: SIZE.code }),
+          ],
+        }),
+      ]
     : [];
   if (!isEmbeddableImage(image.src)) {
     const href = safeHref(image.src);
-    const label = new TextRun({ text: `🖼 ${image.alt || "Image"}`, color: ACCENT });
-    return [new Paragraph({ children: [href ? new ExternalHyperlink({ link: href, children: [label] }) : label] }), ...caption];
+    const label = new TextRun({ text: `🖼 ${image.alt || 'Image'}`, color: ACCENT });
+    return [
+      new Paragraph({
+        children: [href ? new ExternalHyperlink({ link: href, children: [label] }) : label],
+      }),
+      ...caption,
+    ];
   }
-  const [header, base64] = image.src.split(",");
+  const [header, base64] = image.src.split(',');
   const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const width = Math.round((CONTENT_PX * image.width) / 100);
   return [
@@ -307,10 +352,14 @@ function imageBlocks(node: PMNode): Block[] {
       spacing: { before: 120, after: caption.length ? 60 : 200 },
       children: [
         new ImageRun({
-          type: /png/i.test(header) ? "png" : "jpg",
+          type: /png/i.test(header) ? 'png' : 'jpg',
           data,
           transformation: { width, height: Math.round(width * (image.ratio ?? 0.6)) },
-          altText: { name: image.alt || "Image", description: image.caption || image.alt, title: image.alt },
+          altText: {
+            name: image.alt || 'Image',
+            description: image.caption || image.alt,
+            title: image.alt,
+          },
         }),
       ],
     }),
@@ -327,13 +376,19 @@ export const isWideTable = (table: TableData) => table.headers.length > 6;
 function tableBlocks(table: TableData, contentWidth: number): Block[] {
   const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
   if (width === 0) {
-    return [new Paragraph({ children: [new TextRun({ text: "Tableau vide", color: MUTED, italics: true })] })];
+    return [
+      new Paragraph({
+        children: [new TextRun({ text: 'Tableau vide', color: MUTED, italics: true })],
+      }),
+    ];
   }
   const colWidth = Math.floor(contentWidth / width);
   const cell = (text: string, opts: { header?: boolean; bold?: boolean; align?: string }) =>
     new TableCell({
       borders: CELL_BORDERS,
-      shading: opts.header ? { type: ShadingType.CLEAR, color: "auto", fill: HEADER_FILL } : undefined,
+      shading: opts.header
+        ? { type: ShadingType.CLEAR, color: 'auto', fill: HEADER_FILL }
+        : undefined,
       margins: { top: 60, bottom: 60, left: 100, right: 100 },
       width: { size: colWidth, type: WidthType.DXA },
       children: text.split(/\r?\n/).map(
@@ -341,7 +396,11 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
           new Paragraph({
             spacing: { after: 0, line: 252 },
             alignment:
-              opts.align === "right" ? AlignmentType.RIGHT : opts.align === "center" ? AlignmentType.CENTER : undefined,
+              opts.align === 'right'
+                ? AlignmentType.RIGHT
+                : opts.align === 'center'
+                  ? AlignmentType.CENTER
+                  : undefined,
             children: [
               new TextRun({
                 text: line,
@@ -357,7 +416,7 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
     tableHeader: true,
     cantSplit: true,
     children: Array.from({ length: width }, (_, i) =>
-      cell(table.headers[i] ?? "", { header: true, align: table.align?.[0]?.[i] }),
+      cell(table.headers[i] ?? '', { header: true, align: table.align?.[0]?.[i] }),
     ),
   });
   const rows = table.rows.map(
@@ -365,7 +424,7 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
       new TableRow({
         cantSplit: true,
         children: Array.from({ length: width }, (_, c) =>
-          cell(row[c] ?? "", { bold: table.bold?.[r]?.[c], align: table.align?.[r]?.[c] }),
+          cell(row[c] ?? '', { bold: table.bold?.[r]?.[c], align: table.align?.[r]?.[c] }),
         ),
       }),
   );
@@ -379,20 +438,29 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
   ];
 }
 
-function buildDocument(heading: string, body: Block[], numbering: Numbering, landscape = false): Document {
+function buildDocument(
+  heading: string,
+  body: Block[],
+  numbering: Numbering,
+  landscape = false,
+): Document {
   const footer = new Footer({
     children: [
       new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
-          new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: SIZE.small, color: MUTED }),
+          new TextRun({
+            children: [PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES],
+            size: SIZE.small,
+            color: MUTED,
+          }),
         ],
       }),
     ],
   });
   return new Document({
     title: heading,
-    creator: "Notylus",
+    creator: 'Notylus',
     styles: {
       default: {
         document: {
@@ -400,18 +468,18 @@ function buildDocument(heading: string, body: Block[], numbering: Numbering, lan
           paragraph: { spacing: { after: 140, line: 288 } },
         },
         title: {
-          run: { font: BODY_FONT, size: SIZE.title, bold: true, color: "14161A" },
+          run: { font: BODY_FONT, size: SIZE.title, bold: true, color: '14161A' },
           paragraph: {
             spacing: { after: 320 },
             border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 6 } },
           },
         },
         heading1: {
-          run: { font: BODY_FONT, size: SIZE.h1, bold: true, color: "14161A" },
+          run: { font: BODY_FONT, size: SIZE.h1, bold: true, color: '14161A' },
           paragraph: { spacing: { before: 360, after: 140 }, keepNext: true },
         },
         heading2: {
-          run: { font: BODY_FONT, size: SIZE.h2, bold: true, color: "14161A" },
+          run: { font: BODY_FONT, size: SIZE.h2, bold: true, color: '14161A' },
           paragraph: { spacing: { before: 300, after: 120 }, keepNext: true },
         },
         heading3: {
@@ -422,27 +490,27 @@ function buildDocument(heading: string, body: Block[], numbering: Numbering, lan
       },
       paragraphStyles: [
         {
-          id: "Code",
-          name: "Code",
-          basedOn: "Normal",
+          id: 'Code',
+          name: 'Code',
+          basedOn: 'Normal',
           run: { font: MONO_FONT, size: SIZE.code },
           paragraph: {
             spacing: { before: 60, after: 200, line: 264 },
-            shading: { type: ShadingType.CLEAR, color: "auto", fill: CODE_FILL },
+            shading: { type: ShadingType.CLEAR, color: 'auto', fill: CODE_FILL },
             border: {
-              top: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
-              bottom: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
-              left: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
-              right: { style: BorderStyle.SINGLE, size: 4, color: "E4E3EE", space: 6 },
+              top: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
+              left: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
+              right: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
             },
             indent: { left: 120, right: 120 },
           },
         },
         {
-          id: "Quote",
-          name: "Quote",
-          basedOn: "Normal",
-          run: { italics: true, color: "4B5060" },
+          id: 'Quote',
+          name: 'Quote',
+          basedOn: 'Normal',
+          run: { italics: true, color: '4B5060' },
           paragraph: {
             indent: { left: 360 },
             border: { left: { style: BorderStyle.SINGLE, size: 18, color: ACCENT, space: 10 } },
@@ -458,11 +526,19 @@ function buildDocument(heading: string, body: Block[], numbering: Numbering, lan
             size: landscape
               ? { width: PAGE.width, height: PAGE.height, orientation: PageOrientation.LANDSCAPE }
               : { width: PAGE.width, height: PAGE.height },
-            margin: { top: PAGE.margin, bottom: PAGE.margin, left: PAGE.margin, right: PAGE.margin },
+            margin: {
+              top: PAGE.margin,
+              bottom: PAGE.margin,
+              left: PAGE.margin,
+              right: PAGE.margin,
+            },
           },
         },
         footers: { default: footer },
-        children: [new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(heading)] }), ...body],
+        children: [
+          new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(heading)] }),
+          ...body,
+        ],
       },
     ],
   });
@@ -470,7 +546,9 @@ function buildDocument(heading: string, body: Block[], numbering: Numbering, lan
 
 export function docToDocx(heading: string, content: unknown): Document {
   const numbering = new Numbering();
-  const body = docBlocks(content).flatMap((node) => blockToDocx(node, { depth: 0, quote: false }, numbering));
+  const body = docBlocks(content).flatMap((node) =>
+    blockToDocx(node, { depth: 0, quote: false }, numbering),
+  );
   return buildDocument(heading, body, numbering);
 }
 

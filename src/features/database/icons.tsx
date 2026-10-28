@@ -11,8 +11,8 @@ import {
   Text,
   Type,
   type LucideIcon,
-} from "lucide-react";
-import type { PropertyType } from "./model";
+} from 'lucide-react';
+import type { PropertyType } from './model';
 
 export const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
   title: Type,

@@ -4,22 +4,33 @@
  * lignes et vues (tableau, kanban, calendrier).
  */
 
-export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
+export type TagColor =
+  'gray' | 'brown' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'red';
 
-export const TAG_COLORS: TagColor[] = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
+export const TAG_COLORS: TagColor[] = [
+  'gray',
+  'brown',
+  'orange',
+  'yellow',
+  'green',
+  'blue',
+  'purple',
+  'pink',
+  'red',
+];
 
 export type PropertyType =
-  | "title"
-  | "text"
-  | "number"
-  | "select"
-  | "multiSelect"
-  | "date"
-  | "checkbox"
-  | "url"
-  | "email"
-  | "phone"
-  | "formula";
+  | 'title'
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'multiSelect'
+  | 'date'
+  | 'checkbox'
+  | 'url'
+  | 'email'
+  | 'phone'
+  | 'formula';
 
 export interface SelectOption {
   id: string;
@@ -30,7 +41,7 @@ export interface SelectOption {
 }
 
 /** Délai du rappel avant la date : aucun, à l'heure, ou N minutes avant. */
-export type ReminderOffset = "none" | "0" | "5" | "15" | "60" | "1440";
+export type ReminderOffset = 'none' | '0' | '5' | '15' | '60' | '1440';
 
 export interface Property {
   id: string;
@@ -38,7 +49,7 @@ export interface Property {
   type: PropertyType;
   /** Options des propriétés `select` et `multiSelect` (étiquettes, colonnes du kanban). */
   options?: SelectOption[];
-  numberFormat?: "number" | "currency" | "percent";
+  numberFormat?: 'number' | 'currency' | 'percent';
   /** Expression des propriétés `formula`, ex. `prop("Prix") * prop("Quantité")`. */
   formula?: string;
   /** Les dates incluent l'heure. */
@@ -67,9 +78,18 @@ export interface Row {
   updatedAt: string;
 }
 
-export type ViewType = "table" | "board" | "calendar";
+export type ViewType = 'table' | 'board' | 'calendar';
 
-export type FilterOperator = "contains" | "equals" | "notEquals" | "greater" | "less" | "isEmpty" | "isNotEmpty" | "isChecked" | "isNotChecked";
+export type FilterOperator =
+  | 'contains'
+  | 'equals'
+  | 'notEquals'
+  | 'greater'
+  | 'less'
+  | 'isEmpty'
+  | 'isNotEmpty'
+  | 'isChecked'
+  | 'isNotChecked';
 
 export interface Filter {
   id: string;
@@ -80,10 +100,11 @@ export interface Filter {
 
 export interface Sort {
   propertyId: string;
-  direction: "asc" | "desc";
+  direction: 'asc' | 'desc';
 }
 
-export type AggregateKind = "none" | "count" | "filled" | "sum" | "average" | "min" | "max" | "checked";
+export type AggregateKind =
+  'none' | 'count' | 'filled' | 'sum' | 'average' | 'min' | 'max' | 'checked';
 
 export interface View {
   id: string;

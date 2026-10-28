@@ -1,25 +1,38 @@
-import { Copy, ExternalLink, Globe, Play } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { domainOf, openExternal, type LinkPreview } from "@/lib/links";
-import { useLinkPreview } from "@/lib/useLinkPreview";
-import { toast } from "@/store/toasts";
-import "./link-card.css";
+import { Copy, ExternalLink, Globe, Play } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { domainOf, openExternal, type LinkPreview } from '@/lib/links';
+import { useLinkPreview } from '@/lib/useLinkPreview';
+import { toast } from '@/store/toasts';
+import './link-card.css';
 
 /** Icône du site ; à défaut (ou si elle ne charge pas), un globe. */
 export function Favicon({ src, size = 14 }: { src?: string | null; size?: number }) {
   const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [src]);
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
   if (!src || broken) return <Globe size={size} className="favicon-fallback" />;
-  return <img className="favicon" src={src} alt="" width={size} height={size} onError={() => setBroken(true)} />;
+  return (
+    <img
+      className="favicon"
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      onError={() => setBroken(true)}
+    />
+  );
 }
 
 function Thumbnail({ src, video }: { src: string; video: boolean }) {
   const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [src]);
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
   if (broken) return null;
   return (
-    <div className={`link-thumb${video ? " video" : ""}`}>
+    <div className={`link-thumb${video ? ' video' : ''}`}>
       <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} />
       {video && (
         <span className="play">
@@ -34,22 +47,22 @@ interface LinkCardProps {
   preview: LinkPreview;
   loading?: boolean;
   /** `block` : signet dans un document ; `compact` : carte de survol. */
-  layout?: "block" | "compact";
+  layout?: 'block' | 'compact';
   onOpen?: () => void;
 }
 
 /** Aperçu enrichi d'un lien : titre, description, image et site. */
-export function LinkCard({ preview, loading = false, layout = "block", onOpen }: LinkCardProps) {
-  const video = !!preview.kind?.startsWith("video") && layout === "block";
+export function LinkCard({ preview, loading = false, layout = 'block', onOpen }: LinkCardProps) {
+  const video = !!preview.kind?.startsWith('video') && layout === 'block';
   const title = preview.title || domainOf(preview.url);
   return (
     <div
-      className={`link-card ${layout}${video ? " is-video" : ""}${loading ? " loading" : ""}`}
+      className={`link-card ${layout}${video ? ' is-video' : ''}${loading ? ' loading' : ''}`}
       role="link"
       tabIndex={0}
       title={preview.url}
       onClick={onOpen ?? (() => void openExternal(preview.url))}
-      onKeyDown={(e) => e.key === "Enter" && (onOpen ?? (() => void openExternal(preview.url)))()}
+      onKeyDown={(e) => e.key === 'Enter' && (onOpen ?? (() => void openExternal(preview.url)))()}
     >
       {video && preview.image && <Thumbnail src={preview.image} video />}
       <div className="link-text">
@@ -68,7 +81,7 @@ export function LinkCard({ preview, loading = false, layout = "block", onOpen }:
         <span className="link-site">
           <Favicon src={preview.favicon} />
           <span>{preview.siteName || domainOf(preview.url)}</span>
-          <span className="link-url">{preview.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
+          <span className="link-url">{preview.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
         </span>
       </div>
       {!video && preview.image && !loading && <Thumbnail src={preview.image} video={false} />}
@@ -78,7 +91,7 @@ export function LinkCard({ preview, loading = false, layout = "block", onOpen }:
 
 export const copyLink = async (url: string) => {
   await navigator.clipboard.writeText(url);
-  toast("Lien copié", "success");
+  toast('Lien copié', 'success');
 };
 
 interface FloatingLinkCardProps {
@@ -92,7 +105,13 @@ interface FloatingLinkCardProps {
 }
 
 /** Carte flottante au survol d'un lien, placée sous lui (ou au-dessus faute de place). */
-export function FloatingLinkCard({ url, rect, onPointerEnter, onPointerLeave, actions }: FloatingLinkCardProps) {
+export function FloatingLinkCard({
+  url,
+  rect,
+  onPointerEnter,
+  onPointerLeave,
+  actions,
+}: FloatingLinkCardProps) {
   const { preview, loading } = useLinkPreview(url);
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: rect.left, top: rect.bottom + 6 });
@@ -107,7 +126,13 @@ export function FloatingLinkCard({ url, rect, onPointerEnter, onPointerLeave, ac
   }, [rect, preview, loading]);
 
   return createPortal(
-    <div ref={ref} className="floating-link" style={position} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+    <div
+      ref={ref}
+      className="floating-link"
+      style={position}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+    >
       {preview && <LinkCard preview={preview} loading={loading} layout="compact" />}
       <div className="floating-link-actions">
         <button className="btn small ghost" onClick={() => void openExternal(url)}>
@@ -130,7 +155,9 @@ const HIDE_DELAY = 200;
 export function useHoverCard<T>() {
   const [target, setTarget] = useState<T | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    return () => clearTimeout(timer.current);
+  }, []);
   return {
     target,
     show: (next: T, delay = SHOW_DELAY) => {
@@ -155,11 +182,20 @@ export function LinkHover({ url, children }: { url: string; children: ReactNode 
   return (
     <span
       className="link-hover"
-      onPointerEnter={(e) => e.pointerType === "mouse" && card.show(e.currentTarget.getBoundingClientRect())}
+      onPointerEnter={(e) =>
+        e.pointerType === 'mouse' && card.show(e.currentTarget.getBoundingClientRect())
+      }
       onPointerLeave={() => card.hide()}
     >
       {children}
-      {card.target && <FloatingLinkCard url={url} rect={card.target} onPointerEnter={card.keep} onPointerLeave={() => card.hide()} />}
+      {card.target && (
+        <FloatingLinkCard
+          url={url}
+          rect={card.target}
+          onPointerEnter={card.keep}
+          onPointerLeave={() => card.hide()}
+        />
+      )}
     </span>
   );
 }

@@ -1,11 +1,11 @@
 /* --- Blocs dépliants --------------------------------------------------------------------- */
 
-.prose [data-type="details"] {
+.prose [data-type='details'] {
   display: flex;
   gap: 4px;
   margin: calc(var(--space) * 0.6) 0;
 }
-.prose [data-type="details"] > button {
+.prose [data-type='details'] > button {
   display: grid;
   flex: none;
   place-items: center;
@@ -19,8 +19,8 @@
   color: var(--color-text-muted);
   cursor: pointer;
 }
-.prose [data-type="details"] > button::before {
-  content: "";
+.prose [data-type='details'] > button::before {
+  content: '';
   width: 0;
   height: 0;
   border-top: 5px solid transparent;
@@ -28,60 +28,60 @@
   border-left: 7px solid currentColor;
   transition: transform var(--motion-duration) var(--ease);
 }
-.prose [data-type="details"].is-open > button::before {
+.prose [data-type='details'].is-open > button::before {
   transform: rotate(90deg);
 }
-.prose [data-type="details"] > button:hover {
+.prose [data-type='details'] > button:hover {
   background: var(--color-hover);
   color: var(--color-text);
 }
-.prose [data-type="details"] > div {
+.prose [data-type='details'] > div {
   flex: 1;
   min-width: 0;
 }
-.prose [data-type="details"] summary {
+.prose [data-type='details'] summary {
   display: block;
   font-weight: 600;
   list-style: none;
 }
-.prose [data-type="details"] summary::-webkit-details-marker {
+.prose [data-type='details'] summary::-webkit-details-marker {
   display: none;
 }
-.prose [data-type="details"] summary:empty::before {
-  content: "Titre du bloc dépliant";
+.prose [data-type='details'] summary:empty::before {
+  content: 'Titre du bloc dépliant';
   color: var(--color-text-faint);
   font-weight: 400;
   pointer-events: none;
 }
-.prose [data-type="detailsContent"] {
+.prose [data-type='detailsContent'] {
   margin-top: 2px;
 }
-.prose [data-type="detailsContent"] > :first-child {
+.prose [data-type='detailsContent'] > :first-child {
   margin-top: 0;
 }
 
 /* Titres dépliants : le résumé prend le style du titre. */
-.prose [data-type="details"][data-heading] > button {
+.prose [data-type='details'][data-heading] > button {
   height: 1.3em;
   margin-top: calc(var(--space) * 1.6);
 }
-.prose [data-type="details"][data-heading] summary {
+.prose [data-type='details'][data-heading] summary {
   margin-top: calc(var(--space) * 1.6);
   font-family: var(--font-content);
   font-weight: var(--heading-weight);
   letter-spacing: -0.01em;
   line-height: 1.3;
 }
-.prose [data-type="details"][data-heading="1"] summary {
+.prose [data-type='details'][data-heading='1'] summary {
   font-size: calc(1em * var(--heading-scale) * var(--heading-scale) * var(--heading-scale));
 }
-.prose [data-type="details"][data-heading="2"] summary {
+.prose [data-type='details'][data-heading='2'] summary {
   font-size: calc(1em * var(--heading-scale) * var(--heading-scale));
 }
-.prose [data-type="details"][data-heading="3"] summary {
+.prose [data-type='details'][data-heading='3'] summary {
   font-size: calc(1em * var(--heading-scale));
 }
-.prose [data-type="details"][data-heading] > button {
+.prose [data-type='details'][data-heading] > button {
   font-size: calc(1em * var(--heading-scale));
 }
 
@@ -97,25 +97,25 @@
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--tone) 10%, var(--color-surface));
 }
-.callout[data-color="gray"] {
+.callout[data-color='gray'] {
   --tone: var(--hue-gray);
 }
-.callout[data-color="green"] {
+.callout[data-color='green'] {
   --tone: var(--hue-green);
 }
-.callout[data-color="yellow"] {
+.callout[data-color='yellow'] {
   --tone: var(--hue-yellow);
 }
-.callout[data-color="orange"] {
+.callout[data-color='orange'] {
   --tone: var(--hue-orange);
 }
-.callout[data-color="red"] {
+.callout[data-color='red'] {
   --tone: var(--hue-red);
 }
-.callout[data-color="purple"] {
+.callout[data-color='purple'] {
   --tone: var(--hue-purple);
 }
-.callout[data-color="pink"] {
+.callout[data-color='pink'] {
   --tone: var(--hue-pink);
 }
 .callout-emoji {
@@ -130,7 +130,9 @@
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
-  transition: background var(--motion-duration), transform 0.15s var(--ease);
+  transition:
+    background var(--motion-duration),
+    transform 0.15s var(--ease);
 }
 .callout-emoji:hover {
   background: color-mix(in srgb, var(--tone) 18%, transparent);
@@ -183,25 +185,25 @@
   background: color-mix(in srgb, var(--tone) 35%, var(--color-surface));
   cursor: pointer;
 }
-.callout-tones button[data-color="gray"] {
+.callout-tones button[data-color='gray'] {
   --tone: var(--hue-gray);
 }
-.callout-tones button[data-color="green"] {
+.callout-tones button[data-color='green'] {
   --tone: var(--hue-green);
 }
-.callout-tones button[data-color="yellow"] {
+.callout-tones button[data-color='yellow'] {
   --tone: var(--hue-yellow);
 }
-.callout-tones button[data-color="orange"] {
+.callout-tones button[data-color='orange'] {
   --tone: var(--hue-orange);
 }
-.callout-tones button[data-color="red"] {
+.callout-tones button[data-color='red'] {
   --tone: var(--hue-red);
 }
-.callout-tones button[data-color="purple"] {
+.callout-tones button[data-color='purple'] {
   --tone: var(--hue-purple);
 }
-.callout-tones button[data-color="pink"] {
+.callout-tones button[data-color='pink'] {
   --tone: var(--hue-pink);
 }
 .callout-tones button.active {
@@ -237,7 +239,7 @@
   touch-action: none;
 }
 .columns-resizer::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 4px;
   bottom: 4px;
@@ -294,7 +296,7 @@
   margin: 0;
 }
 .prose .selectedCell::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   background: var(--accent-soft);

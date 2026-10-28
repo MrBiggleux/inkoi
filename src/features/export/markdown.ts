@@ -1,4 +1,4 @@
-import type { TableData } from "./table";
+import type { TableData } from './table';
 import {
   calcText,
   linkPreviewParts,
@@ -13,11 +13,11 @@ import {
   orderedStart,
   textColor,
   type PMNode,
-} from "./prosemirror";
+} from './prosemirror';
 
 /** Échappe les caractères qui seraient interprétés comme de la syntaxe Markdown. */
 export function escapeMarkdown(text: string): string {
-  return text.replace(/[\\`*_[\]<>~|]/g, "\\$&");
+  return text.replace(/[\\`*_[\]<>~|]/g, '\\$&');
 }
 
 /** Évite qu'un début de ligne soit lu comme titre, citation ou liste. */
@@ -30,8 +30,8 @@ function escapeLineStart(text: string): string {
 /** Code en ligne : la clôture est plus longue que la plus longue suite de « ` » du contenu. */
 function inlineCode(text: string): string {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
-  const fence = "`".repeat(longest + 1);
-  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  const fence = '`'.repeat(longest + 1);
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
@@ -43,18 +43,18 @@ function wrap(text: string, before: string, after = before): string {
 }
 
 function textToMarkdown(node: PMNode): string {
-  const raw = node.text ?? "";
-  if (hasMark(node, "math")) return `$${raw}$`;
-  if (hasMark(node, "code")) return inlineCode(raw);
+  const raw = node.text ?? '';
+  if (hasMark(node, 'math')) return `$${raw}$`;
+  if (hasMark(node, 'code')) return inlineCode(raw);
   let out = escapeMarkdown(raw);
-  if (hasMark(node, "bold")) out = wrap(out, "**");
-  if (hasMark(node, "italic")) out = wrap(out, "*");
-  if (hasMark(node, "strike")) out = wrap(out, "~~");
-  if (hasMark(node, "underline")) out = wrap(out, "<u>", "</u>");
-  if (hasMark(node, "highlight")) out = wrap(out, "==");
+  if (hasMark(node, 'bold')) out = wrap(out, '**');
+  if (hasMark(node, 'italic')) out = wrap(out, '*');
+  if (hasMark(node, 'strike')) out = wrap(out, '~~');
+  if (hasMark(node, 'underline')) out = wrap(out, '<u>', '</u>');
+  if (hasMark(node, 'highlight')) out = wrap(out, '==');
   // Pas de couleur en Markdown standard : un <span> en ligne, compris par Obsidian, GitHub, Typora…
   const color = textColor(node);
-  if (color) out = wrap(out, `<span style="color: ${color}">`, "</span>");
+  if (color) out = wrap(out, `<span style="color: ${color}">`, '</span>');
   const href = linkHref(node);
   if (href) out = `[${out}](${href.replace(/[()\s]/g, encodeURIComponent)})`;
   return out;
@@ -63,90 +63,97 @@ function textToMarkdown(node: PMNode): string {
 export function inlineToMarkdown(nodes: PMNode[]): string {
   return nodes
     .map((node) => {
-      if (node.type === "text") return textToMarkdown(node);
-      if (node.type === "hardBreak") return "\\\n";
+      if (node.type === 'text') return textToMarkdown(node);
+      if (node.type === 'hardBreak') return '\\\n';
       return inlineToMarkdown(children(node));
     })
-    .join("");
+    .join('');
 }
 
 function listItemToMarkdown(item: PMNode, marker: string): string {
   const parts = children(item);
-  let body = "";
+  let body = '';
   parts.forEach((child, i) => {
     const rendered = blockToMarkdown(child);
     if (i === 0) body = rendered;
-    else body += (child.type.endsWith("List") ? "\n" : "\n\n") + rendered;
+    else body += (child.type.endsWith('List') ? '\n' : '\n\n') + rendered;
   });
-  const pad = " ".repeat(marker.length);
-  const [first = "", ...rest] = body.split("\n");
-  return [marker + first, ...rest.map((line) => (line ? pad + line : line))].join("\n");
+  const pad = ' '.repeat(marker.length);
+  const [first = '', ...rest] = body.split('\n');
+  return [marker + first, ...rest.map((line) => (line ? pad + line : line))].join('\n');
 }
 
 function fence(code: string): string {
   const longest = Math.max(2, ...(code.match(/`{3,}/g) ?? []).map((run) => run.length));
-  return "`".repeat(longest + 1);
+  return '`'.repeat(longest + 1);
 }
 
 export function blockToMarkdown(node: PMNode): string {
   switch (node.type) {
-    case "paragraph":
+    case 'paragraph':
       return escapeLineStart(inlineToMarkdown(children(node)));
-    case "heading":
+    case 'heading':
       // Le titre de la page occupe le niveau 1 : les titres du document descendent d'un cran.
-      return `${"#".repeat(headingLevel(node) + 1)} ${inlineToMarkdown(children(node)).replace(/\\\n/g, " ")}`;
-    case "bulletList":
-      return children(node).map((item) => listItemToMarkdown(item, "- ")).join("\n");
-    case "orderedList": {
+      return `${'#'.repeat(headingLevel(node) + 1)} ${inlineToMarkdown(children(node)).replace(/\\\n/g, ' ')}`;
+    case 'bulletList':
+      return children(node)
+        .map((item) => listItemToMarkdown(item, '- '))
+        .join('\n');
+    case 'orderedList': {
       const start = orderedStart(node);
       return children(node)
         .map((item, i) => listItemToMarkdown(item, `${start + i}. `))
-        .join("\n");
+        .join('\n');
     }
-    case "taskList":
+    case 'taskList':
       return children(node)
-        .map((item) => listItemToMarkdown(item, isChecked(item) ? "- [x] " : "- [ ] "))
-        .join("\n");
-    case "listItem":
-    case "taskItem":
-      return listItemToMarkdown(node, "- ");
-    case "blockquote":
+        .map((item) => listItemToMarkdown(item, isChecked(item) ? '- [x] ' : '- [ ] '))
+        .join('\n');
+    case 'listItem':
+    case 'taskItem':
+      return listItemToMarkdown(node, '- ');
+    case 'blockquote':
       return children(node)
         .map(blockToMarkdown)
-        .join("\n\n")
-        .split("\n")
-        .map((line) => (line ? `> ${line}` : ">"))
-        .join("\n");
-    case "codeBlock": {
-      const code = children(node).map((c) => c.text ?? "").join("");
+        .join('\n\n')
+        .split('\n')
+        .map((line) => (line ? `> ${line}` : '>'))
+        .join('\n');
+    case 'codeBlock': {
+      const code = children(node)
+        .map((c) => c.text ?? '')
+        .join('');
       if (node.attrs?.math) return `$$\n${code}\n$$`;
       const marks = fence(code);
-      const language = typeof node.attrs?.language === "string" ? node.attrs.language : "";
+      const language = typeof node.attrs?.language === 'string' ? node.attrs.language : '';
       return `${marks}${language}\n${code}\n${marks}`;
     }
-    case "horizontalRule":
-      return "---";
-    case "calc": {
+    case 'horizontalRule':
+      return '---';
+    case 'calc': {
       const text = calcText(node);
-      return text ? inlineCode(text) : "";
+      return text ? inlineCode(text) : '';
     }
-    case "jiraIssue":
-    case "linkPreview": {
+    case 'jiraIssue':
+    case 'linkPreview': {
       const parts = linkPreviewParts(node);
-      if (!parts) return "";
-      const lines = [inlineToMarkdown(parts.title), ...(parts.description.length ? [inlineToMarkdown(parts.description)] : [])];
-      return lines.map((line) => `> ${line}`).join("  \n");
+      if (!parts) return '';
+      const lines = [
+        inlineToMarkdown(parts.title),
+        ...(parts.description.length ? [inlineToMarkdown(parts.description)] : []),
+      ];
+      return lines.map((line) => `> ${line}`).join('  \n');
     }
-    case "dataTable":
+    case 'dataTable':
       return tableToMarkdown(node.attrs?.table as TableData);
-    case "image": {
+    case 'image': {
       const image = imageParts(node);
-      if (!image) return "";
-      const alt = image.alt.replace(/[[\]]/g, "");
-      return `![${alt}](${image.src.replace(/[()\s]/g, encodeURIComponent)})${image.caption ? `\n*${escapeMarkdown(image.caption)}*` : ""}`;
+      if (!image) return '';
+      const alt = image.alt.replace(/[[\]]/g, '');
+      return `![${alt}](${image.src.replace(/[()\s]/g, encodeURIComponent)})${image.caption ? `\n*${escapeMarkdown(image.caption)}*` : ''}`;
     }
-    case "text":
-    case "hardBreak":
+    case 'text':
+    case 'hardBreak':
       return inlineToMarkdown([node]);
     default:
       // Nœud inconnu : on rend son contenu au mieux.
@@ -158,29 +165,31 @@ export function blockToMarkdown(node: PMNode): string {
 export function blocksToMarkdown(nodes: PMNode[]): string {
   return nodes
     .map(blockToMarkdown)
-    .filter((block) => block !== "")
-    .join("\n\n");
+    .filter((block) => block !== '')
+    .join('\n\n');
 }
 
 /** Document complet : titre H1 puis le contenu. */
 export function docToMarkdown(heading: string, content: unknown): string {
   const body = blocksToMarkdown(docBlocks(content));
-  return `# ${escapeMarkdown(heading)}\n${body ? `\n${body}\n` : ""}`;
+  return `# ${escapeMarkdown(heading)}\n${body ? `\n${body}\n` : ''}`;
 }
 
-const tableCell = (text: string) => escapeMarkdown(text).replace(/\r?\n/g, "<br>");
+const tableCell = (text: string) => escapeMarkdown(text).replace(/\r?\n/g, '<br>');
 
 /** Tableau GFM. */
 export function tableToMarkdown(table: TableData): string {
   const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
-  if (width === 0) return "";
-  const pad = (row: string[]) => Array.from({ length: width }, (_, i) => row[i] ?? "");
-  const line = (row: string[]) => `| ${pad(row).map(tableCell).join(" | ")} |`;
-  const separator = `| ${pad([]).map((_, i) => (table.align?.[0]?.[i] === "right" ? "---:" : "---")).join(" | ")} |`;
-  return [line(table.headers), separator, ...table.rows.map(line)].join("\n");
+  if (width === 0) return '';
+  const pad = (row: string[]) => Array.from({ length: width }, (_, i) => row[i] ?? '');
+  const line = (row: string[]) => `| ${pad(row).map(tableCell).join(' | ')} |`;
+  const separator = `| ${pad([])
+    .map((_, i) => (table.align?.[0]?.[i] === 'right' ? '---:' : '---'))
+    .join(' | ')} |`;
+  return [line(table.headers), separator, ...table.rows.map(line)].join('\n');
 }
 
 export function tablePageToMarkdown(heading: string, table: TableData): string {
   const body = tableToMarkdown(table);
-  return `# ${escapeMarkdown(heading)}\n${body ? `\n${body}\n` : ""}`;
+  return `# ${escapeMarkdown(heading)}\n${body ? `\n${body}\n` : ''}`;
 }

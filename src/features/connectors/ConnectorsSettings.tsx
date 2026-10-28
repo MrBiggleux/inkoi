@@ -1,9 +1,15 @@
-import { ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Switch } from "@/components/ui";
-import { connectorsAvailable, describePermission, listConnectors, setConnectorEnabled, type ConnectorInfo } from "@/lib/connectors";
-import { useJira } from "@/lib/jira";
-import { JiraSettings } from "./JiraSettings";
+import { ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Switch } from '@/components/ui';
+import {
+  connectorsAvailable,
+  describePermission,
+  listConnectors,
+  setConnectorEnabled,
+  type ConnectorInfo,
+} from '@/lib/connectors';
+import { useJira } from '@/lib/jira';
+import { JiraSettings } from './JiraSettings';
 
 export function ConnectorsSettings() {
   const [connectors, setConnectors] = useState<ConnectorInfo[]>([]);
@@ -19,13 +25,18 @@ export function ConnectorsSettings() {
     <div className="section">
       <h3>Connecteurs</h3>
       <p className="hint">
-        Les connecteurs relient Notylus à d'autres applications. Chacun doit être activé explicitement, après lecture de ses permissions.
+        Les connecteurs relient Notylus à d'autres applications. Chacun doit être activé
+        explicitement, après lecture de ses permissions.
       </p>
-      {!connectorsAvailable && <p className="muted">Les connecteurs sont disponibles dans l'application de bureau et mobile.</p>}
+      {!connectorsAvailable && (
+        <p className="muted">
+          Les connecteurs sont disponibles dans l'application de bureau et mobile.
+        </p>
+      )}
       <div className="connector-list">
         {connectors.map((c) => (
           <div key={c.id} className="card">
-            <div className="row" style={{ flexWrap: "nowrap" }}>
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
               <div style={{ flex: 1 }}>
                 <strong>{c.name}</strong> <small className="faint">v{c.version}</small>
                 <div className="muted">{c.description}</div>
@@ -42,11 +53,14 @@ export function ConnectorsSettings() {
             <ul className="permissions">
               {c.permissions.map((p, i) => (
                 <li key={i}>
-                  <ShieldCheck size={13} /> {c.id === "jira" && p.kind === "network" ? "Accès réseau : uniquement vos sites Jira" : describePermission(p)}
+                  <ShieldCheck size={13} />{' '}
+                  {c.id === 'jira' && p.kind === 'network'
+                    ? 'Accès réseau : uniquement vos sites Jira'
+                    : describePermission(p)}
                 </li>
               ))}
             </ul>
-            {c.id === "jira" && c.enabled && <JiraSettings />}
+            {c.id === 'jira' && c.enabled && <JiraSettings />}
           </div>
         ))}
       </div>

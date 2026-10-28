@@ -11,11 +11,11 @@
 Captures prises dans la version navigateur (`pnpm dev`, données d'exemple du premier lancement),
 en 1440 × 900 : [`design/captures/`](design/captures/).
 
-| Accueil (page « Bienvenue ») | Dossier | Carnet |
-| --- | --- | --- |
-| ![](design/captures/01-accueil-bienvenue.webp) | ![](design/captures/02-dossier.webp) | ![](design/captures/06-carnet.webp) |
-| **Base de données (kanban)** | **Réglages** | **Dossier, thème sombre** |
-| ![](design/captures/03-base-taches.webp) | ![](design/captures/11-reglages.webp) | ![](design/captures/13-dossier-sombre.webp) |
+| Accueil (page « Bienvenue »)                   | Dossier                               | Carnet                                      |
+| ---------------------------------------------- | ------------------------------------- | ------------------------------------------- |
+| ![](design/captures/01-accueil-bienvenue.webp) | ![](design/captures/02-dossier.webp)  | ![](design/captures/06-carnet.webp)         |
+| **Base de données (kanban)**                   | **Réglages**                          | **Dossier, thème sombre**                   |
+| ![](design/captures/03-base-taches.webp)       | ![](design/captures/11-reglages.webp) | ![](design/captures/13-dossier-sombre.webp) |
 
 Autres captures : tableur (`04`), document de projet (`05`), menu Nouveau (`07`), modèles (`08`),
 agenda (`09`), palette (`10`), carnet sombre (`12`).
@@ -94,11 +94,11 @@ piste reste un **thème** du Bestiaire (`data-kind` + palette), pas une refonte 
 
 ### Piste A : « Papeterie »
 
-| Bibliothèque | Dossier |
-| --- | --- |
+| Bibliothèque                                             | Dossier                                             |
+| -------------------------------------------------------- | --------------------------------------------------- |
 | ![](design/maquettes/captures/a-light-bibliotheque.webp) | ![](design/maquettes/captures/a-light-dossier.webp) |
-| **Accueil** | **Journal** |
-| ![](design/maquettes/captures/a-light-accueil.webp) | ![](design/maquettes/captures/a-light-journal.webp) |
+| **Accueil**                                              | **Journal**                                         |
+| ![](design/maquettes/captures/a-light-accueil.webp)      | ![](design/maquettes/captures/a-light-journal.webp) |
 
 Inspiration : papeterie japonaise, carnets Moleskine et Traveler's Notebook.
 
@@ -114,11 +114,11 @@ Inspiration : papeterie japonaise, carnets Moleskine et Traveler's Notebook.
 
 ### Piste B : « Studio »
 
-| Bibliothèque | Dossier |
-| --- | --- |
+| Bibliothèque                                             | Dossier                                             |
+| -------------------------------------------------------- | --------------------------------------------------- |
 | ![](design/maquettes/captures/b-light-bibliotheque.webp) | ![](design/maquettes/captures/b-light-dossier.webp) |
-| **Accueil** | **Journal** |
-| ![](design/maquettes/captures/b-light-accueil.webp) | ![](design/maquettes/captures/b-light-journal.webp) |
+| **Accueil**                                              | **Journal**                                         |
+| ![](design/maquettes/captures/b-light-accueil.webp)      | ![](design/maquettes/captures/b-light-journal.webp) |
 
 Inspiration : Craft, Things, Arc. Une application moderne et lumineuse.
 
@@ -132,11 +132,11 @@ Inspiration : Craft, Things, Arc. Une application moderne et lumineuse.
 
 ### Piste C : « Lanterne » (l'identité du Bestiaire)
 
-| Bibliothèque | Dossier |
-| --- | --- |
+| Bibliothèque                                            | Dossier                                            |
+| ------------------------------------------------------- | -------------------------------------------------- |
 | ![](design/maquettes/captures/c-dark-bibliotheque.webp) | ![](design/maquettes/captures/c-dark-dossier.webp) |
-| **Accueil** | **Journal** |
-| ![](design/maquettes/captures/c-dark-accueil.webp) | ![](design/maquettes/captures/c-dark-journal.webp) |
+| **Accueil**                                             | **Journal**                                        |
+| ![](design/maquettes/captures/c-dark-accueil.webp)      | ![](design/maquettes/captures/c-dark-journal.webp) |
 
 Inspiration : le site du Bestiaire (fond `#0c0e14`, or `#f6c65b`, halos violet, sarcelle et
 braise), lanternes, dorure à chaud.
@@ -188,16 +188,16 @@ papier, accent, couverture) se superpose localement. Voir ADR 0010.
 
 ## 4. Écrans à concevoir en phase 2 (après validation de la piste)
 
-| Écran | Points clés | Captures de référence |
-| --- | --- | --- |
-| Bibliothèque | Étagère, grille ou liste, tri, épinglés, filtres par type, miniature de la dernière page | `*-bibliotheque` |
-| Dossier | Couleur, icône ou emoji, image, pochettes, dossiers intelligents | `*-dossier` |
-| Accueil | Widgets choisis, réorganisables (dnd-kit), page du jour en un clic | `*-accueil` |
-| Ouverture d'un carnet | Transition couverture vers page, feuilletage, miniatures des pages | — |
-| Apparence d'un objet | Panneau « Apparence » : couverture, papier, police, accent, largeur, fond | — |
-| Autocollants et washi | Bibliothèque de base, import PNG ou SVG, recoloration par les jetons | — |
-| Journal | Page du jour, calendrier, humeur, météo, photos, verrou | `*-journal` |
-| États vides | Une illustration par type d'objet (SVG recolorable) | — |
+| Écran                 | Points clés                                                                              | Captures de référence |
+| --------------------- | ---------------------------------------------------------------------------------------- | --------------------- |
+| Bibliothèque          | Étagère, grille ou liste, tri, épinglés, filtres par type, miniature de la dernière page | `*-bibliotheque`      |
+| Dossier               | Couleur, icône ou emoji, image, pochettes, dossiers intelligents                         | `*-dossier`           |
+| Accueil               | Widgets choisis, réorganisables (dnd-kit), page du jour en un clic                       | `*-accueil`           |
+| Ouverture d'un carnet | Transition couverture vers page, feuilletage, miniatures des pages                       | —                     |
+| Apparence d'un objet  | Panneau « Apparence » : couverture, papier, police, accent, largeur, fond                | —                     |
+| Autocollants et washi | Bibliothèque de base, import PNG ou SVG, recoloration par les jetons                     | —                     |
+| Journal               | Page du jour, calendrier, humeur, météo, photos, verrou                                  | `*-journal`           |
+| États vides           | Une illustration par type d'objet (SVG recolorable)                                      | —                     |
 
 Les **polices manuscrites et de journal** seront embarquées hors ligne, sous licence libre
 (OFL), par exemple Caveat, Kalam, Patrick Hand, Literata ou Fraunces. Choix final

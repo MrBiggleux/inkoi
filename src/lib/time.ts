@@ -1,12 +1,12 @@
-const relative = new Intl.RelativeTimeFormat("fr", { numeric: "auto" });
+const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 24 * 3600],
-  ["month", 30 * 24 * 3600],
-  ["week", 7 * 24 * 3600],
-  ["day", 24 * 3600],
-  ["hour", 3600],
-  ["minute", 60],
+  ['year', 365 * 24 * 3600],
+  ['month', 30 * 24 * 3600],
+  ['week', 7 * 24 * 3600],
+  ['day', 24 * 3600],
+  ['hour', 3600],
+  ['minute', 60],
 ];
 
 /** « il y a 5 minutes », « hier », « dans 2 jours »… */
@@ -20,13 +20,13 @@ export function relativeTime(iso: string, now = Date.now()): string {
 
 /** Date locale au format ISO `YYYY-MM-DD` (sans décalage UTC). */
 export function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /** Date et heure locales au format `YYYY-MM-DDTHH:mm`. */
 export function isoDateTime(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const pad = (n: number) => String(n).padStart(2, '0');
   return `${isoDate(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 

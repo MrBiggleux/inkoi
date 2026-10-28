@@ -50,13 +50,13 @@ pub enum PageContent {          // #[serde(tag = "kind", content = "content")]
 
 ### 2. Métadonnées et relations en tables
 
-| Table | Rôle |
-| --- | --- |
-| `page_meta` | apparence (couverture, papier, police, accent), épinglée, étiquettes, date du journal, verrouillée |
+| Table                                               | Rôle                                                                                                                                                      |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page_meta`                                         | apparence (couverture, papier, police, accent), épinglée, étiquettes, date du journal, verrouillée                                                        |
 | `links(src_page, src_block, dst_kind, dst_id, rel)` | `rel` ∈ `mention`, `subpage`, `embed`, `issue`, `roadmap-item`, `task`. `dst_kind` ∈ `page`, `block`, `github-issue`, `github-project-item`, `jira-issue` |
-| `db_rows(db_page, row_id, values JSON, position)` | les lignes des bases sortent du JSON de la page : indispensable pour 20 000 lignes, l'agenda et les tableaux de bord |
-| `tasks(id, source, title, due, done, …)` | vue matérialisée des tâches : lignes de bases avec date, cases à cocher des documents, puces du bullet journal |
-| `trash(page_id, deleted_at, payload)` | corbeille (30 jours par défaut) |
+| `db_rows(db_page, row_id, values JSON, position)`   | les lignes des bases sortent du JSON de la page : indispensable pour 20 000 lignes, l'agenda et les tableaux de bord                                      |
+| `tasks(id, source, title, due, done, …)`            | vue matérialisée des tâches : lignes de bases avec date, cases à cocher des documents, puces du bullet journal                                            |
+| `trash(page_id, deleted_at, payload)`               | corbeille (30 jours par défaut)                                                                                                                           |
 
 - **Le cœur extrait les relations à chaque écriture** d'une page : un parcours du contenu typé,
   dans la même transaction. Les rétroliens deviennent une requête indexée.

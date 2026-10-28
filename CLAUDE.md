@@ -33,6 +33,7 @@ D'ici là, ne rien renommer au coup par coup.
   - le moteur démo.
 
   Les types Rust sont sérialisés en camelCase.
+
 - **Le cœur Rust est la source de vérité** pour toute règle d'intégrité : cycles, positions,
   cascade, relations, index. Ne pas la réécrire en TypeScript (ADR 0006).
 
@@ -48,7 +49,8 @@ D'ici là, ne rien renommer au coup par coup.
   passent par les jetons de thème (`src/features/theme/tokens.ts` aujourd'hui, puis
   `src/styles/themes.css` avec `data-kind` / `data-palette`, ADR 0010). L'apparence par objet
   s'applique en variables locales et s'efface devant le contraste élevé.
-- **Listes déroulantes** : ne plus ajouter de `<select>` natif ni de `confirm()`. Cible :
+- **Listes déroulantes** : ne plus ajouter de `<select>` natif ni de `confirm()`. ESLint (configuration de la
+  suite) refuse les `<select>` ; les 16 existants portent une exception commentée jusqu'à #69. Cible :
   `Select` / `Combobox` / `Modal` de la suite.
 - **Accessibilité** : chaque nouvelle fonction est utilisable au clavier, respecte « réduire les
   animations » et garde des zones de toucher d'au moins 44 px.
@@ -81,10 +83,8 @@ est livré en phase 3.
 
 ## Vérifications
 
-Aujourd'hui (pnpm) :
-
 ```bash
-pnpm typecheck && pnpm test
+npm run format:check && npm run lint && npm run typecheck && npm test
 ```
 
 ```bash
@@ -95,12 +95,6 @@ Sous Linux, `src-tauri` exige `dist/` :
 
 ```bash
 mkdir -p dist && touch dist/index.html
-```
-
-Après le passage à npm (épique F1, ADR 0011) :
-
-```bash
-npm run format:check && npm run lint && npm run typecheck && npm test
 ```
 
 ## GitHub et CI

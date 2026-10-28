@@ -17,8 +17,7 @@
   height: 156px;
   border-radius: var(--radius-sm);
   background:
-    linear-gradient(to top, #000, transparent),
-    linear-gradient(to right, #fff, transparent),
+    linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent),
     var(--cp-hue);
   cursor: crosshair;
   touch-action: none;
@@ -50,9 +49,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background:
-    linear-gradient(var(--swatch), var(--swatch)),
-    var(--checker);
+  background: linear-gradient(var(--swatch), var(--swatch)), var(--checker);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 .cp-ranges {
@@ -74,9 +71,7 @@
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
 }
 .cp-alpha {
-  background:
-    linear-gradient(to right, transparent, var(--opaque)),
-    var(--checker);
+  background: linear-gradient(to right, transparent, var(--opaque)), var(--checker);
 }
 .cp-hue::-webkit-slider-thumb,
 .cp-alpha::-webkit-slider-thumb {
@@ -85,7 +80,9 @@
   border: 2px solid #fff;
   border-radius: 50%;
   background: transparent;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 4px rgb(0 0 0 / 0.3);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    0 1px 4px rgb(0 0 0 / 0.3);
   appearance: none;
 }
 .cp-hue::-moz-range-thumb,
@@ -152,10 +149,12 @@
   font-size: 12.5px;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--motion-duration), background var(--motion-duration);
+  transition:
+    border-color var(--motion-duration),
+    background var(--motion-duration);
 }
 .color-field:hover,
-.color-field[aria-expanded="true"] {
+.color-field[aria-expanded='true'] {
   border-color: var(--color-border-strong);
   background: var(--color-hover);
 }
@@ -164,9 +163,7 @@
   width: 26px;
   height: 26px;
   border-radius: var(--radius-sm);
-  background:
-    linear-gradient(var(--swatch), var(--swatch)),
-    var(--checker);
+  background: linear-gradient(var(--swatch), var(--swatch)), var(--checker);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
 }
 .color-field-text {

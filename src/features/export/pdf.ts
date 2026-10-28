@@ -1,4 +1,4 @@
-import { solidHex } from "@/lib/color";
+import { solidHex } from '@/lib/color';
 import type {
   Content,
   ContentTable,
@@ -7,8 +7,8 @@ import type {
   TDocumentDefinitions,
   TableCell,
   TFontContainer,
-} from "pdfmake/interfaces";
-import { PAGE_HEIGHT, PAGE_WIDTH } from "@/features/ink/strokes";
+} from 'pdfmake/interfaces';
+import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
 import {
   calcParts,
   linkPreviewParts,
@@ -26,20 +26,20 @@ import {
   safeHref,
   textColor,
   type PMNode,
-} from "./prosemirror";
-import { notebookSvgBody } from "./svg";
-import type { TableData } from "./table";
+} from './prosemirror';
+import { notebookSvgBody } from './svg';
+import type { TableData } from './table';
 
-const ACCENT = "#5b4bdb";
-const TEXT = "#1f2328";
-const MUTED = "#6b7080";
-const BORDER = "#d9d8e3";
-const HEADER_FILL = "#efedfb";
-const HEADER_TEXT = "#2d2670";
-const ZEBRA_FILL = "#fafaff";
-const CODE_FILL = "#f4f4f8";
-const HIGHLIGHT_FILL = "#fff3a3";
-const QUOTE_TEXT = "#4b5060";
+const ACCENT = '#5b4bdb';
+const TEXT = '#1f2328';
+const MUTED = '#6b7080';
+const BORDER = '#d9d8e3';
+const HEADER_FILL = '#efedfb';
+const HEADER_TEXT = '#2d2670';
+const ZEBRA_FILL = '#fafaff';
+const CODE_FILL = '#f4f4f8';
+const HIGHLIGHT_FILL = '#fff3a3';
+const QUOTE_TEXT = '#4b5060';
 
 /** A4 en points, marges de 18 mm. */
 const A4 = { width: 595.28, height: 841.89 };
@@ -47,18 +47,23 @@ const MARGIN = 51;
 
 /** Roboto (police embarquée de pdfmake) n'a pas d'emoji : on les retire plutôt que d'afficher des carrés vides. */
 export function pdfText(text: string): string {
-  return text.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}️‍⃣]/gu, "");
+  return text.replace(
+    /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]|[\u{1F3FB}-\u{1F3FF}]|\u{FE0F}|\u{200D}|\u{20E3}/gu,
+    '',
+  );
 }
 
 /** Courier (police standard PDF) ne couvre que WinAnsi : sinon on garde Roboto. */
 const WIN_ANSI = /^[\x20-\x7e\xa0-\xff\n\t–—‘’“”•…€]*$/;
-const monoFont = (text: string) => (WIN_ANSI.test(text) ? "Courier" : undefined);
+const monoFont = (text: string) => (WIN_ANSI.test(text) ? 'Courier' : undefined);
 
 const CHECKBOX_SVG = (checked: boolean) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" ` +
-  `fill="${checked ? ACCENT : "#ffffff"}" stroke="${ACCENT}" stroke-width="1.5"/>` +
-  (checked ? `<path d="M4.5 8.5l2.4 2.4 4.8-5.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" ` +
-    `stroke-linejoin="round"/>` : "") +
+  `fill="${checked ? ACCENT : '#ffffff'}" stroke="${ACCENT}" stroke-width="1.5"/>` +
+  (checked
+    ? `<path d="M4.5 8.5l2.4 2.4 4.8-5.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" ` +
+      `stroke-linejoin="round"/>`
+    : '') +
   `</svg>`;
 
 const CHECK_SVG =
@@ -66,39 +71,42 @@ const CHECK_SVG =
   `stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function textToPdf(node: PMNode, extra: ContentText | object = {}): ContentText {
-  const text = pdfText(node.text ?? "");
-  const code = hasMark(node, "code") || hasMark(node, "math");
+  const text = pdfText(node.text ?? '');
+  const code = hasMark(node, 'code') || hasMark(node, 'math');
   const decoration = [
-    ...(hasMark(node, "underline") ? (["underline"] as const) : []),
-    ...(hasMark(node, "strike") ? (["lineThrough"] as const) : []),
+    ...(hasMark(node, 'underline') ? (['underline'] as const) : []),
+    ...(hasMark(node, 'strike') ? (['lineThrough'] as const) : []),
   ];
   const href = linkHref(node);
   const link = href ? safeHref(href) : null;
   return {
     text,
-    ...(hasMark(node, "bold") && { bold: true }),
-    ...(hasMark(node, "italic") && { italics: true }),
+    ...(hasMark(node, 'bold') && { bold: true }),
+    ...(hasMark(node, 'italic') && { italics: true }),
     ...(code && { font: monoFont(text), fontSize: 9.5, background: CODE_FILL }),
-    ...(hasMark(node, "highlight") && { background: solidHex(highlightColor(node)) ?? HIGHLIGHT_FILL }),
+    ...(hasMark(node, 'highlight') && {
+      background: solidHex(highlightColor(node)) ?? HIGHLIGHT_FILL,
+    }),
     ...(textColor(node) && { color: solidHex(textColor(node))! }),
-    ...(link && { link, color: ACCENT, decoration: "underline" as const }),
-    ...(decoration.length && !link && { decoration: decoration.length === 1 ? decoration[0] : [...decoration] }),
+    ...(link && { link, color: ACCENT, decoration: 'underline' as const }),
+    ...(decoration.length &&
+      !link && { decoration: decoration.length === 1 ? decoration[0] : [...decoration] }),
     ...extra,
   };
 }
 
 function inlineToPdf(nodes: PMNode[], extra: object = {}): ContentText[] {
   return nodes.flatMap((node): ContentText[] => {
-    if (node.type === "text") return [textToPdf(node, extra)];
-    if (node.type === "hardBreak") return [{ text: "\n" }];
+    if (node.type === 'text') return [textToPdf(node, extra)];
+    if (node.type === 'hardBreak') return [{ text: '\n' }];
     return inlineToPdf(children(node), extra);
   });
 }
 
 /** Paragraphe : un texte vide garde sa hauteur de ligne. */
-function paragraph(nodes: PMNode[], style = "paragraph", extra: object = {}): Content {
+function paragraph(nodes: PMNode[], style = 'paragraph', extra: object = {}): Content {
   const runs = inlineToPdf(nodes, extra);
-  return { text: runs.length ? runs : " ", style };
+  return { text: runs.length ? runs : ' ', style };
 }
 
 function singleCellBox(
@@ -106,7 +114,7 @@ function singleCellBox(
   layout: CustomTableLayout,
   margin: [number, number, number, number],
 ): ContentTable {
-  return { table: { widths: ["*"], body: [[{ stack }]] }, layout, margin };
+  return { table: { widths: ['*'], body: [[{ stack }]] }, layout, margin };
 }
 
 const QUOTE_LAYOUT: CustomTableLayout = {
@@ -122,8 +130,8 @@ const QUOTE_LAYOUT: CustomTableLayout = {
 const CODE_LAYOUT: CustomTableLayout = {
   hLineWidth: () => 0.75,
   vLineWidth: () => 0.75,
-  hLineColor: () => "#e4e3ee",
-  vLineColor: () => "#e4e3ee",
+  hLineColor: () => '#e4e3ee',
+  vLineColor: () => '#e4e3ee',
   fillColor: () => CODE_FILL,
   paddingLeft: () => 10,
   paddingRight: () => 10,
@@ -134,7 +142,8 @@ const CODE_LAYOUT: CustomTableLayout = {
 /** Élément de liste : premier paragraphe, éventuels paragraphes et sous-listes. */
 function itemToPdf(item: PMNode, depth: number, extra: object = {}): Content {
   const parts = children(item).map((child, i) => {
-    if (child.type === "paragraph") return paragraph(children(child), i === 0 ? "listItem" : "listItemNext", extra);
+    if (child.type === 'paragraph')
+      return paragraph(children(child), i === 0 ? 'listItem' : 'listItemNext', extra);
     return blockToPdf(child, depth + 1);
   });
   return parts.length === 1 ? parts[0] : { stack: parts };
@@ -142,15 +151,15 @@ function itemToPdf(item: PMNode, depth: number, extra: object = {}): Content {
 
 function listToPdf(node: PMNode, depth: number): Content {
   const items = children(node);
-  if (node.type === "taskList") {
+  if (node.type === 'taskList') {
     return {
       stack: items.map((item) => {
         const done = isChecked(item);
-        const extra = done ? { color: MUTED, decoration: "lineThrough" as const } : {};
+        const extra = done ? { color: MUTED, decoration: 'lineThrough' as const } : {};
         return {
           columns: [
             { svg: CHECKBOX_SVG(done), width: 9, height: 9, margin: [0, 3.2, 0, 0] },
-            { width: "*", stack: [itemToPdf(item, depth, extra)] },
+            { width: '*', stack: [itemToPdf(item, depth, extra)] },
           ],
           columnGap: 7,
         } as Content;
@@ -160,88 +169,144 @@ function listToPdf(node: PMNode, depth: number): Content {
   }
   const list = items.map((item) => itemToPdf(item, depth));
   const margin: [number, number, number, number] = [depth === 0 ? 4 : 0, 0, 0, depth === 0 ? 6 : 0];
-  if (node.type === "orderedList") return { ol: list, start: orderedStart(node), markerColor: ACCENT, margin };
-  const type = (["disc", "circle", "square"] as const)[depth % 3];
+  if (node.type === 'orderedList')
+    return { ol: list, start: orderedStart(node), markerColor: ACCENT, margin };
+  const type = (['disc', 'circle', 'square'] as const)[depth % 3];
   return { ul: list, type, markerColor: ACCENT, margin };
 }
 
 export function blockToPdf(node: PMNode, depth = 0): Content {
   switch (node.type) {
-    case "paragraph":
+    case 'paragraph':
       return paragraph(children(node));
-    case "heading":
+    case 'heading':
       return { text: inlineToPdf(children(node)), style: `h${headingLevel(node)}` };
-    case "bulletList":
-    case "orderedList":
-    case "taskList":
+    case 'bulletList':
+    case 'orderedList':
+    case 'taskList':
       return listToPdf(node, depth);
-    case "listItem":
-    case "taskItem":
-      return listToPdf({ type: "bulletList", content: [node] }, depth);
-    case "blockquote": {
+    case 'listItem':
+    case 'taskItem':
+      return listToPdf({ type: 'bulletList', content: [node] }, depth);
+    case 'blockquote': {
       const stack = children(node).map((child) => blockToPdf(child, depth));
       // Pas de marge sous le dernier paragraphe : le filet s'arrête avec le texte.
       const last = stack.at(-1);
-      if (last && typeof last === "object" && !Array.isArray(last)) {
+      if (last && typeof last === 'object' && !Array.isArray(last)) {
         stack[stack.length - 1] = { ...last, margin: 0 } as Content;
       }
-      return { ...singleCellBox(stack, QUOTE_LAYOUT, [0, 2, 0, 10]), italics: true, color: QUOTE_TEXT };
+      return {
+        ...singleCellBox(stack, QUOTE_LAYOUT, [0, 2, 0, 10]),
+        italics: true,
+        color: QUOTE_TEXT,
+      };
     }
-    case "codeBlock": {
-      const code = children(node).map((c) => c.text ?? "").join("");
+    case 'codeBlock': {
+      const code = children(node)
+        .map((c) => c.text ?? '')
+        .join('');
       return singleCellBox(
-        [{ text: code || " ", style: "code", font: monoFont(code), preserveLeadingSpaces: true }],
+        [{ text: code || ' ', style: 'code', font: monoFont(code), preserveLeadingSpaces: true }],
         CODE_LAYOUT,
         [0, 2, 0, 10],
       );
     }
-    case "horizontalRule":
+    case 'horizontalRule':
       return {
-        canvas: [{ type: "line", x1: 0, y1: 0, x2: A4.width - 2 * MARGIN, y2: 0, lineWidth: 0.75, lineColor: BORDER }],
+        canvas: [
+          {
+            type: 'line',
+            x1: 0,
+            y1: 0,
+            x2: A4.width - 2 * MARGIN,
+            y2: 0,
+            lineWidth: 0.75,
+            lineColor: BORDER,
+          },
+        ],
         margin: [0, 8, 0, 14],
       };
-    case "jiraIssue":
-    case "linkPreview": {
+    case 'jiraIssue':
+    case 'linkPreview': {
       const parts = linkPreviewParts(node);
-      if (!parts) return { text: "" };
+      if (!parts) return { text: '' };
       return {
         stack: [
-          paragraph(parts.title, "paragraph", { margin: [0, 0, 0, 2] }),
-          ...(parts.description.length ? [paragraph(parts.description, "paragraph", { color: MUTED, margin: [0, 0, 0, 2] })] : []),
+          paragraph(parts.title, 'paragraph', { margin: [0, 0, 0, 2] }),
+          ...(parts.description.length
+            ? [paragraph(parts.description, 'paragraph', { color: MUTED, margin: [0, 0, 0, 2] })]
+            : []),
           { text: pdfText(parts.site), fontSize: 9, color: MUTED },
         ],
         margin: [0, 4, 0, 10],
       };
     }
-    case "calc": {
+    case 'calc': {
       const { expr, result } = calcParts(node);
-      if (!expr) return { text: "" };
+      if (!expr) return { text: '' };
       return {
         text: [
           { text: pdfText(expr), font: monoFont(expr), fontSize: 10, background: CODE_FILL },
-          { text: "  =  ", color: MUTED },
+          { text: '  =  ', color: MUTED },
           { text: pdfText(result), bold: true, color: ACCENT },
         ],
-        style: "paragraph",
+        style: 'paragraph',
       };
     }
-    case "dataTable":
+    case 'dataTable':
       return tableToPdf(node.attrs?.table as TableData);
-    case "image": {
+    case 'image': {
       const image = imageParts(node);
-      if (!image) return { text: "" };
-      const caption = image.caption ? [{ text: pdfText(image.caption), italics: true, color: MUTED, fontSize: 9, alignment: "center" as const }] : [];
+      if (!image) return { text: '' };
+      const caption = image.caption
+        ? [
+            {
+              text: pdfText(image.caption),
+              italics: true,
+              color: MUTED,
+              fontSize: 9,
+              alignment: 'center' as const,
+            },
+          ]
+        : [];
       // Dessin : SVG, que pdfmake sait tracer.
-      if (image.src.startsWith("data:image/svg+xml;base64,")) {
-        const svg = atob(image.src.split(",")[1]);
-        return { stack: [{ svg, width: ((A4.width - 2 * MARGIN) * image.width) / 100, alignment: "center" }, ...caption], margin: [0, 4, 0, 12] };
+      if (image.src.startsWith('data:image/svg+xml;base64,')) {
+        const svg = atob(image.src.split(',')[1]);
+        return {
+          stack: [
+            { svg, width: ((A4.width - 2 * MARGIN) * image.width) / 100, alignment: 'center' },
+            ...caption,
+          ],
+          margin: [0, 4, 0, 12],
+        };
       }
       // pdfmake ne lit que le PNG et le JPEG ; une image distante devient un lien.
-      if (!isEmbeddableImage(image.src)) return { stack: [{ text: pdfText(`🖼 ${image.alt || "Image"}`), link: safeHref(image.src) ?? undefined, color: ACCENT }, ...caption], margin: [0, 4, 0, 10] };
-      return { stack: [{ image: image.src, width: ((A4.width - 2 * MARGIN) * image.width) / 100, alignment: "center" }, ...caption], margin: [0, 4, 0, 12] };
+      if (!isEmbeddableImage(image.src))
+        return {
+          stack: [
+            {
+              text: pdfText(`🖼 ${image.alt || 'Image'}`),
+              link: safeHref(image.src) ?? undefined,
+              color: ACCENT,
+            },
+            ...caption,
+          ],
+          margin: [0, 4, 0, 10],
+        };
+      return {
+        stack: [
+          {
+            image: image.src,
+            width: ((A4.width - 2 * MARGIN) * image.width) / 100,
+            alignment: 'center',
+          },
+          ...caption,
+        ],
+        margin: [0, 4, 0, 12],
+      };
     }
-    case "text":
-    case "hardBreak":
+    case 'text':
+    case 'hardBreak':
       return paragraph([node]);
     default:
       if (isInlineContainer(node)) return paragraph(children(node));
@@ -266,17 +331,18 @@ export const isWideTable = (table: TableData) => table.headers.length > 6;
 
 export function tableToPdf(table: TableData): Content {
   const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
-  if (width === 0) return { text: "Tableau vide", italics: true, color: MUTED };
+  if (width === 0) return { text: 'Tableau vide', italics: true, color: MUTED };
   const header: TableCell[] = Array.from({ length: width }, (_, i) => ({
-    text: pdfText(table.headers[i] ?? ""),
-    style: "tableHeader",
-    alignment: table.align?.[0]?.[i] ?? "left",
+    text: pdfText(table.headers[i] ?? ''),
+    style: 'tableHeader',
+    alignment: table.align?.[0]?.[i] ?? 'left',
   }));
   const body: TableCell[][] = table.rows.map((row, r) =>
     Array.from({ length: width }, (_, c): TableCell => {
-      const text = row[c] ?? "";
-      const alignment = table.align?.[r]?.[c] ?? "left";
-      if (text === "✓") return { svg: CHECK_SVG, width: 9, height: 9, alignment: "center", margin: [0, 2, 0, 0] };
+      const text = row[c] ?? '';
+      const alignment = table.align?.[r]?.[c] ?? 'left';
+      if (text === '✓')
+        return { svg: CHECK_SVG, width: 9, height: 9, alignment: 'center', margin: [0, 2, 0, 0] };
       return { text: pdfText(text), bold: table.bold?.[r]?.[c] || undefined, alignment };
     }),
   );
@@ -284,46 +350,52 @@ export function tableToPdf(table: TableData): Content {
     table: {
       headerRows: 1,
       dontBreakRows: true,
-      widths: Array.from({ length: width }, () => "*"),
+      widths: Array.from({ length: width }, () => '*'),
       body: [header, ...body],
     },
     layout: TABLE_LAYOUT,
-    style: "table",
+    style: 'table',
   };
 }
 
-function baseDefinition(heading: string, content: Content[], landscape = false): TDocumentDefinitions {
+function baseDefinition(
+  heading: string,
+  content: Content[],
+  landscape = false,
+): TDocumentDefinitions {
   const width = (landscape ? A4.height : A4.width) - 2 * MARGIN;
   return {
-    pageSize: "A4",
-    pageOrientation: landscape ? "landscape" : "portrait",
+    pageSize: 'A4',
+    pageOrientation: landscape ? 'landscape' : 'portrait',
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN + 6],
-    info: { title: heading, creator: "Notylus", producer: "Notylus" },
+    info: { title: heading, creator: 'Notylus', producer: 'Notylus' },
     footer: (current, total) => ({
       text: `${current} / ${total}`,
-      alignment: "center",
+      alignment: 'center',
       fontSize: 8.5,
       color: MUTED,
       margin: [0, 22, 0, 0],
     }),
     content: [
-      { text: pdfText(heading).trim() || "Sans titre", style: "title" },
+      { text: pdfText(heading).trim() || 'Sans titre', style: 'title' },
       {
-        canvas: [{ type: "line", x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 1.5, lineColor: ACCENT }],
+        canvas: [
+          { type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 1.5, lineColor: ACCENT },
+        ],
         margin: [0, 2, 0, 16],
       },
       ...content,
     ],
-    defaultStyle: { font: "Roboto", fontSize: 11, lineHeight: 1.3, color: TEXT },
+    defaultStyle: { font: 'Roboto', fontSize: 11, lineHeight: 1.3, color: TEXT },
     styles: {
-      title: { fontSize: 24, bold: true, color: "#14161a", lineHeight: 1.15 },
-      h1: { fontSize: 20, bold: true, color: "#14161a", lineHeight: 1.15, margin: [0, 14, 0, 6] },
-      h2: { fontSize: 16, bold: true, color: "#14161a", lineHeight: 1.15, margin: [0, 12, 0, 5] },
+      title: { fontSize: 24, bold: true, color: '#14161a', lineHeight: 1.15 },
+      h1: { fontSize: 20, bold: true, color: '#14161a', lineHeight: 1.15, margin: [0, 14, 0, 6] },
+      h2: { fontSize: 16, bold: true, color: '#14161a', lineHeight: 1.15, margin: [0, 12, 0, 5] },
       h3: { fontSize: 13, bold: true, color: HEADER_TEXT, lineHeight: 1.15, margin: [0, 10, 0, 4] },
       paragraph: { margin: [0, 0, 0, 7] },
       listItem: { margin: [0, 0, 0, 3] },
       listItemNext: { margin: [0, 0, 0, 3] },
-      code: { fontSize: 9.5, lineHeight: 1.25, color: "#24292f" },
+      code: { fontSize: 9.5, lineHeight: 1.25, color: '#24292f' },
       table: { fontSize: 9.5, lineHeight: 1.2, margin: [0, 2, 0, 10] },
       tableHeader: { bold: true, color: HEADER_TEXT },
     },
@@ -331,7 +403,10 @@ function baseDefinition(heading: string, content: Content[], landscape = false):
 }
 
 export function docToPdfDefinition(heading: string, content: unknown): TDocumentDefinitions {
-  return baseDefinition(heading, docBlocks(content).map((node) => blockToPdf(node)));
+  return baseDefinition(
+    heading,
+    docBlocks(content).map((node) => blockToPdf(node)),
+  );
 }
 
 export function tableToPdfDefinition(heading: string, table: TableData): TDocumentDefinitions {
@@ -344,15 +419,15 @@ export function notebookToPdfDefinition(heading: string, content: unknown): TDoc
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}">` +
     `${notebookSvgBody(content)}</svg>`;
   return {
-    pageSize: "A4",
+    pageSize: 'A4',
     pageMargins: [0, 0, 0, 0],
-    info: { title: heading, creator: "Notylus", producer: "Notylus" },
+    info: { title: heading, creator: 'Notylus', producer: 'Notylus' },
     // Les textes SVG (ex. « TAB ») passent par une police standard : pdfmake ne sait pas y charger Roboto.
-    content: [{ svg, width: A4.width, height: A4.height, font: "Helvetica" }],
+    content: [{ svg, width: A4.width, height: A4.height, font: 'Helvetica' }],
   };
 }
 
-type PdfMake = typeof import("pdfmake/build/pdfmake");
+type PdfMake = typeof import('pdfmake/build/pdfmake');
 
 let pdfMakeLoader: Promise<PdfMake> | null = null;
 
@@ -360,15 +435,17 @@ let pdfMakeLoader: Promise<PdfMake> | null = null;
 function loadPdfMake(): Promise<PdfMake> {
   pdfMakeLoader ??= (async () => {
     const [mod, vfs, courier, helvetica] = await Promise.all([
-      import("pdfmake/build/pdfmake"),
-      import("pdfmake/build/vfs_fonts"),
-      import("pdfmake/build/standard-fonts/Courier"),
-      import("pdfmake/build/standard-fonts/Helvetica"),
+      import('pdfmake/build/pdfmake'),
+      import('pdfmake/build/vfs_fonts'),
+      import('pdfmake/build/standard-fonts/Courier'),
+      import('pdfmake/build/standard-fonts/Helvetica'),
     ]);
     const pdfMake = (mod as unknown as { default?: PdfMake }).default ?? mod;
     pdfMake.addVirtualFileSystem(vfs.default);
     for (const container of [courier, helvetica]) {
-      pdfMake.addFontContainer(((container as { default?: unknown }).default ?? container) as TFontContainer);
+      pdfMake.addFontContainer(
+        ((container as { default?: unknown }).default ?? container) as TFontContainer,
+      );
     }
     return pdfMake;
   })();

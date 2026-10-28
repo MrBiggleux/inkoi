@@ -1,12 +1,12 @@
-import { ChevronRight, Moon, PanelLeft, Plus, Search, Settings, Sun } from "lucide-react";
-import { Fragment } from "react";
-import { useAnchor } from "@/components/Popover";
-import { PageIcon } from "@/components/PageIcon";
-import { modKey } from "@/lib/platform";
-import { useThemeStore } from "@/store/theme";
-import { useUiStore } from "@/store/ui";
-import { ancestorsOf, useWorkspace } from "@/store/workspace";
-import { NewPageMenu } from "./NewPageMenu";
+import { ChevronRight, Moon, PanelLeft, Plus, Search, Settings, Sun } from 'lucide-react';
+import { Fragment } from 'react';
+import { useAnchor } from '@/components/Popover';
+import { PageIcon } from '@/components/PageIcon';
+import { modKey } from '@/lib/platform';
+import { useThemeStore } from '@/store/theme';
+import { useUiStore } from '@/store/ui';
+import { ancestorsOf, useWorkspace } from '@/store/workspace';
+import { NewPageMenu } from './NewPageMenu';
 
 export function TitleBar() {
   const { pages, currentId, open } = useWorkspace();
@@ -17,7 +17,11 @@ export function TitleBar() {
 
   return (
     <header className="titlebar">
-      <button className="icon-btn" onClick={toggleSidebar} title={`Barre latérale (${modKey} + \\)`}>
+      <button
+        className="icon-btn"
+        onClick={toggleSidebar}
+        title={`Barre latérale (${modKey} + \\)`}
+      >
         <PanelLeft size={17} />
       </button>
       <div className="brand">
@@ -28,9 +32,12 @@ export function TitleBar() {
         {path.map((page, index) => (
           <Fragment key={page.id}>
             {index > 0 && <ChevronRight size={14} className="faint" />}
-            <button className={`crumb${index === path.length - 1 ? " current" : ""}`} onClick={() => open(page.id)}>
+            <button
+              className={`crumb${index === path.length - 1 ? ' current' : ''}`}
+              onClick={() => open(page.id)}
+            >
               <PageIcon kind={page.kind} icon={page.icon} size={14} />
-              <span>{page.title || "Sans titre"}</span>
+              <span>{page.title || 'Sans titre'}</span>
             </button>
           </Fragment>
         ))}
@@ -46,7 +53,11 @@ export function TitleBar() {
         <span>Nouveau</span>
       </button>
       <NewPageMenu anchor={newMenu.anchor} onClose={newMenu.close} />
-      <button className="icon-btn" onClick={toggleDark} title={theme.dark ? "Thème clair" : "Thème sombre"}>
+      <button
+        className="icon-btn"
+        onClick={toggleDark}
+        title={theme.dark ? 'Thème clair' : 'Thème sombre'}
+      >
         {theme.dark ? <Sun size={16} /> : <Moon size={16} />}
       </button>
       <button className="icon-btn hide-mobile" onClick={() => openSettings()} title="Réglages">

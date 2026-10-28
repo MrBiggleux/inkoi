@@ -1,13 +1,19 @@
-import { create } from "zustand";
-import { agendaItems, bucketOf, dueReminders, reminderKey, type AgendaItem } from "@/features/database/agenda";
-import type { DatabaseContent } from "@/features/database/model";
-import { documentAgendaItems } from "@/features/editor/docAgenda";
-import { notify } from "@/lib/notify";
-import { storage } from "@/lib/storage";
-import { useToasts } from "./toasts";
-import { useWorkspace } from "./workspace";
+import { create } from 'zustand';
+import {
+  agendaItems,
+  bucketOf,
+  dueReminders,
+  reminderKey,
+  type AgendaItem,
+} from '@/features/database/agenda';
+import type { DatabaseContent } from '@/features/database/model';
+import { documentAgendaItems } from '@/features/editor/docAgenda';
+import { notify } from '@/lib/notify';
+import { storage } from '@/lib/storage';
+import { useToasts } from './toasts';
+import { useWorkspace } from './workspace';
 
-const FIRED_KEY = "reminders.fired";
+const FIRED_KEY = 'reminders.fired';
 const CHECK_INTERVAL = 30_000;
 
 interface AgendaState {
@@ -22,29 +28,39 @@ interface AgendaState {
 }
 
 const countUrgent = (items: AgendaItem[]) =>
-  items.filter((i) => ["overdue", "today"].includes(bucketOf(i, new Date()))).length;
+  items.filter((i) => ['overdue', 'today'].includes(bucketOf(i, new Date()))).length;
 
 export const useAgenda = create<AgendaState>((set, get) => ({
   items: [],
   urgentCount: 0,
 
   async loadAll() {
-    const sources = (await storage.listPages()).filter((p) => p.kind === "database" || p.kind === "document");
+    const sources = (await storage.listPages()).filter(
+      (p) => p.kind === 'database' || p.kind === 'document',
+    );
     const pages = await Promise.all(sources.map((p) => storage.getPage(p.id)));
     const items = pages.flatMap((p) => {
       if (!p.content) return [];
-      return p.kind === "database" ? agendaItems(p.id, p.content as DatabaseContent) : documentAgendaItems(p.id, p.content);
+      return p.kind === 'database'
+        ? agendaItems(p.id, p.content as DatabaseContent)
+        : documentAgendaItems(p.id, p.content);
     });
     set({ items, urgentCount: countUrgent(items) });
   },
 
   updateDocument(pageId, content) {
-    const items = [...get().items.filter((i) => i.pageId !== pageId), ...documentAgendaItems(pageId, content)];
+    const items = [
+      ...get().items.filter((i) => i.pageId !== pageId),
+      ...documentAgendaItems(pageId, content),
+    ];
     set({ items, urgentCount: countUrgent(items) });
   },
 
   updateDatabase(pageId, db) {
-    const items = [...get().items.filter((i) => i.pageId !== pageId), ...(db ? agendaItems(pageId, db) : [])];
+    const items = [
+      ...get().items.filter((i) => i.pageId !== pageId),
+      ...(db ? agendaItems(pageId, db) : []),
+    ];
     set({ items, urgentCount: countUrgent(items) });
   },
 }));
@@ -64,13 +80,13 @@ export function startReminderLoop(): () => void {
     for (const item of due) {
       fired.add(reminderKey(item));
       const page = useWorkspace.getState().pages.find((p) => p.id === item.pageId);
-      const when = item.date.includes("T") ? ` à ${item.date.slice(11, 16)}` : "";
-      void notify(`Rappel : ${item.title}`, `${page?.title || "Tâches"}${when}`);
+      const when = item.date.includes('T') ? ` à ${item.date.slice(11, 16)}` : '';
+      void notify(`Rappel : ${item.title}`, `${page?.title || 'Tâches'}${when}`);
       useToasts.getState().push(
         {
-          kind: "reminder",
+          kind: 'reminder',
           message: `${item.title}${when}`,
-          action: { label: "Ouvrir", run: () => useWorkspace.getState().open(item.pageId) },
+          action: { label: 'Ouvrir', run: () => useWorkspace.getState().open(item.pageId) },
         },
         12_000,
       );

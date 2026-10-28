@@ -9,21 +9,38 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
-} from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { CheckCircle2, MoreHorizontal, Plus } from "lucide-react";
-import { useState } from "react";
-import { Popover, useAnchor } from "@/components/Popover";
-import { Cell } from "./Cell";
-import { useDatabase } from "./context";
-import type { Property, Row, SelectOption } from "./model";
-import { TAG_COLORS } from "./model";
-import { Tag } from "./OptionPicker";
-import { addOption, addProperty, addRow, deleteOption, groupRows, moveOption, moveRow, option as makeOption, updateOption, updateProperty, updateView } from "./ops";
-import { titleProperty } from "./values";
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { CheckCircle2, MoreHorizontal, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Popover, useAnchor } from '@/components/Popover';
+import { Cell } from './Cell';
+import { useDatabase } from './context';
+import type { Property, Row, SelectOption } from './model';
+import { TAG_COLORS } from './model';
+import { Tag } from './OptionPicker';
+import {
+  addOption,
+  addProperty,
+  addRow,
+  deleteOption,
+  groupRows,
+  moveOption,
+  moveRow,
+  option as makeOption,
+  updateOption,
+  updateProperty,
+  updateView,
+} from './ops';
+import { titleProperty } from './values';
 
-const NONE = "none";
+const NONE = 'none';
 const columnId = (option: SelectOption | null) => `col:${option?.id ?? NONE}`;
 
 /** Contenu d'une carte : titre puis propriétés visibles et renseignées. */
@@ -31,11 +48,14 @@ function CardContent({ row, group }: { row: Row; group: Property }) {
   const { db, view } = useDatabase();
   const title = titleProperty(db);
   const shown = db.properties.filter(
-    (p) => p.id !== title.id && p.id !== group.id && !view.hidden?.includes(p.id) && hasValue(row, p),
+    (p) =>
+      p.id !== title.id && p.id !== group.id && !view.hidden?.includes(p.id) && hasValue(row, p),
   );
   return (
     <>
-      <div className="card-title">{String(row.cells[title.id] ?? "") || <span className="faint">Sans titre</span>}</div>
+      <div className="card-title">
+        {String(row.cells[title.id] ?? '') || <span className="faint">Sans titre</span>}
+      </div>
       {shown.length > 0 && (
         <div className="card-props">
           {shown.map((p) => (
@@ -48,18 +68,22 @@ function CardContent({ row, group }: { row: Row; group: Property }) {
 }
 
 function hasValue(row: Row, property: Property) {
-  if (property.type === "formula") return true;
+  if (property.type === 'formula') return true;
   const v = row.cells[property.id];
-  return v !== null && v !== undefined && v !== "" && v !== false && !(Array.isArray(v) && !v.length);
+  return (
+    v !== null && v !== undefined && v !== '' && v !== false && !(Array.isArray(v) && !v.length)
+  );
 }
 
 function Card({ row, group }: { row: Row; group: Property }) {
   const { openRow } = useDatabase();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: row.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: row.id,
+  });
   return (
     <div
       ref={setNodeRef}
-      className={`board-card${isDragging ? " dragging" : ""}`}
+      className={`board-card${isDragging ? ' dragging' : ''}`}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
@@ -70,7 +94,17 @@ function Card({ row, group }: { row: Row; group: Property }) {
   );
 }
 
-function ColumnMenu({ property, option, anchor, onClose }: { property: Property; option: SelectOption; anchor: HTMLElement | null; onClose: () => void }) {
+function ColumnMenu({
+  property,
+  option,
+  anchor,
+  onClose,
+}: {
+  property: Property;
+  option: SelectOption;
+  anchor: HTMLElement | null;
+  onClose: () => void;
+}) {
   const { change } = useDatabase();
   return (
     <Popover anchor={anchor} onClose={onClose} className="padded column-menu">
@@ -78,36 +112,55 @@ function ColumnMenu({ property, option, anchor, onClose }: { property: Property;
         className="input"
         autoFocus
         defaultValue={option.name}
-        onBlur={(e) => e.target.value.trim() && change((d) => updateOption(d, property.id, option.id, { name: e.target.value.trim() }))}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        onBlur={(e) =>
+          e.target.value.trim() &&
+          change((d) => updateOption(d, property.id, option.id, { name: e.target.value.trim() }))
+        }
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
       <div className="color-swatches">
         {TAG_COLORS.map((c) => (
           <button
             key={c}
-            className={`swatch-dot big${c === option.color ? " active" : ""}`}
-            style={{ ["--hue" as string]: `var(--hue-${c})` }}
+            className={`swatch-dot big${c === option.color ? ' active' : ''}`}
+            style={{ ['--hue' as string]: `var(--hue-${c})` }}
             aria-label={c}
             onClick={() => change((d) => updateOption(d, property.id, option.id, { color: c }))}
           />
         ))}
       </div>
       <label className="date-option">
-        <input type="checkbox" checked={!!option.done} onChange={(e) => change((d) => updateOption(d, property.id, option.id, { done: e.target.checked }))} />
+        <input
+          type="checkbox"
+          checked={!!option.done}
+          onChange={(e) =>
+            change((d) => updateOption(d, property.id, option.id, { done: e.target.checked }))
+          }
+        />
         Colonne « terminé » (coche les tâches, coupe les rappels)
       </label>
       <div className="row">
-        <button className="btn small" onClick={() => change((d) => moveOption(d, property.id, option.id, -1))}>
+        <button
+          className="btn small"
+          onClick={() => change((d) => moveOption(d, property.id, option.id, -1))}
+        >
           ← Gauche
         </button>
-        <button className="btn small" onClick={() => change((d) => moveOption(d, property.id, option.id, 1))}>
+        <button
+          className="btn small"
+          onClick={() => change((d) => moveOption(d, property.id, option.id, 1))}
+        >
           Droite →
         </button>
         <span className="spacer" />
         <button
           className="btn small danger"
           onClick={() => {
-            if (confirm(`Supprimer la colonne « ${option.name} » ? Ses cartes iront dans « Sans ${property.name.toLowerCase()} ».`)) {
+            if (
+              confirm(
+                `Supprimer la colonne « ${option.name} » ? Ses cartes iront dans « Sans ${property.name.toLowerCase()} ».`,
+              )
+            ) {
               change((d) => deleteOption(d, property.id, option.id));
               onClose();
             }
@@ -120,13 +173,21 @@ function ColumnMenu({ property, option, anchor, onClose }: { property: Property;
   );
 }
 
-function Column({ property, option, rows }: { property: Property; option: SelectOption | null; rows: Row[] }) {
+function Column({
+  property,
+  option,
+  rows,
+}: {
+  property: Property;
+  option: SelectOption | null;
+  rows: Row[];
+}) {
   const { change, openRow } = useDatabase();
   const { setNodeRef, isOver } = useDroppable({ id: columnId(option) });
   const menu = useAnchor();
 
   const add = () => {
-    let id = "";
+    let id = '';
     change((d) => {
       const [next, row] = addRow(d, { [property.id]: option?.id ?? null });
       id = row.id;
@@ -136,9 +197,16 @@ function Column({ property, option, rows }: { property: Property; option: Select
   };
 
   return (
-    <section className={`board-column${isOver ? " over" : ""}`} data-color={option?.color ?? "gray"}>
+    <section
+      className={`board-column${isOver ? ' over' : ''}`}
+      data-color={option?.color ?? 'gray'}
+    >
       <header>
-        {option ? <Tag option={option} /> : <span className="tag">Sans {property.name.toLowerCase()}</span>}
+        {option ? (
+          <Tag option={option} />
+        ) : (
+          <span className="tag">Sans {property.name.toLowerCase()}</span>
+        )}
         {option?.done && <CheckCircle2 size={13} className="faint" />}
         <span className="column-count">{rows.length}</span>
         <span className="spacer" />
@@ -151,7 +219,9 @@ function Column({ property, option, rows }: { property: Property; option: Select
           <Plus size={14} />
         </button>
       </header>
-      {option && menu.anchor && <ColumnMenu property={property} option={option} anchor={menu.anchor} onClose={menu.close} />}
+      {option && menu.anchor && (
+        <ColumnMenu property={property} option={option} anchor={menu.anchor} onClose={menu.close} />
+      )}
       <SortableContext items={rows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
         <div ref={setNodeRef} className="board-cards">
           {rows.map((row) => (
@@ -174,8 +244,8 @@ export function BoardView() {
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const selects = db.properties.filter((p) => p.type === "select");
-  const group = db.properties.find((p) => p.id === view.groupBy && p.type === "select");
+  const selects = db.properties.filter((p) => p.type === 'select');
+  const group = db.properties.find((p) => p.id === view.groupBy && p.type === 'select');
 
   if (!group) {
     return (
@@ -184,7 +254,11 @@ export function BoardView() {
         {selects.length ? (
           <div className="row">
             {selects.map((p) => (
-              <button key={p.id} className="btn" onClick={() => change((d) => updateView(d, view.id, { groupBy: p.id }))}>
+              <button
+                key={p.id}
+                className="btn"
+                onClick={() => change((d) => updateView(d, view.id, { groupBy: p.id }))}
+              >
                 Grouper par « {p.name} »
               </button>
             ))}
@@ -194,9 +268,13 @@ export function BoardView() {
             className="btn primary"
             onClick={() =>
               change((d) => {
-                let [next, status] = addProperty(d, "select", "Statut");
+                let [next, status] = addProperty(d, 'select', 'Statut');
                 next = updateProperty(next, status.id, {
-                  options: [makeOption("À faire", "gray"), makeOption("En cours", "blue"), makeOption("Terminé", "green", true)],
+                  options: [
+                    makeOption('À faire', 'gray'),
+                    makeOption('En cours', 'blue'),
+                    makeOption('Terminé', 'green', true),
+                  ],
                 });
                 return updateView(next, view.id, { groupBy: status.id });
               })
@@ -216,18 +294,23 @@ export function BoardView() {
     setActiveId(null);
     if (!over || active.id === over.id) return;
     const overId = String(over.id);
-    const target = overId.startsWith("col:")
+    const target = overId.startsWith('col:')
       ? columns.find((c) => columnId(c.option) === overId)
       : columns.find((c) => c.rows.some((r) => r.id === overId));
     if (!target) return;
     let beforeId: string | null = null;
-    if (!overId.startsWith("col:")) {
+    if (!overId.startsWith('col:')) {
       const index = target.rows.findIndex((r) => r.id === overId);
       const from = target.rows.findIndex((r) => r.id === active.id);
       // Dans la même colonne, descendre une carte la place après la carte survolée.
       beforeId = from >= 0 && from < index ? (target.rows[index + 1]?.id ?? null) : overId;
     }
-    change((d) => moveRow(d, String(active.id), beforeId, { propertyId: group.id, value: target.option?.id ?? null }));
+    change((d) =>
+      moveRow(d, String(active.id), beforeId, {
+        propertyId: group.id,
+        value: target.option?.id ?? null,
+      }),
+    );
   };
 
   return (
@@ -244,12 +327,20 @@ export function BoardView() {
         ))}
         <button
           className="add-column"
-          onClick={() => change((d) => addOption(d, group.id, `Colonne ${(group.options?.length ?? 0) + 1}`)[0])}
+          onClick={() =>
+            change((d) => addOption(d, group.id, `Colonne ${(group.options?.length ?? 0) + 1}`)[0])
+          }
         >
           <Plus size={14} /> Colonne
         </button>
       </div>
-      <DragOverlay>{activeRow && <div className="board-card overlay-card"><CardContent row={activeRow} group={group} /></div>}</DragOverlay>
+      <DragOverlay>
+        {activeRow && (
+          <div className="board-card overlay-card">
+            <CardContent row={activeRow} group={group} />
+          </div>
+        )}
+      </DragOverlay>
     </DndContext>
   );
 }

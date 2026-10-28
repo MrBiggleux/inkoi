@@ -1,6 +1,6 @@
-import { AlertCircle, BellRing, CheckCircle2, Info, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useToasts, type ToastKind } from "@/store/toasts";
+import { AlertCircle, BellRing, CheckCircle2, Info, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useToasts, type ToastKind } from '@/store/toasts';
 
 const ICONS: Record<ToastKind, typeof Info> = {
   info: Info,

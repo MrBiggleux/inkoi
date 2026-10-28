@@ -1,6 +1,6 @@
-import { Extension, type Editor } from "@tiptap/core";
-import { Markdown } from "@tiptap/markdown";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Extension, type Editor } from '@tiptap/core';
+import { Markdown } from '@tiptap/markdown';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 
 /** Début de ligne Markdown : titre, liste, tâche, citation, bloc de code, tableau, séparateur. */
 const BLOCK = /^(#{1,6}\s+\S|[-*+]\s+\S|\d{1,3}[.)]\s+\S|>\s?\S?|```|~~~|\|.+\||(?:[-*_]\s*){3,}$)/;
@@ -33,10 +33,10 @@ export function joinMarkdownLines(lines: string[]): string {
       return line;
     }
     const previous = lines[i - 1];
-    const separator = fence || (GROUPED.test(previous) && GROUPED.test(line)) ? "\n" : "\n\n";
+    const separator = fence || (GROUPED.test(previous) && GROUPED.test(line)) ? '\n' : '\n\n';
     if (/^\s*(```|~~~)/.test(line)) fence = !fence;
     return out + separator + line;
-  }, "");
+  }, '');
 }
 
 /** Remplace les blocs sélectionnés (ou celui du curseur) par leur interprétation Markdown. */
@@ -53,25 +53,29 @@ export function interpretMarkdown(editor: Editor): boolean {
   });
   const text = joinMarkdownLines(lines);
   if (!looksLikeMarkdown(text)) return false;
-  return editor.chain().focus().insertContentAt({ from, to }, text, { contentType: "markdown" }).run();
+  return editor
+    .chain()
+    .focus()
+    .insertContentAt({ from, to }, text, { contentType: 'markdown' })
+    .run();
 }
 
 /** Collage de Markdown (titres, listes, tableaux…) : interprété plutôt que gardé en texte brut. */
 const MarkdownPaste = Extension.create({
-  name: "markdownPaste",
+  name: 'markdownPaste',
   addProseMirrorPlugins() {
     const editor = this.editor;
     return [
       new Plugin({
-        key: new PluginKey("markdownPaste"),
+        key: new PluginKey('markdownPaste'),
         props: {
           handlePaste: (view, event) => {
-            const text = event.clipboardData?.getData("text/plain") ?? "";
-            const html = event.clipboardData?.getData("text/html") ?? "";
+            const text = event.clipboardData?.getData('text/plain') ?? '';
+            const html = event.clipboardData?.getData('text/html') ?? '';
             if (!text.trim() || RICH_HTML.test(html) || !looksLikeMarkdown(text)) return false;
             // Dans un bloc de code, le Markdown reste du code.
             if (view.state.selection.$from.parent.type.spec.code) return false;
-            return editor.commands.insertContent(text, { contentType: "markdown" });
+            return editor.commands.insertContent(text, { contentType: 'markdown' });
           },
         },
       }),

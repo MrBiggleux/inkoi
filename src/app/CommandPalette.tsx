@@ -1,12 +1,21 @@
-import { CalendarCheck, LayoutTemplate, Moon, PanelLeft, Palette, Plug, Search, Sparkles } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState, type ReactNode } from "react";
-import { KIND_INFO, PageIcon } from "@/components/PageIcon";
-import { PRESETS } from "@/features/theme/tokens";
-import type { PageKind } from "@/lib/types";
-import { useThemeStore } from "@/store/theme";
-import { useUiStore } from "@/store/ui";
-import { ancestorsOf, useWorkspace } from "@/store/workspace";
+import {
+  CalendarCheck,
+  LayoutTemplate,
+  Moon,
+  PanelLeft,
+  Palette,
+  Plug,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PRESETS } from '@/features/theme/tokens';
+import type { PageKind } from '@/lib/types';
+import { useThemeStore } from '@/store/theme';
+import { useUiStore } from '@/store/ui';
+import { ancestorsOf, useWorkspace } from '@/store/workspace';
 
 interface Command {
   id: string;
@@ -16,51 +25,114 @@ interface Command {
   run: () => void;
 }
 
-const normalize = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-const KINDS: PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder"];
+const normalize = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'folder'];
 
 export function CommandPalette() {
-  const { paletteOpen, setPaletteOpen, toggleSidebar, openSettings, showPanel, setTemplatesOpen } = useUiStore();
+  const { paletteOpen, setPaletteOpen, toggleSidebar, openSettings, showPanel, setTemplatesOpen } =
+    useUiStore();
   const { pages, open, create } = useWorkspace();
   const { applyPreset, toggleDark } = useThemeStore();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
 
   const commands = useMemo<Command[]>(
     () => [
       ...pages.map((p) => ({
         id: `page:${p.id}`,
-        label: p.title || "Sans titre",
-        hint: ancestorsOf(pages, p.id)
-          .slice(0, -1)
-          .map((a) => a.title || "Sans titre")
-          .join(" / ") || KIND_INFO[p.kind].label,
+        label: p.title || 'Sans titre',
+        hint:
+          ancestorsOf(pages, p.id)
+            .slice(0, -1)
+            .map((a) => a.title || 'Sans titre')
+            .join(' / ') || KIND_INFO[p.kind].label,
         icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
         run: () => open(p.id),
       })),
       ...KINDS.map((kind) => ({
         id: `new:${kind}`,
         label: `Nouveau : ${KIND_INFO[kind].label.toLowerCase()}`,
-        hint: "Créer",
+        hint: 'Créer',
         icon: <PageIcon kind={kind} size={16} />,
         run: () => void create(kind),
       })),
-      { id: "templates", label: "Parcourir les modèles", hint: "Créer", icon: <LayoutTemplate size={16} />, run: () => setTemplatesOpen(true) },
-      { id: "agenda", label: "Tâches et rappels", hint: "Panneau", icon: <CalendarCheck size={16} />, run: () => showPanel("agenda") },
-      { id: "sidebar", label: "Afficher / masquer la barre latérale", hint: "Affichage", icon: <PanelLeft size={16} />, run: toggleSidebar },
-      { id: "dark", label: "Basculer clair / sombre", hint: "Affichage", icon: <Moon size={16} />, run: toggleDark },
-      { id: "appearance", label: "Personnaliser l'apparence", hint: "Réglages", icon: <Palette size={16} />, run: () => openSettings("appearance") },
-      { id: "ai", label: "Configurer l'IA", hint: "Réglages", icon: <Sparkles size={16} />, run: () => openSettings("ai") },
-      { id: "connectors", label: "Connecteurs", hint: "Réglages", icon: <Plug size={16} />, run: () => openSettings("connectors") },
+      {
+        id: 'templates',
+        label: 'Parcourir les modèles',
+        hint: 'Créer',
+        icon: <LayoutTemplate size={16} />,
+        run: () => setTemplatesOpen(true),
+      },
+      {
+        id: 'agenda',
+        label: 'Tâches et rappels',
+        hint: 'Panneau',
+        icon: <CalendarCheck size={16} />,
+        run: () => showPanel('agenda'),
+      },
+      {
+        id: 'sidebar',
+        label: 'Afficher / masquer la barre latérale',
+        hint: 'Affichage',
+        icon: <PanelLeft size={16} />,
+        run: toggleSidebar,
+      },
+      {
+        id: 'dark',
+        label: 'Basculer clair / sombre',
+        hint: 'Affichage',
+        icon: <Moon size={16} />,
+        run: toggleDark,
+      },
+      {
+        id: 'appearance',
+        label: "Personnaliser l'apparence",
+        hint: 'Réglages',
+        icon: <Palette size={16} />,
+        run: () => openSettings('appearance'),
+      },
+      {
+        id: 'ai',
+        label: "Configurer l'IA",
+        hint: 'Réglages',
+        icon: <Sparkles size={16} />,
+        run: () => openSettings('ai'),
+      },
+      {
+        id: 'connectors',
+        label: 'Connecteurs',
+        hint: 'Réglages',
+        icon: <Plug size={16} />,
+        run: () => openSettings('connectors'),
+      },
       ...PRESETS.map((t) => ({
         id: `theme:${t.id}`,
         label: `Thème : ${t.name}`,
-        hint: "Apparence",
-        icon: <span className="theme-dot" style={{ background: t.colors.accent, borderColor: t.colors.bg }} />,
+        hint: 'Apparence',
+        icon: (
+          <span
+            className="theme-dot"
+            style={{ background: t.colors.accent, borderColor: t.colors.bg }}
+          />
+        ),
         run: () => applyPreset(t),
       })),
     ],
-    [pages, open, create, toggleSidebar, openSettings, applyPreset, toggleDark, showPanel, setTemplatesOpen],
+    [
+      pages,
+      open,
+      create,
+      toggleSidebar,
+      openSettings,
+      applyPreset,
+      toggleDark,
+      showPanel,
+      setTemplatesOpen,
+    ],
   );
 
   const results = useMemo(() => {
@@ -70,7 +142,7 @@ export function CommandPalette() {
 
   const close = () => {
     setPaletteOpen(false);
-    setQuery("");
+    setQuery('');
     setSelected(0);
   };
 
@@ -83,7 +155,13 @@ export function CommandPalette() {
   return (
     <AnimatePresence>
       {paletteOpen && (
-        <motion.div className="overlay top" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={close}>
+        <motion.div
+          className="overlay top"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onMouseDown={close}
+        >
           <motion.div
             className="palette"
             role="dialog"
@@ -104,10 +182,11 @@ export function CommandPalette() {
                   setSelected(0);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") close();
-                  else if (e.key === "ArrowDown") setSelected((i) => Math.min(i + 1, results.length - 1));
-                  else if (e.key === "ArrowUp") setSelected((i) => Math.max(i - 1, 0));
-                  else if (e.key === "Enter") execute(results[selected]);
+                  if (e.key === 'Escape') close();
+                  else if (e.key === 'ArrowDown')
+                    setSelected((i) => Math.min(i + 1, results.length - 1));
+                  else if (e.key === 'ArrowUp') setSelected((i) => Math.max(i - 1, 0));
+                  else if (e.key === 'Enter') execute(results[selected]);
                   else return;
                   e.preventDefault();
                 }}
@@ -117,7 +196,11 @@ export function CommandPalette() {
             <ul>
               {results.slice(0, 60).map((command, index) => (
                 <li key={command.id}>
-                  <button className={index === selected ? "selected" : ""} onMouseEnter={() => setSelected(index)} onClick={() => execute(command)}>
+                  <button
+                    className={index === selected ? 'selected' : ''}
+                    onMouseEnter={() => setSelected(index)}
+                    onClick={() => execute(command)}
+                  >
                     <span className="palette-icon">{command.icon}</span>
                     <span className="palette-label">{command.label}</span>
                     <small>{command.hint}</small>

@@ -1,11 +1,11 @@
-import type { Page, PageSummary } from "../types";
-import type { Storage } from "./types";
+import type { Page, PageSummary } from '../types';
+import type { Storage } from './types';
 
-const DB_NAME = "notylus";
+const DB_NAME = 'notylus';
 // v2 : pièces jointes.
 const DB_VERSION = 2;
 
-type StoreName = "pages" | "settings" | "attachments";
+type StoreName = 'pages' | 'settings' | 'attachments';
 
 interface StoredAttachment {
   id: string;
@@ -19,9 +19,10 @@ function openDb(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => {
       const db = request.result;
       // Chaque magasin n'est créé qu'une fois : la mise à jour d'une base existante garde ses pages.
-      if (!db.objectStoreNames.contains("pages")) db.createObjectStore("pages", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings");
-      if (!db.objectStoreNames.contains("attachments")) db.createObjectStore("attachments", { keyPath: "id" });
+      if (!db.objectStoreNames.contains('pages')) db.createObjectStore('pages', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings');
+      if (!db.objectStoreNames.contains('attachments'))
+        db.createObjectStore('attachments', { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -36,7 +37,12 @@ function promisify<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-function toSummary({ content: _content, createdAt: _createdAt, cover: _cover, ...summary }: Page): PageSummary {
+function toSummary({
+  content: _content,
+  createdAt: _createdAt,
+  cover: _cover,
+  ...summary
+}: Page): PageSummary {
   return summary;
 }
 
@@ -48,21 +54,23 @@ export function createIndexedDbStorage(): Storage {
   const urls = new Map<string, Promise<string>>();
 
   async function attachment(id: string): Promise<StoredAttachment> {
-    const found = await promisify<StoredAttachment | undefined>((await store("attachments")).get(id));
+    const found = await promisify<StoredAttachment | undefined>(
+      (await store('attachments')).get(id),
+    );
     if (!found) throw new Error(`pièce jointe introuvable : ${id}`);
     return found;
   }
 
-  async function store(name: StoreName, mode: IDBTransactionMode = "readonly") {
+  async function store(name: StoreName, mode: IDBTransactionMode = 'readonly') {
     return (await dbPromise).transaction(name, mode).objectStore(name);
   }
 
   async function allPages(): Promise<Page[]> {
-    return promisify((await store("pages")).getAll());
+    return promisify((await store('pages')).getAll());
   }
 
   async function getPage(id: string): Promise<Page> {
-    const page = await promisify<Page | undefined>((await store("pages")).get(id));
+    const page = await promisify<Page | undefined>((await store('pages')).get(id));
     if (!page) throw new Error(`page introuvable : ${id}`);
     return page;
   }
@@ -89,7 +97,7 @@ export function createIndexedDbStorage(): Storage {
         createdAt: now,
         updatedAt: now,
       };
-      await promisify((await store("pages", "readwrite")).add(page));
+      await promisify((await store('pages', 'readwrite')).add(page));
       return page;
     },
 
@@ -97,12 +105,19 @@ export function createIndexedDbStorage(): Storage {
       if (patch.parentId) {
         // Même règle que le cœur Rust : pas de page placée dans sa propre descendance.
         const byId = new Map((await allPages()).map((p) => [p.id, p]));
-        for (let current: string | null = patch.parentId; current; current = byId.get(current)?.parentId ?? null) {
-          if (current === id) throw new Error("une page ne peut pas être placée dans elle-même ou dans une de ses sous-pages");
+        for (
+          let current: string | null = patch.parentId;
+          current;
+          current = byId.get(current)?.parentId ?? null
+        ) {
+          if (current === id)
+            throw new Error(
+              'une page ne peut pas être placée dans elle-même ou dans une de ses sous-pages',
+            );
         }
       }
       const page = { ...(await getPage(id)), ...patch, updatedAt: new Date().toISOString() };
-      await promisify((await store("pages", "readwrite")).put(page));
+      await promisify((await store('pages', 'readwrite')).put(page));
       return page;
     },
 
@@ -120,22 +135,28 @@ export function createIndexedDbStorage(): Storage {
           }
         }
       }
-      const pagesStore = await store("pages", "readwrite");
+      const pagesStore = await store('pages', 'readwrite');
       await Promise.all([...doomed].map((d) => promisify(pagesStore.delete(d))));
     },
 
     async getSetting(key) {
-      const value = await promisify((await store("settings")).get(key));
+      const value = await promisify((await store('settings')).get(key));
       return value ?? null;
     },
 
     async setSetting(key, value) {
-      await promisify((await store("settings", "readwrite")).put(value, key));
+      await promisify((await store('settings', 'readwrite')).put(value, key));
     },
 
     async saveAttachment(data, name) {
       const id = crypto.randomUUID();
-      await promisify((await store("attachments", "readwrite")).add({ id, name, data } satisfies StoredAttachment));
+      await promisify(
+        (await store('attachments', 'readwrite')).add({
+          id,
+          name,
+          data,
+        } satisfies StoredAttachment),
+      );
       return id;
     },
 
@@ -150,7 +171,7 @@ export function createIndexedDbStorage(): Storage {
     },
 
     async openAttachment(id) {
-      window.open(await this.attachmentUrl(id), "_blank", "noopener");
+      window.open(await this.attachmentUrl(id), '_blank', 'noopener');
     },
   };
 }

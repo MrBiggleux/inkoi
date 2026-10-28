@@ -1,12 +1,26 @@
-import { mergeAttributes, Node, type Editor } from "@tiptap/core";
-import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
-import { TableKit } from "@tiptap/extension-table";
-import type { Node as PMNode } from "@tiptap/pm/model";
-import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
-import { ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, Columns3, Heading, Rows3, Trash2 } from "lucide-react";
-import { Popover, useAnchor } from "@/components/Popover";
-import "./blocks.css";
+import { mergeAttributes, Node, type Editor } from '@tiptap/core';
+import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
+import { TableKit } from '@tiptap/extension-table';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import {
+  NodeViewContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type NodeViewProps,
+} from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
+import {
+  ArrowDownToLine,
+  ArrowLeftToLine,
+  ArrowRightToLine,
+  ArrowUpToLine,
+  Columns3,
+  Heading,
+  Rows3,
+  Trash2,
+} from 'lucide-react';
+import { Popover, useAnchor } from '@/components/Popover';
+import './blocks.css';
 
 // --- Blocs dépliants et titres dépliants ------------------------------------------------------
 
@@ -22,8 +36,8 @@ export const Toggle = Details.extend({
       ...this.parent?.(),
       heading: {
         default: null,
-        parseHTML: (el) => Number(el.getAttribute("data-heading")) || null,
-        renderHTML: (attrs) => (attrs.heading ? { "data-heading": attrs.heading } : {}),
+        parseHTML: (el) => Number(el.getAttribute('data-heading')) || null,
+        renderHTML: (attrs) => (attrs.heading ? { 'data-heading': attrs.heading } : {}),
       },
     };
   },
@@ -31,11 +45,11 @@ export const Toggle = Details.extend({
   persist: true,
   // Appelé à la création et à chaque mise à jour du bloc : on en profite pour refléter le niveau de titre.
   renderToggleButton: ({ element, isOpen, node }) => {
-    element.setAttribute("aria-label", isOpen ? "Replier" : "Déplier");
-    element.setAttribute("aria-expanded", String(isOpen));
+    element.setAttribute('aria-label', isOpen ? 'Replier' : 'Déplier');
+    element.setAttribute('aria-expanded', String(isOpen));
     const heading = node.attrs.heading as HeadingLevel | null;
-    if (heading) element.parentElement?.setAttribute("data-heading", String(heading));
-    else element.parentElement?.removeAttribute("data-heading");
+    if (heading) element.parentElement?.setAttribute('data-heading', String(heading));
+    else element.parentElement?.removeAttribute('data-heading');
   },
 });
 
@@ -50,11 +64,11 @@ export function insertToggle(editor: Editor, heading: HeadingLevel | null = null
     .chain()
     .focus()
     .insertContentAt(range, {
-      type: "details",
+      type: 'details',
       attrs: { heading, open: true },
       content: [
-        { type: "detailsSummary", content: text ? [{ type: "text", text }] : [] },
-        { type: "detailsContent", content: [{ type: "paragraph" }] },
+        { type: 'detailsSummary', content: text ? [{ type: 'text', text }] : [] },
+        { type: 'detailsContent', content: [{ type: 'paragraph' }] },
       ],
     })
     // Curseur dans le résumé, prêt à écrire le titre.
@@ -64,18 +78,44 @@ export function insertToggle(editor: Editor, heading: HeadingLevel | null = null
 
 // --- Encadrés -----------------------------------------------------------------------------------
 
-export const CALLOUT_TONES = ["gray", "blue", "green", "yellow", "orange", "red", "purple", "pink"] as const;
+export const CALLOUT_TONES = [
+  'gray',
+  'blue',
+  'green',
+  'yellow',
+  'orange',
+  'red',
+  'purple',
+  'pink',
+] as const;
 export type CalloutTone = (typeof CALLOUT_TONES)[number];
-const CALLOUT_EMOJIS = ["💡", "📌", "⚠️", "✅", "❗", "ℹ️", "🔥", "📝", "🎯", "💬", "🚧", "❓", "⭐", "🧪", "📎", "🗓️"];
+const CALLOUT_EMOJIS = [
+  '💡',
+  '📌',
+  '⚠️',
+  '✅',
+  '❗',
+  'ℹ️',
+  '🔥',
+  '📝',
+  '🎯',
+  '💬',
+  '🚧',
+  '❓',
+  '⭐',
+  '🧪',
+  '📎',
+  '🗓️',
+];
 export const TONE_LABELS: Record<CalloutTone, string> = {
-  gray: "Gris",
-  blue: "Bleu",
-  green: "Vert",
-  yellow: "Jaune",
-  orange: "Orange",
-  red: "Rouge",
-  purple: "Violet",
-  pink: "Rose",
+  gray: 'Gris',
+  blue: 'Bleu',
+  green: 'Vert',
+  yellow: 'Jaune',
+  orange: 'Orange',
+  red: 'Rouge',
+  purple: 'Violet',
+  pink: 'Rose',
 };
 
 function CalloutView({ node, updateAttributes }: NodeViewProps) {
@@ -83,20 +123,36 @@ function CalloutView({ node, updateAttributes }: NodeViewProps) {
   const tone = node.attrs.color as CalloutTone;
   return (
     <NodeViewWrapper className="callout" data-color={tone}>
-      <button className="callout-emoji" contentEditable={false} onClick={picker.toggle} title="Icône et couleur">
+      <button
+        className="callout-emoji"
+        contentEditable={false}
+        onClick={picker.toggle}
+        title="Icône et couleur"
+      >
         {node.attrs.emoji}
       </button>
       <Popover anchor={picker.anchor} onClose={picker.close} className="callout-picker">
         <div className="callout-emojis">
           {CALLOUT_EMOJIS.map((emoji) => (
-            <button key={emoji} onClick={() => updateAttributes({ emoji })} className={emoji === node.attrs.emoji ? "active" : ""}>
+            <button
+              key={emoji}
+              onClick={() => updateAttributes({ emoji })}
+              className={emoji === node.attrs.emoji ? 'active' : ''}
+            >
               {emoji}
             </button>
           ))}
         </div>
         <div className="callout-tones">
           {CALLOUT_TONES.map((t) => (
-            <button key={t} data-color={t} title={TONE_LABELS[t]} aria-label={`Couleur ${TONE_LABELS[t]}`} className={t === tone ? "active" : ""} onClick={() => updateAttributes({ color: t })} />
+            <button
+              key={t}
+              data-color={t}
+              title={TONE_LABELS[t]}
+              aria-label={`Couleur ${TONE_LABELS[t]}`}
+              className={t === tone ? 'active' : ''}
+              onClick={() => updateAttributes({ color: t })}
+            />
           ))}
         </div>
       </Popover>
@@ -107,24 +163,32 @@ function CalloutView({ node, updateAttributes }: NodeViewProps) {
 
 /** Encadré : une icône, une couleur et du contenu libre (paragraphes, listes…). */
 export const Callout = Node.create({
-  name: "callout",
-  group: "block",
-  content: "block+",
+  name: 'callout',
+  group: 'block',
+  content: 'block+',
   defining: true,
 
   addAttributes() {
     return {
-      emoji: { default: "💡", parseHTML: (el) => el.getAttribute("data-emoji") ?? "💡" },
-      color: { default: "blue", parseHTML: (el) => el.getAttribute("data-color") ?? "blue" },
+      emoji: { default: '💡', parseHTML: (el) => el.getAttribute('data-emoji') ?? '💡' },
+      color: { default: 'blue', parseHTML: (el) => el.getAttribute('data-color') ?? 'blue' },
     };
   },
 
   parseHTML() {
-    return [{ tag: "div[data-callout]" }];
+    return [{ tag: 'div[data-callout]' }];
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-callout": "", "data-emoji": node.attrs.emoji, "data-color": node.attrs.color }), 0];
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, {
+        'data-callout': '',
+        'data-emoji': node.attrs.emoji,
+        'data-color': node.attrs.color,
+      }),
+      0,
+    ];
   },
 
   addNodeView() {
@@ -138,7 +202,10 @@ const MIN_COLUMN = 0.12;
 
 /** Largeurs relatives normalisées (somme = 1) ; parts égales si absentes ou incohérentes. */
 export function columnWidths(widths: unknown, count: number): number[] {
-  const valid = Array.isArray(widths) && widths.length === count && widths.every((w) => typeof w === "number" && w > 0);
+  const valid =
+    Array.isArray(widths) &&
+    widths.length === count &&
+    widths.every((w) => typeof w === 'number' && w > 0);
   const raw = valid ? (widths as number[]) : Array(count).fill(1);
   const total = raw.reduce((sum, w) => sum + w, 0);
   return raw.map((w) => w / total);
@@ -155,18 +222,22 @@ export function resizeColumns(widths: number[], index: number, delta: number): n
 }
 
 export const Column = Node.create({
-  name: "column",
-  content: "block+",
+  name: 'column',
+  content: 'block+',
   isolating: true,
-  parseHTML: () => [{ tag: "div[data-column]" }],
-  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-column": "" }), 0],
+  parseHTML: () => [{ tag: 'div[data-column]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'div',
+    mergeAttributes(HTMLAttributes, { 'data-column': '' }),
+    0,
+  ],
 });
 
 /** Colonnes (2 à 4), redimensionnables en faisant glisser leur séparation. */
 export const Columns = Node.create({
-  name: "columns",
-  group: "block",
-  content: "column{2,4}",
+  name: 'columns',
+  group: 'block',
+  content: 'column{2,4}',
   defining: true,
 
   addAttributes() {
@@ -175,35 +246,36 @@ export const Columns = Node.create({
         default: null,
         parseHTML: (el) => {
           try {
-            return JSON.parse(el.getAttribute("data-widths") ?? "null");
+            return JSON.parse(el.getAttribute('data-widths') ?? 'null');
           } catch {
             return null;
           }
         },
-        renderHTML: (attrs) => (attrs.widths ? { "data-widths": JSON.stringify(attrs.widths) } : {}),
+        renderHTML: (attrs) =>
+          attrs.widths ? { 'data-widths': JSON.stringify(attrs.widths) } : {},
       },
     };
   },
 
-  parseHTML: () => [{ tag: "div[data-columns]" }],
+  parseHTML: () => [{ tag: 'div[data-columns]' }],
 
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-columns": "" }), 0];
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-columns': '' }), 0];
   },
 
   addNodeView() {
     // Vue DOM simple : la grille porte le contenu, les poignées sont à côté (hors du contenu éditable).
     return ({ node, getPos, editor }) => {
       let current: PMNode = node;
-      const dom = document.createElement("div");
-      dom.className = "columns-block";
-      const grid = document.createElement("div");
-      grid.className = "columns-grid";
+      const dom = document.createElement('div');
+      dom.className = 'columns-block';
+      const grid = document.createElement('div');
+      grid.className = 'columns-grid';
       dom.append(grid);
       let handles: HTMLElement[] = [];
 
       const layout = (widths: number[]) => {
-        grid.style.gridTemplateColumns = widths.map((w) => `minmax(0, ${w}fr)`).join(" ");
+        grid.style.gridTemplateColumns = widths.map((w) => `minmax(0, ${w}fr)`).join(' ');
         let offset = 0;
         handles.forEach((handle, i) => {
           offset += widths[i];
@@ -215,35 +287,43 @@ export const Columns = Node.create({
         handles.forEach((h) => h.remove());
         const widths = columnWidths(current.attrs.widths, current.childCount);
         handles = widths.slice(0, -1).map((_, index) => {
-          const handle = document.createElement("div");
-          handle.className = "columns-resizer";
-          handle.contentEditable = "false";
-          handle.title = "Glisser pour redimensionner · double-clic : largeurs égales";
-          handle.addEventListener("pointerdown", (event) => {
+          const handle = document.createElement('div');
+          handle.className = 'columns-resizer';
+          handle.contentEditable = 'false';
+          handle.title = 'Glisser pour redimensionner · double-clic : largeurs égales';
+          handle.addEventListener('pointerdown', (event) => {
             event.preventDefault();
             handle.setPointerCapture(event.pointerId);
             const start = event.clientX;
             const startWidths = columnWidths(current.attrs.widths, current.childCount);
             let latest = startWidths;
-            dom.classList.add("resizing");
+            dom.classList.add('resizing');
             const move = (e: PointerEvent) => {
               latest = resizeColumns(startWidths, index, (e.clientX - start) / grid.clientWidth);
               layout(latest);
             };
             const up = () => {
-              handle.removeEventListener("pointermove", move);
-              dom.classList.remove("resizing");
+              handle.removeEventListener('pointermove', move);
+              dom.classList.remove('resizing');
               const pos = getPos();
-              if (typeof pos === "number") {
-                editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, widths: latest.map((w) => Math.round(w * 1000) / 1000) }));
+              if (typeof pos === 'number') {
+                editor.view.dispatch(
+                  editor.state.tr.setNodeMarkup(pos, undefined, {
+                    ...current.attrs,
+                    widths: latest.map((w) => Math.round(w * 1000) / 1000),
+                  }),
+                );
               }
             };
-            handle.addEventListener("pointermove", move);
-            handle.addEventListener("pointerup", up, { once: true });
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('pointerup', up, { once: true });
           });
-          handle.addEventListener("dblclick", () => {
+          handle.addEventListener('dblclick', () => {
             const pos = getPos();
-            if (typeof pos === "number") editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, widths: null }));
+            if (typeof pos === 'number')
+              editor.view.dispatch(
+                editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, widths: null }),
+              );
           });
           dom.append(handle);
           return handle;
@@ -261,7 +341,8 @@ export const Columns = Node.create({
           render();
           return true;
         },
-        ignoreMutation: (mutation) => mutation.type !== "selection" && !grid.contains(mutation.target),
+        ignoreMutation: (mutation) =>
+          mutation.type !== 'selection' && !grid.contains(mutation.target),
       };
     };
   },
@@ -271,14 +352,17 @@ export const Columns = Node.create({
 export function insertColumns(editor: Editor, count: 2 | 3 | 4) {
   const { $from } = editor.state.selection;
   const current = $from.parent;
-  const first = current.content.size ? current.toJSON() : { type: "paragraph" };
+  const first = current.content.size ? current.toJSON() : { type: 'paragraph' };
   const range = { from: $from.before(), to: $from.after() };
   editor
     .chain()
     .focus()
     .insertContentAt(range, {
-      type: "columns",
-      content: Array.from({ length: count }, (_, i) => ({ type: "column", content: [i === 0 ? first : { type: "paragraph" }] })),
+      type: 'columns',
+      content: Array.from({ length: count }, (_, i) => ({
+        type: 'column',
+        content: [i === 0 ? first : { type: 'paragraph' }],
+      })),
     })
     .setTextSelection(range.from + 3)
     .run();
@@ -287,48 +371,96 @@ export function insertColumns(editor: Editor, count: 2 | 3 | 4) {
 /** Sort le contenu des colonnes, l'une après l'autre, à la place du bloc. */
 export function unwrapColumns(editor: Editor, pos: number) {
   const node = editor.state.doc.nodeAt(pos);
-  if (node?.type.name !== "columns") return;
-  const content: ReturnType<PMNode["toJSON"]>[] = [];
+  if (node?.type.name !== 'columns') return;
+  const content: ReturnType<PMNode['toJSON']>[] = [];
   node.forEach((column) => column.forEach((block) => void content.push(block.toJSON())));
-  editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, content).run();
+  editor
+    .chain()
+    .focus()
+    .insertContentAt({ from: pos, to: pos + node.nodeSize }, content)
+    .run();
 }
 
 // --- Tableaux -----------------------------------------------------------------------------------
 
-export const tableExtensions = [TableKit.configure({ table: { resizable: true, allowTableNodeSelection: true } })];
+export const tableExtensions = [
+  TableKit.configure({ table: { resizable: true, allowTableNodeSelection: true } }),
+];
 
 /** Insère un tableau 3 × 3 avec une ligne d'en-tête. */
-export const insertTable = (editor: Editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+export const insertTable = (editor: Editor) =>
+  editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
 
 /** Barre d'outils du tableau, au-dessus de celui-ci quand le curseur y est. */
 export function TableMenu({ editor }: { editor: Editor }) {
   const actions = [
-    { icon: ArrowUpToLine, title: "Ligne au-dessus", run: () => editor.chain().focus().addRowBefore().run() },
-    { icon: ArrowDownToLine, title: "Ligne en dessous", run: () => editor.chain().focus().addRowAfter().run() },
-    { icon: ArrowLeftToLine, title: "Colonne à gauche", run: () => editor.chain().focus().addColumnBefore().run() },
-    { icon: ArrowRightToLine, title: "Colonne à droite", run: () => editor.chain().focus().addColumnAfter().run() },
-    { icon: Heading, title: "Ligne d'en-tête", run: () => editor.chain().focus().toggleHeaderRow().run() },
-    { icon: Rows3, title: "Supprimer la ligne", run: () => editor.chain().focus().deleteRow().run(), danger: true },
-    { icon: Columns3, title: "Supprimer la colonne", run: () => editor.chain().focus().deleteColumn().run(), danger: true },
-    { icon: Trash2, title: "Supprimer le tableau", run: () => editor.chain().focus().deleteTable().run(), danger: true },
+    {
+      icon: ArrowUpToLine,
+      title: 'Ligne au-dessus',
+      run: () => editor.chain().focus().addRowBefore().run(),
+    },
+    {
+      icon: ArrowDownToLine,
+      title: 'Ligne en dessous',
+      run: () => editor.chain().focus().addRowAfter().run(),
+    },
+    {
+      icon: ArrowLeftToLine,
+      title: 'Colonne à gauche',
+      run: () => editor.chain().focus().addColumnBefore().run(),
+    },
+    {
+      icon: ArrowRightToLine,
+      title: 'Colonne à droite',
+      run: () => editor.chain().focus().addColumnAfter().run(),
+    },
+    {
+      icon: Heading,
+      title: "Ligne d'en-tête",
+      run: () => editor.chain().focus().toggleHeaderRow().run(),
+    },
+    {
+      icon: Rows3,
+      title: 'Supprimer la ligne',
+      run: () => editor.chain().focus().deleteRow().run(),
+      danger: true,
+    },
+    {
+      icon: Columns3,
+      title: 'Supprimer la colonne',
+      run: () => editor.chain().focus().deleteColumn().run(),
+      danger: true,
+    },
+    {
+      icon: Trash2,
+      title: 'Supprimer le tableau',
+      run: () => editor.chain().focus().deleteTable().run(),
+      danger: true,
+    },
   ];
   return (
     <BubbleMenu
       editor={editor}
       pluginKey="tableMenu"
       className="bubble-menu table-menu"
-      shouldShow={({ editor }) => editor.isEditable && editor.isActive("table")}
-      options={{ placement: "top", offset: 8 }}
+      shouldShow={({ editor }) => editor.isEditable && editor.isActive('table')}
+      options={{ placement: 'top', offset: 8 }}
       getReferencedVirtualElement={() => {
         // Ancrée au tableau entier plutôt qu'à la cellule : la barre ne saute pas d'une case à l'autre.
         const { node } = editor.view.domAtPos(editor.state.selection.from);
         const element = node instanceof Element ? node : node.parentElement;
-        const table = element?.closest(".tableWrapper, table");
+        const table = element?.closest('.tableWrapper, table');
         return table ? { getBoundingClientRect: () => table.getBoundingClientRect() } : null;
       }}
     >
       {actions.map(({ icon: Icon, title, run, danger }) => (
-        <button key={title} title={title} aria-label={title} className={danger ? "danger" : ""} onClick={run}>
+        <button
+          key={title}
+          title={title}
+          aria-label={title}
+          className={danger ? 'danger' : ''}
+          onClick={run}
+        >
           <Icon size={15} />
         </button>
       ))}

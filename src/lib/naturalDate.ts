@@ -1,4 +1,4 @@
-import { isoDate } from "./time";
+import { isoDate } from './time';
 
 /** Date (et heure) comprise dans une saisie libre : « demain 9h », « lundi », « 25 déc. »… */
 export interface NaturalDate {
@@ -8,24 +8,37 @@ export interface NaturalDate {
   time: string | null;
 }
 
-const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-const MONTHS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTHS = [
+  'janvier',
+  'fevrier',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'aout',
+  'septembre',
+  'octobre',
+  'novembre',
+  'decembre',
+];
 
 const clean = (s: string) =>
   s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .replace(/[’']/g, "'")
-    .replace(/\s+/g, " ")
+    .replace(/\s+/g, ' ')
     .trim();
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Mois désigné par son nom complet ou abrégé (« déc », « sept. »). */
 function monthIndex(word: string): number {
-  const w = word.replace(/\.$/, "");
+  const w = word.replace(/\.$/, '');
   if (w.length < 3) return -1;
   return MONTHS.findIndex((m) => m.startsWith(w));
 }
@@ -33,32 +46,39 @@ function monthIndex(word: string): number {
 /** Extrait l'heure (« 9h », « 9h30 », « 14:30 », « à 9 h », « midi ») et renvoie le reste. */
 function extractTime(text: string): { time: string | null; rest: string } {
   const named = text.match(/(?:^|\s)(?:a\s)?(midi|minuit)(?:\s|$)/);
-  if (named) return { time: named[1] === "midi" ? "12:00" : "00:00", rest: text.replace(named[0], " ").trim() };
+  if (named)
+    return {
+      time: named[1] === 'midi' ? '12:00' : '00:00',
+      rest: text.replace(named[0], ' ').trim(),
+    };
   const m = text.match(/(?:^|\s)(?:a\s)?(\d{1,2})\s?(?:h|:)\s?(\d{2})?(?:\s|$)/);
   if (!m) return { time: null, rest: text };
   const hours = Number(m[1]);
   const minutes = Number(m[2] ?? 0);
   if (hours > 23 || minutes > 59) return { time: null, rest: text };
-  return { time: `${pad(hours)}:${pad(minutes)}`, rest: text.replace(m[0], " ").trim() };
+  return { time: `${pad(hours)}:${pad(minutes)}`, rest: text.replace(m[0], ' ').trim() };
 }
 
 /** Jour désigné par la saisie (sans l'heure), ou `null`. */
 function parseDay(text: string, now: Date): Date | null {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (!text || text === "aujourd'hui" || text === "aujourdhui" || text === "auj") return text ? today : null;
-  if (text === "demain") return addDays(today, 1);
-  if (text === "apres-demain" || text === "apres demain") return addDays(today, 2);
-  if (text === "hier") return addDays(today, -1);
+  if (!text || text === "aujourd'hui" || text === 'aujourdhui' || text === 'auj')
+    return text ? today : null;
+  if (text === 'demain') return addDays(today, 1);
+  if (text === 'apres-demain' || text === 'apres demain') return addDays(today, 2);
+  if (text === 'hier') return addDays(today, -1);
 
   const relative = text.match(/^dans (\d+|un|une) (jour|jours|semaine|semaines|mois)$/);
   if (relative) {
     const n = /^\d+$/.test(relative[1]) ? Number(relative[1]) : 1;
-    if (relative[2].startsWith("jour")) return addDays(today, n);
-    if (relative[2].startsWith("semaine")) return addDays(today, 7 * n);
+    if (relative[2].startsWith('jour')) return addDays(today, n);
+    if (relative[2].startsWith('semaine')) return addDays(today, 7 * n);
     return new Date(today.getFullYear(), today.getMonth() + n, today.getDate());
   }
 
-  const weekday = text.match(/^(?:(?:ce|le) )?(dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)( prochain)?$/);
+  const weekday = text.match(
+    /^(?:(?:ce|le) )?(dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)( prochain)?$/,
+  );
   if (weekday) {
     const target = WEEKDAYS.indexOf(weekday[1]);
     let delta = (target - today.getDay() + 7) % 7;
@@ -102,7 +122,7 @@ export function parseNaturalDate(input: string, now = new Date()): NaturalDate |
   const { time, rest } = extractTime(text);
   // Une heure seule désigne aujourd'hui (ou demain si elle est passée).
   if (!rest && time) {
-    const [h, m] = time.split(":").map(Number);
+    const [h, m] = time.split(':').map(Number);
     const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
     return { date: isoDate(at < now ? addDays(at, 1) : at), time };
   }
@@ -110,18 +130,27 @@ export function parseNaturalDate(input: string, now = new Date()): NaturalDate |
   return day ? { date: isoDate(day), time } : null;
 }
 
-const DAY_FORMAT = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-const DAY_FORMAT_YEAR = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const DAY_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+const DAY_FORMAT_YEAR = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
 
 /** « Aujourd'hui », « Demain », « Hier », sinon « mar. 21 oct. » (année si différente). */
 export function formatDay(date: string, now = new Date()): string {
-  const [y, m, d] = date.split("-").map(Number);
+  const [y, m, d] = date.split('-').map(Number);
   const day = new Date(y, m - 1, d);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const delta = Math.round((day.getTime() - today.getTime()) / 86_400_000);
   if (delta === 0) return "Aujourd'hui";
-  if (delta === 1) return "Demain";
-  if (delta === -1) return "Hier";
+  if (delta === 1) return 'Demain';
+  if (delta === -1) return 'Hier';
   return (y === now.getFullYear() ? DAY_FORMAT : DAY_FORMAT_YEAR).format(day);
 }
 
@@ -130,11 +159,16 @@ export function formatNaturalDate({ date, time }: NaturalDate, now = new Date())
   return time ? `${formatDay(date, now)} à ${time}` : formatDay(date, now);
 }
 
-const LONG_FORMAT = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const LONG_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
 
 /** Date absolue pour les exports : « jeudi 22 octobre 2026 à 09:00 ». */
 export function formatAbsoluteDate({ date, time }: NaturalDate): string {
-  const [y, m, d] = date.split("-").map(Number);
+  const [y, m, d] = date.split('-').map(Number);
   const day = LONG_FORMAT.format(new Date(y, m - 1, d));
   return time ? `${day} à ${time}` : day;
 }

@@ -6,29 +6,29 @@
 
 ## 1. Vue d'ensemble
 
-| Zone | Volume | Tests |
-| --- | --- | --- |
-| Interface `src/` | 25 300 lignes (90 `.ts`, 62 `.tsx`, 14 `.css`) | 19 fichiers, environ 177 tests (Vitest), aucun test de composant |
-| `crates/notylus-core` | 833 lignes (dont `store.rs` 534) | 15 |
-| `crates/notylus-ai` | 337 lignes | 5 |
-| `crates/notylus-connectors` | 1 372 lignes, plus un exemple Jira | 18 |
-| `crates/notylus-links` | 501 lignes, plus un exemple | 12 |
-| `crates/notylus-sync` | 1 310 lignes, plus 379 lignes de tests d'intégration | 15 |
-| `src-tauri` | 770 lignes, 24 commandes | 4 |
+| Zone                        | Volume                                               | Tests                                                            |
+| --------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
+| Interface `src/`            | 25 300 lignes (90 `.ts`, 62 `.tsx`, 14 `.css`)       | 19 fichiers, environ 177 tests (Vitest), aucun test de composant |
+| `crates/notylus-core`       | 833 lignes (dont `store.rs` 534)                     | 15                                                               |
+| `crates/notylus-ai`         | 337 lignes                                           | 5                                                                |
+| `crates/notylus-connectors` | 1 372 lignes, plus un exemple Jira                   | 18                                                               |
+| `crates/notylus-links`      | 501 lignes, plus un exemple                          | 12                                                               |
+| `crates/notylus-sync`       | 1 310 lignes, plus 379 lignes de tests d'intégration | 15                                                               |
+| `src-tauri`                 | 770 lignes, 24 commandes                             | 4                                                                |
 
 Répartition de l'interface par fonctionnalité :
 
 | Fonctionnalité | Lignes |
-| --- | --- |
-| editor | 4 352 |
-| database | 3 603 |
-| export | 2 554 |
-| `lib/formula` | 2 069 |
-| templates | 1 347 |
-| spreadsheet | 1 298 |
-| ink | 1 098 |
-| sync | 824 |
-| theme | 658 |
+| -------------- | ------ |
+| editor         | 4 352  |
+| database       | 3 603  |
+| export         | 2 554  |
+| `lib/formula`  | 2 069  |
+| templates      | 1 347  |
+| spreadsheet    | 1 298  |
+| ink            | 1 098  |
+| sync           | 824    |
+| theme          | 658    |
 
 ## 2. Forces
 
@@ -50,14 +50,14 @@ Répartition de l'interface par fonctionnalité :
 
 ## 3. Risques de sécurité (à corriger en premier)
 
-| # | Problème | Où | Gravité |
-| --- | --- | --- | --- |
-| S1 | **`write_file` écrit à n'importe quel chemin** donné par l'interface (en-tête `x-path`), sans dialogue ni contrôle. Une XSS dans un aperçu de lien ou un CSS libre devient une écriture arbitraire sur le disque. | `src-tauri/src/commands.rs:144` | **Haute** |
-| S2 | **`get_setting(key)` / `set_setting` sont génériques** : l'interface peut lire `ai.provider` (clé d'IA en clair) et `connectors.config.jira` (jetons, ce qui contourne le masquage), et écrire `connectors.enabled` ou `sync.*`. | `src-tauri/src/commands.rs`, `src/features/ai/AiSettings.tsx` | **Haute** |
-| S3 | **Clé d'IA et jetons Jira en clair** dans `notylus.db` (table `settings`), et dans IndexedDB pour le web. | `commands.rs` l.20 et l.32 ; issue n°6 | Haute |
-| S4 | **SSRF** : `link_preview` et le Webhook acceptent toute adresse http(s), y compris `localhost` et les IP privées. | `crates/notylus-links/src/lib.rs:53`, `webhook.rs` | Moyenne |
-| S5 | **Aucune permission (capabilities) sur les commandes de l'application** : les 24 commandes sont appelables par toute page de la webview. | `src-tauri/capabilities/default.json` | Moyenne |
-| S6 | **Clé d'IA dans le navigateur** (`dangerouslyAllowBrowser`). | `src/lib/ai/web.ts:14` | Moyenne, réglée par l'ADR 0002 |
+| #   | Problème                                                                                                                                                                                                                         | Où                                                            | Gravité                        |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------ |
+| S1  | **`write_file` écrit à n'importe quel chemin** donné par l'interface (en-tête `x-path`), sans dialogue ni contrôle. Une XSS dans un aperçu de lien ou un CSS libre devient une écriture arbitraire sur le disque.                | `src-tauri/src/commands.rs:144`                               | **Haute**                      |
+| S2  | **`get_setting(key)` / `set_setting` sont génériques** : l'interface peut lire `ai.provider` (clé d'IA en clair) et `connectors.config.jira` (jetons, ce qui contourne le masquage), et écrire `connectors.enabled` ou `sync.*`. | `src-tauri/src/commands.rs`, `src/features/ai/AiSettings.tsx` | **Haute**                      |
+| S3  | **Clé d'IA et jetons Jira en clair** dans `notylus.db` (table `settings`), et dans IndexedDB pour le web.                                                                                                                        | `commands.rs` l.20 et l.32 ; issue n°6                        | Haute                          |
+| S4  | **SSRF** : `link_preview` et le Webhook acceptent toute adresse http(s), y compris `localhost` et les IP privées.                                                                                                                | `crates/notylus-links/src/lib.rs:53`, `webhook.rs`            | Moyenne                        |
+| S5  | **Aucune permission (capabilities) sur les commandes de l'application** : les 24 commandes sont appelables par toute page de la webview.                                                                                         | `src-tauri/capabilities/default.json`                         | Moyenne                        |
+| S6  | **Clé d'IA dans le navigateur** (`dangerouslyAllowBrowser`).                                                                                                                                                                     | `src/lib/ai/web.ts:14`                                        | Moyenne, réglée par l'ADR 0002 |
 
 S1 et S2 tiennent en une petite PR (`fix:`) à livrer **avant** la phase 1 :
 
@@ -79,6 +79,7 @@ S1 et S2 tiennent en une petite PR (`fix:`) à livrer **avant** la phase 1 :
      (`src/store/agenda.ts`).
 
    Cela ne tiendra pas 5 000 pages.
+
 3. **Aucune recherche plein texte** : la palette ne cherche que dans les titres (issue n°5).
 4. **Migrations non transactionnelles** (`store.rs` l.71-74). Une coupure en cours de migration
    laisse une base à moitié migrée, et il n'y a **pas de sauvegarde avant migration**.
@@ -97,6 +98,7 @@ S1 et S2 tiennent en une petite PR (`fix:`) à livrer **avant** la phase 1 :
    - le hachage du JSON crée de faux conflits dès que la sérialisation évolue.
 
    Voir l'ADR 0005.
+
 10. **Types TypeScript recopiés à la main** depuis Rust (`src/lib/types.ts`) : ils peuvent
     diverger.
 
@@ -146,23 +148,23 @@ S1 et S2 tiennent en une petite PR (`fix:`) à livrer **avant** la phase 1 :
 
 ## 5. Écarts avec les fondations du Bestiaire (référence : Gitsune)
 
-| Fondation | Gitsune (référence) | Notylus aujourd'hui | Écart |
-| --- | --- | --- | --- |
-| **i18n** FR typé / EN / SR latin | `gitsune/src/i18n/`. Une clé manquante ne compile pas (`Paths<typeof fr>`). Pluriels serbes. `describeError` traduit les erreurs `{code, subject, detail}` du moteur. | Absente | **Total** |
-| **Thèmes** | `data-kind` et `data-palette` sur `<html>`. Palettes dans `themes.css`. Tests WCAG sur le CSS (`themes.test.ts`). Contraste élevé et `forced-colors` suivis par `useTheme.ts`. | `tokens.ts` : variables `--color-*` sur `:root`, `data-theme`, 6 thèmes, éditeur riche. Pas de contraste élevé, pas de test de contraste. | **Fort** (ADR 0010) |
-| **Accessibilité** | `systemContrast`, `data-motion`, densité, focus visibles. Pas de taille de texte globale non plus. | Réduction des animations seulement. | Fort, et Notylus doit aller plus loin que Gitsune (taille du texte) |
-| **Mises à jour** | `gitsune/src-tauri/src/updater.rs` : manifeste du site, SHA-256, minisign, installation. `store/updates.ts`, `UpdateBadge`. | Absentes | **Total**. Seul Gitsune en a un dans la suite. |
-| **Secrets** | `secrets.rs` (`SecretStore`, `KeyringStore` avec cache, `MemoryStore` pour les tests). L'interface ne voit que des booléens. | Trousseau pour la clé de synchronisation seulement. | Fort (S2, S3) |
-| **IA** | `gitsune/src-tauri/src/ai.rs` : Anthropic, OpenAI (Responses), Gemini, Copilot CLI, local, compatible. Flux SSE, `AiJobs` pour l'annulation, `check_key`. `AiWritePanel`. Désactivée par défaut. | Claude et compatible OpenAI, bloquants. | Fort |
-| **MCP** | Serveur stdio en lecture seule (`gitsune-core/src/mcp.rs`), `lib/mcp.ts`, `store/mcp.ts`. | Prévu (issue n°13). | Total. Notylus aura besoin d'un **client** MCP (issue n°13) **et** d'un serveur. |
-| **Comptes GitHub** | `accounts.rs` (PAT pré-rempli, pas d'OAuth device flow), `providers/github.rs` (REST + GraphQL, scopes), `github_issues.rs` (issues, **Projects v2 complet**, alias GraphQL). | Absents (Jira seulement). | Total, mais le code est réutilisable |
-| **Aide F1, raccourcis, notes de version** | `gitsune/src/help/` (3 langues, testée), `lib/shortcuts.ts`, `store/onboarding.ts`, `lib/releaseNotes.ts` (CHANGELOG de release-please). | Absents | Total |
-| **Composants** | `Select` / `Combobox` (ESLint interdit `<select>`), `Menu`, `Splitter`, `TabStrip`, palette à score flou, `NotificationCenter`, `Modal` dans `ui.tsx`. | Composants maison, `<select>` natifs. | Fort |
-| **Panneaux ancrables** | Gitsune n'en a pas. **Makeneko** les a créés (`makeneko/src/lib/docking.ts` testé, `store/layout.ts`, `components/workspace/Dock.tsx`). **Loginu** les a repris (« corriger ensemble »). | Barre d'activité et panneaux fixes. | À reprendre de Makeneko (ADR 0013) |
-| **Contrat interface ↔ moteur** | `lib/backend/index.ts` (interface `Backend`), `tauri.ts`, `demo.ts` chargés par `await import`. `check-bundle.mjs`. Événements `gitsune://…`. | `lib/storage` (pages seulement). Appels `invoke` dispersés pour l'IA, les connecteurs et la sync. | Fort (ADR 0004) |
-| **Outillage** | npm, ESLint, Prettier, release-please, `scripts/publication.mjs` (commun aux 6 applications), CI filtrée par chemins, `ci-macos.yml` à la demande, `pr-title.yml`, `rust-toolchain.toml`. | pnpm, release par tag sur Actions, CI complète à chaque fois. | Fort (ADR 0011) |
-| **Site du Bestiaire** | Entrée dans `bestiaire/scripts/depots.json` et `src/data/applications.ts` (`AppId`, 6 icônes de points forts, captures 1440 × 900), textes dans 3 langues, icône `public/apps/<id>.svg`, dégradé `[data-app]`. | Absent | Total. Attention : « six applications » est écrit en dur dans plusieurs fichiers du site et dans le logo (6 pétales). |
-| **Backlog GitHub** | Kagiryu : `scripts/github/backlog.mjs` et `bootstrap.mjs` (idempotent, `--dry-run`, `--update`). Loginu : `docs/GITHUB.md`. | `scripts/setup-github-project.sh`, jamais lancé. | Moyen (ADR 0014) |
+| Fondation                                 | Gitsune (référence)                                                                                                                                                                                            | Notylus aujourd'hui                                                                                                                       | Écart                                                                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **i18n** FR typé / EN / SR latin          | `gitsune/src/i18n/`. Une clé manquante ne compile pas (`Paths<typeof fr>`). Pluriels serbes. `describeError` traduit les erreurs `{code, subject, detail}` du moteur.                                          | Absente                                                                                                                                   | **Total**                                                                                                             |
+| **Thèmes**                                | `data-kind` et `data-palette` sur `<html>`. Palettes dans `themes.css`. Tests WCAG sur le CSS (`themes.test.ts`). Contraste élevé et `forced-colors` suivis par `useTheme.ts`.                                 | `tokens.ts` : variables `--color-*` sur `:root`, `data-theme`, 6 thèmes, éditeur riche. Pas de contraste élevé, pas de test de contraste. | **Fort** (ADR 0010)                                                                                                   |
+| **Accessibilité**                         | `systemContrast`, `data-motion`, densité, focus visibles. Pas de taille de texte globale non plus.                                                                                                             | Réduction des animations seulement.                                                                                                       | Fort, et Notylus doit aller plus loin que Gitsune (taille du texte)                                                   |
+| **Mises à jour**                          | `gitsune/src-tauri/src/updater.rs` : manifeste du site, SHA-256, minisign, installation. `store/updates.ts`, `UpdateBadge`.                                                                                    | Absentes                                                                                                                                  | **Total**. Seul Gitsune en a un dans la suite.                                                                        |
+| **Secrets**                               | `secrets.rs` (`SecretStore`, `KeyringStore` avec cache, `MemoryStore` pour les tests). L'interface ne voit que des booléens.                                                                                   | Trousseau pour la clé de synchronisation seulement.                                                                                       | Fort (S2, S3)                                                                                                         |
+| **IA**                                    | `gitsune/src-tauri/src/ai.rs` : Anthropic, OpenAI (Responses), Gemini, Copilot CLI, local, compatible. Flux SSE, `AiJobs` pour l'annulation, `check_key`. `AiWritePanel`. Désactivée par défaut.               | Claude et compatible OpenAI, bloquants.                                                                                                   | Fort                                                                                                                  |
+| **MCP**                                   | Serveur stdio en lecture seule (`gitsune-core/src/mcp.rs`), `lib/mcp.ts`, `store/mcp.ts`.                                                                                                                      | Prévu (issue n°13).                                                                                                                       | Total. Notylus aura besoin d'un **client** MCP (issue n°13) **et** d'un serveur.                                      |
+| **Comptes GitHub**                        | `accounts.rs` (PAT pré-rempli, pas d'OAuth device flow), `providers/github.rs` (REST + GraphQL, scopes), `github_issues.rs` (issues, **Projects v2 complet**, alias GraphQL).                                  | Absents (Jira seulement).                                                                                                                 | Total, mais le code est réutilisable                                                                                  |
+| **Aide F1, raccourcis, notes de version** | `gitsune/src/help/` (3 langues, testée), `lib/shortcuts.ts`, `store/onboarding.ts`, `lib/releaseNotes.ts` (CHANGELOG de release-please).                                                                       | Absents                                                                                                                                   | Total                                                                                                                 |
+| **Composants**                            | `Select` / `Combobox` (ESLint interdit `<select>`), `Menu`, `Splitter`, `TabStrip`, palette à score flou, `NotificationCenter`, `Modal` dans `ui.tsx`.                                                         | Composants maison, `<select>` natifs.                                                                                                     | Fort                                                                                                                  |
+| **Panneaux ancrables**                    | Gitsune n'en a pas. **Makeneko** les a créés (`makeneko/src/lib/docking.ts` testé, `store/layout.ts`, `components/workspace/Dock.tsx`). **Loginu** les a repris (« corriger ensemble »).                       | Barre d'activité et panneaux fixes.                                                                                                       | À reprendre de Makeneko (ADR 0013)                                                                                    |
+| **Contrat interface ↔ moteur**            | `lib/backend/index.ts` (interface `Backend`), `tauri.ts`, `demo.ts` chargés par `await import`. `check-bundle.mjs`. Événements `gitsune://…`.                                                                  | `lib/storage` (pages seulement). Appels `invoke` dispersés pour l'IA, les connecteurs et la sync.                                         | Fort (ADR 0004)                                                                                                       |
+| **Outillage**                             | npm, ESLint, Prettier, release-please, `scripts/publication.mjs` (commun aux 6 applications), CI filtrée par chemins, `ci-macos.yml` à la demande, `pr-title.yml`, `rust-toolchain.toml`.                      | pnpm, release par tag sur Actions, CI complète à chaque fois.                                                                             | Fort (ADR 0011)                                                                                                       |
+| **Site du Bestiaire**                     | Entrée dans `bestiaire/scripts/depots.json` et `src/data/applications.ts` (`AppId`, 6 icônes de points forts, captures 1440 × 900), textes dans 3 langues, icône `public/apps/<id>.svg`, dégradé `[data-app]`. | Absent                                                                                                                                    | Total. Attention : « six applications » est écrit en dur dans plusieurs fichiers du site et dans le logo (6 pétales). |
+| **Backlog GitHub**                        | Kagiryu : `scripts/github/backlog.mjs` et `bootstrap.mjs` (idempotent, `--dry-run`, `--update`). Loginu : `docs/GITHUB.md`.                                                                                    | `scripts/setup-github-project.sh`, jamais lancé.                                                                                          | Moyen (ADR 0014)                                                                                                      |
 
 ### Incohérences relevées dans la suite (pour information)
 
@@ -246,5 +248,6 @@ La branche `claude/notion-craft-goodotes-clone-m46pbe` (4 commits partis de `77c
   - environ 18 couleurs en dur (palette du bloc dessin, `rich.css`).
 
   Elles sont ajoutées au périmètre de #69 et #66.
+
 - **Poids** : le morceau `DocumentEditor` pèse environ 725 Ko (lowlight, KaTeX). Mermaid charge
   `elk` (1,4 Mo) à la demande. À mesurer avec l'exemple de perf (#93).

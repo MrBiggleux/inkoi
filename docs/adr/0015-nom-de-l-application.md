@@ -8,30 +8,30 @@
 Les applications de la suite combinent **un mot de la technique** et **un animal du folklore
 japonais**, jamais deux fois le même animal. Le visage de l'animal sert d'icône.
 
-| Application | Mot | Animal | Kanji |
-| --- | --- | --- | --- |
-| Gitsune | Git | kitsune (renard) | 狐 |
-| Datanuki | data | tanuki | 狸 |
-| Loginu | log | inu (chien) | 犬 |
-| Makeneko | make | neko (chat) | 猫 |
-| Snapitachi | snap | itachi (belette) | 鼬 |
-| Galerisu | galerie | risu (écureuil) | 栗鼠 |
-| Kodama | ? | kodama (esprit des arbres) | 木霊 |
-| Kagiryu | kagi (clé) | ryū (dragon) | 竜 |
+| Application | Mot        | Animal                     | Kanji |
+| ----------- | ---------- | -------------------------- | ----- |
+| Gitsune     | Git        | kitsune (renard)           | 狐    |
+| Datanuki    | data       | tanuki                     | 狸    |
+| Loginu      | log        | inu (chien)                | 犬    |
+| Makeneko    | make       | neko (chat)                | 猫    |
+| Snapitachi  | snap       | itachi (belette)           | 鼬    |
+| Galerisu    | galerie    | risu (écureuil)            | 栗鼠  |
+| Kodama      | ?          | kodama (esprit des arbres) | 木霊  |
+| Kagiryu     | kagi (clé) | ryū (dragon)               | 竜    |
 
 « Notylus » (note + nautilus ?) **ne suit pas la règle** : il n'y a pas d'animal japonais.
 
 ## Pistes étudiées
 
-| Nom | Mot + animal | Idée |
-| --- | --- | --- |
-| Notsuru | note + tsuru (grue, 鶴) | La grue de papier plié (origami) : le papier, la patience, les mille grues du vœu. Prononçable en français. |
-| **Inkoi** (retenu) | ink + koi (carpe, 鯉) | L'encre et la carpe, symbole de persévérance. Évoque l'écriture au stylet. |
-| Fukunote | fukurō (chouette, 梟) + note | La chouette du savoir. Plus long. |
+| Nom                | Mot + animal                 | Idée                                                                                                        |
+| ------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Notsuru            | note + tsuru (grue, 鶴)      | La grue de papier plié (origami) : le papier, la patience, les mille grues du vœu. Prononçable en français. |
+| **Inkoi** (retenu) | ink + koi (carpe, 鯉)        | L'encre et la carpe, symbole de persévérance. Évoque l'écriture au stylet.                                  |
+| Fukunote           | fukurō (chouette, 梟) + note | La chouette du savoir. Plus long.                                                                           |
 
 ## Décision
 
-**Inkoi** : *ink* (l'encre) + *koi* (la carpe, 鯉, symbole de persévérance), comme Gitsune ou
+**Inkoi** : _ink_ (l'encre) + _koi_ (la carpe, 鯉, symbole de persévérance), comme Gitsune ou
 Loginu. Le visage de la carpe donnera l'icône. Le renommage fait l'objet d'une issue de la
 phase 1, placée **avant** les mises à jour automatiques et l'entrée sur le site du Bestiaire.
 Aucun fichier n'est renommé pendant la phase 0. Il faudra aussi vérifier que le nom est libre

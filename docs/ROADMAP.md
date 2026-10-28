@@ -9,17 +9,17 @@
 
 ## 1. Phases
 
-| Phase | Jalon | Contenu | Pourquoi à ce moment |
-| --- | --- | --- | --- |
-| 0 | — | **Cadrage** : audit, docs, ADR, backlog | Fait dans cette session |
-| 1 | `v0.2 — Fondations` | Sécurité immédiate, outillage, contrat moteur et démo, i18n, thèmes et accessibilité, trousseau, IA multi-fournisseurs, mises à jour, aide, site du Bestiaire | Chaque nouvel écran n'est construit qu'une fois : traduit, thémé, accessible |
-| 2 | `v0.3 — Refonte visuelle` | **Socle minimal du cœur** (migrations sûres, `page_meta`, corbeille), coque à panneaux, bibliothèque, dossiers, accueil, apparence par objet | C'est ce qui manque le plus, et les écrans suivants en héritent |
-| 3 | `v0.4 — Cœur` | Modèle typé, relations, tâches, FTS5, dossiers intelligents, sync bloc par bloc, IA d'écriture | Prérequis des nouveaux types de page |
-| 4 | `v0.5 — Carnets et journal` | Carnets façon GoodNotes, prototype iPad, journal intime, bullet journal, autres usages | S'appuie sur l'apparence (2) et les tâches et la sync (3) |
-| 5 | `v0.6 — Diagrammes` | Cartes mentales, flux, tableau blanc, bloc `diagram`, génération par l'IA | Réutilise l'encre et le lasso (4) |
-| 6 | `v0.7 — Projets et GitHub` | Page Projet, Chronologie, relations entre bases, connecteur GitHub, outils IA, MCP | Relie diagrammes (5), tâches (3) et issues |
-| 7 | `v0.8 — Tableaux de bord` | Widgets sur les bases et GitHub, proposés par l'IA | Requêtes du cœur (3), données GitHub (6) |
-| — | `Plus tard` | Reconnaissance d'écriture, Android, tableur multi-feuilles, signature du code, import Notion… | Issues existantes non prioritaires |
+| Phase | Jalon                       | Contenu                                                                                                                                                       | Pourquoi à ce moment                                                         |
+| ----- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 0     | —                           | **Cadrage** : audit, docs, ADR, backlog                                                                                                                       | Fait dans cette session                                                      |
+| 1     | `v0.2 — Fondations`         | Sécurité immédiate, outillage, contrat moteur et démo, i18n, thèmes et accessibilité, trousseau, IA multi-fournisseurs, mises à jour, aide, site du Bestiaire | Chaque nouvel écran n'est construit qu'une fois : traduit, thémé, accessible |
+| 2     | `v0.3 — Refonte visuelle`   | **Socle minimal du cœur** (migrations sûres, `page_meta`, corbeille), coque à panneaux, bibliothèque, dossiers, accueil, apparence par objet                  | C'est ce qui manque le plus, et les écrans suivants en héritent              |
+| 3     | `v0.4 — Cœur`               | Modèle typé, relations, tâches, FTS5, dossiers intelligents, sync bloc par bloc, IA d'écriture                                                                | Prérequis des nouveaux types de page                                         |
+| 4     | `v0.5 — Carnets et journal` | Carnets façon GoodNotes, prototype iPad, journal intime, bullet journal, autres usages                                                                        | S'appuie sur l'apparence (2) et les tâches et la sync (3)                    |
+| 5     | `v0.6 — Diagrammes`         | Cartes mentales, flux, tableau blanc, bloc `diagram`, génération par l'IA                                                                                     | Réutilise l'encre et le lasso (4)                                            |
+| 6     | `v0.7 — Projets et GitHub`  | Page Projet, Chronologie, relations entre bases, connecteur GitHub, outils IA, MCP                                                                            | Relie diagrammes (5), tâches (3) et issues                                   |
+| 7     | `v0.8 — Tableaux de bord`   | Widgets sur les bases et GitHub, proposés par l'IA                                                                                                            | Requêtes du cœur (3), données GitHub (6)                                     |
+| —     | `Plus tard`                 | Reconnaissance d'écriture, Android, tableur multi-feuilles, signature du code, import Notion…                                                                 | Issues existantes non prioritaires                                           |
 
 ### Ce qui change par rapport au phasage initial (validé, décision n° 6)
 
@@ -102,34 +102,34 @@ flowchart LR
 
 ## 4. Épiques
 
-| Code | Épique | Phase | Domaine | ADR |
-| --- | --- | --- | --- | --- |
-| F0 | Correctifs de sécurité immédiats | 1 | core | — |
-| F1 | Outillage, CI et publication de la suite | 1 | ci | 0011, 0014 |
-| F2 | Contrat interface ↔ moteur et mode démo | 1 | foundations | 0002, 0004 |
-| F3 | Langues : FR, EN, serbe latin | 1 | i18n | 0001 |
-| F4 | Thèmes du Bestiaire et accessibilité | 1 | a11y, ui | 0010 |
-| F5 | Trousseau et IA multi-fournisseurs | 1 | ai, foundations | 0001 |
-| F6 | Mises à jour, raccourcis, aide et notes de version | 1 | foundations | 0011 |
-| F7 | Renommage en Inkoi et entrée sur le site du Bestiaire | 1 | ci, cross-repo | 0011, 0015 |
-| D0 | Socle minimal du cœur : migrations sûres, métadonnées, corbeille | 2 | core | 0003 |
-| D1 | Coque à panneaux ancrables et finitions | 2 | ui | 0013 |
-| D2 | Bibliothèque de carnets et dossiers élégants | 2 | ui | — |
-| D3 | Accueil personnel | 2 | ui | — |
-| D4 | Personnalisation par objet | 2 | ui | 0010 |
-| B1 | Modèle de domaine typé et performances | 3 | core | 0003, 0006, 0007 |
-| B2 | Relations, tâches, recherche plein texte | 3 | core | 0003 |
-| B3 | Synchronisation bloc par bloc | 3 | storage | 0005 |
-| C4a | IA d'écriture | 3 | ai | — |
-| C5 | Carnets façon GoodNotes | 4 | ink, mobile | 0009 |
-| D5 | Journal intime | 4 | journal | 0012 |
-| D6 | Bullet journal | 4 | journal | — |
-| D7 | Autres usages et refonte des modèles | 4 | ui | — |
-| C1 | Diagrammes | 5 | diagrams | 0008 |
-| C2 | Projets, roadmap et relations entre bases | 6 | projects | — |
-| C3 | Connecteur GitHub | 6 | github | 0001 |
-| C4b | Outils IA et MCP | 6 | ai, connectors | — |
-| C6 | Tableaux de bord | 7 | dashboards | 0006 |
+| Code | Épique                                                           | Phase | Domaine         | ADR              |
+| ---- | ---------------------------------------------------------------- | ----- | --------------- | ---------------- |
+| F0   | Correctifs de sécurité immédiats                                 | 1     | core            | —                |
+| F1   | Outillage, CI et publication de la suite                         | 1     | ci              | 0011, 0014       |
+| F2   | Contrat interface ↔ moteur et mode démo                          | 1     | foundations     | 0002, 0004       |
+| F3   | Langues : FR, EN, serbe latin                                    | 1     | i18n            | 0001             |
+| F4   | Thèmes du Bestiaire et accessibilité                             | 1     | a11y, ui        | 0010             |
+| F5   | Trousseau et IA multi-fournisseurs                               | 1     | ai, foundations | 0001             |
+| F6   | Mises à jour, raccourcis, aide et notes de version               | 1     | foundations     | 0011             |
+| F7   | Renommage en Inkoi et entrée sur le site du Bestiaire            | 1     | ci, cross-repo  | 0011, 0015       |
+| D0   | Socle minimal du cœur : migrations sûres, métadonnées, corbeille | 2     | core            | 0003             |
+| D1   | Coque à panneaux ancrables et finitions                          | 2     | ui              | 0013             |
+| D2   | Bibliothèque de carnets et dossiers élégants                     | 2     | ui              | —                |
+| D3   | Accueil personnel                                                | 2     | ui              | —                |
+| D4   | Personnalisation par objet                                       | 2     | ui              | 0010             |
+| B1   | Modèle de domaine typé et performances                           | 3     | core            | 0003, 0006, 0007 |
+| B2   | Relations, tâches, recherche plein texte                         | 3     | core            | 0003             |
+| B3   | Synchronisation bloc par bloc                                    | 3     | storage         | 0005             |
+| C4a  | IA d'écriture                                                    | 3     | ai              | —                |
+| C5   | Carnets façon GoodNotes                                          | 4     | ink, mobile     | 0009             |
+| D5   | Journal intime                                                   | 4     | journal         | 0012             |
+| D6   | Bullet journal                                                   | 4     | journal         | —                |
+| D7   | Autres usages et refonte des modèles                             | 4     | ui              | —                |
+| C1   | Diagrammes                                                       | 5     | diagrams        | 0008             |
+| C2   | Projets, roadmap et relations entre bases                        | 6     | projects        | —                |
+| C3   | Connecteur GitHub                                                | 6     | github          | 0001             |
+| C4b  | Outils IA et MCP                                                 | 6     | ai, connectors  | —                |
+| C6   | Tableaux de bord                                                 | 7     | dashboards      | 0006             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -140,6 +140,7 @@ jour au lieu d'être dupliquée.
 ### Phase 1 — Fondations
 
 **F0. Correctifs de sécurité immédiats**
+
 - `fix(core): write_file n'écrit qu'au chemin choisi dans le dialogue natif` (S). Le Rust
   mémorise le chemin choisi derrière un jeton à usage unique ; tout autre chemin est refusé.
 - `fix(core): lecture et écriture des réglages par liste de clés autorisées` (S). Plus aucune
@@ -149,6 +150,7 @@ jour au lieu d'être dupliquée.
   Protection contre la SSRF.
 
 **F1. Outillage, CI et publication**
+
 - `build: passage à npm, ESLint et Prettier de la suite` (M, après F0). Suppression de pnpm.
   La PR de reformatage est isolée et ajoutée à `.git-blame-ignore-revs`. Règles `<select>`,
   `exhaustive-deps` et `invoke` hors moteur.
@@ -162,6 +164,7 @@ jour au lieu d'être dupliquée.
   (Kagiryu). Remplace `setup-github-project.sh`. Modèles d'issues et de PR mis à jour.
 
 **F2. Contrat interface ↔ moteur et mode démo**
+
 - `refactor: contrat src/lib/backend unique et erreurs structurées` (L, après F1). Interface
   `Backend`, `tauri.ts`, `ErrorCode`, aucun `invoke` ailleurs, capabilities par groupe.
 - `feat: moteur de démo pour npm run dev, sans Rust` (M). `demo.ts` en mémoire avec les données
@@ -170,6 +173,7 @@ jour au lieu d'être dupliquée.
   import dans l'application. **Ferme #9** (PWA non retenue, ADR 0002).
 
 **F3. Langues**
+
 - `feat(i18n): moteur de traduction typé (FR, EN, serbe latin)` (M, après F2). Reprise de
   Gitsune : pluriels, `describeError`, sélecteur de langue, tests.
 - `feat(i18n): traduire la coque, les réglages et les dialogues` (M).
@@ -178,6 +182,7 @@ jour au lieu d'être dupliquée.
   **Reprend #18** (partie traduction).
 
 **F4. Thèmes et accessibilité**
+
 - `feat(ui): palettes du Bestiaire et contraste élevé qui suit le système` (M, après F2).
   `data-kind`, `data-palette`, `themes.css`, tests WCAG, `forced-colors`.
 - `refactor(ui): supprimer les couleurs en dur` (L). Environ 270 occurrences, dont les papiers,
@@ -193,6 +198,7 @@ jour au lieu d'être dupliquée.
   **Reprend #4** (reste à faire).
 
 **F5. Trousseau et IA**
+
 - `feat(security): clés d'IA et jetons Jira dans le trousseau du système` (M, après F0, F2).
   Module `bestiaire-secrets`, migration depuis `settings`, effacement des anciennes valeurs.
   **Ferme #6**.
@@ -203,6 +209,7 @@ jour au lieu d'être dupliquée.
   défaut, `AiWritePanel`, actions actuelles portées en flux.
 
 **F6. Mises à jour, raccourcis et aide**
+
 - `feat: mises à jour automatiques depuis le site du Bestiaire` (M, après F1). Manifeste, SHA-256,
   minisign, `UpdateBadge`. L'adresse du site est à confirmer (AUDIT §5). **Reprend #17**
   (partie mises à jour ; la signature du code va en « Plus tard »).
@@ -212,6 +219,7 @@ jour au lieu d'être dupliquée.
   `releaseNotes` lit le CHANGELOG de release-please.
 
 **F7. Renommage en Inkoi et site du Bestiaire** (ADR 0015)
+
 - `refactor!: renommer Notylus en Inkoi` (M, après F1, **avant** F6 mises à jour). Interface,
   crates `inkoi-*`, événements, réglages, trousseau et dossier du coffre. Anciens noms reconnus.
   Identifiant Tauri conservé (précédent de Loginu). Vérifier d'abord que le nom est libre.
@@ -224,6 +232,7 @@ jour au lieu d'être dupliquée.
 ### Phase 2 — Refonte visuelle
 
 **D0. Socle minimal du cœur**
+
 - `feat(core): migrations en transaction et sauvegarde automatique avant migration` (M).
   `VACUUM INTO`, 5 sauvegardes gardées. Test sur une **vraie base v0.1** (fixture).
 - `fix(core): ne plus remplacer un contenu illisible par null` (S). Erreur et quarantaine, sans
@@ -232,12 +241,14 @@ jour au lieu d'être dupliquée.
   `page_meta` et `trash`, restauration, vidage après 30 jours.
 
 **D1. Coque et finitions**
+
 - `feat(ui): panneaux ancrables et nouvelle coque allégée` (L, après F4). Reprise du docking de
   Loginu, mode focus, une seule recherche.
 - `feat(ui): transitions de page, états vides illustrés et micro-animations` (M). Sons
   facultatifs, désactivés par défaut.
 
 **D2. Bibliothèque et dossiers**
+
 - `feat(ui): bibliothèque de carnets en étagère` (L, après D0, D1). Couvertures, tranche,
   élastique, marque-page, grille ou liste, tri, épinglés.
 - `feat(ui): éditeur de couverture et miniature de la dernière page` (M). Couleurs, motifs, image
@@ -248,10 +259,12 @@ jour au lieu d'être dupliquée.
   « réduire les animations ».
 
 **D3. Accueil**
+
 - `feat(ui): accueil personnel en widgets` (L, après D2). Récents, épinglés, page du jour, citation
   ou image du jour, tâches du jour. Widgets choisis et réorganisés.
 
 **D4. Personnalisation par objet**
+
 - `feat(ui): panneau Apparence pour un carnet, un dossier ou une page` (M, après D0). Police,
   papier, accent, largeur et fond, appliqués en variables locales.
 - `feat(ui): polices manuscrites et de journal embarquées` (S). Licences OFL vérifiées.
@@ -263,6 +276,7 @@ jour au lieu d'être dupliquée.
 ### Phase 3 — Cœur
 
 **B1. Modèle et performances**
+
 - `perf(core): données de référence et exemple cargo perf` (M). Générateur déterministe, cibles
   de l'ADR 0007.
 - `refactor(core): contenu de page typé et versionné, types TypeScript générés` (L).
@@ -270,6 +284,7 @@ jour au lieu d'être dupliquée.
 - `perf(core): pool de connexions SQLite et commandes asynchrones` (M).
 
 **B2. Relations, tâches et recherche**
+
 - `feat(core): relations indexées et rétroliens instantanés` (M). Table `links` remplie à
   l'écriture.
 - `feat(core): lignes des bases dans une table dédiée` (L). `db_rows`, migration, vues inchangées.
@@ -281,6 +296,7 @@ jour au lieu d'être dupliquée.
 - `feat(ui): dossiers intelligents` (M). Filtres enregistrés : étiquettes, type, date.
 
 **B3. Synchronisation bloc par bloc**
+
 - `feat(sync): format du coffre v2 et documentation` (L). Journal de mises à jour chiffrées,
   instantanés, `docs/SYNC-FORMAT.md`.
 - `feat(editor): documents en Yjs` (L). `y-prosemirror` côté interface, `yrs` côté cœur, JSON
@@ -288,6 +304,7 @@ jour au lieu d'être dupliquée.
 - `feat(sync): migration v1 vers v2 sans perte` (M). Les appareils v1 sont avertis. **Ferme #14**.
 
 **C4a. IA d'écriture**
+
 - `feat(ai): relecture avec propositions acceptables une à une` (L, après F5). Orthographe locale
   (hunspell, comme Gitsune) et style par l'IA.
 - `feat(ai): rédiger, continuer, reformuler, résumer, traduire, extraire les tâches` (M).
@@ -296,6 +313,7 @@ jour au lieu d'être dupliquée.
 ### Phase 4 — Carnets, journal et bullet journal
 
 **C5. Carnets façon GoodNotes**
+
 - `spike(mobile): prototype iPad et mesure de la latence du trait` (M). Tauri iOS, Pencil, rejet
   de la paume. **Reprend #16** (partie iPad).
 - `feat(ink): carnets de plusieurs pages, miniatures et zoom fluide` (L). Insérer, réordonner,
@@ -311,6 +329,7 @@ jour au lieu d'être dupliquée.
 - `feat(sync): synchronisation des carnets tracé par tracé` (M, après B3).
 
 **D5. Journal intime**
+
 - `feat(journal): page du jour, calendrier et « il y a un an »` (M). Humeur, météo saisie à la
   main, photos, clavier ou stylet.
 - `feat(security): verrouillage du journal par phrase secrète` (L). Chiffrement au repos, clé de
@@ -318,6 +337,7 @@ jour au lieu d'être dupliquée.
 - `feat(security): déverrouillage biométrique du journal` (M). Windows Hello, Touch ID.
 
 **D6. Bullet journal**
+
 - `feat(journal): saisie rapide à puces et signes du bullet journal` (M). Tâche, événement, note,
   priorité, inspiration, migration (`>`, `<`), barré.
 - `feat(journal): index, future log, monthly log et daily log reliés` (M).
@@ -326,13 +346,15 @@ jour au lieu d'être dupliquée.
 - `feat(journal): les puces alimentent le panneau Tâches` (S, après B2).
 
 **D7. Autres usages**
+
 - `feat(templates): refonte visuelle des 18 modèles` (M).
 - `feat(templates): carnets de lecture, de voyage et de recettes, notes de réunion, Cornell avec
-  résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
+résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 
 ### Phase 5 — Diagrammes
 
 **C1. Diagrammes**
+
 - `feat(diagram): page Diagramme et format versionné` (M). React Flow, thèmes,
   `docs/formats/diagram.md`.
 - `feat(diagram): cartes mentales au clavier` (L). Tab et Entrée, replier, réorganiser, mise en
@@ -348,12 +370,14 @@ jour au lieu d'être dupliquée.
 ### Phase 6 — Projets et GitHub
 
 **C2. Projets**
+
 - `feat(projects): page Projet` (M). Description, état, liens, jalons.
 - `feat(database): vue Chronologie (frise et Gantt)` (L).
 - `feat(database): relations entre bases et cumuls` (M). **Reprend #15** (relations et rollup).
 - `feat(templates): modèle « Projet logiciel »` (S). Carte mentale, roadmap et tableau de tâches.
 
 **C3. Connecteur GitHub**
+
 - `feat(github): comptes GitHub et connecteur désactivé par défaut` (M). Reprise de Gitsune,
   jetons au trousseau, manifeste et permissions.
 - `feat(github): cache local et file des modifications hors ligne` (M). Règle de conflit
@@ -365,6 +389,7 @@ jour au lieu d'être dupliquée.
 - `feat(projects): relier un élément de roadmap ou un bloc à une issue` (M).
 
 **C4b. Outils IA et MCP**
+
 - `feat(ai): actions des connecteurs exposées comme outils` (M). Confirmation obligatoire pour
   toute écriture.
 - `feat(connectors): client MCP` (L). Serveurs stdio et HTTP. **Ferme #13**.
@@ -373,6 +398,7 @@ jour au lieu d'être dupliquée.
 ### Phase 7 — Tableaux de bord
 
 **C6. Tableaux de bord**
+
 - `feat(dashboard): page Tableau de bord et grille de widgets` (M).
 - `feat(dashboard): widgets indicateur, graphique, liste filtrée et frise` (L). Requêtes côté
   Rust, graphiques du tableur.
@@ -393,26 +419,26 @@ Ces issues restent ouvertes, au jalon « Plus tard » :
 
 ## 6. Ce que deviennent les issues existantes
 
-| Issue | Devenir proposé |
-| --- | --- |
-| #1 Roadmap | Réécrite : liens vers les épiques et vers ce document. Reste l'issue de suivi. |
-| #2, #3 | Reprises par C5 (fermées par leurs PR). |
-| #4 | Reprise par F4 (reste à faire). |
-| #5 | Fermée par B2. |
-| #6 | Fermée par F5. |
-| #7 | Partagée entre F5 (flux) et C4a (discussion). |
-| #8 | Partagée entre F6 (raccourcis) et D4 (thèmes). Fermée quand les deux sont livrés. |
-| #9 | **Fermée « non retenue »** si l'ADR 0002 est accepté. |
-| #10 | Fermée par C5. |
-| #11 | Plus tard. |
-| #12 | C5 (PDF) ; le reste plus tard. |
-| #13 | Fermée par C4b. |
-| #14 | Fermée par B3. |
-| #15 | B2 (stockage) et C2 (relations, rollup) ; vue galerie et bloc base plus tard. |
-| #16 | C5 (iPad) ; Android plus tard. |
-| #17 | F6 (mises à jour) ; signature plus tard. |
-| #18 | F3 et F4. |
-| #19 | B2 (bureau) ; mobile plus tard. |
-| #20, #21 | Plus tard. |
+| Issue      | Devenir proposé                                                                   |
+| ---------- | --------------------------------------------------------------------------------- |
+| #1 Roadmap | Réécrite : liens vers les épiques et vers ce document. Reste l'issue de suivi.    |
+| #2, #3     | Reprises par C5 (fermées par leurs PR).                                           |
+| #4         | Reprise par F4 (reste à faire).                                                   |
+| #5         | Fermée par B2.                                                                    |
+| #6         | Fermée par F5.                                                                    |
+| #7         | Partagée entre F5 (flux) et C4a (discussion).                                     |
+| #8         | Partagée entre F6 (raccourcis) et D4 (thèmes). Fermée quand les deux sont livrés. |
+| #9         | **Fermée « non retenue »** si l'ADR 0002 est accepté.                             |
+| #10        | Fermée par C5.                                                                    |
+| #11        | Plus tard.                                                                        |
+| #12        | C5 (PDF) ; le reste plus tard.                                                    |
+| #13        | Fermée par C4b.                                                                   |
+| #14        | Fermée par B3.                                                                    |
+| #15        | B2 (stockage) et C2 (relations, rollup) ; vue galerie et bloc base plus tard.     |
+| #16        | C5 (iPad) ; Android plus tard.                                                    |
+| #17        | F6 (mises à jour) ; signature plus tard.                                          |
+| #18        | F3 et F4.                                                                         |
+| #19        | B2 (bureau) ; mobile plus tard.                                                   |
+| #20, #21   | Plus tard.                                                                        |
 
 Aucune issue n'est fermée ni réécrite sans votre validation de cette table.

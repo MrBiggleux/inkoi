@@ -1,11 +1,11 @@
-import { create } from "zustand";
+import { create } from 'zustand';
 
-export type SettingsTab = "appearance" | "sync" | "ai" | "connectors";
+export type SettingsTab = 'appearance' | 'sync' | 'ai' | 'connectors';
 /** Boîte de dialogue ouverte sur une page. */
-export type PageDialog = { type: "move" | "export" | "saveTemplate"; pageId: string };
+export type PageDialog = { type: 'move' | 'export' | 'saveTemplate'; pageId: string };
 
 /** Panneau affiché à côté de la barre d'activité. */
-export type SidePanel = "pages" | "agenda";
+export type SidePanel = 'pages' | 'agenda';
 
 interface UiState {
   sidebarOpen: boolean;
@@ -29,11 +29,12 @@ interface UiState {
   setDialog: (dialog: PageDialog | null) => void;
 }
 
-export const isNarrowScreen = () => typeof window !== "undefined" && window.matchMedia("(max-width: 720px)").matches;
+export const isNarrowScreen = () =>
+  typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches;
 
 export const useUiStore = create<UiState>((set, get) => ({
   sidebarOpen: !isNarrowScreen(),
-  sidePanel: "pages",
+  sidePanel: 'pages',
   paletteOpen: false,
   templatesOpen: false,
   settingsTab: null,
@@ -51,7 +52,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setTemplatesOpen: (templatesOpen) =>
     set({ templatesOpen, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
-  openSettings: (tab = "appearance") =>
+  openSettings: (tab = 'appearance') =>
     set({ settingsTab: tab, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
   closeSettings: () => set({ settingsTab: null }),
   setOpenRow: (openRow) => set({ openRow }),

@@ -2,12 +2,21 @@
  * Petits constructeurs pour écrire les modèles de façon lisible :
  * propriétés et options désignées par leur nom, dates relatives à aujourd'hui.
  */
-import type { CellValue, DatabaseContent, Property, PropertyType, ReminderOffset, Row, TagColor, View } from "@/features/database/model";
-import type { ChartSpec, SheetCell, SheetContent } from "@/features/spreadsheet/model";
-import { toRef } from "@/lib/formula";
-import { uid } from "@/lib/id";
-import { isoDate, isoDateTime } from "@/lib/time";
-import type { NotebookContent, PageCover, PageKind, PaperColor, PaperStyle } from "@/lib/types";
+import type {
+  CellValue,
+  DatabaseContent,
+  Property,
+  PropertyType,
+  ReminderOffset,
+  Row,
+  TagColor,
+  View,
+} from '@/features/database/model';
+import type { ChartSpec, SheetCell, SheetContent } from '@/features/spreadsheet/model';
+import { toRef } from '@/lib/formula';
+import { uid } from '@/lib/id';
+import { isoDate, isoDateTime } from '@/lib/time';
+import type { NotebookContent, PageCover, PageKind, PaperColor, PaperStyle } from '@/lib/types';
 
 /** Page produite par un modèle, avec ses éventuelles sous-pages. */
 export interface TemplatePage {
@@ -22,35 +31,45 @@ export interface TemplatePage {
 // --- Documents -------------------------------------------------------------------
 
 type Node = Record<string, unknown>;
-const text = (value: string, marks?: string[]): Node => ({ type: "text", text: value, ...(marks && { marks: marks.map((m) => ({ type: m })) }) });
-
-export const doc = (...content: Node[]): Node => ({ type: "doc", content });
-export const h = (level: 1 | 2 | 3, value: string): Node => ({ type: "heading", attrs: { level }, content: [text(value)] });
-export const p = (...parts: (string | Node)[]): Node => ({
-  type: "paragraph",
-  content: parts.filter((part) => part !== "").map((part) => (typeof part === "string" ? text(part) : part)),
+const text = (value: string, marks?: string[]): Node => ({
+  type: 'text',
+  text: value,
+  ...(marks && { marks: marks.map((m) => ({ type: m })) }),
 });
-export const b = (value: string) => text(value, ["bold"]);
-export const i = (value: string) => text(value, ["italic"]);
-export const mark = (value: string) => text(value, ["highlight"]);
-export const empty = (): Node => ({ type: "paragraph" });
-export const hr = (): Node => ({ type: "horizontalRule" });
-export const quote = (value: string): Node => ({ type: "blockquote", content: [p(value)] });
-export const calc = (expr: string): Node => ({ type: "calc", attrs: { expr } });
+
+export const doc = (...content: Node[]): Node => ({ type: 'doc', content });
+export const h = (level: 1 | 2 | 3, value: string): Node => ({
+  type: 'heading',
+  attrs: { level },
+  content: [text(value)],
+});
+export const p = (...parts: (string | Node)[]): Node => ({
+  type: 'paragraph',
+  content: parts
+    .filter((part) => part !== '')
+    .map((part) => (typeof part === 'string' ? text(part) : part)),
+});
+export const b = (value: string) => text(value, ['bold']);
+export const i = (value: string) => text(value, ['italic']);
+export const mark = (value: string) => text(value, ['highlight']);
+export const empty = (): Node => ({ type: 'paragraph' });
+export const hr = (): Node => ({ type: 'horizontalRule' });
+export const quote = (value: string): Node => ({ type: 'blockquote', content: [p(value)] });
+export const calc = (expr: string): Node => ({ type: 'calc', attrs: { expr } });
 export const bullets = (...items: string[]): Node => ({
-  type: "bulletList",
-  content: items.map((item) => ({ type: "listItem", content: [p(item)] })),
+  type: 'bulletList',
+  content: items.map((item) => ({ type: 'listItem', content: [p(item)] })),
 });
 export const numbered = (...items: string[]): Node => ({
-  type: "orderedList",
+  type: 'orderedList',
   attrs: { start: 1 },
-  content: items.map((item) => ({ type: "listItem", content: [p(item)] })),
+  content: items.map((item) => ({ type: 'listItem', content: [p(item)] })),
 });
 export const todos = (...items: (string | [string, boolean])[]): Node => ({
-  type: "taskList",
+  type: 'taskList',
   content: items.map((item) => {
-    const [label, checked] = typeof item === "string" ? [item, false] : item;
-    return { type: "taskItem", attrs: { checked }, content: [p(label)] };
+    const [label, checked] = typeof item === 'string' ? [item, false] : item;
+    return { type: 'taskItem', attrs: { checked }, content: [p(label)] };
   }),
 });
 
@@ -61,7 +80,7 @@ export function day(offset: number, time?: string): string {
   const d = new Date();
   d.setDate(d.getDate() + offset);
   if (!time) return isoDate(d);
-  const [hours, minutes] = time.split(":").map(Number);
+  const [hours, minutes] = time.split(':').map(Number);
   d.setHours(hours, minutes, 0, 0);
   return isoDateTime(d);
 }
@@ -73,7 +92,7 @@ export interface PropertySpec {
   type: PropertyType;
   /** Options : `"Nom:couleur"`, suffixe `!` pour une option « terminé ». */
   options?: string[];
-  numberFormat?: Property["numberFormat"];
+  numberFormat?: Property['numberFormat'];
   formula?: string;
   withTime?: boolean;
   reminder?: ReminderOffset;
@@ -81,33 +100,38 @@ export interface PropertySpec {
 
 export interface ViewSpec {
   name: string;
-  type: View["type"];
+  type: View['type'];
   /** Nom de la propriété de regroupement (kanban) ou de date (calendrier). */
   by?: string;
   hidden?: string[];
-  sort?: [string, "asc" | "desc"];
+  sort?: [string, 'asc' | 'desc'];
 }
 
 /** Base de données à partir de noms lisibles : `{ Statut: "En cours", Étiquettes: ["Urgent"] }`. */
-export function database(properties: PropertySpec[], rows: Record<string, CellValue>[], views: ViewSpec[]): DatabaseContent {
+export function database(
+  properties: PropertySpec[],
+  rows: Record<string, CellValue>[],
+  views: ViewSpec[],
+): DatabaseContent {
   const props: Property[] = properties.map((spec) => ({
     id: uid(),
     name: spec.name,
     type: spec.type,
     ...(spec.options && {
       options: spec.options.map((o) => {
-        const done = o.endsWith("!");
-        const [name, color = "gray"] = o.replace(/!$/, "").split(":");
+        const done = o.endsWith('!');
+        const [name, color = 'gray'] = o.replace(/!$/, '').split(':');
         return { id: uid(), name, color: color as TagColor, ...(done && { done }) };
       }),
     }),
     ...(spec.numberFormat && { numberFormat: spec.numberFormat }),
     ...(spec.formula !== undefined && { formula: spec.formula }),
     ...(spec.withTime && { withTime: true }),
-    ...(spec.type === "date" && { reminder: spec.reminder ?? "none" }),
+    ...(spec.type === 'date' && { reminder: spec.reminder ?? 'none' }),
   }));
   const byName = (name: string) => props.find((p) => p.name === name)!;
-  const optionId = (property: Property, name: string) => property.options?.find((o) => o.name === name)?.id ?? null;
+  const optionId = (property: Property, name: string) =>
+    property.options?.find((o) => o.name === name)?.id ?? null;
   const now = new Date().toISOString();
   const dataRows: Row[] = rows.map((values) => ({
     id: uid(),
@@ -116,8 +140,12 @@ export function database(properties: PropertySpec[], rows: Record<string, CellVa
     cells: Object.fromEntries(
       Object.entries(values).map(([name, value]) => {
         const property = byName(name);
-        if (property.type === "select") return [property.id, optionId(property, String(value))];
-        if (property.type === "multiSelect") return [property.id, (value as string[]).map((v) => optionId(property, v)).filter(Boolean) as string[]];
+        if (property.type === 'select') return [property.id, optionId(property, String(value))];
+        if (property.type === 'multiSelect')
+          return [
+            property.id,
+            (value as string[]).map((v) => optionId(property, v)).filter(Boolean) as string[],
+          ];
         return [property.id, value];
       }),
     ),
@@ -126,8 +154,8 @@ export function database(properties: PropertySpec[], rows: Record<string, CellVa
     id: uid(),
     name: spec.name,
     type: spec.type,
-    ...(spec.type === "board" && spec.by && { groupBy: byName(spec.by).id }),
-    ...(spec.type === "calendar" && spec.by && { dateProperty: byName(spec.by).id }),
+    ...(spec.type === 'board' && spec.by && { groupBy: byName(spec.by).id }),
+    ...(spec.type === 'calendar' && spec.by && { dateProperty: byName(spec.by).id }),
     ...(spec.hidden && { hidden: spec.hidden.map((n) => byName(n).id) }),
     ...(spec.sort && { sorts: [{ propertyId: byName(spec.sort[0]).id, direction: spec.sort[1] }] }),
   }));
@@ -142,14 +170,19 @@ export function database(properties: PropertySpec[], rows: Record<string, CellVa
  */
 export function sheet(
   grid: (string | number | null)[][],
-  options: { bold?: number[]; formats?: Record<string, SheetCell["format"]>; charts?: Omit<ChartSpec, "id">[]; widths?: Record<number, number> } = {},
+  options: {
+    bold?: number[];
+    formats?: Record<string, SheetCell['format']>;
+    charts?: Omit<ChartSpec, 'id'>[];
+    widths?: Record<number, number>;
+  } = {},
 ): SheetContent {
   const cells: Record<string, SheetCell> = {};
   grid.forEach((line, row) =>
     line.forEach((value, col) => {
-      if (value === null || value === "") return;
+      if (value === null || value === '') return;
       const ref = toRef(col, row);
-      const letter = ref.replace(/\d+/g, "");
+      const letter = ref.replace(/\d+/g, '');
       cells[ref] = {
         v: String(value),
         ...(options.bold?.includes(row) && { bold: true }),
@@ -168,4 +201,8 @@ export function sheet(
 
 // --- Carnets ------------------------------------------------------------------------------
 
-export const notebook = (paper: PaperStyle, paperColor: PaperColor = "cream"): NotebookContent => ({ paper, paperColor, strokes: [] });
+export const notebook = (paper: PaperStyle, paperColor: PaperColor = 'cream'): NotebookContent => ({
+  paper,
+  paperColor,
+  strokes: [],
+});

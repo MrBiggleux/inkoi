@@ -19,15 +19,15 @@ Contraintes :
 
 ## Options (licences vérifiées en octobre 2026)
 
-| | **React Flow (`@xyflow/react`)** | **Excalidraw (`@excalidraw/excalidraw`)** | **tldraw** | Maison sur le moteur d'encre |
-| --- | --- | --- | --- | --- |
-| Licence | **MIT**. Abonnement « Pro » facultatif (soutien et exemples) | **MIT** | **Licence propriétaire depuis le SDK 4.0** (sept. 2025) : clé de licence obligatoire en production, filigrane « made with tldraw » sauf licence commerciale | — |
-| Hors ligne | Oui | Oui, si on embarque les polices (`EXCALIDRAW_ASSET_PATH`). Par défaut, elles viennent d'un CDN. | — | Oui |
-| Cartes mentales et organigrammes | Excellent : nœuds React, poignées, mise en page automatique avec `d3-hierarchy` ou `elkjs` | Faible : dessin libre, pas de structure | — | À écrire |
-| Tableau blanc libre | Possible (nœuds libres, calque d'encre), mais à construire | Excellent, prêt à l'emploi, stylet compris | — | Encre déjà là, formes et connecteurs à écrire |
-| Thèmes | Total : nœuds en React, styles en variables CSS | Clair ou sombre seulement, palette interne, style « croquis » marqué | — | Total |
-| Poids | Faible (~50 Ko gzip, à mesurer) | Lourd (plusieurs centaines de Ko gzip, polices en plus) | — | Nul |
-| Format | JSON nœuds + arêtes, à nous | JSON Excalidraw (stable, documenté) | — | À nous |
+|                                  | **React Flow (`@xyflow/react`)**                                                           | **Excalidraw (`@excalidraw/excalidraw`)**                                                       | **tldraw**                                                                                                                                                  | Maison sur le moteur d'encre                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Licence                          | **MIT**. Abonnement « Pro » facultatif (soutien et exemples)                               | **MIT**                                                                                         | **Licence propriétaire depuis le SDK 4.0** (sept. 2025) : clé de licence obligatoire en production, filigrane « made with tldraw » sauf licence commerciale | —                                             |
+| Hors ligne                       | Oui                                                                                        | Oui, si on embarque les polices (`EXCALIDRAW_ASSET_PATH`). Par défaut, elles viennent d'un CDN. | —                                                                                                                                                           | Oui                                           |
+| Cartes mentales et organigrammes | Excellent : nœuds React, poignées, mise en page automatique avec `d3-hierarchy` ou `elkjs` | Faible : dessin libre, pas de structure                                                         | —                                                                                                                                                           | À écrire                                      |
+| Tableau blanc libre              | Possible (nœuds libres, calque d'encre), mais à construire                                 | Excellent, prêt à l'emploi, stylet compris                                                      | —                                                                                                                                                           | Encre déjà là, formes et connecteurs à écrire |
+| Thèmes                           | Total : nœuds en React, styles en variables CSS                                            | Clair ou sombre seulement, palette interne, style « croquis » marqué                            | —                                                                                                                                                           | Total                                         |
+| Poids                            | Faible (~50 Ko gzip, à mesurer)                                                            | Lourd (plusieurs centaines de Ko gzip, polices en plus)                                         | —                                                                                                                                                           | Nul                                           |
+| Format                           | JSON nœuds + arêtes, à nous                                                                | JSON Excalidraw (stable, documenté)                                                             | —                                                                                                                                                           | À nous                                        |
 
 **tldraw est écarté** : sa licence est incompatible avec une application gratuite distribuée
 hors ligne sans clé.
@@ -42,7 +42,7 @@ hors ligne sans clé.
   remonter, Espace pour replier, Alt+flèches pour réorganiser. La mise en page est automatique
   (`d3-hierarchy`, sans `elkjs` au départ pour le poids).
 - **Format** `DiagramContent { schema: 1, mode: "mindmap"|"flow"|"org"|"board", nodes[], edges[],
-  ink[], viewport }`, documenté dans `docs/formats/diagram.md` et versionné. Une conversion
+ink[], viewport }`, documenté dans `docs/formats/diagram.md` et versionné. Une conversion
   **Mermaid → diagramme** est fournie pour les flux et les organigrammes (les blocs Mermaid
   existants restent intacts).
 - **Bloc `diagram`** dans TipTap : aperçu SVG en lecture, édition en place ou dans la page.

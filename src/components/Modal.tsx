@@ -1,6 +1,6 @@
-import { X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
+import { X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import type { ReactNode } from 'react';
 
 interface ModalProps {
   open: boolean;
@@ -11,7 +11,7 @@ interface ModalProps {
 }
 
 /** Fenêtre modale centrée, fermée par Échap, le bouton ✕ ou un clic sur le fond. */
-export function Modal({ open, onClose, title, className = "", children }: ModalProps) {
+export function Modal({ open, onClose, title, className = '', children }: ModalProps) {
   return (
     <AnimatePresence>
       {open && (
@@ -21,7 +21,7 @@ export function Modal({ open, onClose, title, className = "", children }: ModalP
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onMouseDown={onClose}
-          onKeyDown={(e) => e.key === "Escape" && onClose()}
+          onKeyDown={(e) => e.key === 'Escape' && onClose()}
         >
           <motion.div
             className={`modal ${className}`}

@@ -1,5 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import { isTauri } from "./platform";
+import { invoke } from '@tauri-apps/api/core';
+import { isTauri } from './platform';
 
 /**
  * Enregistre un fichier : boîte de dialogue native dans l'app Tauri,
@@ -9,13 +9,18 @@ export async function saveFile(filename: string, data: Blob): Promise<boolean> {
   if (isTauri) {
     // Le cœur ouvre lui-même la boîte de dialogue et ne renvoie qu'un jeton à usage unique :
     // l'interface ne peut pas écrire ailleurs qu'à l'emplacement choisi par l'utilisateur.
-    const extension = filename.includes(".") ? (filename.split(".").pop() ?? "") : "";
-    const token = await invoke<string | null>("choose_save_path", { fileName: filename, extension });
+    const extension = filename.includes('.') ? (filename.split('.').pop() ?? '') : '';
+    const token = await invoke<string | null>('choose_save_path', {
+      fileName: filename,
+      extension,
+    });
     if (!token) return false;
-    await invoke("write_file", new Uint8Array(await data.arrayBuffer()), { headers: { "x-token": token } });
+    await invoke('write_file', new Uint8Array(await data.arrayBuffer()), {
+      headers: { 'x-token': token },
+    });
     return true;
   }
-  const link = document.createElement("a");
+  const link = document.createElement('a');
   link.href = URL.createObjectURL(data);
   link.download = filename;
   link.click();
@@ -26,8 +31,8 @@ export async function saveFile(filename: string, data: Blob): Promise<boolean> {
 /** Ouvre un fichier texte choisi par l'utilisateur (import CSV, Markdown, thème…). */
 export function pickTextFile(accept: string): Promise<{ name: string; text: string } | null> {
   return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
+    const input = document.createElement('input');
+    input.type = 'file';
     input.accept = accept;
     input.onchange = async () => {
       const file = input.files?.[0];
@@ -41,9 +46,9 @@ export function pickTextFile(accept: string): Promise<{ name: string; text: stri
 /** Ouvre une image choisie par l'utilisateur (couverture…). */
 export function pickImageFile(): Promise<File | null> {
   return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.oncancel = () => resolve(null);
     input.click();
@@ -57,12 +62,12 @@ export function pickImageFile(): Promise<File | null> {
 export async function imageToDataUrl(file: Blob, maxWidth = 1800, quality = 0.85): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxWidth / bitmap.width);
-  const canvas = document.createElement("canvas");
+  const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return canvas.toDataURL("image/jpeg", quality);
+  return canvas.toDataURL('image/jpeg', quality);
 }
 
 /** Lit un fichier tel quel en adresse `data:`. */
@@ -89,16 +94,19 @@ export interface PreparedImage {
 export async function prepareImage(file: File): Promise<PreparedImage> {
   const bitmap = await createImageBitmap(file).catch(() => null);
   const ratio = bitmap ? bitmap.height / bitmap.width : null;
-  if (!bitmap || file.type === "image/gif" || file.type === "image/svg+xml") {
+  if (!bitmap || file.type === 'image/gif' || file.type === 'image/svg+xml') {
     bitmap?.close();
     return { src: await fileToDataUrl(file), ratio };
   }
   const scale = Math.min(1, 1800 / bitmap.width);
-  const canvas = document.createElement("canvas");
+  const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const src = file.type === "image/jpeg" ? canvas.toDataURL("image/jpeg", 0.85) : canvas.toDataURL("image/png");
+  const src =
+    file.type === 'image/jpeg'
+      ? canvas.toDataURL('image/jpeg', 0.85)
+      : canvas.toDataURL('image/png');
   return { src, ratio };
 }

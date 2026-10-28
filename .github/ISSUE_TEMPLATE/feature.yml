@@ -1,6 +1,6 @@
 name: ✨ Fonctionnalité
 description: Proposer une nouvelle fonctionnalité ou une amélioration
-labels: ["type: feature"]
+labels: ['type: feature']
 body:
   - type: textarea
     id: problem
@@ -18,4 +18,14 @@ body:
     id: area
     attributes:
       label: Domaine
-      options: [Éditeur, Encre / stylet, Interface / thèmes, IA, Connecteurs, Stockage / sync, Mobile, Build / CI]
+      options:
+        [
+          Éditeur,
+          Encre / stylet,
+          Interface / thèmes,
+          IA,
+          Connecteurs,
+          Stockage / sync,
+          Mobile,
+          Build / CI,
+        ]

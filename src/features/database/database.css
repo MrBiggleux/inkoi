@@ -50,7 +50,7 @@
   font-weight: 600;
 }
 .view-tab.active::after {
-  content: "";
+  content: '';
   position: absolute;
   left: 10px;
   right: 10px;
@@ -332,7 +332,10 @@ tr:hover .cell-placeholder,
   background: transparent;
   color: white;
   cursor: pointer;
-  transition: background var(--motion-duration), border-color var(--motion-duration), transform 0.1s;
+  transition:
+    background var(--motion-duration),
+    border-color var(--motion-duration),
+    transform 0.1s;
 }
 .cell-check:active {
   transform: scale(0.9);
@@ -498,16 +501,34 @@ tr:hover .cell-placeholder,
   padding: 8px;
   border-radius: calc(var(--radius) * 1.25);
   background: color-mix(in srgb, var(--hue) 7%, var(--color-surface-alt));
-  transition: box-shadow var(--motion-duration), background var(--motion-duration);
+  transition:
+    box-shadow var(--motion-duration),
+    background var(--motion-duration);
 }
-.board-column[data-color="brown"] { --hue: var(--hue-brown); }
-.board-column[data-color="orange"] { --hue: var(--hue-orange); }
-.board-column[data-color="yellow"] { --hue: var(--hue-yellow); }
-.board-column[data-color="green"] { --hue: var(--hue-green); }
-.board-column[data-color="blue"] { --hue: var(--hue-blue); }
-.board-column[data-color="purple"] { --hue: var(--hue-purple); }
-.board-column[data-color="pink"] { --hue: var(--hue-pink); }
-.board-column[data-color="red"] { --hue: var(--hue-red); }
+.board-column[data-color='brown'] {
+  --hue: var(--hue-brown);
+}
+.board-column[data-color='orange'] {
+  --hue: var(--hue-orange);
+}
+.board-column[data-color='yellow'] {
+  --hue: var(--hue-yellow);
+}
+.board-column[data-color='green'] {
+  --hue: var(--hue-green);
+}
+.board-column[data-color='blue'] {
+  --hue: var(--hue-blue);
+}
+.board-column[data-color='purple'] {
+  --hue: var(--hue-purple);
+}
+.board-column[data-color='pink'] {
+  --hue: var(--hue-pink);
+}
+.board-column[data-color='red'] {
+  --hue: var(--hue-red);
+}
 .board-column.over {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hue) 60%, transparent);
 }
@@ -539,7 +560,9 @@ tr:hover .cell-placeholder,
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
   cursor: grab;
   touch-action: manipulation;
-  transition: border-color var(--motion-duration), box-shadow var(--motion-duration);
+  transition:
+    border-color var(--motion-duration),
+    box-shadow var(--motion-duration);
 }
 .board-card:hover {
   border-color: var(--color-border-strong);

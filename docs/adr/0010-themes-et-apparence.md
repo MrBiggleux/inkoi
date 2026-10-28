@@ -55,6 +55,7 @@ s'exportent en JSON. Il n'y a ni contraste élevé, ni test de contraste.
    Ils sont sauvegardés sous forme de « thème personnel » et restent exportables en JSON.
    L'éditeur de couleurs reste disponible en mode avancé : il produit une palette personnalisée
    dont le contraste est vérifié en direct.
+
 3. **Apparence par objet** (`page_meta.appearance`, ADR 0003) : couverture, papier, police,
    accent, fond et largeur pour un carnet, un dossier ou une page. Elle est appliquée en variables
    CSS **locales** sur le conteneur de l'objet, jamais sur `:root`. **Si le contraste élevé est

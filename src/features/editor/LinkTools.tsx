@@ -1,9 +1,9 @@
-import type { Editor } from "@tiptap/core";
-import { Check, Link2, Link2Off, Pencil, Rows3 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { FloatingLinkCard, useHoverCard } from "@/components/LinkCard";
-import { jiraReferenceIn } from "@/lib/jira";
-import { toUrl } from "@/lib/links";
+import type { Editor } from '@tiptap/core';
+import { Check, Link2, Link2Off, Pencil, Rows3 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FloatingLinkCard, useHoverCard } from '@/components/LinkCard';
+import { jiraReferenceIn } from '@/lib/jira';
+import { toUrl } from '@/lib/links';
 
 interface LinkTarget {
   url: string;
@@ -13,10 +13,19 @@ interface LinkTarget {
 }
 
 /** Sélectionne tout le lien qui contient `pos`. */
-const selectLinkAt = (editor: Editor, pos: number) => editor.chain().focus().setTextSelection(pos).extendMarkRange("link");
+const selectLinkAt = (editor: Editor, pos: number) =>
+  editor.chain().focus().setTextSelection(pos).extendMarkRange('link');
 
 /** Champ d'édition d'une adresse (barre de mise en forme, carte de survol). */
-function UrlInput({ initial, onSubmit, onCancel }: { initial: string; onSubmit: (url: string) => void; onCancel: () => void }) {
+function UrlInput({
+  initial,
+  onSubmit,
+  onCancel,
+}: {
+  initial: string;
+  onSubmit: (url: string) => void;
+  onCancel: () => void;
+}) {
   const [value, setValue] = useState(initial);
   const url = toUrl(value);
   return (
@@ -28,14 +37,20 @@ function UrlInput({ initial, onSubmit, onCancel }: { initial: string; onSubmit: 
         placeholder="https://…"
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && url) {
+          if (e.key === 'Enter' && url) {
             e.preventDefault();
             onSubmit(url);
           }
-          if (e.key === "Escape") onCancel();
+          if (e.key === 'Escape') onCancel();
         }}
       />
-      <button className="icon-btn small" disabled={!url} title="Appliquer" onMouseDown={(e) => e.preventDefault()} onClick={() => url && onSubmit(url)}>
+      <button
+        className="icon-btn small"
+        disabled={!url}
+        title="Appliquer"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => url && onSubmit(url)}
+      >
         <Check size={14} />
       </button>
     </div>
@@ -54,40 +69,54 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
   useEffect(() => {
     let dom: HTMLElement | null = null;
     const onOver = (event: MouseEvent) => {
-      const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+      const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
       if (!anchor || !dom?.contains(anchor)) return;
-      show({ url: anchor.href, rect: anchor.getBoundingClientRect(), pos: editor.view.posAtDOM(anchor, 0) });
+      show({
+        url: anchor.href,
+        rect: anchor.getBoundingClientRect(),
+        pos: editor.view.posAtDOM(anchor, 0),
+      });
     };
     const onOut = (event: MouseEvent) => {
-      if ((event.target as HTMLElement).closest("a[href]")) hide();
+      if ((event.target as HTMLElement).closest('a[href]')) hide();
     };
     const onSelection = () => {
       const { empty, from } = editor.state.selection;
       // Le curseur quitte le lien : la carte se referme comme après un survol.
-      if (!empty || !editor.isFocused || !editor.isActive("link")) return hide();
-      const href = editor.getAttributes("link").href as string | undefined;
+      if (!empty || !editor.isFocused || !editor.isActive('link')) return hide();
+      const href = editor.getAttributes('link').href as string | undefined;
       const coords = editor.view.coordsAtPos(from);
-      if (href) show({ url: href, rect: new DOMRect(coords.left, coords.top, 1, coords.bottom - coords.top), pos: from }, 0);
+      if (href)
+        show(
+          {
+            url: href,
+            rect: new DOMRect(coords.left, coords.top, 1, coords.bottom - coords.top),
+            pos: from,
+          },
+          0,
+        );
     };
     // La vue ProseMirror n'existe qu'une fois l'éditeur monté : y accéder avant lève une erreur.
     const attach = () => {
       if (dom || editor.isDestroyed) return;
       dom = editor.view.dom;
-      dom.addEventListener("mouseover", onOver);
-      dom.addEventListener("mouseout", onOut);
+      dom.addEventListener('mouseover', onOver);
+      dom.addEventListener('mouseout', onOut);
     };
     if (editor.isInitialized) attach();
-    else editor.on("create", attach);
-    editor.on("selectionUpdate", onSelection);
+    else editor.on('create', attach);
+    editor.on('selectionUpdate', onSelection);
     return () => {
-      dom?.removeEventListener("mouseover", onOver);
-      dom?.removeEventListener("mouseout", onOut);
-      editor.off("create", attach);
-      editor.off("selectionUpdate", onSelection);
+      dom?.removeEventListener('mouseover', onOver);
+      dom?.removeEventListener('mouseout', onOut);
+      editor.off('create', attach);
+      editor.off('selectionUpdate', onSelection);
     };
   }, [editor, show, hide]);
 
-  useEffect(() => setEditing(false), [card.target]);
+  useEffect(() => {
+    setEditing(false);
+  }, [card.target]);
 
   const target = card.target;
   if (!target) return null;
@@ -134,7 +163,9 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
                 const $pos = editor.state.doc.resolve(target.pos);
                 const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
                 const jira = jiraReferenceIn(target.url);
-                const block = jira ? { type: "jiraIssue", attrs: { reference: jira, status: "loading" } } : { type: "linkPreview", attrs: { url: target.url, status: "loading" } };
+                const block = jira
+                  ? { type: 'jiraIssue', attrs: { reference: jira, status: 'loading' } }
+                  : { type: 'linkPreview', attrs: { url: target.url, status: 'loading' } };
                 editor.chain().focus().insertContentAt(after, block).run();
                 done();
               }}
@@ -151,15 +182,15 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
 /** Bouton « Lien » de la barre de mise en forme, avec saisie de l'adresse sur place. */
 export function LinkButton({ editor }: { editor: Editor }) {
   const [editing, setEditing] = useState(false);
-  const active = editor.isActive("link");
+  const active = editor.isActive('link');
 
   if (editing) {
     return (
       <UrlInput
-        initial={(editor.getAttributes("link").href as string | undefined) ?? ""}
+        initial={(editor.getAttributes('link').href as string | undefined) ?? ''}
         onCancel={() => setEditing(false)}
         onSubmit={(url) => {
-          editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+          editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
           setEditing(false);
         }}
       />
@@ -167,11 +198,18 @@ export function LinkButton({ editor }: { editor: Editor }) {
   }
   return (
     <>
-      <button title={active ? "Modifier le lien" : "Ajouter un lien"} className={active ? "is-active" : ""} onClick={() => setEditing(true)}>
+      <button
+        title={active ? 'Modifier le lien' : 'Ajouter un lien'}
+        className={active ? 'is-active' : ''}
+        onClick={() => setEditing(true)}
+      >
         <Link2 size={15} />
       </button>
       {active && (
-        <button title="Retirer le lien" onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}>
+        <button
+          title="Retirer le lien"
+          onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}
+        >
           <Link2Off size={15} />
         </button>
       )}

@@ -14,20 +14,21 @@ concurrency:
 jobs:
   frontend:
     if: ${{ !github.event.pull_request.draft }}
-    name: Frontend (typecheck, tests, build)
+    name: Frontend (format, lint, typecheck, tests, build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
 
   rust:
     if: ${{ !github.event.pull_request.draft }}

@@ -7,7 +7,7 @@
  * - spreadsheet : tableur avec formules et graphiques
  * - folder : dossier regroupant d'autres pages
  */
-export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder";
+export type PageKind = 'document' | 'notebook' | 'database' | 'spreadsheet' | 'folder';
 
 export interface PageSummary {
   id: string;
@@ -22,7 +22,7 @@ export interface PageSummary {
 /** Couverture d'une page, façon Notion. */
 export interface PageCover {
   /** `gradient` : dégradé intégré (identifiant) ; `color` : couleur CSS ; `image` : adresse `https:` ou `data:`. */
-  type: "gradient" | "color" | "image";
+  type: 'gradient' | 'color' | 'image';
   value: string;
   /** Position verticale de l'image, de 0 (haut) à 100 (bas). */
   y?: number;
@@ -59,7 +59,7 @@ export interface InkPoint {
   p: number;
 }
 
-export type InkTool = "pen" | "highlighter";
+export type InkTool = 'pen' | 'highlighter';
 
 export interface InkStroke {
   id: string;
@@ -70,24 +70,24 @@ export interface InkStroke {
 }
 
 export type PaperStyle =
-  | "blank"
-  | "lined"
-  | "linedWide"
-  | "college"
-  | "grid"
-  | "gridSmall"
-  | "dots"
-  | "graph"
-  | "isometric"
-  | "hexagon"
-  | "music"
-  | "tablature"
-  | "tasks"
-  | "cornell"
-  | "storyboard"
-  | "calligraphy";
+  | 'blank'
+  | 'lined'
+  | 'linedWide'
+  | 'college'
+  | 'grid'
+  | 'gridSmall'
+  | 'dots'
+  | 'graph'
+  | 'isometric'
+  | 'hexagon'
+  | 'music'
+  | 'tablature'
+  | 'tasks'
+  | 'cornell'
+  | 'storyboard'
+  | 'calligraphy';
 
-export type PaperColor = "white" | "cream" | "gray" | "dark";
+export type PaperColor = 'white' | 'cream' | 'gray' | 'dark';
 
 export interface NotebookContent {
   paper: PaperStyle;

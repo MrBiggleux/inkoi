@@ -33,6 +33,7 @@ Kagiryu a résolu ce problème pour la suite :
   Le tableau est créé par `bootstrap.mjs` **depuis le poste de l'auteur**, avec
   `gh auth refresh -s project`. Les sessions cloud n'ont pas accès à GraphQL. Les vues se règlent
   à la main, en suivant `docs/GITHUB.md`.
+
 - `.github/workflows/project.yml` (ajout automatique au tableau) devient inutile : le workflow
   natif « Auto-add » du tableau le remplace sans consommer de minutes Actions.
 

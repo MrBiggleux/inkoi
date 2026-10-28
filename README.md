@@ -13,13 +13,13 @@
 
 Notylus réunit dans une seule application ce qu'on trouve d'habitude dans plusieurs :
 
-| Inspiration          | Dans Notylus                                                                             |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| **Notion**           | pages et dossiers, blocs, menu `/`, bases de données (tableau, kanban, calendrier)        |
-| **Craft**            | rendu soigné, typographie, thèmes très personnalisables, animations                     |
-| **GoodNotes**        | carnets manuscrits : stylet avec pression, 16 papiers (partition, Cornell, millimétré…) |
-| **Excel / Numbers**  | tableur avec formules (noms français), graphiques                                       |
-| **Todoist / Rappels**| tâches avec échéances, rappels et notifications système                                  |
+| Inspiration           | Dans Notylus                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| **Notion**            | pages et dossiers, blocs, menu `/`, bases de données (tableau, kanban, calendrier)      |
+| **Craft**             | rendu soigné, typographie, thèmes très personnalisables, animations                     |
+| **GoodNotes**         | carnets manuscrits : stylet avec pression, 16 papiers (partition, Cornell, millimétré…) |
+| **Excel / Numbers**   | tableur avec formules (noms français), graphiques                                       |
+| **Todoist / Rappels** | tâches avec échéances, rappels et notifications système                                 |
 
 Vos données restent sur votre appareil (SQLite sur desktop/mobile, IndexedDB dans le navigateur).
 L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama, LM Studio).
@@ -97,29 +97,25 @@ commandes qui activent l'ajout automatique des nouvelles issues au tableau ([`pr
 
 ## Démarrer
 
-Prérequis : [Rust](https://rustup.rs), Node 22+, pnpm, et les [dépendances système de Tauri](https://v2.tauri.app/start/prerequisites/).
+Prérequis : [Rust](https://rustup.rs), Node 22+ (npm), et les [dépendances système de Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
-pnpm install
-pnpm dev          # version navigateur sur http://localhost:1420
-pnpm tauri dev    # application de bureau
+npm install
+npm run dev      # version navigateur sur http://localhost:1420
+npm run app      # application de bureau (tauri dev)
 ```
-
-> Sous Windows, si un message `…\node_modules\.bin\..\pnpm\pnpm n'est pas reconnu` apparaît, une installation
-> partielle de pnpm traîne dans le projet : supprimer `node_modules`, puis relancer `pnpm install`
-> (ou `npm run tauri dev`, qui n'a pas besoin de pnpm).
 
 Mobile (après installation d'Android Studio / Xcode) :
 
 ```bash
-pnpm tauri android init && pnpm tauri android dev
-pnpm tauri ios init && pnpm tauri ios dev     # macOS uniquement
+npx tauri android init && npx tauri android dev
+npx tauri ios init && npx tauri ios dev     # macOS uniquement
 ```
 
 Tests et vérifications :
 
 ```bash
-pnpm typecheck && pnpm test
+npm run format:check && npm run lint && npm run typecheck && npm test
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
 

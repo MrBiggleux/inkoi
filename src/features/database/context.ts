@@ -1,5 +1,5 @@
-import { createContext, useContext } from "react";
-import type { DatabaseContent, Row, View } from "./model";
+import { createContext, useContext } from 'react';
+import type { DatabaseContent, Row, View } from './model';
 
 export interface DatabaseContextValue {
   pageId: string;
@@ -16,6 +16,6 @@ export const DatabaseContext = createContext<DatabaseContextValue | null>(null);
 /** Accès à la base ouverte depuis n'importe quel composant de la vue. */
 export function useDatabase(): DatabaseContextValue {
   const value = useContext(DatabaseContext);
-  if (!value) throw new Error("useDatabase doit être utilisé dans une DatabaseView");
+  if (!value) throw new Error('useDatabase doit être utilisé dans une DatabaseView');
   return value;
 }

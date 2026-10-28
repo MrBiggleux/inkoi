@@ -1,22 +1,27 @@
-import { LayoutTemplate } from "lucide-react";
-import { KIND_INFO, PageIcon } from "@/components/PageIcon";
-import { Popover } from "@/components/Popover";
-import { MenuSeparator } from "@/components/ui";
-import type { PageKind } from "@/lib/types";
-import { useUiStore } from "@/store/ui";
-import { useWorkspace } from "@/store/workspace";
+import { LayoutTemplate } from 'lucide-react';
+import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { Popover } from '@/components/Popover';
+import { MenuSeparator } from '@/components/ui';
+import type { PageKind } from '@/lib/types';
+import { useUiStore } from '@/store/ui';
+import { useWorkspace } from '@/store/workspace';
 
-const KINDS: PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder"];
+const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'folder'];
 
 interface NewPageMenuProps {
   anchor: HTMLElement | null;
   onClose: () => void;
   parentId?: string | null;
-  placement?: "bottom-start" | "bottom-end" | "right-start";
+  placement?: 'bottom-start' | 'bottom-end' | 'right-start';
 }
 
 /** Choix du type de page à créer, avec accès aux modèles. */
-export function NewPageMenu({ anchor, onClose, parentId = null, placement = "bottom-end" }: NewPageMenuProps) {
+export function NewPageMenu({
+  anchor,
+  onClose,
+  parentId = null,
+  placement = 'bottom-end',
+}: NewPageMenuProps) {
   const create = useWorkspace((s) => s.create);
   const { closeSidebarOnMobile, setTemplatesOpen } = useUiStore();
 

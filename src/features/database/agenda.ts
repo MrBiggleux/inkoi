@@ -1,6 +1,6 @@
-import { parseLocalDate } from "@/lib/time";
-import type { DatabaseContent, Property, ReminderOffset, Row } from "./model";
-import { titleProperty } from "./values";
+import { parseLocalDate } from '@/lib/time';
+import type { DatabaseContent, Property, ReminderOffset, Row } from './model';
+import { titleProperty } from './values';
 
 /** Une échéance : une ligne datée d'une base de données. */
 export interface AgendaItem {
@@ -21,22 +21,24 @@ const DEFAULT_HOUR = 9;
 export function isRowDone(db: DatabaseContent, row: Row): boolean {
   return db.properties.some((p) => {
     const value = row.cells[p.id];
-    if (p.type === "checkbox") return value === true;
-    if (p.type === "select") return !!p.options?.find((o) => o.id === value)?.done;
+    if (p.type === 'checkbox') return value === true;
+    if (p.type === 'select') return !!p.options?.find((o) => o.id === value)?.done;
     return false;
   });
 }
 
 /** Marque une ligne terminée (ou non) : case à cocher en priorité, sinon statut. */
 export function setRowDone(db: DatabaseContent, rowId: string, done: boolean): DatabaseContent {
-  const checkbox = db.properties.find((p) => p.type === "checkbox");
-  const status = db.properties.find((p) => p.type === "select" && p.options?.some((o) => o.done));
+  const checkbox = db.properties.find((p) => p.type === 'checkbox');
+  const status = db.properties.find((p) => p.type === 'select' && p.options?.some((o) => o.done));
   const rows = db.rows.map((row) => {
     if (row.id !== rowId) return row;
     const cells = { ...row.cells };
     if (checkbox) cells[checkbox.id] = done;
     else if (status) {
-      const option = done ? status.options!.find((o) => o.done) : status.options!.find((o) => !o.done);
+      const option = done
+        ? status.options!.find((o) => o.done)
+        : status.options!.find((o) => !o.done);
       cells[status.id] = option?.id ?? null;
     }
     return { ...row, cells, updatedAt: new Date().toISOString() };
@@ -46,19 +48,19 @@ export function setRowDone(db: DatabaseContent, rowId: string, done: boolean): D
 
 export function agendaItems(pageId: string, db: DatabaseContent): AgendaItem[] {
   const title = titleProperty(db);
-  const dateProps = db.properties.filter((p): p is Property => p.type === "date");
+  const dateProps = db.properties.filter((p): p is Property => p.type === 'date');
   return db.rows.flatMap((row) =>
     dateProps.flatMap((prop) => {
       const date = row.cells[prop.id];
-      if (typeof date !== "string" || !date) return [];
+      if (typeof date !== 'string' || !date) return [];
       return [
         {
           pageId,
           rowId: row.id,
           propertyId: prop.id,
-          title: String(row.cells[title?.id] ?? "") || "Sans titre",
+          title: String(row.cells[title?.id] ?? '') || 'Sans titre',
           date,
-          reminder: prop.reminder ?? "none",
+          reminder: prop.reminder ?? 'none',
           done: isRowDone(db, row),
         },
       ];
@@ -68,9 +70,9 @@ export function agendaItems(pageId: string, db: DatabaseContent): AgendaItem[] {
 
 /** Moment où le rappel doit sonner, ou `null` sans rappel. */
 export function reminderTime(item: AgendaItem): Date | null {
-  if (item.reminder === "none") return null;
+  if (item.reminder === 'none') return null;
   const date = parseLocalDate(item.date);
-  if (!item.date.includes("T")) date.setHours(DEFAULT_HOUR, 0, 0, 0);
+  if (!item.date.includes('T')) date.setHours(DEFAULT_HOUR, 0, 0, 0);
   return new Date(date.getTime() - Number(item.reminder) * 60_000);
 }
 
@@ -87,25 +89,26 @@ export function dueReminders(items: AgendaItem[], now: Date, fired: Set<string>)
   });
 }
 
-export type AgendaBucket = "overdue" | "today" | "tomorrow" | "week" | "later" | "done";
+export type AgendaBucket = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later' | 'done';
 
 export const BUCKET_LABELS: Record<AgendaBucket, string> = {
-  overdue: "En retard",
+  overdue: 'En retard',
   today: "Aujourd'hui",
-  tomorrow: "Demain",
-  week: "Cette semaine",
-  later: "Plus tard",
-  done: "Terminé",
+  tomorrow: 'Demain',
+  week: 'Cette semaine',
+  later: 'Plus tard',
+  done: 'Terminé',
 };
 
 export function bucketOf(item: AgendaItem, now: Date): AgendaBucket {
-  if (item.done) return "done";
+  if (item.done) return 'done';
   const day = parseLocalDate(item.date.slice(0, 10));
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.round((day.getTime() - today.getTime()) / 86_400_000);
-  if (days < 0) return "overdue";
-  if (days === 0) return item.date.includes("T") && parseLocalDate(item.date) < now ? "overdue" : "today";
-  if (days === 1) return "tomorrow";
-  if (days < 7) return "week";
-  return "later";
+  if (days < 0) return 'overdue';
+  if (days === 0)
+    return item.date.includes('T') && parseLocalDate(item.date) < now ? 'overdue' : 'today';
+  if (days === 1) return 'tomorrow';
+  if (days < 7) return 'week';
+  return 'later';
 }

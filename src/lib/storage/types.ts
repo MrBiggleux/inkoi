@@ -1,4 +1,4 @@
-import type { NewPage, Page, PagePatch, PageSummary } from "../types";
+import type { NewPage, Page, PagePatch, PageSummary } from '../types';
 
 /**
  * Accès aux données locales. Deux implémentations partagent ce contrat :

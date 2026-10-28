@@ -1,17 +1,17 @@
-import { paperDataUri } from "@/features/ink/paper";
-import type { NotebookContent, PageKind } from "@/lib/types";
+import { paperDataUri } from '@/features/ink/paper';
+import type { NotebookContent, PageKind } from '@/lib/types';
 
 /** Miniature stylisée d'un modèle, selon le type de page. */
 export function TemplatePreview({ kind, content }: { kind: PageKind; content?: unknown }) {
-  if (kind === "notebook") {
+  if (kind === 'notebook') {
     const notebook = content as NotebookContent | undefined;
     return (
       <div className="tpl-preview notebook">
-        <img src={paperDataUri(notebook?.paper ?? "lined", notebook?.paperColor)} alt="" />
+        <img src={paperDataUri(notebook?.paper ?? 'lined', notebook?.paperColor)} alt="" />
       </div>
     );
   }
-  if (kind === "database") {
+  if (kind === 'database') {
     return (
       <div className="tpl-preview database">
         {[3, 2, 1].map((cards, col) => (
@@ -25,12 +25,12 @@ export function TemplatePreview({ kind, content }: { kind: PageKind; content?: u
       </div>
     );
   }
-  if (kind === "spreadsheet") {
+  if (kind === 'spreadsheet') {
     return (
       <div className="tpl-preview spreadsheet">
         <div className="mini-grid">
           {Array.from({ length: 15 }, (_, i) => (
-            <span key={i} className={i < 3 ? "head" : ""} />
+            <span key={i} className={i < 3 ? 'head' : ''} />
           ))}
         </div>
         <div className="mini-bars">
@@ -41,7 +41,7 @@ export function TemplatePreview({ kind, content }: { kind: PageKind; content?: u
       </div>
     );
   }
-  if (kind === "folder") {
+  if (kind === 'folder') {
     return (
       <div className="tpl-preview folder">
         <span />

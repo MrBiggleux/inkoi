@@ -1,25 +1,32 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { ExternalLink, Frame, Link2, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { EMBED_PROVIDERS, toEmbed } from "@/lib/embed";
-import { openExternal, toUrl } from "@/lib/links";
+import { mergeAttributes, Node } from '@tiptap/core';
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
+import { ExternalLink, Frame, Link2, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { EMBED_PROVIDERS, toEmbed } from '@/lib/embed';
+import { openExternal, toUrl } from '@/lib/links';
 
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 1200;
 
-function EmbedView({ node, updateAttributes, deleteNode, selected, editor, getPos }: ReactNodeViewProps) {
-  const url = String(node.attrs.url ?? "");
+function EmbedView({
+  node,
+  updateAttributes,
+  deleteNode,
+  selected,
+  editor,
+  getPos,
+}: ReactNodeViewProps) {
+  const url = String(node.attrs.url ?? '');
   const embed = url ? toEmbed(url) : null;
   const height = Number(node.attrs.height) || embed?.height || 400;
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const submit = () => {
     const address = toUrl(value);
     const found = address && toEmbed(address);
     if (!found) {
-      setError(`Adresse non reconnue. Services pris en charge : ${EMBED_PROVIDERS.join(", ")}.`);
+      setError(`Adresse non reconnue. Services pris en charge : ${EMBED_PROVIDERS.join(', ')}.`);
       return;
     }
     updateAttributes({ url: address, height: found.height });
@@ -31,18 +38,22 @@ function EmbedView({ node, updateAttributes, deleteNode, selected, editor, getPo
     const startY = event.clientY;
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
-    const frame = target.parentElement?.querySelector("iframe");
+    const frame = target.parentElement?.querySelector('iframe');
     const onMove = (e: PointerEvent) => {
-      const next = Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + e.clientY - startY)));
+      const next = Math.round(
+        Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + e.clientY - startY)),
+      );
       if (frame) frame.style.height = `${next}px`;
     };
     const onUp = (e: PointerEvent) => {
-      target.removeEventListener("pointermove", onMove);
-      target.removeEventListener("pointerup", onUp);
-      updateAttributes({ height: Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + e.clientY - startY))) });
+      target.removeEventListener('pointermove', onMove);
+      target.removeEventListener('pointerup', onUp);
+      updateAttributes({
+        height: Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + e.clientY - startY))),
+      });
     };
-    target.addEventListener("pointermove", onMove);
-    target.addEventListener("pointerup", onUp);
+    target.addEventListener('pointermove', onMove);
+    target.addEventListener('pointerup', onUp);
   };
 
   if (!embed) {
@@ -60,8 +71,8 @@ function EmbedView({ node, updateAttributes, deleteNode, selected, editor, getPo
             }}
             onKeyDown={(e) => {
               e.stopPropagation();
-              if (e.key === "Enter") submit();
-              if (e.key === "Escape" || (e.key === "Backspace" && !value)) deleteNode();
+              if (e.key === 'Enter') submit();
+              if (e.key === 'Escape' || (e.key === 'Backspace' && !value)) deleteNode();
             }}
           />
           <button type="button" className="btn small primary" onClick={submit}>
@@ -74,10 +85,18 @@ function EmbedView({ node, updateAttributes, deleteNode, selected, editor, getPo
   }
 
   return (
-    <NodeViewWrapper className={`embed-block${selected ? " is-selected" : ""}`} contentEditable={false}>
+    <NodeViewWrapper
+      className={`embed-block${selected ? ' is-selected' : ''}`}
+      contentEditable={false}
+    >
       <div className="embed-bar">
         <span>{embed.provider}</span>
-        <button type="button" className="icon-btn small" title="Ouvrir dans le navigateur" onClick={() => void openExternal(url)}>
+        <button
+          type="button"
+          className="icon-btn small"
+          title="Ouvrir dans le navigateur"
+          onClick={() => void openExternal(url)}
+        >
           <ExternalLink size={13} />
         </button>
         {editor.isEditable && (
@@ -88,7 +107,15 @@ function EmbedView({ node, updateAttributes, deleteNode, selected, editor, getPo
               title="Afficher en aperçu de lien"
               onClick={() => {
                 const pos = getPos();
-                if (typeof pos === "number") editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: "linkPreview", attrs: { url } }).run();
+                if (typeof pos === 'number')
+                  editor
+                    .chain()
+                    .focus()
+                    .insertContentAt(
+                      { from: pos, to: pos + node.nodeSize },
+                      { type: 'linkPreview', attrs: { url } },
+                    )
+                    .run();
               }}
             >
               <Link2 size={13} />
@@ -108,31 +135,45 @@ function EmbedView({ node, updateAttributes, deleteNode, selected, editor, getPo
         sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
         allow="fullscreen; picture-in-picture; encrypted-media; clipboard-write"
       />
-      {editor.isEditable && <div className="embed-resizer" title="Glisser pour changer la hauteur" onPointerDown={startResize} />}
+      {editor.isEditable && (
+        <div
+          className="embed-resizer"
+          title="Glisser pour changer la hauteur"
+          onPointerDown={startResize}
+        />
+      )}
     </NodeViewWrapper>
   );
 }
 
 /** Contenu d'un service en ligne affiché dans la page (vidéo, maquette Figma, carte…). */
 export const EmbedBlock = Node.create({
-  name: "embed",
-  group: "block",
+  name: 'embed',
+  group: 'block',
   atom: true,
   draggable: true,
 
   addAttributes() {
     return {
-      url: { default: "" },
+      url: { default: '' },
       height: { default: null },
     };
   },
 
   parseHTML() {
-    return [{ tag: 'div[data-type="embed"]', getAttrs: (el) => ({ url: el.getAttribute("data-url") ?? "" }) }];
+    return [
+      {
+        tag: 'div[data-type="embed"]',
+        getAttrs: (el) => ({ url: el.getAttribute('data-url') ?? '' }),
+      },
+    ];
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "embed", "data-url": node.attrs.url })];
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, { 'data-type': 'embed', 'data-url': node.attrs.url }),
+    ];
   },
 
   addNodeView() {

@@ -1,8 +1,8 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { Code2, Eye, Workflow } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { useThemeStore } from "@/store/theme";
+import { mergeAttributes, Node } from '@tiptap/core';
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
+import { Code2, Eye, Workflow } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useThemeStore } from '@/store/theme';
 
 export const MERMAID_SAMPLE = `flowchart LR
   idee[Idée] --> choix{Retenue ?}
@@ -18,12 +18,12 @@ let queue: Promise<unknown> = Promise.resolve();
  */
 export function renderMermaid(code: string, dark: boolean): Promise<string> {
   const run = async () => {
-    const { default: mermaid } = await import("mermaid");
+    const { default: mermaid } = await import('mermaid');
     mermaid.initialize({
       startOnLoad: false,
-      securityLevel: "strict",
-      theme: dark ? "dark" : "default",
-      fontFamily: "Inter, system-ui, sans-serif",
+      securityLevel: 'strict',
+      theme: dark ? 'dark' : 'default',
+      fontFamily: 'Inter, system-ui, sans-serif',
     });
     const id = `mermaid-${++counter}`;
     try {
@@ -40,11 +40,11 @@ export function renderMermaid(code: string, dark: boolean): Promise<string> {
 }
 
 function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeViewProps) {
-  const code = String(node.attrs.code ?? "");
+  const code = String(node.attrs.code ?? '');
   const dark = useThemeStore((s) => s.theme.dark);
   const [editing, setEditing] = useState(!code);
   const [draft, setDraft] = useState(code || MERMAID_SAMPLE);
-  const [svg, setSvg] = useState("");
+  const [svg, setSvg] = useState('');
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const source = editing ? draft : code;
@@ -53,16 +53,21 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
   useEffect(() => {
     if (!source.trim()) return;
     let cancelled = false;
-    const timer = setTimeout(() => {
-      renderMermaid(source, dark).then(
-        (out) => {
-          if (cancelled) return;
-          setSvg(out);
-          setError(null);
-        },
-        (e: unknown) => !cancelled && setError(e instanceof Error ? e.message.split("\n").slice(0, 3).join("\n") : String(e)),
-      );
-    }, editing ? 300 : 0);
+    const timer = setTimeout(
+      () => {
+        renderMermaid(source, dark).then(
+          (out) => {
+            if (cancelled) return;
+            setSvg(out);
+            setError(null);
+          },
+          (e: unknown) =>
+            !cancelled &&
+            setError(e instanceof Error ? e.message.split('\n').slice(0, 3).join('\n') : String(e)),
+        );
+      },
+      editing ? 300 : 0,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -79,7 +84,10 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
   };
 
   return (
-    <NodeViewWrapper className={`mermaid-block${selected ? " is-selected" : ""}${editing ? " editing" : ""}`} contentEditable={false}>
+    <NodeViewWrapper
+      className={`mermaid-block${selected ? ' is-selected' : ''}${editing ? ' editing' : ''}`}
+      contentEditable={false}
+    >
       <div className="mermaid-bar">
         <span>
           <Workflow size={14} /> Diagramme
@@ -112,11 +120,11 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               e.stopPropagation();
-              if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+              if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
                 e.preventDefault();
                 save();
               }
-              if (e.key === "Tab") {
+              if (e.key === 'Tab') {
                 e.preventDefault();
                 const el = e.currentTarget;
                 const at = el.selectionStart;
@@ -126,24 +134,38 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
             }}
           />
         )}
-        <div className="mermaid-preview" onDoubleClick={() => editor.isEditable && !editing && (setDraft(code), setEditing(true))}>
-          {error ? <pre className="mermaid-error">{error}</pre> : svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="loading-bar" />}
+        <div
+          className="mermaid-preview"
+          onDoubleClick={() => editor.isEditable && !editing && (setDraft(code), setEditing(true))}
+        >
+          {error ? (
+            <pre className="mermaid-error">{error}</pre>
+          ) : svg ? (
+            <div dangerouslySetInnerHTML={{ __html: svg }} />
+          ) : (
+            <div className="loading-bar" />
+          )}
         </div>
       </div>
-      {editing && <p className="mermaid-hint">Syntaxe Mermaid : flowchart, sequenceDiagram, gantt, classDiagram, pie… · Ctrl + Entrée pour terminer</p>}
+      {editing && (
+        <p className="mermaid-hint">
+          Syntaxe Mermaid : flowchart, sequenceDiagram, gantt, classDiagram, pie… · Ctrl + Entrée
+          pour terminer
+        </p>
+      )}
     </NodeViewWrapper>
   );
 }
 
 /** Diagramme Mermaid (organigramme, séquence, Gantt…) avec aperçu en direct. */
 export const MermaidBlock = Node.create({
-  name: "mermaid",
-  group: "block",
+  name: 'mermaid',
+  group: 'block',
   atom: true,
   draggable: true,
 
   addAttributes() {
-    return { code: { default: "", parseHTML: (el) => el.textContent ?? "" } };
+    return { code: { default: '', parseHTML: (el) => el.textContent ?? '' } };
   },
 
   parseHTML() {
@@ -151,7 +173,7 @@ export const MermaidBlock = Node.create({
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    return ["pre", mergeAttributes(HTMLAttributes, { "data-type": "mermaid" }), node.attrs.code];
+    return ['pre', mergeAttributes(HTMLAttributes, { 'data-type': 'mermaid' }), node.attrs.code];
   },
 
   addNodeView() {

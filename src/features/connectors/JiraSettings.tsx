@@ -1,24 +1,31 @@
-import { Check, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
-import { Segmented } from "@/components/ui";
-import { guessDeployment, testJira, useJira, type JiraAuth, type JiraDeployment, type JiraSite } from "@/lib/jira";
-import { openExternal } from "@/lib/links";
-import { toast } from "@/store/toasts";
-import "@/features/jira/jira.css";
+import { Check, ExternalLink, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import { Segmented } from '@/components/ui';
+import {
+  guessDeployment,
+  testJira,
+  useJira,
+  type JiraAuth,
+  type JiraDeployment,
+  type JiraSite,
+} from '@/lib/jira';
+import { openExternal } from '@/lib/links';
+import { toast } from '@/store/toasts';
+import '@/features/jira/jira.css';
 
-const API_TOKENS_URL = "https://id.atlassian.com/manage-profile/security/api-tokens";
+const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
-type AuthType = JiraAuth["type"];
+type AuthType = JiraAuth['type'];
 
 const AUTH_CHOICES: Record<JiraDeployment, { value: AuthType; label: string }[]> = {
   cloud: [
-    { value: "basic", label: "E-mail + jeton d'API" },
-    { value: "none", label: "Site public" },
+    { value: 'basic', label: "E-mail + jeton d'API" },
+    { value: 'none', label: 'Site public' },
   ],
   server: [
-    { value: "bearer", label: "Jeton personnel" },
-    { value: "basic", label: "Identifiant + mot de passe" },
-    { value: "none", label: "Site public" },
+    { value: 'bearer', label: 'Jeton personnel' },
+    { value: 'basic', label: 'Identifiant + mot de passe' },
+    { value: 'none', label: 'Site public' },
   ],
 };
 
@@ -36,15 +43,15 @@ interface Draft {
 }
 
 const emptyDraft = (): Draft => ({
-  id: "",
-  name: "",
-  baseUrl: "",
-  deployment: "cloud",
-  authType: "basic",
-  username: "",
-  token: "",
+  id: '',
+  name: '',
+  baseUrl: '',
+  deployment: 'cloud',
+  authType: 'basic',
+  username: '',
+  token: '',
   hasToken: false,
-  defaultProject: "",
+  defaultProject: '',
 });
 
 function toDraft(site: JiraSite): Draft {
@@ -54,20 +61,20 @@ function toDraft(site: JiraSite): Draft {
     baseUrl: site.baseUrl,
     deployment: site.deployment,
     authType: site.auth.type,
-    username: site.auth.type === "basic" ? site.auth.username : "",
-    token: "",
-    hasToken: site.auth.type !== "none" && !!site.auth.hasToken,
-    defaultProject: site.defaultProject ?? "",
+    username: site.auth.type === 'basic' ? site.auth.username : '',
+    token: '',
+    hasToken: site.auth.type !== 'none' && !!site.auth.hasToken,
+    defaultProject: site.defaultProject ?? '',
   };
 }
 
 function toSite(draft: Draft): JiraSite {
   const auth: JiraAuth =
-    draft.authType === "basic"
-      ? { type: "basic", username: draft.username.trim(), token: draft.token }
-      : draft.authType === "bearer"
-        ? { type: "bearer", token: draft.token }
-        : { type: "none" };
+    draft.authType === 'basic'
+      ? { type: 'basic', username: draft.username.trim(), token: draft.token }
+      : draft.authType === 'bearer'
+        ? { type: 'bearer', token: draft.token }
+        : { type: 'none' };
   return {
     id: draft.id,
     name: draft.name.trim(),
@@ -79,13 +86,21 @@ function toSite(draft: Draft): JiraSite {
 }
 
 /** Formulaire d'un site : adresse, type d'hébergement et identifiants adaptés. */
-function SiteForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (draft: Draft) => Promise<void>; onCancel: () => void }) {
+function SiteForm({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: Draft;
+  onSave: (draft: Draft) => Promise<void>;
+  onCancel: () => void;
+}) {
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const choices = AUTH_CHOICES[draft.deployment];
-  const tokenPlaceholder = draft.hasToken ? "Enregistré — laisser vide pour le garder" : "";
-  const isCloud = draft.deployment === "cloud";
+  const tokenPlaceholder = draft.hasToken ? 'Enregistré — laisser vide pour le garder' : '';
+  const isCloud = draft.deployment === 'cloud';
 
   return (
     <form
@@ -108,7 +123,9 @@ function SiteForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (draf
             const baseUrl = e.target.value;
             const deployment = guessDeployment(baseUrl);
             // L'hébergement se devine à l'adresse ; l'authentification suit si elle n'existe pas de l'autre côté.
-            const authType = AUTH_CHOICES[deployment].some((c) => c.value === draft.authType) ? draft.authType : AUTH_CHOICES[deployment][0].value;
+            const authType = AUTH_CHOICES[deployment].some((c) => c.value === draft.authType)
+              ? draft.authType
+              : AUTH_CHOICES[deployment][0].value;
             set({ baseUrl, deployment, authType });
           }}
         />
@@ -118,25 +135,43 @@ function SiteForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (draf
         <Segmented
           value={draft.deployment}
           options={[
-            { value: "cloud", label: "Jira Cloud" },
-            { value: "server", label: "Auto-hébergé (Server / Data Center)" },
+            { value: 'cloud', label: 'Jira Cloud' },
+            { value: 'server', label: 'Auto-hébergé (Server / Data Center)' },
           ]}
-          onChange={(deployment) => set({ deployment, authType: AUTH_CHOICES[deployment][0].value })}
+          onChange={(deployment) =>
+            set({ deployment, authType: AUTH_CHOICES[deployment][0].value })
+          }
         />
       </div>
       <div className="field full">
         <span>Connexion</span>
-        <Segmented value={draft.authType} options={choices} onChange={(authType) => set({ authType })} />
+        <Segmented
+          value={draft.authType}
+          options={choices}
+          onChange={(authType) => set({ authType })}
+        />
       </div>
-      {draft.authType === "basic" && (
+      {draft.authType === 'basic' && (
         <label className="field">
-          <span>{isCloud ? "Adresse e-mail Atlassian" : "Identifiant"}</span>
-          <input className="input" required autoComplete="username" value={draft.username} onChange={(e) => set({ username: e.target.value })} />
+          <span>{isCloud ? 'Adresse e-mail Atlassian' : 'Identifiant'}</span>
+          <input
+            className="input"
+            required
+            autoComplete="username"
+            value={draft.username}
+            onChange={(e) => set({ username: e.target.value })}
+          />
         </label>
       )}
-      {draft.authType !== "none" && (
-        <label className={`field${draft.authType === "bearer" ? " full" : ""}`}>
-          <span>{draft.authType === "bearer" ? "Jeton d'accès personnel" : isCloud ? "Jeton d'API" : "Mot de passe"}</span>
+      {draft.authType !== 'none' && (
+        <label className={`field${draft.authType === 'bearer' ? ' full' : ''}`}>
+          <span>
+            {draft.authType === 'bearer'
+              ? "Jeton d'accès personnel"
+              : isCloud
+                ? "Jeton d'API"
+                : 'Mot de passe'}
+          </span>
           <input
             className="input"
             type="password"
@@ -149,30 +184,44 @@ function SiteForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (draf
         </label>
       )}
       <p className="hint full">
-        {draft.authType === "none"
-          ? "Lecture anonyme : seuls les projets publics sont visibles."
+        {draft.authType === 'none'
+          ? 'Lecture anonyme : seuls les projets publics sont visibles.'
           : isCloud
             ? "Le jeton d'API remplace votre mot de passe ; vous pouvez le révoquer à tout moment."
-            : draft.authType === "bearer"
+            : draft.authType === 'bearer'
               ? "Dans Jira : avatar → Profil → Jetons d'accès personnels (Jira 8.14 ou plus récent)."
-              : "Préférez un jeton d'accès personnel si votre version de Jira le permet."}{" "}
-        {isCloud && draft.authType === "basic" && (
-          <button type="button" className="link-btn" onClick={() => void openExternal(API_TOKENS_URL)}>
+              : "Préférez un jeton d'accès personnel si votre version de Jira le permet."}{' '}
+        {isCloud && draft.authType === 'basic' && (
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => void openExternal(API_TOKENS_URL)}
+          >
             Créer un jeton d'API <ExternalLink size={11} />
           </button>
         )}
       </p>
       <label className="field">
         <span>Nom affiché (facultatif)</span>
-        <input className="input" placeholder="Jira de l'équipe" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
+        <input
+          className="input"
+          placeholder="Jira de l'équipe"
+          value={draft.name}
+          onChange={(e) => set({ name: e.target.value })}
+        />
       </label>
       <label className="field">
         <span>Projet par défaut (facultatif)</span>
-        <input className="input" placeholder="PROJ" value={draft.defaultProject} onChange={(e) => set({ defaultProject: e.target.value })} />
+        <input
+          className="input"
+          placeholder="PROJ"
+          value={draft.defaultProject}
+          onChange={(e) => set({ defaultProject: e.target.value })}
+        />
       </label>
       <div className="row full">
         <button className="btn primary small" type="submit" disabled={saving}>
-          <Check size={13} /> {saving ? "Vérification…" : "Enregistrer et tester"}
+          <Check size={13} /> {saving ? 'Vérification…' : 'Enregistrer et tester'}
         </button>
         <button className="btn ghost small" type="button" onClick={onCancel}>
           <X size={13} /> Annuler
@@ -186,15 +235,21 @@ function SiteForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (draf
 export function JiraSettings() {
   const { sites, saveSites } = useJira();
   // `null` : aucun formulaire ; `""` : nouveau site ; sinon l'identifiant du site modifié.
-  const [editing, setEditing] = useState<string | null>(sites.length ? null : "");
+  const [editing, setEditing] = useState<string | null>(sites.length ? null : '');
   const [tests, setTests] = useState<Record<string, { ok: boolean; message: string }>>({});
 
   const test = async (id: string) => {
-    setTests((t) => ({ ...t, [id]: { ok: true, message: "Test en cours…" } }));
+    setTests((t) => ({ ...t, [id]: { ok: true, message: 'Test en cours…' } }));
     try {
       const result = await testJira(id);
-      const who = result.user ? `connecté en tant que ${result.user}` : "lecture anonyme";
-      setTests((t) => ({ ...t, [id]: { ok: true, message: `${result.serverTitle ?? "Jira"} ${result.version ?? ""} — ${who}` } }));
+      const who = result.user ? `connecté en tant que ${result.user}` : 'lecture anonyme';
+      setTests((t) => ({
+        ...t,
+        [id]: {
+          ok: true,
+          message: `${result.serverTitle ?? 'Jira'} ${result.version ?? ''} — ${who}`,
+        },
+      }));
     } catch (e) {
       setTests((t) => ({ ...t, [id]: { ok: false, message: String(e) } }));
     }
@@ -210,12 +265,13 @@ export function JiraSettings() {
       const id = draft.id || saved[saved.length - 1]?.id;
       if (id) await test(id);
     } catch (e) {
-      toast(String(e), "error");
+      toast(String(e), 'error');
     }
   };
 
   const remove = async (site: JiraSite) => {
-    if (!confirm(`Retirer le site ${site.name} ? Les tickets déjà insérés restent affichés.`)) return;
+    if (!confirm(`Retirer le site ${site.name} ? Les tickets déjà insérés restent affichés.`))
+      return;
     await saveSites(sites.filter((s) => s.id !== site.id));
   };
 
@@ -224,16 +280,25 @@ export function JiraSettings() {
       <div className="jira-sites">
         {sites.map((site) =>
           editing === site.id ? (
-            <SiteForm key={site.id} initial={toDraft(site)} onSave={save} onCancel={() => setEditing(null)} />
+            <SiteForm
+              key={site.id}
+              initial={toDraft(site)}
+              onSave={save}
+              onCancel={() => setEditing(null)}
+            />
           ) : (
             <div key={site.id} className="jira-site-row">
               <div className="grow">
                 <strong>{site.name}</strong>
                 <small>
-                  {site.baseUrl} · {site.deployment === "cloud" ? "Cloud" : "Auto-hébergé"}
-                  {site.auth.type === "none" ? " · public" : ""}
+                  {site.baseUrl} · {site.deployment === 'cloud' ? 'Cloud' : 'Auto-hébergé'}
+                  {site.auth.type === 'none' ? ' · public' : ''}
                 </small>
-                {tests[site.id] && <span className={`jira-test ${tests[site.id].ok ? "ok" : "ko"}`}>{tests[site.id].message}</span>}
+                {tests[site.id] && (
+                  <span className={`jira-test ${tests[site.id].ok ? 'ok' : 'ko'}`}>
+                    {tests[site.id].message}
+                  </span>
+                )}
               </div>
               <button className="btn small" onClick={() => void test(site.id)}>
                 Tester
@@ -248,10 +313,10 @@ export function JiraSettings() {
           ),
         )}
       </div>
-      {editing === "" ? (
+      {editing === '' ? (
         <SiteForm initial={emptyDraft()} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
-        <button className="btn small" style={{ marginTop: 10 }} onClick={() => setEditing("")}>
+        <button className="btn small" style={{ marginTop: 10 }} onClick={() => setEditing('')}>
           <Plus size={13} /> Ajouter un site Jira
         </button>
       )}

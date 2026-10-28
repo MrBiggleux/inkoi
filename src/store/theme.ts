@@ -1,9 +1,17 @@
-import { create } from "zustand";
-import { clampSidebarWidth, DEFAULT_THEME, keepSidebarLayout, pairedTheme, parseTheme, themeToCssVars, type Theme } from "@/features/theme/tokens";
-import { storage } from "@/lib/storage";
+import { create } from 'zustand';
+import {
+  clampSidebarWidth,
+  DEFAULT_THEME,
+  keepSidebarLayout,
+  pairedTheme,
+  parseTheme,
+  themeToCssVars,
+  type Theme,
+} from '@/features/theme/tokens';
+import { storage } from '@/lib/storage';
 
-const THEME_KEY = "ui.theme";
-const FOLLOW_SYSTEM_KEY = "ui.followSystem";
+const THEME_KEY = 'ui.theme';
+const FOLLOW_SYSTEM_KEY = 'ui.followSystem';
 
 interface ThemeState {
   theme: Theme;
@@ -35,11 +43,11 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
       storage.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
     ]);
     set({ ...(saved ? { theme: parseTheme(saved) } : {}), followSystem: follow ?? true });
-    get().syncWithSystem(window.matchMedia("(prefers-color-scheme: dark)").matches);
+    get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
   },
 
   setTheme(next) {
-    const theme = typeof next === "function" ? next(get().theme) : next;
+    const theme = typeof next === 'function' ? next(get().theme) : next;
     set({ theme });
     // Les curseurs émettent beaucoup d'événements : on regroupe les écritures.
     clearTimeout(saveTimer);
@@ -51,7 +59,10 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 
   setSidebarWidth(width) {
-    get().setTheme((t) => ({ ...t, layout: { ...t.layout, sidebarWidth: clampSidebarWidth(width) } }));
+    get().setTheme((t) => ({
+      ...t,
+      layout: { ...t.layout, sidebarWidth: clampSidebarWidth(width) },
+    }));
   },
 
   toggleDark() {
@@ -63,7 +74,8 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   setFollowSystem(followSystem) {
     set({ followSystem });
     void storage.setSetting(FOLLOW_SYSTEM_KEY, followSystem);
-    if (followSystem) get().syncWithSystem(window.matchMedia("(prefers-color-scheme: dark)").matches);
+    if (followSystem)
+      get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
   },
 
   syncWithSystem(systemDark) {
@@ -75,18 +87,19 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
 /** Applique le thème au document : variables CSS, attributs et CSS libre. */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
-  for (const [name, value] of Object.entries(themeToCssVars(theme))) root.style.setProperty(name, value);
+  for (const [name, value] of Object.entries(themeToCssVars(theme)))
+    root.style.setProperty(name, value);
   root.dataset.sidebarSide = theme.layout.sidebarSide;
   root.dataset.density = theme.density;
-  root.dataset.theme = theme.dark ? "dark" : "light";
-  root.classList.toggle("reduce-motion", !theme.motion.enabled);
-  root.style.colorScheme = theme.dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.colors.surface);
+  root.dataset.theme = theme.dark ? 'dark' : 'light';
+  root.classList.toggle('reduce-motion', !theme.motion.enabled);
+  root.style.colorScheme = theme.dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.colors.surface);
 
-  let style = document.getElementById("notylus-custom-css");
+  let style = document.getElementById('notylus-custom-css');
   if (!style) {
-    style = document.createElement("style");
-    style.id = "notylus-custom-css";
+    style = document.createElement('style');
+    style.id = 'notylus-custom-css';
     document.head.append(style);
   }
   style.textContent = theme.customCss;

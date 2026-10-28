@@ -22,13 +22,13 @@ produit.
 
 ## Options
 
-| | Complète (IndexedDB) | **Mode démo** (comme Gitsune) | Abandon |
-| --- | --- | --- | --- |
-| Coût de maintenance | Très élevé : chaque fonction du cœur est écrite deux fois (SQLite + FTS5 → IndexedDB + MiniSearch, `yrs` → `yjs` côté web, trousseau → rien) | Faible : `demo.ts` répond avec des données plausibles, en mémoire | Nul |
-| Développement de l'interface sans Rust | Oui | **Oui** (`npm run dev`, rechargement instantané, captures Playwright) | Non : il faut `tauri dev` |
-| Sécurité | Clé d'IA dans le navigateur | Aucune clé (IA simulée) | — |
-| Utilisateurs v0.1 web | Conservés | Exporter puis importer dans l'application (outil fourni) | Idem |
-| Produit | Une application web hors ligne | Une démo publiable sur le site du Bestiaire | — |
+|                                        | Complète (IndexedDB)                                                                                                                         | **Mode démo** (comme Gitsune)                                         | Abandon                   |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------- |
+| Coût de maintenance                    | Très élevé : chaque fonction du cœur est écrite deux fois (SQLite + FTS5 → IndexedDB + MiniSearch, `yrs` → `yjs` côté web, trousseau → rien) | Faible : `demo.ts` répond avec des données plausibles, en mémoire     | Nul                       |
+| Développement de l'interface sans Rust | Oui                                                                                                                                          | **Oui** (`npm run dev`, rechargement instantané, captures Playwright) | Non : il faut `tauri dev` |
+| Sécurité                               | Clé d'IA dans le navigateur                                                                                                                  | Aucune clé (IA simulée)                                               | —                         |
+| Utilisateurs v0.1 web                  | Conservés                                                                                                                                    | Exporter puis importer dans l'application (outil fourni)              | Idem                      |
+| Produit                                | Une application web hors ligne                                                                                                               | Une démo publiable sur le site du Bestiaire                           | —                         |
 
 ## Choix proposé : mode démo
 

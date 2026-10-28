@@ -5,14 +5,14 @@ export interface SheetCell {
   v: string;
   bold?: boolean;
   italic?: boolean;
-  align?: "left" | "center" | "right";
+  align?: 'left' | 'center' | 'right';
   /** Format d'affichage des nombres. */
-  format?: "auto" | "number" | "currency" | "percent";
+  format?: 'auto' | 'number' | 'currency' | 'percent';
   color?: string;
   fill?: string;
 }
 
-export type ChartType = "bar" | "line" | "area" | "pie";
+export type ChartType = 'bar' | 'line' | 'area' | 'pie';
 
 export interface ChartSpec {
   id: string;

@@ -1,23 +1,23 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { Eraser, Highlighter, Pencil, PenLine, Trash2, Undo2 } from "lucide-react";
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { AUTO_COLOR, DRAWING_WIDTH, strokePath } from "@/features/ink/drawingSvg";
-import { strokeHit } from "@/features/ink/strokes";
-import { uid } from "@/lib/id";
-import type { InkPoint, InkStroke } from "@/lib/types";
+import { mergeAttributes, Node } from '@tiptap/core';
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
+import { Eraser, Highlighter, Pencil, PenLine, Trash2, Undo2 } from 'lucide-react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { AUTO_COLOR, DRAWING_WIDTH, strokePath } from '@/features/ink/drawingSvg';
+import { strokeHit } from '@/features/ink/strokes';
+import { uid } from '@/lib/id';
+import type { InkPoint, InkStroke } from '@/lib/types';
 
 const MIN_HEIGHT = 160;
 const MAX_HEIGHT = 1600;
-const COLORS = [AUTO_COLOR, "#e5484d", "#f5a524", "#30a46c", "#3e63dd", "#8e4ec6"];
+const COLORS = [AUTO_COLOR, '#e5484d', '#f5a524', '#30a46c', '#3e63dd', '#8e4ec6'];
 
-type Tool = "pen" | "highlighter" | "eraser";
+type Tool = 'pen' | 'highlighter' | 'eraser';
 
 function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: ReactNodeViewProps) {
   const strokes = (node.attrs.strokes ?? []) as InkStroke[];
   const height = Number(node.attrs.height) || 360;
   const [active, setActive] = useState(strokes.length === 0 && editor.isEditable);
-  const [tool, setTool] = useState<Tool>("pen");
+  const [tool, setTool] = useState<Tool>('pen');
   const [color, setColor] = useState(AUTO_COLOR);
   const [size, setSize] = useState(6);
   const [live, setLive] = useState<InkStroke | null>(null);
@@ -27,7 +27,11 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
   const point = (e: ReactPointerEvent): InkPoint => {
     const box = svg.current!.getBoundingClientRect();
     const scale = DRAWING_WIDTH / box.width;
-    return { x: (e.clientX - box.left) * scale, y: (e.clientY - box.top) * scale, p: e.pointerType === "pen" ? e.pressure || 0.5 : 0.5 };
+    return {
+      x: (e.clientX - box.left) * scale,
+      y: (e.clientY - box.top) * scale,
+      p: e.pointerType === 'pen' ? e.pressure || 0.5 : 0.5,
+    };
   };
 
   const commit = (next: InkStroke[]) => {
@@ -45,17 +49,30 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = point(e);
-    if (tool === "eraser") return erase(p);
-    setLive({ id: uid(), tool, color, size: tool === "highlighter" ? size * 3 : size, points: [p] });
+    if (tool === 'eraser') return erase(p);
+    setLive({
+      id: uid(),
+      tool,
+      color,
+      size: tool === 'highlighter' ? size * 3 : size,
+      points: [p],
+    });
   };
 
   const onMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (!active || !(e.buttons & 1)) return;
     // Points intermédiaires du stylet (plus fluide qu'un point par image).
     const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
-    if (tool === "eraser") return erase(point(e));
+    if (tool === 'eraser') return erase(point(e));
     if (!live) return;
-    const points = events.map((ev) => point({ clientX: ev.clientX, clientY: ev.clientY, pointerType: ev.pointerType, pressure: ev.pressure } as ReactPointerEvent));
+    const points = events.map((ev) =>
+      point({
+        clientX: ev.clientX,
+        clientY: ev.clientY,
+        pointerType: ev.pointerType,
+        pressure: ev.pressure,
+      } as ReactPointerEvent),
+    );
     setLive({ ...live, points: [...live.points, ...points] });
   };
 
@@ -77,30 +94,55 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
     const onPointerUp = (ev: PointerEvent) => {
-      target.removeEventListener("pointerup", onPointerUp);
-      const next = Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + (ev.clientY - startY) * scale)));
+      target.removeEventListener('pointerup', onPointerUp);
+      const next = Math.round(
+        Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height + (ev.clientY - startY) * scale)),
+      );
       updateAttributes({ height: next });
     };
-    target.addEventListener("pointerup", onPointerUp);
+    target.addEventListener('pointerup', onPointerUp);
   };
 
   const render = (s: InkStroke) => (
-    <path key={s.id} d={strokePath(s)} fill={s.color} fillOpacity={s.tool === "highlighter" ? 0.35 : undefined} />
+    <path
+      key={s.id}
+      d={strokePath(s)}
+      fill={s.color}
+      fillOpacity={s.tool === 'highlighter' ? 0.35 : undefined}
+    />
   );
 
   return (
-    <NodeViewWrapper className={`drawing-block${selected ? " is-selected" : ""}${active ? " active" : ""}`} contentEditable={false}>
+    <NodeViewWrapper
+      className={`drawing-block${selected ? ' is-selected' : ''}${active ? ' active' : ''}`}
+      contentEditable={false}
+    >
       {editor.isEditable && (
         <div className="drawing-bar">
           {active ? (
             <>
-              <button type="button" className={`icon-btn small${tool === "pen" ? " on" : ""}`} title="Stylo" onClick={() => setTool("pen")}>
+              <button
+                type="button"
+                className={`icon-btn small${tool === 'pen' ? ' on' : ''}`}
+                title="Stylo"
+                onClick={() => setTool('pen')}
+              >
                 <PenLine size={14} />
               </button>
-              <button type="button" className={`icon-btn small${tool === "highlighter" ? " on" : ""}`} title="Surligneur" onClick={() => setTool("highlighter")}>
+              <button
+                type="button"
+                className={`icon-btn small${tool === 'highlighter' ? ' on' : ''}`}
+                title="Surligneur"
+                onClick={() => setTool('highlighter')}
+              >
                 <Highlighter size={14} />
               </button>
-              <button type="button" className={`icon-btn small${tool === "eraser" ? " on" : ""}`} title="Gomme (efface un tracé entier)" onClick={() => setTool("eraser")}>
+              <button
+                type="button"
+                className={`icon-btn small${tool === 'eraser' ? ' on' : ''}`}
+                title="Gomme (efface un tracé entier)"
+                onClick={() => setTool('eraser')}
+              >
                 <Eraser size={14} />
               </button>
               <span className="drawing-sep" />
@@ -108,27 +150,44 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
                 <button
                   key={c}
                   type="button"
-                  className={`drawing-color${c === color ? " on" : ""}`}
+                  className={`drawing-color${c === color ? ' on' : ''}`}
                   style={{ color: c === AUTO_COLOR ? undefined : c }}
-                  title={c === AUTO_COLOR ? "Couleur du texte" : c}
-                  aria-label={c === AUTO_COLOR ? "Couleur du texte" : `Couleur ${c}`}
+                  title={c === AUTO_COLOR ? 'Couleur du texte' : c}
+                  aria-label={c === AUTO_COLOR ? 'Couleur du texte' : `Couleur ${c}`}
                   onClick={() => {
                     setColor(c);
-                    if (tool === "eraser") setTool("pen");
+                    if (tool === 'eraser') setTool('pen');
                   }}
                 />
               ))}
               <span className="drawing-sep" />
               {[3, 6, 12].map((s) => (
-                <button key={s} type="button" className={`drawing-size${s === size ? " on" : ""}`} title={`Épaisseur ${s}`} onClick={() => setSize(s)}>
+                <button
+                  key={s}
+                  type="button"
+                  className={`drawing-size${s === size ? ' on' : ''}`}
+                  title={`Épaisseur ${s}`}
+                  onClick={() => setSize(s)}
+                >
                   <span style={{ width: s + 2, height: s + 2 }} />
                 </button>
               ))}
               <span className="drawing-sep" />
-              <button type="button" className="icon-btn small" title="Annuler" onClick={undo} disabled={!history.current.length}>
+              <button
+                type="button"
+                className="icon-btn small"
+                title="Annuler"
+                onClick={undo}
+                disabled={!history.current.length}
+              >
                 <Undo2 size={14} />
               </button>
-              <button type="button" className="icon-btn small" title="Tout effacer" onClick={() => strokes.length && commit([])}>
+              <button
+                type="button"
+                className="icon-btn small"
+                title="Tout effacer"
+                onClick={() => strokes.length && commit([])}
+              >
                 <Trash2 size={14} />
               </button>
               <button type="button" className="btn small" onClick={() => setActive(false)}>
@@ -140,7 +199,12 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
               <button type="button" className="btn small ghost" onClick={() => setActive(true)}>
                 <Pencil size={13} /> Dessiner
               </button>
-              <button type="button" className="icon-btn small" title="Supprimer le dessin" onClick={deleteNode}>
+              <button
+                type="button"
+                className="icon-btn small"
+                title="Supprimer le dessin"
+                onClick={deleteNode}
+              >
                 <Trash2 size={14} />
               </button>
             </>
@@ -160,16 +224,26 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
         {strokes.map(render)}
         {live && render(live)}
       </svg>
-      {!strokes.length && !live && <p className="drawing-empty">{active ? "Dessinez ici au stylet, au doigt ou à la souris" : "Dessin vide"}</p>}
-      {active && <div className="drawing-resizer" title="Glisser pour changer la hauteur" onPointerDown={startResize} />}
+      {!strokes.length && !live && (
+        <p className="drawing-empty">
+          {active ? 'Dessinez ici au stylet, au doigt ou à la souris' : 'Dessin vide'}
+        </p>
+      )}
+      {active && (
+        <div
+          className="drawing-resizer"
+          title="Glisser pour changer la hauteur"
+          onPointerDown={startResize}
+        />
+      )}
     </NodeViewWrapper>
   );
 }
 
 /** Dessin à main levée au milieu d'un document (encre des carnets). */
 export const DrawingBlock = Node.create({
-  name: "drawing",
-  group: "block",
+  name: 'drawing',
+  group: 'block',
   atom: true,
   draggable: true,
 
@@ -177,7 +251,7 @@ export const DrawingBlock = Node.create({
     return {
       // Les tracés vivent dans le JSON du document, pas dans le HTML.
       strokes: { default: [], parseHTML: () => [], renderHTML: () => ({}) },
-      height: { default: 360, renderHTML: (attrs) => ({ "data-height": attrs.height }) },
+      height: { default: 360, renderHTML: (attrs) => ({ 'data-height': attrs.height }) },
     };
   },
 
@@ -186,7 +260,7 @@ export const DrawingBlock = Node.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["figure", mergeAttributes(HTMLAttributes, { "data-type": "drawing" })];
+    return ['figure', mergeAttributes(HTMLAttributes, { 'data-type': 'drawing' })];
   },
 
   addNodeView() {

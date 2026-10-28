@@ -1,9 +1,9 @@
-import katex from "katex";
-import { highlightHtml } from "@/lib/highlight";
-import { PAGE_HEIGHT, PAGE_WIDTH } from "@/features/ink/strokes";
-import type { Page } from "@/lib/types";
-import { escapeHtml } from "./escape";
-import { pageHeading } from "./filename";
+import katex from 'katex';
+import { highlightHtml } from '@/lib/highlight';
+import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
+import type { Page } from '@/lib/types';
+import { escapeHtml } from './escape';
+import { pageHeading } from './filename';
 import {
   calcParts,
   linkPreviewParts,
@@ -20,15 +20,15 @@ import {
   safeHref,
   textColor,
   type PMNode,
-} from "./prosemirror";
-import { notebookSvgBody } from "./svg";
-import { pageTable, type TableData } from "./table";
+} from './prosemirror';
+import { notebookSvgBody } from './svg';
+import { pageTable, type TableData } from './table';
 
-export const ACCENT = "#5b4bdb";
+export const ACCENT = '#5b4bdb';
 
 function mathMl(latex: string, displayMode: boolean): string {
   try {
-    return katex.renderToString(latex, { displayMode, output: "mathml", throwOnError: false });
+    return katex.renderToString(latex, { displayMode, output: 'mathml', throwOnError: false });
   } catch {
     return `<code>${escapeHtml(latex)}</code>`;
   }
@@ -36,15 +36,17 @@ function mathMl(latex: string, displayMode: boolean): string {
 
 function textToHtml(node: PMNode): string {
   // Équation : MathML, lu nativement par les navigateurs.
-  let out = hasMark(node, "math") ? mathMl(node.text ?? "", false) : escapeHtml(node.text ?? "");
-  if (hasMark(node, "code")) out = `<code>${out}</code>`;
-  if (hasMark(node, "bold")) out = `<strong>${out}</strong>`;
-  if (hasMark(node, "italic")) out = `<em>${out}</em>`;
-  if (hasMark(node, "underline")) out = `<u>${out}</u>`;
-  if (hasMark(node, "strike")) out = `<s>${out}</s>`;
-  if (hasMark(node, "highlight")) {
+  let out = hasMark(node, 'math') ? mathMl(node.text ?? '', false) : escapeHtml(node.text ?? '');
+  if (hasMark(node, 'code')) out = `<code>${out}</code>`;
+  if (hasMark(node, 'bold')) out = `<strong>${out}</strong>`;
+  if (hasMark(node, 'italic')) out = `<em>${out}</em>`;
+  if (hasMark(node, 'underline')) out = `<u>${out}</u>`;
+  if (hasMark(node, 'strike')) out = `<s>${out}</s>`;
+  if (hasMark(node, 'highlight')) {
     const background = highlightColor(node);
-    out = background ? `<mark style="background-color: ${background}">${out}</mark>` : `<mark>${out}</mark>`;
+    out = background
+      ? `<mark style="background-color: ${background}">${out}</mark>`
+      : `<mark>${out}</mark>`;
   }
   const color = textColor(node);
   if (color) out = `<span style="color: ${color}">${out}</span>`;
@@ -57,86 +59,96 @@ function textToHtml(node: PMNode): string {
 export function inlineToHtml(nodes: PMNode[]): string {
   return nodes
     .map((node) => {
-      if (node.type === "text") return textToHtml(node);
-      if (node.type === "hardBreak") return "<br>";
+      if (node.type === 'text') return textToHtml(node);
+      if (node.type === 'hardBreak') return '<br>';
       return inlineToHtml(children(node));
     })
-    .join("");
+    .join('');
 }
 
 /** Contenu d'un élément de liste : un seul paragraphe est rendu sans balise `<p>` (liste compacte). */
 function itemBody(item: PMNode): string {
   const parts = children(item);
-  if (parts.length === 1 && parts[0].type === "paragraph") return inlineToHtml(children(parts[0]));
+  if (parts.length === 1 && parts[0].type === 'paragraph') return inlineToHtml(children(parts[0]));
   return blocksToHtml(parts);
 }
 
 export function blockToHtml(node: PMNode): string {
   switch (node.type) {
-    case "paragraph": {
+    case 'paragraph': {
       const inner = inlineToHtml(children(node));
       return inner ? `<p>${inner}</p>` : `<p class="empty"></p>`;
     }
-    case "heading": {
+    case 'heading': {
       // Le titre de la page est le seul <h1> : les titres du document descendent d'un niveau.
       const tag = `h${headingLevel(node) + 1}`;
       return `<${tag}>${inlineToHtml(children(node))}</${tag}>`;
     }
-    case "bulletList":
-      return `<ul>${children(node).map((li) => `<li>${itemBody(li)}</li>`).join("")}</ul>`;
-    case "orderedList": {
+    case 'bulletList':
+      return `<ul>${children(node)
+        .map((li) => `<li>${itemBody(li)}</li>`)
+        .join('')}</ul>`;
+    case 'orderedList': {
       const start = orderedStart(node);
-      const attr = start === 1 ? "" : ` start="${start}"`;
-      return `<ol${attr}>${children(node).map((li) => `<li>${itemBody(li)}</li>`).join("")}</ol>`;
+      const attr = start === 1 ? '' : ` start="${start}"`;
+      return `<ol${attr}>${children(node)
+        .map((li) => `<li>${itemBody(li)}</li>`)
+        .join('')}</ol>`;
     }
-    case "taskList":
+    case 'taskList':
       return `<ul class="tasks">${children(node)
         .map((li) => {
           const done = isChecked(li);
           return (
-            `<li class="task${done ? " done" : ""}"><span class="box" aria-hidden="true">${done ? "☑" : "☐"}</span>` +
+            `<li class="task${done ? ' done' : ''}"><span class="box" aria-hidden="true">${done ? '☑' : '☐'}</span>` +
             `<div>${itemBody(li)}</div></li>`
           );
         })
-        .join("")}</ul>`;
-    case "listItem":
-    case "taskItem":
+        .join('')}</ul>`;
+    case 'listItem':
+    case 'taskItem':
       return `<ul><li>${itemBody(node)}</li></ul>`;
-    case "blockquote":
+    case 'blockquote':
       return `<blockquote>${blocksToHtml(children(node))}</blockquote>`;
-    case "codeBlock": {
-      const code = children(node).map((c) => c.text ?? "").join("");
+    case 'codeBlock': {
+      const code = children(node)
+        .map((c) => c.text ?? '')
+        .join('');
       if (node.attrs?.math) return `<div class="math">${mathMl(code, true)}</div>`;
-      const language = typeof node.attrs?.language === "string" ? node.attrs.language : "";
-      const attr = language ? ` class="language-${escapeHtml(language)}" data-language="${escapeHtml(language)}"` : "";
+      const language = typeof node.attrs?.language === 'string' ? node.attrs.language : '';
+      const attr = language
+        ? ` class="language-${escapeHtml(language)}" data-language="${escapeHtml(language)}"`
+        : '';
       // Couleurs de highlight.js (palette claire, comme à l'impression).
       return `<pre><code${attr}>${highlightHtml(code, language)}</code></pre>`;
     }
-    case "horizontalRule":
-      return "<hr>";
-    case "calc": {
+    case 'horizontalRule':
+      return '<hr>';
+    case 'calc': {
       const { expr, result } = calcParts(node);
-      if (!expr) return "";
+      if (!expr) return '';
       return `<p class="calc"><code>${escapeHtml(expr)}</code> = <strong>${escapeHtml(result)}</strong></p>`;
     }
-    case "jiraIssue":
-    case "linkPreview": {
+    case 'jiraIssue':
+    case 'linkPreview': {
       const parts = linkPreviewParts(node);
-      if (!parts) return "";
-      const description = parts.description.length ? `<span class="description">${inlineToHtml(parts.description)}</span>` : "";
+      if (!parts) return '';
+      const description = parts.description.length
+        ? `<span class="description">${inlineToHtml(parts.description)}</span>`
+        : '';
       return `<div class="link-preview"><span>${inlineToHtml(parts.title)}</span>${description}<span class="site">${escapeHtml(parts.site)}</span></div>`;
     }
-    case "dataTable":
+    case 'dataTable':
       return tableToHtml(node.attrs?.table as TableData);
-    case "image": {
+    case 'image': {
       const image = imageParts(node);
       // Seules les images intégrées ou en https sont reprises (pas de `javascript:`…).
-      if (!image || !/^(data:image\/|https:\/\/)/i.test(image.src)) return "";
-      const caption = image.caption ? `<figcaption>${escapeHtml(image.caption)}</figcaption>` : "";
+      if (!image || !/^(data:image\/|https:\/\/)/i.test(image.src)) return '';
+      const caption = image.caption ? `<figcaption>${escapeHtml(image.caption)}</figcaption>` : '';
       return `<figure style="width: ${image.width}%"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}">${caption}</figure>`;
     }
-    case "text":
-    case "hardBreak":
+    case 'text':
+    case 'hardBreak':
       return `<p>${inlineToHtml([node])}</p>`;
     default:
       if (isInlineContainer(node)) return `<p>${inlineToHtml(children(node))}</p>`;
@@ -145,28 +157,29 @@ export function blockToHtml(node: PMNode): string {
 }
 
 export function blocksToHtml(nodes: PMNode[]): string {
-  return nodes.map(blockToHtml).join("\n");
+  return nodes.map(blockToHtml).join('\n');
 }
 
 export function tableToHtml(table: TableData): string {
-  if (table.headers.length === 0 && table.rows.length === 0) return `<p class="muted">Tableau vide</p>`;
+  if (table.headers.length === 0 && table.rows.length === 0)
+    return `<p class="muted">Tableau vide</p>`;
   const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
-  const cell = (tag: "th" | "td", text: string, bold?: boolean, align?: string) => {
-    const style = align && align !== "left" ? ` style="text-align:${align}"` : "";
-    const content = escapeHtml(text).replace(/\r?\n/g, "<br>");
+  const cell = (tag: 'th' | 'td', text: string, bold?: boolean, align?: string) => {
+    const style = align && align !== 'left' ? ` style="text-align:${align}"` : '';
+    const content = escapeHtml(text).replace(/\r?\n/g, '<br>');
     return `<${tag}${style}>${bold ? `<strong>${content}</strong>` : content}</${tag}>`;
   };
   const head = Array.from({ length: width }, (_, i) =>
-    cell("th", table.headers[i] ?? "", false, table.align?.[0]?.[i]),
-  ).join("");
+    cell('th', table.headers[i] ?? '', false, table.align?.[0]?.[i]),
+  ).join('');
   const body = table.rows
     .map(
       (row, r) =>
         `<tr>${Array.from({ length: width }, (_, c) =>
-          cell("td", row[c] ?? "", table.bold?.[r]?.[c], table.align?.[r]?.[c]),
-        ).join("")}</tr>`,
+          cell('td', row[c] ?? '', table.bold?.[r]?.[c], table.align?.[r]?.[c]),
+        ).join('')}</tr>`,
     )
-    .join("\n");
+    .join('\n');
   return `<table>\n<thead><tr>${head}</tr></thead>\n<tbody>\n${body}\n</tbody>\n</table>`;
 }
 
@@ -255,7 +268,10 @@ function htmlDocument(title: string, body: string, styles = STYLES): string {
 }
 
 export function docToHtml(heading: string, content: unknown): string {
-  return htmlDocument(heading, `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(docBlocks(content))}`);
+  return htmlDocument(
+    heading,
+    `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(docBlocks(content))}`,
+  );
 }
 
 export function tablePageToHtml(heading: string, table: TableData): string {
@@ -274,14 +290,14 @@ export function notebookToHtml(heading: string, content: unknown): string {
 export function pageToHtml(page: Page): string {
   const heading = pageHeading(page);
   switch (page.kind) {
-    case "document":
+    case 'document':
       return docToHtml(heading, page.content);
-    case "notebook":
+    case 'notebook':
       return notebookToHtml(heading, page.content);
-    case "database":
-    case "spreadsheet":
+    case 'database':
+    case 'spreadsheet':
       return tablePageToHtml(heading, pageTable(page));
     default:
-      throw new Error("Ce type de page ne peut pas être exporté.");
+      throw new Error('Ce type de page ne peut pas être exporté.');
   }
 }

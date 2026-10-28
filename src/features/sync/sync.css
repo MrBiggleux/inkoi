@@ -81,17 +81,17 @@
   margin: -4px 0 12px;
   --strength: var(--color-text-faint);
 }
-.strength[data-score="1"] {
+.strength[data-score='1'] {
   --strength: var(--hue-orange, #e8913a);
 }
-.strength[data-score="2"] {
+.strength[data-score='2'] {
   --strength: var(--hue-yellow, #d9b23c);
 }
-.strength[data-score="3"],
-.strength[data-score="4"] {
+.strength[data-score='3'],
+.strength[data-score='4'] {
   --strength: var(--color-success, #3fb37f);
 }
-.strength[data-score="0"] {
+.strength[data-score='0'] {
   --strength: var(--color-danger);
 }
 .strength-bars {
@@ -104,7 +104,9 @@
   height: 4px;
   border-radius: 2px;
   background: var(--color-border-strong);
-  transition: background calc(var(--motion-duration) * 1.5) var(--ease), transform calc(var(--motion-duration) * 1.5) var(--ease);
+  transition:
+    background calc(var(--motion-duration) * 1.5) var(--ease),
+    transform calc(var(--motion-duration) * 1.5) var(--ease);
   transform-origin: left;
 }
 .strength-bars span.on {
@@ -172,7 +174,10 @@
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--motion-duration), background var(--motion-duration), box-shadow var(--motion-duration);
+  transition:
+    border-color var(--motion-duration),
+    background var(--motion-duration),
+    box-shadow var(--motion-duration);
 }
 .sync-choice button:hover {
   background: var(--color-hover);
@@ -293,17 +298,17 @@
 }
 
 /* Indicateur de la barre d'activité. */
-.activity-btn.sync-indicator[data-phase="idle"] {
+.activity-btn.sync-indicator[data-phase='idle'] {
   color: var(--color-text-faint);
 }
-.activity-btn.sync-indicator[data-phase="syncing"] {
+.activity-btn.sync-indicator[data-phase='syncing'] {
   color: var(--color-accent);
 }
-.activity-btn.sync-indicator[data-phase="error"] {
+.activity-btn.sync-indicator[data-phase='error'] {
   color: var(--color-danger);
 }
-.activity-btn.sync-indicator[data-phase="error"]::after {
-  content: "";
+.activity-btn.sync-indicator[data-phase='error']::after {
+  content: '';
   position: absolute;
   top: 7px;
   right: 7px;

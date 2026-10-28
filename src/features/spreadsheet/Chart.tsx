@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { formatValue } from "@/lib/formula";
-import type { ChartType } from "./model";
-import type { ChartData } from "./ops";
+import { useLayoutEffect, useRef, useState } from 'react';
+import { formatValue } from '@/lib/formula';
+import type { ChartType } from './model';
+import type { ChartData } from './ops';
 
 const HEIGHT = 260;
 const MARGIN = { top: 14, right: 16, bottom: 30, left: 48 };
@@ -9,7 +9,7 @@ const MARGIN = { top: 14, right: 16, bottom: 30, left: 48 };
 const MAX_SLICES = 6;
 const SERIES = 8;
 
-const compact = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
 
 /** Graduations « rondes » (1, 2, 5 × 10ⁿ) couvrant [min, max]. */
 function niceTicks(min: number, max: number, count = 5): number[] {
@@ -46,7 +46,9 @@ export function Chart({ type, data }: ChartProps) {
   const [hover, setHover] = useState<number | null>(null);
 
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(240, entry.contentRect.width)));
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.max(240, entry.contentRect.width)),
+    );
     observer.observe(ref.current!);
     return () => observer.disconnect();
   }, []);
@@ -62,7 +64,11 @@ export function Chart({ type, data }: ChartProps) {
 
   return (
     <div ref={ref} className="chart">
-      {type === "pie" ? <Donut data={data} width={width} /> : <Cartesian type={type} data={data} width={width} hover={hover} setHover={setHover} />}
+      {type === 'pie' ? (
+        <Donut data={data} width={width} />
+      ) : (
+        <Cartesian type={type} data={data} width={width} hover={hover} setHover={setHover} />
+      )}
     </div>
   );
 }
@@ -88,7 +94,7 @@ function Cartesian({
   hover,
   setHover,
 }: {
-  type: Exclude<ChartType, "pie">;
+  type: Exclude<ChartType, 'pie'>;
   data: ChartData;
   width: number;
   hover: number | null;
@@ -110,11 +116,25 @@ function Cartesian({
 
   return (
     <>
-      {series.length > 1 && <Legend items={series.map((s, i) => ({ name: s.name, color: seriesColor(i) }))} />}
-      <svg width={width} height={HEIGHT} role="img" aria-label="Graphique" onMouseLeave={() => setHover(null)}>
+      {series.length > 1 && (
+        <Legend items={series.map((s, i) => ({ name: s.name, color: seriesColor(i) }))} />
+      )}
+      <svg
+        width={width}
+        height={HEIGHT}
+        role="img"
+        aria-label="Graphique"
+        onMouseLeave={() => setHover(null)}
+      >
         {ticks.map((t) => (
           <g key={t}>
-            <line className="grid-line" x1={MARGIN.left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} />
+            <line
+              className="grid-line"
+              x1={MARGIN.left}
+              x2={width - MARGIN.right}
+              y1={y(t)}
+              y2={y(t)}
+            />
             <text className="axis-label" x={MARGIN.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
               {compact.format(t)}
             </text>
@@ -128,36 +148,65 @@ function Cartesian({
             </text>
           ) : null,
         )}
-        {hover !== null && <rect className="hover-band" x={MARGIN.left + band * hover} y={MARGIN.top} width={band} height={plotH} />}
+        {hover !== null && (
+          <rect
+            className="hover-band"
+            x={MARGIN.left + band * hover}
+            y={MARGIN.top}
+            width={band}
+            height={plotH}
+          />
+        )}
 
-        {type === "bar" &&
+        {type === 'bar' &&
           series.map((s, si) =>
             s.values.map((v, i) => {
               if (v === null) return null;
-              const x = cx(i) - (series.length * barWidth + (series.length - 1) * barGap) / 2 + si * (barWidth + barGap);
-              return <path key={`${si}-${i}`} className="bar" d={barPath(x, y(0), y(v), barWidth)} fill={seriesColor(si)} />;
+              const x =
+                cx(i) -
+                (series.length * barWidth + (series.length - 1) * barGap) / 2 +
+                si * (barWidth + barGap);
+              return (
+                <path
+                  key={`${si}-${i}`}
+                  className="bar"
+                  d={barPath(x, y(0), y(v), barWidth)}
+                  fill={seriesColor(si)}
+                />
+              );
             }),
           )}
 
-        {type !== "bar" &&
+        {type !== 'bar' &&
           series.map((s, si) => {
             const points = s.values.map((v, i) => (v === null ? null : ([cx(i), y(v)] as const)));
-            const line = points.reduce((d, p, i) => (p ? `${d}${d && points[i - 1] ? "L" : "M"}${p[0]},${p[1]}` : d), "");
+            const line = points.reduce(
+              (d, p, i) => (p ? `${d}${d && points[i - 1] ? 'L' : 'M'}${p[0]},${p[1]}` : d),
+              '',
+            );
             const defined = points.filter((p): p is readonly [number, number] => p !== null);
             const last = defined[defined.length - 1];
             return (
               <g key={si}>
-                {type === "area" && defined.length > 1 && (
+                {type === 'area' && defined.length > 1 && (
                   <path
-                    d={`M${defined[0][0]},${y(0)}${defined.map((p) => `L${p[0]},${p[1]}`).join("")}L${last[0]},${y(0)}Z`}
+                    d={`M${defined[0][0]},${y(0)}${defined.map((p) => `L${p[0]},${p[1]}`).join('')}L${last[0]},${y(0)}Z`}
                     fill={seriesColor(si)}
                     opacity={0.1}
                   />
                 )}
                 <path className="series-line" d={line} stroke={seriesColor(si)} />
-                {last && <circle className="dot" cx={last[0]} cy={last[1]} r={4} fill={seriesColor(si)} />}
+                {last && (
+                  <circle className="dot" cx={last[0]} cy={last[1]} r={4} fill={seriesColor(si)} />
+                )}
                 {hover !== null && points[hover] && (
-                  <circle className="dot" cx={points[hover]![0]} cy={points[hover]![1]} r={5} fill={seriesColor(si)} />
+                  <circle
+                    className="dot"
+                    cx={points[hover]![0]}
+                    cy={points[hover]![1]}
+                    r={5}
+                    fill={seriesColor(si)}
+                  />
                 )}
               </g>
             );
@@ -178,13 +227,16 @@ function Cartesian({
         ))}
       </svg>
       {hover !== null && (
-        <div className="chart-tooltip" style={{ left: Math.min(cx(hover) + 12, width - 180), top: MARGIN.top }}>
+        <div
+          className="chart-tooltip"
+          style={{ left: Math.min(cx(hover) + 12, width - 180), top: MARGIN.top }}
+        >
           <strong>{data.labels[hover]}</strong>
           {series.map((s, si) => (
             <span key={si}>
               <i style={{ background: seriesColor(si) }} />
               {s.name}
-              <b>{s.values[hover] === null ? "—" : formatValue(s.values[hover])}</b>
+              <b>{s.values[hover] === null ? '—' : formatValue(s.values[hover])}</b>
             </span>
           ))}
         </div>
@@ -200,9 +252,16 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
     .map((label, i) => ({ label, value: data.series[0].values[i] ?? 0 }))
     .filter((e) => e.value > 0)
     .sort((a, b) => b.value - a.value);
-  const slices = entries.length > MAX_SLICES
-    ? [...entries.slice(0, MAX_SLICES - 1), { label: "Autres", value: entries.slice(MAX_SLICES - 1).reduce((a, e) => a + e.value, 0) }]
-    : entries;
+  const slices =
+    entries.length > MAX_SLICES
+      ? [
+          ...entries.slice(0, MAX_SLICES - 1),
+          {
+            label: 'Autres',
+            value: entries.slice(MAX_SLICES - 1).reduce((a, e) => a + e.value, 0),
+          },
+        ]
+      : entries;
   const total = slices.reduce((a, s) => a + s.value, 0);
   const size = Math.min(HEIGHT - 20, width * 0.45);
   const radius = size / 2;
@@ -218,14 +277,20 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
 
   return (
     <div className="donut">
-      <svg width={size} height={size} role="img" aria-label={data.series[0].name} onMouseLeave={() => setHover(null)}>
+      <svg
+        width={size}
+        height={size}
+        role="img"
+        aria-label={data.series[0].name}
+        onMouseLeave={() => setHover(null)}
+      >
         {slices.map((s, i) => {
           const start = angle;
           angle += (s.value / total) * Math.PI * 2;
           return (
             <path
               key={s.label}
-              className={`slice${hover === i ? " active" : ""}`}
+              className={`slice${hover === i ? ' active' : ''}`}
               d={arc(start, angle)}
               fill={seriesColor(i)}
               onMouseEnter={() => setHover(i)}
@@ -236,7 +301,7 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
           {formatValue(hover === null ? total : slices[hover].value)}
         </text>
         <text className="axis-label" x={radius} y={radius + 14} textAnchor="middle">
-          {hover === null ? "Total" : slices[hover].label}
+          {hover === null ? 'Total' : slices[hover].label}
         </text>
       </svg>
       <Legend

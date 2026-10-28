@@ -1,11 +1,11 @@
-import { formatSize } from "@/lib/attachments";
-import { safeColor } from "@/lib/color";
-import { evaluateExpression, formatValue, isError, normalizeInline } from "@/lib/formula";
-import { formatAbsoluteDate } from "@/lib/naturalDate";
-import { toEmbed } from "@/lib/embed";
-import { drawingSvg } from "@/features/ink/drawingSvg";
-import type { InkStroke } from "@/lib/types";
-import type { TableData } from "./table";
+import { formatSize } from '@/lib/attachments';
+import { safeColor } from '@/lib/color';
+import { evaluateExpression, formatValue, isError, normalizeInline } from '@/lib/formula';
+import { formatAbsoluteDate } from '@/lib/naturalDate';
+import { toEmbed } from '@/lib/embed';
+import { drawingSvg } from '@/features/ink/drawingSvg';
+import type { InkStroke } from '@/lib/types';
+import type { TableData } from './table';
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
 export interface PMNode {
@@ -24,37 +24,64 @@ export interface PMMark {
 /** Blocs de premier niveau d'un document (tolère `null` et les formes inattendues). */
 export function docBlocks(content: unknown): PMNode[] {
   const doc = content as PMNode | null;
-  if (!doc || typeof doc !== "object" || !Array.isArray(doc.content)) return [];
-  const blocks = doc.content.filter((node): node is PMNode => !!node && typeof node.type === "string").flatMap(simplify);
+  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return [];
+  const blocks = doc.content
+    .filter((node): node is PMNode => !!node && typeof node.type === 'string')
+    .flatMap(simplify);
   // Table des matières : la liste des titres du document.
-  const headings = blocks.filter((b) => b.type === "heading" && plainText(b).trim());
+  const headings = blocks.filter((b) => b.type === 'heading' && plainText(b).trim());
   return blocks.flatMap((b) =>
-    b.type !== "tableOfContents"
+    b.type !== 'tableOfContents'
       ? [b]
       : headings.length
-        ? [{ type: "bulletList", content: headings.map((h) => ({ type: "listItem", content: [{ type: "paragraph", content: [textNode(`${"\u2003".repeat(Math.max(0, Number(h.attrs?.level ?? 1) - 1))}${plainText(h)}`)] }] })) }]
+        ? [
+            {
+              type: 'bulletList',
+              content: headings.map((h) => ({
+                type: 'listItem',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      textNode(
+                        `${'\u2003'.repeat(Math.max(0, Number(h.attrs?.level ?? 1) - 1))}${plainText(h)}`,
+                      ),
+                    ],
+                  },
+                ],
+              })),
+            },
+          ]
         : [],
   );
 }
 
 /** Texte brut d'un nœud et de ses descendants (paragraphes séparés par un saut de ligne). */
 export function plainText(node: PMNode): string {
-  if (node.type === "text") return node.text ?? "";
-  if (node.type === "hardBreak") return "\n";
-  if (node.type === "pageMention") return String(node.attrs?.title || "Page");
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  if (node.type === 'pageMention') return String(node.attrs?.title || 'Page');
   const parts = children(node).map(plainText);
-  return isInlineContainer(node) || !children(node).length ? parts.join("") : parts.filter(Boolean).join("\n");
+  return isInlineContainer(node) || !children(node).length
+    ? parts.join('')
+    : parts.filter(Boolean).join('\n');
 }
 
 /** Tableau d'un document, au format neutre des exports (la ligne d'en-tête devient `headers`). */
 export function docTable(node: PMNode): TableData {
   const rows = children(node).map((row) => children(row));
-  const hasHeader = rows[0]?.length > 0 && rows[0].every((cell) => cell.type === "tableHeader");
+  const hasHeader = rows[0]?.length > 0 && rows[0].every((cell) => cell.type === 'tableHeader');
   const text = (cells: PMNode[]) => cells.map(plainText);
-  return hasHeader ? { headers: text(rows[0]), rows: rows.slice(1).map(text) } : { headers: [], rows: rows.map(text) };
+  return hasHeader
+    ? { headers: text(rows[0]), rows: rows.slice(1).map(text) }
+    : { headers: [], rows: rows.map(text) };
 }
 
-const textNode = (text: string, marks?: PMMark[]): PMNode => ({ type: "text", text, ...(marks?.length && { marks }) });
+const textNode = (text: string, marks?: PMMark[]): PMNode => ({
+  type: 'text',
+  text,
+  ...(marks?.length && { marks }),
+});
 
 /**
  * Ramène les blocs propres à l'éditeur à ceux que tous les formats savent rendre : un encadré
@@ -64,68 +91,123 @@ const textNode = (text: string, marks?: PMMark[]): PMNode => ({ type: "text", te
 function simplify(node: PMNode): PMNode[] {
   const inner = () => children(node).flatMap(simplify);
   switch (node.type) {
-    case "callout": {
+    case 'callout': {
       const [first, ...rest] = inner();
-      const emoji = textNode(`${String(node.attrs?.emoji ?? "💡")} `);
-      const lead = first?.type === "paragraph" ? { ...first, content: [emoji, ...children(first)] } : { type: "paragraph", content: [emoji] };
-      return [{ type: "blockquote", content: [lead, ...(first?.type === "paragraph" ? rest : first ? [first, ...rest] : rest)] }];
+      const emoji = textNode(`${String(node.attrs?.emoji ?? '💡')} `);
+      const lead =
+        first?.type === 'paragraph'
+          ? { ...first, content: [emoji, ...children(first)] }
+          : { type: 'paragraph', content: [emoji] };
+      return [
+        {
+          type: 'blockquote',
+          content: [
+            lead,
+            ...(first?.type === 'paragraph' ? rest : first ? [first, ...rest] : rest),
+          ],
+        },
+      ];
     }
-    case "details": {
-      const summary = children(node).find((c) => c.type === "detailsSummary");
-      const body = children(node).find((c) => c.type === "detailsContent");
+    case 'details': {
+      const summary = children(node).find((c) => c.type === 'detailsSummary');
+      const body = children(node).find((c) => c.type === 'detailsContent');
       const level = Number(node.attrs?.heading) || 0;
       const title = (summary ? children(summary) : []).flatMap(simplify);
       const head: PMNode = level
-        ? { type: "heading", attrs: { level }, content: title }
-        : { type: "paragraph", content: title.map((t) => (t.type === "text" ? { ...t, marks: [...(t.marks ?? []), { type: "bold" }] } : t)) };
+        ? { type: 'heading', attrs: { level }, content: title }
+        : {
+            type: 'paragraph',
+            content: title.map((t) =>
+              t.type === 'text' ? { ...t, marks: [...(t.marks ?? []), { type: 'bold' }] } : t,
+            ),
+          };
       return [head, ...(body ? children(body).flatMap(simplify) : [])];
     }
-    case "columns":
-    case "column":
-    case "detailsContent":
+    case 'columns':
+    case 'column':
+    case 'detailsContent':
       return inner();
-    case "table":
-      return [{ type: "dataTable", attrs: { table: docTable(node) } }];
-    case "pageLink":
-      return [{ type: "paragraph", content: [textNode(`📄 ${String(node.attrs?.title || "Page")}`, [{ type: "bold" }])] }];
-    case "pageMention":
-      return [textNode(String(node.attrs?.title || "Page"), node.marks)];
-    case "attachment": {
-      const name = String(node.attrs?.name || "Fichier");
+    case 'table':
+      return [{ type: 'dataTable', attrs: { table: docTable(node) } }];
+    case 'pageLink':
+      return [
+        {
+          type: 'paragraph',
+          content: [textNode(`📄 ${String(node.attrs?.title || 'Page')}`, [{ type: 'bold' }])],
+        },
+      ];
+    case 'pageMention':
+      return [textNode(String(node.attrs?.title || 'Page'), node.marks)];
+    case 'attachment': {
+      const name = String(node.attrs?.name || 'Fichier');
       const size = Number(node.attrs?.size) || 0;
-      return [{ type: "paragraph", content: [textNode(`📎 ${name}${size ? ` (${formatSize(size)})` : ""}`)] }];
+      return [
+        {
+          type: 'paragraph',
+          content: [textNode(`📎 ${name}${size ? ` (${formatSize(size)})` : ''}`)],
+        },
+      ];
     }
-    case "dateMention": {
-      const date = String(node.attrs?.date ?? "");
+    case 'dateMention': {
+      const date = String(node.attrs?.date ?? '');
       if (!date) return [];
       const text = formatAbsoluteDate({ date, time: (node.attrs?.time as string | null) ?? null });
-      const bell = node.attrs?.reminder && node.attrs.reminder !== "none" ? "🔔 " : "";
+      const bell = node.attrs?.reminder && node.attrs.reminder !== 'none' ? '🔔 ' : '';
       return [textNode(`${bell}${text}`, node.marks)];
     }
-    case "personMention":
-      return [textNode(`@${String(node.attrs?.name ?? "")}`, node.marks)];
-    case "mathInline":
-      return [textNode(String(node.attrs?.latex ?? ""), [...(node.marks ?? []), { type: "math" }])];
-    case "mathBlock":
-      return [{ type: "codeBlock", attrs: { language: "latex", math: true }, content: [textNode(String(node.attrs?.latex ?? ""))] }];
-    case "mermaid":
-      return [{ type: "codeBlock", attrs: { language: "mermaid" }, content: [textNode(String(node.attrs?.code ?? ""))] }];
-    case "embed": {
-      const url = String(node.attrs?.url ?? "");
+    case 'personMention':
+      return [textNode(`@${String(node.attrs?.name ?? '')}`, node.marks)];
+    case 'mathInline':
+      return [textNode(String(node.attrs?.latex ?? ''), [...(node.marks ?? []), { type: 'math' }])];
+    case 'mathBlock':
+      return [
+        {
+          type: 'codeBlock',
+          attrs: { language: 'latex', math: true },
+          content: [textNode(String(node.attrs?.latex ?? ''))],
+        },
+      ];
+    case 'mermaid':
+      return [
+        {
+          type: 'codeBlock',
+          attrs: { language: 'mermaid' },
+          content: [textNode(String(node.attrs?.code ?? ''))],
+        },
+      ];
+    case 'embed': {
+      const url = String(node.attrs?.url ?? '');
       if (!url) return [];
-      const provider = toEmbed(url)?.provider ?? "Intégration";
-      return [{ type: "paragraph", content: [textNode(`▶ ${provider} : `), textNode(url, [{ type: "link", attrs: { href: url } }])] }];
+      const provider = toEmbed(url)?.provider ?? 'Intégration';
+      return [
+        {
+          type: 'paragraph',
+          content: [
+            textNode(`▶ ${provider} : `),
+            textNode(url, [{ type: 'link', attrs: { href: url } }]),
+          ],
+        },
+      ];
     }
-    case "databaseView":
-      return [{ type: "paragraph", content: [textNode("▤ Vue d'une base de données (exportez la base pour son contenu)", [{ type: "italic" }])] }];
-    case "drawing": {
+    case 'databaseView':
+      return [
+        {
+          type: 'paragraph',
+          content: [
+            textNode("▤ Vue d'une base de données (exportez la base pour son contenu)", [
+              { type: 'italic' },
+            ]),
+          ],
+        },
+      ];
+    case 'drawing': {
       const strokes = (node.attrs?.strokes ?? []) as InkStroke[];
       if (!strokes.length) return [];
       const height = Number(node.attrs?.height) || 360;
       const svg = drawingSvg(strokes, height);
       // Le SVG produit n'est fait que de caractères ASCII : btoa suffit.
       const src = `data:image/svg+xml;base64,${btoa(svg)}`;
-      return [{ type: "image", attrs: { src, alt: "Dessin", width: 100, ratio: height / 1000 } }];
+      return [{ type: 'image', attrs: { src, alt: 'Dessin', width: 100, ratio: height / 1000 } }];
     }
     default:
       return node.content ? [{ ...node, content: inner() }] : [node];
@@ -133,13 +215,15 @@ function simplify(node: PMNode): PMNode[] {
 }
 
 /** Image du document : adresse, texte alternatif, légende, largeur (%) et proportions. */
-export function imageParts(node: PMNode): { src: string; alt: string; caption: string; width: number; ratio: number | null } | null {
-  const src = typeof node.attrs?.src === "string" ? node.attrs.src : "";
+export function imageParts(
+  node: PMNode,
+): { src: string; alt: string; caption: string; width: number; ratio: number | null } | null {
+  const src = typeof node.attrs?.src === 'string' ? node.attrs.src : '';
   if (!src) return null;
   return {
     src,
-    alt: String(node.attrs?.alt ?? ""),
-    caption: String(node.attrs?.caption ?? ""),
+    alt: String(node.attrs?.alt ?? ''),
+    caption: String(node.attrs?.caption ?? ''),
     width: Math.min(100, Math.max(10, Number(node.attrs?.width) || 100)),
     ratio: Number(node.attrs?.ratio) || null,
   };
@@ -152,7 +236,7 @@ export const children = (node: PMNode): PMNode[] => node.content ?? [];
 
 /** Vrai si le nœud contient du texte en ligne (paragraphe-like) plutôt que des blocs. */
 export function isInlineContainer(node: PMNode): boolean {
-  return children(node).some((c) => c.type === "text" || c.type === "hardBreak");
+  return children(node).some((c) => c.type === 'text' || c.type === 'hardBreak');
 }
 
 export function headingLevel(node: PMNode): 1 | 2 | 3 {
@@ -166,17 +250,17 @@ export function hasMark(node: PMNode, type: string): boolean {
 
 /** Couleur du texte (marque `textStyle`), normalisée ; `null` si absente. */
 export function textColor(node: PMNode): string | null {
-  return safeColor(node.marks?.find((m) => m.type === "textStyle")?.attrs?.color);
+  return safeColor(node.marks?.find((m) => m.type === 'textStyle')?.attrs?.color);
 }
 
 /** Couleur de surlignage choisie ; `null` pour le surlignage par défaut ou en l'absence de marque. */
 export function highlightColor(node: PMNode): string | null {
-  return safeColor(node.marks?.find((m) => m.type === "highlight")?.attrs?.color);
+  return safeColor(node.marks?.find((m) => m.type === 'highlight')?.attrs?.color);
 }
 
 export function linkHref(node: PMNode): string | null {
-  const href = node.marks?.find((m) => m.type === "link")?.attrs?.href;
-  return typeof href === "string" && href ? href : null;
+  const href = node.marks?.find((m) => m.type === 'link')?.attrs?.href;
+  return typeof href === 'string' && href ? href : null;
 }
 
 /** Lien sûr : on écarte `javascript:`, `data:`… (seuls web, mail, téléphone et ancres passent). */
@@ -190,39 +274,64 @@ export function safeHref(href: string): string | null {
 /** Ticket Jira : « KEY — titre » lié, puis statut, type, personne assignée et priorité. */
 function jiraParts(node: PMNode): { title: PMNode[]; description: PMNode[]; site: string } | null {
   const issue = node.attrs?.issue as
-    | { key: string; summary: string; url: string; siteName: string; status?: { name: string } | null; issueType?: { name: string } | null; assignee?: { name: string } | null; priority?: { name: string } | null }
+    | {
+        key: string;
+        summary: string;
+        url: string;
+        siteName: string;
+        status?: { name: string } | null;
+        issueType?: { name: string } | null;
+        assignee?: { name: string } | null;
+        priority?: { name: string } | null;
+      }
     | null
     | undefined;
-  const reference = typeof node.attrs?.reference === "string" ? node.attrs.reference : "";
+  const reference = typeof node.attrs?.reference === 'string' ? node.attrs.reference : '';
   if (!issue) {
     if (!reference) return null;
     const href = /^https?:\/\//.test(reference) ? reference : null;
-    return { title: [{ type: "text", text: reference, marks: href ? [{ type: "link", attrs: { href } }, { type: "bold" }] : [{ type: "bold" }] }], description: [], site: "Jira" };
+    return {
+      title: [
+        {
+          type: 'text',
+          text: reference,
+          marks: href ? [{ type: 'link', attrs: { href } }, { type: 'bold' }] : [{ type: 'bold' }],
+        },
+      ],
+      description: [],
+      site: 'Jira',
+    };
   }
   const details = [
     issue.status?.name,
     issue.issueType?.name,
-    issue.assignee ? `assigné à ${issue.assignee.name}` : "non assigné",
+    issue.assignee ? `assigné à ${issue.assignee.name}` : 'non assigné',
     issue.priority ? `priorité ${issue.priority.name.toLowerCase()}` : null,
   ].filter(Boolean);
   return {
-    title: [{ type: "text", text: `${issue.key} — ${issue.summary}`, marks: [{ type: "link", attrs: { href: issue.url } }, { type: "bold" }] }],
-    description: [{ type: "text", text: details.join(" · ") }],
+    title: [
+      {
+        type: 'text',
+        text: `${issue.key} — ${issue.summary}`,
+        marks: [{ type: 'link', attrs: { href: issue.url } }, { type: 'bold' }],
+      },
+    ],
+    description: [{ type: 'text', text: details.join(' · ') }],
     site: `Jira · ${issue.siteName}`,
   };
 }
 
 /** Bloc `calc` : `expr = résultat`. */
 export function calcParts(node: PMNode): { expr: string; result: string } {
-  const expr = String(node.attrs?.expr ?? "").trim();
-  if (!expr) return { expr: "", result: "" };
+  const expr = String(node.attrs?.expr ?? '').trim();
+  if (!expr) return { expr: '', result: '' };
   const value = evaluateExpression(normalizeInline(expr));
   return { expr, result: isError(value) ? value.code : formatValue(value) };
 }
 
 export function calcText(node: PMNode): string {
   const { expr, result } = calcParts(node);
-  return expr ? `${expr} = ${result}` : "";
+  return expr ? `${expr} = ${result}` : '';
 }
 
 export function orderedStart(node: PMNode): number {
@@ -236,21 +345,30 @@ export const isChecked = (node: PMNode): boolean => node.attrs?.checked === true
  * Bloc `linkPreview` sous forme de nœuds en ligne (titre gras et lié, puis description),
  * pour réutiliser l'échappement et le filtrage des liens de chaque format.
  */
-export function linkPreviewParts(node: PMNode): { title: PMNode[]; description: PMNode[]; site: string } | null {
-  if (node.type === "jiraIssue") return jiraParts(node);
-  const url = typeof node.attrs?.url === "string" ? node.attrs.url.trim() : "";
+export function linkPreviewParts(
+  node: PMNode,
+): { title: PMNode[]; description: PMNode[]; site: string } | null {
+  if (node.type === 'jiraIssue') return jiraParts(node);
+  const url = typeof node.attrs?.url === 'string' ? node.attrs.url.trim() : '';
   if (!url) return null;
-  const text = (key: string) => (typeof node.attrs?.[key] === "string" ? (node.attrs[key] as string).trim() : "");
+  const text = (key: string) =>
+    typeof node.attrs?.[key] === 'string' ? (node.attrs[key] as string).trim() : '';
   let host = url;
   try {
-    host = new URL(url).hostname.replace(/^www\./, "");
+    host = new URL(url).hostname.replace(/^www\./, '');
   } catch {
     // adresse non standard : affichée telle quelle
   }
-  const description = text("description");
+  const description = text('description');
   return {
-    title: [{ type: "text", text: text("title") || url, marks: [{ type: "link", attrs: { href: url } }, { type: "bold" }] }],
-    description: description ? [{ type: "text", text: description }] : [],
-    site: text("siteName") || host,
+    title: [
+      {
+        type: 'text',
+        text: text('title') || url,
+        marks: [{ type: 'link', attrs: { href: url } }, { type: 'bold' }],
+      },
+    ],
+    description: description ? [{ type: 'text', text: description }] : [],
+    site: text('siteName') || host,
   };
 }

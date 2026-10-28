@@ -1,29 +1,33 @@
-import { Editor } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import { describe, expect, it } from "vitest";
-import { InlineCalc } from "./inlineCalc";
-import { Italic } from "./italic";
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { describe, expect, it } from 'vitest';
+import { InlineCalc } from './inlineCalc';
+import { Italic } from './italic';
 
 /** Tape le texte caractère par caractère, comme au clavier, pour déclencher les règles de saisie. */
 function type(text: string): Editor {
-  const editor = new Editor({ extensions: [StarterKit.configure({ italic: false }), Italic, InlineCalc] });
+  const editor = new Editor({
+    extensions: [StarterKit.configure({ italic: false }), Italic, InlineCalc],
+  });
   for (const ch of text) {
     const { from, to } = editor.state.selection;
-    const handled = editor.view.someProp("handleTextInput", (f) => f(editor.view, from, to, ch, () => editor.state.tr.insertText(ch, from, to)));
+    const handled = editor.view.someProp('handleTextInput', (f) =>
+      f(editor.view, from, to, ch, () => editor.state.tr.insertText(ch, from, to)),
+    );
     if (!handled) editor.view.dispatch(editor.state.tr.insertText(ch, from, to));
   }
   return editor;
 }
 
-describe("saisie", () => {
+describe('saisie', () => {
   it("les signes de multiplication ne deviennent pas de l'italique", () => {
-    const editor = type("(340 + 2 * 129,5) * 1,1 = ");
-    expect(editor.getText()).toBe("(340 + 2 * 129,5) * 1,1 = 658,9 ");
-    expect(editor.getHTML()).not.toContain("<em>");
+    const editor = type('(340 + 2 * 129,5) * 1,1 = ');
+    expect(editor.getText()).toBe('(340 + 2 * 129,5) * 1,1 = 658,9 ');
+    expect(editor.getHTML()).not.toContain('<em>');
   });
 
   it("*mot* reste de l'italique", () => {
-    const editor = type("un *mot* ");
-    expect(editor.getHTML()).toContain("<em>mot</em>");
+    const editor = type('un *mot* ');
+    expect(editor.getHTML()).toContain('<em>mot</em>');
   });
 });

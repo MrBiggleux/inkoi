@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef } from 'react';
 
 /** Sauvegardes en attente de tous les composants, à exécuter avant une synchronisation. */
 const pendingFlushes = new Set<() => void>();
@@ -25,7 +25,9 @@ export function useDebouncedCallback<A extends unknown[]>(fn: (...args: A) => vo
   });
   fnRef.current = fn;
 
-  useEffect(() => () => flush.current(), []);
+  useEffect(() => {
+    return () => flush.current();
+  }, []);
 
   return (...args: A) => {
     if (pending.current) clearTimeout(pending.current.timer);
@@ -45,7 +47,7 @@ export function useHotkey(key: string, handler: () => void) {
         handlerRef.current();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [key]);
 }

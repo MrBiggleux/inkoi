@@ -1,7 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { SIDEBAR_WIDTH } from "@/features/theme/tokens";
-import { useThemeStore } from "@/store/theme";
-import { useUiStore } from "@/store/ui";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { SIDEBAR_WIDTH } from '@/features/theme/tokens';
+import { useThemeStore } from '@/store/theme';
+import { useUiStore } from '@/store/ui';
 
 /** En dessous de cette largeur, relâcher la poignée replie la barre (comme dans Notion ou VS Code). */
 const COLLAPSE_BELOW = 140;
@@ -19,10 +19,10 @@ export function SidebarResizer() {
   const drag = useRef<{ startX: number; startWidth: number; raw: number } | null>(null);
   const [collapsing, setCollapsing] = useState(false);
   // Barre à droite : la poignée est à sa gauche et le sens du glissement s'inverse.
-  const direction = side === "left" ? 1 : -1;
+  const direction = side === 'left' ? 1 : -1;
 
   const end = () => {
-    document.documentElement.classList.remove("resizing-sidebar");
+    document.documentElement.classList.remove('resizing-sidebar');
     setCollapsing(false);
   };
 
@@ -32,7 +32,7 @@ export function SidebarResizer() {
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { startX: event.clientX, startWidth: width, raw: width };
     // Pas de transition ni de sélection de texte pendant le glissement.
-    document.documentElement.classList.add("resizing-sidebar");
+    document.documentElement.classList.add('resizing-sidebar');
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -68,7 +68,7 @@ export function SidebarResizer() {
 
   return (
     <div
-      className={`side-resizer${collapsing ? " collapsing" : ""}`}
+      className={`side-resizer${collapsing ? ' collapsing' : ''}`}
       role="separator"
       aria-orientation="vertical"
       aria-label="Redimensionner la barre latérale"

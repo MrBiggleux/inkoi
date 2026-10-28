@@ -1,9 +1,9 @@
-import { Check, Plus } from "lucide-react";
-import { useState } from "react";
-import { Popover } from "@/components/Popover";
-import type { Property, SelectOption } from "./model";
-import { addOption } from "./ops";
-import { useDatabase } from "./context";
+import { Check, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Popover } from '@/components/Popover';
+import type { Property, SelectOption } from './model';
+import { addOption } from './ops';
+import { useDatabase } from './context';
 
 export function Tag({ option }: { option: SelectOption }) {
   return (
@@ -24,8 +24,8 @@ interface OptionPickerProps {
 /** Choix d'une ou plusieurs options, avec création à la volée (« Créer “urgent” »). */
 export function OptionPicker({ property, value, anchor, onClose, onChange }: OptionPickerProps) {
   const { change } = useDatabase();
-  const [query, setQuery] = useState("");
-  const multi = property.type === "multiSelect";
+  const [query, setQuery] = useState('');
+  const multi = property.type === 'multiSelect';
   const selected = new Set(Array.isArray(value) ? value : value ? [value] : []);
   const options = property.options ?? [];
   const q = query.trim().toLowerCase();
@@ -52,7 +52,7 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
       return next;
     });
     if (created) toggle(created.id);
-    setQuery("");
+    setQuery('');
   };
 
   return (
@@ -60,11 +60,11 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
       <input
         className="input"
         autoFocus
-        placeholder={multi ? "Chercher ou créer une étiquette…" : "Chercher ou créer une option…"}
+        placeholder={multi ? 'Chercher ou créer une étiquette…' : 'Chercher ou créer une option…'}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === 'Enter') {
             if (filtered[0] && (exact || !q)) toggle(filtered[0].id);
             else if (q) create();
           }
@@ -80,13 +80,21 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
         ))}
         {q && !exact && (
           <button className="menu-item" onClick={create}>
-            <Plus size={14} /> Créer <span className="tag" data-color="gray">{query.trim()}</span>
+            <Plus size={14} /> Créer{' '}
+            <span className="tag" data-color="gray">
+              {query.trim()}
+            </span>
           </button>
         )}
-        {!filtered.length && !q && <p className="faint option-empty">Aucune option. Tapez pour en créer une.</p>}
+        {!filtered.length && !q && (
+          <p className="faint option-empty">Aucune option. Tapez pour en créer une.</p>
+        )}
       </div>
       {selected.size > 0 && (
-        <button className="btn small ghost option-clear" onClick={() => onChange(multi ? [] : null)}>
+        <button
+          className="btn small ghost option-clear"
+          onClick={() => onChange(multi ? [] : null)}
+        >
           Tout effacer
         </button>
       )}

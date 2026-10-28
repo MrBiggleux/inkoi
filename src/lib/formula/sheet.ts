@@ -3,31 +3,35 @@
  * Les cellules sont d'abord ordonnées (dépendances d'abord) pour limiter la récursion,
  * puis évaluées à la demande ; un cycle rencontré marque toutes ses cellules #CYCLE!.
  */
-import { evaluateAst, stripEquals, toFormulaError } from "./evaluate";
-import { type Node, parse } from "./parser";
-import { normalizeRef, parseRef, rangeBounds } from "./refs";
-import { fail, type FormulaValue, parseLiteral } from "./values";
+import { evaluateAst, stripEquals, toFormulaError } from './evaluate';
+import { type Node, parse } from './parser';
+import { normalizeRef, parseRef, rangeBounds } from './refs';
+import { fail, type FormulaValue, parseLiteral } from './values';
 
 type Parsed = { ast: Node | null; error: FormulaValue };
 
 /** Appelle `onRef` / `onRange` pour chaque référence de l'arbre. */
-function visitRefs(node: Node, onRef: (ref: string) => void, onRange: (from: string, to: string) => void): void {
+function visitRefs(
+  node: Node,
+  onRef: (ref: string) => void,
+  onRange: (from: string, to: string) => void,
+): void {
   switch (node.kind) {
-    case "ref":
+    case 'ref':
       onRef(node.ref);
       break;
-    case "range":
+    case 'range':
       onRange(node.from, node.to);
       break;
-    case "unary":
-    case "percent":
+    case 'unary':
+    case 'percent':
       visitRefs(node.arg, onRef, onRange);
       break;
-    case "binary":
+    case 'binary':
       visitRefs(node.left, onRef, onRange);
       visitRefs(node.right, onRef, onRange);
       break;
-    case "call":
+    case 'call':
       for (const a of node.args) visitRefs(a, onRef, onRange);
       break;
     default:
@@ -46,17 +50,20 @@ export function evaluateSheet(cells: Record<string, string>): Record<string, For
   // Analyse des formules (une seule fois).
   const formulas = new Map<string, Parsed>();
   for (const [ref, input] of raw) {
-    if (!input.trimStart().startsWith("=")) continue;
+    if (!input.trimStart().startsWith('=')) continue;
     const body = stripEquals(input);
     try {
-      formulas.set(ref, { ast: body.trim() === "" ? null : parse(body), error: null });
+      formulas.set(ref, { ast: body.trim() === '' ? null : parse(body), error: null });
     } catch (e) {
       formulas.set(ref, { ast: null, error: toFormulaError(e) });
     }
   }
 
   // Graphe statique des dépendances entre formules.
-  const coords = [...formulas.keys()].map((ref) => ({ ref, pos: parseRef(ref) as { col: number; row: number } }));
+  const coords = [...formulas.keys()].map((ref) => ({
+    ref,
+    pos: parseRef(ref) as { col: number; row: number },
+  }));
   const graph = new Map<string, string[]>();
   for (const [ref, { ast }] of formulas) {
     const deps: string[] = [];
@@ -113,7 +120,7 @@ export function evaluateSheet(cells: Record<string, string>): Record<string, For
     if (memo.has(ref)) return memo.get(ref) as FormulaValue;
     if (onPath.has(ref)) {
       for (let i = path.lastIndexOf(ref); i < path.length; i++) inCycle.add(path[i]);
-      return fail("#CYCLE!");
+      return fail('#CYCLE!');
     }
     const input = raw.get(ref);
     if (input === undefined) return null;
@@ -132,7 +139,7 @@ export function evaluateSheet(cells: Record<string, string>): Record<string, For
         path.pop();
         onPath.delete(ref);
       }
-      if (inCycle.has(ref)) value = fail("#CYCLE!");
+      if (inCycle.has(ref)) value = fail('#CYCLE!');
     }
     memo.set(ref, value);
     return value;

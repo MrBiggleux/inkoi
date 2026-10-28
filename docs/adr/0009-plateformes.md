@@ -15,11 +15,11 @@ Apple. Sur Actions, macOS compte ×10.
 
 ## Options
 
-| | Bureau seul jusqu'à la 1.0 | **Bureau d'abord, iPad dès la phase 4** | Mobile en même temps que le bureau partout |
-| --- | --- | --- | --- |
-| Stylet | Tablettes Windows seulement | Tablettes Windows et iPad | Idem, plus téléphones |
-| Coût | Minimal | Un prototype iPad (latence du trait, Pencil, palm rejection en WKWebView) au début de la phase 4, puis la finition | Chaque écran à concevoir en tactile dès la phase 1 |
-| Risque | Découvrir trop tard que WKWebView ne tient pas la latence | Maîtrisé : prototype mesuré avant d'investir | Dispersion |
+|        | Bureau seul jusqu'à la 1.0                                | **Bureau d'abord, iPad dès la phase 4**                                                                            | Mobile en même temps que le bureau partout         |
+| ------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Stylet | Tablettes Windows seulement                               | Tablettes Windows et iPad                                                                                          | Idem, plus téléphones                              |
+| Coût   | Minimal                                                   | Un prototype iPad (latence du trait, Pencil, palm rejection en WKWebView) au début de la phase 4, puis la finition | Chaque écran à concevoir en tactile dès la phase 1 |
+| Risque | Découvrir trop tard que WKWebView ne tient pas la latence | Maîtrisé : prototype mesuré avant d'investir                                                                       | Dispersion                                         |
 
 ## Choix proposé : bureau d'abord, iPad dès la phase 4
 

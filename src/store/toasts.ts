@@ -1,6 +1,6 @@
-import { create } from "zustand";
+import { create } from 'zustand';
 
-export type ToastKind = "info" | "success" | "error" | "reminder";
+export type ToastKind = 'info' | 'success' | 'error' | 'reminder';
 
 export interface Toast {
   id: number;
@@ -11,7 +11,7 @@ export interface Toast {
 
 interface ToastState {
   toasts: Toast[];
-  push: (toast: Omit<Toast, "id">, duration?: number) => void;
+  push: (toast: Omit<Toast, 'id'>, duration?: number) => void;
   dismiss: (id: number) => void;
 }
 
@@ -28,4 +28,5 @@ export const useToasts = create<ToastState>((set, get) => ({
 }));
 
 /** Raccourci utilisable hors des composants React. */
-export const toast = (message: string, kind: ToastKind = "info") => useToasts.getState().push({ message, kind });
+export const toast = (message: string, kind: ToastKind = 'info') =>
+  useToasts.getState().push({ message, kind });

@@ -1,7 +1,7 @@
-import { Extension, InputRule } from "@tiptap/core";
-import { PluginKey } from "@tiptap/pm/state";
-import Suggestion from "@tiptap/suggestion";
-import { floatingMenu, normalize, type MenuChoice } from "./floatingMenu";
+import { Extension, InputRule } from '@tiptap/core';
+import { PluginKey } from '@tiptap/pm/state';
+import Suggestion from '@tiptap/suggestion';
+import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 
 export interface EmojiEntry {
   emoji: string;
@@ -21,9 +21,9 @@ type Shortcodes = Record<string, string | string[]>;
 /** Emojis avec leurs noms français et anglais, chargés à la première utilisation (≈ 300 Ko). */
 export function loadEmojis(): Promise<EmojiEntry[]> {
   loading ??= Promise.all([
-    import("emojibase-data/fr/compact.json"),
-    import("emojibase-data/fr/shortcodes/cldr.json"),
-    import("emojibase-data/en/shortcodes/github.json"),
+    import('emojibase-data/fr/compact.json'),
+    import('emojibase-data/fr/shortcodes/cldr.json'),
+    import('emojibase-data/en/shortcodes/github.json'),
   ]).then(([{ default: data }, { default: fr }, { default: en }]) => {
     const list = buildEmojis(data as Compact, [fr as Shortcodes, en as Shortcodes]);
     loaded = list;
@@ -38,7 +38,9 @@ export function buildEmojis(data: Compact, shortcodeSets: Shortcodes[]): EmojiEn
     .map((e) => ({
       emoji: e.unicode,
       label: e.label,
-      shortcodes: [...new Set(shortcodeSets.flatMap((set) => [set[e.hexcode] ?? []].flat()).map(normalize))],
+      shortcodes: [
+        ...new Set(shortcodeSets.flatMap((set) => [set[e.hexcode] ?? []].flat()).map(normalize)),
+      ],
       tags: (e.tags ?? []).map(normalize),
     }));
 }
@@ -48,13 +50,13 @@ export function buildEmojis(data: Compact, shortcodeSets: Shortcodes[]): EmojiEn
  * mot, puis le reste.
  */
 export function searchEmojis(list: EmojiEntry[], query: string, limit = 40): EmojiEntry[] {
-  const q = normalize(query.replace(/:$/, "")).replace(/\s+/g, "_");
+  const q = normalize(query.replace(/:$/, '')).replace(/\s+/g, '_');
   if (!q) return [];
   const score = (e: EmojiEntry) => {
-    const label = normalize(e.label).replace(/\s+/g, "_");
+    const label = normalize(e.label).replace(/\s+/g, '_');
     if (e.shortcodes.includes(q) || label === q) return 0;
     if (e.shortcodes.some((s) => s.startsWith(q)) || label.startsWith(q)) return 1;
-    if (e.tags.some((t) => t.startsWith(q.replace(/_/g, " ")))) return 2;
+    if (e.tags.some((t) => t.startsWith(q.replace(/_/g, ' ')))) return 2;
     if (label.includes(q) || e.shortcodes.some((s) => s.includes(q))) return 3;
     return -1;
   };
@@ -80,7 +82,7 @@ const toChoice = (e: EmojiEntry): EmojiChoice => ({
 
 /** Emojis avec « : » : menu de recherche, et « :fusée: » tapé en entier devient 🚀. */
 export const EmojiSuggest = Extension.create({
-  name: "emojiSuggest",
+  name: 'emojiSuggest',
 
   onCreate() {
     // Préchargement discret : le menu s'ouvre ensuite sans attendre.
@@ -94,8 +96,15 @@ export const EmojiSuggest = Extension.create({
         find: /(?:^|\s):([\p{L}\p{N}_+-]{2,}):$/u,
         handler: ({ state, range, match }) => {
           const found = loaded && searchEmojis(loaded, match[1], 1)[0];
-          if (!found || !(found.shortcodes.includes(normalize(match[1])) || normalize(found.label) === normalize(match[1]))) return null;
-          const start = range.from + match[0].indexOf(":");
+          if (
+            !found ||
+            !(
+              found.shortcodes.includes(normalize(match[1])) ||
+              normalize(found.label) === normalize(match[1])
+            )
+          )
+            return null;
+          const start = range.from + match[0].indexOf(':');
           state.tr.insertText(found.emoji, start, range.to);
         },
       }),
@@ -106,13 +115,15 @@ export const EmojiSuggest = Extension.create({
     return [
       Suggestion<EmojiChoice, EmojiChoice>({
         editor: this.editor,
-        pluginKey: new PluginKey("emojiSuggest"),
-        char: ":",
+        pluginKey: new PluginKey('emojiSuggest'),
+        char: ':',
         // « 12:30 », « https: », « Note : » n'ouvrent pas le menu : il faut une lettre juste après.
-        allow: ({ state, range }) => /^:[\p{L}\p{N}_+-]/u.test(state.doc.textBetween(range.from, range.to)),
+        allow: ({ state, range }) =>
+          /^:[\p{L}\p{N}_+-]/u.test(state.doc.textBetween(range.from, range.to)),
         items: async ({ query }) => searchEmojis(await loadEmojis(), query, 30).map(toChoice),
-        command: ({ editor, range, props }) => editor.chain().focus().insertContentAt(range, props.emoji).run(),
-        render: floatingMenu<EmojiChoice>("Aucun emoji"),
+        command: ({ editor, range, props }) =>
+          editor.chain().focus().insertContentAt(range, props.emoji).run(),
+        render: floatingMenu<EmojiChoice>('Aucun emoji'),
       }),
     ];
   },

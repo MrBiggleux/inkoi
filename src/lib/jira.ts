@@ -1,16 +1,22 @@
-import { create } from "zustand";
-import { connectorsAvailable, getConnectorConfig, invokeConnector, listConnectors, setConnectorConfig } from "./connectors";
+import { create } from 'zustand';
+import {
+  connectorsAvailable,
+  getConnectorConfig,
+  invokeConnector,
+  listConnectors,
+  setConnectorConfig,
+} from './connectors';
 
 // Miroir des types du connecteur Rust `notylus-connectors::jira` (sérialisés en camelCase).
 
-export type JiraDeployment = "cloud" | "server";
+export type JiraDeployment = 'cloud' | 'server';
 
 export type JiraAuth =
-  | { type: "none" }
+  | { type: 'none' }
   /** Cloud : e-mail + jeton d'API ; auto-hébergé : identifiant + mot de passe. */
-  | { type: "basic"; username: string; token: string; hasToken?: boolean }
+  | { type: 'basic'; username: string; token: string; hasToken?: boolean }
   /** Auto-hébergé : jeton d'accès personnel. */
-  | { type: "bearer"; token: string; hasToken?: boolean };
+  | { type: 'bearer'; token: string; hasToken?: boolean };
 
 export interface JiraSite {
   id: string;
@@ -31,7 +37,7 @@ export interface JiraIssue {
   siteName: string;
   url: string;
   summary: string;
-  status: { name: string; category: "new" | "indeterminate" | "done" | string } | null;
+  status: { name: string; category: 'new' | 'indeterminate' | 'done' | string } | null;
   issueType: { name: string; iconUrl: string | null } | null;
   priority: { name: string; iconUrl: string | null } | null;
   assignee: { name: string; avatarUrl: string | null } | null;
@@ -53,11 +59,11 @@ export function parseJiraKey(input: string): string | null {
 
 /** Clé désignée par une adresse Jira : `/browse/KEY`, `?selectedIssue=KEY`, `/issues/KEY`. */
 export function jiraKeyFromUrl(url: URL): string | null {
-  const selected = url.searchParams.get("selectedIssue");
+  const selected = url.searchParams.get('selectedIssue');
   if (selected && parseJiraKey(selected)) return parseJiraKey(selected);
-  const segments = url.pathname.split("/");
+  const segments = url.pathname.split('/');
   for (let i = 0; i < segments.length - 1; i++) {
-    if (["browse", "issues", "issue"].includes(segments[i])) {
+    if (['browse', 'issues', 'issue'].includes(segments[i])) {
       const key = parseJiraKey(segments[i + 1]);
       if (key) return key;
     }
@@ -69,7 +75,10 @@ export function jiraKeyFromUrl(url: URL): string | null {
 export function urlBelongsTo(url: URL, baseUrl: string): boolean {
   try {
     const base = new URL(baseUrl);
-    return url.host.toLowerCase() === base.host.toLowerCase() && url.pathname.startsWith(base.pathname.replace(/\/$/, ""));
+    return (
+      url.host.toLowerCase() === base.host.toLowerCase() &&
+      url.pathname.startsWith(base.pathname.replace(/\/$/, ''))
+    );
   } catch {
     return false;
   }
@@ -79,14 +88,14 @@ export function urlBelongsTo(url: URL, baseUrl: string): boolean {
 export function guessDeployment(baseUrl: string): JiraDeployment {
   try {
     const host = new URL(/:\/\//.test(baseUrl) ? baseUrl : `https://${baseUrl}`).hostname;
-    return /\.(atlassian\.net|jira\.com)$/i.test(host) ? "cloud" : "server";
+    return /\.(atlassian\.net|jira\.com)$/i.test(host) ? 'cloud' : 'server';
   } catch {
-    return "cloud";
+    return 'cloud';
   }
 }
 
 /** Date Jira (`2015-09-17T06:00:01.025+0000`) en ISO standard, lisible par tous les moteurs. */
-export const jiraDate = (value: string) => value.replace(/([+-]\d\d)(\d\d)$/, "$1:$2");
+export const jiraDate = (value: string) => value.replace(/([+-]\d\d)(\d\d)$/, '$1:$2');
 
 interface JiraState {
   /** Connecteur disponible (application) et activé. */
@@ -104,11 +113,18 @@ export const useJira = create<JiraState>((set) => ({
   loaded: false,
   async load() {
     if (!connectorsAvailable) return set({ loaded: true });
-    const [connectors, config] = await Promise.all([listConnectors(), getConnectorConfig<JiraConfig>("jira")]);
-    set({ enabled: connectors.some((c) => c.id === "jira" && c.enabled), sites: config?.sites ?? [], loaded: true });
+    const [connectors, config] = await Promise.all([
+      listConnectors(),
+      getConnectorConfig<JiraConfig>('jira'),
+    ]);
+    set({
+      enabled: connectors.some((c) => c.id === 'jira' && c.enabled),
+      sites: config?.sites ?? [],
+      loaded: true,
+    });
   },
   async saveSites(sites) {
-    const config = await setConnectorConfig<JiraConfig>("jira", { sites });
+    const config = await setConnectorConfig<JiraConfig>('jira', { sites });
     set({ sites: config?.sites ?? [] });
   },
 }));
@@ -138,10 +154,15 @@ export function jiraReferenceIn(text: string): string | null {
 }
 
 export const resolveJira = (reference: string, siteId?: string | null) =>
-  invokeConnector<JiraIssue>("jira", "resolve", { reference, siteId: siteId ?? undefined });
+  invokeConnector<JiraIssue>('jira', 'resolve', { reference, siteId: siteId ?? undefined });
 
 export const searchJira = (query: string, siteId?: string | null, limit = 8) =>
-  invokeConnector<JiraIssue[]>("jira", "search", { query, siteId: siteId ?? undefined, limit });
+  invokeConnector<JiraIssue[]>('jira', 'search', { query, siteId: siteId ?? undefined, limit });
 
 export const testJira = (siteId: string) =>
-  invokeConnector<{ serverTitle: string | null; version: string | null; deploymentType: string | null; user: string | null }>("jira", "test", { siteId });
+  invokeConnector<{
+    serverTitle: string | null;
+    version: string | null;
+    deploymentType: string | null;
+    user: string | null;
+  }>('jira', 'test', { siteId });

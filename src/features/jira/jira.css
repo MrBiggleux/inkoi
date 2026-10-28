@@ -46,7 +46,7 @@
 }
 /* Liseré à la couleur du statut : à faire, en cours, terminé. */
 .jira-card::before {
-  content: "";
+  content: '';
   position: absolute;
   top: 0;
   bottom: 0;
@@ -62,7 +62,7 @@
   transform: scale(0.995);
 }
 .jira-card.refreshing::after {
-  content: "";
+  content: '';
   position: absolute;
   right: 0;
   bottom: 0;

@@ -1,56 +1,66 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { Calculator, CircleHelp } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { evaluateExpression, formatValue, FUNCTIONS_HELP, isError, normalizeInline } from "@/lib/formula";
+import { mergeAttributes, Node } from '@tiptap/core';
+import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { Calculator, CircleHelp } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  evaluateExpression,
+  formatValue,
+  FUNCTIONS_HELP,
+  isError,
+  normalizeInline,
+} from '@/lib/formula';
 
 /** Une entrée par fonction (nom français en premier), sans `prop()` réservée aux bases. */
 const FUNCTIONS = FUNCTIONS_HELP.filter(
-  (f, i, all) => f.name !== "PROP" && all.findIndex((g) => g.description === f.description) === i,
+  (f, i, all) => f.name !== 'PROP' && all.findIndex((g) => g.description === f.description) === i,
 );
 
 /** Opérateur affiché → texte inséré (espacé pour rester lisible). */
 const OPERATORS: [string, string][] = [
-  ["+", " + "],
-  ["−", " - "],
-  ["×", " * "],
-  ["÷", " / "],
-  ["^", " ^ "],
-  ["%", " %"],
-  ["(", "("],
-  [")", ")"],
-  [";", "; "],
+  ['+', ' + '],
+  ['−', ' - '],
+  ['×', ' * '],
+  ['÷', ' / '],
+  ['^', ' ^ '],
+  ['%', ' %'],
+  ['(', '('],
+  [')', ')'],
+  [';', '; '],
 ];
 
 const EXAMPLES = [
-  { expr: "1250 * 12", label: "Multiplier" },
-  { expr: "(100 + 20) * 1,2", label: "Parenthèses, décimales" },
-  { expr: "80 * 15 %", label: "Pourcentage" },
-  { expr: "SOMME(4; 8; 15)", label: "Somme" },
-  { expr: "ARRONDI(10 / 3; 2)", label: "Arrondi à 2 décimales" },
-  { expr: 'SI(5 > 3; "oui"; "non")', label: "Condition" },
-  { expr: 'JOURS("2026-12-25"; AUJOURDHUI())', label: "Jours avant une date" },
+  { expr: '1250 * 12', label: 'Multiplier' },
+  { expr: '(100 + 20) * 1,2', label: 'Parenthèses, décimales' },
+  { expr: '80 * 15 %', label: 'Pourcentage' },
+  { expr: 'SOMME(4; 8; 15)', label: 'Somme' },
+  { expr: 'ARRONDI(10 / 3; 2)', label: 'Arrondi à 2 décimales' },
+  { expr: 'SI(5 > 3; "oui"; "non")', label: 'Condition' },
+  { expr: 'JOURS("2026-12-25"; AUJOURDHUI())', label: 'Jours avant une date' },
 ];
 
 /** Compare sans tenir compte de la casse ni des accents. */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase();
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toUpperCase();
 
 /** Nom de fonction en cours de saisie juste avant le curseur. */
 function wordBefore(value: string, caret: number): string {
-  return /[A-Za-zÀ-ÿ.]+$/.exec(value.slice(0, caret))?.[0] ?? "";
+  return /[A-Za-zÀ-ÿ.]+$/.exec(value.slice(0, caret))?.[0] ?? '';
 }
 
 /** Vue du bloc : saisie de l'expression, autocomplétion, aide et résultat recalculé à chaque frappe. */
 function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
-  const expr = String(node.attrs.expr ?? "");
+  const expr = String(node.attrs.expr ?? '');
   const result = expr.trim() ? evaluateExpression(normalizeInline(expr)) : null;
   const error = isError(result);
   const input = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState(expr.length);
   const [active, setActive] = useState(0);
   const [helpOpen, setHelpOpen] = useState(!expr);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState('');
 
   // Bloc tout juste inséré (vide et sélectionné) : on peut taper la formule directement.
   useEffect(() => {
@@ -62,7 +72,9 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
   const suggestions = useMemo(() => {
     if (!word) return [];
     const typed = fold(word);
-    return FUNCTIONS_HELP.filter((f) => f.name !== "PROP" && fold(f.name).startsWith(typed) && fold(f.name) !== typed).slice(0, 6);
+    return FUNCTIONS_HELP.filter(
+      (f) => f.name !== 'PROP' && fold(f.name).startsWith(typed) && fold(f.name) !== typed,
+    ).slice(0, 6);
   }, [word]);
 
   /** Remplace `[from, to)` par `text` et place le curseur après. */
@@ -83,20 +95,22 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
     // Les touches restent dans le champ au lieu de piloter l'éditeur.
     event.stopPropagation();
     if (!suggestions.length) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
+      const step = event.key === 'ArrowDown' ? 1 : -1;
       setActive((i) => (i + step + suggestions.length) % suggestions.length);
-    } else if (event.key === "Enter" || event.key === "Tab") {
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
       event.preventDefault();
       complete(suggestions[Math.min(active, suggestions.length - 1)].name);
     }
   };
 
-  const listed = FUNCTIONS.filter((f) => !search || fold(`${f.name} ${f.description}`).includes(fold(search)));
+  const listed = FUNCTIONS.filter(
+    (f) => !search || fold(`${f.name} ${f.description}`).includes(fold(search)),
+  );
 
   return (
-    <NodeViewWrapper className={`calc-block${selected ? " selected" : ""}`} data-calc="">
+    <NodeViewWrapper className={`calc-block${selected ? ' selected' : ''}`} data-calc="">
       <div className="calc-row">
         <Calculator size={15} className="calc-icon" />
         <input
@@ -114,11 +128,14 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
           onKeyDown={onKeyDown}
         />
         {/* Pendant la saisie d'un nom de fonction, l'erreur #NAME? n'apporte rien. */}
-        <span className={`calc-result${error ? " error" : ""}`} title={error ? result.message : undefined}>
-          {result === null || (error && suggestions.length) ? "" : `= ${formatValue(result)}`}
+        <span
+          className={`calc-result${error ? ' error' : ''}`}
+          title={error ? result.message : undefined}
+        >
+          {result === null || (error && suggestions.length) ? '' : `= ${formatValue(result)}`}
         </span>
         <button
-          className={`calc-help-toggle${helpOpen ? " active" : ""}`}
+          className={`calc-help-toggle${helpOpen ? ' active' : ''}`}
           title="Aide : opérateurs, fonctions et exemples"
           aria-expanded={helpOpen}
           onClick={() => setHelpOpen((o) => !o)}
@@ -134,7 +151,7 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
               key={f.name}
               role="option"
               aria-selected={i === active}
-              className={i === active ? "active" : ""}
+              className={i === active ? 'active' : ''}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => complete(f.name)}
             >
@@ -150,7 +167,7 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
           <motion.div
             className="calc-help"
             initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
+            animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
           >
             <div className="calc-help-inner">
@@ -166,21 +183,32 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
                 <h4>Exemples</h4>
                 <div className="calc-examples">
                   {EXAMPLES.map((e) => (
-                    <button key={e.expr} title="Utiliser cet exemple" onClick={() => insert(e.expr, 0, expr.length)}>
+                    <button
+                      key={e.expr}
+                      title="Utiliser cet exemple"
+                      onClick={() => insert(e.expr, 0, expr.length)}
+                    >
                       <code>{e.expr}</code>
                       <span>{e.label}</span>
                     </button>
                   ))}
                 </div>
                 <p className="calc-tip">
-                  Dans le texte aussi : tapez <kbd className="kbd">12 × 3 =</kbd> puis une espace pour obtenir le résultat.
+                  Dans le texte aussi : tapez <kbd className="kbd">12 × 3 =</kbd> puis une espace
+                  pour obtenir le résultat.
                 </p>
               </section>
               <section>
                 <h4>
                   Fonctions <span className="faint">({FUNCTIONS.length})</span>
                 </h4>
-                <input className="input calc-search" placeholder="Rechercher une fonction…" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+                <input
+                  className="input calc-search"
+                  placeholder="Rechercher une fonction…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
+                />
                 <div className="calc-functions">
                   {listed.map((f) => (
                     <button key={f.name} title="Insérer" onClick={() => insert(`${f.name}(`)}>
@@ -201,21 +229,30 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
 
 /** Bloc de calcul : une formule (syntaxe tableur) évaluée en direct. */
 export const CalcBlock = Node.create({
-  name: "calc",
-  group: "block",
+  name: 'calc',
+  group: 'block',
   atom: true,
   draggable: true,
 
   addAttributes() {
-    return { expr: { default: "" } };
+    return { expr: { default: '' } };
   },
 
   parseHTML() {
-    return [{ tag: "div[data-calc]", getAttrs: (el) => ({ expr: (el as HTMLElement).getAttribute("data-expr") ?? "" }) }];
+    return [
+      {
+        tag: 'div[data-calc]',
+        getAttrs: (el) => ({ expr: (el as HTMLElement).getAttribute('data-expr') ?? '' }),
+      },
+    ];
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-calc": "", "data-expr": node.attrs.expr }), node.attrs.expr];
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, { 'data-calc': '', 'data-expr': node.attrs.expr }),
+      node.attrs.expr,
+    ];
   },
 
   addNodeView() {

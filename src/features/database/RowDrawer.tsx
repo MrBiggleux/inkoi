@@ -1,13 +1,13 @@
-import { ChevronDown, ChevronUp, Copy, Plus, Trash2, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { modKey } from "@/lib/platform";
-import { relativeTime } from "@/lib/time";
-import { useUiStore } from "@/store/ui";
-import { Cell } from "./Cell";
-import { useDatabase } from "./context";
-import { PropertyIcon } from "./icons";
-import { addRow, deleteRow, duplicateRow, setCell, updateRow } from "./ops";
-import { titleProperty } from "./values";
+import { ChevronDown, ChevronUp, Copy, Plus, Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { modKey } from '@/lib/platform';
+import { relativeTime } from '@/lib/time';
+import { useUiStore } from '@/store/ui';
+import { Cell } from './Cell';
+import { useDatabase } from './context';
+import { PropertyIcon } from './icons';
+import { addRow, deleteRow, duplicateRow, setCell, updateRow } from './ops';
+import { titleProperty } from './values';
 
 /** Détail d'une ligne : toutes ses propriétés et des notes libres. */
 export function RowDrawer({ rowId }: { rowId: string | null }) {
@@ -24,10 +24,14 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
   /** Ajoute une ligne à la fin de la base et ouvre sa fiche, pour saisir plusieurs lignes d'affilée. */
   const addAtEnd = () => {
     // Dans le kanban, la nouvelle carte rejoint la colonne de la fiche en cours plutôt que « Sans statut ».
-    const group = view.type === "board" && view.groupBy && row ? row.cells[view.groupBy] : undefined;
-    let id = "";
+    const group =
+      view.type === 'board' && view.groupBy && row ? row.cells[view.groupBy] : undefined;
+    let id = '';
     change((d) => {
-      const [updated, created] = addRow(d, group !== undefined && view.groupBy ? { [view.groupBy]: group } : {});
+      const [updated, created] = addRow(
+        d,
+        group !== undefined && view.groupBy ? { [view.groupBy]: group } : {},
+      );
       id = created.id;
       return updated;
     });
@@ -38,7 +42,13 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
     <AnimatePresence>
       {row && (
         <>
-          <motion.div className="drawer-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
+          <motion.div
+            className="drawer-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={close}
+          />
           <motion.aside
             key={row.id}
             className="drawer row-drawer"
@@ -46,9 +56,9 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") close();
+              if (e.key === 'Escape') close();
               // Ctrl/⌘ + Entrée : ligne suivante vierge, comme dans un formulaire de saisie.
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 (document.activeElement as HTMLElement | null)?.blur();
                 addAtEnd();
               }
@@ -62,20 +72,34 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                 </span>
               )}
               <span className="spacer" />
-              <button className="icon-btn" title="Fiche précédente" disabled={!previous} onClick={() => previous && openRow(previous.id)}>
+              <button
+                className="icon-btn"
+                title="Fiche précédente"
+                disabled={!previous}
+                onClick={() => previous && openRow(previous.id)}
+              >
                 <ChevronUp size={16} />
               </button>
-              <button className="icon-btn" title="Fiche suivante" disabled={!next} onClick={() => next && openRow(next.id)}>
+              <button
+                className="icon-btn"
+                title="Fiche suivante"
+                disabled={!next}
+                onClick={() => next && openRow(next.id)}
+              >
                 <ChevronDown size={16} />
               </button>
-              <button className="icon-btn" title="Dupliquer" onClick={() => change((d) => duplicateRow(d, row.id))}>
+              <button
+                className="icon-btn"
+                title="Dupliquer"
+                onClick={() => change((d) => duplicateRow(d, row.id))}
+              >
                 <Copy size={15} />
               </button>
               <button
                 className="icon-btn"
                 title="Supprimer"
                 onClick={() => {
-                  if (confirm("Supprimer cette ligne ?")) {
+                  if (confirm('Supprimer cette ligne ?')) {
                     change((d) => deleteRow(d, row.id));
                     close();
                   }
@@ -92,9 +116,11 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                 className="row-title"
                 autoFocus={!row.cells[title.id]}
                 placeholder="Sans titre"
-                defaultValue={String(row.cells[title.id] ?? "")}
-                onBlur={(e) => change((d) => setCell(d, row.id, title.id, e.target.value.trim() || null))}
-                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                defaultValue={String(row.cells[title.id] ?? '')}
+                onBlur={(e) =>
+                  change((d) => setCell(d, row.id, title.id, e.target.value.trim() || null))
+                }
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
               />
               <div className="row-props">
                 {db.properties
@@ -116,7 +142,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                   className="input"
                   rows={8}
                   placeholder="Détails, liens, compte rendu…"
-                  defaultValue={row.notes ?? ""}
+                  defaultValue={row.notes ?? ''}
                   onBlur={(e) => change((d) => updateRow(d, row.id, { notes: e.target.value }))}
                 />
               </label>

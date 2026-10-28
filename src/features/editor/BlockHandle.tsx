@@ -1,20 +1,46 @@
-import { Extension, type Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { ArrowDown, ArrowUp, Columns2, Copy, GripVertical, Hash, Palette, Plus, Repeat2, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Popover } from "@/components/Popover";
-import { isMac } from "@/lib/platform";
-import { beginBlockDrag, blockAt, ITEM_TYPES, type BlockTarget } from "./blockDrag";
-import { CALLOUT_TONES, insertToggle, TONE_LABELS, unwrapColumns, type CalloutTone } from "./blocks";
-import { interpretMarkdown, looksLikeMarkdown } from "./markdown";
+import { Extension, type Editor } from '@tiptap/core';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import {
+  ArrowDown,
+  ArrowUp,
+  Columns2,
+  Copy,
+  GripVertical,
+  Hash,
+  Palette,
+  Plus,
+  Repeat2,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Popover } from '@/components/Popover';
+import { isMac } from '@/lib/platform';
+import { beginBlockDrag, blockAt, ITEM_TYPES, type BlockTarget } from './blockDrag';
+import {
+  CALLOUT_TONES,
+  insertToggle,
+  TONE_LABELS,
+  unwrapColumns,
+  type CalloutTone,
+} from './blocks';
+import { interpretMarkdown, looksLikeMarkdown } from './markdown';
 
 // --- Couleur de fond d'un bloc ------------------------------------------------------------------
 
-const COLORABLE = ["paragraph", "heading", "blockquote", "bulletList", "orderedList", "taskList", "details", "codeBlock"];
+const COLORABLE = [
+  'paragraph',
+  'heading',
+  'blockquote',
+  'bulletList',
+  'orderedList',
+  'taskList',
+  'details',
+  'codeBlock',
+];
 
 /** Fond coloré d'un bloc (paragraphe, titre, liste…), comme le « Color » de Notion. */
 export const BlockColor = Extension.create({
-  name: "blockColor",
+  name: 'blockColor',
   addGlobalAttributes() {
     return [
       {
@@ -22,8 +48,8 @@ export const BlockColor = Extension.create({
         attributes: {
           background: {
             default: null,
-            parseHTML: (el) => el.getAttribute("data-bg"),
-            renderHTML: (attrs) => (attrs.background ? { "data-bg": attrs.background } : {}),
+            parseHTML: (el) => el.getAttribute('data-bg'),
+            renderHTML: (attrs) => (attrs.background ? { 'data-bg': attrs.background } : {}),
           },
         },
       },
@@ -40,33 +66,77 @@ interface Transform {
 }
 
 const TRANSFORMS: Transform[] = [
-  { label: "Texte", icon: "¶", run: (e) => e.chain().focus().clearNodes().run() },
-  { label: "Titre 1", icon: "H1", run: (e) => e.chain().focus().clearNodes().setHeading({ level: 1 }).run() },
-  { label: "Titre 2", icon: "H2", run: (e) => e.chain().focus().clearNodes().setHeading({ level: 2 }).run() },
-  { label: "Titre 3", icon: "H3", run: (e) => e.chain().focus().clearNodes().setHeading({ level: 3 }).run() },
-  { label: "Liste à puces", icon: "•", run: (e) => e.chain().focus().clearNodes().toggleBulletList().run() },
-  { label: "Liste numérotée", icon: "1.", run: (e) => e.chain().focus().clearNodes().toggleOrderedList().run() },
-  { label: "Tâches", icon: "☑", run: (e) => e.chain().focus().clearNodes().toggleTaskList().run() },
-  { label: "Citation", icon: "❝", run: (e) => e.chain().focus().clearNodes().toggleBlockquote().run() },
-  { label: "Code", icon: "</>", run: (e) => e.chain().focus().clearNodes().toggleCodeBlock().run() },
-  { label: "Encadré", icon: "💡", run: (e) => e.chain().focus().clearNodes().wrapIn("callout").run() },
-  { label: "Bloc dépliant", icon: "▸", run: (e) => (e.chain().focus().clearNodes().run(), insertToggle(e)) },
+  { label: 'Texte', icon: '¶', run: (e) => e.chain().focus().clearNodes().run() },
+  {
+    label: 'Titre 1',
+    icon: 'H1',
+    run: (e) => e.chain().focus().clearNodes().setHeading({ level: 1 }).run(),
+  },
+  {
+    label: 'Titre 2',
+    icon: 'H2',
+    run: (e) => e.chain().focus().clearNodes().setHeading({ level: 2 }).run(),
+  },
+  {
+    label: 'Titre 3',
+    icon: 'H3',
+    run: (e) => e.chain().focus().clearNodes().setHeading({ level: 3 }).run(),
+  },
+  {
+    label: 'Liste à puces',
+    icon: '•',
+    run: (e) => e.chain().focus().clearNodes().toggleBulletList().run(),
+  },
+  {
+    label: 'Liste numérotée',
+    icon: '1.',
+    run: (e) => e.chain().focus().clearNodes().toggleOrderedList().run(),
+  },
+  { label: 'Tâches', icon: '☑', run: (e) => e.chain().focus().clearNodes().toggleTaskList().run() },
+  {
+    label: 'Citation',
+    icon: '❝',
+    run: (e) => e.chain().focus().clearNodes().toggleBlockquote().run(),
+  },
+  {
+    label: 'Code',
+    icon: '</>',
+    run: (e) => e.chain().focus().clearNodes().toggleCodeBlock().run(),
+  },
+  {
+    label: 'Encadré',
+    icon: '💡',
+    run: (e) => e.chain().focus().clearNodes().wrapIn('callout').run(),
+  },
+  {
+    label: 'Bloc dépliant',
+    icon: '▸',
+    run: (e) => (e.chain().focus().clearNodes().run(), insertToggle(e)),
+  },
 ];
 
 /** Blocs dont le texte peut changer de forme (paragraphe, titre, liste, citation…). */
-const TRANSFORMABLE = new Set(["paragraph", "heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock"]);
+const TRANSFORMABLE = new Set([
+  'paragraph',
+  'heading',
+  'bulletList',
+  'orderedList',
+  'taskList',
+  'blockquote',
+  'codeBlock',
+]);
 
 const TEXT_COLORS: { label: string; value: string | null }[] = [
-  { label: "Par défaut", value: null },
-  { label: "Gris", value: "#8a8f98" },
-  { label: "Brun", value: "#a27b5c" },
-  { label: "Orange", value: "#e8833a" },
-  { label: "Jaune", value: "#d4a72c" },
-  { label: "Vert", value: "#3fa66b" },
-  { label: "Bleu", value: "#3b82f6" },
-  { label: "Violet", value: "#8b5cf6" },
-  { label: "Rose", value: "#db4b9a" },
-  { label: "Rouge", value: "#e5534b" },
+  { label: 'Par défaut', value: null },
+  { label: 'Gris', value: '#8a8f98' },
+  { label: 'Brun', value: '#a27b5c' },
+  { label: 'Orange', value: '#e8833a' },
+  { label: 'Jaune', value: '#d4a72c' },
+  { label: 'Vert', value: '#3fa66b' },
+  { label: 'Bleu', value: '#3b82f6' },
+  { label: 'Violet', value: '#8b5cf6' },
+  { label: 'Rose', value: '#db4b9a' },
+  { label: 'Rouge', value: '#e5534b' },
 ];
 
 type Target = BlockTarget;
@@ -82,7 +152,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
   const [target, setTarget] = useState<Target | null>(null);
   const [place, setPlace] = useState<{ top: number; left: number | null }>({ top: 0, left: null });
   const [menu, setMenu] = useState<HTMLElement | null>(null);
-  const [panel, setPanel] = useState<"main" | "transform" | "color">("main");
+  const [panel, setPanel] = useState<'main' | 'transform' | 'color'>('main');
   const root = useRef<HTMLDivElement>(null);
   const targetRef = useRef<Target | null>(null);
   targetRef.current = target;
@@ -96,7 +166,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     if (!area) return;
     const onMove = (event: MouseEvent) => {
       if (menu || !editor.isEditable || editor.isDestroyed || !editor.isInitialized) return;
-      if ((event.target as HTMLElement).closest(".block-handle")) return;
+      if ((event.target as HTMLElement).closest('.block-handle')) return;
       // En allant vers la poignée (à gauche du bloc, à sa hauteur), on garde le bloc visé.
       const current = targetRef.current;
       if (current?.dom.isConnected) {
@@ -111,18 +181,20 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       // Aligné sur la première ligne du bloc (les titres sont plus hauts).
       const style = getComputedStyle(found.dom);
       const line = Math.min(parseFloat(style.lineHeight) || 24, found.dom.offsetHeight);
-      const top = box.top - areaBox.top + parseFloat(style.paddingTop || "0") + line / 2;
+      const top = box.top - areaBox.top + parseFloat(style.paddingTop || '0') + line / 2;
       // Bloc imbriqué (élément de liste, colonne) : poignée juste à sa gauche, puce comprise.
       const nested = editor.state.doc.resolve(found.pos).depth > 0;
-      const marker = ITEM_TYPES.has(found.node.type.name) ? parseFloat(getComputedStyle(found.dom.parentElement!).paddingLeft || "0") : 0;
+      const marker = ITEM_TYPES.has(found.node.type.name)
+        ? parseFloat(getComputedStyle(found.dom.parentElement!).paddingLeft || '0')
+        : 0;
       setPlace({ top, left: nested ? box.left - marker - areaBox.left - HANDLE_WIDTH : null });
     };
     const onLeave = () => !menu && setTarget(null);
-    area.addEventListener("mousemove", onMove);
-    area.addEventListener("mouseleave", onLeave);
+    area.addEventListener('mousemove', onMove);
+    area.addEventListener('mouseleave', onLeave);
     return () => {
-      area.removeEventListener("mousemove", onMove);
-      area.removeEventListener("mouseleave", onLeave);
+      area.removeEventListener('mousemove', onMove);
+      area.removeEventListener('mouseleave', onLeave);
     };
   }, [editor, menu]);
 
@@ -138,24 +210,36 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     const t = current();
     if (!t) return;
     const inside = Math.min(t.pos + 1, editor.state.doc.content.size);
-    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(inside))));
+    editor.view.dispatch(
+      editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(inside))),
+    );
   };
 
   const close = () => {
     setMenu(null);
-    setPanel("main");
+    setPanel('main');
   };
 
   const addBelow = () => {
     const t = current();
     if (!t) return;
     const after = t.pos + t.node.nodeSize;
-    const slash = { type: "paragraph", content: [{ type: "text", text: "/" }] };
+    const slash = { type: 'paragraph', content: [{ type: 'text', text: '/' }] };
     // Ligne vide sous le bloc (nouvel élément dans une liste), avec « / » pour choisir le type de bloc.
     if (ITEM_TYPES.has(t.node.type.name)) {
-      editor.chain().insertContentAt(after, { type: t.node.type.name, content: [slash] }).setTextSelection(after + 3).focus().run();
+      editor
+        .chain()
+        .insertContentAt(after, { type: t.node.type.name, content: [slash] })
+        .setTextSelection(after + 3)
+        .focus()
+        .run();
     } else {
-      editor.chain().insertContentAt(after, slash).setTextSelection(after + 2).focus().run();
+      editor
+        .chain()
+        .insertContentAt(after, slash)
+        .setTextSelection(after + 2)
+        .focus()
+        .run();
     }
   };
 
@@ -187,13 +271,23 @@ export function BlockHandle({ editor }: { editor: Editor }) {
 
   const duplicate = () => {
     const t = current();
-    if (t) editor.chain().focus().insertContentAt(t.pos + t.node.nodeSize, t.node.toJSON()).run();
+    if (t)
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(t.pos + t.node.nodeSize, t.node.toJSON())
+        .run();
     close();
   };
 
   const remove = () => {
     const t = current();
-    if (t) editor.chain().focus().deleteRange({ from: t.pos, to: t.pos + t.node.nodeSize }).run();
+    if (t)
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from: t.pos, to: t.pos + t.node.nodeSize })
+        .run();
     close();
     setTarget(null);
   };
@@ -209,7 +303,9 @@ export function BlockHandle({ editor }: { editor: Editor }) {
   const setBackground = (tone: CalloutTone | null) => {
     const t = current();
     if (!t || !COLORABLE.includes(t.node.type.name)) return;
-    editor.view.dispatch(editor.state.tr.setNodeMarkup(t.pos, undefined, { ...t.node.attrs, background: tone }));
+    editor.view.dispatch(
+      editor.state.tr.setNodeMarkup(t.pos, undefined, { ...t.node.attrs, background: tone }),
+    );
   };
 
   const node = current()?.node ?? target.node;
@@ -217,16 +313,25 @@ export function BlockHandle({ editor }: { editor: Editor }) {
 
   return (
     <div ref={root} className="block-handle-anchor">
-      <div className="block-handle" style={{ top: place.top, left: place.left ?? undefined }} contentEditable={false}>
-        <button className="block-handle-btn" title="Ajouter un bloc en dessous" aria-label="Ajouter un bloc en dessous" onClick={addBelow}>
+      <div
+        className="block-handle"
+        style={{ top: place.top, left: place.left ?? undefined }}
+        contentEditable={false}
+      >
+        <button
+          className="block-handle-btn"
+          title="Ajouter un bloc en dessous"
+          aria-label="Ajouter un bloc en dessous"
+          onClick={addBelow}
+        >
           <Plus size={15} />
         </button>
-        
+
         <div
           role="button"
           tabIndex={0}
           className="block-handle-btn grip"
-          title={`Glisser pour déplacer (${isMac ? "⌥" : "Ctrl"} : copier) · clic : actions du bloc`}
+          title={`Glisser pour déplacer (${isMac ? '⌥' : 'Ctrl'} : copier) · clic : actions du bloc`}
           aria-label="Actions du bloc"
           onPointerDown={onPointerDown}
           onClick={(e) => {
@@ -237,21 +342,23 @@ export function BlockHandle({ editor }: { editor: Editor }) {
             }
             setMenu(menu ? null : e.currentTarget);
           }}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setMenu(e.currentTarget))}
+          onKeyDown={(e) =>
+            (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setMenu(e.currentTarget))
+          }
         >
           <GripVertical size={15} />
         </div>
       </div>
       <Popover anchor={menu} onClose={close} placement="right-start" className="block-menu">
-        {panel === "main" && (
+        {panel === 'main' && (
           <>
             {transformable && (
-              <button className="menu-item" onClick={() => setPanel("transform")}>
+              <button className="menu-item" onClick={() => setPanel('transform')}>
                 <Repeat2 size={15} /> Transformer en…
               </button>
             )}
             {(transformable || COLORABLE.includes(node.type.name)) && (
-              <button className="menu-item" onClick={() => setPanel("color")}>
+              <button className="menu-item" onClick={() => setPanel('color')}>
                 <Palette size={15} /> Couleur…
               </button>
             )}
@@ -276,7 +383,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
             <button className="menu-item" onClick={() => move(1)}>
               <ArrowDown size={15} /> Descendre
             </button>
-            {node.type.name === "columns" && (
+            {node.type.name === 'columns' && (
               <button
                 className="menu-item"
                 onClick={() => {
@@ -293,7 +400,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
             </button>
           </>
         )}
-        {panel === "transform" &&
+        {panel === 'transform' &&
           TRANSFORMS.map((t) => (
             <button
               key={t.label}
@@ -307,12 +414,18 @@ export function BlockHandle({ editor }: { editor: Editor }) {
               <span className="block-menu-icon">{t.icon}</span> {t.label}
             </button>
           ))}
-        {panel === "color" && (
+        {panel === 'color' && (
           <div className="block-colors">
             <p className="block-menu-label">Texte</p>
             <div className="block-color-grid">
               {TEXT_COLORS.map((c) => (
-                <button key={c.label} title={c.label} aria-label={`Texte ${c.label.toLowerCase()}`} style={{ color: c.value ?? undefined }} onClick={() => setTextColor(c.value)}>
+                <button
+                  key={c.label}
+                  title={c.label}
+                  aria-label={`Texte ${c.label.toLowerCase()}`}
+                  style={{ color: c.value ?? undefined }}
+                  onClick={() => setTextColor(c.value)}
+                >
                   A
                 </button>
               ))}
@@ -325,7 +438,14 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                     ∅
                   </button>
                   {CALLOUT_TONES.map((tone) => (
-                    <button key={tone} className="bg-swatch" data-bg={tone} aria-label={`Fond ${TONE_LABELS[tone].toLowerCase()}`} title={TONE_LABELS[tone]} onClick={() => setBackground(tone)} />
+                    <button
+                      key={tone}
+                      className="bg-swatch"
+                      data-bg={tone}
+                      aria-label={`Fond ${TONE_LABELS[tone].toLowerCase()}`}
+                      title={TONE_LABELS[tone]}
+                      onClick={() => setBackground(tone)}
+                    />
                   ))}
                 </div>
               </>

@@ -1,13 +1,21 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
-export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label?: string }) {
+export function Switch({
+  on,
+  onChange,
+  label,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  label?: string;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-label={label}
-      className={`switch${on ? " on" : ""}`}
+      className={`switch${on ? ' on' : ''}`}
       onClick={() => onChange(!on)}
     />
   );
@@ -23,7 +31,13 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
   return (
     <div className="segmented">
       {options.map((o) => (
-        <button key={o.value} type="button" title={o.title} className={o.value === value ? "active" : ""} onClick={() => onChange(o.value)}>
+        <button
+          key={o.value}
+          type="button"
+          title={o.title}
+          className={o.value === value ? 'active' : ''}
+          onClick={() => onChange(o.value)}
+        >
           {o.label}
         </button>
       ))}
@@ -32,7 +46,15 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
 }
 
 /** Ligne de réglage : intitulé + description à gauche, contrôle à droite. */
-export function Setting({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
+export function Setting({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="setting">
       <div>
@@ -62,7 +84,11 @@ export function MenuItem({
   onClick: () => void;
 }) {
   return (
-    <button className={`menu-item${danger ? " danger" : ""}${active ? " active" : ""}`} disabled={disabled} onClick={onClick}>
+    <button
+      className={`menu-item${danger ? ' danger' : ''}${active ? ' active' : ''}`}
+      disabled={disabled}
+      onClick={onClick}
+    >
       <span className="menu-icon">{icon}</span>
       <span className="label" title={label}>
         {label}
@@ -74,4 +100,6 @@ export function MenuItem({
 
 export const MenuSeparator = () => <div className="menu-separator" />;
 
-export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="menu-label">{children}</div>;
+export const MenuLabel = ({ children }: { children: ReactNode }) => (
+  <div className="menu-label">{children}</div>
+);

@@ -1,91 +1,120 @@
-import { Check, Download, Upload } from "lucide-react";
-import { ColorField, DEFAULT_SWATCHES } from "@/components/ColorPicker";
-import { Segmented, Setting, Switch } from "@/components/ui";
-import { pickTextFile, saveFile } from "@/lib/files";
-import { useThemeStore } from "@/store/theme";
-import { toast } from "@/store/toasts";
-import { FONT_STACKS, IDE_THEMES, PRESETS, parseTheme, SIDEBAR_WIDTH, type FontStack, type SyntaxColors, type Theme, type ThemeColors } from "./tokens";
+import { Check, Download, Upload } from 'lucide-react';
+import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
+import { Segmented, Setting, Switch } from '@/components/ui';
+import { pickTextFile, saveFile } from '@/lib/files';
+import { useThemeStore } from '@/store/theme';
+import { toast } from '@/store/toasts';
+import {
+  FONT_STACKS,
+  IDE_THEMES,
+  PRESETS,
+  parseTheme,
+  SIDEBAR_WIDTH,
+  type FontStack,
+  type SyntaxColors,
+  type Theme,
+  type ThemeColors,
+} from './tokens';
 
 const COLOR_LABELS: Record<keyof ThemeColors, string> = {
-  bg: "Fond",
-  surface: "Surfaces",
-  surfaceAlt: "Surfaces secondaires",
-  hover: "Survol",
-  text: "Texte",
-  textMuted: "Texte atténué",
-  textFaint: "Texte discret",
-  border: "Bordures",
-  borderStrong: "Bordures marquées",
-  accent: "Accent",
-  accentText: "Texte sur accent",
-  selection: "Sélection",
-  danger: "Danger",
-  success: "Succès",
-  warning: "Avertissement",
+  bg: 'Fond',
+  surface: 'Surfaces',
+  surfaceAlt: 'Surfaces secondaires',
+  hover: 'Survol',
+  text: 'Texte',
+  textMuted: 'Texte atténué',
+  textFaint: 'Texte discret',
+  border: 'Bordures',
+  borderStrong: 'Bordures marquées',
+  accent: 'Accent',
+  accentText: 'Texte sur accent',
+  selection: 'Sélection',
+  danger: 'Danger',
+  success: 'Succès',
+  warning: 'Avertissement',
 };
 
 const SYNTAX_LABELS: Record<keyof SyntaxColors, string> = {
-  keyword: "Mots-clés",
-  string: "Chaînes",
-  number: "Nombres",
-  comment: "Commentaires",
-  type: "Types",
-  function: "Fonctions",
-  property: "Propriétés",
-  constant: "Constantes",
-  link: "Liens",
+  keyword: 'Mots-clés',
+  string: 'Chaînes',
+  number: 'Nombres',
+  comment: 'Commentaires',
+  type: 'Types',
+  function: 'Fonctions',
+  property: 'Propriétés',
+  constant: 'Constantes',
+  link: 'Liens',
 };
 
 /** Petit extrait de code pour juger la coloration syntaxique. */
 function SyntaxPreview({ syntax }: { syntax: SyntaxColors }) {
-  const c = (key: keyof SyntaxColors, text: string) => <span style={{ color: syntax[key] }}>{text}</span>;
+  const c = (key: keyof SyntaxColors, text: string) => (
+    <span style={{ color: syntax[key] }}>{text}</span>
+  );
   return (
     <pre className="syntax-preview">
-      {c("comment", "// Total des dépenses du mois")}
-      {"\n"}
-      {c("keyword", "export function ")}
-      {c("function", "total")}
-      {"(lignes: "}
-      {c("type", "Ligne")}
-      {"[]) {\n  "}
-      {c("keyword", "const ")}
-      {"taux = "}
-      {c("number", "0.2")}
-      {", devise = "}
-      {c("string", '"EUR"')}
-      {";\n  "}
-      {c("keyword", "return ")}
-      {"lignes."}
-      {c("function", "reduce")}
-      {"((s, l) => s + l."}
-      {c("property", "montant")}
-      {", "}
-      {c("constant", "0")}
-      {");\n}"}
+      {c('comment', '// Total des dépenses du mois')}
+      {'\n'}
+      {c('keyword', 'export function ')}
+      {c('function', 'total')}
+      {'(lignes: '}
+      {c('type', 'Ligne')}
+      {'[]) {\n  '}
+      {c('keyword', 'const ')}
+      {'taux = '}
+      {c('number', '0.2')}
+      {', devise = '}
+      {c('string', '"EUR"')}
+      {';\n  '}
+      {c('keyword', 'return ')}
+      {'lignes.'}
+      {c('function', 'reduce')}
+      {'((s, l) => s + l.'}
+      {c('property', 'montant')}
+      {', '}
+      {c('constant', '0')}
+      {');\n}'}
     </pre>
   );
 }
 
 const FONT_LABELS: Record<FontStack, string> = {
-  inter: "Inter",
-  system: "Système",
-  humanist: "Humaniste",
-  geometric: "Géométrique",
-  serif: "Sérif",
-  slab: "Slab",
-  mono: "Monospace",
+  inter: 'Inter',
+  system: 'Système',
+  humanist: 'Humaniste',
+  geometric: 'Géométrique',
+  serif: 'Sérif',
+  slab: 'Slab',
+  mono: 'Monospace',
 };
 
 /** Nuancier : les accents du thème actuel et des préréglages, puis la palette par défaut. */
 function swatchesFor(theme: Theme): string[] {
   const all = [...[theme, ...PRESETS].map((t) => t.colors.accent), ...DEFAULT_SWATCHES];
-  return [...new Set(all.filter((c) => c.startsWith("#")).map((c) => c.toLowerCase()))].slice(0, 18);
+  return [...new Set(all.filter((c) => c.startsWith('#')).map((c) => c.toLowerCase()))].slice(
+    0,
+    18,
+  );
 }
 
-function Range(props: { value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
+function Range(props: {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  onChange: (v: number) => void;
+}) {
   return (
     <span className="range">
-      <input type="range" min={props.min} max={props.max} step={props.step ?? 1} value={props.value} onChange={(e) => props.onChange(Number(e.target.value))} />
+      <input
+        type="range"
+        min={props.min}
+        max={props.max}
+        step={props.step ?? 1}
+        value={props.value}
+        onChange={(e) => props.onChange(Number(e.target.value))}
+      />
       <output>
         {props.value}
         {props.unit}
@@ -96,7 +125,12 @@ function Range(props: { value: number; min: number; max: number; step?: number; 
 
 function FontSelect({ value, onChange }: { value: FontStack; onChange: (f: FontStack) => void }) {
   return (
-    <select className="select" value={value} onChange={(e) => onChange(e.target.value as FontStack)}>
+    // eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69)
+    <select
+      className="select"
+      value={value}
+      onChange={(e) => onChange(e.target.value as FontStack)}
+    >
       {(Object.keys(FONT_STACKS) as FontStack[]).map((f) => (
         <option key={f} value={f}>
           {FONT_LABELS[f]}
@@ -106,26 +140,48 @@ function FontSelect({ value, onChange }: { value: FontStack; onChange: (f: FontS
   );
 }
 
-function PresetCard({ preset, active, onSelect }: { preset: Theme; active: boolean; onSelect: () => void }) {
+function PresetCard({
+  preset,
+  active,
+  onSelect,
+}: {
+  preset: Theme;
+  active: boolean;
+  onSelect: () => void;
+}) {
   const { colors } = preset;
   return (
-    <button className={`preset${active ? " active" : ""}`} onClick={onSelect} style={{ background: colors.bg, color: colors.text }}>
-      <span className="preset-window" style={{ background: colors.surface, borderColor: colors.border, borderRadius: preset.shape.radius / 2 }}>
+    <button
+      className={`preset${active ? ' active' : ''}`}
+      onClick={onSelect}
+      style={{ background: colors.bg, color: colors.text }}
+    >
+      <span
+        className="preset-window"
+        style={{
+          background: colors.surface,
+          borderColor: colors.border,
+          borderRadius: preset.shape.radius / 2,
+        }}
+      >
         <span className="preset-side" style={{ background: colors.surfaceAlt }} />
         <span className="preset-lines">
-          <span style={{ background: colors.text, width: "55%" }} />
+          <span style={{ background: colors.text, width: '55%' }} />
           <span className="preset-code">
-            <span style={{ background: preset.syntax.keyword, width: "22%" }} />
-            <span style={{ background: preset.syntax.function, width: "40%" }} />
+            <span style={{ background: preset.syntax.keyword, width: '22%' }} />
+            <span style={{ background: preset.syntax.function, width: '40%' }} />
           </span>
           <span className="preset-code">
-            <span style={{ background: preset.syntax.property, width: "30%" }} />
-            <span style={{ background: preset.syntax.string, width: "35%" }} />
+            <span style={{ background: preset.syntax.property, width: '30%' }} />
+            <span style={{ background: preset.syntax.string, width: '35%' }} />
           </span>
-          <span style={{ background: colors.accent, width: "30%" }} />
+          <span style={{ background: colors.accent, width: '30%' }} />
         </span>
       </span>
-      <span className="preset-name" style={{ fontFamily: FONT_STACKS[preset.typography.contentFont] }}>
+      <span
+        className="preset-name"
+        style={{ fontFamily: FONT_STACKS[preset.typography.contentFont] }}
+      >
         {preset.name}
         {active && <Check size={13} />}
       </span>
@@ -142,27 +198,31 @@ export function ThemeEditor() {
    */
   function patch<K extends keyof Theme>(section: K, value: Partial<Theme[K]> | Theme[K]) {
     setTheme((t) => {
-      const isPreset = section !== "layout" && PRESETS.some((p) => p.id === t.id);
+      const isPreset = section !== 'layout' && PRESETS.some((p) => p.id === t.id);
       const current = t[section];
-      const next = typeof current === "object" ? { ...current, ...(value as object) } : value;
-      return { ...t, ...(isPreset && { id: "custom", name: `${t.name} (perso)` }), [section]: next };
+      const next = typeof current === 'object' ? { ...current, ...(value as object) } : value;
+      return {
+        ...t,
+        ...(isPreset && { id: 'custom', name: `${t.name} (perso)` }),
+        [section]: next,
+      };
     });
   }
 
   const exportTheme = async () => {
-    const blob = new Blob([JSON.stringify(theme, null, 2)], { type: "application/json" });
-    const name = `${theme.name.replace(/\W+/g, "-").toLowerCase() || "theme"}.notylus-theme.json`;
-    if (await saveFile(name, blob)) toast("Thème exporté", "success");
+    const blob = new Blob([JSON.stringify(theme, null, 2)], { type: 'application/json' });
+    const name = `${theme.name.replace(/\W+/g, '-').toLowerCase() || 'theme'}.notylus-theme.json`;
+    if (await saveFile(name, blob)) toast('Thème exporté', 'success');
   };
 
   const importTheme = async () => {
-    const file = await pickTextFile("application/json,.json");
+    const file = await pickTextFile('application/json,.json');
     if (!file) return;
     try {
       setTheme(parseTheme(JSON.parse(file.text)));
-      toast("Thème importé", "success");
+      toast('Thème importé', 'success');
     } catch {
-      toast("Ce fichier n'est pas un thème valide.", "error");
+      toast("Ce fichier n'est pas un thème valide.", 'error');
     }
   };
 
@@ -176,16 +236,29 @@ export function ThemeEditor() {
         <p className="preset-group">Notylus</p>
         <div className="presets">
           {PRESETS.filter((p) => !IDE_THEMES.has(p.id)).map((preset) => (
-            <PresetCard key={preset.id} preset={preset} active={theme.id === preset.id} onSelect={() => applyPreset(preset)} />
+            <PresetCard
+              key={preset.id}
+              preset={preset}
+              active={theme.id === preset.id}
+              onSelect={() => applyPreset(preset)}
+            />
           ))}
         </div>
         <p className="preset-group">Éditeurs de code</p>
         <div className="presets">
           {PRESETS.filter((p) => IDE_THEMES.has(p.id)).map((preset) => (
-            <PresetCard key={preset.id} preset={preset} active={theme.id === preset.id} onSelect={() => applyPreset(preset)} />
+            <PresetCard
+              key={preset.id}
+              preset={preset}
+              active={theme.id === preset.id}
+              onSelect={() => applyPreset(preset)}
+            />
           ))}
         </div>
-        <Setting title="Suivre le système" desc="Bascule entre le thème clair et le thème sombre associé">
+        <Setting
+          title="Suivre le système"
+          desc="Bascule entre le thème clair et le thème sombre associé"
+        >
           <Switch on={followSystem} onChange={setFollowSystem} />
         </Setting>
         <Setting title="Partager" desc="Un thème est un simple fichier JSON">
@@ -211,12 +284,15 @@ export function ThemeEditor() {
               // Toutes les couleurs acceptent la transparence (sélection, survol, bordures…).
               alpha
               swatches={swatchesFor(theme)}
-              onChange={(value) => patch("colors", { [key]: value })}
+              onChange={(value) => patch('colors', { [key]: value })}
             />
           ))}
         </div>
-        <Setting title="Thème sombre" desc="Indique aux composants système (barres de défilement, champs) d'utiliser leur variante sombre">
-          <Switch on={theme.dark} onChange={(v) => patch("dark", v)} />
+        <Setting
+          title="Thème sombre"
+          desc="Indique aux composants système (barres de défilement, champs) d'utiliser leur variante sombre"
+        >
+          <Switch on={theme.dark} onChange={(v) => patch('dark', v)} />
         </Setting>
       </section>
 
@@ -226,7 +302,13 @@ export function ThemeEditor() {
         <SyntaxPreview syntax={theme.syntax} />
         <div className="color-grid">
           {(Object.keys(SYNTAX_LABELS) as (keyof SyntaxColors)[]).map((key) => (
-            <ColorField key={key} label={SYNTAX_LABELS[key]} value={theme.syntax[key]} swatches={swatchesFor(theme)} onChange={(value) => patch("syntax", { [key]: value })} />
+            <ColorField
+              key={key}
+              label={SYNTAX_LABELS[key]}
+              value={theme.syntax[key]}
+              swatches={swatchesFor(theme)}
+              onChange={(value) => patch('syntax', { [key]: value })}
+            />
           ))}
         </div>
       </section>
@@ -234,57 +316,134 @@ export function ThemeEditor() {
       <section className="section">
         <h3>Typographie</h3>
         <Setting title="Police de l'interface">
-          <FontSelect value={t.uiFont} onChange={(v) => patch("typography", { uiFont: v })} />
+          <FontSelect value={t.uiFont} onChange={(v) => patch('typography', { uiFont: v })} />
         </Setting>
         <Setting title="Police du contenu">
-          <FontSelect value={t.contentFont} onChange={(v) => patch("typography", { contentFont: v })} />
+          <FontSelect
+            value={t.contentFont}
+            onChange={(v) => patch('typography', { contentFont: v })}
+          />
         </Setting>
         <Setting title="Police du code">
-          <FontSelect value={t.monoFont} onChange={(v) => patch("typography", { monoFont: v })} />
+          <FontSelect value={t.monoFont} onChange={(v) => patch('typography', { monoFont: v })} />
         </Setting>
         <Setting title="Taille du texte">
-          <Range value={t.baseSize} min={13} max={24} unit=" px" onChange={(v) => patch("typography", { baseSize: v })} />
+          <Range
+            value={t.baseSize}
+            min={13}
+            max={24}
+            unit=" px"
+            onChange={(v) => patch('typography', { baseSize: v })}
+          />
         </Setting>
         <Setting title="Interlignage">
-          <Range value={t.lineHeight} min={1.2} max={2.2} step={0.05} onChange={(v) => patch("typography", { lineHeight: v })} />
+          <Range
+            value={t.lineHeight}
+            min={1.2}
+            max={2.2}
+            step={0.05}
+            onChange={(v) => patch('typography', { lineHeight: v })}
+          />
         </Setting>
         <Setting title="Graisse des titres">
-          <Range value={t.headingWeight} min={400} max={900} step={50} onChange={(v) => patch("typography", { headingWeight: v })} />
+          <Range
+            value={t.headingWeight}
+            min={400}
+            max={900}
+            step={50}
+            onChange={(v) => patch('typography', { headingWeight: v })}
+          />
         </Setting>
         <Setting title="Échelle des titres" desc="Rapport de taille entre deux niveaux de titre">
-          <Range value={t.headingScale} min={1.1} max={1.6} step={0.025} onChange={(v) => patch("typography", { headingScale: v })} />
+          <Range
+            value={t.headingScale}
+            min={1.1}
+            max={1.6}
+            step={0.025}
+            onChange={(v) => patch('typography', { headingScale: v })}
+          />
         </Setting>
       </section>
 
       <section className="section">
         <h3>Formes et densité</h3>
         <Setting title="Arrondi des angles">
-          <Range value={shape.radius} min={0} max={20} unit=" px" onChange={(v) => patch("shape", { radius: v })} />
+          <Range
+            value={shape.radius}
+            min={0}
+            max={20}
+            unit=" px"
+            onChange={(v) => patch('shape', { radius: v })}
+          />
         </Setting>
         <Setting title="Épaisseur des bordures">
-          <Range value={shape.borderWidth} min={0} max={3} unit=" px" onChange={(v) => patch("shape", { borderWidth: v })} />
+          <Range
+            value={shape.borderWidth}
+            min={0}
+            max={3}
+            unit=" px"
+            onChange={(v) => patch('shape', { borderWidth: v })}
+          />
         </Setting>
         <Setting title="Ombres">
-          <Segmented value={shape.shadow} options={[{ value: "none", label: "Aucune" }, { value: "soft", label: "Douces" }, { value: "strong", label: "Marquées" }]} onChange={(v) => patch("shape", { shadow: v })} />
+          <Segmented
+            value={shape.shadow}
+            options={[
+              { value: 'none', label: 'Aucune' },
+              { value: 'soft', label: 'Douces' },
+              { value: 'strong', label: 'Marquées' },
+            ]}
+            onChange={(v) => patch('shape', { shadow: v })}
+          />
         </Setting>
         <Setting title="Densité">
-          <Segmented value={theme.density} options={[{ value: "compact", label: "Compacte" }, { value: "comfortable", label: "Confort" }, { value: "spacious", label: "Aérée" }]} onChange={(v) => patch("density", v)} />
+          <Segmented
+            value={theme.density}
+            options={[
+              { value: 'compact', label: 'Compacte' },
+              { value: 'comfortable', label: 'Confort' },
+              { value: 'spacious', label: 'Aérée' },
+            ]}
+            onChange={(v) => patch('density', v)}
+          />
         </Setting>
       </section>
 
       <section className="section">
         <h3>Disposition</h3>
         <Setting title="Barre latérale">
-          <Segmented value={layout.sidebarSide} options={[{ value: "left", label: "À gauche" }, { value: "right", label: "À droite" }]} onChange={(v) => patch("layout", { sidebarSide: v })} />
+          <Segmented
+            value={layout.sidebarSide}
+            options={[
+              { value: 'left', label: 'À gauche' },
+              { value: 'right', label: 'À droite' },
+            ]}
+            onChange={(v) => patch('layout', { sidebarSide: v })}
+          />
         </Setting>
-        <Setting title="Largeur de la barre" desc="Ou faites glisser son bord ; double-clic pour revenir à la largeur par défaut">
-          <Range value={layout.sidebarWidth} min={SIDEBAR_WIDTH.min} max={SIDEBAR_WIDTH.max} step={4} unit=" px" onChange={(v) => patch("layout", { sidebarWidth: v })} />
+        <Setting
+          title="Largeur de la barre"
+          desc="Ou faites glisser son bord ; double-clic pour revenir à la largeur par défaut"
+        >
+          <Range
+            value={layout.sidebarWidth}
+            min={SIDEBAR_WIDTH.min}
+            max={SIDEBAR_WIDTH.max}
+            step={4}
+            unit=" px"
+            onChange={(v) => patch('layout', { sidebarWidth: v })}
+          />
         </Setting>
         <Setting title="Largeur du texte" desc="Documents et carnets">
           <Segmented
             value={layout.contentWidth}
-            options={[{ value: "narrow", label: "Étroite" }, { value: "medium", label: "Moyenne" }, { value: "wide", label: "Large" }, { value: "full", label: "Pleine" }]}
-            onChange={(v) => patch("layout", { contentWidth: v })}
+            options={[
+              { value: 'narrow', label: 'Étroite' },
+              { value: 'medium', label: 'Moyenne' },
+              { value: 'wide', label: 'Large' },
+              { value: 'full', label: 'Pleine' },
+            ]}
+            onChange={(v) => patch('layout', { contentWidth: v })}
           />
         </Setting>
       </section>
@@ -292,10 +451,17 @@ export function ThemeEditor() {
       <section className="section">
         <h3>Animations</h3>
         <Setting title="Activer les animations">
-          <Switch on={motion.enabled} onChange={(v) => patch("motion", { enabled: v })} />
+          <Switch on={motion.enabled} onChange={(v) => patch('motion', { enabled: v })} />
         </Setting>
         <Setting title="Durée" desc="Multiplicateur de la durée des transitions">
-          <Range value={motion.duration} min={0.5} max={2} step={0.1} unit="×" onChange={(v) => patch("motion", { duration: v })} />
+          <Range
+            value={motion.duration}
+            min={0.5}
+            max={2}
+            step={0.1}
+            unit="×"
+            onChange={(v) => patch('motion', { duration: v })}
+          />
         </Setting>
       </section>
 
@@ -307,9 +473,9 @@ export function ThemeEditor() {
           rows={6}
           spellCheck={false}
           value={theme.customCss}
-          placeholder={".prose h1 { letter-spacing: -0.02em; }"}
-          onChange={(e) => patch("customCss", e.target.value)}
-          style={{ width: "100%" }}
+          placeholder={'.prose h1 { letter-spacing: -0.02em; }'}
+          onChange={(e) => patch('customCss', e.target.value)}
+          style={{ width: '100%' }}
         />
       </section>
     </div>

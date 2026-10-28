@@ -69,7 +69,7 @@
   text-overflow: ellipsis;
 }
 .link-url::before {
-  content: "·";
+  content: '·';
   margin-right: 6px;
 }
 .favicon {
@@ -116,7 +116,9 @@
   color: white;
   backdrop-filter: blur(6px);
   transform: translate(-50%, -50%);
-  transition: transform 0.2s var(--ease), background var(--motion-duration);
+  transition:
+    transform 0.2s var(--ease),
+    background var(--motion-duration);
 }
 .link-card:hover .play {
   background: var(--color-accent);

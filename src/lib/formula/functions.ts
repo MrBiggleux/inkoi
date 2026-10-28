@@ -2,8 +2,8 @@
  * Bibliothèque de fonctions. Chaque fonction a ses noms anglais et français
  * (insensibles à la casse et aux accents) et une aide pour l'autocomplétion.
  */
-import { cleanFloat, type RoundMode, roundTo } from "./numbers";
-import type { Node } from "./parser";
+import { cleanFloat, type RoundMode, roundTo } from './numbers';
+import type { Node } from './parser';
 import {
   compareValues,
   type EvalContext,
@@ -15,7 +15,7 @@ import {
   toBool,
   toNumber,
   toText,
-} from "./values";
+} from './values';
 
 /** Argument évalué : valeur simple ou plage (lignes de valeurs). */
 export type Arg = FormulaValue | FormulaValue[][];
@@ -43,7 +43,7 @@ interface FnDef {
 export function scalar(a: Arg): FormulaValue {
   if (!Array.isArray(a)) return a;
   if (a.length === 1 && a[0].length === 1) return a[0][0];
-  return fail("#VALUE!", "Plage utilisée là où une valeur est attendue");
+  return fail('#VALUE!', 'Plage utilisée là où une valeur est attendue');
 }
 
 const num = (a: Arg): number | FormulaError => toNumber(scalar(a));
@@ -64,7 +64,7 @@ function collectNumbers(args: Arg[]): number[] | FormulaError {
   for (const [v, fromRange] of each(args)) {
     if (isError(v)) return v;
     if (fromRange) {
-      if (typeof v === "number") out.push(v);
+      if (typeof v === 'number') out.push(v);
     } else {
       const n = toNumber(v);
       if (isError(n)) return n;
@@ -100,12 +100,12 @@ function optNum(args: Arg[], i: number, fallback: number): number | FormulaError
   return i < args.length ? num(args[i]) : fallback;
 }
 
-const finite = (n: number): FormulaValue => (Number.isFinite(n) ? cleanFloat(n) : fail("#NUM!"));
+const finite = (n: number): FormulaValue => (Number.isFinite(n) ? cleanFloat(n) : fail('#NUM!'));
 
 /** Puissance avec les erreurs d'Excel (0^-1 → #DIV/0!, 0^0 et (-8)^0,5 → #NUM!). */
 export function power(a: number, b: number): FormulaValue {
-  if (a === 0 && b < 0) return fail("#DIV/0!");
-  if (a === 0 && b === 0) return fail("#NUM!", "0^0 n'est pas défini");
+  if (a === 0 && b < 0) return fail('#DIV/0!');
+  if (a === 0 && b === 0) return fail('#NUM!', "0^0 n'est pas défini");
   return finite(a ** b);
 }
 
@@ -124,10 +124,10 @@ function side(fromEnd: boolean): (args: Arg[]) => FormulaValue {
     if (isError(s)) return s;
     const n = optNum(args, 1, 1);
     if (isError(n)) return n;
-    if (n < 0) return fail("#VALUE!", "Nombre de caractères négatif");
+    if (n < 0) return fail('#VALUE!', 'Nombre de caractères négatif');
     const chars = Array.from(s);
     const k = Math.min(Math.floor(n), chars.length);
-    return (fromEnd ? chars.slice(chars.length - k) : chars.slice(0, k)).join("");
+    return (fromEnd ? chars.slice(chars.length - k) : chars.slice(0, k)).join('');
   };
 }
 
@@ -136,33 +136,35 @@ function logical(combine: (bs: boolean[]) => boolean): (args: Arg[]) => FormulaV
     const bs: boolean[] = [];
     for (const [v, fromRange] of each(args)) {
       if (isError(v)) return v;
-      if (fromRange && typeof v !== "boolean" && typeof v !== "number") continue;
+      if (fromRange && typeof v !== 'boolean' && typeof v !== 'number') continue;
       const b = toBool(v);
       if (isError(b)) return b;
       bs.push(b);
     }
-    return bs.length ? combine(bs) : fail("#VALUE!", "Aucune valeur logique");
+    return bs.length ? combine(bs) : fail('#VALUE!', 'Aucune valeur logique');
   };
 }
 
-const pad = (n: number): string => String(n).padStart(2, "0");
-const isoDate = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const pad = (n: number): string => String(n).padStart(2, '0');
+const isoDate = (d: Date): string =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const now = (env: FnEnv): Date => env.ctx.now?.() ?? new Date();
 
 /** Numéro de jour (depuis 1970) d'une date ISO « AAAA-MM-JJ » ou française « JJ/MM/AAAA ». */
 function dayNumber(v: FormulaValue): number | FormulaError {
-  if (typeof v === "number") return Math.floor(v);
+  if (typeof v === 'number') return Math.floor(v);
   if (isError(v)) return v;
-  const s = typeof v === "string" ? v.trim() : "";
+  const s = typeof v === 'string' ? v.trim() : '';
   let y: number, m: number, d: number;
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s);
   const fr = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
   if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
   else if (fr) [d, m, y] = [Number(fr[1]), Number(fr[2]), Number(fr[3])];
-  else return fail("#VALUE!", `« ${String(v ?? "")} » n'est pas une date`);
+  else return fail('#VALUE!', `« ${String(v ?? '')} » n'est pas une date`);
   const t = Date.UTC(y, m - 1, d);
   const date = new Date(t);
-  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return fail("#VALUE!", "Date invalide");
+  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d)
+    return fail('#VALUE!', 'Date invalide');
   return t / 86_400_000;
 }
 
@@ -170,50 +172,57 @@ function dayNumber(v: FormulaValue): number | FormulaError {
 
 /** Transforme un motif à jokers (* et ?) en expression régulière insensible à la casse. */
 function wildcard(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+^${}()|[\]\\*?]/g, (c) => (c === "*" ? ".*" : c === "?" ? "." : `\\${c}`));
-  return new RegExp(`^${escaped}$`, "is");
+  const escaped = pattern.replace(/[.+^${}()|[\]\\*?]/g, (c) =>
+    c === '*' ? '.*' : c === '?' ? '.' : `\\${c}`,
+  );
+  return new RegExp(`^${escaped}$`, 'is');
 }
 
 /** Critère Excel : 5, ">5", "<>x", "=", "Pomme*"… */
 function criterion(c: FormulaValue): (v: FormulaValue) => boolean {
   if (isError(c)) return () => false;
-  if (c === null) return (v) => v === null || v === "";
-  if (typeof c !== "string") return criterion(`=${toText(c) as string}`);
+  if (c === null) return (v) => v === null || v === '';
+  if (typeof c !== 'string') return criterion(`=${toText(c) as string}`);
   const m = /^(<=|>=|<>|<|>|=)?([\s\S]*)$/.exec(c) as RegExpExecArray;
-  const op = m[1] ?? "=";
+  const op = m[1] ?? '=';
   const rest = m[2];
-  if (rest === "") {
-    if (op === "=") return (v) => v === null || v === "";
-    if (op === "<>") return (v) => v !== null && v !== "";
+  if (rest === '') {
+    if (op === '=') return (v) => v === null || v === '';
+    if (op === '<>') return (v) => v !== null && v !== '';
     return () => false;
   }
   const upper = rest.trim().toUpperCase();
   const n = parseNumber(rest);
   const operand: number | string | boolean =
-    n ?? (upper === "VRAI" || upper === "TRUE" ? true : upper === "FAUX" || upper === "FALSE" ? false : rest);
+    n ??
+    (upper === 'VRAI' || upper === 'TRUE'
+      ? true
+      : upper === 'FAUX' || upper === 'FALSE'
+        ? false
+        : rest);
   const test = (cmp: number): boolean => {
-    if (op === "=") return cmp === 0;
-    if (op === "<>") return cmp !== 0;
-    if (op === "<") return cmp < 0;
-    if (op === ">") return cmp > 0;
-    return op === "<=" ? cmp <= 0 : cmp >= 0;
+    if (op === '=') return cmp === 0;
+    if (op === '<>') return cmp !== 0;
+    if (op === '<') return cmp < 0;
+    if (op === '>') return cmp > 0;
+    return op === '<=' ? cmp <= 0 : cmp >= 0;
   };
 
-  if (typeof operand === "number") {
+  if (typeof operand === 'number') {
     return (v) => {
-      const x = typeof v === "number" ? v : typeof v === "string" ? parseNumber(v) : null;
-      if (x === null) return op === "<>";
+      const x = typeof v === 'number' ? v : typeof v === 'string' ? parseNumber(v) : null;
+      if (x === null) return op === '<>';
       return test(compareValues(x, operand) as number);
     };
   }
-  if (typeof operand === "boolean") {
-    return (v) => (typeof v === "boolean" ? test(Number(v) - Number(operand)) : op === "<>");
+  if (typeof operand === 'boolean') {
+    return (v) => (typeof v === 'boolean' ? test(Number(v) - Number(operand)) : op === '<>');
   }
-  if (op === "=" || op === "<>") {
+  if (op === '=' || op === '<>') {
     const re = wildcard(rest);
-    return (v) => (typeof v === "string" && re.test(v)) === (op === "=");
+    return (v) => (typeof v === 'string' && re.test(v)) === (op === '=');
   }
-  return (v) => typeof v === "string" && test(compareValues(v, operand) as number);
+  return (v) => typeof v === 'string' && test(compareValues(v, operand) as number);
 }
 
 // --- Catalogue -------------------------------------------------------------
@@ -223,56 +232,58 @@ const ANY = Infinity;
 const DEFS: FnDef[] = [
   // Statistiques
   {
-    names: ["SOMME", "SUM"],
-    params: "nombre1; [nombre2]; …",
-    description: "Additionne des nombres ou des plages.",
+    names: ['SOMME', 'SUM'],
+    params: 'nombre1; [nombre2]; …',
+    description: 'Additionne des nombres ou des plages.',
     min: 1,
     max: ANY,
     fn: numeric((ns) => cleanFloat(ns.reduce((s, n) => s + n, 0))),
   },
   {
-    names: ["MOYENNE", "AVERAGE"],
-    params: "nombre1; [nombre2]; …",
-    description: "Moyenne arithmétique des nombres.",
+    names: ['MOYENNE', 'AVERAGE'],
+    params: 'nombre1; [nombre2]; …',
+    description: 'Moyenne arithmétique des nombres.',
     min: 1,
     max: ANY,
-    fn: numeric((ns) => (ns.length ? cleanFloat(ns.reduce((s, n) => s + n, 0) / ns.length) : fail("#DIV/0!"))),
+    fn: numeric((ns) =>
+      ns.length ? cleanFloat(ns.reduce((s, n) => s + n, 0) / ns.length) : fail('#DIV/0!'),
+    ),
   },
   {
-    names: ["MIN"],
-    params: "nombre1; [nombre2]; …",
-    description: "Plus petite valeur (0 si aucune).",
+    names: ['MIN'],
+    params: 'nombre1; [nombre2]; …',
+    description: 'Plus petite valeur (0 si aucune).',
     min: 1,
     max: ANY,
     fn: numeric((ns) => (ns.length ? ns.reduce((a, b) => (b < a ? b : a)) : 0)),
   },
   {
-    names: ["MAX"],
-    params: "nombre1; [nombre2]; …",
-    description: "Plus grande valeur (0 si aucune).",
+    names: ['MAX'],
+    params: 'nombre1; [nombre2]; …',
+    description: 'Plus grande valeur (0 si aucune).',
     min: 1,
     max: ANY,
     fn: numeric((ns) => (ns.length ? ns.reduce((a, b) => (b > a ? b : a)) : 0)),
   },
   {
-    names: ["NB", "COUNT"],
-    params: "valeur1; [valeur2]; …",
-    description: "Compte les valeurs numériques.",
+    names: ['NB', 'COUNT'],
+    params: 'valeur1; [valeur2]; …',
+    description: 'Compte les valeurs numériques.',
     min: 1,
     max: ANY,
     fn: (args) => {
       let count = 0;
       for (const [v, fromRange] of each(args)) {
-        if (typeof v === "number") count++;
+        if (typeof v === 'number') count++;
         else if (!fromRange && v !== null && !isError(v) && !isError(toNumber(v))) count++;
       }
       return count;
     },
   },
   {
-    names: ["NBVAL", "COUNTA"],
-    params: "valeur1; [valeur2]; …",
-    description: "Compte les cellules non vides.",
+    names: ['NBVAL', 'COUNTA'],
+    params: 'valeur1; [valeur2]; …',
+    description: 'Compte les cellules non vides.',
     min: 1,
     max: ANY,
     fn: (args) => {
@@ -282,28 +293,28 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["PRODUIT", "PRODUCT"],
-    params: "nombre1; [nombre2]; …",
-    description: "Multiplie les nombres entre eux.",
+    names: ['PRODUIT', 'PRODUCT'],
+    params: 'nombre1; [nombre2]; …',
+    description: 'Multiplie les nombres entre eux.',
     min: 1,
     max: ANY,
     fn: numeric((ns) => (ns.length ? finite(ns.reduce((p, n) => p * n, 1)) : 0)),
   },
   {
-    names: ["MEDIANE", "MEDIAN"],
-    params: "nombre1; [nombre2]; …",
-    description: "Valeur médiane.",
+    names: ['MEDIANE', 'MEDIAN'],
+    params: 'nombre1; [nombre2]; …',
+    description: 'Valeur médiane.',
     min: 1,
     max: ANY,
     fn: numeric((ns) => {
-      if (!ns.length) return fail("#NUM!", "Aucun nombre");
+      if (!ns.length) return fail('#NUM!', 'Aucun nombre');
       const s = [...ns].sort((a, b) => a - b);
       const mid = Math.floor(s.length / 2);
       return s.length % 2 ? s[mid] : cleanFloat((s[mid - 1] + s[mid]) / 2);
     }),
   },
   {
-    names: ["NB.SI", "COUNTIF"],
+    names: ['NB.SI', 'COUNTIF'],
     params: 'plage; critère (ex. ">5", "Pomme*")',
     description: "Compte les cellules d'une plage qui satisfont un critère.",
     min: 2,
@@ -318,9 +329,9 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["SOMME.SI", "SUMIF"],
-    params: "plage; critère; [plage_somme]",
-    description: "Additionne les cellules dont la plage satisfait un critère.",
+    names: ['SOMME.SI', 'SUMIF'],
+    params: 'plage; critère; [plage_somme]',
+    description: 'Additionne les cellules dont la plage satisfait un critère.',
     min: 2,
     max: 3,
     fn: (args) => {
@@ -335,7 +346,7 @@ const DEFS: FnDef[] = [
           if (!test(range[r][k])) continue;
           const v = target[r]?.[k] ?? null;
           if (isError(v)) return v;
-          if (typeof v === "number") sum += v;
+          if (typeof v === 'number') sum += v;
         }
       }
       return cleanFloat(sum);
@@ -343,49 +354,49 @@ const DEFS: FnDef[] = [
   },
   // Mathématiques
   {
-    names: ["ARRONDI", "ROUND"],
-    params: "nombre; [décimales]",
-    description: "Arrondit au plus proche.",
+    names: ['ARRONDI', 'ROUND'],
+    params: 'nombre; [décimales]',
+    description: 'Arrondit au plus proche.',
     min: 1,
     max: 2,
-    fn: round("near"),
+    fn: round('near'),
   },
   {
-    names: ["ARRONDI.SUP", "ROUNDUP"],
-    params: "nombre; [décimales]",
+    names: ['ARRONDI.SUP', 'ROUNDUP'],
+    params: 'nombre; [décimales]',
     description: "Arrondit en s'éloignant de zéro.",
     min: 1,
     max: 2,
-    fn: round("up"),
+    fn: round('up'),
   },
   {
-    names: ["ARRONDI.INF", "ROUNDDOWN"],
-    params: "nombre; [décimales]",
-    description: "Arrondit en se rapprochant de zéro.",
+    names: ['ARRONDI.INF', 'ROUNDDOWN'],
+    params: 'nombre; [décimales]',
+    description: 'Arrondit en se rapprochant de zéro.',
     min: 1,
     max: 2,
-    fn: round("down"),
+    fn: round('down'),
   },
   {
-    names: ["ABS"],
-    params: "nombre",
-    description: "Valeur absolue.",
+    names: ['ABS'],
+    params: 'nombre',
+    description: 'Valeur absolue.',
     min: 1,
     max: 1,
     fn: unary((n) => Math.abs(n)),
   },
   {
-    names: ["RACINE", "SQRT"],
-    params: "nombre",
-    description: "Racine carrée.",
+    names: ['RACINE', 'SQRT'],
+    params: 'nombre',
+    description: 'Racine carrée.',
     min: 1,
     max: 1,
-    fn: unary((n) => (n < 0 ? fail("#NUM!", "Racine d'un nombre négatif") : Math.sqrt(n))),
+    fn: unary((n) => (n < 0 ? fail('#NUM!', "Racine d'un nombre négatif") : Math.sqrt(n))),
   },
   {
-    names: ["PUISSANCE", "POWER"],
-    params: "nombre; exposant",
-    description: "Élève un nombre à une puissance.",
+    names: ['PUISSANCE', 'POWER'],
+    params: 'nombre; exposant',
+    description: 'Élève un nombre à une puissance.',
     min: 2,
     max: 2,
     fn: (args) => {
@@ -396,9 +407,9 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["MOD"],
-    params: "nombre; diviseur",
-    description: "Reste de la division (du signe du diviseur).",
+    names: ['MOD'],
+    params: 'nombre; diviseur',
+    description: 'Reste de la division (du signe du diviseur).',
     min: 2,
     max: 2,
     fn: (args) => {
@@ -406,38 +417,38 @@ const DEFS: FnDef[] = [
       if (isError(a)) return a;
       const b = num(args[1]);
       if (isError(b)) return b;
-      return b === 0 ? fail("#DIV/0!") : cleanFloat(a - b * Math.floor(a / b));
+      return b === 0 ? fail('#DIV/0!') : cleanFloat(a - b * Math.floor(a / b));
     },
   },
   {
-    names: ["ENT", "INT"],
-    params: "nombre",
-    description: "Partie entière (arrondi vers le bas).",
+    names: ['ENT', 'INT'],
+    params: 'nombre',
+    description: 'Partie entière (arrondi vers le bas).',
     min: 1,
     max: 1,
     fn: unary((n) => Math.floor(n) + 0),
   },
   {
-    names: ["PI"],
-    params: "",
-    description: "Le nombre π.",
+    names: ['PI'],
+    params: '',
+    description: 'Le nombre π.',
     min: 0,
     max: 0,
     fn: () => Math.PI,
   },
   {
-    names: ["ALEA", "RAND"],
-    params: "",
-    description: "Nombre aléatoire entre 0 et 1.",
+    names: ['ALEA', 'RAND'],
+    params: '',
+    description: 'Nombre aléatoire entre 0 et 1.',
     min: 0,
     max: 0,
     fn: () => Math.random(),
   },
   // Logique
   {
-    names: ["SI", "IF"],
-    params: "condition; si_vrai; [si_faux]",
-    description: "Renvoie une valeur selon une condition.",
+    names: ['SI', 'IF'],
+    params: 'condition; si_vrai; [si_faux]',
+    description: 'Renvoie une valeur selon une condition.',
     min: 2,
     max: 3,
     lazy: (args, env) => {
@@ -448,9 +459,9 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["SIERREUR", "IFERROR"],
-    params: "valeur; valeur_si_erreur",
-    description: "Remplace une erreur par une autre valeur.",
+    names: ['SIERREUR', 'IFERROR'],
+    params: 'valeur; valeur_si_erreur',
+    description: 'Remplace une erreur par une autre valeur.',
     min: 2,
     max: 2,
     lazy: (args, env) => {
@@ -459,25 +470,25 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["ET", "AND"],
-    params: "condition1; [condition2]; …",
-    description: "VRAI si toutes les conditions sont vraies.",
+    names: ['ET', 'AND'],
+    params: 'condition1; [condition2]; …',
+    description: 'VRAI si toutes les conditions sont vraies.',
     min: 1,
     max: ANY,
     fn: logical((bs) => bs.every(Boolean)),
   },
   {
-    names: ["OU", "OR"],
-    params: "condition1; [condition2]; …",
-    description: "VRAI si au moins une condition est vraie.",
+    names: ['OU', 'OR'],
+    params: 'condition1; [condition2]; …',
+    description: 'VRAI si au moins une condition est vraie.',
     min: 1,
     max: ANY,
     fn: logical((bs) => bs.some(Boolean)),
   },
   {
-    names: ["NON", "NOT"],
-    params: "condition",
-    description: "Inverse une valeur logique.",
+    names: ['NON', 'NOT'],
+    params: 'condition',
+    description: 'Inverse une valeur logique.',
     min: 1,
     max: 1,
     fn: (args) => {
@@ -486,62 +497,62 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["VRAI", "TRUE"],
-    params: "",
-    description: "La valeur logique VRAI.",
+    names: ['VRAI', 'TRUE'],
+    params: '',
+    description: 'La valeur logique VRAI.',
     min: 0,
     max: 0,
     fn: () => true,
   },
   {
-    names: ["FAUX", "FALSE"],
-    params: "",
-    description: "La valeur logique FAUX.",
+    names: ['FAUX', 'FALSE'],
+    params: '',
+    description: 'La valeur logique FAUX.',
     min: 0,
     max: 0,
     fn: () => false,
   },
   {
-    names: ["ESTVIDE", "ISBLANK"],
-    params: "valeur",
-    description: "VRAI si la valeur est vide.",
+    names: ['ESTVIDE', 'ISBLANK'],
+    params: 'valeur',
+    description: 'VRAI si la valeur est vide.',
     min: 1,
     max: 1,
     fn: (args) => scalar(args[0]) === null,
   },
   {
-    names: ["ESTNUM", "ISNUMBER"],
-    params: "valeur",
-    description: "VRAI si la valeur est un nombre.",
+    names: ['ESTNUM', 'ISNUMBER'],
+    params: 'valeur',
+    description: 'VRAI si la valeur est un nombre.',
     min: 1,
     max: 1,
-    fn: (args) => typeof scalar(args[0]) === "number",
+    fn: (args) => typeof scalar(args[0]) === 'number',
   },
   {
-    names: ["ESTTEXTE", "ISTEXT"],
-    params: "valeur",
-    description: "VRAI si la valeur est du texte.",
+    names: ['ESTTEXTE', 'ISTEXT'],
+    params: 'valeur',
+    description: 'VRAI si la valeur est du texte.',
     min: 1,
     max: 1,
-    fn: (args) => typeof scalar(args[0]) === "string",
+    fn: (args) => typeof scalar(args[0]) === 'string',
   },
   {
-    names: ["ESTERREUR", "ISERROR"],
-    params: "valeur",
-    description: "VRAI si la valeur est une erreur.",
+    names: ['ESTERREUR', 'ISERROR'],
+    params: 'valeur',
+    description: 'VRAI si la valeur est une erreur.',
     min: 1,
     max: 1,
     fn: (args) => isError(scalar(args[0])),
   },
   // Texte
   {
-    names: ["CONCATENER", "CONCAT", "CONCATENATE"],
-    params: "texte1; [texte2]; …",
-    description: "Assemble des textes.",
+    names: ['CONCATENER', 'CONCAT', 'CONCATENATE'],
+    params: 'texte1; [texte2]; …',
+    description: 'Assemble des textes.',
     min: 1,
     max: ANY,
     fn: (args) => {
-      let out = "";
+      let out = '';
       for (const [v] of each(args)) {
         const s = toText(v);
         if (isError(s)) return s;
@@ -551,56 +562,56 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["NBCAR", "LEN"],
-    params: "texte",
-    description: "Nombre de caractères.",
+    names: ['NBCAR', 'LEN'],
+    params: 'texte',
+    description: 'Nombre de caractères.',
     min: 1,
     max: 1,
     fn: textFn((s) => Array.from(s).length),
   },
   {
-    names: ["MAJUSCULE", "UPPER"],
-    params: "texte",
-    description: "Met en majuscules.",
+    names: ['MAJUSCULE', 'UPPER'],
+    params: 'texte',
+    description: 'Met en majuscules.',
     min: 1,
     max: 1,
-    fn: textFn((s) => s.toLocaleUpperCase("fr")),
+    fn: textFn((s) => s.toLocaleUpperCase('fr')),
   },
   {
-    names: ["MINUSCULE", "LOWER"],
-    params: "texte",
-    description: "Met en minuscules.",
+    names: ['MINUSCULE', 'LOWER'],
+    params: 'texte',
+    description: 'Met en minuscules.',
     min: 1,
     max: 1,
-    fn: textFn((s) => s.toLocaleLowerCase("fr")),
+    fn: textFn((s) => s.toLocaleLowerCase('fr')),
   },
   {
-    names: ["SUPPRESPACE", "TRIM"],
-    params: "texte",
-    description: "Supprime les espaces superflus.",
+    names: ['SUPPRESPACE', 'TRIM'],
+    params: 'texte',
+    description: 'Supprime les espaces superflus.',
     min: 1,
     max: 1,
-    fn: textFn((s) => s.trim().replace(/ {2,}/g, " ")),
+    fn: textFn((s) => s.trim().replace(/ {2,}/g, ' ')),
   },
   {
-    names: ["GAUCHE", "LEFT"],
-    params: "texte; [nb_caractères]",
+    names: ['GAUCHE', 'LEFT'],
+    params: 'texte; [nb_caractères]',
     description: "Premiers caractères d'un texte.",
     min: 1,
     max: 2,
     fn: side(false),
   },
   {
-    names: ["DROITE", "RIGHT"],
-    params: "texte; [nb_caractères]",
+    names: ['DROITE', 'RIGHT'],
+    params: 'texte; [nb_caractères]',
     description: "Derniers caractères d'un texte.",
     min: 1,
     max: 2,
     fn: side(true),
   },
   {
-    names: ["STXT", "MID"],
-    params: "texte; début; nb_caractères",
+    names: ['STXT', 'MID'],
+    params: 'texte; début; nb_caractères',
     description: "Extrait une partie d'un texte (début à 1).",
     min: 3,
     max: 3,
@@ -611,26 +622,26 @@ const DEFS: FnDef[] = [
       if (isError(start)) return start;
       const len = num(args[2]);
       if (isError(len)) return len;
-      if (start < 1 || len < 0) return fail("#VALUE!", "Position ou longueur invalide");
+      if (start < 1 || len < 0) return fail('#VALUE!', 'Position ou longueur invalide');
       const from = Math.floor(start) - 1;
       return Array.from(s)
         .slice(from, from + Math.floor(len))
-        .join("");
+        .join('');
     },
   },
   // Dates
   {
-    names: ["AUJOURDHUI", "TODAY"],
-    params: "",
-    description: "Date du jour (AAAA-MM-JJ).",
+    names: ['AUJOURDHUI', 'TODAY'],
+    params: '',
+    description: 'Date du jour (AAAA-MM-JJ).',
     min: 0,
     max: 0,
     fn: (_args, env) => isoDate(now(env)),
   },
   {
-    names: ["MAINTENANT", "NOW"],
-    params: "",
-    description: "Date et heure actuelles (AAAA-MM-JJTHH:mm).",
+    names: ['MAINTENANT', 'NOW'],
+    params: '',
+    description: 'Date et heure actuelles (AAAA-MM-JJTHH:mm).',
     min: 0,
     max: 0,
     fn: (_args, env) => {
@@ -639,9 +650,9 @@ const DEFS: FnDef[] = [
     },
   },
   {
-    names: ["JOURS", "DAYS"],
-    params: "date_fin; date_début",
-    description: "Nombre de jours entre deux dates.",
+    names: ['JOURS', 'DAYS'],
+    params: 'date_fin; date_début',
+    description: 'Nombre de jours entre deux dates.',
     min: 2,
     max: 2,
     fn: (args) => {
@@ -653,13 +664,14 @@ const DEFS: FnDef[] = [
   },
   // Bases de données
   {
-    names: ["PROP"],
+    names: ['PROP'],
     params: '"nom"',
     description: "Valeur d'une propriété de la ligne (bases de données).",
     min: 1,
     max: 1,
     fn: (args, env) => {
-      if (!env.ctx.getProp) return fail("#NAME?", "prop() n'est disponible que dans une base de données");
+      if (!env.ctx.getProp)
+        return fail('#NAME?', "prop() n'est disponible que dans une base de données");
       const name = str(args[0]);
       return isError(name) ? name : (env.ctx.getProp(name) ?? null);
     },
@@ -668,10 +680,7 @@ const DEFS: FnDef[] = [
 
 /** Normalise un nom de fonction : majuscules, sans accents (« médiane » → « MEDIANE »). */
 function normalizeName(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase();
+  return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 }
 
 const BY_NAME = new Map<string, FnDef>(DEFS.flatMap((d) => d.names.map((n) => [n, d] as const)));
@@ -681,6 +690,11 @@ export function lookupFunction(name: string): FnDef | undefined {
 }
 
 /** Liste des fonctions disponibles avec description FR, pour l'autocomplétion. */
-export const FUNCTIONS_HELP: { name: string; signature: string; description: string }[] = DEFS.flatMap((d) =>
-  d.names.map((name) => ({ name, signature: `${name}(${d.params})`, description: d.description })),
-);
+export const FUNCTIONS_HELP: { name: string; signature: string; description: string }[] =
+  DEFS.flatMap((d) =>
+    d.names.map((name) => ({
+      name,
+      signature: `${name}(${d.params})`,
+      description: d.description,
+    })),
+  );

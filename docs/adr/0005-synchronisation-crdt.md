@@ -14,15 +14,15 @@ versions sont solides et réutilisables.
 
 ## Options
 
-| | Rester à la page | **Yjs / `yrs`** | Loro |
-| --- | --- | --- | --- |
-| Granularité | Page | Caractère, bloc, élément de liste ou de map | Idem, plus l'historique et les déplacements d'arbres natifs |
-| Éditeur | — | **`y-prosemirror` officiel**, extension TipTap `Collaboration` (MIT), annuler et rétablir partagés | `loro-prosemirror` (communautaire), pas d'extension TipTap officielle |
-| Rust | — | `yrs` (MIT), format binaire compatible avec `yjs` | Cœur écrit en Rust (MIT), le même code en WASM pour le JS |
-| Maturité | — | Très large adoption, format stable depuis des années | Format stable depuis la 1.0 (octobre 2024), écosystème plus jeune |
-| Poids côté interface (ordre de grandeur, à mesurer) | 0 | `yjs` : quelques dizaines de Ko gzip | module WASM de l'ordre du Mo |
-| Carnets, diagrammes, bases | — | `Y.Map` / `Y.Array` | Idem, plus `MovableList` et `Tree` |
-| Coût | 0 | Élevé (refonte du format du coffre) | Élevé, plus l'intégration de l'éditeur |
+|                                                     | Rester à la page | **Yjs / `yrs`**                                                                                    | Loro                                                                  |
+| --------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Granularité                                         | Page             | Caractère, bloc, élément de liste ou de map                                                        | Idem, plus l'historique et les déplacements d'arbres natifs           |
+| Éditeur                                             | —                | **`y-prosemirror` officiel**, extension TipTap `Collaboration` (MIT), annuler et rétablir partagés | `loro-prosemirror` (communautaire), pas d'extension TipTap officielle |
+| Rust                                                | —                | `yrs` (MIT), format binaire compatible avec `yjs`                                                  | Cœur écrit en Rust (MIT), le même code en WASM pour le JS             |
+| Maturité                                            | —                | Très large adoption, format stable depuis des années                                               | Format stable depuis la 1.0 (octobre 2024), écosystème plus jeune     |
+| Poids côté interface (ordre de grandeur, à mesurer) | 0                | `yjs` : quelques dizaines de Ko gzip                                                               | module WASM de l'ordre du Mo                                          |
+| Carnets, diagrammes, bases                          | —                | `Y.Map` / `Y.Array`                                                                                | Idem, plus `MovableList` et `Tree`                                    |
+| Coût                                                | 0                | Élevé (refonte du format du coffre)                                                                | Élevé, plus l'intégration de l'éditeur                                |
 
 ## Choix proposé : Yjs (`yjs` côté interface, `yrs` côté cœur), par étapes
 

@@ -13,14 +13,21 @@ import {
   RefreshCw,
   ShieldCheck,
   Unplug,
-} from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState, type FormEvent } from "react";
-import { Setting, Switch } from "@/components/ui";
-import { MIN_PASSPHRASE, passphraseStrength, syncApi, syncAvailable, type FolderInfo, type SyncStatus } from "@/lib/sync";
-import { relativeTime } from "@/lib/time";
-import { useSync, type SyncPhase } from "@/store/sync";
-import "./sync.css";
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Setting, Switch } from '@/components/ui';
+import {
+  MIN_PASSPHRASE,
+  passphraseStrength,
+  syncApi,
+  syncAvailable,
+  type FolderInfo,
+  type SyncStatus,
+} from '@/lib/sync';
+import { relativeTime } from '@/lib/time';
+import { useSync, type SyncPhase } from '@/store/sync';
+import './sync.css';
 
 /** Message d'erreur du moteur, en phrase (les messages Rust commencent par une minuscule). */
 const errorText = (error: unknown) => {
@@ -40,8 +47,8 @@ export function SyncSettings() {
       <div className="section">
         <h3>Synchronisation</h3>
         <p className="hint">
-          La synchronisation entre appareils passe par un dossier de votre ordinateur (OneDrive, Google Drive, NAS…) : elle est
-          disponible dans l'application de bureau.
+          La synchronisation entre appareils passe par un dossier de votre ordinateur (OneDrive,
+          Google Drive, NAS…) : elle est disponible dans l'application de bureau.
         </p>
       </div>
     );
@@ -56,7 +63,7 @@ export function SyncSettings() {
   return (
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
-        key={!status.configured ? "setup" : !status.unlocked ? "locked" : "on"}
+        key={!status.configured ? 'setup' : !status.unlocked ? 'locked' : 'on'}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -4 }}
@@ -66,7 +73,12 @@ export function SyncSettings() {
         ) : !status.unlocked ? (
           <Unlock onDone={connected} onDisconnect={setStatus} />
         ) : (
-          <Dashboard status={status} phase={phase} onChange={setStatus} onRun={() => void run(true)} />
+          <Dashboard
+            status={status}
+            phase={phase}
+            onChange={setStatus}
+            onRun={() => void run(true)}
+          />
         )}
       </motion.div>
     </AnimatePresence>
@@ -90,7 +102,7 @@ function SecretInput({
     <div className="secret-input">
       <input
         className="input"
-        type={visible ? "text" : "password"}
+        type={visible ? 'text' : 'password'}
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}
@@ -98,7 +110,12 @@ function SecretInput({
         spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
       />
-      <button type="button" className="icon-btn" onClick={() => setVisible(!visible)} aria-label={visible ? "Masquer" : "Afficher"}>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => setVisible(!visible)}
+        aria-label={visible ? 'Masquer' : 'Afficher'}
+      >
         {visible ? <EyeOff size={15} /> : <Eye size={15} />}
       </button>
     </div>
@@ -111,7 +128,7 @@ function StrengthMeter({ passphrase }: { passphrase: string }) {
     <div className="strength" data-score={score} aria-live="polite">
       <div className="strength-bars">
         {[1, 2, 3, 4].map((i) => (
-          <span key={i} className={i <= Math.max(score, passphrase ? 1 : 0) ? "on" : ""} />
+          <span key={i} className={i <= Math.max(score, passphrase ? 1 : 0) ? 'on' : ''} />
         ))}
       </div>
       {passphrase && <small>{label}</small>}
@@ -119,10 +136,16 @@ function StrengthMeter({ passphrase }: { passphrase: string }) {
   );
 }
 
-function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: SyncStatus) => void }) {
+function Setup({
+  defaultName,
+  onDone,
+}: {
+  defaultName: string;
+  onDone: (status: SyncStatus) => void;
+}) {
   const [folder, setFolder] = useState<FolderInfo | null>(null);
-  const [passphrase, setPassphrase] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [passphrase, setPassphrase] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [deviceName, setDeviceName] = useState(defaultName);
   const [remember, setRemember] = useState(true);
   const [replaceLocal, setReplaceLocal] = useState(false);
@@ -140,7 +163,9 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
   };
 
   const creating = !!folder && !folder.exists;
-  const valid = creating ? passphraseStrength(passphrase).score > 0 && passphrase === confirm : passphrase.length > 0;
+  const valid = creating
+    ? passphraseStrength(passphrase).score > 0 && passphrase === confirm
+    : passphrase.length > 0;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -148,7 +173,15 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
     setBusy(true);
     setError(null);
     try {
-      onDone(await syncApi.connect({ folderToken: folder.token, passphrase, deviceName, remember, replaceLocal }));
+      onDone(
+        await syncApi.connect({
+          folderToken: folder.token,
+          passphrase,
+          deviceName,
+          remember,
+          replaceLocal,
+        }),
+      );
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -160,15 +193,18 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
       <div className="section">
         <h3>Synchroniser vos appareils</h3>
         <p className="hint">
-          Notylus dépose vos pages dans un dossier que vous synchronisez déjà. Tout est chiffré sur cet appareil avant d'y être
-          écrit : le service de stockage ne voit que des fichiers illisibles.
+          Notylus dépose vos pages dans un dossier que vous synchronisez déjà. Tout est chiffré sur
+          cet appareil avant d'y être écrit : le service de stockage ne voit que des fichiers
+          illisibles.
         </p>
         <ul className="sync-places">
           <li>
-            <CloudCheck size={16} /> <strong>OneDrive</strong> <span>ou Google Drive pour ordinateur</span>
+            <CloudCheck size={16} /> <strong>OneDrive</strong>{' '}
+            <span>ou Google Drive pour ordinateur</span>
           </li>
           <li>
-            <HardDrive size={16} /> <strong>NAS</strong> <span>partage réseau, Synology Drive, Syncthing…</span>
+            <HardDrive size={16} /> <strong>NAS</strong>{' '}
+            <span>partage réseau, Synology Drive, Syncthing…</span>
           </li>
         </ul>
       </div>
@@ -180,7 +216,11 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
             <FolderOpen size={18} />
             <div>
               <code>{folder.vaultDir}</code>
-              <small>{folder.exists ? "Coffre existant : saisissez sa phrase secrète" : "Un nouveau coffre sera créé ici"}</small>
+              <small>
+                {folder.exists
+                  ? 'Coffre existant : saisissez sa phrase secrète'
+                  : 'Un nouveau coffre sera créé ici'}
+              </small>
             </div>
             <button type="button" className="btn small ghost" onClick={choose}>
               Changer
@@ -189,8 +229,8 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
         ) : (
           <>
             <p className="hint">
-              Sur le premier appareil, choisissez par exemple votre dossier OneDrive : un sous-dossier « Notylus » y sera créé. Sur
-              les suivants, choisissez le même dossier.
+              Sur le premier appareil, choisissez par exemple votre dossier OneDrive : un
+              sous-dossier « Notylus » y sera créé. Sur les suivants, choisissez le même dossier.
             </p>
             <button type="button" className="btn primary" onClick={choose}>
               <FolderOpen size={15} /> Choisir un dossier…
@@ -201,28 +241,40 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
 
       <AnimatePresence>
         {folder && (
-          <motion.div className="section" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-            <h3>2. {creating ? "Phrase secrète du coffre" : "Rejoindre le coffre"}</h3>
+          <motion.div
+            className="section"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+          >
+            <h3>2. {creating ? 'Phrase secrète du coffre' : 'Rejoindre le coffre'}</h3>
             {creating ? (
               <>
                 <p className="hint">
-                  Une phrase de plusieurs mots est à la fois solide et facile à retenir (« grenier citron vélo tempête »).
+                  Une phrase de plusieurs mots est à la fois solide et facile à retenir (« grenier
+                  citron vélo tempête »).
                 </p>
                 <label className="field">
                   <span>Phrase secrète ({MIN_PASSPHRASE} caractères au moins)</span>
-                  <SecretInput value={passphrase} onChange={(v) => (setPassphrase(v), setError(null))} autoFocus />
+                  <SecretInput
+                    value={passphrase}
+                    onChange={(v) => (setPassphrase(v), setError(null))}
+                    autoFocus
+                  />
                 </label>
                 <StrengthMeter passphrase={passphrase} />
                 <label className="field">
                   <span>Confirmation</span>
                   <SecretInput value={confirm} onChange={setConfirm} />
-                  {confirm && confirm !== passphrase && <small className="field-error">Les deux saisies diffèrent.</small>}
+                  {confirm && confirm !== passphrase && (
+                    <small className="field-error">Les deux saisies diffèrent.</small>
+                  )}
                 </label>
                 <div className="sync-warning">
                   <KeyRound size={16} />
                   <p>
-                    Notez-la en lieu sûr. Elle n'est jamais enregistrée dans le dossier : sans elle, personne (ni vous) ne pourra
-                    relire le coffre.
+                    Notez-la en lieu sûr. Elle n'est jamais enregistrée dans le dossier : sans elle,
+                    personne (ni vous) ne pourra relire le coffre.
                   </p>
                 </div>
               </>
@@ -230,19 +282,38 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
               <>
                 <label className="field">
                   <span>Phrase secrète</span>
-                  <SecretInput value={passphrase} onChange={(v) => (setPassphrase(v), setError(null))} autoFocus />
+                  <SecretInput
+                    value={passphrase}
+                    onChange={(v) => (setPassphrase(v), setError(null))}
+                    autoFocus
+                  />
                 </label>
                 {folder.hasPages && (
                   <div className="sync-choice" role="radiogroup" aria-label="Pages de cet appareil">
-                    <button type="button" role="radio" aria-checked={!replaceLocal} className={!replaceLocal ? "active" : ""} onClick={() => setReplaceLocal(false)}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!replaceLocal}
+                      className={!replaceLocal ? 'active' : ''}
+                      onClick={() => setReplaceLocal(false)}
+                    >
                       <ArrowLeftRight size={16} />
                       <strong>Fusionner</strong>
                       <small>Les pages de cet appareil s'ajoutent à celles du coffre.</small>
                     </button>
-                    <button type="button" role="radio" aria-checked={replaceLocal} className={replaceLocal ? "active" : ""} onClick={() => setReplaceLocal(true)}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={replaceLocal}
+                      className={replaceLocal ? 'active' : ''}
+                      onClick={() => setReplaceLocal(true)}
+                    >
                       <Monitor size={16} />
                       <strong>Reprendre le coffre</strong>
-                      <small>Cet appareil ne garde que les pages du coffre. Idéal pour une nouvelle installation.</small>
+                      <small>
+                        Cet appareil ne garde que les pages du coffre. Idéal pour une nouvelle
+                        installation.
+                      </small>
                     </button>
                   </div>
                 )}
@@ -250,16 +321,28 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
             )}
             <label className="field">
               <span>Nom de cet appareil</span>
-              <input className="input" value={deviceName} maxLength={60} onChange={(e) => setDeviceName(e.target.value)} />
+              <input
+                className="input"
+                value={deviceName}
+                maxLength={60}
+                onChange={(e) => setDeviceName(e.target.value)}
+              />
             </label>
-            <Setting title="Mémoriser la clé sur cet appareil" desc="Dans le trousseau du système : pas de phrase à ressaisir au démarrage.">
+            <Setting
+              title="Mémoriser la clé sur cet appareil"
+              desc="Dans le trousseau du système : pas de phrase à ressaisir au démarrage."
+            >
               <Switch on={remember} onChange={setRemember} label="Mémoriser la clé" />
             </Setting>
             {error && <p className="sync-error">{error}</p>}
             <div className="row">
               <button type="submit" className="btn primary" disabled={!valid || busy}>
                 {busy ? <RefreshCw size={15} className="spin" /> : <ShieldCheck size={15} />}
-                {busy ? "Préparation de la clé…" : creating ? "Créer le coffre et synchroniser" : "Rejoindre et synchroniser"}
+                {busy
+                  ? 'Préparation de la clé…'
+                  : creating
+                    ? 'Créer le coffre et synchroniser'
+                    : 'Rejoindre et synchroniser'}
               </button>
             </div>
           </motion.div>
@@ -270,8 +353,14 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
   );
 }
 
-function Unlock({ onDone, onDisconnect }: { onDone: (status: SyncStatus) => void; onDisconnect: (status: SyncStatus) => void }) {
-  const [passphrase, setPassphrase] = useState("");
+function Unlock({
+  onDone,
+  onDisconnect,
+}: {
+  onDone: (status: SyncStatus) => void;
+  onDisconnect: (status: SyncStatus) => void;
+}) {
+  const [passphrase, setPassphrase] = useState('');
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -300,7 +389,11 @@ function Unlock({ onDone, onDisconnect }: { onDone: (status: SyncStatus) => void
       </div>
       <label className="field">
         <span>Phrase secrète</span>
-        <SecretInput value={passphrase} onChange={(v) => (setPassphrase(v), setError(null))} autoFocus />
+        <SecretInput
+          value={passphrase}
+          onChange={(v) => (setPassphrase(v), setError(null))}
+          autoFocus
+        />
       </label>
       <Setting title="Mémoriser la clé sur cet appareil" desc="Dans le trousseau du système.">
         <Switch on={remember} onChange={setRemember} label="Mémoriser la clé" />
@@ -308,7 +401,8 @@ function Unlock({ onDone, onDisconnect }: { onDone: (status: SyncStatus) => void
       {error && <p className="sync-error">{error}</p>}
       <div className="row">
         <button type="submit" className="btn primary" disabled={!passphrase || busy}>
-          {busy ? <RefreshCw size={15} className="spin" /> : <LockKeyhole size={15} />} Déverrouiller
+          {busy ? <RefreshCw size={15} className="spin" /> : <LockKeyhole size={15} />}{' '}
+          Déverrouiller
         </button>
         <DisconnectButton onDone={onDisconnect} />
       </div>
@@ -327,12 +421,12 @@ function useNow(every: number) {
 }
 
 const HERO: Record<SyncPhase, { title: string; icon: typeof CloudCheck }> = {
-  unavailable: { title: "Indisponible", icon: CloudAlert },
-  off: { title: "Désactivée", icon: CloudAlert },
-  locked: { title: "Coffre verrouillé", icon: LockKeyhole },
-  idle: { title: "À jour", icon: CloudCheck },
-  syncing: { title: "Synchronisation…", icon: RefreshCw },
-  error: { title: "Synchronisation en échec", icon: CloudAlert },
+  unavailable: { title: 'Indisponible', icon: CloudAlert },
+  off: { title: 'Désactivée', icon: CloudAlert },
+  locked: { title: 'Coffre verrouillé', icon: LockKeyhole },
+  idle: { title: 'À jour', icon: CloudCheck },
+  syncing: { title: 'Synchronisation…', icon: RefreshCw },
+  error: { title: 'Synchronisation en échec', icon: CloudAlert },
 };
 
 function Dashboard({
@@ -352,43 +446,46 @@ function Dashboard({
   const { title, icon: Icon } = HERO[phase];
 
   const saveName = async () => {
-    if (name.trim() && name.trim() !== status.deviceName) onChange(await syncApi.configure({ deviceName: name }));
+    if (name.trim() && name.trim() !== status.deviceName)
+      onChange(await syncApi.configure({ deviceName: name }));
   };
 
   return (
     <>
       <div className="section">
         <div className={`sync-hero ${phase}`}>
-          <Icon size={22} className={phase === "syncing" ? "spin" : undefined} />
+          <Icon size={22} className={phase === 'syncing' ? 'spin' : undefined} />
           <div>
             <strong>{title}</strong>
             <small>
-              {phase === "error" && status.lastError
+              {phase === 'error' && status.lastError
                 ? errorText(status.lastError)
                 : status.lastSync
                   ? `Dernière synchronisation ${relativeTime(status.lastSync, now)}`
-                  : "Première synchronisation en attente"}
+                  : 'Première synchronisation en attente'}
             </small>
           </div>
-          <button className="btn small" onClick={onRun} disabled={phase === "syncing"}>
+          <button className="btn small" onClick={onRun} disabled={phase === 'syncing'}>
             <RefreshCw size={14} /> Synchroniser
           </button>
         </div>
         {report && (
           <div className="sync-stats">
             <span>
-              <strong>{report.sent}</strong> envoyée{report.sent > 1 ? "s" : ""}
+              <strong>{report.sent}</strong> envoyée{report.sent > 1 ? 's' : ''}
             </span>
             <span>
-              <strong>{report.received}</strong> reçue{report.received > 1 ? "s" : ""}
+              <strong>{report.received}</strong> reçue{report.received > 1 ? 's' : ''}
             </span>
             <span>
-              <strong>{report.attachmentsSent + report.attachmentsReceived}</strong> pièce{report.attachmentsSent + report.attachmentsReceived > 1 ? "s" : ""} jointe
-              {report.attachmentsSent + report.attachmentsReceived > 1 ? "s" : ""}
+              <strong>{report.attachmentsSent + report.attachmentsReceived}</strong> pièce
+              {report.attachmentsSent + report.attachmentsReceived > 1 ? 's' : ''} jointe
+              {report.attachmentsSent + report.attachmentsReceived > 1 ? 's' : ''}
             </span>
             {report.conflicts.length > 0 && (
               <span className="warn">
-                <strong>{report.conflicts.length}</strong> conflit{report.conflicts.length > 1 ? "s" : ""}
+                <strong>{report.conflicts.length}</strong> conflit
+                {report.conflicts.length > 1 ? 's' : ''}
               </span>
             )}
           </div>
@@ -413,8 +510,15 @@ function Dashboard({
 
       <div className="section">
         <h3>Réglages</h3>
-        <Setting title="Synchronisation automatique" desc="Au démarrage, chaque minute et peu après vos modifications.">
-          <Switch on={status.auto} onChange={(auto) => void syncApi.configure({ auto }).then(onChange)} label="Synchronisation automatique" />
+        <Setting
+          title="Synchronisation automatique"
+          desc="Au démarrage, chaque minute et peu après vos modifications."
+        >
+          <Switch
+            on={status.auto}
+            onChange={(auto) => void syncApi.configure({ auto }).then(onChange)}
+            label="Synchronisation automatique"
+          />
         </Setting>
         <Setting title="Nom de cet appareil" desc="Affiché sur vos autres appareils.">
           <input
@@ -423,7 +527,7 @@ function Dashboard({
             maxLength={60}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => void saveName()}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         </Setting>
       </div>
@@ -434,12 +538,15 @@ function Dashboard({
           <ShieldCheck size={18} />
           <div>
             <code>{status.folder}</code>
-            <small>Chiffré de bout en bout : XChaCha20-Poly1305, clé dérivée de votre phrase par Argon2id.</small>
+            <small>
+              Chiffré de bout en bout : XChaCha20-Poly1305, clé dérivée de votre phrase par
+              Argon2id.
+            </small>
           </div>
         </div>
         <p className="hint">
-          Une page modifiée sur deux appareils entre deux synchronisations garde sa version la plus récente ; l'autre est conservée
-          dans une copie « (version en conflit) ».
+          Une page modifiée sur deux appareils entre deux synchronisations garde sa version la plus
+          récente ; l'autre est conservée dans une copie « (version en conflit) ».
         </p>
         <DisconnectButton onDone={onChange} />
       </div>
@@ -463,7 +570,7 @@ function DisconnectButton({ onDone }: { onDone: (status: SyncStatus) => void }) 
       onClick={() => (confirming ? void syncApi.disconnect().then(onDone) : setConfirming(true))}
     >
       {confirming ? <Check size={15} /> : <Unplug size={15} />}
-      {confirming ? "Confirmer la déconnexion" : "Déconnecter cet appareil"}
+      {confirming ? 'Confirmer la déconnexion' : 'Déconnecter cet appareil'}
     </button>
   );
 }
