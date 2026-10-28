@@ -1,6 +1,7 @@
 //! Application Tauri : expose le cœur Rust au frontend via des commandes IPC.
 
 mod commands;
+mod settings_access;
 mod sync;
 
 use std::sync::Mutex;

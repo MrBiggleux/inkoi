@@ -193,6 +193,9 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.
 - Desktop/mobile : les appels passent par `notylus-ai` (Rust) ; la clé n'est jamais exposée au JavaScript des pages.
+  `get_setting` renvoie la configuration sans la clé (`hasKey`), et `set_setting` garde la clé enregistrée
+  quand l'interface n'en envoie pas (`src-tauri/src/settings_access.rs`). L'interface ne lit et n'écrit que les
+  réglages listés dans ce module. Les connecteurs et la synchronisation passent par leurs commandes dédiées.
 - Navigateur : SDK officiel `@anthropic-ai/sdk` ou `fetch` vers une API compatible OpenAI.
 - Modèle Claude par défaut : `claude-opus-5-5`, avec repli automatique côté serveur en cas de refus
   (`fallbacks: "default"`).

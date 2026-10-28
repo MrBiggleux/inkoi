@@ -13,11 +13,11 @@ use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::State;
 
+use crate::settings_access::{self, AI_PROVIDER_KEY};
 use crate::AppState;
 
 type CmdResult<T> = Result<T, String>;
 
-const AI_PROVIDER_KEY: &str = "ai.provider";
 const ENABLED_CONNECTORS_KEY: &str = "connectors.enabled";
 
 fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> notylus_core::Result<T>) -> CmdResult<T> {
@@ -71,13 +71,28 @@ pub fn delete_page(state: State<'_, AppState>, id: String) -> CmdResult<()> {
     with_store(&state, |s| s.delete_page(&id))
 }
 
+/// Lit un réglage de l'interface (liste dans `settings_access`). La clé d'IA n'en sort pas.
 #[tauri::command]
 pub fn get_setting(state: State<'_, AppState>, key: String) -> CmdResult<Option<Value>> {
-    with_store(&state, |s| s.get_setting(&key))
+    settings_access::check_key(&key)?;
+    let value = with_store(&state, |s| s.get_setting(&key))?;
+    Ok(if key == AI_PROVIDER_KEY {
+        value.map(settings_access::redact_ai)
+    } else {
+        value
+    })
 }
 
+/// Enregistre un réglage de l'interface. Pour l'IA, une clé absente garde celle déjà enregistrée.
 #[tauri::command]
 pub fn set_setting(state: State<'_, AppState>, key: String, value: Value) -> CmdResult<()> {
+    settings_access::check_key(&key)?;
+    let value = if key == AI_PROVIDER_KEY {
+        let stored = with_store(&state, |s| s.get_setting(&key))?;
+        settings_access::merge_ai(value, stored.as_ref())
+    } else {
+        value
+    };
     with_store(&state, |s| s.set_setting(&key, &value))
 }
 

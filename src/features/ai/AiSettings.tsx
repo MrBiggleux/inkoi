@@ -6,15 +6,27 @@ import { storage } from "@/lib/storage";
 
 const OLLAMA_URL = "http://localhost:11434/v1";
 
+/**
+ * Configuration telle que l'interface la voit. Dans l'application, le cœur ne renvoie jamais la
+ * clé : `apiKey` est absente et `hasKey` dit si une clé est enregistrée. Renvoyer la
+ * configuration sans `apiKey` garde la clé enregistrée ; une chaîne vide l'efface.
+ * Astuce React : le type conditionnel `T extends unknown ? … : never` s'applique à chaque membre
+ * de l'union (comme un `Omit` « distributif »), ce qui garde le lien entre `provider` et ses champs.
+ */
+type Shown<T> = T extends unknown ? Omit<T, "apiKey"> & { apiKey?: string | null; hasKey?: boolean } : never;
+type ShownConfig = Shown<ProviderConfig>;
+
 export function AiSettings() {
-  const [config, setConfig] = useState<ProviderConfig | null>(null);
+  const [config, setConfig] = useState<ShownConfig | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
-    void storage.getSetting<ProviderConfig>(AI_PROVIDER_KEY).then((c) => setConfig(c));
+    void storage.getSetting<ShownConfig>(AI_PROVIDER_KEY).then((c) => setConfig(c));
   }, []);
 
-  const save = async (next: ProviderConfig | null) => {
+  const keyPlaceholder = (fallback: string) => (config?.hasKey ? "Clé enregistrée (masquée) : tapez pour la remplacer" : fallback);
+
+  const save = async (next: ShownConfig | null) => {
     setConfig(next);
     setStatus(null);
     await storage.setSetting(AI_PROVIDER_KEY, next);
@@ -37,7 +49,9 @@ export function AiSettings() {
       <h3>Fournisseur</h3>
       <p className="hint">
         Sans abonnement : utilisez votre propre clé d'API, ou un modèle local (Ollama, LM Studio) pour une IA 100 % hors-ligne.
-        {!isTauri && " Dans la version web, la clé est stockée dans ce navigateur."}
+        {isTauri
+          ? " La clé reste dans le cœur de l'application : elle n'est plus affichée une fois enregistrée."
+          : " Dans la version web, la clé est stockée dans ce navigateur."}
       </p>
       <Segmented
         value={mode}
@@ -51,8 +65,8 @@ export function AiSettings() {
             value === "off"
               ? null
               : value === "anthropic"
-                ? { provider: "anthropic", apiKey: "", model: DEFAULT_CLAUDE_MODEL }
-                : { provider: "openAiCompatible", baseUrl: OLLAMA_URL, model: "llama3.2", apiKey: null },
+                ? { provider: "anthropic", model: DEFAULT_CLAUDE_MODEL }
+                : { provider: "openAiCompatible", baseUrl: OLLAMA_URL, model: "llama3.2" },
           )
         }
       />
@@ -62,7 +76,13 @@ export function AiSettings() {
         <>
           <label className="field">
             <span>Clé d'API</span>
-            <input className="input" type="password" value={config.apiKey} placeholder="sk-ant-…" onChange={(e) => save({ ...config, apiKey: e.target.value })} />
+            <input
+              className="input"
+              type="password"
+              value={config.apiKey ?? ""}
+              placeholder={keyPlaceholder("sk-ant-…")}
+              onChange={(e) => save({ ...config, apiKey: e.target.value })}
+            />
           </label>
           <label className="field">
             <span>Modèle</span>
@@ -83,7 +103,13 @@ export function AiSettings() {
           </label>
           <label className="field">
             <span>Clé (optionnelle)</span>
-            <input className="input" type="password" value={config.apiKey ?? ""} onChange={(e) => save({ ...config, apiKey: e.target.value || null })} />
+            <input
+              className="input"
+              type="password"
+              value={config.apiKey ?? ""}
+              placeholder={keyPlaceholder("")}
+              onChange={(e) => save({ ...config, apiKey: e.target.value })}
+            />
           </label>
         </>
       )}
