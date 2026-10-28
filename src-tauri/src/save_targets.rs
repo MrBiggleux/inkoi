@@ -1,8 +1,9 @@
-//! Emplacements d'enregistrement choisis par l'utilisateur dans le dialogue natif.
+//! Emplacements choisis par l'utilisateur dans un dialogue natif ouvert par le cœur.
 //!
-//! L'interface ne fournit jamais de chemin. Elle demande un dialogue (`choose_save_path`),
-//! reçoit un jeton à usage unique, puis l'envoie avec le contenu (`write_file`). Un script
-//! injecté dans la page ne peut donc écrire qu'à l'emplacement que l'utilisateur vient de choisir.
+//! L'interface ne fournit jamais de chemin. Elle demande un dialogue (`choose_save_path`,
+//! `sync_choose_folder`), reçoit un jeton, puis l'envoie à la commande qui agit (`write_file`,
+//! `sync_connect`). Un script injecté dans la page ne peut donc écrire qu'à un emplacement que
+//! l'utilisateur vient de choisir.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -25,6 +26,11 @@ impl SaveTargets {
         let token = uuid::Uuid::new_v4().to_string();
         pending.insert(token.clone(), path);
         token
+    }
+
+    /// Chemin associé au jeton, sans le consommer (nouvel essai après une phrase secrète erronée).
+    pub fn get(&self, token: &str) -> Option<PathBuf> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).get(token).cloned()
     }
 
     /// Chemin associé au jeton, qui est consommé : un second appel renvoie `None`.
@@ -90,6 +96,8 @@ mod tests {
         assert!(targets.write(path.to_str().unwrap(), b"x").is_err());
         assert!(targets.write("jeton-invente", b"x").is_err());
         assert!(!path.exists());
+        // Même règle pour le dossier de synchronisation : un chemin n'est jamais un jeton.
+        assert!(targets.get(path.to_str().unwrap()).is_none());
     }
 
     #[test]
@@ -101,6 +109,16 @@ mod tests {
         }
         assert!(targets.take(&first).is_none());
         assert!(targets.0.lock().unwrap().len() <= MAX_PENDING);
+    }
+
+    #[test]
+    fn get_ne_consomme_pas_le_jeton() {
+        let targets = SaveTargets::default();
+        let path = temp_path("dossier");
+        let token = targets.grant(path.clone());
+        assert_eq!(targets.get(&token), Some(path.clone()));
+        assert_eq!(targets.take(&token), Some(path));
+        assert_eq!(targets.get(&token), None);
     }
 
     #[test]

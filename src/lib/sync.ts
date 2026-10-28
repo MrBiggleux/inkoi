@@ -43,14 +43,16 @@ export interface SyncStatus {
 }
 
 export interface FolderInfo {
-  /** Dossier du coffre : celui choisi, ou son sous-dossier « Notylus ». */
+  /** Jeton du dossier choisi, à renvoyer à `connect` : l'interface ne manipule jamais de chemin. */
+  token: string;
+  /** Dossier du coffre : celui choisi, ou son sous-dossier « Notylus » (affichage seulement). */
   vaultDir: string;
   exists: boolean;
   hasPages: boolean;
 }
 
 export interface ConnectRequest {
-  vaultDir: string;
+  folderToken: string;
   passphrase: string;
   deviceName: string;
   remember: boolean;
@@ -64,18 +66,13 @@ const invoke = async <T>(command: string, args?: Record<string, unknown>): Promi
 
 export const syncApi = {
   status: () => invoke<SyncStatus>("sync_status"),
-  inspect: (folder: string) => invoke<FolderInfo>("sync_inspect", { folder }),
+  /** Choix du dossier par la boîte de dialogue native, ouverte par le cœur (`null` si annulé). */
+  chooseFolder: () => invoke<FolderInfo | null>("sync_choose_folder"),
   connect: (request: ConnectRequest) => invoke<SyncStatus>("sync_connect", { request }),
   unlock: (passphrase: string, remember: boolean) => invoke<SyncStatus>("sync_unlock", { passphrase, remember }),
   now: () => invoke<SyncReport>("sync_now"),
   configure: (settings: { deviceName?: string; auto?: boolean }) => invoke<SyncStatus>("sync_configure", { settings }),
   disconnect: () => invoke<SyncStatus>("sync_disconnect"),
-  /** Boîte de dialogue native de choix d'un dossier. */
-  async pickFolder(): Promise<string | null> {
-    const { open } = await import("@tauri-apps/plugin-dialog");
-    const folder = await open({ directory: true, title: "Dossier de synchronisation" });
-    return typeof folder === "string" ? folder : null;
-  },
 };
 
 /** Longueur minimale d'une phrase secrète de coffre. */

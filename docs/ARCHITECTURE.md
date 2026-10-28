@@ -146,6 +146,9 @@ Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
   nature du fichier authentifiée) ; les noms sont un HMAC de l'identifiant. Le stockage ne voit ni titres, ni contenu,
   ni types de pièces jointes. La phrase n'est jamais écrite ; la clé dérivée peut être gardée dans le trousseau du
   système (crate `keyring` : Gestionnaire d'identifiants Windows, Trousseau Apple, trousseau du noyau Linux).
+- **Choix du dossier** : la boîte de dialogue est ouverte par le cœur (`sync_choose_folder`). L'interface ne reçoit
+  qu'un jeton et la description du dossier, et `sync_connect` n'accepte que ce jeton : aucun chemin ne vient de
+  l'interface (même patron que `write_file`, `src-tauri/src/save_targets.rs`).
 - **Un dossier par appareil** : un appareil n'écrit que dans le sien, le client de synchronisation ne voit donc jamais
   deux appareils modifier le même fichier (pas de « copie en conflit » OneDrive). Écritures atomiques (fichier
   temporaire puis renommage) ; un fichier incomplet échoue au déchiffrement et sera relu au passage suivant.

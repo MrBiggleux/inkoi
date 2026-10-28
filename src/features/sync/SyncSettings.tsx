@@ -132,8 +132,8 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
   const choose = async () => {
     setError(null);
     try {
-      const picked = await syncApi.pickFolder();
-      if (picked) setFolder(await syncApi.inspect(picked));
+      const picked = await syncApi.chooseFolder();
+      if (picked) setFolder(picked);
     } catch (e) {
       setError(errorText(e));
     }
@@ -148,7 +148,7 @@ function Setup({ defaultName, onDone }: { defaultName: string; onDone: (status: 
     setBusy(true);
     setError(null);
     try {
-      onDone(await syncApi.connect({ vaultDir: folder.vaultDir, passphrase, deviceName, remember, replaceLocal }));
+      onDone(await syncApi.connect({ folderToken: folder.token, passphrase, deviceName, remember, replaceLocal }));
     } catch (e) {
       setError(errorText(e));
       setBusy(false);

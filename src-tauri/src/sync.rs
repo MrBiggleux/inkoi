@@ -12,7 +12,8 @@ use notylus_core::SqliteStore;
 use notylus_sync::{read_header, SyncError, SyncOptions, SyncReport, Vault};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 use zeroize::Zeroizing;
 
 use crate::AppState;
@@ -88,7 +89,9 @@ pub struct SyncStatus {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderInfo {
-    /// Dossier du coffre (le dossier choisi ou son sous-dossier « Notylus »).
+    /// Jeton du dossier choisi, à renvoyer à `sync_connect` (l'interface ne fournit jamais de chemin).
+    token: String,
+    /// Dossier du coffre (le dossier choisi ou son sous-dossier « Notylus »), pour l'affichage.
     vault_dir: String,
     /// Un coffre existe déjà : il faut sa phrase secrète.
     exists: bool,
@@ -182,20 +185,39 @@ pub fn sync_status(state: State<'_, AppState>) -> CmdResult<SyncStatus> {
     status(&state)
 }
 
+/// Ouvre le choix du dossier de synchronisation côté cœur, puis décrit ce qu'il contient.
+/// Le dossier du coffre reste derrière un jeton (`None` si l'utilisateur annule).
 #[tauri::command]
-pub fn sync_inspect(folder: String) -> CmdResult<FolderInfo> {
-    let dir = vault_dir(Path::new(&folder));
-    Ok(FolderInfo {
+pub async fn sync_choose_folder(window: WebviewWindow, state: State<'_, AppState>) -> CmdResult<Option<FolderInfo>> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Dossier de synchronisation")
+        .pick_folder(move |folder| {
+            let _ = sender.send(folder);
+        });
+    let Some(folder) = receiver
+        .await
+        .map_err(|_| "boîte de dialogue interrompue".to_string())?
+    else {
+        return Ok(None);
+    };
+    let dir = vault_dir(&folder.into_path().map_err(|e| e.to_string())?);
+    Ok(Some(FolderInfo {
         exists: read_header(&dir).map_err(|e| e.to_string())?.is_some(),
         has_pages: notylus_sync::has_pages(&dir),
         vault_dir: dir.to_string_lossy().into_owned(),
-    })
+        token: state.sync_folders.grant(dir),
+    }))
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectRequest {
-    vault_dir: String,
+    /// Jeton obtenu par `sync_choose_folder`.
+    folder_token: String,
     passphrase: String,
     device_name: String,
     remember: bool,
@@ -206,13 +228,21 @@ pub struct ConnectRequest {
 /// Crée le coffre (dossier sans coffre) ou le rejoint (phrase vérifiée), puis relie cet appareil.
 #[tauri::command]
 pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<SyncStatus> {
-    let root = PathBuf::from(&request.vault_dir);
+    // Le jeton reste valable jusqu'à une connexion réussie : une phrase secrète erronée se corrige
+    // sans rechoisir le dossier.
+    let root = app
+        .state::<AppState>()
+        .sync_folders
+        .get(&request.folder_token)
+        .ok_or("dossier non autorisé : choisissez-le dans la boîte de dialogue")?;
+    let folder = root.to_string_lossy().into_owned();
+    let vault_root = root.clone();
     let passphrase = Zeroizing::new(request.passphrase);
     // Argon2 occupe le processeur une demi-seconde : hors du fil principal.
     let vault = tauri::async_runtime::spawn_blocking(move || -> Result<Vault, SyncError> {
-        match read_header(&root)? {
+        match read_header(&vault_root)? {
             Some(header) => Vault::unlock(&header, &passphrase),
-            None => notylus_sync::create_vault(&root, &passphrase, false),
+            None => notylus_sync::create_vault(&vault_root, &passphrase, false),
         }
     })
     .await
@@ -220,8 +250,9 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
     .map_err(|e| e.to_string())?;
 
     let state = app.state::<AppState>();
+    state.sync_folders.take(&request.folder_token);
     let config = SyncConfig {
-        folder: request.vault_dir,
+        folder,
         device_id: uuid::Uuid::new_v4().simple().to_string(),
         device_name: clean_name(&request.device_name),
         vault: vault.id().to_owned(),

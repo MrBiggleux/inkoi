@@ -17,6 +17,8 @@ pub struct AppState {
     pub sync: sync::SyncHandle,
     /// Emplacements choisis dans « Enregistrer sous », en attente d'écriture.
     pub save_targets: save_targets::SaveTargets,
+    /// Dossiers de coffre choisis pour la synchronisation, en attente de connexion.
+    pub sync_folders: save_targets::SaveTargets,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -51,6 +53,7 @@ pub fn run() {
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
                 save_targets: save_targets::SaveTargets::default(),
+                sync_folders: save_targets::SaveTargets::default(),
             });
             Ok(())
         })
@@ -74,7 +77,7 @@ pub fn run() {
             commands::attachment_path,
             commands::link_preview,
             sync::sync_status,
-            sync::sync_inspect,
+            sync::sync_choose_folder,
             sync::sync_connect,
             sync::sync_unlock,
             sync::sync_now,
