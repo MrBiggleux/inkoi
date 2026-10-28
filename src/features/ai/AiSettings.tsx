@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Segmented } from '@/components/ui';
 import { AI_PROVIDER_KEY, DEFAULT_CLAUDE_MODEL, complete, type ProviderConfig } from '@/lib/ai';
 import { isTauri } from '@/lib/platform';
-import { storage } from '@/lib/storage';
+import { backend, describeError } from '@/lib/backend';
 
 const OLLAMA_URL = 'http://localhost:11434/v1';
 
@@ -23,7 +23,7 @@ export function AiSettings() {
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
-    void storage.getSetting<ShownConfig>(AI_PROVIDER_KEY).then((c) => setConfig(c));
+    void backend.getSetting<ShownConfig>(AI_PROVIDER_KEY).then((c) => setConfig(c));
   }, []);
 
   const keyPlaceholder = (fallback: string) =>
@@ -32,7 +32,7 @@ export function AiSettings() {
   const save = async (next: ShownConfig | null) => {
     setConfig(next);
     setStatus(null);
-    await storage.setSetting(AI_PROVIDER_KEY, next);
+    await backend.setSetting(AI_PROVIDER_KEY, next);
   };
 
   const test = async () => {
@@ -44,7 +44,7 @@ export function AiSettings() {
       });
       setStatus(`✓ Connexion réussie (${result.model})`);
     } catch (error) {
-      setStatus(`✗ ${String(error)}`);
+      setStatus(`✗ ${describeError(error)}`);
     }
   };
 

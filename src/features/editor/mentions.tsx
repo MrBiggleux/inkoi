@@ -14,7 +14,7 @@ import {
   parseNaturalDate,
   type NaturalDate,
 } from '@/lib/naturalDate';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import { isoDate } from '@/lib/time';
 import { useWorkspace } from '@/store/workspace';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
@@ -168,7 +168,7 @@ const PEOPLE_KEY = 'mentions.people';
 let people: string[] | null = null;
 
 async function loadPeople(): Promise<string[]> {
-  people ??= (await storage.getSetting<string[]>(PEOPLE_KEY)) ?? [];
+  people ??= (await backend.getSetting<string[]>(PEOPLE_KEY)) ?? [];
   return people;
 }
 
@@ -176,7 +176,7 @@ async function loadPeople(): Promise<string[]> {
 async function rememberPerson(name: string) {
   const list = await loadPeople();
   people = [name, ...list.filter((p) => normalize(p) !== normalize(name))].slice(0, 200);
-  await storage.setSetting(PEOPLE_KEY, people);
+  await backend.setSetting(PEOPLE_KEY, people);
 }
 
 function PersonChipView({ node }: ReactNodeViewProps) {

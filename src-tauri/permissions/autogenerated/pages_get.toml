@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-get"
+description = "Enables the pages_get command without any pre-configured scope."
+commands.allow = ["pages_get"]
+
+[[permission]]
+identifier = "deny-pages-get"
+description = "Denies the pages_get command without any pre-configured scope."
+commands.deny = ["pages_get"]

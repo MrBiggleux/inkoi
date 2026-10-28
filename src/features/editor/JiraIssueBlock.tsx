@@ -8,6 +8,7 @@ import { connectorsAvailable } from '@/lib/connectors';
 import { parseJiraKey, resolveJira, searchJira, useJira, type JiraIssue } from '@/lib/jira';
 import { openExternal } from '@/lib/links';
 import { useUiStore } from '@/store/ui';
+import { describeError } from '@/lib/backend';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -64,7 +65,7 @@ function JiraPicker({
     const timer = setTimeout(() => {
       searchJira(query, siteId)
         .then((found) => !cancelled && (setResults(found), setError(null), setActive(0)))
-        .catch((e) => !cancelled && (setResults([]), setError(String(e))))
+        .catch((e) => !cancelled && (setResults([]), setError(describeError(e))))
         .finally(() => !cancelled && setSearching(false));
     }, 250);
     return () => {
@@ -176,7 +177,9 @@ function JiraIssueView({ node, updateAttributes, deleteNode, selected }: NodeVie
             fetchedAt: Date.now(),
           }),
       )
-      .catch((e) => mounted.current && updateAttributes({ status: 'error', error: String(e) }))
+      .catch(
+        (e) => mounted.current && updateAttributes({ status: 'error', error: describeError(e) }),
+      )
       .finally(() => mounted.current && setRefreshing(false));
   };
 

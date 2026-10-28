@@ -40,6 +40,10 @@ export default tseslint.config(
             'Pas de <datalist> natif (suggestions dessinées par le système, hors thème) : utilisez <Combobox> de la suite (#69).',
         },
         {
+          selector: 'ImportExpression[source.value=/^@tauri-apps/]',
+          message: 'Passez par `backend` (src/lib/backend) : seul backend/tauri.ts appelle Tauri.',
+        },
+        {
           selector: "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='list']",
           message:
             'Pas d’attribut `list` (suggestions natives d’un <datalist>, hors thème) : utilisez <Combobox> de la suite (#69).',
@@ -54,11 +58,29 @@ export default tseslint.config(
       'react-hooks/purity': 'warn',
       'react-hooks/immutability': 'warn',
       'react-hooks/preserve-manual-memoization': 'warn',
+      // Contrat interface ↔ moteur (ADR 0004) : `invoke` et les greffons Tauri ne s'appellent
+      // que depuis `src/lib/backend/tauri.ts`, derrière l'interface `Backend`.
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@tauri-apps/*'],
+              message:
+                'Passez par `backend` (src/lib/backend) : seul backend/tauri.ts appelle Tauri.',
+            },
+          ],
+        },
+      ],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
       ],
     },
+  },
+  {
+    files: ['src/lib/backend/tauri.ts'],
+    rules: { 'no-restricted-imports': 'off', 'no-restricted-syntax': 'off' },
   },
   {
     files: ['scripts/**/*.mjs'],

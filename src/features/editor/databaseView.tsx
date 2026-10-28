@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import type { DatabaseContent, ViewType } from '@/features/database/model';
 import { addView, readDatabase } from '@/features/database/ops';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
 import { currentPageId } from './pageLinks';
@@ -76,7 +76,7 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
   useEffect(() => {
     if (!pageId) return;
     let cancelled = false;
-    void storage.getPage(pageId).then(
+    void backend.getPage(pageId).then(
       (p) => !cancelled && setPage(p),
       () => !cancelled && setPage(null),
     );
@@ -87,7 +87,7 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
 
   /** Choisit la base ; une vue du type demandé (kanban…) est ajoutée si elle n'existe pas. */
   const pick = async (id: string) => {
-    const source = await storage.getPage(id);
+    const source = await backend.getPage(id);
     const { db, viewId } = ensureView(source.content, prefer);
     if (db !== source.content) await useWorkspace.getState().update(id, { content: db });
     updateAttributes({ pageId: id, viewId });

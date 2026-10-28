@@ -1,5 +1,16 @@
 import type { Page, PageSummary } from '../types';
-import type { Storage } from './types';
+import { AI_PROVIDER_KEY, type ProviderConfig } from '../ai/types';
+import { BackendError } from './errors';
+import type { Backend } from './index';
+
+/*
+ * Moteur du navigateur : pages, réglages et pièces jointes dans IndexedDB, comme la version
+ * SQLite. Les fonctions qui demandent le cœur Rust (connecteurs, synchronisation) refusent
+ * avec `unavailableInBrowser`. Remplacé par le moteur de démonstration en F2.2 (ADR 0002).
+ *
+ * Comme `tauri.ts`, ce module est chargé par `await import` depuis `index.ts` : les modules
+ * qui importent `backend` (liens, IA…) ne sont chargés qu'au moment de l'appel.
+ */
 
 const DB_NAME = 'notylus';
 // v2 : pièces jointes.
@@ -46,9 +57,11 @@ function toSummary({
   return summary;
 }
 
-/** Stockage navigateur : même comportement que la version SQLite. */
-export function createIndexedDbStorage(): Storage {
-  const dbPromise = openDb();
+const unavailable = (): Promise<never> => Promise.reject(new BackendError('unavailableInBrowser'));
+
+function createWebBackend(): Backend {
+  // Base ouverte au premier accès : charger le module (tests, version web) ne touche à rien.
+  let dbPromise: Promise<IDBDatabase> | null = null;
 
   // Une adresse `blob:` par pièce jointe et par session, réutilisée par tous les blocs qui l'affichent.
   const urls = new Map<string, Promise<string>>();
@@ -57,11 +70,12 @@ export function createIndexedDbStorage(): Storage {
     const found = await promisify<StoredAttachment | undefined>(
       (await store('attachments')).get(id),
     );
-    if (!found) throw new Error(`pièce jointe introuvable : ${id}`);
+    if (!found) throw new BackendError('invalidAttachment', id);
     return found;
   }
 
   async function store(name: StoreName, mode: IDBTransactionMode = 'readonly') {
+    dbPromise ??= openDb();
     return (await dbPromise).transaction(name, mode).objectStore(name);
   }
 
@@ -71,7 +85,7 @@ export function createIndexedDbStorage(): Storage {
 
   async function getPage(id: string): Promise<Page> {
     const page = await promisify<Page | undefined>((await store('pages')).get(id));
-    if (!page) throw new Error(`page introuvable : ${id}`);
+    if (!page) throw new BackendError('pageNotFound', id);
     return page;
   }
 
@@ -110,10 +124,7 @@ export function createIndexedDbStorage(): Storage {
           current;
           current = byId.get(current)?.parentId ?? null
         ) {
-          if (current === id)
-            throw new Error(
-              'une page ne peut pas être placée dans elle-même ou dans une de ses sous-pages',
-            );
+          if (current === id) throw new BackendError('invalidParent');
         }
       }
       const page = { ...(await getPage(id)), ...patch, updatedAt: new Date().toISOString() };
@@ -173,5 +184,54 @@ export function createIndexedDbStorage(): Storage {
     async openAttachment(id) {
       window.open(await this.attachmentUrl(id), '_blank', 'noopener');
     },
+
+    async saveFile(fileName, data) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(data);
+      link.download = fileName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return true;
+    },
+
+    async aiComplete(request) {
+      const config = await this.getSetting<ProviderConfig>(AI_PROVIDER_KEY);
+      if (!config) throw new BackendError('aiNotConfigured');
+      // Import dynamique : le SDK n'est chargé que si l'IA est utilisée.
+      const { completeInBrowser } = await import('../ai/web');
+      return completeInBrowser(config, request);
+    },
+
+    // Les connecteurs s'exécutent côté Rust : la liste est vide, le reste est refusé.
+    listConnectors: () => Promise.resolve([]),
+    setConnectorEnabled: unavailable,
+    getConnectorConfig: unavailable,
+    setConnectorConfig: unavailable,
+    invokeConnector: unavailable,
+
+    async linkPreview(url) {
+      const { previewInBrowser } = await import('./webLinks');
+      return previewInBrowser(url);
+    },
+    async openUrl(url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    },
+    async notify(title, body) {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'default') await Notification.requestPermission();
+      if (Notification.permission === 'granted')
+        new Notification(title, { body, icon: '/icon.svg' });
+    },
+
+    // La synchronisation lit et écrit un dossier du disque : réservée à l'application.
+    syncStatus: unavailable,
+    syncChooseFolder: unavailable,
+    syncConnect: unavailable,
+    syncUnlock: unavailable,
+    syncNow: unavailable,
+    syncConfigure: unavailable,
+    syncDisconnect: unavailable,
   };
 }
+
+export const webBackend = createWebBackend();

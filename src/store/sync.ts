@@ -3,6 +3,7 @@ import { flushPendingSaves } from '@/lib/hooks';
 import { syncApi, syncAvailable, type SyncReport, type SyncStatus } from '@/lib/sync';
 import { useToasts } from './toasts';
 import { settleWrites, useWorkspace } from './workspace';
+import { describeError } from '@/lib/backend';
 
 /** Hors service, non configurée, coffre verrouillé, à jour, en cours, en erreur. */
 export type SyncPhase = 'unavailable' | 'off' | 'locked' | 'idle' | 'syncing' | 'error';
@@ -80,7 +81,10 @@ export const useSync = create<SyncState>((set, get) => ({
       if (manual)
         useToasts
           .getState()
-          .push({ kind: 'error', message: `Synchronisation impossible : ${String(error)}.` }, 8000);
+          .push(
+            { kind: 'error', message: `Synchronisation impossible : ${describeError(error)}.` },
+            8000,
+          );
       return null;
     } finally {
       running = false;

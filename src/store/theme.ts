@@ -8,7 +8,7 @@ import {
   themeToCssVars,
   type Theme,
 } from '@/features/theme/tokens';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 
 const THEME_KEY = 'ui.theme';
 const FOLLOW_SYSTEM_KEY = 'ui.followSystem';
@@ -39,8 +39,8 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
 
   async load() {
     const [saved, follow] = await Promise.all([
-      storage.getSetting<unknown>(THEME_KEY),
-      storage.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
+      backend.getSetting<unknown>(THEME_KEY),
+      backend.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
     ]);
     set({ ...(saved ? { theme: parseTheme(saved) } : {}), followSystem: follow ?? true });
     get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -51,7 +51,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     set({ theme });
     // Les curseurs émettent beaucoup d'événements : on regroupe les écritures.
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => void storage.setSetting(THEME_KEY, theme), 300);
+    saveTimer = setTimeout(() => void backend.setSetting(THEME_KEY, theme), 300);
   },
 
   applyPreset(preset) {
@@ -73,7 +73,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
 
   setFollowSystem(followSystem) {
     set({ followSystem });
-    void storage.setSetting(FOLLOW_SYSTEM_KEY, followSystem);
+    void backend.setSetting(FOLLOW_SYSTEM_KEY, followSystem);
     if (followSystem)
       get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
   },

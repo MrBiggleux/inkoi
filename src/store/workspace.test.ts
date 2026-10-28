@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Page, PagePatch } from '@/lib/types';
 
-// Stockage en mémoire à la place de SQLite / IndexedDB.
+// Moteur en mémoire à la place de SQLite / IndexedDB.
 const pages = new Map<string, Page>();
 let nextId = 1;
 const now = () => new Date().toISOString();
-vi.mock('@/lib/storage', () => ({
-  storage: {
+vi.mock('@/lib/backend', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/backend')>()),
+  backend: {
     listPages: async () =>
       [...pages.values()].map(({ content: _c, createdAt: _d, cover: _v, ...summary }) => summary),
     getPage: async (id: string) => structuredClone(pages.get(id)!),

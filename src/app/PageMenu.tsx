@@ -1,7 +1,7 @@
 import { Copy, Download, FolderInput, LayoutTemplate, Pencil, Printer, Trash2 } from 'lucide-react';
 import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -52,7 +52,7 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
             label="Imprimer"
             onClick={run(async () => {
               const { printPage } = await import('@/features/export');
-              await printPage(await storage.getPage(page.id));
+              await printPage(await backend.getPage(page.id));
             })}
           />
           <MenuItem

@@ -1,0 +1,10 @@
+[[set]]
+identifier = "pages"
+description = "Lire, créer, modifier et supprimer les pages."
+permissions = [
+  "allow-pages-list",
+  "allow-pages-get",
+  "allow-pages-create",
+  "allow-pages-update",
+  "allow-pages-delete",
+]

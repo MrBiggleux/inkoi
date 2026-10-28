@@ -32,7 +32,7 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 │ app/        coque : barre latérale, palette, vue de page           │
 │ features/   editor · ink · theme · ai · connectors · settings      │
 │ store/      état global (Zustand)                                  │
-│ lib/        storage · ai · connectors  ← abstraction de plateforme │
+│ lib/        backend (contrat unique) · ai · connectors · sync      │
 └───────────────┬───────────────────────────────┬────────────────────┘
                 │ Tauri (invoke)                │ Navigateur
 ┌───────────────▼──────────────┐   ┌────────────▼───────────────────┐
@@ -46,8 +46,18 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 └──────────────────────────────┘
 ```
 
-`src/lib/storage` expose un contrat unique (`Storage`) implémenté deux fois : SQLite via Rust et IndexedDB.
-Le reste de l'interface ignore sur quelle plateforme elle tourne.
+`src/lib/backend` expose un contrat unique (`Backend`, ADR 0004) implémenté deux fois : `tauri.ts` (commandes
+Rust) et `web.ts` (IndexedDB, remplacé par le moteur de démonstration en F2.2). Le reste de l'interface ignore sur
+quelle plateforme elle tourne ; ESLint interdit `@tauri-apps/*` hors de `tauri.ts`.
+
+- **Commandes** nommées par domaine (`pages_*`, `settings_*`, `files_*`, `attachments_*`, `ai_*`, `connectors_*`,
+  `links_*`, `sync_*`). Chacune est déclarée dans `src-tauri/build.rs` (`COMMANDS`), qui en fait une permission
+  `allow-<commande>` ; `src-tauri/permissions/*.toml` les regroupe par domaine et `capabilities/default.json`
+  n'accorde que ces groupes. Une commande non déclarée est refusée.
+- **Erreurs** : `src-tauri/src/error.rs` convertit les erreurs des crates en `{ code, subject?, detail? }`
+  (`ErrorCode` en camelCase, macros `err!` / `bail!`). L'interface les affiche avec `describeError`
+  (`backend/errors.ts`), en français jusqu'à l'i18n (F3). Le moteur du navigateur lève les mêmes codes
+  (`BackendError`), et `unavailableInBrowser` pour ce qui demande le cœur Rust.
 
 ## Modèle de données
 
@@ -120,8 +130,8 @@ est ouverte.
 `features/export/` convertit chaque type de page : Markdown, HTML autonome (aussi utilisé pour l'impression), Word
 (`docx`), PDF (`pdfmake`, chargé à la demande), CSV (séparateur `;` + BOM pour Excel en français), SVG pour les
 carnets. L'enregistrement passe par la boîte de dialogue native ou par un téléchargement dans le navigateur.
-Dans l'application, l'interface ne fournit jamais de chemin. `choose_save_path` ouvre le dialogue côté Rust et
-renvoie un jeton à usage unique. `write_file` reçoit ensuite le fichier en binaire brut avec ce jeton (en-tête
+Dans l'application, l'interface ne fournit jamais de chemin. `files_choose_save_path` ouvre le dialogue côté Rust et
+renvoie un jeton à usage unique. `files_write` reçoit ensuite le fichier en binaire brut avec ce jeton (en-tête
 `x-token`) et n'écrit qu'à l'emplacement choisi (`src-tauri/src/save_targets.rs`).
 Avant l'export, `simplify()` (`prosemirror.ts`) ramène les blocs riches à des blocs simples que tous les formats
 savent écrire : encadré → citation avec emoji, dépliant → titre ou paragraphe gras + contenu, colonnes mises à plat,
@@ -149,7 +159,7 @@ Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
   système (crate `keyring` : Gestionnaire d'identifiants Windows, Trousseau Apple, trousseau du noyau Linux).
 - **Choix du dossier** : la boîte de dialogue est ouverte par le cœur (`sync_choose_folder`). L'interface ne reçoit
   qu'un jeton et la description du dossier, et `sync_connect` n'accepte que ce jeton : aucun chemin ne vient de
-  l'interface (même patron que `write_file`, `src-tauri/src/save_targets.rs`).
+  l'interface (même patron que `files_write`, `src-tauri/src/save_targets.rs`).
 - **Un dossier par appareil** : un appareil n'écrit que dans le sien, le client de synchronisation ne voit donc jamais
   deux appareils modifier le même fichier (pas de « copie en conflit » OneDrive). Écritures atomiques (fichier
   temporaire puis renommage) ; un fichier incomplet échoue au déchiffrement et sera relu au passage suivant.
@@ -181,7 +191,7 @@ Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
   nette. Seuls `http` et `https` sont acceptés, et seulement vers l'internet public : `crates/notylus-net` refuse
   l'ordinateur, le réseau local et les adresses réservées, à la résolution DNS comme à chaque redirection (SSRF).
   Le connecteur Webhook suit la même règle. `cargo run -p notylus-links --example apercu -- <url>` pour tester.
-- Commande Tauri `link_preview` ; les images des aperçus viennent des sites (`img-src https:` dans la CSP) et les
+- Commande Tauri `links_preview` ; les images des aperçus viennent des sites (`img-src https:` dans la CSP) et les
   liens s'ouvrent dans le navigateur du système (`tauri-plugin-opener`).
 - Navigateur : le CORS interdit de lire les pages des autres sites. Seules les API oEmbed ouvertes (YouTube, Vimeo)
   donnent un aperçu complet ; ailleurs, la carte se limite au domaine et à l'icône.
@@ -201,7 +211,7 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.
 - Desktop/mobile : les appels passent par `notylus-ai` (Rust) ; la clé n'est jamais exposée au JavaScript des pages.
-  `get_setting` renvoie la configuration sans la clé (`hasKey`), et `set_setting` garde la clé enregistrée
+  `settings_get` renvoie la configuration sans la clé (`hasKey`), et `settings_set` garde la clé enregistrée
   quand l'interface n'en envoie pas (`src-tauri/src/settings_access.rs`). L'interface ne lit et n'écrit que les
   réglages listés dans ce module. Les connecteurs et la synchronisation passent par leurs commandes dédiées.
 - Navigateur : SDK officiel `@anthropic-ai/sdk` ou `fetch` vers une API compatible OpenAI.

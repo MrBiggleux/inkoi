@@ -1,13 +1,15 @@
 //! Emplacements choisis par l'utilisateur dans un dialogue natif ouvert par le cœur.
 //!
-//! L'interface ne fournit jamais de chemin. Elle demande un dialogue (`choose_save_path`,
-//! `sync_choose_folder`), reçoit un jeton, puis l'envoie à la commande qui agit (`write_file`,
+//! L'interface ne fournit jamais de chemin. Elle demande un dialogue (`files_choose_save_path`,
+//! `sync_choose_folder`), reçoit un jeton, puis l'envoie à la commande qui agit (`files_write`,
 //! `sync_connect`). Un script injecté dans la page ne peut donc écrire qu'à un emplacement que
 //! l'utilisateur vient de choisir.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
+
+use crate::error::Result;
 
 /// Jetons en attente au plus (dialogues validés dont le fichier n'a pas encore été écrit).
 const MAX_PENDING: usize = 16;
@@ -39,11 +41,9 @@ impl SaveTargets {
     }
 
     /// Écrit `data` à l'emplacement du jeton. Sans jeton valide, rien n'est écrit.
-    pub fn write(&self, token: &str, data: &[u8]) -> Result<(), String> {
-        let path = self
-            .take(token)
-            .ok_or("emplacement non autorisé : choisissez-le dans la boîte de dialogue")?;
-        std::fs::write(path, data).map_err(|e| format!("écriture impossible : {e}"))
+    pub fn write(&self, token: &str, data: &[u8]) -> Result<()> {
+        let path = self.take(token).ok_or(err!(PathNotAllowed))?;
+        Ok(std::fs::write(path, data)?)
     }
 }
 

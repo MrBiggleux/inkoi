@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-links-preview"
+description = "Enables the links_preview command without any pre-configured scope."
+commands.allow = ["links_preview"]
+
+[[permission]]
+identifier = "deny-links-preview"
+description = "Denies the links_preview command without any pre-configured scope."
+commands.deny = ["links_preview"]

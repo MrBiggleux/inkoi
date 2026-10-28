@@ -1,0 +1,69 @@
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import type { Backend } from './index';
+
+/**
+ * Moteur Rust, par les commandes Tauri (`src-tauri/src/commands.rs`, `sync.rs`). Tauri
+ * convertit les noms d'arguments camelCase en snake_case côté Rust. Seul module autorisé à
+ * importer `@tauri-apps/api/core` et les greffons (règle ESLint).
+ */
+export const tauriBackend: Backend = {
+  listPages: () => invoke('pages_list'),
+  getPage: (id) => invoke('pages_get', { id }),
+  createPage: (input) => invoke('pages_create', { input }),
+  updatePage: (id, patch) => invoke('pages_update', { id, patch }),
+  deletePage: (id) => invoke('pages_delete', { id }),
+
+  getSetting: (key) => invoke('settings_get', { key }),
+  setSetting: (key, value) => invoke('settings_set', { key, value }),
+
+  async saveFile(fileName, data) {
+    // Le cœur ouvre lui-même la boîte de dialogue et ne renvoie qu'un jeton à usage unique :
+    // l'interface ne peut pas écrire ailleurs qu'à l'emplacement choisi par l'utilisateur.
+    const extension = fileName.includes('.') ? (fileName.split('.').pop() ?? '') : '';
+    const token = await invoke<string | null>('files_choose_save_path', { fileName, extension });
+    if (!token) return false;
+    // Contenu envoyé en binaire brut : pas de tableau JSON de millions d'octets.
+    await invoke('files_write', new Uint8Array(await data.arrayBuffer()), {
+      headers: { 'x-token': token },
+    });
+    return true;
+  },
+  saveAttachment: async (data, name) =>
+    invoke('attachments_save', new Uint8Array(await data.arrayBuffer()), {
+      headers: { 'x-name': encodeURIComponent(name) },
+    }),
+  // Protocole `asset:` : le webview lit le fichier en continu (vidéos longues comprises).
+  attachmentUrl: async (id) => convertFileSrc(await invoke<string>('attachments_path', { id })),
+  async openAttachment(id) {
+    const { openPath } = await import('@tauri-apps/plugin-opener');
+    await openPath(await invoke<string>('attachments_path', { id }));
+  },
+
+  aiComplete: (request) => invoke('ai_complete', { request }),
+
+  listConnectors: () => invoke('connectors_list'),
+  setConnectorEnabled: (id, enabled) => invoke('connectors_set_enabled', { id, enabled }),
+  getConnectorConfig: (id) => invoke('connectors_get_config', { id }),
+  setConnectorConfig: (id, config) => invoke('connectors_set_config', { id, config }),
+  invokeConnector: (id, action, input) => invoke('connectors_invoke', { id, action, input }),
+
+  linkPreview: (url) => invoke('links_preview', { url }),
+  async openUrl(url) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
+    await openUrl(url);
+  },
+  async notify(title, body) {
+    const { isPermissionGranted, requestPermission, sendNotification } =
+      await import('@tauri-apps/plugin-notification');
+    const granted = (await isPermissionGranted()) || (await requestPermission()) === 'granted';
+    if (granted) sendNotification({ title, body });
+  },
+
+  syncStatus: () => invoke('sync_status'),
+  syncChooseFolder: () => invoke('sync_choose_folder'),
+  syncConnect: (request) => invoke('sync_connect', { request }),
+  syncUnlock: (passphrase, remember) => invoke('sync_unlock', { passphrase, remember }),
+  syncNow: () => invoke('sync_now'),
+  syncConfigure: (settings) => invoke('sync_configure', { settings }),
+  syncDisconnect: () => invoke('sync_disconnect'),
+};

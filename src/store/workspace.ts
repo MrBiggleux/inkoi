@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { create } from 'zustand';
 import { useDebouncedCallback } from '@/lib/hooks';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
 import { useToasts } from './toasts';
 
@@ -83,13 +83,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   load() {
     loading ??= (async () => {
-      let pages = await storage.listPages();
+      let pages = await backend.listPages();
       if (pages.length === 0) {
         const { seedWorkspace } = await import('@/features/templates/seed');
         await seedWorkspace();
-        pages = await storage.listPages();
+        pages = await backend.listPages();
       }
-      const last = await storage.getSetting<string>(LAST_PAGE_KEY);
+      const last = await backend.getSetting<string>(LAST_PAGE_KEY);
       // Sans page mémorisée : la première page racine (les positions sont propres à chaque niveau).
       const currentId = pages.some((p) => p.id === last)
         ? last
@@ -101,11 +101,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   open(id) {
     set({ currentId: id });
-    void storage.setSetting(LAST_PAGE_KEY, id);
+    void backend.setSetting(LAST_PAGE_KEY, id);
   },
 
   async create(kind, parentId = null, init = {}, { open = true } = {}) {
-    let page = await storage.createPage({
+    let page = await backend.createPage({
       kind,
       parentId,
       title: init.title ?? '',
@@ -115,7 +115,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       ...(init.content !== undefined && { content: init.content }),
       ...(init.cover && { cover: init.cover }),
     };
-    if (Object.keys(patch).length) page = await storage.updatePage(page.id, patch);
+    if (Object.keys(patch).length) page = await backend.updatePage(page.id, patch);
     set({ pages: [...get().pages, toSummary(page)] });
     if (open) get().open(page.id);
     return page;
@@ -125,7 +125,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     if (base && patch.content !== undefined && base.revision !== (get().revisions[id] ?? 0)) {
       return keepStaleEdit(patch.content, base);
     }
-    const page = await track(storage.updatePage(id, patch));
+    const page = await track(backend.updatePage(id, patch));
     // Seuls les champs de la barre latérale sont recopiés dans la liste.
     set({ pages: get().pages.map((p) => (p.id === id ? toSummary(page) : p)) });
     return page;
@@ -143,7 +143,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   async duplicate(id) {
-    const source = await storage.getPage(id);
+    const source = await backend.getPage(id);
     const copy = await get().create(source.kind, source.parentId, {
       title: source.title ? `${source.title} (copie)` : '',
       icon: source.icon,
@@ -154,7 +154,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   async refresh(changed) {
-    const pages = await storage.listPages();
+    const pages = await backend.listPages();
     const revisions = { ...get().revisions };
     for (const id of changed) revisions[id] = (revisions[id] ?? 0) + 1;
     set({ pages, revisions });
@@ -164,8 +164,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   async remove(id) {
-    await storage.deletePage(id);
-    const pages = await storage.listPages();
+    await backend.deletePage(id);
+    const pages = await backend.listPages();
     const { currentId } = get();
     set({ pages });
     if (!pages.some((p) => p.id === currentId)) get().open(childrenOf(pages, null)[0]?.id ?? null);

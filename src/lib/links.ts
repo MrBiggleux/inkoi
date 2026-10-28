@@ -1,5 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
-import { isTauri } from './platform';
+import { backend } from './backend';
 
 /** Miroir de `notylus_links::LinkPreview`. */
 export interface LinkPreview {
@@ -74,35 +73,12 @@ export const basicPreview = (url: string): LinkPreview => ({
   favicon: faviconOf(url),
 });
 
-/**
- * Version navigateur : seules les API oEmbed ouvertes au CORS sont lisibles,
- * les autres sites donnent un aperçu minimal.
- */
-async function previewInBrowser(url: string): Promise<LinkPreview> {
-  const endpoint = oembedEndpoint(url);
-  if (!endpoint) return basicPreview(url);
-  // Réseau coupé ou API indisponible : on se contente de l'aperçu minimal.
-  const response = await fetch(endpoint).catch(() => null);
-  if (!response?.ok) return basicPreview(url);
-  const data = await response.json();
-  return {
-    ...basicPreview(url),
-    title: data.title ?? null,
-    description: data.author_name ? `par ${data.author_name}` : null,
-    image: data.thumbnail_url ?? null,
-    siteName: data.provider_name ?? domainOf(url),
-    kind: data.type ?? null,
-  };
-}
-
 // Aperçus déjà demandés : une même adresse n'est récupérée qu'une fois par session.
 const cache = new Map<string, Promise<LinkPreview>>();
 
 export function fetchLinkPreview(url: string, refresh = false): Promise<LinkPreview> {
   if (!refresh && cache.has(url)) return cache.get(url)!;
-  const request = (
-    isTauri ? invoke<LinkPreview>('link_preview', { url }) : previewInBrowser(url)
-  ).catch((error) => {
+  const request = backend.linkPreview(url).catch((error) => {
     cache.delete(url);
     throw error;
   });
@@ -111,11 +87,4 @@ export function fetchLinkPreview(url: string, refresh = false): Promise<LinkPrev
 }
 
 /** Ouvre un lien dans le navigateur du système (l'app) ou un nouvel onglet (web). */
-export async function openExternal(url: string): Promise<void> {
-  if (isTauri) {
-    const { openUrl } = await import('@tauri-apps/plugin-opener');
-    await openUrl(url);
-  } else {
-    window.open(url, '_blank', 'noopener,noreferrer');
-  }
-}
+export const openExternal = (url: string): Promise<void> => backend.openUrl(url);

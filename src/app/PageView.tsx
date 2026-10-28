@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import type { Page, PageCover as Cover } from '@/lib/types';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -49,7 +49,7 @@ export function PageView() {
   useEffect(() => {
     let cancelled = false;
     if (!currentId) setPage(null);
-    else void storage.getPage(currentId).then((p) => !cancelled && setPage(p));
+    else void backend.getPage(currentId).then((p) => !cancelled && setPage(p));
     return () => {
       cancelled = true;
     };

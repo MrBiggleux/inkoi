@@ -24,13 +24,15 @@ D'ici là, ne rien renommer au coup par coup.
 - **Interface** : `src/app` (coque), `src/features/*`, `src/store` (Zustand), `src/lib`. Les
   fondations reprises de la suite iront dans `src/bestiaire/` et `crates/bestiaire-*`, sans
   dépendance vers le reste de l'application (ADR 0001).
-- **Contrat interface ↔ moteur** : aujourd'hui `src/lib/storage/types.ts`. Cible :
-  `src/lib/backend/index.ts` + `tauri.ts` + `demo.ts` (ADR 0004). Ajouter une commande touche
-  plusieurs endroits à garder alignés :
-  - `src-tauri/src/commands.rs` (et `generate_handler!`) ;
-  - les capabilities ;
-  - le contrat TS ;
-  - le moteur démo.
+- **Contrat interface ↔ moteur** : `src/lib/backend/index.ts` (`interface Backend`) +
+  `tauri.ts` + `web.ts` (remplacé par `demo.ts` en F2.2, ADR 0004). Aucun `invoke` ni greffon
+  Tauri ailleurs que dans `tauri.ts` (ESLint). Erreurs structurées `{ code, subject?, detail? }`
+  (`src-tauri/src/error.rs`, `err!` / `bail!`), affichées par `describeError`. Ajouter une
+  commande touche plusieurs endroits à garder alignés :
+  - `src-tauri/src/commands.rs` (et `generate_handler!`), nommée par domaine (`pages_*`…) ;
+  - `src-tauri/build.rs` (`COMMANDS`) et son groupe dans `src-tauri/permissions/*.toml` ;
+  - le contrat TS (`backend/index.ts`, `tauri.ts`) ;
+  - le moteur du navigateur (`web.ts`, puis le moteur démo).
 
   Les types Rust sont sérialisés en camelCase.
 

@@ -9,7 +9,7 @@ import {
 import type { DatabaseContent } from '@/features/database/model';
 import { documentAgendaItems } from '@/features/editor/docAgenda';
 import { notify } from '@/lib/notify';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import { useToasts } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -35,10 +35,10 @@ export const useAgenda = create<AgendaState>((set, get) => ({
   urgentCount: 0,
 
   async loadAll() {
-    const sources = (await storage.listPages()).filter(
+    const sources = (await backend.listPages()).filter(
       (p) => p.kind === 'database' || p.kind === 'document',
     );
-    const pages = await Promise.all(sources.map((p) => storage.getPage(p.id)));
+    const pages = await Promise.all(sources.map((p) => backend.getPage(p.id)));
     const items = pages.flatMap((p) => {
       if (!p.content) return [];
       return p.kind === 'database'
@@ -74,7 +74,7 @@ export function startReminderLoop(): () => void {
   let fired: Set<string> | null = null;
 
   const check = async () => {
-    fired ??= new Set((await storage.getSetting<string[]>(FIRED_KEY)) ?? []);
+    fired ??= new Set((await backend.getSetting<string[]>(FIRED_KEY)) ?? []);
     const due = dueReminders(useAgenda.getState().items, new Date(), fired);
     if (due.length === 0) return;
     for (const item of due) {
@@ -91,7 +91,7 @@ export function startReminderLoop(): () => void {
         12_000,
       );
     }
-    await storage.setSetting(FIRED_KEY, [...fired].slice(-500));
+    await backend.setSetting(FIRED_KEY, [...fired].slice(-500));
     // Le passage d'un jour à l'autre change aussi le nombre d'échéances urgentes.
     useAgenda.setState({ urgentCount: countUrgent(useAgenda.getState().items) });
   };

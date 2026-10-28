@@ -1,3 +1,44 @@
+// Chaque commande de Notylus doit être autorisée explicitement dans `capabilities/` : le
+// manifeste de l'application en fait une permission (`allow-<commande>`), regroupées par
+// domaine dans `permissions/*.toml`. Une commande ajoutée ici sans être autorisée est refusée.
+const COMMANDS: &[&str] = &[
+    // Pages
+    "pages_list",
+    "pages_get",
+    "pages_create",
+    "pages_update",
+    "pages_delete",
+    // Réglages de l'interface
+    "settings_get",
+    "settings_set",
+    // Fichiers exportés et pièces jointes
+    "files_choose_save_path",
+    "files_write",
+    "attachments_save",
+    "attachments_path",
+    // IA
+    "ai_complete",
+    // Connecteurs
+    "connectors_list",
+    "connectors_set_enabled",
+    "connectors_get_config",
+    "connectors_set_config",
+    "connectors_invoke",
+    // Liens
+    "links_preview",
+    // Synchronisation
+    "sync_status",
+    "sync_choose_folder",
+    "sync_connect",
+    "sync_unlock",
+    "sync_now",
+    "sync_configure",
+    "sync_disconnect",
+];
+
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("tauri build");
 }

@@ -1,4 +1,4 @@
-//! Réglages accessibles à l'interface par `get_setting` / `set_setting`.
+//! Réglages accessibles à l'interface par `settings_get` / `settings_set`.
 //!
 //! Seules les clés listées ici sont lisibles et modifiables. Les autres (réglages des
 //! connecteurs et leurs jetons, connecteurs activés, état de la synchronisation) passent par
@@ -6,6 +6,8 @@
 //! La configuration de l'IA est lisible, mais sans sa clé : l'interface reçoit `hasKey`.
 
 use serde_json::{Map, Value};
+
+use crate::error::Result;
 
 pub const AI_PROVIDER_KEY: &str = "ai.provider";
 
@@ -19,11 +21,11 @@ const UI_KEYS: &[&str] = &[
 ];
 
 /// Vérifie qu'une clé de réglage peut être lue ou modifiée depuis l'interface.
-pub fn check_key(key: &str) -> Result<(), String> {
+pub fn check_key(key: &str) -> Result<()> {
     if key == AI_PROVIDER_KEY || UI_KEYS.contains(&key) {
         Ok(())
     } else {
-        Err(format!("réglage non accessible depuis l'interface : {key}"))
+        bail!(SettingNotAllowed, key)
     }
 }
 

@@ -1,3 +1,4 @@
+import { backend, type EngineError } from './backend';
 import { isTauri } from './platform';
 
 /** Synchronisation par dossier partagé : réservée à l'application (accès aux fichiers). */
@@ -38,7 +39,7 @@ export interface SyncStatus {
   deviceName: string;
   auto: boolean;
   lastSync: string | null;
-  lastError: string | null;
+  lastError: EngineError | null;
   lastReport: SyncReport | null;
 }
 
@@ -59,22 +60,15 @@ export interface ConnectRequest {
   replaceLocal: boolean;
 }
 
-const invoke = async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
-  const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<T>(command, args);
-};
-
 export const syncApi = {
-  status: () => invoke<SyncStatus>('sync_status'),
+  status: () => backend.syncStatus(),
   /** Choix du dossier par la boîte de dialogue native, ouverte par le cœur (`null` si annulé). */
-  chooseFolder: () => invoke<FolderInfo | null>('sync_choose_folder'),
-  connect: (request: ConnectRequest) => invoke<SyncStatus>('sync_connect', { request }),
-  unlock: (passphrase: string, remember: boolean) =>
-    invoke<SyncStatus>('sync_unlock', { passphrase, remember }),
-  now: () => invoke<SyncReport>('sync_now'),
-  configure: (settings: { deviceName?: string; auto?: boolean }) =>
-    invoke<SyncStatus>('sync_configure', { settings }),
-  disconnect: () => invoke<SyncStatus>('sync_disconnect'),
+  chooseFolder: () => backend.syncChooseFolder(),
+  connect: (request: ConnectRequest) => backend.syncConnect(request),
+  unlock: (passphrase: string, remember: boolean) => backend.syncUnlock(passphrase, remember),
+  now: () => backend.syncNow(),
+  configure: (settings: { deviceName?: string; auto?: boolean }) => backend.syncConfigure(settings),
+  disconnect: () => backend.syncDisconnect(),
 };
 
 /** Longueur minimale d'une phrase secrète de coffre. */

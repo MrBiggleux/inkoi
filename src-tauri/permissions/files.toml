@@ -1,0 +1,9 @@
+[[set]]
+identifier = "files"
+description = "Enregistrer un export à l'emplacement choisi dans le dialogue, gérer les pièces jointes."
+permissions = [
+  "allow-files-choose-save-path",
+  "allow-files-write",
+  "allow-attachments-save",
+  "allow-attachments-path",
+]

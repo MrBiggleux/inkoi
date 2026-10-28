@@ -1,0 +1,7 @@
+[[set]]
+identifier = "settings"
+description = "Lire et modifier les réglages de l'interface (liste fermée, voir settings_access.rs)."
+permissions = [
+  "allow-settings-get",
+  "allow-settings-set",
+]

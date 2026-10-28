@@ -1,32 +1,11 @@
-import { invoke } from '@tauri-apps/api/core';
-import { isTauri } from './platform';
+import { backend } from './backend';
 
 /**
  * Enregistre un fichier : boîte de dialogue native dans l'app Tauri,
  * téléchargement dans le navigateur. Renvoie `false` si l'utilisateur annule.
  */
-export async function saveFile(filename: string, data: Blob): Promise<boolean> {
-  if (isTauri) {
-    // Le cœur ouvre lui-même la boîte de dialogue et ne renvoie qu'un jeton à usage unique :
-    // l'interface ne peut pas écrire ailleurs qu'à l'emplacement choisi par l'utilisateur.
-    const extension = filename.includes('.') ? (filename.split('.').pop() ?? '') : '';
-    const token = await invoke<string | null>('choose_save_path', {
-      fileName: filename,
-      extension,
-    });
-    if (!token) return false;
-    await invoke('write_file', new Uint8Array(await data.arrayBuffer()), {
-      headers: { 'x-token': token },
-    });
-    return true;
-  }
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(data);
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  return true;
-}
+export const saveFile = (filename: string, data: Blob): Promise<boolean> =>
+  backend.saveFile(filename, data);
 
 /** Ouvre un fichier texte choisi par l'utilisateur (import CSV, Markdown, thème…). */
 export function pickTextFile(accept: string): Promise<{ name: string; text: string } | null> {

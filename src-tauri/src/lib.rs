@@ -1,5 +1,8 @@
 //! Application Tauri : expose le cœur Rust au frontend via des commandes IPC.
 
+#[macro_use]
+mod error;
+
 mod commands;
 mod save_targets;
 mod settings_access;
@@ -58,24 +61,24 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::list_pages,
-            commands::get_page,
-            commands::create_page,
-            commands::update_page,
-            commands::delete_page,
-            commands::get_setting,
-            commands::set_setting,
+            commands::pages_list,
+            commands::pages_get,
+            commands::pages_create,
+            commands::pages_update,
+            commands::pages_delete,
+            commands::settings_get,
+            commands::settings_set,
             commands::ai_complete,
-            commands::list_connectors,
-            commands::set_connector_enabled,
-            commands::get_connector_config,
-            commands::set_connector_config,
-            commands::invoke_connector,
-            commands::write_file,
-            commands::choose_save_path,
-            commands::save_attachment,
-            commands::attachment_path,
-            commands::link_preview,
+            commands::connectors_list,
+            commands::connectors_set_enabled,
+            commands::connectors_get_config,
+            commands::connectors_set_config,
+            commands::connectors_invoke,
+            commands::files_write,
+            commands::files_choose_save_path,
+            commands::attachments_save,
+            commands::attachments_path,
+            commands::links_preview,
             sync::sync_status,
             sync::sync_choose_folder,
             sync::sync_connect,

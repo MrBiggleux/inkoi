@@ -14,6 +14,7 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 | Pipe pur                       | Calcul mémoïsé avec `useMemo`                            | filtre de `CommandPalette.tsx` |
 | Lazy loading de module         | `React.lazy` + `<Suspense>`                              | éditeurs dans `PageView.tsx`   |
 | `*ngIf` + animations           | `{cond && <X/>}` dans `<AnimatePresence>` (Motion)       | `SettingsDialog.tsx`           |
+| `InjectionToken` + `useClass`  | Module `backend` choisi au chargement (`await import`)   | `src/lib/backend/index.ts`     |
 
 ## Pièges classiques
 
@@ -25,6 +26,12 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **`key`** : changer la `key` d'un composant le recrée entièrement — pratique pour réinitialiser un éditeur
   quand on change de page (`<motion.article key={page.id}>`).
 - **React 19** : `ref` est une prop ordinaire, `forwardRef` n'est plus nécessaire (`slashCommands.tsx`).
+- **Erreurs du moteur** : une commande Tauri rejette un objet `{ code, subject?, detail? }`, pas une `Error`.
+  `String(e)` affiche alors `[object Object]` : passer par `describeError(e)` (`src/lib/backend`).
+- **`await` au niveau du module** (`backend/index.ts`) : tout module qui importe `backend` attend que le moteur
+  soit chargé. `tauri.ts` et `web.ts` ne doivent donc rien importer qui importe `backend` à son tour, sinon les
+  deux modules s'attendent mutuellement et l'application reste blanche ; charger ces modules par `await import`
+  au moment de l'appel (`web.ts` → `webLinks.ts`).
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 

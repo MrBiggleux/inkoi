@@ -12,6 +12,7 @@ import {
 import { openExternal } from '@/lib/links';
 import { toast } from '@/store/toasts';
 import '@/features/jira/jira.css';
+import { describeError } from '@/lib/backend';
 
 const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
@@ -251,7 +252,7 @@ export function JiraSettings() {
         },
       }));
     } catch (e) {
-      setTests((t) => ({ ...t, [id]: { ok: false, message: String(e) } }));
+      setTests((t) => ({ ...t, [id]: { ok: false, message: describeError(e) } }));
     }
   };
 
@@ -265,7 +266,7 @@ export function JiraSettings() {
       const id = draft.id || saved[saved.length - 1]?.id;
       if (id) await test(id);
     } catch (e) {
-      toast(String(e), 'error');
+      toast(describeError(e), 'error');
     }
   };
 

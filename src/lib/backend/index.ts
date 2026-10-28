@@ -1,0 +1,86 @@
+import type { Completion, CompletionRequest } from '../ai/types';
+import type { ConnectorInfo } from '../connectors';
+import type { LinkPreview } from '../links';
+import { isTauri } from '../platform';
+import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
+import type { NewPage, Page, PagePatch, PageSummary } from '../types';
+
+export * from './errors';
+
+/**
+ * Contrat interface ↔ moteur (ADR 0004) : le seul point d'accès au moteur. Deux
+ * implémentations : `tauri.ts` (cœur Rust, commandes de `src-tauri/src/`) et `web.ts`
+ * (navigateur, remplacé par le moteur de démonstration en F2.2). Ajouter une commande touche
+ * aussi `src-tauri/src/commands.rs` (et `generate_handler!`), `src-tauri/build.rs` et
+ * `src-tauri/permissions/`.
+ *
+ * Les échecs sont rejetés en `EngineError` (`{ code, subject?, detail? }`) : les afficher avec
+ * `describeError`.
+ */
+export interface Backend {
+  /* Pages */
+  listPages(): Promise<PageSummary[]>;
+  getPage(id: string): Promise<Page>;
+  createPage(input: NewPage): Promise<Page>;
+  updatePage(id: string, patch: PagePatch): Promise<Page>;
+  deletePage(id: string): Promise<void>;
+
+  /* Réglages de l'interface (liste fermée côté Rust : `settings_access.rs`) */
+  getSetting<T>(key: string): Promise<T | null>;
+  setSetting<T>(key: string, value: T): Promise<void>;
+
+  /* Fichiers */
+  /**
+   * Enregistre un fichier exporté : boîte de dialogue native dans l'application,
+   * téléchargement dans le navigateur. Renvoie `false` si l'utilisateur annule.
+   */
+  saveFile(fileName: string, data: Blob): Promise<boolean>;
+  /**
+   * Pièces jointes (PDF, audio, vidéo…) : gardées hors des pages pour ne pas les alourdir.
+   * Renvoie l'identifiant à enregistrer dans le document.
+   */
+  saveAttachment(data: Blob, name: string): Promise<string>;
+  /** Adresse lisible par `<video>`, `<audio>`, `<iframe>`… */
+  attachmentUrl(id: string): Promise<string>;
+  /** Ouvre la pièce jointe avec l'application du système (app) ou dans un onglet (web). */
+  openAttachment(id: string, name: string): Promise<void>;
+
+  /* IA */
+  aiComplete(request: CompletionRequest): Promise<Completion>;
+
+  /* Connecteurs (application seulement) */
+  listConnectors(): Promise<ConnectorInfo[]>;
+  setConnectorEnabled(id: string, enabled: boolean): Promise<void>;
+  /** Réglages d'un connecteur, secrets masqués (`null` s'il n'en a pas). */
+  getConnectorConfig<T>(id: string): Promise<T | null>;
+  /** Enregistre des réglages ; renvoie leur version masquée. */
+  setConnectorConfig<T>(id: string, config: T): Promise<T | null>;
+  invokeConnector<T>(id: string, action: string, input: unknown): Promise<T>;
+
+  /* Liens et système */
+  linkPreview(url: string): Promise<LinkPreview>;
+  /** Ouvre un lien dans le navigateur du système (app) ou un nouvel onglet (web). */
+  openUrl(url: string): Promise<void>;
+  /** Notification du système (centre de notifications de l'OS ou du navigateur). */
+  notify(title: string, body: string): Promise<void>;
+
+  /* Synchronisation (application seulement) */
+  syncStatus(): Promise<SyncStatus>;
+  /** Choix du dossier par la boîte de dialogue native, ouverte par le cœur (`null` si annulé). */
+  syncChooseFolder(): Promise<FolderInfo | null>;
+  syncConnect(request: ConnectRequest): Promise<SyncStatus>;
+  syncUnlock(passphrase: string, remember: boolean): Promise<SyncStatus>;
+  syncNow(): Promise<SyncReport>;
+  syncConfigure(settings: { deviceName?: string; auto?: boolean }): Promise<SyncStatus>;
+  syncDisconnect(): Promise<SyncStatus>;
+}
+
+/**
+ * Moteur choisi une fois au chargement. `tauri.ts` et `web.ts` sont chargés par `await import`
+ * (seul le moteur utile est téléchargé) : ils ne doivent importer statiquement que des types
+ * et des modules sans dépendance vers `backend`, sinon les deux modules s'attendent l'un
+ * l'autre et l'application reste blanche au démarrage.
+ */
+export const backend: Backend = isTauri
+  ? (await import('./tauri')).tauriBackend
+  : (await import('./web')).webBackend;

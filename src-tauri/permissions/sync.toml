@@ -1,0 +1,12 @@
+[[set]]
+identifier = "sync"
+description = "Configurer et lancer la synchronisation par dossier chiffré."
+permissions = [
+  "allow-sync-status",
+  "allow-sync-choose-folder",
+  "allow-sync-connect",
+  "allow-sync-unlock",
+  "allow-sync-now",
+  "allow-sync-configure",
+  "allow-sync-disconnect",
+]

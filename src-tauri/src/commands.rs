@@ -1,7 +1,9 @@
-//! Commandes appelées depuis le frontend avec `invoke("nom", { ... })`.
+//! Commandes appelées depuis le frontend avec `invoke("nom", { ... })`, seulement par
+//! `src/lib/backend/tauri.ts`. Chaque commande est aussi déclarée dans `build.rs` et autorisée
+//! dans `capabilities/default.json`.
 //!
-//! Les erreurs sont renvoyées sous forme de chaîne : côté TypeScript, la
-//! promesse est rejetée avec ce message.
+//! Les erreurs sont structurées (`error.rs`) : côté TypeScript, la promesse est rejetée avec
+//! `{ code, subject?, detail? }`.
 
 use notylus_ai::{provider_from_config, Completion, CompletionRequest, ProviderConfig};
 use notylus_connectors::ConnectorInfo;
@@ -14,19 +16,15 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::error::Result as CmdResult;
 use crate::settings_access::{self, AI_PROVIDER_KEY};
 use crate::{save_targets, AppState};
-
-type CmdResult<T> = Result<T, String>;
 
 const ENABLED_CONNECTORS_KEY: &str = "connectors.enabled";
 
 fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> notylus_core::Result<T>) -> CmdResult<T> {
-    let store = state
-        .store
-        .lock()
-        .map_err(|_| "base de données indisponible".to_string())?;
-    f(&store).map_err(|e| e.to_string())
+    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
+    Ok(f(&store)?)
 }
 
 /// Réglages d'un connecteur (secrets compris), enregistrés à part de leur activation.
@@ -48,33 +46,33 @@ pub fn enabled_connectors(store: &SqliteStore) -> Vec<String> {
 }
 
 #[tauri::command]
-pub fn list_pages(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary>> {
+pub fn pages_list(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary>> {
     with_store(&state, |s| s.list_pages())
 }
 
 #[tauri::command]
-pub fn get_page(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
+pub fn pages_get(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
     with_store(&state, |s| s.get_page(&id))
 }
 
 #[tauri::command]
-pub fn create_page(state: State<'_, AppState>, input: NewPage) -> CmdResult<Page> {
+pub fn pages_create(state: State<'_, AppState>, input: NewPage) -> CmdResult<Page> {
     with_store(&state, |s| s.create_page(input))
 }
 
 #[tauri::command]
-pub fn update_page(state: State<'_, AppState>, id: String, patch: PagePatch) -> CmdResult<Page> {
+pub fn pages_update(state: State<'_, AppState>, id: String, patch: PagePatch) -> CmdResult<Page> {
     with_store(&state, |s| s.update_page(&id, patch))
 }
 
 #[tauri::command]
-pub fn delete_page(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+pub fn pages_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
     with_store(&state, |s| s.delete_page(&id))
 }
 
 /// Lit un réglage de l'interface (liste dans `settings_access`). La clé d'IA n'en sort pas.
 #[tauri::command]
-pub fn get_setting(state: State<'_, AppState>, key: String) -> CmdResult<Option<Value>> {
+pub fn settings_get(state: State<'_, AppState>, key: String) -> CmdResult<Option<Value>> {
     settings_access::check_key(&key)?;
     let value = with_store(&state, |s| s.get_setting(&key))?;
     Ok(if key == AI_PROVIDER_KEY {
@@ -86,7 +84,7 @@ pub fn get_setting(state: State<'_, AppState>, key: String) -> CmdResult<Option<
 
 /// Enregistre un réglage de l'interface. Pour l'IA, une clé absente garde celle déjà enregistrée.
 #[tauri::command]
-pub fn set_setting(state: State<'_, AppState>, key: String, value: Value) -> CmdResult<()> {
+pub fn settings_set(state: State<'_, AppState>, key: String, value: Value) -> CmdResult<()> {
     settings_access::check_key(&key)?;
     let value = if key == AI_PROVIDER_KEY {
         let stored = with_store(&state, |s| s.get_setting(&key))?;
@@ -99,81 +97,73 @@ pub fn set_setting(state: State<'_, AppState>, key: String, value: Value) -> Cmd
 
 #[tauri::command]
 pub async fn ai_complete(state: State<'_, AppState>, request: CompletionRequest) -> CmdResult<Completion> {
-    let raw = with_store(&state, |s| s.get_setting(AI_PROVIDER_KEY))?.ok_or("aucun fournisseur d'IA configuré")?;
-    let config: ProviderConfig = serde_json::from_value(raw).map_err(|e| format!("configuration IA invalide : {e}"))?;
-    provider_from_config(&config)
-        .complete(&request)
-        .await
-        .map_err(|e| e.to_string())
+    let raw = with_store(&state, |s| s.get_setting(AI_PROVIDER_KEY))?.ok_or(err!(AiNotConfigured))?;
+    let config: ProviderConfig = serde_json::from_value(raw).map_err(|e| err!(AiConfigInvalid).detail(e))?;
+    Ok(provider_from_config(&config).complete(&request).await?)
 }
 
 #[tauri::command]
-pub async fn list_connectors(state: State<'_, AppState>) -> CmdResult<Vec<ConnectorInfo>> {
+pub async fn connectors_list(state: State<'_, AppState>) -> CmdResult<Vec<ConnectorInfo>> {
     Ok(state.connectors.read().await.list())
 }
 
 #[tauri::command]
-pub async fn set_connector_enabled(state: State<'_, AppState>, id: String, enabled: bool) -> CmdResult<()> {
+pub async fn connectors_set_enabled(state: State<'_, AppState>, id: String, enabled: bool) -> CmdResult<()> {
     let mut registry = state.connectors.write().await;
-    registry.set_enabled(&id, enabled).map_err(|e| e.to_string())?;
+    registry.set_enabled(&id, enabled)?;
     let ids = serde_json::json!(registry.enabled_ids());
     with_store(&state, |s| s.set_setting(ENABLED_CONNECTORS_KEY, &ids))
 }
 
 /// Réglages d'un connecteur pour l'interface : les secrets n'en sortent pas.
 #[tauri::command]
-pub async fn get_connector_config(state: State<'_, AppState>, id: String) -> CmdResult<Option<Value>> {
-    let connector = state.connectors.read().await.get(&id).map_err(|e| e.to_string())?;
+pub async fn connectors_get_config(state: State<'_, AppState>, id: String) -> CmdResult<Option<Value>> {
+    let connector = state.connectors.read().await.get(&id)?;
     Ok(connector.config())
 }
 
 /// Valide et applique des réglages, les enregistre, puis renvoie leur version sans secrets.
 #[tauri::command]
-pub async fn set_connector_config(state: State<'_, AppState>, id: String, config: Value) -> CmdResult<Option<Value>> {
-    let connector = state.connectors.read().await.get(&id).map_err(|e| e.to_string())?;
-    let stored = connector.configure(config).map_err(|e| e.to_string())?;
+pub async fn connectors_set_config(state: State<'_, AppState>, id: String, config: Value) -> CmdResult<Option<Value>> {
+    let connector = state.connectors.read().await.get(&id)?;
+    let stored = connector.configure(config)?;
     with_store(&state, |s| s.set_setting(&connector_config_key(&id), &stored))?;
     Ok(connector.config())
 }
 
 #[tauri::command]
-pub async fn invoke_connector(
+pub async fn connectors_invoke(
     state: State<'_, AppState>,
     id: String,
     action: String,
     input: Value,
 ) -> CmdResult<Value> {
-    let connector = state
-        .connectors
-        .read()
-        .await
-        .get_enabled(&id)
-        .map_err(|e| e.to_string())?;
-    connector.invoke(&action, input).await.map_err(|e| e.to_string())
+    let connector = state.connectors.read().await.get_enabled(&id)?;
+    Ok(connector.invoke(&action, input).await?)
 }
 
 /// Écrit un fichier exporté à l'emplacement choisi dans la boîte de dialogue « Enregistrer ».
 ///
 /// Le contenu arrive en binaire brut (pas de sérialisation JSON d'un tableau d'octets).
 /// L'emplacement n'est jamais donné par l'interface : l'en-tête `x-token` porte le jeton à
-/// usage unique obtenu par `choose_save_path`, après le choix de l'utilisateur.
+/// usage unique obtenu par `files_choose_save_path`, après le choix de l'utilisateur.
 #[tauri::command]
-pub fn write_file(state: State<'_, AppState>, request: Request<'_>) -> CmdResult<()> {
+pub fn files_write(state: State<'_, AppState>, request: Request<'_>) -> CmdResult<()> {
     let InvokeBody::Raw(data) = request.body() else {
-        return Err("contenu binaire attendu".into());
+        bail!(InvalidInput);
     };
     let token = request
         .headers()
         .get("x-token")
         .and_then(|v| v.to_str().ok())
-        .ok_or("emplacement non autorisé : choisissez-le dans la boîte de dialogue")?;
+        .ok_or(err!(PathNotAllowed))?;
     state.save_targets.write(token, data)
 }
 
 /// Ouvre la boîte de dialogue « Enregistrer sous » et renvoie un jeton à usage unique pour
 /// l'emplacement choisi (`None` si l'utilisateur annule). Voir `save_targets`.
 #[tauri::command]
-pub async fn choose_save_path(
+pub async fn files_choose_save_path(
     window: WebviewWindow,
     state: State<'_, AppState>,
     file_name: String,
@@ -188,13 +178,10 @@ pub async fn choose_save_path(
     dialog.save_file(move |path| {
         let _ = sender.send(path);
     });
-    let Some(path) = receiver
-        .await
-        .map_err(|_| "boîte de dialogue interrompue".to_string())?
-    else {
+    let Some(path) = receiver.await.map_err(|_| err!(Interrupted))? else {
         return Ok(None);
     };
-    let path = path.into_path().map_err(|e| e.to_string())?;
+    let path = path.into_path().map_err(|e| err!(Io).detail(e))?;
     Ok(Some(state.save_targets.grant(path)))
 }
 
@@ -220,12 +207,8 @@ fn attachment_file_name(original: &str) -> String {
 
 pub(crate) fn attachments_dir(app: &tauri::AppHandle) -> CmdResult<std::path::PathBuf> {
     use tauri::Manager;
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("attachments");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("dossier des pièces jointes : {e}"))?;
+    let dir = app.path().app_data_dir()?.join("attachments");
+    std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
 
@@ -234,9 +217,9 @@ pub(crate) fn attachments_dir(app: &tauri::AppHandle) -> CmdResult<std::path::Pa
 /// Le contenu arrive en binaire brut, son nom d'origine (encodé) dans l'en-tête `x-name` ;
 /// renvoie l'identifiant du fichier, à garder dans le document.
 #[tauri::command]
-pub fn save_attachment(app: tauri::AppHandle, request: Request<'_>) -> CmdResult<String> {
+pub fn attachments_save(app: tauri::AppHandle, request: Request<'_>) -> CmdResult<String> {
     let InvokeBody::Raw(data) = request.body() else {
-        return Err("contenu binaire attendu".into());
+        bail!(InvalidInput);
     };
     let name = request
         .headers()
@@ -245,23 +228,23 @@ pub fn save_attachment(app: tauri::AppHandle, request: Request<'_>) -> CmdResult
         .map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned())
         .unwrap_or_default();
     let id = attachment_file_name(&name);
-    std::fs::write(attachments_dir(&app)?.join(&id), data).map_err(|e| format!("écriture impossible : {e}"))?;
+    std::fs::write(attachments_dir(&app)?.join(&id), data)?;
     Ok(id)
 }
 
 /// Chemin d'une pièce jointe, pour la lire (protocole `asset:`) ou l'ouvrir avec l'application du système.
 #[tauri::command]
-pub fn attachment_path(app: tauri::AppHandle, id: String) -> CmdResult<String> {
+pub fn attachments_path(app: tauri::AppHandle, id: String) -> CmdResult<String> {
     if !is_attachment_id(&id) {
-        return Err("identifiant de pièce jointe invalide".into());
+        bail!(InvalidAttachment, id);
     }
     Ok(attachments_dir(&app)?.join(id).to_string_lossy().into_owned())
 }
 
 /// Aperçu enrichi d'un lien (titre, description, image…), récupéré côté Rust : pas de CORS.
 #[tauri::command]
-pub async fn link_preview(url: String) -> CmdResult<LinkPreview> {
-    notylus_links::fetch_preview(&url).await.map_err(|e| e.to_string())
+pub async fn links_preview(url: String) -> CmdResult<LinkPreview> {
+    Ok(notylus_links::fetch_preview(&url).await?)
 }
 
 #[cfg(test)]

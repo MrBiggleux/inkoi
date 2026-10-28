@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connectors-set-config"
+description = "Enables the connectors_set_config command without any pre-configured scope."
+commands.allow = ["connectors_set_config"]
+
+[[permission]]
+identifier = "deny-connectors-set-config"
+description = "Denies the connectors_set_config command without any pre-configured scope."
+commands.deny = ["connectors_set_config"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-attachments-path"
+description = "Enables the attachments_path command without any pre-configured scope."
+commands.allow = ["attachments_path"]
+
+[[permission]]
+identifier = "deny-attachments-path"
+description = "Denies the attachments_path command without any pre-configured scope."
+commands.deny = ["attachments_path"]

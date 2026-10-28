@@ -1,19 +1,11 @@
-import { invoke } from '@tauri-apps/api/core';
-import { isTauri } from '../platform';
-import { storage } from '../storage';
-import type { Completion, CompletionRequest, ProviderConfig } from './types';
-import { AI_PROVIDER_KEY } from './types';
+import { backend } from '../backend';
+import type { Completion, CompletionRequest } from './types';
 
 export * from './types';
 
-export async function complete(request: CompletionRequest): Promise<Completion> {
-  if (isTauri) return invoke('ai_complete', { request });
-  const config = await storage.getSetting<ProviderConfig>(AI_PROVIDER_KEY);
-  if (!config) throw new Error("aucun fournisseur d'IA configuré");
-  // Import dynamique : le SDK n'est chargé que si l'IA est utilisée.
-  const { completeInBrowser } = await import('./web');
-  return completeInBrowser(config, request);
-}
+/** Réponse du fournisseur configuré : par le cœur Rust dans l'app, la clé n'en sort pas. */
+export const complete = (request: CompletionRequest): Promise<Completion> =>
+  backend.aiComplete(request);
 
 /** Actions IA prêtes à l'emploi, appliquées à une sélection de texte. */
 export const AI_ACTIONS = [

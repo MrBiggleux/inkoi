@@ -16,9 +16,8 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use zeroize::Zeroizing;
 
+use crate::error::{Error, Result as CmdResult};
 use crate::AppState;
-
-type CmdResult<T> = Result<T, String>;
 
 const CONFIG_KEY: &str = "sync.config";
 const LAST_SYNC_KEY: &str = "sync.lastSync";
@@ -49,23 +48,17 @@ struct Session {
     vault: Option<Arc<Vault>>,
     /// Clé du trousseau, en attente de l'en-tête (dossier absent au démarrage : NAS éteint…).
     key: Option<Zeroizing<[u8; 32]>>,
-    last_error: Option<String>,
+    last_error: Option<Error>,
     last_report: Option<SyncReport>,
 }
 
 impl Session {
     /// Ouvre le coffre avec la clé mémorisée si ce n'est pas déjà fait.
-    fn ensure_vault(&mut self) -> Result<Arc<Vault>, String> {
+    fn ensure_vault(&mut self) -> CmdResult<Arc<Vault>> {
         if self.vault.is_none() {
-            let key = self
-                .key
-                .as_ref()
-                .ok_or("coffre verrouillé : saisissez la phrase secrète")?;
-            let header = read_header(Path::new(&self.config.folder))
-                .map_err(|e| e.to_string())?
-                .ok_or("dossier de synchronisation introuvable (lecteur réseau déconnecté ?)")?;
-            let vault = Vault::from_key(&header, key)
-                .map_err(|_| "la phrase secrète du coffre a changé : déverrouillez-le à nouveau")?;
+            let key = self.key.as_ref().ok_or(err!(SyncLocked))?;
+            let header = read_header(Path::new(&self.config.folder))?.ok_or(err!(SyncFolderMissing))?;
+            let vault = Vault::from_key(&header, key).map_err(|_| err!(SyncPassphraseChanged))?;
             self.vault = Some(Arc::new(vault));
         }
         Ok(self.vault.clone().expect("coffre ouvert"))
@@ -82,7 +75,7 @@ pub struct SyncStatus {
     device_name: String,
     auto: bool,
     last_sync: Option<DateTime<Utc>>,
-    last_error: Option<String>,
+    last_error: Option<Error>,
     last_report: Option<SyncReport>,
 }
 
@@ -124,16 +117,13 @@ fn load_config(store: &SqliteStore) -> Option<SyncConfig> {
 }
 
 fn with_store<T>(state: &AppState, f: impl FnOnce(&SqliteStore) -> notylus_core::Result<T>) -> CmdResult<T> {
-    let store = state
-        .store
-        .lock()
-        .map_err(|_| "base de données indisponible".to_string())?;
-    f(&store).map_err(|e| e.to_string())
+    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
+    Ok(f(&store)?)
 }
 
 fn status(state: &AppState) -> CmdResult<SyncStatus> {
     let last_sync = with_store(state, |s| s.get_setting(LAST_SYNC_KEY))?.and_then(|v| serde_json::from_value(v).ok());
-    let session = state.sync.session.lock().map_err(|e| e.to_string())?;
+    let session = state.sync.session.lock()?;
     Ok(match session.as_ref() {
         Some(s) => SyncStatus {
             configured: true,
@@ -198,15 +188,12 @@ pub async fn sync_choose_folder(window: WebviewWindow, state: State<'_, AppState
         .pick_folder(move |folder| {
             let _ = sender.send(folder);
         });
-    let Some(folder) = receiver
-        .await
-        .map_err(|_| "boîte de dialogue interrompue".to_string())?
-    else {
+    let Some(folder) = receiver.await.map_err(|_| err!(Interrupted))? else {
         return Ok(None);
     };
-    let dir = vault_dir(&folder.into_path().map_err(|e| e.to_string())?);
+    let dir = vault_dir(&folder.into_path().map_err(|e| err!(Io).detail(e))?);
     Ok(Some(FolderInfo {
-        exists: read_header(&dir).map_err(|e| e.to_string())?.is_some(),
+        exists: read_header(&dir)?.is_some(),
         has_pages: notylus_sync::has_pages(&dir),
         vault_dir: dir.to_string_lossy().into_owned(),
         token: state.sync_folders.grant(dir),
@@ -234,7 +221,7 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
         .state::<AppState>()
         .sync_folders
         .get(&request.folder_token)
-        .ok_or("dossier non autorisé : choisissez-le dans la boîte de dialogue")?;
+        .ok_or(err!(PathNotAllowed))?;
     let folder = root.to_string_lossy().into_owned();
     let vault_root = root.clone();
     let passphrase = Zeroizing::new(request.passphrase);
@@ -245,9 +232,7 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
             None => notylus_sync::create_vault(&vault_root, &passphrase, false),
         }
     })
-    .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())?;
+    .await??;
 
     let state = app.state::<AppState>();
     state.sync_folders.take(&request.folder_token);
@@ -274,7 +259,7 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
     if request.remember {
         keychain::save(&config.vault, &vault.master_key());
     }
-    *state.sync.session.lock().map_err(|e| e.to_string())? = Some(Session {
+    *state.sync.session.lock()? = Some(Session {
         config,
         vault: Some(Arc::new(vault)),
         key: None,
@@ -289,25 +274,18 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
 pub async fn sync_unlock(app: AppHandle, passphrase: String, remember: bool) -> CmdResult<SyncStatus> {
     let state = app.state::<AppState>();
     let folder = {
-        let session = state.sync.session.lock().map_err(|e| e.to_string())?;
-        session
-            .as_ref()
-            .ok_or("synchronisation non configurée")?
-            .config
-            .folder
-            .clone()
+        let session = state.sync.session.lock()?;
+        session.as_ref().ok_or(err!(SyncNotConfigured))?.config.folder.clone()
     };
     let passphrase = Zeroizing::new(passphrase);
     let vault = tauri::async_runtime::spawn_blocking(move || -> Result<Vault, SyncError> {
         let header = read_header(Path::new(&folder))?.ok_or(SyncError::NotAVault)?;
         Vault::unlock(&header, &passphrase)
     })
-    .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())?;
+    .await??;
     {
-        let mut session = state.sync.session.lock().map_err(|e| e.to_string())?;
-        let session = session.as_mut().ok_or("synchronisation non configurée")?;
+        let mut session = state.sync.session.lock()?;
+        let session = session.as_mut().ok_or(err!(SyncNotConfigured))?;
         if remember {
             keychain::save(&session.config.vault, &vault.master_key());
         }
@@ -328,8 +306,8 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<SyncReport> {
         let attachments = crate::commands::attachments_dir(&app)?;
         // Copie de la session : le verrou n'est pas gardé pendant le passage (l'interface lit l'état).
         let opened = {
-            let mut session = state.sync.session.lock().map_err(|e| e.to_string())?;
-            let session = session.as_mut().ok_or("synchronisation non configurée")?;
+            let mut session = state.sync.session.lock()?;
+            let session = session.as_mut().ok_or(err!(SyncNotConfigured))?;
             session.ensure_vault().map(|vault| (vault, session.config.clone()))
         };
         let result = opened.and_then(|(vault, config)| {
@@ -343,9 +321,9 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<SyncReport> {
                     attachments: Some(&attachments),
                 },
             )
-            .map_err(|e| e.to_string())
+            .map_err(Error::from)
         });
-        if let Some(session) = state.sync.session.lock().map_err(|e| e.to_string())?.as_mut() {
+        if let Some(session) = state.sync.session.lock()?.as_mut() {
             match &result {
                 Ok(report) => {
                     session.last_error = None;
@@ -359,8 +337,7 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<SyncReport> {
         }
         result
     })
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     result
 }
 
@@ -374,8 +351,8 @@ pub struct SyncSettings {
 #[tauri::command]
 pub fn sync_configure(state: State<'_, AppState>, settings: SyncSettings) -> CmdResult<SyncStatus> {
     let config = {
-        let mut session = state.sync.session.lock().map_err(|e| e.to_string())?;
-        let session = session.as_mut().ok_or("synchronisation non configurée")?;
+        let mut session = state.sync.session.lock()?;
+        let session = session.as_mut().ok_or(err!(SyncNotConfigured))?;
         if let Some(name) = settings.device_name {
             session.config.device_name = clean_name(&name);
         }
@@ -391,7 +368,7 @@ pub fn sync_configure(state: State<'_, AppState>, settings: SyncSettings) -> Cmd
 /// Délie cet appareil : les pages restent ici, le dossier reste intact pour les autres appareils.
 #[tauri::command]
 pub fn sync_disconnect(state: State<'_, AppState>) -> CmdResult<SyncStatus> {
-    if let Some(session) = state.sync.session.lock().map_err(|e| e.to_string())?.take() {
+    if let Some(session) = state.sync.session.lock()?.take() {
         keychain::forget(&session.config.vault);
     }
     with_store(&state, |s| {

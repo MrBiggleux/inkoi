@@ -11,7 +11,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { saveFile } from '@/lib/files';
-import { storage } from '@/lib/storage';
+import { backend, describeError } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -31,7 +31,7 @@ export function ExportDialog({ pageId }: { pageId: string }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState<ExportFormat | 'print' | null>(null);
 
-  useEffect(() => void storage.getPage(pageId).then(setPage), [pageId]);
+  useEffect(() => void backend.getPage(pageId).then(setPage), [pageId]);
   const close = () => setDialog(null);
 
   const run = async (format: ExportFormat) => {
@@ -44,7 +44,7 @@ export function ExportDialog({ pageId }: { pageId: string }) {
         close();
       }
     } catch (error) {
-      toast(`Export impossible : ${String(error)}`, 'error');
+      toast(`Export impossible : ${describeError(error)}`, 'error');
     } finally {
       setBusy(null);
     }

@@ -1,12 +1,26 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions de la fenêtre principale",
+  "description": "Permissions de la fenêtre principale : les commandes de Notylus par domaine (permissions/*.toml, build.rs) et les greffons utilisés.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "notification:default",
     "opener:default",
-    { "identifier": "opener:allow-open-path", "allow": [{ "path": "$APPDATA/attachments/**" }] }
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        {
+          "path": "$APPDATA/attachments/**"
+        }
+      ]
+    },
+    "pages",
+    "settings",
+    "files",
+    "ai",
+    "connectors",
+    "links",
+    "sync"
   ]
 }

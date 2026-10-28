@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-update"
+description = "Enables the pages_update command without any pre-configured scope."
+commands.allow = ["pages_update"]
+
+[[permission]]
+identifier = "deny-pages-update"
+description = "Denies the pages_update command without any pre-configured scope."
+commands.deny = ["pages_update"]

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { AI_ACTIONS, runAiAction, type AiActionId } from '@/lib/ai';
 import { useUiStore } from '@/store/ui';
+import { describeError } from '@/lib/backend';
 
 type State =
   | { status: 'idle' }
@@ -33,7 +34,7 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
       const result = await runAiAction(id, text);
       setState({ status: 'done', text: result.text, from, to });
     } catch (error) {
-      setState({ status: 'error', message: String(error) });
+      setState({ status: 'error', message: describeError(error) });
     }
   };
 

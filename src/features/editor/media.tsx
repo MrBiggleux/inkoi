@@ -24,6 +24,7 @@ import {
 import { pickImageFile, prepareImage } from '@/lib/files';
 import { toast } from '@/store/toasts';
 import './media.css';
+import { describeError } from '@/lib/backend';
 
 /**
  * Un fichier glissé sur une zone d'import est pour elle seule : ProseMirror ne doit pas
@@ -290,7 +291,7 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
               try {
                 updateAttributes(await saveAttachment(file));
               } catch (e) {
-                toast(`Impossible d'enregistrer le fichier : ${e}`, 'error');
+                toast(`Impossible d'enregistrer le fichier : ${describeError(e)}`, 'error');
               } finally {
                 setBusy(false);
               }
@@ -316,7 +317,7 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
         <span className="attachment-size">{formatSize(ref.size)}</span>
         <button
           className="btn small ghost"
-          onClick={() => void openAttachment(ref).catch((e) => toast(String(e), 'error'))}
+          onClick={() => void openAttachment(ref).catch((e) => toast(describeError(e), 'error'))}
         >
           <ExternalLink size={13} /> Ouvrir
         </button>
@@ -384,7 +385,7 @@ async function insertFiles(editor: Editor, files: File[], pos?: number) {
       if (pos === undefined) editor.chain().focus().insertContent(node).run();
       else editor.chain().focus().insertContentAt(pos, node).run();
     } catch (e) {
-      toast(`« ${file.name} » n'a pas pu être ajouté : ${e}`, 'error');
+      toast(`« ${file.name} » n'a pas pu être ajouté : ${describeError(e)}`, 'error');
     }
   }
 }

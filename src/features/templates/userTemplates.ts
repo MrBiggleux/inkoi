@@ -1,5 +1,5 @@
 import { uid } from '@/lib/id';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import type { PageKind } from '@/lib/types';
 
 const KEY = 'templates.user';
@@ -16,21 +16,21 @@ export interface UserTemplate {
 }
 
 export async function listUserTemplates(): Promise<UserTemplate[]> {
-  return (await storage.getSetting<UserTemplate[]>(KEY)) ?? [];
+  return (await backend.getSetting<UserTemplate[]>(KEY)) ?? [];
 }
 
 export async function saveUserTemplate(
   template: Omit<UserTemplate, 'id' | 'createdAt'>,
 ): Promise<void> {
   const all = await listUserTemplates();
-  await storage.setSetting(KEY, [
+  await backend.setSetting(KEY, [
     ...all,
     { ...template, id: uid(), createdAt: new Date().toISOString() },
   ]);
 }
 
 export async function deleteUserTemplate(id: string): Promise<void> {
-  await storage.setSetting(
+  await backend.setSetting(
     KEY,
     (await listUserTemplates()).filter((t) => t.id !== id),
   );

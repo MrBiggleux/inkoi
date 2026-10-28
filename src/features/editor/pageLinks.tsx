@@ -5,7 +5,7 @@ import Suggestion from '@tiptap/suggestion';
 import { ArrowUpRight, CornerDownRight, FilePlus2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { storage } from '@/lib/storage';
+import { backend, describeError } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
@@ -119,7 +119,7 @@ export async function createSubpage(editor: Editor, range?: Range, title = '') {
     if (parentId) await update(parentId, { content: editor.getJSON() });
     open(child.id);
   } catch (e) {
-    toast(`Sous-page impossible à créer : ${e}`, 'error');
+    toast(`Sous-page impossible à créer : ${describeError(e)}`, 'error');
   }
 }
 
@@ -273,7 +273,7 @@ export function Backlinks({ pageId }: { pageId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all(documents.map((p) => storage.getPage(p.id).catch(() => null))).then(
+    void Promise.all(documents.map((p) => backend.getPage(p.id).catch(() => null))).then(
       (loaded) => {
         if (cancelled) return;
         setSources(

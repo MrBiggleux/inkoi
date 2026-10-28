@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Modal';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -14,7 +14,7 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
   const [description, setDescription] = useState('');
 
   useEffect(() => {
-    void storage.getPage(pageId).then((p) => {
+    void backend.getPage(pageId).then((p) => {
       setPage(p);
       setName(p.title || 'Mon modèle');
     });

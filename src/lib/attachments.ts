@@ -1,5 +1,5 @@
-// Stockage chargé à la demande : les fonctions pures (type, taille) restent utilisables partout, exports compris.
-const storage = () => import('./storage').then((m) => m.storage);
+// Moteur chargé à la demande : les fonctions pures (type, taille) restent utilisables partout, exports compris.
+const engine = () => import('./backend').then((m) => m.backend);
 
 export type AttachmentKind = 'pdf' | 'audio' | 'video' | 'file';
 
@@ -38,10 +38,10 @@ export function formatSize(bytes: number): string {
 }
 
 export async function saveAttachment(file: File): Promise<AttachmentRef> {
-  const id = await (await storage()).saveAttachment(file, file.name);
+  const id = await (await engine()).saveAttachment(file, file.name);
   return { id, name: file.name, mime: file.type, size: file.size };
 }
 
-export const attachmentUrl = async (id: string) => (await storage()).attachmentUrl(id);
+export const attachmentUrl = async (id: string) => (await engine()).attachmentUrl(id);
 export const openAttachment = async (ref: AttachmentRef) =>
-  (await storage()).openAttachment(ref.id, ref.name);
+  (await engine()).openAttachment(ref.id, ref.name);

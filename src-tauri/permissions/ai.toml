@@ -1,0 +1,6 @@
+[[set]]
+identifier = "ai"
+description = "Demander une réponse au fournisseur d'IA configuré."
+permissions = [
+  "allow-ai-complete",
+]

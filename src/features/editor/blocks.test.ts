@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // Le stockage (IndexedDB) n'existe pas dans l'environnement de test.
-vi.mock('@/lib/storage', () => ({ storage: {} }));
+vi.mock('@/lib/backend', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/backend')>()),
+  backend: {},
+}));
 
 const { columnWidths, resizeColumns } = await import('./blocks');
 const { linkedPageIds, pageChoices } = await import('./pageLinks');

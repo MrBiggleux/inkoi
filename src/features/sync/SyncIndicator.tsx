@@ -3,6 +3,7 @@ import { relativeTime } from '@/lib/time';
 import { useSync } from '@/store/sync';
 import { useUiStore } from '@/store/ui';
 import './sync.css';
+import { describeError } from '@/lib/backend';
 
 /** État de la synchronisation dans la barre d'activité ; un clic ouvre ses réglages. */
 export function SyncIndicator() {
@@ -25,7 +26,7 @@ export function SyncIndicator() {
       : phase === 'locked'
         ? 'Coffre verrouillé : cliquez pour le déverrouiller'
         : phase === 'error'
-          ? `Synchronisation en échec : ${status?.lastError ?? ''}`
+          ? `Synchronisation en échec : ${status?.lastError ? describeError(status.lastError) : ''}`
           : status?.lastSync
             ? `Synchronisé ${relativeTime(status.lastSync)}`
             : 'Synchronisation';

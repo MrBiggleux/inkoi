@@ -28,12 +28,7 @@ import {
 import { relativeTime } from '@/lib/time';
 import { useSync, type SyncPhase } from '@/store/sync';
 import './sync.css';
-
-/** Message d'erreur du moteur, en phrase (les messages Rust commencent par une minuscule). */
-const errorText = (error: unknown) => {
-  const text = String(error);
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
+import { describeError } from '@/lib/backend';
 
 export function SyncSettings() {
   const { status, phase, setStatus, run } = useSync();
@@ -158,7 +153,7 @@ function Setup({
       const picked = await syncApi.chooseFolder();
       if (picked) setFolder(picked);
     } catch (e) {
-      setError(errorText(e));
+      setError(describeError(e));
     }
   };
 
@@ -183,7 +178,7 @@ function Setup({
         }),
       );
     } catch (e) {
-      setError(errorText(e));
+      setError(describeError(e));
       setBusy(false);
     }
   };
@@ -373,7 +368,7 @@ function Unlock({
     try {
       onDone(await syncApi.unlock(passphrase, remember));
     } catch (e) {
-      setError(errorText(e));
+      setError(describeError(e));
       setBusy(false);
     }
   };
@@ -459,7 +454,7 @@ function Dashboard({
             <strong>{title}</strong>
             <small>
               {phase === 'error' && status.lastError
-                ? errorText(status.lastError)
+                ? describeError(status.lastError)
                 : status.lastSync
                   ? `Dernière synchronisation ${relativeTime(status.lastSync, now)}`
                   : 'Première synchronisation en attente'}

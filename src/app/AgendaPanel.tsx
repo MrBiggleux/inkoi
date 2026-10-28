@@ -11,7 +11,7 @@ import {
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
 import { formatDate } from '@/features/database/values';
-import { storage } from '@/lib/storage';
+import { backend } from '@/lib/backend';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -37,7 +37,7 @@ export function AgendaPanel() {
   }, [items, showDone]);
 
   const toggleDone = async (item: AgendaItem) => {
-    const page = await storage.getPage(item.pageId);
+    const page = await backend.getPage(item.pageId);
     // Date écrite dans un document : la tâche qui la contient est cochée.
     if (item.propertyId === 'mention') {
       const content = setMentionDone(page.content, item.rowId, !item.done);

@@ -1,0 +1,299 @@
+//! Erreurs renvoyées à l'interface (ADR 0004). Plutôt qu'un message dans une langue donnée,
+//! une erreur porte un code stable que l'interface traduit, le sujet concerné (page, réglage,
+//! connecteur, adresse…) et un détail technique éventuel (message SQLite, réponse HTTP…).
+//! Sérialisée telle quelle pour Tauri : `{ code, subject?, detail? }`.
+//!
+//! Les crates du cœur gardent leurs propres erreurs ; elles sont converties ici, à la frontière
+//! avec l'interface. Miroir côté TypeScript : `src/lib/backend/errors.ts`.
+
+/// Construit une erreur : `err!(Code)` ou `err!(Code, sujet)`.
+macro_rules! err {
+    ($code:ident) => {
+        $crate::error::Error::new($crate::error::ErrorCode::$code)
+    };
+    ($code:ident, $subject:expr) => {
+        $crate::error::Error::new($crate::error::ErrorCode::$code).subject($subject)
+    };
+}
+
+/// Renvoie une erreur : `bail!(Code)` ou `bail!(Code, sujet)`.
+macro_rules! bail {
+    ($($args:tt)+) => {
+        return Err(err!($($args)+).into())
+    };
+}
+
+use std::fmt;
+
+use notylus_ai::AiError;
+use notylus_connectors::ConnectorError;
+use notylus_core::CoreError;
+use notylus_links::LinkError;
+use notylus_sync::SyncError;
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ErrorCode {
+    /* Pages et base */
+    /// `subject` : l'identifiant de la page.
+    PageNotFound,
+    /// Une page placée dans elle-même ou dans une de ses sous-pages.
+    InvalidParent,
+    /// Erreur SQLite ; `detail` : son message.
+    Database,
+    /// Base verrouillée par un fil interrompu : relancer l'application.
+    DatabaseUnavailable,
+    /// Données illisibles (JSON invalide) ; `detail`.
+    InvalidData,
+    /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
+    SettingNotAllowed,
+    /* Fichiers */
+    /// Emplacement ou dossier non choisi dans la boîte de dialogue (jeton absent ou périmé).
+    PathNotAllowed,
+    /// `subject` : l'identifiant reçu.
+    InvalidAttachment,
+    /// Lecture ou écriture d'un fichier ; `detail`.
+    Io,
+    /// Paramètres invalides ; `detail`.
+    InvalidInput,
+    /* IA */
+    AiNotConfigured,
+    /// Configuration enregistrée illisible ; `detail`.
+    AiConfigInvalid,
+    /// Le fournisseur a répondu une erreur ; `subject` : le statut HTTP, `detail` : la réponse.
+    AiApi,
+    AiRefused,
+    /// Réponse inattendue du fournisseur ; `detail`.
+    AiInvalidResponse,
+    /* Connecteurs */
+    /// `subject` : l'identifiant du connecteur.
+    ConnectorNotFound,
+    /// `subject` : l'identifiant du connecteur.
+    ConnectorDisabled,
+    /// `subject` : l'action demandée.
+    ConnectorActionNotFound,
+    /// Échec du service distant (Jira…) ; `detail`.
+    ConnectorFailed,
+    /* Liens et réseau */
+    /// `subject` : l'adresse saisie.
+    InvalidUrl,
+    /// Ordinateur local, réseau privé, adresse réservée : jamais contactés (protection SSRF).
+    UrlNotPublic,
+    /// La page a répondu une erreur ; `subject` : le statut HTTP.
+    HttpStatus,
+    /// Réseau coupé, délai dépassé, certificat refusé ; `detail`.
+    Network,
+    /* Synchronisation */
+    SyncNotConfigured,
+    /// Coffre verrouillé : la phrase secrète est demandée.
+    SyncLocked,
+    /// Dossier du coffre introuvable (lecteur réseau déconnecté…).
+    SyncFolderMissing,
+    /// La phrase secrète du coffre a changé sur un autre appareil.
+    SyncPassphraseChanged,
+    WrongPassphrase,
+    NotAVault,
+    /// Coffre créé par une version plus récente.
+    UnsupportedVault,
+    VaultExists,
+    /// Fichier du coffre incomplet, modifié ou illisible ; `detail`.
+    VaultCorrupt,
+    /* Génériques */
+    /// Boîte de dialogue fermée de façon inattendue.
+    Interrupted,
+    /// Erreur interne (tâche interrompue…) ; `detail`.
+    Internal,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Error {
+    pub code: ErrorCode,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+impl Error {
+    pub fn new(code: ErrorCode) -> Self {
+        Self {
+            code,
+            subject: None,
+            detail: None,
+        }
+    }
+
+    pub fn subject(mut self, subject: impl Into<String>) -> Self {
+        self.subject = Some(subject.into());
+        self
+    }
+
+    pub fn detail(mut self, detail: impl fmt::Display) -> Self {
+        let text = detail.to_string();
+        if !text.trim().is_empty() {
+            self.detail = Some(text.trim().to_string());
+        }
+        self
+    }
+}
+
+impl From<ErrorCode> for Error {
+    fn from(code: ErrorCode) -> Self {
+        Self::new(code)
+    }
+}
+
+impl From<CoreError> for Error {
+    fn from(e: CoreError) -> Self {
+        match e {
+            CoreError::PageNotFound(id) => err!(PageNotFound, id),
+            CoreError::InvalidParent => err!(InvalidParent),
+            CoreError::Database(e) => err!(Database).detail(e),
+            CoreError::Serde(e) => err!(InvalidData).detail(e),
+        }
+    }
+}
+
+impl From<AiError> for Error {
+    fn from(e: AiError) -> Self {
+        match e {
+            AiError::Http(e) => err!(Network).detail(e),
+            AiError::Api { status, body } => err!(AiApi, status.to_string()).detail(body),
+            AiError::Refused => err!(AiRefused),
+            AiError::InvalidResponse(detail) => err!(AiInvalidResponse).detail(detail),
+        }
+    }
+}
+
+impl From<ConnectorError> for Error {
+    fn from(e: ConnectorError) -> Self {
+        match e {
+            ConnectorError::UnknownConnector(id) => err!(ConnectorNotFound, id),
+            ConnectorError::Disabled(id) => err!(ConnectorDisabled, id),
+            ConnectorError::UnknownAction(action) => err!(ConnectorActionNotFound, action),
+            ConnectorError::InvalidInput(detail) => err!(InvalidInput).detail(detail),
+            ConnectorError::Failed(detail) => err!(ConnectorFailed).detail(detail),
+        }
+    }
+}
+
+impl From<LinkError> for Error {
+    fn from(e: LinkError) -> Self {
+        match e {
+            LinkError::InvalidUrl(url) => err!(InvalidUrl, url),
+            LinkError::NotPublic => err!(UrlNotPublic),
+            LinkError::Status(status) => err!(HttpStatus, status.to_string()),
+            LinkError::Http(e) => err!(Network).detail(e),
+        }
+    }
+}
+
+impl From<SyncError> for Error {
+    fn from(e: SyncError) -> Self {
+        match e {
+            SyncError::WrongPassphrase => err!(WrongPassphrase),
+            SyncError::NotAVault => err!(NotAVault),
+            SyncError::UnsupportedVault => err!(UnsupportedVault),
+            SyncError::VaultExists => err!(VaultExists),
+            SyncError::Crypto => err!(VaultCorrupt),
+            SyncError::Corrupt(detail) => err!(VaultCorrupt).detail(detail),
+            SyncError::Io(e) => e.into(),
+            SyncError::Core(e) => e.into(),
+            SyncError::Json(e) => err!(InvalidData).detail(e),
+            SyncError::Poisoned => err!(DatabaseUnavailable),
+        }
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        err!(Io).detail(e)
+    }
+}
+
+impl From<serde_json::Error> for Error {
+    fn from(e: serde_json::Error) -> Self {
+        err!(InvalidData).detail(e)
+    }
+}
+
+/// Tâche de fond interrompue (`spawn_blocking`), chemin du dossier de l'application introuvable.
+impl From<tauri::Error> for Error {
+    fn from(e: tauri::Error) -> Self {
+        err!(Internal).detail(e)
+    }
+}
+
+/// Verrou empoisonné par un fil interrompu.
+impl<T> From<std::sync::PoisonError<T>> for Error {
+    fn from(_: std::sync::PoisonError<T>) -> Self {
+        err!(Internal)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Forme technique, pour les journaux : le texte lisible est construit par l'interface.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let code = serde_json::to_value(self.code).map_err(|_| fmt::Error)?;
+        write!(f, "{}", code.as_str().unwrap_or_default())?;
+        if let Some(subject) = &self.subject {
+            write!(f, " ({subject})")?;
+        }
+        if let Some(detail) = &self.detail {
+            write!(f, " : {detail}")?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serialisee_en_camel_case_sans_champs_vides() {
+        let json = serde_json::to_value(err!(PageNotFound, "abc")).unwrap();
+        assert_eq!(json, serde_json::json!({ "code": "pageNotFound", "subject": "abc" }));
+        let json = serde_json::to_value(err!(Io).detail("  disque plein ")).unwrap();
+        assert_eq!(json, serde_json::json!({ "code": "io", "detail": "disque plein" }));
+    }
+
+    #[test]
+    fn un_detail_vide_est_ignore() {
+        assert_eq!(err!(Internal).detail("   ").detail, None);
+    }
+
+    #[test]
+    fn erreurs_du_coeur_converties() {
+        let e: Error = CoreError::PageNotFound("p1".into()).into();
+        assert_eq!((e.code, e.subject.as_deref()), (ErrorCode::PageNotFound, Some("p1")));
+        let e: Error = SyncError::Core(CoreError::InvalidParent).into();
+        assert_eq!(e.code, ErrorCode::InvalidParent);
+        let e: Error = ConnectorError::Disabled("jira".into()).into();
+        assert_eq!(
+            (e.code, e.subject.as_deref()),
+            (ErrorCode::ConnectorDisabled, Some("jira"))
+        );
+        let e: Error = LinkError::Status(404).into();
+        assert_eq!((e.code, e.subject.as_deref()), (ErrorCode::HttpStatus, Some("404")));
+        let e: Error = AiError::Api {
+            status: 401,
+            body: "clé refusée".into(),
+        }
+        .into();
+        assert_eq!(e.to_string(), "aiApi (401) : clé refusée");
+    }
+
+    #[test]
+    fn bail_renvoie_l_erreur() {
+        fn refuse() -> Result<()> {
+            bail!(SettingNotAllowed, "connectors.config.jira");
+        }
+        assert_eq!(refuse().unwrap_err().subject.as_deref(), Some("connectors.config.jira"));
+    }
+}
