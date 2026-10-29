@@ -423,6 +423,36 @@ const GROUPS: [string, Spec[]][] = [
             .run(),
         available: () => useJira.getState().enabled,
       },
+      {
+        title: 'Liste Jira',
+        hint: "Tickets d'un filtre enregistré ou d'une requête JQL",
+        icon: 'J',
+        keywords: ['jira', 'liste', 'filtre', 'jql', 'requete', 'tickets'],
+        run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'jiraList' }).run(),
+        available: () => useJira.getState().enabled,
+      },
+      {
+        title: 'Mes tickets Jira',
+        hint: 'Tickets qui me sont assignés, non terminés',
+        icon: 'J',
+        keywords: ['jira', 'mes', 'assignes', 'tickets', 'moi'],
+        run: (e, r) =>
+          e
+            .chain()
+            .focus()
+            .deleteRange(r)
+            .insertContent({ type: 'jiraList', attrs: { source: { kind: 'mine' } } })
+            .run(),
+        available: () => useJira.getState().enabled,
+      },
+      {
+        title: 'Tableau Jira',
+        hint: "Tableau Scrum ou Kanban d'un projet",
+        icon: 'J',
+        keywords: ['jira', 'tableau', 'board', 'scrum', 'kanban', 'sprint'],
+        run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'jiraBoard' }).run(),
+        available: () => useJira.getState().enabled,
+      },
     ],
   ],
 ];

@@ -347,3 +347,288 @@
 .link-btn:hover {
   text-decoration: underline;
 }
+
+/* --- Listes et tableaux Jira (JiraListView, JiraBoardView) ------------------------------- */
+
+.jira-collection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.jira-block.selected .jira-collection {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.jira-collection-head,
+.jira-setup-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.jira-collection-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jira-collection-head .faint,
+.jira-sprint {
+  flex: none;
+  font-size: 12px;
+}
+.jira-sprint {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text-muted);
+}
+.jira-empty {
+  margin: 4px 2px;
+  font-size: 12.5px;
+}
+.jira-notice.compact {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+/* Choix d'une liste : filtres ou requête JQL. */
+.jira-list-setup {
+  gap: 8px;
+}
+.jira-jql {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 2px 2px;
+}
+.jira-jql textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.jira-jql-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 12px;
+}
+.jira-jql-actions .faint {
+  margin-right: auto;
+}
+
+/* Tableau virtualisé : en-tête fixe, corps défilant, colonnes en grille CSS. */
+.jira-grid {
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+}
+.jira-row {
+  display: grid;
+  grid-template-columns: var(--jira-columns);
+  align-items: center;
+  gap: 10px;
+  min-width: 600px;
+  height: 100%;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.jira-row-head {
+  height: 32px;
+  background: var(--bg-elev-2);
+  cursor: default;
+}
+.jira-row-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+}
+.jira-row-head button:hover {
+  color: var(--text);
+}
+.jira-grid-body {
+  max-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.jira-row-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.jira-row:not(.jira-row-head):hover {
+  background: var(--bg-hover);
+}
+.jira-grid-body:focus-visible .jira-row.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.jira-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jira-cell-summary {
+  display: block;
+}
+[role='gridcell'] {
+  min-width: 0;
+}
+
+/* Tableau d'un projet : colonnes côte à côte, défilement horizontal. */
+.jira-board {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  overscroll-behavior-x: contain;
+}
+.jira-board-column {
+  display: flex;
+  flex: 0 0 240px;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+}
+.jira-board-column h4 {
+  margin: 0 2px 2px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.jira-board-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 10px 8px 12px;
+  overflow: hidden;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-duration),
+    box-shadow var(--motion-duration);
+}
+.jira-board-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--tone, var(--hue-gray));
+}
+.jira-board-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+.jira-board-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.jira-board-card-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.jira-board-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.jira-board-card-meta .spacer,
+.jira-collection-head .spacer,
+.jira-setup-head .spacer {
+  flex: 1;
+}
+
+/* --- Suivi de mes tickets (réglages) et mentions dans les tâches ------------------------- */
+
+.jira-watch-settings {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.jira-watch-settings h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.jira-watch-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.jira-watch-status .btn {
+  margin-left: auto;
+}
+.bucket-jira h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.bucket-jira .agenda-item {
+  align-items: center;
+}
+.bucket-jira .agenda-main {
+  min-width: 0;
+}
+.bucket-jira .agenda-meta {
+  min-width: 0;
+}
+.bucket-jira .agenda-date,
+.bucket-jira .agenda-meta .jira-status {
+  flex: none;
+  white-space: nowrap;
+}
+.bucket-jira .agenda-meta .jira-status {
+  font-size: 10.5px;
+}
+.bucket-jira .agenda-source {
+  display: block;
+  min-width: 0;
+}

@@ -83,6 +83,70 @@ const textNode = (text: string, marks?: PMMark[]): PMNode => ({
   ...(marks?.length && { marks }),
 });
 
+interface ExportedIssue {
+  key: string;
+  summary: string;
+  url: string;
+  status?: { name: string } | null;
+  assignee?: { name: string } | null;
+  priority?: { name: string } | null;
+  dueDate?: string | null;
+}
+
+/**
+ * Liste ou tableau Jira : son titre en gras, puis la dernière version connue des tickets en
+ * tableau (colonne du tableau, clé, résumé, statut, personne, priorité, échéance).
+ */
+function jiraCollection(node: PMNode): PMNode[] {
+  const attrs = node.attrs ?? {};
+  const rows: { column?: string; issue: ExportedIssue }[] = [];
+  let title: string;
+  if (node.type === 'jiraBoard') {
+    const board = (
+      attrs.result as {
+        board?: { name: string; columns: { name: string; issues: ExportedIssue[] }[] };
+      } | null
+    )?.board;
+    title = board?.name ?? String(attrs.boardName ?? 'Tableau Jira');
+    for (const column of board?.columns ?? [])
+      for (const issue of column.issues) rows.push({ column: column.name, issue });
+  } else {
+    const source = attrs.source as { kind: string; name?: string; jql?: string } | null;
+    title =
+      source?.kind === 'mine'
+        ? 'Mes tickets Jira'
+        : source?.kind === 'filter'
+          ? (source.name ?? 'Filtre Jira')
+          : `Jira : ${source?.jql ?? ''}`;
+    for (const issue of (attrs.result as { issues?: ExportedIssue[] } | null)?.issues ?? [])
+      rows.push({ issue });
+  }
+  const head: PMNode = { type: 'paragraph', content: [textNode(title, [{ type: 'bold' }])] };
+  if (!rows.length) return [head];
+  const board = node.type === 'jiraBoard';
+  const table = {
+    headers: [
+      ...(board ? ['Colonne'] : []),
+      'Clé',
+      'Résumé',
+      'Statut',
+      'Personne',
+      'Priorité',
+      'Échéance',
+    ],
+    rows: rows.map(({ column, issue }) => [
+      ...(board ? [column ?? ''] : []),
+      issue.key,
+      issue.summary,
+      issue.status?.name ?? '',
+      issue.assignee?.name ?? '',
+      issue.priority?.name ?? '',
+      issue.dueDate ?? '',
+    ]),
+  };
+  return [head, { type: 'dataTable', attrs: { table } }];
+}
+
 /**
  * Ramène les blocs propres à l'éditeur à ceux que tous les formats savent rendre : un encadré
  * devient une citation, un bloc dépliant son titre suivi du contenu, des colonnes leur contenu
@@ -129,6 +193,9 @@ function simplify(node: PMNode): PMNode[] {
       return inner();
     case 'table':
       return [{ type: 'dataTable', attrs: { table: docTable(node) } }];
+    case 'jiraList':
+    case 'jiraBoard':
+      return jiraCollection(node);
     case 'pageLink':
       return [
         {

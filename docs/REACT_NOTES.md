@@ -34,6 +34,21 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   au moment de l'appel (`web.ts` → `webLinks.ts`).
 - **Source externe** (préférences du système, `matchMedia`) : `useSyncExternalStore` plutôt qu'un `useState`
   rempli dans un `useEffect` (`features/theme/useSystemContrast.ts`), comme un `fromEvent` RxJS.
+- **Ref « dernière version »** : une fonction recréée à chaque rendu (`load` de `JiraIssueBlock.tsx`) est
+  copiée dans une ref par un `useEffect` sans tableau de dépendances ; un abonnement durable appelle
+  `ref.current()` et n'a pas à se réinscrire à chaque rendu. Écrire la ref pendant le rendu est refusé par
+  `react-hooks/refs`.
+- **Regrouper des appels** (`fetchJiraIssue`, `src/lib/jira.ts`) : chaque bloc demande son ticket comme s'il
+  était seul ; un minuteur de quelques millisecondes réunit les demandes en une requête, puis chaque promesse
+  reçoit sa part. C'est le « DataLoader » de GraphQL, ou un `bufferTime` RxJS suivi d'un `mergeMap`.
+- **Liste virtualisée** (`JiraListView.tsx`, `useVirtualizer` de `@tanstack/react-virtual`) : seules les lignes
+  visibles existent dans la page, placées par `transform`. Le focus reste sur le conteneur
+  (`aria-activedescendant`), car une ligne focalisée disparaîtrait en sortant de l'écran. Proche du
+  `cdk-virtual-scroll-viewport` d'Angular.
+- **« Roving tabindex »** (`JiraBoardView.tsx`) : une seule carte du tableau est atteignable par Tab
+  (`tabIndex={0}`), les flèches déplacent le focus. Un tableau de 300 cartes ne coûte donc pas 300 appuis sur Tab.
+- **Vue d'un bloc chargée à la demande** (`jiraCollections.tsx`) : le nœud Tiptap est léger, sa vue passe par
+  `lazy()` et `Suspense`. Le code n'est téléchargé qu'à la première page qui contient le bloc.
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 

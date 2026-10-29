@@ -1,5 +1,5 @@
 import { BookOpen, Bug, CircleCheck, CircleDot, Layers, ListTree, Tag, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { jiraDate, type JiraIssue } from '@/lib/jira';
 import { relativeTime } from '@/lib/time';
 import './jira.css';
@@ -76,10 +76,12 @@ interface JiraCardProps {
   issue: JiraIssue;
   onOpen: () => void;
   refreshing?: boolean;
+  /** Touches autres qu'Entrée (touche Menu, Maj+F10 pour le menu contextuel). */
+  onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
 }
 
 /** Carte d'un ticket : type, clé, titre, statut, personne assignée, priorité, mise à jour. */
-export function JiraCard({ issue, onOpen, refreshing = false }: JiraCardProps) {
+export function JiraCard({ issue, onOpen, refreshing = false, onKeyDown }: JiraCardProps) {
   const tone = STATUS_TONE[issue.status?.category ?? ''] ?? 'gray';
   return (
     <div
@@ -88,7 +90,11 @@ export function JiraCard({ issue, onOpen, refreshing = false }: JiraCardProps) {
       tabIndex={0}
       title={`Ouvrir ${issue.key} dans Jira`}
       onClick={onOpen}
-      onKeyDown={(e) => e.key === 'Enter' && onOpen()}
+      aria-haspopup="menu"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onOpen();
+        else onKeyDown?.(e);
+      }}
     >
       <div className="jira-head">
         <TypeIcon name={issue.issueType?.name} />

@@ -423,6 +423,57 @@ describe('tickets Jira', () => {
   });
 });
 
+describe('listes et tableaux Jira', () => {
+  const issue = (key: string, summary: string) => ({
+    key,
+    summary,
+    url: `https://acme.atlassian.net/browse/${key}`,
+    status: { name: 'En cours' },
+    assignee: { name: 'Camille Martin' },
+    priority: { name: 'Haute' },
+    dueDate: '2026-11-03',
+  });
+
+  it("une liste devient son titre suivi d'un tableau des tickets", () => {
+    const md = docToMarkdown('Notes', {
+      type: 'doc',
+      content: [
+        {
+          type: 'jiraList',
+          attrs: {
+            source: { kind: 'filter', filterId: '10', name: 'Bugs ouverts' },
+            result: { issues: [issue('PAY-1', 'Payer'), issue('PAY-2', 'Rembourser')] },
+          },
+        },
+      ],
+    });
+    expect(md).toContain('**Bugs ouverts**');
+    expect(md).toContain('| PAY-2 | Rembourser | En cours | Camille Martin | Haute | 2026-11-03 |');
+  });
+
+  it('un tableau garde la colonne de chaque ticket', () => {
+    const html = docToHtml('Notes', {
+      type: 'doc',
+      content: [
+        {
+          type: 'jiraBoard',
+          attrs: {
+            boardName: 'Équipe',
+            result: {
+              board: {
+                name: 'Équipe Paiement',
+                columns: [{ name: 'À faire', issues: [issue('PAY-3', 'Reçu')] }],
+              },
+            },
+          },
+        },
+      ],
+    });
+    expect(html).toContain('Équipe Paiement');
+    expect(html).toContain('<td>À faire</td>');
+  });
+});
+
 describe('blocs de mise en page', () => {
   const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
   const doc = {

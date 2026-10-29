@@ -9,6 +9,8 @@ use super::config::JiraSite;
 pub const ISSUE_FIELDS: &str =
     "summary,status,issuetype,priority,assignee,reporter,created,updated,duedate,resolution,labels,project,description";
 pub const SEARCH_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated";
+/// Listes et tableaux : les colonnes affichables, sans la description.
+pub const LIST_FIELDS: &str = "summary,status,issuetype,priority,assignee,updated,duedate,labels,project";
 
 const DESCRIPTION_LENGTH: usize = 280;
 

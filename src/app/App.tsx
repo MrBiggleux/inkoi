@@ -1,6 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Suspense, lazy, useEffect } from 'react';
 import { ConfirmHost } from '@/bestiaire/ConfirmHost';
+import { ContextMenu } from '@/bestiaire/Menu';
 import { Toasts } from '@/components/Toasts';
 import { Segmented } from '@/components/ui';
 import { SettingsDrawer } from '@/features/settings/SettingsDrawer';
@@ -8,6 +9,7 @@ import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useJira } from '@/lib/jira';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
+import { startJiraWatch } from '@/store/jiraWatch';
 import { startSyncLoop } from '@/store/sync';
 import { applyTheme, useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
@@ -48,6 +50,8 @@ export function App() {
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
     void useJira.getState().load();
     const stopReminders = startReminderLoop();
+    // Suivi Jira : nouvelles assignations et mentions, interrogation espacée.
+    const stopJiraWatch = startJiraWatch();
     // Synchronisation automatique, une fois l'espace de travail chargé.
     let stopSync: (() => void) | undefined;
     let stopped = false;
@@ -57,6 +61,7 @@ export function App() {
     return () => {
       stopped = true;
       stopReminders();
+      stopJiraWatch();
       stopSync?.();
     };
   }, [loadTheme, loadWorkspace]);
@@ -135,6 +140,7 @@ export function App() {
       </Suspense>
       <Toasts />
       <ConfirmHost />
+      <ContextMenu />
     </MotionConfig>
   );
 }

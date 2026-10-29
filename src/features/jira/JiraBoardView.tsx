@@ -1,0 +1,412 @@
+import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
+import { Kanban, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { openMenuBelow, type MenuItem } from '@/bestiaire/contextMenu';
+import { Select } from '@/bestiaire/Select';
+import { describeError } from '@/lib/backend';
+import {
+  compactIssue,
+  jiraBoard,
+  jiraBoards,
+  useJira,
+  type JiraBoard,
+  type JiraBoardInfo,
+  type JiraIssue,
+} from '@/lib/jira';
+import { openExternal } from '@/lib/links';
+import { relativeTime } from '@/lib/time';
+import { issueMenuItems, onIssueContextMenu, onIssueKey } from './issueMenu';
+import { Avatar, TypeIcon } from './JiraCard';
+import { JiraUnavailable } from './JiraUnavailable';
+import './jira.css';
+
+interface BoardResult {
+  board: JiraBoard;
+  fetchedAt: number;
+}
+
+const STALE_AFTER = 10 * 60 * 1000;
+const STATUS_TONE: Record<string, string> = { new: 'gray', indeterminate: 'blue', done: 'green' };
+const KIND_LABELS: Record<string, string> = { scrum: 'Scrum', kanban: 'Kanban', simple: 'Simple' };
+
+/** Choix d'un tableau : clé du projet, puis un de ses tableaux. */
+function BoardSetup({
+  initialSite,
+  onPick,
+  onCancel,
+}: {
+  initialSite: string | null;
+  onPick: (board: JiraBoardInfo, siteId: string) => void;
+  onCancel: () => void;
+}) {
+  const sites = useJira((s) => s.sites);
+  const [siteId, setSiteId] = useState(initialSite ?? sites[0]?.id ?? '');
+  const site = sites.find((s) => s.id === siteId);
+  const [project, setProject] = useState(site?.defaultProject ?? '');
+  const [boards, setBoards] = useState<JiraBoardInfo[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const search = () => {
+    setSearching(true);
+    jiraBoards(project, siteId)
+      .then((found) => (setBoards(found), setError(null)))
+      .catch((e) => (setBoards([]), setError(describeError(e))))
+      .finally(() => setSearching(false));
+  };
+  // Premier affichage : les tableaux du projet par défaut (ou tous ceux visibles).
+  useEffect(search, [siteId]);
+
+  return (
+    <div
+      className="jira-picker"
+      contentEditable={false}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') onCancel();
+      }}
+    >
+      <form
+        className="jira-picker-input"
+        onSubmit={(e) => {
+          e.preventDefault();
+          search();
+        }}
+      >
+        <Kanban size={15} />
+        <input
+          autoFocus
+          value={project}
+          aria-label="Projet Jira"
+          placeholder="Clé du projet (PAY), ou vide pour tous les tableaux"
+          onChange={(e) => setProject(e.target.value.toUpperCase())}
+        />
+        {sites.length > 1 && (
+          <Select
+            value={siteId}
+            onChange={setSiteId}
+            aria-label="Site Jira"
+            options={sites.map((s) => ({ value: s.id, label: s.name }))}
+          />
+        )}
+        <button type="submit" className="icon-btn small" title="Chercher" aria-label="Chercher">
+          <Search size={14} />
+        </button>
+      </form>
+      <div className="jira-results" role="listbox" aria-label="Tableaux Jira">
+        <p className="jira-results-label">{searching ? 'Recherche…' : 'Tableaux'}</p>
+        {error && <p className="jira-error">{error}</p>}
+        {boards?.map((board) => (
+          <button
+            key={board.id}
+            role="option"
+            aria-selected={false}
+            onClick={() => onPick(board, siteId)}
+          >
+            <Kanban size={13} />
+            <span className="jira-result-summary">{board.name}</span>
+            <span className="faint">
+              {KIND_LABELS[board.kind] ?? board.kind}
+              {board.project ? ` · ${board.project}` : ''}
+            </span>
+          </button>
+        ))}
+        {!searching && !error && boards?.length === 0 && (
+          <p className="faint">Aucun tableau pour ce projet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Carte compacte d'un ticket dans une colonne. Props stables : redessinée seulement si elle change. */
+const BoardCard = memo(function BoardCard({
+  issue,
+  column,
+  row,
+  tabbable,
+  menu,
+}: {
+  issue: JiraIssue;
+  column: number;
+  row: number;
+  /** Seule carte atteignable par Tab au départ (la première du tableau). */
+  tabbable: boolean;
+  menu: (issue: JiraIssue) => MenuItem[];
+}) {
+  const tone = STATUS_TONE[issue.status?.category ?? ''] ?? 'gray';
+  return (
+    <button
+      type="button"
+      className={`jira-board-card tone-${tone}`}
+      data-col={column}
+      data-row={row}
+      tabIndex={tabbable ? 0 : -1}
+      aria-haspopup="menu"
+      title={`Ouvrir ${issue.key} dans Jira`}
+      onClick={() => void openExternal(issue.url)}
+      onKeyDown={(e) => onIssueKey(e, issue, () => menu(issue))}
+      onContextMenu={(e) => onIssueContextMenu(e, menu(issue))}
+    >
+      <span className="jira-board-card-summary">{issue.summary || 'Sans titre'}</span>
+      <span className="jira-board-card-meta">
+        <TypeIcon name={issue.issueType?.name} size={12} />
+        <span className="jira-key">{issue.key}</span>
+        <span className="spacer" />
+        {issue.priority && <span className="faint">{issue.priority.name}</span>}
+        {issue.assignee && (
+          <Avatar name={issue.assignee.name} url={issue.assignee.avatarUrl} size={18} />
+        )}
+      </span>
+    </button>
+  );
+});
+
+/**
+ * Flèches entre les cartes : ↑/↓ dans une colonne, ←/→ d'une colonne à l'autre (à la même
+ * hauteur si possible). Une seule carte est atteignable par Tab (« roving tabindex »).
+ */
+function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
+  const card = (e.target as HTMLElement).closest<HTMLElement>('[data-col]');
+  if (!card) return;
+  let column = Number(card.dataset.col);
+  let row = Number(card.dataset.row);
+  if (e.key === 'ArrowDown') row += 1;
+  else if (e.key === 'ArrowUp') row -= 1;
+  else if (e.key === 'ArrowRight') column += 1;
+  else if (e.key === 'ArrowLeft') column -= 1;
+  else return;
+  const board = e.currentTarget;
+  const inColumn = (c: number) => board.querySelectorAll<HTMLElement>(`[data-col="${c}"]`);
+  const step = e.key === 'ArrowRight' ? 1 : -1;
+  // Les colonnes vides sont sautées.
+  while (
+    (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+    column >= 0 &&
+    inColumn(column).length === 0 &&
+    board.querySelector(`[data-column="${column}"]`)
+  )
+    column += step;
+  const cards = inColumn(column);
+  const target = cards[Math.max(0, Math.min(row, cards.length - 1))];
+  e.preventDefault();
+  if (!target) return;
+  card.tabIndex = -1;
+  target.tabIndex = 0;
+  target.focus();
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** Bloc « Tableau Jira » : colonnes du tableau, tickets du sprint actif (Scrum) ou du flux (Kanban). */
+export function JiraBoardView({
+  editor,
+  node,
+  updateAttributes,
+  deleteNode,
+  selected,
+}: NodeViewProps) {
+  const boardId = (node.attrs.boardId as number | null) ?? null;
+  const siteId = (node.attrs.siteId as string | null) ?? null;
+  const result = (node.attrs.result as BoardResult | null) ?? null;
+  const error = (node.attrs.error as string | null) ?? null;
+  const ready = useJira((s) => s.enabled && s.sites.length > 0);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const load = (id: number | null = boardId, site: string | null = siteId) => {
+    if (id === null) return;
+    setLoading(true);
+    jiraBoard(id, site)
+      .then(
+        (board) =>
+          mounted.current &&
+          updateAttributes({
+            boardName: board.name,
+            result: {
+              board: {
+                ...board,
+                columns: board.columns.map((c) => ({ ...c, issues: c.issues.map(compactIssue) })),
+              },
+              fetchedAt: Date.now(),
+            },
+            error: null,
+          }),
+      )
+      .catch((e) => mounted.current && updateAttributes({ error: describeError(e) }))
+      .finally(() => mounted.current && setLoading(false));
+  };
+
+  useEffect(() => {
+    if (boardId === null || !ready) return;
+    if (!result || Date.now() - result.fetchedAt > STALE_AFTER) load();
+  }, [ready, boardId, siteId]);
+
+  // Fonction stable pour les cartes mémorisées ; elle lit toujours le dernier `load`.
+  const loadRef = useRef(load);
+  useEffect(() => {
+    loadRef.current = load;
+  });
+  const [cardMenu] = useState(
+    () => (issue: JiraIssue) =>
+      issueMenuItems(issue, [
+        {
+          label: 'Rafraîchir le tableau',
+          icon: <RefreshCw size={14} />,
+          onClick: () => loadRef.current(),
+        },
+      ]),
+  );
+
+  if (boardId === null || editing) {
+    return (
+      <NodeViewWrapper className="jira-block jira-board-block">
+        {ready ? (
+          <BoardSetup
+            initialSite={siteId}
+            onPick={(board, site) => {
+              setEditing(false);
+              updateAttributes({
+                boardId: board.id,
+                boardName: board.name,
+                siteId: site,
+                result: null,
+                error: null,
+              });
+            }}
+            onCancel={() => (editing ? setEditing(false) : deleteNode())}
+          />
+        ) : (
+          <JiraUnavailable what="ce tableau" />
+        )}
+      </NodeViewWrapper>
+    );
+  }
+
+  const board = result?.board;
+  const count = board?.columns.reduce((n, c) => n + c.issues.length, 0) ?? 0;
+  const firstColumn = board?.columns.findIndex((c) => c.issues.length > 0) ?? -1;
+  const blockMenu = (): MenuItem[] => [
+    ready && {
+      label: 'Rafraîchir le tableau',
+      icon: <RefreshCw size={14} />,
+      onClick: () => load(),
+    },
+    ready &&
+      editor.isEditable && {
+        label: 'Changer de tableau',
+        icon: <Pencil size={14} />,
+        onClick: () => setEditing(true),
+      },
+    editor.isEditable && '-',
+    editor.isEditable && {
+      label: 'Supprimer le bloc',
+      icon: <Trash2 size={14} />,
+      danger: true,
+      onClick: deleteNode,
+    },
+  ];
+
+  return (
+    <NodeViewWrapper
+      className={`jira-block jira-board-block${selected ? ' selected' : ''}`}
+      data-drag-handle
+    >
+      <div className="jira-collection" contentEditable={false}>
+        <div className="jira-collection-head">
+          <Kanban size={15} />
+          <strong>{board?.name ?? String(node.attrs.boardName ?? 'Tableau Jira')}</strong>
+          {board?.sprint && (
+            <span className="jira-sprint">
+              {board.sprint.name}
+              {board.sprint.endDate &&
+                ` · fin le ${new Date(board.sprint.endDate).toLocaleDateString('fr-FR', {
+                  day: 'numeric',
+                  month: 'short',
+                })}`}
+            </span>
+          )}
+          {result && (
+            <span className="faint">
+              {count} ticket{count > 1 ? 's' : ''} ·{' '}
+              {relativeTime(new Date(result.fetchedAt).toISOString())}
+            </span>
+          )}
+          <span className="spacer" />
+          {ready && (
+            <button
+              type="button"
+              className="icon-btn small"
+              title="Rafraîchir le tableau"
+              aria-label="Rafraîchir le tableau"
+              onClick={() => load()}
+            >
+              <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-btn small"
+            title="Options du tableau"
+            aria-label="Options du tableau"
+            aria-haspopup="menu"
+            onClick={(e) => openMenuBelow(e.currentTarget, blockMenu())}
+          >
+            <Pencil size={14} />
+          </button>
+        </div>
+        {!ready && <JiraUnavailable what="ce tableau" compact />}
+        {error && (
+          <p className="jira-error">
+            {result ? 'Mise à jour impossible : ' : ''}
+            {error}
+          </p>
+        )}
+        {board?.kind === 'scrum' && !board.sprint && (
+          <p className="jira-empty faint">Aucun sprint actif sur ce tableau.</p>
+        )}
+        {board && (
+          <div className="jira-board" role="group" aria-label={board.name} onKeyDown={moveFocus}>
+            {board.columns.map((column, c) => (
+              <section
+                key={column.name}
+                className="jira-board-column"
+                data-column={c}
+                aria-label={`${column.name}, ${column.issues.length} ticket${column.issues.length > 1 ? 's' : ''}`}
+              >
+                <h4>
+                  {column.name} <span className="faint">{column.issues.length}</span>
+                </h4>
+                {column.issues.map((issue, r) => (
+                  <BoardCard
+                    key={issue.key}
+                    issue={issue}
+                    column={c}
+                    row={r}
+                    tabbable={c === firstColumn && r === 0}
+                    menu={cardMenu}
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
+        {!board && loading && (
+          <div className="jira-card loading">
+            <div className="skeleton title" />
+            <div className="skeleton" />
+          </div>
+        )}
+        {board?.truncated && (
+          <p className="jira-empty faint">Tableau limité aux {count} premiers tickets.</p>
+        )}
+      </div>
+    </NodeViewWrapper>
+  );
+}

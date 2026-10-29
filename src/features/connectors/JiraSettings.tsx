@@ -14,6 +14,7 @@ import { toast } from '@/store/toasts';
 import '@/features/jira/jira.css';
 import { describeError } from '@/lib/backend';
 import { askConfirm } from '@/bestiaire/confirm';
+import { JiraWatchSettings } from '@/features/jira/JiraWatchSettings';
 
 const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
@@ -327,6 +328,7 @@ export function JiraSettings() {
           <Plus size={13} /> Ajouter un site Jira
         </button>
       )}
+      {sites.length > 0 && <JiraWatchSettings />}
     </div>
   );
 }

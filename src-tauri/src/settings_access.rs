@@ -19,6 +19,10 @@ const UI_KEYS: &[&str] = &[
     "ui.systemContrast",
     "templates.user",
     "reminders.fired",
+    // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées
+    // (clés et titres, aucun identifiant de compte).
+    "jira.watch",
+    "jira.watch.state",
 ];
 
 /// Vérifie qu'une clé de réglage peut être lue ou modifiée depuis l'interface.
@@ -89,6 +93,7 @@ mod tests {
     fn seules_les_cles_de_l_interface_sont_accessibles() {
         assert!(check_key("ui.theme").is_ok());
         assert!(check_key(AI_PROVIDER_KEY).is_ok());
+        assert!(check_key("jira.watch").is_ok());
         for key in [
             "connectors.config.jira",
             "connectors.enabled",

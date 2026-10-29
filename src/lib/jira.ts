@@ -6,6 +6,7 @@ import {
   listConnectors,
   setConnectorConfig,
 } from './connectors';
+import { BackendError } from './backend/errors';
 
 // Miroir des types du connecteur Rust `notylus-connectors::jira` (sérialisés en camelCase).
 
@@ -156,6 +157,64 @@ export function jiraReferenceIn(text: string): string | null {
 export const resolveJira = (reference: string, siteId?: string | null) =>
   invokeConnector<JiraIssue>('jira', 'resolve', { reference, siteId: siteId ?? undefined });
 
+/** Tickets d'un même site en une requête JQL `key in (…)` ; les introuvables sont omis. */
+export const getJiraIssues = (keys: string[], siteId?: string | null) =>
+  invokeConnector<JiraIssue[]>('jira', 'get_issues', { keys, siteId: siteId ?? undefined });
+
+/** Délai pendant lequel les demandes de tickets sont regroupées (montage d'une page). */
+const BATCH_DELAY = 40;
+
+interface Waiter {
+  resolve: (issue: JiraIssue) => void;
+  reject: (error: unknown) => void;
+}
+
+/** Demandes en attente : site (`''` pour le site par défaut) → clé → appelants. */
+const pending = new Map<string, Map<string, Waiter[]>>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushJiraBatch() {
+  flushTimer = null;
+  const batches = [...pending];
+  pending.clear();
+  for (const [siteId, waiters] of batches) {
+    getJiraIssues([...waiters.keys()], siteId || null).then(
+      (issues) => {
+        const found = new Map(issues.map((issue) => [issue.key, issue]));
+        for (const [key, list] of waiters) {
+          const issue = found.get(key);
+          for (const waiter of list) {
+            if (issue) waiter.resolve(issue);
+            else
+              waiter.reject(
+                new BackendError(
+                  'connectorFailed',
+                  'jira',
+                  `ticket ${key} introuvable ou invisible pour ce compte`,
+                ),
+              );
+          }
+        }
+      },
+      (error) => waiters.forEach((list) => list.forEach((waiter) => waiter.reject(error))),
+    );
+  }
+}
+
+/**
+ * Un ticket par sa clé. Les demandes faites dans le même instant (tous les blocs d'une page qui
+ * se montent, « Rafraîchir les tickets de la page ») partent en une seule requête par site.
+ */
+export function fetchJiraIssue(key: string, siteId?: string | null): Promise<JiraIssue> {
+  return new Promise((resolve, reject) => {
+    const site = siteId ?? '';
+    const waiters = pending.get(site) ?? new Map<string, Waiter[]>();
+    pending.set(site, waiters);
+    waiters.set(key, [...(waiters.get(key) ?? []), { resolve, reject }]);
+    flushTimer ??= setTimeout(flushJiraBatch, BATCH_DELAY);
+  });
+}
+
 export const searchJira = (query: string, siteId?: string | null, limit = 8) =>
   invokeConnector<JiraIssue[]>('jira', 'search', { query, siteId: siteId ?? undefined, limit });
 
@@ -166,3 +225,86 @@ export const testJira = (siteId: string) =>
     deploymentType: string | null;
     user: string | null;
   }>('jira', 'test', { siteId });
+
+// --- Listes, filtres, tableaux et mentions -------------------------------------------------
+
+/** Requête de « Mes tickets Jira » : assignés à l'utilisateur, non terminés. */
+export const MY_ISSUES_JQL =
+  'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC';
+
+/** Plafond par défaut d'une liste (chargée par pages de 100 par le connecteur). */
+export const LIST_LIMIT = 500;
+
+export interface JiraFilter {
+  id: string;
+  name: string;
+  jql: string | null;
+  favourite: boolean;
+  owner: string | null;
+}
+
+export interface JiraIssueList {
+  issues: JiraIssue[];
+  /** Il restait des tickets au-delà du plafond demandé. */
+  truncated: boolean;
+}
+
+export interface JiraBoardInfo {
+  id: number;
+  name: string;
+  kind: 'scrum' | 'kanban' | 'simple' | string;
+  project: string | null;
+}
+
+export interface JiraBoard {
+  id: number;
+  name: string;
+  kind: JiraBoardInfo['kind'];
+  sprint: { id: number; name: string; endDate: string | null } | null;
+  columns: { name: string; issues: JiraIssue[] }[];
+  truncated: boolean;
+}
+
+export const queryJira = (
+  source: { jql?: string; filterId?: string },
+  siteId?: string | null,
+  limit = LIST_LIMIT,
+) =>
+  invokeConnector<JiraIssueList>('jira', 'query', {
+    ...source,
+    siteId: siteId ?? undefined,
+    limit,
+  });
+
+export const jiraFilters = (siteId?: string | null) =>
+  invokeConnector<JiraFilter[]>('jira', 'filters', { siteId: siteId ?? undefined });
+
+export const jiraBoards = (project: string, siteId?: string | null) =>
+  invokeConnector<JiraBoardInfo[]>('jira', 'boards', {
+    project: project.trim() || undefined,
+    siteId: siteId ?? undefined,
+  });
+
+export const jiraBoard = (boardId: number, siteId?: string | null) =>
+  invokeConnector<JiraBoard>('jira', 'board', { boardId, siteId: siteId ?? undefined });
+
+/** Tickets en cours où l'utilisateur est mentionné (lecture seule). */
+export const jiraMentions = (siteId?: string | null) =>
+  invokeConnector<JiraIssue[]>('jira', 'mentions', { siteId: siteId ?? undefined });
+
+/**
+ * Ticket réduit à ce qu'affichent les listes et tableaux, pour garder le document léger
+ * quand il garde en cache des centaines de tickets (affichage hors ligne, exports).
+ */
+export function compactIssue(issue: JiraIssue): JiraIssue {
+  return {
+    ...issue,
+    issueType: issue.issueType && { name: issue.issueType.name, iconUrl: null },
+    priority: issue.priority && { name: issue.priority.name, iconUrl: null },
+    reporter: null,
+    created: null,
+    resolution: null,
+    labels: [],
+    description: null,
+  };
+}

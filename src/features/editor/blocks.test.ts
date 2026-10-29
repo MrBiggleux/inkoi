@@ -92,6 +92,11 @@ describe('menu « / »', () => {
     useJira.setState({ enabled: false });
     expect(filterItems('jira')).toEqual([]);
     useJira.setState({ enabled: true });
-    expect(filterItems('jira').map((i) => i.title)).toEqual(['Ticket Jira']);
+    expect(filterItems('jira').map((i) => i.title)).toEqual([
+      'Ticket Jira',
+      'Liste Jira',
+      'Mes tickets Jira',
+      'Tableau Jira',
+    ]);
   });
 });

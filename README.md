@@ -72,8 +72,10 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
 - ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches
 - 🔌 **Connecteurs** : système de permissions, connecteur Webhook (n8n, Zapier, Make…) et connecteur **Jira**
   (Cloud ou auto-hébergé Server / Data Center, plusieurs sites) : commande `/Ticket Jira` avec recherche, ou collage
-  d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité
-  ; les commandes `/` d'un connecteur n'apparaissent que s'il est activé
+  d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité,
+  et un menu contextuel (rafraîchir le statut, ou tous les tickets de la page en une requête) ; `/Liste Jira` (filtre
+  enregistré ou requête JQL, tri et colonnes), `/Mes tickets Jira`, `/Tableau Jira` (Scrum ou Kanban d'un projet),
+  notification des nouvelles assignations et tickets en cours où vous êtes mentionné dans les tâches ; les commandes `/` d'un connecteur n'apparaissent que s'il est activé
 - 🔄 **Synchronisation entre appareils**, chiffrée de bout en bout : par un dossier que vous synchronisez déjà
   (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
   dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page

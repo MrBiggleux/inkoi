@@ -1,42 +1,37 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { Copy, ExternalLink, Pencil, RefreshCw, Settings, Trash2 } from 'lucide-react';
+import type { Editor } from '@tiptap/core';
+import { Copy, ExternalLink, ListRestart, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { copyLink } from '@/components/LinkCard';
 import { JiraCard, StatusPill, TypeIcon } from '@/features/jira/JiraCard';
-import { connectorsAvailable } from '@/lib/connectors';
-import { parseJiraKey, resolveJira, searchJira, useJira, type JiraIssue } from '@/lib/jira';
+import { JiraUnavailable } from '@/features/jira/JiraUnavailable';
+import {
+  fetchJiraIssue,
+  parseJiraKey,
+  resolveJira,
+  searchJira,
+  useJira,
+  type JiraIssue,
+} from '@/lib/jira';
 import { openExternal } from '@/lib/links';
-import { useUiStore } from '@/store/ui';
 import { describeError } from '@/lib/backend';
 import { Select } from '@/bestiaire/Select';
+import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 
 type Status = 'loading' | 'ready' | 'error';
 
 /** Au-delà, un ticket affiché est discrètement rechargé à l'ouverture de la page. */
 const STALE_AFTER = 10 * 60 * 1000;
 
-/** Explique comment rendre Jira disponible (application, activation, site). */
-function JiraUnavailable() {
-  const openSettings = useUiStore((s) => s.openSettings);
-  const enabled = useJira((s) => s.enabled);
-  return (
-    <div className="jira-notice" contentEditable={false}>
-      <TypeIcon name="task" />
-      <span>
-        {!connectorsAvailable
-          ? "Les tickets Jira s'affichent dans l'application de bureau et mobile."
-          : !enabled
-            ? 'Activez le connecteur Jira pour afficher ce ticket.'
-            : 'Ajoutez votre site Jira (Cloud ou auto-hébergé) pour afficher ce ticket.'}
-      </span>
-      {connectorsAvailable && (
-        <button className="btn small" onClick={() => openSettings('connectors')}>
-          <Settings size={13} /> Réglages
-        </button>
-      )}
-    </div>
-  );
+/**
+ * Rafraîchissement de chaque bloc affiché, par éditeur : « Rafraîchir les tickets de la page »
+ * les appelle tous, et `fetchJiraIssue` regroupe leurs demandes en une requête JQL par site.
+ */
+const refreshers = new WeakMap<Editor, Set<() => void>>();
+
+function refreshPage(editor: Editor) {
+  refreshers.get(editor)?.forEach((refresh) => refresh());
 }
 
 /** Saisie d'une clé ou d'une adresse, avec recherche dans Jira (tickets récents si vide). */
@@ -141,7 +136,7 @@ function JiraPicker({
   );
 }
 
-function JiraIssueView({ node, updateAttributes, deleteNode, selected }: NodeViewProps) {
+function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }: NodeViewProps) {
   const reference = String(node.attrs.reference ?? '');
   const siteId = (node.attrs.siteId as string | null) ?? undefined;
   const status = node.attrs.status as Status;
@@ -157,9 +152,12 @@ function JiraIssueView({ node, updateAttributes, deleteNode, selected }: NodeVie
     };
   }, []);
 
+  // Clé connue (ticket déjà chargé ou clé saisie) : demande groupée avec les autres blocs ;
+  // une adresse jamais résolue passe par `resolve`, qui retrouve son site.
+  const key = issue?.key ?? parseJiraKey(reference);
   const load = (silent = false) => {
     if (silent) setRefreshing(true);
-    resolveJira(reference, siteId)
+    (key ? fetchJiraIssue(key, siteId) : resolveJira(reference, siteId))
       .then(
         (found) =>
           mounted.current &&
@@ -186,6 +184,21 @@ function JiraIssueView({ node, updateAttributes, deleteNode, selected }: NodeVie
     // Uniquement au montage et quand la référence change.
   }, [reference, ready, status === 'loading']);
 
+  // Astuce React : `load` change à chaque rendu ; la ref garde la dernière version sans
+  // réinscrire le bloc à chaque frappe (l'équivalent d'un champ de classe en Angular).
+  const loadRef = useRef(load);
+  useEffect(() => {
+    loadRef.current = load;
+  });
+  useEffect(() => {
+    if (!reference || !ready) return;
+    const set = refreshers.get(editor) ?? new Set<() => void>();
+    refreshers.set(editor, set);
+    const refresh = () => loadRef.current(true);
+    set.add(refresh);
+    return () => void set.delete(refresh);
+  }, [editor, reference, ready]);
+
   if (!reference || editing) {
     return (
       <NodeViewWrapper className="jira-block">
@@ -204,7 +217,7 @@ function JiraIssueView({ node, updateAttributes, deleteNode, selected }: NodeVie
             onCancel={() => (editing ? setEditing(false) : deleteNode())}
           />
         ) : (
-          <JiraUnavailable />
+          <JiraUnavailable what="ce ticket" />
         )}
       </NodeViewWrapper>
     );
@@ -212,13 +225,63 @@ function JiraIssueView({ node, updateAttributes, deleteNode, selected }: NodeVie
 
   const url = issue?.url ?? (/^https?:\/\//.test(reference) ? reference : null);
 
+  const menuItems = (): MenuItem[] => {
+    const count = refreshers.get(editor)?.size ?? 0;
+    return [
+      ready && {
+        label: 'Rafraîchir le statut',
+        icon: <RefreshCw size={14} />,
+        onClick: () => load(true),
+      },
+      ready &&
+        count > 1 && {
+          label: `Rafraîchir les ${count} tickets de la page`,
+          icon: <ListRestart size={14} />,
+          onClick: () => refreshPage(editor),
+        },
+      url && {
+        label: 'Ouvrir dans Jira',
+        icon: <ExternalLink size={14} />,
+        onClick: () => void openExternal(url),
+      },
+      {
+        label: 'Copier la clé',
+        icon: <Copy size={14} />,
+        onClick: () => void copyLink(key ?? reference),
+      },
+      editor.isEditable && '-',
+      ready &&
+        editor.isEditable && {
+          label: 'Changer de ticket',
+          icon: <Pencil size={14} />,
+          onClick: () => setEditing(true),
+        },
+      editor.isEditable && {
+        label: 'Supprimer',
+        icon: <Trash2 size={14} />,
+        danger: true,
+        onClick: deleteNode,
+      },
+    ];
+  };
+
   return (
-    <NodeViewWrapper className={`jira-block${selected ? ' selected' : ''}`} data-drag-handle>
+    <NodeViewWrapper
+      className={`jira-block${selected ? ' selected' : ''}`}
+      data-drag-handle
+      onContextMenu={(e: React.MouseEvent) => openMenu(e, menuItems())}
+    >
       {issue ? (
         <JiraCard
           issue={issue}
           refreshing={refreshing || (status === 'loading' && !!issue)}
           onOpen={() => url && void openExternal(url)}
+          onKeyDown={(e) => {
+            if (!isMenuKey(e)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            openMenuFrom(e.currentTarget, menuItems());
+          }}
         />
       ) : status === 'loading' && ready ? (
         <div className="jira-card loading" contentEditable={false}>
@@ -227,7 +290,7 @@ function JiraIssueView({ node, updateAttributes, deleteNode, selected }: NodeVie
           <div className="skeleton short" />
         </div>
       ) : !ready ? (
-        <JiraUnavailable />
+        <JiraUnavailable what="ce ticket" />
       ) : null}
       {status === 'error' && (
         <p className="jira-error" contentEditable={false}>

@@ -28,6 +28,7 @@ import { TableOfContents } from './toc';
 import { InlineCalc } from './inlineCalc';
 import { Italic } from './italic';
 import { JiraIssueBlock } from './JiraIssueBlock';
+import { JiraBoardBlock, JiraListBlock } from './jiraCollections';
 import { LinkPreviewBlock } from './LinkPreviewBlock';
 import { interpretMarkdown, markdownExtensions } from './markdown';
 import { mediaExtensions } from './media';
@@ -82,6 +83,8 @@ export function DocumentEditor({ page }: { page: Page }) {
       InlineCalc,
       LinkPreviewBlock,
       JiraIssueBlock,
+      JiraListBlock,
+      JiraBoardBlock,
       // Blocs de mise en page et médias (menu « / »).
       ...toggleExtensions,
       Callout,

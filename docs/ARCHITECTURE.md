@@ -230,7 +230,29 @@ Un connecteur peut avoir des **réglages** (`config()` / `configure()`) : l'appl
 (jeton d'accès personnel, identifiant + mot de passe) ou public (anonyme). Les tickets passent par l'API REST v2,
 commune aux deux ; la recherche par `/rest/api/3/search/jql` sur Cloud et `/rest/api/2/search` en auto-hébergé.
 Une adresse choisit son site d'elle-même (hôte + chemin de base). Le bloc `jiraIssue` de l'éditeur garde la dernière
-version du ticket (affichage hors ligne, exports) et la recharge si elle date de plus de 10 minutes. Essai en direct :
+version du ticket (affichage hors ligne, exports) et la recharge si elle date de plus de 10 minutes. Les rechargements
+d'une page ne font qu'une requête par site : `fetchJiraIssue` (`src/lib/jira.ts`) regroupe les demandes des blocs
+dans l'action `get_issues` (JQL `key in (…)`, 100 clés par lot) ; sur Cloud, une clé inexistante fait refuser toute la
+requête, qui est relancée une fois sans les clés citées dans l'erreur. Le menu contextuel d'un ticket (clic droit,
+touche Menu ou Maj+F10) utilise `Menu` de la suite (`src/bestiaire/Menu.tsx`).
+
+Au-delà du ticket seul (épique #165) :
+
+- **Listes** (`query`, bloc `jiraList` : « Liste Jira », « Mes tickets Jira ») : requête JQL ou filtre enregistré
+  (`filter = ID` ; `filters` liste les favoris puis, sur Cloud, `/filter/search`). Pagination par `nextPageToken`
+  (Cloud) ou `startAt` (auto-hébergé), 100 tickets par page, 500 par défaut et 1 000 au plus ; seuls les champs
+  affichés sont demandés. Liste virtualisée (`@tanstack/react-virtual`), tri et colonnes au choix.
+- **Tableaux** (`boards`, `board`, bloc `jiraBoard`) : API Agile, colonnes et ordre de la configuration du tableau,
+  tickets du sprint actif (Scrum) ou du flux (Kanban : non terminés, ou terminés depuis 14 jours), par lots de 50.
+- **Suivi** (`src/store/jiraWatch.ts`) : une interrogation espacée (5 minutes par défaut, réglable), suspendue hors
+  ligne et fenêtre cachée, sur les sites avec un compte. Les tickets assignés sont comparés aux clés de la dernière
+  interrogation (`jira.watch.state`) : seuls les nouveaux sont notifiés, jamais au premier passage.
+- **Mentions** (`mentions`) : JQL n'a pas d'opérateur « mentionné ». Les candidats (en cours, mis à jour depuis
+  30 jours, observés ou contenant le nom affiché) sont vérifiés dans la description et les commentaires (nœud
+  `mention` de l'ADF, `[~nom]` du balisage wiki). Ils rejoignent le panneau Tâches, en lecture seule et masquables.
+
+Les listes et tableaux gardent leur dernier résultat dans le document (réduit par `compactIssue`), pour l'affichage
+hors ligne et les exports (titre suivi d'un tableau). Leurs vues sont chargées par `React.lazy`. Essai en direct :
 `cargo run -p notylus-connectors --example jira -- https://issues.apache.org/jira HADOOP-1`.
 Les jetons sont stockés dans la base locale, comme la clé d'IA, en attendant le trousseau du système (#6).
 
