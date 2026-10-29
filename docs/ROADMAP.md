@@ -160,6 +160,9 @@ jour au lieu d'être dupliquée.
   `set-version.mjs`. `release.yml` est réduit à release-please et `verifier`.
 - `build: publication locale commune à la suite et signature des mises à jour` (M). Reprise de
   `publication.mjs`, clé minisign, plus de macOS Intel, d'APK ni d'archive web.
+- `chore(suite): signature locale dans scripts/publication.mjs des autres applications` (S,
+  `cross-repo`). Le script commun signe désormais les installateurs en local ; Notylus s'ajoute à
+  sa liste des applications.
 - `chore: backlog GitHub décrit en code et docs/GITHUB.md` (M). Reprise de `bootstrap.mjs`
   (Kagiryu). Remplace `setup-github-project.sh`. Modèles d'issues et de PR mis à jour.
 

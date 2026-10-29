@@ -6,3 +6,5 @@ target/
 .vscode/*
 !.vscode/extensions.json
 *.tsbuildinfo
+# Publication locale (npm run publication) : installateurs et notes, jamais suivis
+publication/

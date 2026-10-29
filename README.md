@@ -124,10 +124,10 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 Les versions suivent les titres des PR fusionnées en squash (Conventional Commits, vérifiés par
 [`pr-title.yml`](.github/workflows/pr-title.yml)). [release-please](https://github.com/googleapis/release-please)
 tient à jour une PR « chore(main): release x.y.z » avec le [CHANGELOG](CHANGELOG.md) et les numéros de version
-(`package.json`, `Cargo.toml`, `Cargo.lock`). La fusionner crée le tag et la release GitHub, puis
-[`release.yml`](.github/workflows/release.yml) construit et joint les installateurs Windows, macOS (Apple Silicon)
-et Linux. Les versions sont des préversions (`0.2.0-beta.1`…) tant que `"prerelease": true` dans
-[`release-please-config.json`](release-please-config.json).
+(`package.json`, `Cargo.toml`, `Cargo.lock`). La fusionner crée le tag et la release GitHub. Les installateurs
+Windows, macOS (Apple Silicon) et Linux se compilent ensuite sur un poste et sont signés pour les mises à jour :
+`npm run publication -- --release` (voir [docs/SIGNATURE.md](docs/SIGNATURE.md)). Les versions sont des
+préversions (`0.2.0-beta.1`…) tant que `"prerelease": true` dans [`release-please-config.json`](release-please-config.json).
 
 | Titre de la PR                     | Effet sur la version (avant 1.0) | Section du CHANGELOG |
 | ---------------------------------- | -------------------------------- | -------------------- |
