@@ -84,16 +84,10 @@ La suite est suivie dans la [roadmap (#1)](../../issues/1), ses sous-issues et l
 
 ## Suivi du projet
 
-Une fois pour toutes, avec la [GitHub CLI](https://cli.github.com) :
-
-```bash
-gh auth login && gh auth refresh -s project
-./scripts/setup-github-project.sh
-```
-
-Le script crée les labels (`area: …`, `phase: …`), les applique aux issues, crée le tableau
-**Notylus — Roadmap** dans GitHub Projects et y ajoute les issues ouvertes. Il affiche ensuite les deux
-commandes qui activent l'ajout automatique des nouvelles issues au tableau ([`project.yml`](.github/workflows/project.yml)).
+Le backlog est décrit en code dans [`scripts/github/backlog.mjs`](scripts/github/backlog.mjs) et appliqué au dépôt
+(étiquettes, jalons, épiques, sous-issues, tableau GitHub Projects) par
+`node scripts/github/bootstrap.mjs`, depuis un poste où la [GitHub CLI](https://cli.github.com) est connectée.
+Cycle de vie d'une évolution et réglages du tableau : [docs/GITHUB.md](docs/GITHUB.md).
 
 ## Démarrer
 

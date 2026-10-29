@@ -6,26 +6,59 @@ body:
     id: problem
     attributes:
       label: Besoin
-      description: Quel problème cette fonctionnalité résout-elle ?
+      description: 'Quel problème cette fonctionnalité résout-elle ? Pour qui (voir docs/VISION.md) ?'
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: Proposition
-      description: Comment l'imaginez-vous ?
+      description: Comment l'imaginez-vous ? Une maquette ou une capture aide beaucoup.
   - type: dropdown
     id: area
     attributes:
       label: Domaine
+      description: "Devient l'étiquette « area: … » au tri."
+      multiple: true
       options:
-        [
-          Éditeur,
-          Encre / stylet,
-          Interface / thèmes,
-          IA,
-          Connecteurs,
-          Stockage / sync,
-          Mobile,
-          Build / CI,
-        ]
+        - Éditeur de documents
+        - Encre, stylet et carnets
+        - Interface, coque et apparence
+        - Langues
+        - Accessibilité
+        - Intelligence artificielle
+        - Diagrammes
+        - Projets et roadmap
+        - GitHub
+        - Connecteurs et MCP
+        - Tableaux de bord
+        - Journal et bullet journal
+        - Stockage, recherche et synchronisation
+        - iPad et Android
+        - Build, CI et publication
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase envisagée
+      description: 'Voir docs/ROADMAP.md ; à défaut, laisser « Je ne sais pas ».'
+      options:
+        - Je ne sais pas
+        - 1 — Fondations
+        - 2 — Refonte visuelle
+        - 3 — Cœur
+        - 4 — Carnets et journal
+        - 5 — Diagrammes
+        - 6 — Projets et GitHub
+        - 7 — Tableaux de bord
+        - Plus tard
+  - type: checkboxes
+    id: criteres
+    attributes:
+      label: Critères communs
+      description: Toute fonction de Notylus les respecte (CLAUDE.md).
+      options:
+        - label: Utilisable au clavier, zones de toucher d'au moins 44 px
+        - label: Respecte « réduire les animations » et le contraste élevé
+        - label: Textes en français, anglais et serbe latin

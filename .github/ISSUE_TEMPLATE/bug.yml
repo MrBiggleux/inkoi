@@ -22,11 +22,38 @@ body:
     attributes:
       label: Plateforme
       multiple: true
-      options: [Windows, macOS, Linux, Android, iOS, Navigateur]
+      options: [Windows, macOS, Linux, iPad, Android, Navigateur (démo)]
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version
-      placeholder: v0.1.0
+      description: Aide › À propos, ou le nom de l'installateur.
+      placeholder: 0.2.0-beta.1
+  - type: dropdown
+    id: area
+    attributes:
+      label: Domaine
+      multiple: true
+      options:
+        - Éditeur de documents
+        - Encre, stylet et carnets
+        - Interface, coque et apparence
+        - Langues
+        - Accessibilité
+        - Intelligence artificielle
+        - Diagrammes
+        - Projets et roadmap
+        - GitHub
+        - Connecteurs et MCP
+        - Tableaux de bord
+        - Journal et bullet journal
+        - Stockage, recherche et synchronisation
+        - Build, CI et publication
+        - Je ne sais pas
+  - type: textarea
+    id: captures
+    attributes:
+      label: Captures ou journal
+      description: Une capture d'écran, ou le message d'erreur affiché.

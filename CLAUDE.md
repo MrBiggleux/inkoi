@@ -107,7 +107,9 @@ mkdir -p dist && touch dist/index.html
   les commits en un seul push, ne jamais pousser de commit vide ni relancer un job pour rien.
   macOS compte ×10 et Windows ×2.
 - Installateurs : Windows, Linux et macOS Apple Silicon. Jamais de macOS Intel ni d'universel.
-- Backlog : [docs/ROADMAP.md](docs/ROADMAP.md). Il sera ensuite tenu dans
-  `scripts/github/backlog.mjs` (ADR 0014).
+- Backlog : `scripts/github/backlog.mjs` (source unique, appliquée par
+  `scripts/github/bootstrap.mjs`) et sa vue lisible [docs/ROADMAP.md](docs/ROADMAP.md), à
+  modifier ensemble (ADR 0014, [docs/GITHUB.md](docs/GITHUB.md)). Une issue ouverte en cours de
+  route y est ajoutée avec son `numero`.
 - Les sessions cloud n'ont pas accès à GraphQL : le tableau GitHub Projects se gère depuis le
   poste de l'auteur.

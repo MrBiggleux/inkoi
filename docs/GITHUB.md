@@ -1,0 +1,97 @@
+# Organisation GitHub : backlog, issues, Projects et releases
+
+## Cycle de vie d'une évolution
+
+1. **Issue** : un besoin = une issue, décrite dans le backlog
+   ([`scripts/github/backlog.mjs`](../scripts/github/backlog.mjs)) ou créée depuis un modèle
+   (bug, fonctionnalité). Étiquettes `type: …`, `area: …` (domaine), `phase: …`,
+   `priority: …` ; jalon de la phase. Une épique (`type: epic`) regroupe ses sous-issues, et
+   la roadmap (#1) regroupe les épiques.
+2. **Branche** : une par issue (`claude/59-contrat-backend`, `feat/…`).
+3. **PR en brouillon** tant qu'elle n'est pas prête : la CI ignore les brouillons. Titre en
+   [Conventional Commits](https://www.conventionalcommits.org/fr/) (vérifié par
+   [`pr-title.yml`](../.github/workflows/pr-title.yml)), description avec `Closes #n` et des
+   captures pour tout changement visible. Tout se vérifie en local avant de pousser, en un seul
+   push (minutes Actions comptées).
+4. **Fusion en squash** : le titre de la PR devient le commit sur `main`.
+5. **Release** : release-please tient à jour la PR « chore(main): release x.y.z » (CHANGELOG
+   en français). La fusionner crée le tag et la release ; les installateurs se compilent et se
+   signent ensuite sur un poste (`npm run publication -- --release`, voir
+   [SIGNATURE.md](SIGNATURE.md)).
+
+## Le backlog en code (ADR 0014)
+
+`scripts/github/backlog.mjs` est la source unique des étiquettes, jalons, épiques et
+sous-issues ; [ROADMAP.md](ROADMAP.md) en est la vue lisible. Les deux se modifient ensemble.
+`scripts/github/bootstrap.mjs` applique le backlog au dépôt :
+
+```sh
+gh auth login && gh auth refresh -s project   # une fois
+node scripts/github/bootstrap.mjs --dry-run    # ce qui serait créé ou modifié, sans rien écrire
+node scripts/github/bootstrap.mjs              # crée ce qui manque, signale les différences
+node scripts/github/bootstrap.mjs --update     # réécrit les issues qui diffèrent du backlog
+```
+
+- Une issue est retrouvée par son `numero`, même fermée ou renommée, sinon par son titre :
+  relancer le script ne crée pas de doublon. Une issue créée par le script affiche son numéro,
+  à reporter dans `backlog.mjs`.
+- Ajouter une issue : une entrée dans `issues` (clé `F2.4`, épique, titre en Conventional
+  Commits, taille, dépendances, contexte, à faire, critères), puis la ligne correspondante dans
+  ROADMAP.md. Les références `{{F2.1}}` des textes deviennent `#59`.
+- `--update` garde les cases cochées sur GitHub, la description d'origine des issues de la
+  v0.1 et les étiquettes ajoutées à la main.
+- `--sans-projet` : tout sauf le tableau Projects.
+- Dépôt : celui du remote `origin`, ou `--repo MrBiggleux/inkoi` (le dépôt a été renommé ; une
+  copie locale qui pointe encore vers `notylus` fonctionne grâce à la redirection de GitHub).
+- Les sessions cloud de Claude Code n'ont ni GitHub CLI ni GraphQL : le script se lance depuis
+  le poste de l'auteur.
+
+## Mise en place (une seule fois)
+
+### 1. Réglages du dépôt
+
+- **Settings › General › Pull Requests** : n'autoriser que **Squash merging**, message par
+  défaut « Pull request title ». Cocher « Automatically delete head branches ».
+- **Settings › Actions › General › Workflow permissions** : « Read and write permissions » et
+  **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
+  release-please).
+- **Settings › Secrets and variables › Actions › Variables** : `PUBLICATION_LOCALE` = `true`
+  (aucune compilation de release sur Actions, voir [SIGNATURE.md](SIGNATURE.md)).
+- **Settings › Branches** (facultatif) : protéger `main` en exigeant les checks de la CI.
+- Étiquette **`ci:macos`** sur une PR : lance aussi la CI macOS (×10 en minutes).
+
+### 2. Tableau GitHub Projects
+
+`node scripts/github/bootstrap.mjs` crée le tableau **Notylus — Roadmap**, le relie au dépôt, y
+ajoute les épiques et les issues et remplit ses champs :
+
+| Champ    | Valeurs                                    |
+| -------- | ------------------------------------------ |
+| Phase    | 1 à 7, Plus tard                           |
+| Domaine  | le premier domaine de l'issue (`area: …`)  |
+| Priorité | Haute, Moyenne, Basse                      |
+| Taille   | S, M, L                                    |
+| Status   | champ natif : colonnes réglées à l'étape 3 |
+
+### 3. Réglages manuels du tableau
+
+`gh` ne sait pas créer les vues ni les automatismes du tableau : ils se règlent une fois, dans
+le navigateur.
+
+1. **Status** (menu du champ › Edit) : `Backlog`, `Prêt`, `En cours`, `En revue`, `Terminé`.
+2. **Workflows** (menu `⋯` › Workflows) :
+   - _Auto-add to project_ : filtre `is:issue,pr is:open` sur le dépôt (remplace
+     l'ancien workflow `project.yml`, sans minutes Actions) ;
+   - _Item added to project_ → Status `Backlog` ;
+   - _Item closed_ et _Pull request merged_ → Status `Terminé`.
+3. **Vues** :
+   - **Tableau** : disposition Board, colonnes par Status, filtre `-label:"type: epic"` ;
+   - **Roadmap** : disposition Roadmap, groupée par jalon (Milestone), dates du jalon ;
+   - **Ma semaine** : disposition Table, filtre `assignee:@me status:Prêt,"En cours","En revue"`.
+   - **Épiques** (facultatif) : disposition Table, filtre `label:"type: epic"`, avec la colonne
+     « Sub-issues progress ».
+
+### 4. Jalons
+
+Un jalon par phase (« Phase 1 — Fondations »…), créés par le script avec leur description.
+L'avancement d'une phase se lit dans **Issues › Milestones**.

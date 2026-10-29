@@ -1,0 +1,2259 @@
+// Backlog de Notylus (bientôt Inkoi) : étiquettes, jalons, épiques et issues (ADR 0014).
+// Source unique lue par scripts/github/bootstrap.mjs ; vue d'ensemble lisible : docs/ROADMAP.md.
+// Les deux se tiennent à jour ensemble : une issue ajoutée ici l'est aussi dans la roadmap.
+//
+// Références entre issues : clés (`F2.1`) dans `dependances`, et `{{F2.1}}` dans les textes,
+// remplacées par les numéros. `numero` : issue déjà créée (retrouvée par son numéro, même si son
+// titre a changé) ; sans numéro, l'issue est cherchée par son titre puis créée.
+
+export const PROJET = 'Notylus — Roadmap';
+
+/** Adresse des documents cités dans les issues. */
+export const DOC = 'https://github.com/MrBiggleux/notylus/blob/main/docs';
+
+export const etiquettes = [
+  { nom: 'type: epic', couleur: '3e4b9e', description: 'Épique : regroupe des sous-issues' },
+  { nom: 'type: feature', couleur: '7c5cff', description: 'Nouvelle fonctionnalité' },
+  { nom: 'type: fix', couleur: 'd73a4a', description: 'Correction' },
+  {
+    nom: 'type: refactor',
+    couleur: 'c5def5',
+    description: 'Restructuration sans changement visible',
+  },
+  { nom: 'type: perf', couleur: 'f9d0c4', description: 'Performance' },
+  { nom: 'type: docs', couleur: '0075ca', description: 'Documentation' },
+  { nom: 'type: chore', couleur: 'cfd3d7', description: 'Outillage, CI, dépendances' },
+  { nom: 'type: security', couleur: 'b60205', description: 'Sécurité' },
+  { nom: 'type: spike', couleur: 'fef2c0', description: 'Prototype ou étude mesurée' },
+  { nom: 'area: core', couleur: 'f97316', description: 'Cœur Rust : modèle, SQLite, commandes' },
+  { nom: 'area: foundations', couleur: '5319e7', description: 'Fondations communes du Bestiaire' },
+  { nom: 'area: editor', couleur: '1d76db', description: 'Éditeur de documents' },
+  { nom: 'area: ink', couleur: 'd93f0b', description: 'Encre, stylet et carnets' },
+  { nom: 'area: ui', couleur: 'fbca04', description: 'Interface, coque et apparence' },
+  { nom: 'area: i18n', couleur: '84cc16', description: 'Langues (fr, en, sr) et notes de version' },
+  { nom: 'area: a11y', couleur: '22c55e', description: 'Accessibilité' },
+  { nom: 'area: ai', couleur: '8a63d2', description: 'Intelligence artificielle' },
+  {
+    nom: 'area: diagrams',
+    couleur: '0e8a16',
+    description: 'Diagrammes, cartes mentales, tableau blanc',
+  },
+  { nom: 'area: projects', couleur: '006b75', description: 'Projets, roadmap, chronologie' },
+  { nom: 'area: github', couleur: '24292f', description: 'Connecteur GitHub (issues, Projects)' },
+  { nom: 'area: connectors', couleur: '0e8a16', description: 'Connecteurs et MCP' },
+  { nom: 'area: dashboards', couleur: '0052cc', description: 'Tableaux de bord' },
+  { nom: 'area: journal', couleur: 'e99695', description: 'Journal intime et bullet journal' },
+  {
+    nom: 'area: storage',
+    couleur: '1d76db',
+    description: 'Stockage, recherche et synchronisation',
+  },
+  { nom: 'area: mobile', couleur: 'c2e0c6', description: 'iPad, Android' },
+  { nom: 'area: ci', couleur: 'bfdadc', description: 'Build, CI, publication' },
+  { nom: 'phase: 1', couleur: 'b60205', description: 'Phase 1 : fondations' },
+  { nom: 'phase: 2', couleur: 'd93f0b', description: 'Phase 2 : refonte visuelle' },
+  { nom: 'phase: 3', couleur: 'fbca04', description: 'Phase 3 : cœur' },
+  { nom: 'phase: 4', couleur: '0e8a16', description: 'Phase 4 : carnets et journal' },
+  { nom: 'phase: 5', couleur: '1d76db', description: 'Phase 5 : diagrammes' },
+  { nom: 'phase: 6', couleur: '5319e7', description: 'Phase 6 : projets et GitHub' },
+  { nom: 'phase: 7', couleur: '8a63d2', description: 'Phase 7 : tableaux de bord' },
+  { nom: 'phase: plus-tard', couleur: 'ededed', description: 'Hors phases, plus tard' },
+  { nom: 'priority: high', couleur: 'b60205', description: '' },
+  { nom: 'priority: medium', couleur: 'd93f0b', description: '' },
+  { nom: 'priority: low', couleur: 'c2e0c6', description: '' },
+  {
+    nom: 'cross-repo',
+    couleur: 'bfd4f2',
+    description: 'Demande un changement dans un autre dépôt',
+  },
+  { nom: 'ci:macos', couleur: '000000', description: 'Lance aussi la CI macOS sur cette PR' },
+];
+
+export const jalons = [
+  {
+    titre: 'Phase 1 — Fondations',
+    description:
+      'v0.2 : sécurité, outillage, contrat moteur et démo, i18n, thèmes et accessibilité, trousseau et IA, renommage Inkoi, mises à jour, aide, site du Bestiaire.',
+  },
+  {
+    titre: 'Phase 2 — Refonte visuelle',
+    description:
+      'v0.3 : socle minimal du cœur, coque à panneaux, bibliothèque, dossiers, accueil, apparence par objet.',
+  },
+  {
+    titre: 'Phase 3 — Cœur',
+    description:
+      "v0.4 : modèle typé, relations, tâches, recherche FTS5, synchronisation Yjs, IA d'écriture.",
+  },
+  {
+    titre: 'Phase 4 — Carnets et journal',
+    description:
+      'v0.5 : carnets façon GoodNotes, prototype iPad, journal intime, bullet journal, autres usages.',
+  },
+  {
+    titre: 'Phase 5 — Diagrammes',
+    description:
+      "v0.6 : cartes mentales, flux, tableau blanc, bloc diagramme, génération par l'IA.",
+  },
+  {
+    titre: 'Phase 6 — Projets et GitHub',
+    description: 'v0.7 : page Projet, chronologie, connecteur GitHub, outils IA et MCP.',
+  },
+  {
+    titre: 'Phase 7 — Tableaux de bord',
+    description: "v0.8 : widgets sur les bases et GitHub, proposés par l'IA.",
+  },
+  { titre: 'Plus tard', description: 'Issues gardées ouvertes hors des phases planifiées.' },
+];
+
+/** Jalon de chaque phase ; 0 : « Plus tard ». */
+export const JALON_DE_PHASE = {
+  1: 'Phase 1 — Fondations',
+  2: 'Phase 2 — Refonte visuelle',
+  3: 'Phase 3 — Cœur',
+  4: 'Phase 4 — Carnets et journal',
+  5: 'Phase 5 — Diagrammes',
+  6: 'Phase 6 — Projets et GitHub',
+  7: 'Phase 7 — Tableaux de bord',
+  0: 'Plus tard',
+};
+
+/**
+ * Épiques : `cle`, `titre`, `phase`, `domaines` (étiquettes `area: …`), `priorite`, `adr`,
+ * `objectif`, `criteres`, `dependances`.
+ */
+export const epiques = [
+  {
+    cle: 'F0',
+    numero: 26,
+    titre: 'Correctifs de sécurité immédiats',
+    phase: 1,
+    domaines: ['core'],
+    priorite: 'high',
+    adr: [],
+    objectif:
+      "Fermer les failles relevées par l'audit avant toute autre chose : écriture de fichiers à un chemin arbitraire, lecture des secrets depuis l'interface et requêtes vers le réseau local (AUDIT §3, S1, S2, S4).",
+    criteres: [
+      "Plus aucune commande n'écrit à un chemin non choisi par l'utilisateur",
+      "Aucun secret n'est lisible depuis l'interface",
+      'Les aperçus de liens et le webhook refusent les adresses locales et privées',
+    ],
+    dependances: [],
+  },
+  {
+    cle: 'F1',
+    numero: 27,
+    titre: 'Outillage, CI et publication de la suite',
+    phase: 1,
+    domaines: ['ci'],
+    priorite: 'high',
+    adr: ['0011', '0014'],
+    objectif:
+      "Aligner l'outillage sur la suite du Bestiaire : npm, ESLint, Prettier, CI économe, release-please, publication locale signée, backlog en code.",
+    criteres: [
+      '`npm run format:check && npm run lint && npm run typecheck && npm test` passe',
+      'La CI ignore les brouillons et ne lance que les jobs concernés',
+      'Une version se publie par `npm run publication`, sans compilation sur Actions',
+    ],
+    dependances: ['F0'],
+  },
+  {
+    cle: 'F2',
+    numero: 28,
+    titre: 'Contrat interface ↔ moteur et mode démo',
+    phase: 1,
+    domaines: ['foundations', 'core'],
+    priorite: 'high',
+    adr: ['0002', '0004'],
+    objectif:
+      "Un seul contrat typé entre l'interface et le cœur (`src/lib/backend`), un moteur démo pour `npm run dev`, et la fin de la double implémentation IndexedDB.",
+    criteres: [
+      'Aucun `invoke` hors de `backend/tauri.ts`',
+      "`npm run dev` fonctionne sans Rust avec des données d'exemple",
+      "Les données web v0.1 peuvent être exportées puis importées dans l'application",
+    ],
+    dependances: ['F1'],
+  },
+  {
+    cle: 'F3',
+    numero: 29,
+    titre: 'Langues : français, anglais, serbe latin',
+    phase: 1,
+    domaines: ['i18n'],
+    priorite: 'high',
+    adr: ['0001'],
+    objectif:
+      "Reprendre le moteur i18n de Gitsune (français comme référence typée) et traduire toute l'interface.",
+    criteres: [
+      'Une clé manquante ne compile pas',
+      "Toute l'interface est disponible en FR, EN et SR latin",
+      'Les erreurs du moteur sont traduites (`describeError`)',
+    ],
+    dependances: ['F2'],
+  },
+  {
+    cle: 'F4',
+    numero: 30,
+    titre: 'Thèmes du Bestiaire et accessibilité',
+    phase: 1,
+    domaines: ['a11y', 'ui'],
+    priorite: 'high',
+    adr: ['0010'],
+    objectif:
+      'Palettes du Bestiaire (`data-kind`, `data-palette`), contraste élevé qui suit le système, aucune couleur en dur, composants de la suite, clavier partout.',
+    criteres: [
+      'Tests WCAG verts sur toutes les palettes',
+      'Aucune couleur en dur hors `themes.css` (test)',
+      'Plus de `<select>` ni de `confirm()` natifs',
+      'Thèmes personnalisés v0.1 migrés sans perte',
+    ],
+    dependances: ['F2'],
+  },
+  {
+    cle: 'F5',
+    numero: 31,
+    titre: 'Trousseau et IA multi-fournisseurs',
+    phase: 1,
+    domaines: ['ai', 'foundations'],
+    priorite: 'high',
+    adr: ['0001'],
+    objectif:
+      'Secrets au trousseau du système et transport IA de la suite : Claude, OpenAI, Gemini, Copilot, modèle local, compatible OpenAI, en flux et annulable.',
+    criteres: [
+      "Aucune clé ni jeton en base ou dans l'interface",
+      'Six fournisseurs configurables, réponses en flux, bouton Arrêter',
+      'IA désactivée par défaut',
+    ],
+    dependances: ['F0', 'F2'],
+  },
+  {
+    cle: 'F6',
+    numero: 32,
+    titre: 'Mises à jour, raccourcis, aide et notes de version',
+    phase: 1,
+    domaines: ['foundations', 'i18n'],
+    priorite: 'medium',
+    adr: ['0011'],
+    objectif:
+      'Mises à jour automatiques depuis le site du Bestiaire, raccourcis nommés, palette de commandes, centre de notifications, aide F1 et notes de version.',
+    criteres: [
+      "L'application se met à jour seule (SHA-256 et minisign vérifiés)",
+      "F1 ouvre l'aide dans les trois langues",
+      "Les notes de version s'affichent après une mise à jour",
+    ],
+    dependances: ['F1', 'F3', 'F7'],
+  },
+  {
+    cle: 'F7',
+    numero: 33,
+    titre: 'Renommage en Inkoi et entrée sur le site du Bestiaire',
+    phase: 1,
+    domaines: ['ci'],
+    priorite: 'medium',
+    adr: ['0011', '0015'],
+    objectif:
+      "Renommer Notylus en Inkoi (ink + koi) avant la première mise à jour automatique, puis l'ajouter au site du Bestiaire.",
+    criteres: [
+      "Tout ce que l'on voit ou tape porte le nom Inkoi, les anciens noms restent reconnus",
+      'Inkoi figure sur le site du Bestiaire dans les trois langues',
+    ],
+    dependances: ['F1'],
+  },
+  {
+    cle: 'D0',
+    numero: 34,
+    titre: 'Socle minimal du cœur : migrations sûres, métadonnées, corbeille',
+    phase: 2,
+    domaines: ['core'],
+    priorite: 'high',
+    adr: ['0003'],
+    objectif:
+      'Rendre les migrations sûres (transaction et sauvegarde automatique) et ajouter les métadonnées dont la refonte visuelle a besoin.',
+    criteres: [
+      'Sauvegarde automatique avant chaque migration',
+      'Migration testée sur une base v0.1 réelle',
+      'Corbeille avec restauration',
+    ],
+    dependances: ['F4'],
+  },
+  {
+    cle: 'D1',
+    numero: 35,
+    titre: 'Coque à panneaux ancrables et finitions',
+    phase: 2,
+    domaines: ['ui'],
+    priorite: 'medium',
+    adr: ['0013'],
+    objectif:
+      'Une coque allégée bâtie sur les panneaux ancrables de la suite, des transitions et des états vides soignés.',
+    criteres: [
+      'Panneaux déplaçables et disposition gardée',
+      'Transitions et états vides illustrés, coupés par « réduire les animations »',
+    ],
+    dependances: ['F4'],
+  },
+  {
+    cle: 'D2',
+    numero: 36,
+    titre: 'Bibliothèque de carnets et dossiers élégants',
+    phase: 2,
+    domaines: ['ui'],
+    priorite: 'high',
+    adr: [],
+    objectif:
+      'La bibliothèque façon étagère (couvertures, tranche, élastique, miniatures) et des dossiers personnalisables (DESIGN §2, piste Papeterie).',
+    criteres: [
+      'Carnets affichés avec leur couverture et la miniature de leur dernière page',
+      'Dossiers avec couleur, icône, image, vue grille ou liste',
+    ],
+    dependances: ['D0', 'D1'],
+  },
+  {
+    cle: 'D3',
+    numero: 37,
+    titre: 'Accueil personnel',
+    phase: 2,
+    domaines: ['ui'],
+    priorite: 'medium',
+    adr: [],
+    objectif:
+      "Un accueil en widgets choisis par l'utilisateur : récents, épinglés, page du jour, citation du jour, tâches du jour.",
+    criteres: [
+      "L'application s'ouvre sur l'accueil",
+      'Widgets ajoutés, retirés et réorganisés au clavier et à la souris',
+    ],
+    dependances: ['D2'],
+  },
+  {
+    cle: 'D4',
+    numero: 38,
+    titre: 'Personnalisation par objet',
+    phase: 2,
+    domaines: ['ui'],
+    priorite: 'medium',
+    adr: ['0010'],
+    objectif:
+      'Apparence par carnet, dossier ou page (police, papier, accent, largeur, fond), polices manuscrites, autocollants et washi tapes, packs de thèmes.',
+    criteres: [
+      'Apparence propre à un objet, effacée par le contraste élevé',
+      'Autocollants recolorables par les jetons',
+      'Packs importables et exportables',
+    ],
+    dependances: ['D0'],
+  },
+  {
+    cle: 'B1',
+    numero: 39,
+    titre: 'Modèle de domaine typé et performances',
+    phase: 3,
+    domaines: ['core'],
+    priorite: 'high',
+    adr: ['0003', '0006', '0007'],
+    objectif:
+      'Un contenu de page typé et versionné, des types TypeScript générés, des commandes asynchrones, et des mesures de performance de référence.',
+    criteres: [
+      "`cargo run --release -p notylus-core --example perf` mesure les cibles de l'ADR 0007",
+      'Un `kind` inconnu est conservé, jamais réécrit',
+    ],
+    dependances: ['D0'],
+  },
+  {
+    cle: 'B2',
+    numero: 40,
+    titre: 'Relations, tâches et recherche plein texte',
+    phase: 3,
+    domaines: ['core', 'storage'],
+    priorite: 'high',
+    adr: ['0003'],
+    objectif:
+      'Relations, tâches et lignes des bases indexées en tables, recherche FTS5, dossiers intelligents.',
+    criteres: [
+      'Rétroliens < 5 ms et recherche < 50 ms sur 5 000 pages',
+      'Rappels calculés côté Rust',
+    ],
+    dependances: ['B1'],
+  },
+  {
+    cle: 'B3',
+    numero: 14,
+    titre: 'Synchronisation bloc par bloc (Yjs)',
+    phase: 3,
+    domaines: ['storage'],
+    priorite: 'high',
+    adr: ['0005'],
+    objectif:
+      'Fusion bloc par bloc des documents avec Yjs (`yrs` côté cœur), format du coffre v2 chiffré, migration sans perte.',
+    criteres: [
+      'Deux appareils modifient le même document sans copie en conflit',
+      'Migration v1 vers v2 sans perte',
+    ],
+    dependances: ['B1'],
+  },
+  {
+    cle: 'C4a',
+    numero: 41,
+    titre: "IA d'écriture",
+    phase: 3,
+    domaines: ['ai'],
+    priorite: 'medium',
+    adr: [],
+    objectif:
+      'Relecture, rédaction, reformulation, résumé, traduction et discussion avec la page en contexte.',
+    criteres: [
+      'Propositions de relecture acceptables une à une',
+      'Seul le contenu choisi est envoyé',
+    ],
+    dependances: ['F5', 'B2'],
+  },
+  {
+    cle: 'C5',
+    numero: 42,
+    titre: 'Carnets façon GoodNotes',
+    phase: 4,
+    domaines: ['ink', 'mobile'],
+    priorite: 'high',
+    adr: ['0009'],
+    objectif:
+      'Carnets de plusieurs pages, lasso, formes, PDF annotés, images et texte, sur tablettes Windows et iPad.',
+    criteres: [
+      'Carnet de 200 pages ouvert en moins de 400 ms',
+      'Latence du trait sous 16 ms',
+      'PDF importé, annoté et réexporté',
+    ],
+    dependances: ['D4', 'B3'],
+  },
+  {
+    cle: 'D5',
+    numero: 43,
+    titre: 'Journal intime',
+    phase: 4,
+    domaines: ['journal'],
+    priorite: 'high',
+    adr: ['0012'],
+    objectif:
+      'Page du jour, calendrier, souvenirs, humeur et photos, et un journal verrouillable chiffré au repos.',
+    criteres: [
+      "Journal verrouillé : chiffré, hors index et jamais envoyé à l'IA",
+      'Déverrouillage par phrase secrète puis biométrie',
+    ],
+    dependances: ['D4'],
+  },
+  {
+    cle: 'D6',
+    numero: 44,
+    titre: 'Bullet journal',
+    phase: 4,
+    domaines: ['journal'],
+    priorite: 'medium',
+    adr: [],
+    objectif:
+      "Saisie rapide à puces et signes, migration des tâches, logs générés et reliés, suivis d'habitudes, au clavier et au stylet.",
+    criteres: [
+      'Les puces de tâches alimentent le panneau Tâches',
+      'Index, future log, monthly et daily log reliés',
+    ],
+    dependances: ['B2', 'C5'],
+  },
+  {
+    cle: 'D7',
+    numero: 45,
+    titre: 'Autres usages et refonte des modèles',
+    phase: 4,
+    domaines: ['ui'],
+    priorite: 'medium',
+    adr: [],
+    objectif:
+      "Revoir les 18 modèles avec l'exigence visuelle et ajouter lecture, voyage, recettes, réunion et Cornell.",
+    criteres: ['Chaque usage a sa mise en page et ses outils, pas seulement un document'],
+    dependances: ['D4'],
+  },
+  {
+    cle: 'C1',
+    numero: 46,
+    titre: 'Diagrammes',
+    phase: 5,
+    domaines: ['diagrams'],
+    priorite: 'high',
+    adr: ['0008'],
+    objectif:
+      "Cartes mentales au clavier, organigrammes et flux, tableau blanc avec encre, page et bloc, générés par l'IA.",
+    criteres: [
+      'Un diagramme est une page et un bloc insérable',
+      'Format versionné et documenté',
+      'Exports SVG, PNG et PDF',
+    ],
+    dependances: ['C5'],
+  },
+  {
+    cle: 'C2',
+    numero: 47,
+    titre: 'Projets, roadmap et relations entre bases',
+    phase: 6,
+    domaines: ['projects'],
+    priorite: 'high',
+    adr: [],
+    objectif:
+      'Page Projet, vue Chronologie (frise et Gantt), jalons, relations entre bases et modèle « Projet logiciel ».',
+    criteres: [
+      'Une roadmap en frise se construit depuis une base',
+      'Le modèle « Projet logiciel » assemble idées, roadmap et tâches',
+    ],
+    dependances: ['B2'],
+  },
+  {
+    cle: 'C3',
+    numero: 48,
+    titre: 'Connecteur GitHub',
+    phase: 6,
+    domaines: ['github'],
+    priorite: 'high',
+    adr: ['0001'],
+    objectif:
+      'Issues et GitHub Projects v2 consultables hors ligne et modifiables, reliés aux éléments de roadmap et aux blocs.',
+    criteres: [
+      'Connecteur désactivé par défaut, jeton au trousseau',
+      'Lecture hors ligne et file des modifications au retour du réseau',
+      'Aucune requête par ligne',
+    ],
+    dependances: ['F5', 'B2'],
+  },
+  {
+    cle: 'C4b',
+    numero: 49,
+    titre: 'Outils IA et MCP',
+    phase: 6,
+    domaines: ['ai', 'connectors'],
+    priorite: 'medium',
+    adr: [],
+    objectif:
+      "Les actions des connecteurs deviennent des outils de l'IA (avec confirmation), plus un client et un serveur MCP.",
+    criteres: [
+      'Toute écriture par un outil demande confirmation',
+      'Serveurs MCP stdio et HTTP utilisables',
+    ],
+    dependances: ['C3'],
+  },
+  {
+    cle: 'C6',
+    numero: 50,
+    titre: 'Tableaux de bord',
+    phase: 7,
+    domaines: ['dashboards'],
+    priorite: 'medium',
+    adr: ['0006'],
+    objectif:
+      "Widgets (indicateur, graphique, liste filtrée, frise) branchés sur les bases et GitHub, proposés par l'IA.",
+    criteres: ['Tableau de bord de 6 widgets sur 20 000 lignes en moins de 200 ms'],
+    dependances: ['C2', 'C3'],
+  },
+];
+
+/**
+ * Sous-issues (une PR chacune) : `cle`, `epique`, `titre` (Conventional Commits, comme la PR),
+ * `taille` (S, M, L), `dependances`, `contexte`, `aFaire`, `criteres` ; facultatifs : `priorite`
+ * et `domaines` (sinon ceux de l'épique), `etiquettes` (en plus), `corps` (texte libre au lieu du
+ * modèle).
+ */
+export const issues = [
+  {
+    cle: 'F0.1',
+    numero: 51,
+    epique: 'F0',
+    titre: "fix(core): write_file n'écrit qu'au chemin choisi dans le dialogue natif",
+    taille: 'S',
+    dependances: [],
+    contexte:
+      "`src-tauri/src/commands.rs:144` écrit à n'importe quel chemin reçu dans l'en-tête `x-path` (AUDIT S1).",
+    aFaire: [
+      "Le dialogue d'enregistrement est ouvert côté Rust, qui garde le chemin choisi derrière un jeton à usage unique",
+      '`write_file` reçoit le jeton, plus de chemin',
+      'Adapter les exports (`src/features/export/`)',
+    ],
+    criteres: [
+      'Un chemin arbitraire est refusé (test)',
+      'Tous les exports fonctionnent comme avant',
+    ],
+    etiquettes: ['type: security'],
+  },
+  {
+    cle: 'F0.2',
+    numero: 52,
+    epique: 'F0',
+    titre: 'fix(core): lecture et écriture des réglages par liste de clés autorisées',
+    taille: 'S',
+    dependances: [],
+    contexte:
+      "`get_setting` / `set_setting` sont génériques : l'interface lit la clé d'IA et les jetons Jira, et peut activer un connecteur (AUDIT S2).",
+    aFaire: [
+      'Liste blanche des clés lisibles et modifiables',
+      "Réglages de l'IA renvoyés sans la clé (`hasKey`)",
+      '`connectors.enabled` et `sync.*` modifiables seulement par leurs commandes dédiées',
+    ],
+    criteres: [
+      '`get_setting("ai.provider")` ne renvoie plus la clé (test)',
+      "Réglages de l'IA et des connecteurs toujours utilisables",
+    ],
+    etiquettes: ['type: security'],
+  },
+  {
+    cle: 'F0.3',
+    numero: 53,
+    epique: 'F0',
+    titre: 'fix(links): refuser localhost et les adresses privées pour les aperçus et le webhook',
+    taille: 'S',
+    dependances: [],
+    contexte:
+      '`link_preview` et le webhook acceptent toute adresse http(s) : risque de SSRF (AUDIT S4).',
+    aFaire: [
+      'Résolution DNS puis refus des adresses de bouclage, privées et lien-local, y compris après redirection',
+      "Délai d'expiration pour le webhook",
+    ],
+    criteres: [
+      'Tests sur 127.0.0.1, 10.x, 192.168.x, ::1 et une redirection vers une adresse privée',
+    ],
+    priorite: 'medium',
+    domaines: ['core', 'connectors'],
+    etiquettes: ['type: security'],
+  },
+  {
+    cle: 'F0.4',
+    numero: 147,
+    epique: 'F0',
+    titre:
+      "fix(sync): dossier du coffre choisi dans le dialogue natif, jamais fourni par l'interface",
+    taille: 'S',
+    dependances: ['F0.1'],
+    domaines: ['core', 'storage'],
+    etiquettes: ['type: security'],
+    // Issue ouverte après la création du backlog : texte libre.
+    corps: `**Épique :** {{F0}} · **Phase :** 1 · **Taille :** S · **Priorité :** haute
+**Dépend de :** {{F0.1}} (même patron de jeton à usage unique)
+
+## Contexte
+
+Le dossier du coffre de synchronisation est choisi côté interface (\`syncApi.pickFolder\` dans \`src/lib/sync.ts\`, dialogue \`open\` du plugin), puis son chemin est passé tel quel à \`sync_inspect(folder)\` et \`sync_connect(request.vaultDir)\` (\`src-tauri/src/sync.rs\`). Le cœur lit alors ce dossier et y **écrit** (en-tête du coffre, dossiers d'appareils, pages chiffrées). Un script injecté dans la page pourrait donc faire écrire le coffre à n'importe quel emplacement, et lire l'existence ou l'en-tête d'un dossier arbitraire. C'est le même problème que {{F0.1}} (AUDIT S1), relevé pendant sa correction.
+
+## À faire
+
+- [ ] Commande \`choose_sync_folder\` : dialogue de choix de dossier ouvert côté Rust, chemin gardé derrière un jeton à usage unique (réutiliser \`save_targets\` de {{F0.1}} ou un équivalent pour les dossiers)
+- [ ] \`sync_inspect\` et \`sync_connect\` reçoivent le jeton, plus de chemin
+- [ ] Retirer la permission \`dialog:allow-open\` si plus rien ne l'utilise côté interface
+- [ ] Mettre à jour \`src/features/sync/SyncSettings.tsx\` et \`src/lib/sync.ts\`
+
+## Critères d'acceptation
+
+- [ ] Un chemin arbitraire passé à \`sync_inspect\` ou \`sync_connect\` est refusé (test)
+- [ ] Connexion à un coffre existant et création d'un nouveau coffre fonctionnent comme avant
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[AUDIT.md](https://github.com/MrBiggleux/notylus/blob/main/docs/AUDIT.md) §3 · {{F0.1}}`,
+  },
+  {
+    cle: 'F1.1',
+    numero: 54,
+    epique: 'F1',
+    titre: 'build: passage à npm, ESLint et Prettier de la suite',
+    taille: 'M',
+    dependances: ['F0.1', 'F0.2'],
+    contexte: 'Notylus utilise pnpm, sans ESLint ni Prettier (ADR 0011).',
+    aFaire: [
+      'Supprimer `pnpm-lock.yaml` et `packageManager`, générer `package-lock.json`',
+      'Reprendre `eslint.config.js` et `.prettierrc.json` de Gitsune, plus `react-hooks/exhaustive-deps`',
+      "Règles : pas de `<select>` natif, pas d'`invoke` hors du moteur (avertissement en attendant F2)",
+      'PR de reformatage isolée, ajoutée à `.git-blame-ignore-revs`',
+      'Mettre à jour README et CLAUDE.md',
+    ],
+    criteres: [
+      '`npm run format:check && npm run lint && npm run typecheck && npm test` passe',
+      '`npm run tauri dev` démarre sous Windows sans pnpm',
+    ],
+  },
+  {
+    cle: 'F1.2',
+    numero: 55,
+    epique: 'F1',
+    titre: 'ci: CI filtrée par chemins, brouillons ignorés, macOS à la demande, titre de PR',
+    taille: 'S',
+    dependances: ['F1.1'],
+    contexte: 'La CI actuelle lance tout à chaque PR, brouillons compris (AUDIT §4.25).',
+    aFaire: [
+      'Reprendre `ci.yml` (job `changes`), `ci-macos.yml` (étiquette `ci:macos`) et `pr-title.yml` de Gitsune',
+      'Actions épinglées par SHA, délais maximaux par job',
+    ],
+    criteres: [
+      'Une PR en brouillon ne lance aucun job',
+      'Une PR qui ne touche que `docs/` ne lance rien',
+    ],
+  },
+  {
+    cle: 'F1.3',
+    numero: 56,
+    epique: 'F1',
+    titre: 'build: release-please et CHANGELOG en français',
+    taille: 'S',
+    dependances: ['F1.2'],
+    contexte: "La version vient aujourd'hui d'un tag poussé à la main (`scripts/set-version.mjs`).",
+    aFaire: [
+      'Reprendre `release-please-config.json` (sections en français, `extra-files` Cargo)',
+      '`release.yml` réduit à release-please et au job `verifier`',
+      'Supprimer `set-version.mjs`',
+    ],
+    criteres: ['Une PR `feat:` fusionnée ouvre ou met à jour la PR de release'],
+  },
+  {
+    cle: 'F1.4',
+    numero: 57,
+    epique: 'F1',
+    titre: 'build: publication locale commune à la suite et signature des mises à jour',
+    taille: 'M',
+    dependances: ['F1.3'],
+    contexte:
+      'La release compile macOS Intel, un APK et une archive web sur Actions, contre les règles de la suite.',
+    aFaire: [
+      'Copier `scripts/publication.mjs` et `scripts/lib/publication.mjs` (+ tests), champ `publication` de package.json',
+      'Clé minisign (`tauri signer generate`), clé publique compilée, clé privée hors du dépôt',
+      'Installateurs Windows, Linux, macOS Apple Silicon uniquement',
+      'Ouvrir une issue `cross-repo` pour la liste des applications citée dans le script',
+    ],
+    criteres: [
+      '`npm run publication` produit les installateurs signés et `historique.json`',
+      'Plus aucune compilation de release sur Actions',
+    ],
+  },
+  {
+    cle: 'F1.5',
+    numero: 58,
+    epique: 'F1',
+    titre: 'chore: backlog GitHub décrit en code et docs/GITHUB.md',
+    taille: 'M',
+    dependances: ['F1.1'],
+    contexte: 'Le backlog a été créé depuis une session ; il doit vivre dans le dépôt (ADR 0014).',
+    aFaire: [
+      'Reprendre `scripts/github/bootstrap.mjs` de Kagiryu (textes en français) et écrire `backlog.mjs` à partir des issues existantes',
+      'Remplacer `scripts/setup-github-project.sh` et supprimer `project.yml`',
+      '`docs/GITHUB.md` : cycle de vie, tableau Projects (champs, vues), réglages du dépôt',
+      "Modèles d'issues et de PR mis à jour (Domaine, Phase, vérifications npm)",
+    ],
+    criteres: [
+      '`node scripts/github/bootstrap.mjs --dry-run` ne propose aucune création en double',
+      "Le tableau Projects se crée depuis le poste de l'auteur",
+    ],
+  },
+  {
+    cle: 'F1.6',
+    numero: 149,
+    epique: 'F1',
+    titre: 'refactor: respecter les règles React Compiler de react-hooks 7',
+    taille: 'M',
+    dependances: ['F1.1'],
+    priorite: 'medium',
+    domaines: ['ui'],
+    // Issue ouverte après la création du backlog : texte libre.
+    corps: `**Épique :** {{F1}} · **Phase :** 1 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** {{F1.1}}
+
+## Contexte
+
+La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les règles « React Compiler » de \`eslint-plugin-react-hooks\` 7 en erreur. Le code existant de Notylus en enfreint 18. Pour ne pas mélanger remaniement et outillage, {{F1.1}} les a passées en **avertissement**. Les corriger demande de vrais changements de logique, chacun à vérifier dans l'application.
+
+- \`set-state-in-effect\` : réinitialiser un état quand une prop change. Remplacer par une \`key\`, un état dérivé ou un calcul pendant le rendu.
+- \`refs\` : lecture ou écriture d'une ref pendant le rendu (\`useDebouncedCallback\`, poignée de bloc, dessin).
+- \`purity\` : \`Date.now()\` pendant le rendu.
+- \`immutability\` : variable réaffectée après le rendu (graphique en anneau).
+- \`preserve-manual-memoization\` : \`useMemo\` / \`useCallback\` dont les dépendances empêchent le compilateur.
+
+## À faire
+
+- [ ] \`src/app/PageView.tsx:43\` (set-state-in-effect)
+- [ ] \`src/components/ColorPicker.tsx:47\` (set-state-in-effect)
+- [ ] \`src/components/LinkCard.tsx:13\` (set-state-in-effect)
+- [ ] \`src/components/LinkCard.tsx:22\` (set-state-in-effect)
+- [ ] \`src/features/database/CalendarView.tsx:104\` (preserve-manual-memoization)
+- [ ] \`src/features/database/CalendarView.tsx:115\` (preserve-manual-memoization)
+- [ ] \`src/features/database/Cell.tsx:33\` (purity)
+- [ ] \`src/features/editor/BlockHandle.tsx:88\` (refs)
+- [ ] \`src/features/editor/JiraIssueBlock.tsx:154\` (set-state-in-effect)
+- [ ] \`src/features/editor/JiraIssueBlock.tsx:53\` (set-state-in-effect)
+- [ ] \`src/features/editor/LinkTools.tsx:91\` (set-state-in-effect)
+- [ ] \`src/features/editor/drawing.tsx:128\` (refs)
+- [ ] \`src/features/editor/floatingMenu.tsx:29\` (set-state-in-effect)
+- [ ] \`src/features/spreadsheet/Chart.tsx:224\` (immutability)
+- [ ] \`src/features/sync/SyncSettings.tsx:321\` (purity)
+- [ ] \`src/lib/hooks.ts:26\` (refs)
+- [ ] \`src/lib/hooks.ts:42\` (refs)
+- [ ] \`src/lib/useLinkPreview.ts:15\` (set-state-in-effect)
+- [ ] Rétablir ces règles en erreur dans \`eslint.config.js\`, comme dans Gitsune
+
+## Critères d'acceptation
+
+- [ ] \`npm run lint\` passe avec ces règles en erreur
+- [ ] Aucune régression des fonctions du README (aperçus de liens, sélecteur de couleur, tickets Jira, calendrier, tableur, dessin)
+- [ ] Une « astuce React » dans \`docs/REACT_NOTES.md\` sur l'état dérivé plutôt que \`setState\` dans un effet
+
+## Références
+
+[CLAUDE.md](https://github.com/MrBiggleux/notylus/blob/main/CLAUDE.md) · ADR 0011 · {{F1.1}}`,
+  },
+  {
+    cle: 'F1.7',
+    numero: 155,
+    epique: 'F1',
+    titre: 'chore(suite): signature locale dans scripts/publication.mjs des autres applications',
+    taille: 'S',
+    dependances: ['F1.4'],
+    priorite: 'medium',
+    etiquettes: ['cross-repo'],
+    // Issue ouverte après la création du backlog : texte libre.
+    corps: `**Épique :** {{F1}} · **Phase :** 1 · **Taille :** S
+**Dépend de :** {{F1.4}}
+
+## Contexte
+
+\`scripts/publication.mjs\` est commun aux applications de la suite (« le corriger dans toutes »). Notylus l'a repris dans {{F1.4}} avec deux changements à reporter ailleurs.
+
+1. **Liste des applications** : la doc du script cite Datanuki, Gitsune, Makeneko, Loginu, Snapitachi et Galerisu. Notylus (bientôt Inkoi, ADR 0015) s'y ajoute.
+2. **Signature locale des installateurs.** Ailleurs, seule la CI signe (\`release.yml\`, étape « Signer les installateurs »). Une version publiée en local (\`PUBLICATION_LOCALE\`) sort donc **sans** \`.sig\`. Une application qui compile sa clé publique (Gitsune, \`GITSUNE_UPDATE_PUBKEY\`) ne peut alors plus vérifier la mise à jour.
+   - Avec \`TAURI_SIGNING_PRIVATE_KEY_PATH\` ou \`TAURI_SIGNING_PRIVATE_KEY\` (+ \`_PASSWORD\`), chaque installateur copié est signé par \`tauri signer sign\`.
+   - Le \`.sig\` est écrit à côté et joint à la release.
+   - Le réglage \`publication.signature\` (\`true\`) refuse de compiler sans clé, sauf avec \`--sans-signature\`.
+   - Fonctions testées : \`cleDeSignature\` et \`nomSignature\` dans \`scripts/lib/publication.mjs\`.
+
+## À faire
+
+- [ ] Gitsune, Makeneko, Datanuki, Loginu, Snapitachi, Galerisu : reprendre \`scripts/publication.mjs\` et \`scripts/lib/publication.mjs\` (+ tests) de Notylus.
+- [ ] Chaque application qui vérifie ses mises à jour : \`"signature": true\` dans la section \`publication\` de \`package.json\`, et une doc de la clé (comme \`docs/SIGNATURE.md\`).
+- [ ] Après le renommage ({{F7.1}}) : « Notylus » devient « Inkoi » dans la liste, partout.
+
+## Critères d'acceptation
+
+- [ ] \`npm run publication\` produit les \`.sig\` dans toutes les applications dont la clé est fournie.
+- [ ] Le même script, octet pour octet, dans toutes les applications.`,
+  },
+  {
+    cle: 'F2.1',
+    numero: 59,
+    epique: 'F2',
+    titre: 'refactor: contrat src/lib/backend unique et erreurs structurées',
+    taille: 'L',
+    dependances: ['F1.1'],
+    contexte:
+      'Les appels `invoke` sont dispersés et les erreurs sont des chaînes en français (ADR 0004).',
+    aFaire: [
+      '`src/lib/backend/index.ts` (interface `Backend`) et `tauri.ts`, en remplacement de `src/lib/storage`',
+      '`enum ErrorCode` + macros `err!` / `bail!` dans le cœur, sérialisées en `{ code, subject?, detail? }`',
+      'Commandes regroupées par domaine, une permission par groupe (capabilities, `build.rs`)',
+      'Règle ESLint : `@tauri-apps/api/core` interdit hors `backend/tauri.ts`',
+    ],
+    criteres: ['Plus aucun `invoke` ailleurs (lint)', 'Toutes les fonctions du README marchent'],
+    domaines: ['foundations', 'core'],
+  },
+  {
+    cle: 'F2.2',
+    numero: 60,
+    epique: 'F2',
+    titre: 'feat: moteur de démo pour npm run dev, sans Rust',
+    taille: 'M',
+    dependances: ['F2.1'],
+    contexte:
+      "Comme Gitsune, l'interface doit tourner dans un navigateur avec un moteur simulé (ADR 0002).",
+    aFaire: [
+      "`backend/demo.ts` en mémoire, données d'exemple (modèles, carnet, base, projet, journal fictif)",
+      'Chargement par `await import`, `scripts/check-bundle.mjs` repris de Gitsune',
+      'Captures Playwright possibles en mode démo',
+    ],
+    criteres: [
+      "`npm run dev` affiche l'application sans Rust",
+      '`npm run build` vérifie le découpage',
+    ],
+  },
+  {
+    cle: 'F2.3',
+    numero: 61,
+    epique: 'F2',
+    titre: "feat: export complet des données et retrait d'IndexedDB",
+    taille: 'M',
+    dependances: ['F2.2'],
+    contexte: "La version navigateur complète n'est plus maintenue (ADR 0002, ferme #9).",
+    aFaire: [
+      "« Exporter toutes mes données » (archive JSON + pièces jointes), dans la dernière version web et dans l'application",
+      "Import de l'archive dans l'application de bureau",
+      "Supprimer `src/lib/storage/indexeddb.ts` et l'archive web de la release",
+    ],
+    criteres: ["Aller-retour export → import sans perte (test sur les données d'exemple)"],
+    domaines: ['storage'],
+  },
+  {
+    cle: 'F3.1',
+    numero: 62,
+    epique: 'F3',
+    titre: 'feat(i18n): moteur de traduction typé (FR, EN, serbe latin)',
+    taille: 'M',
+    dependances: ['F2.1'],
+    contexte: "Aucune couche i18n aujourd'hui (700 à 900 chaînes en dur).",
+    aFaire: [
+      'Reprendre `src/i18n/` de Gitsune dans `src/bestiaire/i18n` (ADR 0001) : `Paths<typeof fr>`, pluriels, `useT`, `useLocale`',
+      '`describeError` pour les erreurs du moteur',
+      'Sélecteur de langue (Select de la suite) et langue du système par défaut',
+      '`i18n.test.ts`',
+    ],
+    criteres: ['Une clé inconnue ne compile pas', 'Dates et nombres formatés selon la langue'],
+  },
+  {
+    cle: 'F3.2',
+    numero: 63,
+    epique: 'F3',
+    titre: 'feat(i18n): traduire la coque, les réglages et les dialogues',
+    taille: 'M',
+    dependances: ['F3.1'],
+    contexte: "Première vague d'extraction.",
+    aFaire: ['`src/app/`, `src/features/settings`, `sync`, `connectors`, `ai`, `components/`'],
+    criteres: [
+      'Aucune chaîne visible en dur dans ces dossiers',
+      'Interface utilisable en EN et SR',
+    ],
+  },
+  {
+    cle: 'F3.3',
+    numero: 64,
+    epique: 'F3',
+    titre:
+      "feat(i18n): traduire l'éditeur, les bases, le tableur, l'encre, les exports et les modèles",
+    taille: 'L',
+    dependances: ['F3.2'],
+    contexte:
+      'Seconde vague, à découper par zone si besoin. Les noms de fonctions du tableur restent acceptés en FR et EN.',
+    aFaire: [
+      '`features/editor`, `database`, `spreadsheet`, `ink`, `export`, `templates`, `cover`',
+      "Contenu des modèles et des pages d'exemple traduit",
+    ],
+    criteres: [
+      'Aucune chaîne visible en dur dans `src/` (vérification outillée)',
+      'Ferme la partie traduction de #18',
+    ],
+  },
+  {
+    cle: 'F4.1',
+    numero: 65,
+    epique: 'F4',
+    titre: 'feat(ui): palettes du Bestiaire et contraste élevé qui suit le système',
+    taille: 'M',
+    dependances: ['F2.1'],
+    contexte: 'Thèmes actuels : variables `--color-*` sans contraste élevé (ADR 0010).',
+    aFaire: [
+      "`src/styles/themes.css` : `data-kind`, `data-palette`, palettes **Papeterie** (clair, sombre) et **Lanterne** (sombre, clair) d'après les maquettes (`docs/design/maquettes/`), quelques variantes grand public, 2 thèmes à contraste élevé",
+      "Retirer de la galerie les 8 thèmes d'éditeurs de code (Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ). Leurs palettes deviennent le réglage « Coloration du code » (automatique par défaut), réservé aux blocs de code",
+      "Migrer vers la palette la plus proche les thèmes choisis ou personnels qui reposent sur un thème d'éditeur, en gardant leur coloration du code",
+      '`useTheme` : `prefers-contrast`, `forced-colors`, `systemContrast`',
+      'Tests WCAG repris de Gitsune',
+    ],
+    criteres: [
+      "La galerie de thèmes ne propose aucun thème d'éditeur de code ; le rendu par défaut correspond aux maquettes retenues (captures avant / après)",
+      'Texte ≥ 7:1 en contraste élevé, ≥ 4,5:1 ailleurs (tests)',
+      'Le contraste élevé du système bascule le thème',
+    ],
+  },
+  {
+    cle: 'F4.2',
+    numero: 66,
+    epique: 'F4',
+    titre: 'refactor(ui): supprimer les couleurs en dur',
+    taille: 'L',
+    dependances: ['F4.1'],
+    contexte: 'Environ 270 couleurs en dur hors `tokens.ts` (AUDIT §4.14).',
+    aFaire: [
+      "Surfaces de l'interface, `base.css` (`--hue-*`, `--kind-*`), `sheet.css`, `color-picker.css`",
+      "Papiers (`paper.ts`), couvertures, surligneur de l'encre",
+      'Test : aucun `#hex` dans `src/**/*.css` hors `themes.css`',
+    ],
+    criteres: ['Rendu inchangé dans les thèmes par défaut (captures avant / après)'],
+  },
+  {
+    cle: 'F4.3',
+    numero: 67,
+    epique: 'F4',
+    titre: 'feat(ui): migrer les thèmes personnalisés v0.1 et éditeur en mode avancé',
+    taille: 'M',
+    dependances: ['F4.1'],
+    contexte: 'Les thèmes exportés en JSON par la v0.1 doivent rester utilisables.',
+    aFaire: [
+      '`migrateTheme(v1)` pure et testée',
+      'Éditeur de couleurs en mode avancé, contraste vérifié en direct',
+      'Polices, densité, arrondis, CSS libre gardés',
+    ],
+    criteres: ['Les 6 thèmes intégrés et un export v0.1 réel migrent sans perte (tests)'],
+  },
+  {
+    cle: 'F4.4',
+    numero: 68,
+    epique: 'F4',
+    titre:
+      "feat(a11y): taille du texte de l'interface, focus visibles, réduction des animations étendue",
+    taille: 'M',
+    dependances: ['F4.1'],
+    contexte: "123 tailles en px fixes, pas de réglage de taille du texte de l'interface.",
+    aFaire: [
+      'Échelle en `rem` et réglage de taille (90 % à 150 %)',
+      'Focus visibles partout',
+      '`data-motion` et `prefers-reduced-motion` appliqués aussi au CSS',
+    ],
+    criteres: ["L'interface reste utilisable à 150 %", 'Aucune animation quand elles sont coupées'],
+    domaines: ['a11y'],
+  },
+  {
+    cle: 'F4.5',
+    numero: 69,
+    epique: 'F4',
+    titre: 'feat(ui): composants Select, Combobox, Menu, Modal et Splitter de la suite',
+    taille: 'M',
+    dependances: ['F4.1'],
+    contexte: '14 `<select>` natifs et 6 `confirm()` natifs ; `Modal` sans gestion du focus.',
+    aFaire: [
+      'Reprendre `Select.tsx` + `lib/listbox.ts`, `Menu`, `Splitter`, `Modal` (focus initial, piège, Échap)',
+      'Remplacer les 14 `<select>` et les 6 `confirm()`',
+      'Règle ESLint active',
+    ],
+    criteres: ['Plus aucun `<select>` ni `confirm()` natif (lint)'],
+  },
+  {
+    cle: 'F4.6',
+    numero: 4,
+    epique: 'F4',
+    titre: 'feat(a11y): arbre des pages navigable au clavier et glisser-déposer accessible',
+    taille: 'M',
+    dependances: ['F4.5'],
+    contexte:
+      "L'arbre n'a ni rôle ni clavier ; le glisser-déposer HTML5 ne marche pas au doigt et ne réordonne pas.",
+    aFaire: [
+      '`role="tree"`, flèches, Entrée, F2 pour renommer',
+      "Glisser-déposer par événements pointeur (patron `store/drag.ts` de Makeneko), réordonnancement entre pages d'un même niveau",
+      'Poignée de bloc glissable dans les documents',
+    ],
+    criteres: ["Tout l'arbre se manipule au clavier et au doigt"],
+    domaines: ['a11y', 'ui'],
+  },
+  {
+    cle: 'F5.1',
+    numero: 6,
+    epique: 'F5',
+    titre: "feat(security): clés d'IA et jetons Jira dans le trousseau du système",
+    taille: 'M',
+    dependances: ['F0.2', 'F2.1'],
+    contexte: "Clé d'IA et jetons Jira en clair dans `settings` (AUDIT S3).",
+    aFaire: [
+      'Module `bestiaire-secrets` repris de `gitsune/src-tauri/src/secrets.rs` (cache, `MemoryStore` pour les tests)',
+      'Migration : lecture des anciennes valeurs, écriture au trousseau, effacement en base',
+      "L'interface ne reçoit que des booléens",
+    ],
+    criteres: ['Plus aucun secret dans `notylus.db` après migration (test)'],
+    domaines: ['foundations', 'core'],
+    etiquettes: ['type: security'],
+  },
+  {
+    cle: 'F5.2',
+    numero: 70,
+    epique: 'F5',
+    titre: 'feat(ai): fournisseurs de la suite, réponses en flux et annulation',
+    taille: 'L',
+    dependances: ['F5.1'],
+    contexte: "IA bloquante, deux fournisseurs, sans délai d'expiration (AUDIT §4.11).",
+    aFaire: [
+      'Module `bestiaire-ai` repris de `gitsune/src-tauri/src/ai.rs` : Anthropic, OpenAI, Gemini, Copilot CLI, local, compatible',
+      'Flux SSE par événements `opId`, annulation (`AiJobs`), `check_key`, délais',
+      'Remplace `notylus-ai`',
+    ],
+    criteres: [
+      "Réponse affichée au fil de l'eau, bouton Arrêter",
+      'Une clé invalide est signalée dans les réglages',
+    ],
+    domaines: ['ai'],
+  },
+  {
+    cle: 'F5.3',
+    numero: 71,
+    epique: 'F5',
+    titre: "feat(ai): réglages de l'IA de la suite et panneau d'écriture en flux",
+    taille: 'M',
+    dependances: ['F5.2'],
+    contexte: "Aligner les réglages et l'interface de l'IA sur la suite.",
+    aFaire: [
+      'Réglages repris de Gitsune (IA désactivée par défaut, fournisseur, modèles, serveurs locaux)',
+      '`AiWritePanel` et logos des fournisseurs',
+      'Actions actuelles (améliorer, résumer, continuer, traduire, extraire les tâches) portées en flux',
+    ],
+    criteres: ["Aucune IA visible tant qu'elle n'est pas activée"],
+    domaines: ['ai'],
+  },
+  {
+    cle: 'F6.1',
+    numero: 72,
+    epique: 'F6',
+    titre: 'feat: mises à jour automatiques depuis le site du Bestiaire',
+    taille: 'M',
+    dependances: ['F1.4', 'F7.1'],
+    contexte:
+      'Seul Gitsune a un système de mise à jour dans la suite. Adresse du manifeste à confirmer (AUDIT §5).',
+    aFaire: [
+      'Module `bestiaire-updater` repris de `gitsune/src-tauri/src/updater.rs`',
+      '`store/updates.ts`, `UpdateBadge`, dialogue de mise à jour',
+      'Vérifier avec le site que les `.sig` sont publiés',
+    ],
+    criteres: [
+      'Une nouvelle version publiée est proposée, téléchargée, vérifiée et installée',
+      'Signature invalide = refus (test)',
+    ],
+    domaines: ['foundations'],
+  },
+  {
+    cle: 'F6.2',
+    numero: 73,
+    epique: 'F6',
+    titre: 'feat: raccourcis nommés, palette à score flou et centre de notifications',
+    taille: 'M',
+    dependances: ['F3.1'],
+    contexte: 'Raccourcis dispersés (⌘⇧Z annule au lieu de rétablir), palette par sous-chaîne.',
+    aFaire: [
+      '`lib/shortcuts.ts` (`SHORTCUTS`) repris de Gitsune, aucune touche en dur dans un texte',
+      'Palette de commandes à score flou et récents',
+      '`NotificationCenter` (cloche, historique)',
+    ],
+    criteres: ['⌘⇧Z rétablit', "Tous les raccourcis listés dans l'aide"],
+    domaines: ['foundations', 'ui'],
+  },
+  {
+    cle: 'F6.3',
+    numero: 74,
+    epique: 'F6',
+    titre: 'feat: aide intégrée F1 et notes de version après mise à jour',
+    taille: 'M',
+    dependances: ['F6.2', 'F1.3'],
+    contexte: "Reprendre l'aide et les notes de version de la suite.",
+    aFaire: [
+      '`src/help/` (fr, en, sr), sujets propres à Notylus',
+      '`lib/releaseNotes.ts` lit le CHANGELOG de release-please, traductions EN et SR',
+      '`store/onboarding.ts`',
+    ],
+    criteres: [
+      "F1 ouvre l'aide, recherche sans accents",
+      'Notes de version affichées après une mise à jour',
+    ],
+    domaines: ['foundations', 'i18n'],
+  },
+  {
+    cle: 'F7.1',
+    numero: 75,
+    epique: 'F7',
+    titre: 'refactor!: renommer Notylus en Inkoi',
+    taille: 'M',
+    dependances: ['F1.1'],
+    contexte:
+      "Nom retenu le 28 octobre 2026 (ADR 0015). À faire avant la première mise à jour automatique (F6.1) et l'entrée sur le site.",
+    aFaire: [
+      'Vérifier que le nom est libre (dépôts, magasins, marques)',
+      'Interface, README, docs, crates `inkoi-*`, événements `inkoi://`, préfixes de réglages, service du trousseau, dossier du coffre `Inkoi/`',
+      'Anciens noms reconnus (trousseau, coffre `Notylus/`), identifiant Tauri conservé (précédent de Loginu)',
+      'Renommer le dépôt GitHub (en dernier)',
+    ],
+    criteres: [
+      'Une installation v0.1 retrouve ses données, ses clés et son coffre après mise à jour (test)',
+    ],
+    domaines: ['ci', 'core'],
+  },
+  {
+    cle: 'F7.2',
+    numero: 76,
+    epique: 'F7',
+    titre: "docs: icône (carpe koï), captures et textes d'Inkoi pour le site",
+    taille: 'S',
+    dependances: ['F7.1'],
+    contexte:
+      'Le site attend une icône `public/<id>.svg`, des captures 1440 × 900 et les textes dans 3 langues.',
+    aFaire: [
+      "Icône : visage de la carpe, dans l'esprit des icônes de la suite",
+      'Captures WebP en mode démo',
+      'Textes : accroche, description, 6 points forts, légendes (fr, en, sr)',
+    ],
+    criteres: ['Ne jamais annoncer une fonction absente du README'],
+    domaines: ['ci', 'ui'],
+  },
+  {
+    cle: 'F7.3',
+    numero: 77,
+    epique: 'F7',
+    titre: 'feat(bestiaire): ajouter Inkoi au site',
+    taille: 'S',
+    dependances: ['F7.2'],
+    contexte: 'PR dans le dépôt `bestiaire`.',
+    aFaire: [
+      "`scripts/depots.json`, `AppId` et entrée de `src/data/applications.ts`, `src/i18n/applications/{fr,en,sr}.ts`, `public/apps/inkoi.svg`, captures, dégradé `[data-app='inkoi']`",
+      'Élargir `RELEASES_TOKEN` au dépôt',
+    ],
+    criteres: ['Inkoi apparaît sur le site et sa page de téléchargement'],
+    domaines: ['ci'],
+    etiquettes: ['cross-repo'],
+  },
+  {
+    cle: 'F7.4',
+    numero: 78,
+    epique: 'F7',
+    titre: 'chore(bestiaire): ne plus écrire « six applications » en dur',
+    taille: 'S',
+    dependances: [],
+    contexte:
+      'Locales, `index.html`, README, CLAUDE.md, logo à 6 pétales du site, et commentaire de `publication.mjs` dans chaque application.',
+    aFaire: [
+      'Nombre calculé depuis le catalogue',
+      'Logo : pétales calculés',
+      'Liste des applications à jour dans toutes les copies de `publication.mjs`',
+    ],
+    criteres: ['Ajouter une application ne demande plus de changer ces textes'],
+    priorite: 'low',
+    domaines: ['ci'],
+    etiquettes: ['cross-repo'],
+  },
+  {
+    cle: 'D0.1',
+    numero: 79,
+    epique: 'D0',
+    titre: 'feat(core): migrations en transaction et sauvegarde automatique avant migration',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'Migrations non transactionnelles et sans sauvegarde (`store.rs` l.71-74, AUDIT §4.4).',
+    aFaire: [
+      '`VACUUM INTO` dans `<données>/backups/` avant toute migration, 5 sauvegardes gardées',
+      'Chaque migration et son `user_version` dans une transaction',
+      'Fixture `tests/fixtures/v0.1.db` produite par la v0.1 (tous les types de page, pièces jointes, réglages, état de sync)',
+    ],
+    criteres: [
+      'Migration de la fixture v0.1 testée champ à champ',
+      'Une migration interrompue laisse la base intacte (test)',
+    ],
+  },
+  {
+    cle: 'D0.2',
+    numero: 80,
+    epique: 'D0',
+    titre: 'fix(core): ne plus remplacer un contenu illisible par null',
+    taille: 'S',
+    dependances: ['D0.1'],
+    contexte:
+      '`get_page` remplace un contenu illisible par `null`, que la sauvegarde suivante écrase (AUDIT §4.5).',
+    aFaire: [
+      'Erreur `ErrorCode::CorruptContent` et table `pages_quarantine`',
+      "Message dans l'interface, sans écrasement",
+    ],
+    criteres: ["Un contenu corrompu n'est jamais perdu (test)"],
+  },
+  {
+    cle: 'D0.3',
+    numero: 81,
+    epique: 'D0',
+    titre: 'feat(core): métadonnées de page (apparence, épinglé, étiquettes) et corbeille',
+    taille: 'M',
+    dependances: ['D0.1'],
+    contexte: 'La refonte visuelle a besoin de champs nouveaux (ADR 0003).',
+    aFaire: [
+      'Tables `page_meta` et `trash`, migration',
+      'Suppression vers la corbeille, restauration, vidage après 30 jours (réglable)',
+      'Commandes du contrat `backend` + moteur démo',
+    ],
+    criteres: ['Une page supprimée se restaure avec ses sous-pages'],
+  },
+  {
+    cle: 'D1.1',
+    numero: 82,
+    epique: 'D1',
+    titre: 'feat(ui): panneaux ancrables et nouvelle coque allégée',
+    taille: 'L',
+    dependances: ['F4.5'],
+    contexte: "Coque d'outil de développeur, recherche et réglages en double (DESIGN §1).",
+    aFaire: [
+      'Reprendre `lib/docking.ts`, `store/layout.ts`, `Dock.tsx`, `PanelsMenu.tsx` de Loginu dans `src/bestiaire/docking`',
+      'Panneaux : Pages, Bibliothèque, Tâches, Sommaire, Rétroliens, IA, Propriétés',
+      'Disposition par défaut simple, mode focus, une seule recherche',
+    ],
+    criteres: [
+      'Panneaux déplaçables au clavier et à la souris, disposition gardée',
+      'Tiroirs sur écran étroit',
+    ],
+  },
+  {
+    cle: 'D1.2',
+    numero: 83,
+    epique: 'D1',
+    titre: 'feat(ui): transitions de page, états vides illustrés et micro-animations',
+    taille: 'M',
+    dependances: ['D1.1'],
+    contexte: 'Transitions quasi absentes, états vides textuels.',
+    aFaire: [
+      'Transitions entre pages (Motion), glisser-déposer animé',
+      "Une illustration SVG recolorable par type d'objet vide",
+      'Sons discrets facultatifs, désactivés par défaut',
+    ],
+    criteres: ['Tout est coupé par « réduire les animations »'],
+  },
+  {
+    cle: 'D2.1',
+    numero: 84,
+    epique: 'D2',
+    titre: 'feat(ui): bibliothèque de carnets en étagère',
+    taille: 'L',
+    dependances: ['D0.3', 'D1.1'],
+    contexte: 'Maquettes : `docs/design/maquettes/captures/a-light-bibliotheque.webp`.',
+    aFaire: [
+      'Étagère : couverture, tranche, élastique, marque-page, cadenas du journal',
+      'Grille de couvertures ou liste, tri, épinglés, filtres par type',
+      'Miniatures du contenu pour les pages récentes',
+    ],
+    criteres: ['Fluide avec 500 carnets (virtualisation)', 'Navigable au clavier'],
+  },
+  {
+    cle: 'D2.2',
+    numero: 85,
+    epique: 'D2',
+    titre: 'feat(ui): éditeur de couverture et miniature de la dernière page',
+    taille: 'M',
+    dependances: ['D2.1'],
+    contexte: "Les carnets n'ont pas de couverture aujourd'hui.",
+    aFaire: [
+      'Couleurs du thème, motifs (lin, pointillés, vagues, carreaux), image importée, couverture dessinée au stylet',
+      'Miniature de la dernière page, générée à la demande et mise en cache',
+    ],
+    criteres: ['Aucune couleur en dur, couvertures lisibles en contraste élevé'],
+  },
+  {
+    cle: 'D2.3',
+    numero: 86,
+    epique: 'D2',
+    titre: 'feat(ui): dossiers personnalisables',
+    taille: 'M',
+    dependances: ['D0.3'],
+    contexte: 'Maquette : `a-light-dossier.webp`.',
+    aFaire: [
+      'Couleur, icône ou emoji, image de bannière',
+      "Vue grille (pochettes) ou liste, épinglés d'abord, tri",
+    ],
+    criteres: ['Réglages gardés par dossier et synchronisés'],
+  },
+  {
+    cle: 'D2.4',
+    numero: 87,
+    epique: 'D2',
+    titre: "feat(ui): animation d'ouverture d'un carnet",
+    taille: 'S',
+    dependances: ['D2.1'],
+    contexte: 'La couverture devient la page ouverte.',
+    aFaire: ['Élément partagé Motion (`layoutId`)', 'Retour à la bibliothèque animé'],
+    criteres: ['Coupée par « réduire les animations »'],
+  },
+  {
+    cle: 'D3.1',
+    numero: 88,
+    epique: 'D3',
+    titre: 'feat(ui): accueil personnel en widgets',
+    taille: 'L',
+    dependances: ['D2.1'],
+    contexte: 'Maquette : `a-light-accueil.webp` (structure bento).',
+    aFaire: [
+      'Widgets : récents, épinglés, page du jour, citation ou image du jour, tâches du jour, habitudes, « il y a un an » (quand le journal existera)',
+      'Ajouter, retirer, réorganiser (dnd-kit, clavier)',
+      'Accueil au démarrage (réglable)',
+    ],
+    criteres: ['Accueil affiché en moins de 800 ms au démarrage'],
+  },
+  {
+    cle: 'D4.1',
+    numero: 89,
+    epique: 'D4',
+    titre: 'feat(ui): panneau Apparence pour un carnet, un dossier ou une page',
+    taille: 'M',
+    dependances: ['D0.3', 'F4.1'],
+    contexte: 'Personnalisation par objet (ADR 0010, couche 3).',
+    aFaire: [
+      'Police, papier, accent, largeur de page, fond',
+      "Variables CSS locales au conteneur de l'objet",
+      'Ignorée pour les couleurs en contraste élevé',
+    ],
+    criteres: ['Deux carnets voisins ont chacun leur apparence'],
+  },
+  {
+    cle: 'D4.2',
+    numero: 90,
+    epique: 'D4',
+    titre: 'feat(ui): polices manuscrites et de journal embarquées',
+    taille: 'S',
+    dependances: [],
+    contexte: 'Polices hors ligne, sous licence OFL (DESIGN §4).',
+    aFaire: [
+      'Choisir et vérifier les licences (Caveat, Kalam, Patrick Hand, Literata, Fraunces…)',
+      'Embarquer en `woff2`, sans requête réseau',
+    ],
+    criteres: ['Licences notées dans `THIRD_PARTY.md`'],
+    priorite: 'low',
+  },
+  {
+    cle: 'D4.3',
+    numero: 91,
+    epique: 'D4',
+    titre: 'feat(ui): autocollants, washi tapes et tampons',
+    taille: 'L',
+    dependances: ['D4.1'],
+    contexte: 'Décorations pour le journal, le bullet journal et les carnets.',
+    aFaire: [
+      'Bibliothèque de base en SVG recolorable par les jetons',
+      'Import PNG ou SVG (SVG assaini)',
+      'Poser, déplacer, pivoter, redimensionner dans les documents et les carnets',
+    ],
+    criteres: ['Aucun SVG importé ne peut exécuter de script (test)'],
+  },
+  {
+    cle: 'D4.4',
+    numero: 92,
+    epique: 'D4',
+    titre: 'feat(ui): packs de thèmes et de papiers importables et exportables',
+    taille: 'M',
+    dependances: ['F4.3'],
+    contexte: 'Partager une apparence complète (reprend la bibliothèque de thèmes de #8).',
+    aFaire: [
+      'Format pack : JSON + ressources (papiers, autocollants, polices libres)',
+      'Plusieurs thèmes personnels : renommer, dupliquer',
+    ],
+    criteres: ['Un pack exporté puis importé redonne le même rendu'],
+  },
+  {
+    cle: 'B1.1',
+    numero: 93,
+    epique: 'B1',
+    titre: 'perf(core): données de référence et exemple cargo perf',
+    taille: 'M',
+    dependances: [],
+    contexte: "Aucune mesure aujourd'hui (ADR 0007).",
+    aFaire: [
+      'Générateur déterministe : 5 000 pages, document de 2 000 blocs, carnet de 200 pages, base de 20 000 lignes, 30 000 liens',
+      '`cargo run --release -p notylus-core --example perf -- --generate|--run`',
+      'Outil de mesure de la latence du trait (mode développeur)',
+    ],
+    criteres: ['Mesures de référence publiées dans la PR et dans `docs/PERFORMANCE.md`'],
+    domaines: ['core'],
+    etiquettes: ['type: perf'],
+  },
+  {
+    cle: 'B1.2',
+    numero: 94,
+    epique: 'B1',
+    titre: 'refactor(core): contenu de page typé et versionné, types TypeScript générés',
+    taille: 'L',
+    dependances: ['B1.1'],
+    contexte: 'Le contenu est un JSON opaque (ADR 0003 §1).',
+    aFaire: [
+      '`PageContent` par type, `schema` par contenu, `Unknown` conservé tel quel',
+      'Génération des types TS (`specta` ou `ts-rs`, à arbitrer dans la PR), vérifiée en CI',
+      'Format de synchronisation versionné',
+    ],
+    criteres: ["Un `kind` inconnu n'est jamais réécrit (test)", 'Types TS à jour (CI)'],
+  },
+  {
+    cle: 'B1.3',
+    numero: 95,
+    epique: 'B1',
+    titre: 'perf(core): pool de connexions SQLite et commandes asynchrones',
+    taille: 'M',
+    dependances: ['B1.1'],
+    contexte: 'Une seule connexion derrière un `Mutex`, commandes synchrones sur le fil principal.',
+    aFaire: [
+      'Pool WAL (une écriture, plusieurs lectures)',
+      'Commandes lourdes en `async` + `spawn_blocking`',
+    ],
+    criteres: ["Aucune commande ne bloque l'interface plus de 16 ms (mesure)"],
+    etiquettes: ['type: perf'],
+  },
+  {
+    cle: 'B2.1',
+    numero: 96,
+    epique: 'B2',
+    titre: 'feat(core): relations indexées et rétroliens instantanés',
+    taille: 'M',
+    dependances: ['B1.2'],
+    contexte:
+      'Les rétroliens relisent tous les documents à chaque modification (`pageLinks.tsx:198-245`).',
+    aFaire: [
+      "Table `links` remplie à l'écriture, dans la même transaction",
+      'Commande `links_backlinks`, interface branchée dessus',
+    ],
+    criteres: ['Rétroliens < 5 ms sur 5 000 pages (perf)'],
+  },
+  {
+    cle: 'B2.2',
+    numero: 97,
+    epique: 'B2',
+    titre: 'feat(core): lignes des bases dans une table dédiée',
+    taille: 'L',
+    dependances: ['B1.2'],
+    contexte: 'Les lignes vivent dans le JSON de la page (reprend la partie stockage de #15).',
+    aFaire: [
+      'Table `db_rows`, migration des bases existantes',
+      'Filtres et tris lourds en SQL, vues interactives inchangées',
+      'Suite de cas partagée TS / Rust pour les filtres',
+    ],
+    criteres: [
+      'Base de 20 000 lignes : filtre ou tri < 100 ms',
+      'Aucune perte à la migration (fixture v0.1)',
+    ],
+  },
+  {
+    cle: 'B2.3',
+    numero: 98,
+    epique: 'B2',
+    titre: 'feat(core): tâches matérialisées, agenda et rappels côté Rust',
+    taille: 'M',
+    dependances: ['B2.2'],
+    contexte:
+      "L'agenda charge toutes les bases toutes les 30 s ; les rappels ne sonnent que l'application ouverte (reprend la partie bureau de #19).",
+    aFaire: [
+      'Table `tasks` : lignes datées, cases à cocher des documents (plus tard : puces du bullet journal)',
+      'Rappels calculés et notifiés côté Rust',
+      'Icône dans la zone de notification et démarrage avec la session (réglables)',
+    ],
+    criteres: [
+      'Un rappel sonne application fermée (fenêtre fermée, processus en zone de notification)',
+    ],
+  },
+  {
+    cle: 'B2.4',
+    numero: 5,
+    epique: 'B2',
+    titre: 'feat: recherche plein texte avec extraits',
+    taille: 'M',
+    dependances: ['B1.2'],
+    contexte: 'La palette ne cherche que dans les titres.',
+    aFaire: [
+      'FTS5 `unicode61 remove_diacritics 2`, indexation par bloc',
+      'Commande `search` (bm25, `snippet()`)',
+      'Palette : extraits surlignés, ouverture au bon bloc',
+    ],
+    criteres: ['< 50 ms pour 50 résultats sur 5 000 pages', 'Recherche insensible aux accents'],
+    domaines: ['storage', 'ui'],
+  },
+  {
+    cle: 'B2.5',
+    numero: 99,
+    epique: 'B2',
+    titre: 'feat(ui): dossiers intelligents',
+    taille: 'M',
+    dependances: ['B2.4', 'D0.3'],
+    contexte: 'Filtres enregistrés affichés comme des dossiers.',
+    aFaire: [
+      'Critères : étiquettes, type, dates, texte',
+      'Affichage dans la barre latérale et la bibliothèque',
+    ],
+    criteres: ['Mise à jour immédiate quand une page change'],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'B3.1',
+    numero: 100,
+    epique: 'B3',
+    titre: 'feat(sync): format du coffre v2 et documentation',
+    taille: 'L',
+    dependances: ['B1.2'],
+    contexte: 'Format v1 à la page, couplé au JSON de `Page` (ADR 0005).',
+    aFaire: [
+      'Journal de mises à jour Yjs chiffrées par appareil + instantanés, compactage',
+      'Chiffrement et écriture par appareil conservés',
+      '`docs/SYNC-FORMAT.md`',
+    ],
+    criteres: [
+      "Tests d'intégration repris et étendus (deux appareils, compactage, fichier incomplet)",
+    ],
+  },
+  {
+    cle: 'B3.2',
+    numero: 101,
+    epique: 'B3',
+    titre: 'feat(editor): documents en Yjs',
+    taille: 'L',
+    dependances: ['B3.1'],
+    contexte: "Fusion bloc par bloc dans l'éditeur.",
+    aFaire: [
+      'Extension TipTap Collaboration (`y-prosemirror`), annuler et rétablir partagés',
+      "`yrs` côté cœur, JSON ProseMirror dérivé pour l'index, les relations et les exports",
+    ],
+    criteres: [
+      "Deux modifications concurrentes d'un même document fusionnent sans copie en conflit",
+      'Exports inchangés (tests existants)',
+    ],
+    domaines: ['editor', 'storage'],
+  },
+  {
+    cle: 'B3.3',
+    numero: 102,
+    epique: 'B3',
+    titre: 'feat(sync): migration v1 vers v2 sans perte',
+    taille: 'M',
+    dependances: ['B3.2'],
+    contexte: 'Passage des coffres existants au format 2.',
+    aFaire: [
+      'Premier passage v2 : chaque page devient une mise à jour initiale',
+      'Un appareil v1 voit « format 2 » et demande la mise à jour, sans écraser',
+    ],
+    criteres: ['Coffre v1 réel migré sans perte (test)'],
+  },
+  {
+    cle: 'C4a.1',
+    numero: 103,
+    epique: 'C4a',
+    titre: 'feat(ai): relecture avec propositions acceptables une à une',
+    taille: 'L',
+    dependances: ['F5.3'],
+    contexte: 'Relecture orthographique et stylistique.',
+    aFaire: [
+      'Orthographe locale (hunspell, comme `SpellField` de Gitsune), sans IA',
+      "Style par l'IA : propositions en marques, accepter ou refuser une à une, tout accepter",
+    ],
+    criteres: ['Aucun envoi sans action explicite', 'Annulable en une fois'],
+  },
+  {
+    cle: 'C4a.2',
+    numero: 104,
+    epique: 'C4a',
+    titre: 'feat(ai): rédiger, continuer, reformuler, résumer, traduire, extraire les tâches',
+    taille: 'M',
+    dependances: ['F5.3'],
+    contexte: "Actions d'écriture en flux.",
+    aFaire: [
+      'Actions sur la sélection ou le bloc, résultat en blocs insérables',
+      'Extraction de tâches vers la base Tâches',
+    ],
+    criteres: ['Réponses en flux, Arrêter possible', 'Seul le texte choisi est envoyé'],
+  },
+  {
+    cle: 'C4a.3',
+    numero: 7,
+    epique: 'C4a',
+    titre: 'feat(ai): discussion avec la page en contexte et actions personnelles',
+    taille: 'M',
+    dependances: ['C4a.2', 'D1.1'],
+    contexte: "Reprend #7 (la partie flux est livrée par l'épique F5).",
+    aFaire: [
+      'Panneau de discussion ancrable, page courante en contexte (sur accord)',
+      'Insérer une réponse en blocs en un clic',
+      'Actions personnelles (consignes enregistrées)',
+    ],
+    criteres: ["Le journal verrouillé n'est jamais proposé en contexte"],
+  },
+  {
+    cle: 'C5.1',
+    numero: 105,
+    epique: 'C5',
+    titre: 'spike(mobile): prototype iPad et mesure de la latence du trait',
+    taille: 'M',
+    dependances: [],
+    contexte: "Vérifier WKWebView avant d'investir (ADR 0009 ; reprend la partie iPad de #16).",
+    aFaire: [
+      'Build Tauri iOS en local',
+      'Mesures : latence du trait, pression et inclinaison du Pencil, rejet de la paume, double toucher',
+      'Rapport et décision (plan B PencilKit si > 16 ms)',
+    ],
+    criteres: ['Rapport chiffré dans `docs/` et décision notée'],
+    domaines: ['mobile', 'ink'],
+    etiquettes: ['type: spike', 'ci:macos'],
+  },
+  {
+    cle: 'C5.2',
+    numero: 2,
+    epique: 'C5',
+    titre: 'feat(ink): carnets de plusieurs pages, miniatures et zoom fluide',
+    taille: 'L',
+    dependances: ['B1.2'],
+    contexte: "Un carnet = une page aujourd'hui.",
+    aFaire: [
+      '`NotebookContent.pages[]`, migration des carnets existants',
+      'Miniatures, insérer, réordonner, papier par page',
+      'Zoom fluide (pincer, Ctrl + molette), défilement vertical',
+    ],
+    criteres: ['Carnet de 200 pages ouvert en < 400 ms', 'Aucun carnet v0.1 perdu'],
+  },
+  {
+    cle: 'C5.3',
+    numero: 3,
+    epique: 'C5',
+    titre: 'feat(ink): outil lasso',
+    taille: 'M',
+    dependances: ['C5.2'],
+    contexte: 'Corriger une note manuscrite sans la réécrire.',
+    aFaire: [
+      'Sélection au lasso (test point-dans-polygone)',
+      'Déplacer, redimensionner, pivoter, recolorer, dupliquer, copier entre pages',
+      'Intégré à annuler et rétablir',
+    ],
+    criteres: ['Utilisable au stylet et à la souris'],
+  },
+  {
+    cle: 'C5.4',
+    numero: 106,
+    epique: 'C5',
+    titre: 'feat(ink): surligneur, gomme par zone, formes reconnues, rejet de la paume',
+    taille: 'M',
+    dependances: ['C5.2'],
+    contexte: 'Outils de base de GoodNotes.',
+    aFaire: [
+      "Surligneur sous l'encre (couleur du thème)",
+      'Gomme par tracé et par zone',
+      'Formes reconnues (trait, rectangle, cercle, flèche) après un maintien',
+      'Rejet de la paume quand un stylet est détecté',
+    ],
+    criteres: ['Latence du trait toujours < 16 ms'],
+  },
+  {
+    cle: 'C5.5',
+    numero: 107,
+    epique: 'C5',
+    titre: 'feat(ink): images et zones de texte dans les pages',
+    taille: 'M',
+    dependances: ['C5.2'],
+    contexte: 'Mélanger photos, texte au clavier et encre.',
+    aFaire: [
+      'Images (import, collage), zones de texte avec police du carnet',
+      'Sélection au lasso commune',
+    ],
+    criteres: ['Exportées en PDF et SVG'],
+  },
+  {
+    cle: 'C5.6',
+    numero: 108,
+    epique: 'C5',
+    titre: "feat(ink): importer un PDF pour l'annoter et exporter le carnet annoté",
+    taille: 'L',
+    dependances: ['C5.2'],
+    contexte: 'Diapositives de cours, formulaires (reprend la partie PDF de #12).',
+    aFaire: [
+      'Rendu pdf.js en fond de page, une page PDF = une page de carnet',
+      'Export du PDF annoté',
+    ],
+    criteres: ["PDF de 100 pages importé sans bloquer l'interface"],
+  },
+  {
+    cle: 'C5.7',
+    numero: 10,
+    epique: 'C5',
+    titre: "feat(editor): blocs d'encre dans les documents",
+    taille: 'M',
+    dependances: ['C5.2'],
+    contexte: "Écrire au stylet au milieu d'un document.",
+    aFaire: [
+      'Nœud TipTap `inkBlock` réutilisant `features/ink`',
+      'Insertion par `/` ou quand le stylet touche une zone vide',
+    ],
+    criteres: ['Exporté dans tous les formats'],
+    domaines: ['ink', 'editor'],
+  },
+  {
+    cle: 'C5.8',
+    numero: 109,
+    epique: 'C5',
+    titre: 'feat(sync): synchronisation des carnets tracé par tracé',
+    taille: 'M',
+    dependances: ['B3.3', 'C5.2'],
+    contexte: 'Un iPad et un PC écrivent dans le même carnet.',
+    aFaire: ['Un tracé = un élément de `Y.Array` par page', 'Migration des carnets existants'],
+    criteres: ['Tracés ajoutés en parallèle sur deux appareils tous conservés (test)'],
+    domaines: ['ink', 'storage'],
+  },
+  {
+    cle: 'D5.1',
+    numero: 110,
+    epique: 'D5',
+    titre: 'feat(journal): page du jour, calendrier et « il y a un an »',
+    taille: 'M',
+    dependances: ['D4.1'],
+    contexte: 'Maquette : `a-light-journal.webp`.',
+    aFaire: [
+      'Type de page Journal, page du jour créée automatiquement ou par raccourci',
+      'Calendrier de navigation, « ce jour-là »',
+      'Humeur, météo saisie à la main, photos, clavier ou stylet',
+    ],
+    criteres: ["Widget « il y a un an » de l'accueil branché"],
+  },
+  {
+    cle: 'D5.2',
+    numero: 111,
+    epique: 'D5',
+    titre: 'feat(security): verrouillage du journal par phrase secrète',
+    taille: 'L',
+    dependances: ['D5.1'],
+    contexte: 'ADR 0012.',
+    aFaire: [
+      'Clé de données enveloppée (Argon2id), clé de secours de 24 mots',
+      'Contenu chiffré au repos (XChaCha20-Poly1305), aucune métadonnée parlante en clair',
+      'Verrouillé : hors index, sans miniature, rétrolien ni tâche ; verrouillage automatique',
+      'Arbre React remonté au verrouillage (`key`)',
+      '`docs/SECURITY.md` : modèle de menace',
+    ],
+    criteres: [
+      'Aucun texte du journal lisible dans `notylus.db` verrouillé (test)',
+      "Jamais envoyé à l'IA sans confirmation",
+    ],
+    etiquettes: ['type: security'],
+  },
+  {
+    cle: 'D5.3',
+    numero: 112,
+    epique: 'D5',
+    titre: 'feat(security): déverrouillage biométrique du journal',
+    taille: 'M',
+    dependances: ['D5.2'],
+    contexte: 'Windows Hello, Touch ID (ADR 0012).',
+    aFaire: [
+      'Trait `BiometricKeystore` aligné sur la conception de Kagiryu',
+      'Enveloppe gardée dans le trousseau protégé par la biométrie',
+    ],
+    criteres: ['La phrase secrète reste toujours possible'],
+    priorite: 'medium',
+    etiquettes: ['type: security'],
+  },
+  {
+    cle: 'D6.1',
+    numero: 113,
+    epique: 'D6',
+    titre: 'feat(journal): saisie rapide à puces et signes du bullet journal',
+    taille: 'M',
+    dependances: ['D5.1'],
+    contexte: 'Bullet journal au clavier.',
+    aFaire: [
+      'Puces : tâche •, événement ○, note –, priorité, inspiration',
+      'Migration (>, <), tâche abandonnée barrée',
+      'Raccourcis nommés',
+    ],
+    criteres: ['Tout se fait au clavier'],
+  },
+  {
+    cle: 'D6.2',
+    numero: 114,
+    epique: 'D6',
+    titre: 'feat(journal): index, future log, monthly log et daily log reliés',
+    taille: 'M',
+    dependances: ['D6.1', 'B2.1'],
+    contexte: 'Structure du bullet journal générée.',
+    aFaire: ['Génération des logs et liens entre eux', 'Index tenu à jour automatiquement'],
+    criteres: ["Navigation d'un log à l'autre en un clic"],
+  },
+  {
+    cle: 'D6.3',
+    numero: 115,
+    epique: 'D6',
+    titre: "feat(journal): suivis d'habitudes, d'humeur et de lecture",
+    taille: 'M',
+    dependances: ['D6.1', 'C5.2'],
+    contexte: 'Grilles cochables au clavier ou au stylet.',
+    aFaire: [
+      'Grilles de suivi (habitudes, humeur, lecture)',
+      'Gabarits manuscrits sur papiers pointillés',
+    ],
+    criteres: ['Coché au stylet = coché au clavier (même donnée)'],
+  },
+  {
+    cle: 'D6.4',
+    numero: 116,
+    epique: 'D6',
+    titre: 'feat(journal): les puces alimentent le panneau Tâches',
+    taille: 'S',
+    dependances: ['D6.1', 'B2.3'],
+    contexte: 'Les tâches du bullet journal rejoignent les autres.',
+    aFaire: ['Puces de tâches matérialisées dans `tasks`'],
+    criteres: ['Cocher dans le panneau coche la puce'],
+  },
+  {
+    cle: 'D7.1',
+    numero: 117,
+    epique: 'D7',
+    titre: 'feat(templates): refonte visuelle des 18 modèles',
+    taille: 'M',
+    dependances: ['D4.1'],
+    contexte: 'Les modèles actuels doivent suivre la direction Papeterie.',
+    aFaire: [
+      'Apparence par objet, couvertures, papiers adaptés',
+      'Aperçus du navigateur de modèles regénérés',
+    ],
+    criteres: ['Textes des modèles dans les trois langues'],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'D7.2',
+    numero: 118,
+    epique: 'D7',
+    titre:
+      'feat(templates): carnets de lecture, de voyage et de recettes, notes de réunion, Cornell avec résumé',
+    taille: 'L',
+    dependances: ['D7.1'],
+    contexte: 'Chaque usage a sa mise en page et ses outils (à découper si besoin).',
+    aFaire: [
+      'Lecture (fiche livre, citations, avancement)',
+      'Voyage (itinéraire, photos, carte hors ligne simplifiée)',
+      'Recettes (ingrédients, étapes, portions)',
+      'Réunion (participants, décisions, actions vers les tâches)',
+      'Cornell avec zone de résumé',
+    ],
+    criteres: ['Actions de réunion visibles dans le panneau Tâches'],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'C1.1',
+    numero: 119,
+    epique: 'C1',
+    titre: 'feat(diagram): page Diagramme et format versionné',
+    taille: 'M',
+    dependances: ['B1.2'],
+    contexte: 'ADR 0008 : React Flow (`@xyflow/react`).',
+    aFaire: [
+      'Type de page Diagramme, `DiagramContent { schema, mode, nodes, edges, ink, viewport }`',
+      '`docs/formats/diagram.md`',
+      'Nœuds et arêtes thémés par les jetons',
+    ],
+    criteres: ['Licence et poids réel notés dans la PR'],
+  },
+  {
+    cle: 'C1.2',
+    numero: 120,
+    epique: 'C1',
+    titre: 'feat(diagram): cartes mentales au clavier',
+    taille: 'L',
+    dependances: ['C1.1'],
+    contexte: "Clavier d'abord.",
+    aFaire: [
+      'Tab : enfant, Entrée : frère, Maj+Tab : remonter, Espace : replier, Alt+flèches : réorganiser',
+      'Mise en page automatique (`d3-hierarchy`)',
+    ],
+    criteres: ['Une carte de 500 nœuds reste fluide'],
+  },
+  {
+    cle: 'C1.3',
+    numero: 121,
+    epique: 'C1',
+    titre: 'feat(diagram): organigrammes et flux',
+    taille: 'M',
+    dependances: ['C1.1'],
+    contexte: 'Formes, connecteurs, alignement.',
+    aFaire: ['Formes de base, connecteurs avec étiquettes', 'Aimantation et alignement'],
+    criteres: ['Utilisable au clavier'],
+  },
+  {
+    cle: 'C1.4',
+    numero: 122,
+    epique: 'C1',
+    titre: "feat(diagram): tableau blanc libre avec calque d'encre",
+    taille: 'L',
+    dependances: ['C1.1', 'C5.3'],
+    contexte: 'Notes, formes, cadres et encre au stylet.',
+    aFaire: [
+      'Mode « board » à nœuds libres',
+      "Calque d'encre réutilisant `features/ink` et le lasso",
+      'Plan B Excalidraw évalué sur prototype si besoin (ADR 0008)',
+    ],
+    criteres: ['Latence du trait identique aux carnets'],
+  },
+  {
+    cle: 'C1.5',
+    numero: 123,
+    epique: 'C1',
+    titre: 'feat(editor): bloc diagramme et conversion depuis Mermaid',
+    taille: 'M',
+    dependances: ['C1.3'],
+    contexte: 'Un diagramme est aussi un bloc de document.',
+    aFaire: [
+      'Bloc `diagram` : aperçu SVG, édition en place ou dans la page',
+      'Conversion Mermaid → diagramme (flux, organigrammes), blocs Mermaid conservés',
+    ],
+    criteres: ['Exporté dans tous les formats de document'],
+    domaines: ['diagrams', 'editor'],
+  },
+  {
+    cle: 'C1.6',
+    numero: 124,
+    epique: 'C1',
+    titre: 'feat(diagram): exports SVG, PNG et PDF, synchronisation',
+    taille: 'M',
+    dependances: ['C1.1', 'B3.3'],
+    contexte: 'Export et sync des diagrammes.',
+    aFaire: ['Export SVG natif, PNG et PDF par le pipeline existant', 'Nœuds et arêtes en `Y.Map`'],
+    criteres: ['Modifications concurrentes fusionnées (test)'],
+  },
+  {
+    cle: 'C1.7',
+    numero: 125,
+    epique: 'C1',
+    titre: 'feat(ai): générer, compléter et transformer un diagramme',
+    taille: 'M',
+    dependances: ['C1.2', 'C4a.2'],
+    contexte: 'Depuis une sélection ou une page, vers un plan ou des tâches, et inversement.',
+    aFaire: [
+      "Génération d'une carte mentale ou d'un flux depuis un texte",
+      'Compléter un diagramme existant',
+      'Transformer en plan de document ou en tâches',
+    ],
+    criteres: ['Proposition prévisualisée avant insertion'],
+    domaines: ['diagrams', 'ai'],
+  },
+  {
+    cle: 'C2.1',
+    numero: 126,
+    epique: 'C2',
+    titre: 'feat(projects): page Projet',
+    taille: 'M',
+    dependances: ['B2.1'],
+    contexte: "Vue d'ensemble d'un projet.",
+    aFaire: [
+      'Type de page Projet : description, état, liens vers idées, documents, diagrammes, roadmap, tâches',
+      'Jalons',
+    ],
+    criteres: ['Toutes les pages liées visibles depuis le projet'],
+  },
+  {
+    cle: 'C2.2',
+    numero: 127,
+    epique: 'C2',
+    titre: 'feat(database): vue Chronologie (frise et Gantt)',
+    taille: 'L',
+    dependances: ['B2.2'],
+    contexte: 'Nouvelle vue de base de données.',
+    aFaire: [
+      'Frise sur une ou deux dates, glisser pour déplacer ou étirer',
+      'Regroupement, jalons, dépendances simples',
+    ],
+    criteres: ['Fluide sur 2 000 lignes, utilisable au clavier'],
+    domaines: ['projects', 'editor'],
+  },
+  {
+    cle: 'C2.3',
+    numero: 128,
+    epique: 'C2',
+    titre: 'feat(database): relations entre bases et cumuls',
+    taille: 'M',
+    dependances: ['B2.2'],
+    contexte: 'Reprend la partie relations et rollup de #15.',
+    aFaire: [
+      "Propriété Relation (une ou plusieurs lignes d'une autre base)",
+      'Cumuls : somme, nombre, moyenne, min, max des lignes liées',
+    ],
+    criteres: ['Relations indexées dans `links`'],
+    domaines: ['projects', 'editor'],
+  },
+  {
+    cle: 'C2.4',
+    numero: 129,
+    epique: 'C2',
+    titre: 'feat(templates): modèle « Projet logiciel »',
+    taille: 'S',
+    dependances: ['C2.1', 'C2.2', 'C1.2'],
+    contexte: "Assemble une carte mentale d'idées, une roadmap et un tableau de tâches.",
+    aFaire: ['Modèle dans les trois langues'],
+    criteres: ['Utilisé pour piloter Inkoi lui-même'],
+    priorite: 'low',
+  },
+  {
+    cle: 'C3.1',
+    numero: 130,
+    epique: 'C3',
+    titre: 'feat(github): comptes GitHub et connecteur désactivé par défaut',
+    taille: 'M',
+    dependances: ['F5.1'],
+    contexte: 'Reprendre comptes et fournisseurs de Gitsune (ADR 0001).',
+    aFaire: [
+      'Module `bestiaire-github` : `accounts.rs`, `providers/github.rs` (REST, GraphQL, scopes), PAT pré-rempli',
+      'Connecteur avec manifeste et permissions, désactivé par défaut',
+      'Jeton au trousseau',
+    ],
+    criteres: ['Scopes manquants signalés clairement'],
+  },
+  {
+    cle: 'C3.2',
+    numero: 131,
+    epique: 'C3',
+    titre: 'feat(github): cache local et file des modifications hors ligne',
+    taille: 'M',
+    dependances: ['C3.1'],
+    contexte: 'Consultation hors ligne et envoi au retour du réseau.',
+    aFaire: [
+      'Cache SQLite des issues, étiquettes, personnes, tableaux',
+      'File des modifications, rejouée au retour du réseau',
+      'Règle de conflit documentée (le serveur gagne, la modification locale devient un commentaire ou est proposée de nouveau)',
+    ],
+    criteres: [
+      'Tout reste consultable hors ligne',
+      'Aucune requête par ligne (lots, alias GraphQL)',
+    ],
+  },
+  {
+    cle: 'C3.3',
+    numero: 132,
+    epique: 'C3',
+    titre: 'feat(github): issues (liste, détail, création, modification, commentaires)',
+    taille: 'L',
+    dependances: ['C3.2'],
+    contexte: "Gestion des issues dans l'application.",
+    aFaire: [
+      'Liste filtrable (état, étiquettes, personnes, jalon)',
+      'Détail, création, modification, commentaires, étiquettes, personnes assignées',
+    ],
+    criteres: ['Liste de 1 000 issues virtualisée et fluide'],
+  },
+  {
+    cle: 'C3.4',
+    numero: 133,
+    epique: 'C3',
+    titre: "feat(editor): bloc d'issue GitHub et collage d'une adresse",
+    taille: 'S',
+    dependances: ['C3.3'],
+    contexte: 'Comme le bloc `jiraIssue`.',
+    aFaire: [
+      'Bloc `githubIssue` (statut, titre, étiquettes, personne)',
+      "Collage d'une adresse ou d'une référence `owner/repo#n`",
+    ],
+    criteres: ['Affiché hors ligne depuis le cache'],
+    domaines: ['github', 'editor'],
+  },
+  {
+    cle: 'C3.5',
+    numero: 134,
+    epique: 'C3',
+    titre: 'feat(github): tableau GitHub Projects v2',
+    taille: 'L',
+    dependances: ['C3.2'],
+    contexte: 'Afficher et manipuler un tableau Projects (GraphQL).',
+    aFaire: [
+      'Colonnes et champs (single select, itération), déplacement de cartes',
+      "Ajout d'une issue au tableau",
+    ],
+    criteres: ['Repris de `github_issues.rs` de Gitsune, requêtes groupées'],
+  },
+  {
+    cle: 'C3.6',
+    numero: 135,
+    epique: 'C3',
+    titre: 'feat(projects): relier un élément de roadmap ou un bloc à une issue',
+    taille: 'M',
+    dependances: ['C3.3', 'C2.2'],
+    contexte: 'Lien page ↔ issue et élément de roadmap ↔ élément du tableau.',
+    aFaire: [
+      'Relations `issue` et `roadmap-item` dans `links`',
+      "État de l'issue visible sur l'élément de roadmap",
+    ],
+    criteres: ['Lien conservé hors ligne'],
+    domaines: ['projects', 'github'],
+  },
+  {
+    cle: 'C4b.1',
+    numero: 136,
+    epique: 'C4b',
+    titre: 'feat(ai): actions des connecteurs exposées comme outils',
+    taille: 'M',
+    dependances: ['C3.1', 'C4a.2'],
+    contexte: 'Les actions sont déjà décrites en JSON Schema.',
+    aFaire: [
+      "Outils pour l'IA à partir des manifestes des connecteurs activés",
+      'Confirmation obligatoire pour toute écriture, journal des actions',
+    ],
+    criteres: ['Aucune écriture sans confirmation (test)'],
+  },
+  {
+    cle: 'C4b.2',
+    numero: 13,
+    epique: 'C4b',
+    titre: 'feat(connectors): client MCP',
+    taille: 'L',
+    dependances: ['C4b.1'],
+    contexte: "Brancher n'importe quel serveur MCP.",
+    aFaire: ['Serveurs stdio et HTTP', 'Chaque outil MCP devient une action avec confirmation'],
+    criteres: ['Un serveur MCP de référence fonctionne de bout en bout'],
+    domaines: ['connectors', 'ai'],
+  },
+  {
+    cle: 'C4b.3',
+    numero: 137,
+    epique: 'C4b',
+    titre: "feat(mcp): serveur MCP d'Inkoi en lecture seule",
+    taille: 'M',
+    dependances: ['B2.4'],
+    contexte: 'Comme Gitsune : exposer pages, recherche et tâches à un assistant externe.',
+    aFaire: [
+      'Reprendre le transport de `gitsune-core/src/mcp.rs`',
+      'Outils : rechercher, lire une page, lister les tâches',
+      'Journal verrouillé jamais exposé',
+    ],
+    criteres: ['Désactivé par défaut'],
+    domaines: ['connectors'],
+  },
+  {
+    cle: 'C6.1',
+    numero: 138,
+    epique: 'C6',
+    titre: 'feat(dashboard): page Tableau de bord et grille de widgets',
+    taille: 'M',
+    dependances: ['B2.2'],
+    contexte: 'Nouveau type de page.',
+    aFaire: [
+      'Grille de widgets redimensionnables, au clavier',
+      'Modèle de données des widgets (requête + rendu)',
+    ],
+    criteres: ['Rendu < 200 ms pour 6 widgets sur 20 000 lignes'],
+  },
+  {
+    cle: 'C6.2',
+    numero: 139,
+    epique: 'C6',
+    titre: 'feat(dashboard): widgets indicateur, graphique, liste filtrée et frise',
+    taille: 'L',
+    dependances: ['C6.1'],
+    contexte: 'Réutiliser les graphiques du tableur ; requêtes côté Rust (ADR 0006).',
+    aFaire: [
+      'Indicateur, graphique (barres, courbes, aires, anneau), liste filtrée, frise',
+      'Requêtes : filtres, regroupements, agrégats en SQL',
+    ],
+    criteres: ['Graphiques thémés, lisibles en contraste élevé'],
+  },
+  {
+    cle: 'C6.3',
+    numero: 140,
+    epique: 'C6',
+    titre: 'feat(dashboard): widgets GitHub',
+    taille: 'S',
+    dependances: ['C6.2', 'C3.2'],
+    contexte: "Issues ouvertes, avancement d'un jalon, depuis le cache.",
+    aFaire: ['Widgets branchés sur le cache GitHub'],
+    criteres: ['Fonctionnent hors ligne'],
+    domaines: ['dashboards', 'github'],
+  },
+  {
+    cle: 'C6.4',
+    numero: 141,
+    epique: 'C6',
+    titre: "feat(ai): tableau de bord proposé par l'IA",
+    taille: 'M',
+    dependances: ['C6.2', 'C4a.2'],
+    contexte: "L'IA propose des widgets à partir d'une base.",
+    aFaire: [
+      "Envoi du schéma et d'un échantillon choisi, jamais toute la base sans accord",
+      'Proposition prévisualisée',
+    ],
+    criteres: ["Rien n'est créé sans validation"],
+    domaines: ['dashboards', 'ai'],
+  },
+];
+
+/**
+ * Issues de la v0.1 gardées ouvertes hors du modèle (titre et texte d'origine) : seuls leurs
+ * étiquettes et leur jalon sont tenus ici.
+ */
+export const gardees = [
+  { numero: 8, phase: 0, etiquettes: ['area: ui', 'phase: plus-tard', 'type: feature'] },
+  { numero: 11, phase: 0, etiquettes: ['area: ink', 'phase: plus-tard', 'type: feature'] },
+  { numero: 12, phase: 0, etiquettes: ['area: storage', 'phase: plus-tard', 'type: feature'] },
+  { numero: 15, phase: 0, etiquettes: ['area: editor', 'phase: plus-tard', 'type: feature'] },
+  { numero: 16, phase: 0, etiquettes: ['area: mobile', 'phase: plus-tard', 'type: feature'] },
+  { numero: 17, phase: 0, etiquettes: ['area: ci', 'phase: plus-tard', 'type: chore'] },
+  { numero: 18, phase: 1, etiquettes: ['area: a11y', 'area: i18n', 'phase: 1', 'type: feature'] },
+  { numero: 19, phase: 0, etiquettes: ['area: core', 'phase: plus-tard', 'type: feature'] },
+  { numero: 20, phase: 0, etiquettes: ['area: editor', 'phase: plus-tard', 'type: feature'] },
+  { numero: 21, phase: 0, etiquettes: ['area: editor', 'phase: plus-tard', 'type: feature'] },
+];
