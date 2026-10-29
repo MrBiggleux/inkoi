@@ -16,6 +16,7 @@ const UI_KEYS: &[&str] = &[
     "ui.theme",
     "ui.followSystem",
     "ui.lastPage",
+    "ui.systemContrast",
     "templates.user",
     "reminders.fired",
 ];

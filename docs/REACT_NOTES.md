@@ -32,6 +32,8 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   soit chargé. `tauri.ts` et `web.ts` ne doivent donc rien importer qui importe `backend` à son tour, sinon les
   deux modules s'attendent mutuellement et l'application reste blanche ; charger ces modules par `await import`
   au moment de l'appel (`web.ts` → `webLinks.ts`).
+- **Source externe** (préférences du système, `matchMedia`) : `useSyncExternalStore` plutôt qu'un `useState`
+  rempli dans un `useEffect` (`features/theme/useSystemContrast.ts`), comme un `fromEvent` RxJS.
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 

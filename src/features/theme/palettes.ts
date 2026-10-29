@@ -1,0 +1,63 @@
+// Palettes de Notylus : la liste ; leurs couleurs sont dans styles/themes.css (ADR 0010).
+
+export type ThemeKind = 'light' | 'dark';
+
+export type PaletteId =
+  | 'papeterie-clair'
+  | 'papeterie-sombre'
+  | 'lanterne-sombre'
+  | 'lanterne-clair'
+  | 'brume'
+  | 'ardoise'
+  | 'contraste-clair'
+  | 'contraste-sombre';
+
+export interface PaletteInfo {
+  id: PaletteId;
+  kind: ThemeKind;
+  /** Palette de l'autre famille, pour la bascule clair / sombre et le suivi du système. */
+  pair: PaletteId;
+  /** Contraste élevé (accessibilité) : texte à 7:1 au moins. */
+  highContrast?: boolean;
+}
+
+export const PALETTES: PaletteInfo[] = [
+  { id: 'papeterie-clair', kind: 'light', pair: 'papeterie-sombre' },
+  { id: 'papeterie-sombre', kind: 'dark', pair: 'papeterie-clair' },
+  { id: 'lanterne-sombre', kind: 'dark', pair: 'lanterne-clair' },
+  { id: 'lanterne-clair', kind: 'light', pair: 'lanterne-sombre' },
+  { id: 'brume', kind: 'light', pair: 'ardoise' },
+  { id: 'ardoise', kind: 'dark', pair: 'brume' },
+  { id: 'contraste-clair', kind: 'light', pair: 'contraste-sombre', highContrast: true },
+  { id: 'contraste-sombre', kind: 'dark', pair: 'contraste-clair', highContrast: true },
+];
+
+/** Palette à contraste élevé de chaque famille (prise quand le système en demande une). */
+export const HIGH_CONTRAST_PALETTES: Record<ThemeKind, PaletteId> = {
+  light: 'contraste-clair',
+  dark: 'contraste-sombre',
+};
+
+export const paletteInfo = (id: string): PaletteInfo =>
+  PALETTES.find((p) => p.id === id) ?? PALETTES[0];
+
+export const isPaletteId = (id: unknown): id is PaletteId => PALETTES.some((p) => p.id === id);
+
+/**
+ * Coloration du code : « automatique » (celle de la palette) ou une famille de palettes des
+ * éditeurs de code, réservée aux blocs de code (ADR 0010). Couleurs dans styles/themes.css.
+ */
+export type CodeColorsId = 'auto' | 'jetbrains' | 'github' | 'solarized' | 'one' | 'nord';
+
+export const CODE_COLORS: { id: CodeColorsId; name: string; kinds: ThemeKind[] }[] = [
+  { id: 'auto', name: 'Automatique', kinds: ['light', 'dark'] },
+  { id: 'jetbrains', name: 'Darcula / IntelliJ', kinds: ['light', 'dark'] },
+  { id: 'github', name: 'GitHub', kinds: ['light', 'dark'] },
+  { id: 'solarized', name: 'Solarized', kinds: ['light', 'dark'] },
+  { id: 'one', name: 'One Dark / One Light', kinds: ['light', 'dark'] },
+  // Nord n'a pas de variante claire : en clair, la coloration automatique s'applique.
+  { id: 'nord', name: 'Nord (sombre)', kinds: ['dark'] },
+];
+
+export const isCodeColorsId = (id: unknown): id is CodeColorsId =>
+  CODE_COLORS.some((c) => c.id === id);

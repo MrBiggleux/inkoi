@@ -64,8 +64,9 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
 - 🧩 **Modèles** : 18 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
-- 🎨 **Interface** : thèmes Nuit / Jour / Papier / Graphite / Fjord / Encre de nuit et thèmes d'éditeurs de code
-  (Darcula, IntelliJ clair, One Dark, Nord, Solarized, GitHub) avec leur coloration syntaxique, suivi du thème système, couleurs
+- 🎨 **Interface** : thèmes Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre, et deux thèmes à contraste
+  élevé (pris automatiquement quand le système le demande), suivi du thème système, coloration du code au choix
+  (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
   (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON
 - ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches

@@ -240,8 +240,20 @@ serveur MCP existant (Google Drive, GitHub, Slack…).
 
 ## Personnalisation de l'interface
 
-Un thème (`src/features/theme/tokens.ts`) est un objet JSON complet converti en variables CSS sur `:root`.
-Tout le CSS consomme ces variables : changer un réglage met à jour l'interface sans rechargement.
-`parseTheme` complète les thèmes partiels ou anciens, ce qui rend l'import/export robuste aux évolutions.
-Chaque thème porte aussi une palette `syntax` (`--syn-keyword`, `--syn-string`…) pour les blocs de code ; les thèmes
-d'éditeurs (Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ) reprennent les palettes de Loggy.
+Les couleurs viennent des **palettes du Bestiaire** (ADR 0010), toutes dans `src/styles/themes.css` : Papeterie
+(par défaut), Lanterne, Brume, Ardoise, chacune en clair et en sombre, et deux palettes à contraste élevé. `data-palette`
+et `data-kind`, posés sur `<html>` (et sur les aperçus des réglages), choisissent la palette ; la liste est dans
+`src/features/theme/palettes.ts`, et `themes.test.ts` vérifie les contrastes WCAG (texte à 4,5:1, 7:1 en contraste
+élevé).
+
+Un thème (`src/features/theme/tokens.ts`) est un objet JSON : sa palette, la typographie, les formes, la densité, les
+animations, la disposition et le CSS libre, convertis en variables CSS sur `:root`. Les couleurs ajustées dans l'éditeur
+sont des surcharges posées en ligne par-dessus la palette, ignorées en contraste élevé. `parseTheme` complète les thèmes
+partiels et migre ceux de la v0.1 : les six anciens thèmes deviennent la palette la plus proche, un thème d'éditeur de
+code garde sa coloration du code.
+
+- **Coloration du code** (`data-code-colors`) : automatique (couleurs `--syn-*` de la palette) ou celle d'un éditeur
+  (Darcula / IntelliJ, GitHub, Solarized, One, Nord), réservée aux blocs de code.
+- **Contraste élevé du système** (`prefers-contrast: more`, couleurs forcées de Windows) : suivi par défaut
+  (`useSystemContrast`) ; la palette de contraste de la famille remplace alors celle du thème, et `data-forced` passe aux
+  couleurs du système.

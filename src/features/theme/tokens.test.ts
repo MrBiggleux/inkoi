@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PALETTES } from './palettes';
 import {
   clampSidebarWidth,
   DEFAULT_THEME,
@@ -7,14 +8,25 @@ import {
   pairedTheme,
   parseTheme,
   SIDEBAR_WIDTH,
+  themeColorVars,
   themeToCssVars,
 } from './tokens';
 
-describe('themeToCssVars', () => {
-  it('convertit les couleurs en kebab-case', () => {
-    const vars = themeToCssVars(DEFAULT_THEME);
-    expect(vars['--color-surface-alt']).toBe(DEFAULT_THEME.colors.surfaceAlt);
-    expect(vars['--color-accent-text']).toBe(DEFAULT_THEME.colors.accentText);
+describe('variables CSS', () => {
+  it('un préréglage ne pose aucune couleur en ligne : elles viennent de sa palette', () => {
+    expect(themeColorVars(DEFAULT_THEME)).toEqual({});
+    expect(Object.keys(themeToCssVars(DEFAULT_THEME)).some((v) => v.startsWith('--color-'))).toBe(
+      false,
+    );
+  });
+
+  it('couleurs personnalisées en kebab-case, coloration du code comprise', () => {
+    const vars = themeColorVars({
+      ...DEFAULT_THEME,
+      colors: { surfaceAlt: '#eeeeee' },
+      syntax: { keyword: '#112233' },
+    });
+    expect(vars).toEqual({ '--color-surface-alt': '#eeeeee', '--syn-keyword': '#112233' });
   });
 
   it('désactive les animations quand motion.enabled est faux', () => {
@@ -27,35 +39,121 @@ describe('themeToCssVars', () => {
   });
 });
 
-describe('parseTheme', () => {
-  it('complète un thème partiel avec les valeurs par défaut', () => {
-    const theme = parseTheme({ name: 'Perso', colors: { accent: '#ff0066' } });
-    expect(theme.name).toBe('Perso');
-    expect(theme.colors.accent).toBe('#ff0066');
-    expect(theme.colors.bg).toBe(DEFAULT_THEME.colors.bg);
-    expect(theme.layout).toEqual(DEFAULT_THEME.layout);
+describe('préréglages', () => {
+  it('Papeterie par défaut, une palette par préréglage, aucun thème d’éditeur de code', () => {
+    expect(DEFAULT_THEME.palette).toBe('papeterie-clair');
+    expect(PRESETS.map((p) => p.palette).sort()).toEqual(PALETTES.map((p) => p.id).sort());
+    expect(PRESETS.map((p) => p.name).join(' ')).not.toMatch(
+      /Darcula|One Dark|Nord|Solarized|GitHub|IntelliJ/,
+    );
   });
 
-  it('complète un ancien thème à partir de son préréglage', () => {
-    const theme = parseTheme({ id: 'papier', colors: { accent: '#123456' } });
-    expect(theme.colors.hover).toBe(PRESETS.find((p) => p.id === 'papier')!.colors.hover);
-    expect(theme.colors.accent).toBe('#123456');
+  it('associe chaque préréglage à un préréglage de luminosité opposée', () => {
+    for (const preset of PRESETS) {
+      expect(pairedTheme(preset).dark).toBe(!preset.dark);
+      expect(pairedTheme(pairedTheme(preset)).id).toBe(preset.id);
+    }
   });
 
-  it('ignore les types invalides et les clés inconnues', () => {
-    const theme = parseTheme({ typography: { baseSize: 'énorme' }, hack: true });
-    expect(theme.typography.baseSize).toBe(DEFAULT_THEME.typography.baseSize);
-    expect('hack' in theme).toBe(false);
-  });
-
-  it("préserve tous les préréglages à l'identique", () => {
-    for (const preset of PRESETS) expect(parseTheme(preset)).toEqual(preset);
+  it('un thème personnel garde ses réglages en changeant de luminosité, pas ses couleurs', () => {
+    const perso = {
+      ...DEFAULT_THEME,
+      id: 'custom',
+      colors: { accent: '#ff0066' },
+      typography: { ...DEFAULT_THEME.typography, baseSize: 20 },
+    };
+    const sombre = pairedTheme(perso);
+    expect(sombre.palette).toBe('papeterie-sombre');
+    expect(sombre.dark).toBe(true);
+    expect(sombre.typography.baseSize).toBe(20);
+    expect(sombre.colors).toBeUndefined();
   });
 });
 
-describe('pairedTheme', () => {
-  it('associe chaque préréglage à un préréglage de luminosité opposée', () => {
-    for (const preset of PRESETS) expect(pairedTheme(preset).dark).toBe(!preset.dark);
+describe('parseTheme', () => {
+  it("préserve tous les préréglages à l'identique", () => {
+    for (const preset of PRESETS) expect(parseTheme(preset)).toEqual(preset);
+  });
+
+  it('complète un thème partiel et ignore types invalides et clés inconnues', () => {
+    const theme = parseTheme({
+      palette: 'brume',
+      typography: { baseSize: 'énorme' },
+      colors: { accent: '#ff0066', hack: '#000000', bg: 12 },
+      hack: true,
+    });
+    expect(theme.palette).toBe('brume');
+    expect(theme.typography.baseSize).toBe(
+      PRESETS.find((p) => p.palette === 'brume')!.typography.baseSize,
+    );
+    expect(theme.colors).toEqual({ accent: '#ff0066' });
+    expect('hack' in theme).toBe(false);
+  });
+
+  it('palette inconnue ou entrée illisible : thème par défaut', () => {
+    expect(parseTheme(null)).toEqual(DEFAULT_THEME);
+    expect(parseTheme({ palette: 'darcula', id: 'x' }).palette).toBe('papeterie-clair');
+  });
+});
+
+describe('migration des thèmes de la v0.1 (ADR 0010)', () => {
+  it('les six thèmes de Notylus deviennent les préréglages de leur palette', () => {
+    const cibles = {
+      jour: 'papeterie-clair',
+      papier: 'papeterie-clair',
+      nuit: 'lanterne-sombre',
+      encre: 'lanterne-sombre',
+      graphite: 'ardoise',
+      fjord: 'brume',
+    };
+    for (const [id, palette] of Object.entries(cibles)) {
+      const theme = parseTheme({ id, name: id, dark: false, colors: { bg: '#000000' } });
+      expect(theme.palette, id).toBe(palette);
+      expect(theme.colors, id).toBeUndefined();
+      expect(theme.codeColors, id).toBe('auto');
+    }
+  });
+
+  it('un thème d’éditeur choisi garde sa coloration du code, et la disposition est gardée', () => {
+    const theme = parseTheme({
+      id: 'darcula',
+      name: 'Darcula',
+      dark: true,
+      layout: { sidebarSide: 'right', sidebarWidth: 320, contentWidth: 'wide' },
+      motion: { enabled: false, duration: 1 },
+    });
+    expect(theme.palette).toBe('ardoise');
+    expect(theme.codeColors).toBe('jetbrains');
+    expect(theme.layout).toEqual({ sidebarSide: 'right', sidebarWidth: 320, contentWidth: 'wide' });
+    expect(theme.motion.enabled).toBe(false);
+    expect(parseTheme({ id: 'github-light' }).codeColors).toBe('github');
+    expect(parseTheme({ id: 'github-light' }).palette).toBe('brume');
+  });
+
+  it('un thème personnel dérivé d’un éditeur passe à la palette la plus proche, code gardé', () => {
+    const syntax = { keyword: '#d38a4c', string: '#85a373' };
+    const theme = parseTheme({
+      id: 'custom',
+      name: 'Darcula (perso)',
+      dark: true,
+      colors: { bg: '#2b2b2b', accent: '#ff0000' },
+      syntax,
+      typography: { baseSize: 19 },
+    });
+    expect(theme.palette).toBe('ardoise');
+    expect(theme.colors).toBeUndefined();
+    expect(theme.syntax).toEqual(syntax);
+    expect(theme.typography.baseSize).toBe(19);
+    expect(theme.id).toBe('custom');
+  });
+
+  it('un autre thème personnel garde toutes ses couleurs', () => {
+    const colors = { bg: '#101010', text: '#fafafa', accent: '#ff0066' };
+    const theme = parseTheme({ id: 'custom', name: 'Le mien', dark: true, colors });
+    expect(theme.palette).toBe('lanterne-sombre');
+    expect(theme.dark).toBe(true);
+    expect(theme.colors).toEqual(colors);
+    expect(theme.name).toBe('Le mien');
   });
 });
 
@@ -75,29 +173,5 @@ describe('barre latérale', () => {
     expect(next.dark).toBe(!current.dark);
     expect(next.layout.sidebarWidth).toBe(380);
     expect(next.layout.sidebarSide).toBe('right');
-  });
-});
-
-describe("thèmes d'éditeurs de code", () => {
-  it('chaque préréglage a une palette syntaxique complète, exportée en variables', () => {
-    for (const preset of PRESETS) {
-      expect(Object.values(preset.syntax).every((c) => /^#[0-9a-f]{6}$/i.test(c))).toBe(true);
-      expect(themeToCssVars(preset)['--syn-keyword']).toBe(preset.syntax.keyword);
-    }
-    expect(PRESETS.map((p) => p.name)).toEqual(
-      expect.arrayContaining(['Darcula', 'One Dark', 'Nord', 'IntelliJ clair']),
-    );
-  });
-
-  it('bascule clair / sombre vers le thème associé', () => {
-    const darcula = PRESETS.find((p) => p.id === 'darcula')!;
-    expect(pairedTheme(darcula).id).toBe('intellij-light');
-    expect(pairedTheme(pairedTheme(darcula)).id).toBe('darcula');
-    for (const preset of PRESETS) expect(pairedTheme(preset).dark).toBe(!preset.dark);
-  });
-
-  it('un ancien thème enregistré reçoit la palette syntaxique de son préréglage', () => {
-    const { syntax: _syntax, ...old } = PRESETS.find((p) => p.id === 'nord')!;
-    expect(parseTheme(old).syntax.keyword).toBe('#97b1cc');
   });
 });

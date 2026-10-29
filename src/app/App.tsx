@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect } from 'react';
 import { Toasts } from '@/components/Toasts';
 import { Segmented } from '@/components/ui';
 import { SettingsDrawer } from '@/features/settings/SettingsDrawer';
+import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useJira } from '@/lib/jira';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
@@ -59,9 +60,10 @@ export function App() {
     };
   }, [loadTheme, loadWorkspace]);
 
+  const { high, forced } = useSystemContrast();
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    applyTheme(theme, { high, forced });
+  }, [theme, high, forced]);
 
   // Bascule clair / sombre quand le système change (si le suivi est activé).
   useEffect(() => {

@@ -11,6 +11,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
 import type { PageKind } from '@/lib/types';
 import { useThemeStore } from '@/store/theme';
@@ -114,9 +115,11 @@ export function CommandPalette() {
         label: `Thème : ${t.name}`,
         hint: 'Apparence',
         icon: (
+          // Pastille aux couleurs de la palette (styles/themes.css), comme dans les réglages.
           <span
             className="theme-dot"
-            style={{ background: t.colors.accent, borderColor: t.colors.bg }}
+            data-palette={t.palette}
+            data-kind={paletteInfo(t.palette).kind}
           />
         ),
         run: () => applyPreset(t),

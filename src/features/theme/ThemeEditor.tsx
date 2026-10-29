@@ -1,12 +1,13 @@
-import { Check, Download, Upload } from 'lucide-react';
+import { Check, Download, RotateCcw, Upload } from 'lucide-react';
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Segmented, Setting, Switch } from '@/components/ui';
 import { pickTextFile, saveFile } from '@/lib/files';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
+import { CODE_COLORS, paletteInfo, PALETTES, type CodeColorsId } from './palettes';
+import { effectiveColors, paletteColors } from './probe';
 import {
   FONT_STACKS,
-  IDE_THEMES,
   PRESETS,
   parseTheme,
   SIDEBAR_WIDTH,
@@ -46,10 +47,13 @@ const SYNTAX_LABELS: Record<keyof SyntaxColors, string> = {
   link: 'Liens',
 };
 
-/** Petit extrait de code pour juger la coloration syntaxique. */
-function SyntaxPreview({ syntax }: { syntax: SyntaxColors }) {
+/**
+ * Petit extrait de code pour juger la coloration syntaxique : couleurs lues dans les variables
+ * `--syn-*` du document (palette, coloration choisie et couleurs personnalisées).
+ */
+function SyntaxPreview() {
   const c = (key: keyof SyntaxColors, text: string) => (
-    <span style={{ color: syntax[key] }}>{text}</span>
+    <span style={{ color: `var(--syn-${key})` }}>{text}</span>
   );
   return (
     <pre className="syntax-preview">
@@ -88,9 +92,13 @@ const FONT_LABELS: Record<FontStack, string> = {
   mono: 'Monospace',
 };
 
-/** Nuancier : les accents du thème actuel et des préréglages, puis la palette par défaut. */
+/** Nuancier : les accents du thème actuel et des palettes, puis la palette par défaut. */
 function swatchesFor(theme: Theme): string[] {
-  const all = [...[theme, ...PRESETS].map((t) => t.colors.accent), ...DEFAULT_SWATCHES];
+  const all = [
+    effectiveColors(theme).colors.accent,
+    ...PALETTES.map((p) => paletteColors(p.id).colors.accent),
+    ...DEFAULT_SWATCHES,
+  ];
   return [...new Set(all.filter((c) => c.startsWith('#')).map((c) => c.toLowerCase()))].slice(
     0,
     18,
@@ -140,6 +148,10 @@ function FontSelect({ value, onChange }: { value: FontStack; onChange: (f: FontS
   );
 }
 
+/**
+ * Aperçu d'un préréglage : il porte les attributs de sa palette, ses couleurs viennent donc
+ * de styles/themes.css comme pour l'application entière.
+ */
 function PresetCard({
   preset,
   active,
@@ -149,33 +161,27 @@ function PresetCard({
   active: boolean;
   onSelect: () => void;
 }) {
-  const { colors } = preset;
   return (
     <button
       className={`preset${active ? ' active' : ''}`}
       onClick={onSelect}
-      style={{ background: colors.bg, color: colors.text }}
+      data-palette={preset.palette}
+      data-kind={paletteInfo(preset.palette).kind}
+      aria-pressed={active}
     >
-      <span
-        className="preset-window"
-        style={{
-          background: colors.surface,
-          borderColor: colors.border,
-          borderRadius: preset.shape.radius / 2,
-        }}
-      >
-        <span className="preset-side" style={{ background: colors.surfaceAlt }} />
+      <span className="preset-window" style={{ borderRadius: preset.shape.radius / 2 }}>
+        <span className="preset-side" />
         <span className="preset-lines">
-          <span style={{ background: colors.text, width: '55%' }} />
+          <span className="preset-line-text" style={{ width: '55%' }} />
           <span className="preset-code">
-            <span style={{ background: preset.syntax.keyword, width: '22%' }} />
-            <span style={{ background: preset.syntax.function, width: '40%' }} />
+            <span style={{ background: 'var(--syn-keyword)', width: '22%' }} />
+            <span style={{ background: 'var(--syn-function)', width: '40%' }} />
           </span>
           <span className="preset-code">
-            <span style={{ background: preset.syntax.property, width: '30%' }} />
-            <span style={{ background: preset.syntax.string, width: '35%' }} />
+            <span style={{ background: 'var(--syn-property)', width: '30%' }} />
+            <span style={{ background: 'var(--syn-string)', width: '35%' }} />
           </span>
-          <span style={{ background: colors.accent, width: '30%' }} />
+          <span className="preset-line-accent" style={{ width: '30%' }} />
         </span>
       </span>
       <span
@@ -190,15 +196,25 @@ function PresetCard({
 }
 
 export function ThemeEditor() {
-  const { theme, setTheme, applyPreset, followSystem, setFollowSystem } = useThemeStore();
+  const {
+    theme,
+    setTheme,
+    applyPreset,
+    followSystem,
+    setFollowSystem,
+    systemContrast,
+    setSystemContrast,
+  } = useThemeStore();
+  const shown = effectiveColors(theme);
 
   /**
    * Modifie une section du thème ; un préréglage modifié devient un thème personnel,
-   * sauf pour la disposition, qui n'en change pas l'apparence.
+   * sauf pour la disposition et la coloration du code, qui n'en changent pas l'apparence.
    */
   function patch<K extends keyof Theme>(section: K, value: Partial<Theme[K]> | Theme[K]) {
     setTheme((t) => {
-      const isPreset = section !== 'layout' && PRESETS.some((p) => p.id === t.id);
+      const isPreset =
+        section !== 'layout' && section !== 'codeColors' && PRESETS.some((p) => p.id === t.id);
       const current = t[section];
       const next = typeof current === 'object' ? { ...current, ...(value as object) } : value;
       return {
@@ -233,9 +249,8 @@ export function ThemeEditor() {
       <section className="section">
         <h3>Thèmes</h3>
         <p className="hint">Un point de départ, que tout ce qui suit permet d'ajuster.</p>
-        <p className="preset-group">Notylus</p>
         <div className="presets">
-          {PRESETS.filter((p) => !IDE_THEMES.has(p.id)).map((preset) => (
+          {PRESETS.filter((p) => !paletteInfo(p.palette).highContrast).map((preset) => (
             <PresetCard
               key={preset.id}
               preset={preset}
@@ -244,9 +259,9 @@ export function ThemeEditor() {
             />
           ))}
         </div>
-        <p className="preset-group">Éditeurs de code</p>
+        <p className="preset-group">Contraste élevé</p>
         <div className="presets">
-          {PRESETS.filter((p) => IDE_THEMES.has(p.id)).map((preset) => (
+          {PRESETS.filter((p) => paletteInfo(p.palette).highContrast).map((preset) => (
             <PresetCard
               key={preset.id}
               preset={preset}
@@ -260,6 +275,12 @@ export function ThemeEditor() {
           desc="Bascule entre le thème clair et le thème sombre associé"
         >
           <Switch on={followSystem} onChange={setFollowSystem} />
+        </Setting>
+        <Setting
+          title="Suivre le contraste élevé du système"
+          desc="Passe au thème à contraste élevé quand le système le demande"
+        >
+          <Switch on={systemContrast} onChange={setSystemContrast} />
         </Setting>
         <Setting title="Partager" desc="Un thème est un simple fichier JSON">
           <div className="row">
@@ -275,12 +296,15 @@ export function ThemeEditor() {
 
       <section className="section">
         <h3>Couleurs</h3>
+        <p className="hint">
+          Celles de la palette, que vous pouvez ajuster. Le contraste élevé les remplace toujours.
+        </p>
         <div className="color-grid">
           {(Object.keys(COLOR_LABELS) as (keyof ThemeColors)[]).map((key) => (
             <ColorField
               key={key}
               label={COLOR_LABELS[key]}
-              value={theme.colors[key]}
+              value={shown.colors[key]}
               // Toutes les couleurs acceptent la transparence (sélection, survol, bordures…).
               alpha
               swatches={swatchesFor(theme)}
@@ -288,24 +312,43 @@ export function ThemeEditor() {
             />
           ))}
         </div>
-        <Setting
-          title="Thème sombre"
-          desc="Indique aux composants système (barres de défilement, champs) d'utiliser leur variante sombre"
-        >
-          <Switch on={theme.dark} onChange={(v) => patch('dark', v)} />
-        </Setting>
+        {theme.colors && (
+          <Setting title="Couleurs de la palette" desc="Oublie les couleurs ajustées">
+            <button
+              className="btn small"
+              onClick={() => setTheme(({ colors: _colors, ...rest }) => rest)}
+            >
+              <RotateCcw size={13} /> Rétablir
+            </button>
+          </Setting>
+        )}
       </section>
 
       <section className="section">
-        <h3>Coloration syntaxique</h3>
-        <p className="hint">Couleurs des blocs de code.</p>
-        <SyntaxPreview syntax={theme.syntax} />
+        <h3>Coloration du code</h3>
+        <p className="hint">
+          Couleurs des blocs de code : celles de la palette, ou celles d'un éditeur de code.
+        </p>
+        <div className="code-colors" role="radiogroup" aria-label="Coloration du code">
+          {CODE_COLORS.map((option) => (
+            <button
+              key={option.id}
+              role="radio"
+              aria-checked={theme.codeColors === option.id}
+              className={`chip${theme.codeColors === option.id ? ' on' : ''}`}
+              onClick={() => patch('codeColors', option.id as CodeColorsId)}
+            >
+              {option.name}
+            </button>
+          ))}
+        </div>
+        <SyntaxPreview />
         <div className="color-grid">
           {(Object.keys(SYNTAX_LABELS) as (keyof SyntaxColors)[]).map((key) => (
             <ColorField
               key={key}
               label={SYNTAX_LABELS[key]}
-              value={theme.syntax[key]}
+              value={shown.syntax[key]}
               swatches={swatchesFor(theme)}
               onChange={(value) => patch('syntax', { [key]: value })}
             />

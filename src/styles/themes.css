@@ -1,0 +1,375 @@
+/*
+ * Palettes de Notylus (ADR 0010, DESIGN §2) : seule source des couleurs de l'interface.
+ * `data-palette` choisit la palette et `data-kind` sa famille (clair ou sombre) ; les deux sont
+ * posés sur <html> par store/theme.ts, et sur les aperçus des réglages, d'où des sélecteurs
+ * d'attribut plutôt que `:root`. La liste des palettes (nom, famille, palette associée) est
+ * dans features/theme/palettes.ts ; leurs contrastes sont vérifiés par themes.test.ts.
+ *
+ * Jetons d'une palette (noms de la v0.1, gardés pour le CSS personnalisé ; ceux de la suite,
+ * `--bg`, `--text`…, arrivent avec la migration des couleurs en dur, #66) :
+ *   --color-bg, --color-surface, --color-surface-alt   fond, panneaux et cartes, champs
+ *   --color-hover                                       survol
+ *   --color-text, --color-text-muted, --color-text-faint texte (4,5:1 au moins sur les fonds)
+ *   --color-border, --color-border-strong               bordures
+ *   --color-accent, --color-accent-text                 accent et texte posé dessus
+ *   --color-danger, --color-success, --color-warning    états
+ *   --syn-*                                             coloration du code « automatique »
+ *
+ * Un thème personnel peut remplacer ces jetons (éditeur de couleurs) : ils sont alors posés
+ * en ligne sur <html>, sauf en contraste élevé.
+ */
+
+/* Papeterie claire : fond crème, encre bleu nuit (direction visuelle par défaut, DESIGN §2 A). */
+:root,
+[data-palette='papeterie-clair'] {
+  --color-bg: #f3eee4;
+  --color-surface: #fbf8f2;
+  --color-surface-alt: #ebe4d6;
+  --color-hover: #e4dccb;
+  --color-text: #2b2620;
+  --color-text-muted: #5f564a;
+  --color-text-faint: #6a6154;
+  --color-border: #ddd3c1;
+  --color-border-strong: #c4b79f;
+  --color-accent: #3f5170;
+  --color-accent-text: #fbf8f2;
+  --color-danger: #a8321d;
+  --color-success: #3d6b45;
+  --color-warning: #8a5a00;
+  --syn-keyword: #3f5170;
+  --syn-string: #3d6b45;
+  --syn-number: #8a4a1f;
+  --syn-comment: #6a6154;
+  --syn-type: #7a5a12;
+  --syn-function: #2f5a8a;
+  --syn-property: #7a3f6a;
+  --syn-constant: #a8321d;
+  --syn-link: #2f5f86;
+}
+
+/* Papeterie sombre : indigo d'encre, papier de nuit. */
+[data-palette='papeterie-sombre'] {
+  --color-bg: #1c1a22;
+  --color-surface: #24212b;
+  --color-surface-alt: #2a2631;
+  --color-hover: #332e3b;
+  --color-text: #ece4d6;
+  --color-text-muted: #b5ab9c;
+  --color-text-faint: #a39a8c;
+  --color-border: #3b3542;
+  --color-border-strong: #4d4656;
+  --color-accent: #b7c4de;
+  --color-accent-text: #1c1a22;
+  --color-danger: #f08a73;
+  --color-success: #8fbf96;
+  --color-warning: #e0b45c;
+  --syn-keyword: #b7c4de;
+  --syn-string: #9fc7a2;
+  --syn-number: #e8a77c;
+  --syn-comment: #a39a8c;
+  --syn-type: #e3c47a;
+  --syn-function: #9bbbe6;
+  --syn-property: #d6a3c8;
+  --syn-constant: #f08a73;
+  --syn-link: #8fc0e0;
+}
+
+/* Lanterne : la nuit du site du Bestiaire, accent encre de Chine claire (DESIGN §2 C). */
+[data-palette='lanterne-sombre'] {
+  --color-bg: #0c0e14;
+  --color-surface: #12151e;
+  --color-surface-alt: #171b26;
+  --color-hover: #1f2431;
+  --color-text: #ece6d8;
+  --color-text-muted: #aaa498;
+  --color-text-faint: #99938a;
+  --color-border: #262b38;
+  --color-border-strong: #363d4e;
+  --color-accent: #a9b8d4;
+  --color-accent-text: #0c0e14;
+  --color-danger: #ff8a70;
+  --color-success: #7fc4a0;
+  --color-warning: #f6c65b;
+  --syn-keyword: #a9b8d4;
+  --syn-string: #8fcfae;
+  --syn-number: #f6c65b;
+  --syn-comment: #99938a;
+  --syn-type: #f3dfa8;
+  --syn-function: #9ab8ff;
+  --syn-property: #d9a2d8;
+  --syn-constant: #ff9f7a;
+  --syn-link: #7fc8d8;
+}
+
+/* Lanterne claire : parchemin du site du Bestiaire. */
+[data-palette='lanterne-clair'] {
+  --color-bg: #f6f3ec;
+  --color-surface: #fffdf8;
+  --color-surface-alt: #eee9de;
+  --color-hover: #e6e0d2;
+  --color-text: #1f1b14;
+  --color-text-muted: #5c5549;
+  --color-text-faint: #6a6357;
+  --color-border: #e0d8c7;
+  --color-border-strong: #cbc0aa;
+  --color-accent: #34466a;
+  --color-accent-text: #fffdf8;
+  --color-danger: #a3301f;
+  --color-success: #2f6b55;
+  --color-warning: #855c00;
+  --syn-keyword: #34466a;
+  --syn-string: #2f6b55;
+  --syn-number: #8a5a12;
+  --syn-comment: #6a6357;
+  --syn-type: #7a5410;
+  --syn-function: #2f5590;
+  --syn-property: #6b4290;
+  --syn-constant: #9b3b32;
+  --syn-link: #2a5f80;
+}
+
+/* Brume : gris-bleu clair et aéré (reprend Fjord). */
+[data-palette='brume'] {
+  --color-bg: #eef2f5;
+  --color-surface: #ffffff;
+  --color-surface-alt: #e3e9ee;
+  --color-hover: #d9e1e8;
+  --color-text: #16222c;
+  --color-text-muted: #4d5f6d;
+  --color-text-faint: #566876;
+  --color-border: #d3dde5;
+  --color-border-strong: #b9c7d2;
+  --color-accent: #2e5d7d;
+  --color-accent-text: #ffffff;
+  --color-danger: #b42d24;
+  --color-success: #2b6e4f;
+  --color-warning: #8a5800;
+  --syn-keyword: #3b4fa0;
+  --syn-string: #2b6e4f;
+  --syn-number: #a04a14;
+  --syn-comment: #566876;
+  --syn-type: #7a5a00;
+  --syn-function: #245f99;
+  --syn-property: #8a3a8a;
+  --syn-constant: #b42d24;
+  --syn-link: #2a6a8e;
+}
+
+/* Ardoise : graphite neutre (reprend Graphite, Nuit et les thèmes d'éditeurs sombres). */
+[data-palette='ardoise'] {
+  --color-bg: #18191d;
+  --color-surface: #1f2025;
+  --color-surface-alt: #26272d;
+  --color-hover: #2e3036;
+  --color-text: #e9e9ec;
+  --color-text-muted: #adadb6;
+  --color-text-faint: #9c9ca6;
+  --color-border: #30323a;
+  --color-border-strong: #41434c;
+  --color-accent: #9db8d6;
+  --color-accent-text: #18191d;
+  --color-danger: #f28b82;
+  --color-success: #86c99a;
+  --color-warning: #e8c06a;
+  --syn-keyword: #b8a4f0;
+  --syn-string: #8fcf9f;
+  --syn-number: #f0a77a;
+  --syn-comment: #9c9ca6;
+  --syn-type: #e8c06a;
+  --syn-function: #8fb8f0;
+  --syn-property: #e09ac8;
+  --syn-constant: #f28b82;
+  --syn-link: #7fc4d8;
+}
+
+/* Contraste élevé clair : texte à 7:1 au moins partout (tests WCAG). */
+[data-palette='contraste-clair'] {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f2f2f2;
+  --color-hover: #e6e6e6;
+  --color-text: #000000;
+  --color-text-muted: #1f1f1f;
+  --color-text-faint: #333333;
+  --color-border: #4d4d4d;
+  --color-border-strong: #000000;
+  --color-accent: #0b3d91;
+  --color-accent-text: #ffffff;
+  --color-danger: #9b0000;
+  --color-success: #0a5c2b;
+  --color-warning: #6b4200;
+  --syn-keyword: #0b3d91;
+  --syn-string: #0a5c2b;
+  --syn-number: #7a2e00;
+  --syn-comment: #333333;
+  --syn-type: #5a3a00;
+  --syn-function: #003f7f;
+  --syn-property: #6a0f6a;
+  --syn-constant: #9b0000;
+  --syn-link: #003f7f;
+}
+
+/* Contraste élevé sombre : texte à 7:1 au moins partout (tests WCAG). */
+[data-palette='contraste-sombre'] {
+  --color-bg: #000000;
+  --color-surface: #0b0b0b;
+  --color-surface-alt: #161616;
+  --color-hover: #242424;
+  --color-text: #ffffff;
+  --color-text-muted: #e6e6e6;
+  --color-text-faint: #cccccc;
+  --color-border: #b3b3b3;
+  --color-border-strong: #ffffff;
+  --color-accent: #ffd84d;
+  --color-accent-text: #000000;
+  --color-danger: #ff9b8f;
+  --color-success: #7ee0a0;
+  --color-warning: #ffd84d;
+  --syn-keyword: #9ecbff;
+  --syn-string: #7ee0a0;
+  --syn-number: #ffc28a;
+  --syn-comment: #cccccc;
+  --syn-type: #ffe08a;
+  --syn-function: #8fd0ff;
+  --syn-property: #f0a8ff;
+  --syn-constant: #ff9b8f;
+  --syn-link: #8fe0ff;
+}
+
+/* Sélection : dérivée de l'accent, plus marquée en sombre. */
+:root,
+[data-kind] {
+  --color-selection: color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+[data-kind='dark'] {
+  --color-selection: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+/*
+ * Coloration du code (réglage « Coloration du code ») : palettes des éditeurs de code, pour
+ * les blocs de code seulement (ADR 0010). Une famille sans variante pour la famille du thème
+ * (Nord en clair) garde la coloration automatique de la palette.
+ */
+[data-code-colors='jetbrains'][data-kind='dark'] {
+  --syn-keyword: #d38a4c;
+  --syn-string: #85a373;
+  --syn-number: #749fc0;
+  --syn-comment: #9a9a9a;
+  --syn-type: #e8bf6a;
+  --syn-function: #ffc66d;
+  --syn-property: #ac90ba;
+  --syn-constant: #d38a4c;
+  --syn-link: #8fa9c4;
+}
+[data-code-colors='jetbrains'][data-kind='light'] {
+  --syn-keyword: #0033b3;
+  --syn-string: #067d17;
+  --syn-number: #1750eb;
+  --syn-comment: #727272;
+  --syn-type: #7a5b00;
+  --syn-function: #00627a;
+  --syn-property: #871094;
+  --syn-constant: #0033b3;
+  --syn-link: #3a6e8f;
+}
+[data-code-colors='github'][data-kind='dark'] {
+  --syn-keyword: #ff7b72;
+  --syn-string: #a5d6ff;
+  --syn-number: #79c0ff;
+  --syn-comment: #8b949e;
+  --syn-type: #ffa657;
+  --syn-function: #d2a8ff;
+  --syn-property: #7ee787;
+  --syn-constant: #79c0ff;
+  --syn-link: #a5d6ff;
+}
+[data-code-colors='github'][data-kind='light'] {
+  --syn-keyword: #cf222e;
+  --syn-string: #0a3069;
+  --syn-number: #0550ae;
+  --syn-comment: #6a737d;
+  --syn-type: #953800;
+  --syn-function: #8250df;
+  --syn-property: #116329;
+  --syn-constant: #0550ae;
+  --syn-link: #0a3069;
+}
+[data-code-colors='solarized'][data-kind='dark'] {
+  --syn-keyword: #8da200;
+  --syn-string: #2ca9a0;
+  --syn-number: #e175a9;
+  --syn-comment: #899ca1;
+  --syn-type: #c09100;
+  --syn-function: #429fe1;
+  --syn-property: #9093da;
+  --syn-constant: #e57c4d;
+  --syn-link: #93a1a1;
+}
+[data-code-colors='solarized'][data-kind='light'] {
+  --syn-keyword: #647400;
+  --syn-string: #1c7972;
+  --syn-number: #c02a74;
+  --syn-comment: #607072;
+  --syn-type: #896600;
+  --syn-function: #1e71ac;
+  --syn-property: #5a5fba;
+  --syn-constant: #b8410f;
+  --syn-link: #4f6a70;
+}
+[data-code-colors='one'][data-kind='dark'] {
+  --syn-keyword: #c678dd;
+  --syn-string: #98c379;
+  --syn-number: #d19a66;
+  --syn-comment: #8e939c;
+  --syn-type: #e5c07b;
+  --syn-function: #61afef;
+  --syn-property: #e17079;
+  --syn-constant: #d19a66;
+  --syn-link: #56b6c2;
+}
+[data-code-colors='one'][data-kind='light'] {
+  --syn-keyword: #a626a4;
+  --syn-string: #50a14f;
+  --syn-number: #986801;
+  --syn-comment: #696c77;
+  --syn-type: #c18401;
+  --syn-function: #4078f2;
+  --syn-property: #e45649;
+  --syn-constant: #986801;
+  --syn-link: #0184bc;
+}
+[data-code-colors='nord'][data-kind='dark'] {
+  --syn-keyword: #97b1cc;
+  --syn-string: #a3be8c;
+  --syn-number: #c3a5be;
+  --syn-comment: #a5aec0;
+  --syn-type: #ebcb8b;
+  --syn-function: #88c0d0;
+  --syn-property: #8fbcbb;
+  --syn-constant: #daa08e;
+  --syn-link: #98b0cd;
+}
+
+/*
+ * Couleurs forcées (thème de contraste de Windows, `forced-colors: active`) suivies par le
+ * réglage « Contraste élevé du système » : couleurs du système, sans laisser le navigateur
+ * les imposer élément par élément (data-forced, posé par store/theme.ts).
+ */
+:root[data-forced='on'] {
+  forced-color-adjust: none;
+  --color-bg: Canvas;
+  --color-surface: Canvas;
+  --color-surface-alt: Canvas;
+  --color-hover: Canvas;
+  --color-text: CanvasText;
+  --color-text-muted: CanvasText;
+  --color-text-faint: GrayText;
+  --color-border: CanvasText;
+  --color-border-strong: CanvasText;
+  --color-accent: Highlight;
+  --color-accent-text: HighlightText;
+  --color-selection: Highlight;
+  --color-danger: CanvasText;
+  --color-success: CanvasText;
+  --color-warning: CanvasText;
+}

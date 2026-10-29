@@ -28,7 +28,7 @@
   --tag-mix: white;
 }
 
-:root[data-theme='light'] {
+:root[data-kind='light'] {
   --accent-strong: color-mix(in srgb, var(--color-accent) 85%, black);
   --tag-mix: black;
   --kind-document: #2563eb;

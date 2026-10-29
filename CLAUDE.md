@@ -48,8 +48,8 @@ D'ici là, ne rien renommer au coup par coup.
 - **Textes visibles** : à terme, toujours dans les trois langues (FR comme référence typée, EN,
   serbe latin). Ne pas ajouter de nouvelle chaîne en dur une fois l'i18n en place (épique F3).
 - **Couleurs** : jamais de couleur en dur dans un composant ou un CSS de fonctionnalité. Elles
-  passent par les jetons de thème (`src/features/theme/tokens.ts` aujourd'hui, puis
-  `src/styles/themes.css` avec `data-kind` / `data-palette`, ADR 0010). L'apparence par objet
+  passent par les jetons des palettes, définis seulement dans `src/styles/themes.css`
+  (`data-palette` / `data-kind`, contrastes testés, ADR 0010). L'apparence par objet
   s'applique en variables locales et s'efface devant le contraste élevé.
 - **Listes déroulantes** : ne plus ajouter de `<select>` natif ni de `confirm()`. ESLint (configuration de la
   suite) refuse les `<select>` ; les 16 existants portent une exception commentée jusqu'à #69. Cible :

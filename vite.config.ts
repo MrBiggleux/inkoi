@@ -28,5 +28,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Palettes lues par features/theme/themes.test.ts (contrastes) ; les autres styles restent ignorés.
+    css: { include: /themes\.css/ },
   },
 });

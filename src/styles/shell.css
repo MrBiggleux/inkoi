@@ -881,8 +881,9 @@
 .theme-dot {
   width: 14px;
   height: 14px;
-  border: 3px solid;
+  border: 3px solid var(--color-bg);
   border-radius: 50%;
+  background: var(--color-accent);
 }
 
 /* --- Tiroir des réglages ------------------------------------------------------------ */
@@ -954,10 +955,13 @@
   margin-bottom: 8px;
 }
 .preset {
+  /* Porte data-palette : couleurs de sa propre palette (styles/themes.css). */
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 10px;
+  background: var(--color-bg);
+  color: var(--color-text);
   border: 1px solid transparent;
   border-radius: var(--radius);
   text-align: left;
@@ -976,11 +980,19 @@
 .preset-window {
   display: flex;
   height: 58px;
-  border: 1px solid;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   overflow: hidden;
 }
 .preset-side {
   width: 28%;
+  background: var(--color-surface-alt);
+}
+.preset-lines .preset-line-text {
+  background: var(--color-text);
+}
+.preset-lines .preset-line-accent {
+  background: var(--color-accent);
 }
 .preset-lines {
   display: flex;
@@ -1003,6 +1015,12 @@
 .preset-code span {
   height: 4px;
   border-radius: 2px;
+}
+.code-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 .preset-group {
   margin: 12px 0 6px;
