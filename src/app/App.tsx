@@ -4,7 +4,7 @@ import { ConfirmHost } from '@/bestiaire/ConfirmHost';
 import { ContextMenu } from '@/bestiaire/Menu';
 import { Toasts } from '@/components/Toasts';
 import { Segmented } from '@/components/ui';
-import { SettingsDrawer } from '@/features/settings/SettingsDrawer';
+import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useJira } from '@/lib/jira';
@@ -41,8 +41,15 @@ export function App() {
   const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
   const loadWorkspace = useWorkspace((s) => s.load);
   const loaded = useWorkspace((s) => s.loaded);
-  const { sidebarOpen, sidePanel, templatesOpen, dialog, toggleSidebar, setPaletteOpen } =
-    useUiStore();
+  const {
+    sidebarOpen,
+    sidePanel,
+    templatesOpen,
+    dialog,
+    toggleSidebar,
+    setPaletteOpen,
+    openSettings,
+  } = useUiStore();
 
   useEffect(() => {
     void loadTheme();
@@ -81,6 +88,7 @@ export function App() {
 
   useHotkey('k', () => setPaletteOpen(true));
   useHotkey('\\', toggleSidebar);
+  useHotkey(',', () => openSettings());
 
   return (
     // Les animations suivent le thème : désactivables ou accélérables.
@@ -131,7 +139,7 @@ export function App() {
         </div>
       </div>
       <CommandPalette />
-      <SettingsDrawer />
+      <SettingsDialog />
       <MoveDialog />
       <Suspense fallback={null}>
         {templatesOpen && <TemplateBrowser />}

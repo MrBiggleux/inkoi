@@ -297,6 +297,9 @@ refuse les imports `@/…` et `../…`. Chaque fichier porte en tête sa provena
 | `Select.tsx` (Select, Combobox) | Gitsune `src/components/Select.tsx` (36e18ba) | styles dans `bestiaire.css`, liste au-dessus des popovers |
 | `Modal.tsx`                     | Gitsune `Modal` de `src/components/ui.tsx`    | focus initial, piège du focus, focus rendu à la fermeture |
 | `confirm.ts`, `ConfirmHost.tsx` | Gitsune `ConfirmDialog` (`SimpleDialogs.tsx`) | appel par promesse : `await askConfirm({ … })`            |
+| `useModalSize.ts` (+ tests)     | Gitsune `useModalSize` de `ui.tsx` (ae2c599)  | clé `bestiaire.modal.<clé>`, bornes testées               |
 
 Une liste ouverte (`.select-popover`, rendue dans `<body>`) ne ferme pas le `Popover` qui la contient, et Échap la
-ferme avant le popover ou la fenêtre. `Menu` et `Splitter` arriveront avec la coque à panneaux (D1.1).
+ferme avant le popover ou la fenêtre. `Modal` accepte `resizable="<clé>"` : poignée, agrandissement (bouton ou
+double-clic sur le titre) et taille gardée ; les réglages s'en servent (`features/settings/SettingsDialog.tsx`).
+`Menu` arrive avec le menu contextuel des tickets Jira (#167), `Splitter` avec la coque à panneaux (D1.1).

@@ -12,7 +12,10 @@ interface UiState {
   sidePanel: SidePanel;
   paletteOpen: boolean;
   templatesOpen: boolean;
-  settingsTab: SettingsTab | null;
+  /** Fenêtre des réglages ouverte. */
+  settingsOpen: boolean;
+  /** Section affichée, gardée d'une ouverture à l'autre. */
+  settingsTab: SettingsTab;
   /** Ligne de base de données ouverte dans le panneau de détail. */
   openRow: { pageId: string; rowId: string } | null;
   dialog: PageDialog | null;
@@ -23,6 +26,7 @@ interface UiState {
   closeSidebarOnMobile: () => void;
   setPaletteOpen: (open: boolean) => void;
   setTemplatesOpen: (open: boolean) => void;
+  /** Ouvre les réglages sur `tab`, sinon sur la dernière section affichée. */
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
   setOpenRow: (row: { pageId: string; rowId: string } | null) => void;
@@ -37,7 +41,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   sidePanel: 'pages',
   paletteOpen: false,
   templatesOpen: false,
-  settingsTab: null,
+  settingsOpen: false,
+  settingsTab: 'appearance',
   openRow: null,
   dialog: null,
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
@@ -52,9 +57,14 @@ export const useUiStore = create<UiState>((set, get) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setTemplatesOpen: (templatesOpen) =>
     set({ templatesOpen, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
-  openSettings: (tab = 'appearance') =>
-    set({ settingsTab: tab, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
-  closeSettings: () => set({ settingsTab: null }),
+  openSettings: (tab) =>
+    set((s) => ({
+      settingsOpen: true,
+      settingsTab: tab ?? s.settingsTab,
+      paletteOpen: false,
+      ...(isNarrowScreen() && { sidebarOpen: false }),
+    })),
+  closeSettings: () => set({ settingsOpen: false }),
   setOpenRow: (openRow) => set({ openRow }),
   setDialog: (dialog) => set({ dialog }),
 }));

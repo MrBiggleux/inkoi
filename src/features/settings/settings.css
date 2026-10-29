@@ -1,0 +1,112 @@
+/* Fenêtre des réglages (SettingsDialog.tsx), mise en page reprise de Gitsune (dialogs.css). */
+
+.settings-dialog {
+  max-height: calc(100vh - 32px);
+}
+.settings-dialog:not(.sized):not(.maximized) {
+  height: min(700px, calc(100vh - 32px));
+}
+.settings-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-layout {
+  display: flex;
+  flex: 1;
+  /* Sans `min-width: 0`, un contenu large élargit la mise en page au-delà de la fenêtre. */
+  min-width: 0;
+  min-height: 0;
+  border-top: var(--border-line);
+}
+.settings-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 210px;
+  padding: 12px 8px;
+  border-right: var(--border-line);
+  overflow-y: auto;
+}
+.settings-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.settings-nav-item > :not(.settings-nav-pill) {
+  position: relative;
+}
+.settings-nav-item:hover {
+  color: var(--text);
+}
+.settings-nav-item.active {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.settings-nav-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.settings-nav-icon {
+  flex: none;
+}
+.settings-content {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+}
+
+/* Écran étroit : pleine fenêtre, sections en bandeau défilant au-dessus du contenu. */
+@media (max-width: 720px) {
+  .settings-dialog,
+  .settings-dialog.sized,
+  .settings-dialog:not(.sized):not(.maximized) {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
+    max-height: none;
+  }
+  .settings-dialog {
+    border: none;
+    border-radius: 0;
+  }
+  .overlay:has(> .settings-dialog) {
+    padding: env(safe-area-inset-top) 0 0;
+  }
+  .settings-dialog .modal-resize,
+  .settings-dialog .modal-maximize {
+    display: none;
+  }
+  .settings-layout {
+    flex-direction: column;
+  }
+  .settings-nav {
+    flex-direction: row;
+    width: auto;
+    padding: 6px 8px;
+    border-right: none;
+    border-bottom: var(--border-line);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .settings-nav-item {
+    flex: none;
+    white-space: nowrap;
+  }
+  .settings-content {
+    padding: 14px 16px 18px;
+  }
+}

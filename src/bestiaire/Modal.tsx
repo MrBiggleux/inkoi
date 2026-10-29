@@ -1,9 +1,10 @@
 // Repris de Gitsune `src/components/ui.tsx` (`Modal`, 36e18ba) ; écarts : focus initial, piège
 // du focus (Tab reste dans la fenêtre) et focus rendu à la fermeture ; classes de Notylus
-// (`overlay`, `modal`, `modal-head`) ; pas de redimensionnement.
-import { X } from 'lucide-react';
+// (`overlay`, `modal`, `modal-head`) ; textes passés en props (pas d'i18n dans la suite).
+import { Maximize2, Minimize2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useModalSize } from './useModalSize';
 import './bestiaire.css';
 
 interface ModalProps {
@@ -15,6 +16,17 @@ interface ModalProps {
   footer?: ReactNode;
   /** Libellé du bouton de fermeture (texte de l'application, traduit). */
   closeLabel?: string;
+  /** Largeur initiale en pixels (sinon celle de `.modal`). */
+  width?: number;
+  /**
+   * Fenêtre redimensionnable (poignée en bas à droite) et agrandissable (bouton, ou
+   * double-clic sur le titre) ; la taille est mémorisée sous cette clé.
+   */
+  resizable?: string;
+  /** Libellés des boutons Agrandir / Rétablir et de la poignée (traduits par l'application). */
+  maximizeLabel?: string;
+  restoreLabel?: string;
+  resizeLabel?: string;
   children: ReactNode;
 }
 
@@ -34,9 +46,12 @@ const focusables = (root: HTMLElement) =>
  * - **Focus initial** : l'élément marqué `data-autofocus` (ou `autoFocus`), sinon le premier
  *   élément atteignable, sinon la fenêtre elle-même.
  * - **Piège du focus** : Tab et Maj+Tab bouclent dans la fenêtre du dessus.
- * - **Échap** : ignoré tant qu'une liste ou un popover ouvert le gère lui-même (`Select`,
+ * - **Échap** : ignoré tant qu'une liste, un popover ou un menu ouvert le gère lui-même (`Select`,
  *   `Popover`) ; une fenêtre empilée (confirmation) se ferme avant celle du dessous.
  * - À la fermeture, le focus revient à l'élément qui l'avait avant l'ouverture.
+ * - **`resizable`** : poignée en bas à droite (double-clic : taille par défaut), bouton et
+ *   double-clic sur le titre pour agrandir ; taille gardée par `useModalSize`. La hauteur
+ *   effective est publiée dans `--modal-h` pour les contenus qui remplissent la fenêtre.
  *
  * Astuce React : la fenêtre reste montée pendant son animation de sortie (`AnimatePresence`) ;
  * les effets dépendent donc de `open`, pas du montage du composant.
@@ -48,9 +63,15 @@ export function Modal({
   className = '',
   footer,
   closeLabel = 'Fermer',
+  width,
+  resizable,
+  maximizeLabel = 'Agrandir',
+  restoreLabel = 'Rétablir la taille',
+  resizeLabel = 'Glisser pour redimensionner, double-clic pour la taille par défaut',
   children,
 }: ModalProps) {
   const box = useRef<HTMLDivElement>(null);
+  const sizing = useModalSize(resizable, box, open);
   // Astuce React : une ref garde la dernière valeur sans relancer l'effet (pas de fuite de
   // l'ancienne fonction `onClose` dans l'écouteur).
   const close = useRef(onClose);
@@ -78,8 +99,8 @@ export function Modal({
       if (!isTop()) return;
       const root = box.current;
       if (e.key === 'Escape') {
-        // Une liste ou un popover ouvert se ferme seul d'abord.
-        if (document.querySelector('.select-popover, .popover')) return;
+        // Une liste, un popover ou un menu contextuel ouvert se ferme seul d'abord.
+        if (document.querySelector('.select-popover, .popover, .context-menu')) return;
         if ((e.target as Element | null)?.closest?.('[data-own-escape]')) return;
         e.stopPropagation();
         close.current();
@@ -126,17 +147,40 @@ export function Modal({
         >
           <motion.div
             ref={box}
-            className={`modal ${className}`}
+            className={`modal ${className}${sizing.maximized ? ' maximized' : ''}${sizing.size ? ' sized' : ''}`}
             role="dialog"
             aria-modal="true"
             tabIndex={-1}
+            style={
+              {
+                width: sizing.maximized ? undefined : (sizing.size?.width ?? width),
+                height: sizing.maximized ? undefined : sizing.size?.height,
+                '--modal-h': sizing.height ? `${sizing.height}px` : undefined,
+              } as CSSProperties
+            }
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
           >
             {title !== undefined && (
-              <header className="modal-head">
+              <header
+                className="modal-head"
+                onDoubleClick={(e) =>
+                  resizable && !(e.target as Element).closest('button') && sizing.toggle()
+                }
+              >
                 <h2>{title}</h2>
+                {resizable && (
+                  <button
+                    type="button"
+                    className="icon-btn modal-maximize"
+                    onClick={sizing.toggle}
+                    aria-label={sizing.maximized ? restoreLabel : maximizeLabel}
+                    title={sizing.maximized ? restoreLabel : maximizeLabel}
+                  >
+                    {sizing.maximized ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-btn"
@@ -149,6 +193,15 @@ export function Modal({
             )}
             {children}
             {footer && <footer className="modal-footer">{footer}</footer>}
+            {resizable && !sizing.maximized && (
+              <span
+                className="modal-resize"
+                aria-hidden
+                onPointerDown={sizing.startResize}
+                onDoubleClick={sizing.reset}
+                title={resizeLabel}
+              />
+            )}
           </motion.div>
         </motion.div>
       )}

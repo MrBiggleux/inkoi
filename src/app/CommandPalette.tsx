@@ -6,6 +6,7 @@ import {
   Palette,
   Plug,
   Search,
+  Settings,
   Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -88,6 +89,13 @@ export function CommandPalette() {
         hint: 'Affichage',
         icon: <Moon size={16} />,
         run: toggleDark,
+      },
+      {
+        id: 'settings',
+        label: 'Ouvrir les réglages',
+        hint: 'Réglages',
+        icon: <Settings size={16} />,
+        run: () => openSettings(),
       },
       {
         id: 'appearance',

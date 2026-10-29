@@ -181,6 +181,44 @@
   border-top: var(--border-line);
 }
 
+/* ── Fenêtre redimensionnable (Modal `resizable`, useModalSize.ts) ──────────────── */
+
+.modal {
+  position: relative;
+  max-width: 100%;
+}
+.modal.sized {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+}
+.modal.maximized {
+  width: calc(100vw - 32px) !important;
+  height: calc(100vh - 32px) !important;
+  max-height: none;
+}
+.modal-resize {
+  /* Un peu en retrait : le coin arrondi est découpé (overflow), un clic dans l'arrondi
+     tomberait sur le fond et fermerait la fenêtre. */
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  border-right: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--border-strong);
+  border-bottom-right-radius: 6px;
+  opacity: 0.6;
+  cursor: nwse-resize;
+  touch-action: none;
+  /* `--motion-duration` : réglage « réduire les animations » de l'application. */
+  transition: opacity var(--motion-duration, 0.15s);
+}
+.modal-resize:hover {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
 /* ── Menu contextuel (Menu.tsx) ──────────────────────────────────────────── */
 
 /* Entrées : `.menu-item` de base.css ; ici le panneau, le focus et les sous-menus. */
