@@ -299,6 +299,9 @@ jour au lieu d'être dupliquée.
 - `feat: recherche plein texte avec extraits` (M). FTS5 sans accents, palette, ouverture au bon
   bloc. **Ferme #5**.
 - `feat(ui): dossiers intelligents` (M). Filtres enregistrés : étiquettes, type, date.
+- `feat(database): contenu riche des cartes, éditeur à blocs et commande « / »` (L, après la table
+  des lignes). Éditeur des documents dans le détail d'une ligne, blocs des connecteurs (Jira,
+  GitHub), aperçu sur la carte, contenu chargé à la demande.
 
 **B3. Synchronisation bloc par bloc**
 

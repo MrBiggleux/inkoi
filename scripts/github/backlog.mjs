@@ -1553,6 +1553,31 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     domaines: ['ui'],
   },
   {
+    cle: 'B2.6',
+    numero: 163,
+    epique: 'B2',
+    titre: 'feat(database): contenu riche des cartes, éditeur à blocs et commande « / »',
+    taille: 'L',
+    dependances: ['B2.2'],
+    contexte:
+      "Le détail d'une ligne n'a qu'un champ « Notes » en texte brut (`Row.notes`) : pas de commande `/` dans une carte de kanban, donc ni blocs des connecteurs (ticket Jira, puis issue GitHub {{C3.4}}), ni cases à cocher, rappels ou mentions. Le contenu vit dans la table des lignes de {{B2.2}} et n'est chargé qu'à l'ouverture de la carte (ADR 0007).",
+    aFaire: [
+      'Colonne `content` (JSON ProseMirror) dans `db_rows` ; migration sans perte de `notes` en paragraphes, en transaction, après la sauvegarde automatique',
+      "Panneau de détail d'une ligne : l'éditeur des documents avec toute la commande `/` (blocs des connecteurs compris), à la place du champ « Notes »",
+      'Ouverture de la carte en pleine page, et retour au tableau',
+      'Aperçu sur la carte du kanban : avancement des cases à cocher, pastille du ticket lié (Jira, puis GitHub)',
+      'Contenu des lignes dans la recherche plein texte ({{B2.4}}) et les rétroliens ({{B2.1}})',
+      'Contenu des lignes dans les exports (Markdown, HTML, PDF, Word) et la synchronisation',
+    ],
+    criteres: [
+      "Les notes de la v0.1 se retrouvent à l'identique dans le contenu (test sur une base v0.1 réelle)",
+      'Base de 20 000 lignes : ouverture du tableau inchangée, contenu chargé à la demande (mesure avant / après)',
+      'Un ticket Jira inséré par `/` dans une carte s’affiche et se met à jour comme dans un document',
+    ],
+    priorite: 'medium',
+    domaines: ['storage', 'editor'],
+  },
+  {
     cle: 'B3.1',
     numero: 100,
     epique: 'B3',
