@@ -45,7 +45,8 @@
 .brand img {
   width: 22px;
   height: 22px;
-  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--color-accent) 40%, transparent));
+  /* Ombre neutre : l'icône a ses propres couleurs (fond encre de Chine), indépendantes du thème. */
+  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--color-text) 22%, transparent));
 }
 .breadcrumb {
   display: flex;
@@ -627,7 +628,7 @@
 .empty-state img {
   width: 64px;
   height: 64px;
-  filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--color-accent) 45%, transparent));
+  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--color-text) 25%, transparent));
 }
 .empty-state h1 {
   margin: 8px 0 0;
