@@ -1,6 +1,6 @@
-import { Check, ExternalLink, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Cloud, ExternalLink, Pencil, Plus, Server, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { Segmented } from '@/components/ui';
+import { Select } from '@/bestiaire/Select';
 import {
   guessDeployment,
   testJira,
@@ -20,15 +20,15 @@ const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tok
 
 type AuthType = JiraAuth['type'];
 
-const AUTH_CHOICES: Record<JiraDeployment, { value: AuthType; label: string }[]> = {
+const AUTH_CHOICES: Record<JiraDeployment, { value: AuthType; label: string; hint: string }[]> = {
   cloud: [
-    { value: 'basic', label: "E-mail + jeton d'API" },
-    { value: 'none', label: 'Site public' },
+    { value: 'basic', label: "E-mail + jeton d'API", hint: 'Recommandé pour Jira Cloud' },
+    { value: 'none', label: 'Site public', hint: 'Lecture des tickets publics seulement' },
   ],
   server: [
-    { value: 'bearer', label: 'Jeton personnel' },
-    { value: 'basic', label: 'Identifiant + mot de passe' },
-    { value: 'none', label: 'Site public' },
+    { value: 'bearer', label: 'Jeton personnel', hint: 'Recommandé (Jira 8.14 et suivants)' },
+    { value: 'basic', label: 'Identifiant + mot de passe', hint: 'Si les jetons sont désactivés' },
+    { value: 'none', label: 'Site public', hint: 'Lecture des tickets publics seulement' },
   ],
 };
 
@@ -135,11 +135,23 @@ function SiteForm({
       </label>
       <div className="field full">
         <span>Hébergement</span>
-        <Segmented
+        <Select
+          className="setting-select wide"
+          aria-label="Hébergement"
           value={draft.deployment}
           options={[
-            { value: 'cloud', label: 'Jira Cloud' },
-            { value: 'server', label: 'Auto-hébergé (Server / Data Center)' },
+            {
+              value: 'cloud',
+              label: 'Jira Cloud',
+              icon: <Cloud size={15} />,
+              hint: 'Site en …atlassian.net',
+            },
+            {
+              value: 'server',
+              label: 'Auto-hébergé',
+              icon: <Server size={15} />,
+              hint: 'Jira Server ou Data Center de votre entreprise',
+            },
           ]}
           onChange={(deployment) =>
             set({ deployment, authType: AUTH_CHOICES[deployment][0].value })
@@ -148,7 +160,9 @@ function SiteForm({
       </div>
       <div className="field full">
         <span>Connexion</span>
-        <Segmented
+        <Select
+          className="setting-select wide"
+          aria-label="Connexion"
           value={draft.authType}
           options={choices}
           onChange={(authType) => set({ authType })}

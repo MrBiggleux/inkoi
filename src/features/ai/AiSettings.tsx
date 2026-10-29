@@ -1,5 +1,6 @@
+import { Cpu, PowerOff, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Segmented } from '@/components/ui';
+import { Select } from '@/bestiaire/Select';
 import { AI_PROVIDER_KEY, DEFAULT_CLAUDE_MODEL, complete, type ProviderConfig } from '@/lib/ai';
 import { isTauri } from '@/lib/platform';
 import { backend, describeError } from '@/lib/backend';
@@ -60,12 +61,29 @@ export function AiSettings() {
           ? " La clé reste dans le cœur de l'application : elle n'est plus affichée une fois enregistrée."
           : ' Dans la version web, la clé est stockée dans ce navigateur.'}
       </p>
-      <Segmented
+      <Select
+        className="setting-select wide"
+        aria-label="Fournisseur d'IA"
         value={mode}
         options={[
-          { value: 'off', label: 'Désactivée' },
-          { value: 'anthropic', label: 'Claude' },
-          { value: 'openAiCompatible', label: 'Local / compatible OpenAI' },
+          {
+            value: 'off',
+            label: 'Désactivée',
+            icon: <PowerOff size={15} />,
+            hint: "Aucune fonction d'IA n'est proposée",
+          },
+          {
+            value: 'anthropic',
+            label: 'Claude',
+            icon: <Sparkles size={15} />,
+            hint: "Votre clé d'API Anthropic",
+          },
+          {
+            value: 'openAiCompatible',
+            label: 'Local / compatible OpenAI',
+            icon: <Cpu size={15} />,
+            hint: 'Ollama, LM Studio ou un service compatible',
+          },
         ]}
         onChange={(value) =>
           save(

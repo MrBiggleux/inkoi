@@ -1,6 +1,6 @@
-import { Check, Download, RotateCcw, Upload } from 'lucide-react';
+import { Check, Download, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
-import { Segmented, Setting, Switch } from '@/components/ui';
+import { Setting, Switch } from '@/components/ui';
 import { pickTextFile, saveFile } from '@/lib/files';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
@@ -426,23 +426,31 @@ export function ThemeEditor() {
           />
         </Setting>
         <Setting title="Ombres">
-          <Segmented
+          <Select
+            className="setting-select"
+            aria-label="Ombres"
             value={shape.shadow}
             options={[
-              { value: 'none', label: 'Aucune' },
-              { value: 'soft', label: 'Douces' },
-              { value: 'strong', label: 'Marquées' },
+              { value: 'none', label: 'Aucune', hint: 'Surfaces à plat, séparées par leurs bords' },
+              { value: 'soft', label: 'Douces', hint: 'Relief léger des fenêtres et des menus' },
+              {
+                value: 'strong',
+                label: 'Marquées',
+                hint: 'Relief net, pour bien détacher les surfaces',
+              },
             ]}
             onChange={(v) => patch('shape', { shadow: v })}
           />
         </Setting>
         <Setting title="Densité">
-          <Segmented
+          <Select
+            className="setting-select"
+            aria-label="Densité"
             value={theme.density}
             options={[
-              { value: 'compact', label: 'Compacte' },
-              { value: 'comfortable', label: 'Confort' },
-              { value: 'spacious', label: 'Aérée' },
+              { value: 'compact', label: 'Compacte', hint: "Plus d'éléments à l'écran" },
+              { value: 'comfortable', label: 'Confort', hint: 'Espacement par défaut' },
+              { value: 'spacious', label: 'Aérée', hint: 'Plus d’air, cibles plus grandes' },
             ]}
             onChange={(v) => patch('density', v)}
           />
@@ -452,11 +460,13 @@ export function ThemeEditor() {
       <section className="section">
         <h3>Disposition</h3>
         <Setting title="Barre latérale">
-          <Segmented
+          <Select
+            className="setting-select"
+            aria-label="Barre latérale"
             value={layout.sidebarSide}
             options={[
-              { value: 'left', label: 'À gauche' },
-              { value: 'right', label: 'À droite' },
+              { value: 'left', label: 'À gauche', icon: <PanelLeft size={15} /> },
+              { value: 'right', label: 'À droite', icon: <PanelRight size={15} /> },
             ]}
             onChange={(v) => patch('layout', { sidebarSide: v })}
           />
@@ -475,13 +485,15 @@ export function ThemeEditor() {
           />
         </Setting>
         <Setting title="Largeur du texte" desc="Documents et carnets">
-          <Segmented
+          <Select
+            className="setting-select"
+            aria-label="Largeur du texte"
             value={layout.contentWidth}
             options={[
-              { value: 'narrow', label: 'Étroite' },
-              { value: 'medium', label: 'Moyenne' },
-              { value: 'wide', label: 'Large' },
-              { value: 'full', label: 'Pleine' },
+              { value: 'narrow', label: 'Étroite', hint: 'Lignes courtes, lecture reposante' },
+              { value: 'medium', label: 'Moyenne', hint: 'Largeur par défaut' },
+              { value: 'wide', label: 'Large', hint: 'Pour les tableaux et les images' },
+              { value: 'full', label: 'Pleine', hint: 'Toute la largeur de la fenêtre' },
             ]}
             onChange={(v) => patch('layout', { contentWidth: v })}
           />

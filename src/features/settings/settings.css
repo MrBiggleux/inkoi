@@ -110,3 +110,12 @@
     padding: 14px 16px 18px;
   }
 }
+
+/* Listes déroulantes des réglages (Select de la suite) : largeur stable d'une option à l'autre. */
+.settings-content .setting-select {
+  width: 220px;
+  max-width: 100%;
+}
+.settings-content .setting-select.wide {
+  width: 320px;
+}
