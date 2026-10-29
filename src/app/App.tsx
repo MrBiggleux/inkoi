@@ -1,5 +1,6 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Suspense, lazy, useEffect } from 'react';
+import { ConfirmHost } from '@/bestiaire/ConfirmHost';
 import { Toasts } from '@/components/Toasts';
 import { Segmented } from '@/components/ui';
 import { SettingsDrawer } from '@/features/settings/SettingsDrawer';
@@ -133,6 +134,7 @@ export function App() {
         {dialog?.type === 'saveTemplate' && <SaveTemplateDialog pageId={dialog.pageId} />}
       </Suspense>
       <Toasts />
+      <ConfirmHost />
     </MotionConfig>
   );
 }

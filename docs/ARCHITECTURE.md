@@ -263,3 +263,18 @@ code garde sa coloration du code.
 - **Contraste élevé du système** (`prefers-contrast: more`, couleurs forcées de Windows) : suivi par défaut
   (`useSystemContrast`) ; la palette de contraste de la famille remplace alors celle du thème, et `data-forced` passe aux
   couleurs du système.
+
+## Fondations de la suite (`src/bestiaire/`)
+
+Modules repris des autres applications du Bestiaire (ADR 0001), sans dépendance vers le reste de Notylus : ESLint y
+refuse les imports `@/…` et `../…`. Chaque fichier porte en tête sa provenance et ses écarts.
+
+| Module                          | Provenance                                    | Écarts                                                    |
+| ------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
+| `listbox.ts` (+ tests)          | Gitsune `src/lib/listbox.ts` (36e18ba)        | aucun                                                     |
+| `Select.tsx` (Select, Combobox) | Gitsune `src/components/Select.tsx` (36e18ba) | styles dans `bestiaire.css`, liste au-dessus des popovers |
+| `Modal.tsx`                     | Gitsune `Modal` de `src/components/ui.tsx`    | focus initial, piège du focus, focus rendu à la fermeture |
+| `confirm.ts`, `ConfirmHost.tsx` | Gitsune `ConfirmDialog` (`SimpleDialogs.tsx`) | appel par promesse : `await askConfirm({ … })`            |
+
+Une liste ouverte (`.select-popover`, rendue dans `<body>`) ne ferme pas le `Popover` qui la contient, et Échap la
+ferme avant le popover ou la fenêtre. `Menu` et `Splitter` arriveront avec la coque à panneaux (D1.1).

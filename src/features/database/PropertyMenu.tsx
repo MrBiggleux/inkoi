@@ -27,6 +27,8 @@ import {
   updateProperty,
   updateView,
 } from './ops';
+import { askConfirm } from '@/bestiaire/confirm';
+import { Select } from '@/bestiaire/Select';
 
 const TYPES = Object.keys(PROPERTY_LABELS).filter((t) => t !== 'title') as PropertyType[];
 
@@ -41,6 +43,17 @@ const COLOR_NAMES: Record<string, string> = {
   pink: 'Rose',
   red: 'Rouge',
 };
+
+const COLOR_OPTIONS = TAG_COLORS.map((value) => ({ value, label: COLOR_NAMES[value] }));
+const TYPE_OPTIONS = TYPES.map((value) => ({ value, label: PROPERTY_LABELS[value] }));
+const NUMBER_FORMATS: { value: NonNullable<Property['numberFormat']>; label: string }[] = [
+  { value: 'number', label: 'Nombre' },
+  { value: 'currency', label: 'Monétaire (€)' },
+  { value: 'percent', label: 'Pourcentage' },
+];
+const REMINDER_OPTIONS = (Object.entries(REMINDER_LABELS) as [ReminderOffset, string][]).map(
+  ([value, label]) => ({ value, label }),
+);
 
 /** Liste éditable des options d'une sélection : nom, couleur, ordre, état « terminé ». */
 export function OptionsEditor({ property }: { property: Property }) {
@@ -60,23 +73,14 @@ export function OptionsEditor({ property }: { property: Property }) {
             }
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
-          {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-          <select
-            className="select color-select"
+          <Select
+            className="color-select"
             value={o.color}
             title="Couleur"
-            onChange={(e) =>
-              change((db) =>
-                updateOption(db, property.id, o.id, { color: e.target.value as typeof o.color }),
-              )
-            }
-          >
-            {TAG_COLORS.map((c) => (
-              <option key={c} value={c}>
-                {COLOR_NAMES[c]}
-              </option>
-            ))}
-          </select>
+            aria-label="Couleur"
+            onChange={(color) => change((db) => updateOption(db, property.id, o.id, { color }))}
+            options={COLOR_OPTIONS}
+          />
           {property.type === 'select' && (
             <button
               className={`icon-btn small${o.done ? ' active' : ''}`}
@@ -150,22 +154,12 @@ export function PropertyMenu({
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
         {!isTitle && (
-          // eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69)
-          <select
-            className="select"
+          <Select
             value={property.type}
-            onChange={(e) =>
-              change((d) =>
-                updateProperty(d, property.id, { type: e.target.value as PropertyType }),
-              )
-            }
-          >
-            {TYPES.map((t) => (
-              <option key={t} value={t}>
-                {PROPERTY_LABELS[t]}
-              </option>
-            ))}
-          </select>
+            aria-label="Type"
+            onChange={(type) => change((d) => updateProperty(d, property.id, { type }))}
+            options={TYPE_OPTIONS}
+          />
         )}
       </div>
 
@@ -179,22 +173,14 @@ export function PropertyMenu({
       {property.type === 'number' && (
         <label className="field padded-field">
           <span>Format</span>
-          {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-          <select
-            className="select"
+          <Select
             value={property.numberFormat ?? 'number'}
-            onChange={(e) =>
-              change((d) =>
-                updateProperty(d, property.id, {
-                  numberFormat: e.target.value as Property['numberFormat'],
-                }),
-              )
+            aria-label="Format"
+            onChange={(numberFormat) =>
+              change((d) => updateProperty(d, property.id, { numberFormat }))
             }
-          >
-            <option value="number">Nombre</option>
-            <option value="currency">Monétaire (€)</option>
-            <option value="percent">Pourcentage</option>
-          </select>
+            options={NUMBER_FORMATS}
+          />
         </label>
       )}
 
@@ -212,22 +198,12 @@ export function PropertyMenu({
           </label>
           <label className="field">
             <span>Rappel</span>
-            {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-            <select
-              className="select"
+            <Select
               value={property.reminder ?? 'none'}
-              onChange={(e) =>
-                change((d) =>
-                  updateProperty(d, property.id, { reminder: e.target.value as ReminderOffset }),
-                )
-              }
-            >
-              {Object.entries(REMINDER_LABELS).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              aria-label="Rappel"
+              onChange={(reminder) => change((d) => updateProperty(d, property.id, { reminder }))}
+              options={REMINDER_OPTIONS}
+            />
           </label>
         </div>
       )}
@@ -304,8 +280,12 @@ export function PropertyMenu({
             label="Supprimer la propriété"
             danger
             onClick={run(() => {
-              if (confirm(`Supprimer « ${property.name} » et ses valeurs ?`))
-                change((d) => deleteProperty(d, property.id));
+              void askConfirm({
+                title: `Supprimer la propriété « ${property.name} » ?`,
+                message: 'Ses valeurs sont supprimées de toutes les lignes.',
+                confirmLabel: 'Supprimer',
+                danger: true,
+              }).then((ok) => ok && change((d) => deleteProperty(d, property.id)));
             })}
           />
         </>

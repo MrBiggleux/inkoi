@@ -39,6 +39,7 @@ import {
   updateView,
 } from './ops';
 import { titleProperty } from './values';
+import { askConfirm } from '@/bestiaire/confirm';
 
 const NONE = 'none';
 const columnId = (option: SelectOption | null) => `col:${option?.id ?? NONE}`;
@@ -155,12 +156,14 @@ function ColumnMenu({
         <span className="spacer" />
         <button
           className="btn small danger"
-          onClick={() => {
-            if (
-              confirm(
-                `Supprimer la colonne « ${option.name} » ? Ses cartes iront dans « Sans ${property.name.toLowerCase()} ».`,
-              )
-            ) {
+          onClick={async () => {
+            const ok = await askConfirm({
+              title: `Supprimer la colonne « ${option.name} » ?`,
+              message: `Ses cartes iront dans « Sans ${property.name.toLowerCase()} ».`,
+              confirmLabel: 'Supprimer',
+              danger: true,
+            });
+            if (ok) {
               change((d) => deleteOption(d, property.id, option.id));
               onClose();
             }

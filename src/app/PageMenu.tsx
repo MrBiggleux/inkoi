@@ -6,6 +6,7 @@ import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { askConfirm } from '@/bestiaire/confirm';
 
 interface PageMenuProps {
   page: PageSummary;
@@ -72,9 +73,16 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
             page.kind === 'folder'
               ? 'ce dossier et tout son contenu'
               : 'cette page et ses sous-pages';
-          if (confirm(`Supprimer « ${page.title || 'Sans titre'} » : ${what} ?`)) {
-            void remove(page.id).then(() => toast('Page supprimée'));
-          }
+          void askConfirm({
+            title: `Supprimer « ${page.title || 'Sans titre'} » ?`,
+            message: `Cela supprime ${what}.`,
+            confirmLabel: 'Supprimer',
+            danger: true,
+          }).then(async (ok) => {
+            if (!ok) return;
+            await remove(page.id);
+            toast('Page supprimée');
+          });
         })}
       />
     </Popover>

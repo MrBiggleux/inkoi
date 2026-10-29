@@ -19,6 +19,7 @@ import { isoDate } from '@/lib/time';
 import { useWorkspace } from '@/store/workspace';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { createMentionedPage, currentPageId, pageChoices } from './pageLinks';
+import { Select } from '@/bestiaire/Select';
 
 // --- Date et rappel en ligne ---------------------------------------------------------------------
 
@@ -82,18 +83,11 @@ function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeV
           </label>
           <label className="field">
             <span>Rappel</span>
-            {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-            <select
-              className="select"
+            <Select
               value={attrs.reminder}
-              onChange={(e) => updateAttributes({ reminder: e.target.value })}
-            >
-              {Object.entries(REMINDER_LABELS).map(([id, text]) => (
-                <option key={id} value={id}>
-                  {text}
-                </option>
-              ))}
-            </select>
+              onChange={(reminder) => updateAttributes({ reminder })}
+              options={Object.entries(REMINDER_LABELS).map(([value, label]) => ({ value, label }))}
+            />
           </label>
           <div className="row">
             {attrs.reminder !== 'none' && (

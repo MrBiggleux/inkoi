@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '@/components/Modal';
+import { Modal } from '@/bestiaire/Modal';
 import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';

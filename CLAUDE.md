@@ -54,9 +54,10 @@ D'ici là, ne rien renommer au coup par coup.
   pages ou imprimées (texte, encre, papier, couverture, exports), toutes dans
   `src/features/theme/contentColors.ts`. Un test refuse toute autre couleur. L'apparence par objet
   s'applique en variables locales et s'efface devant le contraste élevé.
-- **Listes déroulantes** : ne plus ajouter de `<select>` natif ni de `confirm()`. ESLint (configuration de la
-  suite) refuse les `<select>` ; les 16 existants portent une exception commentée jusqu'à #69. Cible :
-  `Select` / `Combobox` / `Modal` de la suite.
+- **Listes et fenêtres** : `Select` (choix dans une liste) ou `Combobox` (texte libre + suggestions) de
+  `src/bestiaire/Select.tsx`, `Modal` de `src/bestiaire/Modal.tsx` (focus piégé, Échap) et `askConfirm`
+  (`src/bestiaire/confirm.ts`). ESLint refuse `<select>`, `<datalist>`, `confirm()`, `alert()` et `prompt()`.
+  `src/bestiaire/` ne dépend de rien d'autre dans Notylus (ADR 0001, règle ESLint).
 - **Accessibilité** : chaque nouvelle fonction est utilisable au clavier, respecte « réduire les
   animations » et garde des zones de toucher d'au moins 44 px.
 - **Secrets** : clés et jetons uniquement dans le trousseau du système (crate `keyring`), jamais

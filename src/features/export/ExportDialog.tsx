@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Modal } from '@/components/Modal';
+import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
 import { backend, describeError } from '@/lib/backend';
 import type { Page } from '@/lib/types';

@@ -16,6 +16,7 @@ import type { Property, Row } from './model';
 import { addProperty, addRow, setCell, updateView } from './ops';
 import { isRowDone } from './agenda';
 import { titleProperty } from './values';
+import { Select } from '@/bestiaire/Select';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
@@ -200,20 +201,12 @@ export function CalendarView() {
         </button>
         <span className="spacer" />
         {dates.length > 1 && (
-          // eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69)
-          <select
-            className="select"
+          <Select
             value={property.id}
-            onChange={(e) =>
-              change((d) => updateView(d, view.id, { dateProperty: e.target.value }))
-            }
-          >
-            {dates.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            aria-label="Propriété de date"
+            onChange={(dateProperty) => change((d) => updateView(d, view.id, { dateProperty }))}
+            options={dates.map((p) => ({ value: p.id, label: p.name }))}
+          />
         )}
         {undated > 0 && <span className="faint">{undated} sans date</span>}
       </div>

@@ -8,6 +8,13 @@ import {
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { LANGUAGES, lowlight, resolveLanguage } from '@/lib/highlight';
+import { Select } from '@/bestiaire/Select';
+
+/** Langages du bloc de code, « détection automatique » en tête. */
+const LANGUAGE_OPTIONS = [
+  { value: '', label: 'Détection automatique' },
+  ...LANGUAGES.map(([value, label]) => ({ value, label })),
+];
 
 /** Bloc de code coloré : langage au choix (ou détecté), copie en un clic. */
 function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
@@ -23,21 +30,14 @@ function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   return (
     <NodeViewWrapper className="code-block" data-language={language ?? undefined}>
       <div className="code-block-bar" contentEditable={false}>
-        {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-        <select
+        <Select
           className="code-language"
           value={language ?? ''}
           disabled={!editor.isEditable}
           aria-label="Langage"
-          onChange={(e) => updateAttributes({ language: e.target.value || null })}
-        >
-          <option value="">Détection automatique</option>
-          {LANGUAGES.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
+          options={LANGUAGE_OPTIONS}
+          onChange={(v) => updateAttributes({ language: v || null })}
+        />
         <button type="button" className="code-copy" onClick={copy} title="Copier le code">
           {copied ? <Check size={13} /> : <Copy size={13} />}
           {copied ? 'Copié' : 'Copier'}

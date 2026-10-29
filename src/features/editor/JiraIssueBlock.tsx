@@ -9,6 +9,7 @@ import { parseJiraKey, resolveJira, searchJira, useJira, type JiraIssue } from '
 import { openExternal } from '@/lib/links';
 import { useUiStore } from '@/store/ui';
 import { describeError } from '@/lib/backend';
+import { Select } from '@/bestiaire/Select';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -98,19 +99,12 @@ function JiraPicker({
           }}
         />
         {sites.length > 1 && (
-          // eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69)
-          <select
-            className="select"
+          <Select
             value={siteId}
-            onChange={(e) => setSiteId(e.target.value)}
+            onChange={setSiteId}
             aria-label="Site Jira"
-          >
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            options={sites.map((s) => ({ value: s.id, label: s.name }))}
+          />
         )}
       </div>
       <div className="jira-results" role="listbox">

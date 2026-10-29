@@ -51,6 +51,14 @@ import {
   type Selection,
 } from './ops';
 import './sheet.css';
+import { Select } from '@/bestiaire/Select';
+
+const NUMBER_FORMATS: { value: NonNullable<SheetCell['format']>; label: string }[] = [
+  { value: 'auto', label: 'Automatique' },
+  { value: 'number', label: 'Nombre (2 déc.)' },
+  { value: 'currency', label: 'Monétaire €' },
+  { value: 'percent', label: 'Pourcentage' },
+];
 
 const DEFAULT_WIDTH = 110;
 const HISTORY = 100;
@@ -267,18 +275,13 @@ export function SpreadsheetView({ page }: { page: Page }) {
           ]}
           onChange={(align) => setFormat({ align: align as SheetCell['align'] })}
         />
-        {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-        <select
-          className="select"
+        <Select
           value={activeCell?.format ?? 'auto'}
-          onChange={(e) => setFormat({ format: e.target.value as SheetCell['format'] })}
+          onChange={(format) => setFormat({ format })}
           title="Format des nombres"
-        >
-          <option value="auto">Automatique</option>
-          <option value="number">Nombre (2 déc.)</option>
-          <option value="currency">Monétaire €</option>
-          <option value="percent">Pourcentage</option>
-        </select>
+          aria-label="Format des nombres"
+          options={NUMBER_FORMATS}
+        />
         <span className="toolbar-sep" />
         <button
           className="btn small"

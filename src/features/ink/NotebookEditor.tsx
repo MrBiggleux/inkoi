@@ -24,6 +24,7 @@ import { PaperPicker } from './PaperPicker';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, readNotebook, strokeHit } from './strokes';
 import './notebook.css';
 import { HIGHLIGHTER, INKS } from '@/features/theme/contentColors';
+import { askConfirm } from '@/bestiaire/confirm';
 
 type Tool = InkTool | 'eraser';
 
@@ -198,9 +199,15 @@ export function NotebookEditor({ page }: { page: Page }) {
     save(next);
   };
 
-  const clearPage = () => {
-    if (notebook.strokes.length && confirm('Effacer tous les tracés de la page ?'))
-      commit([], notebook.strokes);
+  const clearPage = async () => {
+    if (!notebook.strokes.length) return;
+    const ok = await askConfirm({
+      title: 'Effacer tous les tracés de la page ?',
+      message: 'Le bouton Annuler de la barre d’outils les rétablit.',
+      confirmLabel: 'Effacer',
+      danger: true,
+    });
+    if (ok) commit([], notebook.strokes);
   };
 
   const paperLabel = PAPERS.find((p) => p.id === notebook.paper)?.label ?? 'Papier';

@@ -58,9 +58,14 @@ export function Popover({
     if (!anchor) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
+      // Une liste déroulante ouverte depuis le popover (portail dans <body>) en fait partie.
+      if ((target as Element).closest?.('.select-popover')) return;
       if (!ref.current?.contains(target) && !anchor.contains(target)) onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      // Échap ferme d'abord la liste déroulante ouverte (`Select`, `Combobox`).
+      if (document.querySelector('.select-popover')) return;
+      if ((event.target as Element | null)?.closest?.('[data-own-escape]')) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
         onClose();

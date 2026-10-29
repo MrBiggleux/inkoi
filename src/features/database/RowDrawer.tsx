@@ -8,6 +8,7 @@ import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
 import { addRow, deleteRow, duplicateRow, setCell, updateRow } from './ops';
 import { titleProperty } from './values';
+import { askConfirm } from '@/bestiaire/confirm';
 
 /** Détail d'une ligne : toutes ses propriétés et des notes libres. */
 export function RowDrawer({ rowId }: { rowId: string | null }) {
@@ -98,8 +99,13 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               <button
                 className="icon-btn"
                 title="Supprimer"
-                onClick={() => {
-                  if (confirm('Supprimer cette ligne ?')) {
+                onClick={async () => {
+                  const ok = await askConfirm({
+                    title: 'Supprimer cette ligne ?',
+                    confirmLabel: 'Supprimer',
+                    danger: true,
+                  });
+                  if (ok) {
                     change((d) => deleteRow(d, row.id));
                     close();
                   }

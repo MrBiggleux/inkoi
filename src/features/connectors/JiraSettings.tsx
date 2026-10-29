@@ -13,6 +13,7 @@ import { openExternal } from '@/lib/links';
 import { toast } from '@/store/toasts';
 import '@/features/jira/jira.css';
 import { describeError } from '@/lib/backend';
+import { askConfirm } from '@/bestiaire/confirm';
 
 const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
@@ -271,8 +272,13 @@ export function JiraSettings() {
   };
 
   const remove = async (site: JiraSite) => {
-    if (!confirm(`Retirer le site ${site.name} ? Les tickets déjà insérés restent affichés.`))
-      return;
+    const ok = await askConfirm({
+      title: `Retirer le site ${site.name} ?`,
+      message: 'Les tickets déjà insérés restent affichés.',
+      confirmLabel: 'Retirer',
+      danger: true,
+    });
+    if (!ok) return;
     await saveSites(sites.filter((s) => s.id !== site.id));
   };
 

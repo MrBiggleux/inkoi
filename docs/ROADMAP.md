@@ -195,7 +195,8 @@ jour au lieu d'être dupliquée.
 - `feat(a11y): taille du texte de l'interface, focus visibles, réduction des animations étendue`
   (M). Conversion des tailles en `rem`.
 - `feat(ui): composants Select, Combobox, Menu, Modal et Splitter de la suite` (M). Fin des 14
-  `<select>` et des 6 `confirm()` natifs. Focus piégé dans les dialogues.
+  `<select>` et des 6 `confirm()` natifs. Focus piégé dans les dialogues. Livrés : `Select`,
+  `Combobox`, `Modal`, `askConfirm` ; `Menu` et `Splitter` passent à D1.1.
 - `feat(a11y): arbre des pages navigable au clavier et glisser-déposer accessible` (M).
   `role="tree"`, dnd-kit, réordonnancement entre pages d'un même niveau, fonctionne au doigt.
   **Reprend #4** (reste à faire).
@@ -246,7 +247,8 @@ jour au lieu d'être dupliquée.
 **D1. Coque et finitions**
 
 - `feat(ui): panneaux ancrables et nouvelle coque allégée` (L, après F4). Reprise du docking de
-  Loginu, mode focus, une seule recherche.
+  Loginu, mode focus, une seule recherche. `Menu` et `Splitter` de la suite arrivent ici, avec
+  leurs premiers usages (reportés de F4.5).
 - `feat(ui): transitions de page, états vides illustrés et micro-animations` (M). Sons
   facultatifs, désactivés par défaut.
 

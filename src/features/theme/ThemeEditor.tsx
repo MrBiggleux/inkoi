@@ -16,6 +16,7 @@ import {
   type Theme,
   type ThemeColors,
 } from './tokens';
+import { Select } from '@/bestiaire/Select';
 
 const COLOR_LABELS: Record<keyof ThemeColors, string> = {
   bg: 'Fond',
@@ -133,18 +134,14 @@ function Range(props: {
 
 function FontSelect({ value, onChange }: { value: FontStack; onChange: (f: FontStack) => void }) {
   return (
-    // eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69)
-    <select
-      className="select"
+    <Select
       value={value}
-      onChange={(e) => onChange(e.target.value as FontStack)}
-    >
-      {(Object.keys(FONT_STACKS) as FontStack[]).map((f) => (
-        <option key={f} value={f}>
-          {FONT_LABELS[f]}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      options={(Object.keys(FONT_STACKS) as FontStack[]).map((f) => ({
+        value: f,
+        label: FONT_LABELS[f],
+      }))}
+    />
   );
 }
 

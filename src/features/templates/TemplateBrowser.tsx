@@ -1,7 +1,7 @@
 import { LayoutTemplate, Search, Sparkles, Trash2, User } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal } from '@/components/Modal';
+import { Modal } from '@/bestiaire/Modal';
 import { KIND_INFO } from '@/components/PageIcon';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';

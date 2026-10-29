@@ -72,9 +72,45 @@ export default tseslint.config(
           ],
         },
       ],
+      // Plus de boîtes du système (hors thème, bloquantes) : `askConfirm` (src/bestiaire/confirm).
+      'no-restricted-globals': [
+        'error',
+        { name: 'confirm', message: 'Utilisez askConfirm (src/bestiaire/confirm.ts).' },
+        { name: 'alert', message: 'Utilisez toast ou askConfirm.' },
+        { name: 'prompt', message: 'Utilisez une fenêtre Modal.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'confirm', message: 'Utilisez askConfirm.' },
+        { object: 'window', property: 'alert', message: 'Utilisez toast ou askConfirm.' },
+        { object: 'window', property: 'prompt', message: 'Utilisez une fenêtre Modal.' },
+      ],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
+    },
+  },
+  {
+    // Fondations de la suite (ADR 0001) : rien de propre à Notylus, pour les extraire un jour.
+    files: ['src/bestiaire/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/*', '../*'],
+              message:
+                'src/bestiaire/ ne dépend pas du reste de Notylus (ADR 0001) : paramètres ou props.',
+            },
+            {
+              group: ['@tauri-apps/*'],
+              message:
+                'Passez par `backend` (src/lib/backend) : seul backend/tauri.ts appelle Tauri.',
+            },
+          ],
+        },
       ],
     },
   },

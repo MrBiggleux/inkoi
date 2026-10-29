@@ -24,6 +24,7 @@ import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
 import type { Filter as FilterType, FilterOperator, View, ViewType } from './model';
 import { addRow, addView, deleteView, importCsvInto, updateView } from './ops';
+import { Select } from '@/bestiaire/Select';
 
 const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   table: Table2,
@@ -47,6 +48,16 @@ const OPERATORS: Record<FilterOperator, string> = {
   isChecked: 'est coché',
   isNotChecked: "n'est pas coché",
 };
+/** Conditions des filtres, dans l'ordre de `OPERATORS`. */
+const OPERATOR_OPTIONS = (Object.entries(OPERATORS) as [FilterOperator, string][]).map(
+  ([value, label]) => ({ value, label }),
+);
+
+const DIRECTIONS = [
+  { value: 'asc' as const, label: 'Croissant' },
+  { value: 'desc' as const, label: 'Décroissant' },
+];
+
 const NO_VALUE: FilterOperator[] = ['isEmpty', 'isNotEmpty', 'isChecked', 'isNotChecked'];
 
 function ViewTab({ view, active }: { view: View; active: boolean }) {
@@ -107,38 +118,22 @@ function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClo
       <h4>Filtres</h4>
       {filters.map((f) => (
         <div key={f.id} className="filter-row">
-          {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-          <select
-            className="select"
+          <Select
             value={f.propertyId}
-            onChange={(e) =>
-              set(filters.map((x) => (x.id === f.id ? { ...x, propertyId: e.target.value } : x)))
+            aria-label="Propriété filtrée"
+            onChange={(propertyId) =>
+              set(filters.map((x) => (x.id === f.id ? { ...x, propertyId } : x)))
             }
-          >
-            {db.properties.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-          <select
-            className="select"
+            options={db.properties.map((p) => ({ value: p.id, label: p.name }))}
+          />
+          <Select
             value={f.operator}
-            onChange={(e) =>
-              set(
-                filters.map((x) =>
-                  x.id === f.id ? { ...x, operator: e.target.value as FilterOperator } : x,
-                ),
-              )
+            aria-label="Condition"
+            onChange={(operator) =>
+              set(filters.map((x) => (x.id === f.id ? { ...x, operator } : x)))
             }
-          >
-            {Object.entries(OPERATORS).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
+            options={OPERATOR_OPTIONS}
+          />
           {!NO_VALUE.includes(f.operator) && (
             <input
               className="input"
@@ -188,35 +183,20 @@ function SortsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose
       <h4>Tri</h4>
       {sorts.map((s, i) => (
         <div key={i} className="filter-row">
-          {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-          <select
-            className="select"
+          <Select
             value={s.propertyId}
-            onChange={(e) =>
-              set(sorts.map((x, j) => (j === i ? { ...x, propertyId: e.target.value } : x)))
+            aria-label="Propriété triée"
+            onChange={(propertyId) =>
+              set(sorts.map((x, j) => (j === i ? { ...x, propertyId } : x)))
             }
-          >
-            {db.properties.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-          <select
-            className="select"
+            options={db.properties.map((p) => ({ value: p.id, label: p.name }))}
+          />
+          <Select
             value={s.direction}
-            onChange={(e) =>
-              set(
-                sorts.map((x, j) =>
-                  j === i ? { ...x, direction: e.target.value as 'asc' | 'desc' } : x,
-                ),
-              )
-            }
-          >
-            <option value="asc">Croissant</option>
-            <option value="desc">Décroissant</option>
-          </select>
+            aria-label="Ordre"
+            onChange={(direction) => set(sorts.map((x, j) => (j === i ? { ...x, direction } : x)))}
+            options={DIRECTIONS}
+          />
           <button
             className="icon-btn small"
             onClick={() => set(sorts.filter((_, j) => j !== i))}
@@ -247,18 +227,12 @@ function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClos
         <>
           <div className="menu-label">Colonnes du kanban</div>
           <div className="padded-field">
-            {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-            <select
-              className="select"
+            <Select
               value={view.groupBy ?? ''}
-              onChange={(e) => change((d) => updateView(d, view.id, { groupBy: e.target.value }))}
-            >
-              {selects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Grouper par « {p.name} »
-                </option>
-              ))}
-            </select>
+              aria-label="Regroupement"
+              onChange={(groupBy) => change((d) => updateView(d, view.id, { groupBy }))}
+              options={selects.map((p) => ({ value: p.id, label: `Grouper par « ${p.name} »` }))}
+            />
           </div>
           <MenuSeparator />
         </>

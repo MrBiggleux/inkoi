@@ -1271,6 +1271,7 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     contexte: "Coque d'outil de développeur, recherche et réglages en double (DESIGN §1).",
     aFaire: [
       'Reprendre `lib/docking.ts`, `store/layout.ts`, `Dock.tsx`, `PanelsMenu.tsx` de Loginu dans `src/bestiaire/docking`',
+      'Reprendre `Menu` (menus contextuels) et `Splitter` de Gitsune dans `src/bestiaire/`, reportés de {{F4.5}} faute d’usage avant la coque',
       'Panneaux : Pages, Bibliothèque, Tâches, Sommaire, Rétroliens, IA, Propriétés',
       'Disposition par défaut simple, mode focus, une seule recherche',
     ],

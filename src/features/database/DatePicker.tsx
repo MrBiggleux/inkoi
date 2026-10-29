@@ -4,6 +4,7 @@ import { isoDate } from '@/lib/time';
 import type { Property, ReminderOffset } from './model';
 import { updateProperty } from './ops';
 import { useDatabase } from './context';
+import { Select } from '@/bestiaire/Select';
 
 export const REMINDER_LABELS: Record<ReminderOffset, string> = {
   none: 'Aucun rappel',
@@ -13,6 +14,10 @@ export const REMINDER_LABELS: Record<ReminderOffset, string> = {
   '60': '1 heure avant',
   '1440': '1 jour avant',
 };
+
+const REMINDER_OPTIONS = (Object.entries(REMINDER_LABELS) as [ReminderOffset, string][]).map(
+  ([value, label]) => ({ value, label }),
+);
 
 interface DatePickerProps {
   property: Property;
@@ -76,22 +81,12 @@ export function DatePicker({ property, value, anchor, onClose, onChange }: DateP
         <span>
           <Bell size={12} /> Rappel pour « {property.name} »
         </span>
-        {/* eslint-disable-next-line no-restricted-syntax -- <select> natif, remplacé par <Select> de la suite (#69) */}
-        <select
-          className="select"
+        <Select
           value={property.reminder ?? 'none'}
-          onChange={(e) =>
-            change((db) =>
-              updateProperty(db, property.id, { reminder: e.target.value as ReminderOffset }),
-            )
-          }
-        >
-          {Object.entries(REMINDER_LABELS).map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
+          aria-label="Rappel"
+          onChange={(reminder) => change((db) => updateProperty(db, property.id, { reminder }))}
+          options={REMINDER_OPTIONS}
+        />
       </label>
       {value && (
         <button className="btn small ghost" onClick={() => onChange(null)}>

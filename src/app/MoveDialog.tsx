@@ -1,6 +1,6 @@
 import { CornerDownRight, Home } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Modal } from '@/components/Modal';
+import { Modal } from '@/bestiaire/Modal';
 import { PageIcon } from '@/components/PageIcon';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
