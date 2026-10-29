@@ -18,7 +18,7 @@
 | 4     | `v0.5 — Carnets et journal` | Carnets façon GoodNotes, prototype iPad, journal intime, bullet journal, autres usages                                                                        | S'appuie sur l'apparence (2) et les tâches et la sync (3)                    |
 | 5     | `v0.6 — Diagrammes`         | Cartes mentales, flux, tableau blanc, bloc `diagram`, génération par l'IA                                                                                     | Réutilise l'encre et le lasso (4)                                            |
 | 6     | `v0.7 — Projets et GitHub`  | Page Projet, Chronologie, relations entre bases, connecteur GitHub, outils IA, MCP                                                                            | Relie diagrammes (5), tâches (3) et issues                                   |
-| 7     | `v0.8 — Tableaux de bord`   | Widgets sur les bases et GitHub, proposés par l'IA                                                                                                            | Requêtes du cœur (3), données GitHub (6)                                     |
+| 7     | `v0.8 — Tableaux de bord`   | Widgets sur les bases, GitHub et Jira, proposés par l'IA                                                                                                      | Requêtes du cœur (3), données GitHub (6)                                     |
 | —     | `Plus tard`                 | Reconnaissance d'écriture, Android, tableur multi-feuilles, signature du code, import Notion…                                                                 | Issues existantes non prioritaires                                           |
 
 ### Ce qui change par rapport au phasage initial (validé, décision n° 6)
@@ -54,6 +54,7 @@ flowchart LR
   F2 --> F4[F4 Thèmes + a11y]
   F2 --> F5[F5 Trousseau + IA]
   F1 --> F7[F7 Renommage Inkoi + site]
+  F2 --> C7[C7 Jira étendu]
   F7 --> F6[F6 Mises à jour + aide]
   F3 --> F6
   F4 --> D0[D0 Socle cœur minimal]
@@ -78,6 +79,7 @@ flowchart LR
   C3 --> C4b[C4b Outils IA + MCP]
   C2 --> C6[C6 Tableaux de bord]
   C3 --> C6
+  C7 --> C6
 ```
 
 ## 3. Règles de découpage
@@ -130,6 +132,7 @@ flowchart LR
 | C3   | Connecteur GitHub                                                | 6     | github          | 0001             |
 | C4b  | Outils IA et MCP                                                 | 6     | ai, connectors  | —                |
 | C6   | Tableaux de bord                                                 | 7     | dashboards      | 0006             |
+| C7   | Connecteur Jira étendu                                           | 1     | connectors      | 0006, 0007       |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -200,6 +203,13 @@ jour au lieu d'être dupliquée.
 - `feat(a11y): arbre des pages navigable au clavier et glisser-déposer accessible` (M).
   `role="tree"`, dnd-kit, réordonnancement entre pages d'un même niveau, fonctionne au doigt.
   **Reprend #4** (reste à faire).
+- `feat(ui): réglages dans une fenêtre modale redimensionnable` (M, après les composants). Remplace
+  le tiroir : sections à gauche, taille gardée, reprise de Gitsune et Loginu. Ajoutée le
+  29 octobre 2026 (#166).
+- `feat(ui): logos officiels ou icônes colorées des connecteurs` (S). Logo de la marque sous licence
+  libre, sinon icône aux teintes du thème. Ajoutée le 29 octobre 2026 (#179).
+- `feat(ui): listes déroulantes de la suite à la place des onglets dans les réglages` (S). `Select`
+  avec icônes et descriptions. Ajoutée le 29 octobre 2026 (#181).
 
 **F5. Trousseau et IA**
 
@@ -207,10 +217,10 @@ jour au lieu d'être dupliquée.
   Module `bestiaire-secrets`, migration depuis `settings`, effacement des anciennes valeurs.
   **Ferme #6**.
 - `feat(ai): fournisseurs de la suite, réponses en flux et annulation` (L). Anthropic, OpenAI,
-  Gemini, Copilot CLI, local (LM Studio, Ollama…) et compatible. `check_key`, délais
-  d'expiration. **Reprend #7** (partie flux).
-- `feat(ai): réglages de l'IA de la suite et panneau d'écriture en flux` (M). IA désactivée par
-  défaut, `AiWritePanel`, actions actuelles portées en flux.
+  Gemini, Copilot CLI, local (LM Studio, Ollama…) et compatible, repris de Gitsune 0.5.0 où les
+  six fonctionnent. `check_key`, délais d'expiration. **Reprend #7** (partie flux).
+- `feat(ai): réglages de l'IA de la suite et panneau d'écriture en flux` (M, après la fenêtre des
+  réglages). IA désactivée par défaut, `AiWritePanel`, actions actuelles portées en flux.
 
 **F6. Mises à jour, raccourcis et aide**
 
@@ -232,6 +242,19 @@ jour au lieu d'être dupliquée.
   `depots.json`, `applications.ts`, les textes en 3 langues et le dégradé.
 - `chore(bestiaire): ne plus écrire « six applications » en dur` (S, `cross-repo`). Locales,
   `index.html`, logo et liste dans `publication.mjs` de chaque application.
+
+**C7. Connecteur Jira étendu** (ajoutée le 29 octobre 2026 à la demande de l'auteur ; menée en
+parallèle des fondations, sans toucher au stockage des jetons, qui relève de F5)
+
+- `feat(jira): menu contextuel d'un ticket et rafraîchissement groupé` (S). Premier `Menu` de la
+  suite ; tous les tickets de la page en une requête `key in (…)`.
+- `feat(jira): tickets d'un filtre enregistré ou d'une requête JQL` (M). Filtres favoris, recherche
+  paginée, bloc « Liste Jira », cache local.
+- `feat(jira): tableau d'un projet` (M). Tableau Scrum ou Kanban, colonnes de sa configuration.
+- `feat(jira): mes tickets assignés et notification des nouvelles assignations` (M). Interrogation
+  espacée et réglable, notification système.
+- `feat(jira): tickets en cours où je suis mentionné dans les tâches` (M). Étude de la requête des
+  mentions, lecture seule.
 
 ### Phase 2 — Refonte visuelle
 
@@ -393,8 +416,15 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 - `feat(github): issues (liste, détail, création, modification, commentaires)` (L). Étiquettes,
   personnes assignées, requêtes groupées.
 - `feat(editor): bloc d'issue GitHub et collage d'une adresse` (S).
-- `feat(github): tableau GitHub Projects v2` (L). Colonnes, champs, déplacements.
+- `feat(github): tableau GitHub Projects v2` (L). Liste des projets (si Projects est accessible),
+  issues d'un projet, vues Liste et Kanban, colonnes, champs, déplacements.
 - `feat(projects): relier un élément de roadmap ou un bloc à une issue` (M).
+- `feat(github): vue d'ensemble des dépôts` (M). Activité, issues et PR ouvertes, une requête par
+  page.
+- `feat(github): pull requests ouvertes, assignées et à relire` (M). Tous dépôts confondus, par la
+  recherche GitHub.
+- `feat(github): statistiques d'une personne sur un dépôt` (M). Commits, lignes, PR et relectures,
+  en cache.
 
 **C4b. Outils IA et MCP**
 
@@ -410,7 +440,8 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 - `feat(dashboard): page Tableau de bord et grille de widgets` (M).
 - `feat(dashboard): widgets indicateur, graphique, liste filtrée et frise` (L). Requêtes côté
   Rust, graphiques du tableur.
-- `feat(dashboard): widgets GitHub` (S).
+- `feat(dashboard): widgets GitHub` (M). Dépôts, PR, statistiques, vue d'un projet.
+- `feat(dashboard): widgets Jira` (S). Filtre, tableau, mes tickets, compteurs.
 - `feat(ai): tableau de bord proposé par l'IA` (M).
 
 ### Plus tard

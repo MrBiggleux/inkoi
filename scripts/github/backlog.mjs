@@ -509,7 +509,7 @@ export const epiques = [
     priorite: 'high',
     adr: ['0001'],
     objectif:
-      'Issues et GitHub Projects v2 consultables hors ligne et modifiables, reliés aux éléments de roadmap et aux blocs.',
+      'Dépôts, pull requests, issues, statistiques et GitHub Projects v2 (Liste, Kanban) consultables hors ligne et modifiables, reliés aux éléments de roadmap, aux blocs et aux tableaux de bord.',
     criteres: [
       'Connecteur désactivé par défaut, jeton au trousseau',
       'Lecture hors ligne et file des modifications au retour du réseau',
@@ -542,9 +542,26 @@ export const epiques = [
     priorite: 'medium',
     adr: ['0006'],
     objectif:
-      "Widgets (indicateur, graphique, liste filtrée, frise) branchés sur les bases et GitHub, proposés par l'IA.",
+      "Widgets (indicateur, graphique, liste filtrée, frise) branchés sur les bases, GitHub et Jira, proposés par l'IA.",
     criteres: ['Tableau de bord de 6 widgets sur 20 000 lignes en moins de 200 ms'],
     dependances: ['C2', 'C3'],
+  },
+  {
+    cle: 'C7',
+    numero: 165,
+    titre: 'Connecteur Jira étendu',
+    phase: 1,
+    domaines: ['connectors'],
+    priorite: 'medium',
+    adr: ['0006', '0007'],
+    objectif:
+      "Au-delà du bloc de ticket : listes d'un filtre enregistré, tableau d'un projet, tickets assignés avec notifications, mentions dans les tâches, rafraîchissement d'un ticket. Briques reprises par les widgets Jira des tableaux de bord.",
+    criteres: [
+      'Aucune requête par ticket : JQL par lots (`key in (…)`), pagination, cache',
+      'Dernier résultat affiché hors ligne',
+      'Interrogations périodiques espacées, suspendues hors ligne, réglables et désactivables',
+    ],
+    dependances: ['F2'],
   },
 ];
 
@@ -1034,6 +1051,69 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     domaines: ['a11y', 'ui'],
   },
   {
+    cle: 'F4.7',
+    numero: 166,
+    epique: 'F4',
+    titre: 'feat(ui): réglages dans une fenêtre modale redimensionnable',
+    taille: 'M',
+    dependances: ['F4.5'],
+    contexte:
+      "Les réglages s'ouvrent dans un tiroir latéral étroit (`SettingsDrawer`), sans navigation entre les sections. Gitsune et Loginu les montrent dans une fenêtre modale redimensionnable.",
+    aFaire: [
+      'Option `resizable` de `src/bestiaire/Modal.tsx` reprise de Gitsune (`ui.tsx`) et Loginu (`hooks/useModalSize.ts`) : poignée, double-clic sur le titre pour agrandir, taille gardée',
+      '`SettingsDialog` à la place de `SettingsDrawer` : sections à gauche (Apparence, Éditeur, IA, Connecteurs, Synchronisation, À propos), dernière section ouverte gardée',
+      "Ouverture depuis la barre d'activité, la palette de commandes et `Ctrl+,`",
+    ],
+    criteres: [
+      'Tous les réglages existants restent accessibles et fonctionnent',
+      'Fenêtre redimensionnable à la souris, agrandie au clavier, taille retrouvée à la réouverture',
+      'Pleine largeur sur écran étroit',
+    ],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'F4.8',
+    numero: 179,
+    epique: 'F4',
+    titre: 'feat(ui): logos officiels ou icônes colorées des connecteurs',
+    taille: 'S',
+    dependances: ['F4.1'],
+    priorite: 'low',
+    contexte:
+      "Dans les réglages, les connecteurs n'ont qu'un nom et une description : rien ne les distingue d'un coup d'œil. Gitsune montre le logo de chaque hébergeur et de chaque fournisseur d'IA (`ProviderMark`, `AiProviderMark`).",
+    aFaire: [
+      '`ConnectorMark` : logo officiel sous licence libre (`src/assets/connectors/`, sources dans son README), sinon icône colorée aux teintes du thème (`--hue-*`)',
+      'Logo de Jira ; icône colorée pour Webhook ; teinte stable pour un connecteur inconnu',
+      'En-tête des cartes de connecteurs dans les réglages',
+    ],
+    criteres: [
+      'Lisible dans toutes les palettes, contraste élevé compris',
+      'Aucune couleur en dur hors des logos de marque (test des couleurs)',
+    ],
+    domaines: ['ui', 'connectors'],
+  },
+  {
+    cle: 'F4.9',
+    numero: 181,
+    epique: 'F4',
+    titre: 'feat(ui): listes déroulantes de la suite à la place des onglets dans les réglages',
+    taille: 'S',
+    dependances: ['F4.7'],
+    priorite: 'low',
+    contexte:
+      "Dans les réglages, les choix (fournisseur d'IA, ombres, densité, barre latérale, largeur du texte, hébergement et connexion Jira) sont des boutons segmentés en forme d'onglets : ils prennent de la place, se coupent mal quand les libellés sont longs et ne disent rien de chaque option.",
+    aFaire: [
+      '`Select` de la suite (`src/bestiaire/Select.tsx`) à la place de `Segmented` dans les réglages : IA, Apparence (ombres, densité, barre latérale, largeur du texte), Jira (hébergement, connexion)',
+      'Une icône et une courte description par option quand elles aident à choisir',
+      '`Segmented` reste pour les bascules hors des réglages (panneaux, tableur)',
+    ],
+    criteres: [
+      'Tous les choix gardent leur effet et leur valeur enregistrée',
+      'Listes utilisables au clavier (flèches, saisie, Échap) dans la fenêtre des réglages',
+    ],
+    domaines: ['ui'],
+  },
+  {
     cle: 'F5.1',
     numero: 6,
     epique: 'F5',
@@ -1059,7 +1139,8 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     dependances: ['F5.1'],
     contexte: "IA bloquante, deux fournisseurs, sans délai d'expiration (AUDIT §4.11).",
     aFaire: [
-      'Module `bestiaire-ai` repris de `gitsune/src-tauri/src/ai.rs` : Anthropic, OpenAI, Gemini, Copilot CLI, local, compatible',
+      'Module `bestiaire-ai` repris de `gitsune/src-tauri/src/ai.rs` et `copilot.rs` (Gitsune 0.5.0, où les six fournisseurs fonctionnent) : Claude, OpenAI, Gemini, GitHub Copilot (CLI), local (LM Studio, Ollama, Jan, llama.cpp : Chat Completions sans clé), compatible OpenAI',
+      'Détection de la CLI Copilot (PATH, npm, Homebrew) et état de sa connexion',
       'Flux SSE par événements `opId`, annulation (`AiJobs`), `check_key`, délais',
       'Remplace `notylus-ai`',
     ],
@@ -1075,11 +1156,11 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     epique: 'F5',
     titre: "feat(ai): réglages de l'IA de la suite et panneau d'écriture en flux",
     taille: 'M',
-    dependances: ['F5.2'],
+    dependances: ['F5.2', 'F4.7'],
     contexte: "Aligner les réglages et l'interface de l'IA sur la suite.",
     aFaire: [
-      'Réglages repris de Gitsune (IA désactivée par défaut, fournisseur, modèles, serveurs locaux)',
-      '`AiWritePanel` et logos des fournisseurs',
+      'Section IA de la fenêtre des réglages ({{F4.7}}) reprise de Gitsune : IA désactivée par défaut, fournisseur, modèles, adresse du serveur local, vérification de la clé',
+      '`AiWritePanel`, `AiProviderMark.tsx` et `aiLogos.ts` de Gitsune',
       'Actions actuelles (améliorer, résumer, continuer, traduire, extraire les tâches) portées en flux',
     ],
     criteres: ["Aucune IA visible tant qu'elle n'est pas activée"],
@@ -1271,7 +1352,7 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     contexte: "Coque d'outil de développeur, recherche et réglages en double (DESIGN §1).",
     aFaire: [
       'Reprendre `lib/docking.ts`, `store/layout.ts`, `Dock.tsx`, `PanelsMenu.tsx` de Loginu dans `src/bestiaire/docking`',
-      'Reprendre `Menu` (menus contextuels) et `Splitter` de Gitsune dans `src/bestiaire/`, reportés de {{F4.5}} faute d’usage avant la coque',
+      "Reprendre `Splitter` de Gitsune dans `src/bestiaire/`, reporté de {{F4.5}} faute d'usage avant la coque (`Menu` arrive avec {{C7.5}})",
       'Panneaux : Pages, Bibliothèque, Tâches, Sommaire, Rétroliens, IA, Propriétés',
       'Disposition par défaut simple, mode focus, une seule recherche',
     ],
@@ -2148,6 +2229,8 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     dependances: ['C3.2'],
     contexte: 'Afficher et manipuler un tableau Projects (GraphQL).',
     aFaire: [
+      'Projets du compte et de ses organisations, seulement si Projects est accessible (scope `read:project`) ; sinon, une explication',
+      "Issues d'un projet, vues Liste et Kanban (et vues enregistrées du projet)",
       'Colonnes et champs (single select, itération), déplacement de cartes',
       "Ajout d'une issue au tableau",
     ],
@@ -2167,6 +2250,60 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     ],
     criteres: ['Lien conservé hors ligne'],
     domaines: ['projects', 'github'],
+  },
+  {
+    cle: 'C3.7',
+    numero: 172,
+    epique: 'C3',
+    titre: "feat(github): vue d'ensemble des dépôts",
+    taille: 'M',
+    dependances: ['C3.2'],
+    contexte:
+      'Passer en revue ses dépôts sans ouvrir GitHub, et en faire une source des widgets ({{C6.3}}).',
+    aFaire: [
+      'Dépôts du compte et de ses organisations : description, langage, dernière activité, issues et PR ouvertes',
+      'Filtres (propriétaire, archivés, forks) et recherche',
+      'Une requête GraphQL avec alias par page de dépôts, mise en cache',
+    ],
+    criteres: ['200 dépôts, une requête par page, liste virtualisée', 'Consultable hors ligne'],
+  },
+  {
+    cle: 'C3.8',
+    numero: 173,
+    epique: 'C3',
+    titre: 'feat(github): pull requests ouvertes, assignées et à relire',
+    taille: 'M',
+    dependances: ['C3.2'],
+    contexte:
+      "Les PR ouvertes de tous les dépôts, et celles qui attendent l'utilisateur, au même endroit. Gitsune sait déjà les lister (`providers/github.rs`).",
+    aFaire: [
+      'Recherche GitHub `is:pr is:open` : dépôts suivis, `assignee:@me`, `review-requested:@me`, `author:@me`',
+      'État des vérifications, des relectures et des conflits, étiquettes, brouillon',
+      'Bloc `/` « Pull requests », source des widgets ({{C6.3}})',
+    ],
+    criteres: [
+      'Une requête de recherche par liste, jamais une par PR',
+      'Consultable hors ligne depuis le cache',
+    ],
+  },
+  {
+    cle: 'C3.9',
+    numero: 174,
+    epique: 'C3',
+    titre: "feat(github): statistiques d'une personne sur un dépôt",
+    taille: 'M',
+    dependances: ['C3.7'],
+    contexte:
+      'Contributions par personne, à partir des statistiques de dépôt de Gitsune (`RepoStats*`).',
+    aFaire: [
+      'Commits, ajouts et suppressions par semaine (`/stats/contributors` ; réponse 202 : nouvel essai espacé)',
+      'PR ouvertes, fusionnées et relues, issues ouvertes et fermées (recherche GitHub, compteurs seuls)',
+      'Graphiques thémés, période au choix',
+    ],
+    criteres: [
+      'Statistiques en cache, recalculées au plus une fois par heure',
+      'Lisibles en contraste élevé',
+    ],
   },
   {
     cle: 'C4b.1',
@@ -2243,10 +2380,13 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     numero: 140,
     epique: 'C6',
     titre: 'feat(dashboard): widgets GitHub',
-    taille: 'S',
-    dependances: ['C6.2', 'C3.2'],
+    taille: 'M',
+    dependances: ['C6.2', 'C3.5', 'C3.7', 'C3.8', 'C3.9'],
     contexte: "Issues ouvertes, avancement d'un jalon, depuis le cache.",
-    aFaire: ['Widgets branchés sur le cache GitHub'],
+    aFaire: [
+      'Widgets branchés sur le cache GitHub',
+      "Dépôts ({{C3.7}}), PR ouvertes, assignées ou à relire ({{C3.8}}), statistiques d'une personne ({{C3.9}}), vue Liste ou Kanban d'un projet ({{C3.5}})",
+    ],
     criteres: ['Fonctionnent hors ligne'],
     domaines: ['dashboards', 'github'],
   },
@@ -2264,6 +2404,118 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     ],
     criteres: ["Rien n'est créé sans validation"],
     domaines: ['dashboards', 'ai'],
+  },
+  {
+    cle: 'C6.5',
+    numero: 175,
+    epique: 'C6',
+    titre: 'feat(dashboard): widgets Jira',
+    taille: 'S',
+    dependances: ['C6.2', 'C7.1', 'C7.2', 'C7.3'],
+    contexte: 'Les vues Jira de {{C7}} deviennent des widgets.',
+    aFaire: [
+      "Filtre enregistré ({{C7.1}}), tableau d'un projet ({{C7.2}}), mes tickets ({{C7.3}})",
+      'Compteurs et graphiques par statut, priorité ou personne',
+    ],
+    criteres: ['Fonctionnent hors ligne (dernier résultat)'],
+    domaines: ['dashboards', 'connectors'],
+  },
+  {
+    cle: 'C7.5',
+    numero: 167,
+    epique: 'C7',
+    titre: "feat(jira): menu contextuel d'un ticket et rafraîchissement groupé",
+    taille: 'S',
+    dependances: ['F4.5'],
+    contexte:
+      "Le statut d'un bloc `jiraIssue` ne se met à jour qu'au chargement, ticket par ticket. Premier usage d'un menu contextuel.",
+    aFaire: [
+      '`Menu` de Gitsune repris dans `src/bestiaire/` (clavier, sous-menus, position)',
+      'Clic droit ou touche Menu sur un ticket : « Rafraîchir le statut », « Ouvrir dans Jira », « Copier la clé »',
+      'Tickets de la page rafraîchis en une requête JQL `key in (…)`',
+    ],
+    criteres: [
+      'Menu utilisable au clavier (touche Menu, Maj+F10, flèches, Échap)',
+      'Une seule requête pour tous les tickets de la page',
+    ],
+    domaines: ['connectors', 'editor'],
+  },
+  {
+    cle: 'C7.1',
+    numero: 168,
+    epique: 'C7',
+    titre: "feat(jira): tickets d'un filtre enregistré ou d'une requête JQL",
+    taille: 'M',
+    dependances: ['C7.5'],
+    contexte: "Afficher dans une page les tickets d'un filtre favori ou enregistré sur Jira.",
+    aFaire: [
+      'Filtres favoris et enregistrés (`/rest/api/3/filter/favourite`, `/filter/search`), ou requête JQL libre',
+      'Recherche `/rest/api/3/search/jql` paginée (`nextPageToken`), champs demandés seulement',
+      'Bloc `/` « Liste Jira » : clé, résumé, statut, personne, priorité, échéance ; tri et colonnes au choix',
+      'Dernier résultat gardé en cache local',
+    ],
+    criteres: [
+      '500 tickets chargés par lots de 100, liste virtualisée',
+      'Dernier résultat affiché hors ligne',
+    ],
+    domaines: ['connectors', 'editor'],
+  },
+  {
+    cle: 'C7.2',
+    numero: 169,
+    epique: 'C7',
+    titre: "feat(jira): tableau d'un projet",
+    taille: 'M',
+    dependances: ['C7.1'],
+    contexte: "Voir le tableau (Scrum ou Kanban) d'un projet Jira dans une page.",
+    aFaire: [
+      'Tableaux du projet (`/rest/agile/1.0/board?projectKeyOrId=`), colonnes de leur configuration',
+      'Tickets par colonne (sprint actif pour un tableau Scrum)',
+      'Bloc `/` « Tableau Jira », ouverture du ticket, menu contextuel de {{C7.5}}',
+    ],
+    criteres: [
+      'Colonnes et ordre identiques à ceux de Jira',
+      'Tableau de 300 tickets chargé par lots, sans requête par ticket',
+    ],
+    domaines: ['connectors', 'editor'],
+  },
+  {
+    cle: 'C7.3',
+    numero: 170,
+    epique: 'C7',
+    titre: 'feat(jira): mes tickets assignés et notification des nouvelles assignations',
+    taille: 'M',
+    dependances: ['C7.1'],
+    contexte:
+      "Un cadre « Mes tickets » toujours à jour, et une notification quand un ticket est assigné à l'utilisateur.",
+    aFaire: [
+      'Bloc `/` « Mes tickets Jira » (`assignee = currentUser() AND statusCategory != Done`), puis panneau de la coque ({{D1.1}})',
+      'Interrogation espacée (5 min par défaut, réglable), suspendue hors ligne ou fenêtre cachée',
+      'Notification système pour un ticket nouvellement assigné (comparaison avec le dernier état connu)',
+      'Réglages : activer, fréquence, notifications',
+    ],
+    criteres: [
+      'Aucune notification pour les tickets déjà assignés au premier lancement',
+      'Une requête par interrogation, quel que soit le nombre de tickets',
+    ],
+    domaines: ['connectors'],
+  },
+  {
+    cle: 'C7.4',
+    numero: 171,
+    epique: 'C7',
+    titre: 'feat(jira): tickets en cours où je suis mentionné dans les tâches',
+    taille: 'M',
+    dependances: ['C7.3'],
+    contexte:
+      "Les tickets en cours où l'utilisateur est mentionné rejoignent la liste des tâches (`AgendaPanel`, puis les tâches du cœur {{B2.3}}).",
+    aFaire: [
+      'Étude : requête JQL possible pour les mentions (description, commentaires) ; sinon, tickets suivis dont les commentaires récents contiennent la mention',
+      'Tickets de catégorie de statut « En cours » ajoutés aux tâches, avec un lien vers le ticket',
+      "Tâche retirée quand le ticket quitte « En cours » ; tâche masquable par l'utilisateur",
+    ],
+    criteres: ['Aucun doublon entre deux interrogations', 'Lecture seule : rien ne part vers Jira'],
+    domaines: ['connectors'],
   },
 ];
 
