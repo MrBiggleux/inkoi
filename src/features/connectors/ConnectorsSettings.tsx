@@ -9,6 +9,7 @@ import {
   type ConnectorInfo,
 } from '@/lib/connectors';
 import { useJira } from '@/lib/jira';
+import { ConnectorMark } from './ConnectorMark';
 import { JiraSettings } from './JiraSettings';
 
 export function ConnectorsSettings() {
@@ -36,8 +37,9 @@ export function ConnectorsSettings() {
       <div className="connector-list">
         {connectors.map((c) => (
           <div key={c.id} className="card">
-            <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <div style={{ flex: 1 }}>
+            <div className="connector-head">
+              <ConnectorMark id={c.id} />
+              <div className="connector-head-text">
                 <strong>{c.name}</strong> <small className="faint">v{c.version}</small>
                 <div className="muted">{c.description}</div>
               </div>

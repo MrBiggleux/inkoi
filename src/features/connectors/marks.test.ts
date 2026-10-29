@@ -1,0 +1,20 @@
+import { Plug, Webhook } from 'lucide-react';
+import { describe, expect, it } from 'vitest';
+import { HUES, hueOf, markOf } from './marks';
+
+describe('markOf', () => {
+  it('Jira : logo officiel', () => {
+    expect(markOf('jira').kind).toBe('logo');
+  });
+
+  it('Webhook : icône connue et sa teinte', () => {
+    expect(markOf('webhook')).toEqual({ kind: 'icon', icon: Webhook, hue: 'purple' });
+  });
+
+  it('connecteur inconnu : une prise à une teinte du thème, toujours la même', () => {
+    const mark = markOf('trello');
+    expect(mark).toEqual({ kind: 'icon', icon: Plug, hue: hueOf('trello') });
+    expect(HUES).toContain(hueOf('trello'));
+    expect(hueOf('trello')).toBe(hueOf('trello'));
+  });
+});

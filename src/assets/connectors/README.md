@@ -1,0 +1,8 @@
+# Logos des connecteurs
+
+- `jira.svg` : [SVG Logos](https://github.com/gilbarbara/logos) (`logos/jira.svg`), CC0 1.0, dans
+  les couleurs de la marque.
+
+Marques déposées de leurs propriétaires respectifs, utilisées uniquement pour identifier le
+service. Un connecteur sans logo libre reçoit une icône colorée aux teintes du thème
+(`ConnectorMark.tsx`).

@@ -1,0 +1,56 @@
+/* Pastille d'un connecteur (ConnectorMark.tsx) et en-tête de sa carte dans les réglages. */
+
+.connector-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--radius) * 1.2);
+}
+.connector-mark.logo {
+  padding: 6px;
+  border: var(--border-line);
+  background: var(--bg);
+}
+.connector-mark.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.connector-mark.tinted {
+  --mark-hue: var(--hue-blue);
+  background: color-mix(in srgb, var(--mark-hue) 20%, transparent);
+  color: var(--mark-hue);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mark-hue) 34%, transparent);
+}
+.connector-mark[data-hue='purple'] {
+  --mark-hue: var(--hue-purple);
+}
+.connector-mark[data-hue='green'] {
+  --mark-hue: var(--hue-green);
+}
+.connector-mark[data-hue='orange'] {
+  --mark-hue: var(--hue-orange);
+}
+.connector-mark[data-hue='pink'] {
+  --mark-hue: var(--hue-pink);
+}
+.connector-mark[data-hue='red'] {
+  --mark-hue: var(--hue-red);
+}
+.connector-mark[data-hue='yellow'] {
+  --mark-hue: var(--hue-yellow);
+}
+.connector-mark[data-hue='brown'] {
+  --mark-hue: var(--hue-brown);
+}
+
+.connector-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.connector-head-text {
+  flex: 1;
+  min-width: 0;
+}
