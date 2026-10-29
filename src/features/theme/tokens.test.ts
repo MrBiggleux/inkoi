@@ -15,18 +15,16 @@ import {
 describe('variables CSS', () => {
   it('un préréglage ne pose aucune couleur en ligne : elles viennent de sa palette', () => {
     expect(themeColorVars(DEFAULT_THEME)).toEqual({});
-    expect(Object.keys(themeToCssVars(DEFAULT_THEME)).some((v) => v.startsWith('--color-'))).toBe(
-      false,
-    );
+    expect(Object.keys(themeToCssVars(DEFAULT_THEME))).not.toContain('--bg');
   });
 
-  it('couleurs personnalisées en kebab-case, coloration du code comprise', () => {
+  it('couleurs personnalisées aux noms de la suite, coloration du code comprise', () => {
     const vars = themeColorVars({
       ...DEFAULT_THEME,
       colors: { surfaceAlt: '#eeeeee' },
       syntax: { keyword: '#112233' },
     });
-    expect(vars).toEqual({ '--color-surface-alt': '#eeeeee', '--syn-keyword': '#112233' });
+    expect(vars).toEqual({ '--bg-elev-2': '#eeeeee', '--syn-keyword': '#112233' });
   });
 
   it('désactive les animations quand motion.enabled est faux', () => {

@@ -254,18 +254,30 @@ const CONTENT_WIDTH: Record<ContentWidth, string> = {
   wide: '960px',
   full: '100%',
 };
-const SHADOWS: Record<Shadow, [light: string, dark: string]> = {
-  none: ['none', 'none'],
-  soft: ['0 12px 40px rgb(15 23 42 / 0.14)', '0 12px 40px rgb(0 0 0 / 0.45)'],
-  strong: [
-    '0 2px 6px rgb(15 23 42 / 0.12), 0 20px 50px rgb(15 23 42 / 0.25)',
-    '0 2px 6px rgb(0 0 0 / 0.3), 0 20px 50px rgb(0 0 0 / 0.6)',
-  ],
+/**
+ * Jeton CSS de chaque couleur du thème, aux noms de la suite (styles/themes.css). Les clés
+ * restent celles de la v0.1, pour lire les thèmes exportés.
+ */
+export const COLOR_VARS: Record<keyof ThemeColors, string> = {
+  bg: '--bg',
+  surface: '--bg-elev',
+  surfaceAlt: '--bg-elev-2',
+  hover: '--bg-hover',
+  text: '--text',
+  textMuted: '--text-muted',
+  textFaint: '--text-faint',
+  border: '--border',
+  borderStrong: '--border-strong',
+  accent: '--accent',
+  accentText: '--on-accent',
+  selection: '--selection',
+  danger: '--error',
+  success: '--ok',
+  warning: '--warn',
 };
 
-/** Variable CSS d'une couleur du thème (`surfaceAlt` → `--color-surface-alt`). */
-export const colorVar = (key: keyof ThemeColors) =>
-  `--color-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+/** Variable CSS d'une couleur du thème (`surfaceAlt` → `--bg-elev-2`). */
+export const colorVar = (key: keyof ThemeColors) => COLOR_VARS[key];
 
 /** Couleurs personnalisées du thème en variables CSS (vide pour un préréglage). */
 export function themeColorVars(theme: Theme): Record<string, string> {
@@ -281,7 +293,8 @@ export function themeColorVars(theme: Theme): Record<string, string> {
 
 /**
  * Réglages du thème en variables CSS appliquées sur `:root` : typographie, formes, densité,
- * disposition. Les couleurs viennent de la palette (`data-palette`) et de `themeColorVars`.
+ * disposition. Les couleurs viennent de la palette (`data-palette`) et de `themeColorVars`,
+ * l'ombre de `data-shadow` (styles/themes.css).
  */
 export function themeToCssVars(theme: Theme): Record<string, string> {
   const { typography: t, shape, motion, layout } = theme;
@@ -295,7 +308,6 @@ export function themeToCssVars(theme: Theme): Record<string, string> {
     '--heading-scale': String(t.headingScale),
     '--radius': `${shape.radius}px`,
     '--border-width': `${shape.borderWidth}px`,
-    '--shadow': SHADOWS[shape.shadow][theme.dark ? 1 : 0],
     '--space': `${DENSITY_SCALE[theme.density] * 8}px`,
     '--radius-sm': `${Math.max(0, Math.round(shape.radius * 0.62))}px`,
     '--motion-duration': motion.enabled ? `${Math.round(180 * motion.duration)}ms` : '0ms',

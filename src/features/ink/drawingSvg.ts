@@ -1,5 +1,6 @@
 import type { InkStroke } from '@/lib/types';
 import { outlineToSvgPath, strokeOutline } from './strokes';
+import { PRINT_INK } from '@/features/theme/contentColors';
 
 /** Largeur logique d'un dessin de document : les tracés suivent la largeur de la page. */
 export const DRAWING_WIDTH = 1000;
@@ -10,7 +11,7 @@ export const AUTO_COLOR = 'currentColor';
 export const strokePath = (stroke: InkStroke) => outlineToSvgPath(strokeOutline(stroke));
 
 /** Dessin en SVG autonome ; `color` remplace la couleur automatique (exports sur fond blanc). */
-export function drawingSvg(strokes: InkStroke[], height: number, color = '#1f2328'): string {
+export function drawingSvg(strokes: InkStroke[], height: number, color = PRINT_INK): string {
   const paths = strokes
     .map((s) => {
       const fill = s.color === AUTO_COLOR ? color : s.color;

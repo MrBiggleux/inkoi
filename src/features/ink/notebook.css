@@ -12,9 +12,9 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow);
 }
@@ -29,9 +29,9 @@
   width: 22px;
   height: 22px;
   padding: 0;
-  border: 2px solid var(--color-surface);
+  border: 2px solid var(--bg-elev);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--color-border-strong);
+  box-shadow: 0 0 0 1px var(--border-strong);
   cursor: pointer;
   transition:
     transform 0.15s var(--ease),
@@ -41,7 +41,7 @@
   transform: scale(1.1);
 }
 .swatch.active {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--accent);
   transform: scale(1.12);
 }
 .size-dot {
@@ -58,7 +58,7 @@
   overflow: hidden;
   border-radius: 6px;
   box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 0 0 1px var(--border),
     var(--shadow);
 }
 .paper-bg,
@@ -92,7 +92,7 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -103,7 +103,7 @@
   box-shadow: 0 5px 0 currentColor;
 }
 .paper-color.active {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .paper-grid {
   display: grid;
@@ -121,23 +121,23 @@
   border-radius: var(--radius-sm);
   background: transparent;
   font-size: 11px;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .paper-option img {
   width: 100%;
   aspect-ratio: 1000 / 1414;
   border-radius: 3px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.15s var(--ease);
 }
 .paper-option:hover img {
   transform: translateY(-2px);
 }
 .paper-option.active {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--color-text);
+  color: var(--text);
 }
 
 @media (max-width: 720px) {

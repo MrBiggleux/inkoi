@@ -4,24 +4,13 @@ import { Baseline, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { ColorPicker } from '@/components/ColorPicker';
+import { HIGHLIGHT, TEXT_COLORS, translucent } from '@/features/theme/contentColors';
+
+/** Couleur proposée au premier choix d'une teinte personnalisée : le bleu de la palette. */
+const DEFAULT_CUSTOM = TEXT_COLORS[5].color;
 
 /** Teintes lisibles sur fond clair comme sombre ; le surlignage en reprend une version translucide. */
-const PALETTE = [
-  { name: 'Gris', color: '#8a8f98' },
-  { name: 'Brun', color: '#a27b5c' },
-  { name: 'Orange', color: '#e8833a' },
-  { name: 'Jaune', color: '#d4a72c' },
-  { name: 'Vert', color: '#3fa66b' },
-  { name: 'Bleu', color: '#3b82f6' },
-  { name: 'Violet', color: '#8b5cf6' },
-  { name: 'Rose', color: '#db4b9a' },
-  { name: 'Rouge', color: '#e5534b' },
-];
-
-const translucent = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, 0.28)`;
-};
+const PALETTE = TEXT_COLORS;
 
 type Target = 'text' | 'highlight';
 
@@ -34,7 +23,7 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
     selector: ({ editor }) => ({
       text: (editor.getAttributes('textStyle').color as string | undefined) ?? null,
       highlight: editor.isActive('highlight')
-        ? ((editor.getAttributes('highlight').color as string | undefined) ?? '#fff3a3')
+        ? ((editor.getAttributes('highlight').color as string | undefined) ?? HIGHLIGHT)
         : null,
     }),
   });
@@ -126,7 +115,8 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
               <ColorPicker
                 key={custom}
                 value={
-                  current[custom] ?? (custom === 'text' ? '#7c5cff' : 'rgba(124, 92, 255, 0.28)')
+                  current[custom] ??
+                  (custom === 'text' ? DEFAULT_CUSTOM : translucent(DEFAULT_CUSTOM))
                 }
                 alpha={custom === 'highlight'}
                 swatches={PALETTE.map((p) => (custom === 'text' ? p.color : translucent(p.color)))}

@@ -5,7 +5,7 @@
   height: clamp(150px, 28vh, 260px);
   /* Pleine largeur : annule les marges intérieures de la zone de défilement. */
   margin: calc(var(--space) * -5) calc(var(--space) * -4) calc(var(--space) * 2.5);
-  background-color: var(--color-surface-alt);
+  background-color: var(--bg-elev-2);
   background-repeat: no-repeat;
   user-select: none;
 }
@@ -23,8 +23,8 @@
   display: flex;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: rgb(20 20 28 / 0.55);
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+  background: var(--media-scrim);
+  box-shadow: var(--shadow-md);
   backdrop-filter: blur(10px);
   opacity: 0;
   transform: translateY(4px);
@@ -51,16 +51,16 @@
   padding: 6px 10px;
   border: none;
   background: transparent;
-  color: #fff;
+  color: var(--on-media);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 .cover-actions button + button {
-  border-left: 1px solid rgb(255 255 255 / 0.18);
+  border-left: 1px solid var(--media-line);
 }
 .cover-actions button:hover {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--media-hover);
 }
 .cover-hint {
   position: absolute;
@@ -71,8 +71,8 @@
   gap: 6px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgb(20 20 28 / 0.6);
-  color: #fff;
+  background: var(--media-scrim);
+  color: var(--on-media);
   font-size: 12.5px;
   pointer-events: none;
   transform: translate(-50%, -50%);
@@ -85,7 +85,7 @@
 .page.has-cover .page-icon {
   position: relative;
   margin-top: calc(var(--space) * -6.5);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-md);
 }
 
 .add-cover {
@@ -96,7 +96,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
@@ -116,8 +116,8 @@
   }
 }
 .add-cover:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 /* Sélecteur */
@@ -131,7 +131,7 @@
   align-items: center;
   gap: 2px;
   padding: 6px 8px 0;
-  border-bottom: var(--border);
+  border-bottom: var(--border-line);
 }
 .cover-tabs button {
   display: inline-flex;
@@ -141,17 +141,17 @@
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 .cover-tabs button.active {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-text);
+  border-bottom-color: var(--accent);
+  color: var(--text);
 }
 .cover-tabs .cover-remove:hover {
-  color: var(--color-danger);
+  color: var(--error);
 }
 .cover-gallery {
   max-height: 360px;
@@ -160,7 +160,7 @@
 }
 .cover-label {
   margin: 4px 0 8px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -179,7 +179,7 @@
   aspect-ratio: 16 / 9;
   border: none;
   border-radius: var(--radius-sm);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  box-shadow: var(--picker-ring);
   cursor: pointer;
   transition:
     transform 0.15s var(--ease),
@@ -193,8 +193,8 @@
 }
 .cover-tile.active {
   box-shadow:
-    0 0 0 2px var(--color-surface),
-    0 0 0 4px var(--color-accent);
+    0 0 0 2px var(--bg-elev),
+    0 0 0 4px var(--accent);
 }
 .cover-drop {
   display: flex;
@@ -203,16 +203,16 @@
   gap: 12px;
   margin: 12px;
   padding: 26px 18px;
-  border: 1.5px dashed var(--color-border-strong);
+  border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   text-align: center;
   transition:
     border-color var(--motion-duration),
     background var(--motion-duration);
 }
 .cover-drop.dragging {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   background: var(--accent-soft);
 }
 .cover-drop p,

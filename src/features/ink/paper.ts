@@ -4,6 +4,7 @@
  * un rendu identique en <img> et dans pdfmake (svg-to-pdfkit).
  */
 import type { PaperColor, PaperStyle } from '@/lib/types';
+import { PAPER_PALETTES, type PaperPalette } from '@/features/theme/contentColors';
 
 export type PaperCategory = 'ecriture' | 'quadrillage' | 'musique' | 'organisation' | 'dessin';
 
@@ -111,60 +112,14 @@ export const PAPERS: PaperInfo[] = [
   },
 ];
 
-export interface PaperPalette {
-  background: string;
-  line: string;
-  strongLine: string;
-  /** Marge / ligne rouge. */
-  accent: string;
-  defaultInk: string;
-}
+export type { PaperPalette };
 
+/** Couleurs de papier proposées ; leurs teintes sont dans features/theme/contentColors.ts. */
 export const PAPER_COLORS: { id: PaperColor; label: string; palette: PaperPalette }[] = [
-  {
-    id: 'white',
-    label: 'Blanc',
-    palette: {
-      background: '#ffffff',
-      line: '#cbd7e8',
-      strongLine: '#a7b9d1',
-      accent: '#e8a3a3',
-      defaultInk: '#1f2937',
-    },
-  },
-  {
-    id: 'cream',
-    label: 'Crème',
-    palette: {
-      background: '#fffdf6',
-      line: '#d3dae3',
-      strongLine: '#b2bfcf',
-      accent: '#e6a59c',
-      defaultInk: '#2b2926',
-    },
-  },
-  {
-    id: 'gray',
-    label: 'Gris',
-    palette: {
-      background: '#f3f4f6',
-      line: '#cdd4de',
-      strongLine: '#aab4c3',
-      accent: '#e3a0a0',
-      defaultInk: '#1f2937',
-    },
-  },
-  {
-    id: 'dark',
-    label: 'Ardoise',
-    palette: {
-      background: '#1e2230',
-      line: '#373f55',
-      strongLine: '#4f5a76',
-      accent: '#8c5560',
-      defaultInk: '#f1f3f9',
-    },
-  },
+  { id: 'white', label: 'Blanc', palette: PAPER_PALETTES.white },
+  { id: 'cream', label: 'Crème', palette: PAPER_PALETTES.cream },
+  { id: 'gray', label: 'Gris', palette: PAPER_PALETTES.gray },
+  { id: 'dark', label: 'Ardoise', palette: PAPER_PALETTES.dark },
 ];
 
 export function paletteOf(color: PaperColor | undefined): PaperPalette {

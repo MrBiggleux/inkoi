@@ -23,11 +23,11 @@ import { PAPERS, paletteOf, paperDataUri } from './paper';
 import { PaperPicker } from './PaperPicker';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, readNotebook, strokeHit } from './strokes';
 import './notebook.css';
+import { HIGHLIGHTER, INKS } from '@/features/theme/contentColors';
 
 type Tool = InkTool | 'eraser';
 
 /** Couleurs d'encre ; la première suit le papier (noire sur clair, claire sur ardoise). */
-const INKS = ['#2f5bd3', '#d0463b', '#2e9d62', '#e8a33d', '#8b5cf6'];
 const SIZES = [3, 6, 12];
 const TOOLS: [Tool, typeof PenTool, string][] = [
   ['pen', PenTool, 'Stylo'],
@@ -135,7 +135,7 @@ export function NotebookEditor({ page }: { page: Page }) {
     drawing.current.stroke = {
       id: crypto.randomUUID(),
       tool: tool as InkTool,
-      color: tool === 'highlighter' ? '#f2c94c' : ink,
+      color: tool === 'highlighter' ? HIGHLIGHTER : ink,
       size: tool === 'highlighter' ? size * 3 : size,
       points: [point],
     };

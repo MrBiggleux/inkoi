@@ -24,6 +24,7 @@ import {
   type CalloutTone,
 } from './blocks';
 import { interpretMarkdown, looksLikeMarkdown } from './markdown';
+import { TEXT_COLORS } from '@/features/theme/contentColors';
 
 // --- Couleur de fond d'un bloc ------------------------------------------------------------------
 
@@ -126,17 +127,9 @@ const TRANSFORMABLE = new Set([
   'codeBlock',
 ]);
 
-const TEXT_COLORS: { label: string; value: string | null }[] = [
+const BLOCK_COLORS: { label: string; value: string | null }[] = [
   { label: 'Par défaut', value: null },
-  { label: 'Gris', value: '#8a8f98' },
-  { label: 'Brun', value: '#a27b5c' },
-  { label: 'Orange', value: '#e8833a' },
-  { label: 'Jaune', value: '#d4a72c' },
-  { label: 'Vert', value: '#3fa66b' },
-  { label: 'Bleu', value: '#3b82f6' },
-  { label: 'Violet', value: '#8b5cf6' },
-  { label: 'Rose', value: '#db4b9a' },
-  { label: 'Rouge', value: '#e5534b' },
+  ...TEXT_COLORS.map((c) => ({ label: c.name, value: c.color })),
 ];
 
 type Target = BlockTarget;
@@ -418,7 +411,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
           <div className="block-colors">
             <p className="block-menu-label">Texte</p>
             <div className="block-color-grid">
-              {TEXT_COLORS.map((c) => (
+              {BLOCK_COLORS.map((c) => (
                 <button
                   key={c.label}
                   title={c.label}

@@ -12,17 +12,17 @@
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface-alt);
+  background: var(--bg-elev-2);
   font-size: 12.5px;
 }
 .sync-places svg {
-  color: var(--color-accent);
+  color: var(--accent);
   flex-shrink: 0;
 }
 .sync-places span {
-  color: var(--color-text-muted);
+  color: var(--text-muted);
 }
 
 .sync-folder {
@@ -31,14 +31,14 @@
   gap: 10px;
   margin-bottom: 10px;
   padding: 10px 12px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface-alt);
+  background: var(--bg-elev-2);
   animation: fade-in calc(var(--motion-duration) * 1.5) var(--ease);
 }
 .sync-folder > svg {
   flex-shrink: 0;
-  color: var(--color-accent);
+  color: var(--accent);
 }
 .sync-folder > div {
   display: grid;
@@ -54,7 +54,7 @@
   white-space: nowrap;
 }
 .sync-folder small {
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-size: 11.5px;
 }
 
@@ -79,20 +79,20 @@
   align-items: center;
   gap: 10px;
   margin: -4px 0 12px;
-  --strength: var(--color-text-faint);
+  --strength: var(--text-faint);
 }
 .strength[data-score='1'] {
-  --strength: var(--hue-orange, #e8913a);
+  --strength: var(--hue-orange);
 }
 .strength[data-score='2'] {
-  --strength: var(--hue-yellow, #d9b23c);
+  --strength: var(--hue-yellow);
 }
 .strength[data-score='3'],
 .strength[data-score='4'] {
-  --strength: var(--color-success, #3fb37f);
+  --strength: var(--ok);
 }
 .strength[data-score='0'] {
-  --strength: var(--color-danger);
+  --strength: var(--error);
 }
 .strength-bars {
   display: grid;
@@ -103,7 +103,7 @@
 .strength-bars span {
   height: 4px;
   border-radius: 2px;
-  background: var(--color-border-strong);
+  background: var(--border-strong);
   transition:
     background calc(var(--motion-duration) * 1.5) var(--ease),
     transform calc(var(--motion-duration) * 1.5) var(--ease);
@@ -128,14 +128,14 @@
 
 .field-error,
 .sync-error {
-  color: var(--color-danger);
+  color: var(--error);
   font-size: 12px;
 }
 .sync-error {
   margin: 0 0 10px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
 }
 
 .sync-warning {
@@ -151,7 +151,7 @@
 .sync-warning svg {
   flex-shrink: 0;
   margin-top: 1px;
-  color: var(--color-accent);
+  color: var(--accent);
 }
 .sync-warning p {
   margin: 0;
@@ -168,10 +168,10 @@
   gap: 4px;
   justify-items: start;
   padding: 10px 12px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: var(--bg-elev);
+  color: var(--text);
   text-align: left;
   cursor: pointer;
   transition:
@@ -180,17 +180,17 @@
     box-shadow var(--motion-duration);
 }
 .sync-choice button:hover {
-  background: var(--color-hover);
+  background: var(--bg-hover);
 }
 .sync-choice button.active {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .sync-choice svg {
-  color: var(--color-accent);
+  color: var(--accent);
 }
 .sync-choice small {
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-size: 11.5px;
   line-height: 1.4;
 }
@@ -201,19 +201,19 @@
   gap: 12px;
   margin-bottom: 12px;
   padding: 14px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface-alt);
-  --sync-tone: var(--color-accent);
+  background: var(--bg-elev-2);
+  --sync-tone: var(--accent);
 }
 .sync-hero.idle {
-  --sync-tone: var(--color-success, #3fb37f);
+  --sync-tone: var(--ok);
 }
 .sync-hero.error {
-  --sync-tone: var(--color-danger);
+  --sync-tone: var(--error);
 }
 .sync-hero.locked {
-  --sync-tone: var(--color-text-muted);
+  --sync-tone: var(--text-muted);
 }
 .sync-hero > svg {
   flex-shrink: 0;
@@ -226,12 +226,12 @@
   gap: 2px;
 }
 .sync-hero small {
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 .sync-hero.error small {
-  color: var(--color-danger);
+  color: var(--error);
 }
 
 .sync-stats {
@@ -242,12 +242,12 @@
 .sync-stats span {
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--color-surface-alt);
-  color: var(--color-text-muted);
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
   font-size: 12px;
 }
 .sync-stats strong {
-  color: var(--color-text);
+  color: var(--text);
 }
 .sync-stats .warn {
   background: var(--accent-soft);
@@ -265,14 +265,14 @@
   align-items: center;
   gap: 8px;
   padding: 7px 4px;
-  border-bottom: var(--border);
+  border-bottom: var(--border-line);
   font-size: 13px;
 }
 .sync-devices li:last-child {
   border-bottom: none;
 }
 .sync-devices svg {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 .sync-devices .name {
   flex: 1;
@@ -285,11 +285,11 @@
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--color-accent);
+  color: var(--accent);
   font-size: 11px;
 }
 .sync-devices small {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 11.5px;
 }
 
@@ -299,13 +299,13 @@
 
 /* Indicateur de la barre d'activité. */
 .activity-btn.sync-indicator[data-phase='idle'] {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 .activity-btn.sync-indicator[data-phase='syncing'] {
-  color: var(--color-accent);
+  color: var(--accent);
 }
 .activity-btn.sync-indicator[data-phase='error'] {
-  color: var(--color-danger);
+  color: var(--error);
 }
 .activity-btn.sync-indicator[data-phase='error']::after {
   content: '';
@@ -315,7 +315,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-danger);
+  background: var(--error);
   animation: pop-in var(--motion-duration) var(--ease);
 }
 

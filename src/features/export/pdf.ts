@@ -29,17 +29,18 @@ import {
 } from './prosemirror';
 import { notebookSvgBody } from './svg';
 import type { TableData } from './table';
+import { PRINT } from '@/features/theme/contentColors';
 
-const ACCENT = '#5b4bdb';
-const TEXT = '#1f2328';
-const MUTED = '#6b7080';
-const BORDER = '#d9d8e3';
-const HEADER_FILL = '#efedfb';
-const HEADER_TEXT = '#2d2670';
-const ZEBRA_FILL = '#fafaff';
-const CODE_FILL = '#f4f4f8';
-const HIGHLIGHT_FILL = '#fff3a3';
-const QUOTE_TEXT = '#4b5060';
+const ACCENT = PRINT.accent;
+const TEXT = PRINT.text;
+const MUTED = PRINT.muted;
+const BORDER = PRINT.border;
+const HEADER_FILL = PRINT.headerFill;
+const HEADER_TEXT = PRINT.headerText;
+const ZEBRA_FILL = PRINT.zebraFill;
+const CODE_FILL = PRINT.codeFill;
+const HIGHLIGHT_FILL = PRINT.highlight;
+const QUOTE_TEXT = PRINT.quoteText;
 
 /** A4 en points, marges de 18 mm. */
 const A4 = { width: 595.28, height: 841.89 };
@@ -59,9 +60,9 @@ const monoFont = (text: string) => (WIN_ANSI.test(text) ? 'Courier' : undefined)
 
 const CHECKBOX_SVG = (checked: boolean) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" ` +
-  `fill="${checked ? ACCENT : '#ffffff'}" stroke="${ACCENT}" stroke-width="1.5"/>` +
+  `fill="${checked ? ACCENT : PRINT.paper}" stroke="${ACCENT}" stroke-width="1.5"/>` +
   (checked
-    ? `<path d="M4.5 8.5l2.4 2.4 4.8-5.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" ` +
+    ? `<path d="M4.5 8.5l2.4 2.4 4.8-5.2" fill="none" stroke="${PRINT.paper}" stroke-width="2" stroke-linecap="round" ` +
       `stroke-linejoin="round"/>`
     : '') +
   `</svg>`;
@@ -130,8 +131,8 @@ const QUOTE_LAYOUT: CustomTableLayout = {
 const CODE_LAYOUT: CustomTableLayout = {
   hLineWidth: () => 0.75,
   vLineWidth: () => 0.75,
-  hLineColor: () => '#e4e3ee',
-  vLineColor: () => '#e4e3ee',
+  hLineColor: () => PRINT.rule,
+  vLineColor: () => PRINT.rule,
   fillColor: () => CODE_FILL,
   paddingLeft: () => 10,
   paddingRight: () => 10,
@@ -388,14 +389,14 @@ function baseDefinition(
     ],
     defaultStyle: { font: 'Roboto', fontSize: 11, lineHeight: 1.3, color: TEXT },
     styles: {
-      title: { fontSize: 24, bold: true, color: '#14161a', lineHeight: 1.15 },
-      h1: { fontSize: 20, bold: true, color: '#14161a', lineHeight: 1.15, margin: [0, 14, 0, 6] },
-      h2: { fontSize: 16, bold: true, color: '#14161a', lineHeight: 1.15, margin: [0, 12, 0, 5] },
+      title: { fontSize: 24, bold: true, color: PRINT.title, lineHeight: 1.15 },
+      h1: { fontSize: 20, bold: true, color: PRINT.title, lineHeight: 1.15, margin: [0, 14, 0, 6] },
+      h2: { fontSize: 16, bold: true, color: PRINT.title, lineHeight: 1.15, margin: [0, 12, 0, 5] },
       h3: { fontSize: 13, bold: true, color: HEADER_TEXT, lineHeight: 1.15, margin: [0, 10, 0, 4] },
       paragraph: { margin: [0, 0, 0, 7] },
       listItem: { margin: [0, 0, 0, 3] },
       listItemNext: { margin: [0, 0, 0, 3] },
-      code: { fontSize: 9.5, lineHeight: 1.25, color: '#24292f' },
+      code: { fontSize: 9.5, lineHeight: 1.25, color: PRINT.codeText },
       table: { fontSize: 9.5, lineHeight: 1.2, margin: [0, 2, 0, 10] },
       tableHeader: { bold: true, color: HEADER_TEXT },
     },

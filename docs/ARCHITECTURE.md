@@ -244,7 +244,13 @@ Les couleurs viennent des **palettes du Bestiaire** (ADR 0010), toutes dans `src
 (par défaut), Lanterne, Brume, Ardoise, chacune en clair et en sombre, et deux palettes à contraste élevé. `data-palette`
 et `data-kind`, posés sur `<html>` (et sur les aperçus des réglages), choisissent la palette ; la liste est dans
 `src/features/theme/palettes.ts`, et `themes.test.ts` vérifie les contrastes WCAG (texte à 4,5:1, 7:1 en contraste
-élevé).
+élevé). Les jetons portent les noms de la suite (`--bg`, `--bg-elev`, `--bg-elev-2`, `--text`, `--accent`, `--on-accent`,
+`--error`…) ; ceux de la v0.1 (`--color-*`) restent des alias pour le CSS personnalisé. La famille fournit aussi les
+ombres, voiles, teintes des étiquettes (`--hue-*`), types de page (`--kind-*`) et séries des graphiques.
+
+Les couleurs de contenu, enregistrées dans les pages ou imprimées (couleurs du texte, encres, papiers, couvertures,
+exports), ne suivent pas le thème : elles sont toutes dans `src/features/theme/contentColors.ts`.
+`contentColors.test.ts` refuse toute autre couleur en dur, dans le CSS comme dans le code.
 
 Un thème (`src/features/theme/tokens.ts`) est un objet JSON : sa palette, la typographie, les formes, la densité, les
 animations, la disposition et le CSS libre, convertis en variables CSS sur `:root`. Les couleurs ajustées dans l'éditeur

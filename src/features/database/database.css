@@ -10,8 +10,8 @@
   flex-wrap: wrap;
   margin-bottom: 10px;
   padding: 6px 0;
-  border-bottom: var(--border);
-  background: var(--color-bg);
+  border-bottom: var(--border-line);
+  background: var(--bg);
 }
 .view-tabs {
   display: flex;
@@ -37,16 +37,16 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   white-space: nowrap;
   cursor: pointer;
 }
 .view-tab > button:first-child:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .view-tab.active > button:first-child {
-  color: var(--color-text);
+  color: var(--text);
   font-weight: 600;
 }
 .view-tab.active::after {
@@ -57,7 +57,7 @@
   bottom: -7px;
   height: 2px;
   border-radius: 2px;
-  background: var(--color-accent);
+  background: var(--accent);
 }
 .db-actions {
   display: flex;
@@ -80,7 +80,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 30px;
-  border: 1.5px dashed var(--color-border-strong);
+  border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
 }
 .view-empty p {
@@ -91,9 +91,9 @@
 
 .table-wrap {
   overflow-x: auto;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
 }
 .db-table {
   width: 100%;
@@ -107,8 +107,8 @@
   max-width: 340px;
   height: 36px;
   padding: 0;
-  border-bottom: var(--border);
-  border-right: var(--border);
+  border-bottom: var(--border-line);
+  border-right: var(--border-line);
   text-align: left;
   vertical-align: middle;
 }
@@ -129,7 +129,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--color-surface-alt);
+  background: var(--bg-elev-2);
   font-weight: 500;
 }
 .th-button {
@@ -141,13 +141,13 @@
   padding: 0 10px;
   border: none;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
 }
 .th-button:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .th-button span {
   overflow: hidden;
@@ -155,7 +155,7 @@
 }
 .prop-icon {
   flex: none;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 .col-add {
   text-align: center !important;
@@ -164,7 +164,7 @@
   transition: background var(--motion-duration);
 }
 .db-table tbody tr:hover {
-  background: color-mix(in srgb, var(--color-hover) 50%, transparent);
+  background: color-mix(in srgb, var(--bg-hover) 50%, transparent);
 }
 .db-table tbody tr.flash {
   animation: row-flash 1.2s var(--ease);
@@ -188,10 +188,10 @@
   gap: 4px;
   height: 22px;
   padding: 0 7px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: 5px;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+  background: var(--bg-elev);
+  color: var(--text-muted);
   font-size: 11px;
   cursor: pointer;
 }
@@ -205,7 +205,7 @@ tr:hover .open-row {
 }
 .db-table tfoot td {
   border-bottom: none;
-  background: var(--color-surface);
+  background: var(--bg-elev);
 }
 .aggregate button {
   width: 100%;
@@ -213,7 +213,7 @@ tr:hover .open-row {
   padding: 0 10px;
   border: none;
   background: transparent;
-  color: var(--color-text);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
   text-align: right;
   cursor: pointer;
@@ -223,7 +223,7 @@ tr:hover .open-row {
 }
 .aggregate.empty button:hover,
 .db-table tfoot:hover .aggregate.empty button {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 .add-row {
   display: flex;
@@ -233,14 +233,14 @@ tr:hover .open-row {
   height: 36px;
   padding: 0 12px;
   border: none;
-  border-top: var(--border);
+  border-top: var(--border-line);
   background: transparent;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   cursor: pointer;
 }
 .add-row:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 /* --- Cellules -------------------------------------------------------------------- */
@@ -275,13 +275,13 @@ tr:hover .open-row {
 }
 .cell-text.formula {
   cursor: default;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
 }
 .cell-text.formula.error {
-  color: var(--color-danger);
+  color: var(--error);
 }
 .cell-placeholder {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   opacity: 0;
   transition: opacity var(--motion-duration);
 }
@@ -294,9 +294,9 @@ tr:hover .cell-placeholder,
   min-height: 35px;
   padding: 4px 10px;
   border: none;
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
-  background: var(--color-surface);
+  background: var(--bg-elev);
 }
 .cell-link {
   display: inline-grid;
@@ -307,12 +307,12 @@ tr:hover .cell-placeholder,
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   cursor: pointer;
 }
 .cell-link:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .cell-link-text {
   overflow: hidden;
@@ -327,7 +327,7 @@ tr:hover .cell-placeholder,
   height: 18px;
   margin: 0 10px;
   padding: 0;
-  border: 1.5px solid var(--color-border-strong);
+  border: 1.5px solid var(--border-strong);
   border-radius: 5px;
   background: transparent;
   color: white;
@@ -341,8 +341,8 @@ tr:hover .cell-placeholder,
   transform: scale(0.9);
 }
 .cell-check.on {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 .date-badge {
   display: inline-flex;
@@ -351,7 +351,7 @@ tr:hover .cell-placeholder,
   white-space: nowrap;
 }
 .date-badge.overdue {
-  color: var(--color-danger);
+  color: var(--error);
 }
 
 /* --- Sélecteurs ------------------------------------------------------------------ */
@@ -448,7 +448,7 @@ tr:hover .cell-placeholder,
   cursor: pointer;
 }
 .swatch-dot.big.active {
-  border-color: var(--color-text);
+  border-color: var(--text);
 }
 .color-swatches {
   display: flex;
@@ -500,7 +500,7 @@ tr:hover .cell-placeholder,
   max-height: calc(100vh - 230px);
   padding: 8px;
   border-radius: calc(var(--radius) * 1.25);
-  background: color-mix(in srgb, var(--hue) 7%, var(--color-surface-alt));
+  background: color-mix(in srgb, var(--hue) 7%, var(--bg-elev-2));
   transition:
     box-shadow var(--motion-duration),
     background var(--motion-duration);
@@ -539,7 +539,7 @@ tr:hover .cell-placeholder,
   padding: 2px 2px 8px;
 }
 .column-count {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
 .board-cards {
@@ -554,10 +554,10 @@ tr:hover .cell-placeholder,
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
   cursor: grab;
   touch-action: manipulation;
   transition:
@@ -565,8 +565,8 @@ tr:hover .cell-placeholder,
     box-shadow var(--motion-duration);
 }
 .board-card:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
 }
 .board-card.dragging {
   opacity: 0.35;
@@ -587,7 +587,7 @@ tr:hover .cell-placeholder,
   align-items: center;
   gap: 4px 8px;
   font-size: 12px;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
 }
 .card-props > * {
   width: auto;
@@ -607,12 +607,12 @@ tr:hover .cell-placeholder,
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   cursor: pointer;
 }
 .add-card:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .add-column {
   display: flex;
@@ -621,15 +621,15 @@ tr:hover .cell-placeholder,
   flex: none;
   height: 40px;
   padding: 0 14px;
-  border: 1.5px dashed var(--color-border-strong);
+  border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .add-column:hover {
-  border-color: var(--color-accent);
-  color: var(--color-text);
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 /* --- Calendrier -------------------------------------------------------------------- */
@@ -652,14 +652,14 @@ tr:hover .cell-placeholder,
 }
 .calendar-weekdays span {
   padding: 6px 8px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
 }
 .calendar-grid {
-  border-top: var(--border);
-  border-left: var(--border);
+  border-top: var(--border-line);
+  border-left: var(--border-line);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -668,16 +668,16 @@ tr:hover .cell-placeholder,
   flex-direction: column;
   min-height: 112px;
   padding: 4px;
-  border-right: var(--border);
-  border-bottom: var(--border);
-  background: var(--color-surface);
+  border-right: var(--border-line);
+  border-bottom: var(--border-line);
+  background: var(--bg-elev);
   transition: background var(--motion-duration);
 }
 .day.outside {
-  background: var(--color-surface-alt);
+  background: var(--bg-elev-2);
 }
 .day.outside .day-number {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 .day.over {
   background: var(--accent-soft);
@@ -697,8 +697,8 @@ tr:hover .cell-placeholder,
   font-variant-numeric: tabular-nums;
 }
 .day.today .day-number {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
 }
 .day-add {
@@ -721,7 +721,7 @@ tr:hover .cell-placeholder,
   border: none;
   border-radius: 5px;
   background: var(--accent-soft);
-  color: var(--color-text);
+  color: var(--text);
   font-size: 12px;
   text-align: left;
   cursor: grab;
@@ -734,8 +734,8 @@ tr:hover .cell-placeholder,
   white-space: nowrap;
 }
 .event-chip.done {
-  background: var(--color-surface-alt);
-  color: var(--color-text-faint);
+  background: var(--bg-elev-2);
+  color: var(--text-faint);
   text-decoration: line-through;
 }
 .event-chip.dragging {
@@ -775,20 +775,20 @@ tr:hover .cell-placeholder,
   grid-template-columns: 150px 1fr;
   align-items: center;
   min-height: 38px;
-  border-bottom: var(--border);
+  border-bottom: var(--border-line);
 }
 .row-prop-label {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
 }
 .row-prop-value {
   min-width: 0;
   border-radius: var(--radius-sm);
 }
 .row-prop-value:hover {
-  background: var(--color-hover);
+  background: var(--bg-hover);
 }
 .row-dates {
   font-size: 12px;
@@ -829,7 +829,7 @@ tr:hover .cell-placeholder,
 }
 .drawer-foot {
   padding: 10px 14px 14px;
-  border-top: var(--border);
+  border-top: var(--border-line);
 }
 .add-row-end {
   display: flex;
@@ -837,10 +837,10 @@ tr:hover .cell-placeholder,
   gap: 8px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px dashed var(--color-border-strong);
+  border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font: inherit;
   font-size: 13.5px;
   cursor: pointer;
@@ -850,9 +850,9 @@ tr:hover .cell-placeholder,
     border-color var(--motion-duration);
 }
 .add-row-end:hover {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--color-text);
+  color: var(--text);
 }
 .add-row-end .kbd {
   margin-left: auto;

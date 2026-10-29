@@ -1,24 +1,12 @@
 import { Pipette } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { DEFAULT_SWATCHES } from '@/features/theme/contentColors';
 import { formatColor, hsvaToRgba, parseColor, rgbaToHsva, toHex, type Hsva } from '@/lib/color';
 import { Popover, useAnchor } from './Popover';
 import './color-picker.css';
 
-/** Nuancier proposé par défaut : couleurs franches et tons doux. */
-export const DEFAULT_SWATCHES = [
-  '#7c5cff',
-  '#2f80ed',
-  '#16a3b8',
-  '#21a366',
-  '#e4a853',
-  '#f2994a',
-  '#eb5757',
-  '#d6409f',
-  '#9b51e0',
-  '#6b7280',
-  '#1f2330',
-  '#ffffff',
-];
+/** Nuancier proposé par défaut (couleurs de contenu, features/theme/contentColors.ts). */
+export { DEFAULT_SWATCHES };
 
 interface EyeDropperResult {
   sRGBHex: string;

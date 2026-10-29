@@ -1,0 +1,79 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { COVER_GRADIENTS, PAPER_PALETTES, TEXT_COLORS } from './contentColors';
+
+const SRC = path.resolve(__dirname, '../..');
+
+/** Fichiers de `src/` d'une extension, chemins relatifs à `src/`. */
+function files(extensions: string[]): string[] {
+  return (readdirSync(SRC, { recursive: true }) as string[])
+    .filter((f) => extensions.includes(path.extname(f)))
+    .map((f) => f.split(path.sep).join('/'));
+}
+
+/** Rapport de contraste WCAG entre deux couleurs `#rrggbb`. */
+function contrast(a: string, b: string) {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe('aucune couleur en dur (ADR 0010)', () => {
+  it('aucune couleur dans le CSS hors de styles/themes.css', () => {
+    const fautifs = files(['.css'])
+      .filter((f) => f !== 'styles/themes.css')
+      .flatMap((f) =>
+        readFileSync(path.join(SRC, f), 'utf8')
+          .split('\n')
+          .map((ligne, i) => ({ f, i, ligne }))
+          .filter(({ ligne }) => /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i.test(ligne)),
+      )
+      .map(({ f, i, ligne }) => `${f}:${i + 1} ${ligne.trim()}`);
+    expect(fautifs).toEqual([]);
+  });
+
+  it('aucune couleur dans le code hors des couleurs de contenu', () => {
+    // Exceptions : couleurs de contenu, migration des thèmes de la v0.1 (fonds des anciens
+    // thèmes d'éditeurs), tests et leurs données.
+    const permis = new Set(['features/theme/contentColors.ts', 'features/theme/tokens.ts']);
+    const fautifs = files(['.ts', '.tsx'])
+      .filter((f) => !permis.has(f) && !/\.test\.tsx?$|test-fixtures/.test(f))
+      .flatMap((f) =>
+        readFileSync(path.join(SRC, f), 'utf8')
+          .split('\n')
+          .map((ligne, i) => ({ f, i, ligne }))
+          .filter(({ ligne }) => /['"`]#[0-9a-f]{3,8}\b|\brgba?\(\d/i.test(ligne)),
+      )
+      .map(({ f, i, ligne }) => `${f}:${i + 1} ${ligne.trim()}`);
+    expect(fautifs).toEqual([]);
+  });
+});
+
+describe('couleurs de contenu', () => {
+  it('couleurs du texte lisibles (3:1) sur Papeterie et Papeterie de nuit', () => {
+    for (const { name, color } of TEXT_COLORS) {
+      expect(contrast(color, '#fbf8f2'), `${name} sur clair`).toBeGreaterThanOrEqual(3);
+      expect(contrast(color, '#24212b'), `${name} sur sombre`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('encre par défaut lisible sur chaque papier', () => {
+    for (const [id, p] of Object.entries(PAPER_PALETTES))
+      expect(contrast(p.defaultInk, p.background), id).toBeGreaterThanOrEqual(7);
+  });
+
+  it('identifiants de couverture uniques (enregistrés dans les pages)', () => {
+    const ids = COVER_GRADIENTS.map((g) => g.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(
+      expect.arrayContaining(['aurore', 'sable', 'peche', 'papier', 'ardoise', 'nebuleuse']),
+    );
+  });
+});

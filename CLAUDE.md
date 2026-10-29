@@ -49,7 +49,10 @@ D'ici là, ne rien renommer au coup par coup.
   serbe latin). Ne pas ajouter de nouvelle chaîne en dur une fois l'i18n en place (épique F3).
 - **Couleurs** : jamais de couleur en dur dans un composant ou un CSS de fonctionnalité. Elles
   passent par les jetons des palettes, définis seulement dans `src/styles/themes.css`
-  (`data-palette` / `data-kind`, contrastes testés, ADR 0010). L'apparence par objet
+  (noms de la suite : `--bg`, `--bg-elev`, `--text`, `--accent`…, `data-palette` / `data-kind`,
+  contrastes testés, ADR 0010). Seule exception : les couleurs de contenu enregistrées dans les
+  pages ou imprimées (texte, encre, papier, couverture, exports), toutes dans
+  `src/features/theme/contentColors.ts`. Un test refuse toute autre couleur. L'apparence par objet
   s'applique en variables locales et s'efface devant le contraste élevé.
 - **Listes déroulantes** : ne plus ajouter de `<select>` natif ni de `confirm()`. ESLint (configuration de la
   suite) refuse les `<select>` ; les 16 existants portent une exception commentée jusqu'à #69. Cible :

@@ -15,6 +15,7 @@ import {
   SAMPLE_NOTEBOOK,
   SAMPLE_SHEET,
 } from './test-fixtures';
+import { PRINT_INK } from '@/features/theme/contentColors';
 
 async function blobText(blob: Blob): Promise<string> {
   return new TextDecoder().decode(await blob.arrayBuffer());
@@ -579,7 +580,9 @@ describe('blocs riches (priorité 2)', () => {
     expect(html).toContain('<math');
     expect(html).toContain('class="math"');
     expect(html).toContain('src="data:image/svg+xml;base64,');
-    expect(atob(html.match(/data:image\/svg\+xml;base64,([^"]+)/)![1])).toContain('fill="#1f2328"');
+    expect(atob(html.match(/data:image\/svg\+xml;base64,([^"]+)/)![1])).toContain(
+      `fill="${PRINT_INK}"`,
+    );
   });
 
   it('Word et PDF', async () => {

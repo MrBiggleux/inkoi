@@ -23,8 +23,9 @@ import {
 } from './prosemirror';
 import { notebookSvgBody } from './svg';
 import { pageTable, type TableData } from './table';
+import { PRINT } from '@/features/theme/contentColors';
 
-export const ACCENT = '#5b4bdb';
+export const ACCENT = PRINT.accent;
 
 function mathMl(latex: string, displayMode: boolean): string {
   try {

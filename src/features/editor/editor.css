@@ -46,26 +46,26 @@
   margin-top: 0.2em;
 }
 .prose li::marker {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 .prose blockquote {
   margin: 0;
   padding: 2px 0 2px calc(var(--space) * 2);
-  border-left: 3px solid var(--color-accent);
-  color: var(--color-text-muted);
+  border-left: 3px solid var(--accent);
+  color: var(--text-muted);
 }
 .prose code {
   padding: 0.12em 0.4em;
   border-radius: 5px;
-  background: var(--color-surface-alt);
+  background: var(--bg-elev-2);
   font-family: var(--font-mono);
   font-size: 0.86em;
 }
 .prose pre {
   padding: calc(var(--space) * 1.6) calc(var(--space) * 2);
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
   overflow-x: auto;
 }
 .prose pre code {
@@ -110,10 +110,10 @@
 .code-copy {
   height: 22px;
   padding: 0 6px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-alt);
-  color: var(--color-text-muted);
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
   font: 500 11.5px var(--font-ui);
   cursor: pointer;
 }
@@ -124,7 +124,7 @@
 }
 .code-language:hover,
 .code-copy:hover {
-  color: var(--color-text);
+  color: var(--text);
 }
 
 /* Couleurs de la coloration syntaxique, propres à chaque thème (--syn-*). */
@@ -182,7 +182,7 @@
   text-decoration: underline;
 }
 .hljs-deletion {
-  color: var(--color-danger);
+  color: var(--error);
 }
 .hljs-emphasis {
   font-style: italic;
@@ -199,7 +199,7 @@
 .prose hr {
   margin: calc(var(--space) * 3) 0;
   border: none;
-  border-top: var(--border);
+  border-top: var(--border-line);
 }
 .prose ul[data-type='taskList'] {
   padding-left: 0.1em;
@@ -219,7 +219,7 @@
   cursor: pointer;
 }
 .prose ul[data-type='taskList'] li[data-checked='true'] > div {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   text-decoration: line-through;
   transition: color var(--motion-duration);
 }
@@ -227,7 +227,7 @@
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   pointer-events: none;
 }
 
@@ -235,9 +235,9 @@
 
 .calc-block {
   padding: 8px 12px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
   font-family: var(--font-mono);
   font-size: 0.9em;
   transition:
@@ -246,7 +246,7 @@
 }
 .calc-block:focus-within,
 .calc-block.selected {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .calc-row {
@@ -271,15 +271,15 @@
   padding: 2px 10px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--kind-spreadsheet) 14%, transparent);
-  color: var(--color-text);
+  color: var(--text);
   font-weight: 700;
 }
 .calc-result:empty {
   display: none;
 }
 .calc-result.error {
-  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-  color: var(--color-danger);
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+  color: var(--error);
 }
 .calc-help-toggle {
   display: grid;
@@ -290,13 +290,13 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   cursor: pointer;
 }
 .calc-help-toggle:hover,
 .calc-help-toggle.active {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .calc-suggestions,
 .calc-functions,
@@ -307,7 +307,7 @@
 .calc-suggestions {
   margin-top: 8px;
   padding-top: 6px;
-  border-top: var(--border);
+  border-top: var(--border-line);
 }
 .calc-suggestions button,
 .calc-functions button,
@@ -319,7 +319,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-family: var(--font-ui);
   font-size: 12px;
   text-align: left;
@@ -329,14 +329,14 @@
 .calc-suggestions button:hover,
 .calc-functions button:hover,
 .calc-examples button:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .calc-suggestions code,
 .calc-functions code,
 .calc-examples code {
   flex: none;
-  color: var(--color-text);
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: 12px;
 }
@@ -355,12 +355,12 @@
   gap: 18px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: var(--border);
+  border-top: var(--border-line);
   font-family: var(--font-ui);
 }
 .calc-help h4 {
   margin: 0 0 6px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -377,10 +377,10 @@
 .calc-chips button {
   min-width: 30px;
   height: 28px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-alt);
-  color: var(--color-text);
+  background: var(--bg-elev-2);
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: 14px;
   cursor: pointer;
@@ -389,7 +389,7 @@
     border-color var(--motion-duration);
 }
 .calc-chips button:hover {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   transform: translateY(-1px);
 }
 .calc-examples button {
@@ -397,13 +397,13 @@
 }
 .calc-examples span {
   overflow: hidden;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .calc-tip {
   margin: 12px 0 0;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -441,9 +441,9 @@
   align-items: center;
   gap: 1px;
   padding: 3px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
   box-shadow: var(--shadow);
 }
 .bubble-menu > button {
@@ -454,12 +454,12 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .bubble-menu > button:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .bubble-menu > button.is-active {
   background: var(--accent-soft);
@@ -469,7 +469,7 @@
   align-self: stretch;
   width: 1px;
   margin: 3px 3px;
-  background: var(--color-border);
+  background: var(--border);
 }
 .ai-menu {
   position: relative;
@@ -495,9 +495,9 @@
   flex-direction: column;
   width: 340px;
   padding: 5px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
   box-shadow: var(--shadow);
 }
 .ai-result {
@@ -512,12 +512,12 @@
 }
 .ai-error {
   margin: 0 0 10px;
-  color: var(--color-danger);
+  color: var(--error);
 }
 .ai-loading {
   margin: 0;
   padding: 10px;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
@@ -530,9 +530,9 @@
   max-height: 340px;
   padding: 5px;
   overflow-y: auto;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
   box-shadow: var(--shadow);
   animation: pop-in 0.16s var(--ease);
 }
@@ -549,14 +549,14 @@
   cursor: pointer;
 }
 .slash-menu button.is-selected {
-  background: var(--color-hover);
+  background: var(--bg-hover);
 }
 .slash-menu strong {
   display: block;
   font-weight: 500;
 }
 .slash-menu small {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 .slash-icon {
   display: grid;
@@ -564,15 +564,15 @@
   width: 34px;
   height: 34px;
   flex: none;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-alt);
+  background: var(--bg-elev-2);
   font-size: 12px;
   font-weight: 700;
 }
 .slash-empty {
   padding: 10px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
 }
 
 /* --- Liens ------------------------------------------------------------------------------- */
@@ -589,7 +589,7 @@
   max-width: 520px;
 }
 .link-block.selected .link-card {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .link-block-actions {
@@ -599,10 +599,10 @@
   display: flex;
   gap: 2px;
   padding: 2px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
   opacity: 0;
   transition: opacity var(--motion-duration);
 }
@@ -618,7 +618,7 @@
 }
 .link-error {
   margin: 6px 2px 0;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-family: var(--font-ui);
   font-size: 12px;
 }
@@ -627,14 +627,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-family: var(--font-ui);
 }
 .link-empty {
   padding: 10px 12px;
-  border: 1.5px dashed var(--color-border-strong);
+  border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
 }
 .link-empty input,
 .link-input input {
@@ -643,7 +643,7 @@
   border: none;
   outline: none;
   background: transparent;
-  color: var(--color-text);
+  color: var(--text);
   font-size: 13.5px;
 }
 .link-input {
@@ -653,7 +653,7 @@
 .floating-link-actions .link-input {
   width: 100%;
   height: 30px;
-  border: 1px solid var(--color-accent);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
 }
 
@@ -681,13 +681,13 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .tc-trigger:hover,
 .tc-trigger[aria-expanded='true'] {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .tc-letter {
   display: grid;
@@ -705,14 +705,14 @@
   max-height: min(70vh, 600px);
   padding: 10px;
   overflow-y: auto;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
   box-shadow: var(--shadow);
 }
 .tc-label {
   margin: 0 0 6px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -726,10 +726,10 @@
 }
 .tc-swatch {
   height: 30px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text);
+  color: var(--text);
   font-family: var(--font-content);
   font-size: 15px;
   font-weight: 600;
@@ -739,11 +739,11 @@
     border-color var(--motion-duration);
 }
 .tc-swatch:hover {
-  border-color: var(--color-border-strong);
+  border-color: var(--border-strong);
   transform: translateY(-1px);
 }
 .tc-swatch.active {
-  border-color: var(--color-accent);
+  border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 .tc-custom-tabs {
@@ -754,18 +754,18 @@
 .tc-custom-tabs button {
   flex: 1;
   padding: 6px 4px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font: inherit;
   font-size: 11.5px;
   cursor: pointer;
 }
 .tc-custom-tabs button.active,
 .tc-custom-tabs button:hover {
-  border-color: var(--color-accent);
-  color: var(--color-text);
+  border-color: var(--accent);
+  color: var(--text);
 }
 .tc-popover .color-picker {
   width: 100%;
@@ -778,7 +778,7 @@
 
 .slash-group {
   margin: 8px 6px 4px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -824,12 +824,12 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   cursor: pointer;
 }
 .block-handle-btn:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 .block-handle-btn.grip {
   cursor: grab;
@@ -840,7 +840,7 @@
   z-index: 50;
   height: 3px;
   border-radius: 2px;
-  background: var(--color-accent);
+  background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
   pointer-events: none;
   transition:
@@ -869,9 +869,9 @@ body.block-dragging * {
   max-height: 120px;
   overflow: hidden;
   padding: 6px 12px;
-  border: var(--border);
+  border: var(--border-line);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--bg-elev);
   box-shadow: var(--shadow);
   font-size: 0.92em;
   opacity: 0.92;
@@ -890,20 +890,20 @@ body.block-dragging * {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--accent);
+  color: var(--on-accent);
   font: 700 13px var(--font-ui);
 }
 .block-drag-source {
   position: fixed;
   z-index: 40;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg) 65%, transparent);
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
   pointer-events: none;
   animation: fade-in 0.12s var(--ease);
 }
 .drop-cursor {
-  background: var(--color-accent);
+  background: var(--accent);
 }
 .block-handle-btn.grip:active {
   cursor: grabbing;
@@ -924,16 +924,16 @@ body.block-dragging * {
   display: inline-grid;
   place-items: center;
   width: 20px;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 700;
 }
 .block-menu .menu-item.danger:hover {
-  color: var(--color-danger);
+  color: var(--error);
 }
 .block-menu-label {
   margin: 4px 6px 6px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -950,16 +950,16 @@ body.block-dragging * {
 }
 .block-color-grid button {
   height: 28px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text);
+  color: var(--text);
   font-family: var(--font-content);
   font-weight: 600;
   cursor: pointer;
 }
 .block-color-grid button:hover {
-  border-color: var(--color-border-strong);
+  border-color: var(--border-strong);
 }
 
 /* Fonds de bloc (menu Couleur) et pastilles du menu */
@@ -973,7 +973,7 @@ body.block-dragging * {
   background: color-mix(in srgb, var(--tone) 14%, transparent);
 }
 .bg-swatch {
-  background: color-mix(in srgb, var(--tone) 30%, var(--color-surface)) !important;
+  background: color-mix(in srgb, var(--tone) 30%, var(--bg-elev)) !important;
 }
 [data-bg='blue'] {
   --tone: var(--hue-blue);
@@ -1006,25 +1006,25 @@ body.block-dragging * {
   max-width: 100%;
   padding: 0 4px;
   border-radius: var(--radius-sm);
-  color: var(--color-text);
+  color: var(--text);
   cursor: pointer;
   vertical-align: baseline;
   transition: background var(--motion-duration);
 }
 .page-chip:hover {
-  background: var(--color-hover);
+  background: var(--bg-hover);
 }
 .page-chip-title {
   overflow: hidden;
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: var(--color-border-strong);
+  text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .page-chip.missing {
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   cursor: default;
 }
 .page-chip.missing .page-chip-title {
@@ -1049,7 +1049,7 @@ body.block-dragging * {
 .backlinks {
   margin-top: calc(var(--space) * 3);
   padding-top: calc(var(--space) * 1.5);
-  border-top: var(--border);
+  border-top: var(--border-line);
   font-family: var(--font-ui);
 }
 .backlinks h4 {
@@ -1057,7 +1057,7 @@ body.block-dragging * {
   align-items: center;
   gap: 6px;
   margin: 0 0 8px;
-  color: var(--color-text-faint);
+  color: var(--text-faint);
   font-size: 12px;
   font-weight: 600;
 }

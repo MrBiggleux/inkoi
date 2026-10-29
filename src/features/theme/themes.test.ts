@@ -26,20 +26,20 @@ function contrast(a: string, b: string) {
 }
 
 const TOKENS = [
-  'color-bg',
-  'color-surface',
-  'color-surface-alt',
-  'color-hover',
-  'color-text',
-  'color-text-muted',
-  'color-text-faint',
-  'color-border',
-  'color-border-strong',
-  'color-accent',
-  'color-accent-text',
-  'color-danger',
-  'color-success',
-  'color-warning',
+  'bg',
+  'bg-elev',
+  'bg-elev-2',
+  'bg-hover',
+  'text',
+  'text-muted',
+  'text-faint',
+  'border',
+  'border-strong',
+  'accent',
+  'on-accent',
+  'error',
+  'ok',
+  'warn',
   'syn-keyword',
   'syn-string',
   'syn-number',
@@ -81,36 +81,34 @@ describe('palettes (ADR 0010)', () => {
       const v = palette(id);
       // Texte : 4,5:1 au moins (AA), 7:1 en contraste élevé (AAA), survol compris.
       const minimum = highContrast ? 7 : 4.5;
-      const fonds = ['color-bg', 'color-surface', 'color-surface-alt'];
-      for (const bg of highContrast ? [...fonds, 'color-hover'] : fonds) {
-        for (const text of ['color-text', 'color-text-muted', 'color-text-faint'])
+      const fonds = ['bg', 'bg-elev', 'bg-elev-2'];
+      for (const bg of highContrast ? [...fonds, 'bg-hover'] : fonds) {
+        for (const text of ['text', 'text-muted', 'text-faint'])
           expect(contrast(v[text], v[bg]), `${text} / ${bg}`).toBeGreaterThanOrEqual(minimum);
       }
       for (const bg of fonds) {
         for (const [name, color] of Object.entries(v)) {
           // Liens, erreurs et code se lisent comme du texte.
-          if (/^(syn-|color-danger$)/.test(name))
+          if (/^(syn-|error$)/.test(name))
             expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
           // États (icônes, pastilles) : 3:1, comme un composant d'interface.
-          if (/^color-(success|warning)$/.test(name))
+          if (/^(ok|warn)$/.test(name))
             expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(
               highContrast ? 4.5 : 3,
             );
-          if (highContrast && name === 'color-border-strong')
+          if (highContrast && name === 'border-strong')
             expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(3);
         }
       }
-      for (const bg of ['color-bg', 'color-surface'])
-        expect(contrast(v['color-accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(
-          minimum,
-        );
-      expect(contrast(v['color-accent'], v['color-accent-text'])).toBeGreaterThanOrEqual(minimum);
+      for (const bg of ['bg', 'bg-elev'])
+        expect(contrast(v['accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(minimum);
+      expect(contrast(v['accent'], v['on-accent'])).toBeGreaterThanOrEqual(minimum);
     },
   );
 
   it('accents d’Inkoi : encre de Chine sur Papeterie et Lanterne', () => {
-    expect(palette('papeterie-clair')['color-accent']).toBe('#3f5170');
-    expect(palette('lanterne-sombre')['color-accent']).toBe('#a9b8d4');
+    expect(palette('papeterie-clair')['accent']).toBe('#3f5170');
+    expect(palette('lanterne-sombre')['accent']).toBe('#a9b8d4');
   });
 });
 
@@ -129,15 +127,26 @@ describe('couleurs forcées', () => {
   it('couleurs du système, sans laisser le navigateur les imposer', () => {
     const forced = /:root\[data-forced='on'\] \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(forced).toContain('forced-color-adjust: none');
-    for (const name of [
-      '--color-bg: Canvas',
-      '--color-text: CanvasText',
-      '--color-accent: Highlight',
-    ])
+    for (const name of ['--bg: Canvas', '--text: CanvasText', '--accent: Highlight'])
       expect(forced).toContain(name);
   });
+});
 
-  it('aucune couleur en dur hors des palettes dans les fichiers de thème', () => {
-    expect(css).not.toMatch(/rgb\(|hsl\(/);
+describe('jetons de famille', () => {
+  const famille = (kind: 'light' | 'dark') =>
+    variables(kind === 'light' ? ":root,\n[data-kind='light']" : "[data-kind='dark']");
+  const FONDS = { light: palette('papeterie-clair'), dark: palette('papeterie-sombre') };
+
+  it.each(['light', 'dark'] as const)('%s : teintes et types de page lisibles (3:1)', (kind) => {
+    const v = famille(kind);
+    const teintes = Object.entries(v).filter(([n]) => /^(hue|kind)-/.test(n));
+    expect(teintes).toHaveLength(14);
+    for (const [name, color] of teintes)
+      for (const bg of ['bg', 'bg-elev'])
+        expect(contrast(color, FONDS[kind][bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(['light', 'dark'] as const)('%s : huit séries de graphiques', (kind) => {
+    expect(Object.keys(famille(kind)).filter((n) => n.startsWith('series-'))).toHaveLength(8);
   });
 });

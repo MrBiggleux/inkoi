@@ -6,10 +6,11 @@ import { AUTO_COLOR, DRAWING_WIDTH, strokePath } from '@/features/ink/drawingSvg
 import { strokeHit } from '@/features/ink/strokes';
 import { uid } from '@/lib/id';
 import type { InkPoint, InkStroke } from '@/lib/types';
+import { DRAWING_INKS } from '@/features/theme/contentColors';
 
 const MIN_HEIGHT = 160;
 const MAX_HEIGHT = 1600;
-const COLORS = [AUTO_COLOR, '#e5484d', '#f5a524', '#30a46c', '#3e63dd', '#8e4ec6'];
+const COLORS = [AUTO_COLOR, ...DRAWING_INKS];
 
 type Tool = 'pen' | 'highlighter' | 'eraser';
 

@@ -43,16 +43,19 @@ import {
   type PMNode,
 } from './prosemirror';
 import type { TableData } from './table';
+import { PRINT } from '@/features/theme/contentColors';
 
 // Couleurs sans « # » (format attendu par docx).
-const ACCENT = '5B4BDB';
-const TEXT = '1F2328';
-const MUTED = '6B7080';
-const BORDER = 'D9D8E3';
-const HEADER_FILL = 'EFEDFB';
-const HEADER_TEXT = '2D2670';
-const CODE_FILL = 'F4F4F8';
-const HIGHLIGHT_FILL = 'FFF3A3';
+/** Couleur Word : `#rrggbb` → `RRGGBB`. */
+const word = (hex: string) => hex.slice(1).toUpperCase();
+const ACCENT = word(PRINT.accent);
+const TEXT = word(PRINT.text);
+const MUTED = word(PRINT.muted);
+const BORDER = word(PRINT.border);
+const HEADER_FILL = word(PRINT.headerFill);
+const HEADER_TEXT = word(PRINT.headerText);
+const CODE_FILL = word(PRINT.codeFill);
+const HIGHLIGHT_FILL = word(PRINT.highlight);
 
 const BODY_FONT = 'Calibri';
 const MONO_FONT = 'Consolas';
@@ -468,18 +471,18 @@ function buildDocument(
           paragraph: { spacing: { after: 140, line: 288 } },
         },
         title: {
-          run: { font: BODY_FONT, size: SIZE.title, bold: true, color: '14161A' },
+          run: { font: BODY_FONT, size: SIZE.title, bold: true, color: word(PRINT.title) },
           paragraph: {
             spacing: { after: 320 },
             border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 6 } },
           },
         },
         heading1: {
-          run: { font: BODY_FONT, size: SIZE.h1, bold: true, color: '14161A' },
+          run: { font: BODY_FONT, size: SIZE.h1, bold: true, color: word(PRINT.title) },
           paragraph: { spacing: { before: 360, after: 140 }, keepNext: true },
         },
         heading2: {
-          run: { font: BODY_FONT, size: SIZE.h2, bold: true, color: '14161A' },
+          run: { font: BODY_FONT, size: SIZE.h2, bold: true, color: word(PRINT.title) },
           paragraph: { spacing: { before: 300, after: 120 }, keepNext: true },
         },
         heading3: {
@@ -498,10 +501,10 @@ function buildDocument(
             spacing: { before: 60, after: 200, line: 264 },
             shading: { type: ShadingType.CLEAR, color: 'auto', fill: CODE_FILL },
             border: {
-              top: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
-              bottom: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
-              left: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
-              right: { style: BorderStyle.SINGLE, size: 4, color: 'E4E3EE', space: 6 },
+              top: { style: BorderStyle.SINGLE, size: 4, color: word(PRINT.rule), space: 6 },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: word(PRINT.rule), space: 6 },
+              left: { style: BorderStyle.SINGLE, size: 4, color: word(PRINT.rule), space: 6 },
+              right: { style: BorderStyle.SINGLE, size: 4, color: word(PRINT.rule), space: 6 },
             },
             indent: { left: 120, right: 120 },
           },
@@ -510,7 +513,7 @@ function buildDocument(
           id: 'Quote',
           name: 'Quote',
           basedOn: 'Normal',
-          run: { italics: true, color: '4B5060' },
+          run: { italics: true, color: word(PRINT.quoteText) },
           paragraph: {
             indent: { left: 360 },
             border: { left: { style: BorderStyle.SINGLE, size: 18, color: ACCENT, space: 10 } },

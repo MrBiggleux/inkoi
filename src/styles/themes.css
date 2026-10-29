@@ -1,41 +1,42 @@
 /*
- * Palettes de Notylus (ADR 0010, DESIGN §2) : seule source des couleurs de l'interface.
- * `data-palette` choisit la palette et `data-kind` sa famille (clair ou sombre) ; les deux sont
- * posés sur <html> par store/theme.ts, et sur les aperçus des réglages, d'où des sélecteurs
- * d'attribut plutôt que `:root`. La liste des palettes (nom, famille, palette associée) est
- * dans features/theme/palettes.ts ; leurs contrastes sont vérifiés par themes.test.ts.
+ * Palettes de Notylus (ADR 0010, DESIGN §2) : seule source des couleurs de l'interface, aucun
+ * autre CSS n'en contient (test : themes.test.ts). `data-palette` choisit la palette et
+ * `data-kind` sa famille (clair ou sombre) ; les deux sont posés sur <html> par store/theme.ts,
+ * et sur les aperçus des réglages, d'où des sélecteurs d'attribut plutôt que `:root`. La liste
+ * des palettes (nom, famille, palette associée) est dans features/theme/palettes.ts.
  *
- * Jetons d'une palette (noms de la v0.1, gardés pour le CSS personnalisé ; ceux de la suite,
- * `--bg`, `--text`…, arrivent avec la migration des couleurs en dur, #66) :
- *   --color-bg, --color-surface, --color-surface-alt   fond, panneaux et cartes, champs
- *   --color-hover                                       survol
- *   --color-text, --color-text-muted, --color-text-faint texte (4,5:1 au moins sur les fonds)
- *   --color-border, --color-border-strong               bordures
- *   --color-accent, --color-accent-text                 accent et texte posé dessus
- *   --color-danger, --color-success, --color-warning    états
- *   --syn-*                                             coloration du code « automatique »
+ * Jetons d'une palette, aux noms de la suite (Gitsune) :
+ *   --bg, --bg-elev, --bg-elev-2, --bg-hover   fond, panneaux et cartes, champs, survol
+ *   --text, --text-muted, --text-faint         texte (4,5:1 au moins sur les fonds)
+ *   --border, --border-strong                  bordures
+ *   --accent, --on-accent                      accent et texte posé dessus
+ *   --error, --ok, --warn                      états
+ *   --syn-*                                    coloration du code « automatique »
+ * Jetons d'une famille (clair, sombre) : ombres, voiles, médias, teintes des étiquettes et des
+ * types de page, séries des graphiques. Les noms de la v0.1 (`--color-bg`…) restent des alias,
+ * pour le CSS personnalisé des thèmes existants.
  *
- * Un thème personnel peut remplacer ces jetons (éditeur de couleurs) : ils sont alors posés
- * en ligne sur <html>, sauf en contraste élevé.
+ * Un thème personnel peut remplacer les jetons d'une palette (éditeur de couleurs) : ils sont
+ * alors posés en ligne sur <html>, sauf en contraste élevé.
  */
 
 /* Papeterie claire : fond crème, encre bleu nuit (direction visuelle par défaut, DESIGN §2 A). */
 :root,
 [data-palette='papeterie-clair'] {
-  --color-bg: #f3eee4;
-  --color-surface: #fbf8f2;
-  --color-surface-alt: #ebe4d6;
-  --color-hover: #e4dccb;
-  --color-text: #2b2620;
-  --color-text-muted: #5f564a;
-  --color-text-faint: #6a6154;
-  --color-border: #ddd3c1;
-  --color-border-strong: #c4b79f;
-  --color-accent: #3f5170;
-  --color-accent-text: #fbf8f2;
-  --color-danger: #a8321d;
-  --color-success: #3d6b45;
-  --color-warning: #8a5a00;
+  --bg: #f3eee4;
+  --bg-elev: #fbf8f2;
+  --bg-elev-2: #ebe4d6;
+  --bg-hover: #e4dccb;
+  --text: #2b2620;
+  --text-muted: #5f564a;
+  --text-faint: #6a6154;
+  --border: #ddd3c1;
+  --border-strong: #c4b79f;
+  --accent: #3f5170;
+  --on-accent: #fbf8f2;
+  --error: #a8321d;
+  --ok: #3d6b45;
+  --warn: #8a5a00;
   --syn-keyword: #3f5170;
   --syn-string: #3d6b45;
   --syn-number: #8a4a1f;
@@ -49,20 +50,20 @@
 
 /* Papeterie sombre : indigo d'encre, papier de nuit. */
 [data-palette='papeterie-sombre'] {
-  --color-bg: #1c1a22;
-  --color-surface: #24212b;
-  --color-surface-alt: #2a2631;
-  --color-hover: #332e3b;
-  --color-text: #ece4d6;
-  --color-text-muted: #b5ab9c;
-  --color-text-faint: #a39a8c;
-  --color-border: #3b3542;
-  --color-border-strong: #4d4656;
-  --color-accent: #b7c4de;
-  --color-accent-text: #1c1a22;
-  --color-danger: #f08a73;
-  --color-success: #8fbf96;
-  --color-warning: #e0b45c;
+  --bg: #1c1a22;
+  --bg-elev: #24212b;
+  --bg-elev-2: #2a2631;
+  --bg-hover: #332e3b;
+  --text: #ece4d6;
+  --text-muted: #b5ab9c;
+  --text-faint: #a39a8c;
+  --border: #3b3542;
+  --border-strong: #4d4656;
+  --accent: #b7c4de;
+  --on-accent: #1c1a22;
+  --error: #f08a73;
+  --ok: #8fbf96;
+  --warn: #e0b45c;
   --syn-keyword: #b7c4de;
   --syn-string: #9fc7a2;
   --syn-number: #e8a77c;
@@ -76,20 +77,20 @@
 
 /* Lanterne : la nuit du site du Bestiaire, accent encre de Chine claire (DESIGN §2 C). */
 [data-palette='lanterne-sombre'] {
-  --color-bg: #0c0e14;
-  --color-surface: #12151e;
-  --color-surface-alt: #171b26;
-  --color-hover: #1f2431;
-  --color-text: #ece6d8;
-  --color-text-muted: #aaa498;
-  --color-text-faint: #99938a;
-  --color-border: #262b38;
-  --color-border-strong: #363d4e;
-  --color-accent: #a9b8d4;
-  --color-accent-text: #0c0e14;
-  --color-danger: #ff8a70;
-  --color-success: #7fc4a0;
-  --color-warning: #f6c65b;
+  --bg: #0c0e14;
+  --bg-elev: #12151e;
+  --bg-elev-2: #171b26;
+  --bg-hover: #1f2431;
+  --text: #ece6d8;
+  --text-muted: #aaa498;
+  --text-faint: #99938a;
+  --border: #262b38;
+  --border-strong: #363d4e;
+  --accent: #a9b8d4;
+  --on-accent: #0c0e14;
+  --error: #ff8a70;
+  --ok: #7fc4a0;
+  --warn: #f6c65b;
   --syn-keyword: #a9b8d4;
   --syn-string: #8fcfae;
   --syn-number: #f6c65b;
@@ -103,20 +104,20 @@
 
 /* Lanterne claire : parchemin du site du Bestiaire. */
 [data-palette='lanterne-clair'] {
-  --color-bg: #f6f3ec;
-  --color-surface: #fffdf8;
-  --color-surface-alt: #eee9de;
-  --color-hover: #e6e0d2;
-  --color-text: #1f1b14;
-  --color-text-muted: #5c5549;
-  --color-text-faint: #6a6357;
-  --color-border: #e0d8c7;
-  --color-border-strong: #cbc0aa;
-  --color-accent: #34466a;
-  --color-accent-text: #fffdf8;
-  --color-danger: #a3301f;
-  --color-success: #2f6b55;
-  --color-warning: #855c00;
+  --bg: #f6f3ec;
+  --bg-elev: #fffdf8;
+  --bg-elev-2: #eee9de;
+  --bg-hover: #e6e0d2;
+  --text: #1f1b14;
+  --text-muted: #5c5549;
+  --text-faint: #6a6357;
+  --border: #e0d8c7;
+  --border-strong: #cbc0aa;
+  --accent: #34466a;
+  --on-accent: #fffdf8;
+  --error: #a3301f;
+  --ok: #2f6b55;
+  --warn: #855c00;
   --syn-keyword: #34466a;
   --syn-string: #2f6b55;
   --syn-number: #8a5a12;
@@ -130,20 +131,20 @@
 
 /* Brume : gris-bleu clair et aéré (reprend Fjord). */
 [data-palette='brume'] {
-  --color-bg: #eef2f5;
-  --color-surface: #ffffff;
-  --color-surface-alt: #e3e9ee;
-  --color-hover: #d9e1e8;
-  --color-text: #16222c;
-  --color-text-muted: #4d5f6d;
-  --color-text-faint: #566876;
-  --color-border: #d3dde5;
-  --color-border-strong: #b9c7d2;
-  --color-accent: #2e5d7d;
-  --color-accent-text: #ffffff;
-  --color-danger: #b42d24;
-  --color-success: #2b6e4f;
-  --color-warning: #8a5800;
+  --bg: #eef2f5;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #e3e9ee;
+  --bg-hover: #d9e1e8;
+  --text: #16222c;
+  --text-muted: #4d5f6d;
+  --text-faint: #566876;
+  --border: #d3dde5;
+  --border-strong: #b9c7d2;
+  --accent: #2e5d7d;
+  --on-accent: #ffffff;
+  --error: #b42d24;
+  --ok: #2b6e4f;
+  --warn: #8a5800;
   --syn-keyword: #3b4fa0;
   --syn-string: #2b6e4f;
   --syn-number: #a04a14;
@@ -157,20 +158,20 @@
 
 /* Ardoise : graphite neutre (reprend Graphite, Nuit et les thèmes d'éditeurs sombres). */
 [data-palette='ardoise'] {
-  --color-bg: #18191d;
-  --color-surface: #1f2025;
-  --color-surface-alt: #26272d;
-  --color-hover: #2e3036;
-  --color-text: #e9e9ec;
-  --color-text-muted: #adadb6;
-  --color-text-faint: #9c9ca6;
-  --color-border: #30323a;
-  --color-border-strong: #41434c;
-  --color-accent: #9db8d6;
-  --color-accent-text: #18191d;
-  --color-danger: #f28b82;
-  --color-success: #86c99a;
-  --color-warning: #e8c06a;
+  --bg: #18191d;
+  --bg-elev: #1f2025;
+  --bg-elev-2: #26272d;
+  --bg-hover: #2e3036;
+  --text: #e9e9ec;
+  --text-muted: #adadb6;
+  --text-faint: #9c9ca6;
+  --border: #30323a;
+  --border-strong: #41434c;
+  --accent: #9db8d6;
+  --on-accent: #18191d;
+  --error: #f28b82;
+  --ok: #86c99a;
+  --warn: #e8c06a;
   --syn-keyword: #b8a4f0;
   --syn-string: #8fcf9f;
   --syn-number: #f0a77a;
@@ -184,20 +185,20 @@
 
 /* Contraste élevé clair : texte à 7:1 au moins partout (tests WCAG). */
 [data-palette='contraste-clair'] {
-  --color-bg: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-alt: #f2f2f2;
-  --color-hover: #e6e6e6;
-  --color-text: #000000;
-  --color-text-muted: #1f1f1f;
-  --color-text-faint: #333333;
-  --color-border: #4d4d4d;
-  --color-border-strong: #000000;
-  --color-accent: #0b3d91;
-  --color-accent-text: #ffffff;
-  --color-danger: #9b0000;
-  --color-success: #0a5c2b;
-  --color-warning: #6b4200;
+  --bg: #ffffff;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f2f2f2;
+  --bg-hover: #e6e6e6;
+  --text: #000000;
+  --text-muted: #1f1f1f;
+  --text-faint: #333333;
+  --border: #4d4d4d;
+  --border-strong: #000000;
+  --accent: #0b3d91;
+  --on-accent: #ffffff;
+  --error: #9b0000;
+  --ok: #0a5c2b;
+  --warn: #6b4200;
   --syn-keyword: #0b3d91;
   --syn-string: #0a5c2b;
   --syn-number: #7a2e00;
@@ -211,20 +212,20 @@
 
 /* Contraste élevé sombre : texte à 7:1 au moins partout (tests WCAG). */
 [data-palette='contraste-sombre'] {
-  --color-bg: #000000;
-  --color-surface: #0b0b0b;
-  --color-surface-alt: #161616;
-  --color-hover: #242424;
-  --color-text: #ffffff;
-  --color-text-muted: #e6e6e6;
-  --color-text-faint: #cccccc;
-  --color-border: #b3b3b3;
-  --color-border-strong: #ffffff;
-  --color-accent: #ffd84d;
-  --color-accent-text: #000000;
-  --color-danger: #ff9b8f;
-  --color-success: #7ee0a0;
-  --color-warning: #ffd84d;
+  --bg: #000000;
+  --bg-elev: #0b0b0b;
+  --bg-elev-2: #161616;
+  --bg-hover: #242424;
+  --text: #ffffff;
+  --text-muted: #e6e6e6;
+  --text-faint: #cccccc;
+  --border: #b3b3b3;
+  --border-strong: #ffffff;
+  --accent: #ffd84d;
+  --on-accent: #000000;
+  --error: #ff9b8f;
+  --ok: #7ee0a0;
+  --warn: #ffd84d;
   --syn-keyword: #9ecbff;
   --syn-string: #7ee0a0;
   --syn-number: #ffc28a;
@@ -236,13 +237,141 @@
   --syn-link: #8fe0ff;
 }
 
-/* Sélection : dérivée de l'accent, plus marquée en sombre. */
+/*
+ * Jetons de famille. Teintes (`--hue-*`) : étiquettes, encadrés, couleurs des blocs ; types de
+ * page (`--kind-*`) ; séries des graphiques du tableur (`--series-*`). Lisibles à 3:1 au moins
+ * sur les fonds de leur famille (test).
+ */
 :root,
-[data-kind] {
-  --color-selection: color-mix(in srgb, var(--color-accent) 20%, transparent);
+[data-kind='light'] {
+  --selection: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-strong: color-mix(in srgb, var(--accent) 85%, black);
+  --tag-mix: black;
+  --shadow-sm: 0 1px 2px rgb(43 38 32 / 0.12);
+  --shadow-md: 0 4px 14px rgb(43 38 32 / 0.14);
+  --shadow-lg: 0 12px 30px rgb(43 38 32 / 0.18);
+  --scrim: rgb(28 24 20 / 0.35);
+  --hue-gray: #6f6a62;
+  --hue-brown: #8a5a3c;
+  --hue-orange: #b4602a;
+  --hue-yellow: #9a7b12;
+  --hue-green: #4e7a55;
+  --hue-blue: #3d5a80;
+  --hue-purple: #6e4f8f;
+  --hue-pink: #a34a72;
+  --hue-red: #b3402f;
+  --kind-document: #3d5a80;
+  --kind-notebook: #b4602a;
+  --kind-database: #6e4f8f;
+  --kind-spreadsheet: #4e7a55;
+  --kind-folder: #9a7b12;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
 }
 [data-kind='dark'] {
-  --color-selection: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  --selection: color-mix(in srgb, var(--accent) 30%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-strong: color-mix(in srgb, var(--accent) 80%, white);
+  --tag-mix: white;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 14px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 12px 30px rgb(0 0 0 / 0.55);
+  --scrim: rgb(5 8 15 / 0.55);
+  --hue-gray: #a8a39a;
+  --hue-brown: #c49a7a;
+  --hue-orange: #e0915e;
+  --hue-yellow: #d9b85a;
+  --hue-green: #8fbf96;
+  --hue-blue: #8fb0dc;
+  --hue-purple: #b59ad6;
+  --hue-pink: #e090b8;
+  --hue-red: #f08a73;
+  --kind-document: #8fb0dc;
+  --kind-notebook: #e0915e;
+  --kind-database: #b59ad6;
+  --kind-spreadsheet: #8fbf96;
+  --kind-folder: #d9b85a;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+}
+
+/* Ombre des panneaux et fenêtres, réglage « Ombres » du thème (data-shadow). */
+:root,
+[data-shadow='soft'] {
+  --shadow: 0 12px 40px rgb(15 23 42 / 0.14);
+}
+[data-shadow='strong'] {
+  --shadow: 0 2px 6px rgb(15 23 42 / 0.12), 0 20px 50px rgb(15 23 42 / 0.25);
+}
+[data-kind='dark'][data-shadow='soft'] {
+  --shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+}
+[data-kind='dark'][data-shadow='strong'] {
+  --shadow: 0 2px 6px rgb(0 0 0 / 0.3), 0 20px 50px rgb(0 0 0 / 0.6);
+}
+[data-shadow='none'] {
+  --shadow: none;
+}
+
+/*
+ * Jetons fixes, indépendants du thème : texte et voiles posés sur une image ou une couverture,
+ * fond des vidéos, sélecteur de couleur (spectre, damier de la transparence, poignées).
+ */
+:root {
+  --on-media: #ffffff;
+  --media-bg: #000000;
+  --media-scrim: rgb(20 20 28 / 0.58);
+  --media-line: rgb(255 255 255 / 0.18);
+  --media-hover: rgb(255 255 255 / 0.14);
+  --picker-handle: #ffffff;
+  --picker-handle-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 2px 6px rgb(0 0 0 / 0.35);
+  --picker-ring: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  --picker-shade:
+    linear-gradient(to top, #000000, transparent), linear-gradient(to right, #ffffff, transparent);
+  --picker-spectrum: linear-gradient(
+    to right,
+    #ff0000,
+    #ffff00,
+    #00ff00,
+    #00ffff,
+    #0000ff,
+    #ff00ff,
+    #ff0000
+  );
+  --checker: repeating-conic-gradient(#c8ccd4 0% 25%, #ffffff 0% 50%) 50% / 10px 10px;
+}
+
+/* Noms de la v0.1, gardés en alias pour le CSS personnalisé des thèmes existants. */
+:root,
+[data-palette] {
+  --color-bg: var(--bg);
+  --color-surface: var(--bg-elev);
+  --color-surface-alt: var(--bg-elev-2);
+  --color-hover: var(--bg-hover);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--on-accent);
+  --color-selection: var(--selection);
+  --color-danger: var(--error);
+  --color-success: var(--ok);
+  --color-warning: var(--warn);
 }
 
 /*
@@ -357,19 +486,19 @@
  */
 :root[data-forced='on'] {
   forced-color-adjust: none;
-  --color-bg: Canvas;
-  --color-surface: Canvas;
-  --color-surface-alt: Canvas;
-  --color-hover: Canvas;
-  --color-text: CanvasText;
-  --color-text-muted: CanvasText;
-  --color-text-faint: GrayText;
-  --color-border: CanvasText;
-  --color-border-strong: CanvasText;
-  --color-accent: Highlight;
-  --color-accent-text: HighlightText;
-  --color-selection: Highlight;
-  --color-danger: CanvasText;
-  --color-success: CanvasText;
-  --color-warning: CanvasText;
+  --bg: Canvas;
+  --bg-elev: Canvas;
+  --bg-elev-2: Canvas;
+  --bg-hover: Canvas;
+  --text: CanvasText;
+  --text-muted: CanvasText;
+  --text-faint: GrayText;
+  --border: CanvasText;
+  --border-strong: CanvasText;
+  --accent: Highlight;
+  --on-accent: HighlightText;
+  --selection: Highlight;
+  --error: CanvasText;
+  --ok: CanvasText;
+  --warn: CanvasText;
 }

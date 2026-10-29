@@ -146,11 +146,12 @@ export function applyTheme(
   else delete root.dataset.forced;
   root.dataset.sidebarSide = theme.layout.sidebarSide;
   root.dataset.density = theme.density;
+  root.dataset.shadow = theme.shape.shadow;
   root.classList.toggle('reduce-motion', !theme.motion.enabled);
   root.style.colorScheme = kind;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--color-surface').trim());
+    ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg-elev').trim());
 
   let style = document.getElementById('notylus-custom-css');
   if (!style) {
