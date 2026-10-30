@@ -68,3 +68,10 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **Types déduits d'un objet littéral** (`Paths<typeof fr>`) : l'i18n de la suite déduit l'union
   des clés de traduction depuis le fichier français. Une clé inconnue ne compile pas, comme un
   `nameof()` C# vérifié par le compilateur.
+- **Hooks dans un registre** (`features/connectors/registry.ts`) : un hook ne s'appelle jamais dans
+  une boucle ni une condition, React les reconnaît à leur ordre d'appel. Pour demander à chaque
+  connecteur s'il est configuré, `useConfiguredConnectors` les appelle un par un, une ligne par
+  connecteur, au lieu d'un `map` sur le registre.
+- **`inert`** (React 19) : un panneau replié reste monté (la saisie en cours est gardée) mais sort
+  du clavier et des lecteurs d'écran, sans `tabIndex={-1}` sur chaque champ
+  (`ConnectorsSettings.tsx`).

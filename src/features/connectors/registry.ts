@@ -1,0 +1,42 @@
+import type { ComponentType } from 'react';
+import { useJira } from '@/lib/jira';
+import { JiraSettings } from './JiraSettings';
+
+/**
+ * Ce que les réglages savent de chaque connecteur, au-delà de sa description par le cœur : son
+ * panneau de réglages (affiché une fois activé), le rechargement de son état partagé et le texte
+ * de sa permission réseau quand les hôtes viennent de ses réglages. Un nouveau connecteur ajoute
+ * ici une entrée, et une ligne à `useConfiguredConnectors` s'il demande une configuration.
+ */
+export interface ConnectorUi {
+  Settings?: ComponentType;
+  /**
+   * Relit l'état partagé du connecteur (activation, réglages) : appelé à l'ouverture des réglages
+   * et après chaque activation, pour que l'éditeur (collage, commande « / ») le suive aussitôt.
+   */
+  load?: () => Promise<void>;
+  /** Remplace « Accès réseau : … » quand les hôtes sont ceux que l'utilisateur configure. */
+  network?: string;
+}
+
+export const CONNECTOR_UI: Record<string, ConnectorUi> = {
+  jira: {
+    Settings: JiraSettings,
+    load: () => useJira.getState().load(),
+    network: 'Accès réseau : uniquement vos sites Jira',
+  },
+};
+
+/**
+ * Connecteurs qui demandent une configuration, et s'ils l'ont. Un connecteur absent d'ici n'en
+ * demande pas : activé, il est prêt.
+ *
+ * Astuce React : les hooks s'appellent toujours dans le même ordre, jamais dans une boucle ni
+ * une condition. D'où une ligne par connecteur plutôt qu'un `map` sur le registre ; chaque
+ * sélecteur Zustand reste étroit (un booléen), la liste ne se redessine que s'il change.
+ */
+export function useConfiguredConnectors(): Record<string, boolean> {
+  // Tant que les réglages ne sont pas lus, rien n'est déclaré « à configurer ».
+  const jira = useJira((s) => !s.loaded || s.sites.length > 0);
+  return { jira };
+}

@@ -55,6 +55,9 @@ flowchart LR
   F2 --> F5[F5 Trousseau + IA]
   F1 --> F7[F7 Renommage Inkoi + site]
   F2 --> C7[C7 Jira étendu]
+  F2 --> C8[C8 Confluence]
+  F2 --> C9[C9 Google Agenda]
+  F2 --> C10[C10 Import Notion]
   F7 --> F6[F6 Mises à jour + aide]
   F3 --> F6
   F4 --> D0[D0 Socle cœur minimal]
@@ -133,6 +136,9 @@ flowchart LR
 | C4b  | Outils IA et MCP                                                 | 6     | ai, connectors  | —                |
 | C6   | Tableaux de bord                                                 | 7     | dashboards      | 0006             |
 | C7   | Connecteur Jira étendu                                           | 1     | connectors      | 0006, 0007       |
+| C8   | Connecteur Confluence                                            | 1     | connectors      | 0006, 0007       |
+| C9   | Connecteur Google Agenda                                         | 1     | connectors      | 0006, 0007       |
+| C10  | Import depuis Notion                                             | 1     | connectors      | 0006             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -210,6 +216,8 @@ jour au lieu d'être dupliquée.
   libre, sinon icône aux teintes du thème. Ajoutée le 29 octobre 2026 (#179).
 - `feat(ui): listes déroulantes de la suite à la place des onglets dans les réglages` (S). `Select`
   avec icônes et descriptions. Ajoutée le 29 octobre 2026 (#181).
+- `feat(ui): connecteurs groupés (configurés, à configurer) et détail repliable` (S). Cartes
+  repliables, état gardé, badge « À configurer ». Ajoutée le 30 octobre 2026 (#194).
 
 **F5. Trousseau et IA**
 
@@ -255,6 +263,30 @@ parallèle des fondations, sans toucher au stockage des jetons, qui relève de F
   espacée et réglable, notification système.
 - `feat(jira): tickets en cours où je suis mentionné dans les tâches` (M). Étude de la requête des
   mentions, lecture seule.
+
+**C8. Connecteur Confluence** (ajoutée le 30 octobre 2026 à la demande de l'auteur ; menée en
+parallèle, sur le modèle de Jira)
+
+- `feat(confluence): connecteur Confluence, pages favorites et suivies` (M, après F5.1, C7.3).
+  Sites Cloud ou auto-hébergés, jetons au trousseau, CQL par lots, bloc « Pages Confluence » (#192).
+- `feat(confluence): suivre une page et notification de ses modifications` (M). Suivi local ou
+  côté Confluence (avec confirmation), une requête par interrogation, notification système (#193).
+
+**C9. Connecteur Google Agenda** (ajoutée le 30 octobre 2026 à la demande de l'auteur)
+
+- `feat(google-agenda): connecteur Google Agenda, compte et évènements` (L, après F5.1, F4.10).
+  OAuth 2.0 de bureau (PKCE, identifiant client de l'utilisateur), jetons au trousseau,
+  `syncToken`, cache local, repli par adresse iCal secrète (#198).
+- `feat(google-agenda): évènements dans le calendrier et l'agenda, et leurs rappels` (M).
+  Surimpression dans la vue calendrier, panneau des échéances, rappels des évènements sans
+  doublon ; Google Tasks à l'étude (les rappels de Google Assistant n'ont pas d'API) (#199).
+
+**C10. Import depuis Notion** (ajoutée le 30 octobre 2026 à la demande de l'auteur)
+
+- `feat(import): importer un export Notion (ZIP Markdown et CSV)` (M, après F2.3). Sans compte
+  ni réseau ; arborescence, blocs, bases, pièces jointes, rapport de conversion (#200).
+- `feat(notion): connecteur Notion, import de pages et de dossiers par l'API` (L). Jeton
+  d'intégration au trousseau, choix des pages, 3 requêtes par seconde au plus (#201).
 
 ### Phase 2 — Refonte visuelle
 

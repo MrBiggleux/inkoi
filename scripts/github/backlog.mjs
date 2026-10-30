@@ -563,6 +563,59 @@ export const epiques = [
     ],
     dependances: ['F2'],
   },
+  {
+    cle: 'C8',
+    numero: 191,
+    titre: 'Connecteur Confluence',
+    phase: 1,
+    domaines: ['connectors'],
+    priorite: 'medium',
+    adr: ['0006', '0007'],
+    objectif:
+      "Relier Notylus à Confluence (Cloud ou auto-hébergé), avec les mêmes comptes Atlassian que Jira : retrouver ses pages favorites (« Starred ») et suivies (« Watched »), suivre une page en particulier et être notifié quand quelqu'un la modifie.",
+    criteres: [
+      'Jetons uniquement dans le trousseau du système, comme Jira ({{F5.1}})',
+      'Aucune requête par page : CQL par lots, pagination, cache',
+      'Dernier résultat affiché hors ligne',
+      'Interrogations périodiques espacées, suspendues hors ligne, réglables et désactivables',
+    ],
+    dependances: ['F2'],
+  },
+  {
+    cle: 'C9',
+    numero: 196,
+    titre: 'Connecteur Google Agenda',
+    phase: 1,
+    domaines: ['connectors'],
+    priorite: 'medium',
+    adr: ['0006', '0007'],
+    objectif:
+      "Récupérer les évènements de Google Agenda et leurs rappels pour les intégrer à la vue calendrier et aux rappels de l'application, en lecture seule, avec un cache local consultable hors ligne.",
+    criteres: [
+      "Jetons OAuth uniquement dans le trousseau du système, jamais dans l'interface ({{F5.1}})",
+      'Synchronisation incrémentale (`syncToken`), aucune requête par évènement',
+      'Dernier état affiché hors ligne',
+      'Interrogations périodiques espacées, suspendues hors ligne, réglables et désactivables',
+    ],
+    dependances: ['F2'],
+  },
+  {
+    cle: 'C10',
+    numero: 197,
+    titre: 'Import depuis Notion',
+    phase: 1,
+    domaines: ['connectors'],
+    priorite: 'medium',
+    adr: ['0006'],
+    objectif:
+      "Faire venir dans Notylus (Inkoi) des documents et des dossiers de Notion, sans perte de structure : d'abord depuis l'export de Notion (fichier ZIP, sans compte ni réseau), puis par l'API de Notion avec un jeton d'intégration.",
+    criteres: [
+      "L'import n'écrase rien : dossier « Importé de Notion — date », comme l'archive « toutes mes données » ({{F2.3}})",
+      'Arborescence, titres, icônes, blocs courants, bases (tableau) et pièces jointes repris ; ce qui ne se convertit pas est signalé dans un rapport, jamais perdu en silence',
+      "Jeton d'intégration uniquement dans le trousseau du système",
+    ],
+    dependances: ['F2'],
+  },
 ];
 
 /**
@@ -1112,6 +1165,28 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
       'Listes utilisables au clavier (flèches, saisie, Échap) dans la fenêtre des réglages',
     ],
     domaines: ['ui'],
+  },
+  {
+    cle: 'F4.10',
+    numero: 194,
+    epique: 'F4',
+    titre: 'feat(ui): connecteurs groupés (configurés, à configurer) et détail repliable',
+    taille: 'S',
+    dependances: ['F4.8'],
+    priorite: 'low',
+    contexte:
+      "Dans Réglages › Connecteurs, toutes les cartes sont dépliées les unes sous les autres : permissions et réglages de Jira prennent toute la hauteur, et rien ne distingue un connecteur prêt à servir d'un connecteur à installer. Avec Confluence ({{C8.1}}) puis GitHub, la liste s'allonge.",
+    aFaire: [
+      'Deux groupes : « Installés et configurés » (activé, et configuré quand il en a besoin, par exemple un site Jira) et « Non installés ou à configurer » ; badge « À configurer » pour un connecteur activé sans réglages',
+      "Détail repliable (permissions, réglages) : en-tête avec chevron, état gardé à la réouverture ; un connecteur à configurer s'ouvre déplié",
+      "Interrupteur d'activation toujours visible dans l'en-tête",
+      'Ouverture animée, sans animation si « réduire les animations »',
+    ],
+    criteres: [
+      'En-tête utilisable au clavier (Entrée, Espace), `aria-expanded` et `aria-controls`',
+      "Un connecteur change de groupe dès qu'il est activé ou configuré",
+    ],
+    domaines: ['ui', 'connectors'],
   },
   {
     cle: 'F5.1',
@@ -2516,6 +2591,137 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     ],
     criteres: ['Aucun doublon entre deux interrogations', 'Lecture seule : rien ne part vers Jira'],
     domaines: ['connectors'],
+  },
+  {
+    cle: 'C8.1',
+    numero: 192,
+    epique: 'C8',
+    titre: 'feat(confluence): connecteur Confluence, pages favorites et suivies',
+    taille: 'M',
+    dependances: ['F5.1', 'C7.3'],
+    contexte:
+      "Les pages de documentation vivent souvent dans Confluence, à côté des tickets Jira. L'auteur veut retrouver dans Notylus ses pages favorites (« Starred ») et suivies (« Watched »), sans ouvrir Confluence.",
+    aFaire: [
+      "Connecteur `confluence` (crate `notylus-connectors`, désactivé par défaut), sites Cloud ou auto-hébergés (Server / Data Center), jetons au trousseau (`connector:confluence:…`) ; reprise des sites Jira déjà configurés quand l'adresse est la même",
+      'Pages favorites : CQL `favourite = currentUser()` (ou `/rest/api/content/search`), pages suivies : `watcher = currentUser()`, par lots paginés, champs demandés seulement',
+      "Bloc `/` « Pages Confluence » (favorites ou suivies) : titre, espace, dernier auteur, date de modification, ouverture dans le navigateur ; collage d'une adresse de page Confluence → carte de la page",
+      'Réglages dans Réglages › Connecteurs (sites, test de connexion), logo dans `ConnectorMark`',
+      'Moteur démo : site « Acme (démo) » simulé avec des pages favorites et suivies',
+    ],
+    criteres: [
+      'Une requête par liste, quel que soit le nombre de pages',
+      'Dernier résultat affiché hors ligne',
+    ],
+  },
+  {
+    cle: 'C8.2',
+    numero: 193,
+    epique: 'C8',
+    titre: 'feat(confluence): suivre une page et notification de ses modifications',
+    taille: 'M',
+    dependances: ['C8.1'],
+    contexte:
+      "L'auteur veut suivre une page Confluence précise et être prévenu quand quelqu'un d'autre la modifie.",
+    aFaire: [
+      "« Suivre cette page » depuis la carte d'une page ou le menu contextuel ; liste des pages suivies dans les réglages du connecteur (retirer le suivi)",
+      'Option : suivre aussi la page côté Confluence (watcher), avec confirmation, sinon suivi local seulement',
+      'Interrogation espacée (5 min par défaut, réglable), suspendue hors ligne ou fenêtre cachée : une requête CQL `id in (…) and lastmodified > …` pour toutes les pages suivies',
+      "Notification système et centre de notifications : page, auteur de la modification, version ; les modifications de l'utilisateur lui-même sont ignorées",
+      "Moteur démo : modification simulée d'une page suivie",
+    ],
+    criteres: [
+      'Aucune notification au premier lancement pour les modifications antérieures au suivi',
+      'Une requête par interrogation, quel que soit le nombre de pages suivies',
+    ],
+  },
+  {
+    cle: 'C9.1',
+    numero: 198,
+    epique: 'C9',
+    titre: 'feat(google-agenda): connecteur Google Agenda, compte et évènements',
+    taille: 'L',
+    dependances: ['F5.1', 'F4.10'],
+    contexte:
+      "L'auteur veut voir ses évènements Google Agenda dans Notylus. Google Agenda demande OAuth 2.0 ; une application de bureau utilise le flux « installed app » (adresse de retour en boucle locale, PKCE).",
+    aFaire: [
+      'Connecteur `google-calendar` (crate `notylus-connectors`, désactivé par défaut, permission réseau limitée à `www.googleapis.com` et `oauth2.googleapis.com`)',
+      "Connexion OAuth 2.0 de bureau : navigateur du système, retour sur `127.0.0.1:<port>` éphémère, PKCE, portée `calendar.readonly` ; identifiant client OAuth fourni par l'utilisateur (projet Google Cloud, guide pas à pas dans les réglages) ; jetons et secret client au trousseau, renouvellement automatique, déconnexion qui révoque",
+      "Choix des agendas affichés (`calendarList`), couleur de l'agenda reprise",
+      'Évènements par fenêtre de dates, puis synchronisation incrémentale (`syncToken`, `410 Gone` → resynchronisation complète), cache local en base',
+      "Repli sans OAuth : adresse iCal secrète d'un agenda (lecture seule)",
+      'Moteur démo : compte et évènements simulés',
+    ],
+    criteres: [
+      "L'interface ne reçoit que `connected` / `hasToken`, jamais un jeton",
+      "Une requête par agenda et par synchronisation, quel que soit le nombre d'évènements",
+      'Évènements affichés hors ligne depuis le cache',
+    ],
+  },
+  {
+    cle: 'C9.2',
+    numero: 199,
+    epique: 'C9',
+    titre: "feat(google-agenda): évènements dans le calendrier et l'agenda, et leurs rappels",
+    taille: 'M',
+    dependances: ['C9.1'],
+    contexte:
+      "Les évènements récupérés doivent apparaître là où l'utilisateur regarde déjà son temps : la vue calendrier des bases (`CalendarView`) et le panneau des échéances (`AgendaPanel`), avec les rappels de l'application.",
+    aFaire: [
+      "Vue calendrier : évènements Google en surimpression (bascule « Afficher Google Agenda », couleur de l'agenda), journée entière et évènements sur plusieurs jours",
+      'Panneau des échéances : évènements du jour et à venir, à côté des tâches, ouverture dans Google Agenda',
+      "Rappels : ceux de l'évènement (`reminders.overrides`, sinon `defaultReminders` de l'agenda, méthode `popup`) déclenchent les notifications de l'application, sans doublon après une synchronisation ; réglage pour les couper",
+      "Tâches Google (API Google Tasks) : étude, ajoutées si la portée `tasks.readonly` reste simple ; les « Rappels » Google Assistant / Keep n'ont pas d'API publique",
+      'Moteur démo : évènements et rappels simulés',
+    ],
+    criteres: [
+      'Lecture seule : rien ne part vers Google',
+      "Un rappel ne sonne qu'une fois, même après plusieurs synchronisations",
+    ],
+  },
+  {
+    cle: 'C10.1',
+    numero: 200,
+    epique: 'C10',
+    titre: 'feat(import): importer un export Notion (ZIP Markdown et CSV)',
+    taille: 'M',
+    dependances: ['F2.3'],
+    contexte:
+      "Notion exporte un espace, une page ou un dossier en ZIP « Markdown & CSV » (pages en `.md`, bases en `.csv`, pièces jointes à côté, identifiants dans les noms de fichiers). Importer ce fichier ne demande ni compte ni réseau : c'est le chemin le plus sûr et il couvre tout ce que l'utilisateur peut exporter.",
+    aFaire: [
+      'Lecture du ZIP côté Rust (crate `notylus-core` ou module dédié, sans Tauri), ZIP imbriqués compris (gros exports découpés par Notion)',
+      "Arborescence : dossiers et sous-pages d'après les chemins, titres sans l'identifiant Notion, icônes quand elles sont présentes",
+      'Markdown → blocs de Notylus : titres, listes, cases à cocher, citations, encadrés, code, tableaux, images, séparateurs, liens entre pages réécrits vers les pages importées',
+      'CSV des bases → bases de Notylus (colonnes typées au mieux : texte, nombre, date, case, sélection)',
+      "Pièces jointes copiées (identifiants vérifiés comme pour l'archive)",
+      "Import sans rien écraser, en une transaction, dans un dossier « Importé de Notion — date » ; rapport de ce qui n'a pas pu être converti",
+      "Bouton dans Réglages › Données (à côté de l'archive), moteur démo à jour",
+    ],
+    criteres: [
+      'Export Notion fictif de test (dans le dépôt, sans donnée réelle) importé sans perte de texte',
+      "Un export de 1 000 pages s'importe en moins de 10 s, hors du fil de l'interface",
+    ],
+  },
+  {
+    cle: 'C10.2',
+    numero: 201,
+    epique: 'C10',
+    titre: "feat(notion): connecteur Notion, import de pages et de dossiers par l'API",
+    taille: 'L',
+    dependances: ['C10.1', 'F5.1', 'F4.10'],
+    contexte:
+      "Sans passer par l'export, choisir dans Notylus les pages et dossiers Notion à importer. L'API de Notion fonctionne avec un jeton d'intégration interne : l'utilisateur crée l'intégration et partage avec elle les pages voulues.",
+    aFaire: [
+      "Connecteur `notion` (désactivé par défaut, permission réseau `api.notion.com`), jeton d'intégration au trousseau, guide de création et de partage dans les réglages",
+      'Parcours des pages partagées (`/v1/search`), choix des pages et dossiers à importer (arbre avec cases à cocher)',
+      'Contenu par `/v1/blocks/{id}/children` (paginé, récursif), bases par `/v1/databases/{id}/query` ; débit limité à 3 requêtes par seconde, reprise sur `429` (`Retry-After`), progression et annulation',
+      "Conversion bloc Notion → bloc Notylus partagée avec l'import du ZIP ; fichiers hébergés par Notion téléchargés avant expiration de leur adresse",
+      "Même règle d'import : rien n'est écrasé, rapport des blocs non convertis ; réimport d'une page déjà importée : mise à jour seulement avec confirmation",
+      'Moteur démo : espace Notion simulé',
+    ],
+    criteres: [
+      'Lecture seule : rien ne part vers Notion',
+      "Débit de l'API respecté, import interrompu proprement",
+    ],
   },
 ];
 
