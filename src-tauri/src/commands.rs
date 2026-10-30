@@ -18,22 +18,13 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::error::Result as CmdResult;
 use crate::settings_access::{self, AI_PROVIDER_KEY};
-use crate::{save_targets, AppState};
+use crate::{save_targets, secrets, AppState};
 
 const ENABLED_CONNECTORS_KEY: &str = "connectors.enabled";
 
 fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> notylus_core::Result<T>) -> CmdResult<T> {
     let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
     Ok(f(&store)?)
-}
-
-/// Réglages d'un connecteur (secrets compris), enregistrés à part de leur activation.
-fn connector_config_key(id: &str) -> String {
-    format!("connectors.config.{id}")
-}
-
-pub fn saved_connector_config(store: &SqliteStore, id: &str) -> Option<Value> {
-    store.get_setting(&connector_config_key(id)).ok().flatten()
 }
 
 pub fn enabled_connectors(store: &SqliteStore) -> Vec<String> {
@@ -70,25 +61,26 @@ pub fn pages_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
     with_store(&state, |s| s.delete_page(&id))
 }
 
-/// Lit un réglage de l'interface (liste dans `settings_access`). La clé d'IA n'en sort pas.
+/// Lit un réglage de l'interface (liste dans `settings_access`). La clé d'IA n'en sort pas :
+/// l'interface reçoit `hasKey`.
 #[tauri::command]
 pub fn settings_get(state: State<'_, AppState>, key: String) -> CmdResult<Option<Value>> {
     settings_access::check_key(&key)?;
     let value = with_store(&state, |s| s.get_setting(&key))?;
     Ok(if key == AI_PROVIDER_KEY {
-        value.map(settings_access::redact_ai)
+        value.map(|v| secrets::ai_for_ui(v, state.secrets.as_ref()))
     } else {
         value
     })
 }
 
-/// Enregistre un réglage de l'interface. Pour l'IA, une clé absente garde celle déjà enregistrée.
+/// Enregistre un réglage de l'interface. Pour l'IA, la clé va au trousseau du système (une
+/// clé absente garde celle du fournisseur) ; la base ne garde que le reste.
 #[tauri::command]
 pub fn settings_set(state: State<'_, AppState>, key: String, value: Value) -> CmdResult<()> {
     settings_access::check_key(&key)?;
     let value = if key == AI_PROVIDER_KEY {
-        let stored = with_store(&state, |s| s.get_setting(&key))?;
-        settings_access::merge_ai(value, stored.as_ref())
+        secrets::save_ai(value, state.secrets.as_ref())?
     } else {
         value
     };
@@ -98,6 +90,7 @@ pub fn settings_set(state: State<'_, AppState>, key: String, value: Value) -> Cm
 #[tauri::command]
 pub async fn ai_complete(state: State<'_, AppState>, request: CompletionRequest) -> CmdResult<Completion> {
     let raw = with_store(&state, |s| s.get_setting(AI_PROVIDER_KEY))?.ok_or(err!(AiNotConfigured))?;
+    let raw = secrets::ai_for_request(raw, state.secrets.as_ref())?;
     let config: ProviderConfig = serde_json::from_value(raw).map_err(|e| err!(AiConfigInvalid).detail(e))?;
     Ok(provider_from_config(&config).complete(&request).await?)
 }
@@ -122,12 +115,15 @@ pub async fn connectors_get_config(state: State<'_, AppState>, id: String) -> Cm
     Ok(connector.config())
 }
 
-/// Valide et applique des réglages, les enregistre, puis renvoie leur version sans secrets.
+/// Valide et applique des réglages, les enregistre (secrets au trousseau, le reste en base),
+/// puis renvoie leur version sans secrets.
 #[tauri::command]
 pub async fn connectors_set_config(state: State<'_, AppState>, id: String, config: Value) -> CmdResult<Option<Value>> {
     let connector = state.connectors.read().await.get(&id)?;
     let stored = connector.configure(config)?;
-    with_store(&state, |s| s.set_setting(&connector_config_key(&id), &stored))?;
+    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
+    secrets::save_connector_config(&store, &id, &stored, state.secrets.as_ref())?;
+    drop(store);
     Ok(connector.config())
 }
 

@@ -23,7 +23,7 @@ const CONFIG_KEY: &str = "sync.config";
 const LAST_SYNC_KEY: &str = "sync.lastSync";
 /// Sous-dossier créé dans le dossier choisi (OneDrive, Google Drive…) pour ne rien y éparpiller.
 const VAULT_DIR: &str = "Notylus";
-const KEYRING_SERVICE: &str = "Notylus";
+const KEYRING_SERVICE: &str = crate::secrets::SERVICE;
 
 /// Réglages de synchronisation de cet appareil (jamais synchronisés eux-mêmes).
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -5,11 +5,13 @@ mod error;
 
 mod commands;
 mod save_targets;
+mod secrets;
 mod settings_access;
 mod sync;
 
 use std::sync::Mutex;
 
+use bestiaire_secrets::{KeyringStore, SecretStore};
 use notylus_connectors::ConnectorRegistry;
 use notylus_core::SqliteStore;
 use tauri::Manager;
@@ -18,6 +20,8 @@ pub struct AppState {
     pub store: Mutex<SqliteStore>,
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
     pub sync: sync::SyncHandle,
+    /// Clés d'IA et jetons des connecteurs : trousseau du système (`secrets.rs`).
+    pub secrets: Box<dyn SecretStore>,
     /// Emplacements choisis dans « Enregistrer sous », en attente d'écriture.
     pub save_targets: save_targets::SaveTargets,
     /// Dossiers de coffre choisis pour la synchronisation, en attente de connexion.
@@ -34,12 +38,18 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let store = SqliteStore::open(data_dir.join("notylus.db"))?;
+            let secrets: Box<dyn SecretStore> = Box::new(KeyringStore::new(secrets::SERVICE));
+            // Secrets des versions précédentes, encore en clair : déplacés au trousseau. S'il est
+            // indisponible, rien n'est effacé et l'essai recommence au prochain lancement.
+            if let Err(e) = secrets::migrate(&store, secrets.as_ref()) {
+                eprintln!("migration des secrets reportée : {e}");
+            }
 
             let mut connectors = ConnectorRegistry::with_builtins();
             for info in connectors.list() {
                 if let (Ok(connector), Some(saved)) = (
                     connectors.get(&info.manifest.id),
-                    commands::saved_connector_config(&store, &info.manifest.id),
+                    secrets::connector_config(&store, &info.manifest.id, secrets.as_ref()),
                 ) {
                     // Des réglages devenus invalides (nouvelle version) sont ignorés plutôt que bloquants.
                     let _ = connector.configure(saved);
@@ -53,6 +63,7 @@ pub fn run() {
             let sync = sync::restore(&store);
             app.manage(AppState {
                 sync,
+                secrets,
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
                 save_targets: save_targets::SaveTargets::default(),

@@ -156,7 +156,7 @@ Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
   pour le chiffrement et les noms. Chaque fichier est compressé puis scellé avec XChaCha20-Poly1305 (nonce aléatoire,
   nature du fichier authentifiée) ; les noms sont un HMAC de l'identifiant. Le stockage ne voit ni titres, ni contenu,
   ni types de pièces jointes. La phrase n'est jamais écrite ; la clé dérivée peut être gardée dans le trousseau du
-  système (crate `keyring` : Gestionnaire d'identifiants Windows, Trousseau Apple, trousseau du noyau Linux).
+  système (crate `keyring` : Gestionnaire d'identifiants Windows, Trousseau Apple, Secret Service sous Linux).
 - **Choix du dossier** : la boîte de dialogue est ouverte par le cœur (`sync_choose_folder`). L'interface ne reçoit
   qu'un jeton et la description du dossier, et `sync_connect` n'accepte que ce jeton : aucun chemin ne vient de
   l'interface (même patron que `files_write`, `src-tauri/src/save_targets.rs`).
@@ -211,9 +211,11 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.
 - Desktop/mobile : les appels passent par `notylus-ai` (Rust) ; la clé n'est jamais exposée au JavaScript des pages.
-  `settings_get` renvoie la configuration sans la clé (`hasKey`), et `settings_set` garde la clé enregistrée
-  quand l'interface n'en envoie pas (`src-tauri/src/settings_access.rs`). L'interface ne lit et n'écrit que les
-  réglages listés dans ce module. Les connecteurs et la synchronisation passent par leurs commandes dédiées.
+  Elle est rangée dans le **trousseau du système**, une par fournisseur (`ai:<fournisseur>`), jamais en base
+  (`src-tauri/src/secrets.rs`, crate `bestiaire-secrets` repris de Gitsune). `settings_get` renvoie la configuration
+  sans la clé (`hasKey`), et `settings_set` garde celle du fournisseur quand l'interface n'en envoie pas. L'interface ne
+  lit et n'écrit que les réglages listés dans `settings_access.rs`. Les connecteurs et la synchronisation passent par
+  leurs commandes dédiées.
 - Navigateur : SDK officiel `@anthropic-ai/sdk` ou `fetch` vers une API compatible OpenAI.
 - Modèle Claude par défaut : `claude-opus-5-5`, avec repli automatique côté serveur en cas de refus
   (`fallbacks: "default"`).
@@ -254,7 +256,10 @@ Au-delà du ticket seul (épique #165) :
 Les listes et tableaux gardent leur dernier résultat dans le document (réduit par `compactIssue`), pour l'affichage
 hors ligne et les exports (titre suivi d'un tableau). Leurs vues sont chargées par `React.lazy`. Essai en direct :
 `cargo run -p notylus-connectors --example jira -- https://issues.apache.org/jira HADOOP-1`.
-Les jetons sont stockés dans la base locale, comme la clé d'IA, en attendant le trousseau du système (#6).
+Les jetons sont rangés dans le trousseau du système (`connector:<id>:<chemin>`, par exemple
+`connector:jira:sites/acme-0/auth/token`) ; la base ne garde que la configuration sans eux, et l'interface ne reçoit
+que `hasToken`. Les secrets en clair des versions précédentes sont déplacés au trousseau au lancement, puis la base est
+purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'essai recommence au lancement suivant.
 
 Les actions étant décrites en JSON Schema, elles pourront être exposées directement à l'IA comme outils.
 Étape suivante prévue : un connecteur générique **MCP** (Model Context Protocol) pour brancher n'importe quel

@@ -58,7 +58,7 @@ export function AiSettings() {
         Sans abonnement : utilisez votre propre clé d'API, ou un modèle local (Ollama, LM Studio)
         pour une IA 100 % hors-ligne.
         {isTauri
-          ? " La clé reste dans le cœur de l'application : elle n'est plus affichée une fois enregistrée."
+          ? " La clé est rangée dans le trousseau du système, jamais dans vos notes : elle n'est plus affichée une fois enregistrée."
           : ' Dans la version web, la clé est stockée dans ce navigateur.'}
       </p>
       <Select

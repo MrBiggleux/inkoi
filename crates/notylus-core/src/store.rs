@@ -351,6 +351,26 @@ impl SqliteStore {
         )?;
         Ok(())
     }
+
+    /// Clés des réglages qui commencent par `prefix` (par exemple `connectors.config.`).
+    pub fn setting_keys(&self, prefix: &str) -> Result<Vec<String>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT key FROM settings WHERE substr(key, 1, length(?1)) = ?1 ORDER BY key")?;
+        let keys = stmt
+            .query_map([prefix], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(keys)
+    }
+
+    /// Efface pour de bon les données supprimées ou remplacées : reconstruit le fichier
+    /// (`VACUUM`) et vide le journal WAL. À appeler après avoir retiré un secret de la base,
+    /// pour qu'il ne reste lisible ni dans les pages libres ni dans le journal.
+    pub fn purge_deleted_data(&self) -> Result<()> {
+        self.conn
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        Ok(())
+    }
 }
 
 fn parse_date(row: &Row<'_>, index: usize) -> rusqlite::Result<DateTime<Utc>> {
@@ -530,5 +550,45 @@ mod tests {
         store.set_setting("theme", &json!({"id": "paper"})).unwrap();
         store.set_setting("theme", &json!({"id": "graphite"})).unwrap();
         assert_eq!(store.get_setting("theme").unwrap(), Some(json!({"id": "graphite"})));
+    }
+
+    #[test]
+    fn setting_keys_by_prefix() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        for key in [
+            "connectors.config.jira",
+            "connectors.config.webhook",
+            "connectors.enabled",
+            "ui.theme",
+        ] {
+            store.set_setting(key, &json!(1)).unwrap();
+        }
+        assert_eq!(
+            store.setting_keys("connectors.config.").unwrap(),
+            ["connectors.config.jira", "connectors.config.webhook"]
+        );
+        // `_` et `%` ne sont pas des jokers.
+        assert!(store.setting_keys("connectors_").unwrap().is_empty());
+    }
+
+    #[test]
+    fn purged_values_leave_no_trace_in_the_files() {
+        let dir = std::env::temp_dir().join(format!("notylus-purge-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("notylus.db");
+        let store = SqliteStore::open(&path).unwrap();
+        store
+            .set_setting("ai.provider", &json!({ "apiKey": "sk-ant-TRACE-1234" }))
+            .unwrap();
+        store
+            .set_setting("ai.provider", &json!({ "provider": "anthropic" }))
+            .unwrap();
+        store.purge_deleted_data().unwrap();
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let bytes = std::fs::read(entry.unwrap().path()).unwrap();
+            assert!(!bytes.windows(14).any(|w| w == b"sk-ant-TRACE-1"));
+        }
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

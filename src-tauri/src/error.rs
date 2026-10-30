@@ -25,6 +25,7 @@ macro_rules! bail {
 
 use std::fmt;
 
+use bestiaire_secrets::SecretError;
 use notylus_ai::AiError;
 use notylus_connectors::ConnectorError;
 use notylus_core::CoreError;
@@ -99,6 +100,9 @@ pub enum ErrorCode {
     VaultExists,
     /// Fichier du coffre incomplet, modifié ou illisible ; `detail`.
     VaultCorrupt,
+    /* Secrets */
+    /// Trousseau du système absent, verrouillé ou refusé ; `detail`. Rien n'est écrit ailleurs.
+    KeyringUnavailable,
     /* Génériques */
     /// Boîte de dialogue fermée de façon inattendue.
     Interrupted,
@@ -204,6 +208,14 @@ impl From<SyncError> for Error {
             SyncError::Core(e) => e.into(),
             SyncError::Json(e) => err!(InvalidData).detail(e),
             SyncError::Poisoned => err!(DatabaseUnavailable),
+        }
+    }
+}
+
+impl From<SecretError> for Error {
+    fn from(e: SecretError) -> Self {
+        match e {
+            SecretError::Unavailable(detail) => err!(KeyringUnavailable).detail(detail),
         }
     }
 }
