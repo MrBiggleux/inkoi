@@ -26,14 +26,17 @@ D'ici là, ne rien renommer au coup par coup.
   fondations reprises de la suite iront dans `src/bestiaire/` et `crates/bestiaire-*`, sans
   dépendance vers le reste de l'application (ADR 0001).
 - **Contrat interface ↔ moteur** : `src/lib/backend/index.ts` (`interface Backend`) +
-  `tauri.ts` + `web.ts` (remplacé par `demo.ts` en F2.2, ADR 0004). Aucun `invoke` ni greffon
+  `tauri.ts` + `demo.ts` (`npm run dev`, ADR 0002) + `web.ts` (IndexedDB, retiré en F2.3). Aucun `invoke` ni greffon
   Tauri ailleurs que dans `tauri.ts` (ESLint). Erreurs structurées `{ code, subject?, detail? }`
   (`src-tauri/src/error.rs`, `err!` / `bail!`), affichées par `describeError`. Ajouter une
   commande touche plusieurs endroits à garder alignés :
   - `src-tauri/src/commands.rs` (et `generate_handler!`), nommée par domaine (`pages_*`…) ;
   - `src-tauri/build.rs` (`COMMANDS`) et son groupe dans `src-tauri/permissions/*.toml` ;
   - le contrat TS (`backend/index.ts`, `tauri.ts`) ;
-  - le moteur du navigateur (`web.ts`, puis le moteur démo).
+  - le moteur de démonstration (`demo.ts`, données simulées) et, jusqu'à F2.3, `web.ts`.
+
+  `npm run dev` lance l'interface avec le moteur démo (captures Playwright sans Rust) ; `npm run build`
+  vérifie le découpage des moteurs (`scripts/check-bundle.mjs`).
 
   Les types Rust sont sérialisés en camelCase.
 

@@ -46,9 +46,17 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 └──────────────────────────────┘
 ```
 
-`src/lib/backend` expose un contrat unique (`Backend`, ADR 0004) implémenté deux fois : `tauri.ts` (commandes
-Rust) et `web.ts` (IndexedDB, remplacé par le moteur de démonstration en F2.2). Le reste de l'interface ignore sur
-quelle plateforme elle tourne ; ESLint interdit `@tauri-apps/*` hors de `tauri.ts`.
+`src/lib/backend` expose un contrat unique (`Backend`, ADR 0004) implémenté par `tauri.ts` (commandes Rust), `demo.ts`
+(moteur de démonstration en mémoire, ADR 0002 : `npm run dev` ou un build `VITE_DEMO=1`) et `web.ts` (IndexedDB, retiré
+en F2.3 après l'outil d'export). Le reste de l'interface ignore sur quelle plateforme elle tourne ; ESLint interdit
+`@tauri-apps/*` hors de `tauri.ts`. Les moteurs sont chargés par `await import` : `npm run build` vérifie qu'aucun
+ne dépend du morceau qui le charge (`scripts/check-bundle.mjs`, repris de Gitsune), sinon l'application resterait
+blanche au démarrage.
+
+**Mode démo** : pages d'exemple du premier lancement plus un dossier « Démo » (journal, base, réunion, carnet, suivi
+de projet Jira), IA simulée en flux (aucune clé enregistrée ni envoyée), Jira simulé (site « Acme (démo) », tickets
+fictifs), synchronisation réservée à l'application. Tout se perd au rechargement ; un badge « Démo » le rappelle.
+Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'interface).
 
 - **Commandes** nommées par domaine (`pages_*`, `settings_*`, `files_*`, `attachments_*`, `ai_*`, `connectors_*`,
   `links_*`, `sync_*`). Chacune est déclarée dans `src-tauri/build.rs` (`COMMANDS`), qui en fait une permission

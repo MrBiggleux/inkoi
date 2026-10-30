@@ -2,7 +2,7 @@ import { ChevronRight, Moon, PanelLeft, Plus, Search, Settings, Sun } from 'luci
 import { Fragment } from 'react';
 import { useAnchor } from '@/components/Popover';
 import { PageIcon } from '@/components/PageIcon';
-import { modKey } from '@/lib/platform';
+import { isDemo, modKey } from '@/lib/platform';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
@@ -27,6 +27,14 @@ export function TitleBar() {
       <div className="brand">
         <img src="/icon.svg" alt="" />
         <span>Notylus</span>
+        {isDemo && (
+          <span
+            className="demo-badge"
+            title="Version de démonstration : tout est simulé et se perd au rechargement"
+          >
+            Démo
+          </span>
+        )}
       </div>
       <nav className="breadcrumb" aria-label="Emplacement">
         {path.map((page, index) => (

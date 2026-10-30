@@ -1,0 +1,482 @@
+import type { AiConfig, AiRequest, AiText } from '../ai/types';
+import type { ConnectorInfo } from '../connectors';
+import type { JiraConfig, JiraIssue } from '../jira';
+import type { SyncStatus } from '../sync';
+import type { Page, PageSummary } from '../types';
+import { BackendError } from './errors';
+import type { Backend } from './index';
+
+/*
+ * Moteur de démonstration (ADR 0002), comme celui de Gitsune : tout est en mémoire et se perd au
+ * rechargement. Il sert à `npm run dev` (interface sans Rust, rechargement instantané) et aux
+ * captures Playwright. Les pages d'exemple viennent du premier lancement (`seedWorkspace`, avec
+ * des exemples en plus en démo) ; l'IA et Jira sont simulés, la synchronisation est réservée à
+ * l'application.
+ *
+ * Comme `tauri.ts`, ce module est chargé par `await import` depuis `index.ts` : il n'importe que
+ * des types et `errors.ts` (vérifié par `scripts/check-bundle.mjs`).
+ */
+
+const AI_PROVIDER_KEY = 'ai.provider';
+
+const PROVIDER_LABELS: Record<string, string> = {
+  anthropic: 'Claude',
+  openai: 'OpenAI',
+  gemini: 'Gemini',
+};
+
+const unavailable = (): Promise<never> => Promise.reject(new BackendError('unavailableInBrowser'));
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/* ── IA simulée ──────────────────────────────────────────────────────────── */
+
+/** Texte choisi par l'utilisateur : ce qui suit le séparateur `---` de la consigne. */
+const selectedText = (prompt: string) => prompt.split('\n---\n').pop()?.trim() ?? prompt;
+
+const sentences = (text: string) =>
+  text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Réponse plausible selon l'action demandée : la démo ne contacte aucun service. */
+export function simulateAnswer(request: AiRequest): string {
+  const prompt = request.prompt;
+  const text = selectedText(prompt);
+  const parts = sentences(text);
+  if (/résume/i.test(prompt))
+    return parts
+      .slice(0, 3)
+      .map((s) => `• ${capitalize(s.replace(/[.!?]$/, ''))}`)
+      .join('\n');
+  if (/actions à faire|tâches/i.test(prompt))
+    return (parts.length ? parts : [text])
+      .map((s) => `- ${capitalize(s.replace(/[.!?]$/, ''))}`)
+      .join('\n');
+  if (/anglais/i.test(prompt)) return `(Traduction simulée en anglais) ${text}`;
+  if (/poursuis|continuer/i.test(prompt))
+    return 'Pour la suite, nous fixerons les prochaines étapes et nous ferons un point la semaine prochaine.';
+  // Améliorer, reformuler, consigne libre : phrases nettoyées, majuscule et point final.
+  return parts.map((s) => capitalize(/[.!?…]$/.test(s) ? s : `${s}.`)).join(' ');
+}
+
+/* ── Jira simulé ─────────────────────────────────────────────────────────── */
+
+const DEMO_SITE = {
+  id: 'demo',
+  name: 'Acme (démo)',
+  baseUrl: 'https://acme.atlassian.net',
+  deployment: 'cloud' as const,
+  auth: { type: 'basic' as const, username: 'camille@acme.example', token: '', hasToken: true },
+  defaultProject: 'ACME',
+};
+
+type Category = 'new' | 'indeterminate' | 'done';
+
+function issue(
+  n: number,
+  summary: string,
+  status: [string, Category],
+  assignee: string | null,
+  priority: string,
+  type = 'Tâche',
+): JiraIssue {
+  const key = `ACME-${n}`;
+  return {
+    key,
+    siteId: DEMO_SITE.id,
+    siteName: DEMO_SITE.name,
+    url: `${DEMO_SITE.baseUrl}/browse/${key}`,
+    summary,
+    status: { name: status[0], category: status[1] },
+    issueType: { name: type, iconUrl: null },
+    priority: { name: priority, iconUrl: null },
+    assignee: assignee ? { name: assignee, avatarUrl: null } : null,
+    reporter: { name: 'Camille Martin', avatarUrl: null },
+    project: 'ACME',
+    created: '2026-10-12T09:00:00Z',
+    updated: '2026-10-28T16:30:00Z',
+    dueDate: n % 3 === 0 ? '2026-11-07' : null,
+    resolution: status[1] === 'done' ? 'Terminé' : null,
+    labels: n % 2 ? ['interface'] : ['cœur'],
+    description: null,
+  };
+}
+
+const TODO: [string, Category] = ['À faire', 'new'];
+const DOING: [string, Category] = ['En cours', 'indeterminate'];
+const REVIEW: [string, Category] = ['En revue', 'indeterminate'];
+const DONE: [string, Category] = ['Terminé', 'done'];
+
+/** Tickets fictifs du site de démonstration ; « Camille Martin » est l'utilisateur. */
+export const DEMO_ISSUES: JiraIssue[] = [
+  issue(101, 'Fenêtre des réglages redimensionnable', DONE, 'Camille Martin', 'Moyenne'),
+  issue(102, 'Recherche plein texte avec extraits', DOING, 'Camille Martin', 'Haute', 'Story'),
+  issue(103, 'Logos des connecteurs dans les réglages', REVIEW, 'Noah Bernard', 'Basse'),
+  issue(104, 'Export PDF des tableaux de bord', TODO, null, 'Moyenne', 'Story'),
+  issue(105, 'Plantage au collage d’une image très large', DOING, 'Léa Dubois', 'Haute', 'Bogue'),
+  issue(106, 'Mentions dans les commentaires des cartes', TODO, 'Camille Martin', 'Moyenne'),
+  issue(107, 'Thème Lanterne : contraste des liens', DONE, 'Noah Bernard', 'Basse', 'Bogue'),
+  issue(108, 'Rappels des tâches au démarrage', REVIEW, 'Camille Martin', 'Haute'),
+];
+
+const byKey = (key: string) => DEMO_ISSUES.find((i) => i.key === key.toUpperCase());
+
+function jiraAction(action: string, input: Record<string, unknown>): unknown {
+  switch (action) {
+    case 'resolve': {
+      const reference = String(input.reference ?? '');
+      const found = byKey(reference.split('/').pop() ?? reference);
+      if (!found) throw new BackendError('connectorFailed', 'jira', `${reference} introuvable`);
+      return found;
+    }
+    case 'get_issues':
+      return ((input.keys as string[]) ?? []).map(byKey).filter(Boolean);
+    case 'search': {
+      const query = String(input.query ?? '').toLowerCase();
+      return DEMO_ISSUES.filter(
+        (i) => i.key.toLowerCase().includes(query) || i.summary.toLowerCase().includes(query),
+      ).slice(0, Number(input.limit ?? 8));
+    }
+    case 'test':
+      return {
+        serverTitle: 'Acme',
+        version: 'Cloud',
+        deploymentType: 'Cloud',
+        user: 'Camille Martin',
+      };
+    case 'query': {
+      const jql = String(input.jql ?? '');
+      const mine = /currentUser\(\)/.test(jql) || input.filterId === 'mes-tickets';
+      const issues = DEMO_ISSUES.filter(
+        (i) => !mine || (i.assignee?.name === 'Camille Martin' && i.status?.category !== 'done'),
+      );
+      return { issues, truncated: false };
+    }
+    case 'filters':
+      return [
+        {
+          id: 'mes-tickets',
+          name: 'Mes tickets en cours',
+          jql: null,
+          favourite: true,
+          owner: 'Camille Martin',
+        },
+        {
+          id: 'sprint',
+          name: 'Sprint en cours',
+          jql: null,
+          favourite: true,
+          owner: 'Noah Bernard',
+        },
+      ];
+    case 'boards':
+      return [{ id: 1, name: 'Tableau ACME', kind: 'kanban', project: 'ACME' }];
+    case 'board':
+      return {
+        id: 1,
+        name: 'Tableau ACME',
+        kind: 'kanban',
+        sprint: null,
+        truncated: false,
+        columns: [TODO, DOING, REVIEW, DONE].map(([name]) => ({
+          name,
+          issues: DEMO_ISSUES.filter((i) => i.status?.name === name),
+        })),
+      };
+    case 'mentions':
+      return DEMO_ISSUES.filter((i) => i.key === 'ACME-102' || i.key === 'ACME-105');
+    default:
+      throw new BackendError('connectorActionNotFound', action);
+  }
+}
+
+const CONNECTORS: ConnectorInfo[] = [
+  {
+    id: 'jira',
+    name: 'Jira',
+    version: '1.0.0',
+    description: 'Tickets Jira dans vos pages : bloc, collage d’une adresse, commande « / ».',
+    permissions: [{ kind: 'network', hosts: ['*.atlassian.net'] }],
+    actions: [],
+    enabled: true,
+  },
+  {
+    id: 'webhook',
+    name: 'Webhook',
+    version: '1.0.0',
+    description: 'Envoie une requête HTTP POST à une adresse de votre choix (n8n, Zapier, Make…).',
+    permissions: [{ kind: 'network', hosts: ['*'] }],
+    actions: [],
+    enabled: false,
+  },
+];
+
+const NO_SYNC: SyncStatus = {
+  configured: false,
+  unlocked: false,
+  folder: null,
+  deviceId: null,
+  deviceName: 'Navigateur (démo)',
+  auto: false,
+  lastSync: null,
+  lastError: null,
+  lastReport: null,
+};
+
+/* ── Moteur ──────────────────────────────────────────────────────────────── */
+
+const toSummary = ({
+  content: _content,
+  cover: _cover,
+  createdAt: _createdAt,
+  ...summary
+}: Page): PageSummary => summary;
+
+export function createDemoBackend(): Backend {
+  const pages = new Map<string, Page>();
+  const settings = new Map<string, unknown>();
+  const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
+  // Clés « enregistrées » dans le trousseau simulé : seule leur présence compte.
+  const keys = new Set<string>();
+  const connectors = CONNECTORS.map((c) => ({ ...c }));
+  const jiraConfig: JiraConfig = { sites: [DEMO_SITE] };
+  const aiRuns = new Map<string, { cancelled: boolean }>();
+  const copilot = { loggedIn: false, cancel: false };
+
+  const getPage = async (id: string): Promise<Page> => {
+    const page = pages.get(id);
+    if (!page) throw new BackendError('pageNotFound', id);
+    return structuredClone(page);
+  };
+
+  const aiConfig = () => (settings.get(AI_PROVIDER_KEY) as AiConfig | null | undefined) ?? null;
+
+  return {
+    async listPages() {
+      return [...pages.values()].sort((a, b) => a.position - b.position).map(toSummary);
+    },
+
+    getPage,
+
+    async createPage(input) {
+      const siblings = [...pages.values()].filter((p) => p.parentId === input.parentId);
+      const now = new Date().toISOString();
+      const page: Page = {
+        id: crypto.randomUUID(),
+        parentId: input.parentId,
+        title: input.title,
+        icon: input.icon ?? null,
+        kind: input.kind,
+        content: null,
+        cover: null,
+        position: Math.max(0, ...siblings.map((p) => p.position)) + 1,
+        createdAt: now,
+        updatedAt: now,
+      };
+      pages.set(page.id, page);
+      return structuredClone(page);
+    },
+
+    async updatePage(id, patch) {
+      if (patch.parentId) {
+        // Approximation de la règle du cœur Rust (ADR 0006) : pas de page dans sa descendance.
+        for (
+          let current: string | null = patch.parentId;
+          current;
+          current = pages.get(current)?.parentId ?? null
+        )
+          if (current === id) throw new BackendError('invalidParent');
+      }
+      const page = { ...(await getPage(id)), ...patch, updatedAt: new Date().toISOString() };
+      pages.set(id, page);
+      return structuredClone(page);
+    },
+
+    async deletePage(id) {
+      const doomed = new Set([id]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const p of pages.values())
+          if (p.parentId && doomed.has(p.parentId) && !doomed.has(p.id)) {
+            doomed.add(p.id);
+            grew = true;
+          }
+      }
+      for (const d of doomed) pages.delete(d);
+    },
+
+    async getSetting<T>(key: string) {
+      if (key === AI_PROVIDER_KEY) {
+        const config = aiConfig();
+        return (config ? { ...config, hasKey: keys.has(config.provider) } : null) as T | null;
+      }
+      return (structuredClone(settings.get(key)) ?? null) as T | null;
+    },
+
+    async setSetting(key, value) {
+      if (key === AI_PROVIDER_KEY && value) {
+        // Comme le cœur : la clé va au « trousseau », jamais dans le réglage.
+        const { apiKey, hasKey: _hasKey, ...config } = value as unknown as AiConfig;
+        if (typeof apiKey === 'string') {
+          if (apiKey) keys.add(config.provider);
+          else keys.delete(config.provider);
+        }
+        settings.set(key, config);
+        return;
+      }
+      settings.set(key, structuredClone(value));
+    },
+
+    async saveFile(fileName, data) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(data);
+      link.download = fileName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return true;
+    },
+
+    async saveAttachment(data, name) {
+      const id = crypto.randomUUID();
+      attachments.set(id, { name, data });
+      return id;
+    },
+
+    async attachmentUrl(id) {
+      const found = attachments.get(id);
+      if (!found) throw new BackendError('invalidAttachment', id);
+      found.url ??= URL.createObjectURL(found.data);
+      return found.url;
+    },
+
+    async openAttachment(id) {
+      window.open(await this.attachmentUrl(id), '_blank', 'noopener');
+    },
+
+    /* IA simulée : texte au fil de l'eau, interrompu par `aiCancel`. */
+    async aiComplete(request, onText): Promise<AiText> {
+      const config = aiConfig();
+      if (!config) throw new BackendError('aiNotConfigured');
+      if (
+        (config.provider === 'anthropic' ||
+          config.provider === 'openai' ||
+          config.provider === 'gemini') &&
+        !keys.has(config.provider)
+      )
+        throw new BackendError('aiKeyMissing', PROVIDER_LABELS[config.provider] ?? config.provider);
+      const run = { cancelled: false };
+      aiRuns.set(request.opId, run);
+      let text = '';
+      try {
+        await wait(250);
+        for (const word of simulateAnswer(request).split(/(?<=\s)/)) {
+          if (run.cancelled) return { text, cancelled: true };
+          text += word;
+          onText(word);
+          await wait(35);
+        }
+        return { text, cancelled: false };
+      } finally {
+        aiRuns.delete(request.opId);
+      }
+    },
+    async aiCancel(opId) {
+      const run = aiRuns.get(opId);
+      if (run) run.cancelled = true;
+    },
+    async aiStatus() {
+      return {
+        anthropicKey: keys.has('anthropic'),
+        openaiKey: keys.has('openai'),
+        geminiKey: keys.has('gemini'),
+        compatibleKey: keys.has('compatible'),
+      };
+    },
+    async aiCheck(provider, key) {
+      await wait(300);
+      if (!key && !keys.has(provider)) throw new BackendError('aiKeyMissing', provider);
+    },
+    async aiLocalModels() {
+      await wait(300);
+      return ['gemma-3-12b', 'llama-3.3-8b', 'qwen3-14b'];
+    },
+    async aiCopilotStatus() {
+      return {
+        installed: true,
+        version: '1.4.2 (démo)',
+        auth: copilot.loggedIn ? { source: 'login', login: 'camille-martin' } : null,
+      };
+    },
+    async aiCopilotLogin(onCode) {
+      copilot.cancel = false;
+      await wait(300);
+      onCode({ code: 'DEMO-1234', url: 'https://github.com/login/device' });
+      // La démo « se connecte » seule au bout de quelques secondes.
+      for (let i = 0; i < 40 && !copilot.cancel; i++) await wait(100);
+      if (copilot.cancel) throw new BackendError('copilotLogin', undefined, 'connexion annulée');
+      copilot.loggedIn = true;
+    },
+    async aiCopilotLoginCancel() {
+      copilot.cancel = true;
+    },
+
+    /* Connecteurs : Jira simulé (site « Acme (démo) »), webhook sans effet. */
+    async listConnectors() {
+      return structuredClone(connectors);
+    },
+    async setConnectorEnabled(id, enabled) {
+      const connector = connectors.find((c) => c.id === id);
+      if (!connector) throw new BackendError('connectorNotFound', id);
+      connector.enabled = enabled;
+    },
+    async getConnectorConfig<T>(id: string) {
+      return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
+    },
+    async setConnectorConfig<T>(id: string, config: T) {
+      if (id !== 'jira') return null;
+      jiraConfig.sites = structuredClone((config as JiraConfig).sites ?? []);
+      return structuredClone(jiraConfig) as T;
+    },
+    async invokeConnector<T>(id: string, action: string, input: unknown) {
+      const connector = connectors.find((c) => c.id === id);
+      if (!connector) throw new BackendError('connectorNotFound', id);
+      if (!connector.enabled) throw new BackendError('connectorDisabled', id);
+      await wait(150);
+      if (id === 'webhook') return { status: 200 } as T;
+      return structuredClone(jiraAction(action, (input ?? {}) as Record<string, unknown>)) as T;
+    },
+
+    async linkPreview(url) {
+      const host = new URL(url).hostname.replace(/^www\./, '');
+      return {
+        url,
+        title: `Aperçu de ${host}`,
+        description: 'Aperçu simulé par la démo : aucune page n’est chargée.',
+        siteName: host,
+      };
+    },
+    async openUrl(url) {
+      window.open(url, '_blank', 'noopener');
+    },
+    async notify(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted')
+        new Notification(title, { body });
+    },
+
+    /* Synchronisation : réservée à l'application (coffre chiffré dans un dossier). */
+    syncStatus: () => Promise.resolve({ ...NO_SYNC }),
+    syncChooseFolder: unavailable,
+    syncConnect: unavailable,
+    syncUnlock: unavailable,
+    syncNow: unavailable,
+    syncConfigure: unavailable,
+    syncDisconnect: () => Promise.resolve({ ...NO_SYNC }),
+  };
+}
+
+export const demoBackend: Backend = createDemoBackend();

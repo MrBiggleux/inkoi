@@ -101,7 +101,7 @@ Prérequis : [Rust](https://rustup.rs), Node 22+ (npm), et les [dépendances sys
 
 ```bash
 npm install
-npm run dev      # version navigateur sur http://localhost:1420
+npm run dev      # interface avec le moteur de démonstration (données simulées) sur http://localhost:1420
 npm run app      # application de bureau (tauri dev)
 ```
 

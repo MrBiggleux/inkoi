@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { create } from 'zustand';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { backend } from '@/lib/backend';
+import { isDemo } from '@/lib/platform';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
 import { useToasts } from './toasts';
 
@@ -86,7 +87,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       let pages = await backend.listPages();
       if (pages.length === 0) {
         const { seedWorkspace } = await import('@/features/templates/seed');
-        await seedWorkspace();
+        await seedWorkspace({ demo: isDemo });
         pages = await backend.listPages();
       }
       const last = await backend.getSetting<string>(LAST_PAGE_KEY);

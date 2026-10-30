@@ -2,8 +2,48 @@ import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
 
-/** Premier lancement : une page d'accueil, une liste de tâches et quelques exemples. */
-export async function seedWorkspace(): Promise<void> {
+/**
+ * Pages de la démo (`npm run dev`, ADR 0002) : journal fictif, base, réunion, carnet et un suivi de
+ * projet avec les blocs Jira, branchés sur le site simulé « Acme (démo) » de `backend/demo.ts`.
+ */
+function demoExamples(): TemplatePage {
+  const jiraDemo = { siteId: 'demo' };
+  const tracking: TemplatePage = {
+    kind: 'document',
+    title: 'Suivi du projet Acme',
+    icon: '🎯',
+    content: doc(
+      p(
+        'Tickets du site de démonstration ',
+        b('Acme'),
+        ' : tapez « / » puis « Jira » pour en ajouter.',
+      ),
+      h(2, 'Ticket suivi'),
+      { type: 'jiraIssue', attrs: { reference: 'ACME-102', ...jiraDemo } },
+      h(2, 'Mes tickets'),
+      { type: 'jiraList', attrs: { source: { kind: 'mine' }, ...jiraDemo } },
+      h(2, 'Tableau du projet'),
+      { type: 'jiraBoard', attrs: { boardId: 1, boardName: 'Tableau ACME', ...jiraDemo } },
+    ),
+  };
+  return {
+    kind: 'folder',
+    title: 'Démo',
+    icon: '🧪',
+    children: [
+      tracking,
+      ...['journal', 'crm', 'reunion', 'cornell'].map((id) =>
+        TEMPLATES.find((t) => t.id === id)!.build(),
+      ),
+    ],
+  };
+}
+
+/**
+ * Premier lancement : une page d'accueil, une liste de tâches et quelques exemples ; en démo,
+ * un dossier d'exemples en plus.
+ */
+export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): Promise<void> {
   const welcome: TemplatePage = {
     kind: 'document',
     title: 'Bienvenue dans Notylus',
@@ -38,5 +78,6 @@ export async function seedWorkspace(): Promise<void> {
       TEMPLATES.find((t) => t.id === id)!.build(),
     ),
   };
-  for (const page of [welcome, tasksTemplate.build(), examples]) await createTree(page, null);
+  const roots = [welcome, tasksTemplate.build(), examples, ...(demo ? [demoExamples()] : [])];
+  for (const page of roots) await createTree(page, null);
 }

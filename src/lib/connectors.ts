@@ -1,5 +1,5 @@
 import { backend } from './backend';
-import { isTauri } from './platform';
+import { isDemo, isTauri } from './platform';
 
 export type Permission =
   { kind: 'network'; hosts: string[] } | { kind: 'readPages' } | { kind: 'writePages' };
@@ -14,8 +14,8 @@ export interface ConnectorInfo {
   enabled: boolean;
 }
 
-/** Les connecteurs s'exécutent côté Rust : indisponibles dans la version web. */
-export const connectorsAvailable = isTauri;
+/** Les connecteurs s'exécutent côté Rust (simulés en démo) : indisponibles dans la version web. */
+export const connectorsAvailable = isTauri || isDemo;
 
 export const listConnectors = (): Promise<ConnectorInfo[]> => backend.listConnectors();
 

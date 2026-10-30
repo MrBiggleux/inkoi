@@ -1,7 +1,7 @@
 import type { AiRequest, AiService, AiStatus, AiText, CopilotStatus } from '../ai/types';
 import type { ConnectorInfo } from '../connectors';
 import type { LinkPreview } from '../links';
-import { isTauri } from '../platform';
+import { isDemo, isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
 import type { NewPage, Page, PagePatch, PageSummary } from '../types';
 
@@ -97,11 +97,15 @@ export interface Backend {
 }
 
 /**
- * Moteur choisi une fois au chargement. `tauri.ts` et `web.ts` sont chargés par `await import`
- * (seul le moteur utile est téléchargé) : ils ne doivent importer statiquement que des types
- * et des modules sans dépendance vers `backend`, sinon les deux modules s'attendent l'un
- * l'autre et l'application reste blanche au démarrage.
+ * Moteur choisi une fois au chargement : le cœur Rust dans l'application, le moteur de
+ * démonstration en développement (`npm run dev`), sinon la version web (IndexedDB, retirée par
+ * F2.3 après l'outil d'export). Les moteurs sont chargés par `await import` (seul le moteur utile
+ * est téléchargé) : ils ne doivent importer statiquement que des types et des modules sans
+ * dépendance vers `backend`, sinon les deux modules s'attendent l'un l'autre et l'application
+ * reste blanche au démarrage (vérifié par `scripts/check-bundle.mjs` à chaque build).
  */
 export const backend: Backend = isTauri
   ? (await import('./tauri')).tauriBackend
-  : (await import('./web')).webBackend;
+  : isDemo
+    ? (await import('./demo')).demoBackend
+    : (await import('./web')).webBackend;
