@@ -70,8 +70,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
   (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON
-- ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches, réponse affichée au fil
-  de l'eau et bouton Arrêter
+- ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches, ou consigne libre
+  (« Demander à l'IA ») ; réponse affichée au fil de l'eau et bouton Arrêter. Rien de l'IA n'apparaît tant
+  qu'elle n'est pas activée
 - 🔌 **Connecteurs** : système de permissions, connecteur Webhook (n8n, Zapier, Make…) et connecteur **Jira**
   (Cloud ou auto-hébergé Server / Data Center, plusieurs sites) : commande `/Ticket Jira` avec recherche, ou collage
   d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité,

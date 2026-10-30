@@ -1,18 +1,8 @@
-import {
-  Bot,
-  Check,
-  Cloud,
-  Cpu,
-  ExternalLink,
-  Plug,
-  PowerOff,
-  Sparkles,
-  Terminal,
-  X,
-} from 'lucide-react';
+import { Check, ExternalLink, LogIn, PowerOff, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Combobox, Select } from '@/bestiaire/Select';
 import {
+  AI_PROVIDERS,
   AI_PROVIDER_KEY,
   COMPATIBLE_EXAMPLES,
   COPILOT_AUTO,
@@ -31,42 +21,29 @@ import {
 } from '@/lib/ai';
 import { backend, describeError } from '@/lib/backend';
 import { isTauri } from '@/lib/platform';
+import { useAi } from '@/store/ai';
+import { AiProviderMark } from './AiProviderMark';
 
 type Choice = AiService | 'off';
 
+const HINTS: Record<AiService, string> = {
+  anthropic: "Clé d'API Anthropic",
+  openai: "Clé d'API OpenAI",
+  gemini: "Clé d'API Google AI Studio",
+  copilot: 'Par GitHub Copilot CLI, avec votre abonnement',
+  local: 'LM Studio, Ollama, Jan… rien ne quitte la machine',
+  compatible: 'Mistral, OpenRouter, Azure OpenAI… avec votre clé',
+};
+
+/** Fournisseurs avec leur logo officiel (`AiProviderMark`). */
 const PROVIDER_CHOICES: { value: Choice; label: string; icon: ReactNode; hint: string }[] = [
   { value: 'off', label: 'Désactivée', icon: <PowerOff size={15} />, hint: "Aucune fonction d'IA" },
-  {
-    value: 'anthropic',
-    label: 'Claude',
-    icon: <Sparkles size={15} />,
-    hint: "Clé d'API Anthropic",
-  },
-  { value: 'openai', label: 'OpenAI', icon: <Bot size={15} />, hint: "Clé d'API OpenAI" },
-  {
-    value: 'gemini',
-    label: 'Gemini',
-    icon: <Cloud size={15} />,
-    hint: "Clé d'API Google AI Studio",
-  },
-  {
-    value: 'copilot',
-    label: 'GitHub Copilot',
-    icon: <Terminal size={15} />,
-    hint: 'Par GitHub Copilot CLI, avec votre abonnement',
-  },
-  {
-    value: 'local',
-    label: 'Modèle local',
-    icon: <Cpu size={15} />,
-    hint: 'LM Studio, Ollama, Jan… rien ne quitte la machine',
-  },
-  {
-    value: 'compatible',
-    label: 'Compatible OpenAI',
-    icon: <Plug size={15} />,
-    hint: 'Mistral, OpenRouter, Azure OpenAI… avec votre clé',
-  },
+  ...AI_PROVIDERS.map((provider) => ({
+    value: provider,
+    label: PROVIDER_NAMES[provider],
+    icon: <AiProviderMark provider={provider} />,
+    hint: HINTS[provider],
+  })),
 ];
 
 /** Réglage initial quand on choisit un fournisseur. */
@@ -92,9 +69,15 @@ export function AiSettings() {
   const [check, setCheck] = useState<Check | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [copilot, setCopilot] = useState<CopilotStatus | null>(null);
+  // Connexion de Copilot CLI : code à saisir sur GitHub, pendant l'attente.
+  const [login, setLogin] = useState<{ code?: string; url?: string } | null>(null);
 
+  // Le menu IA des pages suit ce réglage (`useAi`) : relu après chaque changement.
   const reload = () =>
-    backend.getSetting<AiConfig>(AI_PROVIDER_KEY).then((c) => setConfig(c ?? null));
+    backend.getSetting<AiConfig>(AI_PROVIDER_KEY).then((c) => {
+      setConfig(c ?? null);
+      void useAi.getState().load();
+    });
   useEffect(() => {
     void reload();
   }, []);
@@ -108,6 +91,7 @@ export function AiSettings() {
     setConfig(next);
     try {
       await backend.setSetting(AI_PROVIDER_KEY, next);
+      void useAi.getState().load();
     } catch (error) {
       setCheck({ state: 'error', message: describeError(error) });
     }
@@ -129,6 +113,24 @@ export function AiSettings() {
       await reload();
     } catch (error) {
       setCheck({ state: 'error', message: describeError(error) });
+    }
+  };
+
+  /**
+   * Connexion de Copilot CLI par code d'appareil : la CLI donne un code, l'utilisateur le saisit
+   * sur GitHub ; Notylus ne voit jamais le jeton.
+   */
+  const connectCopilot = async () => {
+    setCheck(null);
+    setLogin({});
+    try {
+      await backend.aiCopilotLogin((device) => setLogin(device));
+      setCopilot(await backend.aiCopilotStatus());
+      setCheck({ state: 'ok', message: 'GitHub Copilot est connecté' });
+    } catch (error) {
+      setCheck({ state: 'error', message: describeError(error) });
+    } finally {
+      setLogin(null);
     }
   };
 
@@ -220,7 +222,7 @@ export function AiSettings() {
                 ? `GitHub Copilot CLI ${copilot.version ?? ''} trouvée${
                     copilot.auth
                       ? `, connectée${copilot.auth.login ? ` (${copilot.auth.login})` : ''}`
-                      : ' : connectez-la dans un terminal avec « copilot login »'
+                      : ', pas encore connectée à votre compte GitHub'
                   }.`
                 : 'GitHub Copilot CLI est introuvable sur cet ordinateur.'}
           </p>
@@ -228,6 +230,41 @@ export function AiSettings() {
             <button className="btn small" onClick={() => void backend.openUrl(COPILOT_INSTALL_URL)}>
               <ExternalLink size={13} /> Installer GitHub Copilot CLI
             </button>
+          )}
+          {copilot?.installed && !copilot.auth && !login && (
+            <button className="btn small primary" onClick={() => void connectCopilot()}>
+              <LogIn size={13} /> Connecter GitHub Copilot
+            </button>
+          )}
+          {login && (
+            <div className="copilot-login" role="status">
+              {login.code ? (
+                <>
+                  <span>
+                    Saisissez ce code sur GitHub :{' '}
+                    <strong className="copilot-code">{login.code}</strong>
+                  </span>
+                  <div className="row">
+                    <button
+                      className="btn small primary"
+                      onClick={() =>
+                        void backend.openUrl(login.url ?? 'https://github.com/login/device')
+                      }
+                    >
+                      <ExternalLink size={13} /> Ouvrir la page de GitHub
+                    </button>
+                    <button
+                      className="btn small ghost"
+                      onClick={() => void backend.aiCopilotLoginCancel()}
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <span className="faint">Demande du code à GitHub Copilot CLI…</span>
+              )}
+            </div>
           )}
           <label className="field">
             <span>Modèle</span>

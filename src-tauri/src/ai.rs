@@ -272,6 +272,30 @@ pub async fn ai_copilot_status() -> CmdResult<bestiaire_ai::copilot::CopilotStat
         .map_err(|e| err!(Internal).detail(e))
 }
 
+/// Événement : code à saisir sur GitHub pour connecter Copilot CLI (`{ code, url }`).
+pub const COPILOT_CODE_EVENT: &str = "notylus://copilot-code";
+
+/// Connecte GitHub Copilot CLI au compte GitHub par code : le code affiché par la CLI part vers
+/// l'interface (`notylus://copilot-code`), qui le montre avec la page où le saisir. Notylus ne
+/// voit aucun jeton : la CLI le garde elle-même.
+#[tauri::command]
+pub async fn ai_copilot_login(app: AppHandle) -> CmdResult<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        bestiaire_ai::copilot::login(|code| {
+            let _ = app.emit(COPILOT_CODE_EVENT, code);
+        })
+    })
+    .await
+    .map_err(|e| err!(Internal).detail(e))?
+    .map_err(Into::into)
+}
+
+/// Annule la connexion de Copilot CLI en cours.
+#[tauri::command]
+pub fn ai_copilot_login_cancel() {
+    bestiaire_ai::copilot::cancel_login();
+}
+
 /// Adresses d'un serveur sur la machine ou le réseau local : modèle local, sans clé.
 fn is_local(url: &str) -> bool {
     let host = reqwest::Url::parse(url)

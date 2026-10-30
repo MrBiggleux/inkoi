@@ -236,6 +236,8 @@ function createWebBackend(): Backend {
       return localModelsInBrowser(endpoint, key);
     },
     aiCopilotStatus: () => Promise.resolve({ installed: false }),
+    aiCopilotLogin: unavailable,
+    aiCopilotLoginCancel: () => Promise.resolve(),
 
     // Les connecteurs s'exécutent côté Rust : la liste est vide, le reste est refusé.
     listConnectors: () => Promise.resolve([]),

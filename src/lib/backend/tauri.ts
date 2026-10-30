@@ -58,6 +58,18 @@ export const tauriBackend: Backend = {
   aiLocalModels: (endpoint, provider, key) =>
     invoke('ai_local_models', { endpoint, provider, key }),
   aiCopilotStatus: () => invoke('ai_copilot_status'),
+  async aiCopilotLogin(onCode) {
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ code: string; url: string }>('notylus://copilot-code', (e) =>
+      onCode(e.payload),
+    );
+    try {
+      await invoke('ai_copilot_login');
+    } finally {
+      unlisten();
+    }
+  },
+  aiCopilotLoginCancel: () => invoke('ai_copilot_login_cancel'),
 
   listConnectors: () => invoke('connectors_list'),
   setConnectorEnabled: (id, enabled) => invoke('connectors_set_enabled', { id, enabled }),

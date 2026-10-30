@@ -161,7 +161,6 @@ export function DocumentEditor({ page }: { page: Page }) {
         >
           <Hash size={15} />
         </button>
-        <span className="separator" />
         <AiSelectionMenu editor={editor} />
       </BubbleMenu>
       <TableMenu editor={editor} />

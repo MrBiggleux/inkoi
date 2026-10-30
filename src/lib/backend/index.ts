@@ -62,6 +62,12 @@ export interface Backend {
   /** Modèles d'un serveur local ou d'un point d'accès compatible (sert aussi de test). */
   aiLocalModels(endpoint: string, provider?: AiService, key?: string): Promise<string[]>;
   aiCopilotStatus(): Promise<CopilotStatus>;
+  /**
+   * Connecte GitHub Copilot CLI au compte GitHub : `onCode` reçoit le code à saisir et la page
+   * où le saisir ; la promesse se résout une fois la connexion faite.
+   */
+  aiCopilotLogin(onCode: (device: { code: string; url: string }) => void): Promise<void>;
+  aiCopilotLoginCancel(): Promise<void>;
 
   /* Connecteurs (application seulement) */
   listConnectors(): Promise<ConnectorInfo[]>;

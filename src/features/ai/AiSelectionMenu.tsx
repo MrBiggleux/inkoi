@@ -2,9 +2,19 @@ import type { Editor } from '@tiptap/core';
 import { Sparkles, Square } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { AI_ACTIONS, runAiAction, withoutThinking, type AiActionId, type AiRun } from '@/lib/ai';
-import { useUiStore } from '@/store/ui';
+import {
+  AI_ACTIONS,
+  PROVIDER_NAMES,
+  runAiAction,
+  runAiInstruction,
+  withoutThinking,
+  type AiRun,
+} from '@/lib/ai';
 import { describeError } from '@/lib/backend';
+import { useAi } from '@/store/ai';
+import { useUiStore } from '@/store/ui';
+import { AiProviderMark } from './AiProviderMark';
+import { AiWritePanel } from './AiWritePanel';
 
 type State =
   | { status: 'idle' }
@@ -22,7 +32,13 @@ function toParagraphs(text: string) {
     .map((chunk) => ({ type: 'paragraph', content: [{ type: 'text', text: chunk }] }));
 }
 
+/**
+ * Menu IA de la barre de sélection : actions prêtes à l'emploi et consigne libre (« Demander à
+ * l'IA »), réponse en flux, puis Remplacer / Insérer après / Ignorer. Absent tant que l'IA
+ * n'est pas activée dans les réglages.
+ */
 export function AiSelectionMenu({ editor }: { editor: Editor }) {
+  const provider = useAi((s) => s.config?.provider);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ status: 'idle' });
   const openSettings = useUiStore((s) => s.openSettings);
@@ -33,12 +49,16 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
     return () => current.current?.cancel();
   }, []);
 
-  const run = async (id: AiActionId, label: string) => {
+  /** Lance une demande sur le texte choisi ; `start` choisit l'action ou la consigne. */
+  const run = async (
+    label: string,
+    start: (text: string, onText: (chunk: string) => void) => AiRun,
+  ) => {
     const { from, to } = editor.state.selection;
     const text = editor.state.doc.textBetween(from, to, '\n');
     let received = '';
     setState({ status: 'running', label, text: '' });
-    const aiRun = runAiAction(id, text, (chunk) => {
+    const aiRun = start(text, (chunk) => {
       received += chunk;
       setState({ status: 'running', label, text: received });
     });
@@ -69,8 +89,11 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
     setState({ status: 'idle' });
   };
 
+  if (!provider) return null;
+
   return (
     <div className="ai-menu">
+      <span className="separator" />
       <button className="ai-trigger" onClick={() => setOpen((o) => !o)}>
         <Sparkles size={14} /> IA
       </button>
@@ -82,12 +105,28 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
           >
-            {state.status === 'idle' &&
-              AI_ACTIONS.map((a) => (
-                <button key={a.id} className="menu-item" onClick={() => run(a.id, a.label)}>
-                  {a.label}
-                </button>
-              ))}
+            {state.status === 'idle' && (
+              <>
+                <div className="ai-provider faint">
+                  <AiProviderMark provider={provider} size={13} /> {PROVIDER_NAMES[provider]}
+                </div>
+                <AiWritePanel
+                  onWrite={(instruction) =>
+                    run('Rédaction', (text, onText) => runAiInstruction(instruction, text, onText))
+                  }
+                />
+                <div className="menu-separator" />
+                {AI_ACTIONS.map((a) => (
+                  <button
+                    key={a.id}
+                    className="menu-item"
+                    onClick={() => run(a.label, (text, onText) => runAiAction(a.id, text, onText))}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </>
+            )}
             {state.status === 'running' && (
               <div className="ai-result" aria-live="polite" aria-busy="true">
                 <p className="ai-loading">{state.label}…</p>

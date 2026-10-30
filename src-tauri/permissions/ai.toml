@@ -1,6 +1,6 @@
 [[set]]
 identifier = "ai"
-description = "Demander une réponse en flux au fournisseur d'IA configuré, l'interrompre, vérifier une clé ou un serveur local (jamais lire une clé)."
+description = "Demander une réponse en flux au fournisseur d'IA configuré, l'interrompre, vérifier une clé ou un serveur local, connecter GitHub Copilot CLI (jamais lire une clé)."
 permissions = [
   "allow-ai-complete",
   "allow-ai-cancel",
@@ -8,4 +8,6 @@ permissions = [
   "allow-ai-check",
   "allow-ai-local-models",
   "allow-ai-copilot-status",
+  "allow-ai-copilot-login",
+  "allow-ai-copilot-login-cancel",
 ]

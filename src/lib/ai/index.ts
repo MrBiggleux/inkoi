@@ -76,3 +76,20 @@ export function runAiAction(
     onText,
   );
 }
+
+/** Consigne libre de l'utilisateur sur le texte choisi (« Demander à l'IA »). */
+export function runAiInstruction(
+  instruction: string,
+  text: string,
+  onText: (chunk: string) => void,
+): AiRun {
+  return startCompletion(
+    {
+      system:
+        "Tu es l'assistant d'écriture intégré à Notylus, une application de prise de notes. Réponds uniquement avec le texte demandé, dans la langue du texte d'origine, sans commentaire.",
+      prompt: `${instruction}\n\n---\n${text}`,
+      maxTokens: 4096,
+    },
+    onText,
+  );
+}

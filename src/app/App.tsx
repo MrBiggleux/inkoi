@@ -8,6 +8,7 @@ import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useJira } from '@/lib/jira';
+import { useAi } from '@/store/ai';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
 import { startJiraWatch } from '@/store/jiraWatch';
 import { startSyncLoop } from '@/store/sync';
@@ -56,6 +57,8 @@ export function App() {
     void loadWorkspace().then(() => useAgenda.getState().loadAll());
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
     void useJira.getState().load();
+    // IA : désactivée par défaut, rien n'en est affiché tant qu'aucun fournisseur n'est choisi.
+    void useAi.getState().load();
     const stopReminders = startReminderLoop();
     // Suivi Jira : nouvelles assignations et mentions, interrogation espacée.
     const stopJiraWatch = startJiraWatch();

@@ -93,6 +93,8 @@ pub fn run() {
             ai::ai_check,
             ai::ai_local_models,
             ai::ai_copilot_status,
+            ai::ai_copilot_login,
+            ai::ai_copilot_login_cancel,
             commands::connectors_list,
             commands::connectors_set_enabled,
             commands::connectors_get_config,

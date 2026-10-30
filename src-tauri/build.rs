@@ -23,6 +23,8 @@ const COMMANDS: &[&str] = &[
     "ai_check",
     "ai_local_models",
     "ai_copilot_status",
+    "ai_copilot_login",
+    "ai_copilot_login_cancel",
     // Connecteurs
     "connectors_list",
     "connectors_set_enabled",
