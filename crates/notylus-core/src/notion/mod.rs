@@ -8,6 +8,7 @@
 //! dossier créé pour l'occasion, en une transaction. Ce qui ne se convertit pas reste dans la page
 //! (en texte) et figure au [rapport](NotionReport) : rien n'est perdu en silence.
 
+pub mod api;
 pub mod blocks;
 pub mod database;
 pub mod export;
@@ -38,6 +39,8 @@ pub enum IssueCode {
     OrphanFile,
     /// Fichier texte trop gros pour être converti : gardé en pièce jointe.
     TooLarge,
+    /// Bloc de l'API sans équivalent : son texte est gardé, avec son type.
+    UnsupportedBlock,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -64,6 +67,8 @@ pub struct NotionReport {
     pub attachments: usize,
     /// Pages déjà importées (même identifiant Notion), laissées telles quelles.
     pub skipped: usize,
+    /// Pages déjà importées mises à jour, après confirmation (connecteur).
+    pub updated: usize,
     /// Dossier « Importé de Notion » qui reçoit les pages racines.
     pub folder_id: Option<String>,
     pub issues: Vec<ImportIssue>,
@@ -72,7 +77,7 @@ pub struct NotionReport {
 }
 
 impl NotionReport {
-    pub(crate) fn issue(&mut self, page: &str, code: IssueCode, detail: String) {
+    pub fn issue(&mut self, page: &str, code: IssueCode, detail: String) {
         if self.issues.len() < MAX_ISSUES {
             self.issues.push(ImportIssue {
                 page: page.to_owned(),

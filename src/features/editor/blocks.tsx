@@ -233,11 +233,14 @@ export const Column = Node.create({
   ],
 });
 
-/** Colonnes (2 à 4), redimensionnables en faisant glisser leur séparation. */
+/**
+ * Colonnes (2 à 6 ; le menu « / » en insère 2 à 4, les pages importées de Notion en portent
+ * jusqu'à 6), redimensionnables en faisant glisser leur séparation.
+ */
 export const Columns = Node.create({
   name: 'columns',
   group: 'block',
-  content: 'column{2,4}',
+  content: 'column{2,6}',
   defining: true,
 
   addAttributes() {

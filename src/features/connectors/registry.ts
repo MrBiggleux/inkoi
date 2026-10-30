@@ -2,9 +2,11 @@ import type { ComponentType } from 'react';
 import { useConfluence } from '@/lib/confluence';
 import { GOOGLE_CALENDAR, useGoogleCalendar } from '@/lib/googleCalendar';
 import { useJira } from '@/lib/jira';
+import { useNotion } from '@/lib/notion';
 import { ConfluenceSettings } from './ConfluenceSettings';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { JiraSettings } from './JiraSettings';
+import { NotionSettings } from './NotionSettings';
 
 /**
  * Ce que les réglages savent de chaque connecteur, au-delà de sa description par le cœur : son
@@ -39,6 +41,11 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
     load: () => useConfluence.getState().load(),
     network: 'Accès réseau : uniquement vos sites Confluence',
   },
+  notion: {
+    Settings: NotionSettings,
+    load: () => useNotion.getState().load(),
+    network: 'Accès réseau : api.notion.com et les fichiers hébergés par Notion, en lecture seule',
+  },
 };
 
 /**
@@ -56,5 +63,6 @@ export function useConfiguredConnectors(): Record<string, boolean> {
     (s) => !s.loaded || s.config.connected || s.config.feeds.length > 0,
   );
   const confluence = useConfluence((s) => !s.loaded || s.sites.length > 0);
-  return { jira, confluence, [GOOGLE_CALENDAR]: googleCalendar };
+  const notion = useNotion((s) => !s.loaded || s.hasToken);
+  return { jira, confluence, [GOOGLE_CALENDAR]: googleCalendar, notion };
 }

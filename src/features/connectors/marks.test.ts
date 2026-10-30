@@ -1,4 +1,4 @@
-import { CalendarDays, Plug, Webhook } from 'lucide-react';
+import { CalendarDays, NotebookText, Plug, Webhook } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { HUES, hueOf, markOf } from './marks';
 
@@ -10,6 +10,10 @@ describe('markOf', () => {
 
   it('Webhook : icône connue et sa teinte', () => {
     expect(markOf('webhook')).toEqual({ kind: 'icon', icon: Webhook, hue: 'purple' });
+  });
+
+  it('Notion : icône teintée (pas de logo sous licence libre)', () => {
+    expect(markOf('notion')).toEqual({ kind: 'icon', icon: NotebookText, hue: 'brown' });
   });
 
   it('Google Agenda : icône teintée, pas de logo sans licence libre', () => {

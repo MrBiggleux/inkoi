@@ -133,6 +133,8 @@ pub enum ErrorCode {
     /* Génériques */
     /// Boîte de dialogue fermée de façon inattendue.
     Interrupted,
+    /// Opération longue (import) annulée par l'utilisateur ; rien n'a été écrit.
+    Cancelled,
     /// Erreur interne (tâche interrompue…) ; `detail`.
     Internal,
 }
@@ -224,6 +226,7 @@ impl From<ConnectorError> for Error {
             ConnectorError::UnknownAction(action) => err!(ConnectorActionNotFound, action),
             ConnectorError::InvalidInput(detail) => err!(InvalidInput).detail(detail),
             ConnectorError::Failed(detail) => err!(ConnectorFailed).detail(detail),
+            ConnectorError::Cancelled => err!(Cancelled),
         }
     }
 }

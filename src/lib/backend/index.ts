@@ -2,6 +2,7 @@ import type { AiRequest, AiService, AiStatus, AiText, CopilotStatus } from '../a
 import type { ArchiveManifest, ImportReport } from '../archive';
 import type { ConnectorInfo } from '../connectors';
 import type { LinkPreview } from '../links';
+import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
@@ -97,6 +98,17 @@ export interface Backend {
   /** Enregistre des réglages ; renvoie leur version masquée. */
   setConnectorConfig<T>(id: string, config: T): Promise<T | null>;
   invokeConnector<T>(id: string, action: string, input: unknown): Promise<T>;
+  /**
+   * Importe des pages et des bases Notion (connecteur `notion`) et leurs sous-pages : lecture au
+   * débit permis par Notion, `onProgress` après chaque page, puis écriture en une transaction
+   * (rien n'est écrasé, sauf les pages de `update`, confirmées par l'utilisateur).
+   */
+  notionImport(
+    request: NotionImportRequest,
+    onProgress: (progress: NotionProgress) => void,
+  ): Promise<NotionReport>;
+  /** Interrompt l'import `opId` : rien n'est écrit. */
+  notionCancel(opId: string): Promise<void>;
 
   /* Liens et système */
   linkPreview(url: string): Promise<LinkPreview>;

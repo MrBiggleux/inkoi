@@ -1,0 +1,104 @@
+/* Connecteur Notion (NotionSettings.tsx, NotionImportDialog.tsx). */
+.notion-guide {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.notion-token {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.notion-token .field {
+  flex: 1 1 240px;
+}
+.notion-saved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.notion-saved svg {
+  color: var(--accent-strong);
+  flex-shrink: 0;
+}
+
+.notion-import .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 280px;
+}
+.notion-import-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.notion-import-filter .input {
+  flex: 1;
+}
+.notion-import-status p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notion-import-status progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.notion-import-count {
+  margin-right: auto;
+  color: var(--text-muted);
+}
+.notion-tree,
+.notion-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notion-tree {
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--border-line);
+  border-radius: var(--radius);
+  padding: 4px;
+}
+.notion-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+}
+.notion-tree-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 44px;
+  cursor: pointer;
+}
+.notion-tree-toggle {
+  width: 28px;
+  flex-shrink: 0;
+}
+.notion-tree-toggle svg {
+  transition: transform 0.15s;
+}
+.notion-tree-toggle svg.open {
+  transform: rotate(90deg);
+}
+.notion-tree-icon {
+  display: inline-flex;
+  width: 18px;
+  justify-content: center;
+  color: var(--text-muted);
+}
+.notion-tree-title {
+  flex: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notion-tree-toggle svg {
+    transition: none;
+  }
+}

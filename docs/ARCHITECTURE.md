@@ -294,6 +294,27 @@ dans l'action `get_issues` (JQL `key in (…)`, 100 clés par lot) ; sur Cloud, 
 requête, qui est relancée une fois sans les clés citées dans l'erreur. Le menu contextuel d'un ticket (clic droit,
 touche Menu ou Maj+F10) utilise `Menu` de la suite (`src/bestiaire/Menu.tsx`).
 
+**Notion** (`crates/notylus-connectors/src/notion`, commandes `notion_import` / `notion_cancel`, `src-tauri/src/notion.rs`) :
+import de pages et de bases partagées avec une intégration interne, en lecture seule. Le jeton (champ `token` des
+réglages) va au trousseau ; l'interface ne voit que `hasToken`.
+
+- `client.rs` : en-tête `Notion-Version: 2026-03-11` (sources de données), une requête toutes les 340 ms au plus
+  (3 par seconde, file commune), reprise sur `429` / `529` / `502-504` après `Retry-After` (puis attente croissante,
+  5 reprises), sauf `public_api_request_blocked`. Annulation vérifiée avant chaque requête et pendant les attentes.
+- `fetch.rs` : chaque page (`/v1/pages/{id}`) avec ses blocs (`/v1/blocks/{id}/children`, paginé, récursif ; un bloc
+  synchronisé est lu sous l'original), chaque base (`/v1/databases/{id}` → `data_sources`, schéma par
+  `/v1/data_sources/{id}`, lignes par `POST /v1/data_sources/{id}/query`). Les sous-pages et bases incorporées
+  suivent. Les fichiers hébergés par Notion (adresse signée valable une heure, hôtes `*.amazonaws.com`,
+  `file.notion.so`…) sont téléchargés dès la page lue ; un fichier externe garde son adresse. La conversion
+  (`notylus_core::notion::api`, mêmes blocs et même rapport que le ZIP) se fait une fois tout lu.
+- Écriture en une transaction (`import::write_pages`, puis `import::update_pages` pour les pages déjà importées dont
+  l'utilisateur a confirmé la mise à jour, `askConfirm`). Interrompu ou en échec : rien n'est écrit, les fichiers
+  téléchargés sont effacés. Avancement : événement `notylus://notion-progress`.
+- Interface : `NotionSettings.tsx` (guide, jeton, test) et `NotionImportDialog.tsx` (arbre à cases tiré de
+  `/v1/search`, progression, annulation, rapport). Moteur démo : espace simulé (`backend/demoNotion.ts`).
+- Couleurs du texte et du surlignage de Notion : les teintes de `TEXT_COLORS` (copie dans `notion/blocks.rs`,
+  vérifiée par `contentColors.test.ts`). Couverture reprise si c'est une image externe en `https:`.
+
 Au-delà du ticket seul (épique #165) :
 
 - **Listes** (`query`, bloc `jiraList` : « Liste Jira », « Mes tickets Jira ») : requête JQL ou filtre enregistré

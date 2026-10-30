@@ -6,6 +6,7 @@ mod error;
 mod ai;
 mod commands;
 mod data;
+mod notion;
 mod save_targets;
 mod secrets;
 mod settings_access;
@@ -14,7 +15,7 @@ mod sync;
 use std::sync::{Arc, Mutex};
 
 use bestiaire_secrets::{KeyringStore, SecretStore};
-use notylus_connectors::{ConnectorRegistry, Host};
+use notylus_connectors::{ConnectorRegistry, Host, NotionConnector};
 use notylus_core::SqliteStore;
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
@@ -31,6 +32,8 @@ impl Host for TauriHost {
 pub struct AppState {
     pub store: Mutex<SqliteStore>,
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
+    /// Le connecteur Notion, aussi inscrit au registre : ses imports passent par `notion.rs`.
+    pub notion: Arc<NotionConnector>,
     pub sync: sync::SyncHandle,
     /// Clés d'IA et jetons des connecteurs : trousseau du système (`secrets.rs`).
     pub secrets: Box<dyn SecretStore>,
@@ -64,6 +67,8 @@ pub fn run() {
             }
 
             let mut connectors = ConnectorRegistry::with_builtins();
+            let notion = Arc::new(NotionConnector::new());
+            connectors.register(notion.clone());
             for info in connectors.list() {
                 if let (Ok(connector), Some(saved)) = (
                     connectors.get(&info.manifest.id),
@@ -92,6 +97,7 @@ pub fn run() {
                 ai: ai::AiState::new(),
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
+                notion,
                 save_targets: save_targets::SaveTargets::default(),
                 sync_folders: save_targets::SaveTargets::default(),
             });
@@ -126,6 +132,8 @@ pub fn run() {
             data::data_export,
             data::data_import,
             data::data_import_notion,
+            notion::notion_import,
+            notion::notion_cancel,
             sync::sync_status,
             sync::sync_choose_folder,
             sync::sync_connect,

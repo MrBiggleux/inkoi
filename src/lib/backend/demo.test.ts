@@ -227,4 +227,68 @@ describe('moteur de démonstration', () => {
     expect(again).toMatchObject({ pages: 0, skipped: 6, folderId: null });
     expect((await demo.getPage(espace.id)).title).toBe('Renommé ici');
   });
+
+  it('Notion simulé : jeton au trousseau, recherche, import avec mise à jour confirmée', async () => {
+    const demo = createDemoBackend();
+    await expect(demo.invokeConnector('notion', 'search', {})).rejects.toMatchObject({
+      code: 'connectorFailed',
+    });
+    expect(await demo.setConnectorConfig('notion', { token: 'ntn_fictif' })).toEqual({
+      hasToken: true,
+    });
+    expect(JSON.stringify(await demo.getConnectorConfig('notion'))).not.toContain('ntn_fictif');
+    const { items } = await demo.invokeConnector<{ items: { id: string; object: string }[] }>(
+      'notion',
+      'search',
+      { query: '' },
+    );
+    const roadmap = items[0];
+    const progress: string[] = [];
+    const report = await demo.notionImport(
+      {
+        opId: 'n1',
+        roots: [{ id: roadmap.id, object: 'page' }],
+        update: [],
+        folderTitle: 'Importé de Notion',
+      },
+      (p) => progress.push(p.title),
+    );
+    expect(report).toMatchObject({ pages: 3, databases: 1, rows: 2, skipped: 0 });
+    expect(progress).toEqual(['Feuille de route', 'Sprint 12', 'Anomalies']);
+    const tree = await demo.listPages();
+    expect(tree.find((p) => p.title === 'Sprint 12')?.parentId).toBe(roadmap.id);
+
+    // Second import : gardée, sauf mise à jour confirmée.
+    await demo.updatePage(roadmap.id, { title: 'Renommée ici' });
+    const roots = [{ id: roadmap.id, object: 'page' as const }];
+    const kept = await demo.notionImport(
+      { opId: 'n2', roots, update: [], folderTitle: 'x' },
+      () => {},
+    );
+    expect(kept).toMatchObject({ pages: 0, skipped: 3, folderId: null });
+    expect((await demo.getPage(roadmap.id)).title).toBe('Renommée ici');
+    const updated = await demo.notionImport(
+      { opId: 'n3', roots, update: [roadmap.id], folderTitle: 'x' },
+      () => {},
+    );
+    expect(updated).toMatchObject({ updated: 1, skipped: 2 });
+    expect((await demo.getPage(roadmap.id)).title).toBe('Feuille de route');
+  });
+
+  it('Notion simulé : import annulé, rien d’écrit', async () => {
+    const demo = createDemoBackend();
+    await demo.setConnectorConfig('notion', { token: 'ntn_fictif' });
+    const before = (await demo.listPages()).length;
+    const running = demo.notionImport(
+      {
+        opId: 'n4',
+        roots: [{ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', object: 'page' }],
+        update: [],
+        folderTitle: 'x',
+      },
+      () => void demo.notionCancel('n4'),
+    );
+    await expect(running).rejects.toMatchObject({ code: 'cancelled' });
+    expect((await demo.listPages()).length).toBe(before);
+  });
 });

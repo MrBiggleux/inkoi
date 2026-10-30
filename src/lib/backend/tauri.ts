@@ -80,6 +80,22 @@ export const tauriBackend: Backend = {
   getConnectorConfig: (id) => invoke('connectors_get_config', { id }),
   setConnectorConfig: (id, config) => invoke('connectors_set_config', { id, config }),
   invokeConnector: (id, action, input) => invoke('connectors_invoke', { id, action, input }),
+  async notionImport(request, onProgress) {
+    // Avancement par l'événement `notylus://notion-progress` (src-tauri/src/notion.rs).
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string; done: number; pending: number; title: string }>(
+      'notylus://notion-progress',
+      ({ payload: { opId, ...progress } }) => {
+        if (opId === request.opId) onProgress(progress);
+      },
+    );
+    try {
+      return await invoke('notion_import', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  notionCancel: (opId) => invoke('notion_cancel', { opId }),
 
   linkPreview: (url) => invoke('links_preview', { url }),
   async openUrl(url) {

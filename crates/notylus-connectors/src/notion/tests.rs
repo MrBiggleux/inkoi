@@ -1,0 +1,487 @@
+//! Tests du connecteur Notion : un faux espace en mémoire pour l'import, un faux serveur local
+//! pour le débit et les reprises. Données fictives.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use async_trait::async_trait;
+use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+use super::*;
+
+const PAGE: &str = "11111111-1111-1111-1111-111111111111";
+const CHILD: &str = "22222222-2222-2222-2222-222222222222";
+const DATABASE: &str = "33333333-3333-3333-3333-333333333333";
+const SOURCE: &str = "44444444-4444-4444-4444-444444444444";
+const ROW_WITH_CONTENT: &str = "55555555-5555-5555-5555-555555555555";
+const ROW_EMPTY: &str = "66666666-6666-6666-6666-666666666666";
+const FILE_URL: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/w/x/rapport.pdf?X-Amz-Signature=1";
+const IMAGE_URL: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/w/y/schema.png?X-Amz-Signature=2";
+
+fn rt(text: &str) -> Value {
+    json!([{ "type": "text", "text": { "content": text, "link": null }, "plain_text": text, "href": null, "annotations": {} }])
+}
+
+fn block(id: &str, kind: &str, data: Value, has_children: bool) -> Value {
+    let mut block = json!({ "object": "block", "id": id, "type": kind, "has_children": has_children });
+    block[kind] = data;
+    block
+}
+
+fn page(id: &str, title: &str, parent: Value) -> Value {
+    json!({ "object": "page", "id": id, "parent": parent, "in_trash": false,
+            "icon": { "type": "emoji", "emoji": "📘" },
+            "created_time": "2026-10-01T08:00:00.000Z", "last_edited_time": "2026-10-02T08:00:00.000Z",
+            "properties": { "Nom": { "type": "title", "title": rt(title) } } })
+}
+
+fn list(results: Vec<Value>) -> Value {
+    json!({ "object": "list", "results": results, "has_more": false, "next_cursor": null })
+}
+
+/// Espace fictif : une page avec une sous-page, une base incorporée, un fichier, une image.
+struct FakeNotion {
+    calls: Mutex<Vec<String>>,
+    downloads: AtomicUsize,
+    cancel_after: Option<usize>,
+    cancel: Arc<AtomicBool>,
+}
+
+impl FakeNotion {
+    fn new() -> Self {
+        Self {
+            calls: Mutex::default(),
+            downloads: AtomicUsize::new(0),
+            cancel_after: None,
+            cancel: Arc::default(),
+        }
+    }
+
+    fn respond(&self, path: &str) -> Value {
+        match path {
+            p if p == format!("/v1/pages/{PAGE}") => {
+                page(PAGE, "Projet Lune", json!({ "type": "workspace", "workspace": true }))
+            }
+            p if p == format!("/v1/pages/{CHILD}") => {
+                page(CHILD, "Réunion", json!({ "type": "page_id", "page_id": PAGE }))
+            }
+            // Pagination des enfants : deux pages de résultats.
+            p if p == format!("/v1/blocks/{PAGE}/children?page_size=100") => json!({
+                "object": "list", "has_more": true, "next_cursor": "c2",
+                "results": [
+                    block("b1", "heading_1", json!({ "rich_text": rt("Présentation"), "is_toggleable": false }), false),
+                    block("b2", "paragraph", json!({ "rich_text": [
+                        { "type": "text", "text": { "content": "Voir ", "link": null }, "plain_text": "Voir ", "href": null, "annotations": {} },
+                        { "type": "mention", "mention": { "type": "page", "page": { "id": CHILD } }, "plain_text": "Réunion", "href": null, "annotations": {} }
+                    ] }), false),
+                    block(CHILD, "child_page", json!({ "title": "Réunion" }), true),
+                ]
+            }),
+            p if p == format!("/v1/blocks/{PAGE}/children?page_size=100&start_cursor=c2") => list(vec![
+                block("b3", "toggle", json!({ "rich_text": rt("Détails") }), true),
+                block(DATABASE, "child_database", json!({ "title": "Tâches" }), false),
+                block(
+                    "b4",
+                    "file",
+                    json!({ "type": "file", "name": "rapport.pdf", "caption": [], "file": { "url": FILE_URL, "expiry_time": "2026-10-30T15:00:00.000Z" } }),
+                    false,
+                ),
+                block(
+                    "b5",
+                    "image",
+                    json!({ "type": "file", "caption": rt("Schéma"), "file": { "url": IMAGE_URL, "expiry_time": "2026-10-30T15:00:00.000Z" } }),
+                    false,
+                ),
+            ]),
+            "/v1/blocks/b3/children?page_size=100" => list(vec![block(
+                "b6",
+                "paragraph",
+                json!({ "rich_text": rt("Contenu replié") }),
+                false,
+            )]),
+            p if p == format!("/v1/blocks/{CHILD}/children?page_size=100") => list(vec![
+                block(
+                    "c1",
+                    "to_do",
+                    json!({ "rich_text": rt("Préparer la démo"), "checked": false }),
+                    false,
+                ),
+                block(
+                    "c2",
+                    "paragraph",
+                    json!({ "rich_text": [
+                    { "type": "mention", "mention": { "type": "page", "page": { "id": ROW_EMPTY } }, "plain_text": "Relire", "href": null, "annotations": {} }
+                ] }),
+                    false,
+                ),
+            ]),
+            p if p == format!("/v1/databases/{DATABASE}") => json!({
+                "object": "database", "id": DATABASE, "title": rt("Tâches"), "icon": null, "in_trash": false,
+                "parent": { "type": "page_id", "page_id": PAGE },
+                "data_sources": [{ "id": SOURCE, "name": "Tâches" }]
+            }),
+            p if p == format!("/v1/data_sources/{SOURCE}") => json!({
+                "object": "data_source", "id": SOURCE, "parent": { "type": "database_id", "database_id": DATABASE },
+                "properties": {
+                    "Nom": { "type": "title", "title": {} },
+                    "Fait": { "type": "checkbox", "checkbox": {} }
+                }
+            }),
+            p if p == format!("/v1/blocks/{ROW_WITH_CONTENT}/children?page_size=100") => list(vec![block(
+                "r1",
+                "paragraph",
+                json!({ "rich_text": rt("Notes de la tâche") }),
+                false,
+            )]),
+            p if p == format!("/v1/blocks/{ROW_EMPTY}/children?page_size=100") => list(vec![]),
+            other => panic!("requête inattendue : {other}"),
+        }
+    }
+
+    fn row(id: &str, title: &str, done: bool) -> Value {
+        let mut row = page(
+            id,
+            title,
+            json!({ "type": "data_source_id", "data_source_id": SOURCE, "database_id": DATABASE }),
+        );
+        row["properties"]["Fait"] = json!({ "type": "checkbox", "checkbox": done });
+        row
+    }
+
+    fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl NotionApi for FakeNotion {
+    async fn get(&self, path: &str) -> crate::Result<Value> {
+        let count = {
+            let mut calls = self.calls.lock().unwrap();
+            calls.push(format!("GET {path}"));
+            calls.len()
+        };
+        if self.cancel_after.is_some_and(|n| count > n) || self.cancel.load(Ordering::Relaxed) {
+            return Err(ConnectorError::Cancelled);
+        }
+        Ok(self.respond(path))
+    }
+
+    async fn post(&self, path: &str, body: Value) -> crate::Result<Value> {
+        self.calls.lock().unwrap().push(format!("POST {path}"));
+        assert_eq!(path, format!("/v1/data_sources/{SOURCE}/query"));
+        // Deux pages de lignes.
+        Ok(match body["start_cursor"].as_str() {
+            None => {
+                json!({ "object": "list", "results": [Self::row(ROW_WITH_CONTENT, "Écrire", false)], "has_more": true, "next_cursor": "r2" })
+            }
+            Some(_) => list(vec![Self::row(ROW_EMPTY, "Relire", true)]),
+        })
+    }
+
+    async fn download(&self, url: &str, dest: &Path) -> crate::Result<u64> {
+        self.downloads.fetch_add(1, Ordering::Relaxed);
+        if self.cancel_after == Some(usize::MAX) {
+            // Annulé pendant un téléchargement : le fichier entamé reste à effacer.
+            std::fs::write(dest, b"entame").unwrap();
+            return Err(ConnectorError::Cancelled);
+        }
+        let data: &[u8] = if url == IMAGE_URL {
+            b"\x89PNG image"
+        } else {
+            b"%PDF-1.7 rapport"
+        };
+        std::fs::write(dest, data).unwrap();
+        Ok(data.len() as u64)
+    }
+}
+
+fn temp_dir() -> PathBuf {
+    let dir = std::env::temp_dir()
+        .join(format!("notylus-notion-api-{}", std::process::id()))
+        .join(format!("{:?}", Instant::now()).replace(['.', ' '], ""));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn request(existing: &[&str], update: &[&str]) -> ImportRequest {
+    ImportRequest {
+        roots: vec![Root {
+            id: PAGE.into(),
+            object: "page".into(),
+        }],
+        existing: existing.iter().map(|s| s.to_string()).collect(),
+        update: update.iter().map(|s| s.to_string()).collect(),
+    }
+}
+
+fn find<'a>(node: &'a Value, kind: &str) -> Vec<&'a Value> {
+    let mut found = Vec::new();
+    let mut stack = vec![node];
+    while let Some(n) = stack.pop() {
+        if n["type"] == kind {
+            found.push(n);
+        }
+        if let Some(children) = n["content"].as_array() {
+            stack.extend(children.iter().rev());
+        }
+    }
+    found
+}
+
+#[tokio::test]
+async fn import_recursif_pagine_avec_fichiers() {
+    let api = FakeNotion::new();
+    let dir = temp_dir();
+    let progress = Mutex::new(Vec::new());
+    let fetched = fetch(&api, &request(&[], &[]), &dir, &|p: Progress| {
+        progress.lock().unwrap().push(p.title)
+    })
+    .await
+    .unwrap();
+
+    // Page, sous-page, base, ligne avec contenu ; la ligne vide n'a pas de page.
+    let ids: Vec<&str> = fetched.pages.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(ids, [PAGE, CHILD, DATABASE, ROW_WITH_CONTENT]);
+    assert!(fetched.updates.is_empty());
+    let report = &fetched.report;
+    assert_eq!((report.databases, report.rows, report.attachments), (1, 2, 1));
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
+    assert_eq!(
+        progress.lock().unwrap().first().map(String::as_str),
+        Some("Projet Lune")
+    );
+
+    let root = &fetched.pages[0];
+    assert_eq!(
+        (root.title.as_str(), root.icon.as_deref(), root.parent_id.as_deref()),
+        ("Projet Lune", Some("📘"), None)
+    );
+    // Titre, mention (découverte avant la sous-page), sous-page, dépliant et son contenu, base.
+    assert_eq!(find(&root.content, "pageMention")[0]["attrs"]["pageId"], CHILD);
+    assert_eq!(find(&root.content, "pageLink")[0]["attrs"]["pageId"], CHILD);
+    assert_eq!(find(&root.content, "databaseView")[0]["attrs"]["pageId"], DATABASE);
+    assert_eq!(find(&root.content, "details").len(), 1);
+    // Fichier téléchargé avant expiration et copié ; petite image incorporée.
+    let attachment = find(&root.content, "attachment")[0];
+    let id = attachment["attrs"]["id"].as_str().unwrap();
+    assert_eq!(std::fs::read(dir.join(id)).unwrap(), b"%PDF-1.7 rapport");
+    assert_eq!(fetched.files, vec![dir.join(id)]);
+    let image = find(&root.content, "image")[0];
+    assert!(image["attrs"]["src"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:image/png;base64,"));
+    assert_eq!(image["attrs"]["caption"], "Schéma");
+
+    // La sous-page cite la ligne vide : la mention mène à la base.
+    let child = &fetched.pages[1];
+    assert_eq!(child.parent_id.as_deref(), Some(PAGE));
+    assert_eq!(find(&child.content, "pageMention")[0]["attrs"]["pageId"], DATABASE);
+    let base = &fetched.pages[2];
+    assert_eq!(base.parent_id.as_deref(), Some(PAGE));
+    assert_eq!(base.content["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(fetched.pages[3].parent_id.as_deref(), Some(DATABASE));
+
+    // Lecture seule : uniquement des lectures (la recherche dans une base est un POST de lecture).
+    assert!(api
+        .calls()
+        .iter()
+        .all(|c| c.starts_with("GET ") || c.ends_with("/query")));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn deja_importee_mise_a_jour_seulement_si_confirmee() {
+    let dir = temp_dir();
+    // Sans confirmation : la page existante est gardée, ses sous-pages nouvelles arrivent.
+    let fetched = fetch(&FakeNotion::new(), &request(&[PAGE], &[]), &dir, &|_| {})
+        .await
+        .unwrap();
+    assert_eq!(fetched.report.skipped, 1);
+    assert!(fetched.pages.iter().all(|p| p.id != PAGE));
+    assert_eq!(fetched.pages[0].parent_id.as_deref(), Some(PAGE));
+    // Le fichier de la page gardée n'est pas téléchargé.
+    assert!(fetched.files.is_empty());
+
+    // Avec confirmation : la page est à mettre à jour.
+    let fetched = fetch(&FakeNotion::new(), &request(&[PAGE], &[PAGE]), &dir, &|_| {})
+        .await
+        .unwrap();
+    assert_eq!(fetched.updates.len(), 1);
+    assert_eq!(fetched.updates[0].id, PAGE);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn annulation_propre() {
+    let dir = temp_dir();
+    // Annulé en cours de lecture.
+    let mut api = FakeNotion::new();
+    api.cancel_after = Some(4);
+    let result = fetch(&api, &request(&[], &[]), &dir, &|_| {}).await;
+    assert!(matches!(result, Err(ConnectorError::Cancelled)));
+    // Annulé pendant un téléchargement : aucun fichier ne reste.
+    let mut api = FakeNotion::new();
+    api.cancel_after = Some(usize::MAX);
+    let result = fetch(&api, &request(&[], &[]), &dir, &|_| {}).await;
+    assert!(matches!(result, Err(ConnectorError::Cancelled)));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/* ── Client HTTP contre un faux serveur ──────────────────────────────────── */
+
+type Seen = Arc<Mutex<Vec<(Instant, String)>>>;
+
+/// Serveur minimal : réponses dans l'ordre pour chaque requête, note l'heure et les en-têtes.
+async fn serve(responses: Vec<(u16, &'static str, Value)>) -> (String, Seen) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let seen: Seen = Arc::default();
+    let log = seen.clone();
+    tokio::spawn(async move {
+        for (status, headers, body) in responses {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buffer = vec![0; 16 * 1024];
+            let read = socket.read(&mut buffer).await.unwrap();
+            log.lock()
+                .unwrap()
+                .push((Instant::now(), String::from_utf8_lossy(&buffer[..read]).to_string()));
+            let body = body.to_string();
+            let response = format!(
+                "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        }
+    });
+    (format!("http://{address}"), seen)
+}
+
+fn client(base: &str) -> NotionClient {
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    NotionClient::new(http, "secret_fictif".into(), base, Arc::default())
+}
+
+#[tokio::test]
+async fn debit_limite_a_trois_requetes_par_seconde() {
+    let (base, seen) = serve((0..4).map(|_| (200, "", json!({ "ok": true }))).collect()).await;
+    let client = client(&base);
+    let start = Instant::now();
+    for _ in 0..4 {
+        client.get("/v1/users/me").await.unwrap();
+    }
+    // Quatre requêtes : au moins trois intervalles.
+    assert!(start.elapsed() >= MIN_INTERVAL * 3, "{:?}", start.elapsed());
+    let seen = seen.lock().unwrap();
+    for pair in seen.windows(2) {
+        assert!(pair[1].0 - pair[0].0 >= MIN_INTERVAL - Duration::from_millis(20));
+    }
+    let request = seen[0].1.to_lowercase();
+    assert!(request.contains(&format!("notion-version: {VERSION}")));
+    assert!(request.contains("authorization: bearer secret_fictif"));
+}
+
+#[tokio::test]
+async fn reprise_apres_429_selon_retry_after() {
+    let (base, seen) = serve(vec![
+        (
+            429,
+            "Retry-After: 1\r\n",
+            json!({ "object": "error", "code": "rate_limited", "message": "trop vite" }),
+        ),
+        (200, "", json!({ "name": "Intégration" })),
+    ])
+    .await;
+    let client = client(&base).with_interval(Duration::from_millis(1));
+    let start = Instant::now();
+    let me = client.get("/v1/users/me").await.unwrap();
+    assert_eq!(me["name"], "Intégration");
+    assert!(start.elapsed() >= Duration::from_secs(1));
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn erreurs_expliquees_et_annulation() {
+    let (base, _) = serve(vec![
+        (
+            401,
+            "",
+            json!({ "code": "unauthorized", "message": "API token is invalid." }),
+        ),
+        (429, "", json!({ "code": "public_api_request_blocked" })),
+    ])
+    .await;
+    let client = client(&base);
+    let error = client.get("/v1/users/me").await.unwrap_err().to_string();
+    assert!(error.contains("jeton refusé"), "{error}");
+    // Blocage durable : pas de reprise.
+    assert!(client.get("/v1/users/me").await.is_err());
+
+    let cancel = Arc::new(AtomicBool::new(true));
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    let cancelled = NotionClient::new(http, "x".into(), "http://127.0.0.1:9", cancel);
+    assert!(matches!(
+        cancelled.get("/v1/users/me").await,
+        Err(ConnectorError::Cancelled)
+    ));
+}
+
+#[test]
+fn seuls_les_fichiers_de_notion_sont_telecharges() {
+    assert!(is_notion_file(FILE_URL));
+    assert!(is_notion_file("https://file.notion.so/f/x.png"));
+    assert!(!is_notion_file("https://exemple.org/x.png"));
+    assert!(!is_notion_file("http://prod-files-secure.s3.us-west-2.amazonaws.com/x"));
+}
+
+#[tokio::test]
+async fn jeton_au_trousseau_jamais_rendu() {
+    let notion = NotionConnector::new();
+    assert_eq!(notion.config(), Some(json!({ "hasToken": false })));
+    assert!(notion.invoke("search", json!({})).await.is_err());
+    let stored = notion.configure(json!({ "token": "ntn_fictif" })).unwrap();
+    // Version enregistrée (secrets au trousseau par l'application) ; l'interface ne voit qu'un booléen.
+    assert_eq!(stored, json!({ "token": "ntn_fictif" }));
+    assert_eq!(notion.config(), Some(json!({ "hasToken": true })));
+    // Un jeton vide garde l'ancien ; `forget` l'oublie.
+    notion.configure(json!({ "token": "" })).unwrap();
+    assert_eq!(notion.config(), Some(json!({ "hasToken": true })));
+    assert_eq!(
+        notion.configure(json!({ "forget": true })).unwrap(),
+        json!({ "token": "" })
+    );
+    assert_eq!(notion.config(), Some(json!({ "hasToken": false })));
+}
+
+#[tokio::test]
+async fn recherche_pour_l_arbre() {
+    let (base, _) = serve(vec![(
+        200,
+        "",
+        json!({ "object": "list", "has_more": false, "next_cursor": null, "results": [
+            page(PAGE, "Projet Lune", json!({ "type": "workspace", "workspace": true })),
+            { "object": "data_source", "id": SOURCE, "title": rt("Tâches"), "icon": null,
+              "parent": { "type": "database_id", "database_id": DATABASE }, "url": "https://www.notion.so/x" },
+            { "object": "page", "id": CHILD, "in_trash": true, "parent": {}, "properties": {} }
+        ] }),
+    )])
+    .await;
+    let mut notion = NotionConnector::new();
+    notion.http = reqwest::Client::builder().no_proxy().build().unwrap();
+    notion.base = base;
+    notion.configure(json!({ "token": "ntn_fictif" })).unwrap();
+    let result = notion.invoke("search", json!({ "query": "" })).await.unwrap();
+    let items = result["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["pageId"], PAGE);
+    assert_eq!(items[0]["parentId"], Value::Null);
+    assert_eq!(items[1]["object"], "data_source");
+    assert_eq!(items[1]["pageId"], DATABASE);
+    assert_eq!(items[1]["title"], "Tâches");
+}

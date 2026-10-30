@@ -59,6 +59,7 @@ export type ErrorCode =
   | 'keyringUnavailable'
   /* Génériques */
   | 'interrupted'
+  | 'cancelled'
   | 'internal'
   /** Fonction réservée à l'application (version navigateur). Propre à l'interface. */
   | 'unavailableInBrowser';
@@ -144,6 +145,7 @@ const MESSAGES: Record<ErrorCode, (subject: string) => string> = {
   keyringUnavailable: () =>
     'Trousseau du système indisponible : la clé n’a pas été enregistrée (déverrouillez-le, ou installez GNOME Keyring ou KWallet sous Linux)',
   interrupted: () => 'Boîte de dialogue interrompue',
+  cancelled: () => 'Opération annulée : rien n’a été écrit',
   internal: () => 'Erreur interne',
   unavailableInBrowser: () => "Fonction disponible seulement dans l'application",
 };

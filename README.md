@@ -71,7 +71,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 📥 **Import depuis Notion** (Réglages › Données) : un export « Markdown & CSV » (ZIP, exports découpés compris),
   sans compte ni réseau : arborescence, titres, icônes, listes, cases à cocher, encadrés, dépliants, code, équations,
   tableaux, images, pièces jointes, bases typées, liens entre pages réécrits ; rien n'est écrasé, pas de doublon au
-  second import, et un rapport liste ce qui n'a pas pu être converti tel quel
+  second import, et un rapport liste ce qui n'a pas pu être converti tel quel ; ou directement depuis l'API avec le
+  **connecteur Notion** (Réglages › Connecteurs) : jeton d'intégration au trousseau, choix des pages et bases dans un
+  arbre, lecture seule, débit de Notion respecté, import annulable, mise à jour d'une page déjà importée seulement
+  après confirmation
 - 🎨 **Interface** : thèmes Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre, et deux thèmes à contraste
   élevé (pris automatiquement quand le système le demande), suivi du thème système, coloration du code au choix
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables

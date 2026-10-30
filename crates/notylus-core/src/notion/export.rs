@@ -182,7 +182,8 @@ impl Source {
     }
 }
 
-fn mime(path: &str) -> &'static str {
+/// Type MIME d'après l'extension (pièces jointes importées).
+pub fn mime(path: &str) -> &'static str {
     match extension(path).as_str() {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",

@@ -35,6 +35,9 @@ const COMMANDS: &[&str] = &[
     "connectors_get_config",
     "connectors_set_config",
     "connectors_invoke",
+    // Import depuis Notion (connecteur `notion`)
+    "notion_import",
+    "notion_cancel",
     // Liens
     "links_preview",
     // Synchronisation

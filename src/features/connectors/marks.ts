@@ -1,4 +1,4 @@
-import { CalendarDays, Plug, Webhook, type LucideIcon } from 'lucide-react';
+import { CalendarDays, NotebookText, Plug, Webhook, type LucideIcon } from 'lucide-react';
 import confluenceLogo from '@/assets/connectors/confluence.svg';
 import jiraLogo from '@/assets/connectors/jira.svg';
 
@@ -28,6 +28,8 @@ export type Hue = (typeof HUES)[number];
 const ICONS: Record<string, { icon: LucideIcon; hue: Hue }> = {
   webhook: { icon: Webhook, hue: 'purple' },
   'google-calendar': { icon: CalendarDays, hue: 'blue' },
+  // Pas de logo sous licence libre vérifiée : une icône teintée.
+  notion: { icon: NotebookText, hue: 'brown' },
 };
 
 /** Teinte stable d'un connecteur inconnu : la même à chaque affichage. */

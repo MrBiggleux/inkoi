@@ -23,7 +23,8 @@ export type ImportIssueCode =
   | 'unreadableText'
   | 'invalidCsv'
   | 'orphanFile'
-  | 'tooLarge';
+  | 'tooLarge'
+  | 'unsupportedBlock';
 
 export interface ImportIssue {
   /** Titre de la page concernée. */
@@ -40,6 +41,8 @@ export interface NotionReport {
   attachments: number;
   /** Pages déjà importées (même identifiant Notion), laissées telles quelles. */
   skipped: number;
+  /** Pages déjà importées mises à jour, après confirmation (connecteur). */
+  updated?: number;
   folderId: string | null;
   issues: ImportIssue[];
   issuesOmitted: number;
@@ -55,6 +58,7 @@ export const ISSUE_LABELS: Record<ImportIssueCode, string> = {
   invalidCsv: 'Base illisible, gardée telle quelle dans un document',
   orphanFile: 'Fichier cité par aucune page, ajouté en pièce jointe',
   tooLarge: 'Fichier texte trop gros, gardé en pièce jointe',
+  unsupportedBlock: 'Bloc Notion sans équivalent : texte gardé',
 };
 
 /** Dossier qui reçoit les pages importées. */

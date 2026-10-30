@@ -26,6 +26,9 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **`key`** : changer la `key` d'un composant le recrée entièrement — pratique pour réinitialiser un éditeur
   quand on change de page (`<motion.article key={page.id}>`).
 - **React 19** : `ref` est une prop ordinaire, `forwardRef` n'est plus nécessaire (`slashCommands.tsx`).
+- **`memo` + `useCallback`** : une ligne mémorisée (`TreeNode` de `NotionImportDialog.tsx`) ne se redessine pas tant
+  que ses props sont les mêmes ; encore faut-il que les rappels passés le restent : `useCallback(fn, [])` garde la même
+  fonction d'un rendu à l'autre (sinon, une nouvelle flèche à chaque rendu redessine tout l'arbre).
 - **Fenêtre ouverte par un état** : pas de service de dialogue comme `MatDialog`. Le composant garde le résultat
   dans un `useState` et affiche `{report && <NotionReportDialog … onClose={() => setReport(null)} />}` : fermer,
   c'est remettre l'état à `null` (`DataSettings.tsx`).

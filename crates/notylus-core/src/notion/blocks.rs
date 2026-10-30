@@ -114,18 +114,40 @@ pub fn callout(emoji: &str, color: &str, blocks: Vec<Value>) -> Value {
 
 /// Bloc dépliant : un résumé (texte seul) et un contenu.
 pub fn details(summary: Vec<Value>, blocks: Vec<Value>) -> Value {
+    details_heading(None, summary, blocks)
+}
+
+/// Bloc dépliant, en titre dépliant si `heading` (1 à 3).
+pub fn details_heading(heading: Option<u8>, summary: Vec<Value>, blocks: Vec<Value>) -> Value {
     let summary: Vec<Value> = merge_text(summary)
         .into_iter()
         .filter(|n| n["type"] == "text")
         .collect();
+    let attrs = heading.map(|level| json!({ "heading": level.clamp(1, 3) }));
     node(
         "details",
-        None,
+        attrs,
         vec![
             node("detailsSummary", None, summary),
             node("detailsContent", None, non_empty(blocks)),
         ],
     )
+}
+
+/// Colonnes (2 à 6, comme l'éditeur) ; sinon, les blocs à la suite.
+pub fn columns(columns: Vec<Vec<Value>>) -> Vec<Value> {
+    if !(2..=6).contains(&columns.len()) {
+        return columns.into_iter().flatten().collect();
+    }
+    let columns = columns
+        .into_iter()
+        .map(|blocks| node("column", None, non_empty(blocks)))
+        .collect();
+    vec![node("columns", Some(json!({ "widths": null })), columns)]
+}
+
+pub fn table_of_contents() -> Value {
+    node("tableOfContents", None, vec![])
 }
 
 pub fn image(src: &str, alt: &str, caption: Option<&str>) -> Value {
@@ -217,6 +239,37 @@ pub fn table(rows: Vec<Vec<Vec<Value>>>, header: bool) -> Value {
     node("table", None, rows)
 }
 
+/// Couleurs du texte de l'éditeur, dans l'ordre de `TEXT_COLORS`
+/// (`src/features/theme/contentColors.ts`, seule source des couleurs de contenu ; le test
+/// `contentColors.test.ts` vérifie que cette copie lui reste identique).
+pub const TEXT_COLORS: [(&str, &str); 9] = [
+    ("gray", "#8a8580"),
+    ("brown", "#a0714a"),
+    ("orange", "#cc7438"),
+    ("yellow", "#a8841f"),
+    ("green", "#4f9a6a"),
+    ("blue", "#4f7cba"),
+    ("purple", "#8b6fc4"),
+    ("pink", "#c75b93"),
+    ("red", "#cf5548"),
+];
+
+/// Couleur de texte d'un nom de teinte (`red`…).
+pub fn text_color(name: &str) -> Option<&'static str> {
+    TEXT_COLORS.iter().find(|(n, _)| *n == name).map(|(_, hex)| *hex)
+}
+
+/// Surlignage d'une teinte : sa version translucide, comme `translucent()` de l'interface.
+pub fn highlight_color(name: &str) -> Option<String> {
+    let hex = u32::from_str_radix(text_color(name)?.trim_start_matches('#'), 16).ok()?;
+    Some(format!(
+        "rgba({}, {}, {}, 0.28)",
+        hex >> 16,
+        (hex >> 8) & 255,
+        hex & 255
+    ))
+}
+
 /// Marques de texte, dans l'ordre de l'éditeur.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Mark {
@@ -226,6 +279,10 @@ pub enum Mark {
     Underline,
     Code,
     Link(String),
+    /// Couleur du texte (`textStyle`), tirée de [`TEXT_COLORS`].
+    Color(String),
+    /// Surlignage (`highlight`), version translucide d'une couleur de [`TEXT_COLORS`].
+    Highlight(String),
 }
 
 impl Mark {
@@ -237,6 +294,8 @@ impl Mark {
             Mark::Underline => json!({ "type": "underline" }),
             Mark::Code => json!({ "type": "code" }),
             Mark::Link(href) => json!({ "type": "link", "attrs": { "href": href, "target": null } }),
+            Mark::Color(color) => json!({ "type": "textStyle", "attrs": { "color": color } }),
+            Mark::Highlight(color) => json!({ "type": "highlight", "attrs": { "color": color } }),
         }
     }
 }
@@ -356,6 +415,13 @@ mod tests {
             text(" !", &[Mark::Bold]),
         ]);
         assert_eq!(merged, vec![text("Bonjour", &[]), text(" !", &[Mark::Bold])]);
+    }
+
+    #[test]
+    fn couleurs_de_contenu() {
+        assert_eq!(text_color("red"), Some("#cf5548"));
+        assert_eq!(highlight_color("blue").as_deref(), Some("rgba(79, 124, 186, 0.28)"));
+        assert_eq!(text_color("default"), None);
     }
 
     #[test]

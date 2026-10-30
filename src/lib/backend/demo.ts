@@ -7,6 +7,7 @@ import type { JiraConfig, JiraIssue } from '../jira';
 import { readNotionExport, type NotionReport } from '../notionImport';
 import type { SyncStatus } from '../sync';
 import type { Page, PageSummary } from '../types';
+import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { BackendError } from './errors';
 import type { Backend } from './index';
@@ -371,6 +372,16 @@ const CONNECTORS: ConnectorInfo[] = [
     enabled: true,
   },
   {
+    id: 'notion',
+    name: 'Notion',
+    version: '1.0.0',
+    description:
+      'Importe les pages et les bases Notion partagées avec votre intégration (lecture seule).',
+    permissions: [{ kind: 'network', hosts: ['api.notion.com'] }],
+    actions: [],
+    enabled: true,
+  },
+  {
     id: 'webhook',
     name: 'Webhook',
     version: '1.0.0',
@@ -416,6 +427,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const connectors = CONNECTORS.map((c) => ({ ...c }));
   const jiraConfig: JiraConfig = { sites: [DEMO_SITE] };
   const confluenceConfig: ConfluenceConfig = { sites: [DEMO_CONFLUENCE_SITE] };
+  // Jeton Notion « au trousseau » simulé : seule sa présence compte.
+  const notion = { hasToken: false, runs: new Map<string, { cancelled: boolean }>() };
   // Google Agenda simulé : compte connecté, agendas et évènements autour d'aujourd'hui.
   const googleCalendar = createDemoGoogleCalendar();
   const aiRuns = new Map<string, { cancelled: boolean }>();
@@ -726,11 +739,18 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async getConnectorConfig<T>(id: string) {
       if (id === 'google-calendar') return googleCalendar.config() as T;
       if (id === 'confluence') return structuredClone(confluenceConfig) as T;
+      if (id === 'notion') return { hasToken: notion.hasToken } as T;
       return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
     },
     async setConnectorConfig<T>(id: string, config: T) {
       if (id === 'google-calendar')
         return googleCalendar.setConfig(config as GoogleCalendarConfig) as T;
+      if (id === 'notion') {
+        const { token, forget } = config as { token?: string; forget?: boolean };
+        if (forget) notion.hasToken = false;
+        else if (token?.trim()) notion.hasToken = true;
+        return { hasToken: notion.hasToken } as T;
+      }
       if (id === 'confluence') {
         // Comme le cœur : un jeton saisi ou repris de Jira (`tokenFrom`) n'est jamais rendu.
         confluenceConfig.sites = ((config as ConfluenceConfig).sites ?? []).map(
@@ -768,7 +788,93 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         return structuredClone(
           confluenceAction(action, (input ?? {}) as Record<string, unknown>),
         ) as T;
+      if (id === 'notion') {
+        if (!notion.hasToken)
+          throw new BackendError('connectorFailed', undefined, 'aucun jeton Notion');
+        if (action === 'test')
+          return { name: 'Notylus (démo)', workspace: 'Espace Lune (démo)' } as T;
+        const query = String((input as { query?: string } | null)?.query ?? '').toLowerCase();
+        const items = DEMO_NOTION_ITEMS.filter((i) => i.title.toLowerCase().includes(query));
+        return structuredClone({ items, truncated: false }) as T;
+      }
       return structuredClone(jiraAction(action, (input ?? {}) as Record<string, unknown>)) as T;
+    },
+
+    /* Notion simulé : même règle que `src-tauri/src/notion.rs`. */
+    async notionImport(request, onProgress) {
+      if (!connectors.find((c) => c.id === 'notion')?.enabled)
+        throw new BackendError('connectorDisabled', 'notion');
+      if (!notion.hasToken)
+        throw new BackendError('connectorFailed', undefined, 'aucun jeton Notion');
+      const run = { cancelled: false };
+      notion.runs.set(request.opId, run);
+      try {
+        const seen = new Set<string>();
+        const found = request.roots
+          .flatMap((root) => demoNotionPages(root.id))
+          .filter((p) => !seen.has(p.id) && seen.add(p.id));
+        for (const [index, page] of found.entries()) {
+          await wait(350); // Débit de l'API : environ 3 requêtes par seconde.
+          if (run.cancelled) throw new BackendError('cancelled');
+          onProgress({ done: index + 1, pending: found.length - index - 1, title: page.title });
+        }
+        const report: NotionReport = {
+          pages: 0,
+          databases: 0,
+          rows: 0,
+          attachments: 0,
+          skipped: 0,
+          updated: 0,
+          folderId: null,
+          issues: [],
+          issuesOmitted: 0,
+        };
+        const now = new Date().toISOString();
+        for (const page of found) {
+          const existing = pages.get(page.id);
+          if (existing) {
+            if (request.update.includes(page.id)) {
+              const { title, icon, content } = page;
+              pages.set(page.id, { ...existing, title, icon, content, updatedAt: now });
+              report.updated = (report.updated ?? 0) + 1;
+            } else report.skipped++;
+            continue;
+          }
+          if (page.kind === 'database') {
+            report.databases++;
+            report.rows += (page.content as { rows: unknown[] }).rows.length;
+          }
+          let parentId = page.parentId && pages.has(page.parentId) ? page.parentId : null;
+          if (!parentId) {
+            report.folderId ??= (
+              await this.createPage({
+                parentId: null,
+                title: request.folderTitle,
+                icon: '📥',
+                kind: 'folder',
+              })
+            ).id;
+            parentId = report.folderId;
+          }
+          const siblings = [...pages.values()].filter((p) => p.parentId === parentId);
+          pages.set(page.id, {
+            ...structuredClone(page),
+            parentId,
+            cover: null,
+            position: siblings.length + 1,
+            createdAt: now,
+            updatedAt: now,
+          });
+          report.pages++;
+        }
+        return report;
+      } finally {
+        notion.runs.delete(request.opId);
+      }
+    },
+    async notionCancel(opId) {
+      const run = notion.runs.get(opId);
+      if (run) run.cancelled = true;
     },
 
     async linkPreview(url) {

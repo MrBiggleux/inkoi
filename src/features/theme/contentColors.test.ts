@@ -77,3 +77,15 @@ describe('couleurs de contenu', () => {
     );
   });
 });
+
+describe('couleurs du texte importées de Notion', () => {
+  it('la copie du cœur Rust (notion/blocks.rs) reste identique à TEXT_COLORS', () => {
+    const rust = readFileSync(
+      path.resolve(SRC, '../crates/notylus-core/src/notion/blocks.rs'),
+      'utf8',
+    );
+    const table = /pub const TEXT_COLORS[^=]*=\s*\[([\s\S]*?)\];/.exec(rust)?.[1] ?? '';
+    const hexes = [...table.matchAll(/"(#[0-9a-f]{6})"/g)].map((m) => m[1]);
+    expect(hexes).toEqual(TEXT_COLORS.map((c) => c.color));
+  });
+});

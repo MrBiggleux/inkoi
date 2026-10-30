@@ -119,6 +119,29 @@ pub fn write_pages(store: &SqliteStore, pages: Vec<ImportedPage>, folder: Import
     Ok(written)
 }
 
+/// Met à jour des pages déjà présentes (réimport **confirmé** par l'utilisateur) : titre, icône et
+/// contenu seulement ; la page garde sa place dans l'arborescence. À appeler dans une transaction.
+/// Renvoie le nombre de pages mises à jour (une page disparue entre-temps est ignorée).
+pub fn update_pages(store: &SqliteStore, pages: Vec<ImportedPage>) -> Result<usize> {
+    let mut updated = 0;
+    for page in pages {
+        if store.get_page(&page.id).is_err() {
+            continue;
+        }
+        store.update_page(
+            &page.id,
+            crate::PagePatch {
+                title: Some(page.title),
+                icon: Some(page.icon),
+                content: Some(page.content),
+                ..Default::default()
+            },
+        )?;
+        updated += 1;
+    }
+    Ok(updated)
+}
+
 /// Copie une pièce jointe dans le dossier, sans rien écraser. `false` si l'identifiant ferait
 /// sortir du dossier ou si le fichier est déjà là.
 pub fn copy_attachment(dir: &Path, id: &str, reader: &mut dyn Read) -> std::io::Result<bool> {
@@ -231,6 +254,28 @@ mod tests {
             store.get_page("orpheline").unwrap().parent_id.as_deref(),
             Some(folder.as_str())
         );
+    }
+
+    #[test]
+    fn mise_a_jour_confirmee_garde_la_place() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        store
+            .transaction(|s| write_pages(s, vec![page("a", None)], FOLDER))
+            .unwrap();
+        let before = store.get_page("a").unwrap();
+        let mut next = page("a", Some("ailleurs"));
+        next.title = "Nouveau titre".into();
+        next.content = json!({ "type": "doc" });
+        let updated = store
+            .transaction(|s| update_pages(s, vec![next, page("absente", None)]))
+            .unwrap();
+        assert_eq!(updated, 1);
+        let after = store.get_page("a").unwrap();
+        assert_eq!(
+            (after.title.as_str(), &after.content),
+            ("Nouveau titre", &json!({ "type": "doc" }))
+        );
+        assert_eq!(after.parent_id, before.parent_id);
     }
 
     #[test]

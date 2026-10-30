@@ -9,6 +9,7 @@
 pub mod confluence;
 pub mod google_calendar;
 pub mod jira;
+pub mod notion;
 mod webhook;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,6 +23,7 @@ use thiserror::Error;
 pub use confluence::ConfluenceConnector;
 pub use google_calendar::GoogleCalendarConnector;
 pub use jira::JiraConnector;
+pub use notion::NotionConnector;
 pub use webhook::WebhookConnector;
 
 #[derive(Debug, Error)]
@@ -36,6 +38,8 @@ pub enum ConnectorError {
     InvalidInput(String),
     #[error("échec du connecteur : {0}")]
     Failed(String),
+    #[error("opération annulée")]
+    Cancelled,
 }
 
 pub type Result<T> = std::result::Result<T, ConnectorError>;
@@ -140,6 +144,7 @@ impl ConnectorRegistry {
         registry.register(Arc::new(JiraConnector::new()));
         registry.register(Arc::new(ConfluenceConnector::new()));
         registry.register(Arc::new(GoogleCalendarConnector::new()));
+        registry.register(Arc::new(NotionConnector::new()));
         registry
     }
 
@@ -257,7 +262,7 @@ mod tests {
             registry.set_enabled("nope", true),
             Err(ConnectorError::UnknownConnector(_))
         ));
-        assert_eq!(registry.list().len(), 4);
+        assert_eq!(registry.list().len(), 5);
         // Tous désactivés par défaut.
         assert!(registry.list().iter().all(|c| !c.enabled));
     }
