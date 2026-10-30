@@ -39,6 +39,9 @@ export const tauriBackend: Backend = {
     await openPath(await invoke<string>('attachments_path', { id }));
   },
 
+  dataExport: (fileName) => invoke('data_export', { fileName }),
+  dataImport: (folderTitle) => invoke('data_import', { folderTitle }),
+
   async aiComplete(request, onText) {
     // Le texte arrive par l'événement `notylus://ai` (src-tauri/src/ai.rs) : on écoute avant
     // d'envoyer la demande, et on arrête d'écouter à la fin, quelle qu'elle soit.

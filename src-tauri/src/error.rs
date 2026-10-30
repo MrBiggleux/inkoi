@@ -120,6 +120,11 @@ pub enum ErrorCode {
     VaultExists,
     /// Fichier du coffre incomplet, modifié ou illisible ; `detail`.
     VaultCorrupt,
+    /* Archive « toutes mes données » */
+    /// Le fichier choisi n'est pas une archive Notylus.
+    NotAnArchive,
+    /// Archive créée par une version plus récente ; `subject` : son format.
+    UnsupportedArchive,
     /* Secrets */
     /// Trousseau du système absent, verrouillé ou refusé ; `detail`. Rien n'est écrit ailleurs.
     KeyringUnavailable,
@@ -253,6 +258,20 @@ impl From<SecretError> for Error {
     fn from(e: SecretError) -> Self {
         match e {
             SecretError::Unavailable(detail) => err!(KeyringUnavailable).detail(detail),
+        }
+    }
+}
+
+impl From<notylus_core::archive::ArchiveError> for Error {
+    fn from(e: notylus_core::archive::ArchiveError) -> Self {
+        use notylus_core::archive::ArchiveError;
+        match e {
+            ArchiveError::NotAnArchive => err!(NotAnArchive),
+            ArchiveError::Unsupported(version) => err!(UnsupportedArchive, version.to_string()),
+            ArchiveError::Io(e) => err!(Io).detail(e),
+            ArchiveError::Zip(e) => err!(InvalidData).detail(e),
+            ArchiveError::Json(e) => err!(InvalidData).detail(e),
+            ArchiveError::Core(e) => e.into(),
         }
     }
 }

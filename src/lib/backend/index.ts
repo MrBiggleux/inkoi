@@ -1,7 +1,8 @@
 import type { AiRequest, AiService, AiStatus, AiText, CopilotStatus } from '../ai/types';
+import type { ArchiveManifest, ImportReport } from '../archive';
 import type { ConnectorInfo } from '../connectors';
 import type { LinkPreview } from '../links';
-import { isDemo, isTauri } from '../platform';
+import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
 import type { NewPage, Page, PagePatch, PageSummary } from '../types';
 
@@ -9,8 +10,8 @@ export * from './errors';
 
 /**
  * Contrat interface ↔ moteur (ADR 0004) : le seul point d'accès au moteur. Deux
- * implémentations : `tauri.ts` (cœur Rust, commandes de `src-tauri/src/`) et `web.ts`
- * (navigateur, remplacé par le moteur de démonstration en F2.2). Ajouter une commande touche
+ * implémentations : `tauri.ts` (cœur Rust, commandes de `src-tauri/src/`) et `demo.ts`
+ * (navigateur, données simulées en mémoire, ADR 0002). Ajouter une commande touche
  * aussi `src-tauri/src/commands.rs` (et `generate_handler!`), `src-tauri/build.rs` et
  * `src-tauri/permissions/`.
  *
@@ -44,6 +45,18 @@ export interface Backend {
   attachmentUrl(id: string): Promise<string>;
   /** Ouvre la pièce jointe avec l'application du système (app) ou dans un onglet (web). */
   openAttachment(id: string, name: string): Promise<void>;
+
+  /* Toutes mes données (archive ZIP, `notylus_core::archive`) */
+  /**
+   * Exporte toutes les pages, les réglages (sans secret) et les pièces jointes : le cœur ouvre
+   * « Enregistrer sous » et écrit l'archive. `null` si l'utilisateur annule.
+   */
+  dataExport(fileName: string): Promise<ArchiveManifest | null>;
+  /**
+   * Importe une archive choisie par l'utilisateur, sans rien écraser : les pages arrivent dans le
+   * dossier `folderTitle`. `null` si l'utilisateur annule.
+   */
+  dataImport(folderTitle: string): Promise<ImportReport | null>;
 
   /* IA (désactivée tant qu'aucun fournisseur n'est choisi) */
   /**
@@ -97,15 +110,13 @@ export interface Backend {
 }
 
 /**
- * Moteur choisi une fois au chargement : le cœur Rust dans l'application, le moteur de
- * démonstration en développement (`npm run dev`), sinon la version web (IndexedDB, retirée par
- * F2.3 après l'outil d'export). Les moteurs sont chargés par `await import` (seul le moteur utile
- * est téléchargé) : ils ne doivent importer statiquement que des types et des modules sans
- * dépendance vers `backend`, sinon les deux modules s'attendent l'un l'autre et l'application
- * reste blanche au démarrage (vérifié par `scripts/check-bundle.mjs` à chaque build).
+ * Moteur choisi une fois au chargement : le cœur Rust dans l'application, sinon le moteur de
+ * démonstration (ADR 0002 : `npm run dev`, captures, démo du site du Bestiaire). Les moteurs sont
+ * chargés par `await import` (seul le moteur utile est téléchargé) : ils ne doivent importer
+ * statiquement que des types et des modules sans dépendance vers `backend`, sinon les deux
+ * modules s'attendent l'un l'autre et l'application reste blanche au démarrage (vérifié par
+ * `scripts/check-bundle.mjs` à chaque build).
  */
 export const backend: Backend = isTauri
   ? (await import('./tauri')).tauriBackend
-  : isDemo
-    ? (await import('./demo')).demoBackend
-    : (await import('./web')).webBackend;
+  : (await import('./demo')).demoBackend;

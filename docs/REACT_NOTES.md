@@ -29,9 +29,9 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **Erreurs du moteur** : une commande Tauri rejette un objet `{ code, subject?, detail? }`, pas une `Error`.
   `String(e)` affiche alors `[object Object]` : passer par `describeError(e)` (`src/lib/backend`).
 - **`await` au niveau du module** (`backend/index.ts`) : tout module qui importe `backend` attend que le moteur
-  soit chargé. `tauri.ts` et `web.ts` ne doivent donc rien importer qui importe `backend` à son tour, sinon les
+  soit chargé. `tauri.ts` et `demo.ts` ne doivent donc rien importer qui importe `backend` à son tour, sinon les
   deux modules s'attendent mutuellement et l'application reste blanche ; charger ces modules par `await import`
-  au moment de l'appel (`web.ts` → `webLinks.ts`).
+  au moment de l'appel.
 - **Source externe** (préférences du système, `matchMedia`) : `useSyncExternalStore` plutôt qu'un `useState`
   rempli dans un `useEffect` (`features/theme/useSystemContrast.ts`), comme un `fromEvent` RxJS.
 - **Ref « dernière version »** : une fonction recréée à chaque rendu (`load` de `JiraIssueBlock.tsx`) est

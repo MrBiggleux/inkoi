@@ -51,6 +51,9 @@ export type ErrorCode =
   | 'unsupportedVault'
   | 'vaultExists'
   | 'vaultCorrupt'
+  /* Archive « toutes mes données » */
+  | 'notAnArchive'
+  | 'unsupportedArchive'
   /* Secrets */
   | 'keyringUnavailable'
   /* Génériques */
@@ -132,6 +135,9 @@ const MESSAGES: Record<ErrorCode, (subject: string) => string> = {
   unsupportedVault: () => 'Ce coffre a été créé par une version plus récente de Notylus',
   vaultExists: () => 'Un coffre existe déjà dans ce dossier',
   vaultCorrupt: () => 'Fichier du coffre illisible (incomplet ou modifié)',
+  notAnArchive: () => "Ce fichier n'est pas une archive Notylus",
+  unsupportedArchive: () =>
+    'Archive créée par une version plus récente de Notylus : mettez l’application à jour',
   keyringUnavailable: () =>
     'Trousseau du système indisponible : la clé n’a pas été enregistrée (déverrouillez-le, ou installez GNOME Keyring ou KWallet sous Linux)',
   interrupted: () => 'Boîte de dialogue interrompue',

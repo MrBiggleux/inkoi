@@ -47,8 +47,9 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 ```
 
 `src/lib/backend` expose un contrat unique (`Backend`, ADR 0004) implémenté par `tauri.ts` (commandes Rust), `demo.ts`
-(moteur de démonstration en mémoire, ADR 0002 : `npm run dev` ou un build `VITE_DEMO=1`) et `web.ts` (IndexedDB, retiré
-en F2.3 après l'outil d'export). Le reste de l'interface ignore sur quelle plateforme elle tourne ; ESLint interdit
+(moteur de démonstration en mémoire, ADR 0002 : `npm run dev` ou un build `VITE_DEMO=1`). L'ancien moteur `web.ts`
+(IndexedDB) a été retiré en F2.3 : la carte « Données de l'ancienne version web » (Réglages › Données) relit
+encore cette base, en lecture seule, pour en faire une archive à importer dans l'application. Le reste de l'interface ignore sur quelle plateforme elle tourne ; ESLint interdit
 `@tauri-apps/*` hors de `tauri.ts`. Les moteurs sont chargés par `await import` : `npm run build` vérifie qu'aucun
 ne dépend du morceau qui le charge (`scripts/check-bundle.mjs`, repris de Gitsune), sinon l'application resterait
 blanche au démarrage.

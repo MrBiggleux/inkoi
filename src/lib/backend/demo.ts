@@ -1,4 +1,5 @@
 import type { AiConfig, AiRequest, AiText } from '../ai/types';
+import { buildArchive, readArchive, withoutSecrets, type ImportReport } from '../archive';
 import type { ConnectorInfo } from '../connectors';
 import type { JiraConfig, JiraIssue } from '../jira';
 import type { SyncStatus } from '../sync';
@@ -28,6 +29,18 @@ const PROVIDER_LABELS: Record<string, string> = {
 const unavailable = (): Promise<never> => Promise.reject(new BackendError('unavailableInBrowser'));
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Choix d'un fichier dans le navigateur (`null` si l'utilisateur annule). */
+function pickFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
 
 /* ── IA simulée ──────────────────────────────────────────────────────────── */
 
@@ -339,6 +352,76 @@ export function createDemoBackend(): Backend {
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       return true;
+    },
+
+    /* Toutes mes données : même archive que l'application (`lib/archive.ts`). */
+    async dataExport(fileName) {
+      const { bytes, manifest } = buildArchive(
+        {
+          pages: [...pages.values()],
+          settings: withoutSecrets(Object.fromEntries(settings)),
+          attachments: await Promise.all(
+            [...attachments].map(async ([id, a]) => ({
+              id,
+              name: a.name,
+              data: new Uint8Array(await a.data.arrayBuffer()),
+            })),
+          ),
+        },
+        'Notylus (démo)',
+      );
+      await this.saveFile(fileName, new Blob([bytes as Uint8Array<ArrayBuffer>]));
+      return manifest;
+    },
+
+    async dataImport(folderTitle) {
+      const file = await pickFile('.zip,application/zip');
+      if (!file) return null;
+      const archive = readArchive(new Uint8Array(await file.arrayBuffer()));
+      // Comme le cœur : rien n'est écrasé, les racines rejoignent un dossier d'import.
+      const report: ImportReport = {
+        pages: 0,
+        skipped: 0,
+        attachments: 0,
+        settings: 0,
+        folderId: null,
+      };
+      for (const a of archive.attachments)
+        if (!attachments.has(a.id)) {
+          attachments.set(a.id, {
+            name: a.name,
+            data: new Blob([a.data as Uint8Array<ArrayBuffer>]),
+          });
+          report.attachments++;
+        }
+      const ids = new Set(archive.pages.map((p) => p.id));
+      for (const page of archive.pages) {
+        if (pages.has(page.id)) {
+          report.skipped++;
+          continue;
+        }
+        let parentId = page.parentId && ids.has(page.parentId) ? page.parentId : null;
+        if (!parentId) {
+          report.folderId ??= (
+            await this.createPage({
+              parentId: null,
+              title: folderTitle,
+              icon: '📦',
+              kind: 'folder',
+            })
+          ).id;
+          parentId = report.folderId;
+        }
+        pages.set(page.id, { ...page, parentId });
+        report.pages++;
+      }
+      // Comme le cœur : le choix de l'IA n'est pas repris, elle reste désactivée.
+      for (const [key, value] of Object.entries(archive.settings))
+        if (value !== null && key !== 'ai.provider' && !settings.has(key)) {
+          settings.set(key, value);
+          report.settings++;
+        }
+      return report;
     },
 
     async saveAttachment(data, name) {

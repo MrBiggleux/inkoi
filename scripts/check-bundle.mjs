@@ -1,5 +1,5 @@
-// Repris de Gitsune `scripts/check-bundle.mjs` ; écart : trois moteurs (`web` jusqu'à F2.3).
-// Vérifie le découpage du build : les moteurs (`tauri`, `demo`, `web`) sont chargés par un
+// Repris de Gitsune `scripts/check-bundle.mjs`.
+// Vérifie le découpage du build : les moteurs (`tauri`, `demo`) sont chargés par un
 // `await import` depuis lib/backend/index.ts. Si l'un d'eux importait (même indirectement)
 // le morceau qui l'attend, les deux s'attendraient et l'interface ne démarrerait jamais :
 // page blanche, sans erreur, dans l'application de bureau ou dans le navigateur.
@@ -29,7 +29,7 @@ const reachable = (start) => {
 };
 
 let problems = 0;
-for (const engine of ['tauri', 'demo', 'web']) {
+for (const engine of ['tauri', 'demo']) {
   // Le moteur lui-même : le morceau qui définit son objet (`tauriBackend`, `demoBackend`…), un
   // autre morceau pouvant porter le même préfixe (module partagé du même nom).
   const file = [...chunks.keys()].find(

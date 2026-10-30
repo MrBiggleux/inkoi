@@ -100,25 +100,21 @@ impl SqliteStore {
                 "SELECT id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover
                  FROM pages WHERE id = ?1",
                 [id],
-                |row| {
-                    let content: String = row.get(5)?;
-                    let cover: Option<String> = row.get(9)?;
-                    Ok(Page {
-                        id: row.get(0)?,
-                        parent_id: row.get(1)?,
-                        title: row.get(2)?,
-                        icon: row.get(3)?,
-                        cover: cover.and_then(|c| serde_json::from_str(&c).ok()),
-                        kind: PageKind::parse(&row.get::<_, String>(4)?),
-                        content: serde_json::from_str(&content).unwrap_or_default(),
-                        position: row.get(6)?,
-                        created_at: parse_date(row, 7)?,
-                        updated_at: parse_date(row, 8)?,
-                    })
-                },
+                page_from_row,
             )
             .optional()?
             .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))
+    }
+
+    /// Toutes les pages avec leur contenu, parents d'abord à position égale (export complet :
+    /// opération rare, jamais sur un chemin courant).
+    pub fn all_pages(&self) -> Result<Vec<Page>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover
+             FROM pages ORDER BY position",
+        )?;
+        let rows = stmt.query_map([], page_from_row)?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
     pub fn create_page(&self, new: NewPage) -> Result<Page> {
@@ -371,6 +367,23 @@ impl SqliteStore {
             .execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
         Ok(())
     }
+}
+
+fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
+    let content: String = row.get(5)?;
+    let cover: Option<String> = row.get(9)?;
+    Ok(Page {
+        id: row.get(0)?,
+        parent_id: row.get(1)?,
+        title: row.get(2)?,
+        icon: row.get(3)?,
+        cover: cover.and_then(|c| serde_json::from_str(&c).ok()),
+        kind: PageKind::parse(&row.get::<_, String>(4)?),
+        content: serde_json::from_str(&content).unwrap_or_default(),
+        position: row.get(6)?,
+        created_at: parse_date(row, 7)?,
+        updated_at: parse_date(row, 8)?,
+    })
 }
 
 fn parse_date(row: &Row<'_>, index: usize) -> rusqlite::Result<DateTime<Utc>> {

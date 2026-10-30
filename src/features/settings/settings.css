@@ -119,3 +119,23 @@
 .settings-content .setting-select.wide {
   width: 320px;
 }
+
+/* Toutes mes données (DataSettings.tsx). */
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.data-legacy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+}
+.data-legacy-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
