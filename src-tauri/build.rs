@@ -16,6 +16,10 @@ const COMMANDS: &[&str] = &[
     "files_write",
     "attachments_save",
     "attachments_path",
+    // Toutes mes données
+    "data_export",
+    "data_import",
+    "data_import_notion",
     // IA
     "ai_complete",
     "ai_cancel",

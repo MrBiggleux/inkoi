@@ -20,7 +20,7 @@ import {
   type CopilotStatus,
 } from '@/lib/ai';
 import { backend, describeError } from '@/lib/backend';
-import { isDemo, isTauri } from '@/lib/platform';
+import { isTauri } from '@/lib/platform';
 import { useAi } from '@/store/ai';
 import { AiProviderMark } from './AiProviderMark';
 
@@ -182,9 +182,7 @@ export function AiSettings() {
         ici, avec votre clé ou votre abonnement ; un modèle local garde tout sur la machine.
         {isTauri
           ? ' Les clés sont rangées dans le trousseau du système, jamais dans vos notes, et ne sont plus affichées une fois enregistrées.'
-          : isDemo
-            ? " Version de démonstration : l'IA est simulée, aucune clé n'est enregistrée ni envoyée."
-            : ' Dans la version web, la clé est gardée dans ce navigateur.'}
+          : " Version de démonstration : l'IA est simulée, aucune clé n'est enregistrée ni envoyée."}
       </p>
 
       <label className="field">

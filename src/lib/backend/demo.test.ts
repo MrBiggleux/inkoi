@@ -1,5 +1,21 @@
+// @vitest-environment node
+// fflate sous Node (un seul royaume pour `Uint8Array`, voir archive.test.ts) ; aucun test ici ne
+// touche au DOM.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { zipSync, type Zippable } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createDemoBackend, DEMO_ISSUES, simulateAnswer } from './demo';
+
+/** Export Notion fictif du dépôt (le même que les tests du cœur Rust), en ZIP. */
+function notionExport(dir: string, prefix = '', files: Zippable = {}): Zippable {
+  for (const name of readdirSync(dir).sort()) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) notionExport(path, `${prefix}${name}/`, files);
+    else files[`${prefix}${name}`] = readFileSync(path);
+  }
+  return files;
+}
 
 describe('moteur de démonstration', () => {
   it('pages en mémoire : création, déplacement, suppression en cascade', async () => {
@@ -100,5 +116,29 @@ describe('moteur de démonstration', () => {
     const demo = createDemoBackend();
     expect(await demo.syncStatus()).toMatchObject({ configured: false });
     await expect(demo.syncNow()).rejects.toMatchObject({ code: 'unavailableInBrowser' });
+  });
+
+  it('import d’un export Notion : rien d’écrasé, dossier d’import, rapport', async () => {
+    const bytes = zipSync(
+      notionExport(join(__dirname, '../../../crates/notylus-core/tests/fixtures/notion-export')),
+    );
+    const demo = createDemoBackend({
+      pickFile: async () => new Blob([bytes as Uint8Array<ArrayBuffer>]),
+    });
+    const report = (await demo.dataImportNotion('Importé de Notion'))!;
+    expect(report).toMatchObject({ pages: 7, databases: 1, rows: 4, attachments: 2, skipped: 0 });
+    expect(report.issues).toHaveLength(3);
+    const tree = await demo.listPages();
+    const folder = tree.find((p) => p.id === report.folderId)!;
+    expect(folder).toMatchObject({ title: 'Importé de Notion', kind: 'folder' });
+    expect(tree.filter((p) => p.parentId === folder.id).map((p) => p.title)).toEqual([
+      'Espace de travail',
+      'Archives',
+    ]);
+    const espace = await demo.getPage('11111111-1111-1111-1111-111111111111');
+    await demo.updatePage(espace.id, { title: 'Renommé ici' });
+    const again = (await demo.dataImportNotion('Importé de Notion'))!;
+    expect(again).toMatchObject({ pages: 0, skipped: 6, folderId: null });
+    expect((await demo.getPage(espace.id)).title).toBe('Renommé ici');
   });
 });

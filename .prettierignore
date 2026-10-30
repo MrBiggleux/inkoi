@@ -6,3 +6,5 @@ node_modules
 package-lock.json
 CHANGELOG.md
 docs/design/maquettes
+# Exports Notion fictifs : écrits comme Notion les produit (indentation, titres), à garder tels quels.
+crates/notylus-core/tests/fixtures

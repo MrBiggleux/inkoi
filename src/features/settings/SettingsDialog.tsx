@@ -1,4 +1,4 @@
-import { Bot, FolderSync, Palette, Plug, Settings } from 'lucide-react';
+import { Archive, Bot, FolderSync, Palette, Plug, Settings } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Modal } from '@/bestiaire/Modal';
 import { AiSettings } from '@/features/ai/AiSettings';
@@ -6,6 +6,7 @@ import { ConnectorsSettings } from '@/features/connectors/ConnectorsSettings';
 import { SyncSettings } from '@/features/sync/SyncSettings';
 import { ThemeEditor } from '@/features/theme/ThemeEditor';
 import { useUiStore, type SettingsTab } from '@/store/ui';
+import { DataSettings } from './DataSettings';
 import './settings.css';
 
 const SECTIONS: { id: SettingsTab; label: string; icon: typeof Palette }[] = [
@@ -13,6 +14,7 @@ const SECTIONS: { id: SettingsTab; label: string; icon: typeof Palette }[] = [
   { id: 'ai', label: 'Intelligence artificielle', icon: Bot },
   { id: 'connectors', label: 'Connecteurs', icon: Plug },
   { id: 'sync', label: 'Synchronisation', icon: FolderSync },
+  { id: 'data', label: 'Données', icon: Archive },
 ];
 
 /**
@@ -75,6 +77,7 @@ export function SettingsDialog() {
               {section === 'ai' && <AiSettings />}
               {section === 'connectors' && <ConnectorsSettings />}
               {section === 'sync' && <SyncSettings />}
+              {section === 'data' && <DataSettings />}
             </motion.div>
           </AnimatePresence>
         </div>

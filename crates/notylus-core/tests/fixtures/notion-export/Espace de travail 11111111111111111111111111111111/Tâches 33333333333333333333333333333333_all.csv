@@ -1,0 +1,5 @@
+Nom,Statut,Étiquettes,Échéance,Fait,Estimation
+Préparer la démo,En cours,"démo, urgent","November 4, 2026",No,3
+Relire le plan,Terminé,relecture,"November 2, 2026",Yes,1
+Écrire la documentation,À faire,"doc, démo",,No,5
+Corriger les anomalies,En cours,urgent,"November 9, 2026 2:30 PM",No,8

@@ -5,6 +5,7 @@ mod error;
 
 mod ai;
 mod commands;
+mod data;
 mod save_targets;
 mod secrets;
 mod settings_access;
@@ -105,6 +106,9 @@ pub fn run() {
             commands::attachments_save,
             commands::attachments_path,
             commands::links_preview,
+            data::data_export,
+            data::data_import,
+            data::data_import_notion,
             sync::sync_status,
             sync::sync_choose_folder,
             sync::sync_connect,

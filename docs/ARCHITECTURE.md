@@ -47,8 +47,9 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 ```
 
 `src/lib/backend` expose un contrat unique (`Backend`, ADR 0004) implémenté par `tauri.ts` (commandes Rust), `demo.ts`
-(moteur de démonstration en mémoire, ADR 0002 : `npm run dev` ou un build `VITE_DEMO=1`) et `web.ts` (IndexedDB, retiré
-en F2.3 après l'outil d'export). Le reste de l'interface ignore sur quelle plateforme elle tourne ; ESLint interdit
+(moteur de démonstration en mémoire, ADR 0002 : `npm run dev` ou un build `VITE_DEMO=1`). L'ancien moteur `web.ts`
+(IndexedDB) a été retiré en F2.3 : la carte « Données de l'ancienne version web » (Réglages › Données) relit
+encore cette base, en lecture seule, pour en faire une archive à importer dans l'application. Le reste de l'interface ignore sur quelle plateforme elle tourne ; ESLint interdit
 `@tauri-apps/*` hors de `tauri.ts`. Les moteurs sont chargés par `await import` : `npm run build` vérifie qu'aucun
 ne dépend du morceau qui le charge (`scripts/check-bundle.mjs`, repris de Gitsune), sinon l'application resterait
 blanche au démarrage.
@@ -147,6 +148,33 @@ tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Ti
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`).
+
+## Imports
+
+- **Règle commune** (`notylus_core::import`) : rien n'est écrasé. Une page déjà présente (même identifiant) est
+  gardée telle quelle, les pages racines arrivent dans un dossier créé pour l'occasion (seulement si une page y
+  arrive), tout s'écrit dans une transaction, et une pièce jointe n'est jamais remplacée (fichier `.partiel` renommé
+  à la fin, identifiant vérifié par `is_attachment_id`). Utilisée par l'archive « toutes mes données » et par Notion.
+- **Export Notion « Markdown & CSV »** (`notylus_core::notion`, commande `data_import_notion`) :
+  - `export.rs` lit le ZIP et ses parties imbriquées (copiées dans un fichier temporaire), noms en UTF-8 même sans
+    l'indicateur du ZIP. Arborescence d'après les chemins : `Page <id>.md` et son dossier `Page <id>/`, base
+    `Base <id>.csv` (ou `_all.csv`, toutes les lignes) et son dossier, une page par ligne ; un dossier sans page
+    devient un dossier. L'identifiant Notion (32 chiffres hexadécimaux) devient l'identifiant de la page : un
+    second import ne duplique rien.
+  - `markdown.rs` (pulldown-cmark) et `blocks.rs` convertissent en blocs de l'éditeur ; `blocks.rs` servira aussi aux
+    blocs de l'API Notion. `<aside>` → encadré, `<details>` → dépliant, `$$` → équation, ` ```mermaid ` → Mermaid,
+    lien seul sur sa ligne → sous-page (ou vue de la base), lien dans le texte → mention. Images jusqu'à 2 Mo
+    incorporées en `data:`, au-delà pièces jointes.
+  - `database.rs` déduit le type des colonnes au plus prudent (case, nombre, date, adresse, courriel, sélection,
+    multi-sélection, sinon texte : une plage de dates ou une relation restent en texte, intactes). Une ligne dont la
+    page a du contenu garde cette page, sous la base ; sans contenu, les liens vers elle mènent à la base.
+  - Ce qui ne se convertit pas reste dans la page, en texte ou en pièce jointe, et figure au rapport
+    (`IssueCode`, libellés dans `lib/notionImport.ts`) ; un fichier cité par aucune page est joint à la page de son
+    dossier.
+  - Lecture et conversion (`plan`) hors du fil de l'interface et sans verrou ; seule l'écriture (`Plan::commit`)
+    verrouille la base. 1 000 pages : environ 0,2 s en version optimisée (test `mille_pages`).
+  - Le moteur démo convertit en TypeScript (`lib/notionImport.ts`, mêmes règles, Markdown simplifié), testé sur le
+    même export fictif (`crates/notylus-core/tests/fixtures/notion-export/`).
 
 ## Synchronisation
 

@@ -6,7 +6,7 @@
 
 <p align="center">
   Documents à blocs, carnets manuscrits et IA — <strong>local-first, sans abonnement</strong>.<br/>
-  Windows · macOS · Linux · Android · iOS · navigateur
+  Windows · macOS · Linux · Android · iOS (démonstration dans le navigateur)
 </p>
 
 ---
@@ -21,7 +21,7 @@ Notylus réunit dans une seule application ce qu'on trouve d'habitude dans plusi
 | **Excel / Numbers**   | tableur avec formules (noms français), graphiques                                       |
 | **Todoist / Rappels** | tâches avec échéances, rappels et notifications système                                 |
 
-Vos données restent sur votre appareil (SQLite sur desktop/mobile, IndexedDB dans le navigateur).
+Vos données restent sur votre appareil (SQLite), et s'emportent en une seule archive quand vous le voulez.
 L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, Gemini), votre abonnement
 **GitHub Copilot** ou un **modèle local** (LM Studio, Ollama…) ; les clés restent dans le trousseau du système.
 
@@ -65,6 +65,13 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
 - 🧩 **Modèles** : 18 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
+- 📦 **Toutes mes données** (Réglages › Données) : une archive ZIP lisible (pages en JSON, pièces jointes, réglages,
+  aucun secret) et son import sans rien écraser, dans un dossier à part ; récupération des données de l'ancienne
+  version web
+- 📥 **Import depuis Notion** (Réglages › Données) : un export « Markdown & CSV » (ZIP, exports découpés compris),
+  sans compte ni réseau : arborescence, titres, icônes, listes, cases à cocher, encadrés, dépliants, code, équations,
+  tableaux, images, pièces jointes, bases typées, liens entre pages réécrits ; rien n'est écrasé, pas de doublon au
+  second import, et un rapport liste ce qui n'a pas pu être converti tel quel
 - 🎨 **Interface** : thèmes Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre, et deux thèmes à contraste
   élevé (pris automatiquement quand le système le demande), suivi du thème système, coloration du code au choix
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
@@ -149,7 +156,7 @@ Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). En bref :
 src/app/             Coque : barre de titre, barre d'activité, arborescence, agenda, palette
 src/features/        editor · ink · database · spreadsheet · templates · export · theme · ai
 src/lib/formula/     Moteur de formules (tableur, bases de données, blocs de calcul)
-src/                 Interface React + TypeScript (partagée desktop / mobile / web)
+src/                 Interface React + TypeScript (partagée desktop / mobile / démo)
 src-tauri/           Application Tauri 2 : commandes IPC vers le cœur Rust
 crates/notylus-core  Modèle (pages, encre) + stockage SQLite
 crates/bestiaire-ai  Fournisseurs IA de la suite (Claude, OpenAI, Gemini, Copilot, local, compatible)

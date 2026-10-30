@@ -174,22 +174,7 @@ pub async fn files_choose_save_path(
 
 /// Nom de fichier d'une pièce jointe : identifiant unique + extension d'origine (assainie).
 fn attachment_file_name(original: &str) -> String {
-    let extension: String = original
-        .rsplit_once('.')
-        .map(|(_, ext)| {
-            ext.chars()
-                .filter(char::is_ascii_alphanumeric)
-                .take(8)
-                .collect::<String>()
-        })
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let id = uuid::Uuid::new_v4();
-    if extension.is_empty() {
-        id.to_string()
-    } else {
-        format!("{id}.{extension}")
-    }
+    notylus_core::import::new_attachment_id(original)
 }
 
 pub(crate) fn attachments_dir(app: &tauri::AppHandle) -> CmdResult<std::path::PathBuf> {

@@ -124,6 +124,15 @@ mod double_option {
     }
 }
 
+/// Identifiant de pièce jointe (`uuid.ext`) : aucun chemin ne peut sortir du dossier.
+pub fn is_attachment_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && !id.starts_with('.')
+        && !id.contains("..")
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

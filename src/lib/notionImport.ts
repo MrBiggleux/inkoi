@@ -1,0 +1,915 @@
+import { strFromU8, unzipSync } from 'fflate';
+import { BackendError } from './backend/errors';
+import type { PageKind } from './types';
+
+/*
+ * Import d'un export Notion « Markdown & CSV », côté interface.
+ *
+ * - Types du rapport (miroir de `notylus_core::notion::NotionReport`) et leurs libellés.
+ * - `readNotionExport` : conversion du moteur de démonstration. La conversion de référence est
+ *   celle du cœur Rust (`crates/notylus-core/src/notion/`, ADR 0006), testée sur le même export
+ *   fictif ; celle-ci en suit les règles (arborescence, identifiants, liens, bases, rapport) avec
+ *   un Markdown plus simple, pour que `npm run dev` montre un vrai import.
+ *
+ * Ce module ne dépend que de `fflate` et des erreurs : le moteur démo peut l'importer
+ * (scripts/check-bundle.mjs).
+ */
+
+export type ImportIssueCode =
+  | 'htmlKept'
+  | 'unresolvedLink'
+  | 'missingFile'
+  | 'imageAsAttachment'
+  | 'unreadableText'
+  | 'invalidCsv'
+  | 'orphanFile'
+  | 'tooLarge';
+
+export interface ImportIssue {
+  /** Titre de la page concernée. */
+  page: string;
+  code: ImportIssueCode;
+  detail: string;
+}
+
+/** Bilan d'un import Notion. */
+export interface NotionReport {
+  pages: number;
+  databases: number;
+  rows: number;
+  attachments: number;
+  /** Pages déjà importées (même identifiant Notion), laissées telles quelles. */
+  skipped: number;
+  folderId: string | null;
+  issues: ImportIssue[];
+  issuesOmitted: number;
+}
+
+/** Libellé d'une remarque du rapport (à traduire avec l'i18n, épique F3). */
+export const ISSUE_LABELS: Record<ImportIssueCode, string> = {
+  htmlKept: 'HTML gardé en texte brut',
+  unresolvedLink: 'Lien vers une page ou un fichier absent de l’export (texte gardé)',
+  missingFile: 'Image ou fichier introuvable dans l’export',
+  imageAsAttachment: 'Image trop lourde, gardée en pièce jointe',
+  unreadableText: 'Texte mal encodé : caractères illisibles remplacés',
+  invalidCsv: 'Base illisible, gardée telle quelle dans un document',
+  orphanFile: 'Fichier cité par aucune page, ajouté en pièce jointe',
+  tooLarge: 'Fichier texte trop gros, gardé en pièce jointe',
+};
+
+/** Dossier qui reçoit les pages importées. */
+export const notionFolderTitle = (date = new Date()) =>
+  `Importé de Notion — ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+/* ── Conversion du moteur de démonstration ───────────────────────────────── */
+
+type Json = Record<string, unknown>;
+
+export interface ConvertedPage {
+  id: string;
+  parentId: string | null;
+  title: string;
+  icon: string | null;
+  kind: PageKind;
+  content: unknown;
+  position: number;
+}
+
+export interface ConvertedExport {
+  pages: ConvertedPage[];
+  attachments: { id: string; name: string; data: Uint8Array }[];
+  report: Omit<NotionReport, 'folderId' | 'pages'>;
+}
+
+const MAX_INLINE_IMAGE = 2 * 1024 * 1024;
+const uid = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+
+/** Identifiant Notion (32 chiffres hexadécimaux) mis en forme d'UUID. */
+export function pageId(notionId: string): string | null {
+  const hex = notionId.replaceAll('-', '').toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(hex)) return null;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** Titre et identifiant d'un nom de fichier sans extension (`Réunion 1a2b…`). */
+export function splitTitle(stem: string): { title: string; id: string | null } {
+  const match = /^(.*?)\s*([0-9a-fA-F]{32})$/.exec(stem.trim());
+  return match
+    ? { title: match[1].trim(), id: pageId(match[2]) }
+    : { title: stem.trim(), id: null };
+}
+
+const normalize = (path: string) => {
+  const parts: string[] = [];
+  for (const segment of path.split(/[/\\]/)) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') parts.pop();
+    else parts.push(segment);
+  }
+  return parts.join('/');
+};
+const parentDir = (path: string) =>
+  path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+const extension = (path: string) => {
+  const base = baseName(path);
+  return base.includes('.') ? base.slice(base.lastIndexOf('.') + 1).toLowerCase() : '';
+};
+const decode = (href: string) => {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+};
+
+const MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  pdf: 'application/pdf',
+  txt: 'text/plain',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+  zip: 'application/zip',
+};
+
+/**
+ * Nom en UTF-8 même sans l'indicateur qui le dit (Info-ZIP, certains exports Notion) : fflate le
+ * lit alors en Latin-1, on le relit en UTF-8 quand il en est.
+ */
+function utf8Name(name: string): string {
+  if (![...name].some((c) => c.charCodeAt(0) > 0x7f && c.charCodeAt(0) <= 0xff)) return name;
+  if ([...name].some((c) => c.charCodeAt(0) > 0xff)) return name;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(
+      Uint8Array.from(name, (c) => c.charCodeAt(0)),
+    );
+  } catch {
+    return name;
+  }
+}
+
+/** Fichiers de l'export, parties imbriquées mises à plat. */
+function flatten(bytes: Uint8Array, prefix = '', depth = 0): Map<string, Uint8Array> {
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(bytes);
+  } catch {
+    throw new BackendError('notANotionExport');
+  }
+  const files = new Map<string, Uint8Array>();
+  for (const [raw, data] of Object.entries(entries)) {
+    const name = utf8Name(raw);
+    const path = normalize(`${prefix}/${name}`);
+    if (
+      !path ||
+      name.endsWith('/') ||
+      path.startsWith('__MACOSX/') ||
+      baseName(path) === '.DS_Store'
+    )
+      continue;
+    if (extension(path) === 'zip' && depth < 2) {
+      try {
+        const inner = flatten(data, parentDir(path), depth + 1);
+        if ([...inner.keys()].some((p) => /\.(md|csv)$/i.test(p))) {
+          for (const [p, d] of inner) if (!files.has(p)) files.set(p, d);
+          continue;
+        }
+      } catch {
+        // Pas un ZIP lisible : un simple fichier joint.
+      }
+    }
+    if (!files.has(path)) files.set(path, data);
+  }
+  return files;
+}
+
+interface Node {
+  kind: 'document' | 'database' | 'folder';
+  path: string;
+  id: string;
+  title: string;
+  icon: string | null;
+  parent: number | null;
+  row: boolean;
+  keep: boolean;
+  content: unknown;
+  links: number[];
+}
+
+/* Blocs (mêmes formes que `notion/blocks.rs`). */
+const text = (value: string, marks: Json[] = []): Json =>
+  marks.length ? { type: 'text', text: value, marks } : { type: 'text', text: value };
+const paragraph = (content: Json[]): Json =>
+  content.length ? { type: 'paragraph', content } : { type: 'paragraph' };
+const leadingEmoji = (value: string) =>
+  /^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)(?:\s+|$)(.*)$/su.exec(value);
+
+/** CSV (RFC 4180, guillemets doublés). */
+export function parseCsv(source: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const input = source.replace(/^\uFEFF/, '');
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (quoted) {
+      if (c === '"' && input[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && input[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows;
+}
+
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+/** `October 30, 2026 [3:00 PM]` ou ISO → `YYYY-MM-DD[THH:mm]`. */
+function notionDate(value: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const m = /^([A-Za-z]+) (\d{1,2}), (\d{4})(?: (\d{1,2}):(\d{2}) ?([AP]M))?$/i.exec(value.trim());
+  const month = m ? MONTHS.indexOf(m[1].toLowerCase()) + 1 : 0;
+  if (!m || !month) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = `${m[3]}-${pad(month)}-${pad(Number(m[2]))}`;
+  if (!m[4]) return day;
+  const hours = (Number(m[4]) % 12) + (m[6].toUpperCase() === 'PM' ? 12 : 0);
+  return `${day}T${pad(hours)}:${m[5]}`;
+}
+
+const TAG_COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
+
+/** Base Notion (CSV) → contenu d'une base, types déduits au plus prudent. */
+export function databaseFromCsv(rows: string[][]): Json {
+  const [headers = [], ...lines] = rows;
+  const now = new Date().toISOString();
+  const columns = headers.map((name, index) => {
+    const values = lines.map((l) => (l[index] ?? '').trim()).filter(Boolean);
+    const id = uid();
+    let type = index === 0 ? 'title' : 'text';
+    const options = new Map<string, string>();
+    if (index > 0 && values.length) {
+      const distinct = new Set(values);
+      if (values.every((v) => /^(yes|no)$/i.test(v))) type = 'checkbox';
+      else if (values.every((v) => v !== '' && !Number.isNaN(Number(v.replaceAll(',', '')))))
+        type = 'number';
+      else if (values.every((v) => notionDate(v))) type = 'date';
+      else if (
+        values.every((v) => v.length <= 40 && !v.includes(', ')) &&
+        distinct.size < values.length
+      )
+        type = 'select';
+      else {
+        const tokens = values.flatMap((v) => v.split(', '));
+        if (values.some((v) => v.includes(', ')) && new Set(tokens).size < tokens.length)
+          type = 'multiSelect';
+      }
+      if (type === 'select' || type === 'multiSelect')
+        for (const v of values.flatMap((v) => (type === 'select' ? [v] : v.split(', '))))
+          if (!options.has(v)) options.set(v, uid());
+    }
+    const property: Json = { id, name: name.trim() || `Colonne ${index + 1}`, type };
+    if (options.size)
+      property.options = [...options].map(([optionName, optionId], n) => ({
+        id: optionId,
+        name: optionName,
+        color: TAG_COLORS[n % TAG_COLORS.length],
+        ...(/^(done|terminé|fait)$/i.test(optionName) && { done: true }),
+      }));
+    if (type === 'date') property.reminder = 'none';
+    return { property, options };
+  });
+  const dbRows = lines.map((line) => {
+    const cells: Json = {};
+    columns.forEach(({ property, options }, index) => {
+      const value = (line[index] ?? '').trim();
+      if (!value) return;
+      const id = property.id as string;
+      switch (property.type) {
+        case 'checkbox':
+          cells[id] = /^yes$/i.test(value);
+          break;
+        case 'number':
+          cells[id] = Number(value.replaceAll(',', ''));
+          break;
+        case 'date':
+          cells[id] = notionDate(value);
+          break;
+        case 'select':
+          cells[id] = options.get(value) ?? null;
+          break;
+        case 'multiSelect':
+          cells[id] = value.split(', ').map((v) => options.get(v));
+          break;
+        default:
+          cells[id] = line[index];
+      }
+    });
+    return { id: uid(), cells, createdAt: now, updatedAt: now };
+  });
+  const views: Json[] = [{ id: uid(), name: 'Tableau', type: 'table' }];
+  const select = columns.find((c) => c.property.type === 'select');
+  if (select) views.push({ id: uid(), name: 'Kanban', type: 'board', groupBy: select.property.id });
+  const date = columns.find((c) => c.property.type === 'date');
+  if (date)
+    views.push({ id: uid(), name: 'Calendrier', type: 'calendar', dateProperty: date.property.id });
+  return {
+    properties: columns.map((c) => c.property),
+    rows: dbRows,
+    views,
+    activeViewId: views[0].id,
+  };
+}
+
+const toBase64 = (data: Uint8Array) => {
+  let binary = '';
+  for (let i = 0; i < data.length; i += 0x8000)
+    binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+
+/**
+ * Convertit un export Notion (ZIP) : pages à créer, pièces jointes, rapport. `existing` : pages
+ * déjà présentes (même identifiant), ni converties ni réécrites.
+ */
+export function readNotionExport(bytes: Uint8Array, existing: Set<string>): ConvertedExport {
+  const files = flatten(bytes);
+  if (![...files.keys()].some((p) => /\.(md|csv)$/i.test(p)))
+    throw new BackendError('notANotionExport');
+  const report: ConvertedExport['report'] = {
+    databases: 0,
+    rows: 0,
+    attachments: 0,
+    skipped: 0,
+    issues: [],
+    issuesOmitted: 0,
+  };
+  const issue = (page: string, code: ImportIssueCode, detail: string) => {
+    if (report.issues.length < 300) report.issues.push({ page, code, detail });
+    else report.issuesOmitted++;
+  };
+
+  // Arborescence (mêmes règles que `Tree::build`).
+  const nodes: Node[] = [];
+  const byPath = new Map<string, number>();
+  const byDir = new Map<string, number>();
+  const addNode = (node: Node, dir: string) => {
+    nodes.push(node);
+    if (!byDir.has(dir)) byDir.set(dir, nodes.length - 1);
+    return nodes.length - 1;
+  };
+  for (const path of [...files.keys()].sort()) {
+    const ext = extension(path);
+    if (ext !== 'md' && ext !== 'csv') continue;
+    let dir = path.slice(0, -(ext.length + 1));
+    if (ext === 'csv') {
+      if (dir.endsWith('_all')) dir = dir.slice(0, -4);
+      else if (files.has(`${dir}_all.csv`)) continue;
+    }
+    const { title, id } = splitTitle(baseName(dir));
+    const index = addNode(
+      {
+        kind: ext === 'md' ? 'document' : 'database',
+        path,
+        id: id ?? crypto.randomUUID(),
+        title: title || 'Sans titre',
+        icon: null,
+        parent: null,
+        row: false,
+        keep: true,
+        content: null,
+        links: [],
+      },
+      dir,
+    );
+    byPath.set(path, index);
+    if (ext === 'csv') byPath.set(`${dir}.csv`, index);
+  }
+  const owner = (dir: string): number | null => {
+    if (!dir) return null;
+    const known = byDir.get(dir);
+    if (known !== undefined) return known;
+    const parent = owner(parentDir(dir));
+    const { title, id } = splitTitle(baseName(dir));
+    return addNode(
+      {
+        kind: 'folder',
+        path: '',
+        id: id ?? crypto.randomUUID(),
+        title: title || 'Sans titre',
+        icon: null,
+        parent,
+        row: false,
+        keep: true,
+        content: null,
+        links: [],
+      },
+      dir,
+    );
+  };
+  for (let i = 0, count = nodes.length; i < count; i++) {
+    const parent = owner(parentDir(nodes[i].path));
+    nodes[i].parent = parent;
+    nodes[i].row =
+      parent !== null && nodes[parent].kind === 'database' && nodes[i].kind === 'document';
+  }
+
+  // Bases.
+  const headers = new Map<number, string[]>();
+  nodes.forEach((node, index) => {
+    if (node.kind !== 'database') return;
+    const rows = parseCsv(strFromU8(files.get(node.path)!));
+    headers.set(index, rows[0] ?? []);
+    if (existing.has(node.id)) return;
+    node.content = databaseFromCsv(rows);
+    report.rows += Math.max(0, rows.length - 1);
+  });
+
+  // Documents.
+  const referenced = new Set<string>();
+  const attachments = new Map<string, { id: string; name: string; data: Uint8Array }>();
+  const attach = (path: string) => {
+    let found = attachments.get(path);
+    if (!found) {
+      const ext = extension(path);
+      found = {
+        id: `${crypto.randomUUID()}${ext ? `.${ext}` : ''}`,
+        name: baseName(path),
+        data: files.get(path)!,
+      };
+      attachments.set(path, found);
+    }
+    return {
+      type: 'attachment',
+      attrs: {
+        id: found.id,
+        name: found.name,
+        mime: MIME[extension(path)] ?? 'application/octet-stream',
+        size: found.data.byteLength,
+      },
+    };
+  };
+  nodes.forEach((node) => {
+    if (node.kind !== 'document' || existing.has(node.id)) return;
+    let source = strFromU8(files.get(node.path)!);
+    if (node.row) {
+      const names = headers.get(node.parent!) ?? [];
+      source = source
+        .split('\n')
+        .filter((line) => !names.some((h) => line.startsWith(`${h}: `)))
+        .join('\n');
+    }
+    const dir = parentDir(node.path);
+    const resolve = (href: string) => {
+      const clean = href.split(/[#?]/)[0];
+      return [normalize(`${dir}/${decode(clean)}`), normalize(`${dir}/${clean}`)].find(
+        (p) => files.has(p) || byPath.has(p),
+      );
+    };
+    const pageRef = (href: string): Node | null => {
+      if (/^[a-z]+:/i.test(href)) return null;
+      const path = resolve(href);
+      const target = path === undefined ? undefined : byPath.get(path);
+      if (target === undefined) return null;
+      node.links.push(target);
+      return nodes[target];
+    };
+    const fileBlock = (href: string, alt: string): Json | null => {
+      if (/^https?:/i.test(href))
+        return { type: 'image', attrs: { src: href, alt, caption: null } };
+      const path = resolve(href);
+      if (!path || !files.has(path)) return null;
+      referenced.add(path);
+      const mime = MIME[extension(path)] ?? '';
+      const data = files.get(path)!;
+      if (mime.startsWith('image/') && data.byteLength <= MAX_INLINE_IMAGE) {
+        const caption = alt && alt !== baseName(path) ? alt : null;
+        return {
+          type: 'image',
+          attrs: { src: `data:${mime};base64,${toBase64(data)}`, alt, caption },
+        };
+      }
+      return attach(path);
+    };
+    const blocks = markdownToBlocks(source, {
+      pageRef,
+      fileBlock,
+      issue: (code, detail) => issue(node.title, code, detail),
+    });
+    const first = blocks[0] as Json | undefined;
+    if (first?.type === 'heading' && (first.attrs as Json).level === 1) {
+      const heading = plainText(first).trim();
+      blocks.shift();
+      if (heading) node.title = heading;
+    }
+    const emoji = leadingEmoji(node.title);
+    if (emoji?.[2]) [node.icon, node.title] = [emoji[1], emoji[2]];
+    if (node.row && !blocks.length) node.keep = false;
+    node.content = { type: 'doc', content: blocks.length ? blocks : [paragraph([])] };
+  });
+
+  // Fichiers cités par aucune page : joints à la page qui porte leur dossier.
+  const loose: Json[] = [];
+  for (const path of files.keys()) {
+    if (referenced.has(path) || byPath.has(path)) continue;
+    let ownerIndex = byDir.get(parentDir(path)) ?? null;
+    let skip = false;
+    while (ownerIndex !== null) {
+      const n = nodes[ownerIndex];
+      if (existing.has(n.id)) skip = true;
+      if (skip || (n.kind === 'document' && n.keep)) break;
+      ownerIndex = n.parent;
+    }
+    if (skip) continue;
+    const block = attach(path);
+    if (ownerIndex === null) {
+      issue('Fichiers sans page', 'orphanFile', baseName(path));
+      loose.push(block);
+    } else {
+      issue(nodes[ownerIndex].title, 'orphanFile', baseName(path));
+      ((nodes[ownerIndex].content as Json).content as Json[]).push(block);
+    }
+  }
+
+  // Pages à écrire, rangées comme les liens de leur parent.
+  const reference = (index: number): Node => {
+    let n = nodes[index];
+    while (n.row && !n.keep && n.parent !== null) n = nodes[n.parent];
+    return n;
+  };
+  const retarget = (block: Json) => {
+    const attrs = block.attrs as Json | undefined;
+    const target = attrs?.pageId ? nodes.find((n) => n.id === attrs.pageId) : undefined;
+    if (target?.row && !target.keep) {
+      const ref = reference(nodes.indexOf(target));
+      attrs!.pageId = ref.id;
+      attrs!.title = ref.title;
+    }
+    (block.content as Json[] | undefined)?.forEach(retarget);
+  };
+  nodes.forEach((n) => {
+    if (n.content && n.kind === 'document') retarget(n.content as Json);
+    if (n.parent !== null && nodes[n.parent].row && !nodes[n.parent].keep)
+      n.parent = nodes[n.parent].parent;
+  });
+  const hasNewChild = new Set<number>();
+  nodes.forEach((n) => {
+    if (n.kind === 'folder' || !n.keep || existing.has(n.id)) return;
+    for (let p = n.parent; p !== null && !hasNewChild.has(p); p = nodes[p].parent)
+      hasNewChild.add(p);
+  });
+  report.skipped = nodes.filter((n) => n.kind !== 'folder' && existing.has(n.id)).length;
+  const rank = new Map<number, number>();
+  for (const n of nodes) n.links.forEach((l, r) => rank.has(l) || rank.set(l, r));
+  const written = nodes
+    .map((n, index) => ({ n, index }))
+    .filter(
+      ({ n, index }) =>
+        n.keep && !existing.has(n.id) && (n.kind !== 'folder' || hasNewChild.has(index)),
+    )
+    .sort(
+      (a, b) =>
+        (a.n.parent ?? -1) - (b.n.parent ?? -1) ||
+        (rank.get(a.index) ?? Infinity) - (rank.get(b.index) ?? Infinity) ||
+        a.n.title.localeCompare(b.n.title),
+    );
+  const positions = new Map<number | null, number>();
+  const pages: ConvertedPage[] = written.map(({ n }) => {
+    const position = (positions.get(n.parent) ?? 0) + 1;
+    positions.set(n.parent, position);
+    if (n.kind === 'database') report.databases++;
+    return {
+      id: n.id,
+      parentId: n.parent === null ? null : nodes[n.parent].id,
+      title: n.title,
+      icon: n.icon,
+      kind: n.kind,
+      content: n.content,
+      position,
+    };
+  });
+  if (loose.length)
+    pages.push({
+      id: crypto.randomUUID(),
+      parentId: null,
+      title: 'Fichiers sans page',
+      icon: '📎',
+      kind: 'document',
+      content: { type: 'doc', content: loose },
+      position: (positions.get(null) ?? 0) + 1,
+    });
+  const used = JSON.stringify(pages.map((p) => p.content));
+  return {
+    pages,
+    attachments: [...attachments.values()].filter((a) => used.includes(a.id)),
+    report,
+  };
+}
+
+const withoutFlag = ({ database: _database, ...node }: Json): Json => node;
+
+function plainText(node: Json): string {
+  return ((node.text as string) ?? '') + ((node.content as Json[]) ?? []).map(plainText).join('');
+}
+
+interface MarkdownContext {
+  pageRef: (href: string) => Node | null;
+  fileBlock: (href: string, alt: string) => Json | null;
+  issue: (code: ImportIssueCode, detail: string) => void;
+}
+
+/** Texte en ligne : gras, italique, code, liens, images ; renvoie aussi les blocs à sortir. */
+function inline(source: string, ctx: MarkdownContext): { content: Json[]; blocks: Json[] } {
+  const content: Json[] = [];
+  const blocks: Json[] = [];
+  const pattern =
+    /(!?)\[([^\]]*)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|`([^`]+)`|\$([^$]+)\$|<br\s*\/?>/g;
+  let last = 0;
+  for (const m of source.matchAll(pattern)) {
+    if (m.index > last) content.push(text(source.slice(last, m.index)));
+    last = m.index + m[0].length;
+    if (m[3] !== undefined) {
+      const [, bang, label, href] = m;
+      if (bang) {
+        const block = ctx.fileBlock(href, label);
+        if (block) blocks.push(block);
+        else {
+          ctx.issue('missingFile', baseName(decode(href)));
+          content.push(text(`[${label || baseName(decode(href))}]`));
+        }
+        continue;
+      }
+      const page = ctx.pageRef(href);
+      if (page) {
+        content.push({
+          type: 'pageMention',
+          attrs: { pageId: page.id, title: page.title },
+          // Repère provisoire, retiré avant d'écrire le bloc.
+          ...(page.kind === 'database' && { database: true }),
+        });
+      } else if (/^(https?|mailto):/i.test(href)) {
+        content.push(text(label, [{ type: 'link', attrs: { href, target: null } }]));
+      } else {
+        const block = ctx.fileBlock(href, label);
+        if (block) {
+          if (label !== baseName(decode(href))) content.push(text(label));
+          blocks.push(block);
+        } else {
+          ctx.issue('unresolvedLink', baseName(decode(href)));
+          content.push(text(label));
+        }
+      }
+    } else if (m[4] !== undefined) content.push(text(m[4], [{ type: 'bold' }]));
+    else if (m[5] !== undefined) content.push(text(m[5], [{ type: 'italic' }]));
+    else if (m[6] !== undefined) content.push(text(m[6], [{ type: 'code' }]));
+    else if (m[7] !== undefined) content.push({ type: 'mathInline', attrs: { latex: m[7] } });
+    else content.push({ type: 'hardBreak' });
+  }
+  if (last < source.length) content.push(text(source.slice(last)));
+  return { content: content.filter((n) => n.type !== 'text' || n.text), blocks };
+}
+
+/** Markdown de Notion → blocs (sous-ensemble : celui que Notion écrit le plus souvent). */
+export function markdownToBlocks(source: string, ctx: MarkdownContext): Json[] {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const out: Json[] = [];
+  const pushInline = (value: string, wrap: (content: Json[]) => Json) => {
+    const { content, blocks } = inline(value, ctx);
+    const only = content.length === 1 ? content[0] : null;
+    // Lien seul sur sa ligne vers une page importée : sous-page, ou base incorporée.
+    if (only?.type === 'pageMention' && wrap === paragraph) {
+      const attrs = only.attrs as Json;
+      out.push(
+        only.database
+          ? { type: 'databaseView', attrs: { pageId: attrs.pageId, viewId: null, prefer: null } }
+          : { type: 'pageLink', attrs },
+      );
+    } else if (content.length || !blocks.length) out.push(wrap(content.map(withoutFlag)));
+    out.push(...blocks);
+  };
+  let i = 0;
+  const list = (kind: 'bullet' | 'ordered' | 'task'): Json => {
+    const items: Json[] = [];
+    const re =
+      kind === 'task'
+        ? /^- \[( |x)\] ?(.*)$/i
+        : kind === 'ordered'
+          ? /^\d+\. (.*)$/
+          : /^[-*] (.*)$/;
+    while (i < lines.length) {
+      const m = re.exec(lines[i]);
+      if (!m) {
+        // Sous-élément indenté : rattaché à l'élément précédent.
+        if (items.length && /^ {2,}\S/.test(lines[i])) {
+          const sub = markdownToBlocks(lines[i].trim(), ctx);
+          ((items.at(-1) as Json).content as Json[]).push(...sub);
+          i++;
+          continue;
+        }
+        break;
+      }
+      const value = kind === 'task' ? m[2] : m[1];
+      const content = inline(value, ctx).content.map(withoutFlag);
+      items.push(
+        kind === 'task'
+          ? {
+              type: 'taskItem',
+              attrs: { checked: m[1].toLowerCase() === 'x' },
+              content: [paragraph(content)],
+            }
+          : { type: 'listItem', content: [paragraph(content)] },
+      );
+      i++;
+    }
+    return kind === 'task'
+      ? { type: 'taskList', content: items }
+      : kind === 'ordered'
+        ? { type: 'orderedList', attrs: { start: 1 }, content: items }
+        : { type: 'bulletList', content: items };
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith('```')) {
+      const language = trimmed.slice(3).trim() || null;
+      const code: string[] = [];
+      for (i++; i < lines.length && !lines[i].trim().startsWith('```'); i++) code.push(lines[i]);
+      i++;
+      out.push(
+        language === 'mermaid'
+          ? { type: 'mermaid', attrs: { code: code.join('\n') } }
+          : {
+              type: 'codeBlock',
+              attrs: { language },
+              ...(code.length && { content: [text(code.join('\n'))] }),
+            },
+      );
+      continue;
+    }
+    if (trimmed === '$$') {
+      const latex: string[] = [];
+      for (i++; i < lines.length && lines[i].trim() !== '$$'; i++) latex.push(lines[i]);
+      i++;
+      out.push({ type: 'mathBlock', attrs: { latex: latex.join('\n').trim() } });
+      continue;
+    }
+    const html = /^<(aside|details)>/.exec(trimmed);
+    if (html) {
+      const close = `</${html[1]}>`;
+      const inner: string[] = [];
+      let depth = 0;
+      for (; i < lines.length; i++) {
+        depth += (lines[i].match(new RegExp(`<${html[1]}`, 'g')) ?? []).length;
+        depth -= (lines[i].match(new RegExp(close, 'g')) ?? []).length;
+        inner.push(lines[i]);
+        if (depth <= 0) break;
+      }
+      i++;
+      const body = inner
+        .join('\n')
+        .replace(/^\s*<(aside|details)>/, '')
+        .replace(/<\/(aside|details)>\s*$/, '');
+      if (html[1] === 'aside') {
+        const content = markdownToBlocks(body.replace(/^\s*<img[^>]*>/, ''), ctx);
+        let emoji = '💡';
+        const firstText = ((content[0]?.content as Json[] | undefined)?.[0] ?? {}) as Json;
+        const found = typeof firstText.text === 'string' ? leadingEmoji(firstText.text) : null;
+        if (found) {
+          emoji = found[1];
+          firstText.text = found[2];
+        }
+        out.push({
+          type: 'callout',
+          attrs: { emoji, color: 'gray' },
+          content: content.length ? content : [paragraph([])],
+        });
+      } else {
+        const summary = /<summary>([\s\S]*?)<\/summary>/.exec(body);
+        const rest = body.replace(/<summary>[\s\S]*?<\/summary>/, '');
+        const content = markdownToBlocks(rest, ctx);
+        out.push({
+          type: 'details',
+          content: [
+            {
+              type: 'detailsSummary',
+              ...(summary?.[1].trim() && { content: [text(summary[1].trim())] }),
+            },
+            { type: 'detailsContent', content: content.length ? content : [paragraph([])] },
+          ],
+        });
+      }
+      continue;
+    }
+    const heading = /^(#{1,6}) (.*)$/.exec(trimmed);
+    if (heading) {
+      pushInline(heading[2], (content) => ({
+        type: 'heading',
+        attrs: { level: heading[1].length },
+        ...(content.length && { content }),
+      }));
+      i++;
+      continue;
+    }
+    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+      out.push({ type: 'horizontalRule' });
+      i++;
+      continue;
+    }
+    if (/^- \[( |x)\]/i.test(line)) {
+      out.push(list('task'));
+      continue;
+    }
+    if (/^[-*] /.test(line)) {
+      out.push(list('bullet'));
+      continue;
+    }
+    if (/^\d+\. /.test(line)) {
+      out.push(list('ordered'));
+      continue;
+    }
+    if (trimmed.startsWith('>')) {
+      const quote: string[] = [];
+      for (; i < lines.length && lines[i].trim().startsWith('>'); i++)
+        quote.push(lines[i].trim().replace(/^> ?/, ''));
+      out.push({ type: 'blockquote', content: markdownToBlocks(quote.join('\n'), ctx) });
+      continue;
+    }
+    if (trimmed.startsWith('|')) {
+      const rows: string[][] = [];
+      for (; i < lines.length && lines[i].trim().startsWith('|'); i++) {
+        const cells = lines[i]
+          .trim()
+          .replace(/^\||\|$/g, '')
+          .split('|')
+          .map((c) => c.trim());
+        if (!cells.every((c) => /^:?-+:?$/.test(c))) rows.push(cells);
+      }
+      out.push({
+        type: 'table',
+        content: rows.map((cells, r) => ({
+          type: 'tableRow',
+          content: cells.map((cell) => ({
+            type: r === 0 ? 'tableHeader' : 'tableCell',
+            attrs: { colspan: 1, rowspan: 1, colwidth: null },
+            content: [paragraph(inline(cell, ctx).content.map(withoutFlag))],
+          })),
+        })),
+      });
+      continue;
+    }
+    if (trimmed.startsWith('<')) {
+      ctx.issue('htmlKept', trimmed.slice(0, 80));
+      out.push(paragraph([text(trimmed)]));
+      i++;
+      continue;
+    }
+    // Paragraphe : lignes consécutives, reliées par des retours à la ligne.
+    const parts: string[] = [];
+    for (
+      ;
+      i < lines.length && lines[i].trim() && !/^(#|[-*] |\d+\. |>|```|\||<)/.test(lines[i].trim());
+      i++
+    )
+      parts.push(lines[i].trim());
+    if (!parts.length) {
+      parts.push(trimmed);
+      i++;
+    }
+    pushInline(parts.join('<br>'), paragraph);
+  }
+  return out;
+}

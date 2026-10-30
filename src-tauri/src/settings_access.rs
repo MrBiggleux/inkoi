@@ -24,6 +24,12 @@ const UI_KEYS: &[&str] = &[
     "jira.watch.state",
 ];
 
+/// Réglages de l'interface et de l'IA (sans clé : elle est au trousseau), pour l'archive
+/// « toutes mes données ».
+pub fn exportable_keys() -> impl Iterator<Item = &'static str> {
+    UI_KEYS.iter().copied().chain(std::iter::once(AI_PROVIDER_KEY))
+}
+
 /// Vérifie qu'une clé de réglage peut être lue ou modifiée depuis l'interface.
 pub fn check_key(key: &str) -> Result<()> {
     if key == AI_PROVIDER_KEY || UI_KEYS.contains(&key) {

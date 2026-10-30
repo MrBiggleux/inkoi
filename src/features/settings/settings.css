@@ -119,3 +119,65 @@
 .settings-content .setting-select.wide {
   width: 320px;
 }
+
+/* Toutes mes données (DataSettings.tsx). */
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.data-legacy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+}
+.data-legacy-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Rapport d'un import Notion (NotionReportDialog.tsx). */
+.notion-report-summary,
+.notion-report-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notion-report-summary svg {
+  color: var(--accent-strong);
+  flex-shrink: 0;
+}
+.notion-report-title {
+  margin: 16px 0 4px;
+  font-size: 0.95em;
+}
+.notion-report-issues {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border-line);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+.notion-report-group + .notion-report-group {
+  margin-top: 10px;
+}
+.notion-report-group ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.notion-report-group li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+.notion-report-page {
+  color: var(--text-muted);
+}
+.notion-report-group code {
+  overflow-wrap: anywhere;
+}

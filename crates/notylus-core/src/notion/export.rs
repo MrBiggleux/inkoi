@@ -1,0 +1,849 @@
+//! Export Notion « Markdown & CSV » → pages de Notylus.
+//!
+//! Forme d'un export :
+//!
+//! ```text
+//! Projets 1a2b….md            page (titre + identifiant Notion dans le nom)
+//! Projets 1a2b…/              ses sous-pages et ses fichiers
+//!   Réunion 3c4d….md
+//!   schema.png
+//!   Tâches 5e6f….csv          base (Tâches 5e6f…_all.csv : toutes les lignes)
+//!   Tâches 5e6f…/             une page par ligne : propriétés puis contenu
+//!     Écrire le plan 7a8b….md
+//! Export-…-Part-2.zip         gros export découpé : ZIP imbriqués, même arborescence
+//! ```
+//!
+//! La lecture et la conversion ([`plan`]) se font sans la base : l'application ne la verrouille
+//! que pour l'écriture finale ([`Plan::commit`]).
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs::File;
+use std::io::{Read, Seek};
+use std::path::{Path, PathBuf};
+
+use base64::Engine;
+use chrono::Utc;
+use serde_json::Value;
+use zip::ZipArchive;
+
+use super::blocks::{self as b, Assets, FileBlock, PageRef};
+use super::markdown::{self, file_name};
+use super::{database, split_title, IssueCode, NotionError, NotionReport, Result};
+use crate::import::{self, ImportFolder, ImportedPage};
+use crate::{PageKind, SqliteStore};
+
+/// Images incorporées aux pages jusqu'à cette taille ; au-delà, pièces jointes.
+const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
+/// Fichiers texte (`.md`, `.csv`) convertis jusqu'à cette taille ; au-delà, pièces jointes.
+const MAX_TEXT: u64 = 32 * 1024 * 1024;
+/// Profondeur des ZIP imbriqués (export découpé en parties, parfois rangées dans un dossier).
+const MAX_NESTING: usize = 2;
+
+trait ReadSeek: Read + Seek {}
+impl<T: Read + Seek> ReadSeek for T {}
+
+#[derive(Debug, Clone, Copy)]
+struct Entry {
+    archive: usize,
+    index: usize,
+    size: u64,
+}
+
+/// Fichiers de l'export, ZIP imbriqués mis à plat (une partie est copiée dans un fichier
+/// temporaire, effacé à la fin).
+struct Source {
+    archives: Vec<ZipArchive<Box<dyn ReadSeek>>>,
+    files: BTreeMap<String, Entry>,
+    temporary: Vec<PathBuf>,
+}
+
+impl Drop for Source {
+    fn drop(&mut self) {
+        for path in &self.temporary {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Chemin sans `.`, `..` ni séparateur Windows.
+fn normalize(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for segment in path.split(['/', '\\']) {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    parts.join("/")
+}
+
+fn parent_dir(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(dir, _)| dir)
+}
+
+fn extension(path: &str) -> String {
+    path.rsplit_once('.')
+        .filter(|(stem, _)| !stem.ends_with('/'))
+        .map(|(_, ext)| ext.to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+fn is_text_page(path: &str) -> bool {
+    matches!(extension(path).as_str(), "md" | "csv")
+}
+
+impl Source {
+    fn open(reader: Box<dyn ReadSeek>) -> Result<Self> {
+        let zip = ZipArchive::new(reader).map_err(|_| NotionError::NotAnExport)?;
+        let mut source = Source {
+            archives: Vec::new(),
+            files: BTreeMap::new(),
+            temporary: Vec::new(),
+        };
+        source.add(zip, "", 0)?;
+        if !source.files.keys().any(|p| is_text_page(p)) {
+            return Err(NotionError::NotAnExport);
+        }
+        Ok(source)
+    }
+
+    fn add(&mut self, mut zip: ZipArchive<Box<dyn ReadSeek>>, prefix: &str, depth: usize) -> Result<()> {
+        let archive = self.archives.len();
+        let mut nested = Vec::new();
+        for index in 0..zip.len() {
+            let file = zip.by_index_raw(index)?;
+            if !file.is_file() {
+                continue;
+            }
+            // Nom en UTF-8 même sans l'indicateur qui le dit (Info-ZIP, certains exports Notion) ;
+            // sinon, le décodage du ZIP (CP437).
+            let raw = std::str::from_utf8(file.name_raw()).map_or_else(|_| file.name().to_owned(), str::to_owned);
+            let name = normalize(&format!("{prefix}/{raw}"));
+            let base = name.rsplit('/').next().unwrap_or_default();
+            if name.starts_with("__MACOSX/") || base == ".DS_Store" || base.is_empty() {
+                continue;
+            }
+            let entry = Entry {
+                archive,
+                index,
+                size: file.size(),
+            };
+            if extension(&name) == "zip" && depth < MAX_NESTING {
+                nested.push((name, entry));
+            } else {
+                self.files.entry(name).or_insert(entry);
+            }
+        }
+        self.archives.push(zip);
+        for (name, entry) in nested {
+            // Partie d'un export découpé : copiée à part, puis lue comme le reste. Un ZIP sans
+            // page dedans est un simple fichier joint par l'utilisateur.
+            let path = std::env::temp_dir().join(format!("notylus-notion-{}.zip", uuid::Uuid::new_v4().simple()));
+            {
+                let mut part = self.archives[entry.archive].by_index(entry.index)?;
+                let mut out = File::create(&path)?;
+                std::io::copy(&mut part, &mut out)?;
+            }
+            self.temporary.push(path.clone());
+            let inner = File::open(&path)
+                .ok()
+                .and_then(|f| ZipArchive::new(Box::new(std::io::BufReader::new(f)) as Box<dyn ReadSeek>).ok());
+            match inner {
+                Some(inner) if inner.file_names().any(is_text_page) => {
+                    self.add(inner, parent_dir(&name), depth + 1)?;
+                }
+                _ => {
+                    self.files.entry(name).or_insert(entry);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn read(&mut self, path: &str) -> std::io::Result<Vec<u8>> {
+        let entry = self.files[path];
+        let mut file = self.archives[entry.archive]
+            .by_index(entry.index)
+            .map_err(std::io::Error::other)?;
+        let mut data = Vec::with_capacity(entry.size.min(MAX_TEXT) as usize);
+        file.read_to_end(&mut data)?;
+        Ok(data)
+    }
+
+    fn copy_to(&mut self, path: &str, dir: &Path, id: &str) -> std::io::Result<bool> {
+        let entry = self.files[path];
+        let mut file = self.archives[entry.archive]
+            .by_index(entry.index)
+            .map_err(std::io::Error::other)?;
+        import::copy_attachment(dir, id, &mut file)
+    }
+}
+
+fn mime(path: &str) -> &'static str {
+    match extension(path).as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "bmp" => "image/bmp",
+        "pdf" => "application/pdf",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "m4a" => "audio/mp4",
+        "ogg" => "audio/ogg",
+        "mp4" => "video/mp4",
+        "mov" => "video/quicktime",
+        "webm" => "video/webm",
+        "txt" => "text/plain",
+        "csv" => "text/csv",
+        "md" => "text/markdown",
+        "json" => "application/json",
+        "zip" => "application/zip",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        _ => "application/octet-stream",
+    }
+}
+
+/* ── Arborescence ────────────────────────────────────────────────────────── */
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NodeKind {
+    Document,
+    Database,
+    Folder,
+}
+
+#[derive(Debug)]
+struct Node {
+    kind: NodeKind,
+    /// Fichier `.md` ou `.csv` (vide pour un dossier).
+    path: String,
+    id: String,
+    title: String,
+    icon: Option<String>,
+    parent: Option<usize>,
+    /// Page d'une ligne de base : son parent est la base.
+    row: bool,
+    /// Déjà dans la base (import précédent) : ni convertie, ni réécrite.
+    existing: bool,
+    content: Value,
+    /// Pages citées par celle-ci, dans l'ordre : sert à ranger les sous-pages comme dans Notion.
+    links: Vec<usize>,
+    /// La page sera écrite (un dossier vide ou une ligne sans contenu ne l'est pas).
+    keep: bool,
+}
+
+struct Tree {
+    nodes: Vec<Node>,
+    /// Fichier `.md` / `.csv` (et alias `X.csv` d'une base `X_all.csv`) → nœud.
+    by_path: HashMap<String, usize>,
+    by_dir: HashMap<String, usize>,
+    by_notion_id: HashMap<String, usize>,
+}
+
+impl Tree {
+    fn build(source: &Source, existing: &HashSet<String>) -> Tree {
+        let mut tree = Tree {
+            nodes: Vec::new(),
+            by_path: HashMap::new(),
+            by_dir: HashMap::new(),
+            by_notion_id: HashMap::new(),
+        };
+        let paths: HashSet<&str> = source.files.keys().map(String::as_str).collect();
+        let mut pages: Vec<(&str, NodeKind, String)> = Vec::new();
+        for (path, entry) in &source.files {
+            if entry.size > MAX_TEXT {
+                continue;
+            }
+            match extension(path).as_str() {
+                "md" => pages.push((path, NodeKind::Document, path[..path.len() - 3].to_owned())),
+                "csv" => {
+                    let stem = &path[..path.len() - 4];
+                    if let Some(base) = stem.strip_suffix("_all") {
+                        pages.push((path, NodeKind::Database, base.to_owned()));
+                    } else if !paths.contains(format!("{stem}_all.csv").as_str()) {
+                        pages.push((path, NodeKind::Database, stem.to_owned()));
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (path, kind, own_dir) in pages {
+            let (title, notion_id) = split_title(own_dir.rsplit('/').next().unwrap_or_default());
+            let id = notion_id
+                .clone()
+                .filter(|id| !tree.by_notion_id.contains_key(&id.replace('-', "")))
+                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+            let index = tree.nodes.len();
+            if let Some(notion) = &notion_id {
+                tree.by_notion_id.entry(notion.replace('-', "")).or_insert(index);
+            }
+            tree.by_path.insert(path.to_owned(), index);
+            if kind == NodeKind::Database {
+                tree.by_path.insert(format!("{own_dir}.csv"), index);
+            }
+            tree.by_dir.entry(own_dir.clone()).or_insert(index);
+            tree.nodes.push(Node {
+                kind,
+                path: path.to_owned(),
+                existing: existing.contains(&id),
+                id,
+                title: if title.is_empty() { "Sans titre".into() } else { title },
+                icon: None,
+                parent: None,
+                row: false,
+                content: Value::Null,
+                links: Vec::new(),
+                keep: true,
+            });
+        }
+        for index in 0..tree.nodes.len() {
+            let dir = parent_dir(&tree.nodes[index].path).to_owned();
+            let parent = tree.owner(&dir, existing);
+            if let Some(parent) = parent {
+                // Fichier d'une ligne de base : la page de la ligne.
+                tree.nodes[index].row =
+                    tree.nodes[parent].kind == NodeKind::Database && tree.nodes[index].kind == NodeKind::Document;
+            }
+            tree.nodes[index].parent = parent;
+        }
+        tree
+    }
+
+    /// Page qui porte le dossier `dir` ; un dossier sans page devient une page « dossier ».
+    fn owner(&mut self, dir: &str, existing: &HashSet<String>) -> Option<usize> {
+        if dir.is_empty() {
+            return None;
+        }
+        if let Some(index) = self.by_dir.get(dir) {
+            return Some(*index);
+        }
+        let parent = self.owner(parent_dir(dir), existing);
+        let (title, notion_id) = split_title(dir.rsplit('/').next().unwrap_or_default());
+        let id = notion_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let index = self.nodes.len();
+        self.by_dir.insert(dir.to_owned(), index);
+        self.nodes.push(Node {
+            kind: NodeKind::Folder,
+            path: String::new(),
+            existing: existing.contains(&id),
+            id,
+            title: if title.is_empty() { "Sans titre".into() } else { title },
+            icon: None,
+            parent,
+            row: false,
+            content: Value::Null,
+            links: Vec::new(),
+            keep: true,
+        });
+        Some(index)
+    }
+
+    /// Page à citer pour un nœud : une ligne de base sans page mène à sa base.
+    fn reference(&self, mut index: usize) -> PageRef {
+        while self.nodes[index].row && !self.nodes[index].keep {
+            match self.nodes[index].parent {
+                Some(parent) => index = parent,
+                None => break,
+            }
+        }
+        let node = &self.nodes[index];
+        PageRef {
+            id: node.id.clone(),
+            title: node.title.clone(),
+            database: node.kind == NodeKind::Database,
+        }
+    }
+}
+
+/* ── Conversion ──────────────────────────────────────────────────────────── */
+
+/// Ce que la conversion d'une page demande au reste de l'export.
+struct PageAssets<'a> {
+    source: &'a mut Source,
+    tree: &'a Tree,
+    dir: String,
+    title: String,
+    report: &'a mut NotionReport,
+    /// Pièces jointes à copier : chemin dans l'export → identifiant.
+    attachments: &'a mut BTreeMap<String, String>,
+    referenced: &'a mut HashSet<String>,
+    links: Vec<usize>,
+}
+
+/// Identifiant Notion à la fin d'une adresse notion.so (`…/Titre-1a2b…?v=…`).
+fn notion_url_id(href: &str) -> Option<String> {
+    let lower = href.to_ascii_lowercase();
+    if !(lower.contains("notion.so/") || lower.contains("notion.site/")) {
+        return None;
+    }
+    let path = lower.split(['?', '#']).next()?;
+    let tail: String = path
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_hexdigit() || *c == '-')
+        .collect();
+    let hex: String = tail.chars().rev().filter(|c| *c != '-').collect();
+    (hex.len() >= 32).then(|| hex[hex.len() - 32..].to_owned())
+}
+
+impl PageAssets<'_> {
+    /// Chemin dans l'export d'un lien relatif (encodé ou non).
+    fn resolve(&self, href: &str) -> Option<String> {
+        let href = href.split(['#', '?']).next().unwrap_or(href);
+        let decoded = percent_encoding::percent_decode_str(href).decode_utf8_lossy();
+        let found = [decoded.as_ref(), href]
+            .into_iter()
+            .map(|h| normalize(&format!("{}/{h}", self.dir)))
+            .find(|p| self.source.files.contains_key(p) || self.tree.by_path.contains_key(p));
+        found
+    }
+}
+
+impl Assets for PageAssets<'_> {
+    fn page(&mut self, href: &str) -> Option<PageRef> {
+        let index = match notion_url_id(href) {
+            Some(id) => *self.tree.by_notion_id.get(&id)?,
+            None if href.contains("://") => return None,
+            None => *self.tree.by_path.get(&self.resolve(href)?)?,
+        };
+        self.links.push(index);
+        Some(self.tree.reference(index))
+    }
+
+    fn file(&mut self, href: &str, label: &str) -> Option<FileBlock> {
+        let path = self.resolve(href).filter(|p| self.source.files.contains_key(p))?;
+        self.referenced.insert(path.clone());
+        let size = self.source.files[&path].size;
+        let mime = mime(&path);
+        if mime.starts_with("image/") && size <= MAX_INLINE_IMAGE && !self.attachments.contains_key(&path) {
+            match self.source.read(&path) {
+                Ok(data) => {
+                    let encoded = base64::engine::general_purpose::STANDARD.encode(data);
+                    return Some(FileBlock::Image {
+                        src: format!("data:{mime};base64,{encoded}"),
+                    });
+                }
+                Err(e) => {
+                    self.issue(IssueCode::MissingFile, format!("{label} ({e})"));
+                    return None;
+                }
+            }
+        }
+        if mime.starts_with("image/") {
+            self.issue(IssueCode::ImageAsAttachment, label.to_owned());
+        }
+        let id = self
+            .attachments
+            .entry(path.clone())
+            .or_insert_with(|| import::new_attachment_id(&path))
+            .clone();
+        Some(FileBlock::Attachment {
+            id,
+            name: file_name(&path),
+            mime: mime.to_owned(),
+            size,
+        })
+    }
+
+    fn issue(&mut self, code: IssueCode, detail: String) {
+        self.report.issue(&self.title, code, detail);
+    }
+}
+
+fn read_text(source: &mut Source, path: &str, title: &str, report: &mut NotionReport) -> std::io::Result<String> {
+    let data = source.read(path)?;
+    Ok(match String::from_utf8(data) {
+        Ok(text) => text,
+        Err(e) => {
+            report.issue(title, IssueCode::UnreadableText, file_name(path));
+            String::from_utf8_lossy(e.as_bytes()).into_owned()
+        }
+    })
+}
+
+/// Retire les lignes de propriétés (`Statut: Fait`) qu'une page de ligne porte sous son titre :
+/// elles sont déjà dans la base.
+fn strip_properties(text: &str, headers: &[String]) -> String {
+    let mut lines = text.lines().peekable();
+    let mut out = String::with_capacity(text.len());
+    // Titre et lignes vides qui le suivent.
+    while let Some(line) = lines.peek() {
+        if line.trim().is_empty() || (out.is_empty() && line.starts_with("# ")) {
+            out.push_str(line);
+            out.push('\n');
+            lines.next();
+        } else {
+            break;
+        }
+    }
+    while let Some(line) = lines.peek() {
+        let is_property = line
+            .split_once(": ")
+            .is_some_and(|(key, _)| headers.iter().any(|h| h == key.trim()));
+        if is_property {
+            lines.next();
+        } else {
+            break;
+        }
+    }
+    for line in lines {
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+/// Retire le titre `# …` en tête (déjà le titre de la page) ; renvoie son texte.
+fn take_title(blocks: &mut Vec<Value>) -> Option<String> {
+    let first = blocks.first()?;
+    if first["type"] == "heading" && first["attrs"]["level"] == 1 {
+        let title = b::plain_text(first).trim().to_owned();
+        blocks.remove(0);
+        return (!title.is_empty()).then_some(title);
+    }
+    None
+}
+
+/// Lecture et conversion de l'export, sans toucher à la base ; à écrire avec [`Plan::commit`].
+pub struct Plan {
+    source: Source,
+    pages: Vec<ImportedPage>,
+    attachments: BTreeMap<String, String>,
+    report: NotionReport,
+}
+
+/// Lit et convertit un export. `existing` : identifiants des pages déjà présentes, qui ne sont
+/// ni converties ni réécrites (second import du même export).
+pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> Result<Plan> {
+    let mut source = Source::open(Box::new(reader))?;
+    let mut tree = Tree::build(&source, existing);
+    let mut report = NotionReport::default();
+    let mut attachments = BTreeMap::new();
+    let mut referenced = HashSet::new();
+    let now = Utc::now().to_rfc3339();
+
+    // 1. Bases d'abord : les pages de leurs lignes en dépendent (propriétés à retirer).
+    let mut headers: HashMap<usize, Vec<String>> = HashMap::new();
+    for index in 0..tree.nodes.len() {
+        if tree.nodes[index].kind != NodeKind::Database {
+            continue;
+        }
+        let path = tree.nodes[index].path.clone();
+        let title = tree.nodes[index].title.clone();
+        let text = read_text(&mut source, &path, &title, &mut report)?;
+        match database::read_csv(&text) {
+            Ok(table) => {
+                if !tree.nodes[index].existing {
+                    report.rows += table.rows.len();
+                    tree.nodes[index].content = database::database(&table, &now);
+                }
+                headers.insert(index, table.headers);
+            }
+            Err(e) => {
+                // CSV illisible : gardé tel quel, dans un document.
+                report.issue(&title, IssueCode::InvalidCsv, e.to_string());
+                tree.nodes[index].kind = NodeKind::Document;
+                tree.nodes[index].content = b::doc(vec![b::code_block(Some("csv"), &text)]);
+            }
+        }
+    }
+
+    // 2. Documents (et pages des lignes).
+    for index in 0..tree.nodes.len() {
+        let node = &tree.nodes[index];
+        if node.kind != NodeKind::Document || node.existing || !node.content.is_null() {
+            continue;
+        }
+        let (path, title, row, parent) = (node.path.clone(), node.title.clone(), node.row, node.parent);
+        let mut text = read_text(&mut source, &path, &title, &mut report)?;
+        if row {
+            if let Some(headers) = parent.and_then(|p| headers.get(&p)) {
+                text = strip_properties(&text, headers);
+            }
+        }
+        let mut assets = PageAssets {
+            source: &mut source,
+            tree: &tree,
+            dir: parent_dir(&path).to_owned(),
+            title: title.clone(),
+            report: &mut report,
+            attachments: &mut attachments,
+            referenced: &mut referenced,
+            links: Vec::new(),
+        };
+        let mut blocks = markdown::convert(&text, &mut assets);
+        let links = std::mem::take(&mut assets.links);
+        let heading = take_title(&mut blocks);
+        let node = &mut tree.nodes[index];
+        node.links = links;
+        if let Some(heading) = heading {
+            node.title = heading;
+        }
+        if let Some((icon, rest)) = b::leading_emoji(&node.title.clone()) {
+            if !rest.is_empty() {
+                node.icon = Some(icon);
+                node.title = rest.to_owned();
+            }
+        }
+        // Ligne de base sans contenu : déjà dans la base, pas besoin d'une page.
+        if row && blocks.is_empty() {
+            node.keep = false;
+        }
+        node.content = b::doc(blocks);
+    }
+
+    // 3. Fichiers cités par aucune page : joints à la page qui porte leur dossier.
+    let orphans: Vec<String> = source
+        .files
+        .keys()
+        .filter(|p| !referenced.contains(*p) && !tree.by_path.contains_key(*p))
+        .cloned()
+        .collect();
+    let mut loose: Vec<Value> = Vec::new();
+    'files: for path in orphans {
+        // Remonte jusqu'au premier document qui sera écrit ; un fichier d'une page déjà
+        // importée l'a été avec elle.
+        let mut owner = tree.by_dir.get(parent_dir(&path)).copied();
+        while let Some(index) = owner {
+            let node = &tree.nodes[index];
+            if node.existing {
+                continue 'files;
+            }
+            if node.kind == NodeKind::Document && node.keep {
+                break;
+            }
+            owner = node.parent;
+        }
+        let entry = source.files[&path];
+        let name = file_name(&path);
+        let id = import::new_attachment_id(&path);
+        let block = b::attachment(&id, &name, mime(&path), entry.size);
+        let code = if is_text_page(&path) {
+            IssueCode::TooLarge
+        } else {
+            IssueCode::OrphanFile
+        };
+        attachments.insert(path, id);
+        match owner {
+            Some(index) => {
+                let title = tree.nodes[index].title.clone();
+                report.issue(&title, code, name);
+                if let Some(content) = tree.nodes[index].content["content"].as_array_mut() {
+                    content.push(block);
+                }
+            }
+            None => {
+                report.issue("Fichiers sans page", code, name);
+                loose.push(block);
+            }
+        }
+    }
+
+    // 4. Pages à écrire, rangées comme dans Notion (ordre des liens du parent, puis titre).
+    for index in 0..tree.nodes.len() {
+        // Une ligne sans page : ses éventuelles sous-pages remontent à la base.
+        if let Some(parent) = tree.nodes[index].parent {
+            if tree.nodes[parent].row && !tree.nodes[parent].keep {
+                tree.nodes[index].parent = tree.nodes[parent].parent;
+            }
+        }
+    }
+    // Liens vers une ligne restée sans page : vers sa base.
+    let dropped: HashMap<String, PageRef> = (0..tree.nodes.len())
+        .filter(|i| tree.nodes[*i].row && !tree.nodes[*i].keep)
+        .map(|i| (tree.nodes[i].id.clone(), tree.reference(i)))
+        .collect();
+    if !dropped.is_empty() {
+        for node in &mut tree.nodes {
+            retarget(&mut node.content, &dropped);
+        }
+    }
+    let mut has_new_child = vec![false; tree.nodes.len()];
+    for index in 0..tree.nodes.len() {
+        let node = &tree.nodes[index];
+        if node.kind != NodeKind::Folder && node.keep && !node.existing {
+            let mut parent = node.parent;
+            while let Some(p) = parent {
+                if has_new_child[p] {
+                    break;
+                }
+                has_new_child[p] = true;
+                parent = tree.nodes[p].parent;
+            }
+        }
+    }
+    let mut order: HashMap<usize, usize> = HashMap::new();
+    for node in &tree.nodes {
+        for (rank, link) in node.links.iter().enumerate() {
+            order.entry(*link).or_insert(rank);
+        }
+    }
+    let mut written: Vec<usize> = (0..tree.nodes.len())
+        .filter(|i| {
+            let node = &tree.nodes[*i];
+            node.keep && !node.existing && (node.kind != NodeKind::Folder || has_new_child[*i])
+        })
+        .collect();
+    report.skipped = tree
+        .nodes
+        .iter()
+        .filter(|n| n.existing && n.kind != NodeKind::Folder)
+        .count();
+    written.sort_by(|a, b| {
+        let (na, nb) = (&tree.nodes[*a], &tree.nodes[*b]);
+        (
+            na.parent,
+            order.get(a).copied().unwrap_or(usize::MAX),
+            na.title.to_lowercase(),
+        )
+            .cmp(&(
+                nb.parent,
+                order.get(b).copied().unwrap_or(usize::MAX),
+                nb.title.to_lowercase(),
+            ))
+    });
+    let mut positions: HashMap<Option<usize>, f64> = HashMap::new();
+    let mut pages: Vec<ImportedPage> = written
+        .into_iter()
+        .map(|index| {
+            let node = &tree.nodes[index];
+            let position = positions.entry(node.parent).or_insert(0.0);
+            *position += 1.0;
+            report.databases += usize::from(node.kind == NodeKind::Database);
+            ImportedPage {
+                id: node.id.clone(),
+                parent_id: node.parent.map(|p| tree.nodes[p].id.clone()),
+                title: node.title.clone(),
+                icon: node.icon.clone(),
+                cover: None,
+                kind: match node.kind {
+                    NodeKind::Document => PageKind::Document,
+                    NodeKind::Database => PageKind::Database,
+                    NodeKind::Folder => PageKind::Folder,
+                },
+                content: node.content.clone(),
+                position: *position,
+                created_at: None,
+                updated_at: None,
+            }
+        })
+        .collect();
+    if !loose.is_empty() {
+        pages.push(ImportedPage {
+            id: uuid::Uuid::new_v4().to_string(),
+            parent_id: None,
+            title: "Fichiers sans page".into(),
+            icon: Some("📎".into()),
+            cover: None,
+            kind: PageKind::Document,
+            content: b::doc(loose),
+            position: positions.get(&None).copied().unwrap_or(0.0) + 1.0,
+            created_at: None,
+            updated_at: None,
+        });
+    }
+    // Pièces jointes des pages écrites seulement.
+    let used: HashSet<String> = pages.iter().flat_map(|p| attachment_ids(&p.content)).collect();
+    attachments.retain(|_, id| used.contains(id));
+    Ok(Plan {
+        source,
+        pages,
+        attachments,
+        report,
+    })
+}
+
+/// Remplace les liens vers des pages qui ne seront pas écrites.
+fn retarget(node: &mut Value, dropped: &HashMap<String, PageRef>) {
+    let target = node["attrs"]["pageId"].as_str().and_then(|id| dropped.get(id)).cloned();
+    if let Some(page) = target {
+        let replacement = match node["type"].as_str() {
+            Some("pageMention") => Some(b::page_mention(&page)),
+            Some("pageLink") => Some(b::page_link(&page)),
+            _ => None,
+        };
+        if let Some(replacement) = replacement {
+            *node = replacement;
+        }
+    }
+    if let Some(children) = node.get_mut("content").and_then(Value::as_array_mut) {
+        for child in children {
+            retarget(child, dropped);
+        }
+    }
+}
+
+fn attachment_ids(content: &Value) -> Vec<String> {
+    let mut ids = Vec::new();
+    let mut stack = vec![content];
+    while let Some(node) = stack.pop() {
+        if node["type"] == "attachment" {
+            if let Some(id) = node["attrs"]["id"].as_str() {
+                ids.push(id.to_owned());
+            }
+        }
+        if let Some(children) = node["content"].as_array() {
+            stack.extend(children);
+        }
+    }
+    ids
+}
+
+impl Plan {
+    /// Nombre de pages à écrire.
+    pub fn len(&self) -> usize {
+        self.pages.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.pages.is_empty()
+    }
+
+    /// Copie les pièces jointes, puis écrit les pages en une transaction, sans rien écraser.
+    pub fn commit(mut self, store: &SqliteStore, attachments_dir: &Path, folder_title: &str) -> Result<NotionReport> {
+        let mut report = std::mem::take(&mut self.report);
+        // Pièces jointes d'abord : un fichier sans page ne gêne pas, une page sans son fichier si.
+        for (path, id) in &self.attachments {
+            if self.source.copy_to(path, attachments_dir, id)? {
+                report.attachments += 1;
+            }
+        }
+        let pages = std::mem::take(&mut self.pages);
+        let written = store.transaction(|s| {
+            import::write_pages(
+                s,
+                pages,
+                ImportFolder {
+                    title: folder_title,
+                    icon: "📥",
+                },
+            )
+        })?;
+        report.pages = written.pages;
+        report.skipped += written.skipped;
+        report.folder_id = written.folder_id;
+        Ok(report)
+    }
+}
+
+/// Lit, convertit et importe un export en une fois (la base reste verrouillée pendant la
+/// conversion : l'application passe plutôt par [`plan`] puis [`Plan::commit`]).
+pub fn import_export<R: Read + Seek + 'static>(
+    store: &SqliteStore,
+    attachments_dir: &Path,
+    folder_title: &str,
+    reader: R,
+) -> Result<NotionReport> {
+    let existing: HashSet<String> = store.list_pages()?.into_iter().map(|p| p.id).collect();
+    plan(reader, &existing)?.commit(store, attachments_dir, folder_title)
+}
+
+#[cfg(test)]
+mod tests;

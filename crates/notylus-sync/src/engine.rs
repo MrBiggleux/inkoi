@@ -28,6 +28,7 @@ use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 
 use chrono::{DateTime, Utc};
+pub use notylus_core::is_attachment_id;
 use notylus_core::{Page, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -747,13 +748,4 @@ fn stamp_of(meta: &std::fs::Metadata) -> String {
 
 pub fn is_device_id(name: &str) -> bool {
     name.len() == 32 && name.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-/// Identifiant de pièce jointe (`uuid.ext`) : aucun chemin ne peut sortir du dossier.
-pub fn is_attachment_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 64
-        && !id.starts_with('.')
-        && !id.contains("..")
-        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
 }

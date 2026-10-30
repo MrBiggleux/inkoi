@@ -1,0 +1,8 @@
+[[set]]
+identifier = "data"
+description = "Exporter toutes les données dans une archive, ou importer une archive ou un export Notion, choisis dans le dialogue."
+permissions = [
+  "allow-data-export",
+  "allow-data-import",
+  "allow-data-import-notion",
+]
