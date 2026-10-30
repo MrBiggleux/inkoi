@@ -614,16 +614,24 @@
 .bucket-jira .agenda-item {
   align-items: center;
 }
-.bucket-jira .agenda-main {
+.bucket-jira .agenda-main,
+.agenda-item.jira-task .agenda-main {
   min-width: 0;
 }
-.bucket-jira .agenda-meta {
+.bucket-jira .agenda-meta,
+.agenda-item.jira-task .agenda-meta {
   min-width: 0;
 }
 .bucket-jira .agenda-date,
-.bucket-jira .agenda-meta .jira-status {
+.bucket-jira .agenda-meta .jira-status,
+.agenda-item.jira-task .agenda-date,
+.agenda-item.jira-task .agenda-meta svg {
   flex: none;
   white-space: nowrap;
+}
+.agenda-item.jira-task .agenda-source {
+  display: block;
+  min-width: 0;
 }
 .bucket-jira .agenda-meta .jira-status {
   font-size: 10.5px;
@@ -631,4 +639,12 @@
 .bucket-jira .agenda-source {
   display: block;
   min-width: 0;
+}
+/* Tâche datée venue de Jira : le rond de la case devient un lien vers le ticket. */
+.agenda-item.jira-task .check.jira-open {
+  color: var(--text-muted);
+}
+.agenda-item.jira-task .check.jira-open:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }

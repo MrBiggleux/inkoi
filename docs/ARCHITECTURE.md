@@ -265,6 +265,11 @@ Au-delà du ticket seul (épique #165) :
 - **Suivi** (`src/store/jiraWatch.ts`) : une interrogation espacée (5 minutes par défaut, réglable), suspendue hors
   ligne et fenêtre cachée, sur les sites avec un compte. Les tickets assignés sont comparés aux clés de la dernière
   interrogation (`jira.watch.state`) : seuls les nouveaux sont notifiés, jamais au premier passage.
+  Ces tickets deviennent aussi des tâches (#202, sans requête de plus) : ceux qui ont une échéance rejoignent
+  l'agenda (`useAgenda.jira`), donc les groupes datés, la pastille et la boucle des rappels (le jour même ou la
+  veille à 9 h ; la date fait partie de la clé du rappel, une échéance déplacée le réarme) ; les autres ont leur
+  section. En lecture seule : un clic ouvre le ticket, rien ne part vers Jira. Le dernier état (clé, résumé,
+  statut, échéance) est gardé pour l'affichage hors ligne.
 - **Mentions** (`mentions`) : JQL n'a pas d'opérateur « mentionné ». Les candidats (en cours, mis à jour depuis
   30 jours, observés ou contenant le nom affiché) sont vérifiés dans la description et les commentaires (nœud
   `mention` de l'ADF, `[~nom]` du balisage wiki). Ils rejoignent le panneau Tâches, en lecture seule et masquables.

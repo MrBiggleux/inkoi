@@ -9,6 +9,9 @@ import {
   type JiraIssue,
 } from '@/lib/jira';
 import { notify } from '@/lib/notify';
+import type { AgendaItem } from '@/features/database/agenda';
+import type { ReminderOffset } from '@/features/database/model';
+import { useAgenda } from './agenda';
 
 const SETTINGS_KEY = 'jira.watch';
 const STATE_KEY = 'jira.watch.state';
@@ -28,6 +31,10 @@ export interface JiraWatchSettings {
   notify: boolean;
   /** Tickets en cours où je suis mentionné, ajoutés aux tâches. */
   mentions: boolean;
+  /** Tickets qui me sont assignés, ajoutés aux tâches (datés s'ils ont une échéance). */
+  assignedTasks: boolean;
+  /** Rappel d'un ticket assigné à son échéance : le jour même ou la veille, à 9 h. */
+  assignedReminder: ReminderOffset;
 }
 
 export const DEFAULT_WATCH: JiraWatchSettings = {
@@ -35,16 +42,62 @@ export const DEFAULT_WATCH: JiraWatchSettings = {
   intervalMinutes: 5,
   notify: true,
   mentions: true,
+  assignedTasks: true,
+  assignedReminder: '0',
 };
+
+/** Rappels proposés pour l'échéance d'un ticket (minutes avant 9 h le jour de l'échéance). */
+export const ASSIGNED_REMINDERS: { value: ReminderOffset; label: string }[] = [
+  { value: '0', label: 'Le jour même à 9 h' },
+  { value: '1440', label: 'La veille à 9 h' },
+  { value: 'none', label: 'Aucun rappel' },
+];
 
 export const WATCH_INTERVALS = [5, 15, 30, 60];
 
-/** État gardé entre deux lancements : clés seulement, aucun contenu de ticket. */
+/**
+ * État gardé entre deux lancements. Les tickets assignés y sont réduits à ce qu'affiche une
+ * tâche (clé, résumé, statut, échéance), pour les montrer et faire sonner leurs rappels avant
+ * la première interrogation ou hors ligne.
+ */
 interface StoredState {
   /** Clés assignées à la dernière interrogation, par site. */
   assigned: Record<string, string[]>;
-  /** Tâches de mention masquées (`site:clé`). */
+  /** Tickets assignés à la dernière interrogation réussie, par site. */
+  tasks: Record<string, JiraIssue[]>;
+  /** Tâches masquées (`site:clé`), mentions comme tickets assignés. */
   hidden: string[];
+}
+
+/** Ticket assigné réduit à ce qu'affiche sa tâche. */
+const taskOf = (issue: JiraIssue): JiraIssue => ({
+  ...compactIssue(issue),
+  assignee: null,
+  project: null,
+  updated: null,
+});
+
+/**
+ * Tâches datées des tickets assignés : une par ticket avec une échéance, non masqué. La date
+ * fait partie de la clé du rappel : une échéance déplacée dans Jira réarme le rappel.
+ */
+export function assignedAgendaItems(
+  issues: JiraIssue[],
+  hidden: string[],
+  reminder: ReminderOffset,
+): AgendaItem[] {
+  return issues
+    .filter((issue) => issue.dueDate && !hidden.includes(issueId(issue)))
+    .map((issue) => ({
+      pageId: `jira:${issue.siteId}`,
+      rowId: issue.key,
+      propertyId: 'jira',
+      title: `${issue.key} · ${issue.summary || 'Sans titre'}`,
+      date: issue.dueDate!.slice(0, 10),
+      reminder,
+      done: false,
+      jira: { key: issue.key, siteId: issue.siteId, url: issue.url, siteName: issue.siteName },
+    }));
 }
 
 /** Identifiant d'un ticket entre sites. */
@@ -69,27 +122,47 @@ export function uniqueIssues(issues: JiraIssue[]): JiraIssue[] {
 interface JiraWatchState {
   settings: JiraWatchSettings;
   loaded: boolean;
-  /** Tickets en cours où je suis mentionné (dernière interrogation réussie). */
+  /** Tickets en cours où je suis mentionné (dernière interrogation réussie), hors assignés. */
   mentions: JiraIssue[];
+  /** Tickets qui me sont assignés, non terminés (dernière interrogation réussie par site). */
+  assigned: JiraIssue[];
   hidden: string[];
   lastCheck: number | null;
   error: string | null;
   checking: boolean;
   load: () => Promise<void>;
   saveSettings: (patch: Partial<JiraWatchSettings>) => Promise<void>;
-  /** Masque la tâche d'une mention (jusqu'à ce qu'elle quitte « En cours »). */
-  hide: (issue: JiraIssue) => Promise<void>;
+  /** Masque une tâche : mention ou ticket assigné (jusqu'à ce qu'il quitte la liste). */
+  hide: (issue: Pick<JiraIssue, 'siteId' | 'key'>) => Promise<void>;
   check: () => Promise<void>;
 }
 
-let stored: StoredState = { assigned: {}, hidden: [] };
+let stored: StoredState = { assigned: {}, tasks: {}, hidden: [] };
 
 const persist = () => backend.setSetting(STATE_KEY, stored);
+
+/** Tickets assignés des sites encore configurés, sans doublon. */
+const currentAssigned = () => {
+  const sites = new Set(useJira.getState().sites.map((s) => s.id));
+  return uniqueIssues(
+    Object.entries(stored.tasks).flatMap(([site, issues]) => (sites.has(site) ? issues : [])),
+  );
+};
+
+/** Pousse les tâches datées vers l'agenda (panneau Tâches, rappels, pastille). */
+function publishTasks(state: Pick<JiraWatchState, 'settings' | 'assigned' | 'hidden'>) {
+  const { settings, assigned, hidden } = state;
+  const on = settings.enabled && settings.assignedTasks;
+  useAgenda
+    .getState()
+    .setJiraItems(on ? assignedAgendaItems(assigned, hidden, settings.assignedReminder) : []);
+}
 
 export const useJiraWatch = create<JiraWatchState>((set, get) => ({
   settings: DEFAULT_WATCH,
   loaded: false,
   mentions: [],
+  assigned: [],
   hidden: [],
   lastCheck: null,
   error: null,
@@ -100,8 +173,18 @@ export const useJiraWatch = create<JiraWatchState>((set, get) => ({
       backend.getSetting<Partial<JiraWatchSettings>>(SETTINGS_KEY),
       backend.getSetting<Partial<StoredState>>(STATE_KEY),
     ]);
-    stored = { assigned: state?.assigned ?? {}, hidden: state?.hidden ?? [] };
-    set({ settings: { ...DEFAULT_WATCH, ...settings }, hidden: stored.hidden, loaded: true });
+    stored = {
+      assigned: state?.assigned ?? {},
+      tasks: state?.tasks ?? {},
+      hidden: state?.hidden ?? [],
+    };
+    set({
+      settings: { ...DEFAULT_WATCH, ...settings },
+      hidden: stored.hidden,
+      assigned: currentAssigned(),
+      loaded: true,
+    });
+    publishTasks(get());
   },
 
   async saveSettings(patch) {
@@ -109,11 +192,13 @@ export const useJiraWatch = create<JiraWatchState>((set, get) => ({
     set({ settings });
     await backend.setSetting(SETTINGS_KEY, settings);
     if (!settings.mentions) set({ mentions: [] });
+    publishTasks(get());
   },
 
   async hide(issue) {
     stored.hidden = [...new Set([...stored.hidden, issueId(issue)])];
     set({ hidden: stored.hidden });
+    publishTasks(get());
     await persist();
   },
 
@@ -123,7 +208,14 @@ export const useJiraWatch = create<JiraWatchState>((set, get) => ({
     if (checking || !enabled) return;
     // Lecture seule, et seulement les sites avec un compte : « currentUser() » l'exige.
     const watched = sites.filter((s) => s.auth.type !== 'none');
-    if (!watched.length) return;
+    if (!watched.length) {
+      // Plus aucun site avec un compte : plus de tâches Jira.
+      if (get().assigned.length || get().mentions.length) {
+        set({ assigned: [], mentions: [] });
+        publishTasks(get());
+      }
+      return;
+    }
     set({ checking: true });
     const mentions: JiraIssue[] = [];
     let error: string | null = null;
@@ -133,16 +225,22 @@ export const useJiraWatch = create<JiraWatchState>((set, get) => ({
         const { issues } = await queryJira({ jql: MY_ISSUES_JQL }, site.id, ASSIGNED_LIMIT);
         const fresh = newAssignments(stored.assigned[site.id], issues);
         stored.assigned[site.id] = issues.map((i) => i.key);
+        stored.tasks[site.id] = issues.map(taskOf);
         if (settings.notify && fresh.length) await notifyAssigned(fresh);
         if (settings.mentions) mentions.push(...(await jiraMentions(site.id)).map(compactIssue));
       } catch (e) {
         error = `${site.name} : ${describeError(e)}`;
       }
     }
-    // Une mention qui a quitté « En cours » disparaît de la liste, et son masquage avec elle.
-    const current = uniqueIssues(mentions);
-    if (settings.mentions && !error) {
-      const ids = new Set(current.map(issueId));
+    const assigned = currentAssigned();
+    const assignedIds = new Set(assigned.map(issueId));
+    // Un ticket à la fois assigné et mentionné n'apparaît qu'une fois, parmi les assignés.
+    const current = uniqueIssues(mentions).filter(
+      (issue) => !settings.assignedTasks || !assignedIds.has(issueId(issue)),
+    );
+    // Un ticket qui a quitté la liste (terminé, désassigné, plus en cours) perd son masquage.
+    if (!error) {
+      const ids = new Set([...assignedIds, ...uniqueIssues(mentions).map(issueId)]);
       stored.hidden = stored.hidden.filter((id) => ids.has(id));
     }
     await persist();
@@ -151,9 +249,11 @@ export const useJiraWatch = create<JiraWatchState>((set, get) => ({
       lastCheck: Date.now(),
       error,
       hidden: stored.hidden,
+      assigned,
       // En cas d'erreur, la dernière liste connue reste affichée.
       mentions: error && !current.length ? get().mentions : current,
     });
+    publishTasks(get());
   },
 }));
 

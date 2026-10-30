@@ -12,6 +12,11 @@ export interface AgendaItem {
   date: string;
   reminder: ReminderOffset;
   done: boolean;
+  /**
+   * Tâche venue d'un ticket Jira assigné (lecture seule) : un clic ouvre le ticket, elle ne se
+   * coche pas. `pageId` vaut alors `jira:<site>` et `rowId` la clé du ticket.
+   */
+  jira?: { key: string; siteId: string; url: string; siteName: string };
 }
 
 /** Heure du rappel pour une date sans heure. */

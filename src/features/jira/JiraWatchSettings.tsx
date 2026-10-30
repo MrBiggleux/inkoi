@@ -3,11 +3,12 @@ import { Select } from '@/bestiaire/Select';
 import { Setting, Switch } from '@/components/ui';
 import { useJira } from '@/lib/jira';
 import { relativeTime } from '@/lib/time';
-import { useJiraWatch, WATCH_INTERVALS } from '@/store/jiraWatch';
+import { ASSIGNED_REMINDERS, useJiraWatch, WATCH_INTERVALS } from '@/store/jiraWatch';
+import type { ReminderOffset } from '@/features/database/model';
 
 /**
  * Réglages du suivi : interrogation espacée de « Mes tickets », notifications des nouvelles
- * assignations et mentions dans les tâches. Composant autonome, pour rejoindre la fenêtre
+ * assignations, tickets assignés et mentions dans les tâches. Composant autonome, pour rejoindre la fenêtre
  * des réglages (#166) sans modification.
  */
 export function JiraWatchSettings() {
@@ -55,6 +56,28 @@ export function JiraWatchSettings() {
               onChange={(notify) => void saveSettings({ notify })}
             />
           </Setting>
+          <Setting
+            title="Tickets assignés dans les tâches"
+            desc="Datés à leur échéance dans le panneau Tâches, avec un rappel ; ceux sans échéance dans une section à part."
+          >
+            <Switch
+              on={settings.assignedTasks}
+              label="Tickets assignés dans les tâches"
+              onChange={(assignedTasks) => void saveSettings({ assignedTasks })}
+            />
+          </Setting>
+          {settings.assignedTasks && (
+            <Setting title="Rappel à l'échéance">
+              <Select
+                value={settings.assignedReminder}
+                onChange={(value) =>
+                  void saveSettings({ assignedReminder: value as ReminderOffset })
+                }
+                aria-label="Rappel à l'échéance d'un ticket"
+                options={ASSIGNED_REMINDERS}
+              />
+            </Setting>
+          )}
           <Setting
             title="Mentions dans les tâches"
             desc="Tickets en cours où vous êtes mentionné, dans le panneau Tâches. Rien n'est envoyé à Jira."

@@ -1,4 +1,4 @@
-import { AtSign, Bell, CalendarClock, Check, EyeOff } from 'lucide-react';
+import { AtSign, Bell, CalendarClock, Check, ExternalLink, EyeOff, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { setMentionDone } from '@/features/editor/docAgenda';
@@ -14,6 +14,7 @@ import { formatDate } from '@/features/database/values';
 import { backend } from '@/lib/backend';
 import { StatusPill, TypeIcon } from '@/features/jira/JiraCard';
 import { openExternal } from '@/lib/links';
+import type { JiraIssue } from '@/lib/jira';
 import { issueId, useJiraWatch } from '@/store/jiraWatch';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
@@ -21,19 +22,79 @@ import { useWorkspace } from '@/store/workspace';
 
 const ORDER: AgendaBucket[] = ['overdue', 'today', 'tomorrow', 'week', 'later', 'done'];
 
-/** Panneau « Tâches et rappels » : toutes les échéances des bases de données. */
+/** Bouton « masquer » d'une tâche Jira (elle revient si le ticket quitte puis rejoint la liste). */
+function HideJiraTask({ id, label }: { id: Pick<JiraIssue, 'siteId' | 'key'>; label: string }) {
+  const hide = useJiraWatch((s) => s.hide);
+  return (
+    <button
+      className="icon-btn small"
+      title="Masquer cette tâche"
+      aria-label={`Masquer ${label}`}
+      onClick={() => void hide(id)}
+    >
+      <EyeOff size={13} />
+    </button>
+  );
+}
+
+/** Section de tickets Jira sans date : mentions, ou tickets assignés sans échéance. */
+function JiraIssueSection({
+  title,
+  icon,
+  issues,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  issues: JiraIssue[];
+}) {
+  if (!issues.length) return null;
+  return (
+    <section className="agenda-group bucket-jira" aria-label={title}>
+      <h3>
+        {icon} {title} <span className="faint">{issues.length}</span>
+      </h3>
+      {issues.map((issue) => (
+        <div key={issueId(issue)} className="agenda-item">
+          <TypeIcon name={issue.issueType?.name} size={12} />
+          <button
+            className="agenda-main"
+            title={`Ouvrir ${issue.key} dans Jira`}
+            onClick={() => void openExternal(issue.url)}
+          >
+            <span className="agenda-title">{issue.summary || issue.key}</span>
+            <span className="agenda-meta">
+              <span className="agenda-date">{issue.key}</span>
+              <StatusPill status={issue.status} />
+              <span className="agenda-source">{issue.siteName}</span>
+            </span>
+          </button>
+          <HideJiraTask id={issue} label={issue.key} />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Panneau « Tâches et rappels » : échéances des bases et documents, puis tickets Jira. */
 export function AgendaPanel() {
-  const { items, loadAll } = useAgenda();
+  const { items: pageItems, jira: jiraItems, loadAll } = useAgenda();
+  const items = useMemo(() => [...pageItems, ...jiraItems], [pageItems, jiraItems]);
   const { pages, open, updateContent } = useWorkspace();
   const { setOpenRow, setTemplatesOpen, closeSidebarOnMobile } = useUiStore();
   const [showDone, setShowDone] = useState(false);
   const mentions = useJiraWatch((s) => s.mentions);
+  const assigned = useJiraWatch((s) => s.assigned);
   const hidden = useJiraWatch((s) => s.hidden);
   const mentionsOn = useJiraWatch((s) => s.settings.enabled && s.settings.mentions);
-  const hideMention = useJiraWatch((s) => s.hide);
+  const assignedOn = useJiraWatch((s) => s.settings.enabled && s.settings.assignedTasks);
   const jiraTasks = useMemo(
     () => (mentionsOn ? mentions.filter((m) => !hidden.includes(issueId(m))) : []),
     [mentions, hidden, mentionsOn],
+  );
+  // Les tickets assignés avec une échéance sont dans les groupes datés ; les autres ici.
+  const undated = useMemo(
+    () => (assignedOn ? assigned.filter((i) => !i.dueDate && !hidden.includes(issueId(i))) : []),
+    [assigned, hidden, assignedOn],
   );
 
   useEffect(() => void loadAll(), [loadAll]);
@@ -70,7 +131,7 @@ export function AgendaPanel() {
         </button>
       </header>
       <div className="agenda-scroll">
-        {groups.length === 0 && jiraTasks.length === 0 && (
+        {groups.length === 0 && jiraTasks.length === 0 && undated.length === 0 && (
           <div className="agenda-empty">
             <CalendarClock size={28} className="faint" />
             <p>Aucune échéance.</p>
@@ -89,6 +150,31 @@ export function AgendaPanel() {
               {BUCKET_LABELS[bucket]} <span className="faint">{bucketItems.length}</span>
             </h3>
             {bucketItems.map((item) => {
+              // Ticket Jira assigné : lecture seule, un clic l'ouvre dans Jira.
+              if (item.jira) {
+                const { jira } = item;
+                return (
+                  <div key={`${item.pageId}:${item.rowId}`} className="agenda-item jira-task">
+                    <button
+                      className="check jira-open"
+                      title={`Ouvrir ${jira.key} dans Jira`}
+                      aria-label={`Ouvrir ${jira.key} dans Jira`}
+                      onClick={() => void openExternal(jira.url)}
+                    >
+                      <ExternalLink size={10} />
+                    </button>
+                    <button className="agenda-main" onClick={() => void openExternal(jira.url)}>
+                      <span className="agenda-title">{item.title}</span>
+                      <span className="agenda-meta">
+                        <span className="agenda-date">{formatDate(item.date)}</span>
+                        {item.reminder !== 'none' && <Bell size={11} />}
+                        <span className="agenda-source">Jira · {jira.siteName}</span>
+                      </span>
+                    </button>
+                    <HideJiraTask id={jira} label={jira.key} />
+                  </div>
+                );
+              }
               const page = pages.find((p) => p.id === item.pageId);
               return (
                 <div
@@ -128,42 +214,14 @@ export function AgendaPanel() {
             })}
           </section>
         ))}
-        {jiraTasks.length > 0 && (
-          <section
-            className="agenda-group bucket-jira"
-            aria-label="Tickets Jira où je suis mentionné"
-          >
-            <h3>
-              <AtSign size={12} /> Jira · mentionné{' '}
-              <span className="faint">{jiraTasks.length}</span>
-            </h3>
-            {jiraTasks.map((issue) => (
-              <div key={issueId(issue)} className="agenda-item">
-                <TypeIcon name={issue.issueType?.name} size={12} />
-                <button
-                  className="agenda-main"
-                  title={`Ouvrir ${issue.key} dans Jira`}
-                  onClick={() => void openExternal(issue.url)}
-                >
-                  <span className="agenda-title">{issue.summary || issue.key}</span>
-                  <span className="agenda-meta">
-                    <span className="agenda-date">{issue.key}</span>
-                    <StatusPill status={issue.status} />
-                    <span className="agenda-source">{issue.siteName}</span>
-                  </span>
-                </button>
-                <button
-                  className="icon-btn small"
-                  title="Masquer cette tâche"
-                  aria-label={`Masquer ${issue.key}`}
-                  onClick={() => void hideMention(issue)}
-                >
-                  <EyeOff size={13} />
-                </button>
-              </div>
-            ))}
-          </section>
+        {assignedOn && (
+          <JiraIssueSection
+            title="Jira · assignés sans échéance"
+            icon={<UserRound size={12} />}
+            issues={undated}
+          />
         )}
+        <JiraIssueSection title="Jira · mentionné" icon={<AtSign size={12} />} issues={jiraTasks} />
       </div>
     </div>
   );

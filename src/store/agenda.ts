@@ -8,6 +8,7 @@ import {
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
 import { documentAgendaItems } from '@/features/editor/docAgenda';
+import { openExternal } from '@/lib/links';
 import { notify } from '@/lib/notify';
 import { backend } from '@/lib/backend';
 import { useToasts } from './toasts';
@@ -17,7 +18,10 @@ const FIRED_KEY = 'reminders.fired';
 const CHECK_INTERVAL = 30_000;
 
 interface AgendaState {
+  /** Échéances des bases de données et des documents. */
   items: AgendaItem[];
+  /** Tickets Jira assignés avec une échéance (`store/jiraWatch.ts`), en lecture seule. */
+  jira: AgendaItem[];
   /** Échéances en retard ou du jour, non terminées (pastille de la barre d'activité). */
   urgentCount: number;
   loadAll: () => Promise<void>;
@@ -25,13 +29,22 @@ interface AgendaState {
   updateDatabase: (pageId: string, db: DatabaseContent | null) => void;
   /** Appelé à chaque sauvegarde d'un document (dates avec rappel, dates dans les tâches). */
   updateDocument: (pageId: string, content: unknown) => void;
+  /** Remplace les tâches venues de Jira (à chaque interrogation). */
+  setJiraItems: (items: AgendaItem[]) => void;
 }
 
 const countUrgent = (items: AgendaItem[]) =>
   items.filter((i) => ['overdue', 'today'].includes(bucketOf(i, new Date()))).length;
 
+/** Toutes les tâches : pages, puis Jira. */
+export const allAgendaItems = (state: Pick<AgendaState, 'items' | 'jira'>) => [
+  ...state.items,
+  ...state.jira,
+];
+
 export const useAgenda = create<AgendaState>((set, get) => ({
   items: [],
+  jira: [],
   urgentCount: 0,
 
   async loadAll() {
@@ -45,7 +58,7 @@ export const useAgenda = create<AgendaState>((set, get) => ({
         ? agendaItems(p.id, p.content as DatabaseContent)
         : documentAgendaItems(p.id, p.content);
     });
-    set({ items, urgentCount: countUrgent(items) });
+    set({ items, urgentCount: countUrgent([...items, ...get().jira]) });
   },
 
   updateDocument(pageId, content) {
@@ -53,7 +66,7 @@ export const useAgenda = create<AgendaState>((set, get) => ({
       ...get().items.filter((i) => i.pageId !== pageId),
       ...documentAgendaItems(pageId, content),
     ];
-    set({ items, urgentCount: countUrgent(items) });
+    set({ items, urgentCount: countUrgent([...items, ...get().jira]) });
   },
 
   updateDatabase(pageId, db) {
@@ -61,9 +74,35 @@ export const useAgenda = create<AgendaState>((set, get) => ({
       ...get().items.filter((i) => i.pageId !== pageId),
       ...(db ? agendaItems(pageId, db) : []),
     ];
-    set({ items, urgentCount: countUrgent(items) });
+    set({ items, urgentCount: countUrgent([...items, ...get().jira]) });
+  },
+
+  setJiraItems(jira) {
+    set({ jira, urgentCount: countUrgent([...get().items, ...jira]) });
   },
 }));
+
+/** Rappel d'un ticket Jira : notification système, et toast qui ouvre le ticket. */
+function notifyJira(item: AgendaItem, jira: NonNullable<AgendaItem['jira']>) {
+  void notify(`Échéance Jira : ${item.title}`, `${jira.siteName} · ${formatDue(item.date)}`);
+  useToasts.getState().push(
+    {
+      kind: 'reminder',
+      message: `${item.title} · ${formatDue(item.date)}`,
+      action: { label: 'Ouvrir', run: () => void openExternal(jira.url) },
+    },
+    12_000,
+  );
+}
+
+/** « aujourd'hui », « demain » ou la date de l'échéance. */
+function formatDue(date: string): string {
+  const bucket = bucketOf({ date, done: false } as AgendaItem, new Date());
+  if (bucket === 'today') return "échéance aujourd'hui";
+  if (bucket === 'tomorrow') return 'échéance demain';
+  if (bucket === 'overdue') return 'échéance dépassée';
+  return `échéance le ${new Date(`${date.slice(0, 10)}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+}
 
 /**
  * Vérifie régulièrement les rappels échus : notification système + toast.
@@ -75,10 +114,14 @@ export function startReminderLoop(): () => void {
 
   const check = async () => {
     fired ??= new Set((await backend.getSetting<string[]>(FIRED_KEY)) ?? []);
-    const due = dueReminders(useAgenda.getState().items, new Date(), fired);
+    const due = dueReminders(allAgendaItems(useAgenda.getState()), new Date(), fired);
     if (due.length === 0) return;
     for (const item of due) {
       fired.add(reminderKey(item));
+      if (item.jira) {
+        notifyJira(item, item.jira);
+        continue;
+      }
       const page = useWorkspace.getState().pages.find((p) => p.id === item.pageId);
       const when = item.date.includes('T') ? ` à ${item.date.slice(11, 16)}` : '';
       void notify(`Rappel : ${item.title}`, `${page?.title || 'Tâches'}${when}`);
@@ -93,7 +136,7 @@ export function startReminderLoop(): () => void {
     }
     await backend.setSetting(FIRED_KEY, [...fired].slice(-500));
     // Le passage d'un jour à l'autre change aussi le nombre d'échéances urgentes.
-    useAgenda.setState({ urgentCount: countUrgent(useAgenda.getState().items) });
+    useAgenda.setState({ urgentCount: countUrgent(allAgendaItems(useAgenda.getState())) });
   };
 
   void check();
