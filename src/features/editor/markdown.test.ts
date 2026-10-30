@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import StarterKit from '@tiptap/starter-kit';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   interpretMarkdown,
   joinMarkdownLines,
@@ -9,11 +9,18 @@ import {
   markdownExtensions,
 } from './markdown';
 
-const editorWith = (content: unknown) =>
-  new Editor({
+// Éditeurs détruits après chaque test (minuteurs de ProseMirror, voir italic.test.ts).
+const editors: Editor[] = [];
+afterEach(() => editors.splice(0).forEach((editor) => editor.destroy()));
+
+const editorWith = (content: unknown) => {
+  const editor = new Editor({
     extensions: [StarterKit, TaskList, TaskItem, ...markdownExtensions],
     content: content as object,
   });
+  editors.push(editor);
+  return editor;
+};
 
 describe('Markdown', () => {
   it('reconnaît le Markdown, pas le texte ordinaire', () => {

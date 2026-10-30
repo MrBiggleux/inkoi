@@ -8,9 +8,19 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { eventDays, eventsByDay, eventTimeLabel } from '@/features/googleCalendar/agenda';
+import '@/features/googleCalendar/googleCalendar.css';
+import {
+  googleCalendarEvents,
+  hasGoogleSources,
+  useGoogleCalendar,
+  type GoogleEvent,
+} from '@/lib/googleCalendar';
+import { openExternal } from '@/lib/links';
 import { isoDate } from '@/lib/time';
+import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { useDatabase } from './context';
 import type { Property, Row } from './model';
 import { addProperty, addRow, setCell, updateView } from './ops';
@@ -19,6 +29,8 @@ import { titleProperty } from './values';
 import { Select } from '@/bestiaire/Select';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+/** Liste vide partagée : une case sans évènement garde la même prop d'un rendu à l'autre. */
+const NO_EVENTS: GoogleEvent[] = [];
 
 /** 6 semaines complètes (lundi → dimanche) couvrant le mois. */
 function monthGrid(year: number, month: number): Date[] {
@@ -69,16 +81,74 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
   );
 }
 
+/**
+ * Évènement Google Agenda dans une case : lecture seule (ni glisser, ni fiche), ouvert dans
+ * Google Agenda. Un évènement sur plusieurs jours a une puce par jour, en pointillé après le
+ * premier.
+ *
+ * Astuce React : `memo` évite de redessiner les puces quand la case se redessine (survol du
+ * glisser-déposer) ; les props restent stables (même objet évènement, même jour).
+ */
+const GoogleChip = memo(function GoogleChip({ event, day }: { event: GoogleEvent; day: string }) {
+  const first = eventDays(event)[0] === day;
+  const label = eventTimeLabel(event, day);
+  const url = event.url;
+  return (
+    <button
+      type="button"
+      className={`event-chip gcal-chip${event.allDay ? ' all-day' : ''}${first ? '' : ' continued'}${event.tentative ? ' tentative' : ''}`}
+      style={{ '--gcal-color': event.color ?? undefined } as CSSProperties}
+      title={`${event.title} · ${label} · ${event.calendarName}`}
+      aria-label={`${event.title}, ${label}, ${event.calendarName} (Google Agenda)`}
+      disabled={!url}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (url) void openExternal(url);
+      }}
+    >
+      {!event.allDay && first && <span className="event-time">{label.slice(0, 5)}</span>}
+      <span>{event.title}</span>
+    </button>
+  );
+});
+
+/**
+ * Évènements Google Agenda des 6 semaines affichées, lus dans le cache du connecteur (aucune
+ * requête réseau, lisible hors ligne) et relus après chaque synchronisation.
+ */
+function useGoogleEvents(show: boolean, year: number, month: number): Map<string, GoogleEvent[]> {
+  const version = useGoogleCalendarWatch((s) => s.version);
+  const [events, setEvents] = useState<GoogleEvent[]>([]);
+  useEffect(() => {
+    if (!show) return;
+    let cancelled = false;
+    const grid = monthGrid(year, month);
+    const end = new Date(grid[grid.length - 1]);
+    end.setDate(end.getDate() + 1);
+    googleCalendarEvents(grid[0], end).then(
+      ({ events }) => !cancelled && setEvents(events),
+      () => !cancelled && setEvents([]),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [show, year, month, version]);
+  return useMemo(() => eventsByDay(show ? events : []), [events, show]);
+}
+
 function Day({
   date,
   month,
   rows,
   property,
+  google,
 }: {
   date: Date;
   month: number;
   rows: Row[];
   property: Property;
+  google: GoogleEvent[];
 }) {
   const { change, openRow } = useDatabase();
   const key = isoDate(date);
@@ -108,9 +178,19 @@ function Day({
         </button>
       </div>
       <div className="day-events">
+        {google
+          .filter((e) => e.allDay)
+          .map((event) => (
+            <GoogleChip key={event.id} event={event} day={key} />
+          ))}
         {rows.map((row) => (
           <EventChip key={row.id} row={row} property={property} />
         ))}
+        {google
+          .filter((e) => !e.allDay)
+          .map((event) => (
+            <GoogleChip key={event.id} event={event} day={key} />
+          ))}
       </div>
     </div>
   );
@@ -125,6 +205,11 @@ export function CalendarView() {
   );
   const dates = db.properties.filter((p) => p.type === 'date');
   const property = dates.find((p) => p.id === view.dateProperty) ?? dates[0];
+  // Google Agenda en surimpression : bascule propre à la vue, visible si le connecteur a un
+  // compte connecté ou une adresse iCal.
+  const googleAvailable = useGoogleCalendar((s) => s.enabled && hasGoogleSources(s.config));
+  const showGoogle = googleAvailable && !!view.googleCalendar;
+  const google = useGoogleEvents(showGoogle, cursor.year, cursor.month);
 
   const byDay = useMemo(() => {
     const map = new Map<string, Row[]>();
@@ -200,6 +285,18 @@ export function CalendarView() {
           <ChevronRight size={16} />
         </button>
         <span className="spacer" />
+        {googleAvailable && (
+          <button
+            type="button"
+            className={`chip calendar-google-toggle${showGoogle ? ' on' : ''}`}
+            aria-pressed={showGoogle}
+            onClick={() =>
+              change((d) => updateView(d, view.id, { googleCalendar: !view.googleCalendar }))
+            }
+          >
+            <CalendarDays size={12} aria-hidden /> Afficher Google Agenda
+          </button>
+        )}
         {dates.length > 1 && (
           <Select
             value={property.id}
@@ -224,6 +321,7 @@ export function CalendarView() {
               month={cursor.month}
               rows={byDay.get(isoDate(date)) ?? []}
               property={property}
+              google={google.get(isoDate(date)) ?? NO_EVENTS}
             />
           ))}
         </div>

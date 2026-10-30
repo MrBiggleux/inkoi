@@ -134,6 +134,18 @@ ou API Notification du navigateur) et toast dans l'application. Une ligne est «
 ou si son statut est une option marquée « terminé ». Limite actuelle : les rappels ne sonnent que si l'application
 est ouverte.
 
+Les évènements **Google Agenda** (#199) rejoignent ce mécanisme sans le réécrire : `store/googleCalendarWatch.ts` garde
+les évènements d'hier à dans 4 semaines (portée des rappels de Google), lus dans le cache du connecteur, donc
+disponibles hors ligne ; la même boucle déclenche leurs rappels (`dueGoogleReminders`,
+`features/googleCalendar/agenda.ts`). La clé d'un rappel (`google:<évènement>:<début>:<minutes>`) ne dépend que de
+l'évènement, de son heure et du délai : une synchronisation qui relit l'évènement ne le fait pas ressonner, un
+évènement déplacé sonne à sa nouvelle heure. Elle rejoint `reminders.fired` (500 dernières clés), avec celles des
+bases. Un rappel ne sonne pas pour un évènement terminé ni plus d'un jour après son heure ; un réglage les coupe. Le
+panneau « Tâches et rappels » montre les évènements du jour (pas encore terminés) et des 7 prochains jours, et la vue
+calendrier des bases les superpose (bascule « Afficher Google Agenda », propre à la vue : `View.googleCalendar`),
+en lecture seule, ouverts dans Google Agenda. Les tâches matérialisées côté Rust (#98) pourront reprendre ces rappels
+sans changer leur clé.
+
 ## Export
 
 `features/export/` convertit chaque type de page : Markdown, HTML autonome (aussi utilisé pour l'impression), Word
@@ -347,7 +359,11 @@ purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'e
   qui suffit hors ligne. Un connecteur signale ce qu'il a changé de lui-même pendant une action (`take_updates` :
   compte connecté ou révoqué, cache), et `connectors_invoke` l'enregistre (secrets au trousseau).
 - **Rappels** : ceux de l'évènement (`reminders.overrides`, méthode `popup`), sinon les `defaultReminders` de
-  l'agenda. Les « Rappels » de Google Assistant ou Keep n'ont pas d'API publique.
+  l'agenda (voir « Rappels » ci-dessus). Les « Rappels » de Google Assistant ou Keep n'ont pas d'API publique.
+- **Google Tasks** (étude, #199) : pas encore repris. L'API demanderait une seconde portée (`tasks.readonly`), donc
+  une nouvelle autorisation et l'activation d'une seconde API dans le projet de l'utilisateur ; elle n'a pas de
+  `syncToken` (seulement `updatedMin`, sans les suppressions sauf `showDeleted`) et l'échéance d'une tâche n'a pas
+  d'heure (l'API la tronque à la date). Ce serait une sous-issue à part, si le besoin se confirme.
 - Pas de logo officiel : Google réserve l'usage de ses icônes ; le connecteur a une icône d'agenda teintée.
 
 Les actions étant décrites en JSON Schema, elles pourront être exposées directement à l'IA comme outils.

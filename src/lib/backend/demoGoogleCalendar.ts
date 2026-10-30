@@ -100,11 +100,14 @@ function allDay(
 }
 
 /** Évènements de démonstration, recalculés à chaque lecture (autour d'aujourd'hui). */
-export function demoGoogleEvents(feeds: GoogleCalendarFeed[] = []): GoogleEvent[] {
+export function demoGoogleEvents(
+  feeds: GoogleCalendarFeed[] = [],
+  started = new Date(),
+): GoogleEvent[] {
   const [me, family, holidays] = CALENDARS;
-  // Un rendez-vous qui commence dans 6 minutes, avec un rappel 5 minutes avant : la démo
-  // montre ainsi un rappel Google Agenda peu après le chargement.
-  const soon = new Date(Date.now() + 6 * 60_000);
+  // Un rendez-vous 6 minutes après le lancement de la démo, avec un rappel 5 minutes avant : un
+  // rappel Google Agenda sonne ainsi peu après le chargement, une seule fois (heure fixe).
+  const soon = new Date(started.getTime() + 6 * 60_000);
   soon.setSeconds(0, 0);
   const events: GoogleEvent[] = [
     event(me, 'appel', 'Appel avec le client Acme', soon, 30, {
@@ -173,6 +176,7 @@ export function createDemoGoogleCalendar() {
     feeds: [] as GoogleCalendarFeed[],
     lastSync: null as string | null,
     connecting: null as { cancelled: boolean } | null,
+    started: new Date(),
   };
 
   const config = (): GoogleCalendarConfig => ({
@@ -261,7 +265,7 @@ export function createDemoGoogleCalendar() {
           const shown = selected();
           const instant = (value: string) =>
             new Date(value.length === 10 ? `${value}T00:00:00` : value).getTime();
-          const events = demoGoogleEvents(state.feeds)
+          const events = demoGoogleEvents(state.feeds, state.started)
             .filter((e) => shown.has(e.calendarId))
             .filter((e) => instant(e.start) < to.getTime() && instant(e.end) > from.getTime())
             .sort((a, b) => instant(a.start) - instant(b.start));

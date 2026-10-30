@@ -114,6 +114,8 @@ export interface View {
   groupBy?: string;
   /** Propriété `date` utilisée par le calendrier. */
   dateProperty?: string;
+  /** Calendrier : évènements Google Agenda en surimpression (lecture seule). */
+  googleCalendar?: boolean;
   /** Propriétés masquées dans cette vue. */
   hidden?: string[];
   filters?: Filter[];

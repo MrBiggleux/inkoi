@@ -15,6 +15,7 @@ import { relativeTime } from '@/lib/time';
 import { GOOGLE_WATCH_INTERVALS, useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { toast } from '@/store/toasts';
 import '@/features/jira/jira.css';
+import '@/features/googleCalendar/googleCalendar.css';
 import './googleCalendar.css';
 
 /** Pages de la console Google Cloud citées par le guide. */
@@ -406,6 +407,26 @@ function WatchSection() {
           />
         </Setting>
       )}
+      <Setting
+        title="Rappels des évènements"
+        desc="Les rappels « notification » de chaque évènement (sinon ceux de l’agenda), une seule fois, application ouverte."
+      >
+        <Switch
+          on={settings.reminders}
+          label="Rappels des évènements Google Agenda"
+          onChange={(reminders) => void saveSettings({ reminders })}
+        />
+      </Setting>
+      <Setting
+        title="Dans le panneau Tâches et rappels"
+        desc="Évènements du jour et des 7 prochains jours, à côté des tâches."
+      >
+        <Switch
+          on={settings.agenda}
+          label="Évènements Google Agenda dans le panneau Tâches et rappels"
+          onChange={(agenda) => void saveSettings({ agenda })}
+        />
+      </Setting>
       <p className="jira-watch-status">
         {lastSync
           ? `Dernière synchronisation ${relativeTime(lastSync)}`

@@ -1,10 +1,13 @@
 import { create } from 'zustand';
 import { backend, describeError } from '@/lib/backend';
+import { MAX_REMINDER_DAYS } from '@/features/googleCalendar/agenda';
 import {
+  googleCalendarEvents,
   hasGoogleSources,
   sourcesKey,
   syncGoogleCalendar,
   useGoogleCalendar,
+  type GoogleEvent,
 } from '@/lib/googleCalendar';
 
 const SETTINGS_KEY = 'googleCalendar.watch';
@@ -16,11 +19,17 @@ export interface GoogleCalendarWatchSettings {
   enabled: boolean;
   /** Minutes entre deux synchronisations. */
   intervalMinutes: number;
+  /** Rappels des évènements (notification de l'application). */
+  reminders: boolean;
+  /** Évènements à venir dans le panneau « Tâches et rappels ». */
+  agenda: boolean;
 }
 
 export const DEFAULT_GOOGLE_WATCH: GoogleCalendarWatchSettings = {
   enabled: true,
   intervalMinutes: 15,
+  reminders: true,
+  agenda: true,
 };
 
 export const GOOGLE_WATCH_INTERVALS = [5, 15, 30, 60];
@@ -36,7 +45,14 @@ interface GoogleCalendarWatchState {
   syncing: boolean;
   /** Augmente après chaque synchronisation : les vues relisent alors le cache. */
   version: number;
+  /**
+   * Évènements d'hier à dans 4 semaines (portée des rappels), lus dans le cache du
+   * connecteur : disponibles hors ligne, pour le panneau des échéances et les rappels.
+   */
+  upcoming: GoogleEvent[];
   load: () => Promise<void>;
+  /** Relit `upcoming` dans le cache (aucune requête réseau). */
+  loadUpcoming: () => Promise<void>;
   saveSettings: (patch: Partial<GoogleCalendarWatchSettings>) => Promise<void>;
   sync: () => Promise<void>;
 }
@@ -49,6 +65,23 @@ export const useGoogleCalendarWatch = create<GoogleCalendarWatchState>((set, get
   error: null,
   syncing: false,
   version: 0,
+  upcoming: [],
+
+  async loadUpcoming() {
+    const { enabled, config } = useGoogleCalendar.getState();
+    if (!enabled || !hasGoogleSources(config)) return set({ upcoming: [] });
+    const now = Date.now();
+    try {
+      const { events, lastSync } = await googleCalendarEvents(
+        new Date(now - 86_400_000),
+        new Date(now + (MAX_REMINDER_DAYS + 1) * 86_400_000),
+      );
+      set({ upcoming: events, lastSync: get().lastSync ?? lastSync });
+    } catch {
+      // Connecteur désactivé entre-temps : rien à montrer.
+      set({ upcoming: [] });
+    }
+  },
 
   async load() {
     const settings = await backend.getSetting<Partial<GoogleCalendarWatchSettings>>(SETTINGS_KEY);
@@ -78,6 +111,7 @@ export const useGoogleCalendarWatch = create<GoogleCalendarWatchState>((set, get
     } finally {
       set((s) => ({ syncing: false, lastAttempt: Date.now(), version: s.version + 1 }));
     }
+    await get().loadUpcoming();
   },
 }));
 
@@ -94,7 +128,10 @@ export function startGoogleCalendarWatch(): () => void {
     if (lastAttempt && Date.now() - lastAttempt < settings.intervalMinutes * 60_000) return;
     void sync();
   };
-  void Promise.all([useGoogleCalendarWatch.getState().load(), useGoogleCalendar.getState().load()])
+  const watch = useGoogleCalendarWatch.getState();
+  void Promise.all([watch.load(), useGoogleCalendar.getState().load()])
+    // Le cache d'abord (hors ligne compris), puis la synchronisation si elle est due.
+    .then(() => useGoogleCalendarWatch.getState().loadUpcoming())
     .then(tick)
     .catch(() => undefined);
   // Connexion, agenda coché, nouvelle adresse iCal, connecteur activé : sans attendre.
@@ -105,6 +142,8 @@ export function startGoogleCalendarWatch(): () => void {
       sourcesKey(state.config) !== sourcesKey(previous.config)
     ) {
       useGoogleCalendarWatch.setState({ lastAttempt: null });
+      // Agenda décoché, compte déconnecté : la liste suit tout de suite, même sans réseau.
+      void useGoogleCalendarWatch.getState().loadUpcoming();
       tick();
     }
   });

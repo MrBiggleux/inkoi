@@ -1,0 +1,67 @@
+/*
+ * Évènements Google Agenda : pastille de l'agenda, puces du calendrier des bases et lignes du
+ * panneau des échéances. La couleur de l'agenda, donnée par Google, arrive en variable locale
+ * (`--gcal-color`) ; l'accent du thème la remplace à défaut, et le contraste élevé l'efface.
+ */
+
+.gcal-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gcal-color, var(--accent));
+}
+.gcal-item .gcal-dot {
+  margin-top: 4px;
+}
+.gcal-item.tentative .agenda-title {
+  font-style: italic;
+}
+.agenda-subhead {
+  margin: 8px 6px 2px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Calendrier des bases (CalendarView.tsx) : évènements en lecture seule, non déplaçables. */
+.event-chip.gcal-chip {
+  border-left: 3px solid var(--gcal-color, var(--accent));
+  background: color-mix(in srgb, var(--gcal-color, var(--accent)) 14%, var(--bg-elev));
+  cursor: pointer;
+}
+.event-chip.gcal-chip.all-day {
+  background: color-mix(in srgb, var(--gcal-color, var(--accent)) 26%, var(--bg-elev));
+  font-weight: 500;
+}
+.event-chip.gcal-chip.continued {
+  border-left-style: dashed;
+}
+.event-chip.gcal-chip.tentative span:last-child {
+  font-style: italic;
+}
+.event-chip.gcal-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.calendar-google-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Contraste élevé : la couleur de l'agenda s'efface devant la palette. */
+[data-palette^='contraste'] .gcal-dot {
+  background: currentColor;
+}
+[data-palette^='contraste'] .event-chip.gcal-chip {
+  border-left-color: currentColor;
+  background: var(--bg-elev);
+}
+/* Écran tactile : zone de toucher de 44 px pour la bascule. */
+@media (pointer: coarse) {
+  .calendar-google-toggle {
+    height: 44px;
+    border-radius: 22px;
+  }
+}

@@ -90,7 +90,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   jeton) : `/Pages Confluence favorites` et `/Pages Confluence suivies`, collage d'une adresse de page pour une carte
   (espace, dernier auteur, date) ; connecteur **Google Agenda** en lecture seule (compte Google par OAuth avec votre
   propre identifiant client, ou adresse iCal secrète), agendas au choix, synchronisation incrémentale espacée et cache
-  lisible hors ligne ; les commandes `/` d'un connecteur n'apparaissent que s'il est activé
+  lisible hors ligne, évènements dans la vue calendrier des bases (bascule « Afficher Google Agenda ») et le panneau
+  des tâches, et leurs rappels ; les commandes `/` d'un connecteur n'apparaissent que s'il est activé
 - 🔄 **Synchronisation entre appareils**, chiffrée de bout en bout : par un dossier que vous synchronisez déjà
   (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
   dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page

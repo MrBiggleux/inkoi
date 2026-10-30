@@ -46,6 +46,8 @@ describe('synchronisation de Google Agenda', () => {
     expect(useGoogleCalendarWatch.getState().settings).toEqual({
       enabled: true,
       intervalMinutes: 15,
+      reminders: true,
+      agenda: true,
     });
   });
 

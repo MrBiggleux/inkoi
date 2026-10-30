@@ -8,9 +8,11 @@ import {
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
 import { documentAgendaItems } from '@/features/editor/docAgenda';
-import { openExternal } from '@/lib/links';
+import { dueGoogleReminders, reminderLabel } from '@/features/googleCalendar/agenda';
 import { notify } from '@/lib/notify';
 import { backend } from '@/lib/backend';
+import { openExternal } from '@/lib/links';
+import { useGoogleCalendarWatch } from './googleCalendarWatch';
 import { useToasts } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -105,8 +107,9 @@ function formatDue(date: string): string {
 }
 
 /**
- * Vérifie régulièrement les rappels échus : notification système + toast.
- * Les rappels déjà envoyés sont mémorisés pour ne pas sonner deux fois.
+ * Vérifie régulièrement les rappels échus (bases, documents, évènements Google Agenda) :
+ * notification système + toast. Les rappels déjà envoyés sont mémorisés pour ne pas sonner
+ * deux fois.
  * Limite connue : les rappels ne sonnent que lorsque l'application est ouverte.
  */
 export function startReminderLoop(): () => void {
@@ -114,8 +117,28 @@ export function startReminderLoop(): () => void {
 
   const check = async () => {
     fired ??= new Set((await backend.getSetting<string[]>(FIRED_KEY)) ?? []);
-    const due = dueReminders(allAgendaItems(useAgenda.getState()), new Date(), fired);
-    if (due.length === 0) return;
+    const now = new Date();
+    const due = dueReminders(allAgendaItems(useAgenda.getState()), now, fired);
+    // Rappels des évènements Google Agenda (cache du connecteur), coupés par leur réglage. Leur
+    // clé ne dépend que de l'évènement, de son heure et du délai : une synchronisation qui
+    // relit le même évènement ne le fait pas sonner une seconde fois.
+    const watch = useGoogleCalendarWatch.getState();
+    const google = watch.settings.reminders ? dueGoogleReminders(watch.upcoming, now, fired) : [];
+    if (due.length === 0 && google.length === 0) return;
+    for (const { event, key } of google) {
+      fired.add(key);
+      const when = reminderLabel(event, now);
+      void notify(`Rappel : ${event.title}`, `${event.calendarName} · ${when}`);
+      const url = event.url;
+      useToasts.getState().push(
+        {
+          kind: 'reminder',
+          message: `${event.title} · ${when}`,
+          action: url ? { label: 'Ouvrir', run: () => void openExternal(url) } : undefined,
+        },
+        12_000,
+      );
+    }
     for (const item of due) {
       fired.add(reminderKey(item));
       if (item.jira) {

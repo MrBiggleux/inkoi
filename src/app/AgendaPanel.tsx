@@ -1,5 +1,14 @@
-import { AtSign, Bell, CalendarClock, Check, ExternalLink, EyeOff, UserRound } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  AtSign,
+  Bell,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  ExternalLink,
+  EyeOff,
+  UserRound,
+} from 'lucide-react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { setMentionDone } from '@/features/editor/docAgenda';
 import {
@@ -11,10 +20,17 @@ import {
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
 import { formatDate } from '@/features/database/values';
+import {
+  eventTimeLabel,
+  GOOGLE_BUCKET_LABELS,
+  upcomingGroups,
+} from '@/features/googleCalendar/agenda';
+import '@/features/googleCalendar/googleCalendar.css';
 import { backend } from '@/lib/backend';
 import { StatusPill, TypeIcon } from '@/features/jira/JiraCard';
 import { openExternal } from '@/lib/links';
 import type { JiraIssue } from '@/lib/jira';
+import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { issueId, useJiraWatch } from '@/store/jiraWatch';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
@@ -97,6 +113,15 @@ export function AgendaPanel() {
     [assigned, hidden, assignedOn],
   );
 
+  // Google Agenda : évènements du cache (lisibles hors ligne), du jour et des 7 prochains jours.
+  const googleEvents = useGoogleCalendarWatch((s) => s.upcoming);
+  const googleOn = useGoogleCalendarWatch((s) => s.settings.agenda);
+  const googleGroups = useMemo(
+    () => (googleOn ? upcomingGroups(googleEvents, new Date()) : []),
+    [googleEvents, googleOn],
+  );
+  const googleCount = googleGroups.reduce((n, g) => n + g.events.length, 0);
+
   useEffect(() => void loadAll(), [loadAll]);
 
   const groups = useMemo(() => {
@@ -131,19 +156,22 @@ export function AgendaPanel() {
         </button>
       </header>
       <div className="agenda-scroll">
-        {groups.length === 0 && jiraTasks.length === 0 && undated.length === 0 && (
-          <div className="agenda-empty">
-            <CalendarClock size={28} className="faint" />
-            <p>Aucune échéance.</p>
-            <p className="muted">
-              Ajoutez une date à une ligne de base de données pour la voir ici, avec un rappel si
-              besoin.
-            </p>
-            <button className="btn small primary" onClick={() => setTemplatesOpen(true)}>
-              Créer une liste de tâches
-            </button>
-          </div>
-        )}
+        {groups.length === 0 &&
+          jiraTasks.length === 0 &&
+          undated.length === 0 &&
+          googleCount === 0 && (
+            <div className="agenda-empty">
+              <CalendarClock size={28} className="faint" />
+              <p>Aucune échéance.</p>
+              <p className="muted">
+                Ajoutez une date à une ligne de base de données pour la voir ici, avec un rappel si
+                besoin.
+              </p>
+              <button className="btn small primary" onClick={() => setTemplatesOpen(true)}>
+                Créer une liste de tâches
+              </button>
+            </div>
+          )}
         {groups.map(({ bucket, items: bucketItems }) => (
           <section key={bucket} className={`agenda-group bucket-${bucket}`}>
             <h3>
@@ -214,6 +242,51 @@ export function AgendaPanel() {
             })}
           </section>
         ))}
+        {googleCount > 0 && (
+          <section className="agenda-group bucket-google" aria-label="Évènements Google Agenda">
+            <h3>
+              <CalendarDays size={12} /> Google Agenda <span className="faint">{googleCount}</span>
+            </h3>
+            {googleGroups.map(({ bucket, events }) => (
+              <div key={bucket} role="group" aria-label={GOOGLE_BUCKET_LABELS[bucket]}>
+                <h4 className="agenda-subhead">{GOOGLE_BUCKET_LABELS[bucket]}</h4>
+                {events.map((event) => {
+                  const url = event.url;
+                  const content = (
+                    <>
+                      <span className="agenda-title">{event.title}</span>
+                      <span className="agenda-meta">
+                        <span className="agenda-date">{eventTimeLabel(event)}</span>
+                        {event.reminders.length > 0 && <Bell size={11} aria-label="Rappel" />}
+                        <span className="agenda-source">{event.calendarName}</span>
+                      </span>
+                    </>
+                  );
+                  return (
+                    <div
+                      key={event.id}
+                      className={`agenda-item gcal-item${event.tentative ? ' tentative' : ''}`}
+                      style={{ '--gcal-color': event.color ?? undefined } as CSSProperties}
+                    >
+                      <span className="gcal-dot" aria-hidden />
+                      {url ? (
+                        <button
+                          className="agenda-main"
+                          title="Ouvrir dans Google Agenda"
+                          onClick={() => void openExternal(url)}
+                        >
+                          {content}
+                        </button>
+                      ) : (
+                        <span className="agenda-main">{content}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </section>
+        )}
         {assignedOn && (
           <JiraIssueSection
             title="Jira · assignés sans échéance"
