@@ -11,12 +11,22 @@ mod secrets;
 mod settings_access;
 mod sync;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use bestiaire_secrets::{KeyringStore, SecretStore};
-use notylus_connectors::ConnectorRegistry;
+use notylus_connectors::{ConnectorRegistry, Host};
 use notylus_core::SqliteStore;
 use tauri::Manager;
+use tauri_plugin_opener::OpenerExt;
+
+/// Services de l'application pour les connecteurs : le navigateur du système (connexion OAuth).
+struct TauriHost(tauri::AppHandle);
+
+impl Host for TauriHost {
+    fn open_url(&self, url: &str) -> Result<(), String> {
+        self.0.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    }
+}
 
 pub struct AppState {
     pub store: Mutex<SqliteStore>,
@@ -62,7 +72,14 @@ pub fn run() {
                     // Des réglages devenus invalides (nouvelle version) sont ignorés plutôt que bloquants.
                     let _ = connector.configure(saved);
                 }
+                let cache_key = format!("{}{}", commands::CONNECTOR_CACHE_PREFIX, info.manifest.id);
+                if let (Ok(connector), Ok(Some(cache))) =
+                    (connectors.get(&info.manifest.id), store.get_setting(&cache_key))
+                {
+                    connector.restore_cache(cache);
+                }
             }
+            connectors.attach_host(Arc::new(TauriHost(app.handle().clone())));
             for id in commands::enabled_connectors(&store) {
                 // Un connecteur disparu depuis la dernière session est ignoré.
                 let _ = connectors.set_enabled(&id, true);

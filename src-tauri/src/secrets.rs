@@ -407,6 +407,44 @@ mod tests {
     }
 
     #[test]
+    fn secrets_de_google_agenda_au_trousseau() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let secrets = MemoryStore::default();
+        let config = json!({
+            "client": { "id": "42-x.apps.googleusercontent.com", "secret": "GOCSPX-x" },
+            "account": { "email": "moi@gmail.com", "token": "1//refresh" },
+            "calendars": [],
+            "feeds": [{ "id": "feed-1", "name": "Famille", "secret": "https://calendar.google.com/calendar/ical/x/private-y/basic.ics" }]
+        });
+        save_connector_config(&store, "google-calendar", &config, &secrets).unwrap();
+        assert_eq!(
+            secrets.keys(),
+            [
+                "connector:google-calendar:account/token",
+                "connector:google-calendar:client/secret",
+                "connector:google-calendar:feeds/feed-1/secret",
+            ]
+        );
+        let raw = store
+            .get_setting("connectors.config.google-calendar")
+            .unwrap()
+            .unwrap()
+            .to_string();
+        for secret in ["GOCSPX-x", "1//refresh", "private-y"] {
+            assert!(!raw.contains(secret), "{secret}");
+        }
+        assert_eq!(connector_config(&store, "google-calendar", &secrets).unwrap(), config);
+        // Déconnexion : le compte disparaît, son jeton aussi.
+        let mut disconnected = config.clone();
+        disconnected["account"] = Value::Null;
+        save_connector_config(&store, "google-calendar", &disconnected, &secrets).unwrap();
+        assert!(secrets
+            .get("connector:google-calendar:account/token")
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
     fn un_site_retire_efface_son_jeton() {
         let store = SqliteStore::open_in_memory().unwrap();
         let secrets = MemoryStore::default();

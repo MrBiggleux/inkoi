@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { zipSync, type Zippable } from 'fflate';
 import { describe, expect, it } from 'vitest';
+import type { GoogleCalendarConfig, GoogleEvent } from '../googleCalendar';
 import { createDemoBackend, DEMO_ISSUES, DEMO_PAGES, simulateAnswer } from './demo';
 
 /** Export Notion fictif du dépôt (le même que les tests du cœur Rust), en ZIP. */
@@ -110,6 +111,50 @@ describe('moteur de démonstration', () => {
     await expect(demo.invokeConnector('jira', 'search', { query: 'x' })).rejects.toMatchObject({
       code: 'connectorDisabled',
     });
+  });
+
+  it('Google Agenda simulé : compte, agendas, évènements, connexion annulée', async () => {
+    const demo = createDemoBackend();
+    const config = await demo.getConnectorConfig<GoogleCalendarConfig>('google-calendar');
+    expect(config).toMatchObject({ connected: true, account: { hasToken: true } });
+    // Jamais de jeton ni de secret, seulement des booléens.
+    expect(JSON.stringify(config)).not.toMatch(/token":"[^"]|secret":"[^"]/);
+
+    const from = new Date(Date.now() - 86_400_000);
+    const to = new Date(Date.now() + 14 * 86_400_000);
+    const read = () =>
+      demo.invokeConnector<{ events: GoogleEvent[] }>('google-calendar', 'events', {
+        from: from.toISOString(),
+        to: to.toISOString(),
+      });
+    const { events } = await read();
+    expect(events.some((e) => e.allDay && e.title === 'Séminaire à Lyon')).toBe(true);
+    expect(events.find((e) => e.title === 'Appel avec le client Acme')?.reminders).toEqual([5]);
+    // Identifiants stables d'une lecture à l'autre (rappels sans doublon).
+    expect((await read()).events.map((e) => e.id)).toEqual(events.map((e) => e.id));
+
+    // Un agenda décoché disparaît.
+    await demo.setConnectorConfig('google-calendar', {
+      ...config,
+      calendars: config!.calendars.map((c) => ({ ...c, selected: c.primary })),
+    });
+    expect((await read()).events.every((e) => e.calendarName === 'Camille')).toBe(true);
+
+    // Déconnexion, puis connexion annulée.
+    expect(await demo.invokeConnector('google-calendar', 'disconnect', {})).toMatchObject({
+      connected: false,
+      revoked: true,
+    });
+    expect((await read()).events).toEqual([]);
+    const connecting = demo.invokeConnector('google-calendar', 'connect', {});
+    await demo.invokeConnector('google-calendar', 'cancel_connect', {});
+    await expect(connecting).rejects.toMatchObject({ code: 'connectorFailed' });
+    await expect(
+      demo.setConnectorConfig('google-calendar', {
+        ...config,
+        feeds: [{ id: '', name: 'X', secret: 'https://evil.example/x.ics' }],
+      }),
+    ).rejects.toMatchObject({ code: 'invalidInput' });
   });
 
   it('Confluence simulé : pages favorites et suivies, adresse collée, jeton jamais rendu', async () => {

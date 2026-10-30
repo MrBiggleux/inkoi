@@ -4,6 +4,9 @@
   les couleurs de la marque.
 - `confluence.svg` : même source (`logos/confluence.svg`), CC0 1.0, dans les couleurs de la marque.
 
+- Google Agenda : pas de logo. Google réserve l'usage de ses icônes de produits (pas de licence
+  libre) ; le connecteur reçoit une icône d'agenda teintée.
+
 Marques déposées de leurs propriétaires respectifs, utilisées uniquement pour identifier le
 service. Un connecteur sans logo libre reçoit une icône colorée aux teintes du thème
 (`ConnectorMark.tsx`).

@@ -1,4 +1,4 @@
-import { Plug, Webhook, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Plug, Webhook, type LucideIcon } from 'lucide-react';
 import confluenceLogo from '@/assets/connectors/confluence.svg';
 import jiraLogo from '@/assets/connectors/jira.svg';
 
@@ -21,9 +21,13 @@ export const HUES = [
 ] as const;
 export type Hue = (typeof HUES)[number];
 
-/** Connecteurs sans logo libre : une icône Lucide sur une pastille teintée. */
+/**
+ * Connecteurs sans logo libre : une icône Lucide sur une pastille teintée. Google Agenda en
+ * fait partie : son logo est une marque dont Google réserve l'usage (pas de licence libre).
+ */
 const ICONS: Record<string, { icon: LucideIcon; hue: Hue }> = {
   webhook: { icon: Webhook, hue: 'purple' },
+  'google-calendar': { icon: CalendarDays, hue: 'blue' },
 };
 
 /** Teinte stable d'un connecteur inconnu : la même à chaque affichage. */

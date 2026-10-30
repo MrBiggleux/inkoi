@@ -7,6 +7,7 @@
 //! brancher des serveurs MCP comme connecteurs).
 
 pub mod confluence;
+pub mod google_calendar;
 pub mod jira;
 mod webhook;
 
@@ -19,6 +20,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub use confluence::ConfluenceConnector;
+pub use google_calendar::GoogleCalendarConnector;
 pub use jira::JiraConnector;
 pub use webhook::WebhookConnector;
 
@@ -86,6 +88,33 @@ pub trait Connector: Send + Sync {
     fn configure(&self, _config: Value) -> Result<Value> {
         Err(ConnectorError::InvalidInput("ce connecteur n'a pas de réglages".into()))
     }
+
+    /// Reçoit les services de l'application (ouvrir le navigateur du système…).
+    fn attach_host(&self, _host: Arc<dyn Host>) {}
+
+    /// Ce que le connecteur a changé de lui-même pendant une action (compte connecté,
+    /// cache), à enregistrer par l'application. Vide par défaut.
+    fn take_updates(&self) -> ConnectorUpdates {
+        ConnectorUpdates::default()
+    }
+
+    /// Cache enregistré à la session précédente (`ConnectorUpdates::cache`).
+    fn restore_cache(&self, _cache: Value) {}
+}
+
+/// Services de l'application offerts aux connecteurs, qui ne dépendent pas de Tauri.
+pub trait Host: Send + Sync {
+    /// Ouvre une adresse dans le navigateur du système.
+    fn open_url(&self, url: &str) -> std::result::Result<(), String>;
+}
+
+/// Changements faits par un connecteur pendant une action, à enregistrer.
+#[derive(Debug, Default, PartialEq)]
+pub struct ConnectorUpdates {
+    /// Nouvelle configuration, secrets compris (comme celle renvoyée par `configure`).
+    pub config: Option<Value>,
+    /// Cache local (données lisibles hors ligne), sans secret.
+    pub cache: Option<Value>,
 }
 
 /// État d'un connecteur tel que présenté à l'interface.
@@ -110,7 +139,15 @@ impl ConnectorRegistry {
         registry.register(Arc::new(WebhookConnector::new()));
         registry.register(Arc::new(JiraConnector::new()));
         registry.register(Arc::new(ConfluenceConnector::new()));
+        registry.register(Arc::new(GoogleCalendarConnector::new()));
         registry
+    }
+
+    /// Donne à chaque connecteur les services de l'application.
+    pub fn attach_host(&self, host: Arc<dyn Host>) {
+        for connector in self.connectors.values() {
+            connector.attach_host(host.clone());
+        }
     }
 
     pub fn register(&mut self, connector: Arc<dyn Connector>) {
@@ -220,7 +257,7 @@ mod tests {
             registry.set_enabled("nope", true),
             Err(ConnectorError::UnknownConnector(_))
         ));
-        assert_eq!(registry.list().len(), 3);
+        assert_eq!(registry.list().len(), 4);
         // Tous désactivés par défaut.
         assert!(registry.list().iter().all(|c| !c.enabled));
     }

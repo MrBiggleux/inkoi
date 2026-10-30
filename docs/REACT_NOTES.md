@@ -82,3 +82,7 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **`inert`** (React 19) : un panneau replié reste monté (la saisie en cours est gardée) mais sort
   du clavier et des lecteurs d'écran, sans `tabIndex={-1}` sur chaque champ
   (`ConnectorsSettings.tsx`).
+- **`key` pour réinitialiser un formulaire** : `<AccountSection key={clientId} />`
+  (`GoogleCalendarSettings.tsx`) remonte le formulaire quand l'identifiant client enregistré
+  change, ce qui remet ses `useState` à la valeur relue. Plus simple qu'un `useEffect` qui recopie
+  la valeur dans l'état local, l'équivalent d'un `ngOnChanges` qu'on n'a pas à écrire.

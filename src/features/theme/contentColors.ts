@@ -193,3 +193,14 @@ export const PRINT = {
   highlight: HIGHLIGHT,
   paper: '#ffffff',
 };
+
+/**
+ * Couleurs d'agenda telles que Google Agenda les renvoie (`backgroundColor` de `calendarList`) :
+ * données venues du service, comme les couleurs enregistrées dans les pages. Le moteur de
+ * démonstration en prend trois pour ses agendas simulés.
+ */
+export const GOOGLE_CALENDAR_COLORS = {
+  peacock: '#4986e7',
+  basil: '#16a765',
+  tomato: '#f83a22',
+};

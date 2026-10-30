@@ -1,0 +1,102 @@
+/* Réglages du connecteur Google Agenda (GoogleCalendarSettings.tsx). */
+
+.gcal-section + .gcal-section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.gcal-section h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.gcal-guide {
+  margin: 0 0 4px;
+  padding: 8px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  font-size: 13px;
+}
+.gcal-guide summary {
+  min-height: 28px;
+  padding: 4px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gcal-guide summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gcal-guide ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.gcal-guide .hint {
+  margin: 6px 0;
+}
+.gcal-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.gcal-calendars-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.gcal-calendars-head h5 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.gcal-calendars {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gcal-calendar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.gcal-calendar:hover {
+  background: var(--bg-hover);
+}
+.gcal-calendar .grow {
+  flex: 1;
+  min-width: 0;
+}
+.gcal-calendar input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+/* Couleur de l'agenda dans Google (variable locale) ; l'accent du thème à défaut. */
+.gcal-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gcal-color, var(--accent));
+}
+/* Contraste élevé : la couleur de l'agenda s'efface devant la palette. */
+[data-palette^='contraste'] .gcal-dot {
+  background: currentColor;
+}
+.gcal-add {
+  margin-top: 10px;
+}
+.gcal-settings {
+  margin-top: 12px;
+}

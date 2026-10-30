@@ -323,6 +323,33 @@ Les jetons sont rangés dans le trousseau du système (`connector:<id>:<chemin>`
 que `hasToken`. Les secrets en clair des versions précédentes sont déplacés au trousseau au lancement, puis la base est
 purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'essai recommence au lancement suivant.
 
+**Google Agenda** (`crates/notylus-connectors/src/google_calendar`, épique #196), en lecture seule :
+
+- **Connexion** : OAuth 2.0 pour applications de bureau. Le navigateur du système s'ouvre (service `Host` donné aux
+  connecteurs par l'application, `tauri-plugin-opener`), Google revient sur `http://127.0.0.1:<port>` (port éphémère),
+  avec PKCE (S256) et un `state` vérifié, portée `calendar.readonly`. L'identifiant client est celui de l'utilisateur
+  (son projet Google Cloud, type « Application de bureau », guide pas à pas dans les réglages) : aucun identifiant
+  n'est livré. Le jeton d'actualisation et le code secret du client vont au trousseau
+  (`connector:google-calendar:account/token`, `…:client/secret`) ; le jeton d'accès ne vit qu'en mémoire et se
+  renouvelle seul. Un renouvellement refusé (`invalid_grant` : accès retiré, projet « en test » expiré après 7 jours)
+  oublie le compte ; la déconnexion révoque le jeton (`/revoke`).
+- **Sans compte** : adresse iCal secrète d'un agenda (`calendar.google.com/calendar/ical/…`, seul hôte admis), au
+  trousseau comme un mot de passe (`…:feeds/<id>/secret`), relue seulement si son `ETag` change. Lecteur iCalendar
+  maison (`ical.rs`) : récurrences courantes, exceptions, rappels `VALARM` ; une heure avec `TZID` est lue dans le
+  fuseau de l'ordinateur.
+- **Synchronisation** (`sync`) : par agenda coché, `events.list` avec `singleEvents=true` ; la première fois depuis un
+  mois en arrière (`timeMin`), puis par `syncToken` (incompatible avec `timeMin`), qui n'apporte que les changements
+  et les suppressions ; `410 Gone` relance une synchronisation complète. Une requête par agenda (plus ses pages de
+  2 500 évènements), jamais une par évènement. Interrogation espacée côté interface (`store/googleCalendarWatch.ts`,
+  15 minutes par défaut, réglable et désactivable), suspendue hors ligne et fenêtre cachée.
+- **Cache** : évènements et jetons de synchronisation dans le réglage `connectors.cache.google-calendar` (illisible par
+  l'interface), écrit seulement s'il a changé ; `events` lit une fenêtre de dates dans ce cache sans requête réseau, ce
+  qui suffit hors ligne. Un connecteur signale ce qu'il a changé de lui-même pendant une action (`take_updates` :
+  compte connecté ou révoqué, cache), et `connectors_invoke` l'enregistre (secrets au trousseau).
+- **Rappels** : ceux de l'évènement (`reminders.overrides`, méthode `popup`), sinon les `defaultReminders` de
+  l'agenda. Les « Rappels » de Google Assistant ou Keep n'ont pas d'API publique.
+- Pas de logo officiel : Google réserve l'usage de ses icônes ; le connecteur a une icône d'agenda teintée.
+
 Les actions étant décrites en JSON Schema, elles pourront être exposées directement à l'IA comme outils.
 Étape suivante prévue : un connecteur générique **MCP** (Model Context Protocol) pour brancher n'importe quel
 serveur MCP existant (Google Drive, GitHub, Slack…).

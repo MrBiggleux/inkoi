@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react';
 import { useConfluence } from '@/lib/confluence';
+import { GOOGLE_CALENDAR, useGoogleCalendar } from '@/lib/googleCalendar';
 import { useJira } from '@/lib/jira';
 import { ConfluenceSettings } from './ConfluenceSettings';
+import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { JiraSettings } from './JiraSettings';
 
 /**
@@ -27,6 +29,11 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
     load: () => useJira.getState().load(),
     network: 'Accès réseau : uniquement vos sites Jira',
   },
+  [GOOGLE_CALENDAR]: {
+    Settings: GoogleCalendarSettings,
+    load: () => useGoogleCalendar.getState().load(),
+    network: 'Accès réseau : uniquement Google (API Google Agenda, connexion, adresses iCal)',
+  },
   confluence: {
     Settings: ConfluenceSettings,
     load: () => useConfluence.getState().load(),
@@ -45,6 +52,9 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
 export function useConfiguredConnectors(): Record<string, boolean> {
   // Tant que les réglages ne sont pas lus, rien n'est déclaré « à configurer ».
   const jira = useJira((s) => !s.loaded || s.sites.length > 0);
+  const googleCalendar = useGoogleCalendar(
+    (s) => !s.loaded || s.config.connected || s.config.feeds.length > 0,
+  );
   const confluence = useConfluence((s) => !s.loaded || s.sites.length > 0);
-  return { jira, confluence };
+  return { jira, confluence, [GOOGLE_CALENDAR]: googleCalendar };
 }

@@ -11,6 +11,7 @@ import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { useAi } from '@/store/ai';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
+import { startGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { startJiraWatch } from '@/store/jiraWatch';
 import { startSyncLoop } from '@/store/sync';
 import { applyTheme, useThemeStore } from '@/store/theme';
@@ -65,6 +66,8 @@ export function App() {
     const stopReminders = startReminderLoop();
     // Suivi Jira : nouvelles assignations et mentions, interrogation espacée.
     const stopJiraWatch = startJiraWatch();
+    // Google Agenda : synchronisation espacée du cache local des évènements.
+    const stopGoogleWatch = startGoogleCalendarWatch();
     // Synchronisation automatique, une fois l'espace de travail chargé.
     let stopSync: (() => void) | undefined;
     let stopped = false;
@@ -75,6 +78,7 @@ export function App() {
       stopped = true;
       stopReminders();
       stopJiraWatch();
+      stopGoogleWatch();
       stopSync?.();
     };
   }, [loadTheme, loadWorkspace]);

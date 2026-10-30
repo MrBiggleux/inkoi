@@ -2,10 +2,12 @@ import type { AiConfig, AiRequest, AiText } from '../ai/types';
 import { buildArchive, readArchive, withoutSecrets, type ImportReport } from '../archive';
 import type { ConfluenceConfig, ConfluencePage, ConfluenceSite } from '../confluence';
 import type { ConnectorInfo } from '../connectors';
+import type { GoogleCalendarConfig } from '../googleCalendar';
 import type { JiraConfig, JiraIssue } from '../jira';
 import { readNotionExport, type NotionReport } from '../notionImport';
 import type { SyncStatus } from '../sync';
 import type { Page, PageSummary } from '../types';
+import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -13,7 +15,7 @@ import type { Backend } from './index';
  * Moteur de démonstration (ADR 0002), comme celui de Gitsune : tout est en mémoire et se perd au
  * rechargement. Il sert à `npm run dev` (interface sans Rust, rechargement instantané) et aux
  * captures Playwright. Les pages d'exemple viennent du premier lancement (`seedWorkspace`, avec
- * des exemples en plus en démo) ; l'IA, Jira et Confluence sont simulés, la synchronisation est réservée à
+ * des exemples en plus en démo) ; l'IA, Jira, Confluence et Google Agenda sont simulés, la synchronisation est réservée à
  * l'application.
  *
  * Comme `tauri.ts`, ce module est chargé par `await import` depuis `index.ts` : il n'importe que
@@ -355,6 +357,20 @@ const CONNECTORS: ConnectorInfo[] = [
     enabled: true,
   },
   {
+    id: 'google-calendar',
+    name: 'Google Agenda',
+    version: '1.0.0',
+    description: 'Évènements de vos agendas Google et leurs rappels, en lecture seule',
+    permissions: [
+      {
+        kind: 'network',
+        hosts: ['www.googleapis.com', 'oauth2.googleapis.com', 'calendar.google.com'],
+      },
+    ],
+    actions: [],
+    enabled: true,
+  },
+  {
     id: 'webhook',
     name: 'Webhook',
     version: '1.0.0',
@@ -400,6 +416,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const connectors = CONNECTORS.map((c) => ({ ...c }));
   const jiraConfig: JiraConfig = { sites: [DEMO_SITE] };
   const confluenceConfig: ConfluenceConfig = { sites: [DEMO_CONFLUENCE_SITE] };
+  // Google Agenda simulé : compte connecté, agendas et évènements autour d'aujourd'hui.
+  const googleCalendar = createDemoGoogleCalendar();
   const aiRuns = new Map<string, { cancelled: boolean }>();
   const copilot = { loggedIn: false, cancel: false };
 
@@ -696,7 +714,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       copilot.cancel = true;
     },
 
-    /* Connecteurs : Jira et Confluence simulés (site « Acme (démo) »), webhook sans effet. */
+    /* Connecteurs : Jira et Confluence simulés (site « Acme (démo) »), Google Agenda simulé, webhook sans effet. */
     async listConnectors() {
       return structuredClone(connectors);
     },
@@ -706,10 +724,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       connector.enabled = enabled;
     },
     async getConnectorConfig<T>(id: string) {
+      if (id === 'google-calendar') return googleCalendar.config() as T;
       if (id === 'confluence') return structuredClone(confluenceConfig) as T;
       return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
     },
     async setConnectorConfig<T>(id: string, config: T) {
+      if (id === 'google-calendar')
+        return googleCalendar.setConfig(config as GoogleCalendarConfig) as T;
       if (id === 'confluence') {
         // Comme le cœur : un jeton saisi ou repris de Jira (`tokenFrom`) n'est jamais rendu.
         confluenceConfig.sites = ((config as ConfluenceConfig).sites ?? []).map(
@@ -739,6 +760,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (!connector.enabled) throw new BackendError('connectorDisabled', id);
       await wait(150);
       if (id === 'webhook') return { status: 200 } as T;
+      if (id === 'google-calendar')
+        return structuredClone(
+          await googleCalendar.invoke(action, (input ?? {}) as Record<string, unknown>),
+        ) as T;
       if (id === 'confluence')
         return structuredClone(
           confluenceAction(action, (input ?? {}) as Record<string, unknown>),

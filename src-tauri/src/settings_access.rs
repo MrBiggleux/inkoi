@@ -22,6 +22,8 @@ const UI_KEYS: &[&str] = &[
     // (clés et titres, aucun identifiant de compte).
     "jira.watch",
     "jira.watch.state",
+    // Google Agenda : synchronisation en arrière-plan et sa fréquence.
+    "googleCalendar.watch",
 ];
 
 /// Réglages de l'interface et de l'IA (sans clé : elle est au trousseau), pour l'archive
@@ -50,6 +52,8 @@ mod tests {
         assert!(check_key("jira.watch").is_ok());
         for key in [
             "connectors.config.jira",
+            "connectors.config.google-calendar",
+            "connectors.cache.google-calendar",
             "connectors.enabled",
             "sync.config",
             "sync.counter",

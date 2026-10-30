@@ -20,6 +20,8 @@ use crate::settings_access::{self, AI_PROVIDER_KEY};
 use crate::{save_targets, secrets, AppState};
 
 const ENABLED_CONNECTORS_KEY: &str = "connectors.enabled";
+/// Cache local d'un connecteur (évènements lisibles hors ligne…), sans secret.
+pub const CONNECTOR_CACHE_PREFIX: &str = "connectors.cache.";
 
 fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> notylus_core::Result<T>) -> CmdResult<T> {
     let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
@@ -134,7 +136,20 @@ pub async fn connectors_invoke(
     input: Value,
 ) -> CmdResult<Value> {
     let connector = state.connectors.read().await.get_enabled(&id)?;
-    Ok(connector.invoke(&action, input).await?)
+    let result = connector.invoke(&action, input).await;
+    // Ce que l'action a changé d'elle-même (compte connecté ou révoqué, cache) est enregistré,
+    // même si elle a échoué ensuite : un accès révoqué doit être oublié.
+    let updates = connector.take_updates();
+    if updates.config.is_some() || updates.cache.is_some() {
+        let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
+        if let Some(config) = &updates.config {
+            secrets::save_connector_config(&store, &id, config, state.secrets.as_ref())?;
+        }
+        if let Some(cache) = &updates.cache {
+            store.set_setting(&format!("{CONNECTOR_CACHE_PREFIX}{id}"), cache)?;
+        }
+    }
+    Ok(result?)
 }
 
 /// Écrit un fichier exporté à l'emplacement choisi dans la boîte de dialogue « Enregistrer ».

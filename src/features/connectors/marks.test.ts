@@ -1,4 +1,4 @@
-import { Plug, Webhook } from 'lucide-react';
+import { CalendarDays, Plug, Webhook } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { HUES, hueOf, markOf } from './marks';
 
@@ -10,6 +10,10 @@ describe('markOf', () => {
 
   it('Webhook : icône connue et sa teinte', () => {
     expect(markOf('webhook')).toEqual({ kind: 'icon', icon: Webhook, hue: 'purple' });
+  });
+
+  it('Google Agenda : icône teintée, pas de logo sans licence libre', () => {
+    expect(markOf('google-calendar')).toEqual({ kind: 'icon', icon: CalendarDays, hue: 'blue' });
   });
 
   it('connecteur inconnu : une prise à une teinte du thème, toujours la même', () => {
