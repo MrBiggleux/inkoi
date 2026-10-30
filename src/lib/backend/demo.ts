@@ -307,22 +307,71 @@ export const DEMO_PAGES: DemoPage[] = [
 
 const publicPage = ({ favourite: _f, watched: _w, ...page }: DemoPage): ConfluencePage => page;
 
-function confluenceAction(action: string, input: Record<string, unknown>): unknown {
+/** État de Confluence simulé, propre à chaque moteur : pages (versions, suivi) et interrogations. */
+interface ConfluenceDemo {
+  pages: DemoPage[];
+  checks: number;
+}
+
+/** L'utilisateur de la démo : ses propres modifications ne sont pas notifiées. */
+const DEMO_ME = 'Camille Martin';
+
+/**
+ * Modification simulée : à partir de la deuxième interrogation du suivi, Léa modifie
+ * « Architecture du moteur de synchronisation » (notifiée) et Camille, l'utilisatrice, le
+ * « Guide de démarrage » (ignorée).
+ */
+function simulateEdits(state: ConfluenceDemo) {
+  state.checks += 1;
+  if (state.checks !== 2) return;
+  const now = new Date().toISOString();
+  for (const [id, author] of [
+    ['102', 'Léa Dubois'],
+    ['101', DEMO_ME],
+  ]) {
+    const page = state.pages.find((p) => p.id === id);
+    if (page) Object.assign(page, { version: (page.version ?? 0) + 1, author, modified: now });
+  }
+}
+
+function confluenceAction(
+  action: string,
+  input: Record<string, unknown>,
+  state: ConfluenceDemo,
+): unknown {
+  const { pages } = state;
   switch (action) {
+    case 'changes': {
+      simulateEdits(state);
+      const ids = (input.ids as string[]) ?? [];
+      return pages
+        .filter((p) => ids.includes(p.id))
+        .map((p) => ({
+          ...publicPage(p),
+          byMe: p.author === DEMO_ME,
+        }));
+    }
+    case 'watch':
+    case 'unwatch': {
+      const page = pages.find((p) => p.id === input.id);
+      if (!page) throw new BackendError('connectorFailed', 'confluence', 'page introuvable');
+      page.watched = action === 'watch';
+      return { watching: page.watched };
+    }
     case 'favourites':
     case 'watched': {
-      const pages = DEMO_PAGES.filter((p) => (action === 'favourites' ? p.favourite : p.watched));
-      return { pages: pages.map(publicPage), truncated: false };
+      const list = pages.filter((p) => (action === 'favourites' ? p.favourite : p.watched));
+      return { pages: list.map(publicPage), truncated: false };
     }
     case 'get_pages': {
       const ids = (input.ids as string[]) ?? [];
-      return DEMO_PAGES.filter((p) => ids.includes(p.id)).map(publicPage);
+      return pages.filter((p) => ids.includes(p.id)).map(publicPage);
     }
     case 'resolve': {
       const reference = String(input.reference ?? '');
       const id =
         /pageId=(\d+)/.exec(reference)?.[1] ?? /\/(\d+)(?:\/|$)/.exec(reference)?.[1] ?? reference;
-      const found = DEMO_PAGES.find((p) => p.id === id);
+      const found = pages.find((p) => p.id === id);
       if (!found)
         throw new BackendError(
           'connectorFailed',
@@ -427,6 +476,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const connectors = CONNECTORS.map((c) => ({ ...c }));
   const jiraConfig: JiraConfig = { sites: [DEMO_SITE] };
   const confluenceConfig: ConfluenceConfig = { sites: [DEMO_CONFLUENCE_SITE] };
+  const confluence: ConfluenceDemo = { pages: structuredClone(DEMO_PAGES), checks: 0 };
   // Jeton Notion « au trousseau » simulé : seule sa présence compte.
   const notion = { hasToken: false, runs: new Map<string, { cancelled: boolean }>() };
   // Google Agenda simulé : compte connecté, agendas et évènements autour d'aujourd'hui.
@@ -786,7 +836,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         ) as T;
       if (id === 'confluence')
         return structuredClone(
-          confluenceAction(action, (input ?? {}) as Record<string, unknown>),
+          confluenceAction(action, (input ?? {}) as Record<string, unknown>, confluence),
         ) as T;
       if (id === 'notion') {
         if (!notion.hasToken)

@@ -22,6 +22,10 @@ const UI_KEYS: &[&str] = &[
     // (clés et titres, aucun identifiant de compte).
     "jira.watch",
     "jira.watch.state",
+    // Suivi Confluence : fréquence et notifications, puis pages suivies (identifiant, titre,
+    // adresse, dernière version vue ; aucun identifiant de compte).
+    "confluence.watch",
+    "confluence.watch.state",
     // Google Agenda : synchronisation en arrière-plan et sa fréquence.
     "googleCalendar.watch",
 ];
@@ -50,8 +54,10 @@ mod tests {
         assert!(check_key("ui.theme").is_ok());
         assert!(check_key(AI_PROVIDER_KEY).is_ok());
         assert!(check_key("jira.watch").is_ok());
+        assert!(check_key("confluence.watch.state").is_ok());
         for key in [
             "connectors.config.jira",
+            "connectors.config.confluence",
             "connectors.config.google-calendar",
             "connectors.cache.google-calendar",
             "connectors.enabled",

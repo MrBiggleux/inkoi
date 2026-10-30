@@ -6,11 +6,17 @@
 //! lecture anonyme). Toutes les listes passent par une recherche CQL : `/wiki/rest/api/search`
 //! sur Cloud, `/rest/api/content/search` en auto-hébergé ; une requête par liste (pages de 100
 //! résultats), jamais une par page.
+//!
+//! Suivi (#193) : `changes` relit en une requête `id in (…)` toutes les pages suivies d'un site,
+//! en marquant celles que l'utilisateur a modifiées lui-même ; `watch` et `unwatch` ajoutent ou
+//! retirent l'utilisateur des observateurs d'une page dans Confluence (écritures confirmées par
+//! l'interface).
 
 mod config;
 mod page;
 mod refs;
 
+use std::collections::HashMap;
 use std::sync::RwLock;
 use std::time::Duration;
 
@@ -20,7 +26,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 pub use config::{normalize_site_url, ConfluenceAuth, ConfluenceConfig, ConfluenceSite};
-pub use page::{ConfluencePage, Space};
+pub use page::{user_ids, ConfluencePage, Space};
 pub use refs::{page_from_url, parse_page_id, PageRef};
 
 use crate::jira::{url_belongs_to, Deployment, JiraAuth};
@@ -49,6 +55,8 @@ pub struct ConfluenceConnector {
     manifest: ConnectorManifest,
     client: reqwest::Client,
     config: RwLock<ConfluenceConfig>,
+    /// Identifiants de l'utilisateur connecté, par site, lus une fois (`/user/current`).
+    me: RwLock<HashMap<String, Vec<String>>>,
 }
 
 fn failed(message: impl Into<String>) -> ConnectorError {
@@ -108,6 +116,24 @@ impl ConfluenceConnector {
                         json!({ "type": "object", "required": ["reference"], "properties": { "reference": { "type": "string" }, "siteId": site_id } }),
                     ),
                     action(
+                        "changes",
+                        "Modifications",
+                        "Dernière version de pages suivies, en une requête CQL `id in (…) and lastmodified >= …` ; chaque page dit si l'utilisateur l'a modifiée lui-même (`byMe`)",
+                        json!({ "type": "object", "required": ["ids"], "properties": { "ids": { "type": "array", "items": { "type": "string" } }, "since": { "type": "string", "description": "Date AAAA-MM-JJ : seules les pages modifiées depuis ce jour" }, "siteId": site_id } }),
+                    ),
+                    action(
+                        "watch",
+                        "Suivre dans Confluence",
+                        "Ajoute l'utilisateur aux observateurs d'une page (écriture dans Confluence)",
+                        json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "siteId": site_id } }),
+                    ),
+                    action(
+                        "unwatch",
+                        "Ne plus suivre dans Confluence",
+                        "Retire l'utilisateur des observateurs d'une page (écriture dans Confluence)",
+                        json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "siteId": site_id } }),
+                    ),
+                    action(
                         "test",
                         "Tester la connexion",
                         "Vérifie l'adresse et les identifiants d'un site",
@@ -121,6 +147,7 @@ impl ConfluenceConnector {
                 .build()
                 .unwrap_or_default(),
             config: RwLock::new(ConfluenceConfig::default()),
+            me: RwLock::default(),
         }
     }
 
@@ -288,6 +315,82 @@ impl ConfluenceConnector {
         })
     }
 
+    /// Identifiants de l'utilisateur connecté sur un site, lus une fois.
+    async fn me(&self, site: &ConfluenceSite) -> Result<Vec<String>> {
+        if let Some(ids) = self.me.read().ok().and_then(|m| m.get(&site.id).cloned()) {
+            return Ok(ids);
+        }
+        let ids = user_ids(&self.get(site, "/user/current", &[]).await?);
+        if let Ok(mut me) = self.me.write() {
+            me.insert(site.id.clone(), ids.clone());
+        }
+        Ok(ids)
+    }
+
+    /// Dernière version des pages suivies d'un site : une requête `id in (…)` par lot de
+    /// [`BATCH_SIZE`] pages (une seule en pratique), restreinte aux pages modifiées depuis
+    /// `since` (`AAAA-MM-JJ`). Chaque page dit si l'utilisateur l'a modifiée lui-même.
+    pub async fn changes(
+        &self,
+        requested: &[String],
+        since: Option<&str>,
+        site_id: Option<&str>,
+    ) -> Result<Vec<ConfluencePage>> {
+        let site = self.site(site_id)?;
+        if site.auth.is_anonymous() {
+            return Err(failed(
+                "le suivi des pages demande un compte : ajoutez vos identifiants au site",
+            ));
+        }
+        let since = match since.map(str::trim).filter(|s| !s.is_empty()) {
+            Some(date) if is_date(date) => Some(date),
+            Some(date) => return Err(ConnectorError::InvalidInput(format!("date invalide : {date}"))),
+            None => None,
+        };
+        let me = self.me(&site).await?;
+        let mut ids: Vec<String> = Vec::new();
+        for id in requested.iter().filter_map(|id| parse_page_id(id)) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let mut found = Vec::new();
+        for chunk in ids.chunks(BATCH_SIZE) {
+            let mut cql = format!("id in ({})", chunk.join(", "));
+            if let Some(date) = since {
+                // Date seule : les heures de CQL suivent le fuseau du compte, pas le nôtre.
+                cql.push_str(&format!(" and lastmodified >= \"{date}\""));
+            }
+            found.extend(self.search(&site, &cql, chunk.len()).await?.0);
+        }
+        for page in &mut found {
+            page.by_me = Some(!me.is_empty() && page.author_ids.iter().any(|id| me.contains(id)));
+        }
+        Ok(found)
+    }
+
+    /// Ajoute (`watch`) ou retire l'utilisateur des observateurs d'une page dans Confluence.
+    pub async fn set_watching(&self, id: &str, watching: bool, site_id: Option<&str>) -> Result<()> {
+        let site = self.site(site_id)?;
+        if site.auth.is_anonymous() {
+            return Err(failed("suivre une page dans Confluence demande un compte"));
+        }
+        let id = parse_page_id(id)
+            .ok_or_else(|| ConnectorError::InvalidInput(format!("identifiant de page invalide : {id}")))?;
+        let method = if watching {
+            reqwest::Method::POST
+        } else {
+            reqwest::Method::DELETE
+        };
+        let (status, body) = self
+            .send(method, &site, &format!("/user/watch/content/{id}"), &[])
+            .await?;
+        if status.is_success() {
+            return Ok(());
+        }
+        Err(http_error(&site, status, &body))
+    }
+
     /// Vérifie l'adresse puis, s'il y en a, les identifiants.
     pub async fn test(&self, site_id: Option<&str>) -> Result<Value> {
         let site = self.site(site_id)?;
@@ -302,6 +405,19 @@ impl ConfluenceConnector {
         }
         Ok(json!({ "user": me["displayName"].as_str() }))
     }
+}
+
+/// `AAAA-MM-JJ`.
+fn is_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 10
+        && bytes.iter().enumerate().all(|(i, b)| {
+            if i == 4 || i == 7 {
+                *b == b'-'
+            } else {
+                b.is_ascii_digit()
+            }
+        })
 }
 
 /// Paramètres de la page suivante (`cursor`, `start`) lus dans `_links.next`, sans jamais
@@ -391,6 +507,22 @@ impl Connector for ConfluenceConnector {
                     .as_str()
                     .ok_or_else(|| ConnectorError::InvalidInput("`reference` est requis".into()))?;
                 json!(self.resolve(reference, site_id).await?)
+            }
+            "changes" => {
+                let ids: Vec<String> = input["ids"]
+                    .as_array()
+                    .ok_or_else(|| ConnectorError::InvalidInput("`ids` est requis".into()))?
+                    .iter()
+                    .filter_map(|id| id.as_str().map(str::to_owned))
+                    .collect();
+                json!(self.changes(&ids, input["since"].as_str(), site_id).await?)
+            }
+            "watch" | "unwatch" => {
+                let id = input["id"]
+                    .as_str()
+                    .ok_or_else(|| ConnectorError::InvalidInput("`id` est requis".into()))?;
+                self.set_watching(id, action == "watch", site_id).await?;
+                json!({ "watching": action == "watch" })
             }
             "test" => self.test(site_id).await?,
             other => return Err(ConnectorError::UnknownAction(other.into())),

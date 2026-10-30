@@ -31,6 +31,13 @@ pub struct ConfluencePage {
     pub modified: Option<String>,
     /// Numéro de la dernière version.
     pub version: Option<u64>,
+    /// Dernière modification faite par l'utilisateur connecté (action `changes` seulement).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by_me: Option<bool>,
+    /// Identifiants de l'auteur de la dernière modification (`accountId` sur Cloud,
+    /// `userKey` et `username` en auto-hébergé), pour reconnaître l'utilisateur lui-même.
+    #[serde(skip)]
+    pub author_ids: Vec<String>,
 }
 
 fn text(value: &Value) -> Option<String> {
@@ -39,6 +46,15 @@ fn text(value: &Value) -> Option<String> {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
+}
+
+/// Identifiants d'un utilisateur Confluence : `accountId` (Cloud), `userKey` et `username`
+/// (auto-hébergé).
+pub fn user_ids(user: &Value) -> Vec<String> {
+    ["accountId", "userKey", "username"]
+        .iter()
+        .filter_map(|field| text(&user[*field]))
+        .collect()
 }
 
 impl ConfluencePage {
@@ -92,6 +108,12 @@ impl ConfluencePage {
                 .or_else(|| text(&last["when"]))
                 .or_else(|| text(&item["lastModified"])),
             version: version["number"].as_u64().or_else(|| last["number"].as_u64()),
+            by_me: None,
+            author_ids: user_ids(if version["by"].is_object() {
+                &version["by"]
+            } else {
+                &last["by"]
+            }),
         })
     }
 }

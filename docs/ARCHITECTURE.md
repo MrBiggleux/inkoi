@@ -351,6 +351,17 @@ envoie `tokenFrom: <site Jira>` et le cœur (`secrets::borrow_tokens`) copie le 
 seulement si les deux adresses ont le même hôte. Les blocs gardent leur dernier résultat (hors ligne, exports en
 tableau ou en aperçu de lien).
 
+**Suivi d'une page Confluence** (`src/store/confluenceWatch.ts`, #193) : « Suivre cette page » dans le menu d'une carte
+ou d'une liste ; « Suivre aussi dans Confluence… » ajoute l'utilisateur aux observateurs (`POST
+/user/watch/content/<id>`, en-tête `X-Atlassian-Token: no-check`) après `askConfirm`, et l'arrêt du suivi propose de
+même de le retirer. Les pages suivies (identifiant, titre, adresse, dernière version vue) sont dans
+`confluence.watch.state`. Une interrogation espacée (5 minutes par défaut, réglable, suspendue hors ligne et fenêtre
+cachée) fait une requête par site pour toutes ses pages suivies (action `changes` : `id in (…) and lastmodified >=
+"AAAA-MM-JJ"`, la veille de la dernière interrogation car les dates CQL suivent le fuseau du compte). Seule une
+version plus récente que la dernière vue, faite par quelqu'un d'autre (`byMe`, comparé à `accountId` sur Cloud,
+`userKey` ou `username` en auto-hébergé, lus une fois par `/user/current`), donne une notification système : jamais
+pour ce qui précède le suivi.
+
 Les jetons sont rangés dans le trousseau du système (`connector:<id>:<chemin>`, par exemple
 `connector:jira:sites/acme-0/auth/token`) ; la base ne garde que la configuration sans eux, et l'interface ne reçoit
 que `hasToken`. Les secrets en clair des versions précédentes sont déplacés au trousseau au lancement, puis la base est

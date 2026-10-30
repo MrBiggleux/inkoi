@@ -22,6 +22,7 @@ import {
   type ConfluenceDeployment,
   type ConfluenceSite,
 } from '@/lib/confluence';
+import { ConfluenceWatchSettings } from '@/features/confluence/ConfluenceWatchSettings';
 import { guessDeployment, useJira, type JiraSite } from '@/lib/jira';
 import { openExternal } from '@/lib/links';
 import { toast } from '@/store/toasts';
@@ -423,6 +424,7 @@ export function ConfluenceSettings() {
           ))}
         </div>
       )}
+      {sites.length > 0 && <ConfluenceWatchSettings />}
     </div>
   );
 }

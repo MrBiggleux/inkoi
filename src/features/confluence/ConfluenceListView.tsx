@@ -24,6 +24,7 @@ import { openExternal } from '@/lib/links';
 import { relativeTime } from '@/lib/time';
 import { ConfluenceUnavailable } from './ConfluenceUnavailable';
 import { PageIcon } from './ConfluencePageCard';
+import { followMenuItems } from './followMenu';
 import { pageMenuItems, spaceLabel } from './pageMenu';
 import './confluence.css';
 import '@/features/jira/jira.css';
@@ -294,6 +295,7 @@ export function ConfluenceListView({
               label={title}
               rowMenu={(page) =>
                 pageMenuItems(page, [
+                  ...(ready ? followMenuItems(page) : []),
                   ready && {
                     label: 'Rafraîchir la liste',
                     icon: <RefreshCw size={14} />,

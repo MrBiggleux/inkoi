@@ -14,6 +14,7 @@ import {
 import { openExternal } from '@/lib/links';
 import { ConfluencePageCard } from './ConfluencePageCard';
 import { ConfluenceUnavailable } from './ConfluenceUnavailable';
+import { followMenuItems, useFollowed } from './followMenu';
 import { pageMenuItems } from './pageMenu';
 import './confluence.css';
 import '@/features/jira/jira.css';
@@ -40,6 +41,7 @@ export function ConfluencePageView({
   const page = node.attrs.page as ConfluencePage | null;
   const ready = useConfluence((s) => s.enabled && s.sites.length > 0);
   const [refreshing, setRefreshing] = useState(false);
+  const followed = useFollowed(page);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -80,6 +82,7 @@ export function ConfluencePageView({
 
   const url = page?.url ?? (/^https?:\/\//.test(reference) ? reference : null);
   const extra: MenuItem[] = [
+    ...(ready && page ? followMenuItems(page) : []),
     ready && { label: 'Rafraîchir', icon: <RefreshCw size={14} />, onClick: () => load(true) },
     editor.isEditable && {
       label: 'Supprimer',
@@ -110,6 +113,7 @@ export function ConfluencePageView({
         <ConfluencePageCard
           page={page}
           refreshing={refreshing || (status === 'loading' && !!page)}
+          badge={followed && <span className="confluence-badge">Suivie</span>}
           onOpen={() => void openExternal(page.url)}
           onKeyDown={(e) => {
             if (!isMenuKey(e)) return;

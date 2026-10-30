@@ -198,6 +198,28 @@ describe('moteur de démonstration', () => {
     });
   });
 
+  it('Confluence simulé : une page suivie modifiée par Léa, une autre par l’utilisatrice', async () => {
+    const demo = createDemoBackend();
+    type Change = { id: string; version: number; author: string; byMe: boolean };
+    const ids = ['101', '102'];
+    const first = await demo.invokeConnector<Change[]>('confluence', 'changes', { ids });
+    const second = await demo.invokeConnector<Change[]>('confluence', 'changes', { ids });
+    const byId = (list: Change[], id: string) => list.find((p) => p.id === id)!;
+    expect(byId(second, '102').version).toBe(byId(first, '102').version + 1);
+    expect(byId(second, '102')).toMatchObject({ author: 'Léa Dubois', byMe: false });
+    expect(byId(second, '101')).toMatchObject({ byMe: true });
+    // Les pages d'origine ne changent pas : chaque moteur a sa copie.
+    expect(DEMO_PAGES.find((p) => p.id === '102')!.version).toBe(byId(first, '102').version);
+
+    await demo.invokeConnector('confluence', 'watch', { id: '103' });
+    const watched = await demo.invokeConnector<{ pages: { id: string }[] }>(
+      'confluence',
+      'watched',
+      {},
+    );
+    expect(watched.pages.map((p) => p.id)).toContain('103');
+  });
+
   it('synchronisation réservée à l’application', async () => {
     const demo = createDemoBackend();
     expect(await demo.syncStatus()).toMatchObject({ configured: false });

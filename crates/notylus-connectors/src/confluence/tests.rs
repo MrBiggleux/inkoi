@@ -336,3 +336,89 @@ async fn test_reports_the_connected_user() {
     let result = connector(cloud(&base)).invoke("test", json!({})).await.unwrap();
     assert_eq!(result["user"], "Camille Martin");
 }
+
+#[tokio::test]
+async fn changes_use_one_request_and_flag_my_own_edits() {
+    let mut mine = cloud_result("10", "Ma page", 4);
+    mine["content"]["version"]["by"]["accountId"] = json!("5b10-moi");
+    let body = json!({ "results": [mine, cloud_result("20", "Page de l'équipe", 9)] });
+    let (base, seen) = serve(vec![
+        (
+            "GET /wiki/rest/api/user/current",
+            200,
+            json!({ "type": "known", "accountId": "5b10-moi", "displayName": "Moi" }),
+        ),
+        ("GET /wiki/rest/api/search", 200, body),
+    ])
+    .await;
+    let confluence = connector(cloud(&base));
+    let input = json!({ "ids": ["10", "20", "30"], "since": "2026-10-29" });
+    let pages = confluence.invoke("changes", input.clone()).await.unwrap();
+    assert_eq!(pages[0]["byMe"], true);
+    assert_eq!(pages[1]["byMe"], false);
+    assert_eq!(pages[1]["version"], 9);
+    // Les identifiants de l'auteur ne sortent pas du connecteur.
+    assert!(pages[0].get("authorIds").is_none());
+    confluence.invoke("changes", input).await.unwrap();
+    let seen = seen.lock().unwrap();
+    // L'utilisateur est lu une fois ; puis une recherche par interrogation.
+    assert_eq!(seen.iter().filter(|r| r.contains("/user/current")).count(), 1);
+    let searches: Vec<_> = seen.iter().filter(|r| r.contains("/search")).collect();
+    assert_eq!(searches.len(), 2);
+    assert!(
+        searches[0].contains("cql=id+in+%2810%2C+20%2C+30%29+and+lastmodified+%3E%3D+%222026-10-29%22"),
+        "{}",
+        searches[0]
+    );
+}
+
+#[tokio::test]
+async fn server_edits_are_recognised_by_user_key() {
+    let (base, _) = serve(vec![
+        (
+            "GET /rest/api/user/current",
+            200,
+            json!({ "type": "known", "username": "lea", "userKey": "8a1", "displayName": "Léa Dubois" }),
+        ),
+        (
+            "GET /rest/api/content/search",
+            200,
+            json!({ "results": [server_result("1", "Astreinte")] }),
+        ),
+    ])
+    .await;
+    let confluence = connector(json!([{
+        "id": "s", "baseUrl": base, "deployment": "server", "auth": { "type": "bearer", "token": "pat" }
+    }]));
+    let pages = confluence.invoke("changes", json!({ "ids": ["1"] })).await.unwrap();
+    assert_eq!(pages[0]["byMe"], true);
+    let bad = confluence
+        .invoke("changes", json!({ "ids": ["1"], "since": "29/10/2026" }))
+        .await;
+    assert!(bad.unwrap_err().to_string().contains("date invalide"));
+}
+
+#[tokio::test]
+async fn watching_writes_with_xsrf_header() {
+    let (base, seen) = serve(vec![
+        ("POST /wiki/rest/api/user/watch/content/123", 204, Value::Null),
+        ("DELETE /wiki/rest/api/user/watch/content/123", 204, Value::Null),
+    ])
+    .await;
+    let confluence = connector(cloud(&base));
+    let on = confluence.invoke("watch", json!({ "id": "123" })).await.unwrap();
+    assert_eq!(on["watching"], true);
+    confluence.invoke("unwatch", json!({ "id": "123" })).await.unwrap();
+    let seen = seen.lock().unwrap().clone();
+    assert!(
+        seen[0].starts_with("POST /wiki/rest/api/user/watch/content/123"),
+        "{}",
+        seen[0]
+    );
+    assert!(seen[0].ends_with("| no-check"), "{}", seen[0]);
+    assert!(seen[1].starts_with("DELETE "), "{}", seen[1]);
+
+    let anonymous = connector(json!([{ "id": "p", "baseUrl": base, "auth": { "type": "none" } }]));
+    assert!(anonymous.invoke("watch", json!({ "id": "123" })).await.is_err());
+    assert!(confluence.invoke("watch", json!({ "id": "../admin" })).await.is_err());
+}

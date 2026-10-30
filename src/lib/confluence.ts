@@ -224,3 +224,26 @@ export function hostOf(baseUrl: string): string | null {
     return null;
   }
 }
+
+// --- Suivi des pages (#193) ---------------------------------------------------------------
+
+/** Page relue par l'interrogation du suivi : `byMe` si l'utilisateur l'a modifiée lui-même. */
+export type ConfluenceChange = ConfluencePage & { byMe?: boolean };
+
+/**
+ * Dernière version de pages suivies d'un site, en une requête CQL `id in (…)` ; `since`
+ * (AAAA-MM-JJ) limite aux pages modifiées depuis ce jour.
+ */
+export const confluenceChanges = (ids: string[], siteId: string, since?: string | null) =>
+  invokeConnector<ConfluenceChange[]>('confluence', 'changes', {
+    ids,
+    siteId,
+    since: since ?? undefined,
+  });
+
+/** Ajoute ou retire l'utilisateur des observateurs de la page dans Confluence (écriture). */
+export const setConfluenceWatching = (id: string, siteId: string, watching: boolean) =>
+  invokeConnector<{ watching: boolean }>('confluence', watching ? 'watch' : 'unwatch', {
+    id,
+    siteId,
+  });
