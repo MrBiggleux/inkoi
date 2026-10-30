@@ -1,6 +1,11 @@
 [[set]]
 identifier = "ai"
-description = "Demander une réponse au fournisseur d'IA configuré."
+description = "Demander une réponse en flux au fournisseur d'IA configuré, l'interrompre, vérifier une clé ou un serveur local (jamais lire une clé)."
 permissions = [
   "allow-ai-complete",
+  "allow-ai-cancel",
+  "allow-ai-status",
+  "allow-ai-check",
+  "allow-ai-local-models",
+  "allow-ai-copilot-status",
 ]

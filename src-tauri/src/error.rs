@@ -25,8 +25,8 @@ macro_rules! bail {
 
 use std::fmt;
 
+use bestiaire_ai::{Error as AiError, ErrorCode as AiCode};
 use bestiaire_secrets::SecretError;
-use notylus_ai::AiError;
 use notylus_connectors::ConnectorError;
 use notylus_core::CoreError;
 use notylus_links::LinkError;
@@ -62,11 +62,29 @@ pub enum ErrorCode {
     AiNotConfigured,
     /// Configuration enregistrée illisible ; `detail`.
     AiConfigInvalid,
-    /// Le fournisseur a répondu une erreur ; `subject` : le statut HTTP, `detail` : la réponse.
+    /// Le fournisseur a répondu une erreur ; `subject` : son hôte (ou le statut HTTP),
+    /// `detail` : la réponse.
     AiApi,
+    /// Réponse refusée par le modèle ; `subject` : la catégorie.
     AiRefused,
-    /// Réponse inattendue du fournisseur ; `detail`.
-    AiInvalidResponse,
+    /// Clé refusée ; `subject` : le fournisseur.
+    AiKeyRejected,
+    /// Aucune clé enregistrée pour ce fournisseur ; `subject` : le fournisseur.
+    AiKeyMissing,
+    /// Service saturé ou limite de débit atteinte ; `subject` : le fournisseur.
+    AiBusy,
+    /// Texte trop long pour le modèle ; `subject` : le modèle.
+    AiContextExceeded,
+    /// Modèle absent du serveur ; `subject` : le modèle.
+    AiModelMissing,
+    /// Serveur local arrêté ou adresse invalide ; `subject` : l'adresse.
+    AiServerUnreachable,
+    /// GitHub Copilot CLI introuvable.
+    CopilotMissing,
+    /// Connexion de GitHub Copilot CLI échouée ; `detail`.
+    CopilotLogin,
+    /// Programme externe en échec (Copilot CLI) ; `detail` : sa sortie d'erreur.
+    CommandFailed,
     /* Connecteurs */
     /// `subject` : l'identifiant du connecteur.
     ConnectorNotFound,
@@ -83,8 +101,10 @@ pub enum ErrorCode {
     UrlNotPublic,
     /// La page a répondu une erreur ; `subject` : le statut HTTP.
     HttpStatus,
-    /// Réseau coupé, délai dépassé, certificat refusé ; `detail`.
+    /// Réseau coupé, certificat refusé ; `subject` : l'hôte, `detail`.
     Network,
+    /// Délai dépassé ; `subject` : l'hôte ou l'adresse.
+    Timeout,
     /* Synchronisation */
     SyncNotConfigured,
     /// Coffre verrouillé : la phrase secrète est demandée.
@@ -161,13 +181,30 @@ impl From<CoreError> for Error {
     }
 }
 
+/// Erreurs des fournisseurs d'IA (`bestiaire-ai`, mêmes codes que Gitsune).
 impl From<AiError> for Error {
     fn from(e: AiError) -> Self {
-        match e {
-            AiError::Http(e) => err!(Network).detail(e),
-            AiError::Api { status, body } => err!(AiApi, status.to_string()).detail(body),
-            AiError::Refused => err!(AiRefused),
-            AiError::InvalidResponse(detail) => err!(AiInvalidResponse).detail(detail),
+        let code = match e.code {
+            AiCode::AiKeyRejected => ErrorCode::AiKeyRejected,
+            AiCode::AiKeyMissing => ErrorCode::AiKeyMissing,
+            AiCode::AiBusy => ErrorCode::AiBusy,
+            AiCode::AiContextExceeded => ErrorCode::AiContextExceeded,
+            AiCode::AiModelMissing => ErrorCode::AiModelMissing,
+            AiCode::AiServerUnreachable => ErrorCode::AiServerUnreachable,
+            AiCode::AiRefused => ErrorCode::AiRefused,
+            AiCode::ProviderApi => ErrorCode::AiApi,
+            AiCode::Network => ErrorCode::Network,
+            AiCode::Timeout => ErrorCode::Timeout,
+            AiCode::CopilotMissing => ErrorCode::CopilotMissing,
+            AiCode::CopilotLogin => ErrorCode::CopilotLogin,
+            AiCode::CommandFailed => ErrorCode::CommandFailed,
+            AiCode::Io => ErrorCode::Io,
+            AiCode::Task => ErrorCode::Internal,
+        };
+        Error {
+            code,
+            subject: e.subject,
+            detail: e.detail,
         }
     }
 }
@@ -293,12 +330,11 @@ mod tests {
         );
         let e: Error = LinkError::Status(404).into();
         assert_eq!((e.code, e.subject.as_deref()), (ErrorCode::HttpStatus, Some("404")));
-        let e: Error = AiError::Api {
-            status: 401,
-            body: "clé refusée".into(),
-        }
-        .into();
-        assert_eq!(e.to_string(), "aiApi (401) : clé refusée");
+        let e: Error = AiError::new(AiCode::AiKeyRejected)
+            .subject("Claude")
+            .detail("clé refusée")
+            .into();
+        assert_eq!(e.to_string(), "aiKeyRejected (Claude) : clé refusée");
     }
 
     #[test]

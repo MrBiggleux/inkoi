@@ -18,6 +18,11 @@ const COMMANDS: &[&str] = &[
     "attachments_path",
     // IA
     "ai_complete",
+    "ai_cancel",
+    "ai_status",
+    "ai_check",
+    "ai_local_models",
+    "ai_copilot_status",
     // Connecteurs
     "connectors_list",
     "connectors_set_enabled",

@@ -1,4 +1,4 @@
-import type { Completion, CompletionRequest } from '../ai/types';
+import type { AiRequest, AiService, AiStatus, AiText, CopilotStatus } from '../ai/types';
 import type { ConnectorInfo } from '../connectors';
 import type { LinkPreview } from '../links';
 import { isTauri } from '../platform';
@@ -45,8 +45,23 @@ export interface Backend {
   /** Ouvre la pièce jointe avec l'application du système (app) ou dans un onglet (web). */
   openAttachment(id: string, name: string): Promise<void>;
 
-  /* IA */
-  aiComplete(request: CompletionRequest): Promise<Completion>;
+  /* IA (désactivée tant qu'aucun fournisseur n'est choisi) */
+  /**
+   * Demande au fournisseur des réglages ; `onText` reçoit le texte au fil de l'eau. `opId`
+   * identifie la demande pour `aiCancel`, qui l'interrompt en gardant le début.
+   */
+  aiComplete(
+    request: AiRequest & { opId: string },
+    onText: (chunk: string) => void,
+  ): Promise<AiText>;
+  aiCancel(opId: string): Promise<void>;
+  /** Clés présentes au trousseau, par fournisseur. */
+  aiStatus(): Promise<AiStatus>;
+  /** Vérifie une clé (celle saisie, sinon celle du trousseau). */
+  aiCheck(provider: AiService, key?: string): Promise<void>;
+  /** Modèles d'un serveur local ou d'un point d'accès compatible (sert aussi de test). */
+  aiLocalModels(endpoint: string, provider?: AiService, key?: string): Promise<string[]>;
+  aiCopilotStatus(): Promise<CopilotStatus>;
 
   /* Connecteurs (application seulement) */
   listConnectors(): Promise<ConnectorInfo[]>;

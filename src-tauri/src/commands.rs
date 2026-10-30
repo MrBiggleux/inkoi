@@ -5,7 +5,6 @@
 //! Les erreurs sont structurées (`error.rs`) : côté TypeScript, la promesse est rejetée avec
 //! `{ code, subject?, detail? }`.
 
-use notylus_ai::{provider_from_config, Completion, CompletionRequest, ProviderConfig};
 use notylus_connectors::ConnectorInfo;
 use notylus_core::{NewPage, Page, PagePatch, PageSummary, SqliteStore};
 use notylus_links::LinkPreview;
@@ -85,14 +84,6 @@ pub fn settings_set(state: State<'_, AppState>, key: String, value: Value) -> Cm
         value
     };
     with_store(&state, |s| s.set_setting(&key, &value))
-}
-
-#[tauri::command]
-pub async fn ai_complete(state: State<'_, AppState>, request: CompletionRequest) -> CmdResult<Completion> {
-    let raw = with_store(&state, |s| s.get_setting(AI_PROVIDER_KEY))?.ok_or(err!(AiNotConfigured))?;
-    let raw = secrets::ai_for_request(raw, state.secrets.as_ref())?;
-    let config: ProviderConfig = serde_json::from_value(raw).map_err(|e| err!(AiConfigInvalid).detail(e))?;
-    Ok(provider_from_config(&config).complete(&request).await?)
 }
 
 #[tauri::command]

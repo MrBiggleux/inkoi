@@ -1067,3 +1067,29 @@ body.block-dragging * {
   gap: 4px 10px;
   font-size: 13.5px;
 }
+.ai-note {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+/* Résultat d'une vérification dans les réglages de l'IA (AiSettings.tsx). */
+.ai-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.ai-check.ok {
+  color: var(--ok);
+}
+.ai-check.error {
+  color: var(--error);
+}
+.ai-key-row {
+  flex-wrap: nowrap;
+}
+.ai-key-row > .input {
+  flex: 1;
+  min-width: 0;
+}

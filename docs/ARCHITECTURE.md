@@ -39,7 +39,7 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 │ src-tauri/  commandes IPC    │   │ IndexedDB, SDK Claude, fetch   │
 ├──────────────────────────────┤   └────────────────────────────────┘
 │ notylus-core        SQLite   │
-│ notylus-ai          HTTP     │
+│ bestiaire-ai        HTTP     │
 │ notylus-connectors  HTTP…    │
 │ notylus-links       HTTP     │
 │ notylus-sync        dossier  │
@@ -210,13 +210,21 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 ## IA
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.
-- Desktop/mobile : les appels passent par `notylus-ai` (Rust) ; la clé n'est jamais exposée au JavaScript des pages.
+- **Six fournisseurs**, comme Gitsune (crate `bestiaire-ai`, repris de `gitsune/src-tauri/src/ai.rs` et
+  `copilot.rs`) : Claude, OpenAI et Gemini (clé d'API), GitHub Copilot (CLI de l'utilisateur, aucun jeton vu par
+  Notylus), modèle local (LM Studio, Ollama, Jan, llama.cpp : sans clé, rien ne quitte la machine) et point d'accès
+  compatible OpenAI. Réglage `ai.provider` : `{ provider, model?, endpoint? }`, `null` par défaut (désactivée).
+- **En flux** : `ai_complete` envoie le texte au fur et à mesure (événement `notylus://ai`, avec l'identifiant de la
+  demande) ; `ai_cancel` l'interrompt en gardant le début (`src-tauri/src/ai.rs`, `AiJobs`). `ai_check` vérifie une
+  clé, `ai_local_models` liste les modèles d'un serveur, `ai_copilot_status` décrit la CLI.
+- Desktop/mobile : les appels passent par le cœur Rust ; la clé n'est jamais exposée au JavaScript des pages.
   Elle est rangée dans le **trousseau du système**, une par fournisseur (`ai:<fournisseur>`), jamais en base
   (`src-tauri/src/secrets.rs`, crate `bestiaire-secrets` repris de Gitsune). `settings_get` renvoie la configuration
   sans la clé (`hasKey`), et `settings_set` garde celle du fournisseur quand l'interface n'en envoie pas. L'interface ne
   lit et n'écrit que les réglages listés dans `settings_access.rs`. Les connecteurs et la synchronisation passent par
   leurs commandes dédiées.
-- Navigateur : SDK officiel `@anthropic-ai/sdk` ou `fetch` vers une API compatible OpenAI.
+- Navigateur (version web) : SDK officiel `@anthropic-ai/sdk` pour Claude ou `fetch` vers un modèle local ou compatible
+  OpenAI, en un seul morceau ; OpenAI, Gemini et Copilot sont réservés à l’application.
 - Modèle Claude par défaut : `claude-opus-5-5`, avec repli automatique côté serveur en cas de refus
   (`fallbacks: "default"`).
 

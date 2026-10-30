@@ -73,26 +73,6 @@ pub fn save_ai(incoming: Value, secrets: &dyn SecretStore) -> Result<Value> {
     Ok(Value::Object(config))
 }
 
-/// Configuration complète pour appeler le fournisseur : la clé vient du trousseau (ou de la
-/// base tant que la migration n'a pas pu se faire).
-pub fn ai_for_request(stored: Value, secrets: &dyn SecretStore) -> Result<Value> {
-    let Value::Object(mut config) = stored else {
-        return Ok(stored);
-    };
-    if non_empty(config.get("apiKey")).is_none() {
-        let provider = provider_of(&config).unwrap_or_default().to_owned();
-        let key = secrets.get(&ai_key(&provider))?.filter(|k| !k.is_empty());
-        // Claude exige le champ ; les API compatibles OpenAI l'acceptent absent.
-        let value = match key {
-            Some(key) => Value::String(key),
-            None if provider == "anthropic" => Value::String(String::new()),
-            None => Value::Null,
-        };
-        config.insert("apiKey".into(), value);
-    }
-    Ok(Value::Object(config))
-}
-
 /// Champs secrets d'une configuration de connecteur, avec leur clé au trousseau.
 fn connector_secrets(id: &str, value: &Value) -> Vec<(String, Option<String>)> {
     fn walk(value: &Value, path: &str, out: &mut Vec<(String, Option<String>)>) {
@@ -294,10 +274,6 @@ mod tests {
         assert_eq!(secrets.get("ai:anthropic").unwrap().as_deref(), Some("sk-ant-secret"));
         let shown = ai_for_ui(kept.clone(), &secrets);
         assert_eq!(shown, json!({ "provider": "anthropic", "model": "m", "hasKey": true }));
-        assert_eq!(
-            ai_for_request(kept, &secrets).unwrap()["apiKey"],
-            json!("sk-ant-secret")
-        );
     }
 
     #[test]
@@ -305,12 +281,11 @@ mod tests {
         let secrets = MemoryStore::default();
         save_ai(json!({ "provider": "anthropic", "apiKey": "cle-claude" }), &secrets).unwrap();
         let local = save_ai(
-            json!({ "provider": "openAiCompatible", "baseUrl": "u", "model": "m" }),
+            json!({ "provider": "local", "endpoint": "http://localhost:1234/v1", "model": "m" }),
             &secrets,
         )
         .unwrap();
-        // La clé de Claude ne part pas vers un autre service.
-        assert_eq!(ai_for_request(local.clone(), &secrets).unwrap()["apiKey"], Value::Null);
+        // La clé de Claude ne compte pas pour un autre service.
         assert_eq!(ai_for_ui(local, &secrets)["hasKey"], json!(false));
         // Et on la retrouve en revenant à Claude.
         let back = save_ai(
@@ -318,7 +293,8 @@ mod tests {
             &secrets,
         )
         .unwrap();
-        assert_eq!(ai_for_request(back, &secrets).unwrap()["apiKey"], json!("cle-claude"));
+        assert_eq!(ai_for_ui(back, &secrets)["hasKey"], json!(true));
+        assert_eq!(secrets.get("ai:anthropic").unwrap().as_deref(), Some("cle-claude"));
     }
 
     #[test]
@@ -327,8 +303,7 @@ mod tests {
         save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &secrets).unwrap();
         let kept = save_ai(json!({ "provider": "anthropic", "apiKey": "" }), &secrets).unwrap();
         assert!(secrets.keys().is_empty());
-        // Claude exige le champ, même vide.
-        assert_eq!(ai_for_request(kept, &secrets).unwrap()["apiKey"], json!(""));
+        assert_eq!(ai_for_ui(kept, &secrets)["hasKey"], json!(false));
     }
 
     #[test]
@@ -410,11 +385,7 @@ mod tests {
             Some(jira("jeton-v01"))
         );
         // L'application continue de fonctionner avec les anciennes valeurs.
-        assert_eq!(ai_for_ui(config.clone(), &UnavailableStore)["hasKey"], json!(true));
-        assert_eq!(
-            ai_for_request(config, &UnavailableStore).unwrap()["apiKey"],
-            json!("sk-ant-v01")
-        );
+        assert_eq!(ai_for_ui(config, &UnavailableStore)["hasKey"], json!(true));
     }
 
     #[test]

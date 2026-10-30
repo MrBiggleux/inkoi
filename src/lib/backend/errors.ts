@@ -21,7 +21,15 @@ export type ErrorCode =
   | 'aiConfigInvalid'
   | 'aiApi'
   | 'aiRefused'
-  | 'aiInvalidResponse'
+  | 'aiKeyRejected'
+  | 'aiKeyMissing'
+  | 'aiBusy'
+  | 'aiContextExceeded'
+  | 'aiModelMissing'
+  | 'aiServerUnreachable'
+  | 'copilotMissing'
+  | 'copilotLogin'
+  | 'commandFailed'
   /* Connecteurs */
   | 'connectorNotFound'
   | 'connectorDisabled'
@@ -32,6 +40,7 @@ export type ErrorCode =
   | 'urlNotPublic'
   | 'httpStatus'
   | 'network'
+  | 'timeout'
   /* Synchronisation */
   | 'syncNotConfigured'
   | 'syncLocked'
@@ -92,9 +101,19 @@ const MESSAGES: Record<ErrorCode, (subject: string) => string> = {
   invalidInput: () => 'Paramètres invalides',
   aiNotConfigured: () => "Aucun fournisseur d'IA configuré",
   aiConfigInvalid: () => "Configuration de l'IA invalide",
-  aiApi: (s) => `Le fournisseur d'IA a répondu ${s}`,
+  aiApi: (s) => `Erreur du service d'IA (${s})`,
   aiRefused: () => 'Le modèle a refusé la demande',
-  aiInvalidResponse: () => "Réponse inattendue du fournisseur d'IA",
+  aiKeyRejected: (s) => `Clé refusée par ${s} : vérifiez-la dans les réglages`,
+  aiKeyMissing: (s) => `Aucune clé enregistrée pour ${s}`,
+  aiBusy: (s) => `${s} est saturé ou la limite de débit est atteinte : réessayez dans un instant`,
+  aiContextExceeded: (s) =>
+    `Texte trop long pour le modèle ${s} : choisissez un passage plus court`,
+  aiModelMissing: (s) =>
+    s ? `Modèle « ${s} » introuvable sur le serveur` : 'Aucun modèle choisi pour le serveur',
+  aiServerUnreachable: (s) => `Serveur injoignable (${s}) : est-il démarré ?`,
+  copilotMissing: () => 'GitHub Copilot CLI est introuvable : installez-la, puis réessayez',
+  copilotLogin: () => 'Connexion de GitHub Copilot CLI impossible',
+  commandFailed: () => 'Le programme externe a échoué',
   connectorNotFound: (s) => `Connecteur inconnu : ${s}`,
   connectorDisabled: (s) => `Le connecteur « ${s} » n'est pas activé`,
   connectorActionNotFound: (s) => `Action inconnue : ${s}`,
@@ -102,7 +121,8 @@ const MESSAGES: Record<ErrorCode, (subject: string) => string> = {
   invalidUrl: (s) => `Adresse invalide : ${s}`,
   urlNotPublic: () => 'Adresse locale ou privée : aucun aperçu pour ce lien',
   httpStatus: (s) => `La page a répondu ${s}`,
-  network: () => 'Erreur réseau',
+  network: (s) => (s ? `Erreur réseau (${s})` : 'Erreur réseau'),
+  timeout: (s) => (s ? `Délai dépassé (${s})` : 'Délai dépassé'),
   syncNotConfigured: () => 'Synchronisation non configurée',
   syncLocked: () => 'Coffre verrouillé : saisissez la phrase secrète',
   syncFolderMissing: () => 'Dossier de synchronisation introuvable (lecteur réseau déconnecté ?)',

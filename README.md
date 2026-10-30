@@ -22,7 +22,8 @@ Notylus réunit dans une seule application ce qu'on trouve d'habitude dans plusi
 | **Todoist / Rappels** | tâches avec échéances, rappels et notifications système                                 |
 
 Vos données restent sur votre appareil (SQLite sur desktop/mobile, IndexedDB dans le navigateur).
-L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama, LM Studio).
+L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, Gemini), votre abonnement
+**GitHub Copilot** ou un **modèle local** (LM Studio, Ollama…) ; les clés restent dans le trousseau du système.
 
 ## Fonctionnalités
 
@@ -69,7 +70,8 @@ L'IA fonctionne avec **votre** clé (Claude…) ou un **modèle local** (Ollama,
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
   (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON
-- ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches
+- ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches, réponse affichée au fil
+  de l'eau et bouton Arrêter
 - 🔌 **Connecteurs** : système de permissions, connecteur Webhook (n8n, Zapier, Make…) et connecteur **Jira**
   (Cloud ou auto-hébergé Server / Data Center, plusieurs sites) : commande `/Ticket Jira` avec recherche, ou collage
   d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité,
@@ -144,7 +146,8 @@ src/lib/formula/     Moteur de formules (tableur, bases de données, blocs de ca
 src/                 Interface React + TypeScript (partagée desktop / mobile / web)
 src-tauri/           Application Tauri 2 : commandes IPC vers le cœur Rust
 crates/notylus-core  Modèle (pages, encre) + stockage SQLite
-crates/notylus-ai    Fournisseurs IA (Claude, OpenAI-compatible, Ollama)
+crates/bestiaire-ai  Fournisseurs IA de la suite (Claude, OpenAI, Gemini, Copilot, local, compatible)
+crates/bestiaire-secrets  Trousseau du système (clés et jetons)
 crates/notylus-connectors  Connecteurs et permissions
 crates/notylus-links Aperçus de liens (Open Graph, oEmbed)
 crates/notylus-net   Requêtes sortantes limitées à l'internet public

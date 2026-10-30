@@ -294,6 +294,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
+name = "bestiaire-ai"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "bestiaire-secrets"
 version = "0.1.0"
 dependencies = [
@@ -2597,16 +2608,17 @@ dependencies = [
 name = "notylus"
 version = "0.1.0"
 dependencies = [
+ "bestiaire-ai",
  "bestiaire-secrets",
  "chrono",
  "hex",
  "keyring",
- "notylus-ai",
  "notylus-connectors",
  "notylus-core",
  "notylus-links",
  "notylus-sync",
  "percent-encoding",
+ "reqwest",
  "serde",
  "serde_json",
  "tauri",
@@ -2617,18 +2629,6 @@ dependencies = [
  "tokio",
  "uuid",
  "zeroize",
-]
-
-[[package]]
-name = "notylus-ai"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "reqwest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
 ]
 
 [[package]]

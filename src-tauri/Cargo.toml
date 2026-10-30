@@ -17,12 +17,13 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 bestiaire-secrets.workspace = true
 chrono.workspace = true
-notylus-ai.workspace = true
+bestiaire-ai.workspace = true
 notylus-connectors.workspace = true
 notylus-core.workspace = true
 notylus-links.workspace = true
 notylus-sync.workspace = true
 percent-encoding = "2.3.2"
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

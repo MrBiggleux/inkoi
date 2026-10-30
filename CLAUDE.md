@@ -19,8 +19,9 @@ D'ici là, ne rien renommer au coup par coup.
 ## Organisation du code
 
 - **Cœur** : `crates/notylus-core` (modèle, SQLite, migrations `PRAGMA user_version`),
-  `notylus-ai`, `notylus-connectors`, `notylus-links`, `notylus-sync` (coffre chiffré). Ils sont
-  sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
+  `notylus-connectors`, `notylus-links`, `notylus-sync` (coffre chiffré), et les fondations de la suite
+  `bestiaire-ai` (fournisseurs d'IA, repris de Gitsune : corriger ensemble) et `bestiaire-secrets` (trousseau). Ils
+  sont sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
 - **Interface** : `src/app` (coque), `src/features/*`, `src/store` (Zustand), `src/lib`. Les
   fondations reprises de la suite iront dans `src/bestiaire/` et `crates/bestiaire-*`, sans
   dépendance vers le reste de l'application (ADR 0001).

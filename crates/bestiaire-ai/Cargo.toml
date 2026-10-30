@@ -1,0 +1,15 @@
+[package]
+name = "bestiaire-ai"
+description = "Fournisseurs d'IA de la suite Bestiaire : Claude, OpenAI, Gemini, GitHub Copilot (CLI), modèle local et compatible OpenAI, en flux et annulables"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest = { workspace = true, features = ["stream"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "time"] }

@@ -39,7 +39,25 @@ export const tauriBackend: Backend = {
     await openPath(await invoke<string>('attachments_path', { id }));
   },
 
-  aiComplete: (request) => invoke('ai_complete', { request }),
+  async aiComplete(request, onText) {
+    // Le texte arrive par l'événement `notylus://ai` (src-tauri/src/ai.rs) : on écoute avant
+    // d'envoyer la demande, et on arrête d'écouter à la fin, quelle qu'elle soit.
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string; text: string }>('notylus://ai', (event) => {
+      if (event.payload.opId === request.opId) onText(event.payload.text);
+    });
+    try {
+      return await invoke('ai_complete', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  aiCancel: (opId) => invoke('ai_cancel', { opId }),
+  aiStatus: () => invoke('ai_status'),
+  aiCheck: (provider, key) => invoke('ai_check', { provider, key }),
+  aiLocalModels: (endpoint, provider, key) =>
+    invoke('ai_local_models', { endpoint, provider, key }),
+  aiCopilotStatus: () => invoke('ai_copilot_status'),
 
   listConnectors: () => invoke('connectors_list'),
   setConnectorEnabled: (id, enabled) => invoke('connectors_set_enabled', { id, enabled }),

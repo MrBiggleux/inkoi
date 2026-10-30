@@ -1,15 +1,16 @@
 import type { Editor } from '@tiptap/core';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Square } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
-import { AI_ACTIONS, runAiAction, type AiActionId } from '@/lib/ai';
+import { useEffect, useRef, useState } from 'react';
+import { AI_ACTIONS, runAiAction, withoutThinking, type AiActionId, type AiRun } from '@/lib/ai';
 import { useUiStore } from '@/store/ui';
 import { describeError } from '@/lib/backend';
 
 type State =
   | { status: 'idle' }
-  | { status: 'loading'; label: string }
-  | { status: 'done'; text: string; from: number; to: number }
+  /** Réponse en cours : le texte s'affiche au fil de l'eau. */
+  | { status: 'running'; label: string; text: string }
+  | { status: 'done'; text: string; cancelled: boolean; from: number; to: number }
   | { status: 'error'; message: string };
 
 /** Transforme du texte brut en paragraphes insérables dans l'éditeur. */
@@ -25,20 +26,45 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ status: 'idle' });
   const openSettings = useUiStore((s) => s.openSettings);
+  // Astuce React : une ref garde la demande en cours sans redessiner le menu ; elle sert à
+  // l'arrêter (bouton, fermeture, démontage du composant).
+  const current = useRef<AiRun | null>(null);
+  useEffect(() => {
+    return () => current.current?.cancel();
+  }, []);
 
   const run = async (id: AiActionId, label: string) => {
     const { from, to } = editor.state.selection;
     const text = editor.state.doc.textBetween(from, to, '\n');
-    setState({ status: 'loading', label });
+    let received = '';
+    setState({ status: 'running', label, text: '' });
+    const aiRun = runAiAction(id, text, (chunk) => {
+      received += chunk;
+      setState({ status: 'running', label, text: received });
+    });
+    current.current = aiRun;
     try {
-      const result = await runAiAction(id, text);
-      setState({ status: 'done', text: result.text, from, to });
+      const result = await aiRun.done;
+      if (current.current !== aiRun) return;
+      setState({
+        status: 'done',
+        text: withoutThinking(result.text || received).trim(),
+        cancelled: result.cancelled,
+        from,
+        to,
+      });
     } catch (error) {
-      setState({ status: 'error', message: describeError(error) });
+      if (current.current === aiRun) setState({ status: 'error', message: describeError(error) });
+    } finally {
+      if (current.current === aiRun) current.current = null;
     }
   };
 
+  const stop = () => current.current?.cancel();
+
   const close = () => {
+    current.current?.cancel();
+    current.current = null;
     setOpen(false);
     setState({ status: 'idle' });
   };
@@ -62,7 +88,19 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
                   {a.label}
                 </button>
               ))}
-            {state.status === 'loading' && <p className="ai-loading">{state.label}…</p>}
+            {state.status === 'running' && (
+              <div className="ai-result" aria-live="polite" aria-busy="true">
+                <p className="ai-loading">{state.label}…</p>
+                {withoutThinking(state.text) && (
+                  <p className="ai-text">{withoutThinking(state.text)}</p>
+                )}
+                <div className="row">
+                  <button className="btn small" onClick={stop} autoFocus>
+                    <Square size={12} /> Arrêter
+                  </button>
+                </div>
+              </div>
+            )}
             {state.status === 'error' && (
               <div className="ai-result">
                 <p className="ai-error">{state.message}</p>
@@ -78,6 +116,7 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
             )}
             {state.status === 'done' && (
               <div className="ai-result">
+                {state.cancelled && <p className="ai-note">Réponse interrompue</p>}
                 <p className="ai-text">{state.text}</p>
                 <div className="row">
                   <button

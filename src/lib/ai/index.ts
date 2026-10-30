@@ -1,11 +1,29 @@
 import { backend } from '../backend';
-import type { Completion, CompletionRequest } from './types';
+import type { AiRequest, AiText } from './types';
 
 export * from './types';
+export * from './providers';
 
-/** Réponse du fournisseur configuré : par le cœur Rust dans l'app, la clé n'en sort pas. */
-export const complete = (request: CompletionRequest): Promise<Completion> =>
-  backend.aiComplete(request);
+/** Demande en cours : son texte arrive au fil de l'eau, `cancel` l'interrompt. */
+export interface AiRun {
+  done: Promise<AiText>;
+  cancel: () => void;
+}
+
+/**
+ * Envoie une demande au fournisseur choisi dans les réglages. Dans l'application, elle passe par
+ * le cœur Rust (la clé ne quitte pas le trousseau) ; `onText` reçoit chaque morceau de texte.
+ *
+ * Astuce React : renvoyer `cancel` avec la promesse permet au composant d'arrêter la demande
+ * (bouton Arrêter, fermeture du menu) sans garder d'état global.
+ */
+export function startCompletion(request: AiRequest, onText: (chunk: string) => void): AiRun {
+  const opId = crypto.randomUUID();
+  return {
+    done: backend.aiComplete({ ...request, opId }, onText),
+    cancel: () => void backend.aiCancel(opId),
+  };
+}
 
 /** Actions IA prêtes à l'emploi, appliquées à une sélection de texte. */
 export const AI_ACTIONS = [
@@ -41,10 +59,20 @@ export const AI_ACTIONS = [
 
 export type AiActionId = (typeof AI_ACTIONS)[number]['id'];
 
-export function runAiAction(actionId: AiActionId, text: string): Promise<Completion> {
+/** Lance une action sur le texte choisi ; le résultat arrive en flux (`onText`). */
+export function runAiAction(
+  actionId: AiActionId,
+  text: string,
+  onText: (chunk: string) => void,
+): AiRun {
   const action = AI_ACTIONS.find((a) => a.id === actionId)!;
-  return complete({
-    system: "Tu es l'assistant d'écriture intégré à Notylus, une application de prise de notes.",
-    messages: [{ role: 'user', content: `${action.prompt}\n\n---\n${text}` }],
-  });
+  return startCompletion(
+    {
+      system: "Tu es l'assistant d'écriture intégré à Notylus, une application de prise de notes.",
+      prompt: `${action.prompt}\n\n---\n${text}`,
+      maxTokens: 4096,
+      effort: actionId === 'summarize' || actionId === 'todo' ? 'low' : 'medium',
+    },
+    onText,
+  );
 }

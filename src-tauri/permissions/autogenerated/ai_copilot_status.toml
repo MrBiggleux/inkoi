@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-copilot-status"
+description = "Enables the ai_copilot_status command without any pre-configured scope."
+commands.allow = ["ai_copilot_status"]
+
+[[permission]]
+identifier = "deny-ai-copilot-status"
+description = "Denies the ai_copilot_status command without any pre-configured scope."
+commands.deny = ["ai_copilot_status"]

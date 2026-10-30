@@ -1,5 +1,5 @@
 import type { Page, PageSummary } from '../types';
-import { AI_PROVIDER_KEY, type ProviderConfig } from '../ai/types';
+import { AI_PROVIDER_KEY, type AiConfig } from '../ai/types';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -58,6 +58,9 @@ function toSummary({
 }
 
 const unavailable = (): Promise<never> => Promise.reject(new BackendError('unavailableInBrowser'));
+
+/** Demandes à l'IA en cours, interrompues par `aiCancel`. */
+const aiRuns = new Map<string, AbortController>();
 
 function createWebBackend(): Backend {
   // Base ouverte au premier accès : charger le module (tests, version web) ne touche à rien.
@@ -194,13 +197,45 @@ function createWebBackend(): Backend {
       return true;
     },
 
-    async aiComplete(request) {
-      const config = await this.getSetting<ProviderConfig>(AI_PROVIDER_KEY);
+    async aiComplete(request, onText) {
+      const config = await this.getSetting<AiConfig>(AI_PROVIDER_KEY);
       if (!config) throw new BackendError('aiNotConfigured');
       // Import dynamique : le SDK n'est chargé que si l'IA est utilisée.
       const { completeInBrowser } = await import('../ai/web');
-      return completeInBrowser(config, request);
+      const controller = new AbortController();
+      aiRuns.set(request.opId, controller);
+      try {
+        const result = await completeInBrowser(config, request, controller.signal);
+        if (!result) throw new BackendError('unavailableInBrowser');
+        onText(result.text);
+        return result;
+      } catch (error) {
+        if (controller.signal.aborted) return { text: '', cancelled: true };
+        throw error;
+      } finally {
+        aiRuns.delete(request.opId);
+      }
     },
+    async aiCancel(opId) {
+      aiRuns.get(opId)?.abort();
+    },
+    async aiStatus() {
+      // Le navigateur garde la clé dans le réglage lui-même (pas de trousseau).
+      const config = await this.getSetting<AiConfig>(AI_PROVIDER_KEY);
+      const has = (provider: string) => config?.provider === provider && !!config.apiKey;
+      return {
+        anthropicKey: has('anthropic'),
+        openaiKey: false,
+        geminiKey: false,
+        compatibleKey: has('compatible'),
+      };
+    },
+    aiCheck: unavailable,
+    async aiLocalModels(endpoint, _provider, key) {
+      const { localModelsInBrowser } = await import('../ai/web');
+      return localModelsInBrowser(endpoint, key);
+    },
+    aiCopilotStatus: () => Promise.resolve({ installed: false }),
 
     // Les connecteurs s'exécutent côté Rust : la liste est vide, le reste est refusé.
     listConnectors: () => Promise.resolve([]),

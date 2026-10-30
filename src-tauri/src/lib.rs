@@ -3,6 +3,7 @@
 #[macro_use]
 mod error;
 
+mod ai;
 mod commands;
 mod save_targets;
 mod secrets;
@@ -22,6 +23,8 @@ pub struct AppState {
     pub sync: sync::SyncHandle,
     /// Clés d'IA et jetons des connecteurs : trousseau du système (`secrets.rs`).
     pub secrets: Box<dyn SecretStore>,
+    /// Demandes à l'IA en cours et clients HTTP (`ai.rs`).
+    pub ai: ai::AiState,
     /// Emplacements choisis dans « Enregistrer sous », en attente d'écriture.
     pub save_targets: save_targets::SaveTargets,
     /// Dossiers de coffre choisis pour la synchronisation, en attente de connexion.
@@ -44,6 +47,10 @@ pub fn run() {
             if let Err(e) = secrets::migrate(&store, secrets.as_ref()) {
                 eprintln!("migration des secrets reportée : {e}");
             }
+            // Réglage de l'IA des versions précédentes (`openAiCompatible`).
+            if let Err(e) = ai::migrate_config(&store, secrets.as_ref()) {
+                eprintln!("migration du réglage de l'IA reportée : {e}");
+            }
 
             let mut connectors = ConnectorRegistry::with_builtins();
             for info in connectors.list() {
@@ -64,6 +71,7 @@ pub fn run() {
             app.manage(AppState {
                 sync,
                 secrets,
+                ai: ai::AiState::new(),
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
                 save_targets: save_targets::SaveTargets::default(),
@@ -79,7 +87,12 @@ pub fn run() {
             commands::pages_delete,
             commands::settings_get,
             commands::settings_set,
-            commands::ai_complete,
+            ai::ai_complete,
+            ai::ai_cancel,
+            ai::ai_status,
+            ai::ai_check,
+            ai::ai_local_models,
+            ai::ai_copilot_status,
             commands::connectors_list,
             commands::connectors_set_enabled,
             commands::connectors_get_config,
