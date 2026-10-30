@@ -4,7 +4,7 @@ import { createTree } from './instantiate';
 
 /**
  * Pages de la démo (`npm run dev`, ADR 0002) : journal fictif, base, réunion, carnet et un suivi de
- * projet avec les blocs Jira, branchés sur le site simulé « Acme (démo) » de `backend/demo.ts`.
+ * projet avec les blocs Jira et Confluence, branchés sur le site simulé « Acme (démo) » de `backend/demo.ts`.
  */
 function demoExamples(): TemplatePage {
   const jiraDemo = { siteId: 'demo' };
@@ -24,6 +24,16 @@ function demoExamples(): TemplatePage {
       { type: 'jiraList', attrs: { source: { kind: 'mine' }, ...jiraDemo } },
       h(2, 'Tableau du projet'),
       { type: 'jiraBoard', attrs: { boardId: 1, boardName: 'Tableau ACME', ...jiraDemo } },
+      h(2, 'Documentation Confluence'),
+      p('Collez l’adresse d’une page Confluence pour en afficher la carte.'),
+      {
+        type: 'confluencePage',
+        attrs: {
+          reference: 'https://acme.atlassian.net/wiki/spaces/ENG/pages/102',
+          ...jiraDemo,
+        },
+      },
+      { type: 'confluenceList', attrs: { kind: 'favourites', ...jiraDemo } },
     ),
   };
   return {

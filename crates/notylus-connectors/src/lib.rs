@@ -6,6 +6,7 @@
 //! exposer telles quelles à l'IA sous forme d'outils (et, à terme, de
 //! brancher des serveurs MCP comme connecteurs).
 
+pub mod confluence;
 pub mod jira;
 mod webhook;
 
@@ -17,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
+pub use confluence::ConfluenceConnector;
 pub use jira::JiraConnector;
 pub use webhook::WebhookConnector;
 
@@ -107,6 +109,7 @@ impl ConnectorRegistry {
         let mut registry = Self::default();
         registry.register(Arc::new(WebhookConnector::new()));
         registry.register(Arc::new(JiraConnector::new()));
+        registry.register(Arc::new(ConfluenceConnector::new()));
         registry
     }
 
@@ -217,6 +220,8 @@ mod tests {
             registry.set_enabled("nope", true),
             Err(ConnectorError::UnknownConnector(_))
         ));
-        assert_eq!(registry.list().len(), 2);
+        assert_eq!(registry.list().len(), 3);
+        // Tous désactivés par défaut.
+        assert!(registry.list().iter().all(|c| !c.enabled));
     }
 }

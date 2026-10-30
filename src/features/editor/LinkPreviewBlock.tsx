@@ -7,6 +7,7 @@ import { Copy, ExternalLink, Frame, Link2, Link2Off, RefreshCw, Trash2 } from 'l
 import { useEffect, useState } from 'react';
 import { copyLink, LinkCard } from '@/components/LinkCard';
 import { toEmbed } from '@/lib/embed';
+import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
 import { basicPreview, fetchLinkPreview, openExternal, toUrl, type LinkPreview } from '@/lib/links';
 
@@ -238,7 +239,8 @@ export const LinkPreviewBlock = Node.create({
         key: new PluginKey('linkPaste'),
         props: {
           // Coller une adresse : aperçu dans une ligne vide, lien sur une sélection, lien dans le texte sinon.
-          // Une adresse de ticket d'un site Jira configuré, ou une clé seule (PROJ-123), donne une carte Jira.
+          // Une adresse de ticket d'un site Jira configuré, ou une clé seule (PROJ-123), donne une carte Jira ;
+          // une adresse de page d'un site Confluence configuré, une carte de la page.
           handlePaste: (view, event) => {
             const text = event.clipboardData?.getData('text/plain') ?? '';
             const { state } = view;
@@ -254,6 +256,17 @@ export const LinkPreviewBlock = Node.create({
               insertBlock(
                 view,
                 state.schema.nodes.jiraIssue.create({ reference: jira, status: 'loading' }),
+              );
+              return true;
+            }
+            const confluence = confluenceReferenceIn(text);
+            if (confluence && emptyLine && state.schema.nodes.confluencePage) {
+              insertBlock(
+                view,
+                state.schema.nodes.confluencePage.create({
+                  reference: confluence,
+                  status: 'loading',
+                }),
               );
               return true;
             }

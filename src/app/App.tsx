@@ -7,6 +7,7 @@ import { Segmented } from '@/components/ui';
 import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
+import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { useAi } from '@/store/ai';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
@@ -57,6 +58,8 @@ export function App() {
     void loadWorkspace().then(() => useAgenda.getState().loadAll());
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
     void useJira.getState().load();
+    // Connecteur Confluence : cartes des adresses de pages collées, blocs « / ».
+    void useConfluence.getState().load();
     // IA : désactivée par défaut, rien n'en est affiché tant qu'aucun fournisseur n'est choisi.
     void useAi.getState().load();
     const stopReminders = startReminderLoop();

@@ -205,6 +205,55 @@ pub fn save_connector_config(store: &SqliteStore, id: &str, config: &Value, secr
     Ok(())
 }
 
+/// Hôte d'une adresse, en minuscules (`None` si l'adresse est invalide).
+fn host_of(url: &str) -> Option<String> {
+    reqwest::Url::parse(url).ok()?.host_str().map(str::to_ascii_lowercase)
+}
+
+/// Reprise du jeton d'un site d'un autre connecteur (Confluence ← Jira : même compte
+/// Atlassian). Un site qui porte `tokenFrom: "<siteId>"` et un jeton vide reçoit, du trousseau,
+/// celui du site `source` de même identifiant, **seulement si les deux adresses ont le même
+/// hôte** : une interface compromise ne peut pas envoyer le jeton Jira à une autre adresse. Le
+/// champ `tokenFrom` est toujours retiré ; l'interface n'a jamais vu le jeton.
+pub fn borrow_tokens(
+    config: &mut Value,
+    source: &str,
+    source_config: Option<&Value>,
+    secrets: &dyn SecretStore,
+) -> Result<()> {
+    let Some(sites) = config.get_mut("sites").and_then(Value::as_array_mut) else {
+        return Ok(());
+    };
+    for site in sites.iter_mut().filter_map(Value::as_object_mut) {
+        let Some(from) = site.remove("tokenFrom") else {
+            continue;
+        };
+        let from = from.as_str().unwrap_or_default();
+        let source_site = source_config
+            .and_then(|c| c["sites"].as_array())
+            .into_iter()
+            .flatten()
+            .find(|s| s["id"].as_str() == Some(from));
+        let same_host = source_site.is_some_and(|s| {
+            let theirs = s["baseUrl"].as_str().and_then(host_of);
+            theirs.is_some() && theirs == site.get("baseUrl").and_then(Value::as_str).and_then(host_of)
+        });
+        if !same_host {
+            return Err(err!(InvalidInput).detail("le site Jira repris n'a pas la même adresse que ce site"));
+        }
+        let Some(auth) = site.get_mut("auth").and_then(Value::as_object_mut) else {
+            continue;
+        };
+        if auth.get("token").and_then(Value::as_str).is_some_and(|t| !t.is_empty()) {
+            continue;
+        }
+        if let Some(token) = secrets.get(&format!("connector:{source}:sites/{from}/auth/token"))? {
+            auth.insert("token".into(), Value::String(token));
+        }
+    }
+    Ok(())
+}
+
 /// Déplace au trousseau les secrets encore en clair dans la base (versions précédentes).
 /// Renvoie `true` si la base a changé.
 pub fn migrate(store: &SqliteStore, secrets: &dyn SecretStore) -> Result<bool> {
@@ -260,6 +309,30 @@ mod tests {
             { "id": "public-1", "name": "Apache", "baseUrl": "https://issues.apache.org/jira",
               "deployment": "server", "auth": { "type": "none" } }
         ]})
+    }
+
+    #[test]
+    fn un_site_confluence_reprend_le_jeton_jira_du_meme_hote() {
+        let secrets = MemoryStore::default();
+        secrets
+            .set("connector:jira:sites/acme-0/auth/token", "jeton-jira")
+            .unwrap();
+        let jira = jira("");
+        let mut config = json!({ "sites": [{
+            "id": "acme", "baseUrl": "https://ACME.atlassian.net/wiki", "tokenFrom": "acme-0",
+            "auth": { "type": "basic", "username": "moi@acme.fr", "token": "" }
+        }]});
+        borrow_tokens(&mut config, "jira", Some(&jira), &secrets).unwrap();
+        assert_eq!(config["sites"][0]["auth"]["token"], "jeton-jira");
+        assert!(config["sites"][0].get("tokenFrom").is_none());
+
+        // Une autre adresse ne reçoit jamais le jeton.
+        let mut elsewhere = json!({ "sites": [{
+            "id": "x", "baseUrl": "https://pirate.example", "tokenFrom": "acme-0",
+            "auth": { "type": "basic", "username": "moi@acme.fr", "token": "" }
+        }]});
+        assert!(borrow_tokens(&mut elsewhere, "jira", Some(&jira), &secrets).is_err());
+        assert_eq!(elsewhere["sites"][0]["auth"]["token"], "");
     }
 
     #[test]

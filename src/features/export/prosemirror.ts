@@ -147,6 +147,61 @@ function jiraCollection(node: PMNode): PMNode[] {
   return [head, { type: 'dataTable', attrs: { table } }];
 }
 
+interface ExportedPage {
+  title: string;
+  url: string;
+  siteName?: string;
+  space?: { name: string | null; key: string } | null;
+  author?: string | null;
+  modified?: string | null;
+}
+
+const pageSpace = (page: ExportedPage) => page.space?.name || page.space?.key || '';
+
+/** Liste de pages Confluence : son titre en gras, puis la dernière version connue en tableau. */
+function confluenceCollection(node: PMNode): PMNode[] {
+  const kind = node.attrs?.kind === 'watched' ? 'suivies' : 'favorites';
+  const pages = (node.attrs?.result as { pages?: ExportedPage[] } | null)?.pages ?? [];
+  const head: PMNode = {
+    type: 'paragraph',
+    content: [textNode(`Pages Confluence ${kind}`, [{ type: 'bold' }])],
+  };
+  if (!pages.length) return [head];
+  const table = {
+    headers: ['Titre', 'Espace', 'Modifiée par', 'Modifiée le'],
+    rows: pages.map((page) => [
+      page.title,
+      pageSpace(page),
+      page.author ?? '',
+      page.modified?.slice(0, 10) ?? '',
+    ]),
+  };
+  return [head, { type: 'dataTable', attrs: { table } }];
+}
+
+/** Carte d'une page Confluence : rendue comme un aperçu de lien (titre lié, puis détails). */
+function confluenceCard(node: PMNode): PMNode[] {
+  const page = node.attrs?.page as ExportedPage | null | undefined;
+  const reference = typeof node.attrs?.reference === 'string' ? node.attrs.reference : '';
+  if (!page) return reference ? [{ type: 'linkPreview', attrs: { url: reference } }] : [];
+  const details = [
+    pageSpace(page),
+    page.author && `modifiée par ${page.author}`,
+    page.modified && `le ${page.modified.slice(0, 10)}`,
+  ].filter(Boolean);
+  return [
+    {
+      type: 'linkPreview',
+      attrs: {
+        url: page.url,
+        title: page.title,
+        description: details.join(' · '),
+        siteName: `Confluence · ${page.siteName ?? ''}`.replace(/ · $/, ''),
+      },
+    },
+  ];
+}
+
 /**
  * Ramène les blocs propres à l'éditeur à ceux que tous les formats savent rendre : un encadré
  * devient une citation, un bloc dépliant son titre suivi du contenu, des colonnes leur contenu
@@ -196,6 +251,10 @@ function simplify(node: PMNode): PMNode[] {
     case 'jiraList':
     case 'jiraBoard':
       return jiraCollection(node);
+    case 'confluenceList':
+      return confluenceCollection(node);
+    case 'confluencePage':
+      return confluenceCard(node);
     case 'pageLink':
       return [
         {

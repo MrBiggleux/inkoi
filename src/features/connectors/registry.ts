@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react';
+import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
+import { ConfluenceSettings } from './ConfluenceSettings';
 import { JiraSettings } from './JiraSettings';
 
 /**
@@ -25,6 +27,11 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
     load: () => useJira.getState().load(),
     network: 'Accès réseau : uniquement vos sites Jira',
   },
+  confluence: {
+    Settings: ConfluenceSettings,
+    load: () => useConfluence.getState().load(),
+    network: 'Accès réseau : uniquement vos sites Confluence',
+  },
 };
 
 /**
@@ -38,5 +45,6 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
 export function useConfiguredConnectors(): Record<string, boolean> {
   // Tant que les réglages ne sont pas lus, rien n'est déclaré « à configurer ».
   const jira = useJira((s) => !s.loaded || s.sites.length > 0);
-  return { jira };
+  const confluence = useConfluence((s) => !s.loaded || s.sites.length > 0);
+  return { jira, confluence };
 }

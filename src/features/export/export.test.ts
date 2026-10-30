@@ -642,3 +642,38 @@ describe('blocs riches (priorité 2)', () => {
     expect((await exportPage(page, 'pdf')).data.size).toBeGreaterThan(1000);
   }, 30_000);
 });
+
+describe('pages Confluence', () => {
+  const page = (id: string, title: string) => ({
+    id,
+    title,
+    url: `https://acme.atlassian.net/wiki/spaces/DOC/pages/${id}`,
+    siteName: 'Acme',
+    space: { key: 'DOC', name: 'Documentation' },
+    author: 'Léa Dubois',
+    modified: '2026-10-28T16:30:00.000Z',
+  });
+
+  it("une liste devient son titre suivi d'un tableau des pages", () => {
+    const md = docToMarkdown('Notes', {
+      type: 'doc',
+      content: [
+        {
+          type: 'confluenceList',
+          attrs: { kind: 'watched', result: { pages: [page('1', 'Guide'), page('2', 'FAQ')] } },
+        },
+      ],
+    });
+    expect(md).toContain('**Pages Confluence suivies**');
+    expect(md).toContain('| FAQ | Documentation | Léa Dubois | 2026-10-28 |');
+  });
+
+  it('une carte devient un aperçu de lien vers la page', () => {
+    const md = docToMarkdown('Notes', {
+      type: 'doc',
+      content: [{ type: 'confluencePage', attrs: { reference: '1', page: page('1', 'Guide') } }],
+    });
+    expect(md).toContain('[**Guide**](https://acme.atlassian.net/wiki/spaces/DOC/pages/1)');
+    expect(md).toContain('Documentation · modifiée par Léa Dubois · le 2026-10-28');
+  });
+});

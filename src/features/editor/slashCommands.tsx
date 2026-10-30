@@ -1,5 +1,6 @@
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import Suggestion from '@tiptap/suggestion';
+import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { insertColumns, insertTable, insertToggle } from './blocks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
@@ -452,6 +453,34 @@ const GROUPS: [string, Spec[]][] = [
         keywords: ['jira', 'tableau', 'board', 'scrum', 'kanban', 'sprint'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'jiraBoard' }).run(),
         available: () => useJira.getState().enabled,
+      },
+      {
+        title: 'Pages Confluence favorites',
+        hint: 'Mes pages marquées d’une étoile dans Confluence',
+        icon: 'C',
+        keywords: ['confluence', 'pages', 'favorites', 'favoris', 'starred', 'etoile', 'wiki'],
+        run: (e, r) =>
+          e
+            .chain()
+            .focus()
+            .deleteRange(r)
+            .insertContent({ type: 'confluenceList', attrs: { kind: 'favourites' } })
+            .run(),
+        available: () => useConfluence.getState().enabled,
+      },
+      {
+        title: 'Pages Confluence suivies',
+        hint: 'Pages que je suis (« Watched ») dans Confluence',
+        icon: 'C',
+        keywords: ['confluence', 'pages', 'suivies', 'watched', 'observer', 'wiki'],
+        run: (e, r) =>
+          e
+            .chain()
+            .focus()
+            .deleteRange(r)
+            .insertContent({ type: 'confluenceList', attrs: { kind: 'watched' } })
+            .run(),
+        available: () => useConfluence.getState().enabled,
       },
     ],
   ],

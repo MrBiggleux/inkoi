@@ -35,7 +35,7 @@ pub enum JiraAuth {
 }
 
 impl JiraAuth {
-    fn token_mut(&mut self) -> Option<&mut String> {
+    pub(crate) fn token_mut(&mut self) -> Option<&mut String> {
         match self {
             JiraAuth::None => None,
             JiraAuth::Basic { token, .. } | JiraAuth::Bearer { token } => Some(token),

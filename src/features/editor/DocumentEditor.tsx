@@ -29,6 +29,7 @@ import { InlineCalc } from './inlineCalc';
 import { Italic } from './italic';
 import { JiraIssueBlock } from './JiraIssueBlock';
 import { JiraBoardBlock, JiraListBlock } from './jiraCollections';
+import { ConfluenceListBlock, ConfluencePageBlock } from './confluenceBlocks';
 import { LinkPreviewBlock } from './LinkPreviewBlock';
 import { interpretMarkdown, markdownExtensions } from './markdown';
 import { mediaExtensions } from './media';
@@ -85,6 +86,8 @@ export function DocumentEditor({ page }: { page: Page }) {
       JiraIssueBlock,
       JiraListBlock,
       JiraBoardBlock,
+      ConfluenceListBlock,
+      ConfluencePageBlock,
       // Blocs de mise en page et médias (menu « / »).
       ...toggleExtensions,
       Callout,

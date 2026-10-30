@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { Check, Link2, Link2Off, Pencil, Rows3 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FloatingLinkCard, useHoverCard } from '@/components/LinkCard';
+import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
 import { toUrl } from '@/lib/links';
 
@@ -163,9 +164,15 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
                 const $pos = editor.state.doc.resolve(target.pos);
                 const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
                 const jira = jiraReferenceIn(target.url);
+                const confluence = !jira && confluenceReferenceIn(target.url);
                 const block = jira
                   ? { type: 'jiraIssue', attrs: { reference: jira, status: 'loading' } }
-                  : { type: 'linkPreview', attrs: { url: target.url, status: 'loading' } };
+                  : confluence
+                    ? {
+                        type: 'confluencePage',
+                        attrs: { reference: confluence, status: 'loading' },
+                      }
+                    : { type: 'linkPreview', attrs: { url: target.url, status: 'loading' } };
                 editor.chain().focus().insertContentAt(after, block).run();
                 done();
               }}

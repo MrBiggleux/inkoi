@@ -55,8 +55,8 @@ ne dépend du morceau qui le charge (`scripts/check-bundle.mjs`, repris de Gitsu
 blanche au démarrage.
 
 **Mode démo** : pages d'exemple du premier lancement plus un dossier « Démo » (journal, base, réunion, carnet, suivi
-de projet Jira), IA simulée en flux (aucune clé enregistrée ni envoyée), Jira simulé (site « Acme (démo) », tickets
-fictifs), synchronisation réservée à l'application. Tout se perd au rechargement ; un badge « Démo » le rappelle.
+de projet Jira et Confluence), IA simulée en flux (aucune clé enregistrée ni envoyée), Jira et Confluence simulés (site
+« Acme (démo) », tickets et pages fictifs), synchronisation réservée à l'application. Tout se perd au rechargement ; un badge « Démo » le rappelle.
 Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'interface).
 
 - **Commandes** nommées par domaine (`pages_*`, `settings_*`, `files_*`, `attachments_*`, `ai_*`, `connectors_*`,
@@ -305,6 +305,19 @@ Au-delà du ticket seul (épique #165) :
 Les listes et tableaux gardent leur dernier résultat dans le document (réduit par `compactIssue`), pour l'affichage
 hors ligne et les exports (titre suivi d'un tableau). Leurs vues sont chargées par `React.lazy`. Essai en direct :
 `cargo run -p notylus-connectors --example jira -- https://issues.apache.org/jira HADOOP-1`.
+**Confluence** (`crates/notylus-connectors/src/confluence`, épique #191) : mêmes formes de sites et d'identifiants
+que Jira (compte Atlassian). Les listes passent toutes par une recherche CQL, une requête par liste (pages de 100) :
+`/wiki/rest/api/search` sur Cloud (champs `content.space,content.version`, page suivante par le `cursor` de
+`_links.next`), `/rest/api/content/search` en auto-hébergé (`space,version`, `start`). Seuls les paramètres de
+`_links.next` sont repris, jamais l'adresse : la requête reste sur le site configuré, et l'adresse de chaque page est
+construite depuis lui. Pages favorites (`favourite = currentUser()`) et suivies (`watcher = currentUser()`, bloc
+`confluenceList`), carte d'une page collée (`confluencePage` : `…/pages/<id>`, `?pageId=`, billets, ou
+`/display/ESPACE/Titre`, cherché par espace et titre) ; les cartes d'une page Notylus se rechargent en une requête
+`id in (…)` par site (`fetchConfluencePage`). Un site Confluence peut reprendre le jeton d'un site Jira : l'interface
+envoie `tokenFrom: <site Jira>` et le cœur (`secrets::borrow_tokens`) copie le jeton d'un trousseau à l'autre,
+seulement si les deux adresses ont le même hôte. Les blocs gardent leur dernier résultat (hors ligne, exports en
+tableau ou en aperçu de lien).
+
 Les jetons sont rangés dans le trousseau du système (`connector:<id>:<chemin>`, par exemple
 `connector:jira:sites/acme-0/auth/token`) ; la base ne garde que la configuration sans eux, et l'interface ne reçoit
 que `hasToken`. Les secrets en clair des versions précédentes sont déplacés au trousseau au lancement, puis la base est

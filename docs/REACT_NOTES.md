@@ -52,6 +52,10 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   (`tabIndex={0}`), les flèches déplacent le focus. Un tableau de 300 cartes ne coûte donc pas 300 appuis sur Tab.
 - **Vue d'un bloc chargée à la demande** (`jiraCollections.tsx`) : le nœud Tiptap est léger, sa vue passe par
   `lazy()` et `Suspense`. Le code n'est téléchargé qu'à la première page qui contient le bloc.
+- **Composant contrôlé par un brouillon** (`ConfluenceSettings.tsx`) : le formulaire travaille sur une copie
+  (`useState(initial)`), et seul « Enregistrer » la transforme en site. Un champ dérivé (« un site Jira a la même
+  adresse ») est recalculé à chaque rendu plutôt que stocké : c'est un getter de composant Angular, pas un état à
+  tenir à jour.
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 

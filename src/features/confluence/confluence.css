@@ -1,0 +1,158 @@
+/* --- Pages Confluence (cartes et listes) --------------------------------------------------- */
+
+.confluence-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px 12px 18px;
+  overflow: hidden;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--motion-duration),
+    box-shadow var(--motion-duration),
+    transform 0.15s var(--ease);
+}
+/* Liseré aux couleurs de Confluence, prises dans les teintes du thème. */
+.confluence-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--hue-blue);
+}
+.confluence-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+.confluence-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.confluence-card:active {
+  transform: scale(0.995);
+}
+.confluence-card.refreshing::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: jira-sweep 1.1s linear infinite;
+}
+.jira-block.selected .confluence-card {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.confluence-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.confluence-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hue-blue) 18%, transparent);
+  color: var(--hue-blue);
+}
+.confluence-space {
+  overflow: hidden;
+  color: var(--text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.confluence-title {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.confluence-meta {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+/* Liste virtualisée : titre, espace, auteur, date. */
+.confluence-grid-body {
+  position: relative;
+  max-height: 360px;
+  overflow: auto;
+  border-top: var(--border-line);
+}
+.confluence-grid-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.confluence-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 3fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 128px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.confluence-row:hover,
+.confluence-row.active {
+  background: var(--bg-hover);
+}
+.confluence-grid-body:focus-visible .confluence-row.active {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.confluence-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.confluence-row .confluence-icon {
+  width: 20px;
+  height: 20px;
+}
+.confluence-row-title {
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  .confluence-row {
+    grid-template-columns: 22px minmax(0, 1fr) 110px;
+  }
+  .confluence-row .confluence-col-space,
+  .confluence-row .confluence-col-author {
+    display: none;
+  }
+}
+
+.confluence-borrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.confluence-borrow .switch {
+  flex: none;
+}
+.confluence-add {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}

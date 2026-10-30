@@ -1,5 +1,6 @@
 import type { AiConfig, AiRequest, AiText } from '../ai/types';
 import { buildArchive, readArchive, withoutSecrets, type ImportReport } from '../archive';
+import type { ConfluenceConfig, ConfluencePage, ConfluenceSite } from '../confluence';
 import type { ConnectorInfo } from '../connectors';
 import type { JiraConfig, JiraIssue } from '../jira';
 import { readNotionExport, type NotionReport } from '../notionImport';
@@ -12,7 +13,7 @@ import type { Backend } from './index';
  * Moteur de démonstration (ADR 0002), comme celui de Gitsune : tout est en mémoire et se perd au
  * rechargement. Il sert à `npm run dev` (interface sans Rust, rechargement instantané) et aux
  * captures Playwright. Les pages d'exemple viennent du premier lancement (`seedWorkspace`, avec
- * des exemples en plus en démo) ; l'IA et Jira sont simulés, la synchronisation est réservée à
+ * des exemples en plus en démo) ; l'IA, Jira et Confluence sont simulés, la synchronisation est réservée à
  * l'application.
  *
  * Comme `tauri.ts`, ce module est chargé par `await import` depuis `index.ts` : il n'importe que
@@ -208,12 +209,147 @@ function jiraAction(action: string, input: Record<string, unknown>): unknown {
   }
 }
 
+/* ── Confluence simulé ───────────────────────────────────────────────────── */
+
+const DEMO_CONFLUENCE_SITE: ConfluenceSite = {
+  id: 'demo',
+  name: 'Acme (démo)',
+  baseUrl: 'https://acme.atlassian.net',
+  deployment: 'cloud',
+  auth: { type: 'basic', username: 'camille@acme.example', token: '', hasToken: true },
+};
+
+type DemoPage = ConfluencePage & { favourite: boolean; watched: boolean };
+
+function confluencePage(
+  id: number,
+  title: string,
+  space: [string, string],
+  author: string,
+  modified: string,
+  flags: { favourite?: boolean; watched?: boolean },
+  kind: 'page' | 'blogpost' = 'page',
+): DemoPage {
+  const path = kind === 'blogpost' ? `blog/2026/10/20/${id}` : `pages/${id}`;
+  return {
+    id: String(id),
+    siteId: DEMO_CONFLUENCE_SITE.id,
+    siteName: DEMO_CONFLUENCE_SITE.name,
+    url: `${DEMO_CONFLUENCE_SITE.baseUrl}/wiki/spaces/${space[0]}/${path}`,
+    title,
+    kind,
+    space: { key: space[0], name: space[1] },
+    author,
+    modified,
+    version: (id % 7) + 2,
+    favourite: !!flags.favourite,
+    watched: !!flags.watched,
+  };
+}
+
+const DOC: [string, string] = ['DOC', 'Documentation produit'];
+const ENG: [string, string] = ['ENG', 'Équipe technique'];
+const TEAM: [string, string] = ['ACME', 'Vie de l’équipe'];
+
+/** Pages fictives du site de démonstration : favorites (étoile), suivies, ou les deux. */
+export const DEMO_PAGES: DemoPage[] = [
+  confluencePage(101, 'Guide de démarrage', DOC, 'Camille Martin', '2026-10-29T09:15:00Z', {
+    favourite: true,
+    watched: true,
+  }),
+  confluencePage(
+    102,
+    'Architecture du moteur de synchronisation',
+    ENG,
+    'Noah Bernard',
+    '2026-10-28T16:40:00Z',
+    {
+      favourite: true,
+      watched: true,
+    },
+  ),
+  confluencePage(103, 'Charte graphique et palettes', DOC, 'Léa Dubois', '2026-10-21T11:00:00Z', {
+    favourite: true,
+  }),
+  confluencePage(
+    104,
+    'Procédure de mise en production',
+    ENG,
+    'Noah Bernard',
+    '2026-10-27T08:05:00Z',
+    {
+      watched: true,
+    },
+  ),
+  confluencePage(
+    105,
+    'Compte rendu de la rétrospective du sprint 42',
+    TEAM,
+    'Léa Dubois',
+    '2026-10-24T15:30:00Z',
+    {
+      watched: true,
+    },
+  ),
+  confluencePage(
+    106,
+    'Nouveautés d’octobre',
+    TEAM,
+    'Camille Martin',
+    '2026-10-20T10:00:00Z',
+    { favourite: true },
+    'blogpost',
+  ),
+];
+
+const publicPage = ({ favourite: _f, watched: _w, ...page }: DemoPage): ConfluencePage => page;
+
+function confluenceAction(action: string, input: Record<string, unknown>): unknown {
+  switch (action) {
+    case 'favourites':
+    case 'watched': {
+      const pages = DEMO_PAGES.filter((p) => (action === 'favourites' ? p.favourite : p.watched));
+      return { pages: pages.map(publicPage), truncated: false };
+    }
+    case 'get_pages': {
+      const ids = (input.ids as string[]) ?? [];
+      return DEMO_PAGES.filter((p) => ids.includes(p.id)).map(publicPage);
+    }
+    case 'resolve': {
+      const reference = String(input.reference ?? '');
+      const id =
+        /pageId=(\d+)/.exec(reference)?.[1] ?? /\/(\d+)(?:\/|$)/.exec(reference)?.[1] ?? reference;
+      const found = DEMO_PAGES.find((p) => p.id === id);
+      if (!found)
+        throw new BackendError(
+          'connectorFailed',
+          'confluence',
+          'page introuvable ou invisible pour ce compte',
+        );
+      return publicPage(found);
+    }
+    case 'test':
+      return { user: 'Camille Martin' };
+    default:
+      throw new BackendError('connectorActionNotFound', action);
+  }
+}
+
 const CONNECTORS: ConnectorInfo[] = [
   {
     id: 'jira',
     name: 'Jira',
     version: '1.0.0',
     description: 'Tickets Jira dans vos pages : bloc, collage d’une adresse, commande « / ».',
+    permissions: [{ kind: 'network', hosts: ['*.atlassian.net'] }],
+    actions: [],
+    enabled: true,
+  },
+  {
+    id: 'confluence',
+    name: 'Confluence',
+    version: '1.0.0',
+    description: 'Pages Confluence favorites et suivies, et cartes des pages collées.',
     permissions: [{ kind: 'network', hosts: ['*.atlassian.net'] }],
     actions: [],
     enabled: true,
@@ -263,6 +399,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const keys = new Set<string>();
   const connectors = CONNECTORS.map((c) => ({ ...c }));
   const jiraConfig: JiraConfig = { sites: [DEMO_SITE] };
+  const confluenceConfig: ConfluenceConfig = { sites: [DEMO_CONFLUENCE_SITE] };
   const aiRuns = new Map<string, { cancelled: boolean }>();
   const copilot = { loggedIn: false, cancel: false };
 
@@ -559,7 +696,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       copilot.cancel = true;
     },
 
-    /* Connecteurs : Jira simulé (site « Acme (démo) »), webhook sans effet. */
+    /* Connecteurs : Jira et Confluence simulés (site « Acme (démo) »), webhook sans effet. */
     async listConnectors() {
       return structuredClone(connectors);
     },
@@ -569,9 +706,29 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       connector.enabled = enabled;
     },
     async getConnectorConfig<T>(id: string) {
+      if (id === 'confluence') return structuredClone(confluenceConfig) as T;
       return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
     },
     async setConnectorConfig<T>(id: string, config: T) {
+      if (id === 'confluence') {
+        // Comme le cœur : un jeton saisi ou repris de Jira (`tokenFrom`) n'est jamais rendu.
+        confluenceConfig.sites = ((config as ConfluenceConfig).sites ?? []).map(
+          ({ tokenFrom, ...site }) => ({
+            ...site,
+            id: site.id || `site-${crypto.randomUUID().slice(0, 8)}`,
+            name: site.name || site.baseUrl,
+            auth:
+              site.auth.type === 'none'
+                ? site.auth
+                : {
+                    ...site.auth,
+                    token: '',
+                    hasToken: !!(site.auth.token || site.auth.hasToken || tokenFrom),
+                  },
+          }),
+        );
+        return structuredClone(confluenceConfig) as T;
+      }
       if (id !== 'jira') return null;
       jiraConfig.sites = structuredClone((config as JiraConfig).sites ?? []);
       return structuredClone(jiraConfig) as T;
@@ -582,6 +739,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (!connector.enabled) throw new BackendError('connectorDisabled', id);
       await wait(150);
       if (id === 'webhook') return { status: 200 } as T;
+      if (id === 'confluence')
+        return structuredClone(
+          confluenceAction(action, (input ?? {}) as Record<string, unknown>),
+        ) as T;
       return structuredClone(jiraAction(action, (input ?? {}) as Record<string, unknown>)) as T;
     },
 

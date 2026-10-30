@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { zipSync, type Zippable } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { createDemoBackend, DEMO_ISSUES, simulateAnswer } from './demo';
+import { createDemoBackend, DEMO_ISSUES, DEMO_PAGES, simulateAnswer } from './demo';
 
 /** Export Notion fictif du dépôt (le même que les tests du cœur Rust), en ZIP. */
 function notionExport(dir: string, prefix = '', files: Zippable = {}): Zippable {
@@ -109,6 +109,47 @@ describe('moteur de démonstration', () => {
     await demo.setConnectorEnabled('jira', false);
     await expect(demo.invokeConnector('jira', 'search', { query: 'x' })).rejects.toMatchObject({
       code: 'connectorDisabled',
+    });
+  });
+
+  it('Confluence simulé : pages favorites et suivies, adresse collée, jeton jamais rendu', async () => {
+    const demo = createDemoBackend();
+    type List = { pages: { id: string; favourite?: boolean }[] };
+    const favourites = await demo.invokeConnector<List>('confluence', 'favourites', {});
+    const watched = await demo.invokeConnector<List>('confluence', 'watched', {});
+    expect(favourites.pages.map((p) => p.id)).toEqual(
+      DEMO_PAGES.filter((p) => p.favourite).map((p) => p.id),
+    );
+    expect(watched.pages.length).toBeGreaterThan(0);
+    // Les drapeaux internes de la démo ne sortent pas.
+    expect(favourites.pages[0]).not.toHaveProperty('favourite');
+    const page = await demo.invokeConnector<{ title: string }>('confluence', 'resolve', {
+      reference: 'https://acme.atlassian.net/wiki/spaces/ENG/pages/104/Procedure',
+    });
+    expect(page.title).toBe('Procédure de mise en production');
+    await expect(
+      demo.invokeConnector('confluence', 'resolve', { reference: 'https://x/pages/9' }),
+    ).rejects.toMatchObject({ code: 'connectorFailed' });
+
+    const saved = await demo.setConnectorConfig<{ sites: Record<string, unknown>[] }>(
+      'confluence',
+      {
+        sites: [
+          {
+            id: 'x',
+            name: 'X',
+            baseUrl: 'https://x.atlassian.net',
+            deployment: 'cloud',
+            auth: { type: 'basic', username: 'moi', token: 'secret' },
+          },
+        ],
+      },
+    );
+    expect(saved?.sites[0]?.auth).toEqual({
+      type: 'basic',
+      username: 'moi',
+      token: '',
+      hasToken: true,
     });
   });
 

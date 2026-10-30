@@ -110,7 +110,15 @@ pub async fn connectors_get_config(state: State<'_, AppState>, id: String) -> Cm
 /// puis renvoie leur version sans secrets.
 #[tauri::command]
 pub async fn connectors_set_config(state: State<'_, AppState>, id: String, config: Value) -> CmdResult<Option<Value>> {
-    let connector = state.connectors.read().await.get(&id)?;
+    let mut config = config;
+    let (connector, jira) = {
+        let registry = state.connectors.read().await;
+        (registry.get(&id)?, registry.get("jira").ok().and_then(|j| j.config()))
+    };
+    if id == "confluence" {
+        // Même compte Atlassian : un site Confluence peut reprendre le jeton d'un site Jira.
+        secrets::borrow_tokens(&mut config, "jira", jira.as_ref(), state.secrets.as_ref())?;
+    }
     let stored = connector.configure(config)?;
     let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
     secrets::save_connector_config(&store, &id, &stored, state.secrets.as_ref())?;

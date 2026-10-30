@@ -1,9 +1,11 @@
 import { Plug, Webhook, type LucideIcon } from 'lucide-react';
+import confluenceLogo from '@/assets/connectors/confluence.svg';
 import jiraLogo from '@/assets/connectors/jira.svg';
 
 /** Logos officiels (marques déposées, pour identifier le service) : `src/assets/connectors/`. */
 const LOGOS: Record<string, string> = {
   jira: jiraLogo,
+  confluence: confluenceLogo,
 };
 
 /** Teintes du thème (`--hue-*`, styles/themes.css) pour les icônes colorées. */

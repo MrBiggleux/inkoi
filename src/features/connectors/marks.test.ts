@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { HUES, hueOf, markOf } from './marks';
 
 describe('markOf', () => {
-  it('Jira : logo officiel', () => {
+  it('Jira et Confluence : logos officiels', () => {
     expect(markOf('jira').kind).toBe('logo');
+    expect(markOf('confluence').kind).toBe('logo');
   });
 
   it('Webhook : icône connue et sa teinte', () => {
