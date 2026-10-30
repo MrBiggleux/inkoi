@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type SettingsTab = 'appearance' | 'sync' | 'ai' | 'connectors' | 'data';
+export type SettingsTab = 'general' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'data';
 /** Boîte de dialogue ouverte sur une page. */
 export type PageDialog = { type: 'move' | 'export' | 'saveTemplate'; pageId: string };
 

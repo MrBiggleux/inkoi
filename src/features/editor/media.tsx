@@ -24,7 +24,7 @@ import {
 import { pickImageFile, prepareImage } from '@/lib/files';
 import { toast } from '@/store/toasts';
 import './media.css';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 
 /**
  * Un fichier glissé sur une zone d'import est pour elle seule : ProseMirror ne doit pas

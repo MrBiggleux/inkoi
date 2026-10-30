@@ -3,7 +3,7 @@ import { Kanban, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { openMenuBelow, type MenuItem } from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import {
   compactIssue,
   jiraBoard,

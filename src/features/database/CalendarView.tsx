@@ -27,6 +27,7 @@ import { addProperty, addRow, setCell, updateView } from './ops';
 import { isRowDone } from './agenda';
 import { titleProperty } from './values';
 import { Select } from '@/bestiaire/Select';
+import { useLocale } from '@/i18n';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 /** Liste vide partagée : une case sans évènement garde la même prop d'un rendu à l'autre. */
@@ -198,6 +199,7 @@ function Day({
 
 export function CalendarView() {
   const { db, view, rows, change } = useDatabase();
+  const locale = useLocale();
   const [cursor, setCursor] = useState(() => initialMonth(rows, view.dateProperty));
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -259,7 +261,7 @@ export function CalendarView() {
     if (row && next !== previous) change((d) => setCell(d, row.id, property.id, next));
   };
 
-  const label = new Date(cursor.year, cursor.month, 1).toLocaleDateString('fr-FR', {
+  const label = new Date(cursor.year, cursor.month, 1).toLocaleDateString(locale, {
     month: 'long',
     year: 'numeric',
   });

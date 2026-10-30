@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { jiraDate, type JiraIssue } from '@/lib/jira';
 import { relativeTime } from '@/lib/time';
 import './jira.css';
+import { currentLocale } from '@/i18n';
 
 /** Icône et couleur du type de ticket, sans dépendre des images du serveur (souvent protégées). */
 function typeStyle(name = ''): { icon: typeof Bug; tone: string } {
@@ -118,7 +119,7 @@ export function JiraCard({ issue, onOpen, refreshing = false, onKeyDown }: JiraC
         {issue.dueDate && (
           <span>
             Échéance{' '}
-            {new Date(issue.dueDate).toLocaleDateString('fr-FR', {
+            {new Date(issue.dueDate).toLocaleDateString(currentLocale(), {
               day: 'numeric',
               month: 'short',
             })}

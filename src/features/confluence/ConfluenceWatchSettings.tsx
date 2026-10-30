@@ -1,7 +1,7 @@
 import { BellOff, ExternalLink, Eye, RefreshCw } from 'lucide-react';
 import { Select } from '@/bestiaire/Select';
 import { Setting, Switch } from '@/components/ui';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import { openExternal } from '@/lib/links';
 import { relativeTime } from '@/lib/time';
 import {

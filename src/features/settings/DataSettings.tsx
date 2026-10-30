@@ -1,7 +1,8 @@
 import { Archive, Download, FileInput, History, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { archiveFileName, importFolderTitle } from '@/lib/archive';
-import { backend, describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
+import { backend } from '@/lib/backend';
 import { exportLegacyWebData, hasLegacyWebData } from '@/lib/legacyWeb';
 import { notionFolderTitle, type NotionReport } from '@/lib/notionImport';
 import { isDemo } from '@/lib/platform';

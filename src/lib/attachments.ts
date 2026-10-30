@@ -1,3 +1,4 @@
+import { currentLocale, t } from '@/i18n';
 // Moteur chargé à la demande : les fonctions pures (type, taille) restent utilisables partout, exports compris.
 const engine = () => import('./backend').then((m) => m.backend);
 
@@ -25,16 +26,21 @@ export function attachmentKind(mime: string, name: string): AttachmentKind {
   return 'file';
 }
 
-/** « 2,4 Mo », « 830 Ko »… */
+/** « 2,4 Mo », « 830 Ko »… (« 2.4 MB » en anglais). */
 export function formatSize(bytes: number): string {
-  const units = ['o', 'Ko', 'Mo', 'Go'];
+  const units = [
+    t('common.units.b'),
+    t('common.units.kb'),
+    t('common.units.mb'),
+    t('common.units.gb'),
+  ];
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit++;
   }
-  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: unit && value < 10 ? 1 : 0 })} ${units[unit]}`;
+  return `${value.toLocaleString(currentLocale(), { maximumFractionDigits: unit && value < 10 ? 1 : 0 })} ${units[unit]}`;
 }
 
 export async function saveAttachment(file: File): Promise<AttachmentRef> {

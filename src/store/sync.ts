@@ -3,7 +3,7 @@ import { flushPendingSaves } from '@/lib/hooks';
 import { syncApi, syncAvailable, type SyncReport, type SyncStatus } from '@/lib/sync';
 import { useToasts } from './toasts';
 import { settleWrites, useWorkspace } from './workspace';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 
 /** Hors service, non configurée, coffre verrouillé, à jour, en cours, en erreur. */
 export type SyncPhase = 'unavailable' | 'off' | 'locked' | 'idle' | 'syncing' | 'error';

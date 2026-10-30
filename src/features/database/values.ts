@@ -6,6 +6,7 @@ import {
   type FormulaValue,
 } from '@/lib/formula';
 import type { CellValue, DatabaseContent, Property, Row } from './model';
+import { currentLocale } from '@/i18n';
 
 /** Valeur brute d'une ligne pour une propriété (les formules sont calculées). */
 export function cellValue(
@@ -36,11 +37,11 @@ export function optionName(property: Property, id: string): string {
   return property.options?.find((o) => o.id === id)?.name ?? '';
 }
 
-/** Formate une date ISO locale (`2026-10-21` ou `2026-10-21T09:30`) à la française. */
+/** Formate une date ISO locale (`2026-10-21` ou `2026-10-21T09:30`) dans la langue de l'interface. */
 export function formatDate(value: string, withTime = value.includes('T')): string {
   const date = new Date(value.length === 10 ? `${value}T00:00` : value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('fr-FR', {
+  return date.toLocaleString(currentLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

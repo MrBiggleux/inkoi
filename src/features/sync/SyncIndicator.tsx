@@ -3,7 +3,7 @@ import { relativeTime } from '@/lib/time';
 import { useSync } from '@/store/sync';
 import { useUiStore } from '@/store/ui';
 import './sync.css';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 
 /** État de la synchronisation dans la barre d'activité ; un clic ouvre ses réglages. */
 export function SyncIndicator() {

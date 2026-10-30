@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { backend, describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
+import { backend } from '@/lib/backend';
 import {
   compactIssue,
   jiraMentions,

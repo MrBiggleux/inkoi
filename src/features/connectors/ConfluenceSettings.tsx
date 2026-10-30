@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Select } from '@/bestiaire/Select';
 import { Switch } from '@/components/ui';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import {
   hostOf,
   testConfluence,

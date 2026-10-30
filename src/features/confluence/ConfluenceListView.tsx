@@ -12,7 +12,7 @@ import {
 import { Select } from '@/bestiaire/Select';
 import { Segmented } from '@/components/ui';
 import { ConnectorMark } from '@/features/connectors/ConnectorMark';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import {
   confluenceList,
   LIST_TITLES,

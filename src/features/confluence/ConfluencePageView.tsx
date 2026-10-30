@@ -3,7 +3,7 @@ import { Copy, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 import { copyLink } from '@/components/LinkCard';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import {
   fetchConfluencePage,
   parseConfluenceId,

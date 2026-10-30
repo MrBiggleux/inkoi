@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { askConfirm } from '@/bestiaire/confirm';
-import { backend, describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
+import { backend } from '@/lib/backend';
 import {
   confluenceChanges,
   setConfluenceWatching,

@@ -28,7 +28,7 @@ import {
 import { relativeTime } from '@/lib/time';
 import { useSync, type SyncPhase } from '@/store/sync';
 import './sync.css';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 
 export function SyncSettings() {
   const { status, phase, setStatus, run } = useSync();

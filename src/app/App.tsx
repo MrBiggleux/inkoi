@@ -9,6 +9,7 @@ import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
+import { useLanguageStore } from '@/store/language';
 import { useAi } from '@/store/ai';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
 import { startConfluenceWatch } from '@/store/confluenceWatch';
@@ -55,7 +56,15 @@ export function App() {
     openSettings,
   } = useUiStore();
 
+  // Langue de l'interface (réglage `ui.language`, sinon celle du système) ; `lang` de la page
+  // pour les lecteurs d'écran, la césure et le correcteur orthographique.
+  const language = useLanguageStore((s) => s.language);
   useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  useEffect(() => {
+    void useLanguageStore.getState().load();
     void loadTheme();
     void loadWorkspace().then(() => useAgenda.getState().loadAll());
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.

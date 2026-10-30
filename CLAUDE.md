@@ -49,8 +49,10 @@ D'ici là, ne rien renommer au coup par coup.
   PR et les commits suivent les Conventional Commits. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur vient d'Angular et de C#), et `docs/REACT_NOTES.md` est à
   compléter.
-- **Textes visibles** : à terme, toujours dans les trois langues (FR comme référence typée, EN,
-  serbe latin). Ne pas ajouter de nouvelle chaîne en dur une fois l'i18n en place (épique F3).
+- **Textes visibles** : toujours dans les trois langues (FR comme référence typée, EN, serbe
+  latin), par `useT()` / `t()` de `src/i18n` (textes dans `src/i18n/locales/{fr,en,sr}/`). Aucune
+  nouvelle chaîne en dur ; les écrans existants sont traduits par #63 et #64. Dates et nombres :
+  `useLocale()` / `currentLocale()`, jamais `'fr-FR'` en dur pour un affichage.
 - **Couleurs** : jamais de couleur en dur dans un composant ou un CSS de fonctionnalité. Elles
   passent par les jetons des palettes, définis seulement dans `src/styles/themes.css`
   (noms de la suite : `--bg`, `--bg-elev`, `--text`, `--accent`…, `data-palette` / `data-kind`,

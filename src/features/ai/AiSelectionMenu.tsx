@@ -10,7 +10,7 @@ import {
   withoutThinking,
   type AiRun,
 } from '@/lib/ai';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import { useAi } from '@/store/ai';
 import { useUiStore } from '@/store/ui';
 import { AiProviderMark } from './AiProviderMark';

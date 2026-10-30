@@ -65,8 +65,15 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   n'accorde que ces groupes. Une commande non déclarée est refusée.
 - **Erreurs** : `src-tauri/src/error.rs` convertit les erreurs des crates en `{ code, subject?, detail? }`
   (`ErrorCode` en camelCase, macros `err!` / `bail!`). L'interface les affiche avec `describeError`
-  (`backend/errors.ts`), en français jusqu'à l'i18n (F3). Le moteur du navigateur lève les mêmes codes
-  (`BackendError`), et `unavailableInBrowser` pour ce qui demande le cœur Rust.
+  (`src/i18n`), dans la langue choisie : un texte par code dans `locales/*/errors.ts`, exigé par le type. Le
+  moteur du navigateur lève les mêmes codes (`BackendError`), et `unavailableInBrowser` pour ce qui demande le
+  cœur Rust. `backend/errors.ts` reste sans dépendance : les moteurs l'importent (`check-bundle.mjs`).
+- **Langues** (F3) : moteur de la suite dans `src/bestiaire/i18n` (`createI18n`, clés typées `Paths<typeof fr>`,
+  pluriels `Intl.PluralRules`, `few` en serbe), textes de Notylus dans `src/i18n/locales/{fr,en,sr}/` (un
+  fichier par zone, le français est la référence typée). Composants : `useT()` et `useLocale()` ; stores et
+  fonctions : `t()` et `currentLocale()`. Langue enregistrée dans `ui.language` (`store/language.ts`), celle du
+  système au premier lancement, choisie dans Réglages › Général ; `lang` de la page suit. Les tests tournent en
+  français (`src/test/setup.ts`). La traduction des écrans avance par #63 et #64.
 
 ## Modèle de données
 
@@ -440,6 +447,7 @@ refuse les imports `@/…` et `../…`. Chaque fichier porte en tête sa provena
 | `Modal.tsx`                     | Gitsune `Modal` de `src/components/ui.tsx`    | focus initial, piège du focus, focus rendu à la fermeture |
 | `confirm.ts`, `ConfirmHost.tsx` | Gitsune `ConfirmDialog` (`SimpleDialogs.tsx`) | appel par promesse : `await askConfirm({ … })`            |
 | `useModalSize.ts` (+ tests)     | Gitsune `useModalSize` de `ui.tsx` (ae2c599)  | clé `bestiaire.modal.<clé>`, bornes testées               |
+| `i18n/` (+ tests)               | Gitsune `src/i18n/` (ae2c599)                 | moteur seul, `createI18n` paramétré par les langues       |
 
 Une liste ouverte (`.select-popover`, rendue dans `<body>`) ne ferme pas le `Popover` qui la contient, et Échap la
 ferme avant le popover ou la fenêtre. `Modal` accepte `resizable="<clé>"` : poignée, agrandissement (bouton ou

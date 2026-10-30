@@ -12,7 +12,7 @@ import {
 import { openExternal } from '@/lib/links';
 import { toast } from '@/store/toasts';
 import '@/features/jira/jira.css';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import { askConfirm } from '@/bestiaire/confirm';
 import { JiraWatchSettings } from '@/features/jira/JiraWatchSettings';
 

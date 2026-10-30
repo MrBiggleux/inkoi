@@ -1,4 +1,17 @@
-const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+import { currentLocale, t } from '@/i18n';
+
+/** Un format par langue de l'interface (« il y a 5 minutes », « 5 minutes ago »…). */
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
+function relative(): Intl.RelativeTimeFormat {
+  const locale = currentLocale();
+  let format = relativeFormats.get(locale);
+  if (!format)
+    relativeFormats.set(
+      locale,
+      (format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })),
+    );
+  return format;
+}
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],
@@ -13,9 +26,9 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 export function relativeTime(iso: string, now = Date.now()): string {
   const seconds = (new Date(iso).getTime() - now) / 1000;
   for (const [unit, size] of UNITS) {
-    if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit);
+    if (Math.abs(seconds) >= size) return relative().format(Math.round(seconds / size), unit);
   }
-  return "à l'instant";
+  return t('common.justNow');
 }
 
 /** Date locale au format ISO `YYYY-MM-DD` (sans décalage UTC). */

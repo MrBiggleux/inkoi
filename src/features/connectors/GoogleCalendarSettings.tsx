@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Select } from '@/bestiaire/Select';
 import { Setting, Switch } from '@/components/ui';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import {
   isGoogleClientId,
   isGoogleFeedUrl,

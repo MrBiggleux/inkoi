@@ -15,7 +15,7 @@ import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import { openMenuBelow, openMenuFrom, isMenuKey, type MenuItem } from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
 import { Segmented } from '@/components/ui';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import {
   compactIssue,
   jiraDate,
@@ -42,6 +42,7 @@ import { issueMenuItems, onIssueContextMenu } from './issueMenu';
 import { Avatar, StatusPill, TypeIcon } from './JiraCard';
 import { JiraUnavailable } from './JiraUnavailable';
 import './jira.css';
+import { currentLocale } from '@/i18n';
 
 /** Source d'une liste : requête JQL, filtre enregistré, ou « Mes tickets ». */
 export type ListSource =
@@ -229,7 +230,7 @@ function Cell({ column, issue }: { column: ListColumn; issue: JiraIssue }) {
       return (
         <span className="jira-cell">
           {issue.dueDate
-            ? new Date(issue.dueDate).toLocaleDateString('fr-FR', {
+            ? new Date(issue.dueDate).toLocaleDateString(currentLocale(), {
                 day: 'numeric',
                 month: 'short',
               })

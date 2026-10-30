@@ -11,7 +11,8 @@ import {
 import { useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
-import { backend, describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
+import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';

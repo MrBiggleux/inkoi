@@ -30,5 +30,7 @@ export default defineConfig({
     environment: 'jsdom',
     // Palettes lues par features/theme/themes.test.ts (contrastes) ; les autres styles restent ignorés.
     css: { include: /themes\.css/ },
+    // Interface en français pendant les tests, quelle que soit la langue de la machine.
+    setupFiles: ['./src/test/setup.ts'],
   },
 });

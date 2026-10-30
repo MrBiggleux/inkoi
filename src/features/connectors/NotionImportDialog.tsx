@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Modal } from '@/bestiaire/Modal';
 import { NotionReportDialog } from '@/features/settings/NotionReportDialog';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import {
   cancelNotionImport,
   importFromNotion,

@@ -181,3 +181,11 @@
 .notion-report-group code {
   overflow-wrap: anywhere;
 }
+
+/* Drapeau d'une langue (GeneralSettings.tsx), dessiné en SVG : identique sur tous les systèmes. */
+.language-flag {
+  width: 20px;
+  height: auto;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}

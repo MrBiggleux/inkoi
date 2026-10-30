@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { formatValue } from '@/lib/formula';
 import type { ChartType } from './model';
 import type { ChartData } from './ops';
+import { currentLocale } from '@/i18n';
 
 const HEIGHT = 260;
 const MARGIN = { top: 14, right: 16, bottom: 30, left: 48 };
@@ -9,7 +10,20 @@ const MARGIN = { top: 14, right: 16, bottom: 30, left: 48 };
 const MAX_SLICES = 6;
 const SERIES = 8;
 
-const compact = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+/** Nombres abrégés (« 1,2 k ») dans la langue de l'interface, un format par langue. */
+const compactFormats = new Map<string, Intl.NumberFormat>();
+const compact = {
+  format(value: number) {
+    const locale = currentLocale();
+    let format = compactFormats.get(locale);
+    if (!format)
+      compactFormats.set(
+        locale,
+        (format = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })),
+      );
+    return format.format(value);
+  },
+};
 
 /** Graduations « rondes » (1, 2, 5 × 10ⁿ) couvrant [min, max]. */
 function niceTicks(min: number, max: number, count = 5): number[] {

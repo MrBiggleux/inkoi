@@ -1,20 +1,24 @@
-import { Archive, Bot, FolderSync, Palette, Plug, Settings } from 'lucide-react';
+import { Archive, Bot, FolderSync, Palette, Plug, Settings, SlidersHorizontal } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Modal } from '@/bestiaire/Modal';
 import { AiSettings } from '@/features/ai/AiSettings';
 import { ConnectorsSettings } from '@/features/connectors/ConnectorsSettings';
 import { SyncSettings } from '@/features/sync/SyncSettings';
 import { ThemeEditor } from '@/features/theme/ThemeEditor';
+import { useT } from '@/i18n';
 import { useUiStore, type SettingsTab } from '@/store/ui';
 import { DataSettings } from './DataSettings';
+import { GeneralSettings } from './GeneralSettings';
 import './settings.css';
 
-const SECTIONS: { id: SettingsTab; label: string; icon: typeof Palette }[] = [
-  { id: 'appearance', label: 'Apparence', icon: Palette },
-  { id: 'ai', label: 'Intelligence artificielle', icon: Bot },
-  { id: 'connectors', label: 'Connecteurs', icon: Plug },
-  { id: 'sync', label: 'Synchronisation', icon: FolderSync },
-  { id: 'data', label: 'Données', icon: Archive },
+/** Sections, dans l'ordre ; leur nom est `settings.sections.<id>`. */
+const SECTIONS: { id: SettingsTab; icon: typeof Palette }[] = [
+  { id: 'general', icon: SlidersHorizontal },
+  { id: 'appearance', icon: Palette },
+  { id: 'ai', icon: Bot },
+  { id: 'connectors', icon: Plug },
+  { id: 'sync', icon: FolderSync },
+  { id: 'data', icon: Archive },
 ];
 
 /**
@@ -25,6 +29,7 @@ const SECTIONS: { id: SettingsTab; label: string; icon: typeof Palette }[] = [
  * redessinent la fenêtre que si ce champ change, pas à chaque modification du store.
  */
 export function SettingsDialog() {
+  const t = useT();
   const open = useUiStore((s) => s.settingsOpen);
   const section = useUiStore((s) => s.settingsTab);
   const openSettings = useUiStore((s) => s.openSettings);
@@ -36,16 +41,17 @@ export function SettingsDialog() {
       onClose={closeSettings}
       title={
         <span className="settings-title">
-          <Settings size={17} aria-hidden /> Réglages
+          <Settings size={17} aria-hidden /> {t('settings.title')}
         </span>
       }
       width={860}
+      closeLabel={t('common.close')}
       className="settings-dialog"
       resizable="settings"
     >
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Sections des réglages">
-          {SECTIONS.map(({ id, label, icon: Icon }) => (
+        <nav className="settings-nav" aria-label={t('settings.sectionsLabel')}>
+          {SECTIONS.map(({ id, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -59,7 +65,7 @@ export function SettingsDialog() {
                 <motion.span layoutId="settings-nav-pill" className="settings-nav-pill" />
               )}
               <Icon size={16} className="settings-nav-icon" aria-hidden />
-              <span>{label}</span>
+              <span>{t(`settings.sections.${id}`)}</span>
             </button>
           ))}
         </nav>
@@ -73,6 +79,7 @@ export function SettingsDialog() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.14 }}
             >
+              {section === 'general' && <GeneralSettings />}
               {section === 'appearance' && <ThemeEditor />}
               {section === 'ai' && <AiSettings />}
               {section === 'connectors' && <ConnectorsSettings />}

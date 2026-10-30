@@ -1,7 +1,7 @@
 import { Check, ExternalLink, FileInput, KeyRound, Trash2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import { openExternal } from '@/lib/links';
 import { testNotion, useNotion } from '@/lib/notion';
 import { toast } from '@/store/toasts';

@@ -77,7 +77,12 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   (patron repris de Kagiryu).
 - **Types déduits d'un objet littéral** (`Paths<typeof fr>`) : l'i18n de la suite déduit l'union
   des clés de traduction depuis le fichier français. Une clé inconnue ne compile pas, comme un
-  `nameof()` C# vérifié par le compilateur.
+  `nameof()` C# vérifié par le compilateur. Même un gabarit passe le contrôle :
+  ``t(`settings.sections.${id}`)`` compile si chaque valeur possible de `id` a sa clé.
+- **Hook ou fonction ?** (`src/i18n`) : `useT()` abonne le composant à la langue, qui se redessine
+  au changement ; `t()` lit la langue sans s'abonner, pour les stores et les fonctions appelées
+  hors rendu. C'est la différence entre un pipe Angular dans le gabarit et un service injecté
+  appelé une fois.
 - **Hooks dans un registre** (`features/connectors/registry.ts`) : un hook ne s'appelle jamais dans
   une boucle ni une condition, React les reconnaît à leur ordre d'appel. Pour demander à chaque
   connecteur s'il est configuré, `useConfiguredConnectors` les appelle un par un, une ligne par

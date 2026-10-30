@@ -1,6 +1,6 @@
 import { BellOff, BellPlus, Eye } from 'lucide-react';
 import type { MenuItem } from '@/bestiaire/contextMenu';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import { useConfluence, type ConfluencePage } from '@/lib/confluence';
 import { followId, useConfluenceWatch } from '@/store/confluenceWatch';
 import { toast } from '@/store/toasts';

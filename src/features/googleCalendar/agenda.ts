@@ -1,5 +1,6 @@
 import type { GoogleEvent } from '@/lib/googleCalendar';
 import { isoDate, parseLocalDate } from '@/lib/time';
+import { currentLocale } from '@/i18n';
 
 /*
  * Évènements Google Agenda dans le calendrier, le panneau des échéances et les rappels :
@@ -42,10 +43,10 @@ export function eventsByDay(events: GoogleEvent[]): Map<string, GoogleEvent[]> {
 }
 
 const time = (date: Date) =>
-  date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  date.toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit' });
 
 const shortDay = (date: Date) =>
-  date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  date.toLocaleDateString(currentLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** « 09:30 – 10:00 », « Toute la journée », « Jusqu'au mer. 5 nov. »… */
 export function eventTimeLabel(event: GoogleEvent, day?: string): string {

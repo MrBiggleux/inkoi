@@ -15,7 +15,7 @@ import {
   type JiraIssue,
 } from '@/lib/jira';
 import { openExternal } from '@/lib/links';
-import { describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
 import { Select } from '@/bestiaire/Select';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 

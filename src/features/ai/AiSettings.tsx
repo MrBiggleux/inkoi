@@ -19,7 +19,8 @@ import {
   type AiService,
   type CopilotStatus,
 } from '@/lib/ai';
-import { backend, describeError } from '@/lib/backend';
+import { describeError } from '@/i18n';
+import { backend } from '@/lib/backend';
 import { isTauri } from '@/lib/platform';
 import { useAi } from '@/store/ai';
 import { AiProviderMark } from './AiProviderMark';
