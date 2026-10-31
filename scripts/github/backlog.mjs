@@ -67,6 +67,11 @@ export const etiquettes = [
     description: 'Demande un changement dans un autre dépôt',
   },
   { nom: 'ci:macos', couleur: '000000', description: 'Lance aussi la CI macOS sur cette PR' },
+  {
+    nom: 'backlog: garder ouverte',
+    couleur: 'ededed',
+    description: "Écarte l'issue des « probablement traitées » de scripts/github/sync.mjs",
+  },
 ];
 
 export const jalons = [
@@ -900,6 +905,44 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
 
 - [ ] \`npm run publication\` produit les \`.sig\` dans toutes les applications dont la clé est fournie.
 - [ ] Le même script, octet pour octet, dans toutes les applications.`,
+  },
+  {
+    cle: 'F1.8',
+    numero: 213,
+    epique: 'F1',
+    titre: 'chore(github): synchronisation automatique du backlog et des issues',
+    taille: 'M',
+    dependances: [],
+    priorite: 'medium',
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{F1}} · **Phase :** 1 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** aucune
+
+## Contexte
+
+\`scripts/github/backlog.mjs\` crée et met à jour les issues, mais rien ne vérifie dans l'autre sens que GitHub et le backlog restent d'accord. Avec plusieurs chantiers en parallèle, des tickets restent ouverts alors qu'ils sont traités (PR fusionnée sans \`Closes #n\`, épique dont toutes les sous-issues sont fermées), et des issues ouvertes en cours de route ne sont jamais reportées dans le backlog (#202).
+
+## À faire
+
+- [ ] \`scripts/github/sync.mjs\` (logique sans entrée-sortie dans \`scripts/lib/\`, testée), lançable en local avec \`--dry-run\`
+- [ ] Fermer les épiques dont toutes les sous-issues sont fermées, avec un commentaire (seule fermeture automatique)
+- [ ] Repérer sans les fermer les issues probablement traitées : PR fusionnée dont la branche porte le numéro, qui cite \`#n\` sans mot-clé de fermeture, ou \`Closes #n\` fusionnée ailleurs que sur \`main\` ; étiquette \`backlog: garder ouverte\` pour les écarter
+- [ ] Repérer les écarts avec le backlog : issues absentes de \`backlog.mjs\`, entrées sans \`numero\` dont l'issue existe
+- [ ] Une seule issue « Backlog : à vérifier », réécrite à chaque passage (fermée quand il n'y a rien à vérifier)
+- [ ] PR « chore(backlog): synchronisation » qui ajoute les issues manquantes à \`backlog.mjs\` (texte libre \`corps\`) et à \`ROADMAP.md\`, et les numéros manquants ; rien n'est poussé sur \`main\`
+- [ ] \`.github/workflows/backlog.yml\` : à chaque PR fusionnée sur \`main\`, chaque semaine et à la demande ; Linux seulement, jeton fourni par GitHub
+- [ ] \`docs/GITHUB.md\` et \`CLAUDE.md\` à jour
+
+## Critères d'acceptation
+
+- [ ] Aucune issue ordinaire fermée automatiquement
+- [ ] Relancer le script ne crée ni doublon de PR ni doublon d'issue de suivi
+- [ ] Job de moins d'une minute, sans macOS ni Windows
+- [ ] Vérifications locales vertes
+
+## Références
+
+[GITHUB.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/GITHUB.md) · [ADR 0014](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/)`,
   },
   {
     cle: 'F2.1',

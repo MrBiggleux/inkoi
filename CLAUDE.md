@@ -120,6 +120,10 @@ mkdir -p dist && touch dist/index.html
 - Backlog : `scripts/github/backlog.mjs` (source unique, appliquée par
   `scripts/github/bootstrap.mjs`) et sa vue lisible [docs/ROADMAP.md](docs/ROADMAP.md), à
   modifier ensemble (ADR 0014, [docs/GITHUB.md](docs/GITHUB.md)). Une issue ouverte en cours de
-  route y est ajoutée avec son `numero`.
+  route y est ajoutée avec son `numero` : elle reprend l'en-tête « **Épique :** #n · **Phase :** … ·
+  **Taille :** … », et la PR « chore(backlog): synchronisation avec GitHub » de
+  `scripts/github/sync.mjs` (workflow `backlog.yml`) la reporte d'elle-même ; une PR cite ses issues
+  par `Closes #n` (en anglais, seul mot-clé reconnu par GitHub). L'issue « Backlog : à vérifier »
+  liste les tickets probablement traités mais ouverts.
 - Les sessions cloud n'ont pas accès à GraphQL : le tableau GitHub Projects se gère depuis le
   poste de l'auteur.

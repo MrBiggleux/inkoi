@@ -1,0 +1,49 @@
+# Synchronisation du backlog et des issues (#213, scripts/github/sync.mjs) :
+# - ferme les épiques dont toutes les sous-issues sont fermées ;
+# - tient à jour l'issue « Backlog : à vérifier » (issues probablement traitées, écarts) ;
+# - ouvre ou met à jour la PR « chore(backlog): synchronisation avec GitHub ».
+# Un seul job Linux de moins d'une minute : à chaque PR fusionnée sur main, chaque lundi et à la
+# demande. Le jeton fourni par GitHub suffit ; une PR qu'il ouvre ne déclenche pas la CI.
+name: Backlog
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: backlog
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  synchroniser:
+    name: Synchroniser le backlog
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Après une fusion, partir de main (et non de la référence de la PR).
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      # Prettier seul (quelques secondes), à la version du projet, pour la PR de synchronisation.
+      - name: Prettier
+        run: |
+          version=$(node -p "require('./package.json').devDependencies.prettier.replace(/^[\^~]/, '')")
+          npm install --prefix "$RUNNER_TEMP/outils" --no-audit --no-fund --silent "prettier@$version"
+          echo "PRETTIER=$RUNNER_TEMP/outils/node_modules/.bin/prettier" >> "$GITHUB_ENV"
+      - name: Synchroniser
+        run: node scripts/github/sync.mjs --pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

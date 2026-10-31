@@ -46,6 +46,39 @@ node scripts/github/bootstrap.mjs --update     # réécrit les issues qui diffè
 - Les sessions cloud de Claude Code n'ont ni GitHub CLI ni GraphQL : le script se lance depuis
   le poste de l'auteur.
 
+## Synchronisation automatique (#213)
+
+`bootstrap.mjs` va du backlog vers GitHub ; `scripts/github/sync.mjs` vérifie l'autre sens, pour
+qu'aucun ticket ne reste ouvert alors qu'il est traité, et qu'aucune issue ne manque au backlog.
+[`backlog.yml`](../.github/workflows/backlog.yml) le lance à chaque PR fusionnée sur `main`, chaque
+lundi et à la demande (Actions › Backlog › Run workflow) : un job Linux de moins d'une minute,
+avec le jeton fourni par GitHub.
+
+- **Épiques** : une épique ouverte dont toutes les sous-issues sont fermées est fermée, avec un
+  commentaire. C'est la seule fermeture automatique.
+- **Issues probablement traitées** : une PR fusionnée dont la branche porte le numéro
+  (`claude/59-…`), qui cite `#n` sans mot-clé de fermeture (GitHub ne reconnaît que `Closes`,
+  `Fixes`, `Resolves`, en anglais), ou qui ferme `#n` vers une autre branche que `main`. Elles
+  sont listées, jamais fermées. L'étiquette `backlog: garder ouverte` en écarte une.
+- **Écarts avec le backlog** : issue absente de `backlog.mjs`, entrée sans `numero` dont l'issue
+  existe, `numero` introuvable.
+- **Issue « Backlog : à vérifier »** : épinglée, réécrite à chaque passage, fermée quand il ne
+  reste rien à vérifier. Elle liste ce qui demande un avis.
+- **PR « chore(backlog): synchronisation avec GitHub »** (branche `backlog/synchronisation`) :
+  ajoute à `backlog.mjs` les issues manquantes dont l'épique est connue (en-tête
+  « **Épique :** #n », texte libre `corps`, références converties en `{{clé}}`), leur ligne dans
+  ROADMAP.md §5 et les numéros manquants. Réécrite à chaque passage, fermée si le backlog est déjà
+  à jour. Ouverte par le jeton de GitHub, elle ne déclenche pas la CI (seuls ces deux fichiers
+  changent ; la relire suffit).
+
+```sh
+node scripts/github/sync.mjs --dry-run   # bilan et texte de l'issue de suivi, sans rien écrire
+node scripts/github/sync.mjs --pr        # comme l'action (change de branche : copie propre)
+```
+
+Une issue ouverte en cours de route reprend l'en-tête des autres (« **Épique :** #n · **Phase :**
+… · **Taille :** … ») : la PR de synchronisation la reporte alors d'elle-même.
+
 ## Mise en place (une seule fois)
 
 ### 1. Réglages du dépôt

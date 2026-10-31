@@ -174,6 +174,7 @@ jour au lieu d'être dupliquée.
   sa liste des applications.
 - `chore: backlog GitHub décrit en code et docs/GITHUB.md` (M). Reprise de `bootstrap.mjs`
   (Kagiryu). Remplace `setup-github-project.sh`. Modèles d'issues et de PR mis à jour.
+- `chore(github): synchronisation automatique du backlog et des issues` (M). `scripts/github/backlog.mjs` crée et met à jour les issues, mais rien ne vérifie dans l'autre sens que GitHub et le backlog restent d'accord (#213).
 
 **F2. Contrat interface ↔ moteur et mode démo**
 
