@@ -166,7 +166,7 @@ impl NotionApi for FakeNotion {
             calls.len()
         };
         if self.cancel_after.is_some_and(|n| count > n) || self.cancel.load(Ordering::Relaxed) {
-            return Err(ConnectorError::Cancelled);
+            return Err(Error::new(ErrorCode::Cancelled));
         }
         Ok(self.respond(path))
     }
@@ -188,7 +188,7 @@ impl NotionApi for FakeNotion {
         if self.cancel_after == Some(usize::MAX) {
             // Annulé pendant un téléchargement : le fichier entamé reste à effacer.
             std::fs::write(dest, b"entame").unwrap();
-            return Err(ConnectorError::Cancelled);
+            return Err(Error::new(ErrorCode::Cancelled));
         }
         let data: &[u8] = if url == IMAGE_URL {
             b"\x89PNG image"
@@ -324,12 +324,12 @@ async fn annulation_propre() {
     let mut api = FakeNotion::new();
     api.cancel_after = Some(4);
     let result = fetch(&api, &request(&[], &[]), &dir, &|_| {}).await;
-    assert!(matches!(result, Err(ConnectorError::Cancelled)));
+    assert!(matches!(result, Err(ref e) if e.is(ErrorCode::Cancelled)));
     // Annulé pendant un téléchargement : aucun fichier ne reste.
     let mut api = FakeNotion::new();
     api.cancel_after = Some(usize::MAX);
     let result = fetch(&api, &request(&[], &[]), &dir, &|_| {}).await;
-    assert!(matches!(result, Err(ConnectorError::Cancelled)));
+    assert!(matches!(result, Err(ref e) if e.is(ErrorCode::Cancelled)));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -428,7 +428,7 @@ async fn erreurs_expliquees_et_annulation() {
     let cancelled = NotionClient::new(http, "x".into(), "http://127.0.0.1:9", cancel);
     assert!(matches!(
         cancelled.get("/v1/users/me").await,
-        Err(ConnectorError::Cancelled)
+        Err(ref e) if e.is(ErrorCode::Cancelled)
     ));
 }
 

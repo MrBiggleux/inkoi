@@ -7,53 +7,27 @@ import {
   setConnectorConfig,
 } from './connectors';
 import { BackendError } from './backend/errors';
-import { urlBelongsTo, type JiraAuth, type JiraDeployment } from './jira';
+import {
+  isConfluencePageUrl,
+  urlBelongsTo,
+  type ConfluenceConfig,
+  type ConfluencePage,
+  type ConfluencePageList,
+  type ConfluenceSite,
+} from '@bestiaire/connectors';
 
-// Miroir des types du connecteur Rust `notylus-connectors::confluence` (sérialisés en camelCase).
-// Les sites ont les mêmes formes d'identifiants que Jira (compte Atlassian).
-
-export type ConfluenceDeployment = JiraDeployment;
-export type ConfluenceAuth = JiraAuth;
-
-export interface ConfluenceSite {
-  id: string;
-  name: string;
-  /** Adresse du site, sans `/wiki` sur Cloud. */
-  baseUrl: string;
-  deployment: ConfluenceDeployment;
-  auth: ConfluenceAuth;
-  /**
-   * À l'enregistrement seulement : identifiant d'un site Jira de même adresse dont le jeton est
-   * repris. Le cœur le lit au trousseau et retire ce champ ; l'interface ne voit jamais le jeton.
-   */
-  tokenFrom?: string;
-}
-
-export interface ConfluenceConfig {
-  sites: ConfluenceSite[];
-}
-
-export interface ConfluencePage {
-  id: string;
-  siteId: string;
-  siteName: string;
-  url: string;
-  title: string;
-  /** `page` ou `blogpost`. */
-  kind: 'page' | 'blogpost' | string;
-  space: { key: string; name: string | null } | null;
-  /** Auteur de la dernière modification. */
-  author: string | null;
-  /** Date de la dernière modification (ISO 8601). */
-  modified: string | null;
-  version: number | null;
-}
-
-export interface ConfluencePageList {
-  pages: ConfluencePage[];
-  /** Il restait des pages au-delà du plafond demandé. */
-  truncated: boolean;
-}
+// Types et adresses du connecteur : kit du Bestiaire (`@bestiaire/connectors`, miroir du crate
+// `bestiaire-connectors`). Les sites ont les mêmes formes d'identifiants que Jira (compte
+// Atlassian) ; un site peut reprendre le jeton d'un site Jira de même hôte (`tokenFrom`).
+export { isConfluencePageUrl, parseConfluenceId } from '@bestiaire/connectors';
+export type {
+  AtlassianAuth as ConfluenceAuth,
+  ConfluenceConfig,
+  ConfluencePage,
+  ConfluencePageList,
+  ConfluenceSite,
+  Deployment as ConfluenceDeployment,
+} from '@bestiaire/connectors';
 
 /** Listes proposées par le bloc « Pages Confluence ». */
 export type ConfluenceListKind = 'favourites' | 'watched';
@@ -65,26 +39,6 @@ export const LIST_TITLES: Record<ConfluenceListKind, string> = {
 
 /** Plafond par défaut d'une liste (chargée par pages de 100 par le connecteur). */
 export const LIST_LIMIT = 500;
-
-/** Identifiant de page seul (`123456`). Même règle que le connecteur Rust. */
-export const parseConfluenceId = (input: string): string | null =>
-  /^\d+$/.test(input.trim()) ? input.trim() : null;
-
-/**
- * Adresse d'une page Confluence : `…/pages/123`, `…/pages/edit-v2/123`, `…/blog/a/m/j/123`,
- * `?pageId=123` ou `/display/ESPACE/Titre`. Même reconnaissance que `refs.rs`.
- */
-export function isConfluencePageUrl(url: URL): boolean {
-  if (/^\d+$/.test(url.searchParams.get('pageId') ?? '')) return true;
-  const segments = url.pathname.split('/');
-  const at = (name: string) => segments.indexOf(name);
-  const pages = at('pages');
-  if (pages >= 0) return segments.slice(pages + 1, pages + 3).some((s) => /^\d+$/.test(s));
-  const blog = at('blog');
-  if (blog >= 0) return /^\d+$/.test(segments[blog + 4] ?? '');
-  const display = at('display');
-  return display >= 0 && !!segments[display + 1] && !!segments[display + 2];
-}
 
 interface ConfluenceState {
   /** Connecteur disponible (application ou démo) et activé. */
@@ -186,14 +140,7 @@ function flush() {
           const page = found.get(id);
           for (const waiter of list) {
             if (page) waiter.resolve(page);
-            else
-              waiter.reject(
-                new BackendError(
-                  'connectorFailed',
-                  'confluence',
-                  'page introuvable ou invisible pour ce compte',
-                ),
-              );
+            else waiter.reject(new BackendError('connectorPageNotFound', id));
           }
         }
       },
@@ -228,7 +175,7 @@ export function hostOf(baseUrl: string): string | null {
 // --- Suivi des pages (#193) ---------------------------------------------------------------
 
 /** Page relue par l'interrogation du suivi : `byMe` si l'utilisateur l'a modifiée lui-même. */
-export type ConfluenceChange = ConfluencePage & { byMe?: boolean };
+export type ConfluenceChange = ConfluencePage;
 
 /**
  * Dernière version de pages suivies d'un site, en une requête CQL `id in (…)` ; `since`

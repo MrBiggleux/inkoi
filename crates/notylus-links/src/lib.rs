@@ -2,7 +2,7 @@
 //!
 //! La récupération se fait côté Rust (pas de restriction CORS, contrairement au
 //! navigateur) avec des garde-fous : http(s) uniquement, internet public seulement (ni
-//! l'ordinateur, ni le réseau local : `notylus-net`), délai court, taille lue limitée et arrêt
+//! l'ordinateur, ni le réseau local : `bestiaire-net` du kit), délai court, taille lue limitée et arrêt
 //! dès la fin de l'en-tête HTML, seul utile ici.
 
 mod oembed;
@@ -10,6 +10,8 @@ mod parse;
 
 use std::time::Duration;
 
+use bestiaire_net::ssrf::{check_url, Scope};
+use bestiaire_net::{AppIdentity, ClientConfig, ErrorCode, RetryPolicy};
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -27,12 +29,15 @@ pub enum LinkError {
     #[error("adresse invalide : {0}")]
     InvalidUrl(String),
     /// Ordinateur local, réseau privé, adresse réservée : jamais d'aperçu (protection SSRF).
-    #[error("{}", notylus_net::NOT_PUBLIC)]
+    #[error("adresse locale ou privée refusée")]
     NotPublic,
     #[error("la page a répondu {0}")]
     Status(u16),
     #[error("page inaccessible : {0}")]
     Http(#[from] reqwest::Error),
+    /// Client HTTP impossible à construire (TLS…).
+    #[error("{0}")]
+    Net(bestiaire_net::Error),
 }
 
 pub type Result<T> = std::result::Result<T, LinkError>;
@@ -70,12 +75,22 @@ pub fn normalize_url(input: &str) -> Result<Url> {
 /// Télécharge le début de la page et en extrait l'aperçu.
 pub async fn fetch_preview(input: &str) -> Result<LinkPreview> {
     let url = normalize_url(input)?;
-    notylus_net::check_url(&url).map_err(|_| LinkError::NotPublic)?;
-    let client = notylus_net::public_client(reqwest::Client::builder().timeout(TIMEOUT).user_agent(USER_AGENT), 5)?;
+    check_url(&url, Scope::Public).map_err(|e| match e.code {
+        ErrorCode::Blocked => LinkError::NotPublic,
+        _ => LinkError::InvalidUrl(input.trim().to_owned()),
+    })?;
+    // Client du kit, limité à l'internet public (résolution DNS et redirections vérifiées) ;
+    // un aperçu ne se répète pas : aucune reprise.
+    let client = ClientConfig::new(AppIdentity::new("Notylus", env!("CARGO_PKG_VERSION")))
+        .timeout(TIMEOUT)
+        .retry(RetryPolicy::NONE)
+        .build_with(|builder| builder.user_agent(USER_AGENT))
+        .map_err(LinkError::Net)?;
+    let client = client.reqwest();
 
     // Vidéo, musique : l'API oEmbed du site est plus fiable que sa page (souvent protégée contre les robots).
     if let Some(endpoint) = oembed::endpoint(&url) {
-        if let Ok(preview) = oembed::fetch(&client, &endpoint, &url).await {
+        if let Ok(preview) = oembed::fetch(client, &endpoint, &url).await {
             return Ok(preview);
         }
     }

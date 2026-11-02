@@ -1,14 +1,23 @@
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // Défini par `tauri android dev` / `tauri ios dev` pour exposer le serveur au téléphone.
 const host = process.env.TAURI_DEV_HOST;
 
+// Kit du Bestiaire (sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md) : paquets
+// `@bestiaire/*`, lus dans leurs sources (aucune étape de build).
+const kit = fileURLToPath(new URL('./vendor/bestiaire/packages', import.meta.url));
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: [
+      { find: /^@bestiaire\/([^/]+)$/, replacement: `${kit}/$1/src/index.ts` },
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+    ],
+    // Une seule copie de React, celle de l'application.
+    dedupe: ['react', 'react-dom'],
   },
   // Tauri attend un port fixe et affiche ses propres erreurs Rust.
   clearScreen: false,
@@ -17,7 +26,7 @@ export default defineConfig({
     strictPort: true,
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
-    watch: { ignored: ['**/src-tauri/**', '**/target/**'] },
+    watch: { ignored: ['**/src-tauri/**', '**/target/**', '**/vendor/bestiaire/target/**'] },
   },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
   build: {
@@ -32,5 +41,7 @@ export default defineConfig({
     css: { include: /themes\.css/ },
     // Interface en français pendant les tests, quelle que soit la langue de la machine.
     setupFiles: ['./src/test/setup.ts'],
+    // Le kit a ses propres tests, lancés dans son dépôt.
+    exclude: [...configDefaults.exclude, 'vendor/**'],
   },
 });

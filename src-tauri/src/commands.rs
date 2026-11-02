@@ -5,7 +5,7 @@
 //! Les erreurs sont structurées (`error.rs`) : côté TypeScript, la promesse est rejetée avec
 //! `{ code, subject?, detail? }`.
 
-use notylus_connectors::ConnectorInfo;
+use notylus_connectors::{credentials, ConnectorInfo};
 use notylus_core::{NewPage, Page, PagePatch, PageSummary, SqliteStore};
 use notylus_links::LinkPreview;
 use notylus_sync::is_attachment_id;
@@ -113,13 +113,18 @@ pub async fn connectors_get_config(state: State<'_, AppState>, id: String) -> Cm
 #[tauri::command]
 pub async fn connectors_set_config(state: State<'_, AppState>, id: String, config: Value) -> CmdResult<Option<Value>> {
     let mut config = config;
-    let (connector, jira) = {
+    let (connector, lender) = {
         let registry = state.connectors.read().await;
-        (registry.get(&id)?, registry.get("jira").ok().and_then(|j| j.config()))
+        let connector = registry.get(&id)?;
+        // Connecteur qui peut prêter le jeton d'un de ses sites (manifeste : Confluence ← Jira).
+        let lender = connector.manifest().credentials_from.clone().map(|source| {
+            let config = registry.get(&source).ok().and_then(|c| c.config());
+            (source, config)
+        });
+        (connector, lender)
     };
-    if id == "confluence" {
-        // Même compte Atlassian : un site Confluence peut reprendre le jeton d'un site Jira.
-        secrets::borrow_tokens(&mut config, "jira", jira.as_ref(), state.secrets.as_ref())?;
+    if let Some((source, source_config)) = &lender {
+        credentials::borrow_tokens(&mut config, source, source_config.as_ref(), state.secrets.as_ref())?;
     }
     let stored = connector.configure(config)?;
     let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;

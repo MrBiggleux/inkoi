@@ -12,7 +12,7 @@ use serde_json::Value;
 use tokio::io::AsyncWriteExt;
 use tokio::time::Instant;
 
-use crate::{ConnectorError, Result};
+use crate::{Error, ErrorCode, Result};
 
 pub const API: &str = "https://api.notion.com";
 /// Version de l'API (en-tête `Notion-Version`) : sources de données (`/v1/data_sources`),
@@ -26,8 +26,8 @@ const MAX_WAIT: Duration = Duration::from_secs(60);
 /// Taille maximale d'un fichier téléchargé.
 const MAX_FILE: u64 = 1024 * 1024 * 1024;
 
-fn failed(message: impl Into<String>) -> ConnectorError {
-    ConnectorError::Failed(message.into())
+fn failed(message: impl Into<String>) -> Error {
+    Error::failed(message.into())
 }
 
 /// Ce que l'import demande à Notion ; remplacé par un faux espace dans les tests.
@@ -75,7 +75,7 @@ impl NotionClient {
 
     fn check(&self) -> Result<()> {
         if self.cancel.load(Ordering::Relaxed) {
-            Err(ConnectorError::Cancelled)
+            Err(Error::new(ErrorCode::Cancelled))
         } else {
             Ok(())
         }
@@ -147,7 +147,7 @@ impl NotionClient {
     }
 }
 
-fn error_of(status: StatusCode, body: &Value) -> ConnectorError {
+fn error_of(status: StatusCode, body: &Value) -> Error {
     let message = body["message"].as_str().unwrap_or_default();
     failed(match status.as_u16() {
         401 => "jeton refusé par Notion : vérifiez-le dans Réglages › Connecteurs".to_owned(),

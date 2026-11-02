@@ -16,4 +16,10 @@ export const settings: Messages['settings'] = {
     languageHint: 'Jezik interfejsa, datuma i brojeva. Pri prvom pokretanju, jezik sistema.',
     partial: 'Prevod napreduje ekran po ekran: neki tekstovi su još na francuskom.',
   },
+  connectors: {
+    localNetwork: 'Server u lokalnoj mreži',
+    localNetworkHint:
+      'Iz bezbednosnih razloga, Notylus pristupa samo javnom internetu. Uključite ovu opciju za Data Center u vašoj firmi (privatna adresa, VPN).',
+    localNetworkSuggested: 'Ova adresa izgleda lokalno: opcija je verovatno potrebna.',
+  },
 };

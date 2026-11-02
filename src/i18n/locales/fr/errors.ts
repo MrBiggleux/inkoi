@@ -32,6 +32,31 @@ export const errors = {
   connectorDisabled: "Le connecteur « {subject} » n'est pas activé",
   connectorActionNotFound: 'Action inconnue : {subject}',
   connectorFailed: 'Échec du connecteur',
+  connectorNotConfigurable: "Le connecteur « {subject} » n'a pas de réglages",
+  connectorNoSite:
+    'Aucun site configuré pour ce connecteur ({subject}) : ajoutez-en un dans Réglages → Connecteurs',
+  connectorUnknownSite: 'Site inconnu : {subject}',
+  connectorSiteNotConfigured:
+    "Le site {subject} n'est pas configuré : ajoutez-le dans Réglages → Connecteurs",
+  connectorDuplicateSite: 'Deux sites ont le même identifiant : {subject}',
+  connectorInvalidReference: '« {subject} » n’est ni une clé, ni un identifiant, ni une adresse',
+  connectorUnrecognizedUrl: 'Cette adresse ne désigne ni un ticket ni une page : {subject}',
+  connectorShortLink:
+    'Les liens courts de Confluence (/x/…) ne sont pas reconnus : ouvrez la page et copiez son adresse complète',
+  connectorIssueNotFound: 'Ticket {subject} introuvable ou invisible pour ce compte',
+  connectorPageNotFound: 'Page {subject} introuvable ou invisible pour ce compte',
+  connectorAccountRequired:
+    'Cette action demande un compte : ajoutez vos identifiants au site ({subject})',
+  connectorUnexpectedResponse: 'Réponse inattendue de {subject}',
+  connectorBlocked:
+    'Adresse locale ou privée refusée ({subject}) : pour un serveur de votre réseau, activez « Serveur du réseau local » dans les réglages du site',
+  connectorTokenRejected:
+    "{subject} refuse les identifiants : vérifiez l'adresse e-mail et le jeton d'API (Cloud) ou le jeton d'accès personnel (auto-hébergé)",
+  connectorForbidden:
+    'Accès refusé par {subject} ; après plusieurs échecs, Atlassian peut exiger une connexion dans le navigateur',
+  connectorResourceNotFound: "Introuvable sur {subject} : vérifiez l'adresse du site",
+  connectorRateLimited: '{subject} limite le nombre de requêtes : réessayez dans un instant',
+  connectorApi: '{subject} a répondu une erreur',
   invalidUrl: 'Adresse invalide : {subject}',
   urlNotPublic: 'Adresse locale ou privée : aucun aperçu pour ce lien',
   httpStatus: 'La page a répondu {subject}',
@@ -67,4 +92,10 @@ export const errorsBare = {
   aiModelMissing: 'Aucun modèle choisi pour le serveur',
   network: 'Erreur réseau',
   timeout: 'Délai dépassé',
+  connectorBlocked:
+    'Adresse locale ou privée refusée : pour un serveur de votre réseau, activez « Serveur du réseau local » dans les réglages du site',
+  connectorTokenRejected:
+    "Identifiants refusés : vérifiez l'adresse e-mail et le jeton d'API (Cloud) ou le jeton d'accès personnel (auto-hébergé)",
+  connectorRateLimited: 'Le service limite le nombre de requêtes : réessayez dans un instant',
+  connectorApi: 'Le service a répondu une erreur',
 } satisfies Partial<Record<ErrorCode, string>>;

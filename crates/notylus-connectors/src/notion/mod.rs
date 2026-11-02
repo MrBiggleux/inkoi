@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 pub use client::{is_notion_file, NotionApi, NotionClient, API, MIN_INTERVAL, VERSION};
 pub use fetch::{fetch, Fetched, ImportRequest, Progress, Root};
 
-use crate::{ActionSpec, Connector, ConnectorError, ConnectorManifest, Permission, Result};
+use crate::{invalid_input, ActionSpec, Connector, ConnectorManifest, Error, ErrorCode, Permission, Result};
 use notylus_core::notion::api;
 
 /// Résultats de recherche au plus (20 requêtes de 100).
@@ -33,8 +33,8 @@ pub struct NotionConnector {
     runs: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
-fn failed(message: impl Into<String>) -> ConnectorError {
-    ConnectorError::Failed(message.into())
+fn failed(message: impl Into<String>) -> Error {
+    Error::failed(message.into())
 }
 
 impl Default for NotionConnector {
@@ -79,6 +79,7 @@ impl NotionConnector {
                         json!({ "type": "object", "properties": { "query": { "type": "string" } } }),
                     ),
                 ],
+                credentials_from: None,
             },
             http: reqwest::Client::builder()
                 .timeout(Duration::from_secs(60))
@@ -200,7 +201,7 @@ impl Connector for NotionConnector {
             *token = None;
         } else if let Some(next) = input["token"].as_str().map(str::trim).filter(|t| !t.is_empty()) {
             if next.chars().any(char::is_whitespace) {
-                return Err(ConnectorError::InvalidInput("jeton Notion invalide".into()));
+                return Err(invalid_input("jeton Notion invalide"));
             }
             *token = Some(next.to_owned());
         }
@@ -218,7 +219,7 @@ impl Connector for NotionConnector {
                 }))
             }
             "search" => self.search(input["query"].as_str().unwrap_or_default()).await,
-            other => Err(ConnectorError::UnknownAction(other.into())),
+            other => Err(Error::new(ErrorCode::UnknownAction).subject(other)),
         }
     }
 }

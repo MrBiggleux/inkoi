@@ -14,6 +14,7 @@ mod sync;
 
 use std::sync::{Arc, Mutex};
 
+use bestiaire_net::{AppIdentity, ClientConfig};
 use bestiaire_secrets::{KeyringStore, SecretStore};
 use notylus_connectors::{ConnectorRegistry, Host, NotionConnector};
 use notylus_core::SqliteStore;
@@ -27,6 +28,13 @@ impl Host for TauriHost {
     fn open_url(&self, url: &str) -> Result<(), String> {
         self.0.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
     }
+}
+
+/// Client HTTP des connecteurs du kit (Jira, Confluence, webhooks) : user agent `Notylus/<version>`,
+/// 15 s par requête (comme avant le kit), reprises sur 429 / 503 selon `Retry-After`.
+fn connector_client() -> ClientConfig {
+    ClientConfig::new(AppIdentity::new("Notylus", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(15))
 }
 
 pub struct AppState {
@@ -66,7 +74,7 @@ pub fn run() {
                 eprintln!("migration du réglage de l'IA reportée : {e}");
             }
 
-            let mut connectors = ConnectorRegistry::with_builtins();
+            let mut connectors = notylus_connectors::registry(&connector_client());
             let notion = Arc::new(NotionConnector::new());
             connectors.register(notion.clone());
             for info in connectors.list() {
@@ -74,6 +82,8 @@ pub fn run() {
                     connectors.get(&info.manifest.id),
                     secrets::connector_config(&store, &info.manifest.id, secrets.as_ref()),
                 ) {
+                    let mut saved = saved;
+                    notylus_connectors::migrate_config(&info.manifest.id, &mut saved);
                     // Des réglages devenus invalides (nouvelle version) sont ignorés plutôt que bloquants.
                     let _ = connector.configure(saved);
                 }

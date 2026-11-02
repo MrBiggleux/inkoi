@@ -156,3 +156,14 @@
 .connector-card.open .connector-detail-inner {
   padding-bottom: 8px;
 }
+
+/* Option d'un site (réseau local) : interrupteur et explication côte à côte. */
+.connector-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.connector-option .switch {
+  flex: none;
+}

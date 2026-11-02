@@ -14,7 +14,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 use super::config::OAuthClient;
-use crate::{ConnectorError, Result};
+use crate::{Error, Result};
 
 /// Lecture seule des agendas : rien ne peut partir vers Google.
 pub const SCOPE: &str = "https://www.googleapis.com/auth/calendar.readonly";
@@ -43,8 +43,8 @@ impl Default for Endpoints {
     }
 }
 
-fn failed(message: impl Into<String>) -> ConnectorError {
-    ConnectorError::Failed(message.into())
+fn failed(message: impl Into<String>) -> Error {
+    Error::failed(message.into())
 }
 
 /// Aléa de 244 bits (deux UUID v4), en hexadécimal : admis tel quel comme `code_verifier`.
@@ -185,7 +185,7 @@ pub struct Tokens {
 #[derive(Debug)]
 pub enum RefreshError {
     Revoked,
-    Other(ConnectorError),
+    Other(Error),
 }
 
 #[derive(Debug, Default, Deserialize)]

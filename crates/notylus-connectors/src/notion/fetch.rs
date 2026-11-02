@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::client::{is_notion_file, NotionApi};
-use crate::{ConnectorError, Result};
+use crate::{invalid_input, Error, ErrorCode, Result};
 
 /// Images incorporées aux pages jusqu'à cette taille ; au-delà, pièces jointes (comme le ZIP).
 const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
@@ -110,7 +110,7 @@ fn date(value: &Value) -> Option<DateTime<Utc>> {
 }
 
 fn notion_page_id(id: &str) -> Result<String> {
-    page_id(id).ok_or_else(|| ConnectorError::InvalidInput(format!("identifiant Notion invalide : {id}")))
+    page_id(id).ok_or_else(|| invalid_input(format!("identifiant Notion invalide : {id}")))
 }
 
 /// Parent Notion d'une page ou d'une base, en identifiant de page Notylus.
@@ -194,7 +194,7 @@ impl Fetcher<'_> {
                         parent: None,
                     }
                 }
-                other => return Err(ConnectorError::InvalidInput(format!("type Notion inconnu : {other}"))),
+                other => return Err(invalid_input(format!("type Notion inconnu : {other}"))),
             };
             self.queue.push_back(item);
         }
@@ -423,12 +423,12 @@ impl Fetcher<'_> {
             if !notylus_core::is_attachment_id(&id) {
                 continue;
             }
-            std::fs::create_dir_all(self.dir).map_err(|e| ConnectorError::Failed(e.to_string()))?;
+            std::fs::create_dir_all(self.dir).map_err(|e| Error::failed(e.to_string()))?;
             let path = self.dir.join(&id);
             self.written.push(path.clone());
             let size = match self.api.download(&url, &path).await {
                 Ok(size) => size,
-                Err(ConnectorError::Cancelled) => return Err(ConnectorError::Cancelled),
+                Err(e) if e.is(ErrorCode::Cancelled) => return Err(e),
                 // Fichier illisible : signalé à la conversion (`missingFile`), l'import continue.
                 Err(_) => {
                     let _ = std::fs::remove_file(&path);
@@ -437,7 +437,7 @@ impl Fetcher<'_> {
             };
             let mime = mime(&name);
             let block = if mime.starts_with("image/") && size <= MAX_INLINE_IMAGE {
-                let data = std::fs::read(&path).map_err(|e| ConnectorError::Failed(e.to_string()))?;
+                let data = std::fs::read(&path).map_err(|e| Error::failed(e.to_string()))?;
                 let _ = std::fs::remove_file(&path);
                 FileBlock::Image {
                     src: format!(

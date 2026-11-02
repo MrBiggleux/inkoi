@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  guessDeployment,
+  suggestDeployment,
   jiraDate,
   jiraKeyFromUrl,
   jiraReferenceIn,
@@ -39,9 +39,9 @@ describe('références Jira', () => {
     ).toBe(false);
   });
 
-  it('hébergement deviné et dates Jira', () => {
-    expect(guessDeployment('acme.atlassian.net')).toBe('cloud');
-    expect(guessDeployment('https://jira.entreprise.fr')).toBe('server');
+  it('hébergement proposé et dates Jira', () => {
+    expect(suggestDeployment('acme.atlassian.net')).toBe('cloud');
+    expect(suggestDeployment('https://jira.entreprise.fr')).toBe('server');
     expect(new Date(jiraDate('2015-09-17T06:00:01.025+0000')).toISOString()).toBe(
       '2015-09-17T06:00:01.025Z',
     );

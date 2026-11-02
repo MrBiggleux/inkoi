@@ -28,6 +28,31 @@ export const errors: Messages['errors'] = {
   connectorDisabled: 'The “{subject}” connector is not enabled',
   connectorActionNotFound: 'Unknown action: {subject}',
   connectorFailed: 'Connector failed',
+  connectorNotConfigurable: 'The “{subject}” connector has no settings',
+  connectorNoSite:
+    'No site configured for this connector ({subject}): add one in Settings → Connectors',
+  connectorUnknownSite: 'Unknown site: {subject}',
+  connectorSiteNotConfigured:
+    'The site {subject} is not configured: add it in Settings → Connectors',
+  connectorDuplicateSite: 'Two sites have the same identifier: {subject}',
+  connectorInvalidReference: '“{subject}” is neither a key, an identifier nor an address',
+  connectorUnrecognizedUrl: 'This address points to neither an issue nor a page: {subject}',
+  connectorShortLink:
+    'Confluence short links (/x/…) are not recognised: open the page and copy its full address',
+  connectorIssueNotFound: 'Issue {subject} not found or not visible to this account',
+  connectorPageNotFound: 'Page {subject} not found or not visible to this account',
+  connectorAccountRequired:
+    'This action requires an account: add your credentials to the site ({subject})',
+  connectorUnexpectedResponse: 'Unexpected response from {subject}',
+  connectorBlocked:
+    'Local or private address refused ({subject}): for a server on your network, turn on “Server on the local network” in the site settings',
+  connectorTokenRejected:
+    '{subject} rejects the credentials: check the email address and API token (Cloud) or the personal access token (self-hosted)',
+  connectorForbidden:
+    'Access denied by {subject}; after several failures, Atlassian may require a sign-in in the browser',
+  connectorResourceNotFound: 'Not found on {subject}: check the site address',
+  connectorRateLimited: '{subject} is limiting requests: try again in a moment',
+  connectorApi: '{subject} returned an error',
   invalidUrl: 'Invalid address: {subject}',
   urlNotPublic: 'Local or private address: no preview for this link',
   httpStatus: 'The page responded {subject}',
@@ -60,4 +85,10 @@ export const errorsBare: Messages['errorsBare'] = {
   aiModelMissing: 'No model chosen for the server',
   network: 'Network error',
   timeout: 'Timed out',
+  connectorBlocked:
+    'Local or private address refused: for a server on your network, turn on “Server on the local network” in the site settings',
+  connectorTokenRejected:
+    'Credentials rejected: check the email address and API token (Cloud) or the personal access token (self-hosted)',
+  connectorRateLimited: 'The service is limiting requests: try again in a moment',
+  connectorApi: 'The service returned an error',
 };

@@ -28,6 +28,30 @@ export const errors: Messages['errors'] = {
   connectorDisabled: 'Konektor „{subject}” nije uključen',
   connectorActionNotFound: 'Nepoznata radnja: {subject}',
   connectorFailed: 'Konektor nije uspeo',
+  connectorNotConfigurable: 'Konektor „{subject}” nema podešavanja',
+  connectorNoSite:
+    'Nijedan sajt nije podešen za ovaj konektor ({subject}): dodajte ga u Podešavanja → Konektori',
+  connectorUnknownSite: 'Nepoznat sajt: {subject}',
+  connectorSiteNotConfigured: 'Sajt {subject} nije podešen: dodajte ga u Podešavanja → Konektori',
+  connectorDuplicateSite: 'Dva sajta imaju isti identifikator: {subject}',
+  connectorInvalidReference: '„{subject}” nije ni ključ, ni identifikator, ni adresa',
+  connectorUnrecognizedUrl: 'Ova adresa ne označava ni tiket ni stranicu: {subject}',
+  connectorShortLink:
+    'Kratke veze Confluence-a (/x/…) nisu prepoznate: otvorite stranicu i kopirajte njenu punu adresu',
+  connectorIssueNotFound: 'Tiket {subject} nije pronađen ili nije vidljiv ovom nalogu',
+  connectorPageNotFound: 'Stranica {subject} nije pronađena ili nije vidljiva ovom nalogu',
+  connectorAccountRequired:
+    'Ova radnja zahteva nalog: dodajte svoje podatke za prijavu sajtu ({subject})',
+  connectorUnexpectedResponse: 'Neočekivan odgovor od {subject}',
+  connectorBlocked:
+    'Lokalna ili privatna adresa je odbijena ({subject}): za server u vašoj mreži uključite „Server u lokalnoj mreži” u podešavanjima sajta',
+  connectorTokenRejected:
+    '{subject} odbija podatke za prijavu: proverite e-adresu i API token (Cloud) ili lični pristupni token (sopstveni server)',
+  connectorForbidden:
+    '{subject} je odbio pristup; posle više neuspeha, Atlassian može zahtevati prijavu u pregledaču',
+  connectorResourceNotFound: 'Nije pronađeno na {subject}: proverite adresu sajta',
+  connectorRateLimited: '{subject} ograničava broj zahteva: pokušajte ponovo za trenutak',
+  connectorApi: '{subject} je vratio grešku',
   invalidUrl: 'Neispravna adresa: {subject}',
   urlNotPublic: 'Lokalna ili privatna adresa: nema pregleda za ovaj link',
   httpStatus: 'Stranica je odgovorila {subject}',
@@ -60,4 +84,10 @@ export const errorsBare: Messages['errorsBare'] = {
   aiModelMissing: 'Nijedan model nije izabran za server',
   network: 'Greška mreže',
   timeout: 'Vreme je isteklo',
+  connectorBlocked:
+    'Lokalna ili privatna adresa je odbijena: za server u vašoj mreži uključite „Server u lokalnoj mreži” u podešavanjima sajta',
+  connectorTokenRejected:
+    'Podaci za prijavu su odbijeni: proverite e-adresu i API token (Cloud) ili lični pristupni token (sopstveni server)',
+  connectorRateLimited: 'Servis ograničava broj zahteva: pokušajte ponovo za trenutak',
+  connectorApi: 'Servis je vratio grešku',
 };

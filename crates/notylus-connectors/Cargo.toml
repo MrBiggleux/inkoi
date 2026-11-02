@@ -1,13 +1,14 @@
 [package]
 name = "notylus-connectors"
-description = "Système de connecteurs vers des applications externes"
+description = "Connecteurs propres à Notylus (Notion, Google Agenda) et registre de l'application"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+bestiaire-connectors.workspace = true
+bestiaire-net.workspace = true
 notylus-core.workspace = true
-notylus-net.workspace = true
 async-trait.workspace = true
 base64 = "0.22"
 chrono.workspace = true
@@ -21,6 +22,3 @@ uuid.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["net", "io-util"] }
-
-[[example]]
-name = "jira"

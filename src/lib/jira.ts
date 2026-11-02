@@ -7,96 +7,44 @@ import {
   setConnectorConfig,
 } from './connectors';
 import { BackendError } from './backend/errors';
+import {
+  jiraKeyFromUrl,
+  parseJiraKey,
+  urlBelongsTo,
+  type JiraBoard,
+  type JiraBoardInfo,
+  type JiraConfig,
+  type JiraFilter,
+  type JiraIssue,
+  type JiraIssueList,
+  type JiraSite,
+  type JiraTestResult,
+} from '@bestiaire/connectors';
 
-// Miroir des types du connecteur Rust `notylus-connectors::jira` (sérialisés en camelCase).
-
-export type JiraDeployment = 'cloud' | 'server';
-
-export type JiraAuth =
-  | { type: 'none' }
-  /** Cloud : e-mail + jeton d'API ; auto-hébergé : identifiant + mot de passe. */
-  | { type: 'basic'; username: string; token: string; hasToken?: boolean }
-  /** Auto-hébergé : jeton d'accès personnel. */
-  | { type: 'bearer'; token: string; hasToken?: boolean };
-
-export interface JiraSite {
-  id: string;
-  name: string;
-  baseUrl: string;
-  deployment: JiraDeployment;
-  auth: JiraAuth;
-  defaultProject?: string | null;
-}
-
-export interface JiraConfig {
-  sites: JiraSite[];
-}
-
-export interface JiraIssue {
-  key: string;
-  siteId: string;
-  siteName: string;
-  url: string;
-  summary: string;
-  status: { name: string; category: 'new' | 'indeterminate' | 'done' | string } | null;
-  issueType: { name: string; iconUrl: string | null } | null;
-  priority: { name: string; iconUrl: string | null } | null;
-  assignee: { name: string; avatarUrl: string | null } | null;
-  reporter: { name: string; avatarUrl: string | null } | null;
-  project: string | null;
-  created: string | null;
-  updated: string | null;
-  dueDate: string | null;
-  resolution: string | null;
-  labels: string[];
-  description: string | null;
-}
-
-/** Clé de ticket (`PROJ-123`) en majuscules, ou `null`. Même règle que le connecteur Rust. */
-export function parseJiraKey(input: string): string | null {
-  const key = input.trim().toUpperCase();
-  return /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : null;
-}
-
-/** Clé désignée par une adresse Jira : `/browse/KEY`, `?selectedIssue=KEY`, `/issues/KEY`. */
-export function jiraKeyFromUrl(url: URL): string | null {
-  const selected = url.searchParams.get('selectedIssue');
-  if (selected && parseJiraKey(selected)) return parseJiraKey(selected);
-  const segments = url.pathname.split('/');
-  for (let i = 0; i < segments.length - 1; i++) {
-    if (['browse', 'issues', 'issue'].includes(segments[i])) {
-      const key = parseJiraKey(segments[i + 1]);
-      if (key) return key;
-    }
-  }
-  return null;
-}
-
-/** L'adresse appartient au site : même hôte et même début de chemin. */
-export function urlBelongsTo(url: URL, baseUrl: string): boolean {
-  try {
-    const base = new URL(baseUrl);
-    return (
-      url.host.toLowerCase() === base.host.toLowerCase() &&
-      url.pathname.startsWith(base.pathname.replace(/\/$/, ''))
-    );
-  } catch {
-    return false;
-  }
-}
-
-/** `*.atlassian.net` et `*.jira.com` sont des sites Cloud ; le reste est auto-hébergé. */
-export function guessDeployment(baseUrl: string): JiraDeployment {
-  try {
-    const host = new URL(/:\/\//.test(baseUrl) ? baseUrl : `https://${baseUrl}`).hostname;
-    return /\.(atlassian\.net|jira\.com)$/i.test(host) ? 'cloud' : 'server';
-  } catch {
-    return 'cloud';
-  }
-}
-
-/** Date Jira (`2015-09-17T06:00:01.025+0000`) en ISO standard, lisible par tous les moteurs. */
-export const jiraDate = (value: string) => value.replace(/([+-]\d\d)(\d\d)$/, '$1:$2');
+// Types et règles du connecteur : kit du Bestiaire (`@bestiaire/connectors`, miroir du crate
+// `bestiaire-connectors`, docs/ARCHITECTURE.md). Ce module garde ce qui est propre à Notylus :
+// l'état partagé, le collage dans l'éditeur, les demandes groupées.
+export {
+  atlassianDate as jiraDate,
+  compactIssue,
+  jiraKeyFromUrl,
+  MY_ISSUES_JQL,
+  parseJiraKey,
+  suggestDeployment,
+  urlBelongsTo,
+} from '@bestiaire/connectors';
+export type {
+  AtlassianAuth as JiraAuth,
+  Deployment as JiraDeployment,
+  JiraBoard,
+  JiraBoardInfo,
+  JiraConfig,
+  JiraFilter,
+  JiraIssue,
+  JiraIssueList,
+  JiraSite,
+  JiraTestResult,
+} from '@bestiaire/connectors';
 
 interface JiraState {
   /** Connecteur disponible (application) et activé. */
@@ -185,14 +133,7 @@ function flushJiraBatch() {
           const issue = found.get(key);
           for (const waiter of list) {
             if (issue) waiter.resolve(issue);
-            else
-              waiter.reject(
-                new BackendError(
-                  'connectorFailed',
-                  'jira',
-                  `ticket ${key} introuvable ou invisible pour ce compte`,
-                ),
-              );
+            else waiter.reject(new BackendError('connectorIssueNotFound', key));
           }
         }
       },
@@ -219,51 +160,12 @@ export const searchJira = (query: string, siteId?: string | null, limit = 8) =>
   invokeConnector<JiraIssue[]>('jira', 'search', { query, siteId: siteId ?? undefined, limit });
 
 export const testJira = (siteId: string) =>
-  invokeConnector<{
-    serverTitle: string | null;
-    version: string | null;
-    deploymentType: string | null;
-    user: string | null;
-  }>('jira', 'test', { siteId });
+  invokeConnector<JiraTestResult>('jira', 'test', { siteId });
 
 // --- Listes, filtres, tableaux et mentions -------------------------------------------------
 
-/** Requête de « Mes tickets Jira » : assignés à l'utilisateur, non terminés. */
-export const MY_ISSUES_JQL =
-  'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC';
-
 /** Plafond par défaut d'une liste (chargée par pages de 100 par le connecteur). */
 export const LIST_LIMIT = 500;
-
-export interface JiraFilter {
-  id: string;
-  name: string;
-  jql: string | null;
-  favourite: boolean;
-  owner: string | null;
-}
-
-export interface JiraIssueList {
-  issues: JiraIssue[];
-  /** Il restait des tickets au-delà du plafond demandé. */
-  truncated: boolean;
-}
-
-export interface JiraBoardInfo {
-  id: number;
-  name: string;
-  kind: 'scrum' | 'kanban' | 'simple' | string;
-  project: string | null;
-}
-
-export interface JiraBoard {
-  id: number;
-  name: string;
-  kind: JiraBoardInfo['kind'];
-  sprint: { id: number; name: string; endDate: string | null } | null;
-  columns: { name: string; issues: JiraIssue[] }[];
-  truncated: boolean;
-}
 
 export const queryJira = (
   source: { jql?: string; filterId?: string },
@@ -291,20 +193,3 @@ export const jiraBoard = (boardId: number, siteId?: string | null) =>
 /** Tickets en cours où l'utilisateur est mentionné (lecture seule). */
 export const jiraMentions = (siteId?: string | null) =>
   invokeConnector<JiraIssue[]>('jira', 'mentions', { siteId: siteId ?? undefined });
-
-/**
- * Ticket réduit à ce qu'affichent les listes et tableaux, pour garder le document léger
- * quand il garde en cache des centaines de tickets (affichage hors ligne, exports).
- */
-export function compactIssue(issue: JiraIssue): JiraIssue {
-  return {
-    ...issue,
-    issueType: issue.issueType && { name: issue.issueType.name, iconUrl: null },
-    priority: issue.priority && { name: issue.priority.name, iconUrl: null },
-    reporter: null,
-    created: null,
-    resolution: null,
-    labels: [],
-    description: null,
-  };
-}

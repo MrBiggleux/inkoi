@@ -40,7 +40,8 @@ describe('tickets Jira regroupés', () => {
       'fulfilled',
     ]);
     const missing = results[3] as PromiseRejectedResult;
-    expect(String(missing.reason.message)).toContain('PAY-404 introuvable');
+    // Même code que le connecteur du kit (`issueNotFound`), sujet : la clé.
+    expect(missing.reason).toMatchObject({ code: 'connectorIssueNotFound', subject: 'PAY-404' });
   });
 
   it('une erreur de Jira est transmise à chaque demande', async () => {

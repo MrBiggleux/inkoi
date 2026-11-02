@@ -172,11 +172,13 @@ src/                 Interface React + TypeScript (partagée desktop / mobile / 
 src-tauri/           Application Tauri 2 : commandes IPC vers le cœur Rust
 crates/notylus-core  Modèle (pages, encre) + stockage SQLite
 crates/bestiaire-ai  Fournisseurs IA de la suite (Claude, OpenAI, Gemini, Copilot, local, compatible)
-crates/bestiaire-secrets  Trousseau du système (clés et jetons)
-crates/notylus-connectors  Connecteurs et permissions
+crates/notylus-connectors  Connecteurs propres à Notylus (Notion, Google Agenda) et registre
 crates/notylus-links Aperçus de liens (Open Graph, oEmbed)
-crates/notylus-net   Requêtes sortantes limitées à l'internet public
+vendor/bestiaire     Kit du Bestiaire (sous-module) : connecteurs Jira, Confluence et webhooks,
+                     réseau limité à l'internet public, trousseau du système
 ```
+
+Après un clone : `git submodule update --init` (ou `git clone --recurse-submodules`).
 
 ## Licence
 

@@ -13,7 +13,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@bestiaire/*": ["./vendor/bestiaire/packages/*/src/index.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

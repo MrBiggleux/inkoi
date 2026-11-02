@@ -16,4 +16,10 @@ export const settings = {
       "Langue de l'interface, des dates et des nombres. Au premier lancement, celle du système.",
     partial: 'La traduction avance écran par écran : certains textes restent en français.',
   },
+  connectors: {
+    localNetwork: 'Serveur du réseau local',
+    localNetworkHint:
+      'Par sécurité, Notylus ne joint que l’internet public. Activez cette option pour un Data Center installé dans votre entreprise (adresse privée, VPN).',
+    localNetworkSuggested: 'Cette adresse semble locale : l’option est sans doute nécessaire.',
+  },
 };

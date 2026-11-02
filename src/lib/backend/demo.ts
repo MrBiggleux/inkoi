@@ -147,8 +147,10 @@ function jiraAction(action: string, input: Record<string, unknown>): unknown {
   switch (action) {
     case 'resolve': {
       const reference = String(input.reference ?? '');
-      const found = byKey(reference.split('/').pop() ?? reference);
-      if (!found) throw new BackendError('connectorFailed', 'jira', `${reference} introuvable`);
+      const key = reference.split('/').pop() ?? reference;
+      const found = byKey(key);
+      // Mêmes codes que `bestiaire-connectors` (kit du Bestiaire).
+      if (!found) throw new BackendError('connectorIssueNotFound', key.toUpperCase());
       return found;
     }
     case 'get_issues':
@@ -165,6 +167,13 @@ function jiraAction(action: string, input: Record<string, unknown>): unknown {
         version: 'Cloud',
         deploymentType: 'Cloud',
         user: 'Camille Martin',
+      };
+    case 'my_issues':
+      return {
+        issues: DEMO_ISSUES.filter(
+          (i) => i.assignee?.name === 'Camille Martin' && i.status?.category !== 'done',
+        ),
+        truncated: false,
       };
     case 'query': {
       const jql = String(input.jql ?? '');
@@ -354,7 +363,7 @@ function confluenceAction(
     case 'watch':
     case 'unwatch': {
       const page = pages.find((p) => p.id === input.id);
-      if (!page) throw new BackendError('connectorFailed', 'confluence', 'page introuvable');
+      if (!page) throw new BackendError('connectorPageNotFound', String(input.id ?? ''));
       page.watched = action === 'watch';
       return { watching: page.watched };
     }
@@ -372,12 +381,7 @@ function confluenceAction(
       const id =
         /pageId=(\d+)/.exec(reference)?.[1] ?? /\/(\d+)(?:\/|$)/.exec(reference)?.[1] ?? reference;
       const found = pages.find((p) => p.id === id);
-      if (!found)
-        throw new BackendError(
-          'connectorFailed',
-          'confluence',
-          'page introuvable ou invisible pour ce compte',
-        );
+      if (!found) throw new BackendError('connectorPageNotFound', id);
       return publicPage(found);
     }
     case 'test':
@@ -404,6 +408,8 @@ const CONNECTORS: ConnectorInfo[] = [
     description: 'Pages Confluence favorites et suivies, et cartes des pages collées.',
     permissions: [{ kind: 'network', hosts: ['*.atlassian.net'] }],
     actions: [],
+    // Comme le manifeste Rust : un site peut reprendre le jeton d'un site Jira de même hôte.
+    credentialsFrom: 'jira',
     enabled: true,
   },
   {
