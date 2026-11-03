@@ -74,3 +74,12 @@ découpage.
   l'adresse du manifeste, voir AUDIT §5). On ouvre alors une issue dans le dépôt concerné, pas
   un correctif silencieux.
 - Une issue `cross-repo` est créée côté Bestiaire pour discuter de l'option (c), sans la bloquer.
+
+## Suivi
+
+- 2 et 3 novembre 2026 : l'option (c) est en place pour une partie des fondations. Le dépôt
+  `bestiaire` porte le « kit », consommé en sous-module `vendor/bestiaire` : connecteurs, réseau
+  et trousseau (#217), puis la couche IA (#218, MrBiggleux/bestiaire#10). `crates/bestiaire-ai`
+  de Notylus, qui en a été le point de départ, est supprimé : un défaut de l'IA commune se
+  corrige dans `bestiaire`, puis on monte le sous-module, au lieu d'être reporté à la main dans
+  Gitsune, Loginu et Makeneko.

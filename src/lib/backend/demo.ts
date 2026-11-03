@@ -767,7 +767,9 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return {
         installed: true,
         version: '1.4.2 (démo)',
-        auth: copilot.loggedIn ? { source: 'login', login: 'camille-martin' } : null,
+        auth: copilot.loggedIn
+          ? { source: 'login', login: 'camille-martin', detail: 'https://github.com' }
+          : null,
       };
     },
     async aiCopilotLogin(onCode) {

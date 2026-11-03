@@ -1,5 +1,6 @@
-//! IA de Notylus : réglage `ai.provider`, demandes en flux vers le fournisseur choisi
-//! (crate `bestiaire-ai`, repris de Gitsune) et annulation.
+//! IA de Notylus : réglage `ai.provider`, demandes en flux vers le fournisseur choisi et
+//! annulation, par le service `Ai` du kit du Bestiaire (`bestiaire-ai`, sous-module
+//! `vendor/bestiaire`). Ici ne restent que les commandes Tauri, le réglage et sa migration.
 //!
 //! Réglage (sans clé, la clé est au trousseau : `secrets.rs`) :
 //! `{ provider: "anthropic" | "openai" | "gemini" | "copilot" | "local" | "compatible",
@@ -7,8 +8,13 @@
 //!
 //! Le texte arrive à l'interface au fur et à mesure (événement `notylus://ai`, avec l'identifiant
 //! de la demande) ; `ai_cancel` l'interrompt en gardant ce qui est déjà reçu.
+//!
+//! Pas de règle du poste (`Policy`) : l'IA reste désactivée tant que l'utilisateur ne choisit
+//! pas de fournisseur ; une variable d'environnement viendra avec le renommage en Inkoi.
 
-use bestiaire_ai::{AiJobs, AiText, Prompt, Provider};
+use std::sync::Arc;
+
+use bestiaire_ai::{Ai, AiClient, AiText, AppIdentity, Effort, Prompt, Provider, Target};
 use bestiaire_secrets::SecretStore;
 use notylus_core::SqliteStore;
 use serde::{Deserialize, Serialize};
@@ -23,28 +29,11 @@ use crate::AppState;
 /// Événement : morceau de texte reçu pour la demande `opId`.
 pub const AI_EVENT: &str = "notylus://ai";
 
-/// Clients HTTP et demandes en cours.
-pub struct AiState {
-    pub jobs: AiJobs,
-    /// Services en ligne (proxy du système).
-    pub http: reqwest::Client,
-    /// Serveur local : sans proxy.
-    pub local_http: reqwest::Client,
-}
-
-impl AiState {
-    pub fn new() -> Self {
-        let user_agent = concat!("Notylus/", env!("CARGO_PKG_VERSION"));
-        Self {
-            jobs: AiJobs::default(),
-            http: reqwest::Client::builder()
-                .user_agent(user_agent)
-                .connect_timeout(std::time::Duration::from_secs(10))
-                .build()
-                .unwrap_or_default(),
-            local_http: bestiaire_ai::local_client(user_agent),
-        }
-    }
+/// Service IA de l'application : clients HTTP (user agent `Notylus/<version>`), clés au
+/// trousseau (`ai:<fournisseur>`, le même que `AppState::secrets`) et demandes en cours.
+pub fn service(secrets: Arc<dyn SecretStore>) -> bestiaire_ai::Result<Ai> {
+    let client = AiClient::new(AppIdentity::new("Notylus", env!("CARGO_PKG_VERSION")))?;
+    Ok(Ai::new(client, secrets))
 }
 
 /// Réglage enregistré (sans clé).
@@ -56,6 +45,17 @@ struct AiConfig {
     model: Option<String>,
     #[serde(default)]
     endpoint: Option<String>,
+}
+
+impl AiConfig {
+    /// Fournisseur, modèle (vide : celui du catalogue par défaut) et adresse.
+    fn target(self) -> Target {
+        Target {
+            provider: self.provider,
+            model: self.model.unwrap_or_default(),
+            endpoint: self.endpoint,
+        }
+    }
 }
 
 /// Demande de l'interface : consigne, texte choisi par l'utilisateur, longueur et effort.
@@ -80,35 +80,24 @@ struct AiChunk {
     text: String,
 }
 
-/// Modèle par défaut de chaque fournisseur à clé (le plus rapide, comme Gitsune).
-fn default_model(provider: Provider) -> &'static str {
-    match provider {
-        Provider::Anthropic => "claude-haiku-5-5",
-        Provider::Openai => "gpt-6-luna",
-        Provider::Gemini => "gemini-3.5-flash-lite",
-        Provider::Copilot => "auto",
-        Provider::Local | Provider::Compatible => "",
-    }
-}
-
-fn effort(value: Option<&str>) -> &'static str {
+/// Effort demandé ; une valeur inconnue vaut `medium`.
+fn effort(value: Option<&str>) -> Effort {
     match value {
-        Some("low") => "low",
-        Some("high") => "high",
-        _ => "medium",
+        Some("low") => Effort::Low,
+        Some("high") => Effort::High,
+        _ => Effort::Medium,
     }
 }
 
-/// Clé d'API du fournisseur : au trousseau ; à défaut, encore en base si la migration des
-/// secrets n'a pas pu se faire (trousseau indisponible au lancement).
-fn api_key(state: &AppState, provider: Provider, stored: &Value) -> CmdResult<Option<String>> {
-    let Some(name) = provider.key_name() else {
-        return Ok(None);
-    };
-    if let Some(legacy) = stored.get("apiKey").and_then(Value::as_str).filter(|k| !k.is_empty()) {
-        return Ok(Some(legacy.to_owned()));
-    }
-    Ok(state.secrets.get(name)?.filter(|k| !k.is_empty()))
+/// Clé encore en base (`apiKey`), si la migration des secrets n'a pas pu se faire (trousseau
+/// indisponible au lancement) : prise à la place de celle du trousseau.
+fn legacy_key(provider: Provider, stored: &Value) -> Option<String> {
+    provider.key_name()?;
+    stored
+        .get("apiKey")
+        .and_then(Value::as_str)
+        .filter(|k| !k.is_empty())
+        .map(str::to_owned)
 }
 
 fn stored_config(state: &AppState) -> CmdResult<(AiConfig, Value)> {
@@ -124,24 +113,18 @@ fn stored_config(state: &AppState) -> CmdResult<(AiConfig, Value)> {
 }
 
 /// Envoie la demande au fournisseur choisi dans les réglages ; le texte part en flux vers
-/// l'interface (`notylus://ai`), la demande s'annule par `ai_cancel`.
+/// l'interface (`notylus://ai`), la demande s'annule par `ai_cancel`. Seul le texte reçu de
+/// l'interface (celui que l'utilisateur a choisi) est envoyé.
 #[tauri::command]
 pub async fn ai_complete(app: AppHandle, state: State<'_, AppState>, request: AiRequest) -> CmdResult<AiText> {
     let (config, raw) = stored_config(&state)?;
-    let provider = config.provider;
-    let model = config
-        .model
-        .filter(|m| !m.trim().is_empty())
-        .unwrap_or_else(|| default_model(provider).to_owned());
-    let prompt = Prompt {
-        system: request.system,
-        user: request.prompt,
-        max_tokens: request.max_tokens.unwrap_or(4096),
-        effort: effort(request.effort.as_deref()),
-    };
+    let legacy = legacy_key(config.provider, &raw);
+    let target = config.target();
+    let prompt = Prompt::new(request.system, request.prompt)
+        .max_tokens(request.max_tokens.unwrap_or(4096))
+        .effort(effort(request.effort.as_deref()));
     let op_id = request.op_id;
     let emit = {
-        let app = app.clone();
         let op_id = op_id.clone();
         move |text: &str| {
             let _ = app.emit(
@@ -154,94 +137,38 @@ pub async fn ai_complete(app: AppHandle, state: State<'_, AppState>, request: Ai
         }
     };
     let ai = &state.ai;
-
-    if provider == Provider::Copilot {
-        return ai
-            .jobs
-            .run(&op_id, |cancel| async move {
-                let text: CmdResult<AiText> = tauri::async_runtime::spawn_blocking(move || {
-                    bestiaire_ai::copilot::complete(&model, &prompt, cancel, emit)
+    let text = match legacy {
+        // Même chemin que `Ai::complete`, avec la clé lue en base.
+        Some(key) => {
+            ai.policy().check(target.provider)?;
+            ai.jobs()
+                .run(&op_id, |cancel| async move {
+                    ai.client().complete(&target, Some(&key), &prompt, &cancel, emit).await
                 })
-                .await
-                .map_err(|e| err!(Internal).detail(e))?
-                .map_err(Into::into);
-                text
-            })
-            .await;
-    }
-
-    if matches!(provider, Provider::Local | Provider::Compatible) {
-        let endpoint = bestiaire_ai::local_endpoint(config.endpoint.as_deref())?;
-        // Point d'accès compatible : sa clé et le client ordinaire (proxy du système) ;
-        // modèle local : sans clé ni proxy.
-        let (client, key) = if provider == Provider::Compatible {
-            let key = api_key(&state, provider, &raw)?.ok_or(err!(AiKeyMissing, provider.label()))?;
-            (&ai.http, Some(key))
-        } else {
-            (&ai.local_http, None)
-        };
-        return ai
-            .jobs
-            .run(&op_id, |cancel| async move {
-                bestiaire_ai::complete_local(client, &endpoint, key.as_deref(), &model, &prompt, &cancel, emit)
-                    .await
-                    .map_err(Into::into)
-            })
-            .await;
-    }
-
-    let key = api_key(&state, provider, &raw)?.ok_or(err!(AiKeyMissing, provider.label()))?;
-    ai.jobs
-        .run(&op_id, |cancel| async move {
-            bestiaire_ai::complete(&ai.http, provider, &key, &model, &prompt, &cancel, emit)
-                .await
-                .map_err(Into::into)
-        })
-        .await
+                .await?
+        }
+        None => ai.complete(&op_id, &target, &prompt, emit).await?,
+    };
+    Ok(text)
 }
 
 /// Interrompt une demande en cours (le texte déjà reçu est gardé).
 #[tauri::command]
 pub fn ai_cancel(state: State<'_, AppState>, op_id: String) {
-    state.ai.jobs.cancel(&op_id);
+    state.ai.cancel(&op_id);
 }
 
 /// Clés enregistrées au trousseau, par fournisseur (jamais les clés elles-mêmes).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiStatus {
-    pub anthropic_key: bool,
-    pub openai_key: bool,
-    pub gemini_key: bool,
-    pub compatible_key: bool,
-}
-
 #[tauri::command]
-pub fn ai_status(state: State<'_, AppState>) -> CmdResult<AiStatus> {
-    let has = |provider: &str| -> CmdResult<bool> {
-        Ok(state.secrets.get(&ai_key(provider))?.is_some_and(|k| !k.is_empty()))
-    };
-    Ok(AiStatus {
-        anthropic_key: has("anthropic")?,
-        openai_key: has("openai")?,
-        gemini_key: has("gemini")?,
-        compatible_key: has("compatible")?,
-    })
+pub fn ai_status(state: State<'_, AppState>) -> CmdResult<bestiaire_ai::KeyStatus> {
+    Ok(state.ai.key_status()?)
 }
 
 /// Vérifie une clé : celle saisie (`key`) ou, à défaut, celle du trousseau. Rien d'autre n'est
 /// envoyé (liste des modèles).
 #[tauri::command]
 pub async fn ai_check(state: State<'_, AppState>, provider: Provider, key: Option<String>) -> CmdResult<()> {
-    let key = match key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty()) {
-        Some(key) => key,
-        None => provider
-            .key_name()
-            .and_then(|name| state.secrets.get(name).ok().flatten())
-            .filter(|k| !k.is_empty())
-            .ok_or(err!(AiKeyMissing, provider.label()))?,
-    };
-    Ok(bestiaire_ai::check_key(&state.ai.http, provider, &key).await?)
+    Ok(state.ai.check(provider, key).await?)
 }
 
 /// Modèles du serveur local `endpoint`, ou d'un point d'accès compatible OpenAI (`provider`,
@@ -253,15 +180,12 @@ pub async fn ai_local_models(
     provider: Option<Provider>,
     key: Option<String>,
 ) -> CmdResult<Vec<String>> {
-    let endpoint = bestiaire_ai::local_endpoint(Some(&endpoint))?;
-    if provider == Some(Provider::Compatible) {
-        let key = match key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty()) {
-            Some(key) => Some(key),
-            None => state.secrets.get(&ai_key("compatible"))?.filter(|k| !k.is_empty()),
-        };
-        return Ok(bestiaire_ai::local_models(&state.ai.http, &endpoint, key.as_deref()).await?);
-    }
-    Ok(bestiaire_ai::local_models(&state.ai.local_http, &endpoint, None).await?)
+    let provider = match provider {
+        Some(Provider::Compatible) => Provider::Compatible,
+        _ => Provider::Local,
+    };
+    let target = Target::new(provider, "").endpoint(endpoint);
+    Ok(state.ai.models(&target, key).await?)
 }
 
 /// GitHub Copilot CLI : installée ou non, sa version et sa connexion.
@@ -429,8 +353,30 @@ mod tests {
 
     #[test]
     fn effort_par_defaut() {
-        assert_eq!(effort(None), "medium");
-        assert_eq!(effort(Some("low")), "low");
-        assert_eq!(effort(Some("n'importe quoi")), "medium");
+        assert_eq!(effort(None), Effort::Medium);
+        assert_eq!(effort(Some("low")), Effort::Low);
+        assert_eq!(effort(Some("n'importe quoi")), Effort::Medium);
+    }
+
+    #[test]
+    fn modele_par_defaut_du_catalogue() {
+        let config: AiConfig = serde_json::from_value(json!({ "provider": "anthropic", "model": " " })).unwrap();
+        assert_eq!(config.target().model(), "claude-haiku-5-5");
+        let config: AiConfig =
+            serde_json::from_value(json!({ "provider": "local", "endpoint": "http://localhost:1234/v1" })).unwrap();
+        let target = config.target();
+        assert_eq!(
+            (target.model(), target.endpoint.as_deref()),
+            ("", Some("http://localhost:1234/v1"))
+        );
+    }
+
+    #[test]
+    fn cle_encore_en_base() {
+        let stored = json!({ "provider": "anthropic", "apiKey": "sk-ant-v01" });
+        assert_eq!(legacy_key(Provider::Anthropic, &stored).as_deref(), Some("sk-ant-v01"));
+        // Modèle local : jamais de clé, même si la base en garde une.
+        assert_eq!(legacy_key(Provider::Local, &stored), None);
+        assert_eq!(legacy_key(Provider::Anthropic, &json!({ "apiKey": "" })), None);
     }
 }

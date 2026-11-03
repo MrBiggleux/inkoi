@@ -19,13 +19,14 @@ D'ici là, ne rien renommer au coup par coup.
 ## Organisation du code
 
 - **Cœur** : `crates/notylus-core` (modèle, SQLite, migrations `PRAGMA user_version`),
-  `notylus-connectors` (Notion, Google Agenda, registre), `notylus-links`, `notylus-sync` (coffre chiffré), et la
-  fondation `bestiaire-ai` (fournisseurs d'IA, repris de Gitsune : corriger ensemble). Ils sont sans Tauri et
-  testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
+  `notylus-connectors` (Notion, Google Agenda, registre), `notylus-links`, `notylus-sync` (coffre chiffré). Ils sont
+  sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
 - **Kit du Bestiaire** : sous-module `vendor/bestiaire` (`git submodule update --init`) ; crates
-  `bestiaire-connectors` (Jira, Confluence, webhooks), `bestiaire-net`, `bestiaire-secrets` et paquet
-  `@bestiaire/connectors` (alias Vite / TS). Un défaut s'y corrige dans le dépôt `bestiaire`, puis on monte le
-  sous-module ; jamais de modification dans `vendor/`.
+  `bestiaire-connectors` (Jira, Confluence, webhooks), `bestiaire-ai` (fournisseurs d'IA, flux, Copilot CLI : service
+  `Ai` dans `src-tauri/src/ai.rs`), `bestiaire-net`, `bestiaire-secrets` et paquets `@bestiaire/connectors`,
+  `@bestiaire/ai` (catalogue des modèles ; alias Vite / TS). Un défaut s'y corrige dans le dépôt `bestiaire`, puis on
+  monte le sous-module ; jamais de modification dans `vendor/`. Un nouveau code d'erreur du kit se convertit dans
+  `src-tauri/src/error.rs` et se traduit dans les trois langues.
 - **Interface** : `src/app` (coque), `src/features/*`, `src/store` (Zustand), `src/lib`. Les
   fondations reprises de la suite iront dans `src/bestiaire/` et `crates/bestiaire-*`, sans
   dépendance vers le reste de l'application (ADR 0001).

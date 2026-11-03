@@ -39,12 +39,12 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 │ src-tauri/  commandes IPC    │   │ IndexedDB, SDK Claude, fetch   │
 ├──────────────────────────────┤   └────────────────────────────────┘
 │ notylus-core        SQLite   │
-│ bestiaire-ai        HTTP     │
 │ notylus-connectors  HTTP…    │
 │ notylus-links       HTTP     │
 │ notylus-sync        dossier  │
 ├─ vendor/bestiaire (kit) ─────┤
 │ bestiaire-connectors HTTP    │
+│ bestiaire-ai        HTTP     │
 │ bestiaire-net / -secrets     │
 └──────────────────────────────┘
 ```
@@ -268,16 +268,32 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 ## IA
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.
-- **Six fournisseurs**, comme Gitsune (crate `bestiaire-ai`, repris de `gitsune/src-tauri/src/ai.rs` et
-  `copilot.rs`) : Claude, OpenAI et Gemini (clé d'API), GitHub Copilot (CLI de l'utilisateur, aucun jeton vu par
-  Notylus), modèle local (LM Studio, Ollama, Jan, llama.cpp : sans clé, rien ne quitte la machine) et point d'accès
-  compatible OpenAI. Réglage `ai.provider` : `{ provider, model?, endpoint? }`, `null` par défaut (désactivée).
+- **Six fournisseurs**, ceux de la suite : Claude, OpenAI et Gemini (clé d'API), GitHub Copilot (CLI de
+  l'utilisateur, aucun jeton vu par Notylus), modèle local (LM Studio, Ollama, Jan, llama.cpp : sans clé, rien ne
+  quitte la machine) et point d'accès compatible OpenAI. Réglage `ai.provider` : `{ provider, model?, endpoint? }`,
+  `null` par défaut (désactivée).
+- **Kit du Bestiaire** (#218) : la couche IA est le crate `bestiaire-ai` du sous-module (`vendor/bestiaire`, ancien
+  `crates/bestiaire-ai` de Notylus complété du meilleur de Gitsune, Loginu et Makeneko). `src-tauri/src/ai.rs` ne
+  garde que les commandes Tauri, le réglage et sa migration ; l'état de l'application est un `bestiaire_ai::Ai`
+  (`ai::service` : clients `bestiaire-net` avec le user agent `Notylus/<version>`, trousseau `AppState::secrets`,
+  demandes en cours). Reprises sur 429 / 503 / 529 avant le flux (`Retry-After`), flux coupé signalé (`network`),
+  texte trop long et modèle inconnu reconnus pour tous les fournisseurs ; les erreurs d'un serveur choisi par
+  l'utilisateur citent son hôte. Pas de règle du poste (`Policy`) : l'IA reste désactivée tant que l'utilisateur ne
+  choisit pas de fournisseur ; une variable d'environnement viendra avec le renommage en Inkoi.
 - **En flux** : `ai_complete` envoie le texte au fur et à mesure (événement `notylus://ai`, avec l'identifiant de la
-  demande) ; `ai_cancel` l'interrompt en gardant le début (`src-tauri/src/ai.rs`, `AiJobs`). `ai_check` vérifie une
-  clé, `ai_local_models` liste les modèles d'un serveur, `ai_copilot_status` décrit la CLI.
+  demande) ; `ai_cancel` l'interrompt en gardant le début (`Ai::complete`, `Ai::cancel`). `ai_check` vérifie une
+  clé, `ai_local_models` liste les modèles d'un serveur, `ai_copilot_status` décrit la CLI. Seul le texte que
+  l'interface envoie (celui que l'utilisateur a choisi) part chez le fournisseur.
+- **Catalogue** (modèles proposés, prix, serveurs locaux, exemples d'adresses) : `@bestiaire/ai`, copie générée de
+  celui du crate, réexporté par `src/lib/ai`. Noms du modèle local, du point d'accès compatible et des gammes :
+  `settings.ai` des fichiers de langue (`providerName`, `tierName`) ; prix mis en forme par `formatPrice` dans la
+  langue de l'interface. Les codes d'erreur du kit sont convertis par `src-tauri/src/error.rs` (`aiProvider` →
+  `aiApi`, `processFailed` → `commandFailed`, `aiKeystore` → `keyringUnavailable`, `blocked` → `aiBlocked`) ; un
+  test vérifie que l'interface les connaît tous.
 - Desktop/mobile : les appels passent par le cœur Rust ; la clé n'est jamais exposée au JavaScript des pages.
   Elle est rangée dans le **trousseau du système**, une par fournisseur (`ai:<fournisseur>`), jamais en base
-  (`src-tauri/src/secrets.rs`, crate `bestiaire-secrets` du kit, repris de Gitsune). `settings_get` renvoie la configuration
+  (`src-tauri/src/secrets.rs`, par `Ai::key` / `Ai::set_key` sur le trousseau `bestiaire-secrets` du kit). Une clé
+  encore en base (migration des secrets reportée, trousseau indisponible) reste lue par `ai_complete`. `settings_get` renvoie la configuration
   sans la clé (`hasKey`), et `settings_set` garde celle du fournisseur quand l'interface n'en envoie pas. L'interface ne
   lit et n'écrit que les réglages listés dans `settings_access.rs`. Les connecteurs et la synchronisation passent par
   leurs commandes dédiées.
@@ -299,7 +315,8 @@ et le webhook viennent du crate `bestiaire-connectors` du sous-module `vendor/be
 Baku ; les types et règles côté interface, de `@bestiaire/connectors` (`src/lib/jira.ts` et `confluence.ts` les
 réexportent et gardent l'état, le collage et les demandes groupées). `crates/notylus-connectors` ne garde que Notion
 (il écrit des pages : `notylus-core`) et Google Agenda (OAuth, cache de l'agenda), et assemble le registre
-(`registry`). Points communs du kit :
+(`registry` : webhook, Jira et Confluence du kit ; son connecteur GitHub viendra avec l'épique C3). Points communs
+du kit :
 
 - **Erreurs codées** `{ code, subject?, detail? }`, sans texte dans le moteur : `noSite`, `issueNotFound`,
   `accountRequired`, `shortLink`, `tokenRejected`, `rateLimited`… converties en `connector…` par
@@ -492,3 +509,5 @@ corrige dans `bestiaire`, puis `git -C vendor/bestiaire checkout <commit>` et `g
 | `bestiaire-net`         | Notylus `crates/notylus-net` (SSRF, d5ddf2a), Gitsune `providers/mod.rs` (client, erreurs codées)     | `crates/notylus-net`                                    |
 | `bestiaire-connectors`  | Notylus `crates/notylus-connectors` (d5ddf2a), Gitsune branche `claude/jolly-turing-klsrc2` (2bfee43) | contrat, registre, `jira/`, `confluence/`, `webhook.rs` |
 | `@bestiaire/connectors` | Notylus `src/lib/{jira,confluence}.ts` (d5ddf2a), Gitsune `src/lib/links.ts` (ae9906a)                | types et règles de `src/lib/{jira,confluence}.ts`       |
+| `bestiaire-ai`          | Notylus `crates/bestiaire-ai` (a7a2fc0), Gitsune, Loginu et Makeneko (`ai.rs`, `copilot.rs`)          | `crates/bestiaire-ai`, `AiState` de `ai.rs`             |
+| `@bestiaire/ai`         | Notylus `src/lib/ai/providers.ts` (a7a2fc0), Gitsune `src/lib/assist.ts`                              | `src/lib/ai/providers.ts`, types de `src/lib/ai`        |

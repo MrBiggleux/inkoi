@@ -12,6 +12,7 @@ export const errors: Messages['errors'] = {
   io: 'Čitanje ili upis datoteke nije moguće',
   invalidInput: 'Neispravni parametri',
   aiNotConfigured: 'Nijedan AI dobavljač nije podešen',
+  aiDisabled: 'Administrator je isključio AI pomoć na ovom računaru ({subject})',
   aiConfigInvalid: 'Neispravna AI konfiguracija',
   aiApi: 'Greška AI servisa ({subject})',
   aiRefused: 'Model je odbio zahtev',
@@ -21,6 +22,8 @@ export const errors: Messages['errors'] = {
   aiContextExceeded: 'Tekst je predugačak za model {subject}: izaberite kraći odlomak',
   aiModelMissing: 'Model „{subject}” nije pronađen na serveru',
   aiServerUnreachable: 'Server nije dostupan ({subject}): da li je pokrenut?',
+  aiBlocked:
+    'Lokalna ili privatna adresa odbijena za onlajn servis ({subject}): za server na vašoj mreži izaberite „Lokalni model” ili „Kompatibilno sa OpenAI”',
   copilotMissing: 'GitHub Copilot CLI nije pronađen: instalirajte ga, pa pokušajte ponovo',
   copilotLogin: 'Prijava na GitHub Copilot CLI nije uspela',
   commandFailed: 'Spoljni program nije uspeo',
@@ -52,6 +55,15 @@ export const errors: Messages['errors'] = {
   connectorResourceNotFound: 'Nije pronađeno na {subject}: proverite adresu sajta',
   connectorRateLimited: '{subject} ograničava broj zahteva: pokušajte ponovo za trenutak',
   connectorApi: '{subject} je vratio grešku',
+  connectorPullRequestNotFound: 'Pull request {subject} nije pronađen ili nije vidljiv ovom nalogu',
+  connectorMissingScope: 'Token nema potreban opseg ({subject}): napravite novi sa tim opsegom',
+  connectorSsoRequired:
+    'Organizacija je zaštićena SAML-om ({subject}): odobrite token za ovu organizaciju na GitHub-u',
+  connectorOwnPullRequest: 'Ne možete odobriti niti tražiti izmene na sopstvenom pull requestu',
+  connectorDeviceCodeExpired: 'Kod za prijavu je istekao: ponovo započnite prijavu',
+  connectorAuthorizationDenied: 'Prijava je odbijena na stranici GitHub-a',
+  connectorDeviceFlowDisabled:
+    'Prijava kodom je isključena za ovu OAuth aplikaciju ({subject}): uključite „Device Flow” u njenim podešavanjima na GitHub-u',
   invalidUrl: 'Neispravna adresa: {subject}',
   urlNotPublic: 'Lokalna ili privatna adresa: nema pregleda za ovaj link',
   httpStatus: 'Stranica je odgovorila {subject}',
@@ -81,6 +93,11 @@ export const errors: Messages['errors'] = {
 };
 
 export const errorsBare: Messages['errorsBare'] = {
+  aiDisabled: 'Administrator je isključio AI pomoć na ovom računaru',
+  aiApi: 'Greška AI servisa',
+  aiBlocked:
+    'Lokalna ili privatna adresa odbijena za onlajn servis: za server na vašoj mreži izaberite „Lokalni model” ili „Kompatibilno sa OpenAI”',
+  connectorMissingScope: 'Token nema potreban opseg: napravite novi sa traženim opsegom',
   aiModelMissing: 'Nijedan model nije izabran za server',
   network: 'Greška mreže',
   timeout: 'Vreme je isteklo',

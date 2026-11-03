@@ -12,6 +12,7 @@ export const errors: Messages['errors'] = {
   io: 'Cannot read or write the file',
   invalidInput: 'Invalid parameters',
   aiNotConfigured: 'No AI provider configured',
+  aiDisabled: 'AI assistance is disabled on this computer by the administrator ({subject})',
   aiConfigInvalid: 'Invalid AI configuration',
   aiApi: 'AI service error ({subject})',
   aiRefused: 'The model refused the request',
@@ -21,6 +22,8 @@ export const errors: Messages['errors'] = {
   aiContextExceeded: 'Text too long for the {subject} model: choose a shorter passage',
   aiModelMissing: 'Model “{subject}” not found on the server',
   aiServerUnreachable: 'Server unreachable ({subject}): is it running?',
+  aiBlocked:
+    'Local or private address refused for an online service ({subject}): for a server on your network, choose “Local model” or “OpenAI compatible”',
   copilotMissing: 'GitHub Copilot CLI not found: install it, then try again',
   copilotLogin: 'Could not sign in to GitHub Copilot CLI',
   commandFailed: 'The external program failed',
@@ -53,6 +56,16 @@ export const errors: Messages['errors'] = {
   connectorResourceNotFound: 'Not found on {subject}: check the site address',
   connectorRateLimited: '{subject} is limiting requests: try again in a moment',
   connectorApi: '{subject} returned an error',
+  connectorPullRequestNotFound: 'Pull request {subject} not found or not visible to this account',
+  connectorMissingScope:
+    'The token lacks the required scope ({subject}): create a new one with this scope',
+  connectorSsoRequired:
+    'Organization protected by SAML ({subject}): authorize the token for this organization on GitHub',
+  connectorOwnPullRequest: 'You cannot approve or request changes on your own pull request',
+  connectorDeviceCodeExpired: 'The sign-in code expired: start signing in again',
+  connectorAuthorizationDenied: 'Sign-in denied on the GitHub page',
+  connectorDeviceFlowDisabled:
+    'Sign-in by code is disabled for this OAuth app ({subject}): enable “Device Flow” in its settings on GitHub',
   invalidUrl: 'Invalid address: {subject}',
   urlNotPublic: 'Local or private address: no preview for this link',
   httpStatus: 'The page responded {subject}',
@@ -82,6 +95,12 @@ export const errors: Messages['errors'] = {
 };
 
 export const errorsBare: Messages['errorsBare'] = {
+  aiDisabled: 'AI assistance is disabled on this computer by the administrator',
+  aiApi: 'AI service error',
+  aiBlocked:
+    'Local or private address refused for an online service: for a server on your network, choose “Local model” or “OpenAI compatible”',
+  connectorMissingScope:
+    'The token lacks the required scope: create a new one with the requested scope',
   aiModelMissing: 'No model chosen for the server',
   network: 'Network error',
   timeout: 'Timed out',

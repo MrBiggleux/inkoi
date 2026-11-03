@@ -9,17 +9,18 @@ import {
   COPILOT_INSTALL_URL,
   DEFAULT_LOCAL_URL,
   DEFAULT_MODELS,
-  KEYED_SERVICES,
+  KEYED_PROVIDERS,
   LOCAL_SERVERS,
-  PROVIDER_NAMES,
-  TIER_NAMES,
-  isKeyed,
+  formatPrice,
   localServerOf,
+  providerInfo,
+  providerName,
+  tierName,
   type AiConfig,
   type AiService,
   type CopilotStatus,
 } from '@/lib/ai';
-import { describeError } from '@/i18n';
+import { describeError, useLocale, useT, type Translate } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { isTauri } from '@/lib/platform';
 import { useAi } from '@/store/ai';
@@ -36,16 +37,20 @@ const HINTS: Record<AiService, string> = {
   compatible: 'Mistral, OpenRouter, Azure OpenAI… avec votre clé',
 };
 
-/** Fournisseurs avec leur logo officiel (`AiProviderMark`). */
-const PROVIDER_CHOICES: { value: Choice; label: string; icon: ReactNode; hint: string }[] = [
+/** Fournisseurs avec leur logo officiel (`AiProviderMark`), dans l'ordre du catalogue du kit. */
+const providerChoices = (
+  t: Translate,
+): { value: Choice; label: string; icon: ReactNode; hint: string }[] => [
   { value: 'off', label: 'Désactivée', icon: <PowerOff size={15} />, hint: "Aucune fonction d'IA" },
   ...AI_PROVIDERS.map((provider) => ({
     value: provider,
-    label: PROVIDER_NAMES[provider],
+    label: providerName(provider, t),
     icon: <AiProviderMark provider={provider} />,
     hint: HINTS[provider],
   })),
 ];
+
+const isKeyed = (provider: AiService) => KEYED_PROVIDERS.some((p) => p === provider);
 
 /** Réglage initial quand on choisit un fournisseur. */
 function configFor(provider: AiService): AiConfig {
@@ -64,6 +69,8 @@ type Check =
  * va au trousseau du système (jamais dans les notes) et n'est plus affichée une fois enregistrée.
  */
 export function AiSettings() {
+  const t = useT();
+  const locale = useLocale();
   // `undefined` : en cours de chargement ; `null` : IA désactivée.
   const [config, setConfig] = useState<AiConfig | null | undefined>(undefined);
   const [keyDraft, setKeyDraft] = useState('');
@@ -172,7 +179,8 @@ export function AiSettings() {
 
   if (config === undefined) return null;
   const hasKey = config?.hasKey ?? !!config?.apiKey;
-  const keyed = config && isKeyed(config.provider) ? KEYED_SERVICES[config.provider] : null;
+  // Fournisseur à clé : modèles proposés, page des clés et début des clés (catalogue du kit).
+  const keyed = config && isKeyed(config.provider) ? providerInfo(config.provider) : null;
   const needsKey = keyed || config?.provider === 'compatible';
 
   return (
@@ -192,7 +200,7 @@ export function AiSettings() {
           className="setting-select wide"
           aria-label="Fournisseur d'IA"
           value={config?.provider ?? 'off'}
-          options={PROVIDER_CHOICES}
+          options={providerChoices(t)}
           onChange={choose}
         />
       </label>
@@ -207,7 +215,7 @@ export function AiSettings() {
             options={keyed.models.map((m) => ({
               value: m.id,
               label: m.name,
-              hint: `${TIER_NAMES[m.tier]} · ${m.price}`,
+              hint: `${tierName(m.tier, t)} · ${formatPrice(m, locale)}`,
             }))}
             onChange={(model) => void save({ ...config, model })}
           />
@@ -364,11 +372,11 @@ export function AiSettings() {
               </button>
             )}
           </div>
-          {keyed && (
+          {keyed?.keysUrl && (
             <button
               type="button"
               className="link-btn"
-              onClick={() => void backend.openUrl(keyed.keysUrl)}
+              onClick={() => void backend.openUrl(keyed.keysUrl!)}
             >
               <ExternalLink size={12} /> Créer une clé
             </button>
@@ -406,7 +414,7 @@ export function AiSettings() {
           )}
         </div>
       )}
-      {config && <p className="faint">Fournisseur actif : {PROVIDER_NAMES[config.provider]}</p>}
+      {config && <p className="faint">Fournisseur actif : {providerName(config.provider, t)}</p>}
     </div>
   );
 }

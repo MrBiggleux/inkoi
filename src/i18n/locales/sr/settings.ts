@@ -16,6 +16,17 @@ export const settings: Messages['settings'] = {
     languageHint: 'Jezik interfejsa, datuma i brojeva. Pri prvom pokretanju, jezik sistema.',
     partial: 'Prevod napreduje ekran po ekran: neki tekstovi su još na francuskom.',
   },
+  ai: {
+    providers: {
+      local: 'Lokalni model',
+      compatible: 'Kompatibilno sa OpenAI',
+    },
+    tiers: {
+      fast: 'Brz i ekonomičan',
+      balanced: 'Uravnotežen',
+      capable: 'Najsposobniji',
+    },
+  },
   connectors: {
     localNetwork: 'Server u lokalnoj mreži',
     localNetworkHint:

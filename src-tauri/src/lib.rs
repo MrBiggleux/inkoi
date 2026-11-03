@@ -44,9 +44,10 @@ pub struct AppState {
     pub notion: Arc<NotionConnector>,
     pub sync: sync::SyncHandle,
     /// Clés d'IA et jetons des connecteurs : trousseau du système (`secrets.rs`).
-    pub secrets: Box<dyn SecretStore>,
-    /// Demandes à l'IA en cours et clients HTTP (`ai.rs`).
-    pub ai: ai::AiState,
+    pub secrets: Arc<dyn SecretStore>,
+    /// Service IA du kit (`bestiaire-ai`) : clients HTTP, clés au trousseau `secrets`, demandes
+    /// en cours (`ai.rs`).
+    pub ai: bestiaire_ai::Ai,
     /// Emplacements choisis dans « Enregistrer sous », en attente d'écriture.
     pub save_targets: save_targets::SaveTargets,
     /// Dossiers de coffre choisis pour la synchronisation, en attente de connexion.
@@ -63,7 +64,7 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let store = SqliteStore::open(data_dir.join("notylus.db"))?;
-            let secrets: Box<dyn SecretStore> = Box::new(KeyringStore::new(secrets::SERVICE));
+            let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new(secrets::SERVICE));
             // Secrets des versions précédentes, encore en clair : déplacés au trousseau. S'il est
             // indisponible, rien n'est effacé et l'essai recommence au prochain lancement.
             if let Err(e) = secrets::migrate(&store, secrets.as_ref()) {
@@ -101,10 +102,11 @@ pub fn run() {
             }
 
             let sync = sync::restore(&store);
+            let ai = ai::service(secrets.clone())?;
             app.manage(AppState {
                 sync,
                 secrets,
-                ai: ai::AiState::new(),
+                ai,
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
                 notion,

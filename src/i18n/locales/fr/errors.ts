@@ -16,6 +16,7 @@ export const errors = {
   io: 'Lecture ou écriture du fichier impossible',
   invalidInput: 'Paramètres invalides',
   aiNotConfigured: "Aucun fournisseur d'IA configuré",
+  aiDisabled: "Les aides IA sont désactivées sur ce poste par l'administrateur ({subject})",
   aiConfigInvalid: "Configuration de l'IA invalide",
   aiApi: "Erreur du service d'IA ({subject})",
   aiRefused: 'Le modèle a refusé la demande',
@@ -25,6 +26,8 @@ export const errors = {
   aiContextExceeded: 'Texte trop long pour le modèle {subject} : choisissez un passage plus court',
   aiModelMissing: 'Modèle « {subject} » introuvable sur le serveur',
   aiServerUnreachable: 'Serveur injoignable ({subject}) : est-il démarré ?',
+  aiBlocked:
+    'Adresse locale ou privée refusée pour un service en ligne ({subject}) : pour un serveur de votre réseau, choisissez « Modèle local » ou « Compatible OpenAI »',
   copilotMissing: 'GitHub Copilot CLI est introuvable : installez-la, puis réessayez',
   copilotLogin: 'Connexion de GitHub Copilot CLI impossible',
   commandFailed: 'Le programme externe a échoué',
@@ -57,6 +60,17 @@ export const errors = {
   connectorResourceNotFound: "Introuvable sur {subject} : vérifiez l'adresse du site",
   connectorRateLimited: '{subject} limite le nombre de requêtes : réessayez dans un instant',
   connectorApi: '{subject} a répondu une erreur',
+  connectorPullRequestNotFound: 'Pull request {subject} introuvable ou invisible pour ce compte',
+  connectorMissingScope:
+    'Le jeton n’a pas la portée nécessaire ({subject}) : créez-en un nouveau avec cette portée',
+  connectorSsoRequired:
+    'Organisation protégée par SAML ({subject}) : autorisez le jeton pour cette organisation sur GitHub',
+  connectorOwnPullRequest:
+    'Impossible d’approuver ou de demander des changements sur votre propre pull request',
+  connectorDeviceCodeExpired: 'Le code de connexion a expiré : recommencez la connexion',
+  connectorAuthorizationDenied: 'Connexion refusée sur la page de GitHub',
+  connectorDeviceFlowDisabled:
+    'La connexion par code est désactivée pour cette application OAuth ({subject}) : activez « Device Flow » dans ses réglages sur GitHub',
   invalidUrl: 'Adresse invalide : {subject}',
   urlNotPublic: 'Adresse locale ou privée : aucun aperçu pour ce lien',
   httpStatus: 'La page a répondu {subject}',
@@ -89,6 +103,12 @@ export const errors = {
 
 /** Variantes sans sujet, quand le moteur n'en donne pas (« Erreur réseau » tout court). */
 export const errorsBare = {
+  aiDisabled: "Les aides IA sont désactivées sur ce poste par l'administrateur",
+  aiApi: "Erreur du service d'IA",
+  aiBlocked:
+    'Adresse locale ou privée refusée pour un service en ligne : pour un serveur de votre réseau, choisissez « Modèle local » ou « Compatible OpenAI »',
+  connectorMissingScope:
+    'Le jeton n’a pas la portée nécessaire : créez-en un nouveau avec la portée demandée',
   aiModelMissing: 'Aucun modèle choisi pour le serveur',
   network: 'Erreur réseau',
   timeout: 'Délai dépassé',

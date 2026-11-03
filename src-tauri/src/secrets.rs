@@ -2,7 +2,8 @@
 //! chaque fournisseur d'IA et jetons des connecteurs. La base ne garde que la configuration
 //! sans eux ; l'interface ne reçoit que des booléens (`hasKey`, `hasToken`).
 //!
-//! - **IA** : une clé par fournisseur (`ai:<fournisseur>`), retrouvée quand on y revient.
+//! - **IA** : une clé par fournisseur (`ai:<fournisseur>`), retrouvée quand on y revient ; lue
+//!   et écrite par le service `Ai` du kit (`bestiaire-ai`), sur ce même trousseau.
 //! - **Connecteurs** : tout champ secret (`token`, `apiKey`, `password`, `secret`) de leur
 //!   configuration, rangé sous `connector:<id>:<chemin>` ; dans une liste, le chemin prend
 //!   l'identifiant de l'élément (`sites/acme-0/auth/token`), pas sa position. Règles communes
@@ -12,6 +13,7 @@
 //!   purge du fichier. Si le trousseau est indisponible, rien n'est effacé : l'application
 //!   continue de lire les anciennes valeurs et réessaie au lancement suivant.
 
+use bestiaire_ai::{Ai, Provider};
 use bestiaire_secrets::SecretStore;
 use notylus_connectors::credentials::{fill_secrets, secret_entries, strip_secrets};
 use notylus_core::SqliteStore;
@@ -33,20 +35,26 @@ fn provider_of(config: &Map<String, Value>) -> Option<&str> {
     config.get("provider").and_then(Value::as_str)
 }
 
+/// Fournisseur du réglage, s'il est connu du kit (un ancien `openAiCompatible` ne l'est pas).
+fn ai_provider(config: &Map<String, Value>) -> Option<Provider> {
+    config
+        .get("provider")
+        .cloned()
+        .and_then(|p| serde_json::from_value(p).ok())
+}
+
 fn non_empty(value: Option<&Value>) -> Option<&str> {
     value.and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
 /// Configuration de l'IA pour l'interface : jamais de clé, seulement `hasKey`.
-pub fn ai_for_ui(stored: Value, secrets: &dyn SecretStore) -> Value {
+pub fn ai_for_ui(stored: Value, ai: &Ai) -> Value {
     let Value::Object(mut config) = stored else {
         return stored;
     };
     // Une clé encore en base (migration pas encore faite) compte comme enregistrée.
     let legacy = non_empty(config.remove("apiKey").as_ref()).is_some();
-    let in_keychain = provider_of(&config)
-        .and_then(|p| secrets.get(&ai_key(p)).ok().flatten())
-        .is_some_and(|k| !k.is_empty());
+    let in_keychain = ai_provider(&config).is_some_and(|p| ai.key(p).ok().flatten().is_some());
     config.insert("hasKey".into(), Value::Bool(legacy || in_keychain));
     Value::Object(config)
 }
@@ -55,18 +63,17 @@ pub fn ai_for_ui(stored: Value, secrets: &dyn SecretStore) -> Value {
 /// en base, sans clé :
 /// - `apiKey` absente ou `null` : la clé du fournisseur reste celle du trousseau ;
 /// - `apiKey` vide : la clé du fournisseur est effacée ;
-/// - `hasKey` (champ d'affichage) n'est jamais enregistré.
-pub fn save_ai(incoming: Value, secrets: &dyn SecretStore) -> Result<Value> {
+/// - `hasKey` (champ d'affichage) n'est jamais enregistré ;
+/// - Copilot et le modèle local n'ont pas de clé : rien n'est écrit.
+pub fn save_ai(incoming: Value, ai: &Ai) -> Result<Value> {
     let Value::Object(mut config) = incoming else {
         return Ok(incoming);
     };
     config.remove("hasKey");
     let key = config.remove("apiKey");
-    if let (Some(provider), Some(Value::String(key))) = (provider_of(&config), key) {
-        if key.is_empty() {
-            secrets.delete(&ai_key(provider))?;
-        } else {
-            secrets.set(&ai_key(provider), &key)?;
+    if let (Some(provider), Some(Value::String(key))) = (ai_provider(&config), key) {
+        if provider.key_name().is_some() {
+            ai.set_key(provider, Some(&key))?;
         }
     }
     Ok(Value::Object(config))
@@ -153,8 +160,15 @@ pub fn migrate(store: &SqliteStore, secrets: &dyn SecretStore) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
+
     use bestiaire_secrets::{MemoryStore, UnavailableStore};
     use serde_json::json;
+
+    /// Service IA sur un trousseau de test.
+    fn ai(secrets: Arc<dyn SecretStore>) -> Ai {
+        crate::ai::service(secrets).unwrap()
+    }
 
     fn jira(token: &str) -> Value {
         json!({ "sites": [
@@ -167,58 +181,59 @@ mod tests {
 
     #[test]
     fn la_cle_d_ia_va_au_trousseau_et_jamais_en_base_ni_a_l_interface() {
-        let secrets = MemoryStore::default();
+        let secrets = Arc::new(MemoryStore::default());
+        let ai = ai(secrets.clone());
         let kept = save_ai(
             json!({ "provider": "anthropic", "model": "m", "apiKey": "sk-ant-secret", "hasKey": false }),
-            &secrets,
+            &ai,
         )
         .unwrap();
         assert_eq!(kept, json!({ "provider": "anthropic", "model": "m" }));
         assert_eq!(secrets.get("ai:anthropic").unwrap().as_deref(), Some("sk-ant-secret"));
-        let shown = ai_for_ui(kept.clone(), &secrets);
+        let shown = ai_for_ui(kept.clone(), &ai);
         assert_eq!(shown, json!({ "provider": "anthropic", "model": "m", "hasKey": true }));
     }
 
     #[test]
     fn une_cle_par_fournisseur() {
-        let secrets = MemoryStore::default();
-        save_ai(json!({ "provider": "anthropic", "apiKey": "cle-claude" }), &secrets).unwrap();
+        let secrets = Arc::new(MemoryStore::default());
+        let ai = ai(secrets.clone());
+        save_ai(json!({ "provider": "anthropic", "apiKey": "cle-claude" }), &ai).unwrap();
         let local = save_ai(
-            json!({ "provider": "local", "endpoint": "http://localhost:1234/v1", "model": "m" }),
-            &secrets,
+            json!({ "provider": "local", "endpoint": "http://localhost:1234/v1", "model": "m", "apiKey": "x" }),
+            &ai,
         )
         .unwrap();
-        // La clé de Claude ne compte pas pour un autre service.
-        assert_eq!(ai_for_ui(local, &secrets)["hasKey"], json!(false));
+        // La clé de Claude ne compte pas pour un autre service, et le modèle local n'en a pas.
+        assert_eq!(ai_for_ui(local, &ai)["hasKey"], json!(false));
+        assert_eq!(secrets.keys(), ["ai:anthropic"]);
         // Et on la retrouve en revenant à Claude.
-        let back = save_ai(
-            json!({ "provider": "anthropic", "model": "m", "hasKey": true }),
-            &secrets,
-        )
-        .unwrap();
-        assert_eq!(ai_for_ui(back, &secrets)["hasKey"], json!(true));
+        let back = save_ai(json!({ "provider": "anthropic", "model": "m", "hasKey": true }), &ai).unwrap();
+        assert_eq!(ai_for_ui(back, &ai)["hasKey"], json!(true));
         assert_eq!(secrets.get("ai:anthropic").unwrap().as_deref(), Some("cle-claude"));
     }
 
     #[test]
     fn une_cle_vide_efface() {
-        let secrets = MemoryStore::default();
-        save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &secrets).unwrap();
-        let kept = save_ai(json!({ "provider": "anthropic", "apiKey": "" }), &secrets).unwrap();
+        let secrets = Arc::new(MemoryStore::default());
+        let ai = ai(secrets.clone());
+        save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &ai).unwrap();
+        let kept = save_ai(json!({ "provider": "anthropic", "apiKey": "" }), &ai).unwrap();
         assert!(secrets.keys().is_empty());
-        assert_eq!(ai_for_ui(kept, &secrets)["hasKey"], json!(false));
+        assert_eq!(ai_for_ui(kept, &ai)["hasKey"], json!(false));
     }
 
     #[test]
     fn ia_desactivee() {
-        let secrets = MemoryStore::default();
-        assert_eq!(save_ai(Value::Null, &secrets).unwrap(), Value::Null);
-        assert_eq!(ai_for_ui(Value::Null, &secrets), Value::Null);
+        let ai = ai(Arc::new(MemoryStore::default()));
+        assert_eq!(save_ai(Value::Null, &ai).unwrap(), Value::Null);
+        assert_eq!(ai_for_ui(Value::Null, &ai), Value::Null);
     }
 
     #[test]
     fn trousseau_indisponible_rien_n_est_ecrit_ailleurs() {
-        let err = save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &UnavailableStore).unwrap_err();
+        let ai = ai(Arc::new(UnavailableStore));
+        let err = save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &ai).unwrap_err();
         assert_eq!(err.code, crate::error::ErrorCode::KeyringUnavailable);
     }
 
@@ -326,7 +341,10 @@ mod tests {
             Some(jira("jeton-v01"))
         );
         // L'application continue de fonctionner avec les anciennes valeurs.
-        assert_eq!(ai_for_ui(config, &UnavailableStore)["hasKey"], json!(true));
+        assert_eq!(
+            ai_for_ui(config, &ai(Arc::new(UnavailableStore)))["hasKey"],
+            json!(true)
+        );
     }
 
     #[test]

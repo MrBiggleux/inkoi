@@ -1285,6 +1285,41 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     domaines: ['ai'],
   },
   {
+    cle: 'F5.4',
+    numero: 218,
+    epique: 'F5',
+    titre: 'refactor(ai): couche IA reprise du kit du Bestiaire (bestiaire-ai, @bestiaire/ai)',
+    taille: 'M',
+    dependances: ['F5.2'],
+    etiquettes: ['type: refactor', 'cross-repo'],
+    // Issue ouverte après la création du backlog : texte libre (dépendance vers le kit).
+    corps: `**Épique :** {{F5}} · **Phase :** 1 · **Taille :** M · **Priorité :** haute
+**Dépend de :** {{F5.2}}, MrBiggleux/bestiaire#10
+
+## Contexte
+
+Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/ai\` (MrBiggleux/bestiaire#10) : partie du crate \`crates/bestiaire-ai\` d'Inkoi, complétée du meilleur de Gitsune, Loginu et Makeneko (reprises sur 429 / 529, flux coupé signalé, erreurs du modèle local citant l'hôte, catalogue unique des modèles, appels d'outils). La copie locale « reprise de Gitsune : corriger ensemble » disparaît au profit du sous-module \`vendor/bestiaire\` (voir « Couche IA » de \`docs/KIT.md\` du kit).
+
+## À faire
+
+- [ ] Monter le sous-module \`vendor/bestiaire\` ; \`error.rs\` suit les nouveaux codes du kit (GitHub : \`pullRequestNotFound\`, \`missingScope\`, \`ssoRequired\`, \`ownPullRequest\`, \`deviceCodeExpired\`, \`authorizationDenied\`, \`deviceFlowDisabled\` ; IA : \`aiProvider\`, \`processFailed\`, \`internal\`, \`aiDisabled\`, \`aiKeystore\`, \`invalidInput\`, \`invalidUrl\`, \`blocked\`), traduits en français, anglais et serbe
+- [ ] Supprimer \`crates/bestiaire-ai\` : dépendance \`path\` vers le crate du sous-module
+- [ ] \`src-tauri/src/ai.rs\` et \`secrets.rs\` passent par \`bestiaire_ai::Ai\` (client, clés \`ai:<fournisseur>\` au trousseau, demandes en cours) ; clé encore en base (migration des secrets reportée) toujours lue
+- [ ] \`src/lib/ai/providers.ts\` remplacé par le catalogue de \`@bestiaire/ai\` ; noms des fournisseurs et des gammes dans les fichiers de langue, prix mis en forme par \`formatPrice\` dans la langue de l'interface
+- [ ] Docs : \`ARCHITECTURE.md\`, \`CLAUDE.md\`, ADR 0001
+
+## Critères d'acceptation
+
+- [ ] Règles de l'IA inchangées : désactivée par défaut, seul le texte choisi par l'utilisateur est envoyé, le journal verrouillé ne part jamais, toute écriture par un outil est confirmée
+- [ ] Clés déjà enregistrées au trousseau toujours lues (mêmes noms \`ai:<fournisseur>\`)
+- [ ] Chaque code d'erreur du kit a son texte dans les trois langues
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues (dès l'épique {{F3}}) ; moteur démo à jour (dès {{F2.2}}) ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[ROADMAP.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/ROADMAP.md) · [AUDIT.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/AUDIT.md) · [adr/](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/)`,
+  },
+  {
     cle: 'F6.1',
     numero: 72,
     epique: 'F6',

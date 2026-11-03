@@ -3,7 +3,8 @@ import { BackendError } from '@/lib/backend/errors';
 import { formatSize } from '@/lib/attachments';
 import { relativeTime } from '@/lib/time';
 import { useLanguageStore } from '@/store/language';
-import { describeError, LANGUAGES, t, translate } from './index';
+import { formatPrice, knownModels, providerName, tierName } from '@/lib/ai';
+import { currentLocale, describeError, LANGUAGES, t, translate } from './index';
 import { fr } from './locales/fr';
 
 /** Toutes les clés d'un objet de traductions (feuilles : textes et pluriels). */
@@ -68,6 +69,41 @@ describe('i18n', () => {
     expect(describeError({ code: 'pageNotFound' })).toBe('Page not found');
     useLanguageStore.setState({ language: 'sr' });
     expect(describeError({ code: 'timeout' })).toBe('Vreme je isteklo');
+  });
+
+  it('erreurs de la couche IA du kit : codes traduits, modèle local et compatible nommés', () => {
+    // Identifiants sans marque (`Provider::label` du kit) : traduits.
+    expect(describeError({ code: 'aiKeyMissing', subject: 'compatible' })).toBe(
+      'Aucune clé enregistrée pour Compatible OpenAI',
+    );
+    expect(describeError({ code: 'aiKeyMissing', subject: 'Claude' })).toBe(
+      'Aucune clé enregistrée pour Claude',
+    );
+    // Hors IA, le sujet reste tel quel.
+    expect(describeError({ code: 'connectorNotFound', subject: 'local' })).toBe(
+      'Connecteur inconnu : local',
+    );
+    expect(describeError({ code: 'aiDisabled' })).toBe(
+      "Les aides IA sont désactivées sur ce poste par l'administrateur",
+    );
+    useLanguageStore.setState({ language: 'en' });
+    expect(describeError({ code: 'aiServerUnreachable', subject: 'local' })).toBe(
+      'Server unreachable (Local model): is it running?',
+    );
+    expect(describeError({ code: 'aiApi' })).toBe('AI service error');
+  });
+
+  it('noms des fournisseurs et des gammes, prix dans la langue de l’interface', () => {
+    expect(providerName('anthropic', t)).toBe('Claude');
+    expect(providerName('local', t)).toBe('Modèle local');
+    expect(tierName('fast', t)).toBe('Rapide et économique');
+    const haiku = knownModels('anthropic')[0];
+    expect(formatPrice(haiku, currentLocale()).replace(/\s/g, ' ')).toBe('0,10 $ / 0,50 $');
+    useLanguageStore.setState({ language: 'sr' });
+    expect(providerName('compatible', t)).toBe('Kompatibilno sa OpenAI');
+    expect(tierName('capable', t)).toBe('Najsposobniji');
+    useLanguageStore.setState({ language: 'en' });
+    expect(formatPrice(haiku, currentLocale())).toBe('$0.10 / $0.50');
   });
 
   it('dates, tailles et durées relatives suivent la langue', () => {

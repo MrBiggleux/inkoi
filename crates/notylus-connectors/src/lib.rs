@@ -26,8 +26,14 @@ pub(crate) fn invalid_input(detail: impl fmt::Display) -> Error {
 /// Registre de Notylus : connecteurs du kit (webhook, Jira, Confluence) et ceux de Notylus
 /// (Google Agenda, Notion), tous désactivés. `client` : identité de l'application (user agent)
 /// et délais des connecteurs du kit.
+///
+/// Le connecteur GitHub du kit (`ConnectorRegistry::with_builtins`) n'est pas inscrit : il
+/// viendra avec son interface, ses réglages et son aide (épique C3).
 pub fn registry(client: &ClientConfig) -> ConnectorRegistry {
-    let mut registry = ConnectorRegistry::with_builtins(client);
+    let mut registry = ConnectorRegistry::default();
+    registry.register(Arc::new(WebhookConnector::new(client.clone())));
+    registry.register(Arc::new(JiraConnector::new(client.clone())));
+    registry.register(Arc::new(ConfluenceConnector::new(client.clone())));
     registry.register(Arc::new(GoogleCalendarConnector::new()));
     registry.register(Arc::new(NotionConnector::new()));
     registry

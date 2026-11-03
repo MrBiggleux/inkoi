@@ -60,6 +60,8 @@ pub enum ErrorCode {
     InvalidInput,
     /* IA */
     AiNotConfigured,
+    /// Aides IA désactivées par la règle du poste ; `subject` : la variable d'environnement.
+    AiDisabled,
     /// Configuration enregistrée illisible ; `detail`.
     AiConfigInvalid,
     /// Le fournisseur a répondu une erreur ; `subject` : son hôte (ou le statut HTTP),
@@ -79,11 +81,14 @@ pub enum ErrorCode {
     AiModelMissing,
     /// Serveur local arrêté ou adresse invalide ; `subject` : l'adresse.
     AiServerUnreachable,
+    /// Adresse d'un service d'IA locale ou privée, refusée (protection SSRF) ; `subject` : l'hôte.
+    AiBlocked,
     /// GitHub Copilot CLI introuvable.
     CopilotMissing,
     /// Connexion de GitHub Copilot CLI échouée ; `detail`.
     CopilotLogin,
-    /// Programme externe en échec (Copilot CLI) ; `detail` : sa sortie d'erreur.
+    /// Programme externe impossible à lancer ou en échec (Copilot CLI) ; `subject` : la
+    /// commande, `detail` : sa sortie d'erreur.
     CommandFailed,
     /* Connecteurs */
     /// `subject` : l'identifiant du connecteur.
@@ -130,6 +135,22 @@ pub enum ErrorCode {
     ConnectorRateLimited,
     /// Autre réponse en erreur ; `subject` : le site, `detail` : statut et message de l'API.
     ConnectorApi,
+    /// GitHub : pull request inexistante ou invisible pour ce compte ; `subject` : `owner/repo#42`.
+    ConnectorPullRequestNotFound,
+    /// GitHub : portée ou permission absente du jeton ; `subject` : la portée.
+    ConnectorMissingScope,
+    /// GitHub : organisation protégée par SAML, jeton à y autoriser ; `subject` : l'hôte,
+    /// `detail` : l'adresse d'autorisation.
+    ConnectorSsoRequired,
+    /// GitHub : approbation ou demande de changements sur sa propre pull request.
+    ConnectorOwnPullRequest,
+    /// GitHub : code de connexion expiré avant l'autorisation.
+    ConnectorDeviceCodeExpired,
+    /// GitHub : connexion par code refusée sur la page de GitHub.
+    ConnectorAuthorizationDenied,
+    /// GitHub : connexion par code désactivée pour l'application OAuth ; `subject` : son
+    /// identifiant client.
+    ConnectorDeviceFlowDisabled,
     /* Liens et réseau */
     /// `subject` : l'adresse saisie.
     InvalidUrl,
@@ -226,25 +247,33 @@ impl From<CoreError> for Error {
     }
 }
 
-/// Erreurs des fournisseurs d'IA (`bestiaire-ai`, mêmes codes que Gitsune).
+/// Erreurs de la couche IA du kit (`bestiaire-ai`) : un code par cas, sujet et détail repris
+/// tels quels. Les codes du kit qui ont déjà un équivalent dans Notylus le gardent
+/// (`aiProvider` → `aiApi`, `processFailed` → `commandFailed`, trousseau → `keyringUnavailable`).
 impl From<AiError> for Error {
     fn from(e: AiError) -> Self {
+        use ErrorCode::*;
         let code = match e.code {
-            AiCode::AiKeyRejected => ErrorCode::AiKeyRejected,
-            AiCode::AiKeyMissing => ErrorCode::AiKeyMissing,
-            AiCode::AiBusy => ErrorCode::AiBusy,
-            AiCode::AiContextExceeded => ErrorCode::AiContextExceeded,
-            AiCode::AiModelMissing => ErrorCode::AiModelMissing,
-            AiCode::AiServerUnreachable => ErrorCode::AiServerUnreachable,
-            AiCode::AiRefused => ErrorCode::AiRefused,
-            AiCode::ProviderApi => ErrorCode::AiApi,
-            AiCode::Network => ErrorCode::Network,
-            AiCode::Timeout => ErrorCode::Timeout,
-            AiCode::CopilotMissing => ErrorCode::CopilotMissing,
-            AiCode::CopilotLogin => ErrorCode::CopilotLogin,
-            AiCode::CommandFailed => ErrorCode::CommandFailed,
-            AiCode::Io => ErrorCode::Io,
-            AiCode::Task => ErrorCode::Internal,
+            AiCode::AiDisabled => AiDisabled,
+            AiCode::AiKeyMissing => AiKeyMissing,
+            AiCode::AiKeyRejected => AiKeyRejected,
+            AiCode::AiKeystore => KeyringUnavailable,
+            AiCode::AiBusy => AiBusy,
+            AiCode::AiContextExceeded => AiContextExceeded,
+            AiCode::AiModelMissing => AiModelMissing,
+            AiCode::AiServerUnreachable => AiServerUnreachable,
+            AiCode::AiRefused => AiRefused,
+            AiCode::AiProvider => AiApi,
+            AiCode::InvalidInput => InvalidInput,
+            AiCode::CopilotMissing => CopilotMissing,
+            AiCode::CopilotLogin => CopilotLogin,
+            AiCode::ProcessFailed => CommandFailed,
+            AiCode::Io => Io,
+            AiCode::Internal => Internal,
+            AiCode::InvalidUrl => InvalidUrl,
+            AiCode::Blocked => AiBlocked,
+            AiCode::Timeout => Timeout,
+            AiCode::Network => Network,
         };
         Error {
             code,
@@ -278,6 +307,13 @@ impl From<ConnectorError> for Error {
             ConnectorCode::AccountRequired => ConnectorAccountRequired,
             ConnectorCode::UnexpectedResponse => ConnectorUnexpectedResponse,
             ConnectorCode::KeyringUnavailable => KeyringUnavailable,
+            ConnectorCode::PullRequestNotFound => ConnectorPullRequestNotFound,
+            ConnectorCode::MissingScope => ConnectorMissingScope,
+            ConnectorCode::SsoRequired => ConnectorSsoRequired,
+            ConnectorCode::OwnPullRequest => ConnectorOwnPullRequest,
+            ConnectorCode::DeviceCodeExpired => ConnectorDeviceCodeExpired,
+            ConnectorCode::AuthorizationDenied => ConnectorAuthorizationDenied,
+            ConnectorCode::DeviceFlowDisabled => ConnectorDeviceFlowDisabled,
             ConnectorCode::InvalidUrl => InvalidUrl,
             ConnectorCode::Blocked => ConnectorBlocked,
             ConnectorCode::Timeout => Timeout,
@@ -462,6 +498,30 @@ mod tests {
             .detail("clé refusée")
             .into();
         assert_eq!(e.to_string(), "aiKeyRejected (Claude) : clé refusée");
+        let e: Error = AiError::new(AiCode::AiProvider).subject("api.openai.com").into();
+        assert_eq!(
+            (e.code, e.subject.as_deref()),
+            (ErrorCode::AiApi, Some("api.openai.com"))
+        );
+        let e: Error = bestiaire_secrets::SecretError::Unavailable("verrouillé".into()).into();
+        assert_eq!(e.code, ErrorCode::KeyringUnavailable);
+        let e: Error = AiError::from(bestiaire_secrets::SecretError::Unavailable("verrouillé".into())).into();
+        assert_eq!(e.code, ErrorCode::KeyringUnavailable);
+    }
+
+    /// Chaque code du kit devient un code de Notylus, traduit par l'interface (miroir
+    /// `src/lib/backend/errors.ts`, textes `src/i18n/locales/*/errors.ts`).
+    #[test]
+    fn codes_du_kit_traduits_par_l_interface() {
+        let codes = include_str!("../../src/lib/backend/errors.ts");
+        let known = |code: ErrorCode| {
+            let name = serde_json::to_value(code).unwrap();
+            let name = name.as_str().unwrap();
+            assert!(codes.contains(&format!("'{name}'")), "{name} absent de errors.ts");
+        };
+        for code in AiCode::ALL {
+            known(Error::from(AiError::new(code)).code);
+        }
     }
 
     #[test]

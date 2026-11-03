@@ -230,6 +230,10 @@ jour au lieu d'être dupliquée.
   six fonctionnent. `check_key`, délais d'expiration. **Reprend #7** (partie flux).
 - `feat(ai): réglages de l'IA de la suite et panneau d'écriture en flux` (M, après la fenêtre des
   réglages). IA désactivée par défaut, `AiWritePanel`, actions actuelles portées en flux.
+- `refactor(ai): couche IA reprise du kit du Bestiaire (bestiaire-ai, @bestiaire/ai)` (M, après
+  F5.2, `cross-repo`). `crates/bestiaire-ai` remplacé par le crate du sous-module (service `Ai`),
+  catalogue des modèles de `@bestiaire/ai`, noms des fournisseurs traduits, nouveaux codes
+  d'erreur du kit. Ajoutée le 3 novembre 2026 (#218, après MrBiggleux/bestiaire#10).
 
 **F6. Mises à jour, raccourcis et aide**
 

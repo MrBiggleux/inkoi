@@ -69,7 +69,7 @@ pub fn settings_get(state: State<'_, AppState>, key: String) -> CmdResult<Option
     settings_access::check_key(&key)?;
     let value = with_store(&state, |s| s.get_setting(&key))?;
     Ok(if key == AI_PROVIDER_KEY {
-        value.map(|v| secrets::ai_for_ui(v, state.secrets.as_ref()))
+        value.map(|v| secrets::ai_for_ui(v, &state.ai))
     } else {
         value
     })
@@ -81,7 +81,7 @@ pub fn settings_get(state: State<'_, AppState>, key: String) -> CmdResult<Option
 pub fn settings_set(state: State<'_, AppState>, key: String, value: Value) -> CmdResult<()> {
     settings_access::check_key(&key)?;
     let value = if key == AI_PROVIDER_KEY {
-        secrets::save_ai(value, state.secrets.as_ref())?
+        secrets::save_ai(value, &state.ai)?
     } else {
         value
     };

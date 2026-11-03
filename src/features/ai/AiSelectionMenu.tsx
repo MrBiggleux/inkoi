@@ -4,13 +4,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import {
   AI_ACTIONS,
-  PROVIDER_NAMES,
+  providerName,
   runAiAction,
   runAiInstruction,
   withoutThinking,
   type AiRun,
 } from '@/lib/ai';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import { useAi } from '@/store/ai';
 import { useUiStore } from '@/store/ui';
 import { AiProviderMark } from './AiProviderMark';
@@ -38,6 +38,7 @@ function toParagraphs(text: string) {
  * n'est pas activée dans les réglages.
  */
 export function AiSelectionMenu({ editor }: { editor: Editor }) {
+  const t = useT();
   const provider = useAi((s) => s.config?.provider);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ status: 'idle' });
@@ -108,7 +109,7 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
             {state.status === 'idle' && (
               <>
                 <div className="ai-provider faint">
-                  <AiProviderMark provider={provider} size={13} /> {PROVIDER_NAMES[provider]}
+                  <AiProviderMark provider={provider} size={13} /> {providerName(provider, t)}
                 </div>
                 <AiWritePanel
                   onWrite={(instruction) =>

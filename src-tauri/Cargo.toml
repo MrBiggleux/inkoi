@@ -15,10 +15,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+bestiaire-ai.workspace = true
 bestiaire-net.workspace = true
 bestiaire-secrets.workspace = true
 chrono.workspace = true
-bestiaire-ai.workspace = true
 notylus-connectors.workspace = true
 notylus-core.workspace = true
 notylus-links.workspace = true
