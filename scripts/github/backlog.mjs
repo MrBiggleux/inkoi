@@ -945,6 +945,35 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
 [GITHUB.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/GITHUB.md) · [ADR 0014](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/)`,
   },
   {
+    cle: 'F1.9',
+    numero: 217,
+    epique: 'F1',
+    titre:
+      'refactor(connectors): passer Jira, Confluence et Webhooks aux paquets partagés du Bestiaire',
+    taille: 'M',
+    dependances: [],
+    domaines: ['connectors'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{F1}} · **Phase :** 1 · **Taille :** M · **Priorité :** haute
+**Dépend de :** MrBiggleux/bestiaire#3, MrBiggleux/bestiaire#4, MrBiggleux/bestiaire#5
+
+## Contexte
+
+Passage à l'option (c) de l'ADR 0001 pour les connecteurs : ils sont extraits dans le dépôt \`bestiaire\` (\`crates/bestiaire-*\`, \`packages/*\`), consommés en sous-module \`vendor/bestiaire\`, et partagés avec Gitsune et Baku. Les connecteurs d'Inkoi servent de base ([inventaire](https://github.com/MrBiggleux/baku/blob/claude/friendly-franklin-487tim/docs/shared-packages.md)).
+
+## À faire
+
+- [ ] Préparer : sortir \`notion/\` et \`google_calendar/\` du crate des connecteurs (Notion dépend de \`notylus-core\`) ; remplacer les messages d'erreur en français par des codes ; supprimer l'emprunt du jeton codé en dur \`if id == "confluence"\` (\`src-tauri/src/commands.rs\`)
+- [ ] Ajouter le sous-module \`vendor/bestiaire\` (+ \`BESTIAIRE_TOKEN\` dans la CI)
+- [ ] Remplacer \`notylus-connectors\` (jira, confluence, webhook), \`bestiaire-secrets\` et \`notylus-net\` par les crates partagés ; \`src/lib/{jira,confluence}.ts\` par \`@bestiaire/connectors\`
+- [ ] Mettre à jour le tableau des provenances (\`docs/ARCHITECTURE.md\`)
+
+## Critères d'acceptation
+
+- [ ] Aucune régression des connecteurs (tests et essai sur Jira Cloud / Confluence Cloud)
+- [ ] Critères communs (\`CLAUDE.md\`) ; vérifications locales vertes`,
+  },
+  {
     cle: 'F2.1',
     numero: 59,
     epique: 'F2',
@@ -1283,6 +1312,41 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     ],
     criteres: ["Aucune IA visible tant qu'elle n'est pas activée"],
     domaines: ['ai'],
+  },
+  {
+    cle: 'F5.4',
+    numero: 218,
+    epique: 'F5',
+    titre: 'refactor(ai): couche IA reprise du kit du Bestiaire (bestiaire-ai, @bestiaire/ai)',
+    taille: 'M',
+    dependances: ['F5.2'],
+    etiquettes: ['cross-repo'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{F5}} · **Phase :** 1 · **Taille :** M · **Priorité :** haute
+**Dépend de :** {{F5.2}}, MrBiggleux/bestiaire#10
+
+## Contexte
+
+Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/ai\` (MrBiggleux/bestiaire#10) : partie du crate \`crates/bestiaire-ai\` d'Inkoi, complétée du meilleur de Gitsune, Loginu et Makeneko (reprises sur 429 / 529, flux coupé signalé, erreurs du modèle local citant l'hôte, catalogue unique des modèles, appels d'outils). La copie locale « reprise de Gitsune : corriger ensemble » disparaît au profit du sous-module \`vendor/bestiaire\` (voir « Couche IA » de \`docs/KIT.md\` du kit).
+
+## À faire
+
+- [ ] Monter le sous-module \`vendor/bestiaire\` ; \`error.rs\` suit les nouveaux codes du kit (GitHub : \`pullRequestNotFound\`, \`missingScope\`, \`ssoRequired\`, \`ownPullRequest\`, \`deviceCodeExpired\`, \`authorizationDenied\`, \`deviceFlowDisabled\` ; IA : \`aiProvider\`, \`processFailed\`, \`internal\`, \`aiDisabled\`, \`aiKeystore\`, \`invalidInput\`, \`invalidUrl\`, \`blocked\`), traduits en français, anglais et serbe
+- [ ] Supprimer \`crates/bestiaire-ai\` : dépendance \`path\` vers le crate du sous-module
+- [ ] \`src-tauri/src/ai.rs\` et \`secrets.rs\` passent par \`bestiaire_ai::Ai\` (client, clés \`ai:<fournisseur>\` au trousseau, demandes en cours) ; clé encore en base (migration des secrets reportée) toujours lue
+- [ ] \`src/lib/ai/providers.ts\` remplacé par le catalogue de \`@bestiaire/ai\` ; noms des fournisseurs et des gammes dans les fichiers de langue, prix mis en forme par \`formatPrice\` dans la langue de l'interface
+- [ ] Docs : \`ARCHITECTURE.md\`, \`CLAUDE.md\`, ADR 0001
+
+## Critères d'acceptation
+
+- [ ] Règles de l'IA inchangées : désactivée par défaut, seul le texte choisi par l'utilisateur est envoyé, le journal verrouillé ne part jamais, toute écriture par un outil est confirmée
+- [ ] Clés déjà enregistrées au trousseau toujours lues (mêmes noms \`ai:<fournisseur>\`)
+- [ ] Chaque code d'erreur du kit a son texte dans les trois langues
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues (dès l'épique {{F3}}) ; moteur démo à jour (dès {{F2.2}}) ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[ROADMAP.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/ROADMAP.md) · [AUDIT.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/AUDIT.md) · [adr/](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/)`,
   },
   {
     cle: 'F6.1',
@@ -2634,6 +2698,39 @@ La configuration ESLint de la suite (reprise de Gitsune par {{F1.1}}) active les
     ],
     criteres: ['Aucun doublon entre deux interrogations', 'Lecture seule : rien ne part vers Jira'],
     domaines: ['connectors'],
+  },
+  {
+    cle: 'C7.6',
+    numero: 202,
+    epique: 'C7',
+    titre: "feat(jira): tickets assignés dans les tâches, avec rappel à l'échéance",
+    taille: 'M',
+    dependances: ['C7.3'],
+    // Issue ouverte en cours de route, reportée par scripts/github/sync.mjs : texte libre.
+    corps: `**Épique :** {{C7}} · **Phase :** 1 · **Taille :** M · **Priorité :** moyenne
+**Dépend de :** {{C7.3}}
+
+## Contexte
+
+Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à chaque interrogation, échéance comprise. Ils rejoignent la liste des tâches (\`AgendaPanel\`), et le rappel passe par la boucle des rappels existante (\`store/agenda.ts\`).
+
+## À faire
+
+- [ ] Tickets assignés avec une échéance : tâches datées, rangées dans les groupes existants (en retard, aujourd'hui, demain…), avec un rappel de la boucle existante (notification + toast, jamais deux fois)
+- [ ] Tickets assignés sans échéance : section « Jira · assignés » sans date
+- [ ] Un clic ouvre le ticket dans Jira ; tâche retirée quand le ticket est terminé ou désassigné ; masquable localement ; échéance modifiée dans Jira : date mise à jour et rappel réarmé
+- [ ] Réglages du suivi : « Tickets assignés dans les tâches » (activé par défaut) et rappel (jour même à 9 h par défaut, veille, aucun)
+
+## Critères d'acceptation
+
+- [ ] Aucune requête de plus : les tickets assignés viennent de l'interrogation de {{C7.3}}
+- [ ] Lecture seule : rien ne part vers Jira (terminer un ticket depuis les tâches serait une issue à part, avec confirmation)
+- [ ] Aucun doublon entre deux interrogations, ni avec les mentions de {{C7.4}}
+- [ ] Critères communs (\`CLAUDE.md\`) : aucune couleur en dur ; utilisable au clavier ; « réduire les animations » respecté ; textes dans les trois langues (dès l'épique {{F3}}) ; moteur démo à jour (dès {{F2.2}}) ; aucune régression des fonctions du README ; vérifications locales vertes
+
+## Références
+
+[ROADMAP.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/ROADMAP.md) · [AUDIT.md](https://github.com/MrBiggleux/inkoi/blob/main/docs/AUDIT.md) · [adr/](https://github.com/MrBiggleux/inkoi/blob/main/docs/adr/)`,
   },
   {
     cle: 'C8.1',
