@@ -94,3 +94,8 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   (`GoogleCalendarSettings.tsx`) remonte le formulaire quand l'identifiant client enregistré
   change, ce qui remet ses `useState` à la valeur relue. Plus simple qu'un `useEffect` qui recopie
   la valeur dans l'état local, l'équivalent d'un `ngOnChanges` qu'on n'a pas à écrire.
+- **Glisser sans redessiner la liste** : dans la chronologie (`TimelineView.tsx`), chaque barre est
+  un composant `memo` qui garde son propre état de glisser (`draft`). Pendant le mouvement, seule
+  la barre tirée se redessine ; la base n'est modifiée qu'au relâcher. Le clic qui termine un
+  glisser est ignoré grâce à une `ref` (`dragged`), qui ne provoque pas de rendu, contrairement à
+  un `useState`.

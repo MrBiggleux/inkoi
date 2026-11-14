@@ -1,0 +1,558 @@
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { CalendarPlus, Plus } from 'lucide-react';
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
+import { Select } from '@/bestiaire/Select';
+import { useLocale, useT } from '@/i18n';
+import { isoDate } from '@/lib/time';
+import { useDatabase } from './context';
+import type { Row, TimelineScale } from './model';
+import { addProperty, addRow, updateView } from './ops';
+import {
+  addDays,
+  DAY_WIDTH,
+  daysBetween,
+  durationOf,
+  isoWeek,
+  progressOf,
+  scheduleRow,
+  shiftRow,
+  TIMELINE_SCALES,
+  timelineItems,
+  visibleRange,
+  type DragMode,
+  type Span,
+  type TimelineItem,
+} from './timeline';
+import { titleProperty } from './values';
+import './timeline.css';
+
+const ROW_HEIGHT = 36;
+const HEADER_HEIGHT = 52;
+
+interface BarProps {
+  rowId: string;
+  title: string;
+  span: Span;
+  /** Jours entre le début de la frise et le début de la tâche. */
+  offset: number;
+  dayWidth: number;
+  progress: number;
+  /** Teinte du thème (`--hue-*`) de l'option de regroupement, sinon l'accent. */
+  hue: string | null;
+  done: boolean;
+  canResize: boolean;
+  label: string;
+  onShift: (rowId: string, days: number, mode: DragMode) => void;
+  onOpen: (rowId: string) => void;
+}
+
+/**
+ * Barre d'une tâche (ou losange d'un jalon) : glisser pour la déplacer, tirer ses bords pour
+ * changer son début ou sa fin ; au clavier, flèches (déplacer), Maj (fin), Alt (début).
+ *
+ * Astuce React : `memo` ne redessine la barre que si ses props changent ; pendant un glisser,
+ * seule la barre tirée change d'état (`draft`), pas les 2 000 autres lignes.
+ */
+const Bar = memo(function Bar({
+  rowId,
+  title,
+  span,
+  offset,
+  dayWidth,
+  progress,
+  hue,
+  done,
+  canResize,
+  label,
+  onShift,
+  onOpen,
+}: BarProps) {
+  const drag = useRef<{ x: number; mode: DragMode; moved: boolean } | null>(null);
+  // Un glisser se termine par un clic : il ne doit pas ouvrir la ligne.
+  const dragged = useRef(false);
+  const [draft, setDraft] = useState<{ mode: DragMode; days: number } | null>(null);
+  const days = draft?.days ?? 0;
+  const length = span.milestone ? 1 : durationOf(span);
+  const left = (offset + (draft?.mode === 'end' ? 0 : days)) * dayWidth;
+  const width =
+    (draft?.mode === 'start' ? length - days : draft?.mode === 'end' ? length + days : length) *
+    dayWidth;
+
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    const handle = (event.target as HTMLElement).dataset.handle as DragMode | undefined;
+    const mode = canResize && handle ? handle : 'move';
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, mode, moved: false };
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (!drag.current) return;
+    const dx = event.clientX - drag.current.x;
+    if (Math.abs(dx) > 3) drag.current.moved = true;
+    if (drag.current.moved) setDraft({ mode: drag.current.mode, days: Math.round(dx / dayWidth) });
+  };
+  const onPointerUp = () => {
+    const current = drag.current;
+    drag.current = null;
+    dragged.current = !!current?.moved;
+    if (current?.moved && draft?.days) onShift(rowId, draft.days, current.mode);
+    setDraft(null);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const mode: DragMode =
+      canResize && event.shiftKey ? 'end' : canResize && event.altKey ? 'start' : 'move';
+    onShift(rowId, step, mode);
+  };
+
+  const style = {
+    left,
+    width: span.milestone ? undefined : Math.max(width, dayWidth),
+    '--bar-hue': hue ? `var(--hue-${hue})` : undefined,
+    '--bar-progress': `${Math.round(progress * 100)}%`,
+  } as CSSProperties;
+
+  return (
+    <button
+      type="button"
+      className={`timeline-bar${span.milestone ? ' milestone' : ''}${done ? ' done' : ''}${draft ? ' dragging' : ''}`}
+      style={style}
+      aria-label={label}
+      title={label}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => {
+        drag.current = null;
+        setDraft(null);
+      }}
+      onKeyDown={onKeyDown}
+      onClick={() => {
+        if (dragged.current) dragged.current = false;
+        else onOpen(rowId);
+      }}
+    >
+      {!span.milestone && canResize && (
+        <span className="timeline-handle start" data-handle="start" aria-hidden />
+      )}
+      {!span.milestone && <span className="timeline-bar-label">{title}</span>}
+      {!span.milestone && canResize && (
+        <span className="timeline-handle end" data-handle="end" aria-hidden />
+      )}
+    </button>
+  );
+});
+
+/** Graduations : bandeau du haut (mois ou années) et du bas (jours, semaines ou mois). */
+function useScale(start: Date, days: number, scale: TimelineScale, locale: string) {
+  return useMemo(() => {
+    const top: { key: string; label: string; left: number; width: number }[] = [];
+    const bottom: { key: string; label: string; left: number; width: number; weekend?: boolean }[] =
+      [];
+    const month = new Intl.DateTimeFormat(locale, {
+      month: scale === 'month' ? 'short' : 'long',
+      year: scale === 'month' ? undefined : 'numeric',
+    });
+    const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
+    let groupStart = 0;
+    for (let i = 0; i <= days; i++) {
+      const date = addDays(start, i);
+      const boundary =
+        i === days ||
+        (scale === 'month' ? date.getMonth() === 0 && date.getDate() === 1 : date.getDate() === 1);
+      if (boundary && i > groupStart) {
+        const first = addDays(start, groupStart);
+        top.push({
+          key: `t${groupStart}`,
+          label: scale === 'month' ? year.format(first) : month.format(first),
+          left: groupStart,
+          width: i - groupStart,
+        });
+        groupStart = i;
+      }
+      if (i === days) break;
+      if (scale === 'day')
+        bottom.push({
+          key: `b${i}`,
+          label: String(date.getDate()),
+          left: i,
+          width: 1,
+          weekend: date.getDay() % 6 === 0,
+        });
+      else if (scale === 'week' && date.getDay() === 1)
+        bottom.push({ key: `b${i}`, label: String(isoWeek(date)), left: i, width: 7 });
+      else if (scale === 'month' && date.getDate() === 1)
+        bottom.push({ key: `b${i}`, label: month.format(date), left: i, width: daysInMonth(date) });
+    }
+    return { top, bottom };
+  }, [start, days, scale, locale]);
+}
+
+const daysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+
+/** Vue Chronologie : tâches à gauche, frise (Gantt) à droite, façon Microsoft Project. */
+export function TimelineView() {
+  const t = useT();
+  const locale = useLocale();
+  const { db, view, rows, change, openRow } = useDatabase();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dates = db.properties.filter((p) => p.type === 'date');
+  const numbers = db.properties.filter((p) => p.type === 'number');
+  const selects = db.properties.filter((p) => p.type === 'select');
+  const startProperty = dates.find((p) => p.id === view.dateProperty);
+  const endProperty = dates.find((p) => p.id === view.endProperty && p.id !== startProperty?.id);
+  const progressProperty = numbers.find((p) => p.id === view.progressProperty);
+  const group = selects.find((p) => p.id === view.groupBy);
+  const scale: TimelineScale = view.scale ?? 'week';
+  const dayWidth = DAY_WIDTH[scale];
+  const title = titleProperty(db);
+
+  // Aujourd'hui, figé au montage : la frise ne bouge pas pendant qu'on travaille.
+  const [today] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  });
+  const items = useMemo(() => timelineItems(db, view, rows), [db, view, rows]);
+  const range = useMemo(
+    () =>
+      visibleRange(
+        items.flatMap((i) => (i.span ? [i.span] : [])),
+        today,
+        scale,
+      ),
+    [items, today, scale],
+  );
+  const { top, bottom } = useScale(range.start, range.days, scale, locale);
+  const short = useMemo(
+    () => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }),
+    [locale],
+  );
+  const long = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
+  const todayX = daysBetween(range.start, today) * dayWidth;
+
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 10,
+  });
+
+  // Aujourd'hui en vue à l'ouverture et à chaque changement d'échelle.
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    if (scroller) scroller.scrollLeft = Math.max(0, todayX - scroller.clientWidth / 3);
+    // `todayX` dépend de l'échelle et de la plage : recalculé quand elles changent.
+  }, [todayX]);
+
+  const onShift = useCallback(
+    (rowId: string, days: number, mode: DragMode) =>
+      change((d) => shiftRow(d, view, rowId, days, mode)),
+    [change, view],
+  );
+  const scrollToToday = () => {
+    const scroller = scrollRef.current;
+    // Défilement doux, sauf si l'utilisateur a demandé de réduire les animations.
+    const reduce =
+      document.documentElement.classList.contains('reduce-motion') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroller?.scrollTo({
+      left: Math.max(0, todayX - scroller.clientWidth / 3),
+      behavior: reduce ? 'auto' : 'smooth',
+    });
+  };
+
+  if (!startProperty) {
+    return (
+      <div className="view-empty">
+        <p>{t('database.timeline.needDate')}</p>
+        <button
+          className="btn primary"
+          onClick={() =>
+            change((d) => {
+              const [withStart, start] = addProperty(d, 'date', t('database.timeline.start'));
+              const [withEnd, end] = addProperty(withStart, 'date', t('database.timeline.end'));
+              return updateView(withEnd, view.id, { dateProperty: start.id, endProperty: end.id });
+            })
+          }
+        >
+          {t('database.timeline.createDates')}
+        </button>
+      </div>
+    );
+  }
+
+  const newTask = () => {
+    let id = '';
+    change((d) => {
+      const cells: Record<string, string> = { [startProperty.id]: isoDate(today) };
+      if (endProperty) cells[endProperty.id] = isoDate(addDays(today, 2));
+      const [next, row] = addRow(d, cells);
+      id = row.id;
+      return next;
+    });
+    openRow(id);
+  };
+
+  const labelOf = (row: Row, span: Span, progress: number) => {
+    const name = String(row.cells[title.id] ?? '') || t('database.timeline.untitled');
+    return span.milestone
+      ? t('database.timeline.milestoneLabel', { title: name, start: long.format(span.start) })
+      : t('database.timeline.barLabel', {
+          title: name,
+          start: long.format(span.start),
+          end: long.format(span.end),
+          progress: Math.round(progress * 100),
+        });
+  };
+
+  const renderItem = (item: TimelineItem) => {
+    if (item.kind === 'group') {
+      const name = item.option?.name ?? t('database.timeline.noGroup');
+      return (
+        <>
+          <div
+            className="timeline-cells group"
+            style={
+              {
+                '--bar-hue': item.option ? `var(--hue-${item.option.color})` : undefined,
+              } as CSSProperties
+            }
+          >
+            <span className="timeline-group-dot" aria-hidden />
+            <strong className="timeline-name">{name}</strong>
+            <span className="faint">{t('database.timeline.tasks', { count: item.count })}</span>
+          </div>
+          <div className="timeline-track">
+            {item.span && (
+              <span
+                className="timeline-summary"
+                style={{
+                  left: daysBetween(range.start, item.span.start) * dayWidth,
+                  width: (daysBetween(item.span.start, item.span.end) + 1) * dayWidth,
+                }}
+                aria-hidden
+              />
+            )}
+          </div>
+        </>
+      );
+    }
+    const { row, span } = item;
+    const name = String(row.cells[title.id] ?? '') || t('database.timeline.untitled');
+    const progress = progressOf(db, row, progressProperty);
+    const option = group?.options?.find((o) => o.id === row.cells[group.id]);
+    return (
+      <>
+        <div className="timeline-cells">
+          <button type="button" className="timeline-name link-like" onClick={() => openRow(row.id)}>
+            {name}
+          </button>
+          <span className="timeline-date">{span ? short.format(span.start) : '—'}</span>
+          <span className="timeline-date">{span && endProperty ? short.format(span.end) : ''}</span>
+          <span className="timeline-duration">
+            {span
+              ? span.milestone
+                ? t('database.timeline.milestone')
+                : t('database.timeline.days', { count: durationOf(span) })
+              : ''}
+          </span>
+        </div>
+        <div
+          className={`timeline-track${span ? '' : ' unscheduled'}`}
+          onClick={
+            span
+              ? undefined
+              : (event) => {
+                  // Clic sur la frise d'une tâche sans date : elle commence ce jour-là.
+                  const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+                  change((d) =>
+                    scheduleRow(d, view, row.id, addDays(range.start, Math.floor(x / dayWidth))),
+                  );
+                }
+          }
+        >
+          {span ? (
+            <Bar
+              rowId={row.id}
+              title={name}
+              span={span}
+              offset={daysBetween(range.start, span.start)}
+              dayWidth={dayWidth}
+              progress={progress}
+              hue={option?.color ?? null}
+              done={progress >= 1}
+              canResize={!!endProperty}
+              label={labelOf(row, span, progress)}
+              onShift={onShift}
+              onOpen={openRow}
+            />
+          ) : (
+            <button
+              type="button"
+              className="timeline-schedule"
+              style={{ left: todayX }}
+              onClick={(event) => {
+                event.stopPropagation();
+                change((d) => scheduleRow(d, view, row.id, today));
+              }}
+              aria-label={t('database.timeline.schedule', {
+                title: name,
+                date: long.format(today),
+              })}
+            >
+              <CalendarPlus size={12} aria-hidden /> {t('database.timeline.unscheduled')}
+            </button>
+          )}
+        </div>
+      </>
+    );
+  };
+
+  const option = <T extends string>(value: T, label: string) => ({ value, label });
+  const width = range.days * dayWidth;
+
+  return (
+    <div
+      className="timeline"
+      style={
+        {
+          '--day-width': `${dayWidth}px`,
+          '--today-x': `${todayX}px`,
+          '--track-width': `${width}px`,
+        } as CSSProperties
+      }
+    >
+      <div className="timeline-toolbar">
+        <label className="timeline-setting">
+          <span>{t('database.timeline.start')}</span>
+          <Select
+            aria-label={t('database.timeline.start')}
+            value={startProperty.id}
+            options={dates.map((p) => option(p.id, p.name))}
+            onChange={(dateProperty) => change((d) => updateView(d, view.id, { dateProperty }))}
+          />
+        </label>
+        <label className="timeline-setting">
+          <span>{t('database.timeline.end')}</span>
+          <Select
+            aria-label={t('database.timeline.end')}
+            value={endProperty?.id ?? ''}
+            options={[
+              option('', t('database.timeline.noEnd')),
+              ...dates.filter((p) => p.id !== startProperty.id).map((p) => option(p.id, p.name)),
+            ]}
+            onChange={(endProperty) =>
+              change((d) => updateView(d, view.id, { endProperty: endProperty || undefined }))
+            }
+          />
+        </label>
+        <label className="timeline-setting">
+          <span>{t('database.timeline.progress')}</span>
+          <Select
+            aria-label={t('database.timeline.progress')}
+            value={progressProperty?.id ?? ''}
+            options={[
+              option('', t('database.timeline.none')),
+              ...numbers.map((p) => option(p.id, p.name)),
+            ]}
+            onChange={(progressProperty) =>
+              change((d) =>
+                updateView(d, view.id, { progressProperty: progressProperty || undefined }),
+              )
+            }
+          />
+        </label>
+        <label className="timeline-setting">
+          <span>{t('database.timeline.group')}</span>
+          <Select
+            aria-label={t('database.timeline.group')}
+            value={group?.id ?? ''}
+            options={[
+              option('', t('database.timeline.none')),
+              ...selects.map((p) => option(p.id, p.name)),
+            ]}
+            onChange={(groupBy) =>
+              change((d) => updateView(d, view.id, { groupBy: groupBy || undefined }))
+            }
+          />
+        </label>
+        <span className="spacer" />
+        <Select
+          aria-label={t('database.timeline.scale')}
+          value={scale}
+          options={TIMELINE_SCALES.map((s) => option(s, t(`database.timeline.scales.${s}`)))}
+          onChange={(next) => change((d) => updateView(d, view.id, { scale: next }))}
+        />
+        <button type="button" className="btn small" onClick={scrollToToday}>
+          {t('database.timeline.today')}
+        </button>
+      </div>
+
+      <div className="timeline-scroll" ref={scrollRef}>
+        <div
+          className="timeline-canvas"
+          style={{ height: HEADER_HEIGHT + virtualizer.getTotalSize() }}
+        >
+          <div className="timeline-header" style={{ height: HEADER_HEIGHT }}>
+            <div className="timeline-cells head">
+              <span className="timeline-name">{t('database.timeline.task')}</span>
+              <span className="timeline-date">{t('database.timeline.start')}</span>
+              <span className="timeline-date">{endProperty ? t('database.timeline.end') : ''}</span>
+              <span className="timeline-duration">{t('database.timeline.duration')}</span>
+            </div>
+            <div className="timeline-scale" aria-hidden>
+              <div className="timeline-scale-top">
+                {top.map((s) => (
+                  <span key={s.key} style={{ left: s.left * dayWidth, width: s.width * dayWidth }}>
+                    {s.label}
+                  </span>
+                ))}
+              </div>
+              <div className="timeline-scale-bottom">
+                {bottom.map((s) => (
+                  <span
+                    key={s.key}
+                    className={s.weekend ? 'weekend' : undefined}
+                    style={{ left: s.left * dayWidth, width: s.width * dayWidth }}
+                  >
+                    {scale === 'week' ? t('database.timeline.week', { number: s.label }) : s.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+          {virtualizer.getVirtualItems().map((v) => {
+            const item = items[v.index];
+            return (
+              <div
+                key={item.key}
+                className={`timeline-row${item.kind === 'group' ? ' group' : ''}`}
+                style={{ top: HEADER_HEIGHT + v.start, height: v.size }}
+              >
+                {renderItem(item)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="timeline-footer">
+        <button type="button" className="btn small ghost" onClick={newTask}>
+          <Plus size={13} aria-hidden /> {t('database.timeline.newTask')}
+        </button>
+        <span className="faint timeline-hint">{t('database.timeline.keyboardHint')}</span>
+      </div>
+    </div>
+  );
+}

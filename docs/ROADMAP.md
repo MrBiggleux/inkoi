@@ -442,8 +442,11 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 **C2. Projets**
 
 - `feat(projects): page Projet` (M). Description, état, liens, jalons.
-- `feat(database): vue Chronologie (frise et Gantt)` (L).
+- `feat(database): vue Chronologie (frise et Gantt)` (L). Façon Microsoft Project : colonnes des
+  tâches, barres à glisser et étirer, jalons, avancement, regroupement ; modèle « Planning de
+  projet ». Avancée le 14 novembre 2026 à la demande de l'auteur (#127).
 - `feat(database): relations entre bases et cumuls` (M). **Reprend #15** (relations et rollup).
+  Reçoit les dépendances entre tâches de la chronologie.
 - `feat(templates): modèle « Projet logiciel »` (S). Carte mentale, roadmap et tableau de tâches.
 
 **C3. Connecteur GitHub**

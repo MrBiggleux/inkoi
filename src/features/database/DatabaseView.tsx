@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
@@ -12,6 +12,11 @@ import { RowDrawer } from './RowDrawer';
 import { TableView } from './TableView';
 import { Toolbar } from './Toolbar';
 import './database.css';
+
+// Chronologie : chargée à sa première ouverture (vue lourde, ADR 0007).
+const TimelineView = lazy(() =>
+  import('./TimelineView').then((m) => ({ default: m.TimelineView })),
+);
 
 interface DatabaseViewProps {
   page: Page;
@@ -78,7 +83,12 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
         {view.type === 'table' && <TableView />}
         {view.type === 'board' && <BoardView />}
         {view.type === 'calendar' && <CalendarView />}
-        {view.type !== 'calendar' && rows.length === 0 && (
+        {view.type === 'timeline' && (
+          <Suspense fallback={<div className="loading-bar" />}>
+            <TimelineView />
+          </Suspense>
+        )}
+        {view.type !== 'calendar' && view.type !== 'timeline' && rows.length === 0 && (
           <p className="faint db-empty">
             {search || view.filters?.length
               ? 'Aucune ligne ne correspond.'

@@ -2304,11 +2304,14 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     epique: 'C2',
     titre: 'feat(database): vue Chronologie (frise et Gantt)',
     taille: 'L',
-    dependances: ['B2.2'],
-    contexte: 'Nouvelle vue de base de données.',
+    dependances: [],
+    contexte:
+      "Nouvelle vue de base de données, façon Microsoft Project. Avancée le 14 novembre 2026 à la demande de l'auteur, avant le reste de la phase 6 ; les dépendances entre tâches passent à {{C2.3}}, qui apporte la propriété Relation.",
     aFaire: [
-      'Frise sur une ou deux dates, glisser pour déplacer ou étirer',
-      'Regroupement, jalons, dépendances simples',
+      'Frise sur une ou deux dates, glisser pour déplacer ou étirer, au clavier aussi',
+      'Colonnes des tâches (début, fin, durée), échelle jours, semaines ou mois, aujourd’hui',
+      'Regroupement par une sélection avec barre récapitulative, jalons, avancement',
+      'Modèles « Planning de projet », « Gestion de projet » et « Tâches et rappels »',
     ],
     criteres: ['Fluide sur 2 000 lignes, utilisable au clavier'],
     domaines: ['projects', 'editor'],
@@ -2324,6 +2327,7 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     aFaire: [
       "Propriété Relation (une ou plusieurs lignes d'une autre base)",
       'Cumuls : somme, nombre, moyenne, min, max des lignes liées',
+      'Dépendances entre tâches dans la chronologie (relation vers la même base, flèches, décalage des suivantes), reportées de {{C2.2}}',
     ],
     criteres: ['Relations indexées dans `links`'],
     domaines: ['projects', 'editor'],

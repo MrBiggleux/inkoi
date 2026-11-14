@@ -42,7 +42,7 @@ function demoExamples(): TemplatePage {
     icon: '🧪',
     children: [
       tracking,
-      ...['journal', 'crm', 'reunion', 'cornell'].map((id) =>
+      ...['planning', 'journal', 'crm', 'reunion', 'cornell'].map((id) =>
         TEMPLATES.find((t) => t.id === id)!.build(),
       ),
     ],
