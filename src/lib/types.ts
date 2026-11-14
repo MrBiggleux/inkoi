@@ -7,7 +7,7 @@
  * - spreadsheet : tableur avec formules et graphiques
  * - folder : dossier regroupant d'autres pages
  */
-export type PageKind = 'document' | 'notebook' | 'database' | 'spreadsheet' | 'folder';
+export type PageKind = 'document' | 'notebook' | 'database' | 'spreadsheet' | 'folder' | 'diagram';
 
 export interface PageSummary {
   id: string;

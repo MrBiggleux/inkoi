@@ -394,6 +394,9 @@ input[type='range'] {
 .kind-folder {
   color: var(--kind-folder);
 }
+.kind-diagram {
+  color: var(--kind-diagram);
+}
 .page-emoji {
   display: inline-grid;
   place-items: center;

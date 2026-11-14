@@ -19,6 +19,9 @@ const NotebookEditor = lazy(() =>
 const DatabaseView = lazy(() =>
   import('@/features/database/DatabaseView').then((m) => ({ default: m.DatabaseView })),
 );
+const DiagramEditor = lazy(() =>
+  import('@/features/diagram/DiagramEditor').then((m) => ({ default: m.DiagramEditor })),
+);
 const SpreadsheetView = lazy(() =>
   import('@/features/spreadsheet/SpreadsheetView').then((m) => ({ default: m.SpreadsheetView })),
 );
@@ -35,6 +38,8 @@ function Editor({ page }: { page: Page }) {
       return <SpreadsheetView page={page} />;
     case 'folder':
       return <FolderView page={page} />;
+    case 'diagram':
+      return <DiagramEditor page={page} />;
   }
 }
 
@@ -61,7 +66,11 @@ export function PageView() {
     void update(page.id, { cover });
   };
 
-  const wide = page?.kind === 'database' || page?.kind === 'spreadsheet' || page?.kind === 'folder';
+  const wide =
+    page?.kind === 'database' ||
+    page?.kind === 'spreadsheet' ||
+    page?.kind === 'folder' ||
+    page?.kind === 'diagram';
 
   return (
     <div className="page-scroll">

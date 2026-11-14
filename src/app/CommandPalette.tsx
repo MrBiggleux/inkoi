@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
 import type { PageKind } from '@/lib/types';
@@ -32,7 +33,7 @@ const normalize = (s: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
-const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'folder'];
+const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'diagram', 'folder'];
 
 export function CommandPalette() {
   const { paletteOpen, setPaletteOpen, toggleSidebar, openSettings, showPanel, setTemplatesOpen } =

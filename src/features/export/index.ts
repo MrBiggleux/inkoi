@@ -32,6 +32,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   database: ['pdf', 'docx', 'markdown', 'html', 'csv'],
   spreadsheet: ['pdf', 'docx', 'markdown', 'html', 'csv'],
   folder: [],
+  // Exports SVG, PNG et PDF des diagrammes : #124.
+  diagram: [],
 };
 
 export function exportFormatsFor(kind: PageKind): ExportFormat[] {

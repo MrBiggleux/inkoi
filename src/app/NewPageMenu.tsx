@@ -1,12 +1,13 @@
 import { LayoutTemplate } from 'lucide-react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { Popover } from '@/components/Popover';
 import { MenuSeparator } from '@/components/ui';
 import type { PageKind } from '@/lib/types';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 
-const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'folder'];
+const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'diagram', 'folder'];
 
 interface NewPageMenuProps {
   anchor: HTMLElement | null;

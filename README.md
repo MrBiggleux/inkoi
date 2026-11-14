@@ -59,6 +59,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
   (en retard, aujourd'hui, demain…) avec coche rapide
+- 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, formes (décision, base de données, document,
+  note…), connecteurs entre leurs points d'accroche, aimantation à la grille, vue d'ensemble, au clavier aussi
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau)
 - ✍️ **Carnets manuscrits** : pression du stylet, événements regroupés, bouton gomme, mode « stylet seul », 16 papiers

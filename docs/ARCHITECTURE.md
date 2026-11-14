@@ -83,7 +83,7 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
 - **Page** : `id`, `parentId` (arborescence), `title`, `icon`, `kind`, `content` (JSON), `position`, `cover`.
   `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y }` ; les images importées sont
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
-  `kind` vaut `document`, `notebook`, `database`, `spreadsheet` ou `folder` (dossier sans contenu).
+  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram` ou `folder` (dossier sans contenu).
 - Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul, les marques `textStyle`
   (couleur) et `highlight` (couleur de surlignage)). Le calcul dans le texte est une règle de saisie (`inlineCalc.ts`) :
   il n'ajoute que du texte. L'italique `*…*` suit la règle Markdown (pas d'espace intérieur) pour ne pas avaler les `*`.
@@ -127,6 +127,12 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   tris, colonnes masquées, agrégats). Toutes les opérations sont des fonctions pures (`ops.ts`), testées.
 - Tableur (`features/spreadsheet/model.ts`) : cellules non vides indexées par référence (`B7`), saisie brute
   (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage.
+- Diagramme (`features/diagram/`, #119, ADR 0008) : `content` = `DiagramContent` versionné
+  (`docs/formats/diagram.md`) : formes (rectangle, décision, base de données, document, note…),
+  connecteurs entre leurs points d'accroche, vue du canevas. Affiché par React Flow
+  (`@xyflow/react`, MIT ; lien d'attribution masqué, crédit ici), dont les variables `--xy-*`
+  reçoivent les jetons du thème ; couleurs des formes en teintes `--hue-*`. Un contenu illisible ou
+  d'une version plus récente n'est jamais remplacé (`readDiagram`).
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

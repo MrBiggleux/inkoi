@@ -1,3 +1,4 @@
+import { leaveRequestFlow } from '@/features/diagram/samples';
 import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
@@ -36,12 +37,19 @@ function demoExamples(): TemplatePage {
       { type: 'confluenceList', attrs: { kind: 'favourites', ...jiraDemo } },
     ),
   };
+  const flow: TemplatePage = {
+    kind: 'diagram',
+    title: 'Processus de congés',
+    icon: '🗺️',
+    content: leaveRequestFlow(),
+  };
   return {
     kind: 'folder',
     title: 'Démo',
     icon: '🧪',
     children: [
       tracking,
+      flow,
       ...['journal', 'crm', 'reunion', 'cornell'].map((id) =>
         TEMPLATES.find((t) => t.id === id)!.build(),
       ),

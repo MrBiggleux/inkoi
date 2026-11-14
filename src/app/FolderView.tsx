@@ -1,6 +1,7 @@
 import { FolderPlus, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { useAnchor } from '@/components/Popover';
 import { relativeTime } from '@/lib/time';
 import type { Page } from '@/lib/types';

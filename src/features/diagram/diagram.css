@@ -1,0 +1,290 @@
+/*
+ * Page Diagramme (DiagramEditor.tsx). React Flow (`style.css`) lit ses couleurs dans des
+ * variables `--xy-*` : elles reçoivent ici les jetons du thème. Une forme ou un connecteur
+ * teinté reçoit `--dg-hue` (teintes `--hue-*`), qui s'efface en contraste élevé.
+ */
+
+.dg-editor-shell {
+  display: flex;
+  gap: 8px;
+  height: calc(100vh - 220px);
+  min-height: 420px;
+}
+.dg-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  --dg-edge: var(--text-muted);
+  --xy-background-color: var(--bg);
+  --xy-background-pattern-color: var(--border-strong);
+  --xy-edge-stroke: var(--dg-edge);
+  --xy-edge-stroke-width: 1.6;
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-edge-label-background-color: var(--bg);
+  --xy-edge-label-color: var(--text);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-connectionline-stroke-width: 1.6;
+  --xy-handle-background-color: var(--bg);
+  --xy-handle-border-color: var(--accent);
+  --xy-selection-background-color: var(--accent-soft);
+  --xy-selection-border: 1px dashed var(--accent);
+  --xy-controls-button-background-color: var(--bg-elev);
+  --xy-controls-button-background-color-hover: var(--bg-hover);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow-sm);
+  --xy-minimap-background-color: var(--bg-elev);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg-elev-2) 70%, transparent);
+  --xy-minimap-node-background-color: var(--border-strong);
+  --xy-minimap-node-stroke-color: transparent;
+}
+.dg-canvas .react-flow__node-shape {
+  padding: 0;
+  border: none;
+  background: none;
+}
+.dg-canvas .react-flow__controls-button svg {
+  fill: currentColor;
+}
+.dg-canvas .react-flow__edge-textbg {
+  fill: var(--bg);
+}
+.dg-canvas .react-flow__edge-text {
+  fill: var(--text);
+  font-size: 12px;
+}
+.dg-canvas :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Forme */
+.dg-node {
+  --dg-fill: var(--bg-elev);
+  --dg-stroke: var(--text-muted);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+  font-size: var(--dg-font-size, 14px);
+  line-height: 1.3;
+  text-align: center;
+}
+.dg-node.tinted {
+  --dg-fill: color-mix(in srgb, var(--dg-hue) 16%, var(--bg-elev));
+  --dg-stroke: var(--dg-hue);
+}
+.dg-node.shape-note:not(.tinted) {
+  --dg-fill: color-mix(in srgb, var(--hue-yellow) 18%, var(--bg-elev));
+  --dg-stroke: var(--hue-yellow);
+}
+.dg-node.shape-text {
+  --dg-fill: transparent;
+  --dg-stroke: transparent;
+}
+.dg-node.bold {
+  font-weight: 650;
+}
+.dg-shape {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.dg-outline {
+  fill: var(--dg-fill);
+  stroke: var(--dg-stroke);
+  stroke-width: 1.5;
+}
+.dg-detail {
+  fill: none;
+  stroke: var(--dg-stroke);
+  stroke-width: 1.5;
+}
+.dg-node.selected .dg-outline,
+.dg-node.selected.shape-text .dg-outline {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.dg-node.selected.shape-text .dg-outline {
+  stroke-dasharray: 4 3;
+}
+.dg-text {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+textarea.dg-editor {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  resize: none;
+}
+
+/* Points d'accroche : visibles au survol et sur la forme sélectionnée. */
+.dg-canvas .dg-handle {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+  opacity: 0;
+  transition: opacity var(--motion-duration);
+}
+.dg-canvas .react-flow__node:hover .dg-handle,
+.dg-canvas .react-flow__node.selected .dg-handle,
+.dg-canvas .react-flow__node:focus-visible .dg-handle,
+.dg-canvas .react-flow.connecting .dg-handle {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .dg-canvas .dg-handle {
+    width: 16px;
+    height: 16px;
+    opacity: 1;
+  }
+}
+
+/* Connecteurs */
+.dg-edge.dashed .react-flow__edge-path {
+  stroke-dasharray: 6 5;
+}
+.dg-edge.hue-gray {
+  --dg-edge: var(--hue-gray);
+}
+.dg-edge.hue-brown {
+  --dg-edge: var(--hue-brown);
+}
+.dg-edge.hue-orange {
+  --dg-edge: var(--hue-orange);
+}
+.dg-edge.hue-yellow {
+  --dg-edge: var(--hue-yellow);
+}
+.dg-edge.hue-green {
+  --dg-edge: var(--hue-green);
+}
+.dg-edge.hue-blue {
+  --dg-edge: var(--hue-blue);
+}
+.dg-edge.hue-purple {
+  --dg-edge: var(--hue-purple);
+}
+.dg-edge.hue-pink {
+  --dg-edge: var(--hue-pink);
+}
+.dg-edge.hue-red {
+  --dg-edge: var(--hue-red);
+}
+.dg-edge[class*='hue-'] .react-flow__edge-path {
+  stroke: var(--dg-edge);
+}
+
+/* Palette des formes */
+.dg-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  overflow-y: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.dg-palette-item {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dg-palette-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.dg-palette-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dg-icon .dg-outline {
+  fill: var(--bg);
+  stroke: currentColor;
+}
+.dg-icon .dg-detail {
+  stroke: currentColor;
+}
+.dg-icon.shape-text .dg-outline {
+  stroke-dasharray: 3 2;
+}
+.dg-icon text {
+  fill: currentColor;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dg-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: 340px;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.dg-message {
+  padding: 16px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+.dg-message.error {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+/* Contraste élevé : teintes effacées, traits nets. */
+[data-palette^='contraste'] .dg-node.tinted,
+[data-palette^='contraste'] .dg-node.shape-note {
+  --dg-fill: var(--bg);
+  --dg-stroke: var(--text);
+}
+[data-palette^='contraste'] .dg-canvas {
+  --dg-edge: var(--text);
+}
+[data-palette^='contraste'] .dg-edge[class*='hue-'] .react-flow__edge-path {
+  stroke: var(--text);
+}
+
+@media (max-width: 720px) {
+  .dg-editor-shell {
+    flex-direction: column;
+    height: calc(100vh - 180px);
+  }
+  .dg-palette {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+}

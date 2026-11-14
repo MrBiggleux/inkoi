@@ -426,7 +426,7 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 **C1. Diagrammes**
 
 - `feat(diagram): page Diagramme et format versionné` (M). React Flow, thèmes,
-  `docs/formats/diagram.md`.
+  `docs/formats/diagram.md`. Avancée le 14 novembre 2026 à la demande de l'auteur, avec #121 (#119).
 - `feat(diagram): cartes mentales au clavier` (L). Tab et Entrée, replier, réorganiser, mise en
   page automatique.
 - `feat(diagram): organigrammes et flux` (M). Formes, connecteurs, alignement.

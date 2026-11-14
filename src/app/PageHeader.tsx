@@ -1,6 +1,7 @@
 import { ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { useState } from 'react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { CoverPicker } from '@/features/cover/PageCover';
 import { Popover, useAnchor } from '@/components/Popover';
 import { useDebouncedCallback } from '@/lib/hooks';

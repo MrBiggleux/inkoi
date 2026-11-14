@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Type de page : document à blocs (façon Notion/Craft), carnet manuscrit
-/// (façon GoodNotes), base de données, tableur ou dossier.
+/// (façon GoodNotes), base de données, tableur, dossier ou diagramme (organigrammes, flux…).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PageKind {
@@ -11,6 +11,8 @@ pub enum PageKind {
     Database,
     Spreadsheet,
     Folder,
+    /// Contenu `DiagramContent` versionné (`docs/formats/diagram.md`).
+    Diagram,
 }
 
 impl PageKind {
@@ -21,6 +23,7 @@ impl PageKind {
             PageKind::Database => "database",
             PageKind::Spreadsheet => "spreadsheet",
             PageKind::Folder => "folder",
+            PageKind::Diagram => "diagram",
         }
     }
 
@@ -30,6 +33,7 @@ impl PageKind {
             "database" => PageKind::Database,
             "spreadsheet" => PageKind::Spreadsheet,
             "folder" => PageKind::Folder,
+            "diagram" => PageKind::Diagram,
             _ => PageKind::Document,
         }
     }
@@ -145,6 +149,7 @@ mod tests {
             PageKind::Database,
             PageKind::Spreadsheet,
             PageKind::Folder,
+            PageKind::Diagram,
         ] {
             assert_eq!(PageKind::parse(kind.as_str()), kind);
             assert_eq!(serde_json::to_value(kind).unwrap(), kind.as_str());

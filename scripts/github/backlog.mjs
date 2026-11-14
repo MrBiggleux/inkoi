@@ -2193,8 +2193,9 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     epique: 'C1',
     titre: 'feat(diagram): page Diagramme et format versionné',
     taille: 'M',
-    dependances: ['B1.2'],
-    contexte: 'ADR 0008 : React Flow (`@xyflow/react`).',
+    dependances: [],
+    contexte:
+      "ADR 0008 : React Flow (`@xyflow/react`). Avancée le 14 novembre 2026 à la demande de l'auteur (éditeur façon Visio / draw.io), avant le modèle typé (B1.2) : le contenu reste un JSON versionné et validé côté interface.",
     aFaire: [
       'Type de page Diagramme, `DiagramContent { schema, mode, nodes, edges, ink, viewport }`',
       '`docs/formats/diagram.md`',
