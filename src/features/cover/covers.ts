@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { COVER_COLORS, COVER_GRADIENTS } from '@/features/theme/contentColors';
 import { safeColor } from '@/lib/color';
-import type { PageCover } from '@/lib/types';
+import type { CoverHeight, PageCover } from '@/lib/types';
 
 /** Dégradés et couleurs de couverture : features/theme/contentColors.ts. */
 export const GRADIENTS = COVER_GRADIENTS;
@@ -35,3 +35,10 @@ export function coverStyle(cover: PageCover): CSSProperties {
 export function randomCover(): PageCover {
   return { type: 'gradient', value: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)].id };
 }
+
+/** Hauteurs proposées, de la plus basse à la plus haute. */
+export const COVER_HEIGHTS: readonly CoverHeight[] = ['small', 'medium', 'large'];
+
+/** Hauteur d'une couverture ; une valeur inconnue (version plus récente) vaut `medium`. */
+export const coverHeight = (cover: PageCover): CoverHeight =>
+  COVER_HEIGHTS.includes(cover.height as CoverHeight) ? (cover.height as CoverHeight) : 'medium';

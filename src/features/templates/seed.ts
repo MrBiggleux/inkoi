@@ -12,6 +12,8 @@ function demoExamples(): TemplatePage {
     kind: 'document',
     title: 'Suivi du projet Acme',
     icon: '🎯',
+    // Titre posé sur la couverture (#220) : la démo montre l'option.
+    cover: { type: 'gradient', value: 'nebuleuse', title: true },
     content: doc(
       p(
         'Tickets du site de démonstration ',

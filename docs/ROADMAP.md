@@ -324,6 +324,8 @@ parallèle, sur le modèle de Jira)
   épinglés.
 - `feat(ui): animation d'ouverture d'un carnet` (S). Élément partagé Motion, coupé par
   « réduire les animations ».
+- `feat(ui): hauteur de la couverture et titre sur la couverture` (S). Bandeau bas, moyen ou haut ;
+  icône et titre posés sur la couverture. Ajoutée le 14 novembre 2026 (#220).
 
 **D3. Accueil**
 

@@ -1613,6 +1613,25 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     criteres: ['Coupée par « réduire les animations »'],
   },
   {
+    cle: 'D2.5',
+    numero: 220,
+    epique: 'D2',
+    titre: 'feat(ui): hauteur de la couverture et titre sur la couverture',
+    taille: 'S',
+    dependances: [],
+    contexte:
+      "La couverture d'une page a une hauteur fixe et le titre s'affiche dessous : sur un petit écran, l'en-tête prend beaucoup de place avant le contenu. Ajoutée le 14 novembre 2026 à la demande de l'auteur.",
+    aFaire: [
+      'Hauteur au choix (basse, moyenne par défaut, haute), enregistrée avec la couverture',
+      'Option « Titre sur la couverture » : icône, titre et informations posés en bas du bandeau, sur un voile lisible',
+      "Menu « Disposition » dans la barre d'actions de la couverture ; textes de la couverture dans les trois langues",
+    ],
+    criteres: [
+      'Les pages existantes gardent leur apparence',
+      'Titre lisible sur toutes les couvertures, contraste élevé compris',
+    ],
+  },
+  {
     cle: 'D3.1',
     numero: 88,
     epique: 'D3',

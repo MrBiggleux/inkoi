@@ -61,22 +61,28 @@ export function PageView() {
     void update(page.id, { cover });
   };
 
+  const titleOnCover = !!page?.cover?.title;
   const wide = page?.kind === 'database' || page?.kind === 'spreadsheet' || page?.kind === 'folder';
 
   return (
     <div className="page-scroll">
       {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
-      {page?.cover && <PageCover key={page.id} cover={page.cover} onChange={changeCover} />}
+      {page?.cover && (
+        <PageCover key={page.id} cover={page.cover} onChange={changeCover} wide={wide}>
+          {/* Titre sur la couverture : l'en-tête quitte l'article pour se poser sur le bandeau. */}
+          {titleOnCover && <PageHeader page={page} onCoverChange={changeCover} onCover />}
+        </PageCover>
+      )}
       <AnimatePresence mode="wait">
         {page ? (
           <motion.article
             key={`${page.id}:${revision}`}
-            className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}`}
+            className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
           >
-            <PageHeader page={page} onCoverChange={changeCover} />
+            {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
             <Suspense fallback={<div className="loading-bar" />}>
               <Editor page={page} />
             </Suspense>

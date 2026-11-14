@@ -238,3 +238,97 @@
     right: 12px;
   }
 }
+
+/* Hauteur du bandeau (issue 220) ; `medium` garde la hauteur d'origine. */
+.page-cover.height-small {
+  height: clamp(88px, 13vh, 130px);
+}
+.page-cover.height-large {
+  height: clamp(240px, 44vh, 440px);
+}
+
+/*
+ * Titre sur la couverture : l'en-tête de la page se pose en bas du bandeau, sur un voile aux
+ * jetons des médias ; le contenu commence juste sous la couverture.
+ */
+.page-cover.title-on {
+  min-height: 170px;
+}
+.page-cover.title-on::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--media-scrim), transparent 75%);
+  content: '';
+  pointer-events: none;
+}
+.cover-overlay {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  padding: 0 calc(var(--space) * 4);
+}
+.cover-overlay .page-header {
+  max-width: var(--content-width);
+  margin: 0 auto calc(var(--space) * 1.5);
+}
+.page-cover.wide .cover-overlay .page-header {
+  max-width: none;
+}
+.page-header.on-cover,
+.page-header.on-cover .page-title,
+.page-header.on-cover .faint {
+  color: var(--on-media);
+}
+.page-header.on-cover .page-title {
+  text-shadow: 0 1px 8px var(--media-scrim);
+}
+.page-header.on-cover .page-title::placeholder {
+  color: var(--on-media);
+  opacity: 0.7;
+}
+.page-header.on-cover .icon-btn {
+  color: var(--on-media);
+}
+.page-header.on-cover .icon-btn:hover {
+  background: var(--media-hover);
+}
+/* Les actions de la couverture passent en haut, au-dessus du titre. */
+.page-cover.title-on .cover-actions {
+  top: 12px;
+  bottom: auto;
+  z-index: 2;
+}
+.page.title-on-cover {
+  padding-top: calc(var(--space) * 1);
+}
+
+/* Disposition */
+.popover.cover-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(340px, calc(100vw - 16px));
+  padding: 12px;
+}
+.cover-layout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 13px;
+}
+.cover-layout-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cover-layout-row small {
+  font-size: 11.5px;
+}
+.page-header.on-cover .kind-pill {
+  background: var(--media-scrim);
+  color: var(--on-media);
+}
