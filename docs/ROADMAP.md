@@ -429,7 +429,8 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
   `docs/formats/diagram.md`. Avancée le 14 novembre 2026 à la demande de l'auteur, avec #121 (#119).
 - `feat(diagram): cartes mentales au clavier` (L). Tab et Entrée, replier, réorganiser, mise en
   page automatique.
-- `feat(diagram): organigrammes et flux` (M). Formes, connecteurs, alignement.
+- `feat(diagram): organigrammes et flux` (M). Formes, connecteurs, alignement. Avancée le 14 novembre
+  2026 avec #119 : barre de style, guides, aligner et répartir, annuler, clavier complet (#121).
 - `feat(diagram): tableau blanc libre avec calque d'encre` (L). Notes, formes, cadres, lasso
   partagé avec les carnets.
 - `feat(editor): bloc diagramme et conversion depuis Mermaid` (M).

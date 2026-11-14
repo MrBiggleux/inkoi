@@ -13,17 +13,51 @@ import {
   type EdgeChange,
   type NodeChange,
   type Viewport,
+  ViewportPortal,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { useT, type Translate } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { usePageSaver } from '@/store/workspace';
 import type { DiagramContent, DiagramNode, ShapeKind, Side } from './model';
-import { addNode, connect, GRID, readDiagram, removeItems, updateNodes, visibleEdges } from './ops';
+import {
+  alignmentGuides,
+  alignNodes,
+  distributeNodes,
+  duplicateNodes,
+  facingSides,
+  nextNode,
+  record,
+  redo,
+  selectionOf,
+  undo,
+  type Guides,
+  type History,
+} from './layout';
+import {
+  addNode,
+  connect,
+  GRID,
+  readDiagram,
+  removeItems,
+  snap,
+  updateEdges,
+  updateNodes,
+  visibleEdges,
+} from './ops';
 import { toFlowEdge } from './flow';
 import { ShapePalette } from './ShapePalette';
 import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
+import { StylePanel } from './StylePanel';
 import './diagram.css';
 
 const NODE_TYPES = { shape: ShapeNode };
@@ -65,21 +99,44 @@ interface EditorProps {
   onSave: (diagram: DiagramContent) => void;
 }
 
+/** La touche vise-t-elle un champ de saisie (texte d'une forme, d'un connecteur, liste) ? */
+const typing = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    !!target.closest('.select-popover'));
+
 function Editor({ initial, readOnly, onSave }: EditorProps) {
   const t = useT();
   const flow = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLInputElement>(null);
+  const connectId = useId();
   const [diagram, setDiagram] = useState(initial);
   const current = useRef(initial);
+  const history = useRef<History>({ past: [], future: [] });
+  // Une seule entrée d'historique par glisser ou redimensionnement, prise à son début.
+  const gesture = useRef(false);
+  const clipboard = useRef<ReturnType<typeof selectionOf> | null>(null);
+  const pastes = useRef(0);
+  // Échap vide la sélection et rend Tab au reste de la page.
+  const releaseTab = useRef(false);
   const [selectedNodes, setSelectedNodes] = useState<ReadonlySet<string>>(() => new Set());
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
   const [editing, setEditing] = useState<string | null>(null);
+  const [guides, setGuides] = useState<Guides | null>(null);
+  const [announce, setAnnounce] = useState('');
 
-  /** Applique un changement au diagramme et l'enregistre (sauvegarde retardée). */
+  /**
+   * Applique un changement au diagramme et l'enregistre (sauvegarde retardée). `track: false` :
+   * pas d'entrée d'historique (vue du canevas, suite d'un glisser).
+   */
   const commit = useCallback(
-    (update: (d: DiagramContent) => DiagramContent) => {
-      const next = update(current.current);
-      if (next === current.current) return;
+    (update: (d: DiagramContent) => DiagramContent, track = true) => {
+      const before = current.current;
+      const next = update(before);
+      if (next === before) return;
+      if (track) history.current = record(history.current, before);
       current.current = next;
       setDiagram(next);
       if (!readOnly) onSave(next);
@@ -87,11 +144,50 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     [onSave, readOnly],
   );
 
+  const replace = useCallback(
+    (next: DiagramContent) => {
+      current.current = next;
+      setDiagram(next);
+      onSave(next);
+      // Une forme disparue ne reste pas sélectionnée.
+      const ids = new Set(next.nodes.map((n) => n.id));
+      setSelectedNodes((s) => new Set([...s].filter((id) => ids.has(id))));
+      setSelectedEdges(new Set());
+    },
+    [onSave],
+  );
+
+  const select = useCallback(
+    (nodeIds: Iterable<string>, edgeIds: Iterable<string> = []) => {
+      const nodesSet = new Set(nodeIds);
+      setSelectedNodes(nodesSet);
+      setSelectedEdges(new Set(edgeIds));
+      releaseTab.current = false;
+      const chosen = current.current.nodes.filter((n) => nodesSet.has(n.id));
+      setAnnounce(
+        chosen.length === 1
+          ? t('diagram.nodeLabel', {
+              shape: t(`diagram.shapes.${chosen[0].shape}`),
+              text: chosen[0].text || t('diagram.emptyText'),
+            })
+          : t('diagram.selection', { count: nodesSet.size }),
+      );
+    },
+    [t],
+  );
+
   const onText = useCallback(
-    (id: string, text: string) => commit((d) => updateNodes(d, [id], { text })),
+    (id: string, text: string) =>
+      commit((d) =>
+        d.nodes.find((n) => n.id === id)?.text === text ? d : updateNodes(d, [id], { text }),
+      ),
     [commit],
   );
-  const onEditEnd = useCallback(() => setEditing(null), []);
+  const onEditEnd = useCallback(() => {
+    setEditing(null);
+    // Le focus revient au canevas : le clavier continue de piloter la sélection.
+    wrapper.current?.focus();
+  }, []);
 
   const nodes = useMemo(
     () =>
@@ -132,22 +228,60 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       if (removed.length) commit((d) => removeItems(d, removed));
       if (changes.some((c) => c.type === 'select')) {
         const applied = applyNodeChanges(changes, nodes);
-        setSelectedNodes(new Set(applied.filter((n) => n.selected).map((n) => n.id)));
-      }
-      const moves = changes.flatMap((c) => (c.type === 'position' && c.position ? [c] : []));
-      if (moves.length)
-        commit((d) =>
-          updateNodes(
-            d,
-            moves.map((m) => m.id),
-            (n) => {
-              const move = moves.find((m) => m.id === n.id)!;
-              return { x: move.position!.x, y: move.position!.y };
-            },
-          ),
+        select(
+          applied.filter((n) => n.selected).map((n) => n.id),
+          selectedEdges,
         );
+      }
+
+      const moves = changes.flatMap((c) => (c.type === 'position' && c.position ? [c] : []));
+      const sizes = changes.flatMap((c) =>
+        c.type === 'dimensions' && c.dimensions && c.setAttributes ? [c] : [],
+      );
+      const ended = changes.some(
+        (c) =>
+          (c.type === 'position' && c.dragging === false) ||
+          (c.type === 'dimensions' && c.resizing === false),
+      );
+      if (moves.length || sizes.length) {
+        const first = !gesture.current;
+        gesture.current = true;
+        // Une seule forme déplacée : guides d'alignement sur les autres.
+        let aligned: Guides | null = null;
+        if (moves.length === 1 && !sizes.length) {
+          const moving = current.current.nodes.find((n) => n.id === moves[0].id);
+          if (moving) {
+            aligned = alignmentGuides(
+              { ...moving, ...moves[0].position! },
+              current.current.nodes.filter((n) => n.id !== moving.id),
+            );
+          }
+        }
+        setGuides(
+          aligned && (aligned.vertical.length || aligned.horizontal.length) ? aligned : null,
+        );
+        commit(
+          (d) =>
+            updateNodes(d, [...moves.map((m) => m.id), ...sizes.map((c) => c.id)], (n) => {
+              const move = moves.find((m) => m.id === n.id);
+              const size = sizes.find((c) => c.id === n.id);
+              return {
+                ...(move && (aligned ? { x: aligned.x, y: aligned.y } : move.position)),
+                ...(size && {
+                  width: snap(size.dimensions!.width),
+                  height: snap(size.dimensions!.height),
+                }),
+              };
+            }),
+          first,
+        );
+      }
+      if (ended) {
+        gesture.current = false;
+        setGuides(null);
+      }
     },
-    [commit, nodes],
+    [commit, nodes, select, selectedEdges],
   );
 
   const onEdgesChange = useCallback(
@@ -156,10 +290,13 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       if (removed.length) commit((d) => removeItems(d, [], removed));
       if (changes.some((c) => c.type === 'select')) {
         const applied = applyEdgeChanges(changes, edges);
-        setSelectedEdges(new Set(applied.filter((e) => e.selected).map((e) => e.id)));
+        select(
+          selectedNodes,
+          applied.filter((e) => e.selected).map((e) => e.id),
+        );
       }
     },
-    [commit, edges],
+    [commit, edges, select, selectedNodes],
   );
 
   const onConnect = useCallback(
@@ -188,23 +325,154 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
         });
       let id = '';
       commit((d) => {
-        const [next, node] = addNode(d, shape, point.x, point.y, shape === 'text' ? '' : '');
+        const [next, node] = addNode(d, shape, point.x, point.y);
         id = node.id;
         return next;
       });
-      setSelectedNodes(new Set([id]));
-      setSelectedEdges(new Set());
+      select([id]);
       setEditing(id);
     },
-    [commit, flow],
+    [commit, flow, select],
   );
+
+  const removeSelection = useCallback(() => {
+    commit((d) => removeItems(d, selectedNodes, selectedEdges));
+    select([]);
+  }, [commit, select, selectedNodes, selectedEdges]);
+
+  const duplicate = useCallback(
+    (source = selectionOf(current.current, selectedNodes), offset?: number) => {
+      if (!source.nodes.length) return;
+      let ids: string[] = [];
+      commit((d) => {
+        const [next, created] = duplicateNodes(d, source, offset);
+        ids = created;
+        return next;
+      });
+      select(ids);
+    },
+    [commit, select, selectedNodes],
+  );
+
+  const connectTo = useCallback(
+    (target: string) => {
+      const [source] = selectedNodes;
+      const from = current.current.nodes.find((n) => n.id === source);
+      const to = current.current.nodes.find((n) => n.id === target);
+      if (!from || !to) return;
+      commit((d) => connect(d, { source: from.id, target: to.id, ...facingSides(from, to) })[0]);
+      select([to.id]);
+      wrapper.current?.focus();
+    },
+    [commit, select, selectedNodes],
+  );
+
+  /** Garde la forme sélectionnée au clavier dans la partie visible du canevas. */
+  const reveal = useCallback(
+    (id: string) => {
+      const node = current.current.nodes.find((n) => n.id === id);
+      const box = wrapper.current?.getBoundingClientRect();
+      if (!node || !box) return;
+      const topLeft = flow.flowToScreenPosition({ x: node.x, y: node.y });
+      const bottomRight = flow.flowToScreenPosition({
+        x: node.x + node.width,
+        y: node.y + node.height,
+      });
+      if (
+        topLeft.x < box.left ||
+        topLeft.y < box.top ||
+        bottomRight.x > box.right ||
+        bottomRight.y > box.bottom
+      )
+        void flow.setCenter(node.x + node.width / 2, node.y + node.height / 2, {
+          zoom: flow.getZoom(),
+        });
+    },
+    [flow],
+  );
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (readOnly || editing || typing(event.target)) return;
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    const run = (action: () => void) => {
+      event.preventDefault();
+      action();
+    };
+    // Annuler / rétablir : la vue du canevas reste celle du moment.
+    const travel = (move: typeof undo) => {
+      const step = move(history.current, current.current);
+      if (!step) return;
+      history.current = step[0];
+      replace(step[1]);
+    };
+    if (mod && key === 'z' && !event.shiftKey) return run(() => travel(undo));
+    if (mod && (key === 'y' || (key === 'z' && event.shiftKey))) return run(() => travel(redo));
+    if (mod && key === 'a') return run(() => select(current.current.nodes.map((n) => n.id)));
+    if (mod && key === 'd') return run(() => duplicate());
+    if (mod && key === 'c' && selectedNodes.size) {
+      clipboard.current = selectionOf(current.current, selectedNodes);
+      pastes.current = 0;
+      return;
+    }
+    if (mod && key === 'v' && clipboard.current)
+      return run(() => duplicate(clipboard.current!, GRID * 2 * ++pastes.current));
+    if (mod) return;
+
+    if (event.key === 'Tab' && current.current.nodes.length && !releaseTab.current)
+      return run(() => {
+        const [now] = selectedNodes;
+        const next = nextNode(current.current, now ?? null, event.shiftKey);
+        if (next) {
+          select([next]);
+          reveal(next);
+        }
+      });
+    if (event.key === 'Escape')
+      return run(() => {
+        select([]);
+        releaseTab.current = true;
+      });
+    if (event.key === 'Delete' || event.key === 'Backspace')
+      return selectedNodes.size || selectedEdges.size ? run(removeSelection) : undefined;
+    if (event.key === 'Enter') {
+      if (selectedNodes.size === 1) return run(() => setEditing([...selectedNodes][0]));
+      if (selectedEdges.size === 1) return run(() => labelRef.current?.focus());
+    }
+    if (key === 'c' && selectedNodes.size === 1)
+      return run(() => document.getElementById(connectId)?.focus());
+    const arrows: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const arrow = arrows[event.key];
+    if (arrow && selectedNodes.size)
+      return run(() => {
+        // Flèches : un pas de grille ; Maj : un pixel.
+        const step = event.shiftKey ? 1 : GRID;
+        commit((d) =>
+          updateNodes(d, selectedNodes, (n) => ({
+            x: n.x + arrow[0] * step,
+            y: n.y + arrow[1] * step,
+          })),
+        );
+      });
+  };
 
   const onDoubleClick = (event: MouseEvent) => {
     if (readOnly) return;
     const target = event.target as HTMLElement;
-    if (target.closest('.react-flow__node')) {
-      const id = target.closest('.react-flow__node')?.getAttribute('data-id');
+    const nodeElement = target.closest('.react-flow__node');
+    if (nodeElement) {
+      const id = nodeElement.getAttribute('data-id');
       if (id) setEditing(id);
+      return;
+    }
+    if (target.closest('.react-flow__edge')) {
+      // Double-clic sur un connecteur : son texte, dans la barre de style.
+      requestAnimationFrame(() => labelRef.current?.focus());
       return;
     }
     if (!target.classList.contains('react-flow__pane')) return;
@@ -213,66 +481,134 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
 
   const onMoveEnd = useCallback(
     (_: unknown, viewport: Viewport) =>
-      commit((d) =>
-        d.viewport.x === viewport.x &&
-        d.viewport.y === viewport.y &&
-        d.viewport.zoom === viewport.zoom
-          ? d
-          : { ...d, viewport },
+      commit(
+        (d) =>
+          d.viewport.x === viewport.x &&
+          d.viewport.y === viewport.y &&
+          d.viewport.zoom === viewport.zoom
+            ? d
+            : { ...d, viewport },
+        false,
       ),
     [commit],
+  );
+
+  const chosenNodes = useMemo(
+    () => diagram.nodes.filter((n) => selectedNodes.has(n.id)),
+    [diagram.nodes, selectedNodes],
+  );
+  const chosenEdges = useMemo(
+    () => diagram.edges.filter((e) => selectedEdges.has(e.id)),
+    [diagram.edges, selectedEdges],
+  );
+  const targets = useMemo(
+    () =>
+      chosenNodes.length === 1
+        ? diagram.nodes
+            .filter((n) => n.id !== chosenNodes[0].id)
+            .map((n) => ({ id: n.id, label: n.text || t(`diagram.shapes.${n.shape}`) }))
+        : [],
+    [chosenNodes, diagram.nodes, t],
   );
 
   return (
     <div className="dg-editor-shell">
       {!readOnly && <ShapePalette onAdd={(shape) => add(shape)} />}
-      <div
-        ref={wrapper}
-        className="dg-canvas"
-        role="application"
-        aria-label={t('diagram.canvas')}
-        onDoubleClick={onDoubleClick}
-        onKeyDown={(event) => {
-          // Entrée sur une forme sélectionnée : modifier son texte.
-          if (event.key === 'Enter' && !editing && selectedNodes.size === 1 && !readOnly) {
-            const [id] = selectedNodes;
-            if ((event.target as HTMLElement).tagName !== 'TEXTAREA') {
-              event.preventDefault();
-              setEditing(id);
-            }
-          }
-        }}
-      >
-        <ReactFlow<ShapeFlowNode>
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={NODE_TYPES}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onMoveEnd={onMoveEnd}
-          defaultViewport={initial.viewport}
-          connectionMode={ConnectionMode.Loose}
-          snapToGrid
-          snapGrid={[GRID, GRID]}
-          zoomOnDoubleClick={false}
-          deleteKeyCode={readOnly || editing ? null : ['Delete', 'Backspace']}
-          nodesDraggable={!readOnly && !editing}
-          nodesConnectable={!readOnly}
-          elementsSelectable={!readOnly}
-          minZoom={0.1}
-          maxZoom={4}
-          ariaLabelConfig={ariaLabels(t)}
-          // Lien vers le site de React Flow masqué (licence MIT ; crédit dans ARCHITECTURE.md).
-          proOptions={{ hideAttribution: true }}
-        >
-          <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
-          <Controls showInteractive={false} />
-          <MiniMap pannable zoomable ariaLabel={t('diagram.minimap')} />
-        </ReactFlow>
-        {diagram.nodes.length === 0 && !readOnly && (
-          <p className="dg-empty">{t('diagram.empty')}</p>
+      <div className="dg-main">
+        {!readOnly && (
+          // Rangée fixe au-dessus du canevas : la barre de style ne cache jamais une forme.
+          <div className="dg-toolbar">
+            {chosenNodes.length > 0 || chosenEdges.length > 0 ? (
+              <StylePanel
+                nodes={chosenNodes}
+                edges={chosenEdges}
+                labelRef={labelRef}
+                onNodes={(patch) => commit((d) => updateNodes(d, selectedNodes, patch))}
+                onEdges={(patch) => commit((d) => updateEdges(d, selectedEdges, patch))}
+                onAlign={(how) => commit((d) => alignNodes(d, selectedNodes, how))}
+                onDistribute={(axis) => commit((d) => distributeNodes(d, selectedNodes, axis))}
+                onDuplicate={() => duplicate()}
+                onDelete={removeSelection}
+                targets={targets}
+                onConnectTo={connectTo}
+                connectId={connectId}
+              />
+            ) : (
+              <p className="dg-hint" aria-hidden>
+                {t('diagram.keyboardHint')}
+              </p>
+            )}
+          </div>
         )}
+        <div
+          ref={wrapper}
+          className="dg-canvas"
+          role="application"
+          tabIndex={0}
+          aria-label={t('diagram.canvas')}
+          aria-describedby={`${connectId}-hint`}
+          onDoubleClick={onDoubleClick}
+          onKeyDown={onKeyDown}
+        >
+          <ReactFlow<ShapeFlowNode>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onMoveEnd={onMoveEnd}
+            defaultViewport={initial.viewport}
+            connectionMode={ConnectionMode.Loose}
+            snapToGrid
+            snapGrid={[GRID, GRID]}
+            zoomOnDoubleClick={false}
+            // Clavier géré par le canevas (Tab, flèches, Suppr, raccourcis) : voir `onKeyDown`.
+            deleteKeyCode={null}
+            disableKeyboardA11y
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
+            nodesDraggable={!readOnly && !editing}
+            nodesConnectable={!readOnly}
+            elementsSelectable={!readOnly}
+            minZoom={0.1}
+            maxZoom={4}
+            ariaLabelConfig={ariaLabels(t)}
+            // Lien vers le site de React Flow masqué (licence MIT ; crédit dans ARCHITECTURE.md).
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
+            <Controls showInteractive={false} />
+            <MiniMap pannable zoomable ariaLabel={t('diagram.minimap')} />
+            {guides && (
+              <ViewportPortal>
+                {guides.vertical.map((g, i) => (
+                  <span
+                    key={`v${i}`}
+                    className="dg-guide vertical"
+                    style={{ transform: `translate(${g.x}px, ${g.from}px)`, height: g.to - g.from }}
+                  />
+                ))}
+                {guides.horizontal.map((g, i) => (
+                  <span
+                    key={`h${i}`}
+                    className="dg-guide horizontal"
+                    style={{ transform: `translate(${g.from}px, ${g.y}px)`, width: g.to - g.from }}
+                  />
+                ))}
+              </ViewportPortal>
+            )}
+          </ReactFlow>
+          {diagram.nodes.length === 0 && !readOnly && (
+            <p className="dg-empty">{t('diagram.empty')}</p>
+          )}
+          <span id={`${connectId}-hint`} className="dg-live">
+            {t('diagram.keyboardHint')}
+          </span>
+          <span className="dg-live" aria-live="polite">
+            {announce}
+          </span>
+        </div>
       </div>
     </div>
   );

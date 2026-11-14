@@ -265,6 +265,114 @@ textarea.dg-editor {
   color: var(--error);
 }
 
+/* Barre de style de la sélection (StylePanel.tsx) */
+.dg-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dg-toolbar {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dg-style {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.dg-style .spacer {
+  flex: 0 0 4px;
+}
+.dg-style-group {
+  display: inline-flex;
+  gap: 2px;
+  padding-left: 4px;
+  border-left: var(--border-line);
+}
+.dg-tool {
+  min-width: 36px;
+  min-height: 36px;
+}
+.dg-tool.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.dg-label-input {
+  width: 160px;
+}
+.dg-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--dg-hue, var(--bg-elev));
+}
+.dg-swatch.default {
+  background: linear-gradient(135deg, var(--bg-elev) 50%, var(--text-muted) 50%);
+}
+
+/* Guides d'alignement, dans le repère du canevas (ViewportPortal). */
+.dg-guide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border-color: var(--accent);
+  border-style: dashed;
+  border-width: 0;
+}
+.dg-guide.vertical {
+  width: 0;
+  border-left-width: 1px;
+}
+.dg-guide.horizontal {
+  height: 0;
+  border-top-width: 1px;
+}
+
+/* Poignées de taille (NodeResizer). */
+.dg-canvas {
+  --xy-resize-background-color: var(--accent);
+}
+.dg-canvas .dg-resize-line {
+  border-color: var(--accent);
+}
+.dg-canvas .dg-resize-handle {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--bg);
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.dg-hint {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Annonces aux lecteurs d'écran : hors de l'écran, mais lues. */
+.dg-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Contraste élevé : teintes effacées, traits nets. */
 [data-palette^='contraste'] .dg-node.tinted,
 [data-palette^='contraste'] .dg-node.shape-note {
@@ -286,5 +394,8 @@ textarea.dg-editor {
   .dg-palette {
     flex-direction: row;
     overflow-x: auto;
+  }
+  .dg-hint {
+    display: none;
   }
 }

@@ -132,7 +132,12 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   connecteurs entre leurs points d'accroche, vue du canevas. Affiché par React Flow
   (`@xyflow/react`, MIT ; lien d'attribution masqué, crédit ici), dont les variables `--xy-*`
   reçoivent les jetons du thème ; couleurs des formes en teintes `--hue-*`. Un contenu illisible ou
-  d'une version plus récente n'est jamais remplacé (`readDiagram`).
+  d'une version plus récente n'est jamais remplacé (`readDiagram`). Opérations pures et testées dans
+  `ops.ts` (ajouter, relier, supprimer) et `layout.ts` (#121 : guides d'alignement, aligner et
+  répartir, dupliquer, côtés d'accroche face à face, ordre de lecture pour Tab, historique de 100
+  états qui n'annule jamais la vue). Le clavier du canevas est celui de l'éditeur, pas celui de
+  React Flow (`disableKeyboardA11y`) ; la barre de style (`StylePanel.tsx`) occupe une rangée au-dessus
+  du canevas et ne cache aucune forme.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

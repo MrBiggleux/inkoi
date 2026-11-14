@@ -1,7 +1,8 @@
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { useT } from '@/i18n';
 import type { DiagramNode } from './model';
+import { GRID } from './ops';
 import { shapeGeometry } from './shapes';
 
 /** Données passées par l'éditeur à chaque nœud React Flow. */
@@ -57,6 +58,16 @@ export const ShapeNode = memo(function ShapeNode({
       className={`dg-node shape-${node.shape}${node.style?.hue ? ' tinted' : ''}${node.style?.bold ? ' bold' : ''}${selected ? ' selected' : ''}`}
       style={style}
     >
+      {!readOnly && (
+        // Poignées de taille, seulement sur la forme sélectionnée ; taille calée sur la grille par l'éditeur.
+        <NodeResizer
+          isVisible={selected && !editing}
+          minWidth={GRID * 2}
+          minHeight={GRID * 2}
+          lineClassName="dg-resize-line"
+          handleClassName="dg-resize-handle"
+        />
+      )}
       <svg className="dg-shape" width={w} height={h} aria-hidden>
         <path className="dg-outline" d={geometry.outline} />
         {geometry.detail && <path className="dg-detail" d={geometry.detail} />}

@@ -2224,8 +2224,15 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     titre: 'feat(diagram): organigrammes et flux',
     taille: 'M',
     dependances: ['C1.1'],
-    contexte: 'Formes, connecteurs, alignement.',
-    aFaire: ['Formes de base, connecteurs avec étiquettes', 'Aimantation et alignement'],
+    contexte:
+      "Formes, connecteurs, alignement. Avancée le 14 novembre 2026 à la demande de l'auteur, juste après #119.",
+    aFaire: [
+      'Formes de base, connecteurs avec étiquettes',
+      'Aimantation et alignement',
+      'Barre de style (forme, couleur, texte, tracé, flèches, pointillés), poignées de taille',
+      'Guides d’alignement, aligner et répartir, dupliquer, annuler / rétablir',
+      'Clavier : Tab, flèches, Entrée, C pour relier, raccourcis Ctrl',
+    ],
     criteres: ['Utilisable au clavier'],
   },
   {
