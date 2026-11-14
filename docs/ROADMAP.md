@@ -175,6 +175,7 @@ jour au lieu d'être dupliquée.
 - `chore: backlog GitHub décrit en code et docs/GITHUB.md` (M). Reprise de `bootstrap.mjs`
   (Kagiryu). Remplace `setup-github-project.sh`. Modèles d'issues et de PR mis à jour.
 - `chore(github): synchronisation automatique du backlog et des issues` (M). `scripts/github/backlog.mjs` crée et met à jour les issues, mais rien ne vérifie dans l'autre sens que GitHub et le backlog restent d'accord (#213).
+- `refactor(connectors): passer Jira, Confluence et Webhooks aux paquets partagés du Bestiaire` (M). Passage à l'option (c) de l'ADR 0001 pour les connecteurs : ils sont extraits dans le dépôt `bestiaire` (`crates/bestiaire-*`, `packages/*`), consommés en sous-module `vendor/bestiaire`, et partagé… (#217).
 
 **F2. Contrat interface ↔ moteur et mode démo**
 
@@ -268,6 +269,7 @@ parallèle des fondations, sans toucher au stockage des jetons, qui relève de F
   espacée et réglable, notification système.
 - `feat(jira): tickets en cours où je suis mentionné dans les tâches` (M). Étude de la requête des
   mentions, lecture seule.
+- `feat(jira): tickets assignés dans les tâches, avec rappel à l'échéance` (M). Le suivi de #170 récupère déjà les tickets assignés (non terminés) à chaque interrogation, échéance comprise (#202).
 
 **C8. Connecteur Confluence** (ajoutée le 30 octobre 2026 à la demande de l'auteur ; menée en
 parallèle, sur le modèle de Jira)
