@@ -83,6 +83,7 @@ S1 et S2 tiennent en une petite PR (`fix:`) à livrer **avant** la phase 1 :
 3. **Aucune recherche plein texte** : la palette ne cherche que dans les titres (issue n°5).
 4. **Migrations non transactionnelles** (`store.rs` l.71-74). Une coupure en cours de migration
    laisse une base à moitié migrée, et il n'y a **pas de sauvegarde avant migration**.
+   _Corrigé par #79 : migrations en transaction, sauvegarde `VACUUM INTO` avant migration._
 5. **Contenu corrompu remplacé silencieusement par `null`** (`store.rs` l.111-113,
    `unwrap_or_default`). La sauvegarde suivante écrase l'original : risque de perte de données.
 6. **Une seule connexion SQLite derrière un `Mutex`**, et des commandes synchrones exécutées sur le

@@ -243,6 +243,7 @@ impl From<CoreError> for Error {
             CoreError::InvalidParent => err!(InvalidParent),
             CoreError::Database(e) => err!(Database).detail(e),
             CoreError::Serde(e) => err!(InvalidData).detail(e),
+            CoreError::Backup(e) => err!(Io).detail(e),
         }
     }
 }

@@ -169,7 +169,14 @@ savent écrire : encadré → citation avec emoji, dépliant → titre ou paragr
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
-- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`).
+- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`, #79) :
+  - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
+    (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré ;
+  - chaque migration et son `user_version` sont dans une même transaction : une coupure laisse la base à la
+    dernière version complète. Une migration ne contient donc ni `BEGIN`, ni `PRAGMA foreign_keys` (sans effet
+    dans une transaction ; utiliser `PRAGMA defer_foreign_keys`) ;
+  - `tests/fixtures/v0.1.db`, écrite par le cœur de la v0.1 (`generer_v0_1.rs`), est relue champ à champ après
+    migration par `tests/migrations.rs`. Toute nouvelle migration doit garder ce test vert.
 
 ## Imports
 

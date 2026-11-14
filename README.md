@@ -21,7 +21,8 @@ Notylus réunit dans une seule application ce qu'on trouve d'habitude dans plusi
 | **Excel / Numbers**   | tableur avec formules (noms français), graphiques                                       |
 | **Todoist / Rappels** | tâches avec échéances, rappels et notifications système                                 |
 
-Vos données restent sur votre appareil (SQLite), et s'emportent en une seule archive quand vous le voulez.
+Vos données restent sur votre appareil (SQLite), et s'emportent en une seule archive quand vous le voulez. Avant
+chaque mise à jour du format de la base, une copie est faite automatiquement (dossier `backups/`, 5 gardées).
 L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, Gemini), votre abonnement
 **GitHub Copilot** ou un **modèle local** (LM Studio, Ollama…) ; les clés restent dans le trousseau du système.
 

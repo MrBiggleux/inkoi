@@ -4,7 +4,7 @@
 //! La synchronisation entre appareils (`notylus-sync`) garde ici son état :
 //! version connue de chaque page et fichiers distants déjà lus.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -52,27 +52,108 @@ const MIGRATIONS: &[&str] = &[
 "#,
 ];
 
+/// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
+pub const BACKUPS_KEPT: usize = 5;
+
+/// Version du schéma que cette version de l'application sait lire et écrire.
+pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
+
+/// Applique les migrations manquantes. Avant la première, si la base contient déjà des données
+/// (`user_version` > 0) et qu'un dossier est donné, une copie complète est faite par
+/// `VACUUM INTO` : sans elle, rien n'est migré. Chaque migration et son `user_version` sont
+/// dans une même transaction : une coupure laisse la base à la dernière version complète.
+///
+/// Une migration ne doit donc contenir ni `BEGIN` / `COMMIT`, ni `PRAGMA foreign_keys` (sans
+/// effet dans une transaction) : une reconstruction de table s'écrit avec
+/// `PRAGMA defer_foreign_keys = ON`.
+fn migrate(conn: &mut Connection, migrations: &[&str], backups: Option<&Path>) -> Result<Option<PathBuf>> {
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    let target = migrations.len() as i64;
+    if version >= target {
+        return Ok(None);
+    }
+    let backup = match backups {
+        Some(dir) if version > 0 => Some(backup_before_migration(conn, dir, version)?),
+        _ => None,
+    };
+    for (index, sql) in (1i64..).zip(migrations).skip(version as usize) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", index)?;
+        tx.commit()?;
+    }
+    Ok(backup)
+}
+
+/// Copie cohérente de la base (`VACUUM INTO`, journal WAL compris) dans `dir`, nommée
+/// `notylus-<date>-<n°>-v<version>.db` pour que l'ordre alphabétique soit l'ordre chronologique.
+/// Garde les `BACKUPS_KEPT` plus récentes.
+fn backup_before_migration(conn: &Connection, dir: &Path, version: i64) -> Result<PathBuf> {
+    std::fs::create_dir_all(dir).map_err(CoreError::Backup)?;
+    let stamp = Utc::now().format("%Y%m%dT%H%M%S");
+    // Numéro d'ordre dans la seconde (relance immédiate, tests), sur trois chiffres pour le tri.
+    // Le plus grand déjà pris + 1 : un numéro libéré par la rotation n'est jamais repris.
+    let prefix = format!("notylus-{stamp}-");
+    let last = std::fs::read_dir(dir)
+        .map_err(CoreError::Backup)?
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter_map(|name| name.strip_prefix(&prefix)?.get(..3)?.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    let target = dir.join(format!("{prefix}{:03}-v{version}.db", last + 1));
+    let utf8 = target
+        .to_str()
+        .ok_or_else(|| CoreError::Backup(std::io::Error::other("chemin de sauvegarde non UTF-8")))?;
+    conn.execute("VACUUM INTO ?1", [utf8])?;
+    prune_backups(dir, BACKUPS_KEPT).map_err(CoreError::Backup)?;
+    Ok(target)
+}
+
+/// Supprime les sauvegardes d'avant migration au-delà des `keep` plus récentes. Seuls les
+/// fichiers `notylus-*.db` du dossier sont concernés.
+fn prune_backups(dir: &Path, keep: usize) -> std::io::Result<()> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("notylus-") && n.ends_with(".db"))
+        })
+        .collect();
+    files.sort();
+    let excess = files.len().saturating_sub(keep);
+    for old in &files[..excess] {
+        std::fs::remove_file(old)?;
+    }
+    Ok(())
+}
+
 pub struct SqliteStore {
     conn: Connection,
 }
 
 impl SqliteStore {
+    /// Ouvre (ou crée) la base. Une base d'une version précédente est sauvegardée dans le
+    /// dossier `backups/` voisin avant d'être migrée.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
-        Self::init(Connection::open(path)?)
+        let path = path.as_ref();
+        let backups = path.parent().map(|dir| dir.join("backups"));
+        Self::init(Connection::open(path)?, backups.as_deref())
     }
 
     pub fn open_in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        Self::init(Connection::open_in_memory()?, None)
     }
 
-    fn init(conn: Connection) -> Result<Self> {
+    fn init(mut conn: Connection, backups: Option<&Path>) -> Result<Self> {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")?;
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for (index, sql) in (1i64..).zip(MIGRATIONS).skip(version as usize) {
-            conn.execute_batch(sql)?;
-            conn.pragma_update(None, "user_version", index)?;
-        }
+        migrate(&mut conn, MIGRATIONS, backups)?;
         Ok(Self { conn })
+    }
+
+    /// Version du schéma de la base ouverte (`PRAGMA user_version`).
+    pub fn schema_version(&self) -> Result<i64> {
+        Ok(self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?)
     }
 
     pub fn list_pages(&self) -> Result<Vec<PageSummary>> {
@@ -405,6 +486,102 @@ mod tests {
             icon: None,
             kind: PageKind::Document,
         }
+    }
+
+    /// Schéma de test : deux tables, puis une migration qui échoue à sa seconde instruction.
+    const GOOD: &[&str] = &["CREATE TABLE a (x TEXT); INSERT INTO a VALUES ('donnée');"];
+    const INTERRUPTED: &[&str] = &[
+        "CREATE TABLE a (x TEXT); INSERT INTO a VALUES ('donnée');",
+        "CREATE TABLE b (y TEXT); ALTER TABLE a ADD COLUMN z TEXT; INSERT INTO absente VALUES (1);",
+    ];
+
+    fn version(conn: &Connection) -> i64 {
+        conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap()
+    }
+
+    fn tables(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+    }
+
+    #[test]
+    fn interrupted_migration_leaves_database_intact() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        let backups = dir.path().join("backups");
+        let mut conn = Connection::open(&path).unwrap();
+        conn.execute_batch("PRAGMA journal_mode = WAL;").unwrap();
+        migrate(&mut conn, GOOD, Some(&backups)).unwrap();
+        assert_eq!(version(&conn), 1);
+        // Base neuve : rien à sauvegarder.
+        assert!(!backups.exists());
+
+        let error = migrate(&mut conn, INTERRUPTED, Some(&backups)).unwrap_err();
+        assert!(matches!(error, CoreError::Database(_)), "{error}");
+        // Ni la table `b`, ni la colonne `z` : la migration 2 est annulée en entier.
+        assert_eq!(version(&conn), 1);
+        assert_eq!(tables(&conn), ["a"]);
+        let columns: i64 = conn
+            .query_row("SELECT COUNT(*) FROM pragma_table_info('a')", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(columns, 1);
+        let kept: String = conn.query_row("SELECT x FROM a", [], |r| r.get(0)).unwrap();
+        assert_eq!(kept, "donnée");
+        drop(conn);
+
+        // La sauvegarde faite avant la tentative est une base complète, à la version 1.
+        let saved: Vec<_> = std::fs::read_dir(&backups)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(saved.len(), 1);
+        let name = saved[0].file_name().unwrap().to_str().unwrap();
+        assert!(name.starts_with("notylus-") && name.ends_with("-v1.db"), "{name}");
+        let copy = Connection::open(&saved[0]).unwrap();
+        assert_eq!(version(&copy), 1);
+        assert_eq!(tables(&copy), ["a"]);
+
+        // Rouverte avec la même migration fautive : même refus, même état.
+        let mut conn = Connection::open(&path).unwrap();
+        assert!(migrate(&mut conn, INTERRUPTED, Some(&backups)).is_err());
+        assert_eq!((version(&conn), tables(&conn)), (1, vec!["a".to_owned()]));
+    }
+
+    #[test]
+    fn backups_are_rotated() {
+        let dir = tempfile::tempdir().unwrap();
+        let backups = dir.path().join("backups");
+        std::fs::create_dir_all(&backups).unwrap();
+        // Un fichier étranger au dossier n'est jamais supprimé.
+        std::fs::write(backups.join("notes.txt"), "à garder").unwrap();
+        let conn = Connection::open(dir.path().join("notylus.db")).unwrap();
+        conn.execute_batch("CREATE TABLE a (x TEXT); PRAGMA user_version = 1;")
+            .unwrap();
+        let made: Vec<_> = (0..BACKUPS_KEPT + 2)
+            .map(|_| backup_before_migration(&conn, &backups, 1).unwrap())
+            .collect();
+        let mut left: Vec<_> = std::fs::read_dir(&backups)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        left.sort();
+        assert_eq!(left.len(), BACKUPS_KEPT + 1);
+        assert!(left.contains(&backups.join("notes.txt")));
+        // Les deux plus anciennes sont parties, la dernière est là.
+        assert!(!made[0].exists() && !made[1].exists());
+        assert!(made.last().unwrap().exists());
+    }
+
+    #[test]
+    fn current_database_is_not_backed_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        SqliteStore::open(&path).unwrap();
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+        assert!(!dir.path().join("backups").exists());
     }
 
     #[test]
