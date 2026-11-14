@@ -220,6 +220,8 @@ jour au lieu d'être dupliquée.
   avec icônes et descriptions. Ajoutée le 29 octobre 2026 (#181).
 - `feat(ui): connecteurs groupés (configurés, à configurer) et détail repliable` (S). Cartes
   repliables, état gardé, badge « À configurer ». Ajoutée le 30 octobre 2026 (#194).
+- `feat(ui): logos officiels de Google Agenda, Notion et des webhooks` (S). Même source que Jira et
+  Confluence, pastille claire en sombre. Ajoutée le 14 novembre 2026 (#219).
 
 **F5. Trousseau et IA**
 

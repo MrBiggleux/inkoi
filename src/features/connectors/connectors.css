@@ -10,7 +10,8 @@
 .connector-mark.logo {
   padding: 6px;
   border: var(--border-line);
-  background: var(--bg);
+  /* Pastille claire, même en sombre : les logos de marque sont dessinés pour un fond clair. */
+  background: var(--logo-plate);
 }
 .connector-mark.logo img {
   width: 100%;
