@@ -2,12 +2,17 @@ import type { Messages } from '../../index';
 import { ai } from './ai';
 import { appearance } from './appearance';
 import { common } from './common';
+import { confluence } from './confluence';
+import { connectors } from './connectors';
 import { cover } from './cover';
 import { database } from './database';
 import { diagram } from './diagram';
 import { errors, errorsBare } from './errors';
 import { exporting } from './exporting';
+import { googleCalendar } from './googleCalendar';
 import { ink } from './ink';
+import { jira } from './jira';
+import { notion } from './notion';
 import { pages } from './pages';
 import { portfolio } from './portfolio';
 import { samples } from './samples';
@@ -28,8 +33,13 @@ export const en: Messages = {
   trash,
   ai,
   appearance,
+  confluence,
+  connectors,
   exporting,
+  googleCalendar,
   ink,
+  jira,
+  notion,
   samples,
   shell,
   sync,

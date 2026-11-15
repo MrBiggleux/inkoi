@@ -15,7 +15,7 @@ import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import { openMenuBelow, openMenuFrom, isMenuKey, type MenuItem } from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
 import { Segmented } from '@/components/ui';
-import { describeError } from '@/i18n';
+import { describeError, useT, type Translate } from '@/i18n';
 import {
   compactIssue,
   jiraDate,
@@ -62,12 +62,12 @@ const STALE_AFTER = 10 * 60 * 1000;
 const rowHeight = () =>
   typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 44 : 36;
 
-const sourceTitle = (source: ListSource) =>
+const sourceTitle = (source: ListSource, t: Translate) =>
   source.kind === 'mine'
-    ? 'Mes tickets Jira'
+    ? t('jira.list.mine')
     : source.kind === 'filter'
       ? source.name
-      : 'Requête JQL';
+      : t('jira.list.jql');
 
 const sourceQuery = (source: ListSource) =>
   source.kind === 'mine'
@@ -88,6 +88,7 @@ function ListSetup({
   onPick: (source: ListSource, siteId: string) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const sites = useJira((s) => s.sites);
   const [siteId, setSiteId] = useState(initialSite ?? sites[0]?.id ?? '');
   const [tab, setTab] = useState<'filters' | 'jql'>(initial?.kind === 'jql' ? 'jql' : 'filters');
@@ -119,13 +120,13 @@ function ListSetup({
     >
       <div className="jira-setup-head">
         <ListFilter size={15} />
-        <strong>Liste Jira</strong>
+        <strong>{t('jira.list.title')}</strong>
         <span className="spacer" />
         {sites.length > 1 && (
           <Select
             value={siteId}
             onChange={setSiteId}
-            aria-label="Site Jira"
+            aria-label={t('jira.site')}
             options={sites.map((s) => ({ value: s.id, label: s.name }))}
           />
         )}
@@ -133,18 +134,18 @@ function ListSetup({
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'filters', label: 'Filtres' },
-            { value: 'jql', label: 'JQL' },
+            { value: 'filters', label: t('jira.list.filters') },
+            { value: 'jql', label: t('jira.list.jqlTab') },
           ]}
         />
       </div>
       {tab === 'filters' ? (
-        <div className="jira-results" role="listbox" aria-label="Filtres Jira">
-          {filters === null && <p className="jira-results-label">Chargement des filtres…</p>}
-          {error && <p className="jira-error">{error}</p>}
-          {filters?.length === 0 && !error && (
-            <p className="faint">Aucun filtre favori ni enregistré : écrivez une requête JQL.</p>
+        <div className="jira-results" role="listbox" aria-label={t('jira.list.filtersLabel')}>
+          {filters === null && (
+            <p className="jira-results-label">{t('jira.list.loadingFilters')}</p>
           )}
+          {error && <p className="jira-error">{error}</p>}
+          {filters?.length === 0 && !error && <p className="faint">{t('jira.list.noFilters')}</p>}
           {filters?.map((filter, i) => (
             <button
               key={filter.id}
@@ -175,7 +176,7 @@ function ListSetup({
             rows={3}
             value={jql}
             spellCheck={false}
-            aria-label="Requête JQL"
+            aria-label={t('jira.list.jql')}
             placeholder="project = PAY AND status != Done ORDER BY priority DESC"
             onChange={(e) => setJql(e.target.value)}
             onKeyDown={(e) => {
@@ -184,12 +185,12 @@ function ListSetup({
             }}
           />
           <div className="jira-jql-actions">
-            <span className="faint">Ctrl + Entrée pour afficher</span>
+            <span className="faint">{t('jira.list.submitHint')}</span>
             <button type="button" className="btn small" onClick={onCancel}>
-              Annuler
+              {t('connectors.cancel')}
             </button>
             <button type="submit" className="btn small primary" disabled={!jql.trim()}>
-              Afficher
+              {t('jira.list.show')}
             </button>
           </div>
         </form>
@@ -199,6 +200,7 @@ function ListSetup({
 }
 
 function Cell({ column, issue }: { column: ListColumn; issue: JiraIssue }) {
+  const t = useT();
   switch (column) {
     case 'key':
       return (
@@ -208,7 +210,11 @@ function Cell({ column, issue }: { column: ListColumn; issue: JiraIssue }) {
         </span>
       );
     case 'summary':
-      return <span className="jira-cell jira-cell-summary">{issue.summary || 'Sans titre'}</span>;
+      return (
+        <span className="jira-cell jira-cell-summary">
+          {issue.summary || t('connectors.untitled')}
+        </span>
+      );
     case 'status':
       return (
         <span className="jira-cell">
@@ -222,7 +228,7 @@ function Cell({ column, issue }: { column: ListColumn; issue: JiraIssue }) {
           {issue.assignee.name}
         </span>
       ) : (
-        <span className="jira-cell faint">Non assigné</span>
+        <span className="jira-cell faint">{t('jira.issue.unassigned')}</span>
       );
     case 'priority':
       return <span className="jira-cell">{issue.priority?.name ?? ''}</span>;
@@ -415,6 +421,7 @@ export function JiraListView({
   const columns = normalizeColumns(node.attrs.columns);
   const sort = (node.attrs.sort as ListSort | null) ?? null;
   const error = (node.attrs.error as string | null) ?? null;
+  const t = useT();
   const ready = useJira((s) => s.enabled && s.sites.length > 0);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -469,28 +476,28 @@ export function JiraListView({
             onCancel={() => (editing || source ? setEditing(false) : deleteNode())}
           />
         ) : (
-          <JiraUnavailable what="cette liste" />
+          <JiraUnavailable what={t('jira.unavailable.list')} />
         )}
       </NodeViewWrapper>
     );
   }
 
-  const title = sourceTitle(source);
+  const title = sourceTitle(source, t);
   const blockMenu = (): MenuItem[] => [
     ready && {
-      label: 'Rafraîchir la liste',
+      label: t('connectors.refreshList'),
       icon: <RefreshCw size={14} />,
       onClick: () => load(),
     },
     ready &&
       source.kind !== 'mine' &&
       editor.isEditable && {
-        label: 'Changer la source',
+        label: t('jira.list.changeSource'),
         icon: <Pencil size={14} />,
         onClick: () => setEditing(true),
       },
     editor.isEditable && {
-      label: 'Colonnes',
+      label: t('jira.list.columns'),
       icon: <Columns3 size={14} />,
       children: LIST_COLUMNS.filter((c) => c !== 'key' && c !== 'summary').map((column) => ({
         label: COLUMN_LABELS[column],
@@ -505,7 +512,7 @@ export function JiraListView({
     },
     editor.isEditable && '-',
     editor.isEditable && {
-      label: 'Supprimer le bloc',
+      label: t('connectors.deleteBlock'),
       icon: <Trash2 size={14} />,
       danger: true,
       onClick: deleteNode,
@@ -523,9 +530,10 @@ export function JiraListView({
           <strong title={source.kind === 'jql' ? source.jql : undefined}>{title}</strong>
           {result && (
             <span className="faint">
-              {result.issues.length}
-              {result.truncated ? '+' : ''} ticket{result.issues.length > 1 ? 's' : ''} ·{' '}
-              {relativeTime(new Date(result.fetchedAt).toISOString())}
+              {result.truncated
+                ? t('jira.issuesTruncated', { count: result.issues.length })
+                : t('jira.issues', { count: result.issues.length })}{' '}
+              · {relativeTime(new Date(result.fetchedAt).toISOString())}
             </span>
           )}
           <span className="spacer" />
@@ -533,8 +541,8 @@ export function JiraListView({
             <button
               type="button"
               className="icon-btn small"
-              title="Rafraîchir la liste"
-              aria-label="Rafraîchir la liste"
+              title={t('connectors.refreshList')}
+              aria-label={t('connectors.refreshList')}
               onClick={() => load()}
             >
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
@@ -543,18 +551,18 @@ export function JiraListView({
           <button
             type="button"
             className="icon-btn small"
-            title="Options de la liste"
-            aria-label="Options de la liste"
+            title={t('connectors.listOptions')}
+            aria-label={t('connectors.listOptions')}
             aria-haspopup="menu"
             onClick={(e) => openMenuBelow(e.currentTarget, blockMenu())}
           >
             <Columns3 size={14} />
           </button>
         </div>
-        {!ready && <JiraUnavailable what="cette liste" compact />}
+        {!ready && <JiraUnavailable what={t('jira.unavailable.list')} compact />}
         {error && (
           <p className="jira-error">
-            {result ? 'Mise à jour impossible : ' : ''}
+            {result ? t('connectors.updateFailed') : ''}
             {error}
           </p>
         )}
@@ -569,7 +577,7 @@ export function JiraListView({
               rowMenu={(issue) =>
                 issueMenuItems(issue, [
                   ready && {
-                    label: 'Rafraîchir la liste',
+                    label: t('connectors.refreshList'),
                     icon: <RefreshCw size={14} />,
                     onClick: () => load(),
                   },
@@ -577,7 +585,7 @@ export function JiraListView({
               }
             />
           ) : (
-            <p className="jira-empty faint">Aucun ticket.</p>
+            <p className="jira-empty faint">{t('jira.list.empty')}</p>
           )
         ) : (
           loading && (
@@ -589,7 +597,7 @@ export function JiraListView({
         )}
         {result?.truncated && (
           <p className="jira-empty faint">
-            Liste limitée aux {result.issues.length} premiers tickets : affinez la requête.
+            {t('jira.list.truncated', { count: result.issues.length })}
           </p>
         )}
       </div>

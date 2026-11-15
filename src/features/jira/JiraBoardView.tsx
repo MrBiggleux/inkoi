@@ -3,7 +3,7 @@ import { Kanban, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { openMenuBelow, type MenuItem } from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
-import { describeError } from '@/i18n';
+import { describeError, t as tNow, useLocale, useT } from '@/i18n';
 import {
   compactIssue,
   jiraBoard,
@@ -27,7 +27,9 @@ interface BoardResult {
 
 const STALE_AFTER = 10 * 60 * 1000;
 const STATUS_TONE: Record<string, string> = { new: 'gray', indeterminate: 'blue', done: 'green' };
-const KIND_LABELS: Record<string, string> = { scrum: 'Scrum', kanban: 'Kanban', simple: 'Simple' };
+const KINDS = ['scrum', 'kanban', 'simple'] as const;
+const isKind = (kind: string): kind is (typeof KINDS)[number] =>
+  (KINDS as readonly string[]).includes(kind);
 
 /** Choix d'un tableau : clé du projet, puis un de ses tableaux. */
 function BoardSetup({
@@ -39,6 +41,7 @@ function BoardSetup({
   onPick: (board: JiraBoardInfo, siteId: string) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const sites = useJira((s) => s.sites);
   const [siteId, setSiteId] = useState(initialSite ?? sites[0]?.id ?? '');
   const site = sites.find((s) => s.id === siteId);
@@ -77,24 +80,31 @@ function BoardSetup({
         <input
           autoFocus
           value={project}
-          aria-label="Projet Jira"
-          placeholder="Clé du projet (PAY), ou vide pour tous les tableaux"
+          aria-label={t('jira.board.project')}
+          placeholder={t('jira.board.projectPlaceholder')}
           onChange={(e) => setProject(e.target.value.toUpperCase())}
         />
         {sites.length > 1 && (
           <Select
             value={siteId}
             onChange={setSiteId}
-            aria-label="Site Jira"
+            aria-label={t('jira.site')}
             options={sites.map((s) => ({ value: s.id, label: s.name }))}
           />
         )}
-        <button type="submit" className="icon-btn small" title="Chercher" aria-label="Chercher">
+        <button
+          type="submit"
+          className="icon-btn small"
+          title={t('jira.board.search')}
+          aria-label={t('jira.board.search')}
+        >
           <Search size={14} />
         </button>
       </form>
-      <div className="jira-results" role="listbox" aria-label="Tableaux Jira">
-        <p className="jira-results-label">{searching ? 'Recherche…' : 'Tableaux'}</p>
+      <div className="jira-results" role="listbox" aria-label={t('jira.board.boardsLabel')}>
+        <p className="jira-results-label">
+          {searching ? t('jira.board.searching') : t('jira.board.boards')}
+        </p>
         {error && <p className="jira-error">{error}</p>}
         {boards?.map((board) => (
           <button
@@ -106,13 +116,13 @@ function BoardSetup({
             <Kanban size={13} />
             <span className="jira-result-summary">{board.name}</span>
             <span className="faint">
-              {KIND_LABELS[board.kind] ?? board.kind}
+              {isKind(board.kind) ? t(`jira.board.kinds.${board.kind}`) : board.kind}
               {board.project ? ` · ${board.project}` : ''}
             </span>
           </button>
         ))}
         {!searching && !error && boards?.length === 0 && (
-          <p className="faint">Aucun tableau pour ce projet.</p>
+          <p className="faint">{t('jira.board.noBoards')}</p>
         )}
       </div>
     </div>
@@ -134,6 +144,7 @@ const BoardCard = memo(function BoardCard({
   tabbable: boolean;
   menu: (issue: JiraIssue) => MenuItem[];
 }) {
+  const t = useT();
   const tone = STATUS_TONE[issue.status?.category ?? ''] ?? 'gray';
   return (
     <button
@@ -143,12 +154,12 @@ const BoardCard = memo(function BoardCard({
       data-row={row}
       tabIndex={tabbable ? 0 : -1}
       aria-haspopup="menu"
-      title={`Ouvrir ${issue.key} dans Jira`}
+      title={t('jira.issue.open', { key: issue.key })}
       onClick={() => void openExternal(issue.url)}
       onKeyDown={(e) => onIssueKey(e, issue, () => menu(issue))}
       onContextMenu={(e) => onIssueContextMenu(e, menu(issue))}
     >
-      <span className="jira-board-card-summary">{issue.summary || 'Sans titre'}</span>
+      <span className="jira-board-card-summary">{issue.summary || t('connectors.untitled')}</span>
       <span className="jira-board-card-meta">
         <TypeIcon name={issue.issueType?.name} size={12} />
         <span className="jira-key">{issue.key}</span>
@@ -209,6 +220,8 @@ export function JiraBoardView({
   const siteId = (node.attrs.siteId as string | null) ?? null;
   const result = (node.attrs.result as BoardResult | null) ?? null;
   const error = (node.attrs.error as string | null) ?? null;
+  const t = useT();
+  const locale = useLocale();
   const ready = useJira((s) => s.enabled && s.sites.length > 0);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -253,11 +266,12 @@ export function JiraBoardView({
   useEffect(() => {
     loadRef.current = load;
   });
+  // Les libellés du menu sont lus à son ouverture (`t` de l'i18n, langue courante).
   const [cardMenu] = useState(
     () => (issue: JiraIssue) =>
       issueMenuItems(issue, [
         {
-          label: 'Rafraîchir le tableau',
+          label: tNow('jira.board.refresh'),
           icon: <RefreshCw size={14} />,
           onClick: () => loadRef.current(),
         },
@@ -283,7 +297,7 @@ export function JiraBoardView({
             onCancel={() => (editing ? setEditing(false) : deleteNode())}
           />
         ) : (
-          <JiraUnavailable what="ce tableau" />
+          <JiraUnavailable what={t('jira.unavailable.board')} />
         )}
       </NodeViewWrapper>
     );
@@ -294,19 +308,19 @@ export function JiraBoardView({
   const firstColumn = board?.columns.findIndex((c) => c.issues.length > 0) ?? -1;
   const blockMenu = (): MenuItem[] => [
     ready && {
-      label: 'Rafraîchir le tableau',
+      label: t('jira.board.refresh'),
       icon: <RefreshCw size={14} />,
       onClick: () => load(),
     },
     ready &&
       editor.isEditable && {
-        label: 'Changer de tableau',
+        label: t('jira.board.change'),
         icon: <Pencil size={14} />,
         onClick: () => setEditing(true),
       },
     editor.isEditable && '-',
     editor.isEditable && {
-      label: 'Supprimer le bloc',
+      label: t('connectors.deleteBlock'),
       icon: <Trash2 size={14} />,
       danger: true,
       onClick: deleteNode,
@@ -321,20 +335,24 @@ export function JiraBoardView({
       <div className="jira-collection" contentEditable={false}>
         <div className="jira-collection-head">
           <Kanban size={15} />
-          <strong>{board?.name ?? String(node.attrs.boardName ?? 'Tableau Jira')}</strong>
+          <strong>
+            {board?.name ?? String(node.attrs.boardName ?? t('jira.board.fallbackTitle'))}
+          </strong>
           {board?.sprint && (
             <span className="jira-sprint">
               {board.sprint.name}
               {board.sprint.endDate &&
-                ` · fin le ${new Date(board.sprint.endDate).toLocaleDateString('fr-FR', {
-                  day: 'numeric',
-                  month: 'short',
-                })}`}
+                t('jira.board.sprintEnd', {
+                  date: new Date(board.sprint.endDate).toLocaleDateString(locale, {
+                    day: 'numeric',
+                    month: 'short',
+                  }),
+                })}
             </span>
           )}
           {result && (
             <span className="faint">
-              {count} ticket{count > 1 ? 's' : ''} ·{' '}
+              {t('jira.issues', { count })} ·{' '}
               {relativeTime(new Date(result.fetchedAt).toISOString())}
             </span>
           )}
@@ -343,8 +361,8 @@ export function JiraBoardView({
             <button
               type="button"
               className="icon-btn small"
-              title="Rafraîchir le tableau"
-              aria-label="Rafraîchir le tableau"
+              title={t('jira.board.refresh')}
+              aria-label={t('jira.board.refresh')}
               onClick={() => load()}
             >
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
@@ -353,23 +371,23 @@ export function JiraBoardView({
           <button
             type="button"
             className="icon-btn small"
-            title="Options du tableau"
-            aria-label="Options du tableau"
+            title={t('jira.board.options')}
+            aria-label={t('jira.board.options')}
             aria-haspopup="menu"
             onClick={(e) => openMenuBelow(e.currentTarget, blockMenu())}
           >
             <Pencil size={14} />
           </button>
         </div>
-        {!ready && <JiraUnavailable what="ce tableau" compact />}
+        {!ready && <JiraUnavailable what={t('jira.unavailable.board')} compact />}
         {error && (
           <p className="jira-error">
-            {result ? 'Mise à jour impossible : ' : ''}
+            {result ? t('connectors.updateFailed') : ''}
             {error}
           </p>
         )}
         {board?.kind === 'scrum' && !board.sprint && (
-          <p className="jira-empty faint">Aucun sprint actif sur ce tableau.</p>
+          <p className="jira-empty faint">{t('jira.board.noSprint')}</p>
         )}
         {board && (
           <div className="jira-board" role="group" aria-label={board.name} onKeyDown={moveFocus}>
@@ -378,7 +396,10 @@ export function JiraBoardView({
                 key={column.name}
                 className="jira-board-column"
                 data-column={c}
-                aria-label={`${column.name}, ${column.issues.length} ticket${column.issues.length > 1 ? 's' : ''}`}
+                aria-label={t('jira.board.column', {
+                  name: column.name,
+                  count: column.issues.length,
+                })}
               >
                 <h4>
                   {column.name} <span className="faint">{column.issues.length}</span>
@@ -404,7 +425,7 @@ export function JiraBoardView({
           </div>
         )}
         {board?.truncated && (
-          <p className="jira-empty faint">Tableau limité aux {count} premiers tickets.</p>
+          <p className="jira-empty faint">{t('jira.board.truncated', { count })}</p>
         )}
       </div>
     </NodeViewWrapper>

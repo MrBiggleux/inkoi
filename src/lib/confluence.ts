@@ -6,6 +6,7 @@ import {
   listConnectors,
   setConnectorConfig,
 } from './connectors';
+import { t } from '@/i18n';
 import { BackendError } from './backend/errors';
 import {
   isConfluencePageUrl,
@@ -32,9 +33,14 @@ export type {
 /** Listes proposées par le bloc « Pages Confluence ». */
 export type ConfluenceListKind = 'favourites' | 'watched';
 
-export const LIST_TITLES: Record<ConfluenceListKind, string> = {
-  favourites: 'Pages Confluence favorites',
-  watched: 'Pages Confluence suivies',
+/** Titre de chaque liste, lu dans la langue courante à chaque accès (accesseurs). */
+export const LIST_TITLES: Readonly<Record<ConfluenceListKind, string>> = {
+  get favourites() {
+    return t('confluence.list.favourites');
+  },
+  get watched() {
+    return t('confluence.list.watched');
+  },
 };
 
 /** Plafond par défaut d'une liste (chargée par pages de 100 par le connecteur). */

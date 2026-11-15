@@ -3,7 +3,7 @@ import { Copy, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 import { copyLink } from '@/components/LinkCard';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import {
   fetchConfluencePage,
   parseConfluenceId,
@@ -39,6 +39,7 @@ export function ConfluencePageView({
   const siteId = (node.attrs.siteId as string | null) ?? null;
   const status = node.attrs.status as Status;
   const page = node.attrs.page as ConfluencePage | null;
+  const t = useT();
   const ready = useConfluence((s) => s.enabled && s.sites.length > 0);
   const [refreshing, setRefreshing] = useState(false);
   const followed = useFollowed(page);
@@ -83,9 +84,13 @@ export function ConfluencePageView({
   const url = page?.url ?? (/^https?:\/\//.test(reference) ? reference : null);
   const extra: MenuItem[] = [
     ...(ready && page ? followMenuItems(page) : []),
-    ready && { label: 'Rafraîchir', icon: <RefreshCw size={14} />, onClick: () => load(true) },
+    ready && {
+      label: t('confluence.page.refresh'),
+      icon: <RefreshCw size={14} />,
+      onClick: () => load(true),
+    },
     editor.isEditable && {
-      label: 'Supprimer',
+      label: t('confluence.page.delete'),
       icon: <Trash2 size={14} />,
       danger: true,
       onClick: deleteNode,
@@ -96,7 +101,7 @@ export function ConfluencePageView({
       ? pageMenuItems(page, extra)
       : [
           url && {
-            label: 'Ouvrir dans Confluence',
+            label: t('confluence.page.openInConfluence'),
             icon: <ExternalLink size={14} />,
             onClick: () => void openExternal(url),
           },
@@ -113,7 +118,9 @@ export function ConfluencePageView({
         <ConfluencePageCard
           page={page}
           refreshing={refreshing || (status === 'loading' && !!page)}
-          badge={followed && <span className="confluence-badge">Suivie</span>}
+          badge={
+            followed && <span className="confluence-badge">{t('confluence.page.followed')}</span>
+          }
           onOpen={() => void openExternal(page.url)}
           onKeyDown={(e) => {
             if (!isMenuKey(e)) return;
@@ -128,19 +135,19 @@ export function ConfluencePageView({
           <div className="skeleton" />
         </div>
       ) : !ready ? (
-        <ConfluenceUnavailable what="cette page" />
+        <ConfluenceUnavailable what={t('confluence.unavailable.page')} />
       ) : null}
       {status === 'error' && (
         <p className="jira-error" contentEditable={false}>
-          {page ? 'Mise à jour impossible : ' : `${reference} : `}
-          {String(node.attrs.error ?? 'erreur inconnue')}
+          {page ? t('connectors.updateFailed') : `${reference} : `}
+          {String(node.attrs.error ?? t('confluence.page.unknownError'))}
         </p>
       )}
       <div className="link-block-actions" contentEditable={false}>
         {url && (
           <button
             className="icon-btn small"
-            title="Ouvrir dans Confluence"
+            title={t('confluence.page.openInConfluence')}
             onClick={() => void openExternal(url)}
           >
             <ExternalLink size={14} />
@@ -148,17 +155,21 @@ export function ConfluencePageView({
         )}
         <button
           className="icon-btn small"
-          title="Copier l'adresse"
+          title={t('confluence.page.copyAddress')}
           onClick={() => void copyLink(url ?? reference)}
         >
           <Copy size={14} />
         </button>
         {ready && (
-          <button className="icon-btn small" title="Actualiser" onClick={() => load(true)}>
+          <button
+            className="icon-btn small"
+            title={t('confluence.page.reload')}
+            onClick={() => load(true)}
+          >
             <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
           </button>
         )}
-        <button className="icon-btn small" title="Supprimer" onClick={deleteNode}>
+        <button className="icon-btn small" title={t('confluence.page.delete')} onClick={deleteNode}>
           <Trash2 size={14} />
         </button>
       </div>

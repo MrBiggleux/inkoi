@@ -1,5 +1,6 @@
 import { FileText, Newspaper } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
+import { useT } from '@/i18n';
 import type { ConfluencePage } from '@/lib/confluence';
 import { relativeTime } from '@/lib/time';
 import { spaceLabel } from './pageMenu';
@@ -27,6 +28,7 @@ export function ConfluencePageCard({
   onOpen: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
 }) {
+  const t = useT();
   const space = spaceLabel(page);
   return (
     <div
@@ -34,7 +36,7 @@ export function ConfluencePageCard({
       contentEditable={false}
       role="link"
       tabIndex={0}
-      aria-label={`${page.title} — ouvrir dans Confluence`}
+      aria-label={t('confluence.page.openLabel', { title: page.title })}
       onClick={onOpen}
       onKeyDown={(e) => {
         onKeyDown?.(e);
@@ -55,12 +57,12 @@ export function ConfluencePageCard({
         </span>
         {badge}
       </div>
-      <strong className="confluence-title">{page.title || 'Sans titre'}</strong>
+      <strong className="confluence-title">{page.title || t('connectors.untitled')}</strong>
       <span className="confluence-meta">
-        {page.kind === 'blogpost' ? 'Billet' : 'Page'}
-        {page.author ? ` modifiée par ${page.author}` : ''}
+        {page.kind === 'blogpost' ? t('confluence.page.blogpost') : t('confluence.page.page')}
+        {page.author ? t('confluence.page.modifiedBy', { author: page.author }) : ''}
         {page.modified ? ` ${relativeTime(page.modified)}` : ''}
-        {page.version ? ` · version ${page.version}` : ''}
+        {page.version ? t('confluence.page.version', { version: page.version }) : ''}
       </span>
     </div>
   );

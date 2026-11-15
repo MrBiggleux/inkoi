@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { JiraIssue } from '@/lib/jira';
 
 /** Colonnes d'une liste Jira, dans l'ordre d'affichage. */
@@ -22,15 +23,19 @@ export const DEFAULT_COLUMNS: ListColumn[] = [
   'dueDate',
 ];
 
-export const COLUMN_LABELS: Record<ListColumn, string> = {
-  key: 'Clé',
-  summary: 'Résumé',
-  status: 'Statut',
-  assignee: 'Personne',
-  priority: 'Priorité',
-  dueDate: 'Échéance',
-  updated: 'Mis à jour',
-};
+/**
+ * Titre de chaque colonne, lu dans la langue courante à chaque accès (accesseurs), sans changer
+ * les appels `COLUMN_LABELS[column]`.
+ */
+export const COLUMN_LABELS = Object.defineProperties(
+  {},
+  Object.fromEntries(
+    LIST_COLUMNS.map((column) => [
+      column,
+      { enumerable: true, get: () => t(`jira.columns.${column}`) },
+    ]),
+  ),
+) as Readonly<Record<ListColumn, string>>;
 
 /** Largeur de chaque colonne dans la grille CSS (le résumé prend la place restante). */
 export const COLUMN_WIDTHS: Record<ListColumn, string> = {

@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { Select } from '@/bestiaire/Select';
 import { Setting, Switch } from '@/components/ui';
+import { useT } from '@/i18n';
 import { useJira } from '@/lib/jira';
 import { relativeTime } from '@/lib/time';
 import { ASSIGNED_REMINDERS, useJiraWatch, WATCH_INTERVALS } from '@/store/jiraWatch';
@@ -12,6 +13,7 @@ import type { ReminderOffset } from '@/features/database/model';
  * des réglages (#166) sans modification.
  */
 export function JiraWatchSettings() {
+  const t = useT();
   const settings = useJiraWatch((s) => s.settings);
   const saveSettings = useJiraWatch((s) => s.saveSettings);
   const lastCheck = useJiraWatch((s) => s.lastCheck);
@@ -22,82 +24,76 @@ export function JiraWatchSettings() {
 
   return (
     <div className="jira-watch-settings">
-      <h4>Suivi de mes tickets</h4>
-      <Setting
-        title="Interroger Jira en arrière-plan"
-        desc="Mes tickets assignés et mes mentions, pour les sites avec un compte. Suspendu hors ligne et quand la fenêtre est cachée."
-      >
+      <h4>{t('jira.watch.title')}</h4>
+      <Setting title={t('jira.watch.poll')} desc={t('jira.watch.pollHint')}>
         <Switch
           on={settings.enabled}
-          label="Interroger Jira en arrière-plan"
+          label={t('jira.watch.poll')}
           onChange={(enabled) => void saveSettings({ enabled })}
         />
       </Setting>
       {settings.enabled && (
         <>
-          <Setting title="Fréquence">
+          <Setting title={t('connectors.watch.frequency')}>
             <Select
               value={String(settings.intervalMinutes)}
               onChange={(value) => void saveSettings({ intervalMinutes: Number(value) })}
-              aria-label="Fréquence d'interrogation"
+              aria-label={t('jira.watch.frequencyLabel')}
               options={WATCH_INTERVALS.map((m) => ({
                 value: String(m),
-                label: m < 60 ? `Toutes les ${m} minutes` : 'Toutes les heures',
+                label:
+                  m < 60
+                    ? t('connectors.watch.everyMinutes', { count: m })
+                    : t('connectors.watch.everyHour'),
               }))}
             />
           </Setting>
-          <Setting
-            title="Notifier les nouvelles assignations"
-            desc="Notification du système quand un ticket vous est assigné."
-          >
+          <Setting title={t('jira.watch.notify')} desc={t('jira.watch.notifyHint')}>
             <Switch
               on={settings.notify}
-              label="Notifier les nouvelles assignations"
+              label={t('jira.watch.notify')}
               onChange={(notify) => void saveSettings({ notify })}
             />
           </Setting>
-          <Setting
-            title="Tickets assignés dans les tâches"
-            desc="Datés à leur échéance dans le panneau Tâches, avec un rappel ; ceux sans échéance dans une section à part."
-          >
+          <Setting title={t('jira.watch.assignedTasks')} desc={t('jira.watch.assignedTasksHint')}>
             <Switch
               on={settings.assignedTasks}
-              label="Tickets assignés dans les tâches"
+              label={t('jira.watch.assignedTasks')}
               onChange={(assignedTasks) => void saveSettings({ assignedTasks })}
             />
           </Setting>
           {settings.assignedTasks && (
-            <Setting title="Rappel à l'échéance">
+            <Setting title={t('jira.watch.reminder')}>
               <Select
                 value={settings.assignedReminder}
                 onChange={(value) =>
                   void saveSettings({ assignedReminder: value as ReminderOffset })
                 }
-                aria-label="Rappel à l'échéance d'un ticket"
+                aria-label={t('jira.watch.reminderLabel')}
                 options={ASSIGNED_REMINDERS}
               />
             </Setting>
           )}
-          <Setting
-            title="Mentions dans les tâches"
-            desc="Tickets en cours où vous êtes mentionné, dans le panneau Tâches. Rien n'est envoyé à Jira."
-          >
+          <Setting title={t('jira.watch.mentions')} desc={t('jira.watch.mentionsHint')}>
             <Switch
               on={settings.mentions}
-              label="Mentions dans les tâches"
+              label={t('jira.watch.mentions')}
               onChange={(mentions) => void saveSettings({ mentions })}
             />
           </Setting>
           <p className="jira-watch-status">
             {!hasAccount
-              ? 'Ajoutez les identifiants d’un site pour suivre vos tickets.'
+              ? t('jira.watch.noAccount')
               : lastCheck
-                ? `Dernière vérification ${relativeTime(new Date(lastCheck).toISOString())}`
-                : 'Pas encore vérifié.'}
+                ? t('connectors.watch.lastCheck', {
+                    when: relativeTime(new Date(lastCheck).toISOString()),
+                  })
+                : t('connectors.watch.notChecked')}
             {error && <span className="jira-error"> {error}</span>}
             {hasAccount && (
               <button className="btn small" disabled={checking} onClick={() => void check()}>
-                <RefreshCw size={13} className={checking ? 'spin' : ''} /> Vérifier maintenant
+                <RefreshCw size={13} className={checking ? 'spin' : ''} />{' '}
+                {t('connectors.watch.checkNow')}
               </button>
             )}
           </p>

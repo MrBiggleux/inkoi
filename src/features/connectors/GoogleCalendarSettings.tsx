@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Select } from '@/bestiaire/Select';
 import { Setting, Switch } from '@/components/ui';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import {
   isGoogleClientId,
   isGoogleFeedUrl,
@@ -37,45 +37,44 @@ function Link({ href, children }: { href: string; children: string }) {
 
 /** Guide pas à pas : l'identifiant client vient du projet Google Cloud de l'utilisateur. */
 function ClientGuide({ open }: { open: boolean }) {
+  const t = useT();
+  // Chaque étape est découpée autour de ses liens, dans l'ordre de la phrase.
   return (
     <details className="gcal-guide" open={open}>
-      <summary>Créer votre identifiant client Google (une fois, environ 5 minutes)</summary>
-      <p className="hint">
-        Notylus ne passe par aucun serveur : il se connecte à Google avec un identifiant qui vous
-        appartient, créé dans votre propre projet Google Cloud (gratuit).
-      </p>
+      <summary>{t('googleCalendar.guide.summary')}</summary>
+      <p className="hint">{t('googleCalendar.guide.intro')}</p>
       <ol>
         <li>
-          <Link href={CONSOLE.project}>Créez un projet</Link> dans la console Google Cloud (nom
-          libre, par exemple « Notylus »).
+          <Link href={CONSOLE.project}>{t('googleCalendar.guide.projectLink')}</Link>
+          {t('googleCalendar.guide.projectAfter')}
         </li>
         <li>
-          Dans ce projet, <Link href={CONSOLE.api}>activez l'API Google Calendar</Link>.
+          {t('googleCalendar.guide.apiBefore')}
+          <Link href={CONSOLE.api}>{t('googleCalendar.guide.apiLink')}</Link>
+          {t('googleCalendar.guide.apiAfter')}
         </li>
         <li>
-          <Link href={CONSOLE.consent}>Configurez l'écran de consentement</Link> : type
-          d'utilisateurs « Externe », votre adresse comme adresse d'assistance. Puis, dans{' '}
-          <Link href={CONSOLE.audience}>Audience</Link>, ajoutez votre adresse Gmail parmi les
-          utilisateurs test.
+          <Link href={CONSOLE.consent}>{t('googleCalendar.guide.consentLink')}</Link>
+          {t('googleCalendar.guide.consentMiddle')}
+          <Link href={CONSOLE.audience}>{t('googleCalendar.guide.audienceLink')}</Link>
+          {t('googleCalendar.guide.audienceAfter')}
         </li>
         <li>
-          <Link href={CONSOLE.clients}>Créez un client OAuth</Link> de type{' '}
-          <strong>Application de bureau</strong>.
+          <Link href={CONSOLE.clients}>{t('googleCalendar.guide.clientLink')}</Link>
+          {t('googleCalendar.guide.clientMiddle')}
+          <strong>{t('googleCalendar.guide.clientType')}</strong>
+          {t('googleCalendar.guide.clientAfter')}
         </li>
-        <li>Copiez l'identifiant client et le code secret du client ci-dessous.</li>
+        <li>{t('googleCalendar.guide.copy')}</li>
       </ol>
-      <p className="hint">
-        Tant que l'application reste « En test », Google demande de se reconnecter tous les 7 jours.
-        Pour l'éviter, publiez-la (Audience → « Publier l'application ») : Google affichera alors «
-        Application non validée » à la connexion ; c'est votre propre projet, vous pouvez continuer
-        (« Paramètres avancés »). Seule la lecture des agendas est demandée.
-      </p>
+      <p className="hint">{t('googleCalendar.guide.testing')}</p>
     </details>
   );
 }
 
 /** Identifiant client OAuth, puis connexion au compte. */
 function AccountSection() {
+  const t = useT();
   const config = useGoogleCalendar((s) => s.config);
   const connecting = useGoogleCalendar((s) => s.connecting);
   const { save, connect, cancelConnect, disconnect, refreshCalendars } =
@@ -101,7 +100,7 @@ function AccountSection() {
   const start = async () => {
     try {
       await connect();
-      toast('Google Agenda est connecté', 'success');
+      toast(t('googleCalendar.account.connected'), 'success');
     } catch (e) {
       toast(describeError(e), 'error');
     }
@@ -109,20 +108,15 @@ function AccountSection() {
 
   const stop = async () => {
     const ok = await askConfirm({
-      title: 'Déconnecter Google Agenda ?',
-      message:
-        'L’accès est révoqué chez Google, et les évènements gardés pour la lecture hors ligne sont effacés. Les adresses iCal restent.',
-      confirmLabel: 'Déconnecter',
+      title: t('googleCalendar.account.disconnectTitle'),
+      message: t('googleCalendar.account.disconnectMessage'),
+      confirmLabel: t('googleCalendar.account.disconnect'),
       danger: true,
     });
     if (!ok) return;
     try {
       const revoked = await disconnect();
-      if (!revoked)
-        toast(
-          'Compte oublié, mais Google n’a pas pu être joint : retirez l’accès dans votre compte Google (Sécurité → Applications tierces).',
-          'error',
-        );
+      if (!revoked) toast(t('googleCalendar.account.notRevoked'), 'error');
     } catch (e) {
       toast(describeError(e), 'error');
     }
@@ -131,18 +125,18 @@ function AccountSection() {
   if (config.connected)
     return (
       <section className="gcal-section" aria-labelledby="gcal-account">
-        <h4 id="gcal-account">Compte Google</h4>
+        <h4 id="gcal-account">{t('googleCalendar.account.title')}</h4>
         <div className="jira-site-row">
           <div className="grow">
-            <strong>{config.account?.email ?? 'Compte connecté'}</strong>
-            <small>Lecture seule des agendas · jeton gardé dans le trousseau du système</small>
+            <strong>{config.account?.email ?? t('googleCalendar.account.connectedAccount')}</strong>
+            <small>{t('googleCalendar.account.readOnly')}</small>
           </div>
           <button className="btn small" onClick={() => void stop()}>
-            <LogOut size={13} aria-hidden /> Déconnecter
+            <LogOut size={13} aria-hidden /> {t('googleCalendar.account.disconnect')}
           </button>
         </div>
         <div className="gcal-calendars-head">
-          <h5>Agendas affichés</h5>
+          <h5>{t('googleCalendar.account.calendars')}</h5>
           <button
             className="btn ghost small"
             disabled={reading}
@@ -153,7 +147,8 @@ function AccountSection() {
                 .finally(() => setReading(false));
             }}
           >
-            <RefreshCw size={13} className={reading ? 'spin' : ''} aria-hidden /> Relire la liste
+            <RefreshCw size={13} className={reading ? 'spin' : ''} aria-hidden />{' '}
+            {t('googleCalendar.account.reload')}
           </button>
         </div>
         <ul className="gcal-calendars">
@@ -179,7 +174,9 @@ function AccountSection() {
                   aria-hidden
                 />
                 <span className="grow">{calendar.name}</span>
-                {calendar.primary && <small className="faint">principal</small>}
+                {calendar.primary && (
+                  <small className="faint">{t('googleCalendar.account.primary')}</small>
+                )}
               </label>
             </li>
           ))}
@@ -189,7 +186,7 @@ function AccountSection() {
 
   return (
     <section className="gcal-section" aria-labelledby="gcal-account">
-      <h4 id="gcal-account">Compte Google</h4>
+      <h4 id="gcal-account">{t('googleCalendar.account.title')}</h4>
       <ClientGuide open={!config.client.id} />
       <form
         className="jira-form"
@@ -199,7 +196,7 @@ function AccountSection() {
         }}
       >
         <label className="field full">
-          <span>Identifiant client</span>
+          <span>{t('googleCalendar.account.clientId')}</span>
           <input
             className="input mono"
             required
@@ -211,22 +208,19 @@ function AccountSection() {
           />
         </label>
         <label className="field full">
-          <span>Code secret du client</span>
+          <span>{t('googleCalendar.account.clientSecret')}</span>
           <input
             className="input mono"
             type="password"
             autoComplete="off"
             placeholder={
-              config.client.hasSecret ? 'Enregistré — laisser vide pour le garder' : 'GOCSPX-…'
+              config.client.hasSecret ? t('googleCalendar.account.secretSaved') : 'GOCSPX-…'
             }
             value={secret}
             onChange={(e) => setSecret(e.target.value)}
           />
         </label>
-        <p className="hint full">
-          Rangés dans le trousseau du système, jamais dans un fichier. Google demande le code secret
-          même aux applications de bureau ; la connexion est en plus protégée par PKCE.
-        </p>
+        <p className="hint full">{t('googleCalendar.account.secretHint')}</p>
         <div className="row full">
           {!saved && (
             <button
@@ -234,21 +228,22 @@ function AccountSection() {
               type="submit"
               disabled={saving || !isGoogleClientId(clientId)}
             >
-              <Check size={13} aria-hidden /> {saving ? 'Enregistrement…' : 'Enregistrer'}
+              <Check size={13} aria-hidden />{' '}
+              {saving ? t('connectors.saving') : t('connectors.save')}
             </button>
           )}
           {connecting ? (
             <>
               <span className="gcal-waiting" role="status">
-                <RefreshCw size={13} className="spin" aria-hidden /> Terminez la connexion dans
-                votre navigateur…
+                <RefreshCw size={13} className="spin" aria-hidden />{' '}
+                {t('googleCalendar.account.waiting')}
               </span>
               <button
                 className="btn ghost small"
                 type="button"
                 onClick={() => void cancelConnect()}
               >
-                <X size={13} aria-hidden /> Annuler
+                <X size={13} aria-hidden /> {t('connectors.cancel')}
               </button>
             </>
           ) : (
@@ -256,10 +251,10 @@ function AccountSection() {
               className="btn primary small"
               type="button"
               disabled={!saved}
-              title={saved ? undefined : 'Enregistrez d’abord l’identifiant client'}
+              title={saved ? undefined : t('googleCalendar.account.saveClientFirst')}
               onClick={() => void start()}
             >
-              <LogIn size={13} aria-hidden /> Se connecter à Google
+              <LogIn size={13} aria-hidden /> {t('googleCalendar.account.connect')}
             </button>
           )}
         </div>
@@ -270,6 +265,7 @@ function AccountSection() {
 
 /** Adresses iCal secrètes : un agenda en lecture seule, sans compte ni OAuth. */
 function FeedsSection() {
+  const t = useT();
   const feeds = useGoogleCalendar((s) => s.config.feeds);
   const save = useGoogleCalendar((s) => s.save);
   const [adding, setAdding] = useState(false);
@@ -289,9 +285,9 @@ function FeedsSection() {
 
   const remove = async (feed: GoogleCalendarFeed) => {
     const ok = await askConfirm({
-      title: `Retirer l’agenda ${feed.name} ?`,
-      message: 'Ses évènements disparaissent du calendrier et des rappels.',
-      confirmLabel: 'Retirer',
+      title: t('googleCalendar.feeds.removeTitle', { name: feed.name }),
+      message: t('googleCalendar.feeds.removeMessage'),
+      confirmLabel: t('googleCalendar.feeds.remove'),
       danger: true,
     });
     if (ok) await save({ feeds: feeds.filter((f) => f.id !== feed.id) });
@@ -299,23 +295,19 @@ function FeedsSection() {
 
   return (
     <section className="gcal-section" aria-labelledby="gcal-feeds">
-      <h4 id="gcal-feeds">Sans compte : adresse iCal secrète</h4>
-      <p className="hint">
-        Dans Google Agenda : Paramètres → choisissez l’agenda → « Intégrer l’agenda » → « Adresse
-        secrète au format iCal ». Lecture seule ; l’adresse est gardée dans le trousseau, comme un
-        mot de passe.
-      </p>
+      <h4 id="gcal-feeds">{t('googleCalendar.feeds.title')}</h4>
+      <p className="hint">{t('googleCalendar.feeds.hint')}</p>
       <div className="jira-sites">
         {feeds.map((feed) => (
           <div key={feed.id} className="jira-site-row">
             <div className="grow">
               <strong>{feed.name}</strong>
-              <small>Adresse iCal secrète · calendar.google.com</small>
+              <small>{t('googleCalendar.feeds.secretAddress')}</small>
             </div>
             <button
               className="icon-btn"
-              title="Retirer"
-              aria-label={`Retirer ${feed.name}`}
+              title={t('googleCalendar.feeds.remove')}
+              aria-label={t('googleCalendar.feeds.removeLabel', { name: feed.name })}
               onClick={() => void remove(feed)}
             >
               <Trash2 size={14} aria-hidden />
@@ -332,7 +324,7 @@ function FeedsSection() {
           }}
         >
           <label className="field full">
-            <span>Adresse secrète au format iCal</span>
+            <span>{t('googleCalendar.feeds.url')}</span>
             <input
               className="input mono"
               autoFocus
@@ -346,26 +338,26 @@ function FeedsSection() {
             />
           </label>
           <label className="field full">
-            <span>Nom affiché</span>
+            <span>{t('googleCalendar.feeds.name')}</span>
             <input
               className="input"
-              placeholder="Agenda de la famille"
+              placeholder={t('googleCalendar.feeds.namePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
           <div className="row full">
             <button className="btn primary small" type="submit" disabled={!isGoogleFeedUrl(url)}>
-              <Check size={13} aria-hidden /> Ajouter
+              <Check size={13} aria-hidden /> {t('connectors.add')}
             </button>
             <button className="btn ghost small" type="button" onClick={() => setAdding(false)}>
-              <X size={13} aria-hidden /> Annuler
+              <X size={13} aria-hidden /> {t('connectors.cancel')}
             </button>
           </div>
         </form>
       ) : (
         <button className="btn small gcal-add" onClick={() => setAdding(true)}>
-          <Plus size={13} aria-hidden /> Ajouter une adresse iCal
+          <Plus size={13} aria-hidden /> {t('googleCalendar.feeds.add')}
         </button>
       )}
     </section>
@@ -374,6 +366,7 @@ function FeedsSection() {
 
 /** Synchronisation espacée, réglable et désactivable. */
 function WatchSection() {
+  const t = useT();
   const settings = useGoogleCalendarWatch((s) => s.settings);
   const saveSettings = useGoogleCalendarWatch((s) => s.saveSettings);
   const lastSync = useGoogleCalendarWatch((s) => s.lastSync);
@@ -383,58 +376,58 @@ function WatchSection() {
 
   return (
     <section className="jira-watch-settings" aria-labelledby="gcal-watch">
-      <h4 id="gcal-watch">Synchronisation</h4>
+      <h4 id="gcal-watch">{t('googleCalendar.watch.title')}</h4>
       <Setting
-        title="Synchroniser en arrière-plan"
-        desc="Une requête par agenda, seulement pour les changements. Suspendu hors ligne et quand la fenêtre est cachée ; les évènements restent lisibles hors ligne."
+        title={t('googleCalendar.watch.background')}
+        desc={t('googleCalendar.watch.backgroundHint')}
       >
         <Switch
           on={settings.enabled}
-          label="Synchroniser Google Agenda en arrière-plan"
+          label={t('googleCalendar.watch.backgroundLabel')}
           onChange={(enabled) => void saveSettings({ enabled })}
         />
       </Setting>
       {settings.enabled && (
-        <Setting title="Fréquence">
+        <Setting title={t('connectors.watch.frequency')}>
           <Select
             value={String(settings.intervalMinutes)}
             onChange={(value) => void saveSettings({ intervalMinutes: Number(value) })}
-            aria-label="Fréquence de synchronisation"
+            aria-label={t('googleCalendar.watch.frequencyLabel')}
             options={GOOGLE_WATCH_INTERVALS.map((m) => ({
               value: String(m),
-              label: m < 60 ? `Toutes les ${m} minutes` : 'Toutes les heures',
+              label:
+                m < 60
+                  ? t('connectors.watch.everyMinutes', { count: m })
+                  : t('connectors.watch.everyHour'),
             }))}
           />
         </Setting>
       )}
       <Setting
-        title="Rappels des évènements"
-        desc="Les rappels « notification » de chaque évènement (sinon ceux de l’agenda), une seule fois, application ouverte."
+        title={t('googleCalendar.watch.reminders')}
+        desc={t('googleCalendar.watch.remindersHint')}
       >
         <Switch
           on={settings.reminders}
-          label="Rappels des évènements Google Agenda"
+          label={t('googleCalendar.watch.remindersLabel')}
           onChange={(reminders) => void saveSettings({ reminders })}
         />
       </Setting>
-      <Setting
-        title="Dans le panneau Tâches et rappels"
-        desc="Évènements du jour et des 7 prochains jours, à côté des tâches."
-      >
+      <Setting title={t('googleCalendar.watch.agenda')} desc={t('googleCalendar.watch.agendaHint')}>
         <Switch
           on={settings.agenda}
-          label="Évènements Google Agenda dans le panneau Tâches et rappels"
+          label={t('googleCalendar.watch.agendaLabel')}
           onChange={(agenda) => void saveSettings({ agenda })}
         />
       </Setting>
       <p className="jira-watch-status">
         {lastSync
-          ? `Dernière synchronisation ${relativeTime(lastSync)}`
-          : 'Pas encore synchronisé.'}
+          ? t('googleCalendar.watch.lastSync', { when: relativeTime(lastSync) })
+          : t('googleCalendar.watch.notSynced')}
         {error && <span className="jira-error"> {error}</span>}
         <button className="btn small" disabled={syncing} onClick={() => void sync()}>
-          <RefreshCw size={13} className={syncing ? 'spin' : ''} aria-hidden /> Synchroniser
-          maintenant
+          <RefreshCw size={13} className={syncing ? 'spin' : ''} aria-hidden />{' '}
+          {t('googleCalendar.watch.syncNow')}
         </button>
       </p>
     </section>

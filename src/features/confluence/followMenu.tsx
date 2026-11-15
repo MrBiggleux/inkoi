@@ -1,6 +1,6 @@
 import { BellOff, BellPlus, Eye } from 'lucide-react';
 import type { MenuItem } from '@/bestiaire/contextMenu';
-import { describeError } from '@/i18n';
+import { describeError, t } from '@/i18n';
 import { useConfluence, type ConfluencePage } from '@/lib/confluence';
 import { followId, useConfluenceWatch } from '@/store/confluenceWatch';
 import { toast } from '@/store/toasts';
@@ -23,21 +23,22 @@ export function followMenuItems(page: ConfluencePage): MenuItem[] {
   if (!hasAccount) return [];
   return [
     !followed && {
-      label: 'Suivre cette page',
+      label: t('confluence.follow.follow'),
       icon: <BellPlus size={14} />,
-      onClick: () => run(() => follow(page), `Vous suivez « ${page.title} »`),
+      onClick: () =>
+        run(() => follow(page), t('confluence.follow.followed', { title: page.title })),
     },
     !followed?.remote && {
-      label: 'Suivre aussi dans Confluence…',
+      label: t('confluence.follow.followRemote'),
       icon: <Eye size={14} />,
       onClick: () =>
         run(
           () => follow(page, { remote: true }),
-          `Vous suivez « ${page.title} » dans Notylus et Confluence`,
+          t('confluence.follow.followedRemote', { title: page.title }),
         ),
     },
     followed && {
-      label: 'Ne plus suivre',
+      label: t('confluence.watch.unfollow'),
       icon: <BellOff size={14} />,
       onClick: () => run(() => unfollow(followed)),
     },

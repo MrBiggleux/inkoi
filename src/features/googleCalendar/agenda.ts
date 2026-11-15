@@ -1,6 +1,6 @@
 import type { GoogleEvent } from '@/lib/googleCalendar';
 import { isoDate, parseLocalDate } from '@/lib/time';
-import { currentLocale } from '@/i18n';
+import { currentLocale, t } from '@/i18n';
 
 /*
  * Évènements Google Agenda dans le calendrier, le panneau des échéances et les rappels :
@@ -55,11 +55,13 @@ export function eventTimeLabel(event: GoogleEvent, day?: string): string {
   const days = eventDays(event);
   if (event.allDay)
     return days.length > 1
-      ? `Jusqu'au ${shortDay(parseLocalDate(days[days.length - 1]))}`
-      : 'Toute la journée';
+      ? t('googleCalendar.event.until', { day: shortDay(parseLocalDate(days[days.length - 1])) })
+      : t('googleCalendar.event.allDay');
   if (days.length > 1) {
     if (day && day !== days[0])
-      return day === days[days.length - 1] ? `Jusqu'à ${time(end)}` : 'Toute la journée';
+      return day === days[days.length - 1]
+        ? t('googleCalendar.event.untilTime', { time: time(end) })
+        : t('googleCalendar.event.allDay');
     return `${time(start)} → ${shortDay(end)} ${time(end)}`;
   }
   return `${time(start)} – ${time(end)}`;
@@ -106,22 +108,29 @@ export function reminderLabel(event: GoogleEvent, now: Date): string {
   const start = eventInstant(event.start);
   if (event.allDay) {
     const today = isoDate(now);
-    return event.start === today ? "aujourd'hui" : shortDay(start);
+    return event.start === today ? t('googleCalendar.event.today') : shortDay(start);
   }
   const minutes = Math.round((start.getTime() - now.getTime()) / 60_000);
-  if (minutes <= 0) return 'maintenant';
-  if (minutes < 60) return `dans ${minutes} minute${minutes > 1 ? 's' : ''}`;
+  if (minutes <= 0) return t('googleCalendar.event.now');
+  if (minutes < 60) return t('googleCalendar.event.inMinutes', { count: minutes });
   return isoDate(start) === isoDate(now)
-    ? `à ${time(start)}`
-    : `${shortDay(start)} à ${time(start)}`;
+    ? t('googleCalendar.event.at', { time: time(start) })
+    : t('googleCalendar.event.dayAt', { day: shortDay(start), time: time(start) });
 }
 
 export type GoogleBucket = 'today' | 'tomorrow' | 'week';
 
-export const GOOGLE_BUCKET_LABELS: Record<GoogleBucket, string> = {
-  today: "Aujourd'hui",
-  tomorrow: 'Demain',
-  week: 'Dans les 7 jours',
+/** Titre de chaque groupe, lu dans la langue courante à chaque accès (accesseurs). */
+export const GOOGLE_BUCKET_LABELS: Readonly<Record<GoogleBucket, string>> = {
+  get today() {
+    return t('googleCalendar.buckets.today');
+  },
+  get tomorrow() {
+    return t('googleCalendar.buckets.tomorrow');
+  },
+  get week() {
+    return t('googleCalendar.buckets.week');
+  },
 };
 
 /** Évènements du jour (pas encore terminés) et des 7 prochains jours, par groupe. */
