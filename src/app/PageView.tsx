@@ -1,8 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
+import { describeError, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
+import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -38,6 +41,46 @@ function Editor({ page }: { page: Page }) {
   }
 }
 
+/**
+ * Page qui n'a pas pu être ouverte. Contenu illisible (`corruptContent`) : le cœur l'a mis en
+ * quarantaine ; aucun éditeur ne s'ouvre, donc rien ne l'écrase. Repartir d'une page vide est un
+ * choix explicite, confirmé.
+ */
+function PageFailure({ id, error }: { id: string; error: unknown }) {
+  const t = useT();
+  const summary = useWorkspace((s) => s.pages.find((p) => p.id === id));
+  const updateContent = useWorkspace((s) => s.updateContent);
+  const corrupt = isEngineError(error) && error.code === 'corruptContent';
+
+  const reset = async () => {
+    const ok = await askConfirm({
+      title: t('common.corruptPage.reset'),
+      message: t('common.corruptPage.resetConfirm'),
+      confirmLabel: t('common.corruptPage.reset'),
+    });
+    if (ok) await updateContent(id, null);
+  };
+
+  return (
+    <div className="page page-failure" role="alert">
+      {summary && (
+        <h1 className="page-failure-title">
+          <PageIcon kind={summary.kind} icon={summary.icon} size={26} /> {summary.title}
+        </h1>
+      )}
+      <div className="page-failure-box">
+        <strong>{corrupt ? t('common.corruptPage.title') : t('common.corruptPage.failed')}</strong>
+        <p>{corrupt ? t('common.corruptPage.body') : describeError(error)}</p>
+        {corrupt && (
+          <button type="button" className="btn" onClick={() => void reset()}>
+            {t('common.corruptPage.reset')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function PageView() {
   const currentId = useWorkspace((s) => s.currentId);
   const revision = useWorkspace((s) => (currentId ? (s.revisions[currentId] ?? 0) : 0));
@@ -45,11 +88,26 @@ export function PageView() {
   const update = useWorkspace((s) => s.update);
   const setTemplatesOpen = useUiStore((s) => s.setTemplatesOpen);
   const [page, setPage] = useState<Page | null>(null);
+  // Échec d'ouverture de la page courante (contenu illisible, page disparue…).
+  const [failure, setFailure] = useState<{ id: string; error: unknown } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     if (!currentId) setPage(null);
-    else void backend.getPage(currentId).then((p) => !cancelled && setPage(p));
+    else
+      backend.getPage(currentId).then(
+        (p) => {
+          if (cancelled) return;
+          setFailure(null);
+          setPage(p);
+        },
+        (error: unknown) => {
+          if (cancelled) return;
+          // Aucune page affichée : aucun éditeur ne peut enregistrer par-dessus.
+          setPage(null);
+          setFailure({ id: currentId, error });
+        },
+      );
     return () => {
       cancelled = true;
     };
@@ -87,6 +145,14 @@ export function PageView() {
               <Editor page={page} />
             </Suspense>
           </motion.article>
+        ) : failure && failure.id === currentId ? (
+          <motion.div
+            key={`failure:${failure.id}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+          >
+            <PageFailure id={failure.id} error={failure.error} />
+          </motion.div>
         ) : (
           <motion.div
             key="empty"

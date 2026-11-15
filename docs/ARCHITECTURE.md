@@ -178,7 +178,37 @@ savent écrire : encadré → citation avec emoji, dépliant → titre ou paragr
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
-- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`).
+- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`, #79) :
+  - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
+    (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré ;
+  - chaque migration et son `user_version` sont dans une même transaction : une coupure laisse la base à la
+    dernière version complète. Une migration ne contient donc ni `BEGIN`, ni `PRAGMA foreign_keys` (sans effet
+    dans une transaction ; utiliser `PRAGMA defer_foreign_keys`) ;
+  - `tests/fixtures/v0.1.db`, écrite par le cœur de la v0.1 (`generer_v0_1.rs`), est relue champ à champ après
+    migration par `tests/migrations.rs`. Toute nouvelle migration doit garder ce test vert.
+- **Contenu illisible** (#80, migration n° 4) : jamais remplacé par `null`. `get_page` copie le texte brut dans
+  `pages_quarantine` (une ligne par contenu distinct) et échoue avec `CorruptContent` (code `corruptContent`) ;
+  `PageView` affiche alors un message au lieu de l'éditeur, donc rien ne l'écrase. Renommer ou déplacer la page
+  garde le contenu brut ; seul « Repartir d'une page vide » (confirmé, `content: null` dans le patch) le
+  remplace, l'original restant en quarantaine. `import_page` (synchronisation, archive) met l'original de côté
+  avant de le remplacer ; la synchronisation n'envoie jamais une page illisible ; l'archive l'omet de
+  `pages.json` et range les contenus bruts dans `quarantine.json`. Une couverture illisible est affichée
+  absente mais gardée en base.
+- **Métadonnées et corbeille** (#81, migration n° 5, ADR 0003) :
+  - `page_meta` (`meta.rs`) : épinglée, étiquettes (nettoyées par `normalize_tags` : espaces, doublons sans la
+    casse, 60 caractères), apparence propre (JSON opaque). Une page sans ligne a les valeurs par défaut ; la ligne part
+    avec la page (`ON DELETE CASCADE`). Commandes `pages_meta_get` / `_list` / `_update` ; aucune interface encore
+    (accueil, épinglés et filtres de la refonte). Exportées dans l'archive (`page_meta.json`), pas encore
+    synchronisées.
+  - `trash` (`trash.rs`) : `pages_delete` met la page et toute sa branche (requête récursive, parents d'abord) dans une
+    seule ligne, colonnes brutes comprises (un contenu illisible y reste tel quel), avec ses métadonnées. La restauration
+    remet tout à l'identique, à la racine si le parent a disparu ; elle est refusée (`pageExists`) si la page est
+    revenue entre-temps. Vidage après `trash.retentionDays` jours (30 par défaut, 0 : jamais) au démarrage et à
+    l'ouverture de la corbeille. « Remplacer les pages locales » de la synchronisation passe aussi par la corbeille.
+    Pour la synchronisation, une page à la corbeille est une page supprimée ; restaurée, elle repart comme une
+    nouvelle version.
+  - Interface : suppression sans confirmation suivie d'un toast « Annuler » ; `TrashDialog` (barre d'activité, palette)
+    pour restaurer, supprimer définitivement, vider et choisir le délai.
 
 ## Imports
 

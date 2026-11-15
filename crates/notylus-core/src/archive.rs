@@ -163,6 +163,27 @@ pub fn export<W: Write + Seek>(
     zip.write_all(&serde_json::to_vec_pretty(&settings)?)?;
     zip.start_file("attachments.json", deflated)?;
     zip.write_all(&serde_json::to_vec_pretty(&attachments)?)?;
+    // Épinglées, étiquettes, apparence (issue 81) ; absent des archives plus anciennes.
+    zip.start_file("page_meta.json", deflated)?;
+    zip.write_all(&serde_json::to_vec(&store.all_page_meta()?)?)?;
+    // Contenus illisibles (absents de `pages.json`) : gardés bruts, pour qu'aucune copie de
+    // l'archive ne les perde. L'import ne les lit pas.
+    let quarantined = store.quarantined()?;
+    if !quarantined.is_empty() {
+        let entries: Vec<Value> = quarantined
+            .iter()
+            .map(|q| {
+                serde_json::json!({
+                    "pageId": q.page_id,
+                    "content": q.content,
+                    "error": q.error,
+                    "quarantinedAt": q.quarantined_at,
+                })
+            })
+            .collect();
+        zip.start_file("quarantine.json", deflated)?;
+        zip.write_all(&serde_json::to_vec_pretty(&entries)?)?;
+    }
     for attachment in &attachments {
         zip.start_file(format!("attachments/{}", attachment.id), stored)?;
         let mut file = std::fs::File::open(attachments_dir.join(&attachment.id))?;
@@ -217,6 +238,7 @@ pub fn import<R: Read + Seek>(
     manifest_of(&mut zip)?;
     let pages: Vec<ArchivePage> = read_json(&mut zip, "pages.json")?.unwrap_or_default();
     let settings: serde_json::Map<String, Value> = read_json(&mut zip, "settings.json")?.unwrap_or_default();
+    let meta: Vec<crate::PageMeta> = read_json(&mut zip, "page_meta.json")?.unwrap_or_default();
     let mut report = ImportReport::default();
 
     // 1. Pièces jointes d'abord : un fichier sans page ne gêne pas, une page sans son fichier si.
@@ -257,6 +279,16 @@ pub fn import<R: Read + Seek>(
             },
         )?;
         (report.pages, report.skipped, report.folder_id) = (written.pages, written.skipped, written.folder_id);
+        // Métadonnées des pages présentes qui n'en ont pas encore : rien n'est écrasé.
+        for meta in &meta {
+            if s.page_exists(&meta.page_id)? && s.page_meta(&meta.page_id)? == crate::meta::default_meta(&meta.page_id)
+            {
+                s.put_page_meta(&crate::PageMeta {
+                    tags: crate::meta::normalize_tags(meta.tags.clone()),
+                    ..meta.clone()
+                })?;
+            }
+        }
         for (key, value) in &settings {
             if setting_allowed(key) && !value.is_null() && s.get_setting(key)?.is_none() {
                 s.set_setting(key, value)?;
@@ -308,11 +340,42 @@ mod tests {
     }
 
     #[test]
+    fn contenu_illisible_garde_dans_l_archive() {
+        let source = SqliteStore::open_in_memory().unwrap();
+        let (folder, note) = sample(&source);
+        source.corrupt_content_for_tests(&note.id);
+        let mut archive = Cursor::new(Vec::new());
+        let manifest = export(&source, &[], &temp_dir("illisible"), "Notylus test", &mut archive).unwrap();
+        // La page illisible manque à `pages.json`, mais son contenu brut est dans `quarantine.json`.
+        assert_eq!(manifest.pages, 1);
+        let mut zip = zip::ZipArchive::new(Cursor::new(archive.into_inner())).unwrap();
+        let pages: Vec<Page> = read_json(&mut zip, "pages.json").unwrap().unwrap();
+        assert_eq!(
+            pages.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+            [folder.id.as_str()]
+        );
+        let quarantine: Vec<Value> = read_json(&mut zip, "quarantine.json").unwrap().unwrap();
+        assert_eq!(quarantine.len(), 1);
+        assert_eq!(quarantine[0]["pageId"], note.id);
+        assert_eq!(quarantine[0]["content"], r#"{"type": "doc""#);
+    }
+
+    #[test]
     fn aller_retour_sans_perte() {
         let source = SqliteStore::open_in_memory().unwrap();
         let (folder, note) = sample(&source);
         source
             .set_setting("ui.theme", &json!({ "palette": "lanterne-sombre" }))
+            .unwrap();
+        let meta = source
+            .update_page_meta(
+                &note.id,
+                crate::PageMetaPatch {
+                    pinned: Some(true),
+                    tags: Some(vec!["réunion".into()]),
+                    appearance: Some(Some(json!({ "font": "serif" }))),
+                },
+            )
             .unwrap();
         let files = temp_dir("source");
         std::fs::write(
@@ -354,6 +417,7 @@ mod tests {
         assert_eq!(imported.cover, note.cover);
         assert_eq!(imported.created_at, note.created_at);
         assert_eq!(imported.parent_id.as_deref(), Some(folder.id.as_str()));
+        assert_eq!(target.page_meta(&note.id).unwrap(), meta);
         assert_eq!(target.get_page(&folder.id).unwrap().parent_id, report.folder_id);
         assert_eq!(
             std::fs::read(target_files.join("3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.pdf")).unwrap(),

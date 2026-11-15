@@ -4,5 +4,6 @@ import { cover } from './cover';
 import { database } from './database';
 import { errors, errorsBare } from './errors';
 import { settings } from './settings';
+import { trash } from './trash';
 
-export const en: Messages = { common, cover, database, settings, errors, errorsBare };
+export const en: Messages = { common, cover, database, settings, trash, errors, errorsBare };

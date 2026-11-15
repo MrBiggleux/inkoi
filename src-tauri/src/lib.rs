@@ -64,6 +64,10 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let store = SqliteStore::open(data_dir.join("notylus.db"))?;
+            // Corbeille : les entrées plus anciennes que le délai choisi partent au démarrage.
+            if let Err(e) = store.trash_purge_expired(chrono::Utc::now()) {
+                eprintln!("vidage de la corbeille reporté : {e}");
+            }
             let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new(secrets::SERVICE));
             // Secrets des versions précédentes, encore en clair : déplacés au trousseau. S'il est
             // indisponible, rien n'est effacé et l'essai recommence au prochain lancement.
@@ -121,6 +125,13 @@ pub fn run() {
             commands::pages_create,
             commands::pages_update,
             commands::pages_delete,
+            commands::pages_meta_get,
+            commands::pages_meta_list,
+            commands::pages_meta_update,
+            commands::trash_list,
+            commands::trash_restore,
+            commands::trash_delete,
+            commands::trash_empty,
             commands::settings_get,
             commands::settings_set,
             ai::ai_complete,

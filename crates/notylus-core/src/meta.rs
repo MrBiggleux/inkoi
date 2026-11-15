@@ -1,0 +1,185 @@
+//! Métadonnées de page (`page_meta`, issue 81) : épinglée, étiquettes, apparence propre.
+//!
+//! Une page sans ligne a les valeurs par défaut (non épinglée, sans étiquette). La ligne part
+//! avec la page (`ON DELETE CASCADE`) ; la corbeille la garde avec elle.
+
+use rusqlite::{params, OptionalExtension, Row};
+
+use crate::error::{CoreError, Result};
+use crate::model::{PageMeta, PageMetaPatch};
+use crate::store::SqliteStore;
+
+/// Longueur maximale d'une étiquette, en caractères.
+pub const TAG_MAX_CHARS: usize = 60;
+
+/// Étiquettes nettoyées : espaces rognés, vides retirées, longueur bornée, doublons (casse
+/// ignorée) retirés en gardant la première écriture.
+pub fn normalize_tags(tags: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    tags.into_iter()
+        .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "))
+        .map(|t| t.chars().take(TAG_MAX_CHARS).collect::<String>())
+        .filter(|t| !t.is_empty() && seen.insert(t.to_lowercase()))
+        .collect()
+}
+
+/// Métadonnées d'une page qui n'en a pas : non épinglée, sans étiquette ni apparence propre.
+pub fn default_meta(page_id: &str) -> PageMeta {
+    PageMeta {
+        page_id: page_id.to_owned(),
+        pinned: false,
+        tags: Vec::new(),
+        appearance: None,
+    }
+}
+
+fn meta_from_row(row: &Row<'_>) -> rusqlite::Result<PageMeta> {
+    let tags: String = row.get(2)?;
+    let appearance: Option<String> = row.get(3)?;
+    Ok(PageMeta {
+        page_id: row.get(0)?,
+        pinned: row.get(1)?,
+        // Colonnes écrites par le cœur seulement ; illisibles, elles valent leur défaut.
+        tags: serde_json::from_str(&tags).unwrap_or_default(),
+        appearance: appearance.and_then(|a| serde_json::from_str(&a).ok()),
+    })
+}
+
+impl SqliteStore {
+    /// Métadonnées d'une page (valeurs par défaut si elle n'en a pas).
+    pub fn page_meta(&self, page_id: &str) -> Result<PageMeta> {
+        if !self.page_exists(page_id)? {
+            return Err(CoreError::PageNotFound(page_id.to_owned()));
+        }
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT page_id, pinned, tags, appearance FROM page_meta WHERE page_id = ?1",
+                [page_id],
+                meta_from_row,
+            )
+            .optional()?
+            .unwrap_or_else(|| default_meta(page_id)))
+    }
+
+    /// Métadonnées de toutes les pages qui en ont (accueil, filtres) : une requête, pas une par
+    /// page.
+    pub fn all_page_meta(&self) -> Result<Vec<PageMeta>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT page_id, pinned, tags, appearance FROM page_meta ORDER BY page_id")?;
+        let rows = stmt.query_map([], meta_from_row)?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn update_page_meta(&self, page_id: &str, patch: PageMetaPatch) -> Result<PageMeta> {
+        let mut meta = self.page_meta(page_id)?;
+        if let Some(pinned) = patch.pinned {
+            meta.pinned = pinned;
+        }
+        if let Some(tags) = patch.tags {
+            meta.tags = normalize_tags(tags);
+        }
+        if let Some(appearance) = patch.appearance {
+            meta.appearance = appearance;
+        }
+        self.put_page_meta(&meta)?;
+        Ok(meta)
+    }
+
+    /// Écrit les métadonnées telles quelles ; une ligne aux valeurs par défaut est supprimée.
+    pub(crate) fn put_page_meta(&self, meta: &PageMeta) -> Result<()> {
+        if !meta.pinned && meta.tags.is_empty() && meta.appearance.is_none() {
+            self.conn
+                .execute("DELETE FROM page_meta WHERE page_id = ?1", [&meta.page_id])?;
+        } else {
+            self.conn.execute(
+                "INSERT INTO page_meta (page_id, pinned, tags, appearance) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(page_id) DO UPDATE SET
+                    pinned = excluded.pinned, tags = excluded.tags, appearance = excluded.appearance",
+                params![
+                    meta.page_id,
+                    meta.pinned,
+                    serde_json::to_string(&meta.tags)?,
+                    meta.appearance.as_ref().map(|a| a.to_string()),
+                ],
+            )?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{NewPage, PageKind};
+    use serde_json::json;
+
+    fn page(store: &SqliteStore) -> String {
+        store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Page".into(),
+                icon: None,
+                kind: PageKind::Document,
+            })
+            .unwrap()
+            .id
+    }
+
+    #[test]
+    fn tags_are_normalized() {
+        let tags =
+            normalize_tags(["  Travail ", "travail", "", "  ", "Projet   Atlas", &"x".repeat(80)].map(String::from));
+        assert_eq!(tags, ["Travail", "Projet Atlas", &"x".repeat(TAG_MAX_CHARS)]);
+    }
+
+    #[test]
+    fn meta_defaults_update_and_cleanup() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = page(&store);
+        let meta = store.page_meta(&id).unwrap();
+        assert!(!meta.pinned && meta.tags.is_empty() && meta.appearance.is_none());
+        assert!(store.all_page_meta().unwrap().is_empty());
+
+        let meta = store
+            .update_page_meta(
+                &id,
+                PageMetaPatch {
+                    pinned: Some(true),
+                    tags: Some(vec!["Idées".into(), "idées".into()]),
+                    appearance: Some(Some(json!({ "paper": "grid" }))),
+                },
+            )
+            .unwrap();
+        assert_eq!(meta.tags, ["Idées"]);
+        assert_eq!(store.page_meta(&id).unwrap(), meta);
+        assert_eq!(store.all_page_meta().unwrap(), [meta]);
+
+        // Rien que les étiquettes : le reste ne bouge pas.
+        let meta = store
+            .update_page_meta(
+                &id,
+                PageMetaPatch {
+                    tags: Some(vec![]),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(meta.pinned && meta.appearance.is_some());
+
+        // Revenue aux valeurs par défaut : plus de ligne.
+        store
+            .update_page_meta(
+                &id,
+                PageMetaPatch {
+                    pinned: Some(false),
+                    appearance: Some(None),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(store.all_page_meta().unwrap().is_empty());
+        assert!(matches!(store.page_meta("inconnue"), Err(CoreError::PageNotFound(_))));
+    }
+}

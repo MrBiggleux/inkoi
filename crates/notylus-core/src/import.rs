@@ -125,7 +125,7 @@ pub fn write_pages(store: &SqliteStore, pages: Vec<ImportedPage>, folder: Import
 pub fn update_pages(store: &SqliteStore, pages: Vec<ImportedPage>) -> Result<usize> {
     let mut updated = 0;
     for page in pages {
-        if store.get_page(&page.id).is_err() {
+        if !store.page_exists(&page.id)? {
             continue;
         }
         store.update_page(

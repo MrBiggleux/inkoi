@@ -8,6 +8,13 @@ const COMMANDS: &[&str] = &[
     "pages_create",
     "pages_update",
     "pages_delete",
+    "pages_meta_get",
+    "pages_meta_list",
+    "pages_meta_update",
+    "trash_list",
+    "trash_restore",
+    "trash_delete",
+    "trash_empty",
     // Réglages de l'interface
     "settings_get",
     "settings_set",

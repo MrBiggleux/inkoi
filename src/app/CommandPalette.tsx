@@ -8,6 +8,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -15,6 +16,7 @@ import { KIND_INFO, PageIcon } from '@/components/PageIcon';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
 import type { PageKind } from '@/lib/types';
+import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
@@ -35,8 +37,16 @@ const normalize = (s: string) =>
 const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'folder'];
 
 export function CommandPalette() {
-  const { paletteOpen, setPaletteOpen, toggleSidebar, openSettings, showPanel, setTemplatesOpen } =
-    useUiStore();
+  const {
+    paletteOpen,
+    setPaletteOpen,
+    toggleSidebar,
+    openSettings,
+    showPanel,
+    setTemplatesOpen,
+    setTrashOpen,
+  } = useUiStore();
+  const t = useT();
   const { pages, open, create } = useWorkspace();
   const { applyPreset, toggleDark } = useThemeStore();
   const [query, setQuery] = useState('');
@@ -75,6 +85,13 @@ export function CommandPalette() {
         hint: 'Panneau',
         icon: <CalendarCheck size={16} />,
         run: () => showPanel('agenda'),
+      },
+      {
+        id: 'trash',
+        label: t('trash.title'),
+        hint: t('trash.open'),
+        icon: <Trash2 size={16} />,
+        run: () => setTrashOpen(true),
       },
       {
         id: 'sidebar',
@@ -118,19 +135,19 @@ export function CommandPalette() {
         icon: <Plug size={16} />,
         run: () => openSettings('connectors'),
       },
-      ...PRESETS.map((t) => ({
-        id: `theme:${t.id}`,
-        label: `Thème : ${t.name}`,
+      ...PRESETS.map((preset) => ({
+        id: `theme:${preset.id}`,
+        label: `Thème : ${preset.name}`,
         hint: 'Apparence',
         icon: (
           // Pastille aux couleurs de la palette (styles/themes.css), comme dans les réglages.
           <span
             className="theme-dot"
-            data-palette={t.palette}
-            data-kind={paletteInfo(t.palette).kind}
+            data-palette={preset.palette}
+            data-kind={paletteInfo(preset.palette).kind}
           />
         ),
-        run: () => applyPreset(t),
+        run: () => applyPreset(preset),
       })),
     ],
     [
@@ -143,6 +160,8 @@ export function CommandPalette() {
       toggleDark,
       showPanel,
       setTemplatesOpen,
+      setTrashOpen,
+      t,
     ],
   );
 
