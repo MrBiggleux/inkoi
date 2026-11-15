@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Filter,
+  GanttChart,
   KanbanSquare,
   MoreHorizontal,
   Plus,
@@ -25,17 +26,16 @@ import { PropertyIcon } from './icons';
 import type { Filter as FilterType, FilterOperator, View, ViewType } from './model';
 import { addRow, addView, deleteView, importCsvInto, updateView } from './ops';
 import { Select } from '@/bestiaire/Select';
+import { useT } from '@/i18n';
 
 const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   table: Table2,
   board: KanbanSquare,
   calendar: CalendarDays,
+  timeline: GanttChart,
 };
-const VIEW_LABELS: Record<ViewType, string> = {
-  table: 'Tableau',
-  board: 'Kanban',
-  calendar: 'Calendrier',
-};
+/** Types de vue proposés, dans l'ordre du menu ; leurs noms viennent de `database.views`. */
+const VIEW_TYPES = Object.keys(VIEW_ICONS) as ViewType[];
 
 const OPERATORS: Record<FilterOperator, string> = {
   contains: 'contient',
@@ -282,6 +282,7 @@ export function Toolbar({
   search: string;
   onSearch: (value: string) => void;
 }) {
+  const t = useT();
   const { db, view, change, openRow } = useDatabase();
   const addViewMenu = useAnchor();
   const filters = useAnchor();
@@ -321,13 +322,13 @@ export function Toolbar({
           <Plus size={14} />
         </button>
         <Popover anchor={addViewMenu.anchor} onClose={addViewMenu.close}>
-          {(Object.keys(VIEW_LABELS) as ViewType[]).map((type) => {
+          {VIEW_TYPES.map((type) => {
             const Icon = VIEW_ICONS[type];
             return (
               <MenuItem
                 key={type}
                 icon={<Icon size={14} />}
-                label={VIEW_LABELS[type]}
+                label={t(`database.views.${type}`)}
                 onClick={() => {
                   change((d) => addView(d, type));
                   addViewMenu.close();

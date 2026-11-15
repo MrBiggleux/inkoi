@@ -97,3 +97,8 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **`children` comme emplacement** : `<PageCover>{titleOn && <PageHeader … onCover />}</PageCover>`
   (`PageView.tsx`) pose l'en-tête de la page dans la couverture sans que celle-ci le connaisse :
   c'est la projection de contenu d'Angular (`<ng-content>`), en plus simple.
+- **Glisser sans redessiner la liste** : dans la chronologie (`TimelineView.tsx`), chaque barre est
+  un composant `memo` qui garde son propre état de glisser (`draft`). Pendant le mouvement, seule
+  la barre tirée se redessine ; la base n'est modifiée qu'au relâcher. Le clic qui termine un
+  glisser est ignoré grâce à une `ref` (`dragged`), qui ne provoque pas de rendu, contrairement à
+  un `useState`.

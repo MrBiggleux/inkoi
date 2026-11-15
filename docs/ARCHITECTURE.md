@@ -124,8 +124,16 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   coordonnées de page (indépendantes du zoom). Les papiers sont générés en SVG (`features/ink/paper.ts`) : le même
   dessin sert à l'écran, dans les miniatures et dans les exports PDF.
 - Base de données (`features/database/model.ts`) : `properties` (colonnes typées, options colorées), `rows`
-  (valeurs par id de propriété), `views` (tableau, kanban groupé par une sélection, calendrier sur une date ; filtres,
-  tris, colonnes masquées, agrégats). Toutes les opérations sont des fonctions pures (`ops.ts`), testées.
+  (valeurs par id de propriété), `views` (tableau, kanban groupé par une sélection, calendrier sur une date,
+  chronologie ; filtres, tris, colonnes masquées, agrégats). Toutes les opérations sont des fonctions pures (`ops.ts`), testées.
+- **Chronologie** (`TimelineView.tsx`, `timeline.ts`, #127) : Gantt façon Microsoft Project. La vue
+  garde `dateProperty` (début), `endProperty` (fin incluse ; sans elle, des jalons),
+  `progressProperty` (nombre, pourcentage ou sur 100 ; sinon terminé = 100 %), `groupBy` (sélection,
+  barre récapitulative par groupe) et `scale` (`day`, `week`, `month`). Colonnes des tâches figées à
+  gauche, frise virtualisée (`@tanstack/react-virtual`), vue chargée par `React.lazy`. Une barre se
+  glisse ou s'étire au pointeur (jours entiers, heure des dates gardée) ou au clavier (flèches,
+  Maj : fin, Alt : début) ; une tâche sans date se planifie d'un clic. Les dépendances entre
+  tâches attendent la propriété Relation (#128).
 - Tableur (`features/spreadsheet/model.ts`) : cellules non vides indexées par référence (`B7`), saisie brute
   (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).

@@ -78,7 +78,10 @@ export interface Row {
   updatedAt: string;
 }
 
-export type ViewType = 'table' | 'board' | 'calendar';
+export type ViewType = 'table' | 'board' | 'calendar' | 'timeline';
+
+/** Échelle de la chronologie : un jour, une semaine ou un mois par graduation. */
+export type TimelineScale = 'day' | 'week' | 'month';
 
 export type FilterOperator =
   | 'contains'
@@ -110,10 +113,16 @@ export interface View {
   id: string;
   name: string;
   type: ViewType;
-  /** Propriété `select` qui définit les colonnes du kanban. */
+  /** Propriété `select` qui définit les colonnes du kanban (ou les groupes de la chronologie). */
   groupBy?: string;
-  /** Propriété `date` utilisée par le calendrier. */
+  /** Propriété `date` utilisée par le calendrier (début des tâches de la chronologie). */
   dateProperty?: string;
+  /** Chronologie : propriété `date` de fin (incluse) ; sans elle, chaque tâche est un jalon. */
+  endProperty?: string;
+  /** Chronologie : propriété `number` d'avancement (pourcentage, ou nombre sur 100). */
+  progressProperty?: string;
+  /** Chronologie : échelle affichée. */
+  scale?: TimelineScale;
   /** Calendrier : évènements Google Agenda en surimpression (lecture seule). */
   googleCalendar?: boolean;
   /** Propriétés masquées dans cette vue. */

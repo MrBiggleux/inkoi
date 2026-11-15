@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import type { DatabaseContent, ViewType } from '@/features/database/model';
 import { addView, readDatabase } from '@/features/database/ops';
+import { useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
@@ -13,12 +14,6 @@ import { currentPageId } from './pageLinks';
 const DatabaseView = lazy(() =>
   import('@/features/database/DatabaseView').then((m) => ({ default: m.DatabaseView })),
 );
-
-const VIEW_NAMES: Record<ViewType, string> = {
-  table: 'tableau',
-  board: 'kanban',
-  calendar: 'calendrier',
-};
 
 /** Vue de ce type dans la base (créée au besoin) : identifiant et contenu à enregistrer. */
 export function ensureView(
@@ -42,6 +37,7 @@ function Picker({
   onPick: (id: string) => void;
   onCreate: () => void;
 }) {
+  const t = useT();
   // Sélection de la liste entière puis filtre : un sélecteur qui renvoie un nouveau tableau
   // à chaque appel ferait boucler le rendu (Zustand 5).
   const pages = useWorkspace((s) => s.pages);
@@ -49,7 +45,8 @@ function Picker({
   return (
     <div className="db-inline-picker">
       <p>
-        <Table2 size={15} /> Afficher une base de données{prefer ? ` en ${VIEW_NAMES[prefer]}` : ''}
+        <Table2 size={15} /> Afficher une base de données
+        {prefer ? ` en ${t(`database.viewsIn.${prefer}`)}` : ''}
       </p>
       <div className="db-inline-choices">
         {databases.map((p) => (

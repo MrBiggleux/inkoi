@@ -3,6 +3,7 @@
  * nouvelle copie (immutabilité, comme attendu par React).
  */
 import { isError, parseLiteral, toNumber, type FormulaValue } from '@/lib/formula';
+import { t } from '@/i18n';
 import { uid } from '@/lib/id';
 import type {
   AggregateKind,
@@ -353,15 +354,39 @@ export function updateView(
 }
 
 export function addView(db: DatabaseContent, type: View['type']): DatabaseContent {
-  const names = { table: 'Tableau', board: 'Kanban', calendar: 'Calendrier' };
+  const dates = db.properties.filter((p) => p.type === 'date');
   const view: View = {
     id: uid(),
-    name: names[type],
+    // Nom dans la langue de l'interface au moment de la création (modifiable ensuite).
+    name: t(`database.views.${type}`),
     type,
     ...(type === 'board' && { groupBy: db.properties.find((p) => p.type === 'select')?.id }),
-    ...(type === 'calendar' && { dateProperty: db.properties.find((p) => p.type === 'date')?.id }),
+    ...(type === 'calendar' && { dateProperty: dates[0]?.id }),
+    ...(type === 'timeline' && timelineDefaults(db)),
   };
   return { ...db, views: [...db.views, view], activeViewId: view.id };
+}
+
+/**
+ * Propriétés d'une nouvelle chronologie : début et fin repérés par leur nom (« Début », « Fin »,
+ * « Start », « End »…), sinon les deux premières dates ; avancement : un nombre en pourcentage.
+ */
+export function timelineDefaults(db: DatabaseContent): Partial<View> {
+  const dates = db.properties.filter((p) => p.type === 'date');
+  const named = (pattern: RegExp) => dates.find((p) => pattern.test(normalize(p.name)));
+  const start = named(/^(debut|start|pocetak|date de debut)/) ?? dates[0];
+  // « Fin » avant une échéance, qui n'est la fin d'une tâche qu'à défaut.
+  const end =
+    named(/^(fin|end|kraj)/) ??
+    named(/^(echeance|due|rok)/) ??
+    dates.find((p) => p.id !== start?.id);
+  const progress = db.properties.find((p) => p.type === 'number' && p.numberFormat === 'percent');
+  return {
+    dateProperty: start?.id,
+    ...(end && end.id !== start?.id && { endProperty: end.id }),
+    ...(progress && { progressProperty: progress.id }),
+    scale: 'week',
+  };
 }
 
 export function deleteView(db: DatabaseContent, viewId: string): DatabaseContent {
