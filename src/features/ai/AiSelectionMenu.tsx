@@ -96,7 +96,7 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
     <div className="ai-menu">
       <span className="separator" />
       <button className="ai-trigger" onClick={() => setOpen((o) => !o)}>
-        <Sparkles size={14} /> IA
+        <Sparkles size={14} /> {t('ai.menu.trigger')}
       </button>
       <AnimatePresence>
         {open && (
@@ -113,7 +113,9 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
                 </div>
                 <AiWritePanel
                   onWrite={(instruction) =>
-                    run('Rédaction', (text, onText) => runAiInstruction(instruction, text, onText))
+                    run(t('ai.menu.writing'), (text, onText) =>
+                      runAiInstruction(instruction, text, onText),
+                    )
                   }
                 />
                 <div className="menu-separator" />
@@ -136,7 +138,7 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
                 )}
                 <div className="row">
                   <button className="btn small" onClick={stop} autoFocus>
-                    <Square size={12} /> Arrêter
+                    <Square size={12} /> {t('ai.menu.stop')}
                   </button>
                 </div>
               </div>
@@ -146,17 +148,17 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
                 <p className="ai-error">{state.message}</p>
                 <div className="row">
                   <button className="btn small" onClick={() => openSettings('ai')}>
-                    Configurer l'IA
+                    {t('ai.menu.configure')}
                   </button>
                   <button className="btn small ghost" onClick={close}>
-                    Fermer
+                    {t('ai.menu.close')}
                   </button>
                 </div>
               </div>
             )}
             {state.status === 'done' && (
               <div className="ai-result">
-                {state.cancelled && <p className="ai-note">Réponse interrompue</p>}
+                {state.cancelled && <p className="ai-note">{t('ai.menu.interrupted')}</p>}
                 <p className="ai-text">{state.text}</p>
                 <div className="row">
                   <button
@@ -173,7 +175,7 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
                       close();
                     }}
                   >
-                    Remplacer
+                    {t('ai.menu.replace')}
                   </button>
                   <button
                     className="btn small"
@@ -186,10 +188,10 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
                       close();
                     }}
                   >
-                    Insérer après
+                    {t('ai.menu.insertAfter')}
                   </button>
                   <button className="btn small ghost" onClick={close}>
-                    Ignorer
+                    {t('ai.menu.ignore')}
                   </button>
                 </div>
               </div>

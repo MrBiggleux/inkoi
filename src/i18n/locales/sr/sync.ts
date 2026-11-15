@@ -1,0 +1,122 @@
+import type { Messages } from '../../index';
+
+export const sync: Messages['sync'] = {
+  title: 'Sinhronizacija',
+  unavailable:
+    'Sinhronizacija između uređaja ide preko fascikle na vašem računaru (OneDrive, Google Drive, NAS…): dostupna je u desktop aplikaciji.',
+  secret: {
+    show: 'Prikaži',
+    hide: 'Sakrij',
+  },
+  strength: {
+    tooShortMin: 'Prekratka (najmanje {min} znakova)',
+    tooShort: 'Prekratka',
+    fair: 'Osrednja',
+    good: 'Dobra',
+    veryGood: 'Vrlo dobra',
+    excellent: 'Odlična',
+  },
+  setup: {
+    title: 'Sinhronizujte svoje uređaje',
+    intro:
+      'Notylus smešta vaše stranice u fasciklu koju već sinhronizujete. Sve se šifruje na ovom uređaju pre upisa: servis za skladištenje vidi samo nečitljive fajlove.',
+    oneDriveAlt: 'ili Google Drive za računar',
+    nasAlt: 'deljena mrežna fascikla, Synology Drive, Syncthing…',
+    folderStep: '1. Fascikla',
+    existingVault: 'Postojeći sef: unesite njegovu tajnu frazu',
+    newVault: 'Ovde će biti napravljen novi sef',
+    change: 'Promeni',
+    folderHint:
+      'Na prvom uređaju izaberite, na primer, svoju OneDrive fasciklu: u njoj će biti napravljena potfascikla „Notylus”. Na sledećim uređajima izaberite istu fasciklu.',
+    chooseFolder: 'Izaberi fasciklu…',
+    passphraseStep: '2. Tajna fraza sefa',
+    joinStep: '2. Pridruživanje sefu',
+    passphraseHint:
+      'Fraza od više reči je istovremeno jaka i laka za pamćenje („tavan limun bicikl oluja”).',
+    passphraseMin: 'Tajna fraza (najmanje {min} znakova)',
+    confirmation: 'Potvrda',
+    mismatch: 'Dva unosa se razlikuju.',
+    warning:
+      'Zapišite je na sigurnom mestu. Nikada se ne čuva u fascikli: bez nje niko (ni vi) neće moći ponovo da pročita sef.',
+    localPages: 'Stranice na ovom uređaju',
+    merge: 'Spoji',
+    mergeHint: 'Stranice sa ovog uređaja dodaju se onima iz sefa.',
+    replace: 'Preuzmi sef',
+    replaceHint: 'Ovaj uređaj zadržava samo stranice iz sefa. Idealno za novu instalaciju.',
+    preparing: 'Priprema ključa…',
+    create: 'Napravi sef i sinhronizuj',
+    join: 'Pridruži se i sinhronizuj',
+  },
+  passphrase: 'Tajna fraza',
+  deviceName: 'Naziv ovog uređaja',
+  deviceNameHint: 'Prikazuje se na vašim drugim uređajima.',
+  remember: 'Zapamti ključ na ovom uređaju',
+  rememberHint: 'U privesku ključeva sistema: bez ponovnog unosa fraze pri pokretanju.',
+  rememberHintShort: 'U privesku ključeva sistema.',
+  rememberSwitch: 'Zapamti ključ',
+  unlock: {
+    hint: 'Unesite tajnu frazu da biste nastavili sinhronizaciju.',
+    action: 'Otključaj',
+  },
+  phase: {
+    unavailable: 'Nedostupna',
+    off: 'Isključena',
+    locked: 'Sef je zaključan',
+    idle: 'Ažurno',
+    syncing: 'Sinhronizacija…',
+    error: 'Sinhronizacija nije uspela',
+  },
+  lastSync: 'Poslednja sinhronizacija {when}',
+  firstPending: 'Prva sinhronizacija na čekanju',
+  syncNow: 'Sinhronizuj',
+  stats: {
+    sent: { one: 'poslata', few: 'poslate', other: 'poslatih' },
+    received: { one: 'primljena', few: 'primljene', other: 'primljenih' },
+    attachments: { one: 'prilog', few: 'priloga', other: 'priloga' },
+    conflicts: { one: 'sukob', few: 'sukoba', other: 'sukoba' },
+  },
+  devices: 'Povezani uređaji',
+  thisDevice: 'ovaj uređaj',
+  settings: 'Podešavanja',
+  auto: 'Automatska sinhronizacija',
+  autoHint: 'Pri pokretanju, svakog minuta i ubrzo posle vaših izmena.',
+  vault: 'Sef',
+  encryption:
+    'Šifrovano s kraja na kraj: XChaCha20-Poly1305, ključ izveden iz vaše fraze pomoću Argon2id.',
+  conflictHint:
+    'Stranica izmenjena na dva uređaja između dve sinhronizacije zadržava najnoviju verziju; druga se čuva u kopiji „(version en conflit)”.',
+  disconnect: 'Prekini vezu ovog uređaja',
+  disconnectConfirm: 'Potvrdi prekid veze',
+  disconnectHint:
+    'Stranice ostaju na ovom uređaju i u fascikli; ključ se uklanja iz priveska ključeva.',
+  indicator: {
+    syncing: 'Sinhronizacija u toku…',
+    locked: 'Sef je zaključan: kliknite da ga otključate',
+    error: 'Sinhronizacija nije uspela: {error}',
+    synced: 'Sinhronizovano {when}',
+  },
+  toast: {
+    untitled: 'Bez naslova',
+    conflictCopy:
+      '„{title}” je izmenjena na dva uređaja: zadržana je najnovija verzija, druga je u kopiji.',
+    conflict: '„{title}” je izmenjena na dva uređaja: zadržana je najnovija verzija.',
+    viewCopy: 'Prikaži kopiju',
+    sent: {
+      one: '{count} stranica poslata',
+      few: '{count} stranice poslate',
+      other: '{count} stranica poslato',
+    },
+    received: {
+      one: '{count} stranica primljena',
+      few: '{count} stranice primljene',
+      other: '{count} stranica primljeno',
+    },
+    deleted: {
+      one: '{count} stranica obrisana',
+      few: '{count} stranice obrisane',
+      other: '{count} stranica obrisano',
+    },
+    done: 'Sinhronizovano: {parts}.',
+    upToDate: 'Već je ažurno.',
+  },
+};

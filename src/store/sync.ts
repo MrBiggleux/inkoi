@@ -3,7 +3,7 @@ import { flushPendingSaves } from '@/lib/hooks';
 import { syncApi, syncAvailable, type SyncReport, type SyncStatus } from '@/lib/sync';
 import { useToasts } from './toasts';
 import { settleWrites, useWorkspace } from './workspace';
-import { describeError } from '@/i18n';
+import { describeError, t } from '@/i18n';
 
 /** Hors service, non configurée, coffre verrouillé, à jour, en cours, en erreur. */
 export type SyncPhase = 'unavailable' | 'off' | 'locked' | 'idle' | 'syncing' | 'error';
@@ -96,23 +96,19 @@ export const useSync = create<SyncState>((set, get) => ({
   },
 }));
 
-function plural(count: number, word: string) {
-  return `${count} ${word}${count > 1 ? 's' : ''}`;
-}
-
 function announce(report: SyncReport, manual: boolean) {
   const { push } = useToasts.getState();
   const { open } = useWorkspace.getState();
   for (const conflict of report.conflicts) {
-    const title = conflict.title || 'Sans titre';
+    const title = conflict.title || t('sync.toast.untitled');
     push(
       {
         kind: 'info',
         message: conflict.copyId
-          ? `« ${title} » a été modifiée sur deux appareils : la version la plus récente est gardée, l'autre est dans une copie.`
-          : `« ${title} » a été modifiée sur deux appareils : la version la plus récente est gardée.`,
+          ? t('sync.toast.conflictCopy', { title })
+          : t('sync.toast.conflict', { title }),
         ...(conflict.copyId && {
-          action: { label: 'Voir la copie', run: () => open(conflict.copyId!) },
+          action: { label: t('sync.toast.viewCopy'), run: () => open(conflict.copyId!) },
         }),
       },
       10000,
@@ -121,14 +117,16 @@ function announce(report: SyncReport, manual: boolean) {
   if (!manual) return;
   const attachments = report.attachmentsSent + report.attachmentsReceived;
   const parts = [
-    report.sent && `${plural(report.sent, 'page')} envoyée${report.sent > 1 ? 's' : ''}`,
-    report.received && `${plural(report.received, 'page')} reçue${report.received > 1 ? 's' : ''}`,
-    report.deleted && `${plural(report.deleted, 'page')} supprimée${report.deleted > 1 ? 's' : ''}`,
-    attachments && (attachments > 1 ? `${attachments} pièces jointes` : '1 pièce jointe'),
+    report.sent && t('sync.toast.sent', { count: report.sent }),
+    report.received && t('sync.toast.received', { count: report.received }),
+    report.deleted && t('sync.toast.deleted', { count: report.deleted }),
+    attachments && t('common.attachments', { count: attachments }),
   ].filter(Boolean);
   push({
     kind: 'success',
-    message: parts.length ? `Synchronisé : ${parts.join(', ')}.` : 'Déjà à jour.',
+    message: parts.length
+      ? t('sync.toast.done', { parts: parts.join(', ') })
+      : t('sync.toast.upToDate'),
   });
 }
 
