@@ -8,9 +8,11 @@ import { exporting } from './exporting';
 import { ink } from './ink';
 import { pages } from './pages';
 import { portfolio } from './portfolio';
+import { samples } from './samples';
 import { settings } from './settings';
 import { shell } from './shell';
 import { sync } from './sync';
+import { templates } from './templates';
 import { trash } from './trash';
 
 /**
@@ -22,15 +24,17 @@ export const fr = {
   cover,
   database,
   diagram,
-  exporting,
-  ink,
   pages,
   portfolio,
   settings,
   trash,
   ai,
+  exporting,
+  ink,
+  samples,
   shell,
   sync,
+  templates,
   errors,
   errorsBare,
 };

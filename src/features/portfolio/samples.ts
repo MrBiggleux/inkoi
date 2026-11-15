@@ -1,3 +1,4 @@
+import { t, type Messages } from '@/i18n';
 import { TEXT_COLORS } from '@/features/theme/contentColors';
 import type { PortfolioContent, PortfolioItem } from './model';
 import { emptyPortfolio } from './ops';
@@ -34,8 +35,13 @@ function artwork(
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Portfolio d'exemple de la démo : images, vidéo, liens et note, avec des étiquettes. */
+/**
+ * Portfolio d'exemple de la démo : images, vidéo, liens et note, avec des étiquettes, écrits dans
+ * la langue de l'interface au moment de la création.
+ */
 export function inspirationSample(): PortfolioContent {
+  const tag = (key: keyof Messages['samples']['inspiration']['tags']) =>
+    t(`samples.inspiration.tags.${key}`);
   const day = (n: number) => new Date(Date.UTC(2026, 10, n, 9)).toISOString();
   const image = (
     id: string,
@@ -58,60 +64,60 @@ export function inspirationSample(): PortfolioContent {
   const items: PortfolioItem[] = [
     image(
       'affiche',
-      'Affiche — Printemps',
+      t('samples.inspiration.poster'),
       artwork(ink('Orange'), ink('Jaune'), 600, 800, 'sun'),
       800 / 600,
-      ['Affiches', 'Couleurs'],
+      [tag('posters'), tag('colors')],
       12,
-      'Version retenue pour le salon de mars',
+      t('samples.inspiration.posterCaption'),
     ),
     {
       id: 'video',
       kind: 'video',
       title: 'Big Buck Bunny (Blender Foundation)',
       url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
-      tags: ['Animation'],
+      tags: [tag('animation')],
       addedAt: day(11),
     },
     image(
       'vagues',
-      'Motif « Vagues »',
+      t('samples.inspiration.waves'),
       artwork(ink('Bleu'), ink('Vert'), 800, 500, 'waves'),
       500 / 800,
-      ['Motifs'],
+      [tag('patterns')],
       10,
     ),
     {
       id: 'note',
       kind: 'note',
       title: '',
-      text: 'Pistes pour la refonte du site :\n— couleurs chaudes, typographie à empattements\n— beaucoup de blanc\n— photos en pleine largeur',
-      tags: ['Idées'],
+      text: t('samples.inspiration.note'),
+      tags: [tag('ideas')],
       addedAt: day(9),
     },
     image(
       'grille',
-      'Grille de couleurs',
+      t('samples.inspiration.grid'),
       artwork(ink('Violet'), ink('Rose'), 640, 640, 'grid'),
       1,
-      ['Couleurs', 'Motifs'],
+      [tag('colors'), tag('patterns')],
       8,
     ),
     {
       id: 'art-nouveau',
       kind: 'link',
-      title: 'Art nouveau — Wikipédia',
-      url: 'https://fr.wikipedia.org/wiki/Art_nouveau',
-      caption: 'Courbes végétales, affiches de Mucha',
-      tags: ['Références'],
+      title: t('samples.inspiration.artNouveau'),
+      url: t('samples.inspiration.artNouveauUrl'),
+      caption: t('samples.inspiration.artNouveauCaption'),
+      tags: [tag('references')],
       addedAt: day(7),
     },
     image(
       'soleil',
-      'Couverture — Été',
+      t('samples.inspiration.summer'),
       artwork(ink('Rouge'), ink('Orange'), 800, 600, 'sun'),
       600 / 800,
-      ['Affiches'],
+      [tag('posters')],
       6,
     ),
     {
@@ -119,7 +125,7 @@ export function inspirationSample(): PortfolioContent {
       kind: 'link',
       title: 'Blender',
       url: 'https://www.blender.org',
-      tags: ['Outils'],
+      tags: [tag('tools')],
       addedAt: day(5),
     },
   ];

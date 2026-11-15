@@ -1,5 +1,6 @@
 import { architectureSample, leaveRequestFlow } from '@/features/diagram/samples';
 import { inspirationSample } from '@/features/portfolio/samples';
+import { t } from '@/i18n';
 import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
@@ -7,29 +8,29 @@ import { createTree } from './instantiate';
 /**
  * Pages de la démo (`npm run dev`, ADR 0002) : journal fictif, base, réunion, carnet et un suivi de
  * projet avec les blocs Jira et Confluence, branchés sur le site simulé « Acme (démo) » de `backend/demo.ts`.
+ * Les textes sont écrits dans la langue de l'interface au moment de la création.
  */
 function demoExamples(): TemplatePage {
   const jiraDemo = { siteId: 'demo' };
   const tracking: TemplatePage = {
     kind: 'document',
-    title: 'Suivi du projet Acme',
+    title: t('samples.demo.tracking.title'),
     icon: '🎯',
     // Titre posé sur la couverture (#220) : la démo montre l'option.
     cover: { type: 'gradient', value: 'nebuleuse', title: true },
     content: doc(
-      p(
-        'Tickets du site de démonstration ',
-        b('Acme'),
-        ' : tapez « / » puis « Jira » pour en ajouter.',
-      ),
-      h(2, 'Ticket suivi'),
+      p(t('samples.demo.tracking.introBefore'), b('Acme'), t('samples.demo.tracking.introAfter')),
+      h(2, t('samples.demo.tracking.issue')),
       { type: 'jiraIssue', attrs: { reference: 'ACME-102', ...jiraDemo } },
-      h(2, 'Mes tickets'),
+      h(2, t('samples.demo.tracking.mine')),
       { type: 'jiraList', attrs: { source: { kind: 'mine' }, ...jiraDemo } },
-      h(2, 'Tableau du projet'),
-      { type: 'jiraBoard', attrs: { boardId: 1, boardName: 'Tableau ACME', ...jiraDemo } },
-      h(2, 'Documentation Confluence'),
-      p('Collez l’adresse d’une page Confluence pour en afficher la carte.'),
+      h(2, t('samples.demo.tracking.board')),
+      {
+        type: 'jiraBoard',
+        attrs: { boardId: 1, boardName: t('samples.demo.tracking.boardName'), ...jiraDemo },
+      },
+      h(2, t('samples.demo.tracking.docs')),
+      p(t('samples.demo.tracking.confluenceHint')),
       {
         type: 'confluencePage',
         attrs: {
@@ -42,25 +43,25 @@ function demoExamples(): TemplatePage {
   };
   const flow: TemplatePage = {
     kind: 'diagram',
-    title: 'Processus de congés',
+    title: t('samples.demo.flow'),
     icon: '🗺️',
     content: leaveRequestFlow(),
   };
   const inspirations: TemplatePage = {
     kind: 'portfolio',
-    title: 'Inspirations',
+    title: t('samples.demo.inspirations'),
     icon: '🖼️',
     content: inspirationSample(),
   };
   const architecture: TemplatePage = {
     kind: 'diagram',
-    title: 'Architecture applicative',
+    title: t('samples.demo.architecture'),
     icon: '🌐',
     content: architectureSample(),
   };
   return {
     kind: 'folder',
-    title: 'Démo',
+    title: t('samples.demo.folder'),
     icon: '🧪',
     children: [
       tracking,
@@ -81,33 +82,29 @@ function demoExamples(): TemplatePage {
 export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): Promise<void> {
   const welcome: TemplatePage = {
     kind: 'document',
-    title: 'Bienvenue dans Notylus',
+    title: t('samples.welcome.title'),
     icon: '👋',
     cover: { type: 'gradient', value: 'aurore' },
     content: doc(
-      p('Vos notes restent sur votre appareil. ', b('Aucun compte, aucun abonnement.')),
-      h(2, 'Pour commencer'),
+      p(t('samples.welcome.intro'), b(t('samples.welcome.introBold'))),
+      h(2, t('samples.welcome.start')),
       todos(
-        ['Tapez « / » pour insérer un bloc : titre, liste, citation, code, calcul…', true],
-        "Sélectionnez du texte pour le mettre en forme ou demander à l'IA",
-        'Ouvrez « Tâches » : kanban, calendrier et rappels',
-        'Créez un carnet manuscrit et choisissez son papier (partition, Cornell, millimétré…)',
-        'Parcourez les modèles avec le bouton « Nouveau »',
-        'Ouvrez la palette de commandes avec Ctrl/⌘ + K',
+        [t('samples.welcome.steps.slash'), true],
+        t('samples.welcome.steps.select'),
+        t('samples.welcome.steps.tasks'),
+        t('samples.welcome.steps.notebook'),
+        t('samples.welcome.steps.templates'),
+        t('samples.welcome.steps.palette'),
       ),
-      h(2, 'Calculs dans le texte'),
-      p(
-        "Tapez une opération suivie de « = » et d'une espace, le résultat s'ajoute : 1250 * 12 = 15000",
-      ),
-      p(
-        'Les blocs de calcul (« / » puis Calcul) se mettent à jour à mesure que vous tapez ; le bouton ? liste les fonctions :',
-      ),
+      h(2, t('samples.welcome.calcTitle')),
+      p(t('samples.welcome.inlineCalc')),
+      p(t('samples.welcome.calcBlocks')),
       calc('SOMME(120; 45,5; 18) * 1.2'.replace('45,5', '45.5')),
     ),
   };
   const examples: TemplatePage = {
     kind: 'folder',
-    title: 'Exemples',
+    title: t('samples.examples'),
     icon: '🗂️',
     children: ['budget', 'projet', 'croquis'].map((id) =>
       TEMPLATES.find((t) => t.id === id)!.build(),

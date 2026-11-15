@@ -1,0 +1,147 @@
+/**
+ * Galerie des modèles (`src/features/templates/`) : navigateur, catégories, « Enregistrer comme
+ * modèle », et nom, description et points forts de chaque modèle du catalogue.
+ */
+export const templates = {
+  title: 'Modèles',
+  all: 'Tous',
+  mine: 'Mes modèles',
+  search: 'Rechercher un modèle…',
+  target: 'Les pages seront créées dans le dossier « {folder} ».',
+  personal: 'Modèle personnel',
+  deleteMine: 'Supprimer ce modèle',
+  emptyMine:
+    'Aucun modèle personnel. Ouvrez une page, puis « ⋯ › Enregistrer comme modèle » pour la réutiliser.',
+  created: '« {name} » créé',
+  createdIn: '« {name} » créé dans « {folder} »',
+  categories: {
+    productivite: 'Productivité',
+    travail: 'Travail',
+    personnel: 'Personnel',
+    etudes: 'Études',
+    creatif: 'Créatif',
+  },
+  /** Fenêtre « Enregistrer comme modèle ». */
+  save: {
+    title: 'Enregistrer comme modèle',
+    name: 'Nom du modèle',
+    defaultName: 'Mon modèle',
+    description: 'Description (facultative)',
+    cancel: 'Annuler',
+    submit: 'Enregistrer',
+    saved: 'Modèle enregistré dans « Mes modèles »',
+  },
+  /** Points forts affichés sur les cartes (pastilles). */
+  features: {
+    kanban: 'Kanban',
+    reminders: 'Rappels',
+    calendar: 'Calendrier',
+    planning: 'Planning',
+    customFields: 'Champs personnalisés',
+    timeline: 'Chronologie',
+    progress: 'Avancement',
+    milestones: 'Jalons',
+    emailLinks: 'Liens e-mail',
+    sum: 'Somme',
+    pipeline: 'Pipeline',
+    ratings: 'Notes',
+    average: 'Moyenne',
+    formulas: 'Formules',
+    chart: 'Graphique',
+    currency: 'Monétaire',
+    vat: 'TVA',
+    percentage: 'Pourcentage',
+    checkboxes: 'Cases à cocher',
+    routine: 'Routine',
+    calcBlock: 'Bloc calcul',
+    highlight: 'Surlignage',
+    cornell: 'Méthode Cornell',
+    music: 'Musique',
+    drawing: 'Dessin',
+    panels: 'Cases',
+    darkPaper: 'Papier sombre',
+    folder: 'Dossier',
+    budget: 'Budget',
+  },
+  /** Nom et description de chaque modèle (par identifiant). */
+  catalog: {
+    taches: {
+      name: 'Tâches et rappels',
+      description:
+        'Liste de tâches avec priorités, échéances et rappels, en kanban, tableau ou calendrier.',
+    },
+    projet: {
+      name: 'Gestion de projet',
+      description: "Tableau kanban d'équipe : backlog, revue, responsables, estimations et jalons.",
+    },
+    planning: {
+      name: 'Planning de projet',
+      description:
+        'Diagramme de Gantt façon Microsoft Project : phases, tâches, durées, avancement et jalons.',
+    },
+    crm: {
+      name: 'Contacts et clients',
+      description: 'Mini-CRM : entreprises, coordonnées, statut commercial et valeur estimée.',
+    },
+    lecture: {
+      name: 'Liste de lecture',
+      description: 'Livres à lire, en cours et lus, avec auteur, genre et note.',
+    },
+    budget: {
+      name: 'Budget mensuel',
+      description: 'Prévu, réel et écart par catégorie, avec totaux calculés et graphique.',
+    },
+    devis: {
+      name: 'Devis / facture',
+      description: 'Lignes, quantités, prix unitaires, TVA et total TTC calculés automatiquement.',
+    },
+    habitudes: {
+      name: "Suivi d'habitudes",
+      description: 'Une ligne par habitude, une colonne par jour, taux de réussite calculé.',
+    },
+    reunion: {
+      name: 'Compte rendu de réunion',
+      description: 'Participants, ordre du jour, décisions et actions avec responsables.',
+    },
+    journal: {
+      name: 'Journal quotidien',
+      description: 'Gratitude, priorités du jour et bilan du soir.',
+    },
+    semaine: {
+      name: 'Planning de la semaine',
+      description: 'Objectifs, rendez-vous et tâches répartis jour par jour.',
+    },
+    revision: {
+      name: 'Fiche de révision',
+      description: "Définitions, notions clés, formules calculées et questions d'auto-évaluation.",
+    },
+    cornell: {
+      name: 'Notes de cours (Cornell)',
+      description: 'Méthode Cornell : mots-clés à gauche, notes à droite, synthèse en bas.',
+    },
+    partition: {
+      name: 'Partition',
+      description: 'Portées vierges pour composer ou recopier une mélodie au stylet.',
+    },
+    tablature: {
+      name: 'Tablature guitare',
+      description: 'Six cordes par portée pour noter riffs et accords.',
+    },
+    croquis: {
+      name: 'Carnet de croquis',
+      description: 'Papier pointillé discret pour dessiner, schématiser, mettre en page.',
+    },
+    storyboard: {
+      name: 'Storyboard',
+      description: 'Six cases avec légendes pour une vidéo, une BD ou un parcours utilisateur.',
+    },
+    ardoise: {
+      name: 'Tableau noir',
+      description: 'Papier ardoise quadrillé pour expliquer, calculer, dessiner à la craie.',
+    },
+    voyage: {
+      name: 'Préparer un voyage',
+      description: 'Un dossier complet : itinéraire en calendrier, valise à cocher et budget.',
+    },
+  },
+};

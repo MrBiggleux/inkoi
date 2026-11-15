@@ -1,11 +1,12 @@
+import { t } from '@/i18n';
 import type { DiagramContent, DiagramEdge, DiagramNode, ShapeKind } from './model';
 import { shapeDef } from './library';
 import { emptyDiagram } from './ops';
 
 /**
  * Exemple de flux pour la démo : une demande de congés, avec une décision, une base de
- * données et des connecteurs étiquetés. Le contenu d'exemple est en français, comme les
- * autres pages d'exemple (traduites par #64).
+ * données et des connecteurs étiquetés. Les textes sont écrits dans la langue de l'interface
+ * au moment de la création, comme les autres pages d'exemple.
  */
 export function leaveRequestFlow(): DiagramContent {
   const nodes: DiagramNode[] = [];
@@ -32,26 +33,30 @@ export function leaveRequestFlow(): DiagramContent {
   const edge = (id: string, source: string, target: string, extra: Partial<DiagramEdge> = {}) =>
     edges.push({ id, source, target, sourceSide: 'bottom', targetSide: 'top', ...extra });
 
-  node('debut', 'ellipse', 293, 0, 'Besoin de congés', { hue: 'green' });
-  node('saisie', 'rounded', 288, 144, 'Saisir la demande');
-  node('base', 'cylinder', 576, 136, 'SIRH');
-  node('decision', 'diamond', 298, 288, 'Solde suffisant ?', { hue: 'orange' });
-  node('manager', 'rounded', 288, 464, 'Validation du manager');
-  node('refus', 'rounded', 32, 304, 'Demande refusée', { hue: 'red' });
-  node('accord', 'document', 293, 608, 'Confirmation envoyée', { hue: 'blue' });
-  node('note', 'note', 576, 448, 'Délai de réponse : 48 h ouvrées');
+  node('debut', 'ellipse', 293, 0, t('samples.leaveFlow.start'), { hue: 'green' });
+  node('saisie', 'rounded', 288, 144, t('samples.leaveFlow.submit'));
+  node('base', 'cylinder', 576, 136, t('samples.leaveFlow.hris'));
+  node('decision', 'diamond', 298, 288, t('samples.leaveFlow.balance'), { hue: 'orange' });
+  node('manager', 'rounded', 288, 464, t('samples.leaveFlow.manager'));
+  node('refus', 'rounded', 32, 304, t('samples.leaveFlow.refused'), { hue: 'red' });
+  node('accord', 'document', 293, 608, t('samples.leaveFlow.confirmed'), { hue: 'blue' });
+  node('note', 'note', 576, 448, t('samples.leaveFlow.note'));
 
   edge('e1', 'debut', 'saisie');
   edge('e2', 'saisie', 'base', {
     sourceSide: 'right',
     targetSide: 'left',
-    label: 'enregistre',
+    label: t('samples.leaveFlow.records'),
     dashed: true,
     arrow: 'both',
   });
   edge('e3', 'saisie', 'decision');
-  edge('e4', 'decision', 'manager', { label: 'oui' });
-  edge('e5', 'decision', 'refus', { sourceSide: 'left', targetSide: 'right', label: 'non' });
+  edge('e4', 'decision', 'manager', { label: t('samples.leaveFlow.yes') });
+  edge('e5', 'decision', 'refus', {
+    sourceSide: 'left',
+    targetSide: 'right',
+    label: t('samples.leaveFlow.no'),
+  });
   edge('e6', 'manager', 'accord');
   edge('e7', 'manager', 'note', {
     sourceSide: 'right',
@@ -97,17 +102,17 @@ export function architectureSample(): DiagramContent {
       ...extra,
     });
 
-  node('zone', 'container', 560, 16, 'Zone applicative', { width: 208, height: 352 });
-  node('users', 'netUsers', 0, 144, 'Utilisateurs');
-  node('internet', 'netInternet', 144, 144, 'Internet');
-  node('firewall', 'netFirewall', 288, 144, 'Pare-feu');
-  node('lb', 'netLoadBalancer', 432, 144, 'Répartiteur');
-  node('app1', 'netServer', 632, 64, 'Serveur A');
-  node('app2', 'netServer', 632, 240, 'Serveur B');
+  node('zone', 'container', 560, 16, t('samples.architecture.zone'), { width: 208, height: 352 });
+  node('users', 'netUsers', 0, 144, t('samples.architecture.users'));
+  node('internet', 'netInternet', 144, 144, t('samples.architecture.internet'));
+  node('firewall', 'netFirewall', 288, 144, t('samples.architecture.firewall'));
+  node('lb', 'netLoadBalancer', 432, 144, t('samples.architecture.loadBalancer'));
+  node('app1', 'netServer', 632, 64, t('samples.architecture.serverA'));
+  node('app2', 'netServer', 632, 240, t('samples.architecture.serverB'));
   node('db', 'netDatabase', 864, 144, 'PostgreSQL');
-  node('queue', 'netQueue', 864, 336, "File d'attente");
-  node('watch', 'netMonitoring', 632, 448, 'Supervision');
-  node('note', 'note', 864, -32, 'Sauvegarde chiffrée chaque nuit', { width: 160, height: 96 });
+  node('queue', 'netQueue', 864, 336, t('samples.architecture.queue'));
+  node('watch', 'netMonitoring', 632, 448, t('samples.architecture.monitoring'));
+  node('note', 'note', 864, -32, t('samples.architecture.note'), { width: 160, height: 96 });
 
   edge('a1', 'users', 'internet');
   edge('a2', 'internet', 'firewall', { label: 'HTTPS' });
@@ -126,7 +131,7 @@ export function architectureSample(): DiagramContent {
     sourceSide: 'top',
     targetSide: 'bottom',
     dashed: true,
-    label: 'métriques',
+    label: t('samples.architecture.metrics'),
   });
   return { ...emptyDiagram(), nodes, edges, viewport: { x: 32, y: 64, zoom: 0.72 } };
 }
