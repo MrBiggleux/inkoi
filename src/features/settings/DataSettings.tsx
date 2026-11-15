@@ -1,7 +1,7 @@
 import { Archive, Download, FileInput, History, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { archiveFileName, importFolderTitle } from '@/lib/archive';
-import { describeError, useT } from '@/i18n';
+import { archiveFileName } from '@/lib/archive';
+import { currentLocale, describeError, t as translate, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { exportLegacyWebData, hasLegacyWebData } from '@/lib/legacyWeb';
 import { notionFolderTitle, type NotionReport } from '@/lib/notionImport';
@@ -15,6 +15,16 @@ import { NotionReportDialog } from './NotionReportDialog';
  * secret) et les pièces jointes, et son import, qui n'écrase rien. Dans le navigateur, récupère
  * aussi les données de l'ancienne version web (IndexedDB, lue sans être modifiée).
  */
+/** Dossier qui reçoit les pages d'une archive importée, daté dans la langue courante. */
+const importFolderTitle = (date = new Date()) =>
+  translate('notices.importFolder', {
+    date: date.toLocaleDateString(currentLocale(), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  });
+
 export function DataSettings() {
   const t = useT();
   const [busy, setBusy] = useState<'export' | 'import' | 'notion' | 'legacy' | null>(null);

@@ -5,6 +5,9 @@
  * contenu et ne sont pas ici.
  */
 export const editor = {
+  /** Case à cocher d'une tâche (lecteurs d'écran). */
+  taskCheckbox: 'Tâche : {text}',
+  taskCheckboxEmpty: 'Tâche vide',
   /** Actions communes à plusieurs blocs. */
   actions: {
     delete: 'Supprimer',

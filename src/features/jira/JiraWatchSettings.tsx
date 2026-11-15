@@ -4,7 +4,7 @@ import { Setting, Switch } from '@/components/ui';
 import { useT } from '@/i18n';
 import { useJira } from '@/lib/jira';
 import { relativeTime } from '@/lib/time';
-import { ASSIGNED_REMINDERS, useJiraWatch, WATCH_INTERVALS } from '@/store/jiraWatch';
+import { assignedReminders, useJiraWatch, WATCH_INTERVALS } from '@/store/jiraWatch';
 import type { ReminderOffset } from '@/features/database/model';
 
 /**
@@ -70,7 +70,7 @@ export function JiraWatchSettings() {
                   void saveSettings({ assignedReminder: value as ReminderOffset })
                 }
                 aria-label={t('jira.watch.reminderLabel')}
-                options={ASSIGNED_REMINDERS}
+                options={assignedReminders()}
               />
             </Setting>
           )}

@@ -1,3 +1,4 @@
+import { currentLocale, t } from '@/i18n';
 import { isoDate } from './time';
 
 /** Date (et heure) comprise dans une saisie libre : « demain 9h », « lundi », « 25 déc. »… */
@@ -130,17 +131,14 @@ export function parseNaturalDate(input: string, now = new Date()): NaturalDate |
   return day ? { date: isoDate(day), time } : null;
 }
 
-const DAY_FORMAT = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-});
-const DAY_FORMAT_YEAR = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
+// Formats créés à chaque appel : ils suivent la langue de l'interface (`currentLocale()`).
+const dayFormat = (withYear: boolean) =>
+  new Intl.DateTimeFormat(currentLocale(), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(withYear && { year: 'numeric' as const }),
+  });
 
 /** « Aujourd'hui », « Demain », « Hier », sinon « mar. 21 oct. » (année si différente). */
 export function formatDay(date: string, now = new Date()): string {
@@ -148,27 +146,25 @@ export function formatDay(date: string, now = new Date()): string {
   const day = new Date(y, m - 1, d);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const delta = Math.round((day.getTime() - today.getTime()) / 86_400_000);
-  if (delta === 0) return "Aujourd'hui";
-  if (delta === 1) return 'Demain';
-  if (delta === -1) return 'Hier';
-  return (y === now.getFullYear() ? DAY_FORMAT : DAY_FORMAT_YEAR).format(day);
+  if (delta === 0) return t('common.days.today');
+  if (delta === 1) return t('common.days.tomorrow');
+  if (delta === -1) return t('common.days.yesterday');
+  return dayFormat(y !== now.getFullYear()).format(day);
 }
 
 /** Libellé complet : « Demain à 9:00 ». */
 export function formatNaturalDate({ date, time }: NaturalDate, now = new Date()): string {
-  return time ? `${formatDay(date, now)} à ${time}` : formatDay(date, now);
+  return time ? t('common.days.at', { day: formatDay(date, now), time }) : formatDay(date, now);
 }
-
-const LONG_FORMAT = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
 
 /** Date absolue pour les exports : « jeudi 22 octobre 2026 à 09:00 ». */
 export function formatAbsoluteDate({ date, time }: NaturalDate): string {
   const [y, m, d] = date.split('-').map(Number);
-  const day = LONG_FORMAT.format(new Date(y, m - 1, d));
-  return time ? `${day} à ${time}` : day;
+  const day = new Intl.DateTimeFormat(currentLocale(), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d));
+  return time ? t('common.days.at', { day, time }) : day;
 }

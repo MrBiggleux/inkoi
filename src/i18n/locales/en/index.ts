@@ -13,6 +13,7 @@ import { exporting } from './exporting';
 import { googleCalendar } from './googleCalendar';
 import { ink } from './ink';
 import { jira } from './jira';
+import { notices } from './notices';
 import { notion } from './notion';
 import { pages } from './pages';
 import { portfolio } from './portfolio';
@@ -43,6 +44,7 @@ export const en: Messages = {
   ink,
   jira,
   notion,
+  notices,
   samples,
   shell,
   spreadsheet,

@@ -82,7 +82,7 @@ export const useSync = create<SyncState>((set, get) => ({
         useToasts
           .getState()
           .push(
-            { kind: 'error', message: `Synchronisation impossible : ${describeError(error)}.` },
+            { kind: 'error', message: t('notices.syncFailed', { error: describeError(error) }) },
             8000,
           );
       return null;

@@ -1,9 +1,26 @@
 /** Textes communs à plusieurs écrans. */
 export const common = {
   close: 'Fermer',
+  /** Libellé suivi d'une valeur (typographie de la langue : espace avant « : » en français). */
+  labelled: '{label} : {value}',
+  /** Textes des composants du kit (`src/bestiaire`), fournis par `KitLabelsProvider`. */
+  kit: {
+    cancel: 'Annuler',
+    maximize: 'Agrandir',
+    restore: 'Rétablir la taille',
+    resize: 'Glisser pour redimensionner, double-clic pour la taille par défaut',
+  },
   /** Page ou élément sans titre. */
   untitled: 'Sans titre',
   justNow: "à l'instant",
+  /** Dates relatives et heures (`src/lib/naturalDate.ts`). */
+  days: {
+    today: "Aujourd'hui",
+    tomorrow: 'Demain',
+    yesterday: 'Hier',
+    /** « Demain à 9:00 », « jeudi 22 octobre 2026 à 09:00 ». */
+    at: '{day} à {time}',
+  },
   units: { b: 'o', kb: 'Ko', mb: 'Mo', gb: 'Go' },
   pages: { one: '{count} page', other: '{count} pages' },
   attachments: { one: '{count} pièce jointe', other: '{count} pièces jointes' },

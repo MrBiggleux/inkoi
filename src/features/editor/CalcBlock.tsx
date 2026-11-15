@@ -8,9 +8,11 @@ import {
   formatValue,
   FUNCTIONS_HELP,
   isError,
+  localizeFormula,
   normalizeInline,
 } from '@/lib/formula';
 import { useT } from '@/i18n';
+import { useLanguageStore } from '@/store/language';
 
 /** Une entrée par fonction (nom français en premier), sans `prop()` réservée aux bases. */
 const FUNCTIONS = FUNCTIONS_HELP.filter(
@@ -36,7 +38,7 @@ const EXAMPLES = [
   { expr: '80 * 15 %', label: 'percent' },
   { expr: 'SOMME(4; 8; 15)', label: 'sum' },
   { expr: 'ARRONDI(10 / 3; 2)', label: 'round' },
-  { expr: 'SI(5 > 3; "oui"; "non")', label: 'condition' },
+  { expr: 'SI(5 > 3; "✓"; "✗")', label: 'condition' },
   { expr: 'JOURS("2026-12-25"; AUJOURDHUI())', label: 'days' },
 ] as const;
 
@@ -55,6 +57,7 @@ function wordBefore(value: string, caret: number): string {
 /** Vue du bloc : saisie de l'expression, autocomplétion, aide et résultat recalculé à chaque frappe. */
 function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
   const t = useT();
+  const language = useLanguageStore((s) => s.language);
   const expr = String(node.attrs.expr ?? '');
   const result = expr.trim() ? evaluateExpression(normalizeInline(expr)) : null;
   const error = isError(result);
@@ -184,7 +187,11 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
                 </div>
                 <h4>{t('editor.calc.examples')}</h4>
                 <div className="calc-examples">
-                  {EXAMPLES.map((e) => (
+                  {EXAMPLES.map(({ expr: example, label }) => ({
+                    // Noms des fonctions dans la langue de l'interface (`SOMME` / `SUM`).
+                    expr: localizeFormula(example, language !== 'fr'),
+                    label,
+                  })).map((e) => (
                     <button
                       key={e.expr}
                       title={t('editor.calc.useExample')}

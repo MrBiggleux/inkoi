@@ -139,8 +139,12 @@ export function ConfluencePageView({
       ) : null}
       {status === 'error' && (
         <p className="jira-error" contentEditable={false}>
-          {page ? t('connectors.updateFailed') : `${reference} : `}
-          {String(node.attrs.error ?? t('confluence.page.unknownError'))}
+          {page
+            ? `${t('connectors.updateFailed')}${String(node.attrs.error ?? t('confluence.page.unknownError'))}`
+            : t('common.labelled', {
+                label: reference,
+                value: String(node.attrs.error ?? t('confluence.page.unknownError')),
+              })}
         </p>
       )}
       <div className="link-block-actions" contentEditable={false}>

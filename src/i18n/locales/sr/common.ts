@@ -2,8 +2,21 @@ import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
   close: 'Zatvori',
+  labelled: '{label}: {value}',
+  kit: {
+    cancel: 'Otkaži',
+    maximize: 'Uvećaj',
+    restore: 'Vrati veličinu',
+    resize: 'Prevucite za promenu veličine, dvostruki klik za podrazumevanu veličinu',
+  },
   untitled: 'Bez naslova',
   justNow: 'upravo sada',
+  days: {
+    today: 'Danas',
+    tomorrow: 'Sutra',
+    yesterday: 'Juče',
+    at: '{day} u {time}',
+  },
   units: { b: 'B', kb: 'KB', mb: 'MB', gb: 'GB' },
   pages: { one: '{count} stranica', few: '{count} stranice', other: '{count} stranica' },
   corruptPage: {

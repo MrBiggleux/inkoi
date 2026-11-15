@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { askConfirm } from '@/bestiaire/confirm';
-import { describeError } from '@/i18n';
+import { describeError, t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import {
   confluenceChanges,
@@ -140,9 +140,9 @@ export const useConfluenceWatch = create<ConfluenceWatchState>((set, get) => ({
     if (existing && (existing.remote || !remote)) return false;
     if (remote) {
       const ok = await askConfirm({
-        title: 'Suivre aussi dans Confluence ?',
-        message: `Notylus vous ajoutera aux observateurs de « ${page.title} » sur ${page.siteName} : la page sera suivie dans Notylus et dans Confluence, qui vous enverra aussi ses propres notifications.`,
-        confirmLabel: 'Suivre dans Confluence',
+        title: t('notices.confluence.followTitle'),
+        message: t('notices.confluence.followMessage', { title: page.title, site: page.siteName }),
+        confirmLabel: t('notices.confluence.followConfirm'),
       });
       if (!ok) return false;
       await setConfluenceWatching(page.id, page.siteId, true);
@@ -171,10 +171,10 @@ export const useConfluenceWatch = create<ConfluenceWatchState>((set, get) => ({
     if (!existing) return;
     if (existing.remote) {
       const alsoRemote = await askConfirm({
-        title: 'Ne plus suivre aussi dans Confluence ?',
-        message: `Notylus a ajouté votre suivi de « ${existing.title} » dans Confluence. Le retirer aussi là-bas ?`,
-        confirmLabel: 'Retirer aussi dans Confluence',
-        cancelLabel: 'Seulement dans Notylus',
+        title: t('notices.confluence.unfollowTitle'),
+        message: t('notices.confluence.unfollowMessage', { title: existing.title }),
+        confirmLabel: t('notices.confluence.unfollowConfirm'),
+        cancelLabel: t('notices.confluence.unfollowLocal'),
       });
       if (alsoRemote) await setConfluenceWatching(existing.id, existing.siteId, false);
     }
@@ -207,7 +207,7 @@ export const useConfluenceWatch = create<ConfluenceWatchState>((set, get) => ({
             : followed;
         });
       } catch (e) {
-        error = `${site.name} : ${describeError(e)}`;
+        error = t('common.labelled', { label: site.name, value: describeError(e) });
       }
     }
     if (!error) stored.lastCheck = Date.now();
@@ -225,7 +225,7 @@ export const useConfluenceWatch = create<ConfluenceWatchState>((set, get) => ({
 async function notifyChanges(pages: ConfluenceChange[]) {
   if (pages.length > MAX_NOTIFICATIONS) {
     await notify(
-      `${pages.length} pages Confluence suivies ont été modifiées`,
+      t('notices.confluence.changedMany', { count: pages.length }),
       pages
         .slice(0, MAX_NOTIFICATIONS)
         .map((p) => p.title)
@@ -235,10 +235,10 @@ async function notifyChanges(pages: ConfluenceChange[]) {
   }
   for (const page of pages)
     await notify(
-      `Page Confluence modifiée : ${page.title}`,
+      t('notices.confluence.changed', { title: page.title }),
       [
-        page.author && `par ${page.author}`,
-        page.version && `version ${page.version}`,
+        page.author && t('notices.confluence.by', { author: page.author }),
+        page.version && t('notices.confluence.version', { version: String(page.version) }),
         page.siteName,
       ]
         .filter(Boolean)

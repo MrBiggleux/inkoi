@@ -78,7 +78,16 @@ export function DocumentEditor({ page }: { page: Page }) {
       TextStyle,
       Color,
       TaskList,
-      TaskItem.configure({ nested: true }),
+      TaskItem.configure({
+        nested: true,
+        // Lu à chaque rendu de la case : suit la langue de l'interface.
+        a11y: {
+          checkboxLabel: (node) =>
+            node.textContent
+              ? translate('editor.taskCheckbox', { text: node.textContent })
+              : translate('editor.taskCheckboxEmpty'),
+        },
+      }),
       // Fonction relue à chaque rendu des décorations : le texte suit la langue courante.
       Placeholder.configure({ placeholder: () => translate('editor.format.placeholder') }),
       // Garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir continuer à écrire.

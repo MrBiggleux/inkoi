@@ -15,7 +15,6 @@ export const settings: Messages['settings'] = {
     language: 'Language',
     languageHint:
       'Language of the interface, dates and numbers. On first launch, the system language.',
-    partial: 'The translation is progressing screen by screen: some texts are still in French.',
   },
   ai: {
     providers: {

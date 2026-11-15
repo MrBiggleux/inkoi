@@ -173,7 +173,10 @@ export const StylePanel = memo(function StylePanel({
               type="button"
               className="icon-btn dg-tool"
               title={t(`diagram.aligns.${how}`)}
-              aria-label={`${t('diagram.align')} : ${t(`diagram.aligns.${how}`)}`}
+              aria-label={t('common.labelled', {
+                label: t('diagram.align'),
+                value: t(`diagram.aligns.${how}`),
+              })}
               onClick={() => onAlign(how)}
             >
               <Icon size={15} aria-hidden />

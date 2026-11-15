@@ -14,7 +14,6 @@ export const settings: Messages['settings'] = {
   general: {
     language: 'Jezik',
     languageHint: 'Jezik interfejsa, datuma i brojeva. Pri prvom pokretanju, jezik sistema.',
-    partial: 'Prevod napreduje ekran po ekran: neki tekstovi su još na francuskom.',
   },
   ai: {
     providers: {

@@ -48,10 +48,6 @@ export interface ArchiveContent {
 export const archiveFileName = (date = new Date()) =>
   `notylus-${date.toISOString().slice(0, 10)}.zip`;
 
-/** Dossier qui reçoit les pages importées. */
-export const importFolderTitle = (date = new Date()) =>
-  `Données importées — ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
-
 /** Même règle que le cœur (`is_attachment_id`) : aucun chemin ne sort du dossier. */
 export const isAttachmentId = (id: string) =>
   id.length > 0 &&

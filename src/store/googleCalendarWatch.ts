@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { describeError } from '@/i18n';
+import { describeError, t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { MAX_REMINDER_DAYS } from '@/features/googleCalendar/agenda';
 import {
@@ -103,7 +103,10 @@ export const useGoogleCalendarWatch = create<GoogleCalendarWatchState>((set, get
       const report = await syncGoogleCalendar();
       set({
         lastSync: report.lastSync,
-        error: report.errors.map((e) => `${e.calendar} : ${e.message}`).join(' · ') || null,
+        error:
+          report.errors
+            .map((e) => t('common.labelled', { label: e.calendar, value: e.message }))
+            .join(' · ') || null,
       });
       // Accès retiré chez Google : les réglages montrent aussitôt le compte déconnecté.
       if (!report.connected && config.connected) await useGoogleCalendar.getState().load();

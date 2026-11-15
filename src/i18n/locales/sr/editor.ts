@@ -1,6 +1,8 @@
 import type { Messages } from '../../index';
 
 export const editor: Messages['editor'] = {
+  taskCheckbox: 'Zadatak: {text}',
+  taskCheckboxEmpty: 'Prazan zadatak',
   actions: {
     delete: 'Obriši',
     open: 'Otvori',

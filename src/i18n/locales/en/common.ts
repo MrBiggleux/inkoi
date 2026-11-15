@@ -2,8 +2,21 @@ import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
   close: 'Close',
+  labelled: '{label}: {value}',
+  kit: {
+    cancel: 'Cancel',
+    maximize: 'Maximise',
+    restore: 'Restore size',
+    resize: 'Drag to resize, double-click for the default size',
+  },
   untitled: 'Untitled',
   justNow: 'just now',
+  days: {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    yesterday: 'Yesterday',
+    at: '{day} at {time}',
+  },
   units: { b: 'B', kb: 'KB', mb: 'MB', gb: 'GB' },
   pages: { one: '{count} page', other: '{count} pages' },
   corruptPage: {

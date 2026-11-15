@@ -17,7 +17,6 @@ export const settings = {
     language: 'Langue',
     languageHint:
       "Langue de l'interface, des dates et des nombres. Au premier lancement, celle du système.",
-    partial: 'La traduction avance écran par écran : certains textes restent en français.',
   },
   ai: {
     /** Fournisseurs sans nom de marque (les autres gardent celui du catalogue de `@bestiaire/ai`). */

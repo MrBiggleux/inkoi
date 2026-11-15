@@ -55,7 +55,7 @@ export const ItemCard = memo(function ItemCard({
       type="button"
       className={`pf-card kind-${kind}`}
       data-id={item.id}
-      aria-label={`${t(`portfolio.kinds.${kind}`)} : ${title}`}
+      aria-label={t('common.labelled', { label: t(`portfolio.kinds.${kind}`), value: title })}
       onClick={() => onOpen(item.id)}
       onKeyDown={(e) => onKeyDown?.(item.id, e)}
       {...drag}

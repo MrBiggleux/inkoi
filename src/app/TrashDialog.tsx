@@ -142,7 +142,7 @@ export function TrashDialog() {
                   type="button"
                   className="btn small"
                   onClick={() => void restoreEntry(entry)}
-                  aria-label={`${t('trash.restore')} : ${title(entry)}`}
+                  aria-label={t('trash.restoreNamed', { title: title(entry) })}
                 >
                   <RotateCcw size={14} aria-hidden /> {t('trash.restore')}
                 </button>
@@ -150,7 +150,7 @@ export function TrashDialog() {
                   type="button"
                   className="icon-btn"
                   title={t('trash.deleteForever')}
-                  aria-label={`${t('trash.deleteForever')} : ${title(entry)}`}
+                  aria-label={t('trash.deleteForeverNamed', { title: title(entry) })}
                   onClick={() => void deleteEntry(entry)}
                 >
                   <Trash2 size={15} aria-hidden />

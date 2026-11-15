@@ -55,7 +55,8 @@ export function readDrawio(text: string): ImportPage[] {
     doc = parseXml(content);
   }
   const root = doc.documentElement;
-  if (root.localName === 'mxGraphModel') return [{ name: 'Page 1', read: () => readModel(root) }];
+  if (root.localName === 'mxGraphModel')
+    return [{ name: t('diagram.import.pageName', { number: 1 }), read: () => readModel(root) }];
   if (root.localName !== 'mxfile') throw new ImportError('unsupported');
   const pages = [...root.getElementsByTagName('diagram')].map((diagram, index) => ({
     name: diagram.getAttribute('name') || t('diagram.import.pageName', { number: index + 1 }),

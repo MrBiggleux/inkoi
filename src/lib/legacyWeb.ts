@@ -1,3 +1,4 @@
+import { BackendError } from './backend/errors';
 import { buildArchive, withoutSecrets, type ArchiveManifest } from './archive';
 import type { Page } from './types';
 
@@ -42,7 +43,7 @@ function open(): Promise<IDBDatabase> {
     // Base absente : on n'en crée surtout pas une vide.
     req.onupgradeneeded = () => {
       req.transaction?.abort();
-      reject(new Error('aucune donnée de la version web'));
+      reject(new BackendError('invalidData', DB_NAME));
     };
   });
 }

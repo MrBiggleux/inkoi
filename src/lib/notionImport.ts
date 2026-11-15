@@ -358,7 +358,7 @@ export function databaseFromCsv(rows: string[][]): Json {
     });
     return { id: uid(), cells, createdAt: now, updatedAt: now };
   });
-  const views: Json[] = [{ id: uid(), name: 'Tableau', type: 'table' }];
+  const views: Json[] = [{ id: uid(), name: t('database.views.table'), type: 'table' }];
   const select = columns.find((c) => c.property.type === 'select');
   if (select) views.push({ id: uid(), name: 'Kanban', type: 'board', groupBy: select.property.id });
   const date = columns.find((c) => c.property.type === 'date');
@@ -423,7 +423,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
         kind: ext === 'md' ? 'document' : 'database',
         path,
         id: id ?? crypto.randomUUID(),
-        title: title || 'Sans titre',
+        title: title || t('common.untitled'),
         icon: null,
         parent: null,
         row: false,
@@ -447,7 +447,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
         kind: 'folder',
         path: '',
         id: id ?? crypto.randomUUID(),
-        title: title || 'Sans titre',
+        title: title || t('common.untitled'),
         icon: null,
         parent,
         row: false,
@@ -574,7 +574,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
     if (skip) continue;
     const block = attach(path);
     if (ownerIndex === null) {
-      issue('Fichiers sans page', 'orphanFile', baseName(path));
+      issue(t('notices.orphanFiles'), 'orphanFile', baseName(path));
       loose.push(block);
     } else {
       issue(nodes[ownerIndex].title, 'orphanFile', baseName(path));
@@ -643,7 +643,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
     pages.push({
       id: crypto.randomUUID(),
       parentId: null,
-      title: 'Fichiers sans page',
+      title: t('notices.orphanFiles'),
       icon: '📎',
       kind: 'document',
       content: { type: 'doc', content: loose },

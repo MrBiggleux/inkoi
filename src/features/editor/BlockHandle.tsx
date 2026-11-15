@@ -18,7 +18,7 @@ import { isMac } from '@/lib/platform';
 import { beginBlockDrag, blockAt, ITEM_TYPES, type BlockTarget } from './blockDrag';
 import { useT } from '@/i18n';
 import { CALLOUT_TONES, insertToggle, unwrapColumns, type CalloutTone } from './blocks';
-import { textColorLabel, toneLabel } from './colorLabels';
+import { textColorLabel, toneLabel, type TextColorId } from './colorLabels';
 import { interpretMarkdown, looksLikeMarkdown } from './markdown';
 import { slashTitle, type SlashId } from './slashCommands';
 import { TEXT_COLORS } from '@/features/theme/contentColors';
@@ -125,10 +125,13 @@ const TRANSFORMABLE = new Set([
   'codeBlock',
 ]);
 
-/** Couleurs du texte d'un bloc ; `name` : nom de `TEXT_COLORS`, `null` pour « Par défaut ». */
-const BLOCK_COLORS: { name: string | null; value: string | null }[] = [
-  { name: null, value: null },
-  ...TEXT_COLORS.map((c) => ({ name: c.name, value: c.color })),
+/**
+ * Couleurs du texte d'un bloc ; `id` : identifiant de `TEXT_COLORS`, `null` pour « Par défaut ».
+ * Le nom visible se lit au rendu (langue courante), jamais au chargement du module.
+ */
+const BLOCK_COLORS: { id: TextColorId | null; value: string | null }[] = [
+  { id: null, value: null },
+  ...TEXT_COLORS.map((c) => ({ id: c.id, value: c.color })),
 ];
 
 type Target = BlockTarget;
@@ -412,10 +415,10 @@ export function BlockHandle({ editor }: { editor: Editor }) {
             <p className="block-menu-label">{t('editor.blockMenu.text')}</p>
             <div className="block-color-grid">
               {BLOCK_COLORS.map((c) => {
-                const label = c.name ? textColorLabel(c.name) : t('editor.colors.default');
+                const label = c.id ? textColorLabel(c.id) : t('editor.colors.default');
                 return (
                   <button
-                    key={c.name ?? ''}
+                    key={c.id ?? ''}
                     title={label}
                     aria-label={t('editor.colors.textNamed', { color: label.toLowerCase() })}
                     style={{ color: c.value ?? undefined }}

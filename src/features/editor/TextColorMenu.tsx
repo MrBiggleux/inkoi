@@ -100,12 +100,12 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
             <p className="tc-label">{t('editor.colors.text')}</p>
             <div className="tc-grid">
               {swatch('text', t('editor.colors.default'), null)}
-              {PALETTE.map((p) => swatch('text', textColorLabel(p.name), p.color))}
+              {PALETTE.map((p) => swatch('text', textColorLabel(p.id), p.color))}
             </div>
             <p className="tc-label">{t('editor.colors.highlight')}</p>
             <div className="tc-grid">
               {swatch('highlight', t('editor.colors.none'), null)}
-              {PALETTE.map((p) => swatch('highlight', textColorLabel(p.name), p.color))}
+              {PALETTE.map((p) => swatch('highlight', textColorLabel(p.id), p.color))}
             </div>
             <p className="tc-label">{t('editor.colors.custom')}</p>
             <div className="tc-custom-tabs">

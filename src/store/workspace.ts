@@ -4,6 +4,7 @@ import { useDebouncedCallback } from '@/lib/hooks';
 import { backend } from '@/lib/backend';
 import { isDemo } from '@/lib/platform';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
+import { t } from '@/i18n';
 import { useToasts } from './toasts';
 
 /**
@@ -199,7 +200,9 @@ export function usePageSaver<T>(page: Page, delay: number, after?: (content: T) 
 /** Saisie faite sur une version remplacée entre-temps : gardée dans une copie, rien n'est perdu. */
 async function keepStaleEdit(content: unknown, base: EditBase): Promise<Page> {
   const { create, open } = useWorkspace.getState();
-  const title = `${base.page.title || 'Sans titre'} (modifications locales)`;
+  const title = t('notices.staleEdit.copyTitle', {
+    title: base.page.title || t('common.untitled'),
+  });
   const copy = await create(
     base.page.kind,
     base.page.parentId,
@@ -209,8 +212,8 @@ async function keepStaleEdit(content: unknown, base: EditBase): Promise<Page> {
   useToasts.getState().push(
     {
       kind: 'info',
-      message: `« ${base.page.title || 'Sans titre'} » a changé sur un autre appareil pendant votre saisie : vos dernières modifications sont dans une copie.`,
-      action: { label: 'Ouvrir la copie', run: () => open(copy.id) },
+      message: t('notices.staleEdit.message', { title: base.page.title || t('common.untitled') }),
+      action: { label: t('notices.staleEdit.openCopy'), run: () => open(copy.id) },
     },
     10000,
   );

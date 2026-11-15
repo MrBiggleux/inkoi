@@ -16,6 +16,16 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 | `*ngIf` + animations           | `{cond && <X/>}` dans `<AnimatePresence>` (Motion)       | `SettingsDialog.tsx`           |
 | `InjectionToken` + `useClass`  | Module `backend` choisi au chargement (`await import`)   | `src/lib/backend/index.ts`     |
 
+- **Contexte et portails** : les fenêtres du kit (`Modal`, rendue dans `document.body` par un
+  portail) lisent leurs textes par `useKitLabels()` (`src/bestiaire/kitLabels.ts`), fournis une
+  fois par `<KitLabels.Provider>` dans `App.tsx`. Un contexte traverse les portails : c'est
+  l'arbre React qui compte, pas l'arbre du DOM. Le kit reste ainsi sans dépendance vers l'i18n de
+  l'application, comme un `InjectionToken` d'Angular fourni par le module racine.
+- **Textes lus au rendu, pas au chargement** : une liste de module (`TEXT_COLORS`, options d'un
+  menu) garde un identifiant stable et lit son libellé par `t()` à l'affichage (accesseur
+  `get name()` ou fonction `assignedReminders()`). Une constante calculée au chargement du module
+  resterait dans la langue du démarrage.
+
 ## Pièges classiques
 
 - **Les dépendances de `useEffect`** : tout ce qui est lu dans l'effet doit figurer dans le tableau, sinon

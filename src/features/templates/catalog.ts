@@ -1,5 +1,7 @@
 import { currentLocale, t, type Messages } from '@/i18n';
 import type { PageKind } from '@/lib/types';
+import { localizeFormula } from '@/lib/formula';
+import { useLanguageStore } from '@/store/language';
 import {
   b,
   bullets,
@@ -19,6 +21,14 @@ import {
   todos,
   type TemplatePage,
 } from './builders';
+
+/** Nom propre de l'exemple (identique dans toutes les langues). */
+// i18n-ignore
+const OWNER = 'Inès';
+
+/** Formule écrite avec les noms de fonctions de la langue de l'interface (`SOMME` / `SUM`). */
+const formula = (expr: string) =>
+  localizeFormula(expr, useLanguageStore.getState().language !== 'fr');
 
 /**
  * Catalogue des modèles. Noms, descriptions et points forts sont lus dans la langue courante à
@@ -300,7 +310,7 @@ const projectTemplate = template({
           {
             [P.ticket]: t('samples.project.rows.pdfCrash'),
             [P.stage]: stage.todo,
-            [P.owner]: 'Inès',
+            [P.owner]: OWNER,
             [P.estimate]: 1,
             [P.type]: [type.bug],
             [P.start]: day(2),
@@ -411,7 +421,7 @@ const planningTemplate = template({
             [P.start]: day(-7),
             [P.end]: day(-1),
             [P.progress]: 1,
-            [P.owner]: 'Inès',
+            [P.owner]: OWNER,
             [P.status]: s.done,
           },
           {
@@ -447,7 +457,7 @@ const planningTemplate = template({
             [P.start]: day(16),
             [P.end]: day(21),
             [P.progress]: 0,
-            [P.owner]: 'Inès',
+            [P.owner]: OWNER,
             [P.status]: s.todo,
           },
           {
@@ -685,10 +695,10 @@ const budgetTemplate = template({
           [],
           [
             t('samples.budget.total'),
-            '=SOMME(B2:B7)',
-            '=SOMME(C2:C7)',
+            formula(`=SOMME(B2:B7)`),
+            formula(`=SOMME(C2:C7)`),
             '=B9-C9',
-            `=SI(D9>=0; "${t('samples.budget.within')}"; "${t('samples.budget.over')}")`,
+            formula(`=SI(D9>=0; "${t('samples.budget.within')}"; "${t('samples.budget.over')}")`),
           ],
         ],
         {
@@ -728,8 +738,8 @@ const invoiceTemplate = template({
           [row('development'), 8, 600, '=B4*C4'],
           [row('golive'), 1, 400, '=B5*C5'],
           [],
-          ['', '', t('samples.invoice.totalExcl'), '=SOMME(D2:D5)'],
-          ['', '', t('samples.invoice.vat'), '=ARRONDI(D7*20%; 2)'],
+          ['', '', t('samples.invoice.totalExcl'), formula(`=SOMME(D2:D5)`)],
+          ['', '', t('samples.invoice.vat'), formula(`=ARRONDI(D7*20%; 2)`)],
           ['', '', t('samples.invoice.totalIncl'), '=D7+D8'],
         ],
         {
@@ -762,10 +772,10 @@ const habitsTemplate = template({
             t('samples.habits.headers.success'),
             ...weekdays('short'),
           ],
-          [row('meditate'), '=MOYENNE(C2:I2)', 1, 1, 0, 1, 1, 0, 1],
-          [row('walk'), '=MOYENNE(C3:I3)', 1, 0, 1, 1, 0, 1, 1],
-          [row('read'), '=MOYENNE(C4:I4)', 0, 1, 1, 1, 1, 1, 0],
-          [row('screens'), '=MOYENNE(C5:I5)', 1, 1, 0, 0, 1, 0, 0],
+          [row('meditate'), formula(`=MOYENNE(C2:I2)`), 1, 1, 0, 1, 1, 0, 1],
+          [row('walk'), formula(`=MOYENNE(C3:I3)`), 1, 0, 1, 1, 0, 1, 1],
+          [row('read'), formula(`=MOYENNE(C4:I4)`), 0, 1, 1, 1, 1, 1, 0],
+          [row('screens'), formula(`=MOYENNE(C5:I5)`), 1, 1, 0, 0, 1, 0, 0],
         ],
         {
           bold: [0],
@@ -1097,7 +1107,7 @@ const tripTemplate = template({
               [cost('visits'), 85],
               [cost('transport'), 40],
               [],
-              [t('samples.trip.budget.total'), '=SOMME(B2:B6)'],
+              [t('samples.trip.budget.total'), formula(`=SOMME(B2:B6)`)],
               [t('samples.trip.budget.perDay'), '=B8/3'],
             ],
             {

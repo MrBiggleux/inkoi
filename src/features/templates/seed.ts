@@ -1,6 +1,8 @@
 import { architectureSample, leaveRequestFlow } from '@/features/diagram/samples';
 import { inspirationSample } from '@/features/portfolio/samples';
 import { t } from '@/i18n';
+import { localizeFormula } from '@/lib/formula';
+import { useLanguageStore } from '@/store/language';
 import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
@@ -99,7 +101,12 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
       h(2, t('samples.welcome.calcTitle')),
       p(t('samples.welcome.inlineCalc')),
       p(t('samples.welcome.calcBlocks')),
-      calc('SOMME(120; 45,5; 18) * 1.2'.replace('45,5', '45.5')),
+      calc(
+        localizeFormula(
+          'SOMME(120; 45.5; 18) * 1.2',
+          useLanguageStore.getState().language !== 'fr',
+        ),
+      ),
     ),
   };
   const examples: TemplatePage = {

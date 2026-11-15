@@ -9,6 +9,7 @@ import {
   FUNCTIONS_HELP,
   isError,
   lettersToCol,
+  localizeFormula,
   parseLiteral,
   parseRef,
   referencedCells,
@@ -496,5 +497,18 @@ describe('FUNCTIONS_HELP', () => {
     const somme = FUNCTIONS_HELP.find((f) => f.name === 'SOMME');
     expect(somme?.signature).toMatch(/^SOMME\(/);
     expect(somme?.description.length).toBeGreaterThan(0);
+  });
+});
+
+describe('localizeFormula', () => {
+  it('écrit les fonctions en anglais ou en français, sans toucher aux textes', () => {
+    expect(localizeFormula('=SOMME(A1:A3) + MOYENNE(B1; B2)', true)).toBe(
+      '=SUM(A1:A3) + AVERAGE(B1; B2)',
+    );
+    expect(localizeFormula('SI(A1 > 0; "SOMME(x)"; NB.SI(B1:B3; ">1"))', true)).toBe(
+      'IF(A1 > 0; "SOMME(x)"; COUNTIF(B1:B3; ">1"))',
+    );
+    expect(localizeFormula('=SUM(A1) + MIN(B1)', false)).toBe('=SOMME(A1) + MIN(B1)');
+    expect(localizeFormula('=INCONNUE(1) + A1', true)).toBe('=INCONNUE(1) + A1');
   });
 });

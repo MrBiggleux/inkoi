@@ -3,7 +3,8 @@ import { TEXT_COLORS } from '@/features/theme/contentColors';
 import type { PortfolioContent, PortfolioItem } from './model';
 import { emptyPortfolio } from './ops';
 
-const ink = (name: string) => TEXT_COLORS.find((c) => c.name === name)!.color;
+/** Couleur de contenu par son identifiant stable (le nom visible dépend de la langue). */
+const ink = (id: (typeof TEXT_COLORS)[number]['id']) => TEXT_COLORS.find((c) => c.id === id)!.color;
 
 /**
  * Illustration abstraite pour la démo, en SVG (aucun fichier ni ressource extérieure) : un
@@ -65,7 +66,7 @@ export function inspirationSample(): PortfolioContent {
     image(
       'affiche',
       t('samples.inspiration.poster'),
-      artwork(ink('Orange'), ink('Jaune'), 600, 800, 'sun'),
+      artwork(ink('orange'), ink('yellow'), 600, 800, 'sun'),
       800 / 600,
       [tag('posters'), tag('colors')],
       12,
@@ -82,7 +83,7 @@ export function inspirationSample(): PortfolioContent {
     image(
       'vagues',
       t('samples.inspiration.waves'),
-      artwork(ink('Bleu'), ink('Vert'), 800, 500, 'waves'),
+      artwork(ink('blue'), ink('green'), 800, 500, 'waves'),
       500 / 800,
       [tag('patterns')],
       10,
@@ -98,7 +99,7 @@ export function inspirationSample(): PortfolioContent {
     image(
       'grille',
       t('samples.inspiration.grid'),
-      artwork(ink('Violet'), ink('Rose'), 640, 640, 'grid'),
+      artwork(ink('purple'), ink('pink'), 640, 640, 'grid'),
       1,
       [tag('colors'), tag('patterns')],
       8,
@@ -115,7 +116,7 @@ export function inspirationSample(): PortfolioContent {
     image(
       'soleil',
       t('samples.inspiration.summer'),
-      artwork(ink('Rouge'), ink('Orange'), 800, 600, 'sun'),
+      artwork(ink('red'), ink('orange'), 800, 600, 'sun'),
       600 / 800,
       [tag('posters')],
       6,
