@@ -2277,6 +2277,26 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     criteres: ['Modifications concurrentes fusionnées (test)'],
   },
   {
+    cle: 'C1.8',
+    numero: 230,
+    epique: 'C1',
+    titre: 'feat(diagram): bibliothèque de formes par catégories',
+    taille: 'L',
+    dependances: ['C1.3'],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : une bibliothèque riche, classée par catégories et types de diagrammes, comme celles de Visio ou de draw.io.",
+    aFaire: [
+      'Registre des formes : catégorie, taille par défaut, géométrie, disposition du texte (centré, compartiments, sous une icône, bandeau)',
+      'Catégories : général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes, pictogrammes',
+      'Panneau des formes : recherche, catégories repliables, formes récentes, glisser-déposer sur le canevas, ajout au clavier',
+      'Une forme inconnue (version plus récente) est gardée telle quelle et affichée comme un rectangle',
+    ],
+    criteres: [
+      'Plus de 100 formes, nommées dans les trois langues',
+      'Utilisable au clavier : recherche, catégories, ajout',
+    ],
+  },
+  {
     cle: 'C1.7',
     numero: 125,
     epique: 'C1',

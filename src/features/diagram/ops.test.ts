@@ -34,17 +34,21 @@ describe('format des diagrammes', () => {
       expect(readDiagram(bad), JSON.stringify(bad)).toEqual({ ok: false, reason: 'invalid' });
   });
 
-  it('relecture : formes inconnues ramenées au rectangle, champs inconnus gardés', () => {
+  it('relecture : formes inconnues gardées telles quelles, champs inconnus gardés', () => {
     const read = readDiagram({
       schema: 1,
       mode: 'inconnu',
-      nodes: [{ id: 'a', shape: 'étoile', x: 0, y: 0, width: 10, height: 10, extra: 42 }],
+      nodes: [
+        { id: 'a', shape: 'formeFuture', x: 0, y: 0, width: 10, height: 10, extra: 42 },
+        { id: 'b', shape: 12, x: 0, y: 0, width: 10, height: 10 },
+      ],
       edges: [{ id: 'e', source: 'a', target: 'disparu' }],
     });
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.diagram.mode).toBe('flow');
-    expect(read.diagram.nodes[0]).toMatchObject({ shape: 'rectangle', text: '', extra: 42 });
+    expect(read.diagram.nodes[0]).toMatchObject({ shape: 'formeFuture', text: '', extra: 42 });
+    expect(read.diagram.nodes[1].shape).toBe('rectangle');
     // Le connecteur vers un nœud disparu est gardé, mais pas tracé.
     expect(read.diagram.edges).toHaveLength(1);
     expect(visibleEdges(read.diagram)).toEqual([]);

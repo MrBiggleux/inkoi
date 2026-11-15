@@ -66,6 +66,10 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 - **Générique explicite sur un composant** (`StylePanel.tsx`) : `<Select<EdgePath | ''> …>` fixe le type
   quand TypeScript ne peut pas le déduire (valeur vide d'une sélection mixte). Même syntaxe qu'un
   `Select<T>` en C#.
+- **Glisser-déposer natif** (`ShapePalette.tsx`, `DiagramEditor.tsx`) : la vignette porte `draggable` et range
+  l'identifiant de la forme dans `dataTransfer` sous un type maison ; le canevas accepte le dépôt dans
+  `onDragOver` (`preventDefault`) et lit la donnée dans `onDrop`. Pas de bibliothèque : c'est l'API HTML5,
+  comme le `cdkDrag` d'Angular sans le CDK.
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 

@@ -12,12 +12,14 @@ import {
   Spline,
   Trash2,
 } from 'lucide-react';
-import { memo, useEffect, useRef, type CSSProperties, type RefObject } from 'react';
-import { Select } from '@/bestiaire/Select';
+import { memo, useEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react';
+import { Select, type SelectItem } from '@/bestiaire/Select';
 import { useT } from '@/i18n';
 import type { Alignment } from './layout';
-import type { DiagramEdge, DiagramHue, DiagramNode, EdgePath, ShapeKind } from './model';
-import { HUES, SHAPES } from './ops';
+import { shapeLabel } from './labels';
+import { CATEGORIES } from './library';
+import type { DiagramEdge, DiagramHue, DiagramNode, EdgePath } from './model';
+import { HUES } from './ops';
 
 const FONT_SIZES = ['12', '14', '16', '20', '24', '32'];
 const ALIGNMENTS: { how: Alignment; icon: typeof AlignStartVertical }[] = [
@@ -86,6 +88,25 @@ export const StylePanel = memo(function StylePanel({
     label: hue ? t(`diagram.colors.${hue}`) : t('diagram.colorDefault'),
     icon: <Swatch hue={hue || null} />,
   }));
+  // Formes groupées par catégorie, chacune une fois (dans sa première catégorie).
+  const shapeOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: SelectItem<string>[] = [];
+    for (const category of CATEGORIES) {
+      const shapes = category.shapes.filter((s) => !seen.has(s) && seen.add(s));
+      options.push(
+        `#${t(`diagram.categories.${category.id}`)}`,
+        ...shapes.map((shape) => ({ value: shape, label: shapeLabel(t, shape) })),
+      );
+    }
+    // Forme inconnue (version plus récente) d'une forme sélectionnée : proposée telle quelle.
+    for (const node of nodes)
+      if (!seen.has(node.shape)) {
+        seen.add(node.shape);
+        options.push({ value: node.shape, label: node.shape });
+      }
+    return options;
+  }, [nodes, t]);
   const edgeLabel = edges.length === 1 ? (edges[0].label ?? '') : '';
   const labelInput = useRef(edgeLabel);
   useEffect(() => {
@@ -96,11 +117,11 @@ export const StylePanel = memo(function StylePanel({
     <div className="dg-style" role="toolbar" aria-label={t('diagram.style')}>
       {nodes.length > 0 && (
         <>
-          <Select<ShapeKind | ''>
+          <Select<string>
             aria-label={t('diagram.shapesLabel')}
             value={common(nodes, (n) => n.shape)}
             placeholder={t('diagram.shapesLabel')}
-            options={SHAPES.map((shape) => ({ value: shape, label: t(`diagram.shapes.${shape}`) }))}
+            options={shapeOptions}
             onChange={(shape) => shape && onNodes(() => ({ shape }))}
           />
           <Select

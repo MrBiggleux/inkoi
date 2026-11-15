@@ -59,8 +59,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
   (en retard, aujourd'hui, demain…) avec coche rapide
-- 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, formes (décision, base de données, document,
-  note…), connecteurs entre leurs points d'accroche avec texte, tracé droit, à angles droits ou courbe, flèches et
+- 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, **bibliothèque de 148 formes** en 10 catégories
+  (général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes,
+  pictogrammes) avec recherche, formes récentes et glisser-déposer, connecteurs entre leurs points d'accroche avec texte, tracé droit, à angles droits ou courbe, flèches et
   pointillés, couleurs, poignées de taille, guides d'alignement, aligner et répartir, dupliquer, annuler / rétablir,
   aimantation à la grille, vue d'ensemble, entièrement au clavier (Tab, flèches, C pour relier)
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),

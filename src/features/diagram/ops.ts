@@ -1,4 +1,5 @@
 import { uid } from '@/lib/id';
+import { shapeDef } from './library';
 import {
   DIAGRAM_SCHEMA,
   type DiagramContent,
@@ -9,19 +10,6 @@ import {
   type DiagramRead,
   type ShapeKind,
 } from './model';
-
-export const SHAPES: readonly ShapeKind[] = [
-  'rectangle',
-  'rounded',
-  'ellipse',
-  'diamond',
-  'parallelogram',
-  'hexagon',
-  'cylinder',
-  'document',
-  'note',
-  'text',
-];
 
 export const HUES: readonly DiagramHue[] = [
   'gray',
@@ -34,20 +22,6 @@ export const HUES: readonly DiagramHue[] = [
   'pink',
   'red',
 ];
-
-/** Taille d'une forme à sa création. */
-export const DEFAULT_SIZE: Record<ShapeKind, { width: number; height: number }> = {
-  rectangle: { width: 160, height: 72 },
-  rounded: { width: 160, height: 72 },
-  ellipse: { width: 150, height: 80 },
-  diamond: { width: 140, height: 100 },
-  parallelogram: { width: 170, height: 72 },
-  hexagon: { width: 160, height: 80 },
-  cylinder: { width: 120, height: 96 },
-  document: { width: 150, height: 90 },
-  note: { width: 160, height: 120 },
-  text: { width: 160, height: 40 },
-};
 
 /** Pas de la grille d'aimantation, en pixels du canevas. */
 export const GRID = 16;
@@ -109,7 +83,8 @@ export function readDiagram(content: unknown): DiagramRead {
         : 'flow',
       nodes: nodes.map((n) => ({
         ...n,
-        shape: SHAPES.includes(n.shape) ? n.shape : 'rectangle',
+        // Forme inconnue (version plus récente) : gardée telle quelle, affichée en rectangle.
+        shape: typeof n.shape === 'string' ? n.shape : 'rectangle',
         text: typeof n.text === 'string' ? n.text : '',
       })),
       // Un connecteur vers un nœud disparu est ignoré à l'affichage (`visibleEdges`), mais gardé.
@@ -132,7 +107,7 @@ export function addNode(
   cy: number,
   text = '',
 ): [DiagramContent, DiagramNode] {
-  const { width, height } = DEFAULT_SIZE[shape];
+  const { width, height } = shapeDef(shape);
   const node: DiagramNode = {
     id: uid(),
     shape,

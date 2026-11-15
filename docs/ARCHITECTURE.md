@@ -138,6 +138,12 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   états qui n'annule jamais la vue). Le clavier du canevas est celui de l'éditeur, pas celui de
   React Flow (`disableKeyboardA11y`) ; la barre de style (`StylePanel.tsx`) occupe une rangée au-dessus
   du canevas et ne cache aucune forme.
+  - **Bibliothèque des formes** (#230) : `library.ts` (identifiant, taille, disposition du texte, pictogramme Lucide ;
+    catégories par type de diagramme, une forme pouvant figurer dans plusieurs), `shapes.ts` (géométries, la plupart
+    en repère unitaire mis à l'échelle par `unit`), `ShapeNode` (dispositions : centrée, compartiments `--`, sous la
+    forme, pictogramme, bandeau, zone `textBox`), `ShapePalette` (recherche sans accents, récentes et catégories
+    ouvertes dans `localStorage` par `recentShapes.ts`, glisser-déposer `application/x-notylus-shape`). Une forme
+    inconnue est gardée et dessinée en rectangle.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

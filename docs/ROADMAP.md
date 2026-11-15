@@ -435,6 +435,9 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
   partagé avec les carnets.
 - `feat(editor): bloc diagramme et conversion depuis Mermaid` (M).
 - `feat(diagram): exports SVG, PNG et PDF, synchronisation` (M).
+- `feat(diagram): bibliothèque de formes par catégories` (L, #230). 148 formes en 10 catégories
+  (logigramme, BPMN, UML, entité-relation, organigramme, réseau, maquettes…), recherche, récentes,
+  glisser-déposer. Ajoutée le 15 novembre 2026 à la demande de l'auteur.
 - `feat(ai): générer, compléter et transformer un diagramme` (M). Depuis une sélection ou une
   page, vers un plan ou des tâches, et inversement.
 

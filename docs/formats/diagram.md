@@ -54,10 +54,13 @@ d'affichage (React Flow) : l'éditeur le traduit à l'ouverture et à l'enregist
 
 - `id` (texte, unique dans le diagramme), `x`, `y` (coin supérieur gauche, en pixels du
   canevas), `width`, `height` : obligatoires ;
-- `shape` : `rectangle`, `rounded`, `ellipse`, `diamond` (décision), `parallelogram` (entrée /
-  sortie), `hexagon` (préparation), `cylinder` (base de données), `document`, `note`, `text` ;
-  une forme inconnue est lue comme `rectangle` ;
-- `text` : texte affiché, retours à la ligne compris ;
+- `shape` : identifiant de la bibliothèque (`src/features/diagram/library.ts`, #230), par exemple
+  `rectangle`, `rounded`, `diamond`, `cylinder`, `flowTerminator`, `bpmnExclusive`, `umlClass`,
+  `erTable`, `orgPerson`, `netServer`, `uiBrowser`, `picRocket`. Un identifiant publié ne change
+  jamais. Une forme inconnue (fichier d'une version plus récente) est **gardée telle quelle** et
+  affichée comme un rectangle ; seule une valeur qui n'est pas du texte devient `rectangle` ;
+- `text` : texte affiché, retours à la ligne compris. Pour les formes à compartiments (`umlClass`,
+  `umlInterface`, `erTable`), une ligne `--` sépare les sections (titre, attributs, opérations) ;
 - `style` (facultatif) : `hue` (teinte du thème : `gray`, `brown`, `orange`, `yellow`, `green`,
   `blue`, `purple`, `pink`, `red`, ou `null` pour les couleurs par défaut), `fontSize` (pixels),
   `bold`.

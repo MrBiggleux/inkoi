@@ -22,6 +22,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
@@ -55,7 +56,10 @@ import {
   visibleEdges,
 } from './ops';
 import { toFlowEdge } from './flow';
-import { ShapePalette } from './ShapePalette';
+import { shapeDefaultText, shapeLabel } from './labels';
+import { isShapeId } from './library';
+import { rememberShape } from './recentShapes';
+import { SHAPE_DRAG_TYPE, ShapePalette } from './ShapePalette';
 import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
 import { StylePanel } from './StylePanel';
 import './diagram.css';
@@ -167,7 +171,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       setAnnounce(
         chosen.length === 1
           ? t('diagram.nodeLabel', {
-              shape: t(`diagram.shapes.${chosen[0].shape}`),
+              shape: shapeLabel(t, chosen[0].shape),
               text: chosen[0].text || t('diagram.emptyText'),
             })
           : t('diagram.selection', { count: nodesSet.size }),
@@ -206,7 +210,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
           height: n.height,
           selected: isSelected,
           ariaLabel: t('diagram.nodeLabel', {
-            shape: t(`diagram.shapes.${n.shape}`),
+            shape: shapeLabel(t, n.shape),
             text: n.text || t('diagram.emptyText'),
           }),
           data: { node: n, editing: isEditing, readOnly, onText, onEditEnd } satisfies ShapeData,
@@ -325,15 +329,29 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
         });
       let id = '';
       commit((d) => {
-        const [next, node] = addNode(d, shape, point.x, point.y);
+        const [next, node] = addNode(d, shape, point.x, point.y, shapeDefaultText(t, shape));
         id = node.id;
         return next;
       });
       select([id]);
       setEditing(id);
     },
-    [commit, flow, select],
+    [commit, flow, select, t],
   );
+
+  // Forme glissée depuis la bibliothèque : posée là où on la lâche.
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (readOnly || !event.dataTransfer.types.includes(SHAPE_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  };
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    const shape = event.dataTransfer.getData(SHAPE_DRAG_TYPE);
+    if (readOnly || !isShapeId(shape)) return;
+    event.preventDefault();
+    rememberShape(shape);
+    add(shape, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+  };
 
   const removeSelection = useCallback(() => {
     commit((d) => removeItems(d, selectedNodes, selectedEdges));
@@ -506,7 +524,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       chosenNodes.length === 1
         ? diagram.nodes
             .filter((n) => n.id !== chosenNodes[0].id)
-            .map((n) => ({ id: n.id, label: n.text || t(`diagram.shapes.${n.shape}`) }))
+            .map((n) => ({ id: n.id, label: n.text || shapeLabel(t, n.shape) }))
         : [],
     [chosenNodes, diagram.nodes, t],
   );
@@ -548,6 +566,8 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
           aria-label={t('diagram.canvas')}
           aria-describedby={`${connectId}-hint`}
           onDoubleClick={onDoubleClick}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
           onKeyDown={onKeyDown}
         >
           <ReactFlow<ShapeFlowNode>

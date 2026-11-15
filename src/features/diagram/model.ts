@@ -4,24 +4,16 @@
  * des fonctions pures, testées (`ops.ts`).
  */
 
+import type { ShapeId } from './library';
+
 /** Version du format écrite par cette version de Notylus. */
 export const DIAGRAM_SCHEMA = 1;
 
 /** Type de diagramme : flux et organigrammes aujourd'hui ; carte mentale et tableau blanc ensuite. */
 export type DiagramMode = 'flow' | 'org' | 'mindmap' | 'board';
 
-/** Formes d'un nœud, façon Visio / draw.io. */
-export type ShapeKind =
-  | 'rectangle'
-  | 'rounded'
-  | 'ellipse'
-  | 'diamond'
-  | 'parallelogram'
-  | 'hexagon'
-  | 'cylinder'
-  | 'document'
-  | 'note'
-  | 'text';
+/** Formes de la bibliothèque (`library.ts`), façon Visio / draw.io. */
+export type ShapeKind = ShapeId;
 
 /**
  * Teinte du thème (`--hue-*`) : les couleurs d'un diagramme suivent la palette, et le contraste
@@ -41,7 +33,11 @@ export interface NodeStyle {
 
 export interface DiagramNode {
   id: string;
-  shape: ShapeKind;
+  /**
+   * Identifiant de la bibliothèque (`ShapeKind`). Un identifiant inconnu (version plus récente)
+   * est gardé tel quel et affiché comme un rectangle.
+   */
+  shape: string;
   /** Coin supérieur gauche, en coordonnées du canevas. */
   x: number;
   y: number;

@@ -82,9 +82,13 @@
   --dg-fill: color-mix(in srgb, var(--dg-hue) 16%, var(--bg-elev));
   --dg-stroke: var(--dg-hue);
 }
-.dg-node.shape-note:not(.tinted) {
+.dg-node.shape-note:not(.tinted),
+.dg-node.shape-umlNote:not(.tinted) {
   --dg-fill: color-mix(in srgb, var(--hue-yellow) 18%, var(--bg-elev));
   --dg-stroke: var(--hue-yellow);
+}
+.dg-node.shape-container:not(.tinted) {
+  --dg-fill: transparent;
 }
 .dg-node.shape-text {
   --dg-fill: transparent;
@@ -117,6 +121,122 @@
 .dg-node.selected.shape-text .dg-outline {
   stroke-dasharray: 4 3;
 }
+/* Contours particuliers (shapes.ts) */
+.dg-outline.ghost {
+  fill: transparent;
+  stroke: none;
+}
+.dg-node.selected .dg-outline.ghost {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+.dg-outline.dashed {
+  stroke-dasharray: 6 4;
+}
+.dg-outline.thick {
+  stroke-width: 3.5;
+}
+.dg-node.selected .dg-outline.thick {
+  stroke-width: 3.5;
+}
+.dg-solid {
+  fill: var(--dg-stroke);
+  stroke: none;
+}
+.dg-node.underline .dg-text {
+  text-decoration: underline;
+}
+
+/* Dispositions du texte (library.ts) */
+.dg-node.layout-start {
+  justify-content: flex-start;
+  text-align: left;
+}
+.dg-node.layout-start textarea.dg-editor {
+  text-align: left;
+}
+.dg-node.layout-compartments {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.dg-compartments {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.dg-compartment {
+  padding: 4px 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.dg-compartment + .dg-compartment {
+  border-top: 1.5px solid var(--dg-stroke);
+}
+.dg-compartment.title {
+  font-weight: 650;
+  text-align: center;
+}
+.dg-compartment:last-child {
+  flex: 1;
+}
+.dg-node.layout-compartments textarea.dg-editor {
+  padding: 4px 8px;
+  text-align: left;
+}
+.dg-below {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: max-content;
+  min-width: 100%;
+  max-width: 220px;
+  font-size: var(--dg-font-size, 13px);
+  transform: translateX(-50%);
+}
+.dg-below textarea.dg-editor {
+  min-width: 160px;
+  min-height: 2.6em;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.dg-pictogram {
+  position: relative;
+  color: var(--dg-stroke);
+  pointer-events: none;
+}
+.dg-node.layout-icon:not(.tinted) {
+  --dg-stroke: var(--text-muted);
+}
+.dg-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  overflow: hidden;
+}
+.dg-node.shape-container .dg-slot,
+.dg-node.shape-uiBrowser .dg-slot {
+  justify-content: flex-start;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.dg-slot.vertical {
+  padding: 8px 4px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.dg-slot.vertical textarea.dg-editor {
+  writing-mode: horizontal-tb;
+}
+.dg-slot textarea.dg-editor {
+  height: 100%;
+}
+
 .dg-text {
   position: relative;
   max-width: 100%;
@@ -195,16 +315,109 @@ textarea.dg-editor {
   stroke: var(--dg-edge);
 }
 
-/* Palette des formes */
+/* Bibliothèque des formes (ShapePalette.tsx) */
 .dg-palette {
   display: flex;
+  flex: 0 0 216px;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px;
-  overflow-y: auto;
+  min-height: 0;
   border: var(--border-line);
   border-radius: var(--radius);
   background: var(--bg-elev);
+}
+.dg-palette.collapsed {
+  flex-basis: auto;
+  padding: 4px;
+}
+.dg-palette-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: var(--border-line);
+}
+.dg-palette-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 6px;
+  color: var(--text-faint);
+}
+.dg-palette-search .input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+}
+.dg-palette-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 6px 8px;
+  overflow-y: auto;
+}
+.dg-palette-section + .dg-palette-section {
+  margin-top: 2px;
+}
+.dg-palette-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dg-palette-title button,
+.dg-palette-title.static {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dg-palette-title.static {
+  cursor: default;
+}
+.dg-palette-title button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.dg-palette-title button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.dg-palette-title .chevron {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+.dg-palette-title button[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+.dg-palette-title .count {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.dg-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 44px);
+  gap: 2px;
+  padding: 2px 0 6px;
+}
+.dg-palette-empty,
+.dg-palette-hint {
+  margin: 0;
+  padding: 8px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.dg-palette-hint {
+  border-top: var(--border-line);
 }
 .dg-palette-item {
   display: grid;
@@ -216,7 +429,7 @@ textarea.dg-editor {
   border-radius: var(--radius-sm);
   background: none;
   color: var(--text-muted);
-  cursor: pointer;
+  cursor: grab;
 }
 .dg-palette-item:hover {
   background: var(--bg-hover);
@@ -230,15 +443,24 @@ textarea.dg-editor {
   fill: var(--bg);
   stroke: currentColor;
 }
+.dg-icon .dg-outline,
+.dg-icon .dg-detail,
+.dg-icon .dg-solid {
+  vector-effect: non-scaling-stroke;
+}
 .dg-icon .dg-detail {
   stroke: currentColor;
 }
-.dg-icon.shape-text .dg-outline {
-  stroke-dasharray: 3 2;
+.dg-icon .dg-solid {
+  fill: currentColor;
+}
+.dg-icon .dg-outline.ghost {
+  fill: none;
+  stroke: none;
 }
 .dg-icon text {
   fill: currentColor;
-  font-size: 13px;
+  font-size: 30px;
   font-weight: 700;
 }
 
@@ -392,10 +614,19 @@ textarea.dg-editor {
     height: calc(100vh - 180px);
   }
   .dg-palette {
-    flex-direction: row;
-    overflow-x: auto;
+    flex: 0 0 auto;
+    max-height: 38%;
+  }
+  .dg-palette.collapsed {
+    align-self: flex-start;
   }
   .dg-hint {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-palette-title .chevron {
+    transition: none;
   }
 }
