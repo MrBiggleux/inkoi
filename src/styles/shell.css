@@ -715,6 +715,12 @@
 .kind-bg-folder {
   background: color-mix(in srgb, var(--kind-folder) 14%, transparent);
 }
+.kind-bg-diagram {
+  background: color-mix(in srgb, var(--kind-diagram) 14%, transparent);
+}
+.kind-bg-portfolio {
+  background: color-mix(in srgb, var(--kind-portfolio) 14%, transparent);
+}
 .folder-empty {
   display: flex;
   flex-direction: column;

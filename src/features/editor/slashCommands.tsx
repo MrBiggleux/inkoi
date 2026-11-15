@@ -1,5 +1,6 @@
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import Suggestion from '@tiptap/suggestion';
+import { t } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { insertColumns, insertTable, insertToggle } from './blocks';
@@ -378,6 +379,29 @@ const GROUPS: [string, Spec[]][] = [
             .deleteRange(r)
             .insertContent({ type: 'calc', attrs: { expr: '' } })
             .run(),
+      },
+    ],
+  ],
+  [
+    'Médias',
+    [
+      {
+        // Textes traduits (le reste du menu le sera par #64), lus au chargement du module.
+        title: t('portfolio.slash.title'),
+        hint: t('portfolio.slash.hint'),
+        icon: '▦',
+        keywords: [
+          'portfolio',
+          'galerie',
+          'gallery',
+          'images',
+          'vidéos',
+          'videos',
+          'médias',
+          'media',
+          'liens',
+        ],
+        run: (e, r) => insertBlock(e, r, { type: 'portfolioView' }),
       },
     ],
   ],

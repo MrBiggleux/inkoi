@@ -1,0 +1,87 @@
+# Format des diagrammes (`schema: 1`)
+
+Contenu JSON d'une page de type `diagram` (ADR 0008, #119). Il ne dépend pas de la bibliothèque
+d'affichage (React Flow) : l'éditeur le traduit à l'ouverture et à l'enregistrement
+(`src/features/diagram/`). Le cœur Rust le garde tel quel (`content` opaque).
+
+```jsonc
+{
+  "schema": 1,
+  "mode": "flow",
+  "nodes": [
+    {
+      "id": "decision",
+      "shape": "diamond",
+      "x": 298,
+      "y": 288,
+      "width": 140,
+      "height": 100,
+      "text": "Solde suffisant ?",
+      "style": { "hue": "orange", "fontSize": 14, "bold": false },
+    },
+  ],
+  "edges": [
+    {
+      "id": "e4",
+      "source": "decision",
+      "target": "manager",
+      "sourceSide": "bottom",
+      "targetSide": "top",
+      "label": "oui",
+      "path": "step",
+      "arrow": "end",
+      "dashed": false,
+      "hue": null,
+    },
+  ],
+  "ink": [],
+  "viewport": { "x": 80, "y": 40, "zoom": 0.85 },
+}
+```
+
+## Champs
+
+| Champ      | Type                              | Rôle                                                                                     |
+| ---------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `schema`   | entier                            | Version du format. Une version inconnue (plus récente) n'est jamais ouverte en écriture. |
+| `mode`     | `flow`, `org`, `mindmap`, `board` | Type de diagramme. `mindmap` (#120) et `board` (#122) sont réservés.                     |
+| `nodes`    | liste de formes                   | Voir ci-dessous.                                                                         |
+| `edges`    | liste de connecteurs              | Voir ci-dessous.                                                                         |
+| `ink`      | liste                             | Calque d'encre du tableau blanc (#122) ; gardé tel quel en attendant.                    |
+| `viewport` | `{ x, y, zoom }`                  | Dernière vue du canevas.                                                                 |
+
+**Forme** (`nodes[]`) :
+
+- `id` (texte, unique dans le diagramme), `x`, `y` (coin supérieur gauche, en pixels du
+  canevas), `width`, `height` : obligatoires ;
+- `shape` : identifiant de la bibliothèque (`src/features/diagram/library.ts`, #230), par exemple
+  `rectangle`, `rounded`, `diamond`, `cylinder`, `flowTerminator`, `bpmnExclusive`, `umlClass`,
+  `erTable`, `orgPerson`, `netServer`, `uiBrowser`, `picRocket`. Un identifiant publié ne change
+  jamais. Une forme inconnue (fichier d'une version plus récente) est **gardée telle quelle** et
+  affichée comme un rectangle ; seule une valeur qui n'est pas du texte devient `rectangle` ;
+- `text` : texte affiché, retours à la ligne compris. Pour les formes à compartiments (`umlClass`,
+  `umlInterface`, `erTable`), une ligne `--` sépare les sections (titre, attributs, opérations) ;
+- `style` (facultatif) : `hue` (teinte du thème : `gray`, `brown`, `orange`, `yellow`, `green`,
+  `blue`, `purple`, `pink`, `red`, ou `null` pour les couleurs par défaut), `fontSize` (pixels),
+  `bold`.
+
+**Connecteur** (`edges[]`) :
+
+- `id`, `source`, `target` (identifiants de formes) : obligatoires ;
+- `sourceSide`, `targetSide` : `top`, `right`, `bottom`, `left` (point d'accroche) ;
+- `label` : texte posé sur le connecteur ;
+- `path` : `step` (angles droits, par défaut), `straight`, `curve` ;
+- `arrow` : `end` (par défaut), `both`, `none` ;
+- `dashed`, `hue` : pointillés, teinte du thème.
+
+Un connecteur dont un bout n'existe plus est gardé mais n'est pas tracé.
+
+## Règles
+
+- **Couleurs** : jamais de couleur en dur, seulement des teintes du thème (`--hue-*`), qui
+  s'effacent en contraste élevé. Les exports (#124) les résolvent dans les couleurs de contenu.
+- **Lecture** (`readDiagram`) : une page vierge donne un diagramme vide ; un contenu illisible
+  (forme sans coordonnées, connecteur sans bouts…) ou d'une version plus récente n'est ni affiché
+  en écriture ni remplacé. Les champs inconnus d'une forme sont gardés.
+- **Évolution** : un nouveau champ facultatif garde `schema: 1` ; un changement de sens d'un
+  champ existant passe à `schema: 2`, avec une migration testée qui relit les diagrammes `1`.

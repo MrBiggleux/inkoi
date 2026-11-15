@@ -394,6 +394,12 @@ input[type='range'] {
 .kind-folder {
   color: var(--kind-folder);
 }
+.kind-diagram {
+  color: var(--kind-diagram);
+}
+.kind-portfolio {
+  color: var(--kind-portfolio);
+}
 .page-emoji {
   display: inline-grid;
   place-items: center;

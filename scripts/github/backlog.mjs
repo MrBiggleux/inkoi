@@ -2209,6 +2209,28 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     domaines: ['ui'],
   },
   {
+    cle: 'D7.3',
+    numero: 232,
+    epique: 'D7',
+    titre: "feat(portfolio): page Portfolio de médias et bloc d'intégration",
+    taille: 'L',
+    dependances: [],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : rassembler des images, liens, vidéos YouTube, fichiers… dans une sorte de portfolio, et intégrer ces médias dans les pages.",
+    aFaire: [
+      'Type de page Portfolio, contenu versionné (`docs/formats/portfolio.md`) : image, vidéo, lien, fichier, note ; titre, légende, étiquettes',
+      "Ajout par bouton, glisser-déposer, collage d'une adresse ou d'une image ; pièces jointes avec vignette réduite",
+      'Mosaïque, grille, liste ; filtres par type et étiquette ; recherche ; tri ; réordonner',
+      'Visionneuse : image, lecteur vidéo, aperçu de lien, PDF ; précédent / suivant au clavier',
+      'Bloc de document `/Portfolio`',
+    ],
+    criteres: [
+      'Utilisable au clavier (ajout, parcours, visionneuse, réordonner)',
+      "Une image ou un fichier ajouté survit à l'export complet et à la synchronisation",
+    ],
+    domaines: ['ui'],
+  },
+  {
     cle: 'D7.2',
     numero: 118,
     epique: 'D7',
@@ -2233,8 +2255,9 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     epique: 'C1',
     titre: 'feat(diagram): page Diagramme et format versionné',
     taille: 'M',
-    dependances: ['B1.2'],
-    contexte: 'ADR 0008 : React Flow (`@xyflow/react`).',
+    dependances: [],
+    contexte:
+      "ADR 0008 : React Flow (`@xyflow/react`). Avancée le 14 novembre 2026 à la demande de l'auteur (éditeur façon Visio / draw.io), avant le modèle typé (B1.2) : le contenu reste un JSON versionné et validé côté interface.",
     aFaire: [
       'Type de page Diagramme, `DiagramContent { schema, mode, nodes, edges, ink, viewport }`',
       '`docs/formats/diagram.md`',
@@ -2263,8 +2286,15 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     titre: 'feat(diagram): organigrammes et flux',
     taille: 'M',
     dependances: ['C1.1'],
-    contexte: 'Formes, connecteurs, alignement.',
-    aFaire: ['Formes de base, connecteurs avec étiquettes', 'Aimantation et alignement'],
+    contexte:
+      "Formes, connecteurs, alignement. Avancée le 14 novembre 2026 à la demande de l'auteur, juste après #119.",
+    aFaire: [
+      'Formes de base, connecteurs avec étiquettes',
+      'Aimantation et alignement',
+      'Barre de style (forme, couleur, texte, tracé, flèches, pointillés), poignées de taille',
+      'Guides d’alignement, aligner et répartir, dupliquer, annuler / rétablir',
+      'Clavier : Tab, flèches, Entrée, C pour relier, raccourcis Ctrl',
+    ],
     criteres: ['Utilisable au clavier'],
   },
   {
@@ -2307,6 +2337,26 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     contexte: 'Export et sync des diagrammes.',
     aFaire: ['Export SVG natif, PNG et PDF par le pipeline existant', 'Nœuds et arêtes en `Y.Map`'],
     criteres: ['Modifications concurrentes fusionnées (test)'],
+  },
+  {
+    cle: 'C1.8',
+    numero: 230,
+    epique: 'C1',
+    titre: 'feat(diagram): bibliothèque de formes par catégories',
+    taille: 'L',
+    dependances: ['C1.3'],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : une bibliothèque riche, classée par catégories et types de diagrammes, comme celles de Visio ou de draw.io.",
+    aFaire: [
+      'Registre des formes : catégorie, taille par défaut, géométrie, disposition du texte (centré, compartiments, sous une icône, bandeau)',
+      'Catégories : général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes, pictogrammes',
+      'Panneau des formes : recherche, catégories repliables, formes récentes, glisser-déposer sur le canevas, ajout au clavier',
+      'Une forme inconnue (version plus récente) est gardée telle quelle et affichée comme un rectangle',
+    ],
+    criteres: [
+      'Plus de 100 formes, nommées dans les trois langues',
+      'Utilisable au clavier : recherche, catégories, ajout',
+    ],
   },
   {
     cle: 'C1.7',

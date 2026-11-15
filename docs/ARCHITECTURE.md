@@ -84,7 +84,7 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y, height?, title? }`
   (`height` : `small`, `medium` par défaut ou `large` ; `title` : icône et titre posés sur la couverture, #220) ; les images importées sont
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
-  `kind` vaut `document`, `notebook`, `database`, `spreadsheet` ou `folder` (dossier sans contenu).
+  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram` ou `folder` (dossier sans contenu).
 - Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul, les marques `textStyle`
   (couleur) et `highlight` (couleur de surlignage)). Le calcul dans le texte est une règle de saisie (`inlineCalc.ts`) :
   il n'ajoute que du texte. L'italique `*…*` suit la règle Markdown (pas d'espace intérieur) pour ne pas avaler les `*`.
@@ -136,6 +136,30 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   tâches attendent la propriété Relation (#128).
 - Tableur (`features/spreadsheet/model.ts`) : cellules non vides indexées par référence (`B7`), saisie brute
   (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage.
+- Portfolio (`features/portfolio/`, #232) : `content` = `PortfolioContent` versionné
+  (`docs/formats/portfolio.md`) : éléments image, vidéo, lien, fichier, note. Fichiers locaux en
+  pièces jointes (images avec une vignette JPEG de 640 px à part, `media.ts`), donc dans l'export
+  complet et la synchronisation ; liens et vidéos en ligne : aperçu obtenu par le cœur
+  (`useLinkPreview`), lecteur des services autorisés par la CSP (`toEmbed`). Opérations pures et
+  testées (`ops.ts`). Cartes `memo` ; mosaïque en colonnes CSS ; visionneuse (`Viewer.tsx`) ; bloc
+  de document `portfolioView` (`editor/portfolioEmbed.tsx`, vue chargée à la demande).
+- Diagramme (`features/diagram/`, #119, ADR 0008) : `content` = `DiagramContent` versionné
+  (`docs/formats/diagram.md`) : formes (rectangle, décision, base de données, document, note…),
+  connecteurs entre leurs points d'accroche, vue du canevas. Affiché par React Flow
+  (`@xyflow/react`, MIT ; lien d'attribution masqué, crédit ici), dont les variables `--xy-*`
+  reçoivent les jetons du thème ; couleurs des formes en teintes `--hue-*`. Un contenu illisible ou
+  d'une version plus récente n'est jamais remplacé (`readDiagram`). Opérations pures et testées dans
+  `ops.ts` (ajouter, relier, supprimer) et `layout.ts` (#121 : guides d'alignement, aligner et
+  répartir, dupliquer, côtés d'accroche face à face, ordre de lecture pour Tab, historique de 100
+  états qui n'annule jamais la vue). Le clavier du canevas est celui de l'éditeur, pas celui de
+  React Flow (`disableKeyboardA11y`) ; la barre de style (`StylePanel.tsx`) occupe une rangée au-dessus
+  du canevas et ne cache aucune forme.
+  - **Bibliothèque des formes** (#230) : `library.ts` (identifiant, taille, disposition du texte, pictogramme Lucide ;
+    catégories par type de diagramme, une forme pouvant figurer dans plusieurs), `shapes.ts` (géométries, la plupart
+    en repère unitaire mis à l'échelle par `unit`), `ShapeNode` (dispositions : centrée, compartiments `--`, sous la
+    forme, pictogramme, bandeau, zone `textBox`), `ShapePalette` (recherche sans accents, récentes et catégories
+    ouvertes dans `localStorage` par `recentShapes.ts`, glisser-déposer `application/x-notylus-shape`). Une forme
+    inconnue est gardée et dessinée en rectangle.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

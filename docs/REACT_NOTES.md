@@ -59,6 +59,20 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   (`useState(initial)`), et seul « Enregistrer » la transforme en site. Un champ dérivé (« un site Jira a la même
   adresse ») est recalculé à chaque rendu plutôt que stocké : c'est un getter de composant Angular, pas un état à
   tenir à jour.
+- **Historique d'annulation dans une ref** (`DiagramEditor.tsx`) : la pile des états passés ne s'affiche
+  pas, elle vit donc dans un `useRef` et ne provoque aucun rendu. Un glisser envoie des dizaines de
+  changements : seule la première (`gesture.current`) crée une entrée, comme un `debounce` qui ne garde que
+  l'état de départ. Les états sont immuables : annuler, c'est remettre l'ancien objet, sans copie profonde.
+- **Générique explicite sur un composant** (`StylePanel.tsx`) : `<Select<EdgePath | ''> …>` fixe le type
+  quand TypeScript ne peut pas le déduire (valeur vide d'une sélection mixte). Même syntaxe qu'un
+  `Select<T>` en C#.
+- **Glisser-déposer natif** (`ShapePalette.tsx`, `DiagramEditor.tsx`) : la vignette porte `draggable` et range
+  l'identifiant de la forme dans `dataTransfer` sous un type maison ; le canevas accepte le dépôt dans
+  `onDragOver` (`preventDefault`) et lit la donnée dans `onDrop`. Pas de bibliothèque : c'est l'API HTML5,
+  comme le `cdkDrag` d'Angular sans le CDK.
+- **Champ non contrôlé avec `key`** (`portfolio/Viewer.tsx`) : `defaultValue` + `onBlur` enregistre le titre sans
+  état React ; `key={item.id}` recrée le champ quand on passe à l'élément suivant, ce qui remet la valeur à jour.
+  Plus simple qu'un `useState` resynchronisé par un `useEffect`, et sans rendu à chaque frappe.
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 

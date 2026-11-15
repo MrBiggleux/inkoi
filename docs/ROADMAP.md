@@ -424,20 +424,27 @@ parallèle, sur le modèle de Jira)
 - `feat(templates): refonte visuelle des 18 modèles` (M).
 - `feat(templates): carnets de lecture, de voyage et de recettes, notes de réunion, Cornell avec
 résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
+- `feat(portfolio): page Portfolio de médias et bloc d'intégration` (L, #232). Images, vidéos,
+  liens, fichiers et notes ; mosaïque, filtres, visionneuse ; bloc `/Portfolio`. Ajoutée le
+  15 novembre 2026 à la demande de l'auteur.
 
 ### Phase 5 — Diagrammes
 
 **C1. Diagrammes**
 
 - `feat(diagram): page Diagramme et format versionné` (M). React Flow, thèmes,
-  `docs/formats/diagram.md`.
+  `docs/formats/diagram.md`. Avancée le 14 novembre 2026 à la demande de l'auteur, avec #121 (#119).
 - `feat(diagram): cartes mentales au clavier` (L). Tab et Entrée, replier, réorganiser, mise en
   page automatique.
-- `feat(diagram): organigrammes et flux` (M). Formes, connecteurs, alignement.
+- `feat(diagram): organigrammes et flux` (M). Formes, connecteurs, alignement. Avancée le 14 novembre
+  2026 avec #119 : barre de style, guides, aligner et répartir, annuler, clavier complet (#121).
 - `feat(diagram): tableau blanc libre avec calque d'encre` (L). Notes, formes, cadres, lasso
   partagé avec les carnets.
 - `feat(editor): bloc diagramme et conversion depuis Mermaid` (M).
 - `feat(diagram): exports SVG, PNG et PDF, synchronisation` (M).
+- `feat(diagram): bibliothèque de formes par catégories` (L, #230). 148 formes en 10 catégories
+  (logigramme, BPMN, UML, entité-relation, organigramme, réseau, maquettes…), recherche, récentes,
+  glisser-déposer. Ajoutée le 15 novembre 2026 à la demande de l'auteur.
 - `feat(ai): générer, compléter et transformer un diagramme` (M). Depuis une sélection ou une
   page, vers un plan ou des tâches, et inversement.
 

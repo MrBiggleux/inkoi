@@ -1,3 +1,5 @@
+import { architectureSample, leaveRequestFlow } from '@/features/diagram/samples';
+import { inspirationSample } from '@/features/portfolio/samples';
 import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
@@ -38,12 +40,33 @@ function demoExamples(): TemplatePage {
       { type: 'confluenceList', attrs: { kind: 'favourites', ...jiraDemo } },
     ),
   };
+  const flow: TemplatePage = {
+    kind: 'diagram',
+    title: 'Processus de congés',
+    icon: '🗺️',
+    content: leaveRequestFlow(),
+  };
+  const inspirations: TemplatePage = {
+    kind: 'portfolio',
+    title: 'Inspirations',
+    icon: '🖼️',
+    content: inspirationSample(),
+  };
+  const architecture: TemplatePage = {
+    kind: 'diagram',
+    title: 'Architecture applicative',
+    icon: '🌐',
+    content: architectureSample(),
+  };
   return {
     kind: 'folder',
     title: 'Démo',
     icon: '🧪',
     children: [
       tracking,
+      flow,
+      architecture,
+      inspirations,
       ...['planning', 'journal', 'crm', 'reunion', 'cornell'].map((id) =>
         TEMPLATES.find((t) => t.id === id)!.build(),
       ),
