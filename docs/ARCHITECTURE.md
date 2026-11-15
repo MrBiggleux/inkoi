@@ -81,7 +81,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
 ## Modèle de données
 
 - **Page** : `id`, `parentId` (arborescence), `title`, `icon`, `kind`, `content` (JSON), `position`, `cover`.
-  `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y }` ; les images importées sont
+  `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y, height?, title? }`
+  (`height` : `small`, `medium` par défaut ou `large` ; `title` : icône et titre posés sur la couverture, #220) ; les images importées sont
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
   `kind` vaut `document`, `notebook`, `database`, `spreadsheet` ou `folder` (dossier sans contenu).
 - Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul, les marques `textStyle`

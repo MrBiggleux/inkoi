@@ -1,0 +1,40 @@
+/** Couverture d'une page : choix, repositionnement et disposition. */
+export const cover = {
+  add: 'Ajouter une couverture',
+  change: 'Changer la couverture',
+  reposition: 'Repositionner',
+  repositionHint: "Faites glisser l'image pour la repositionner",
+  save: 'Enregistrer',
+  cancel: 'Annuler',
+  remove: 'Retirer la couverture',
+  removeShort: 'Retirer',
+  tabs: { gallery: 'Galerie', upload: 'Importer', link: 'Lien' },
+  gradients: 'Dégradés',
+  colors: 'Couleurs',
+  gradient: 'Dégradé {name}',
+  color: 'Couleur {value}',
+  chooseImage: 'Choisir une image…',
+  preparing: 'Préparation…',
+  dropHint:
+    'ou glissez-la ici. Elle est réduite puis enregistrée avec la page, et reste disponible hors ligne.',
+  linkHint:
+    "Fonctionne avec n'importe quelle image publique (Unsplash, Wikimedia…). Elle sera rechargée depuis le web.",
+  validate: 'Valider',
+  notAnImage: "Ce fichier n'est pas une image.",
+  unreadable: 'Impossible de lire cette image.',
+  needHttps: "Indiquez l'adresse https:// d'une image.",
+  layout: 'Disposition',
+  height: 'Hauteur',
+  heights: {
+    small: 'Basse',
+    medium: 'Moyenne',
+    large: 'Haute',
+  },
+  heightHints: {
+    small: 'Un bandeau fin, plus de place pour le contenu',
+    medium: 'Hauteur habituelle',
+    large: 'Pour une image à mettre en valeur',
+  },
+  titleOn: 'Titre sur la couverture',
+  titleOnHint: "L'icône et le titre se posent sur la couverture : le contenu commence plus haut.",
+};

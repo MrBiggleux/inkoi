@@ -94,3 +94,6 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   (`GoogleCalendarSettings.tsx`) remonte le formulaire quand l'identifiant client enregistré
   change, ce qui remet ses `useState` à la valeur relue. Plus simple qu'un `useEffect` qui recopie
   la valeur dans l'état local, l'équivalent d'un `ngOnChanges` qu'on n'a pas à écrire.
+- **`children` comme emplacement** : `<PageCover>{titleOn && <PageHeader … onCover />}</PageCover>`
+  (`PageView.tsx`) pose l'en-tête de la page dans la couverture sans que celle-ci le connaisse :
+  c'est la projection de contenu d'Angular (`<ng-content>`), en plus simple.

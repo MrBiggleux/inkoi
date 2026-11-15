@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KIND_INFO, PageIcon } from '@/components/PageIcon';
 import { CoverPicker } from '@/features/cover/PageCover';
 import { Popover, useAnchor } from '@/components/Popover';
+import { useT } from '@/i18n';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { relativeTime } from '@/lib/time';
 import type { Page, PageCover } from '@/lib/types';
@@ -51,13 +52,19 @@ const ICONS = [
 export function PageHeader({
   page,
   onCoverChange,
+  onCover = false,
 }: {
   page: Page;
   onCoverChange: (cover: PageCover | null) => void;
+  /** Posé sur la couverture (option « Titre sur la couverture ») : couleurs du voile. */
+  onCover?: boolean;
 }) {
+  const t = useT();
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === page.id));
   const update = useWorkspace((s) => s.update);
-  const [title, setTitle] = useState(page.title);
+  // Le titre à jour vient de l'arbre des pages : l'en-tête est recréé quand il passe sur la
+  // couverture ou en sort, alors que `page` garde le titre du chargement.
+  const [title, setTitle] = useState(summary?.title ?? page.title);
   const [icon, setIcon] = useState(page.icon);
   const picker = useAnchor();
   const menu = useAnchor();
@@ -74,7 +81,7 @@ export function PageHeader({
   };
 
   return (
-    <header className="page-header">
+    <header className={`page-header${onCover ? ' on-cover' : ''}`}>
       <div className="page-header-top">
         <button className="page-icon" onClick={picker.toggle} aria-label="Changer l'icône">
           {icon ? icon : <PageIcon kind={page.kind} size={30} />}
@@ -89,7 +96,7 @@ export function PageHeader({
         <div className="spacer" />
         {!page.cover && (
           <button className="add-cover" onClick={coverPicker.toggle}>
-            <ImagePlus size={14} /> Ajouter une couverture
+            <ImagePlus size={14} /> {t('cover.add')}
           </button>
         )}
         <CoverPicker

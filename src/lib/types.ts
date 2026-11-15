@@ -26,7 +26,13 @@ export interface PageCover {
   value: string;
   /** Position verticale de l'image, de 0 (haut) à 100 (bas). */
   y?: number;
+  /** Hauteur du bandeau ; `medium` par défaut (pages enregistrées avant ce réglage). */
+  height?: CoverHeight;
+  /** Icône et titre posés sur la couverture plutôt que dessous. */
+  title?: boolean;
 }
+
+export type CoverHeight = 'small' | 'medium' | 'large';
 
 export interface Page extends PageSummary {
   /** Document ProseMirror (JSON) ou `NotebookContent`, `null` pour une page vierge. */
