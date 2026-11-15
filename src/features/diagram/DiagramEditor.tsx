@@ -28,7 +28,11 @@ import {
 } from 'react';
 import { useT, type Translate } from '@/i18n';
 import type { Page } from '@/lib/types';
+import { toast } from '@/store/toasts';
 import { usePageSaver } from '@/store/workspace';
+import { Modal } from '@/bestiaire/Modal';
+import { Select } from '@/bestiaire/Select';
+import { FileInput } from 'lucide-react';
 import type { DiagramContent, DiagramNode, ShapeKind, Side } from './model';
 import {
   alignmentGuides,
@@ -62,6 +66,15 @@ import { rememberShape } from './recentShapes';
 import { SHAPE_DRAG_TYPE, ShapePalette } from './ShapePalette';
 import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
 import { StylePanel } from './StylePanel';
+import {
+  IMPORT_ACCEPT,
+  ImportError,
+  isDiagramFile,
+  mergeImported,
+  readDiagramFile,
+  type ImportedDiagram,
+  type ImportPage,
+} from './import';
 import './diagram.css';
 
 const NODE_TYPES = { shape: ShapeNode };
@@ -97,6 +110,11 @@ function ariaLabels(t: Translate) {
   };
 }
 
+/** Message d'un échec d'import, dans la langue de l'interface. */
+function importErrorMessage(t: Translate, error: unknown): string {
+  return t(`diagram.import.errors.${error instanceof ImportError ? error.code : 'invalid'}`);
+}
+
 interface EditorProps {
   initial: DiagramContent;
   readOnly: boolean;
@@ -129,6 +147,12 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [guides, setGuides] = useState<Guides | null>(null);
+  // Fichier importé de plusieurs pages : page à choisir.
+  const [importChoice, setImportChoice] = useState<{
+    file: string;
+    pages: ImportPage[];
+    index: number;
+  } | null>(null);
   const [announce, setAnnounce] = useState('');
 
   /**
@@ -341,16 +365,94 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
 
   // Forme glissée depuis la bibliothèque : posée là où on la lâche.
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (readOnly || !event.dataTransfer.types.includes(SHAPE_DRAG_TYPE)) return;
+    const types = event.dataTransfer.types;
+    if (readOnly || !(types.includes(SHAPE_DRAG_TYPE) || types.includes('Files'))) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
   };
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    // Fichier draw.io ou Visio déposé sur le canevas : importé.
+    const file = [...event.dataTransfer.files].find((f) => isDiagramFile(f.name));
+    if (!readOnly && file) {
+      event.preventDefault();
+      void importFile(file);
+      return;
+    }
     const shape = event.dataTransfer.getData(SHAPE_DRAG_TYPE);
     if (readOnly || !isShapeId(shape)) return;
     event.preventDefault();
     rememberShape(shape);
     add(shape, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+  };
+
+  /** Ajoute une page importée (draw.io, Visio) à côté du diagramme, la sélectionne et la cadre. */
+  const applyImport = useCallback(
+    (page: ImportPage) => {
+      setImportChoice(null);
+      let imported: ImportedDiagram;
+      try {
+        imported = page.read();
+      } catch (error) {
+        toast(importErrorMessage(t, error), 'error');
+        return;
+      }
+      let ids: string[] = [];
+      commit((d) => {
+        const [next, added] = mergeImported(d, imported);
+        ids = added;
+        return next;
+      });
+      if (!ids.length) {
+        toast(t('diagram.import.errors.empty'), 'error');
+        return;
+      }
+      select(ids);
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(
+        () =>
+          void flow.fitView({
+            nodes: ids.map((id) => ({ id })),
+            padding: 0.15,
+            duration: reduced ? 0 : 300,
+          }),
+      );
+      const done = t('diagram.import.done', {
+        shapes: t('diagram.import.shapes', { count: ids.length }),
+        edges: t('diagram.import.edges', { count: imported.edges.length }),
+      });
+      toast(
+        imported.skipped
+          ? `${done} ${t('diagram.import.skipped', { count: imported.skipped })}`
+          : done,
+        imported.skipped ? 'info' : 'success',
+      );
+    },
+    [commit, flow, select, t],
+  );
+
+  /** Lit un fichier ; plusieurs pages : l'utilisateur choisit laquelle importer. */
+  const importFile = useCallback(
+    async (file: File) => {
+      try {
+        const pages = await readDiagramFile(file);
+        if (pages.length === 1) applyImport(pages[0]);
+        else setImportChoice({ file: file.name, pages, index: 0 });
+      } catch (error) {
+        toast(importErrorMessage(t, error), 'error');
+      }
+    },
+    [applyImport, t],
+  );
+
+  const pickImport = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = IMPORT_ACCEPT;
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (file) void importFile(file);
+    };
+    input.click();
   };
 
   const removeSelection = useCallback(() => {
@@ -556,6 +658,14 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
                 {t('diagram.keyboardHint')}
               </p>
             )}
+            <button
+              type="button"
+              className="btn small dg-import"
+              title={t('diagram.import.hint')}
+              onClick={pickImport}
+            >
+              <FileInput size={15} aria-hidden /> {t('diagram.import.button')}
+            </button>
           </div>
         )}
         <div
@@ -630,6 +740,40 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
           </span>
         </div>
       </div>
+      <Modal
+        open={!!importChoice}
+        onClose={() => setImportChoice(null)}
+        title={t('diagram.import.title')}
+        closeLabel={t('common.close')}
+        width={460}
+        footer={
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => importChoice && applyImport(importChoice.pages[importChoice.index])}
+          >
+            {t('diagram.import.importPage')}
+          </button>
+        }
+      >
+        {importChoice && (
+          <div className="modal-body dg-import-choice">
+            <p className="faint">{importChoice.file}</p>
+            <label className="field">
+              <span>{t('diagram.import.choosePage')}</span>
+              <Select
+                aria-label={t('diagram.import.choosePage')}
+                value={String(importChoice.index)}
+                options={importChoice.pages.map((page, i) => ({
+                  value: String(i),
+                  label: page.name,
+                }))}
+                onChange={(value) => setImportChoice({ ...importChoice, index: Number(value) })}
+              />
+            </label>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

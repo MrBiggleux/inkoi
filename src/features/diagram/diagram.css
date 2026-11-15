@@ -630,3 +630,22 @@ textarea.dg-editor {
     transition: none;
   }
 }
+
+/* Import draw.io / Visio : bouton à droite de la rangée d'outils. */
+.dg-toolbar {
+  gap: 8px;
+}
+.dg-toolbar .dg-hint,
+.dg-toolbar .dg-style {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.dg-import {
+  flex: none;
+  min-height: 36px;
+  margin-left: auto;
+}
+.dg-import-choice .field {
+  display: grid;
+  gap: 4px;
+}

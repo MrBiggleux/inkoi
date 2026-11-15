@@ -438,6 +438,9 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 - `feat(diagram): bibliothèque de formes par catégories` (L, #230). 148 formes en 10 catégories
   (logigramme, BPMN, UML, entité-relation, organigramme, réseau, maquettes…), recherche, récentes,
   glisser-déposer. Ajoutée le 15 novembre 2026 à la demande de l'auteur.
+- `feat(diagram): import de diagrammes draw.io et Visio` (L, #234). `.drawio`, `.xml`,
+  `.drawio.svg`, `.vsdx` ; formes, texte, couleurs, connecteurs. Ajoutée le 15 novembre 2026 à la
+  demande de l'auteur.
 - `feat(ai): générer, compléter et transformer un diagramme` (M). Depuis une sélection ou une
   page, vers un plan ou des tâches, et inversement.
 

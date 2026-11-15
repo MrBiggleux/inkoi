@@ -144,6 +144,11 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     forme, pictogramme, bandeau, zone `textBox`), `ShapePalette` (recherche sans accents, récentes et catégories
     ouvertes dans `localStorage` par `recentShapes.ts`, glisser-déposer `application/x-notylus-shape`). Une forme
     inconnue est gardée et dessinée en rectangle.
+  - **Import draw.io et Visio** (#234, `import/`) : `drawio.ts` (XML `mxfile`, pages compressées en DEFLATE brut
+    - base64, géométrie relative aux groupes, classes UML en pile, styles) et `vsdx.ts` (ZIP OPC lu par fflate,
+      masters et héritage des cellules, pouces → 96 px, origine en bas à gauche, groupes, `Connects`). Correspondance
+      de formes par mots-clés (`shapeFromName`), teintes par `nearestHue`, fusion par `mergeImported` (identifiants
+      neufs, côtés face à face). Lecteurs chargés à la demande ; l'import passe par l'historique (Ctrl+Z).
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

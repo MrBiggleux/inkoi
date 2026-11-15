@@ -61,7 +61,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (en retard, aujourd'hui, demain…) avec coche rapide
 - 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, **bibliothèque de 148 formes** en 10 catégories
   (général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes,
-  pictogrammes) avec recherche, formes récentes et glisser-déposer, connecteurs entre leurs points d'accroche avec texte, tracé droit, à angles droits ou courbe, flèches et
+  pictogrammes) avec recherche, formes récentes et glisser-déposer, **import draw.io et Visio** (`.drawio`, `.xml`,
+  `.drawio.svg`, `.vsdx`), connecteurs entre leurs points d'accroche avec texte, tracé droit, à angles droits ou courbe, flèches et
   pointillés, couleurs, poignées de taille, guides d'alignement, aligner et répartir, dupliquer, annuler / rétablir,
   aimantation à la grille, vue d'ensemble, entièrement au clavier (Tab, flèches, C pour relier)
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
