@@ -6,7 +6,14 @@ import type { GoogleCalendarConfig } from '../googleCalendar';
 import type { JiraConfig, JiraIssue } from '../jira';
 import { readNotionExport, type NotionReport } from '../notionImport';
 import type { SyncStatus } from '../sync';
-import type { Page, PageSummary } from '../types';
+import {
+  DEFAULT_TRASH_RETENTION_DAYS,
+  TRASH_RETENTION_KEY,
+  type Page,
+  type PageMeta,
+  type PageSummary,
+  type TrashEntry,
+} from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { BackendError } from './errors';
@@ -475,6 +482,9 @@ export interface DemoOptions {
 
 export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {}): Backend {
   const pages = new Map<string, Page>();
+  // Métadonnées (`page_meta`) et corbeille simulées, mêmes règles que le cœur Rust.
+  const metas = new Map<string, PageMeta>();
+  const trash = new Map<string, { entry: TrashEntry; pages: Page[]; metas: PageMeta[] }>();
   const settings = new Map<string, unknown>();
   const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
   // Clés « enregistrées » dans le trousseau simulé : seule leur présence compte.
@@ -494,6 +504,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     const page = pages.get(id);
     if (!page) throw new BackendError('pageNotFound', id);
     return structuredClone(page);
+  };
+
+  const getPageMeta = async (id: string): Promise<PageMeta> => {
+    await getPage(id);
+    return (
+      structuredClone(metas.get(id)) ?? { pageId: id, pinned: false, tags: [], appearance: null }
+    );
   };
 
   const aiConfig = () => (settings.get(AI_PROVIDER_KEY) as AiConfig | null | undefined) ?? null;
@@ -540,17 +557,88 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
 
     async deletePage(id) {
-      const doomed = new Set([id]);
-      let grew = true;
-      while (grew) {
-        grew = false;
-        for (const p of pages.values())
-          if (p.parentId && doomed.has(p.parentId) && !doomed.has(p.id)) {
-            doomed.add(p.id);
-            grew = true;
-          }
+      const root = await getPage(id);
+      // Branche entière, parents d'abord.
+      const branch = [root];
+      for (let i = 0; i < branch.length; i++)
+        branch.push(
+          ...[...pages.values()]
+            .filter((p) => p.parentId === branch[i].id)
+            .sort((a, b) => a.position - b.position),
+        );
+      trash.set(id, {
+        entry: {
+          pageId: id,
+          parentId: root.parentId,
+          title: root.title,
+          icon: root.icon,
+          kind: root.kind,
+          pages: branch.length,
+          deletedAt: new Date().toISOString(),
+        },
+        pages: branch.map((p) => structuredClone(p)),
+        metas: branch.flatMap((p) => (metas.has(p.id) ? [metas.get(p.id)!] : [])),
+      });
+      for (const p of branch) {
+        pages.delete(p.id);
+        metas.delete(p.id);
       }
-      for (const d of doomed) pages.delete(d);
+    },
+
+    getPageMeta,
+
+    async listPageMeta() {
+      return [...metas.values()].map((m) => structuredClone(m));
+    },
+
+    async updatePageMeta(id, patch) {
+      const meta = { ...(await getPageMeta(id)), ...patch };
+      // Même nettoyage que `normalize_tags` (Rust) : espaces, vides, doublons sans la casse.
+      const seen = new Set<string>();
+      meta.tags = meta.tags
+        .map((tag) => tag.split(/\s+/).filter(Boolean).join(' ').slice(0, 60))
+        .filter((tag) => tag && !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()));
+      meta.appearance ??= null;
+      if (!meta.pinned && !meta.tags.length && meta.appearance === null) metas.delete(id);
+      else metas.set(id, meta);
+      return structuredClone(meta);
+    },
+
+    async listTrash() {
+      const days =
+        (settings.get(TRASH_RETENTION_KEY) as number | undefined) ?? DEFAULT_TRASH_RETENTION_DAYS;
+      if (days > 0) {
+        const limit = Date.now() - days * 86_400_000;
+        for (const [id, item] of trash)
+          if (Date.parse(item.entry.deletedAt) < limit) trash.delete(id);
+      }
+      return [...trash.values()]
+        .map((item) => structuredClone(item.entry))
+        .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+    },
+
+    async restoreFromTrash(id) {
+      const item = trash.get(id);
+      if (!item) throw new BackendError('pageNotFound', id);
+      if (pages.has(id)) throw new BackendError('pageExists', id);
+      item.pages.forEach((page, index) => {
+        if (pages.has(page.id)) return;
+        const orphan = index === 0 && page.parentId && !pages.has(page.parentId);
+        pages.set(page.id, { ...page, parentId: orphan ? null : page.parentId });
+      });
+      for (const meta of item.metas) if (!metas.has(meta.pageId)) metas.set(meta.pageId, meta);
+      trash.delete(id);
+      return id;
+    },
+
+    async deleteFromTrash(id) {
+      if (!trash.delete(id)) throw new BackendError('pageNotFound', id);
+    },
+
+    async emptyTrash() {
+      const count = trash.size;
+      trash.clear();
+      return count;
     },
 
     async getSetting<T>(key: string) {

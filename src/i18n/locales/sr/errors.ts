@@ -6,6 +6,7 @@ export const errors: Messages['errors'] = {
   database: 'Greška baze podataka',
   databaseUnavailable: 'Baza podataka nije dostupna: ponovo pokrenite aplikaciju',
   invalidData: 'Nečitljivi podaci',
+  pageExists: 'Ova stranica već postoji: u međuvremenu se vratila (sinhronizacija ili uvoz)',
   corruptContent: 'Nečitljiv sadržaj stranice, sklonjen bez izmena',
   settingNotAllowed: 'Podešavanje nije dostupno iz interfejsa: {subject}',
   pathNotAllowed: 'Lokacija nije dozvoljena: izaberite je u dijalogu',

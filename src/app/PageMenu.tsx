@@ -3,10 +3,10 @@ import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
-import { toast } from '@/store/toasts';
+import { useT } from '@/i18n';
+import { useToasts } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { askConfirm } from '@/bestiaire/confirm';
 
 interface PageMenuProps {
   page: PageSummary;
@@ -17,7 +17,8 @@ interface PageMenuProps {
 
 /** Actions sur une page : partagé entre l'arborescence et l'en-tête de page. */
 export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
-  const { duplicate, remove } = useWorkspace();
+  const t = useT();
+  const { duplicate, remove, restore } = useWorkspace();
   const setDialog = useUiStore((s) => s.setDialog);
   const run = (action: () => void) => () => {
     onClose();
@@ -69,20 +70,18 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
         label="Supprimer"
         danger
         onClick={run(() => {
-          const what =
-            page.kind === 'folder'
-              ? 'ce dossier et tout son contenu'
-              : 'cette page et ses sous-pages';
-          void askConfirm({
-            title: `Supprimer « ${page.title || 'Sans titre'} » ?`,
-            message: `Cela supprime ${what}.`,
-            confirmLabel: 'Supprimer',
-            danger: true,
-          }).then(async (ok) => {
-            if (!ok) return;
-            await remove(page.id);
-            toast('Page supprimée');
-          });
+          // Plus de confirmation : la page part à la corbeille, avec ses sous-pages, et
+          // « Annuler » la ramène aussitôt.
+          void remove(page.id).then(() =>
+            useToasts.getState().push(
+              {
+                kind: 'success',
+                message: t('trash.moved', { title: page.title || t('trash.untitled') }),
+                action: { label: t('trash.undo'), run: () => void restore(page.id) },
+              },
+              8000,
+            ),
+          );
         })}
       />
     </Popover>

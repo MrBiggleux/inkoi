@@ -246,8 +246,9 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
     with_store(&state, |store| {
         store.transaction(|store| {
             if request.replace_local {
+                // Remplacées par celles du coffre : mises à la corbeille, restaurables.
                 for page in store.list_pages()?.iter().filter(|p| p.parent_id.is_none()) {
-                    store.delete_page(&page.id)?;
+                    store.trash_page(&page.id)?;
                 }
             }
             // Nouveau départ : toutes les pages de cet appareil seront publiées.

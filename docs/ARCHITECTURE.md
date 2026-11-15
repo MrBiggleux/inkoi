@@ -185,6 +185,21 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
   avant de le remplacer ; la synchronisation n'envoie jamais une page illisible ; l'archive l'omet de
   `pages.json` et range les contenus bruts dans `quarantine.json`. Une couverture illisible est affichée
   absente mais gardée en base.
+- **Métadonnées et corbeille** (#81, migration n° 5, ADR 0003) :
+  - `page_meta` (`meta.rs`) : épinglée, étiquettes (nettoyées par `normalize_tags` : espaces, doublons sans la
+    casse, 60 caractères), apparence propre (JSON opaque). Une page sans ligne a les valeurs par défaut ; la ligne part
+    avec la page (`ON DELETE CASCADE`). Commandes `pages_meta_get` / `_list` / `_update` ; aucune interface encore
+    (accueil, épinglés et filtres de la refonte). Exportées dans l'archive (`page_meta.json`), pas encore
+    synchronisées.
+  - `trash` (`trash.rs`) : `pages_delete` met la page et toute sa branche (requête récursive, parents d'abord) dans une
+    seule ligne, colonnes brutes comprises (un contenu illisible y reste tel quel), avec ses métadonnées. La restauration
+    remet tout à l'identique, à la racine si le parent a disparu ; elle est refusée (`pageExists`) si la page est
+    revenue entre-temps. Vidage après `trash.retentionDays` jours (30 par défaut, 0 : jamais) au démarrage et à
+    l'ouverture de la corbeille. « Remplacer les pages locales » de la synchronisation passe aussi par la corbeille.
+    Pour la synchronisation, une page à la corbeille est une page supprimée ; restaurée, elle repart comme une
+    nouvelle version.
+  - Interface : suppression sans confirmation suivie d'un toast « Annuler » ; `TrashDialog` (barre d'activité, palette)
+    pour restaurer, supprimer définitivement, vider et choisir le délai.
 
 ## Imports
 

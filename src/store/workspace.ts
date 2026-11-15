@@ -46,7 +46,10 @@ interface WorkspaceState {
   updateContent: (id: string, content: unknown) => Promise<void>;
   move: (id: string, parentId: string | null) => Promise<void>;
   duplicate: (id: string) => Promise<Page>;
+  /** Met la page et ses sous-pages à la corbeille. */
   remove: (id: string) => Promise<void>;
+  /** Restaure une page de la corbeille, avec ses sous-pages, et l'ouvre. */
+  restore: (id: string) => Promise<void>;
   /** Relit l'arborescence après une synchronisation et recharge les pages modifiées. */
   refresh: (changed: string[]) => Promise<void>;
 }
@@ -170,6 +173,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     const { currentId } = get();
     set({ pages });
     if (!pages.some((p) => p.id === currentId)) get().open(childrenOf(pages, null)[0]?.id ?? null);
+  },
+
+  async restore(id) {
+    await backend.restoreFromTrash(id);
+    set({ pages: await backend.listPages() });
+    get().open(id);
   },
 }));
 

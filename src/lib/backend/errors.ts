@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'databaseUnavailable'
   | 'invalidData'
   | 'corruptContent'
+  | 'pageExists'
   | 'settingNotAllowed'
   /* Fichiers */
   | 'pathNotAllowed'

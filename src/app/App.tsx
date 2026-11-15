@@ -23,6 +23,7 @@ import { ActivityBar } from './ActivityBar';
 import { AgendaPanel } from './AgendaPanel';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
+import { TrashDialog } from './TrashDialog';
 import { PagesPanel } from './PagesPanel';
 import { PageView } from './PageView';
 import { SidebarResizer } from './SidebarResizer';
@@ -164,6 +165,7 @@ export function App() {
       <CommandPalette />
       <SettingsDialog />
       <MoveDialog />
+      <TrashDialog />
       <Suspense fallback={null}>
         {templatesOpen && <TemplateBrowser />}
         {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}

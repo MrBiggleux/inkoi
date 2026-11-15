@@ -47,6 +47,8 @@ pub enum ErrorCode {
     DatabaseUnavailable,
     /// Données illisibles (JSON invalide) ; `detail`.
     InvalidData,
+    /// Restauration impossible : une page de même identifiant existe déjà ; `subject` : la page.
+    PageExists,
     /// Contenu de page illisible, mis en quarantaine sans être remplacé ; `subject` : la page.
     CorruptContent,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
@@ -246,6 +248,7 @@ impl From<CoreError> for Error {
             CoreError::Database(e) => err!(Database).detail(e),
             CoreError::Serde(e) => err!(InvalidData).detail(e),
             CoreError::CorruptContent(id) => err!(CorruptContent, id),
+            CoreError::AlreadyExists(id) => err!(PageExists, id),
             CoreError::Backup(e) => err!(Io).detail(e),
         }
     }

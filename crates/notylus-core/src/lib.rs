@@ -7,10 +7,14 @@ pub mod archive;
 pub mod error;
 pub mod import;
 pub mod ink;
+pub mod meta;
 pub mod model;
 pub mod notion;
 pub mod store;
+pub mod trash;
 
 pub use error::{CoreError, Result};
-pub use model::{is_attachment_id, NewPage, Page, PageKind, PagePatch, PageSummary, SyncRow};
+pub use model::{
+    is_attachment_id, NewPage, Page, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary, SyncRow, TrashEntry,
+};
 pub use store::{QuarantinedContent, SqliteStore};

@@ -6,7 +6,7 @@
 //! `{ code, subject?, detail? }`.
 
 use notylus_connectors::{credentials, ConnectorInfo};
-use notylus_core::{NewPage, Page, PagePatch, PageSummary, SqliteStore};
+use notylus_core::{NewPage, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, SqliteStore, TrashEntry};
 use notylus_links::LinkPreview;
 use notylus_sync::is_attachment_id;
 use percent_encoding::percent_decode_str;
@@ -57,9 +57,49 @@ pub fn pages_update(state: State<'_, AppState>, id: String, patch: PagePatch) ->
     with_store(&state, |s| s.update_page(&id, patch))
 }
 
+/// Met la page et ses sous-pages à la corbeille (restaurables avec `trash_restore`).
 #[tauri::command]
 pub fn pages_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
-    with_store(&state, |s| s.delete_page(&id))
+    with_store(&state, |s| s.trash_page(&id).map(|_| ()))
+}
+
+#[tauri::command]
+pub fn pages_meta_get(state: State<'_, AppState>, id: String) -> CmdResult<PageMeta> {
+    with_store(&state, |s| s.page_meta(&id))
+}
+
+#[tauri::command]
+pub fn pages_meta_list(state: State<'_, AppState>) -> CmdResult<Vec<PageMeta>> {
+    with_store(&state, |s| s.all_page_meta())
+}
+
+#[tauri::command]
+pub fn pages_meta_update(state: State<'_, AppState>, id: String, patch: PageMetaPatch) -> CmdResult<PageMeta> {
+    with_store(&state, |s| s.update_page_meta(&id, patch))
+}
+
+/// Contenu de la corbeille ; les entrées trop anciennes partent d'abord.
+#[tauri::command]
+pub fn trash_list(state: State<'_, AppState>) -> CmdResult<Vec<TrashEntry>> {
+    with_store(&state, |s| {
+        s.trash_purge_expired(chrono::Utc::now())?;
+        s.trash_list()
+    })
+}
+
+#[tauri::command]
+pub fn trash_restore(state: State<'_, AppState>, id: String) -> CmdResult<String> {
+    with_store(&state, |s| s.trash_restore(&id))
+}
+
+#[tauri::command]
+pub fn trash_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    with_store(&state, |s| s.trash_delete(&id))
+}
+
+#[tauri::command]
+pub fn trash_empty(state: State<'_, AppState>) -> CmdResult<usize> {
+    with_store(&state, |s| s.trash_empty())
 }
 
 /// Lit un réglage de l'interface (liste dans `settings_access`). La clé d'IA n'en sort pas :

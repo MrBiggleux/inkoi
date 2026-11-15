@@ -1275,3 +1275,67 @@
 .page-failure-box .btn {
   min-height: 44px;
 }
+
+/* Corbeille (TrashDialog.tsx). */
+.trash-intro {
+  margin: 0 0 12px;
+}
+.trash-empty {
+  padding: 24px 0;
+  color: var(--text-faint);
+  text-align: center;
+}
+.trash-list {
+  display: grid;
+  gap: 2px;
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.trash-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+.trash-item:hover {
+  background: var(--bg-hover);
+}
+.trash-item-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.trash-item-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trash-item .btn,
+.trash-item .icon-btn {
+  min-height: 44px;
+}
+.trash-item .icon-btn {
+  min-width: 44px;
+}
+.trash-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+.trash-retention {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}

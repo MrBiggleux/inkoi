@@ -14,6 +14,8 @@ interface UiState {
   templatesOpen: boolean;
   /** Fenêtre des réglages ouverte. */
   settingsOpen: boolean;
+  /** Fenêtre de la corbeille ouverte. */
+  trashOpen: boolean;
   /** Section affichée, gardée d'une ouverture à l'autre. */
   settingsTab: SettingsTab;
   /** Ligne de base de données ouverte dans le panneau de détail. */
@@ -26,6 +28,7 @@ interface UiState {
   closeSidebarOnMobile: () => void;
   setPaletteOpen: (open: boolean) => void;
   setTemplatesOpen: (open: boolean) => void;
+  setTrashOpen: (open: boolean) => void;
   /** Ouvre les réglages sur `tab`, sinon sur la dernière section affichée. */
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
@@ -42,6 +45,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   paletteOpen: false,
   templatesOpen: false,
   settingsOpen: false,
+  trashOpen: false,
   settingsTab: 'appearance',
   openRow: null,
   dialog: null,
@@ -57,6 +61,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setTemplatesOpen: (templatesOpen) =>
     set({ templatesOpen, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
+  setTrashOpen: (trashOpen) =>
+    set({ trashOpen, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
   openSettings: (tab) =>
     set((s) => ({
       settingsOpen: true,

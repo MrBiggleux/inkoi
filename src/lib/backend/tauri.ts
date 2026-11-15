@@ -13,6 +13,15 @@ export const tauriBackend: Backend = {
   updatePage: (id, patch) => invoke('pages_update', { id, patch }),
   deletePage: (id) => invoke('pages_delete', { id }),
 
+  getPageMeta: (id) => invoke('pages_meta_get', { id }),
+  listPageMeta: () => invoke('pages_meta_list'),
+  updatePageMeta: (id, patch) => invoke('pages_meta_update', { id, patch }),
+
+  listTrash: () => invoke('trash_list'),
+  restoreFromTrash: (id) => invoke('trash_restore', { id }),
+  deleteFromTrash: (id) => invoke('trash_delete', { id }),
+  emptyTrash: () => invoke('trash_empty'),
+
   getSetting: (key) => invoke('settings_get', { key }),
   setSetting: (key, value) => invoke('settings_set', { key, value }),
 

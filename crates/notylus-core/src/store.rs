@@ -62,6 +62,27 @@ const MIGRATIONS: &[&str] = &[
         UNIQUE (page_id, content)
     );
 "#,
+    // Métadonnées de page et corbeille (issue 81, ADR 0003).
+    r#"
+    CREATE TABLE page_meta (
+        page_id     TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+        pinned      INTEGER NOT NULL DEFAULT 0,
+        tags        TEXT NOT NULL DEFAULT '[]',
+        appearance  TEXT
+    );
+    CREATE INDEX page_meta_pinned ON page_meta(pinned) WHERE pinned = 1;
+    CREATE TABLE trash (
+        page_id     TEXT PRIMARY KEY,
+        parent_id   TEXT,
+        title       TEXT NOT NULL,
+        icon        TEXT,
+        kind        TEXT NOT NULL,
+        pages       INTEGER NOT NULL,
+        deleted_at  TEXT NOT NULL,
+        payload     TEXT NOT NULL
+    );
+    CREATE INDEX trash_deleted ON trash(deleted_at);
+"#,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -141,7 +162,7 @@ fn prune_backups(dir: &Path, keep: usize) -> std::io::Result<()> {
 }
 
 pub struct SqliteStore {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl SqliteStore {
@@ -404,6 +425,10 @@ impl SqliteStore {
 
     /// Exécute `f` dans une transaction : tout est enregistré, ou rien.
     pub fn transaction<T>(&self, f: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
+        // Déjà dans une transaction (appel imbriqué) : elle englobe celle-ci.
+        if !self.conn.is_autocommit() {
+            return f(self);
+        }
         let tx = self.conn.unchecked_transaction()?;
         let value = f(self)?;
         tx.commit()?;
@@ -563,7 +588,8 @@ impl SqliteStore {
     }
 }
 
-const PAGE_COLUMNS: &str = "id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover";
+pub(crate) const PAGE_COLUMNS: &str =
+    "id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover";
 
 /// Contenu mis de côté parce qu'illisible (`pages_quarantine`).
 #[derive(Debug, Clone, PartialEq, Eq)]
