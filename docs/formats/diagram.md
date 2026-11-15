@@ -65,6 +65,13 @@ d'affichage (React Flow) : l'éditeur le traduit à l'ouverture et à l'enregist
   `blue`, `purple`, `pink`, `red`, ou `null` pour les couleurs par défaut), `fontSize` (pixels),
   `bold`.
 
+**Import** (#234, `src/features/diagram/import/`) : draw.io (`.drawio`, `.xml`, `.drawio.svg`,
+pages compressées ou non) et Visio (`.vsdx`) deviennent des formes et connecteurs de ce format,
+ajoutés à côté du diagramme ouvert. Formes reconnues par leur style draw.io ou leur master Visio
+(`NameU`), sinon rectangle ; couleurs ramenées à la teinte du thème la plus proche ; images,
+objets incorporés et connecteurs sans extrémité ignorés (et comptés). L'ancien `.vsd` binaire est
+refusé : l'enregistrer en `.vsdx` dans Visio.
+
 **Connecteur** (`edges[]`) :
 
 - `id`, `source`, `target` (identifiants de formes) : obligatoires ;

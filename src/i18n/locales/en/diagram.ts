@@ -245,4 +245,25 @@ export const diagram: Messages['diagram'] = {
   keyboardHint:
     'Tab: next shape · Arrows: move (Shift: 1 px) · Enter: edit text · C: connect · Del: delete · Ctrl+D: duplicate · Ctrl+Z / Ctrl+Y',
   selection: { one: '{count} item selected', other: '{count} items selected' },
+  import: {
+    button: 'Import',
+    title: 'Import a diagram',
+    hint: 'Import a draw.io (.drawio, .xml, .drawio.svg) or Visio (.vsdx) diagram; you can also drop it on the canvas',
+    choosePage: 'Page to import',
+    importPage: 'Import this page',
+    done: '{shapes} and {edges} imported.',
+    shapes: { one: '{count} shape', other: '{count} shapes' },
+    edges: { one: '{count} connector', other: '{count} connectors' },
+    skipped: {
+      one: '{count} item with no equivalent skipped (image, unattached connector…).',
+      other: '{count} items with no equivalent skipped (images, unattached connectors…).',
+    },
+    errors: {
+      unsupported:
+        'Unrecognised format: choose a draw.io (.drawio, .xml, .drawio.svg) or Visio (.vsdx) file',
+      vsd: 'Old Visio format (.vsd): save the file as .vsdx in Visio, then import it',
+      invalid: 'Damaged or unreadable file',
+      empty: 'This file contains no shape to import',
+    },
+  },
 };

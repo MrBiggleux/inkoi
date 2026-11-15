@@ -2359,6 +2359,26 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     ],
   },
   {
+    cle: 'C1.9',
+    numero: 234,
+    epique: 'C1',
+    titre: 'feat(diagram): import de diagrammes draw.io et Visio',
+    taille: 'L',
+    dependances: ['C1.8'],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : reprendre les diagrammes faits dans draw.io (diagrams.net) et Microsoft Visio.",
+    aFaire: [
+      'draw.io : `.drawio`, `.xml`, `.drawio.svg` ; pages compressées ou non ; groupes et couloirs ; texte HTML ; styles',
+      'Visio : `.vsdx` ; pages ; formes via leurs masters ; texte ; groupes ; connecteurs',
+      'Correspondance avec la bibliothèque de formes ; couleurs ramenées aux teintes du thème',
+      'Bouton « Importer » et dépôt sur le canevas ; choix de la page ; compte rendu',
+    ],
+    criteres: [
+      'Tests sur des fichiers draw.io et Visio, compressés ou non',
+      '`.vsd` (binaire) refusé avec un message clair',
+    ],
+  },
+  {
     cle: 'C1.7',
     numero: 125,
     epique: 'C1',

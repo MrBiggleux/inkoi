@@ -249,4 +249,26 @@ export const diagram: Messages['diagram'] = {
     few: '{count} izabrane stavke',
     other: '{count} izabranih stavki',
   },
+  import: {
+    button: 'Uvezi',
+    title: 'Uvoz dijagrama',
+    hint: 'Uvezite dijagram iz draw.io (.drawio, .xml, .drawio.svg) ili Visio (.vsdx) programa; možete ga i prevući na platno',
+    choosePage: 'Stranica za uvoz',
+    importPage: 'Uvezi ovu stranicu',
+    done: 'Uvezeno: {shapes} i {edges}.',
+    shapes: { one: '{count} oblik', few: '{count} oblika', other: '{count} oblika' },
+    edges: { one: '{count} spojnica', few: '{count} spojnice', other: '{count} spojnica' },
+    skipped: {
+      one: 'Preskočena je {count} stavka bez ekvivalenta (slika, nepovezana spojnica…).',
+      few: 'Preskočene su {count} stavke bez ekvivalenta (slike, nepovezane spojnice…).',
+      other: 'Preskočeno je {count} stavki bez ekvivalenta (slike, nepovezane spojnice…).',
+    },
+    errors: {
+      unsupported:
+        'Nepoznat format: izaberite draw.io (.drawio, .xml, .drawio.svg) ili Visio (.vsdx) datoteku',
+      vsd: 'Stari Visio format (.vsd): sačuvajte datoteku kao .vsdx u Visiju, pa je uvezite',
+      invalid: 'Oštećena ili nečitljiva datoteka',
+      empty: 'Ova datoteka ne sadrži nijedan oblik za uvoz',
+    },
+  },
 };

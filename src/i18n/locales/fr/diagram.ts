@@ -245,4 +245,25 @@ export const diagram = {
   keyboardHint:
     'Tab : forme suivante · Flèches : déplacer (Maj : 1 px) · Entrée : modifier le texte · C : relier · Suppr : supprimer · Ctrl+D : dupliquer · Ctrl+Z / Ctrl+Y',
   selection: { one: '{count} élément sélectionné', other: '{count} éléments sélectionnés' },
+  import: {
+    button: 'Importer',
+    title: 'Importer un diagramme',
+    hint: 'Importer un diagramme draw.io (.drawio, .xml, .drawio.svg) ou Visio (.vsdx) ; vous pouvez aussi le déposer sur le canevas',
+    choosePage: 'Page à importer',
+    importPage: 'Importer cette page',
+    done: '{shapes} et {edges} importés.',
+    shapes: { one: '{count} forme', other: '{count} formes' },
+    edges: { one: '{count} connecteur', other: '{count} connecteurs' },
+    skipped: {
+      one: '{count} élément sans équivalent ignoré (image, connecteur non relié…).',
+      other: '{count} éléments sans équivalent ignorés (images, connecteurs non reliés…).',
+    },
+    errors: {
+      unsupported:
+        'Format non reconnu : choisissez un fichier draw.io (.drawio, .xml, .drawio.svg) ou Visio (.vsdx)',
+      vsd: 'Ancien format Visio (.vsd) : enregistrez le fichier au format .vsdx dans Visio, puis importez-le',
+      invalid: 'Fichier abîmé ou illisible',
+      empty: 'Ce fichier ne contient aucune forme à importer',
+    },
+  },
 };
