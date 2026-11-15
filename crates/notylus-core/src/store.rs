@@ -50,6 +50,18 @@ const MIGRATIONS: &[&str] = &[
         stamp  TEXT NOT NULL
     );
 "#,
+    // Contenus illisibles mis de côté tels quels (issue 80) : jamais remplacés, jamais effacés
+    // par l'application.
+    r#"
+    CREATE TABLE pages_quarantine (
+        id              INTEGER PRIMARY KEY,
+        page_id         TEXT NOT NULL,
+        content         TEXT NOT NULL,
+        error           TEXT NOT NULL,
+        quarantined_at  TEXT NOT NULL,
+        UNIQUE (page_id, content)
+    );
+"#,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -175,32 +187,103 @@ impl SqliteStore {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// Une page et son contenu. Un contenu illisible n'est jamais remplacé : il est copié dans
+    /// `pages_quarantine` et la lecture échoue (`CorruptContent`), pour qu'aucun éditeur ne
+    /// l'ouvre ni ne l'écrase.
     pub fn get_page(&self, id: &str) -> Result<Page> {
+        let stored = self.load(id)?;
+        self.readable(stored)
+    }
+
+    /// Toutes les pages lisibles avec leur contenu, parents d'abord à position égale (export
+    /// complet : opération rare, jamais sur un chemin courant). Les pages au contenu illisible
+    /// sont mises en quarantaine et laissées de côté (`quarantined` les donne).
+    pub fn all_pages(&self) -> Result<Vec<Page>> {
+        let mut stmt = self
+            .conn
+            .prepare(&format!("SELECT {PAGE_COLUMNS} FROM pages ORDER BY position"))?;
+        let rows = stmt.query_map([], stored_from_row)?;
+        let mut pages = Vec::new();
+        for stored in rows {
+            match self.readable(stored?) {
+                Ok(page) => pages.push(page),
+                Err(CoreError::CorruptContent(_)) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(pages)
+    }
+
+    /// Ligne brute d'une page, contenu illisible compris.
+    fn load(&self, id: &str) -> Result<StoredPage> {
         self.conn
             .query_row(
-                "SELECT id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover
-                 FROM pages WHERE id = ?1",
+                &format!("SELECT {PAGE_COLUMNS} FROM pages WHERE id = ?1"),
                 [id],
-                page_from_row,
+                stored_from_row,
             )
             .optional()?
             .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))
     }
 
-    /// Toutes les pages avec leur contenu, parents d'abord à position égale (export complet :
-    /// opération rare, jamais sur un chemin courant).
-    pub fn all_pages(&self) -> Result<Vec<Page>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover
-             FROM pages ORDER BY position",
+    fn readable(&self, stored: StoredPage) -> Result<Page> {
+        match stored.content_error {
+            None => Ok(stored.page),
+            Some(error) => {
+                self.quarantine(&stored.page.id, &stored.content_raw, &error)?;
+                Err(CoreError::CorruptContent(stored.page.id))
+            }
+        }
+    }
+
+    /// Met un contenu illisible de côté, une seule fois par contenu distinct.
+    fn quarantine(&self, page_id: &str, content: &str, error: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO pages_quarantine (page_id, content, error, quarantined_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![page_id, content, error, Utc::now().to_rfc3339()],
         )?;
-        let rows = stmt.query_map([], page_from_row)?;
+        Ok(())
+    }
+
+    /// Contenus mis en quarantaine, du plus ancien au plus récent (export, diagnostic).
+    pub fn quarantined(&self) -> Result<Vec<QuarantinedContent>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT page_id, content, error, quarantined_at FROM pages_quarantine ORDER BY id")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(QuarantinedContent {
+                page_id: r.get(0)?,
+                content: r.get(1)?,
+                error: r.get(2)?,
+                quarantined_at: r.get(3)?,
+            })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Abîme le contenu d'une page, comme une écriture interrompue hors de l'application (tests).
+    #[cfg(test)]
+    pub(crate) fn corrupt_content_for_tests(&self, id: &str) {
+        self.conn
+            .execute("UPDATE pages SET content = '{\"type\": \"doc\"' WHERE id = ?1", [id])
+            .unwrap();
+    }
+
+    /// La page existe, même si son contenu est illisible.
+    pub fn page_exists(&self, id: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row("SELECT 1 FROM pages WHERE id = ?1", [id], |_| Ok(()))
+            .optional()?
+            .is_some())
     }
 
     pub fn create_page(&self, new: NewPage) -> Result<Page> {
         if let Some(parent) = &new.parent_id {
-            self.get_page(parent)?;
+            if !self.page_exists(parent)? {
+                return Err(CoreError::PageNotFound(parent.clone()));
+            }
         }
         let position: f64 = self.conn.query_row(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM pages WHERE parent_id IS ?1",
@@ -238,8 +321,23 @@ impl SqliteStore {
         Ok(page)
     }
 
+    /// Seuls les champs présents changent. Sur une page au contenu illisible, le contenu brut
+    /// reste tel quel tant que `patch.content` est absent (renommer, déplacer) ; un nouveau
+    /// contenu le remplace, l'original restant en quarantaine. La couverture suit la même règle.
     pub fn update_page(&self, id: &str, patch: PagePatch) -> Result<Page> {
-        let mut page = self.get_page(id)?;
+        let stored = self.load(id)?;
+        if let Some(error) = &stored.content_error {
+            self.quarantine(id, &stored.content_raw, error)?;
+        }
+        let content_sql = match &patch.content {
+            Some(content) => content.to_string(),
+            None => stored.content_raw,
+        };
+        let cover_sql = match &patch.cover {
+            Some(cover) => cover.as_ref().map(|c| c.to_string()),
+            None => stored.cover_raw,
+        };
+        let mut page = stored.page;
         if let Some(title) = patch.title {
             page.title = title;
         }
@@ -271,10 +369,10 @@ impl SqliteStore {
                 page.parent_id,
                 page.title,
                 page.icon,
-                page.content.to_string(),
+                content_sql,
                 page.position,
                 page.updated_at.to_rfc3339(),
-                page.cover.as_ref().map(|c| c.to_string()),
+                cover_sql,
             ],
         )?;
         Ok(page)
@@ -287,7 +385,11 @@ impl SqliteStore {
             if ancestor == id {
                 return Err(CoreError::InvalidParent);
             }
-            current = self.get_page(&ancestor)?.parent_id;
+            current = self
+                .conn
+                .query_row("SELECT parent_id FROM pages WHERE id = ?1", [&ancestor], |r| r.get(0))
+                .optional()?
+                .ok_or_else(|| CoreError::PageNotFound(ancestor.clone()))?;
         }
         Ok(())
     }
@@ -316,6 +418,17 @@ impl SqliteStore {
             .parent_id
             .as_deref()
             .filter(|parent| self.ensure_not_descendant(&page.id, parent).is_ok());
+        // Remplacer une page au contenu illisible (synchronisation, archive) : l'original part
+        // d'abord en quarantaine.
+        let current: Option<String> = self
+            .conn
+            .query_row("SELECT content FROM pages WHERE id = ?1", [&page.id], |r| r.get(0))
+            .optional()?;
+        if let Some(raw) = current {
+            if let Err(e) = serde_json::from_str::<serde_json::Value>(&raw) {
+                self.quarantine(&page.id, &raw, &e.to_string())?;
+            }
+        }
         self.conn.execute(
             "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
@@ -450,20 +563,53 @@ impl SqliteStore {
     }
 }
 
-fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
-    let content: String = row.get(5)?;
-    let cover: Option<String> = row.get(9)?;
-    Ok(Page {
-        id: row.get(0)?,
-        parent_id: row.get(1)?,
-        title: row.get(2)?,
-        icon: row.get(3)?,
-        cover: cover.and_then(|c| serde_json::from_str(&c).ok()),
-        kind: PageKind::parse(&row.get::<_, String>(4)?),
-        content: serde_json::from_str(&content).unwrap_or_default(),
-        position: row.get(6)?,
-        created_at: parse_date(row, 7)?,
-        updated_at: parse_date(row, 8)?,
+const PAGE_COLUMNS: &str = "id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover";
+
+/// Contenu mis de côté parce qu'illisible (`pages_quarantine`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuarantinedContent {
+    pub page_id: String,
+    /// Texte brut, tel qu'il était en base.
+    pub content: String,
+    /// Raison de l'échec de lecture.
+    pub error: String,
+    pub quarantined_at: String,
+}
+
+/// Ligne de `pages` avec ses colonnes JSON brutes : une écriture garde ce qu'elle ne change pas,
+/// même illisible.
+struct StoredPage {
+    /// Contenu `null` et couverture absente s'ils sont illisibles.
+    page: Page,
+    content_raw: String,
+    content_error: Option<String>,
+    cover_raw: Option<String>,
+}
+
+fn stored_from_row(row: &Row<'_>) -> rusqlite::Result<StoredPage> {
+    let content_raw: String = row.get(5)?;
+    let cover_raw: Option<String> = row.get(9)?;
+    let (content, content_error) = match serde_json::from_str(&content_raw) {
+        Ok(value) => (value, None),
+        Err(e) => (serde_json::Value::Null, Some(e.to_string())),
+    };
+    Ok(StoredPage {
+        page: Page {
+            id: row.get(0)?,
+            parent_id: row.get(1)?,
+            title: row.get(2)?,
+            icon: row.get(3)?,
+            // Couverture illisible : affichée sans couverture, gardée en base (voir `update_page`).
+            cover: cover_raw.as_deref().and_then(|c| serde_json::from_str(c).ok()),
+            kind: PageKind::parse(&row.get::<_, String>(4)?),
+            content,
+            position: row.get(6)?,
+            created_at: parse_date(row, 7)?,
+            updated_at: parse_date(row, 8)?,
+        },
+        content_raw,
+        content_error,
+        cover_raw,
     })
 }
 
@@ -582,6 +728,103 @@ mod tests {
         let store = SqliteStore::open(&path).unwrap();
         assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
         assert!(!dir.path().join("backups").exists());
+    }
+
+    /// Page dont le contenu (et la couverture) ont été abîmés hors de l'application.
+    fn corrupt(store: &SqliteStore) -> Page {
+        let page = store.create_page(new_page(None, "Abîmée")).unwrap();
+        store
+            .conn
+            .execute(
+                "UPDATE pages SET content = '{\"type\": \"doc\", tronqué', cover = 'pas du json' WHERE id = ?1",
+                [&page.id],
+            )
+            .unwrap();
+        page
+    }
+
+    fn raw_content(store: &SqliteStore, id: &str) -> (String, Option<String>) {
+        store
+            .conn
+            .query_row("SELECT content, cover FROM pages WHERE id = ?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn corrupt_content_is_quarantined_never_replaced() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let page = corrupt(&store);
+        let original = raw_content(&store, &page.id);
+
+        let error = store.get_page(&page.id).unwrap_err();
+        assert!(
+            matches!(&error, CoreError::CorruptContent(id) if *id == page.id),
+            "{error}"
+        );
+        // Lu deux fois : une seule entrée.
+        assert!(store.get_page(&page.id).is_err());
+        let quarantined = store.quarantined().unwrap();
+        assert_eq!(quarantined.len(), 1);
+        assert_eq!(quarantined[0].page_id, page.id);
+        assert_eq!(quarantined[0].content, original.0);
+        assert!(!quarantined[0].error.is_empty());
+
+        // Renommer, déplacer : le contenu et la couverture bruts restent tels quels.
+        let child = store.create_page(new_page(Some(page.id.clone()), "Enfant")).unwrap();
+        assert_eq!(child.parent_id.as_deref(), Some(page.id.as_str()));
+        store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    title: Some("Renommée".into()),
+                    position: Some(9.0),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(raw_content(&store, &page.id), original);
+        assert_eq!(
+            store
+                .list_pages()
+                .unwrap()
+                .iter()
+                .filter(|p| p.title == "Renommée")
+                .count(),
+            1
+        );
+
+        // L'export laisse la page de côté sans échouer.
+        assert!(store.all_pages().unwrap().iter().all(|p| p.id != page.id));
+
+        // Repartir d'un contenu neuf : remplacé, l'original reste en quarantaine.
+        let repaired = store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    content: Some(json!({"type": "doc"})),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(repaired.content, json!({"type": "doc"}));
+        assert_eq!(store.get_page(&page.id).unwrap().content, json!({"type": "doc"}));
+        assert_eq!(store.quarantined().unwrap()[0].content, original.0);
+        // Couverture illisible gardée tant qu'on n'en choisit pas une autre.
+        assert_eq!(raw_content(&store, &page.id).1, original.1);
+    }
+
+    #[test]
+    fn import_over_corrupt_content_quarantines_it_first() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let page = corrupt(&store);
+        let original = raw_content(&store, &page.id).0;
+        let mut incoming = page.clone();
+        incoming.content = json!({"type": "doc", "content": []});
+        store.import_page(&incoming).unwrap();
+        assert_eq!(store.get_page(&page.id).unwrap().content, incoming.content);
+        assert_eq!(store.quarantined().unwrap()[0].content, original);
     }
 
     #[test]

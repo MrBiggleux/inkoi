@@ -323,7 +323,13 @@ fn snapshot(
         if unchanged && !remotes.contains_key(&summary.id) {
             continue;
         }
-        let page = store.get_page(&summary.id)?;
+        let page = match store.get_page(&summary.id) {
+            Ok(page) => page,
+            // Contenu illisible, déjà en quarantaine : jamais envoyé. Une version reçue d'un autre
+            // appareil peut le remplacer (la page est traitée comme inconnue ici).
+            Err(notylus_core::CoreError::CorruptContent(_)) => continue,
+            Err(e) => return Err(e.into()),
+        };
         let hash = content_hash(Some(&page));
         let dirty = row.is_none_or(|r| r.deleted || r.hash != hash);
         locals.insert(

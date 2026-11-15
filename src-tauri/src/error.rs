@@ -47,6 +47,8 @@ pub enum ErrorCode {
     DatabaseUnavailable,
     /// Données illisibles (JSON invalide) ; `detail`.
     InvalidData,
+    /// Contenu de page illisible, mis en quarantaine sans être remplacé ; `subject` : la page.
+    CorruptContent,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
     /* Fichiers */
@@ -243,6 +245,7 @@ impl From<CoreError> for Error {
             CoreError::InvalidParent => err!(InvalidParent),
             CoreError::Database(e) => err!(Database).detail(e),
             CoreError::Serde(e) => err!(InvalidData).detail(e),
+            CoreError::CorruptContent(id) => err!(CorruptContent, id),
             CoreError::Backup(e) => err!(Io).detail(e),
         }
     }

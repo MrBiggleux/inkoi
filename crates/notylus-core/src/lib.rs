@@ -13,4 +13,4 @@ pub mod store;
 
 pub use error::{CoreError, Result};
 pub use model::{is_attachment_id, NewPage, Page, PageKind, PagePatch, PageSummary, SyncRow};
-pub use store::SqliteStore;
+pub use store::{QuarantinedContent, SqliteStore};

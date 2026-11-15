@@ -10,6 +10,7 @@ export const errors = {
   database: 'Erreur de la base de données',
   databaseUnavailable: "Base de données indisponible : relancez l'application",
   invalidData: 'Données illisibles',
+  corruptContent: 'Contenu de la page illisible, mis de côté sans être modifié',
   settingNotAllowed: "Réglage non accessible depuis l'interface : {subject}",
   pathNotAllowed: 'Emplacement non autorisé : choisissez-le dans la boîte de dialogue',
   invalidAttachment: 'Pièce jointe introuvable',

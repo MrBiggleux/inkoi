@@ -5,5 +5,13 @@ export const common: Messages['common'] = {
   justNow: 'upravo sada',
   units: { b: 'B', kb: 'KB', mb: 'MB', gb: 'GB' },
   pages: { one: '{count} stranica', few: '{count} stranice', other: '{count} stranica' },
+  corruptPage: {
+    title: 'Nečitljiv sadržaj',
+    body: 'Sadržaj ove stranice nije mogao da se pročita. Sklonjen je takav kakav je, ništa nije obrisano, i nalazi se u izvozima (quarantine.json). Naslov, ikona i podstranice ostaju upotrebljivi.',
+    reset: 'Počni ispočetka od prazne stranice',
+    resetConfirm:
+      'Stranica će početi od praznog sadržaja. Original ostaje sačuvan zasebno i neće biti obrisan.',
+    failed: 'Stranica nije mogla da se otvori',
+  },
   attachments: { one: '{count} prilog', few: '{count} priloga', other: '{count} priloga' },
 };

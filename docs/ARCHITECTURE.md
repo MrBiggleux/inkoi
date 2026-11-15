@@ -177,6 +177,14 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     dans une transaction ; utiliser `PRAGMA defer_foreign_keys`) ;
   - `tests/fixtures/v0.1.db`, écrite par le cœur de la v0.1 (`generer_v0_1.rs`), est relue champ à champ après
     migration par `tests/migrations.rs`. Toute nouvelle migration doit garder ce test vert.
+- **Contenu illisible** (#80, migration n° 4) : jamais remplacé par `null`. `get_page` copie le texte brut dans
+  `pages_quarantine` (une ligne par contenu distinct) et échoue avec `CorruptContent` (code `corruptContent`) ;
+  `PageView` affiche alors un message au lieu de l'éditeur, donc rien ne l'écrase. Renommer ou déplacer la page
+  garde le contenu brut ; seul « Repartir d'une page vide » (confirmé, `content: null` dans le patch) le
+  remplace, l'original restant en quarantaine. `import_page` (synchronisation, archive) met l'original de côté
+  avant de le remplacer ; la synchronisation n'envoie jamais une page illisible ; l'archive l'omet de
+  `pages.json` et range les contenus bruts dans `quarantine.json`. Une couverture illisible est affichée
+  absente mais gardée en base.
 
 ## Imports
 

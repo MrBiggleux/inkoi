@@ -1248,3 +1248,30 @@
     transform: rotate(360deg);
   }
 }
+
+/* Page impossible à ouvrir (PageView.tsx, contenu illisible en quarantaine). */
+.page-failure-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.page-failure-box {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 8%, var(--bg-elev));
+}
+.page-failure-box strong {
+  color: var(--warn);
+}
+.page-failure-box p {
+  margin: 0;
+  color: var(--text);
+}
+.page-failure-box .btn {
+  min-height: 44px;
+}

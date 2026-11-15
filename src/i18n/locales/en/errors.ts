@@ -6,6 +6,7 @@ export const errors: Messages['errors'] = {
   database: 'Database error',
   databaseUnavailable: 'Database unavailable: restart the application',
   invalidData: 'Unreadable data',
+  corruptContent: 'Unreadable page content, set aside without being changed',
   settingNotAllowed: 'Setting not accessible from the interface: {subject}',
   pathNotAllowed: 'Location not allowed: choose it in the dialog',
   invalidAttachment: 'Attachment not found',

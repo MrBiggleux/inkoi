@@ -86,6 +86,7 @@ S1 et S2 tiennent en une petite PR (`fix:`) à livrer **avant** la phase 1 :
    _Corrigé par #79 : migrations en transaction, sauvegarde `VACUUM INTO` avant migration._
 5. **Contenu corrompu remplacé silencieusement par `null`** (`store.rs` l.111-113,
    `unwrap_or_default`). La sauvegarde suivante écrase l'original : risque de perte de données.
+   _Corrigé par #80 : contenu mis en quarantaine (`pages_quarantine`), jamais remplacé._
 6. **Une seule connexion SQLite derrière un `Mutex`**, et des commandes synchrones exécutées sur le
    fil principal de Tauri.
 7. **Règles métier écrites trois fois** : l'interdiction des cycles, le calcul de position et la

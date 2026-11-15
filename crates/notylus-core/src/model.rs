@@ -90,6 +90,9 @@ pub struct PagePatch {
     /// `Some(None)` remonte la page à la racine.
     #[serde(default, with = "double_option")]
     pub parent_id: Option<Option<String>>,
+    /// Absent : inchangé. `null` (`Some(Value::Null)`) : page vierge, par exemple pour repartir
+    /// d'un contenu neuf après une quarantaine.
+    #[serde(default, deserialize_with = "present")]
     pub content: Option<serde_json::Value>,
     pub position: Option<f64>,
     /// `Some(None)` retire la couverture.
@@ -112,6 +115,14 @@ pub struct SyncRow {
 }
 
 /// Distingue « champ absent » de « champ à null » lors de la désérialisation.
+/// Valeur présente, même `null` : `Some(Value::Null)` plutôt que `None`.
+fn present<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde_json::Value::deserialize(deserializer).map(Some)
+}
+
 mod double_option {
     use serde::{Deserialize, Deserializer};
 
@@ -136,6 +147,14 @@ pub fn is_attachment_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn patch_distinguishes_absent_and_null_content() {
+        let absent: PagePatch = serde_json::from_str(r#"{"title":"x"}"#).unwrap();
+        assert_eq!(absent.content, None);
+        let null: PagePatch = serde_json::from_str(r#"{"content":null}"#).unwrap();
+        assert_eq!(null.content, Some(serde_json::Value::Null));
+    }
 
     #[test]
     fn page_kind_roundtrip() {

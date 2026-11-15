@@ -163,6 +163,24 @@ pub fn export<W: Write + Seek>(
     zip.write_all(&serde_json::to_vec_pretty(&settings)?)?;
     zip.start_file("attachments.json", deflated)?;
     zip.write_all(&serde_json::to_vec_pretty(&attachments)?)?;
+    // Contenus illisibles (absents de `pages.json`) : gardés bruts, pour qu'aucune copie de
+    // l'archive ne les perde. L'import ne les lit pas.
+    let quarantined = store.quarantined()?;
+    if !quarantined.is_empty() {
+        let entries: Vec<Value> = quarantined
+            .iter()
+            .map(|q| {
+                serde_json::json!({
+                    "pageId": q.page_id,
+                    "content": q.content,
+                    "error": q.error,
+                    "quarantinedAt": q.quarantined_at,
+                })
+            })
+            .collect();
+        zip.start_file("quarantine.json", deflated)?;
+        zip.write_all(&serde_json::to_vec_pretty(&entries)?)?;
+    }
     for attachment in &attachments {
         zip.start_file(format!("attachments/{}", attachment.id), stored)?;
         let mut file = std::fs::File::open(attachments_dir.join(&attachment.id))?;
@@ -305,6 +323,27 @@ mod tests {
         .unwrap();
         let note = store.update_page(&note.id, patch).unwrap();
         (folder, note)
+    }
+
+    #[test]
+    fn contenu_illisible_garde_dans_l_archive() {
+        let source = SqliteStore::open_in_memory().unwrap();
+        let (folder, note) = sample(&source);
+        source.corrupt_content_for_tests(&note.id);
+        let mut archive = Cursor::new(Vec::new());
+        let manifest = export(&source, &[], &temp_dir("illisible"), "Notylus test", &mut archive).unwrap();
+        // La page illisible manque à `pages.json`, mais son contenu brut est dans `quarantine.json`.
+        assert_eq!(manifest.pages, 1);
+        let mut zip = zip::ZipArchive::new(Cursor::new(archive.into_inner())).unwrap();
+        let pages: Vec<Page> = read_json(&mut zip, "pages.json").unwrap().unwrap();
+        assert_eq!(
+            pages.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+            [folder.id.as_str()]
+        );
+        let quarantine: Vec<Value> = read_json(&mut zip, "quarantine.json").unwrap().unwrap();
+        assert_eq!(quarantine.len(), 1);
+        assert_eq!(quarantine[0]["pageId"], note.id);
+        assert_eq!(quarantine[0]["content"], r#"{"type": "doc""#);
     }
 
     #[test]
