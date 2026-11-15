@@ -2,6 +2,7 @@ import {
   Database,
   FileText,
   Folder,
+  GalleryVerticalEnd,
   PenLine,
   Sheet,
   Workflow,
@@ -17,6 +18,7 @@ const ICONS: Record<PageKind, LucideIcon> = {
   spreadsheet: Sheet,
   folder: Folder,
   diagram: Workflow,
+  portfolio: GalleryVerticalEnd,
 };
 
 /**

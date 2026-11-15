@@ -33,7 +33,15 @@ const normalize = (s: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
-const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'diagram', 'folder'];
+const KINDS: PageKind[] = [
+  'document',
+  'notebook',
+  'database',
+  'spreadsheet',
+  'diagram',
+  'portfolio',
+  'folder',
+];
 
 export function CommandPalette() {
   const { paletteOpen, setPaletteOpen, toggleSidebar, openSettings, showPanel, setTemplatesOpen } =

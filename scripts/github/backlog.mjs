@@ -2169,6 +2169,28 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     domaines: ['ui'],
   },
   {
+    cle: 'D7.3',
+    numero: 232,
+    epique: 'D7',
+    titre: "feat(portfolio): page Portfolio de médias et bloc d'intégration",
+    taille: 'L',
+    dependances: [],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : rassembler des images, liens, vidéos YouTube, fichiers… dans une sorte de portfolio, et intégrer ces médias dans les pages.",
+    aFaire: [
+      'Type de page Portfolio, contenu versionné (`docs/formats/portfolio.md`) : image, vidéo, lien, fichier, note ; titre, légende, étiquettes',
+      "Ajout par bouton, glisser-déposer, collage d'une adresse ou d'une image ; pièces jointes avec vignette réduite",
+      'Mosaïque, grille, liste ; filtres par type et étiquette ; recherche ; tri ; réordonner',
+      'Visionneuse : image, lecteur vidéo, aperçu de lien, PDF ; précédent / suivant au clavier',
+      'Bloc de document `/Portfolio`',
+    ],
+    criteres: [
+      'Utilisable au clavier (ajout, parcours, visionneuse, réordonner)',
+      "Une image ou un fichier ajouté survit à l'export complet et à la synchronisation",
+    ],
+    domaines: ['ui'],
+  },
+  {
     cle: 'D7.2',
     numero: 118,
     epique: 'D7',

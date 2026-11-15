@@ -18,6 +18,7 @@ import { Callout, Column, Columns, TableMenu, tableExtensions, toggleExtensions 
 import { CalcBlock } from './CalcBlock';
 import { CodeBlock } from './codeBlock';
 import { DatabaseInline } from './databaseView';
+import { PortfolioEmbed } from './portfolioEmbed';
 import { DrawingBlock } from './drawing';
 import { EmbedBlock } from './embed';
 import { EmojiSuggest } from './emoji';
@@ -104,6 +105,7 @@ export function DocumentEditor({ page }: { page: Page }) {
       EmbedBlock,
       DrawingBlock,
       DatabaseInline,
+      PortfolioEmbed,
       ...mentionExtensions,
       EmojiSuggest,
       BlockColor,

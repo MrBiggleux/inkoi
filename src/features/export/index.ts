@@ -34,6 +34,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   folder: [],
   // Exports SVG, PNG et PDF des diagrammes : #124.
   diagram: [],
+  // Portfolio : ses fichiers partent avec l'export complet des données (pièces jointes).
+  portfolio: [],
 };
 
 export function exportFormatsFor(kind: PageKind): ExportFormat[] {

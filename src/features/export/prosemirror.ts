@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { formatSize } from '@/lib/attachments';
 import { safeColor } from '@/lib/color';
 import { evaluateExpression, formatValue, isError, normalizeInline } from '@/lib/formula';
@@ -324,6 +325,13 @@ function simplify(node: PMNode): PMNode[] {
               { type: 'italic' },
             ]),
           ],
+        },
+      ];
+    case 'portfolioView':
+      return [
+        {
+          type: 'paragraph',
+          content: [textNode(`▦ ${t('portfolio.exportPlaceholder')}`, [{ type: 'italic' }])],
         },
       ];
     case 'drawing': {

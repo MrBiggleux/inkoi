@@ -127,6 +127,13 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   tris, colonnes masquées, agrégats). Toutes les opérations sont des fonctions pures (`ops.ts`), testées.
 - Tableur (`features/spreadsheet/model.ts`) : cellules non vides indexées par référence (`B7`), saisie brute
   (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage.
+- Portfolio (`features/portfolio/`, #232) : `content` = `PortfolioContent` versionné
+  (`docs/formats/portfolio.md`) : éléments image, vidéo, lien, fichier, note. Fichiers locaux en
+  pièces jointes (images avec une vignette JPEG de 640 px à part, `media.ts`), donc dans l'export
+  complet et la synchronisation ; liens et vidéos en ligne : aperçu obtenu par le cœur
+  (`useLinkPreview`), lecteur des services autorisés par la CSP (`toEmbed`). Opérations pures et
+  testées (`ops.ts`). Cartes `memo` ; mosaïque en colonnes CSS ; visionneuse (`Viewer.tsx`) ; bloc
+  de document `portfolioView` (`editor/portfolioEmbed.tsx`, vue chargée à la demande).
 - Diagramme (`features/diagram/`, #119, ADR 0008) : `content` = `DiagramContent` versionné
   (`docs/formats/diagram.md`) : formes (rectangle, décision, base de données, document, note…),
   connecteurs entre leurs points d'accroche, vue du canevas. Affiché par React Flow

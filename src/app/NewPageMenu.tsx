@@ -7,7 +7,15 @@ import type { PageKind } from '@/lib/types';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 
-const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'diagram', 'folder'];
+const KINDS: PageKind[] = [
+  'document',
+  'notebook',
+  'database',
+  'spreadsheet',
+  'diagram',
+  'portfolio',
+  'folder',
+];
 
 interface NewPageMenuProps {
   anchor: HTMLElement | null;

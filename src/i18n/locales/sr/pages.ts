@@ -8,5 +8,9 @@ export const pages: Messages['pages'] = {
     spreadsheet: { label: 'Tabela proračuna', description: 'Ćelije, formule i grafikoni' },
     folder: { label: 'Fascikla', description: 'Grupisanje stranica' },
     diagram: { label: 'Dijagram', description: 'Organizacione šeme, tokovi, oblici i spojnice' },
+    portfolio: {
+      label: 'Portfolio',
+      description: 'Slike, video snimci, linkovi i datoteke na jednom mestu',
+    },
   },
 };

@@ -7,5 +7,6 @@ export const pages = {
     spreadsheet: { label: 'Tableur', description: 'Cellules, formules et graphiques' },
     folder: { label: 'Dossier', description: 'Regrouper des pages' },
     diagram: { label: 'Diagramme', description: 'Organigrammes, flux, formes et connecteurs' },
+    portfolio: { label: 'Portfolio', description: 'Images, vidéos, liens et fichiers rassemblés' },
   },
 };

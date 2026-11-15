@@ -420,6 +420,9 @@ parallèle, sur le modèle de Jira)
 - `feat(templates): refonte visuelle des 18 modèles` (M).
 - `feat(templates): carnets de lecture, de voyage et de recettes, notes de réunion, Cornell avec
 résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
+- `feat(portfolio): page Portfolio de médias et bloc d'intégration` (L, #232). Images, vidéos,
+  liens, fichiers et notes ; mosaïque, filtres, visionneuse ; bloc `/Portfolio`. Ajoutée le
+  15 novembre 2026 à la demande de l'auteur.
 
 ### Phase 5 — Diagrammes
 

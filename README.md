@@ -59,6 +59,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
   (en retard, aujourd'hui, demain…) avec coche rapide
+- 🖼️ **Portfolios** : images, vidéos (YouTube, Vimeo… ou fichiers), liens avec aperçu, fichiers et notes rassemblés en
+  mosaïque, grille ou liste ; ajout par glisser-déposer ou collage, étiquettes, filtres, recherche, visionneuse au
+  clavier ; bloc `/Portfolio` pour les montrer dans un document
 - 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, **bibliothèque de 148 formes** en 10 catégories
   (général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes,
   pictogrammes) avec recherche, formes récentes et glisser-déposer, connecteurs entre leurs points d'accroche avec texte, tracé droit, à angles droits ou courbe, flèches et

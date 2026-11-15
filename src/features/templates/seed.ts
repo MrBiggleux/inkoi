@@ -1,4 +1,5 @@
 import { architectureSample, leaveRequestFlow } from '@/features/diagram/samples';
+import { inspirationSample } from '@/features/portfolio/samples';
 import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
@@ -43,6 +44,12 @@ function demoExamples(): TemplatePage {
     icon: '🗺️',
     content: leaveRequestFlow(),
   };
+  const inspirations: TemplatePage = {
+    kind: 'portfolio',
+    title: 'Inspirations',
+    icon: '🖼️',
+    content: inspirationSample(),
+  };
   const architecture: TemplatePage = {
     kind: 'diagram',
     title: 'Architecture applicative',
@@ -57,6 +64,7 @@ function demoExamples(): TemplatePage {
       tracking,
       flow,
       architecture,
+      inspirations,
       ...['journal', 'crm', 'reunion', 'cornell'].map((id) =>
         TEMPLATES.find((t) => t.id === id)!.build(),
       ),

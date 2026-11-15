@@ -140,7 +140,7 @@ describe('jetons de famille', () => {
   it.each(['light', 'dark'] as const)('%s : teintes et types de page lisibles (3:1)', (kind) => {
     const v = famille(kind);
     const teintes = Object.entries(v).filter(([n]) => /^(hue|kind)-/.test(n));
-    expect(teintes).toHaveLength(15);
+    expect(teintes).toHaveLength(16);
     for (const [name, color] of teintes)
       for (const bg of ['bg', 'bg-elev'])
         expect(contrast(color, FONDS[kind][bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(3);
