@@ -92,6 +92,7 @@ function PageFailure({ id, error }: { id: string; error: unknown }) {
 }
 
 export function PageView() {
+  const t = useT();
   const currentId = useWorkspace((s) => s.currentId);
   const revision = useWorkspace((s) => (currentId ? (s.revisions[currentId] ?? 0) : 0));
   const create = useWorkspace((s) => s.create);
@@ -176,23 +177,16 @@ export function PageView() {
             animate={{ opacity: 1 }}
           >
             <img src="/icon.svg" alt="" />
-            <h1>Aucune page ouverte</h1>
-            <p className="muted">Créez une page vierge ou partez d'un modèle.</p>
+            <h1>{t('shell.pageView.emptyTitle')}</h1>
+            <p className="muted">{t('shell.pageView.emptyHint')}</p>
             <div className="row">
               {(['document', 'notebook', 'database', 'spreadsheet'] as const).map((kind) => (
                 <button key={kind} className="btn" onClick={() => create(kind)}>
-                  <PageIcon kind={kind} size={15} />{' '}
-                  {kind === 'document'
-                    ? 'Document'
-                    : kind === 'notebook'
-                      ? 'Carnet'
-                      : kind === 'database'
-                        ? 'Base'
-                        : 'Tableur'}
+                  <PageIcon kind={kind} size={15} /> {t(`shell.pageView.quick.${kind}`)}
                 </button>
               ))}
               <button className="btn primary" onClick={() => setTemplatesOpen(true)}>
-                Modèles…
+                {t('shell.pageView.templates')}
               </button>
             </div>
           </motion.div>

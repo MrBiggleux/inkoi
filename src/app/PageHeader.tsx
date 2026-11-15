@@ -84,7 +84,11 @@ export function PageHeader({
   return (
     <header className={`page-header${onCover ? ' on-cover' : ''}`}>
       <div className="page-header-top">
-        <button className="page-icon" onClick={picker.toggle} aria-label="Changer l'icône">
+        <button
+          className="page-icon"
+          onClick={picker.toggle}
+          aria-label={t('shell.pageHeader.changeIcon')}
+        >
           {icon ? icon : <PageIcon kind={page.kind} size={30} />}
         </button>
         <div className="page-meta">
@@ -92,7 +96,11 @@ export function PageHeader({
             <PageIcon kind={page.kind} size={12} />
             {KIND_INFO[page.kind].label}
           </span>
-          {summary && <span className="faint">Modifié {relativeTime(summary.updatedAt)}</span>}
+          {summary && (
+            <span className="faint">
+              {t('shell.pageHeader.modified', { time: relativeTime(summary.updatedAt) })}
+            </span>
+          )}
         </div>
         <div className="spacer" />
         {!page.cover && (
@@ -106,7 +114,7 @@ export function PageHeader({
           onPick={onCoverChange}
           current={null}
         />
-        <button className="icon-btn" title="Actions de la page" onClick={menu.toggle}>
+        <button className="icon-btn" title={t('shell.pageHeader.actions')} onClick={menu.toggle}>
           <MoreHorizontal size={17} />
         </button>
         {summary && <PageMenu page={summary} anchor={menu.anchor} onClose={menu.close} />}
@@ -114,7 +122,7 @@ export function PageHeader({
       <input
         className="page-title"
         value={title}
-        placeholder="Sans titre"
+        placeholder={t('common.untitled')}
         onChange={(e) => {
           setTitle(e.target.value);
           saveTitle(e.target.value);
@@ -122,7 +130,7 @@ export function PageHeader({
       />
       <Popover anchor={picker.anchor} onClose={picker.close} className="icon-grid">
         <div className="icon-grid-head">
-          <SmilePlus size={14} /> Icône de la page
+          <SmilePlus size={14} /> {t('shell.pageHeader.iconTitle')}
         </div>
         <div className="icon-grid-items">
           {ICONS.map((i) => (
@@ -133,7 +141,7 @@ export function PageHeader({
         </div>
         {icon && (
           <button className="btn small ghost icon-remove" onClick={() => chooseIcon(null)}>
-            Utiliser l'icône du type
+            {t('shell.pageHeader.useKindIcon')}
           </button>
         )}
       </Popover>

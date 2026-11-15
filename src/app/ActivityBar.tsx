@@ -36,15 +36,19 @@ export function ActivityBar() {
   );
 
   return (
-    <nav className="activity-bar" aria-label="Panneaux">
-      {panelButton('pages', 'Pages et dossiers', Files)}
-      {panelButton('agenda', 'Tâches et rappels', CalendarCheck, urgent)}
-      <button className="activity-btn" title="Modèles" onClick={() => setTemplatesOpen(true)}>
+    <nav className="activity-bar" aria-label={t('shell.activityBar.panels')}>
+      {panelButton('pages', t('shell.activityBar.pages'), Files)}
+      {panelButton('agenda', t('shell.activityBar.agenda'), CalendarCheck, urgent)}
+      <button
+        className="activity-btn"
+        title={t('shell.activityBar.templates')}
+        onClick={() => setTemplatesOpen(true)}
+      >
         <LayoutTemplate size={19} />
       </button>
       <button
         className="activity-btn"
-        title={`Rechercher (${modKey} + K)`}
+        title={t('shell.activityBar.search', { shortcut: `${modKey} + K` })}
         onClick={() => setPaletteOpen(true)}
       >
         <Search size={19} />
@@ -59,7 +63,11 @@ export function ActivityBar() {
       >
         <Trash2 size={19} />
       </button>
-      <button className="activity-btn" title="Réglages" onClick={() => openSettings()}>
+      <button
+        className="activity-btn"
+        title={t('shell.activityBar.settings')}
+        onClick={() => openSettings()}
+      >
         <Settings size={19} />
       </button>
     </nav>

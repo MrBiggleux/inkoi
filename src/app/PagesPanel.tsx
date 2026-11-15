@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState, type DragEvent } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { useAnchor } from '@/components/Popover';
+import { useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -16,6 +17,7 @@ const DRAG_TYPE = 'application/x-notylus-page';
 let draggedId: string | null = null;
 
 function useDropTarget(targetId: string | null) {
+  const t = useT();
   const { pages, move } = useWorkspace();
   const [over, setOver] = useState(false);
   const canDrop = () =>
@@ -43,7 +45,9 @@ function useDropTarget(targetId: string | null) {
           const target = pages.find((p) => p.id === targetId);
           void move(id, targetId).then(() =>
             toast(
-              target ? `Déplacé dans « ${target.title || 'Sans titre'} »` : 'Déplacé à la racine',
+              target
+                ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
+                : t('shell.move.movedToRoot'),
             ),
           );
         }
@@ -53,6 +57,7 @@ function useDropTarget(targetId: string | null) {
 }
 
 function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
+  const t = useT();
   const { pages, currentId, open, update } = useWorkspace();
   const closeSidebarOnMobile = useUiStore((s) => s.closeSidebarOnMobile);
   const [expanded, setExpanded] = useState(depth === 0 || page.kind === 'folder');
@@ -83,7 +88,7 @@ function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
       >
         <button
           className={`tree-toggle${children.length ? '' : ' empty'}`}
-          aria-label={expanded ? 'Replier' : 'Déplier'}
+          aria-label={expanded ? t('shell.pagesPanel.collapse') : t('shell.pagesPanel.expand')}
           onClick={(e) => {
             e.stopPropagation();
             setExpanded((v) => !v);
@@ -108,16 +113,24 @@ function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
             }}
           />
         ) : (
-          <span className="tree-title">{page.title || 'Sans titre'}</span>
+          <span className="tree-title">{page.title || t('common.untitled')}</span>
         )}
         {page.kind === 'folder' && children.length > 0 && (
           <span className="tree-count">{children.length}</span>
         )}
         <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
-          <button className="icon-btn small" title="Ajouter dedans" onClick={addMenu.toggle}>
+          <button
+            className="icon-btn small"
+            title={t('shell.pagesPanel.addInside')}
+            onClick={addMenu.toggle}
+          >
             <Plus size={14} />
           </button>
-          <button className="icon-btn small" title="Actions" onClick={menu.toggle}>
+          <button
+            className="icon-btn small"
+            title={t('shell.pagesPanel.actions')}
+            onClick={menu.toggle}
+          >
             <MoreHorizontal size={14} />
           </button>
         </span>
@@ -155,6 +168,7 @@ function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
 }
 
 export function PagesPanel() {
+  const t = useT();
   const pages = useWorkspace((s) => s.pages);
   const addMenu = useAnchor();
   const rootDrop = useDropTarget(null);
@@ -162,8 +176,12 @@ export function PagesPanel() {
   return (
     <div className="side-panel">
       <header className="side-head">
-        <h2>Pages</h2>
-        <button className="icon-btn small" title="Nouvelle page" onClick={addMenu.toggle}>
+        <h2>{t('shell.pagesPanel.title')}</h2>
+        <button
+          className="icon-btn small"
+          title={t('shell.pagesPanel.newPage')}
+          onClick={addMenu.toggle}
+        >
           <Plus size={15} />
         </button>
         <NewPageMenu anchor={addMenu.anchor} onClose={addMenu.close} placement="bottom-end" />
@@ -174,9 +192,7 @@ export function PagesPanel() {
             <TreeItem key={page.id} page={page} depth={0} />
           ))}
         </ul>
-        <p className="tree-hint">
-          Glissez une page sur une autre ou sur un dossier pour l'y ranger.
-        </p>
+        <p className="tree-hint">{t('shell.pagesPanel.dropHint')}</p>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
+import { useT } from '@/i18n';
 import { useLanguageStore } from '@/store/language';
 import { useAi } from '@/store/ai';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
@@ -42,6 +43,7 @@ const SaveTemplateDialog = lazy(() =>
 );
 
 export function App() {
+  const t = useT();
   const theme = useThemeStore((s) => s.theme);
   const loadTheme = useThemeStore((s) => s.load);
   const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
@@ -136,8 +138,8 @@ export function App() {
                   <Segmented
                     value={sidePanel}
                     options={[
-                      { value: 'pages', label: 'Pages' },
-                      { value: 'agenda', label: 'Tâches et rappels' },
+                      { value: 'pages', label: t('shell.sideSwitch.pages') },
+                      { value: 'agenda', label: t('shell.sideSwitch.agenda') },
                     ]}
                     onChange={(panel) => useUiStore.setState({ sidePanel: panel })}
                   />

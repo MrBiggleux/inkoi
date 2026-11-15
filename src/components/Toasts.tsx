@@ -1,5 +1,6 @@
 import { AlertCircle, BellRing, CheckCircle2, Info, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useT } from '@/i18n';
 import { useToasts, type ToastKind } from '@/store/toasts';
 
 const ICONS: Record<ToastKind, typeof Info> = {
@@ -10,35 +11,40 @@ const ICONS: Record<ToastKind, typeof Info> = {
 };
 
 export function Toasts() {
+  const t = useT();
   const { toasts, dismiss } = useToasts();
   return (
     <div className="toasts" aria-live="polite">
       <AnimatePresence>
-        {toasts.map((t) => {
-          const Icon = ICONS[t.kind];
+        {toasts.map((item) => {
+          const Icon = ICONS[item.kind];
           return (
             <motion.div
-              key={t.id}
+              key={item.id}
               layout
-              className={`toast ${t.kind}`}
+              className={`toast ${item.kind}`}
               initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.97 }}
             >
               <Icon size={16} />
-              <span>{t.message}</span>
-              {t.action && (
+              <span>{item.message}</span>
+              {item.action && (
                 <button
                   className="btn small"
                   onClick={() => {
-                    t.action!.run();
-                    dismiss(t.id);
+                    item.action!.run();
+                    dismiss(item.id);
                   }}
                 >
-                  {t.action.label}
+                  {item.action.label}
                 </button>
               )}
-              <button className="icon-btn small" onClick={() => dismiss(t.id)} aria-label="Fermer">
+              <button
+                className="icon-btn small"
+                onClick={() => dismiss(item.id)}
+                aria-label={t('common.close')}
+              >
                 <X size={14} />
               </button>
             </motion.div>

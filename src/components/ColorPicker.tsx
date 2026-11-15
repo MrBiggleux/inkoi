@@ -1,6 +1,7 @@
 import { Pipette } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { DEFAULT_SWATCHES } from '@/features/theme/contentColors';
+import { useT } from '@/i18n';
 import { formatColor, hsvaToRgba, parseColor, rgbaToHsva, toHex, type Hsva } from '@/lib/color';
 import { Popover, useAnchor } from './Popover';
 import './color-picker.css';
@@ -38,6 +39,7 @@ export function ColorPicker({
   alpha = false,
   swatches = DEFAULT_SWATCHES,
 }: ColorPickerProps) {
+  const t = useT();
   // La teinte est gardée localement : un gris ou un noir n'en a pas, mais l'utilisateur
   // s'attend à la retrouver en remontant la saturation.
   const [hsva, setHsva] = useState(() => toHsva(value));
@@ -106,8 +108,11 @@ export function ColorPicker({
         className="cp-area"
         role="slider"
         tabIndex={0}
-        aria-label="Saturation et luminosité"
-        aria-valuetext={`saturation ${Math.round(hsva.s * 100)} %, luminosité ${Math.round(hsva.v * 100)} %`}
+        aria-label={t('shell.colorPicker.area')}
+        aria-valuetext={t('shell.colorPicker.areaValue', {
+          saturation: Math.round(hsva.s * 100),
+          brightness: Math.round(hsva.v * 100),
+        })}
         style={{ ['--cp-hue' as string]: `hsl(${hsva.h} 100% 50%)` }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -128,7 +133,7 @@ export function ColorPicker({
           <input
             type="range"
             className="cp-hue"
-            aria-label="Teinte"
+            aria-label={t('shell.colorPicker.hue')}
             min={0}
             max={360}
             value={Math.round(hsva.h)}
@@ -138,7 +143,7 @@ export function ColorPicker({
             <input
               type="range"
               className="cp-alpha"
-              aria-label="Opacité"
+              aria-label={t('shell.colorPicker.opacity')}
               min={0}
               max={100}
               value={Math.round(hsva.a * 100)}
@@ -152,16 +157,24 @@ export function ColorPicker({
       <div className="cp-inputs">
         <input
           className="input mono cp-text"
-          aria-label="Code couleur"
+          aria-label={t('shell.colorPicker.code')}
           value={text}
           spellCheck={false}
           onChange={(e) => setText(e.target.value)}
           onBlur={applyText}
           onKeyDown={(e) => e.key === 'Enter' && applyText()}
         />
-        {alpha && <span className="cp-percent">{Math.round(hsva.a * 100)} %</span>}
+        {alpha && (
+          <span className="cp-percent">
+            {t('shell.colorPicker.percent', { value: Math.round(hsva.a * 100) })}
+          </span>
+        )}
         {window.EyeDropper && (
-          <button className="icon-btn" title="Prélever une couleur à l'écran" onClick={eyeDropper}>
+          <button
+            className="icon-btn"
+            title={t('shell.colorPicker.eyeDropper')}
+            onClick={eyeDropper}
+          >
             <Pipette size={15} />
           </button>
         )}
@@ -174,7 +187,7 @@ export function ColorPicker({
             className={`cp-swatch${toHex(hsvaToRgba(toHsva(swatch))) === opaque ? ' active' : ''}`}
             style={{ ['--swatch' as string]: swatch }}
             title={swatch}
-            aria-label={`Couleur ${swatch}`}
+            aria-label={t('shell.colorPicker.swatch', { color: swatch })}
             // Le nuancier garde l'opacité choisie : utile pour la couleur de sélection.
             onClick={() => commit(rgbaToHsva({ ...parseColor(swatch)!, a: hsva.a }))}
           />

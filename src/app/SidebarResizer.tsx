@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { SIDEBAR_WIDTH } from '@/features/theme/tokens';
+import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 
@@ -12,6 +13,7 @@ const KEY_STEP = 16;
  * double-clic pour revenir à la largeur par défaut, flèches du clavier une fois sélectionnée.
  */
 export function SidebarResizer() {
+  const t = useT();
   const width = useThemeStore((s) => s.theme.layout.sidebarWidth);
   const side = useThemeStore((s) => s.theme.layout.sidebarSide);
   const setSidebarWidth = useThemeStore((s) => s.setSidebarWidth);
@@ -71,11 +73,11 @@ export function SidebarResizer() {
       className={`side-resizer${collapsing ? ' collapsing' : ''}`}
       role="separator"
       aria-orientation="vertical"
-      aria-label="Redimensionner la barre latérale"
+      aria-label={t('shell.sidebarResizer.label')}
       aria-valuemin={SIDEBAR_WIDTH.min}
       aria-valuemax={SIDEBAR_WIDTH.max}
       aria-valuenow={width}
-      title="Glisser pour redimensionner · double-clic : largeur par défaut"
+      title={t('shell.sidebarResizer.hint')}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

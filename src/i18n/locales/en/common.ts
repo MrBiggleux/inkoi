@@ -2,6 +2,7 @@ import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
   close: 'Close',
+  untitled: 'Untitled',
   justNow: 'just now',
   units: { b: 'B', kb: 'KB', mb: 'MB', gb: 'GB' },
   pages: { one: '{count} page', other: '{count} pages' },
