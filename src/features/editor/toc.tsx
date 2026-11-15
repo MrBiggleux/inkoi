@@ -8,6 +8,7 @@ import {
   type ReactNodeViewProps,
 } from '@tiptap/react';
 import { ListTree } from 'lucide-react';
+import { useT } from '@/i18n';
 
 export interface HeadingEntry {
   pos: number;
@@ -47,6 +48,7 @@ function scrollToHeading(editor: Editor, pos: number) {
 
 function TocView({ editor, selected }: ReactNodeViewProps) {
   // Se met à jour à chaque modification du document.
+  const t = useT();
   const headings =
     useEditorState({ editor, selector: ({ editor: e }) => headingsOf(e.state.doc) }) ?? [];
   const minLevel = Math.min(...headings.map((h) => h.level), 3);
@@ -56,10 +58,10 @@ function TocView({ editor, selected }: ReactNodeViewProps) {
       contentEditable={false}
     >
       <p className="toc-title">
-        <ListTree size={14} /> Table des matières
+        <ListTree size={14} /> {t('editor.toc.title')}
       </p>
       {headings.length ? (
-        <nav aria-label="Table des matières">
+        <nav aria-label={t('editor.toc.title')}>
           {headings.map((h) => (
             <button
               key={h.pos}
@@ -73,9 +75,7 @@ function TocView({ editor, selected }: ReactNodeViewProps) {
           ))}
         </nav>
       ) : (
-        <p className="toc-empty">
-          Ajoutez des titres (« / » puis Titre 1, 2 ou 3) : ils apparaîtront ici.
-        </p>
+        <p className="toc-empty">{t('editor.toc.empty')}</p>
       )}
     </NodeViewWrapper>
   );

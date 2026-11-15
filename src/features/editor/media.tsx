@@ -24,7 +24,7 @@ import {
 import { pickImageFile, prepareImage } from '@/lib/files';
 import { toast } from '@/store/toasts';
 import './media.css';
-import { describeError } from '@/i18n';
+import { describeError, t as translate, useT } from '@/i18n';
 
 /**
  * Un fichier glissé sur une zone d'import est pour elle seule : ProseMirror ne doit pas
@@ -61,6 +61,7 @@ function DropZone({
   onFile: (file: File) => void;
   onUrl?: (url: string) => void;
 }) {
+  const t = useT();
   const [dragging, setDragging] = useState(false);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
@@ -92,7 +93,7 @@ function DropZone({
           onSubmit={(e) => {
             e.preventDefault();
             if (isImageUrl(url) || /^https:\/\//.test(url.trim())) onUrl(url.trim());
-            else toast("Indiquez l'adresse https:// d'une image.", 'error');
+            else toast(t('editor.media.needImageUrl'), 'error');
           }}
         >
           <input
@@ -104,15 +105,13 @@ function DropZone({
             onKeyDown={(e) => e.stopPropagation()}
           />
           <button className="btn small primary" type="submit">
-            Insérer
+            {t('editor.actions.insert')}
           </button>
         </form>
       ) : (
         <>
           <span className="media-drop-text">
-            {kind === 'image'
-              ? 'Glissez une image ici, collez-la, ou'
-              : 'Glissez un fichier (PDF, audio, vidéo…) ici, ou'}
+            {kind === 'image' ? t('editor.media.dropImage') : t('editor.media.dropFile')}
           </span>
           <button
             className="btn small primary"
@@ -121,11 +120,12 @@ function DropZone({
               if (file) onFile(file);
             }}
           >
-            <Upload size={13} /> {kind === 'image' ? 'Importer' : 'Choisir un fichier'}
+            <Upload size={13} />{' '}
+            {kind === 'image' ? t('editor.media.import') : t('editor.media.chooseFile')}
           </button>
           {onUrl && (
             <button className="btn small ghost" onClick={() => setLinking(true)}>
-              <Link2 size={13} /> Lien
+              <Link2 size={13} /> {t('editor.media.link')}
             </button>
           )}
         </>
@@ -137,6 +137,7 @@ function DropZone({
 // --- Images -------------------------------------------------------------------------------------
 
 function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
+  const t = useT();
   const src = node.attrs.src as string | null;
   const width = (node.attrs.width as number | null) ?? 100;
   const [busy, setBusy] = useState(false);
@@ -144,13 +145,13 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
   const [draft, setDraft] = useState<number | null>(null);
 
   const load = async (file: File) => {
-    if (!file.type.startsWith('image/')) return toast("Ce fichier n'est pas une image.", 'error');
+    if (!file.type.startsWith('image/')) return toast(t('editor.media.notImage'), 'error');
     setBusy(true);
     try {
       const { src, ratio } = await prepareImage(file);
       updateAttributes({ src, ratio, alt: file.name.replace(/\.[^.]+$/, '') });
     } catch {
-      toast('Impossible de lire cette image.', 'error');
+      toast(t('editor.media.unreadableImage'), 'error');
     } finally {
       setBusy(false);
     }
@@ -187,7 +188,7 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
     return (
       <NodeViewWrapper className="media-block">
         {busy ? (
-          <div className="media-drop loading">Préparation de l'image…</div>
+          <div className="media-drop loading">{t('editor.media.preparingImage')}</div>
         ) : (
           <DropZone kind="image" onFile={load} onUrl={(url) => updateAttributes({ src: url })} />
         )}
@@ -208,16 +209,18 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
         <span
           className="image-resizer"
           contentEditable={false}
-          title="Redimensionner · double-clic : pleine largeur"
+          title={t('editor.media.resize')}
           onPointerDown={resize}
           onDoubleClick={() => updateAttributes({ width: null })}
         />
-        {draft !== null && <span className="image-size">{draft} %</span>}
+        {draft !== null && (
+          <span className="image-size">{t('editor.media.widthPercent', { value: draft })}</span>
+        )}
         <input
           className={`image-caption${node.attrs.caption ? ' filled' : ''}`}
           contentEditable={false}
           value={node.attrs.caption ?? ''}
-          placeholder="Ajouter une légende…"
+          placeholder={t('editor.media.caption')}
           onChange={(e) => updateAttributes({ caption: e.target.value || null })}
           onKeyDown={(e) => e.stopPropagation()}
         />
@@ -260,6 +263,7 @@ export const ImageBlock = Image.extend({
 const KIND_ICON = { pdf: FileText, audio: FileAudio, video: FileVideo, file: Paperclip };
 
 function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
+  const t = useT();
   const ref = node.attrs as AttachmentRef & { id: string | null };
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -282,7 +286,7 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
     return (
       <NodeViewWrapper className="media-block">
         {busy ? (
-          <div className="media-drop loading">Enregistrement du fichier…</div>
+          <div className="media-drop loading">{t('editor.media.saving')}</div>
         ) : (
           <DropZone
             kind="file"
@@ -291,7 +295,7 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
               try {
                 updateAttributes(await saveAttachment(file));
               } catch (e) {
-                toast(`Impossible d'enregistrer le fichier : ${describeError(e)}`, 'error');
+                toast(t('editor.media.saveFailed', { error: describeError(e) }), 'error');
               } finally {
                 setBusy(false);
               }
@@ -319,10 +323,10 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
           className="btn small ghost"
           onClick={() => void openAttachment(ref).catch((e) => toast(describeError(e), 'error'))}
         >
-          <ExternalLink size={13} /> Ouvrir
+          <ExternalLink size={13} /> {t('editor.actions.open')}
         </button>
       </div>
-      {error && <p className="attachment-error">Fichier introuvable sur cet appareil.</p>}
+      {error && <p className="attachment-error">{t('editor.media.fileMissing')}</p>}
       {url && kind === 'pdf' && <iframe className="attachment-pdf" src={url} title={ref.name} />}
       {url && kind === 'audio' && (
         <audio className="attachment-audio" src={url} controls preload="metadata" />
@@ -385,7 +389,10 @@ async function insertFiles(editor: Editor, files: File[], pos?: number) {
       if (pos === undefined) editor.chain().focus().insertContent(node).run();
       else editor.chain().focus().insertContentAt(pos, node).run();
     } catch (e) {
-      toast(`« ${file.name} » n'a pas pu être ajouté : ${describeError(e)}`, 'error');
+      toast(
+        translate('editor.media.insertFailed', { name: file.name, error: describeError(e) }),
+        'error',
+      );
     }
   }
 }

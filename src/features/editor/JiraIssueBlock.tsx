@@ -15,7 +15,7 @@ import {
   type JiraIssue,
 } from '@/lib/jira';
 import { openExternal } from '@/lib/links';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import { Select } from '@/bestiaire/Select';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 
@@ -44,6 +44,7 @@ function JiraPicker({
   onCancel: () => void;
   initial?: string;
 }) {
+  const t = useT();
   const sites = useJira((s) => s.sites);
   const [query, setQuery] = useState(initial);
   const [siteId, setSiteId] = useState(sites[0]?.id ?? '');
@@ -82,7 +83,7 @@ function JiraPicker({
         <input
           autoFocus
           value={query}
-          placeholder="Clé (PROJ-123), adresse du ticket ou recherche…"
+          placeholder={t('editor.jira.placeholder')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             // Les touches restent dans le champ au lieu de piloter l'éditeur.
@@ -97,7 +98,7 @@ function JiraPicker({
           <Select
             value={siteId}
             onChange={setSiteId}
-            aria-label="Site Jira"
+            aria-label={t('editor.jira.site')}
             options={sites.map((s) => ({ value: s.id, label: s.name }))}
           />
         )}
@@ -105,12 +106,12 @@ function JiraPicker({
       <div className="jira-results" role="listbox">
         <p className="jira-results-label">
           {searching
-            ? 'Recherche…'
+            ? t('editor.jira.searching')
             : query.trim()
               ? isReference
-                ? 'Entrée pour afficher ce ticket'
-                : 'Résultats'
-              : 'Consultés récemment'}
+                ? t('editor.jira.enterToShow')
+                : t('editor.jira.results')
+              : t('editor.jira.recent')}
         </p>
         {error && <p className="jira-error">{error}</p>}
         {results.map((issue, i) => (
@@ -129,7 +130,7 @@ function JiraPicker({
           </button>
         ))}
         {!searching && !error && !results.length && query.trim() && !isReference && (
-          <p className="faint">Aucun ticket trouvé.</p>
+          <p className="faint">{t('editor.jira.noResults')}</p>
         )}
       </div>
     </div>
@@ -137,6 +138,7 @@ function JiraPicker({
 }
 
 function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }: NodeViewProps) {
+  const t = useT();
   const reference = String(node.attrs.reference ?? '');
   const siteId = (node.attrs.siteId as string | null) ?? undefined;
   const status = node.attrs.status as Status;
@@ -217,7 +219,7 @@ function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }:
             onCancel={() => (editing ? setEditing(false) : deleteNode())}
           />
         ) : (
-          <JiraUnavailable what="ce ticket" />
+          <JiraUnavailable what={t('editor.jira.thisIssue')} />
         )}
       </NodeViewWrapper>
     );
@@ -229,35 +231,35 @@ function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }:
     const count = refreshers.get(editor)?.size ?? 0;
     return [
       ready && {
-        label: 'Rafraîchir le statut',
+        label: t('editor.jira.refreshStatus'),
         icon: <RefreshCw size={14} />,
         onClick: () => load(true),
       },
       ready &&
         count > 1 && {
-          label: `Rafraîchir les ${count} tickets de la page`,
+          label: t('editor.jira.refreshPage', { count }),
           icon: <ListRestart size={14} />,
           onClick: () => refreshPage(editor),
         },
       url && {
-        label: 'Ouvrir dans Jira',
+        label: t('editor.jira.open'),
         icon: <ExternalLink size={14} />,
         onClick: () => void openExternal(url),
       },
       {
-        label: 'Copier la clé',
+        label: t('editor.jira.copyKey'),
         icon: <Copy size={14} />,
         onClick: () => void copyLink(key ?? reference),
       },
       editor.isEditable && '-',
       ready &&
         editor.isEditable && {
-          label: 'Changer de ticket',
+          label: t('editor.jira.change'),
           icon: <Pencil size={14} />,
           onClick: () => setEditing(true),
         },
       editor.isEditable && {
-        label: 'Supprimer',
+        label: t('editor.actions.delete'),
         icon: <Trash2 size={14} />,
         danger: true,
         onClick: deleteNode,
@@ -290,19 +292,19 @@ function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }:
           <div className="skeleton short" />
         </div>
       ) : !ready ? (
-        <JiraUnavailable what="ce ticket" />
+        <JiraUnavailable what={t('editor.jira.thisIssue')} />
       ) : null}
       {status === 'error' && (
         <p className="jira-error" contentEditable={false}>
-          {issue ? 'Mise à jour impossible : ' : `${reference} : `}
-          {String(node.attrs.error ?? 'erreur inconnue')}
+          {issue ? t('editor.jira.updateFailed') : t('editor.jira.referenceFailed', { reference })}
+          {String(node.attrs.error ?? t('editor.jira.unknownError'))}
         </p>
       )}
       <div className="link-block-actions" contentEditable={false}>
         {url && (
           <button
             className="icon-btn small"
-            title="Ouvrir dans Jira"
+            title={t('editor.jira.open')}
             onClick={() => void openExternal(url)}
           >
             <ExternalLink size={14} />
@@ -310,26 +312,30 @@ function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }:
         )}
         <button
           className="icon-btn small"
-          title="Copier la clé"
+          title={t('editor.jira.copyKey')}
           onClick={() => void copyLink(issue?.key ?? reference)}
         >
           <Copy size={14} />
         </button>
         {ready && (
-          <button className="icon-btn small" title="Actualiser" onClick={() => load(true)}>
+          <button
+            className="icon-btn small"
+            title={t('editor.actions.refresh')}
+            onClick={() => load(true)}
+          >
             <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
           </button>
         )}
         {ready && (
           <button
             className="icon-btn small"
-            title="Changer de ticket"
+            title={t('editor.jira.change')}
             onClick={() => setEditing(true)}
           >
             <Pencil size={14} />
           </button>
         )}
-        <button className="icon-btn small" title="Supprimer" onClick={deleteNode}>
+        <button className="icon-btn small" title={t('editor.actions.delete')} onClick={deleteNode}>
           <Trash2 size={14} />
         </button>
       </div>

@@ -6,6 +6,7 @@ import { connectors } from './connectors';
 import { cover } from './cover';
 import { database } from './database';
 import { diagram } from './diagram';
+import { editor } from './editor';
 import { errors, errorsBare } from './errors';
 import { exporting } from './exporting';
 import { googleCalendar } from './googleCalendar';
@@ -38,6 +39,7 @@ export const fr = {
   appearance,
   confluence,
   connectors,
+  editor,
   exporting,
   googleCalendar,
   ink,

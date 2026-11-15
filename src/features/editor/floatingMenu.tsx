@@ -103,8 +103,11 @@ function place(element: HTMLElement, rect: DOMRect | null | undefined) {
 const placeSoon = (element: HTMLElement, rect: DOMRect | null | undefined) =>
   requestAnimationFrame(() => place(element, rect));
 
-/** Rendu d'une suggestion TipTap sous forme de menu flottant, au clavier comme à la souris. */
-export function floatingMenu<T extends MenuChoice>(empty: string) {
+/**
+ * Rendu d'une suggestion TipTap sous forme de menu flottant, au clavier comme à la souris.
+ * `empty` est lu à chaque affichage : le texte suit la langue courante.
+ */
+export function floatingMenu<T extends MenuChoice>(empty: () => string) {
   return () => {
     let renderer: ReactRenderer<MenuHandle, ChoiceMenuProps<T>> | undefined;
     const close = () => {
@@ -115,7 +118,7 @@ export function floatingMenu<T extends MenuChoice>(empty: string) {
     return {
       onStart(props: SuggestionProps<T, T>) {
         renderer = new ReactRenderer(ChoiceMenu<T>, {
-          props: { ...props, empty },
+          props: { ...props, empty: empty() },
           editor: props.editor,
         });
         renderer.element.classList.add('slash-anchor');
@@ -125,7 +128,7 @@ export function floatingMenu<T extends MenuChoice>(empty: string) {
         placeSoon(renderer.element, props.clientRect?.());
       },
       onUpdate(props: SuggestionProps<T, T>) {
-        renderer?.updateProps({ ...props, empty });
+        renderer?.updateProps({ ...props, empty: empty() });
         if (renderer) placeSoon(renderer.element, props.clientRect?.());
       },
       onKeyDown(props: SuggestionKeyDownProps) {

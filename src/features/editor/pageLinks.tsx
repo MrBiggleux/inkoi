@@ -5,7 +5,7 @@ import Suggestion from '@tiptap/suggestion';
 import { ArrowUpRight, CornerDownRight, FilePlus2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { describeError } from '@/i18n';
+import { describeError, t, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
@@ -29,10 +29,12 @@ export const currentPageId = (editor: Editor): string | null =>
 
 /** Titre affiché d'une page, avec un repli si elle n'a pas de nom. */
 const titleOf = (page: PageSummary | undefined) =>
-  page ? page.title || 'Sans titre' : 'Page supprimée';
+  page ? page.title || t('editor.untitled') : t('editor.pages.deleted');
 
 /** Lien cliquable vers une page, à jour de son titre et de son icône. */
 function PageChip({ pageId, block = false }: { pageId: string; block?: boolean }) {
+  // Astuce React : le hook abonne la puce à la langue ; elle est redessinée quand elle change.
+  const t = useT();
   const page = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
   const open = useWorkspace((s) => s.open);
   return (
@@ -40,7 +42,9 @@ function PageChip({ pageId, block = false }: { pageId: string; block?: boolean }
       className={`page-chip${block ? ' block' : ''}${page ? '' : ' missing'}`}
       role="link"
       tabIndex={0}
-      title={page ? `Ouvrir « ${titleOf(page)} »` : 'Cette page a été supprimée'}
+      title={
+        page ? t('editor.pages.open', { title: titleOf(page) }) : t('editor.pages.deletedTitle')
+      }
       onClick={() => page && open(page.id)}
       onKeyDown={(e) => e.key === 'Enter' && page && open(page.id)}
     >
@@ -99,7 +103,7 @@ export const PageLinkBlock = Node.create({
   renderHTML: ({ node, HTMLAttributes }) => [
     'div',
     mergeAttributes(HTMLAttributes, { 'data-page-link': node.attrs.pageId }),
-    node.attrs.title || 'Page',
+    node.attrs.title || t('editor.pages.fallback'),
   ],
   addNodeView() {
     return ReactNodeViewRenderer(PageLinkView);
@@ -120,7 +124,7 @@ export async function createSubpage(editor: Editor, range?: Range, title = '') {
     if (parentId) await update(parentId, { content: editor.getJSON() });
     open(child.id);
   } catch (e) {
-    toast(`Sous-page impossible à créer : ${describeError(e)}`, 'error');
+    toast(t('editor.pages.subpageFailed', { error: describeError(e) }), 'error');
   }
 }
 
@@ -148,25 +152,25 @@ export function pageChoices(
 ): PageChoice[] {
   const q = normalize(query.trim());
   const found: PageChoice[] = pages
-    .filter((p) => p.id !== currentId && normalize(p.title || 'Sans titre').includes(q))
+    .filter((p) => p.id !== currentId && normalize(p.title || t('editor.untitled')).includes(q))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 8)
     .map((p) => ({
       key: p.id,
       pageId: p.id,
-      title: p.title || 'Sans titre',
+      title: p.title || t('editor.untitled'),
       hint: pages.find((parent) => parent.id === p.parentId)?.title,
       icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
-      group: 'Pages',
+      group: t('editor.pages.group'),
     }));
   if (query.trim()) {
     found.push({
       key: 'create',
       create: query.trim(),
-      title: `Créer « ${query.trim()} »`,
-      hint: 'Nouvelle sous-page de celle-ci',
+      title: t('editor.pages.create', { title: query.trim() }),
+      hint: t('editor.pages.createHint'),
       icon: <FilePlus2 size={16} />,
-      group: 'Nouvelle page',
+      group: t('editor.pages.newGroup'),
     });
   }
   return found;
@@ -193,9 +197,9 @@ export const PageMention = Node.create({
   renderHTML: ({ node, HTMLAttributes }) => [
     'span',
     mergeAttributes(HTMLAttributes, { 'data-page-mention': node.attrs.pageId }),
-    node.attrs.title || 'Page',
+    node.attrs.title || t('editor.pages.fallback'),
   ],
-  renderText: ({ node }) => `[[${node.attrs.title || 'Page'}]]`,
+  renderText: ({ node }) => `[[${node.attrs.title || t('editor.pages.fallback')}]]`,
 
   addNodeView() {
     return ReactNodeViewRenderer(PageMentionView);
@@ -227,7 +231,7 @@ export const PageMention = Node.create({
             ])
             .run();
         },
-        render: floatingMenu<PageChoice>('Aucune page'),
+        render: floatingMenu<PageChoice>(() => t('editor.pages.empty')),
       }),
     ];
   },
@@ -266,6 +270,7 @@ export function linkedPageIds(content: unknown): Set<string> {
 
 /** Pages qui mentionnent celle-ci, affichées sous le document (« Rétroliens »). */
 export function Backlinks({ pageId }: { pageId: string }) {
+  const t = useT();
   const pages = useWorkspace((s) => s.pages);
   const [sources, setSources] = useState<string[] | null>(null);
   const documents = pages.filter((p) => p.kind === 'document' && p.id !== pageId);
@@ -292,8 +297,7 @@ export function Backlinks({ pageId }: { pageId: string }) {
   return (
     <section className="backlinks" contentEditable={false}>
       <h4>
-        <CornerDownRight size={13} /> Mentionnée dans {sources.length} page
-        {sources.length > 1 ? 's' : ''}
+        <CornerDownRight size={13} /> {t('editor.pages.backlinks', { count: sources.length })}
       </h4>
       <div className="backlinks-list">
         {sources.map((id) => (

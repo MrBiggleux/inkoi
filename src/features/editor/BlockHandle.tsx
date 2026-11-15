@@ -16,14 +16,11 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Popover } from '@/components/Popover';
 import { isMac } from '@/lib/platform';
 import { beginBlockDrag, blockAt, ITEM_TYPES, type BlockTarget } from './blockDrag';
-import {
-  CALLOUT_TONES,
-  insertToggle,
-  TONE_LABELS,
-  unwrapColumns,
-  type CalloutTone,
-} from './blocks';
+import { useT } from '@/i18n';
+import { CALLOUT_TONES, insertToggle, unwrapColumns, type CalloutTone } from './blocks';
+import { textColorLabel, toneLabel } from './colorLabels';
 import { interpretMarkdown, looksLikeMarkdown } from './markdown';
+import { slashTitle, type SlashId } from './slashCommands';
 import { TEXT_COLORS } from '@/features/theme/contentColors';
 
 // --- Couleur de fond d'un bloc ------------------------------------------------------------------
@@ -61,56 +58,57 @@ export const BlockColor = Extension.create({
 // --- Transformations ----------------------------------------------------------------------------
 
 interface Transform {
-  label: string;
+  /** Commande « / » correspondante, dont le titre sert de libellé. */
+  id: SlashId;
   icon: string;
   run: (editor: Editor) => void;
 }
 
 const TRANSFORMS: Transform[] = [
-  { label: 'Texte', icon: '¶', run: (e) => e.chain().focus().clearNodes().run() },
+  { id: 'text', icon: '¶', run: (e) => e.chain().focus().clearNodes().run() },
   {
-    label: 'Titre 1',
+    id: 'heading1',
     icon: 'H1',
     run: (e) => e.chain().focus().clearNodes().setHeading({ level: 1 }).run(),
   },
   {
-    label: 'Titre 2',
+    id: 'heading2',
     icon: 'H2',
     run: (e) => e.chain().focus().clearNodes().setHeading({ level: 2 }).run(),
   },
   {
-    label: 'Titre 3',
+    id: 'heading3',
     icon: 'H3',
     run: (e) => e.chain().focus().clearNodes().setHeading({ level: 3 }).run(),
   },
   {
-    label: 'Liste à puces',
+    id: 'bulletList',
     icon: '•',
     run: (e) => e.chain().focus().clearNodes().toggleBulletList().run(),
   },
   {
-    label: 'Liste numérotée',
+    id: 'orderedList',
     icon: '1.',
     run: (e) => e.chain().focus().clearNodes().toggleOrderedList().run(),
   },
-  { label: 'Tâches', icon: '☑', run: (e) => e.chain().focus().clearNodes().toggleTaskList().run() },
+  { id: 'taskList', icon: '☑', run: (e) => e.chain().focus().clearNodes().toggleTaskList().run() },
   {
-    label: 'Citation',
+    id: 'quote',
     icon: '❝',
     run: (e) => e.chain().focus().clearNodes().toggleBlockquote().run(),
   },
   {
-    label: 'Code',
+    id: 'code',
     icon: '</>',
     run: (e) => e.chain().focus().clearNodes().toggleCodeBlock().run(),
   },
   {
-    label: 'Encadré',
+    id: 'callout',
     icon: '💡',
     run: (e) => e.chain().focus().clearNodes().wrapIn('callout').run(),
   },
   {
-    label: 'Bloc dépliant',
+    id: 'toggle',
     icon: '▸',
     run: (e) => (e.chain().focus().clearNodes().run(), insertToggle(e)),
   },
@@ -127,9 +125,10 @@ const TRANSFORMABLE = new Set([
   'codeBlock',
 ]);
 
-const BLOCK_COLORS: { label: string; value: string | null }[] = [
-  { label: 'Par défaut', value: null },
-  ...TEXT_COLORS.map((c) => ({ label: c.name, value: c.color })),
+/** Couleurs du texte d'un bloc ; `name` : nom de `TEXT_COLORS`, `null` pour « Par défaut ». */
+const BLOCK_COLORS: { name: string | null; value: string | null }[] = [
+  { name: null, value: null },
+  ...TEXT_COLORS.map((c) => ({ name: c.name, value: c.color })),
 ];
 
 type Target = BlockTarget;
@@ -142,6 +141,7 @@ const HANDLE_WIDTH = 46;
  * déplacer en le faisant glisser ou ouvrir ses actions (transformer, couleur, dupliquer…).
  */
 export function BlockHandle({ editor }: { editor: Editor }) {
+  const t = useT();
   const [target, setTarget] = useState<Target | null>(null);
   const [place, setPlace] = useState<{ top: number; left: number | null }>({ top: 0, left: null });
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -313,8 +313,8 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       >
         <button
           className="block-handle-btn"
-          title="Ajouter un bloc en dessous"
-          aria-label="Ajouter un bloc en dessous"
+          title={t('editor.blockMenu.addBelow')}
+          aria-label={t('editor.blockMenu.addBelow')}
           onClick={addBelow}
         >
           <Plus size={15} />
@@ -324,8 +324,8 @@ export function BlockHandle({ editor }: { editor: Editor }) {
           role="button"
           tabIndex={0}
           className="block-handle-btn grip"
-          title={`Glisser pour déplacer (${isMac ? '⌥' : 'Ctrl'} : copier) · clic : actions du bloc`}
-          aria-label="Actions du bloc"
+          title={t('editor.blockMenu.grip', { modifier: isMac ? '⌥' : 'Ctrl' })}
+          aria-label={t('editor.blockMenu.actions')}
           onPointerDown={onPointerDown}
           onClick={(e) => {
             // Fin d'un glisser : pas de menu.
@@ -347,12 +347,12 @@ export function BlockHandle({ editor }: { editor: Editor }) {
           <>
             {transformable && (
               <button className="menu-item" onClick={() => setPanel('transform')}>
-                <Repeat2 size={15} /> Transformer en…
+                <Repeat2 size={15} /> {t('editor.blockMenu.transform')}
               </button>
             )}
             {(transformable || COLORABLE.includes(node.type.name)) && (
               <button className="menu-item" onClick={() => setPanel('color')}>
-                <Palette size={15} /> Couleur…
+                <Palette size={15} /> {t('editor.blockMenu.color')}
               </button>
             )}
             {node.isTextblock && looksLikeMarkdown(node.textContent) && (
@@ -364,17 +364,17 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                   close();
                 }}
               >
-                <Hash size={15} /> Interpréter le Markdown
+                <Hash size={15} /> {t('editor.blockMenu.markdown')}
               </button>
             )}
             <button className="menu-item" onClick={duplicate}>
-              <Copy size={15} /> Dupliquer
+              <Copy size={15} /> {t('editor.blockMenu.duplicate')}
             </button>
             <button className="menu-item" onClick={() => move(-1)}>
-              <ArrowUp size={15} /> Monter
+              <ArrowUp size={15} /> {t('editor.blockMenu.moveUp')}
             </button>
             <button className="menu-item" onClick={() => move(1)}>
-              <ArrowDown size={15} /> Descendre
+              <ArrowDown size={15} /> {t('editor.blockMenu.moveDown')}
             </button>
             {node.type.name === 'columns' && (
               <button
@@ -384,50 +384,59 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                   close();
                 }}
               >
-                <Columns2 size={15} /> Retirer les colonnes
+                <Columns2 size={15} /> {t('editor.blockMenu.unwrapColumns')}
               </button>
             )}
             <div className="menu-separator" />
             <button className="menu-item danger" onClick={remove}>
-              <Trash2 size={15} /> Supprimer
+              <Trash2 size={15} /> {t('editor.actions.delete')}
             </button>
           </>
         )}
         {panel === 'transform' &&
-          TRANSFORMS.map((t) => (
+          TRANSFORMS.map((item) => (
             <button
-              key={t.label}
+              key={item.id}
               className="menu-item"
               onClick={() => {
                 selectText();
-                t.run(editor);
+                item.run(editor);
                 close();
               }}
             >
-              <span className="block-menu-icon">{t.icon}</span> {t.label}
+              <span className="block-menu-icon">{item.icon}</span> {slashTitle(item.id)}
             </button>
           ))}
         {panel === 'color' && (
           <div className="block-colors">
-            <p className="block-menu-label">Texte</p>
+            <p className="block-menu-label">{t('editor.blockMenu.text')}</p>
             <div className="block-color-grid">
-              {BLOCK_COLORS.map((c) => (
-                <button
-                  key={c.label}
-                  title={c.label}
-                  aria-label={`Texte ${c.label.toLowerCase()}`}
-                  style={{ color: c.value ?? undefined }}
-                  onClick={() => setTextColor(c.value)}
-                >
-                  A
-                </button>
-              ))}
+              {BLOCK_COLORS.map((c) => {
+                const label = c.name ? textColorLabel(c.name) : t('editor.colors.default');
+                return (
+                  <button
+                    key={c.name ?? ''}
+                    title={label}
+                    aria-label={t('editor.colors.textNamed', { color: label.toLowerCase() })}
+                    style={{ color: c.value ?? undefined }}
+                    onClick={() => setTextColor(c.value)}
+                  >
+                    A
+                  </button>
+                );
+              })}
             </div>
             {COLORABLE.includes(node.type.name) && (
               <>
-                <p className="block-menu-label">Fond</p>
+                <p className="block-menu-label">{t('editor.blockMenu.background')}</p>
                 <div className="block-color-grid">
-                  <button title="Aucun" aria-label="Fond aucun" onClick={() => setBackground(null)}>
+                  <button
+                    title={t('editor.colors.none')}
+                    aria-label={t('editor.colors.backgroundNamed', {
+                      color: t('editor.colors.none').toLowerCase(),
+                    })}
+                    onClick={() => setBackground(null)}
+                  >
                     ∅
                   </button>
                   {CALLOUT_TONES.map((tone) => (
@@ -435,8 +444,10 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                       key={tone}
                       className="bg-swatch"
                       data-bg={tone}
-                      aria-label={`Fond ${TONE_LABELS[tone].toLowerCase()}`}
-                      title={TONE_LABELS[tone]}
+                      aria-label={t('editor.colors.backgroundNamed', {
+                        color: toneLabel(tone).toLowerCase(),
+                      })}
+                      title={toneLabel(tone)}
                       onClick={() => setBackground(tone)}
                     />
                   ))}

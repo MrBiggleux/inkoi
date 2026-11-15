@@ -1,5 +1,6 @@
 import type { AgendaItem } from '@/features/database/agenda';
 import type { ReminderOffset } from '@/features/database/model';
+import { t } from '@/i18n';
 
 interface JsonNode {
   type?: string;
@@ -38,7 +39,9 @@ export function documentAgendaItems(pageId: string, content: unknown): AgendaIte
           pageId,
           rowId: String(node.attrs.id ?? ''),
           propertyId: 'mention',
-          title: (block ? blockText(block) : '').replace(/\s+/g, ' ').trim() || 'Rappel',
+          title:
+            (block ? blockText(block) : '').replace(/\s+/g, ' ').trim() ||
+            t('editor.mentions.reminder'),
           date: `${node.attrs.date}${time}`,
           reminder,
           done: inTask ? inTask.attrs?.checked === true : node.attrs.done === true,

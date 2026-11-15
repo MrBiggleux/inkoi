@@ -6,6 +6,7 @@ import 'katex/dist/katex.min.css';
 import { Sigma } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Popover } from '@/components/Popover';
+import { useT } from '@/i18n';
 
 /** Rendu KaTeX ; une formule invalide affiche son erreur plutôt que de casser la page. */
 export function renderMath(
@@ -46,6 +47,7 @@ function MathEditor({
   block: boolean;
   onDone: (latex: string | null) => void;
 }) {
+  const t = useT();
   const [value, setValue] = useState(latex);
   const area = useRef<HTMLTextAreaElement>(null);
   const preview = useMemo(() => renderMath(value || '\\square', block), [value, block]);
@@ -76,10 +78,11 @@ function MathEditor({
       {preview.error && value && <p className="math-error">{preview.error}</p>}
       <div className="row">
         <small className="muted">
-          {block ? 'Ctrl + Entrée pour valider' : 'Entrée pour valider'} · Échap pour annuler
+          {block ? t('editor.math.validateBlock') : t('editor.math.validateInline')} ·{' '}
+          {t('editor.math.escToCancel')}
         </small>
         <button type="button" className="btn small primary" onClick={() => onDone(value)}>
-          OK
+          {t('editor.math.ok')}
         </button>
       </div>
     </div>
@@ -87,6 +90,7 @@ function MathEditor({
 }
 
 function MathView({ node, updateAttributes, deleteNode, selected, editor }: ReactNodeViewProps) {
+  const t = useT();
   const block = node.type.name === 'mathBlock';
   const latex = String(node.attrs.latex ?? '');
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -118,14 +122,14 @@ function MathView({ node, updateAttributes, deleteNode, selected, editor }: Reac
       <span
         ref={shell}
         className={`math-render${rendered?.error ? ' has-error' : ''}`}
-        title={rendered?.error ?? 'Cliquer pour modifier'}
+        title={rendered?.error ?? t('editor.math.clickToEdit')}
         onClick={(e) => editor.isEditable && setAnchor(e.currentTarget)}
       >
         {rendered ? (
           <span dangerouslySetInnerHTML={{ __html: rendered.html }} />
         ) : (
           <span className="math-placeholder">
-            <Sigma size={14} /> Équation
+            <Sigma size={14} /> {t('editor.math.equation')}
           </span>
         )}
       </span>

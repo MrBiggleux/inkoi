@@ -2,6 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { lazy, Suspense } from 'react';
 import { DEFAULT_COLUMNS } from '@/features/jira/columns';
+import { t } from '@/i18n';
 import type { JiraIssue } from '@/lib/jira';
 
 // Vues chargées à la demande : une page sans liste ni tableau Jira ne charge pas leur code.
@@ -75,7 +76,7 @@ export const JiraListBlock = Node.create({
     return [
       'div',
       mergeAttributes(HTMLAttributes, { 'data-jira-list': '' }),
-      issueLines(issues) || 'Liste Jira',
+      issueLines(issues) || t('editor.jira.listFallback'),
     ];
   },
 
@@ -113,7 +114,7 @@ export const JiraBoardBlock = Node.create({
     return [
       'div',
       mergeAttributes(HTMLAttributes, { 'data-jira-board': String(node.attrs.boardId ?? '') }),
-      board ? issueLines(board.columns.flatMap((c) => c.issues)) : 'Tableau Jira',
+      board ? issueLines(board.columns.flatMap((c) => c.issues)) : t('editor.jira.boardFallback'),
     ];
   },
 

@@ -1,6 +1,7 @@
 import { Extension, InputRule } from '@tiptap/core';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
+import { t } from '@/i18n';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 
 export interface EmojiEntry {
@@ -123,7 +124,7 @@ export const EmojiSuggest = Extension.create({
         items: async ({ query }) => searchEmojis(await loadEmojis(), query, 30).map(toChoice),
         command: ({ editor, range, props }) =>
           editor.chain().focus().insertContentAt(range, props.emoji).run(),
-        render: floatingMenu<EmojiChoice>('Aucun emoji'),
+        render: floatingMenu<EmojiChoice>(() => t('editor.emoji.empty')),
       }),
     ];
   },

@@ -5,6 +5,7 @@ import { FloatingLinkCard, useHoverCard } from '@/components/LinkCard';
 import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
 import { toUrl } from '@/lib/links';
+import { useT } from '@/i18n';
 
 interface LinkTarget {
   url: string;
@@ -27,6 +28,7 @@ function UrlInput({
   onSubmit: (url: string) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [value, setValue] = useState(initial);
   const url = toUrl(value);
   return (
@@ -48,7 +50,7 @@ function UrlInput({
       <button
         className="icon-btn small"
         disabled={!url}
-        title="Appliquer"
+        title={t('editor.links.apply')}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => url && onSubmit(url)}
       >
@@ -63,6 +65,7 @@ function UrlInput({
  * est dans un lien (clavier, écran tactile). Ctrl/⌘ + clic ouvre directement le lien.
  */
 export function EditorLinkHover({ editor }: { editor: Editor }) {
+  const t = useT();
   const card = useHoverCard<LinkTarget>();
   const [editing, setEditing] = useState(false);
   const { show, hide, close } = card;
@@ -146,7 +149,7 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
         ) : (
           <>
             <button className="btn small ghost" onClick={() => setEditing(true)}>
-              <Pencil size={13} /> Modifier
+              <Pencil size={13} /> {t('editor.actions.edit')}
             </button>
             <button
               className="btn small ghost"
@@ -155,11 +158,11 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
                 done();
               }}
             >
-              <Link2Off size={13} /> Retirer
+              <Link2Off size={13} /> {t('editor.actions.remove')}
             </button>
             <button
               className="btn small ghost"
-              title="Ajoute un bloc d'aperçu sous le paragraphe"
+              title={t('editor.links.previewHint')}
               onClick={() => {
                 const $pos = editor.state.doc.resolve(target.pos);
                 const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
@@ -177,7 +180,7 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
                 done();
               }}
             >
-              <Rows3 size={13} /> Afficher en aperçu
+              <Rows3 size={13} /> {t('editor.links.showPreview')}
             </button>
           </>
         )
@@ -188,6 +191,7 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
 
 /** Bouton « Lien » de la barre de mise en forme, avec saisie de l'adresse sur place. */
 export function LinkButton({ editor }: { editor: Editor }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const active = editor.isActive('link');
 
@@ -206,7 +210,7 @@ export function LinkButton({ editor }: { editor: Editor }) {
   return (
     <>
       <button
-        title={active ? 'Modifier le lien' : 'Ajouter un lien'}
+        title={t(active ? 'editor.links.editLink' : 'editor.links.addLink')}
         className={active ? 'is-active' : ''}
         onClick={() => setEditing(true)}
       >
@@ -214,7 +218,7 @@ export function LinkButton({ editor }: { editor: Editor }) {
       </button>
       {active && (
         <button
-          title="Retirer le lien"
+          title={t('editor.links.removeLink')}
           onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}
         >
           <Link2Off size={15} />
