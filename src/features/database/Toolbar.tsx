@@ -24,9 +24,9 @@ import { toast } from '@/store/toasts';
 import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
 import type { Filter as FilterType, FilterOperator, View, ViewType } from './model';
-import { addRow, addView, deleteView, importCsvInto, updateView } from './ops';
+import { addRow, addView, deleteView, importCsvInto, updateView, VIEW_KEYS } from './ops';
 import { Select } from '@/bestiaire/Select';
-import { useT } from '@/i18n';
+import { t as translate, useT, type MessageKey, type Translate } from '@/i18n';
 
 const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   table: Table2,
@@ -34,34 +34,34 @@ const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   calendar: CalendarDays,
   timeline: GanttChart,
 };
-/** Types de vue proposés, dans l'ordre du menu ; leurs noms viennent de `database.views`. */
-const VIEW_TYPES = Object.keys(VIEW_ICONS) as ViewType[];
-
-const OPERATORS: Record<FilterOperator, string> = {
-  contains: 'contient',
-  equals: 'est',
-  notEquals: "n'est pas",
-  greater: 'supérieur à',
-  less: 'inférieur à',
-  isEmpty: 'est vide',
-  isNotEmpty: "n'est pas vide",
-  isChecked: 'est coché',
-  isNotChecked: "n'est pas coché",
+const OPERATORS: Record<FilterOperator, MessageKey> = {
+  contains: 'database.operators.contains',
+  equals: 'database.operators.equals',
+  notEquals: 'database.operators.notEquals',
+  greater: 'database.operators.greater',
+  less: 'database.operators.less',
+  isEmpty: 'database.operators.isEmpty',
+  isNotEmpty: 'database.operators.isNotEmpty',
+  isChecked: 'database.operators.isChecked',
+  isNotChecked: 'database.operators.isNotChecked',
 };
-/** Conditions des filtres, dans l'ordre de `OPERATORS`. */
-const OPERATOR_OPTIONS = (Object.entries(OPERATORS) as [FilterOperator, string][]).map(
-  ([value, label]) => ({ value, label }),
-);
+/** Conditions des filtres, dans l'ordre de `OPERATORS` et dans la langue de `t`. */
+const operatorOptions = (t: Translate) =>
+  (Object.keys(OPERATORS) as FilterOperator[]).map((value) => ({
+    value,
+    label: t(OPERATORS[value]),
+  }));
 
-const DIRECTIONS = [
-  { value: 'asc' as const, label: 'Croissant' },
-  { value: 'desc' as const, label: 'Décroissant' },
+const directions = (t: Translate) => [
+  { value: 'asc' as const, label: t('database.toolbar.ascending') },
+  { value: 'desc' as const, label: t('database.toolbar.descending') },
 ];
 
 const NO_VALUE: FilterOperator[] = ['isEmpty', 'isNotEmpty', 'isChecked', 'isNotChecked'];
 
 function ViewTab({ view, active }: { view: View; active: boolean }) {
   const { db, change } = useDatabase();
+  const t = useT();
   const menu = useAnchor();
   const Icon = VIEW_ICONS[view.type];
   return (
@@ -73,7 +73,11 @@ function ViewTab({ view, active }: { view: View; active: boolean }) {
         <Icon size={14} /> {view.name}
       </button>
       {active && (
-        <button className="icon-btn small" onClick={menu.toggle} title="Réglages de la vue">
+        <button
+          className="icon-btn small"
+          onClick={menu.toggle}
+          title={t('database.toolbar.viewSettings')}
+        >
           <MoreHorizontal size={13} />
         </button>
       )}
@@ -91,7 +95,7 @@ function ViewTab({ view, active }: { view: View; active: boolean }) {
         <div style={{ height: 6 }} />
         <MenuItem
           icon={<Trash2 size={14} />}
-          label="Supprimer la vue"
+          label={t('database.toolbar.deleteView')}
           danger
           disabled={db.views.length <= 1}
           onClick={() => {
@@ -106,6 +110,7 @@ function ViewTab({ view, active }: { view: View; active: boolean }) {
 
 function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const { db, view, change } = useDatabase();
+  const t = useT();
   const filters = view.filters ?? [];
   const set = (next: FilterType[]) => change((d) => updateView(d, view.id, { filters: next }));
   return (
@@ -115,12 +120,12 @@ function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClo
       className="padded filters-popover"
       placement="bottom-end"
     >
-      <h4>Filtres</h4>
+      <h4>{t('database.toolbar.filters')}</h4>
       {filters.map((f) => (
         <div key={f.id} className="filter-row">
           <Select
             value={f.propertyId}
-            aria-label="Propriété filtrée"
+            aria-label={t('database.toolbar.filteredProperty')}
             onChange={(propertyId) =>
               set(filters.map((x) => (x.id === f.id ? { ...x, propertyId } : x)))
             }
@@ -128,16 +133,16 @@ function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClo
           />
           <Select
             value={f.operator}
-            aria-label="Condition"
+            aria-label={t('database.toolbar.condition')}
             onChange={(operator) =>
               set(filters.map((x) => (x.id === f.id ? { ...x, operator } : x)))
             }
-            options={OPERATOR_OPTIONS}
+            options={operatorOptions(t)}
           />
           {!NO_VALUE.includes(f.operator) && (
             <input
               className="input"
-              placeholder="Valeur"
+              placeholder={t('database.toolbar.value')}
               value={f.value ?? ''}
               onChange={(e) =>
                 set(filters.map((x) => (x.id === f.id ? { ...x, value: e.target.value } : x)))
@@ -147,13 +152,13 @@ function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClo
           <button
             className="icon-btn small"
             onClick={() => set(filters.filter((x) => x.id !== f.id))}
-            aria-label="Retirer"
+            aria-label={t('database.remove')}
           >
             <X size={13} />
           </button>
         </div>
       ))}
-      {!filters.length && <p className="faint">Aucun filtre : toutes les lignes sont affichées.</p>}
+      {!filters.length && <p className="faint">{t('database.toolbar.noFilters')}</p>}
       <button
         className="btn small"
         onClick={() =>
@@ -163,7 +168,7 @@ function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClo
           ])
         }
       >
-        <Plus size={13} /> Ajouter un filtre
+        <Plus size={13} /> {t('database.toolbar.addFilter')}
       </button>
     </Popover>
   );
@@ -171,6 +176,7 @@ function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClo
 
 function SortsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const { db, view, change } = useDatabase();
+  const t = useT();
   const sorts = view.sorts ?? [];
   const set = (next: View['sorts']) => change((d) => updateView(d, view.id, { sorts: next }));
   return (
@@ -180,12 +186,12 @@ function SortsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose
       className="padded filters-popover"
       placement="bottom-end"
     >
-      <h4>Tri</h4>
+      <h4>{t('database.toolbar.sorts')}</h4>
       {sorts.map((s, i) => (
         <div key={i} className="filter-row">
           <Select
             value={s.propertyId}
-            aria-label="Propriété triée"
+            aria-label={t('database.toolbar.sortedProperty')}
             onChange={(propertyId) =>
               set(sorts.map((x, j) => (j === i ? { ...x, propertyId } : x)))
             }
@@ -193,25 +199,25 @@ function SortsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose
           />
           <Select
             value={s.direction}
-            aria-label="Ordre"
+            aria-label={t('database.toolbar.order')}
             onChange={(direction) => set(sorts.map((x, j) => (j === i ? { ...x, direction } : x)))}
-            options={DIRECTIONS}
+            options={directions(t)}
           />
           <button
             className="icon-btn small"
             onClick={() => set(sorts.filter((_, j) => j !== i))}
-            aria-label="Retirer"
+            aria-label={t('database.remove')}
           >
             <X size={13} />
           </button>
         </div>
       ))}
-      {!sorts.length && <p className="faint">Ordre manuel (glisser-déposer dans le kanban).</p>}
+      {!sorts.length && <p className="faint">{t('database.toolbar.manualOrder')}</p>}
       <button
         className="btn small"
         onClick={() => set([...sorts, { propertyId: db.properties[0].id, direction: 'asc' }])}
       >
-        <Plus size={13} /> Ajouter un tri
+        <Plus size={13} /> {t('database.toolbar.addSort')}
       </button>
     </Popover>
   );
@@ -219,32 +225,36 @@ function SortsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose
 
 function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const { db, view, change } = useDatabase();
+  const t = useT();
   const hidden = new Set(view.hidden ?? []);
   const selects = db.properties.filter((p) => p.type === 'select');
   return (
     <Popover anchor={anchor} onClose={onClose} className="fields-popover" placement="bottom-end">
       {view.type === 'board' && selects.length > 0 && (
         <>
-          <div className="menu-label">Colonnes du kanban</div>
+          <div className="menu-label">{t('database.toolbar.boardColumns')}</div>
           <div className="padded-field">
             <Select
               value={view.groupBy ?? ''}
-              aria-label="Regroupement"
+              aria-label={t('database.toolbar.grouping')}
               onChange={(groupBy) => change((d) => updateView(d, view.id, { groupBy }))}
-              options={selects.map((p) => ({ value: p.id, label: `Grouper par « ${p.name} »` }))}
+              options={selects.map((p) => ({
+                value: p.id,
+                label: t('database.toolbar.groupBy', { name: p.name }),
+              }))}
             />
           </div>
           <MenuSeparator />
         </>
       )}
-      <div className="menu-label">Propriétés affichées</div>
+      <div className="menu-label">{t('database.toolbar.shownProperties')}</div>
       {db.properties.map((p) => (
         <MenuItem
           key={p.id}
           icon={<PropertyIcon type={p.type} />}
           label={p.name}
           disabled={p.type === 'title'}
-          hint={hidden.has(p.id) ? 'masquée' : undefined}
+          hint={hidden.has(p.id) ? t('database.toolbar.hidden') : undefined}
           onClick={() => {
             const next = new Set(hidden);
             if (next.has(p.id)) next.delete(p.id);
@@ -257,12 +267,12 @@ function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClos
       <MenuSeparator />
       <MenuItem
         icon={<Eye size={14} />}
-        label="Tout afficher"
+        label={t('database.toolbar.showAll')}
         onClick={() => change((d) => updateView(d, view.id, { hidden: [] }))}
       />
       <MenuItem
         icon={<EyeOff size={14} />}
-        label="Tout masquer"
+        label={t('database.toolbar.hideAll')}
         onClick={() =>
           change((d) =>
             updateView(d, view.id, {
@@ -299,7 +309,7 @@ export function Toolbar({
       count = imported;
       return next;
     });
-    toast(`${count} ligne${count > 1 ? 's' : ''} importée${count > 1 ? 's' : ''}`, 'success');
+    toast(translate('database.toolbar.imported', { count }), 'success');
   };
 
   const newRow = () => {
@@ -318,17 +328,21 @@ export function Toolbar({
         {db.views.map((v) => (
           <ViewTab key={v.id} view={v} active={v.id === view.id} />
         ))}
-        <button className="icon-btn small" title="Ajouter une vue" onClick={addViewMenu.toggle}>
+        <button
+          className="icon-btn small"
+          title={t('database.toolbar.addView')}
+          onClick={addViewMenu.toggle}
+        >
           <Plus size={14} />
         </button>
         <Popover anchor={addViewMenu.anchor} onClose={addViewMenu.close}>
-          {VIEW_TYPES.map((type) => {
+          {(Object.keys(VIEW_KEYS) as ViewType[]).map((type) => {
             const Icon = VIEW_ICONS[type];
             return (
               <MenuItem
                 key={type}
                 icon={<Icon size={14} />}
-                label={t(`database.views.${type}`)}
+                label={t(VIEW_KEYS[type])}
                 onClick={() => {
                   change((d) => addView(d, type));
                   addViewMenu.close();
@@ -345,14 +359,18 @@ export function Toolbar({
             <input
               className="input"
               autoFocus
-              placeholder="Rechercher…"
+              placeholder={t('database.toolbar.searchPlaceholder')}
               value={search}
               onChange={(e) => onSearch(e.target.value)}
               onBlur={() => !search && setSearching(false)}
             />
           </div>
         ) : (
-          <button className="icon-btn" title="Rechercher" onClick={() => setSearching(true)}>
+          <button
+            className="icon-btn"
+            title={t('database.toolbar.search')}
+            onClick={() => setSearching(true)}
+          >
             <Search size={15} />
           </button>
         )}
@@ -360,22 +378,24 @@ export function Toolbar({
           className={`btn small ghost${view.filters?.length ? ' on' : ''}`}
           onClick={filters.toggle}
         >
-          <Filter size={14} /> Filtrer{view.filters?.length ? ` · ${view.filters.length}` : ''}
+          <Filter size={14} /> {t('database.toolbar.filter')}
+          {view.filters?.length ? ` · ${view.filters.length}` : ''}
         </button>
         <button
           className={`btn small ghost${view.sorts?.length ? ' on' : ''}`}
           onClick={sorts.toggle}
         >
-          <ArrowDownUp size={14} /> Trier{view.sorts?.length ? ` · ${view.sorts.length}` : ''}
+          <ArrowDownUp size={14} /> {t('database.toolbar.sort')}
+          {view.sorts?.length ? ` · ${view.sorts.length}` : ''}
         </button>
         <button className="btn small ghost" onClick={fields.toggle}>
-          <Columns3 size={14} /> Champs
+          <Columns3 size={14} /> {t('database.toolbar.fields')}
         </button>
-        <button className="icon-btn" title="Importer un CSV" onClick={importCsv}>
+        <button className="icon-btn" title={t('database.toolbar.importCsv')} onClick={importCsv}>
           <Upload size={15} />
         </button>
         <button className="btn small primary" onClick={newRow}>
-          <Plus size={14} /> Nouveau
+          <Plus size={14} /> {t('database.toolbar.new')}
         </button>
       </div>
       {filters.anchor && <FiltersPopover anchor={filters.anchor} onClose={filters.close} />}

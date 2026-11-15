@@ -5,19 +5,11 @@ import type { Property, ReminderOffset } from './model';
 import { updateProperty } from './ops';
 import { useDatabase } from './context';
 import { Select } from '@/bestiaire/Select';
+import { useT } from '@/i18n';
+import { REMINDER_KEYS, reminderOptions, translatedLabels } from './labels';
 
-export const REMINDER_LABELS: Record<ReminderOffset, string> = {
-  none: 'Aucun rappel',
-  '0': "À l'heure de l'échéance",
-  '5': '5 minutes avant',
-  '15': '15 minutes avant',
-  '60': '1 heure avant',
-  '1440': '1 jour avant',
-};
-
-const REMINDER_OPTIONS = (Object.entries(REMINDER_LABELS) as [ReminderOffset, string][]).map(
-  ([value, label]) => ({ value, label }),
-);
+/** Libellés des rappels, dans la langue courante à chaque lecture (lus aussi par l'éditeur). */
+export const REMINDER_LABELS: Record<ReminderOffset, string> = translatedLabels(REMINDER_KEYS);
 
 interface DatePickerProps {
   property: Property;
@@ -36,6 +28,7 @@ function shiftDays(days: number) {
 /** Saisie d'une date (avec heure en option) et réglage du rappel de la propriété. */
 export function DatePicker({ property, value, anchor, onClose, onChange }: DatePickerProps) {
   const { change } = useDatabase();
+  const t = useT();
   const withTime = !!property.withTime;
   const time = value?.includes('T') ? value.slice(11, 16) : '09:00';
   const setDay = (day: string) => onChange(withTime ? `${day}T${time}` : day);
@@ -58,13 +51,13 @@ export function DatePicker({ property, value, anchor, onClose, onChange }: DateP
       />
       <div className="date-shortcuts">
         <button className="chip" onClick={() => setDay(shiftDays(0))}>
-          Aujourd'hui
+          {t('database.today')}
         </button>
         <button className="chip" onClick={() => setDay(shiftDays(1))}>
-          Demain
+          {t('database.datePicker.tomorrow')}
         </button>
         <button className="chip" onClick={() => setDay(shiftDays(7))}>
-          Dans une semaine
+          {t('database.datePicker.inAWeek')}
         </button>
       </div>
       <label className="date-option">
@@ -75,22 +68,22 @@ export function DatePicker({ property, value, anchor, onClose, onChange }: DateP
             change((db) => updateProperty(db, property.id, { withTime: e.target.checked }))
           }
         />
-        Inclure l'heure
+        {t('database.includeTime')}
       </label>
       <label className="field">
         <span>
-          <Bell size={12} /> Rappel pour « {property.name} »
+          <Bell size={12} /> {t('database.datePicker.reminderFor', { name: property.name })}
         </span>
         <Select
           value={property.reminder ?? 'none'}
-          aria-label="Rappel"
+          aria-label={t('database.reminder')}
           onChange={(reminder) => change((db) => updateProperty(db, property.id, { reminder }))}
-          options={REMINDER_OPTIONS}
+          options={reminderOptions(t)}
         />
       </label>
       {value && (
         <button className="btn small ghost" onClick={() => onChange(null)}>
-          Effacer la date
+          {t('database.datePicker.clear')}
         </button>
       )}
     </Popover>

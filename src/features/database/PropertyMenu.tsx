@@ -14,50 +14,58 @@ import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { FUNCTIONS_HELP } from '@/lib/formula';
 import { useDatabase } from './context';
-import { REMINDER_LABELS } from './DatePicker';
+import { reminderOptions } from './labels';
 import { PROPERTY_ICONS } from './icons';
-import { TAG_COLORS, type Property, type PropertyType, type ReminderOffset } from './model';
+import { TAG_COLORS, type Property, type PropertyType, type TagColor } from './model';
 import {
   deleteOption,
   deleteProperty,
   moveOption,
   moveProperty,
-  PROPERTY_LABELS,
+  PROPERTY_KEYS,
   updateOption,
   updateProperty,
   updateView,
 } from './ops';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Select } from '@/bestiaire/Select';
+import { useT, type MessageKey, type Translate } from '@/i18n';
 
-const TYPES = Object.keys(PROPERTY_LABELS).filter((t) => t !== 'title') as PropertyType[];
+const TYPES = Object.keys(PROPERTY_KEYS).filter((type) => type !== 'title') as PropertyType[];
 
-const COLOR_NAMES: Record<string, string> = {
-  gray: 'Gris',
-  brown: 'Brun',
-  orange: 'Orange',
-  yellow: 'Jaune',
-  green: 'Vert',
-  blue: 'Bleu',
-  purple: 'Violet',
-  pink: 'Rose',
-  red: 'Rouge',
+const COLOR_KEYS: Record<TagColor, MessageKey> = {
+  gray: 'database.colors.gray',
+  brown: 'database.colors.brown',
+  orange: 'database.colors.orange',
+  yellow: 'database.colors.yellow',
+  green: 'database.colors.green',
+  blue: 'database.colors.blue',
+  purple: 'database.colors.purple',
+  pink: 'database.colors.pink',
+  red: 'database.colors.red',
 };
 
-const COLOR_OPTIONS = TAG_COLORS.map((value) => ({ value, label: COLOR_NAMES[value] }));
-const TYPE_OPTIONS = TYPES.map((value) => ({ value, label: PROPERTY_LABELS[value] }));
-const NUMBER_FORMATS: { value: NonNullable<Property['numberFormat']>; label: string }[] = [
-  { value: 'number', label: 'Nombre' },
-  { value: 'currency', label: 'Monétaire (€)' },
-  { value: 'percent', label: 'Pourcentage' },
-];
-const REMINDER_OPTIONS = (Object.entries(REMINDER_LABELS) as [ReminderOffset, string][]).map(
-  ([value, label]) => ({ value, label }),
-);
+const NUMBER_FORMAT_KEYS: Record<NonNullable<Property['numberFormat']>, MessageKey> = {
+  number: 'database.numberFormats.number',
+  currency: 'database.numberFormats.currency',
+  percent: 'database.numberFormats.percent',
+};
+
+// Listes construites à l'affichage, dans la langue courante.
+const colorOptions = (t: Translate) =>
+  TAG_COLORS.map((value) => ({ value, label: t(COLOR_KEYS[value]) }));
+const typeOptions = (t: Translate) =>
+  TYPES.map((value) => ({ value, label: t(PROPERTY_KEYS[value]) }));
+const numberFormatOptions = (t: Translate) =>
+  (Object.keys(NUMBER_FORMAT_KEYS) as NonNullable<Property['numberFormat']>[]).map((value) => ({
+    value,
+    label: t(NUMBER_FORMAT_KEYS[value]),
+  }));
 
 /** Liste éditable des options d'une sélection : nom, couleur, ordre, état « terminé ». */
 export function OptionsEditor({ property }: { property: Property }) {
   const { change } = useDatabase();
+  const t = useT();
   const options = property.options ?? [];
   return (
     <div className="options-editor">
@@ -76,15 +84,15 @@ export function OptionsEditor({ property }: { property: Property }) {
           <Select
             className="color-select"
             value={o.color}
-            title="Couleur"
-            aria-label="Couleur"
+            title={t('database.propertyMenu.color')}
+            aria-label={t('database.propertyMenu.color')}
             onChange={(color) => change((db) => updateOption(db, property.id, o.id, { color }))}
-            options={COLOR_OPTIONS}
+            options={colorOptions(t)}
           />
           {property.type === 'select' && (
             <button
               className={`icon-btn small${o.done ? ' active' : ''}`}
-              title="Cette option signifie « terminé » (rappels, agenda)"
+              title={t('database.propertyMenu.doneOption')}
               onClick={() => change((db) => updateOption(db, property.id, o.id, { done: !o.done }))}
             >
               <CheckCircle2 size={13} />
@@ -92,7 +100,7 @@ export function OptionsEditor({ property }: { property: Property }) {
           )}
           <button
             className="icon-btn small"
-            title="Monter"
+            title={t('database.propertyMenu.moveUp')}
             disabled={index === 0}
             onClick={() => change((db) => moveOption(db, property.id, o.id, -1))}
           >
@@ -100,7 +108,7 @@ export function OptionsEditor({ property }: { property: Property }) {
           </button>
           <button
             className="icon-btn small"
-            title="Descendre"
+            title={t('database.propertyMenu.moveDown')}
             disabled={index === options.length - 1}
             onClick={() => change((db) => moveOption(db, property.id, o.id, 1))}
           >
@@ -108,16 +116,14 @@ export function OptionsEditor({ property }: { property: Property }) {
           </button>
           <button
             className="icon-btn small"
-            title="Supprimer l'option"
+            title={t('database.propertyMenu.deleteOption')}
             onClick={() => change((db) => deleteOption(db, property.id, o.id))}
           >
             <X size={13} />
           </button>
         </div>
       ))}
-      {!options.length && (
-        <p className="faint">Aucune option : elles se créent en tapant dans une cellule.</p>
-      )}
+      {!options.length && <p className="faint">{t('database.propertyMenu.noOptions')}</p>}
     </div>
   );
 }
@@ -133,6 +139,7 @@ export function PropertyMenu({
   onClose: () => void;
 }) {
   const { db, view, change } = useDatabase();
+  const t = useT();
   const isTitle = property.type === 'title';
   const index = db.properties.findIndex((p) => p.id === property.id);
   const run = (action: () => void) => () => {
@@ -156,30 +163,36 @@ export function PropertyMenu({
         {!isTitle && (
           <Select
             value={property.type}
-            aria-label="Type"
+            aria-label={t('database.propertyMenu.type')}
             onChange={(type) => change((d) => updateProperty(d, property.id, { type }))}
-            options={TYPE_OPTIONS}
+            options={typeOptions(t)}
           />
         )}
       </div>
 
       {(property.type === 'select' || property.type === 'multiSelect') && (
         <>
-          <div className="menu-label">{property.type === 'select' ? 'Options' : 'Étiquettes'}</div>
+          <div className="menu-label">
+            {t(
+              property.type === 'select'
+                ? 'database.propertyMenu.options'
+                : 'database.propertyMenu.tags',
+            )}
+          </div>
           <OptionsEditor property={property} />
         </>
       )}
 
       {property.type === 'number' && (
         <label className="field padded-field">
-          <span>Format</span>
+          <span>{t('database.propertyMenu.format')}</span>
           <Select
             value={property.numberFormat ?? 'number'}
-            aria-label="Format"
+            aria-label={t('database.propertyMenu.format')}
             onChange={(numberFormat) =>
               change((d) => updateProperty(d, property.id, { numberFormat }))
             }
-            options={NUMBER_FORMATS}
+            options={numberFormatOptions(t)}
           />
         </label>
       )}
@@ -194,15 +207,15 @@ export function PropertyMenu({
                 change((d) => updateProperty(d, property.id, { withTime: e.target.checked }))
               }
             />
-            Inclure l'heure
+            {t('database.includeTime')}
           </label>
           <label className="field">
-            <span>Rappel</span>
+            <span>{t('database.reminder')}</span>
             <Select
               value={property.reminder ?? 'none'}
-              aria-label="Rappel"
+              aria-label={t('database.reminder')}
               onChange={(reminder) => change((d) => updateProperty(d, property.id, { reminder }))}
-              options={REMINDER_OPTIONS}
+              options={reminderOptions(t)}
             />
           </label>
         </div>
@@ -210,22 +223,22 @@ export function PropertyMenu({
 
       {property.type === 'formula' && (
         <label className="field padded-field">
-          <span>Formule</span>
+          <span>{t('database.propertyMenu.formula')}</span>
           <textarea
             className="input mono"
             rows={2}
             defaultValue={property.formula}
-            placeholder={'prop("Prix") * prop("Quantité")'}
+            placeholder={t('database.propertyMenu.formulaPlaceholder')}
             onBlur={(e) =>
               change((d) => updateProperty(d, property.id, { formula: e.target.value }))
             }
           />
           <small className="faint">
-            Référencez une colonne avec prop("Nom"). Fonctions :{' '}
-            {FUNCTIONS_HELP.slice(0, 8)
-              .map((f) => f.name)
-              .join(', ')}
-            …
+            {t('database.propertyMenu.formulaHelp', {
+              functions: FUNCTIONS_HELP.slice(0, 8)
+                .map((f) => f.name)
+                .join(', '),
+            })}
           </small>
         </label>
       )}
@@ -233,7 +246,7 @@ export function PropertyMenu({
       <MenuSeparator />
       <MenuItem
         icon={<ArrowUp size={14} />}
-        label="Trier par ordre croissant"
+        label={t('database.propertyMenu.sortAsc')}
         onClick={run(() =>
           change((d) =>
             updateView(d, view.id, { sorts: [{ propertyId: property.id, direction: 'asc' }] }),
@@ -242,7 +255,7 @@ export function PropertyMenu({
       />
       <MenuItem
         icon={<ArrowDown size={14} />}
-        label="Trier par ordre décroissant"
+        label={t('database.propertyMenu.sortDesc')}
         onClick={run(() =>
           change((d) =>
             updateView(d, view.id, { sorts: [{ propertyId: property.id, direction: 'desc' }] }),
@@ -251,20 +264,20 @@ export function PropertyMenu({
       />
       <MenuItem
         icon={<ArrowLeft size={14} />}
-        label="Déplacer à gauche"
+        label={t('database.propertyMenu.moveLeft')}
         disabled={index <= 0}
         onClick={() => change((d) => moveProperty(d, property.id, -1))}
       />
       <MenuItem
         icon={<ArrowRight size={14} />}
-        label="Déplacer à droite"
+        label={t('database.propertyMenu.moveRight')}
         disabled={index >= db.properties.length - 1}
         onClick={() => change((d) => moveProperty(d, property.id, 1))}
       />
       {!isTitle && (
         <MenuItem
           icon={<EyeOff size={14} />}
-          label="Masquer dans cette vue"
+          label={t('database.propertyMenu.hide')}
           onClick={run(() =>
             change((d) =>
               updateView(d, view.id, { hidden: [...(view.hidden ?? []), property.id] }),
@@ -277,13 +290,13 @@ export function PropertyMenu({
           <MenuSeparator />
           <MenuItem
             icon={<Trash2 size={14} />}
-            label="Supprimer la propriété"
+            label={t('database.propertyMenu.deleteProperty')}
             danger
             onClick={run(() => {
               void askConfirm({
-                title: `Supprimer la propriété « ${property.name} » ?`,
-                message: 'Ses valeurs sont supprimées de toutes les lignes.',
-                confirmLabel: 'Supprimer',
+                title: t('database.propertyMenu.deleteTitle', { name: property.name }),
+                message: t('database.propertyMenu.deleteMessage'),
+                confirmLabel: t('database.delete'),
                 danger: true,
               }).then((ok) => ok && change((d) => deleteProperty(d, property.id)));
             })}
@@ -304,16 +317,17 @@ export function AddPropertyMenu({
   onClose: () => void;
   onAdd: (type: PropertyType) => void;
 }) {
+  const t = useT();
   return (
     <Popover anchor={anchor} onClose={onClose}>
-      <div className="menu-label">Nouvelle propriété</div>
+      <div className="menu-label">{t('database.propertyMenu.newProperty')}</div>
       {TYPES.map((type) => {
         const Icon = PROPERTY_ICONS[type];
         return (
           <MenuItem
             key={type}
             icon={<Icon size={14} />}
-            label={PROPERTY_LABELS[type]}
+            label={t(PROPERTY_KEYS[type])}
             onClick={() => {
               onAdd(type);
               onClose();

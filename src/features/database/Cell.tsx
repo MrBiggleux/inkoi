@@ -12,6 +12,7 @@ import { OptionPicker, Tag } from './OptionPicker';
 import { setCell } from './ops';
 import { useDatabase } from './context';
 import { cellText, cellValue, formatDate } from './values';
+import { useT } from '@/i18n';
 
 interface CellProps {
   row: Row;
@@ -50,6 +51,7 @@ export function DateBadge({
 /** Affiche et modifie une cellule selon le type de sa propriété. */
 export function Cell({ row, property, variant = 'table' }: CellProps) {
   const { db, change } = useDatabase();
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const picker = useAnchor();
   const value = row.cells[property.id] ?? null;
@@ -83,7 +85,7 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
               <Tag key={o.id} option={o} />
             ))}
             {!tags.length && variant !== 'compact' && (
-              <span className="cell-placeholder">Vide</span>
+              <span className="cell-placeholder">{t('database.empty')}</span>
             )}
           </button>
           {!readOnly && (
@@ -106,7 +108,9 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
             {typeof value === 'string' && value ? (
               <DateBadge value={value} property={property} done={isRowDone(db, row)} />
             ) : (
-              variant !== 'compact' && <span className="cell-placeholder">Vide</span>
+              variant !== 'compact' && (
+                <span className="cell-placeholder">{t('database.empty')}</span>
+              )
             )}
           </button>
           {!readOnly && (
@@ -180,14 +184,14 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
           ) : (
             variant !== 'compact' && (
               <span className="cell-placeholder">
-                {property.type === 'title' ? 'Sans titre' : 'Vide'}
+                {t(property.type === 'title' ? 'database.untitled' : 'database.empty')}
               </span>
             )
           )}
           {href && (
             <button
               className="cell-link"
-              title="Ouvrir"
+              title={t('database.open')}
               onClick={(e) => {
                 e.stopPropagation();
                 // Les liens web passent par le navigateur du système ; e-mail et téléphone par leur application.

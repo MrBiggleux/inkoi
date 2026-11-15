@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { formatValue } from '@/lib/formula';
 import type { ChartType } from './model';
 import type { ChartData } from './ops';
-import { currentLocale } from '@/i18n';
+import { currentLocale, useLocale, useT } from '@/i18n';
 
 const HEIGHT = 260;
 const MARGIN = { top: 14, right: 16, bottom: 30, left: 48 };
@@ -58,6 +58,7 @@ export function Chart({ type, data }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
+  const t = useT();
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
@@ -71,7 +72,7 @@ export function Chart({ type, data }: ChartProps) {
   if (empty) {
     return (
       <div ref={ref} className="chart-empty">
-        Aucune valeur numérique dans la plage.
+        {t('spreadsheet.chart.empty')}
       </div>
     );
   }
@@ -125,6 +126,7 @@ function Cartesian({
   const cx = (i: number) => MARGIN.left + band * i + band / 2;
   // Un libellé sur n s'il n'y a pas la place de tous les afficher.
   const labelEvery = Math.ceil(data.labels.length / Math.max(1, Math.floor(plotW / 64)));
+  const t = useT();
   const barGap = 2;
   const barWidth = Math.min(24, (band * 0.72 - barGap * (series.length - 1)) / series.length);
 
@@ -137,20 +139,26 @@ function Cartesian({
         width={width}
         height={HEIGHT}
         role="img"
-        aria-label="Graphique"
+        aria-label={t('spreadsheet.chart.label')}
         onMouseLeave={() => setHover(null)}
       >
-        {ticks.map((t) => (
-          <g key={t}>
+        {ticks.map((tick) => (
+          <g key={tick}>
             <line
               className="grid-line"
               x1={MARGIN.left}
               x2={width - MARGIN.right}
-              y1={y(t)}
-              y2={y(t)}
+              y1={y(tick)}
+              y2={y(tick)}
             />
-            <text className="axis-label" x={MARGIN.left - 8} y={y(t)} dy="0.32em" textAnchor="end">
-              {compact.format(t)}
+            <text
+              className="axis-label"
+              x={MARGIN.left - 8}
+              y={y(tick)}
+              dy="0.32em"
+              textAnchor="end"
+            >
+              {compact.format(tick)}
             </text>
           </g>
         ))}
@@ -261,6 +269,8 @@ function Cartesian({
 
 function Donut({ data, width }: { data: ChartData; width: number }) {
   const [hover, setHover] = useState<number | null>(null);
+  const t = useT();
+  const locale = useLocale();
   // Un anneau ne montre qu'une série : la première.
   const entries = data.labels
     .map((label, i) => ({ label, value: data.series[0].values[i] ?? 0 }))
@@ -271,7 +281,7 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
       ? [
           ...entries.slice(0, MAX_SLICES - 1),
           {
-            label: 'Autres',
+            label: t('spreadsheet.chart.others'),
             value: entries.slice(MAX_SLICES - 1).reduce((a, e) => a + e.value, 0),
           },
         ]
@@ -315,14 +325,17 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
           {formatValue(hover === null ? total : slices[hover].value)}
         </text>
         <text className="axis-label" x={radius} y={radius + 14} textAnchor="middle">
-          {hover === null ? 'Total' : slices[hover].label}
+          {hover === null ? t('spreadsheet.chart.total') : slices[hover].label}
         </text>
       </svg>
       <Legend
         items={slices.map((s, i) => ({
           name: s.label,
           color: seriesColor(i),
-          value: `${Math.round((s.value / total) * 100)} %`,
+          value: new Intl.NumberFormat(locale, {
+            style: 'percent',
+            maximumFractionDigits: 0,
+          }).format(Math.round((s.value / total) * 100) / 100),
         }))}
       />
     </div>

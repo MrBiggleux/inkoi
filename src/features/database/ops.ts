@@ -3,7 +3,6 @@
  * nouvelle copie (immutabilité, comme attendu par React).
  */
 import { isError, parseLiteral, toNumber, type FormulaValue } from '@/lib/formula';
-import { t } from '@/i18n';
 import { uid } from '@/lib/id';
 import type {
   AggregateKind,
@@ -19,6 +18,8 @@ import type {
 } from './model';
 import { TAG_COLORS } from './model';
 import { cellText, cellValue, titleProperty } from './values';
+import { currentLocale, t, type MessageKey } from '@/i18n';
+import { translatedLabels } from './labels';
 
 const now = () => new Date().toISOString();
 
@@ -29,25 +30,38 @@ export const option = (name: string, color: TagColor, done = false): SelectOptio
   ...(done && { done }),
 });
 
+/** Options d'un statut neuf (« À faire », « En cours », « Terminé »), dans la langue courante. */
+export const statusOptions = (): SelectOption[] => [
+  option(t('database.defaults.todo'), 'gray'),
+  option(t('database.defaults.inProgress'), 'blue'),
+  option(t('database.defaults.done'), 'green', true),
+];
+
 /** Base par défaut : une liste de tâches avec statut, étiquettes et échéance. */
 export function createDatabase(): DatabaseContent {
-  const title: Property = { id: uid(), name: 'Nom', type: 'title' };
+  const title: Property = { id: uid(), name: t('database.defaults.name'), type: 'title' };
   const status: Property = {
     id: uid(),
-    name: 'Statut',
+    name: t('database.defaults.status'),
     type: 'select',
-    options: [
-      option('À faire', 'gray'),
-      option('En cours', 'blue'),
-      option('Terminé', 'green', true),
-    ],
+    options: statusOptions(),
   };
-  const tags: Property = { id: uid(), name: 'Étiquettes', type: 'multiSelect', options: [] };
-  const due: Property = { id: uid(), name: 'Échéance', type: 'date', reminder: 'none' };
+  const tags: Property = {
+    id: uid(),
+    name: t('database.defaults.tags'),
+    type: 'multiSelect',
+    options: [],
+  };
+  const due: Property = {
+    id: uid(),
+    name: t('database.defaults.due'),
+    type: 'date',
+    reminder: 'none',
+  };
   const views: View[] = [
-    { id: uid(), name: 'Tableau', type: 'table' },
-    { id: uid(), name: 'Kanban', type: 'board', groupBy: status.id },
-    { id: uid(), name: 'Calendrier', type: 'calendar', dateProperty: due.id },
+    { id: uid(), name: t(VIEW_KEYS.table), type: 'table' },
+    { id: uid(), name: t(VIEW_KEYS.board), type: 'board', groupBy: status.id },
+    { id: uid(), name: t(VIEW_KEYS.calendar), type: 'calendar', dateProperty: due.id },
   ];
   return { properties: [title, status, tags, due], rows: [], views, activeViewId: views[0].id };
 }
@@ -58,7 +72,7 @@ export function readDatabase(content: unknown): DatabaseContent {
   if (!db?.properties?.length) return createDatabase();
   const views = db.views?.length
     ? db.views
-    : [{ id: uid(), name: 'Tableau', type: 'table' as const }];
+    : [{ id: uid(), name: t(VIEW_KEYS.table), type: 'table' as const }];
   return {
     properties: db.properties,
     rows: db.rows ?? [],
@@ -133,24 +147,27 @@ export function moveRow(
 
 // --- Propriétés -----------------------------------------------------------------
 
-export const PROPERTY_LABELS: Record<PropertyType, string> = {
-  title: 'Titre',
-  text: 'Texte',
-  number: 'Nombre',
-  select: 'Sélection',
-  multiSelect: 'Étiquettes',
-  date: 'Date',
-  checkbox: 'Case à cocher',
-  url: 'Lien',
-  email: 'E-mail',
-  phone: 'Téléphone',
-  formula: 'Formule',
+export const PROPERTY_KEYS: Record<PropertyType, MessageKey> = {
+  title: 'database.propertyTypes.title',
+  text: 'database.propertyTypes.text',
+  number: 'database.propertyTypes.number',
+  select: 'database.propertyTypes.select',
+  multiSelect: 'database.propertyTypes.multiSelect',
+  date: 'database.propertyTypes.date',
+  checkbox: 'database.propertyTypes.checkbox',
+  url: 'database.propertyTypes.url',
+  email: 'database.propertyTypes.email',
+  phone: 'database.propertyTypes.phone',
+  formula: 'database.propertyTypes.formula',
 };
+
+/** Noms des types de propriétés, dans la langue courante à chaque lecture. */
+export const PROPERTY_LABELS: Record<PropertyType, string> = translatedLabels(PROPERTY_KEYS);
 
 export function addProperty(
   db: DatabaseContent,
   type: PropertyType,
-  name = PROPERTY_LABELS[type],
+  name = t(PROPERTY_KEYS[type]),
 ): [DatabaseContent, Property] {
   const property: Property = {
     id: uid(),
@@ -224,7 +241,7 @@ function convertValues(
         value = text
           ? text
               .split(',')
-              .map((t) => optionFor(t.trim()))
+              .map((part) => optionFor(part.trim()))
               .filter(Boolean)
           : [];
         break;
@@ -353,12 +370,20 @@ export function updateView(
   return { ...db, views: db.views.map((v) => (v.id === viewId ? { ...v, ...patch } : v)) };
 }
 
+/** Noms des types de vues (et nom par défaut d'une nouvelle vue). */
+export const VIEW_KEYS: Record<View['type'], MessageKey> = {
+  table: 'database.views.table',
+  board: 'database.views.board',
+  calendar: 'database.views.calendar',
+  timeline: 'database.views.timeline',
+};
+
 export function addView(db: DatabaseContent, type: View['type']): DatabaseContent {
   const dates = db.properties.filter((p) => p.type === 'date');
   const view: View = {
     id: uid(),
     // Nom dans la langue de l'interface au moment de la création (modifiable ensuite).
-    name: t(`database.views.${type}`),
+    name: t(VIEW_KEYS[type]),
     type,
     ...(type === 'board' && { groupBy: db.properties.find((p) => p.type === 'select')?.id }),
     ...(type === 'calendar' && { dateProperty: dates[0]?.id }),
@@ -453,7 +478,7 @@ function compareValues(db: DatabaseContent, a: Row, b: Row, property: Property):
   }
   if (typeof va === 'number' && typeof vb === 'number') return va - vb;
   if (typeof va === 'boolean' && typeof vb === 'boolean') return Number(va) - Number(vb);
-  return cellText(db, a, property).localeCompare(cellText(db, b, property), 'fr', {
+  return cellText(db, a, property).localeCompare(cellText(db, b, property), currentLocale(), {
     numeric: true,
   });
 }
@@ -498,16 +523,19 @@ export function groupRows(
   ];
 }
 
-export const AGGREGATE_LABELS: Record<AggregateKind, string> = {
-  none: 'Aucun',
-  count: 'Nombre',
-  filled: 'Remplis',
-  sum: 'Somme',
-  average: 'Moyenne',
-  min: 'Min',
-  max: 'Max',
-  checked: 'Cochés',
+export const AGGREGATE_KEYS: Record<AggregateKind, MessageKey> = {
+  none: 'database.aggregates.none',
+  count: 'database.aggregates.count',
+  filled: 'database.aggregates.filled',
+  sum: 'database.aggregates.sum',
+  average: 'database.aggregates.average',
+  min: 'database.aggregates.min',
+  max: 'database.aggregates.max',
+  checked: 'database.aggregates.checked',
 };
+
+/** Noms des agrégats, dans la langue courante à chaque lecture. */
+export const AGGREGATE_LABELS: Record<AggregateKind, string> = translatedLabels(AGGREGATE_KEYS);
 
 export function aggregatesFor(property: Property): AggregateKind[] {
   if (property.type === 'number' || property.type === 'formula')
@@ -586,14 +614,14 @@ export function databaseFromCsv(text: string): DatabaseContent {
   const [header = [], ...lines] = parseCsv(text);
   const properties: Property[] = header.map((name, index) => ({
     id: uid(),
-    name: name.trim() || `Colonne ${index + 1}`,
+    name: name.trim() || t('database.defaults.columnNumber', { n: String(index + 1) }),
     type: index === 0 ? 'title' : 'text',
   }));
   if (!properties.length) return createDatabase();
   let db: DatabaseContent = {
     properties,
     rows: [],
-    views: [{ id: uid(), name: 'Tableau', type: 'table' }],
+    views: [{ id: uid(), name: t(VIEW_KEYS.table), type: 'table' }],
   };
   db.activeViewId = db.views[0].id;
   for (const line of lines) {
@@ -623,7 +651,7 @@ export function importCsvInto(db: DatabaseContent, text: string): [DatabaseConte
     const existing = next.properties.find((p) => p.name.toLowerCase() === clean.toLowerCase());
     if (existing) return existing;
     let created: Property;
-    [next, created] = addProperty(next, 'text', clean || 'Colonne');
+    [next, created] = addProperty(next, 'text', clean || t('database.defaults.column'));
     return created;
   });
   for (const line of lines) {

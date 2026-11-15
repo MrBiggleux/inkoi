@@ -33,13 +33,18 @@ import {
   groupRows,
   moveOption,
   moveRow,
-  option as makeOption,
+  statusOptions,
   updateOption,
   updateProperty,
   updateView,
 } from './ops';
 import { titleProperty } from './values';
 import { askConfirm } from '@/bestiaire/confirm';
+import { t as translate, useT } from '@/i18n';
+
+/** En-tête de la colonne des cartes sans option : « Sans statut ». */
+const noValueLabel = (property: Property) =>
+  translate('database.board.noValue', { name: property.name.toLowerCase() });
 
 const NONE = 'none';
 const columnId = (option: SelectOption | null) => `col:${option?.id ?? NONE}`;
@@ -47,6 +52,7 @@ const columnId = (option: SelectOption | null) => `col:${option?.id ?? NONE}`;
 /** Contenu d'une carte : titre puis propriétés visibles et renseignées. */
 function CardContent({ row, group }: { row: Row; group: Property }) {
   const { db, view } = useDatabase();
+  const t = useT();
   const title = titleProperty(db);
   const shown = db.properties.filter(
     (p) =>
@@ -55,7 +61,9 @@ function CardContent({ row, group }: { row: Row; group: Property }) {
   return (
     <>
       <div className="card-title">
-        {String(row.cells[title.id] ?? '') || <span className="faint">Sans titre</span>}
+        {String(row.cells[title.id] ?? '') || (
+          <span className="faint">{t('database.untitled')}</span>
+        )}
       </div>
       {shown.length > 0 && (
         <div className="card-props">
@@ -107,6 +115,7 @@ function ColumnMenu({
   onClose: () => void;
 }) {
   const { change } = useDatabase();
+  const t = useT();
   return (
     <Popover anchor={anchor} onClose={onClose} className="padded column-menu">
       <input
@@ -125,7 +134,7 @@ function ColumnMenu({
             key={c}
             className={`swatch-dot big${c === option.color ? ' active' : ''}`}
             style={{ ['--hue' as string]: `var(--hue-${c})` }}
-            aria-label={c}
+            aria-label={t(`database.colors.${c}`)}
             onClick={() => change((d) => updateOption(d, property.id, option.id, { color: c }))}
           />
         ))}
@@ -138,29 +147,31 @@ function ColumnMenu({
             change((d) => updateOption(d, property.id, option.id, { done: e.target.checked }))
           }
         />
-        Colonne « terminé » (coche les tâches, coupe les rappels)
+        {t('database.board.doneColumn')}
       </label>
       <div className="row">
         <button
           className="btn small"
           onClick={() => change((d) => moveOption(d, property.id, option.id, -1))}
         >
-          ← Gauche
+          {t('database.board.left')}
         </button>
         <button
           className="btn small"
           onClick={() => change((d) => moveOption(d, property.id, option.id, 1))}
         >
-          Droite →
+          {t('database.board.right')}
         </button>
         <span className="spacer" />
         <button
           className="btn small danger"
           onClick={async () => {
             const ok = await askConfirm({
-              title: `Supprimer la colonne « ${option.name} » ?`,
-              message: `Ses cartes iront dans « Sans ${property.name.toLowerCase()} ».`,
-              confirmLabel: 'Supprimer',
+              title: t('database.board.deleteColumnTitle', { name: option.name }),
+              message: t('database.board.deleteColumnMessage', {
+                column: noValueLabel(property),
+              }),
+              confirmLabel: t('database.delete'),
               danger: true,
             });
             if (ok) {
@@ -169,7 +180,7 @@ function ColumnMenu({
             }
           }}
         >
-          Supprimer
+          {t('database.delete')}
         </button>
       </div>
     </Popover>
@@ -186,6 +197,7 @@ function Column({
   rows: Row[];
 }) {
   const { change, openRow } = useDatabase();
+  const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id: columnId(option) });
   const menu = useAnchor();
 
@@ -205,20 +217,20 @@ function Column({
       data-color={option?.color ?? 'gray'}
     >
       <header>
-        {option ? (
-          <Tag option={option} />
-        ) : (
-          <span className="tag">Sans {property.name.toLowerCase()}</span>
-        )}
+        {option ? <Tag option={option} /> : <span className="tag">{noValueLabel(property)}</span>}
         {option?.done && <CheckCircle2 size={13} className="faint" />}
         <span className="column-count">{rows.length}</span>
         <span className="spacer" />
         {option && (
-          <button className="icon-btn small" title="Réglages de la colonne" onClick={menu.toggle}>
+          <button
+            className="icon-btn small"
+            title={t('database.board.columnSettings')}
+            onClick={menu.toggle}
+          >
             <MoreHorizontal size={14} />
           </button>
         )}
-        <button className="icon-btn small" title="Ajouter une carte" onClick={add}>
+        <button className="icon-btn small" title={t('database.board.addCard')} onClick={add}>
           <Plus size={14} />
         </button>
       </header>
@@ -231,7 +243,7 @@ function Column({
             <Card key={row.id} row={row} group={property} />
           ))}
           <button className="add-card" onClick={add}>
-            <Plus size={13} /> Nouvelle carte
+            <Plus size={13} /> {t('database.board.newCard')}
           </button>
         </div>
       </SortableContext>
@@ -241,6 +253,7 @@ function Column({
 
 export function BoardView() {
   const { db, view, rows, change } = useDatabase();
+  const t = useT();
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -253,7 +266,7 @@ export function BoardView() {
   if (!group) {
     return (
       <div className="view-empty">
-        <p>Le kanban range les cartes en colonnes selon une propriété de type « Sélection ».</p>
+        <p>{t('database.board.emptyHint')}</p>
         {selects.length ? (
           <div className="row">
             {selects.map((p) => (
@@ -262,7 +275,7 @@ export function BoardView() {
                 className="btn"
                 onClick={() => change((d) => updateView(d, view.id, { groupBy: p.id }))}
               >
-                Grouper par « {p.name} »
+                {t('database.toolbar.groupBy', { name: p.name })}
               </button>
             ))}
           </div>
@@ -271,19 +284,13 @@ export function BoardView() {
             className="btn primary"
             onClick={() =>
               change((d) => {
-                let [next, status] = addProperty(d, 'select', 'Statut');
-                next = updateProperty(next, status.id, {
-                  options: [
-                    makeOption('À faire', 'gray'),
-                    makeOption('En cours', 'blue'),
-                    makeOption('Terminé', 'green', true),
-                  ],
-                });
+                let [next, status] = addProperty(d, 'select', t('database.defaults.status'));
+                next = updateProperty(next, status.id, { options: statusOptions() });
                 return updateView(next, view.id, { groupBy: status.id });
               })
             }
           >
-            Créer une propriété « Statut »
+            {t('database.board.createStatus')}
           </button>
         )}
       </div>
@@ -331,10 +338,19 @@ export function BoardView() {
         <button
           className="add-column"
           onClick={() =>
-            change((d) => addOption(d, group.id, `Colonne ${(group.options?.length ?? 0) + 1}`)[0])
+            change(
+              (d) =>
+                addOption(
+                  d,
+                  group.id,
+                  t('database.defaults.columnNumber', {
+                    n: String((group.options?.length ?? 0) + 1),
+                  }),
+                )[0],
+            )
           }
         >
-          <Plus size={14} /> Colonne
+          <Plus size={14} /> {t('database.board.addColumn')}
         </button>
       </div>
       <DragOverlay>

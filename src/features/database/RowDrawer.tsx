@@ -9,10 +9,12 @@ import { PropertyIcon } from './icons';
 import { addRow, deleteRow, duplicateRow, setCell, updateRow } from './ops';
 import { titleProperty } from './values';
 import { askConfirm } from '@/bestiaire/confirm';
+import { useT } from '@/i18n';
 
 /** Détail d'une ligne : toutes ses propriétés et des notes libres. */
 export function RowDrawer({ rowId }: { rowId: string | null }) {
   const { db, view, rows, change, openRow } = useDatabase();
+  const t = useT();
   const setOpenRow = useUiStore((s) => s.setOpenRow);
   const row = db.rows.find((r) => r.id === rowId);
   const title = titleProperty(db);
@@ -66,7 +68,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
             }}
           >
             <header className="drawer-head">
-              <span className="faint">Fiche</span>
+              <span className="faint">{t('database.row.record')}</span>
               {index >= 0 && (
                 <span className="faint row-position">
                   {index + 1} / {rows.length}
@@ -75,7 +77,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               <span className="spacer" />
               <button
                 className="icon-btn"
-                title="Fiche précédente"
+                title={t('database.row.previous')}
                 disabled={!previous}
                 onClick={() => previous && openRow(previous.id)}
               >
@@ -83,7 +85,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               </button>
               <button
                 className="icon-btn"
-                title="Fiche suivante"
+                title={t('database.row.next')}
                 disabled={!next}
                 onClick={() => next && openRow(next.id)}
               >
@@ -91,18 +93,18 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               </button>
               <button
                 className="icon-btn"
-                title="Dupliquer"
+                title={t('database.row.duplicate')}
                 onClick={() => change((d) => duplicateRow(d, row.id))}
               >
                 <Copy size={15} />
               </button>
               <button
                 className="icon-btn"
-                title="Supprimer"
+                title={t('database.delete')}
                 onClick={async () => {
                   const ok = await askConfirm({
-                    title: 'Supprimer cette ligne ?',
-                    confirmLabel: 'Supprimer',
+                    title: t('database.row.deleteTitle'),
+                    confirmLabel: t('database.delete'),
                     danger: true,
                   });
                   if (ok) {
@@ -113,7 +115,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               >
                 <Trash2 size={15} />
               </button>
-              <button className="icon-btn" onClick={close} aria-label="Fermer">
+              <button className="icon-btn" onClick={close} aria-label={t('common.close')}>
                 <X size={16} />
               </button>
             </header>
@@ -121,7 +123,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               <input
                 className="row-title"
                 autoFocus={!row.cells[title.id]}
-                placeholder="Sans titre"
+                placeholder={t('database.untitled')}
                 defaultValue={String(row.cells[title.id] ?? '')}
                 onBlur={(e) =>
                   change((d) => setCell(d, row.id, title.id, e.target.value.trim() || null))
@@ -143,23 +145,26 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                   ))}
               </div>
               <label className="field">
-                <span>Notes</span>
+                <span>{t('database.row.notes')}</span>
                 <textarea
                   className="input"
                   rows={8}
-                  placeholder="Détails, liens, compte rendu…"
+                  placeholder={t('database.row.notesPlaceholder')}
                   defaultValue={row.notes ?? ''}
                   onBlur={(e) => change((d) => updateRow(d, row.id, { notes: e.target.value }))}
                 />
               </label>
               <p className="faint row-dates">
-                Créée {relativeTime(row.createdAt)} · modifiée {relativeTime(row.updatedAt)}
+                {t('database.row.dates', {
+                  created: relativeTime(row.createdAt),
+                  updated: relativeTime(row.updatedAt),
+                })}
               </p>
             </div>
             <footer className="drawer-foot">
               <button className="add-row-end" onClick={addAtEnd}>
                 <Plus size={15} />
-                Nouvelle ligne
+                {t('database.newRow')}
                 <span className="kbd">{modKey} ↵</span>
               </button>
             </footer>

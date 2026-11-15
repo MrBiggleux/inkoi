@@ -1,5 +1,7 @@
 import { parseLocalDate } from '@/lib/time';
 import type { DatabaseContent, Property, ReminderOffset, Row } from './model';
+import { t, type MessageKey } from '@/i18n';
+import { translatedLabels } from './labels';
 import { titleProperty } from './values';
 
 /** Une échéance : une ligne datée d'une base de données. */
@@ -63,7 +65,7 @@ export function agendaItems(pageId: string, db: DatabaseContent): AgendaItem[] {
           pageId,
           rowId: row.id,
           propertyId: prop.id,
-          title: String(row.cells[title?.id] ?? '') || 'Sans titre',
+          title: String(row.cells[title?.id] ?? '') || t('database.untitled'),
           date,
           reminder: prop.reminder ?? 'none',
           done: isRowDone(db, row),
@@ -96,14 +98,17 @@ export function dueReminders(items: AgendaItem[], now: Date, fired: Set<string>)
 
 export type AgendaBucket = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later' | 'done';
 
-export const BUCKET_LABELS: Record<AgendaBucket, string> = {
-  overdue: 'En retard',
-  today: "Aujourd'hui",
-  tomorrow: 'Demain',
-  week: 'Cette semaine',
-  later: 'Plus tard',
-  done: 'Terminé',
+export const BUCKET_KEYS: Record<AgendaBucket, MessageKey> = {
+  overdue: 'database.agenda.overdue',
+  today: 'database.agenda.today',
+  tomorrow: 'database.agenda.tomorrow',
+  week: 'database.agenda.week',
+  later: 'database.agenda.later',
+  done: 'database.agenda.done',
 };
+
+/** Libellés des groupes, dans la langue courante à chaque lecture. */
+export const BUCKET_LABELS: Record<AgendaBucket, string> = translatedLabels(BUCKET_KEYS);
 
 export function bucketOf(item: AgendaItem, now: Date): AgendaBucket {
   if (item.done) return 'done';

@@ -9,6 +9,7 @@ import {
 } from '@/lib/formula';
 import type { ChartSpec, SheetCell, SheetContent } from './model';
 import { EMPTY_SHEET } from './model';
+import { t } from '@/i18n';
 
 export interface CellPos {
   col: number;
@@ -178,7 +179,7 @@ export function chartData(range: string, values: Record<string, FormulaValue>): 
     (row, i) => (grid[0].length > 1 ? asText(values[row[0]]) : '') || String(i + 1),
   );
   const series = columns.map((c, i) => ({
-    name: (header ? asText(values[grid[0][c]]) : '') || `Série ${i + 1}`,
+    name: (header ? asText(values[grid[0][c]]) : '') || t('spreadsheet.chart.series', { n: i + 1 }),
     values: body.map((row) => {
       const v = values[row[c]];
       return typeof v === 'number' && Number.isFinite(v) ? v : null;

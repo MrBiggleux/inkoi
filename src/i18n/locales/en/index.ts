@@ -19,6 +19,7 @@ import { portfolio } from './portfolio';
 import { samples } from './samples';
 import { settings } from './settings';
 import { shell } from './shell';
+import { spreadsheet } from './spreadsheet';
 import { sync } from './sync';
 import { templates } from './templates';
 import { trash } from './trash';
@@ -44,6 +45,7 @@ export const en: Messages = {
   notion,
   samples,
   shell,
+  spreadsheet,
   sync,
   templates,
   errors,
