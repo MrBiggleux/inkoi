@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { colToLetters, evaluateSheet, formatValue, isError, parseRef } from '@/lib/formula';
 import type { Page } from '@/lib/types';
 import type { DatabaseContent, Property } from '@/features/database/model';
@@ -109,5 +110,5 @@ export function spreadsheetTable(content: unknown): TableData {
 export function pageTable(page: Page): TableData {
   if (page.kind === 'database') return databaseTable(page.content);
   if (page.kind === 'spreadsheet') return spreadsheetTable(page.content);
-  throw new Error(`Pas de tableau pour une page de type ${page.kind}`);
+  throw new Error(t('exporting.noTable', { kind: page.kind }));
 }

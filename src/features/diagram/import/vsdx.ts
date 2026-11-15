@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate';
+import { t } from '@/i18n';
 import type { ShapeId } from '../library';
 import type { DiagramEdge, DiagramNode } from '../model';
 import {
@@ -130,7 +131,10 @@ export function readVsdx(bytes: Uint8Array): ImportPage[] {
       const sheet = children(page, 'PageSheet')[0];
       const height = Number(sheet ? cellsOf(sheet).get('PageHeight') : NaN) || 8.5;
       return {
-        name: page.getAttribute('Name') ?? page.getAttribute('NameU') ?? `Page ${i + 1}`,
+        name:
+          page.getAttribute('Name') ??
+          page.getAttribute('NameU') ??
+          t('diagram.import.pageName', { number: i + 1 }),
         read: () => {
           const doc = xml(files, rels.get(relId(page)) ?? '');
           if (!doc) return { nodes: [], edges: [], skipped: 0 };

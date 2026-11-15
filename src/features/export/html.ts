@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { t } from '@/i18n';
 import { highlightHtml } from '@/lib/highlight';
 import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
 import type { Page } from '@/lib/types';
@@ -163,7 +164,7 @@ export function blocksToHtml(nodes: PMNode[]): string {
 
 export function tableToHtml(table: TableData): string {
   if (table.headers.length === 0 && table.rows.length === 0)
-    return `<p class="muted">Tableau vide</p>`;
+    return `<p class="muted">${escapeHtml(t('exporting.emptyTable'))}</p>`;
   const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
   const cell = (tag: 'th' | 'td', text: string, bold?: boolean, align?: string) => {
     const style = align && align !== 'left' ? ` style="text-align:${align}"` : '';
@@ -261,7 +262,7 @@ svg { display: block; width: 100%; height: auto; }
 
 function htmlDocument(title: string, body: string, styles = STYLES): string {
   return (
-    `<!DOCTYPE html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n` +
+    `<!DOCTYPE html>\n<html lang="${escapeHtml(t('exporting.htmlLang'))}">\n<head>\n<meta charset="utf-8">\n` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
     `<meta name="generator" content="Notylus">\n<title>${escapeHtml(title)}</title>\n` +
     `<style>${styles}</style>\n</head>\n<body>\n${body}\n</body>\n</html>\n`
@@ -299,6 +300,6 @@ export function pageToHtml(page: Page): string {
     case 'spreadsheet':
       return tablePageToHtml(heading, pageTable(page));
     default:
-      throw new Error('Ce type de page ne peut pas être exporté.');
+      throw new Error(t('exporting.notExportable'));
   }
 }

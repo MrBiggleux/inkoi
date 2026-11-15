@@ -3,6 +3,7 @@
  * en unités de page. Uniquement des chemins explicites (pas de <pattern>) pour
  * un rendu identique en <img> et dans pdfmake (svg-to-pdfkit).
  */
+import { t } from '@/i18n';
 import type { PaperColor, PaperStyle } from '@/lib/types';
 import { PAPER_PALETTES, type PaperPalette } from '@/features/theme/contentColors';
 
@@ -15,111 +16,77 @@ export interface PaperInfo {
   description: string;
 }
 
+/**
+ * Astuce React : les libellés sont des accesseurs (`get label()`), lus à chaque rendu dans la
+ * langue courante ; un changement de langue s'applique donc sans recharger le module.
+ */
+function category(id: PaperCategory): { id: PaperCategory; label: string } {
+  return {
+    id,
+    get label() {
+      return t(`ink.categories.${id}`);
+    },
+  };
+}
+
 export const PAPER_CATEGORIES: { id: PaperCategory; label: string }[] = [
-  { id: 'ecriture', label: 'Écriture' },
-  { id: 'quadrillage', label: 'Quadrillages' },
-  { id: 'musique', label: 'Musique' },
-  { id: 'organisation', label: 'Organisation' },
-  { id: 'dessin', label: 'Dessin' },
+  category('ecriture'),
+  category('quadrillage'),
+  category('musique'),
+  category('organisation'),
+  category('dessin'),
 ];
 
+function paper(id: PaperStyle, category: PaperCategory): PaperInfo {
+  return {
+    id,
+    category,
+    get label() {
+      return t(`ink.papers.${id}.label`);
+    },
+    get description() {
+      return t(`ink.papers.${id}.description`);
+    },
+  };
+}
+
 export const PAPERS: PaperInfo[] = [
-  { id: 'blank', label: 'Vierge', category: 'dessin', description: 'Page unie, sans motif.' },
-  {
-    id: 'lined',
-    label: 'Lignée',
-    category: 'ecriture',
-    description: 'Lignes horizontales régulières.',
-  },
-  {
-    id: 'linedWide',
-    label: 'Grands interlignes',
-    category: 'ecriture',
-    description: 'Lignes espacées pour écrire gros.',
-  },
-  {
-    id: 'college',
-    label: 'Cahier (marge)',
-    category: 'ecriture',
-    description: 'Lignes, en-tête et marge rouge.',
-  },
-  {
-    id: 'calligraphy',
-    label: 'Calligraphie / Seyès',
-    category: 'ecriture',
-    description: 'Réglure française : interlignes fins, verticales et marge.',
-  },
-  {
-    id: 'grid',
-    label: 'Carreaux',
-    category: 'quadrillage',
-    description: 'Grands carreaux réguliers.',
-  },
-  {
-    id: 'gridSmall',
-    label: 'Petits carreaux',
-    category: 'quadrillage',
-    description: 'Quadrillage fin de 5 mm.',
-  },
-  {
-    id: 'dots',
-    label: 'Pointillés',
-    category: 'quadrillage',
-    description: 'Grille de points discrète.',
-  },
-  {
-    id: 'graph',
-    label: 'Millimétré',
-    category: 'quadrillage',
-    description: 'Graduations fines et repères forts.',
-  },
-  {
-    id: 'isometric',
-    label: 'Isométrique',
-    category: 'dessin',
-    description: 'Trame à 30° pour la perspective.',
-  },
-  {
-    id: 'hexagon',
-    label: 'Hexagones',
-    category: 'dessin',
-    description: "Nid d'abeille pour schémas et cartes.",
-  },
-  { id: 'music', label: 'Partition', category: 'musique', description: 'Portées de cinq lignes.' },
-  {
-    id: 'tablature',
-    label: 'Tablature guitare',
-    category: 'musique',
-    description: 'Portées de six cordes.',
-  },
-  {
-    id: 'tasks',
-    label: 'Liste de tâches',
-    category: 'organisation',
-    description: 'Case à cocher sur chaque ligne.',
-  },
-  {
-    id: 'cornell',
-    label: 'Cornell',
-    category: 'organisation',
-    description: "En-tête, colonne d'indices, notes et résumé.",
-  },
-  {
-    id: 'storyboard',
-    label: 'Storyboard',
-    category: 'dessin',
-    description: 'Six cases 16:9 avec légendes.',
-  },
+  paper('blank', 'dessin'),
+  paper('lined', 'ecriture'),
+  paper('linedWide', 'ecriture'),
+  paper('college', 'ecriture'),
+  paper('calligraphy', 'ecriture'),
+  paper('grid', 'quadrillage'),
+  paper('gridSmall', 'quadrillage'),
+  paper('dots', 'quadrillage'),
+  paper('graph', 'quadrillage'),
+  paper('isometric', 'dessin'),
+  paper('hexagon', 'dessin'),
+  paper('music', 'musique'),
+  paper('tablature', 'musique'),
+  paper('tasks', 'organisation'),
+  paper('cornell', 'organisation'),
+  paper('storyboard', 'dessin'),
 ];
 
 export type { PaperPalette };
 
+function paperColor(id: PaperColor): { id: PaperColor; label: string; palette: PaperPalette } {
+  return {
+    id,
+    palette: PAPER_PALETTES[id],
+    get label() {
+      return t(`ink.paperColors.${id}`);
+    },
+  };
+}
+
 /** Couleurs de papier proposées ; leurs teintes sont dans features/theme/contentColors.ts. */
 export const PAPER_COLORS: { id: PaperColor; label: string; palette: PaperPalette }[] = [
-  { id: 'white', label: 'Blanc', palette: PAPER_PALETTES.white },
-  { id: 'cream', label: 'Crème', palette: PAPER_PALETTES.cream },
-  { id: 'gray', label: 'Gris', palette: PAPER_PALETTES.gray },
-  { id: 'dark', label: 'Ardoise', palette: PAPER_PALETTES.dark },
+  paperColor('white'),
+  paperColor('cream'),
+  paperColor('gray'),
+  paperColor('dark'),
 ];
 
 export function paletteOf(color: PaperColor | undefined): PaperPalette {

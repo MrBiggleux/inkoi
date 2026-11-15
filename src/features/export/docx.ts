@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { solidHex } from '@/lib/color';
 import {
   AlignmentType,
@@ -338,7 +339,7 @@ function imageBlocks(node: PMNode): Block[] {
     : [];
   if (!isEmbeddableImage(image.src)) {
     const href = safeHref(image.src);
-    const label = new TextRun({ text: `🖼 ${image.alt || 'Image'}`, color: ACCENT });
+    const label = new TextRun({ text: `🖼 ${image.alt || t('exporting.image')}`, color: ACCENT });
     return [
       new Paragraph({
         children: [href ? new ExternalHyperlink({ link: href, children: [label] }) : label],
@@ -359,7 +360,7 @@ function imageBlocks(node: PMNode): Block[] {
           data,
           transformation: { width, height: Math.round(width * (image.ratio ?? 0.6)) },
           altText: {
-            name: image.alt || 'Image',
+            name: image.alt || t('exporting.image'),
             description: image.caption || image.alt,
             title: image.alt,
           },
@@ -381,7 +382,7 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
   if (width === 0) {
     return [
       new Paragraph({
-        children: [new TextRun({ text: 'Tableau vide', color: MUTED, italics: true })],
+        children: [new TextRun({ text: t('exporting.emptyTable'), color: MUTED, italics: true })],
       }),
     ];
   }

@@ -1,4 +1,5 @@
 import { inflateSync, strFromU8 } from 'fflate';
+import { t } from '@/i18n';
 import type { ShapeId } from '../library';
 import type { DiagramEdge, DiagramNode, EdgePath, Side } from '../model';
 import {
@@ -57,7 +58,7 @@ export function readDrawio(text: string): ImportPage[] {
   if (root.localName === 'mxGraphModel') return [{ name: 'Page 1', read: () => readModel(root) }];
   if (root.localName !== 'mxfile') throw new ImportError('unsupported');
   const pages = [...root.getElementsByTagName('diagram')].map((diagram, index) => ({
-    name: diagram.getAttribute('name') || `Page ${index + 1}`,
+    name: diagram.getAttribute('name') || t('diagram.import.pageName', { number: index + 1 }),
     read: () => {
       const inline = diagram.getElementsByTagName('mxGraphModel')[0];
       if (inline) return readModel(inline);

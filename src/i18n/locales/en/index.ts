@@ -5,6 +5,8 @@ import { cover } from './cover';
 import { database } from './database';
 import { diagram } from './diagram';
 import { errors, errorsBare } from './errors';
+import { exporting } from './exporting';
+import { ink } from './ink';
 import { pages } from './pages';
 import { portfolio } from './portfolio';
 import { settings } from './settings';
@@ -17,6 +19,8 @@ export const en: Messages = {
   cover,
   database,
   diagram,
+  exporting,
+  ink,
   pages,
   portfolio,
   settings,

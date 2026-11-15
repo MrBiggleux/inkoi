@@ -251,6 +251,8 @@ export const diagram = {
     hint: 'Importer un diagramme draw.io (.drawio, .xml, .drawio.svg) ou Visio (.vsdx) ; vous pouvez aussi le déposer sur le canevas',
     choosePage: 'Page à importer',
     importPage: 'Importer cette page',
+    /** Nom d'une page sans nom dans le fichier importé. */
+    pageName: 'Page {number}',
     done: '{shapes} et {edges} importés.',
     shapes: { one: '{count} forme', other: '{count} formes' },
     edges: { one: '{count} connecteur', other: '{count} connecteurs' },

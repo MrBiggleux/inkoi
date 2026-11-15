@@ -251,6 +251,7 @@ export const diagram: Messages['diagram'] = {
     hint: 'Import a draw.io (.drawio, .xml, .drawio.svg) or Visio (.vsdx) diagram; you can also drop it on the canvas',
     choosePage: 'Page to import',
     importPage: 'Import this page',
+    pageName: 'Page {number}',
     done: '{shapes} and {edges} imported.',
     shapes: { one: '{count} shape', other: '{count} shapes' },
     edges: { one: '{count} connector', other: '{count} connectors' },

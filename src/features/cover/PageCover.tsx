@@ -14,6 +14,7 @@ import {
   coverHeight,
   coverStyle,
   GRADIENTS,
+  gradientName,
   isSafeImage,
 } from './covers';
 import './cover.css';
@@ -109,8 +110,8 @@ export function CoverPicker({ anchor, onClose, onPick, current }: CoverPickerPro
                 key={g.id}
                 className={`cover-tile${isCurrent('gradient', g.id) ? ' active' : ''}`}
                 style={{ background: g.css }}
-                title={g.name}
-                aria-label={t('cover.gradient', { name: g.name })}
+                title={gradientName(t, g)}
+                aria-label={t('cover.gradient', { name: gradientName(t, g) })}
                 onClick={() => pick({ type: 'gradient', value: g.id })}
               />
             ))}

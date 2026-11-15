@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { Page, PageKind } from '@/lib/types';
 import { tableToCsv } from './csv';
 import { exportFilename, pageHeading } from './filename';
@@ -10,20 +11,31 @@ export { printPage } from './print';
 
 export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'csv' | 'svg';
 
+/** Format d'export ; son libellé est un accesseur, traduit dans la langue courante à chaque lecture. */
+function formatInfo(id: ExportFormat, extension: string, mime: string) {
+  return {
+    extension,
+    mime,
+    get label() {
+      return t(`exporting.formats.${id}.label`);
+    },
+  };
+}
+
 export const FORMAT_LABELS: Record<
   ExportFormat,
-  { label: string; extension: string; mime: string }
+  { readonly label: string; extension: string; mime: string }
 > = {
-  pdf: { label: 'PDF', extension: 'pdf', mime: 'application/pdf' },
-  docx: {
-    label: 'Word (.docx)',
-    extension: 'docx',
-    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  },
-  markdown: { label: 'Markdown', extension: 'md', mime: 'text/markdown;charset=utf-8' },
-  html: { label: 'Page web (HTML)', extension: 'html', mime: 'text/html;charset=utf-8' },
-  csv: { label: 'CSV (tableur)', extension: 'csv', mime: 'text/csv;charset=utf-8' },
-  svg: { label: 'Image vectorielle (SVG)', extension: 'svg', mime: 'image/svg+xml' },
+  pdf: formatInfo('pdf', 'pdf', 'application/pdf'),
+  docx: formatInfo(
+    'docx',
+    'docx',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ),
+  markdown: formatInfo('markdown', 'md', 'text/markdown;charset=utf-8'),
+  html: formatInfo('html', 'html', 'text/html;charset=utf-8'),
+  csv: formatInfo('csv', 'csv', 'text/csv;charset=utf-8'),
+  svg: formatInfo('svg', 'svg', 'image/svg+xml'),
 };
 
 const FORMATS: Record<PageKind, ExportFormat[]> = {
@@ -90,9 +102,7 @@ async function render(page: Page, format: ExportFormat, mime: string): Promise<B
 /** Exporte une page dans un format compatible avec son type (voir `exportFormatsFor`). */
 export async function exportPage(page: Page, format: ExportFormat): Promise<ExportResult> {
   if (!exportFormatsFor(page.kind).includes(format)) {
-    throw new Error(
-      `Export « ${FORMAT_LABELS[format]?.label ?? format} » indisponible pour ce type de page.`,
-    );
+    throw new Error(t('exporting.unavailable', { format: FORMAT_LABELS[format]?.label ?? format }));
   }
   const { extension, mime } = FORMAT_LABELS[format];
   const data = await render(page, format, mime);

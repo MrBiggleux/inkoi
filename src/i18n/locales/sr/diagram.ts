@@ -255,6 +255,7 @@ export const diagram: Messages['diagram'] = {
     hint: 'Uvezite dijagram iz draw.io (.drawio, .xml, .drawio.svg) ili Visio (.vsdx) programa; možete ga i prevući na platno',
     choosePage: 'Stranica za uvoz',
     importPage: 'Uvezi ovu stranicu',
+    pageName: 'Stranica {number}',
     done: 'Uvezeno: {shapes} i {edges}.',
     shapes: { one: '{count} oblik', few: '{count} oblika', other: '{count} oblika' },
     edges: { one: '{count} spojnica', few: '{count} spojnice', other: '{count} spojnica' },
