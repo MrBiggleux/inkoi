@@ -1261,6 +1261,27 @@ Passage à l'option (c) de l'ADR 0001 pour les connecteurs : ils sont extraits d
     domaines: ['ui', 'connectors'],
   },
   {
+    cle: 'F4.11',
+    numero: 219,
+    epique: 'F4',
+    titre: 'feat(ui): logos officiels de Google Agenda, Notion et des webhooks',
+    taille: 'S',
+    dependances: ['F4.8'],
+    priorite: 'low',
+    contexte:
+      "Depuis {{F4.8}}, Jira et Confluence ont leur logo officiel dans Réglages › Connecteurs ; Google Agenda, Notion et Webhook n'ont qu'une icône teintée. Ajoutée le 14 novembre 2026 à la demande de l'auteur.",
+    aFaire: [
+      'Logos de Google Agenda, Notion et des webhooks, même source que Jira et Confluence (SVG Logos, CC0 1.0), sources dans `src/assets/connectors/README.md`',
+      '`marks.ts` : logos à la place des icônes teintées, qui restent pour un connecteur sans logo',
+      'Pastille claire sous les logos de marque, en sombre aussi (jeton `--logo-plate`)',
+    ],
+    criteres: [
+      'Logos lisibles dans toutes les palettes, clair, sombre et contraste élevé',
+      'Aucun script ni ressource extérieure dans les SVG',
+    ],
+    domaines: ['ui', 'connectors'],
+  },
+  {
     cle: 'F5.1',
     numero: 6,
     epique: 'F5',

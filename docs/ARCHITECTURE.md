@@ -444,7 +444,7 @@ purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'e
   une nouvelle autorisation et l'activation d'une seconde API dans le projet de l'utilisateur ; elle n'a pas de
   `syncToken` (seulement `updatedMin`, sans les suppressions sauf `showDeleted`) et l'échéance d'une tâche n'a pas
   d'heure (l'API la tronque à la date). Ce serait une sous-issue à part, si le besoin se confirme.
-- Pas de logo officiel : Google réserve l'usage de ses icônes ; le connecteur a une icône d'agenda teintée.
+- Logo officiel (SVG Logos, CC0 1.0, `src/assets/connectors/`), comme Jira, Confluence, Notion et les webhooks (#219).
 
 Les actions étant décrites en JSON Schema, elles pourront être exposées directement à l'IA comme outils.
 Étape suivante prévue : un connecteur générique **MCP** (Model Context Protocol) pour brancher n'importe quel
