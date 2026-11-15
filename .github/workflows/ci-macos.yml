@@ -1,18 +1,14 @@
 # Cœur et synchronisation sous macOS (coûte 10× les minutes Linux sur un dépôt privé) :
-# seulement sur demande, avec l'étiquette `ci:macos` sur la PR (puis à chaque push tant qu'elle
-# y est), ou depuis Actions › CI macOS › Run workflow. À part de `ci.yml` : ajouter une
-# étiquette ne relance ni ne masque les autres vérifications. Repris de Gitsune.
+# seulement à la demande, depuis Actions › CI macOS › Run workflow. Plus aucune exécution sur les
+# pull requests (minutes Actions, voir ci.yml). Repris de Gitsune.
 name: CI macOS
 
 on:
-  pull_request:
-    types: [synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 concurrency:
   group: ci-macos-${{ github.ref }}
-  # Une autre étiquette ajoutée en même temps ne doit pas annuler l'exécution macOS.
-  cancel-in-progress: ${{ github.event.action != 'labeled' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -20,12 +16,6 @@ permissions:
 jobs:
   core-macos:
     name: Cœur et synchronisation sous macOS
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (!github.event.pull_request.draft &&
-      ((github.event.action == 'labeled' && github.event.label.name == 'ci:macos') ||
-      (github.event.action != 'labeled' &&
-      contains(github.event.pull_request.labels.*.name, 'ci:macos'))))
     runs-on: macos-latest
     timeout-minutes: 30
     steps:

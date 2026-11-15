@@ -7,7 +7,8 @@
 #    attachés à la release, sauf publication locale (job `verifier` : release déjà pourvue, ou
 #    variable de dépôt PUBLICATION_LOCALE à `true`, voir #57).
 # Un tag `v*` poussé à la main (rattrapage) construit et publie de même ; une exécution
-# manuelle ne produit que des artefacts.
+# manuelle ne produit que des artefacts. Dans tous les cas, la CI complète (`ci.yml`) passe
+# d'abord : c'est le seul moment où elle tourne automatiquement.
 # Préversions (release-please-config.json) : `"versioning": "prerelease"` et
 # `"prerelease-type": "beta.1"` numérotent 0.2.0-beta.1, puis 0.2.0-beta.2… ; `"prerelease":
 # true` les marque « Pre-release » sur GitHub. Version finale : `"prerelease": false`.
@@ -81,11 +82,25 @@ jobs:
           fi
           echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
 
+  # Vérifications complètes (`ci.yml`) avant toute publication : c'est le seul moment où la CI
+  # tourne automatiquement (plus aucune CI sur les pull requests, minutes Actions). Une
+  # vérification qui échoue bloque la compilation des installateurs.
+  ci:
+    needs: release-please
+    if: >-
+      always() && (needs.release-please.outputs.release_created == 'true' ||
+      github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+    name: Vérifications
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
   build:
-    needs: [release-please, verifier]
+    needs: [release-please, verifier, ci]
     # `always()` : le job release-please est sauté pour un tag ou une exécution manuelle.
     if: >-
-      always() && needs.verifier.outputs.compiler == 'true' &&
+      always() && needs.verifier.outputs.compiler == 'true' && needs.ci.result == 'success' &&
       (needs.release-please.outputs.release_created == 'true' ||
       github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
     name: Installateur ${{ matrix.name }}

@@ -118,9 +118,11 @@ mkdir -p dist && touch dist/index.html
 
 - Une branche par issue. PR en **brouillon** tant qu'elle n'est pas prête, avec `Closes #n` dans
   la description. Fusion en squash.
-- **Dépôt privé, minutes Actions limitées** : tout vérifier en local avant de pousser, regrouper
-  les commits en un seul push, ne jamais pousser de commit vide ni relancer un job pour rien.
-  macOS compte ×10 et Windows ×2.
+- **Dépôt privé, minutes Actions limitées** : **aucune CI sur les pull requests**. Elle ne tourne
+  qu'à la publication d'une version (`release.yml` appelle `ci.yml`) ou à la demande. Tout
+  vérifier en local avant de pousser (section « Vérifications »), regrouper les commits en un
+  seul push, ne jamais pousser de commit vide ni relancer un job pour rien. macOS compte ×10 et
+  Windows ×2. Ne pas réintroduire de déclencheur `pull_request` sans demande de l'auteur.
 - Installateurs : Windows, Linux et macOS Apple Silicon. Jamais de macOS Intel ni d'universel.
 - Backlog : `scripts/github/backlog.mjs` (source unique, appliquée par
   `scripts/github/bootstrap.mjs`) et sa vue lisible [docs/ROADMAP.md](docs/ROADMAP.md), à

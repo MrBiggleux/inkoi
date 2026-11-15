@@ -2,14 +2,11 @@
 # - ferme les épiques dont toutes les sous-issues sont fermées ;
 # - tient à jour l'issue « Backlog : à vérifier » (issues probablement traitées, écarts) ;
 # - ouvre ou met à jour la PR « chore(backlog): synchronisation avec GitHub ».
-# Un seul job Linux de moins d'une minute : à chaque PR fusionnée sur main, chaque lundi et à la
-# demande. Le jeton fourni par GitHub suffit ; une PR qu'il ouvre ne déclenche pas la CI.
+# Un seul job Linux de moins d'une minute : chaque lundi et à la demande (plus à chaque PR
+# fusionnée : minutes Actions, voir ci.yml). Le jeton fourni par GitHub suffit ; une PR qu'il ouvre ne déclenche pas la CI.
 name: Backlog
 
 on:
-  pull_request:
-    types: [closed]
-    branches: [main]
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
@@ -26,7 +23,6 @@ permissions:
 jobs:
   synchroniser:
     name: Synchroniser le backlog
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
