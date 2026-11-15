@@ -1,5 +1,6 @@
 import type { Messages } from '../../index';
 import { ai } from './ai';
+import { appearance } from './appearance';
 import { common } from './common';
 import { cover } from './cover';
 import { database } from './database';
@@ -26,6 +27,7 @@ export const sr: Messages = {
   settings,
   trash,
   ai,
+  appearance,
   exporting,
   ink,
   samples,

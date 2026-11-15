@@ -33,4 +33,71 @@ export const settings: Messages['settings'] = {
       'Iz bezbednosnih razloga, Notylus pristupa samo javnom internetu. Uključite ovu opciju za Data Center u vašoj firmi (privatna adresa, VPN).',
     localNetworkSuggested: 'Ova adresa izgleda lokalno: opcija je verovatno potrebna.',
   },
+  data: {
+    title: 'Svi moji podaci',
+    hint: 'ZIP arhiva čitljiva i bez Notylusa: sve vaše stranice, podešavanja i prilozi. Ključevi i tokeni, sačuvani u sistemskom privesku ključeva, nikada nisu deo nje.',
+    demoNote: 'U demonstraciji sadrži simulirane stranice.',
+    export: 'Izvezi sve moje podatke',
+    exporting: 'Izvoz u toku…',
+    import: 'Uvezi arhivu',
+    importing: 'Uvoz u toku…',
+    importHint:
+      'Uvoz ništa ne prepisuje: stranice stižu u fasciklu „Uvezeni podaci“, stranica koja već postoji ostaje kakva jeste, a vaša trenutna podešavanja ostaju na mestu. Veštačka inteligencija ostaje isključena dok je ovde ne uključite.',
+    exported: 'Arhiva je sačuvana: {pages}, {attachments}',
+    imported: {
+      one: '{count} stranica je uvezena',
+      few: '{count} stranice su uvezene',
+      other: '{count} stranica je uvezeno',
+    },
+    alreadyThere: {
+      one: '{count} već postoji',
+      few: '{count} već postoje',
+      other: '{count} već postoji',
+    },
+    nothingToImport: 'Nema šta da se uveze: sve ove stranice već postoje',
+    notionTitle: 'Uvoz iz Notiona',
+    notionHint:
+      'U Notionu otvorite meni ⋯ stranice ili radnog prostora, izaberite „Export“, format „Markdown & CSV“ sa podstranicama, a zatim ovde izaberite preuzeti ZIP (veliki izvoz podeljen na više delova prihvata se takav kakav je). Bez naloga i bez mreže: sve se dešava na ovom uređaju.',
+    notionImport: 'Uvezi izvoz iz Notiona',
+    notionRule:
+      'Isto pravilo: ništa se ne prepisuje, stranice stižu u fasciklu „Uvezeno iz Notiona“, a drugi uvoz ne pravi duplikate. Ono što se ne može pretvoriti takvo kakvo jeste čuva se kao tekst i navodi u izveštaju.',
+    legacyTitle: 'Podaci iz stare veb verzije',
+    legacyHint:
+      'Ovaj pregledač čuva stranice iz veb verzije Notylusa, koja se više ne održava. Sačuvajte ih u arhivu, a zatim je uvezite u aplikaciju za računar. Ništa se ne briše iz pregledača.',
+    legacyRecover: 'Sačuvaj u arhivu',
+    legacyRecovering: 'Čuvanje…',
+    legacySaved: 'Arhiva veb verzije je sačuvana: {pages}',
+  },
+  notionReport: {
+    title: 'Uvoz iz Notiona',
+    openPages: 'Otvori uvezene stranice',
+    pagesCreated: {
+      one: '{count} stranica je napravljena',
+      few: '{count} stranice su napravljene',
+      other: '{count} stranica je napravljeno',
+    },
+    databases: {
+      one: '{count} baza ({rows})',
+      few: '{count} baze ({rows})',
+      other: '{count} baza ({rows})',
+    },
+    rows: { one: '{count} red', few: '{count} reda', other: '{count} redova' },
+    skipped: {
+      one: '{count} stranica je već uvezena',
+      few: '{count} stranice su već uvezene',
+      other: '{count} stranica je već uvezeno',
+    },
+    nothing: 'Nema šta da se uveze.',
+    alreadyThere:
+      'Ove stranice već postoje: nisu zamenjene. Najpre ih obrišite da biste ih ponovo uvezli.',
+    allConverted: 'Sve je pretvoreno.',
+    toCheck: 'Za proveru',
+    toCheckHint:
+      'Ove stavke nije bilo moguće pretvoriti takve kakve jesu. Njihov sadržaj je sačuvan na stranici, kao tekst ili kao prilog.',
+    more: {
+      one: '… i još {count} napomena.',
+      few: '… i još {count} napomene.',
+      other: '… i još {count} napomena.',
+    },
+  },
 };

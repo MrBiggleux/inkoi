@@ -11,6 +11,7 @@ import {
   type CodeColorsId,
   type PaletteId,
 } from './palettes';
+import { t } from '@/i18n';
 
 export const FONT_STACKS = {
   inter: '"Inter Variable", Inter, "Segoe UI", system-ui, -apple-system, sans-serif',
@@ -164,10 +165,13 @@ const base: Omit<Theme, 'id' | 'name' | 'palette' | 'dark'> = {
   customCss: '',
 };
 
-/** Préréglage : une palette, avec la typographie et les formes qui lui vont. */
+/**
+ * Préréglage : une palette, avec la typographie et les formes qui lui vont. Son nom
+ * (`appearance.presets.<palette>`) est traduit à chaque lecture, dans la langue courante ; un
+ * thème choisi en garde une copie (`{ ...preset }`).
+ */
 function preset(
   palette: PaletteId,
-  name: string,
   overrides: Partial<Pick<Theme, 'typography' | 'shape' | 'density'>> = {},
 ): Theme {
   return {
@@ -175,7 +179,9 @@ function preset(
     ...overrides,
     typography: { ...base.typography, ...overrides.typography },
     id: palette,
-    name,
+    get name() {
+      return t(`appearance.presets.${palette}`);
+    },
     palette,
     dark: paletteInfo(palette).kind === 'dark',
   };
@@ -194,31 +200,31 @@ const ECRITURE: Partial<Theme['typography']> = {
  * palettes ne servent plus qu'à colorer le code (`codeColors`, ADR 0010).
  */
 export const PRESETS: Theme[] = [
-  preset('papeterie-clair', 'Papeterie', {
+  preset('papeterie-clair', {
     typography: ECRITURE as Theme['typography'],
     shape: { radius: 6, borderWidth: 1, shadow: 'soft' },
   }),
-  preset('papeterie-sombre', 'Papeterie de nuit', {
+  preset('papeterie-sombre', {
     typography: ECRITURE as Theme['typography'],
     shape: { radius: 6, borderWidth: 1, shadow: 'soft' },
   }),
-  preset('lanterne-sombre', 'Lanterne', {
+  preset('lanterne-sombre', {
     typography: ECRITURE as Theme['typography'],
     shape: { radius: 10, borderWidth: 1, shadow: 'strong' },
   }),
-  preset('lanterne-clair', 'Lanterne de jour', {
+  preset('lanterne-clair', {
     typography: ECRITURE as Theme['typography'],
     shape: { radius: 10, borderWidth: 1, shadow: 'soft' },
   }),
-  preset('brume', 'Brume', {
+  preset('brume', {
     typography: { contentFont: 'humanist' } as Theme['typography'],
     shape: { radius: 12, borderWidth: 1, shadow: 'soft' },
   }),
-  preset('ardoise', 'Ardoise'),
-  preset('contraste-clair', 'Contraste élevé clair', {
+  preset('ardoise'),
+  preset('contraste-clair', {
     shape: { radius: 6, borderWidth: 2, shadow: 'none' },
   }),
-  preset('contraste-sombre', 'Contraste élevé sombre', {
+  preset('contraste-sombre', {
     shape: { radius: 6, borderWidth: 2, shadow: 'none' },
   }),
 ];
@@ -427,7 +433,7 @@ export function parseTheme(input: unknown): Theme {
   return {
     ...deepMerge(start, rest),
     id: 'custom',
-    name: typeof input.name === 'string' ? input.name : 'Thème personnel',
+    name: typeof input.name === 'string' ? input.name : t('appearance.themes.customName'),
     palette,
     dark: start.dark,
     codeColors: 'auto',
