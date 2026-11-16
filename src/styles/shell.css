@@ -1097,6 +1097,63 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+/* Contrastes des couleurs ajustées (#67) : état dit par une icône et un texte. */
+.contrast-title {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+.contrast-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--ok);
+  font-size: 13px;
+}
+.contrast-summary.failing {
+  color: var(--error);
+}
+.contrast-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contrast-list li {
+  display: grid;
+  grid-template-columns: 34px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+.contrast-list li.failing {
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+.contrast-sample {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-weight: 600;
+}
+.contrast-ratio {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.contrast-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok);
+}
+.contrast-list li.failing .contrast-state {
+  color: var(--error);
+}
 .range {
   display: flex;
   align-items: center;

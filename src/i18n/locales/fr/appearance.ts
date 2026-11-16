@@ -39,6 +39,8 @@ export const appearance = {
     paletteColors: 'Couleurs de la palette',
     paletteColorsDesc: 'Oublie les couleurs ajustées',
     reset: 'Rétablir',
+    advanced: 'Mode avancé',
+    advancedDesc: 'Ajuster chaque couleur, avec les contrastes vérifiés en direct',
     names: {
       bg: 'Fond',
       surface: 'Surfaces',
@@ -55,6 +57,30 @@ export const appearance = {
       danger: 'Danger',
       success: 'Succès',
       warning: 'Avertissement',
+    },
+  },
+  /** Contrastes des couleurs ajustées (mêmes seuils WCAG que les palettes fournies). */
+  contrast: {
+    title: 'Contrastes',
+    allGood: 'Tous les contrastes sont suffisants.',
+    failing: {
+      one: '{count} contraste insuffisant : le texte sera difficile à lire.',
+      other: '{count} contrastes insuffisants : le texte sera difficile à lire.',
+    },
+    ratio: '{ratio}:1',
+    pass: 'Suffisant',
+    expected: '{minimum}:1 attendu',
+    unreadable: 'Couleur illisible',
+    pairs: {
+      text: 'Texte sur le fond',
+      textSurface: 'Texte sur les surfaces',
+      textMuted: 'Texte atténué sur le fond',
+      textFaint: 'Texte discret sur le fond',
+      accent: 'Accent sur le fond (liens)',
+      onAccent: 'Texte sur l’accent (boutons)',
+      danger: 'Danger sur le fond',
+      success: 'Succès sur le fond',
+      warning: 'Avertissement sur le fond',
     },
   },
   code: {
