@@ -73,7 +73,11 @@ export const shell: Messages['shell'] = {
     expand: 'Proširi',
     addInside: 'Dodaj unutra',
     actions: 'Radnje',
-    dropHint: 'Prevucite stranicu na drugu stranicu ili na fasciklu da biste je tamo smestili.',
+    dropHint:
+      'Prevucite stranicu (dugi pritisak prstom): na vrh ili dno reda da je postavite ispred ili iza, na sredinu da je smestite unutra. Tastatura: strelice za kretanje, F2 za preimenovanje, Alt + strelice za pomeranje.',
+    renameLabel: 'Novi naslov',
+    movedIn: '„{title}”: {index} od {count} u „{parent}”',
+    movedRoot: '„{title}”: {index} od {count} na vrhu',
   },
   folderView: {
     items: { one: '{count} stavka', few: '{count} stavke', other: '{count} stavki' },

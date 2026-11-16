@@ -1,182 +1,387 @@
 import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState, type DragEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { useAnchor } from '@/components/Popover';
 import { useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
-import { childrenOf, isSelfOrDescendant, useWorkspace } from '@/store/workspace';
+import { useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
 import { PageMenu } from './PageMenu';
+import {
+  expandedByDefault,
+  keyMovePlace,
+  typeAhead,
+  visibleRows,
+  type DropZone,
+  type KeyMove,
+  type TreePlace,
+  type TreeRow,
+} from './tree';
+import { useTreeDrag } from './useTreeDrag';
 
-const DRAG_TYPE = 'application/x-notylus-page';
-
-/** Page en cours de glissement (dataTransfer n'est pas lisible pendant dragover). */
-let draggedId: string | null = null;
-
-function useDropTarget(targetId: string | null) {
-  const t = useT();
-  const { pages, move } = useWorkspace();
-  const [over, setOver] = useState(false);
-  const canDrop = () =>
-    !!draggedId &&
-    draggedId !== targetId &&
-    (targetId === null || !isSelfOrDescendant(pages, draggedId, targetId));
-
-  return {
-    over,
-    handlers: {
-      onDragOver: (event: DragEvent) => {
-        if (!canDrop()) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.dataTransfer.dropEffect = 'move';
-        setOver(true);
-      },
-      onDragLeave: () => setOver(false),
-      onDrop: (event: DragEvent) => {
-        event.preventDefault();
-        event.stopPropagation();
-        setOver(false);
-        const id = event.dataTransfer.getData(DRAG_TYPE);
-        if (id && canDrop()) {
-          const target = pages.find((p) => p.id === targetId);
-          void move(id, targetId).then(() =>
-            toast(
-              target
-                ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
-                : t('shell.move.movedToRoot'),
-            ),
-          );
-        }
-      },
-    },
-  };
+/** Actions d'une ligne : un seul objet stable, partagé par toutes les lignes (`memo`). */
+interface RowActions {
+  open: (id: string) => void;
+  focus: (id: string) => void;
+  toggle: (id: string) => void;
+  rename: (id: string | null) => void;
+  commitRename: (id: string, title: string) => void;
+  openMenu: (id: string, anchor: HTMLElement) => void;
+  openAdd: (id: string, anchor: HTMLElement) => void;
+  pointerDown: (event: PointerEvent, row: TreeRow) => void;
 }
 
-function TreeItem({ page, depth }: { page: PageSummary; depth: number }) {
+interface RowProps {
+  row: TreeRow;
+  active: boolean;
+  focused: boolean;
+  renaming: boolean;
+  dragged: boolean;
+  drop: DropZone | null;
+  actions: RowActions;
+}
+
+/**
+ * Une ligne de l'arbre. Astuce React : `memo` ne la redessine que si ses props changent ; les
+ * actions forment un seul objet stable, et seule la ligne survolée reçoit `drop`, si bien qu'un
+ * glisser ne redessine que les lignes concernées.
+ */
+const TreeRowView = memo(function TreeRowView({
+  row,
+  active,
+  focused,
+  renaming,
+  dragged,
+  drop,
+  actions,
+}: RowProps) {
   const t = useT();
-  const { pages, currentId, open, update } = useWorkspace();
-  const closeSidebarOnMobile = useUiStore((s) => s.closeSidebarOnMobile);
-  const [expanded, setExpanded] = useState(depth === 0 || page.kind === 'folder');
-  const [renaming, setRenaming] = useState(false);
-  const menu = useAnchor();
-  const addMenu = useAnchor();
-  const drop = useDropTarget(page.id);
-  const children = childrenOf(pages, page.id);
+  const { page, depth } = row;
+  const title = page.title || t('common.untitled');
+  const classes = [
+    'tree-row',
+    active && 'active',
+    dragged && 'dragged',
+    drop && `drop-${drop}`,
+  ].filter(Boolean);
 
   return (
-    <li>
-      <div
-        className={`tree-row${page.id === currentId ? ' active' : ''}${drop.over ? ' drop-inside' : ''}`}
-        style={{ paddingLeft: 6 + depth * 14 }}
-        draggable={!renaming}
-        onDragStart={(e) => {
-          draggedId = page.id;
-          e.dataTransfer.setData(DRAG_TYPE, page.id);
-          e.dataTransfer.effectAllowed = 'move';
+    <motion.div
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-setsize={row.count}
+      aria-posinset={row.index}
+      aria-expanded={row.hasChildren ? row.expanded : undefined}
+      aria-selected={active}
+      aria-label={title}
+      tabIndex={focused ? 0 : -1}
+      data-tree-id={page.id}
+      className={classes.join(' ')}
+      style={{ paddingLeft: 6 + depth * 14, ['--tree-depth' as string]: depth }}
+      initial={{ opacity: 0, height: 0 }}
+      // Hauteur laissée au CSS : 30 px, 44 px au doigt (`pointer: coarse`).
+      animate={{ opacity: 1, height: 'auto' }}
+      exit={{ opacity: 0, height: 0 }}
+      onFocus={(e) => e.target === e.currentTarget && actions.focus(page.id)}
+      onPointerDown={(e) => actions.pointerDown(e, row)}
+      onClick={() => actions.open(page.id)}
+      onDoubleClick={() => actions.rename(page.id)}
+      onContextMenu={(e: MouseEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        actions.openMenu(page.id, e.currentTarget);
+      }}
+    >
+      <button
+        type="button"
+        className={`tree-toggle${row.hasChildren ? '' : ' empty'}`}
+        tabIndex={-1}
+        aria-hidden
+        title={row.expanded ? t('shell.pagesPanel.collapse') : t('shell.pagesPanel.expand')}
+        onClick={(e) => {
+          e.stopPropagation();
+          actions.toggle(page.id);
         }}
-        onDragEnd={() => (draggedId = null)}
-        {...drop.handlers}
-        onClick={() => {
-          open(page.id);
-          closeSidebarOnMobile();
-        }}
-        onDoubleClick={() => setRenaming(true)}
       >
-        <button
-          className={`tree-toggle${children.length ? '' : ' empty'}`}
-          aria-label={expanded ? t('shell.pagesPanel.collapse') : t('shell.pagesPanel.expand')}
-          onClick={(e) => {
+        <ChevronRight size={13} style={{ transform: `rotate(${row.expanded ? 90 : 0}deg)` }} />
+      </button>
+      <PageIcon kind={page.kind} icon={page.icon} size={15} />
+      {renaming ? (
+        <input
+          className="tree-rename"
+          autoFocus
+          aria-label={t('shell.pagesPanel.renameLabel')}
+          defaultValue={page.title}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => actions.commitRename(page.id, e.target.value)}
+          onKeyDown={(e) => {
             e.stopPropagation();
-            setExpanded((v) => !v);
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              e.currentTarget.value = page.title;
+              e.currentTarget.blur();
+            }
           }}
-        >
-          <ChevronRight size={13} style={{ transform: `rotate(${expanded ? 90 : 0}deg)` }} />
-        </button>
-        <PageIcon kind={page.kind} icon={page.icon} size={15} />
-        {renaming ? (
-          <input
-            className="tree-rename"
-            autoFocus
-            defaultValue={page.title}
-            onClick={(e) => e.stopPropagation()}
-            onBlur={(e) => {
-              setRenaming(false);
-              if (e.target.value !== page.title) void update(page.id, { title: e.target.value });
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-              if (e.key === 'Escape') setRenaming(false);
-            }}
-          />
-        ) : (
-          <span className="tree-title">{page.title || t('common.untitled')}</span>
-        )}
-        {page.kind === 'folder' && children.length > 0 && (
-          <span className="tree-count">{children.length}</span>
-        )}
-        <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
-          <button
-            className="icon-btn small"
-            title={t('shell.pagesPanel.addInside')}
-            onClick={addMenu.toggle}
-          >
-            <Plus size={14} />
-          </button>
-          <button
-            className="icon-btn small"
-            title={t('shell.pagesPanel.actions')}
-            onClick={menu.toggle}
-          >
-            <MoreHorizontal size={14} />
-          </button>
+        />
+      ) : (
+        <span className="tree-title">{title}</span>
+      )}
+      {page.kind === 'folder' && row.hasChildren && (
+        <span className="tree-count" aria-hidden>
+          {/* Nombre exact de sous-pages : lu par la ligne, sans parcourir les pages. */}
+          {row.childCount}
         </span>
-      </div>
-      <NewPageMenu
-        anchor={addMenu.anchor}
-        onClose={() => {
-          addMenu.close();
-          setExpanded(true);
-        }}
-        parentId={page.id}
-        placement="right-start"
-      />
-      <PageMenu
-        page={page}
-        anchor={menu.anchor}
-        onClose={menu.close}
-        onRename={() => setRenaming(true)}
-      />
-      <AnimatePresence initial={false}>
-        {expanded && children.length > 0 && (
-          <motion.ul
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-          >
-            {children.map((child) => (
-              <TreeItem key={child.id} page={child} depth={depth + 1} />
-            ))}
-          </motion.ul>
-        )}
-      </AnimatePresence>
-    </li>
+      )}
+      <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          className="icon-btn small"
+          tabIndex={-1}
+          title={t('shell.pagesPanel.addInside')}
+          onClick={(e) => actions.openAdd(page.id, e.currentTarget)}
+        >
+          <Plus size={14} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn small"
+          tabIndex={-1}
+          title={t('shell.pagesPanel.actions')}
+          onClick={(e) => actions.openMenu(page.id, e.currentTarget)}
+        >
+          <MoreHorizontal size={14} />
+        </button>
+      </span>
+    </motion.div>
   );
-}
+});
+
+/** Touches de déplacement : Alt + flèches. */
+const KEY_MOVES: Record<string, KeyMove> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowRight: 'indent',
+  ArrowLeft: 'outdent',
+};
 
 export function PagesPanel() {
   const t = useT();
   const pages = useWorkspace((s) => s.pages);
+  const currentId = useWorkspace((s) => s.currentId);
+  const closeSidebarOnMobile = useUiStore((s) => s.closeSidebarOnMobile);
   const addMenu = useAnchor();
-  const rootDrop = useDropTarget(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const tree = useRef<HTMLDivElement>(null);
+
+  // Pages dépliées ou repliées à la main ; les autres suivent `expandedByDefault`.
+  const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement; add: boolean } | null>(null);
+  const [announce, setAnnounce] = useState('');
+  const typed = useRef({ text: '', at: 0 });
+  // Après un déplacement au clavier, le focus suit la page déplacée.
+  const refocus = useRef(false);
+
+  const rows = useMemo(
+    () =>
+      visibleRows(pages, (page, depth) => expanded.get(page.id) ?? expandedByDefault(page, depth)),
+    [pages, expanded],
+  );
+  const focusId = rows.some((r) => r.page.id === focusedId)
+    ? focusedId
+    : (rows.find((r) => r.page.id === currentId)?.page.id ?? rows[0]?.page.id ?? null);
+
+  const latest = useRef({ pages, rows, focusId });
+  useEffect(() => {
+    latest.current = { pages, rows, focusId };
+  });
+
+  useEffect(() => {
+    if (!refocus.current || !focusId) return;
+    refocus.current = false;
+    tree.current?.querySelector<HTMLElement>(`[data-tree-id="${CSS.escape(focusId)}"]`)?.focus();
+  }, [focusId, rows]);
+
+  const setOpen = useCallback((id: string, open: boolean) => {
+    setExpanded((map) => new Map(map).set(id, open));
+  }, []);
+
+  const titleOf = useCallback(
+    (page: PageSummary | undefined) => page?.title || t('common.untitled'),
+    [t],
+  );
+
+  /** Déplace la page puis annonce sa nouvelle place (lecteurs d'écran). */
+  const movePage = useCallback(
+    async (id: string, place: TreePlace, { fromKeyboard = false } = {}) => {
+      const { pages } = latest.current;
+      const page = pages.find((p) => p.id === id);
+      if (!page) return;
+      const parentChanged = page.parentId !== place.parentId;
+      if (place.parentId) setOpen(place.parentId, true);
+      try {
+        await useWorkspace.getState().move(id, place.parentId, place.beforeId);
+      } catch {
+        return;
+      }
+      const after = useWorkspace.getState().pages;
+      const siblings = after
+        .filter((p) => p.parentId === place.parentId)
+        .sort((a, b) => a.position - b.position);
+      const index = siblings.findIndex((p) => p.id === id) + 1;
+      const parent = after.find((p) => p.id === place.parentId);
+      const message = parent
+        ? t('shell.pagesPanel.movedIn', {
+            title: titleOf(page),
+            index,
+            count: siblings.length,
+            parent: titleOf(parent),
+          })
+        : t('shell.pagesPanel.movedRoot', { title: titleOf(page), index, count: siblings.length });
+      setAnnounce(message);
+      if (fromKeyboard) {
+        refocus.current = true;
+        setFocusedId(id);
+      } else if (parentChanged) {
+        toast(
+          parent
+            ? t('shell.move.movedInto', { title: titleOf(parent) })
+            : t('shell.move.movedToRoot'),
+        );
+      }
+    },
+    [setOpen, t, titleOf],
+  );
+
+  const drag = useTreeDrag(pages, rows, scroller, (id, place) => void movePage(id, place));
+
+  const actions = useMemo<RowActions>(
+    () => ({
+      open: (id) => {
+        setFocusedId(id);
+        useWorkspace.getState().open(id);
+        closeSidebarOnMobile();
+      },
+      focus: setFocusedId,
+      toggle: (id) => {
+        const row = latest.current.rows.find((r) => r.page.id === id);
+        if (row?.hasChildren) setOpen(id, !row.expanded);
+      },
+      rename: setRenamingId,
+      commitRename: (id, title) => {
+        setRenamingId(null);
+        refocus.current = true;
+        setFocusedId(id);
+        const page = latest.current.pages.find((p) => p.id === id);
+        if (page && title !== page.title) void useWorkspace.getState().update(id, { title });
+      },
+      openMenu: (id, anchor) => setMenu({ id, anchor, add: false }),
+      openAdd: (id, anchor) => setMenu({ id, anchor, add: true }),
+      pointerDown: drag.onPointerDown,
+    }),
+    [closeSidebarOnMobile, drag.onPointerDown, setOpen],
+  );
+
+  /**
+   * Clavier, selon le patron « tree view » de l'ARIA : flèches pour parcourir, déplier et
+   * replier, Entrée pour ouvrir, F2 pour renommer, Maj + F10 pour le menu, Alt + flèches pour
+   * déplacer, lettres pour aller à une page.
+   */
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const element = event.target as HTMLElement;
+    if (element.getAttribute('role') !== 'treeitem' || !focusId) return;
+    const index = rows.findIndex((r) => r.page.id === focusId);
+    const row = rows[index];
+    if (!row) return;
+    const go = (target: TreeRow | undefined) => {
+      if (!target) return;
+      refocus.current = true;
+      setFocusedId(target.page.id);
+    };
+    if (event.altKey && KEY_MOVES[event.key]) {
+      event.preventDefault();
+      const place = keyMovePlace(pages, row.page.id, KEY_MOVES[event.key]);
+      if (place) void movePage(row.page.id, place, { fromKeyboard: true });
+      return;
+    }
+    switch (event.key) {
+      case 'ArrowDown':
+        go(rows[index + 1]);
+        break;
+      case 'ArrowUp':
+        go(rows[index - 1]);
+        break;
+      case 'Home':
+        go(rows[0]);
+        break;
+      case 'End':
+        go(rows.at(-1));
+        break;
+      case 'ArrowRight':
+        if (row.hasChildren && !row.expanded) setOpen(row.page.id, true);
+        else if (row.expanded) go(rows[index + 1]);
+        break;
+      case 'ArrowLeft':
+        if (row.expanded) setOpen(row.page.id, false);
+        else go(rows.find((r) => r.page.id === row.page.parentId));
+        break;
+      case 'Enter':
+      case ' ':
+        actions.open(row.page.id);
+        break;
+      case 'F2':
+        setRenamingId(row.page.id);
+        break;
+      case 'ContextMenu':
+        setMenu({ id: row.page.id, anchor: element, add: false });
+        break;
+      case 'F10':
+        if (!event.shiftKey) return;
+        setMenu({ id: row.page.id, anchor: element, add: false });
+        break;
+      default: {
+        if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+        // Recherche à la frappe : les lettres tapées en moins d'une seconde s'enchaînent.
+        const now = Date.now();
+        typed.current.text =
+          now - typed.current.at < 1000 ? typed.current.text + event.key : event.key;
+        typed.current.at = now;
+        const found = typeAhead(
+          rows,
+          typed.current.text.length > 1 ? index - 1 : index,
+          typed.current.text,
+          (p) => titleOf(p),
+        );
+        if (found >= 0) go(rows[found]);
+        else return;
+      }
+    }
+    event.preventDefault();
+  };
+
+  const menuPage = menu ? pages.find((p) => p.id === menu.id) : undefined;
+  const target = drag.target;
+  const draggedPage = drag.draggedId ? pages.find((p) => p.id === drag.draggedId) : undefined;
 
   return (
     <div className="side-panel">
       <header className="side-head">
-        <h2>{t('shell.pagesPanel.title')}</h2>
+        <h2 id="pages-panel-title">{t('shell.pagesPanel.title')}</h2>
         <button
           className="icon-btn small"
           title={t('shell.pagesPanel.newPage')}
@@ -186,14 +391,60 @@ export function PagesPanel() {
         </button>
         <NewPageMenu anchor={addMenu.anchor} onClose={addMenu.close} placement="bottom-end" />
       </header>
-      <div className={`tree-scroll${rootDrop.over ? ' drop-root' : ''}`} {...rootDrop.handlers}>
-        <ul className="tree">
-          {childrenOf(pages, null).map((page) => (
-            <TreeItem key={page.id} page={page} depth={0} />
-          ))}
-        </ul>
+      <div
+        ref={scroller}
+        className={`tree-scroll${target?.kind === 'root' ? ' drop-root' : ''}${drag.draggedId ? ' dragging' : ''}`}
+      >
+        <div
+          ref={tree}
+          role="tree"
+          aria-labelledby="pages-panel-title"
+          className="tree"
+          onKeyDown={onKeyDown}
+        >
+          <AnimatePresence initial={false}>
+            {rows.map((row) => (
+              <TreeRowView
+                key={row.page.id}
+                row={row}
+                active={row.page.id === currentId}
+                focused={row.page.id === focusId}
+                renaming={row.page.id === renamingId}
+                dragged={row.page.id === drag.draggedId}
+                drop={target?.kind === 'row' && target.id === row.page.id ? target.zone : null}
+                actions={actions}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
         <p className="tree-hint">{t('shell.pagesPanel.dropHint')}</p>
       </div>
+      <span className="sr-only" aria-live="polite">
+        {announce}
+      </span>
+      {drag.ghost && draggedPage && (
+        <div className="tree-ghost" style={{ left: drag.ghost.x + 12, top: drag.ghost.y + 8 }}>
+          <PageIcon kind={draggedPage.kind} icon={draggedPage.icon} size={14} />
+          <span>{titleOf(draggedPage)}</span>
+        </div>
+      )}
+      {menuPage && !menu?.add && (
+        <PageMenu
+          page={menuPage}
+          anchor={menu?.anchor ?? null}
+          onClose={() => setMenu(null)}
+          onRename={() => setRenamingId(menuPage.id)}
+        />
+      )}
+      <NewPageMenu
+        anchor={menu?.add ? menu.anchor : null}
+        onClose={() => {
+          if (menu) setOpen(menu.id, true);
+          setMenu(null);
+        }}
+        parentId={menu?.id ?? null}
+        placement="right-start"
+      />
     </div>
   );
 }

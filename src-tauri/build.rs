@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "pages_get",
     "pages_create",
     "pages_update",
+    "pages_move",
     "pages_delete",
     "pages_meta_get",
     "pages_meta_list",

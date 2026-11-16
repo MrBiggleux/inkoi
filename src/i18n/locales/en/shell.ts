@@ -73,7 +73,11 @@ export const shell: Messages['shell'] = {
     expand: 'Expand',
     addInside: 'Add inside',
     actions: 'Actions',
-    dropHint: 'Drag a page onto another page or a folder to put it there.',
+    dropHint:
+      'Drag a page (long press on touch): onto the top or bottom of a row to place it before or after, onto the middle to put it inside. Keyboard: arrows to browse, F2 to rename, Alt + arrows to move.',
+    renameLabel: 'New title',
+    movedIn: '“{title}”: {index} of {count} in “{parent}”',
+    movedRoot: '“{title}”: {index} of {count} at the top level',
   },
   folderView: {
     items: { one: '{count} item', other: '{count} items' },

@@ -124,6 +124,7 @@ pub fn run() {
             commands::pages_get,
             commands::pages_create,
             commands::pages_update,
+            commands::pages_move,
             commands::pages_delete,
             commands::pages_meta_get,
             commands::pages_meta_list,

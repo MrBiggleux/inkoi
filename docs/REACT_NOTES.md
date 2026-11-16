@@ -25,6 +25,15 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   menu) garde un identifiant stable et lit son libellé par `t()` à l'affichage (accesseur
   `get name()` ou fonction `assignedReminders()`). Une constante calculée au chargement du module
   resterait dans la langue du démarrage.
+- **Focus mobile (« roving tabindex »)** : dans l'arbre des pages (`PagesPanel.tsx`), une seule
+  ligne a `tabIndex={0}`, les autres `-1` ; Tab entre dans l'arbre et en sort d'un coup, les
+  flèches déplacent le focus. L'identifiant focalisé est un état ; un `useEffect` appelle
+  `.focus()` seulement après une action au clavier (ref `refocus`), pour ne jamais voler le focus
+  au clic.
+- **Glisser au pointeur** : `useTreeDrag.ts` écoute `pointermove` / `pointerup` sur `window`
+  pendant le glisser et lit la cible par `document.elementFromPoint`. Un même code sert la
+  souris, le stylet et le doigt (appui long), là où le glisser-déposer HTML5 ne marche qu'à la
+  souris.
 
 ## Pièges classiques
 

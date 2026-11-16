@@ -1,6 +1,7 @@
 import type { Messages } from '../../index';
 
 export const pages: Messages['pages'] = {
+  copyOf: '{title} (kopija)',
   kinds: {
     document: { label: 'Dokument', description: 'Tekst, naslovi, liste, zadaci, proračuni' },
     notebook: { label: 'Rukom pisana sveska', description: 'Pisanje olovkom na papiru po izboru' },

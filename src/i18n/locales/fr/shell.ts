@@ -76,7 +76,11 @@ export const shell = {
     expand: 'Déplier',
     addInside: 'Ajouter dedans',
     actions: 'Actions',
-    dropHint: "Glissez une page sur une autre ou sur un dossier pour l'y ranger.",
+    dropHint:
+      'Glissez une page (appui long au doigt) : en haut ou en bas d’une ligne pour la placer avant ou après, au milieu pour la ranger dedans. Au clavier : flèches pour parcourir, F2 pour renommer, Alt + flèches pour déplacer.',
+    renameLabel: 'Nouveau titre',
+    movedIn: '« {title} » : {index} sur {count} dans « {parent} »',
+    movedRoot: '« {title} » : {index} sur {count} à la racine',
   },
   folderView: {
     items: { one: '{count} élément', other: '{count} éléments' },

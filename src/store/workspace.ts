@@ -45,7 +45,8 @@ interface WorkspaceState {
   update: (id: string, patch: PagePatch, base?: EditBase) => Promise<Page>;
   /** Modifie le contenu d'une page depuis l'extérieur de son éditeur. */
   updateContent: (id: string, content: unknown) => Promise<void>;
-  move: (id: string, parentId: string | null) => Promise<void>;
+  /** Range la page sous `parentId`, avant la sœur `beforeId` (à la fin si absente). */
+  move: (id: string, parentId: string | null, beforeId?: string | null) => Promise<void>;
   duplicate: (id: string) => Promise<Page>;
   /** Met la page et ses sous-pages à la corbeille. */
   remove: (id: string) => Promise<void>;
@@ -141,16 +142,19 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     set({ revisions: { ...get().revisions, [id]: (get().revisions[id] ?? 0) + 1 } });
   },
 
-  async move(id, parentId) {
-    const siblings = get().pages.filter((p) => p.parentId === parentId && p.id !== id);
-    const position = Math.max(0, ...siblings.map((p) => p.position)) + 1;
-    await get().update(id, { parentId, position });
+  async move(id, parentId, beforeId = null) {
+    // Le cœur calcule la position (ADR 0006).
+    const page = await track(backend.movePage(id, parentId, beforeId));
+    const pages = get().pages.map((p) => (p.id === id ? toSummary(page) : p));
+    // Sœurs renumérotées par le cœur (positions trop proches) : la liste locale est relue.
+    const before = beforeId ? pages.find((p) => p.id === beforeId) : undefined;
+    set({ pages: before && before.position <= page.position ? await backend.listPages() : pages });
   },
 
   async duplicate(id) {
     const source = await backend.getPage(id);
     const copy = await get().create(source.kind, source.parentId, {
-      title: source.title ? `${source.title} (copie)` : '',
+      title: source.title ? t('pages.copyOf', { title: source.title }) : '',
       icon: source.icon,
       content: source.content,
       cover: source.cover,
