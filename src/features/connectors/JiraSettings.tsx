@@ -98,7 +98,9 @@ function toSite(draft: Draft): JiraSite {
     deployment: draft.deployment,
     auth,
     defaultProject: draft.defaultProject.trim() || null,
-    localNetwork: draft.deployment === 'server' && draft.localNetwork,
+    // Cloud compris : un proxy d'entreprise (Zscaler…) peut faire résoudre l'adresse publique
+    // en adresse privée ; c'est l'utilisateur qui le déclare.
+    localNetwork: draft.localNetwork,
   };
 }
 
@@ -177,13 +179,11 @@ function SiteForm({
           }
         />
       </div>
-      {draft.deployment === 'server' && (
-        <LocalNetworkOption
-          on={draft.localNetwork}
-          baseUrl={draft.baseUrl}
-          onChange={(localNetwork) => set({ localNetwork })}
-        />
-      )}
+      <LocalNetworkOption
+        on={draft.localNetwork}
+        baseUrl={draft.baseUrl}
+        onChange={(localNetwork) => set({ localNetwork })}
+      />
       <div className="field full">
         <span>{t('connectors.site.connection')}</span>
         <Select

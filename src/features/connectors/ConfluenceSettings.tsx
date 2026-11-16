@@ -143,7 +143,9 @@ function toSite(draft: Draft, tokenFrom: string | null): ConfluenceSite {
     baseUrl: draft.baseUrl.trim(),
     deployment: draft.deployment,
     auth,
-    localNetwork: draft.deployment === 'server' && draft.localNetwork,
+    // Cloud compris : un proxy d'entreprise (Zscaler…) peut faire résoudre l'adresse publique
+    // en adresse privée ; c'est l'utilisateur qui le déclare.
+    localNetwork: draft.localNetwork,
     ...(tokenFrom ? { tokenFrom } : {}),
   };
 }
@@ -239,13 +241,11 @@ function SiteForm({
           }
         />
       </div>
-      {draft.deployment === 'server' && (
-        <LocalNetworkOption
-          on={draft.localNetwork}
-          baseUrl={draft.baseUrl}
-          onChange={(localNetwork) => set({ localNetwork })}
-        />
-      )}
+      <LocalNetworkOption
+        on={draft.localNetwork}
+        baseUrl={draft.baseUrl}
+        onChange={(localNetwork) => set({ localNetwork })}
+      />
       <div className="field full">
         <span>{t('connectors.site.connection')}</span>
         <Select

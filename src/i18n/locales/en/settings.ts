@@ -30,7 +30,7 @@ export const settings: Messages['settings'] = {
   connectors: {
     localNetwork: 'Server on the local network',
     localNetworkHint:
-      'For security, Notylus only reaches the public internet. Turn this on for a Data Center hosted by your company (private address, VPN).',
+      'For security, Notylus only reaches the public internet. Turn this on for a Data Center hosted by your company (private address, VPN), or for a Cloud site reached through a corporate proxy such as Zscaler, which routes the address through the local network.',
     localNetworkSuggested: 'This address looks local: the option is probably needed.',
   },
   data: {

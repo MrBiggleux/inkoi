@@ -29,7 +29,7 @@ export const settings: Messages['settings'] = {
   connectors: {
     localNetwork: 'Server u lokalnoj mreži',
     localNetworkHint:
-      'Iz bezbednosnih razloga, Notylus pristupa samo javnom internetu. Uključite ovu opciju za Data Center u vašoj firmi (privatna adresa, VPN).',
+      'Iz bezbednosnih razloga, Notylus pristupa samo javnom internetu. Uključite ovu opciju za Data Center u vašoj firmi (privatna adresa, VPN), ili za Cloud sajt kome se pristupa preko korporativnog proksija kao što je Zscaler, koji adresu usmerava kroz lokalnu mrežu.',
     localNetworkSuggested: 'Ova adresa izgleda lokalno: opcija je verovatno potrebna.',
   },
   data: {

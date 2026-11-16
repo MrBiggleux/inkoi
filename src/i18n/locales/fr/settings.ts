@@ -34,7 +34,7 @@ export const settings = {
   connectors: {
     localNetwork: 'Serveur du réseau local',
     localNetworkHint:
-      'Par sécurité, Notylus ne joint que l’internet public. Activez cette option pour un Data Center installé dans votre entreprise (adresse privée, VPN).',
+      'Par sécurité, Notylus ne joint que l’internet public. Activez cette option pour un Data Center installé dans votre entreprise (adresse privée, VPN), ou pour un site Cloud joint à travers un proxy d’entreprise comme Zscaler, qui fait passer l’adresse par le réseau local.',
     localNetworkSuggested: 'Cette adresse semble locale : l’option est sans doute nécessaire.',
   },
   /** Section « Données » : export et import de l'archive, import Notion, ancienne version web. */

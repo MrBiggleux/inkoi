@@ -39,10 +39,12 @@ pub fn registry(client: &ClientConfig) -> ConnectorRegistry {
     registry
 }
 
-/// Réglages enregistrés avant le kit du Bestiaire : un site Jira ou Confluence auto-hébergé
-/// était joint sur n'importe quel réseau. Il garde cet accès (`localNetwork: true`) tant que
-/// l'utilisateur n'a pas réenregistré ses sites ; un site ajouté ensuite doit le déclarer. Les
-/// réglages enregistrés depuis portent toujours `localNetwork` et ne changent pas.
+/// Réglages enregistrés avant le kit du Bestiaire : un site Jira ou Confluence était joint sur
+/// n'importe quel réseau, **Cloud compris** (derrière un proxy d'entreprise comme Zscaler,
+/// l'adresse publique du site se résout en adresse privée). Il garde cet accès
+/// (`localNetwork: true`) tant que l'utilisateur ne l'a pas retiré ; un site ajouté ensuite le
+/// déclare lui-même. Les réglages enregistrés depuis portent toujours `localNetwork` et ne
+/// changent pas.
 pub fn migrate_config(id: &str, config: &mut serde_json::Value) {
     if !matches!(id, "jira" | "confluence") {
         return;
@@ -52,8 +54,7 @@ pub fn migrate_config(id: &str, config: &mut serde_json::Value) {
     };
     for site in sites.iter_mut().filter_map(serde_json::Value::as_object_mut) {
         if !site.contains_key("localNetwork") {
-            let server = site.get("deployment").and_then(serde_json::Value::as_str) == Some("server");
-            site.insert("localNetwork".into(), server.into());
+            site.insert("localNetwork".into(), true.into());
         }
     }
 }
@@ -77,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn les_sites_auto_heberges_d_avant_le_kit_gardent_le_reseau_local() {
+    fn les_sites_d_avant_le_kit_gardent_le_reseau_local_cloud_compris() {
         let mut old = serde_json::json!({ "sites": [
             { "id": "dc", "baseUrl": "https://jira.interne", "deployment": "server", "auth": { "type": "none" } },
             { "id": "cloud", "baseUrl": "https://acme.atlassian.net", "auth": { "type": "none" } },
@@ -91,7 +92,8 @@ mod tests {
             .iter()
             .map(|s| s["localNetwork"].clone())
             .collect();
-        assert_eq!(flags, [true, false, false]);
+        // Cloud compris (Zscaler) ; un site enregistré depuis le kit garde son choix.
+        assert_eq!(flags, [true, true, false]);
         let mut other = serde_json::json!({ "sites": [{ "deployment": "server" }] });
         migrate_config("google-calendar", &mut other);
         assert!(other["sites"][0].get("localNetwork").is_none());

@@ -4,9 +4,11 @@ import { useT } from '@/i18n';
 import './connectors.css';
 
 /**
- * Option « Serveur du réseau local » d'un site Jira ou Confluence auto-hébergé : sans elle, le
- * kit du Bestiaire refuse les adresses locales et privées (protection contre la SSRF). Choix
- * explicite de l'utilisateur ; une adresse visiblement locale ne fait que le suggérer.
+ * Option « Serveur du réseau local » d'un site Jira ou Confluence : sans elle, le kit du
+ * Bestiaire refuse les adresses locales et privées (protection contre la SSRF). Proposée aussi
+ * pour le Cloud : derrière un proxy d'entreprise (Zscaler…), l'adresse publique du site se résout
+ * en adresse privée. Choix explicite de l'utilisateur ; une adresse visiblement locale ne fait
+ * que le suggérer.
  *
  * Astuce React : le composant ne garde aucun état ; le formulaire parent possède la valeur
  * (`on`) et la change par `onChange`, comme un `@Input` / `@Output` d'Angular.
