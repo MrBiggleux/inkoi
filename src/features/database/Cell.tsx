@@ -13,6 +13,7 @@ import { setCell } from './ops';
 import { useDatabase } from './context';
 import { cellText, cellValue, formatDate } from './values';
 import { useT } from '@/i18n';
+import { useNow } from '@/lib/useNow';
 
 interface CellProps {
   row: Row;
@@ -39,7 +40,8 @@ export function DateBadge({
   const date = parseLocalDate(value);
   if (!value.includes('T')) date.setHours(23, 59);
   // Une échéance passée n'est « en retard » que si la ligne n'est pas terminée.
-  const overdue = !done && date.getTime() < Date.now();
+  const now = useNow();
+  const overdue = !done && date.getTime() < now;
   return (
     <span className={`date-badge${overdue ? ' overdue' : ''}`}>
       {formatDate(value, property.withTime)}

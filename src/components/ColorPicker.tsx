@@ -1,5 +1,5 @@
 import { Pipette } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { DEFAULT_SWATCHES } from '@/features/theme/contentColors';
 import { useT } from '@/i18n';
 import { formatColor, hsvaToRgba, parseColor, rgbaToHsva, toHex, type Hsva } from '@/lib/color';
@@ -48,12 +48,17 @@ export function ColorPicker({
   const area = useRef<HTMLDivElement>(null);
   const current = formatColor(hsvaToRgba(hsva));
 
-  useEffect(() => {
-    if (value === current) return;
-    setHsva(toHsva(value));
-    setText(toHex(hsvaToRgba(toHsva(value))));
-    // Seule une valeur venue de l'extérieur resynchronise l'état local (pas `current`).
-  }, [value]);
+  // Seule une valeur venue de l'extérieur resynchronise l'état local (pas `current`, qui suit
+  // déjà la saisie). Astuce React : comparée à la précédente pendant le rendu, sans `useEffect` ;
+  // React refait aussitôt le rendu avec le nouvel état, avant d'afficher quoi que ce soit.
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    if (value !== current) {
+      setHsva(toHsva(value));
+      setText(toHex(hsvaToRgba(toHsva(value))));
+    }
+  }
 
   const commit = (next: Hsva) => {
     setHsva(next);

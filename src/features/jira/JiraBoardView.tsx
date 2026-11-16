@@ -1,6 +1,14 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { Kanban, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  type KeyboardEvent,
+  memo,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { openMenuBelow, type MenuItem } from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
 import { describeError, t as tNow, useLocale, useT } from '@/i18n';
@@ -19,6 +27,7 @@ import { issueMenuItems, onIssueContextMenu, onIssueKey } from './issueMenu';
 import { Avatar, TypeIcon } from './JiraCard';
 import { JiraUnavailable } from './JiraUnavailable';
 import './jira.css';
+import { useSearch } from '@/lib/useSearch';
 
 interface BoardResult {
   board: JiraBoard;
@@ -46,19 +55,19 @@ function BoardSetup({
   const [siteId, setSiteId] = useState(initialSite ?? sites[0]?.id ?? '');
   const site = sites.find((s) => s.id === siteId);
   const [project, setProject] = useState(site?.defaultProject ?? '');
-  const [boards, setBoards] = useState<JiraBoardInfo[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const search = () => {
-    setSearching(true);
-    jiraBoards(project, siteId)
-      .then((found) => (setBoards(found), setError(null)))
-      .catch((e) => (setBoards([]), setError(describeError(e))))
-      .finally(() => setSearching(false));
-  };
-  // Premier affichage : les tableaux du projet par défaut (ou tous ceux visibles).
-  useEffect(search, [siteId]);
+  // Recherche demandée : au premier affichage (projet par défaut, ou tous les tableaux visibles),
+  // au changement de site et à chaque validation (`n` relance la même recherche).
+  const [submitted, setSubmitted] = useState({ project, n: 0 });
+  const {
+    items: boards,
+    error,
+    searching,
+  } = useSearch<JiraBoardInfo>(
+    `${siteId}\n${submitted.project}\n${submitted.n}`,
+    () => jiraBoards(submitted.project, siteId),
+    0,
+  );
+  const search = () => setSubmitted((s) => ({ project, n: s.n + 1 }));
 
   return (
     <div
@@ -224,7 +233,8 @@ export function JiraBoardView({
   const locale = useLocale();
   const ready = useJira((s) => s.enabled && s.sites.length > 0);
   const [editing, setEditing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // Transition asynchrone : `loading` vaut vrai tant que la requête dure (voir JiraIssueBlock).
+  const [loading, startLoading] = useTransition();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -235,11 +245,10 @@ export function JiraBoardView({
 
   const load = (id: number | null = boardId, site: string | null = siteId) => {
     if (id === null) return;
-    setLoading(true);
-    jiraBoard(id, site)
-      .then(
-        (board) =>
-          mounted.current &&
+    startLoading(async () => {
+      try {
+        const board = await jiraBoard(id, site);
+        if (mounted.current)
           updateAttributes({
             boardName: board.name,
             result: {
@@ -250,15 +259,19 @@ export function JiraBoardView({
               fetchedAt: Date.now(),
             },
             error: null,
-          }),
-      )
-      .catch((e) => mounted.current && updateAttributes({ error: describeError(e) }))
-      .finally(() => mounted.current && setLoading(false));
+          });
+      } catch (e) {
+        if (mounted.current) updateAttributes({ error: describeError(e) });
+      }
+    });
   };
 
-  useEffect(() => {
-    if (boardId === null || !ready) return;
+  // Jamais chargé, ou ancien : rechargé ; l'événement lit le résultat du moment.
+  const loadIfStale = useEffectEvent(() => {
     if (!result || Date.now() - result.fetchedAt > STALE_AFTER) load();
+  });
+  useEffect(() => {
+    if (boardId !== null && ready) loadIfStale();
   }, [ready, boardId, siteId]);
 
   // Fonction stable pour les cartes mémorisées ; elle lit toujours le dernier `load`.

@@ -25,9 +25,12 @@ interface ChoiceMenuProps<T extends MenuChoice> extends SuggestionProps<T, T> {
 function ChoiceMenu<T extends MenuChoice>({ items, command, ref, empty }: ChoiceMenuProps<T>) {
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Nouvelle liste (frappe) : la sélection revient au premier choix, ajustée pendant le rendu.
+  const [shownItems, setShownItems] = useState(items);
+  if (shownItems !== items) {
+    setShownItems(items);
     setSelected(0);
-  }, [items]);
+  }
   // Au clavier, l'élément choisi reste visible même si la liste défile.
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });

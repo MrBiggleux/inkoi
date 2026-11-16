@@ -49,6 +49,30 @@ function monthGrid(year: number, month: number): Date[] {
 }
 
 /** Mois courant, ou celui de la prochaine échéance si le mois courant est vide. */
+/** Propriété « date » de la vue, sinon la première de la base. */
+function datePropertyId(properties: Property[], chosen: string | undefined): string | undefined {
+  const dates = properties.filter((p) => p.type === 'date');
+  return (dates.find((p) => p.id === chosen) ?? dates[0])?.id;
+}
+
+/**
+ * Lignes datées par jour (`YYYY-MM-DD`), dans l'ordre de leur date et heure. Fonction pure hors
+ * du composant : React Compiler garde ainsi la mémorisation de `useMemo`.
+ */
+function rowsByDay(rows: Row[], propertyId: string | undefined): Map<string, Row[]> {
+  const map = new Map<string, Row[]>();
+  if (!propertyId) return map;
+  const when = (row: Row) => String(row.cells[propertyId]);
+  const dated = rows
+    .filter((row) => typeof row.cells[propertyId] === 'string' && row.cells[propertyId])
+    .toSorted((a, b) => when(a).localeCompare(when(b)));
+  for (const row of dated) {
+    const day = when(row).slice(0, 10);
+    map.set(day, [...(map.get(day) ?? []), row]);
+  }
+  return map;
+}
+
 function initialMonth(rows: Row[], propertyId: string | undefined) {
   const now = new Date();
   const current = isoDate(now).slice(0, 7);
@@ -222,27 +246,16 @@ export function CalendarView() {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
   );
+  const propertyId = datePropertyId(db.properties, view.dateProperty);
+  const property = db.properties.find((p) => p.id === propertyId);
   const dates = db.properties.filter((p) => p.type === 'date');
-  const property = dates.find((p) => p.id === view.dateProperty) ?? dates[0];
   // Google Agenda en surimpression : bascule propre à la vue, visible si le connecteur a un
   // compte connecté ou une adresse iCal.
   const googleAvailable = useGoogleCalendar((s) => s.enabled && hasGoogleSources(s.config));
   const showGoogle = googleAvailable && !!view.googleCalendar;
   const google = useGoogleEvents(showGoogle, cursor.year, cursor.month);
 
-  const byDay = useMemo(() => {
-    const map = new Map<string, Row[]>();
-    if (!property) return map;
-    for (const row of rows) {
-      const value = row.cells[property.id];
-      if (typeof value !== 'string' || !value) continue;
-      const day = value.slice(0, 10);
-      map.set(day, [...(map.get(day) ?? []), row]);
-    }
-    for (const list of map.values())
-      list.sort((a, b) => String(a.cells[property.id]).localeCompare(String(b.cells[property.id])));
-    return map;
-  }, [rows, property]);
+  const byDay = useMemo(() => rowsByDay(rows, propertyId), [rows, propertyId]);
 
   if (!property) {
     return (

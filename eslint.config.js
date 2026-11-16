@@ -52,13 +52,6 @@ export default tseslint.config(
       ],
       // Notylus : une déstructuration dont une seule variable est réaffectée reste en `let`.
       'prefer-const': ['error', { destructuring: 'all' }],
-      // Notylus : règles « React Compiler » de react-hooks 7, en avertissement le temps de
-      // remanier le code existant (#149). Gitsune les applique en erreur : à rétablir ensuite.
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/refs': 'warn',
-      'react-hooks/purity': 'warn',
-      'react-hooks/immutability': 'warn',
-      'react-hooks/preserve-manual-memoization': 'warn',
       // Contrat interface ↔ moteur (ADR 0004) : `invoke` et les greffons Tauri ne s'appellent
       // que depuis `src/lib/backend/tauri.ts`, derrière l'interface `Backend`.
       'no-restricted-imports': [

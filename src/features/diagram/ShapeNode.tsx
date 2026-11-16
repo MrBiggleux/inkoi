@@ -1,9 +1,10 @@
 import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
-import { memo, useEffect, useRef, type CSSProperties } from 'react';
+import { memo, useContext, useEffect, useRef, type CSSProperties } from 'react';
 import { useT } from '@/i18n';
 import { compartments, shapeDef } from './library';
 import type { DiagramNode } from './model';
 import { GRID } from './ops';
+import { ShapeActionsContext } from './shapeActions';
 import { shapeGeometry } from './shapes';
 
 /** Données passées par l'éditeur à chaque nœud React Flow. */
@@ -11,8 +12,6 @@ export interface ShapeData extends Record<string, unknown> {
   node: DiagramNode;
   editing: boolean;
   readOnly: boolean;
-  onText: (id: string, text: string) => void;
-  onEditEnd: () => void;
 }
 
 export type ShapeFlowNode = Node<ShapeData, 'shape'>;
@@ -55,6 +54,7 @@ export const ShapeNode = memo(function ShapeNode({
   selected,
 }: NodeProps<ShapeFlowNode>) {
   const t = useT();
+  const actions = useContext(ShapeActionsContext);
   const { node, editing, readOnly } = data;
   const area = useRef<HTMLTextAreaElement>(null);
   const w = width ?? node.width;
@@ -111,8 +111,8 @@ export const ShapeNode = memo(function ShapeNode({
       aria-label={t('diagram.editText')}
       defaultValue={node.text}
       onBlur={(e) => {
-        data.onText(node.id, e.currentTarget.value);
-        data.onEditEnd();
+        actions.onText(node.id, e.currentTarget.value);
+        actions.onEditEnd();
       }}
       onKeyDown={(e) => {
         // Échap ou Ctrl+Entrée terminent la saisie ; Entrée seule va à la ligne.

@@ -9,11 +9,10 @@ import './link-card.css';
 
 /** Icône du site ; à défaut (ou si elle ne charge pas), un globe. */
 export function Favicon({ src, size = 14 }: { src?: string | null; size?: number }) {
-  const [broken, setBroken] = useState(false);
-  useEffect(() => {
-    setBroken(false);
-  }, [src]);
-  if (!src || broken) return <Globe size={size} className="favicon-fallback" />;
+  // Astuce React : l'échec retient l'adresse qui a échoué ; une nouvelle adresse repart d'elle-même
+  // sans effet qui remette l'état à zéro (état dérivé).
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  if (!src || brokenSrc === src) return <Globe size={size} className="favicon-fallback" />;
   return (
     <img
       className="favicon"
@@ -21,20 +20,17 @@ export function Favicon({ src, size = 14 }: { src?: string | null; size?: number
       alt=""
       width={size}
       height={size}
-      onError={() => setBroken(true)}
+      onError={() => setBrokenSrc(src)}
     />
   );
 }
 
 function Thumbnail({ src, video }: { src: string; video: boolean }) {
-  const [broken, setBroken] = useState(false);
-  useEffect(() => {
-    setBroken(false);
-  }, [src]);
-  if (broken) return null;
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  if (brokenSrc === src) return null;
   return (
     <div className={`link-thumb${video ? ' video' : ''}`}>
-      <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} />
+      <img src={src} alt="" loading="lazy" onError={() => setBrokenSrc(src)} />
       {video && (
         <span className="play">
           <Play size={20} fill="currentColor" />

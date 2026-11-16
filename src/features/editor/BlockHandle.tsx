@@ -12,7 +12,13 @@ import {
   Repeat2,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { Popover } from '@/components/Popover';
 import { isMac } from '@/lib/platform';
 import { beginBlockDrag, blockAt, ITEM_TYPES, type BlockTarget } from './blockDrag';
@@ -151,7 +157,10 @@ export function BlockHandle({ editor }: { editor: Editor }) {
   const [panel, setPanel] = useState<'main' | 'transform' | 'color'>('main');
   const root = useRef<HTMLDivElement>(null);
   const targetRef = useRef<Target | null>(null);
-  targetRef.current = target;
+  // Copie pour les écouteurs de l'éditeur, faite après le rendu (jamais pendant).
+  useLayoutEffect(() => {
+    targetRef.current = target;
+  });
   // Vrai juste après un glisser : le clic qui le termine n'ouvre pas le menu.
   const dragged = useRef(false);
 

@@ -98,27 +98,28 @@ export function PageView() {
   const create = useWorkspace((s) => s.create);
   const update = useWorkspace((s) => s.update);
   const setTemplatesOpen = useUiStore((s) => s.setTemplatesOpen);
-  const [page, setPage] = useState<Page | null>(null);
+  const [loaded, setPage] = useState<Page | null>(null);
+  // Sans page courante, rien n'est affiché : valeur dérivée, sans remise à zéro dans l'effet.
+  const page = currentId ? loaded : null;
   // Échec d'ouverture de la page courante (contenu illisible, page disparue…).
   const [failure, setFailure] = useState<{ id: string; error: unknown } | null>(null);
 
   useEffect(() => {
+    if (!currentId) return;
     let cancelled = false;
-    if (!currentId) setPage(null);
-    else
-      backend.getPage(currentId).then(
-        (p) => {
-          if (cancelled) return;
-          setFailure(null);
-          setPage(p);
-        },
-        (error: unknown) => {
-          if (cancelled) return;
-          // Aucune page affichée : aucun éditeur ne peut enregistrer par-dessus.
-          setPage(null);
-          setFailure({ id: currentId, error });
-        },
-      );
+    backend.getPage(currentId).then(
+      (p) => {
+        if (cancelled) return;
+        setFailure(null);
+        setPage(p);
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        // Aucune page affichée : aucun éditeur ne peut enregistrer par-dessus.
+        setPage(null);
+        setFailure({ id: currentId, error });
+      },
+    );
     return () => {
       cancelled = true;
     };
