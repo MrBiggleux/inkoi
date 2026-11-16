@@ -91,10 +91,11 @@ const TreeRowView = memo(function TreeRowView({
       data-tree-id={page.id}
       className={classes.join(' ')}
       style={{ paddingLeft: 6 + depth * 14, ['--tree-depth' as string]: depth }}
-      initial={{ opacity: 0, height: 0 }}
-      // Hauteur laissée au CSS : 30 px, 44 px au doigt (`pointer: coarse`).
-      animate={{ opacity: 1, height: 'auto' }}
-      exit={{ opacity: 0, height: 0 }}
+      // Fondu seulement : la hauteur reste au CSS (30 px, 44 px au doigt). Animer `height`
+      // jusqu'à « auto » laissait `height: auto` en ligne, qui écrasait le CSS et tassait l'arbre.
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
       onFocus={(e) => e.target === e.currentTarget && actions.focus(page.id)}
       onPointerDown={(e) => actions.pointerDown(e, row)}
       onClick={() => actions.open(page.id)}
