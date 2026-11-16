@@ -2,7 +2,24 @@ import { backend } from '../backend';
 import type { AiRequest, AiText } from './types';
 
 export * from './types';
-export * from './providers';
+export { providerName, tierName } from './names';
+// Catalogue des fournisseurs et lecture des réponses : kit du Bestiaire (`@bestiaire/ai`, copie
+// générée du catalogue du crate `bestiaire-ai`), à la place de l'ancien `providers.ts`.
+export {
+  AI_PROVIDERS,
+  COMPATIBLE_EXAMPLES,
+  COPILOT_AUTO,
+  COPILOT_INSTALL_URL,
+  DEFAULT_LOCAL_URL,
+  DEFAULT_MODELS,
+  formatPrice,
+  KEYED_PROVIDERS,
+  knownModels,
+  LOCAL_SERVERS,
+  localServerOf,
+  providerInfo,
+  withoutThinking,
+} from '@bestiaire/ai';
 
 /** Demande en cours : son texte arrive au fil de l'eau, `cancel` l'interrompt. */
 export interface AiRun {

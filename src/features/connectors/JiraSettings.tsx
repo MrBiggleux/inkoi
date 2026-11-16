@@ -2,7 +2,7 @@ import { Check, Cloud, ExternalLink, Pencil, Plus, Server, Trash2, X } from 'luc
 import { useState } from 'react';
 import { Select } from '@/bestiaire/Select';
 import {
-  guessDeployment,
+  suggestDeployment,
   testJira,
   useJira,
   type JiraAuth,
@@ -15,6 +15,7 @@ import '@/features/jira/jira.css';
 import { describeError } from '@/i18n';
 import { askConfirm } from '@/bestiaire/confirm';
 import { JiraWatchSettings } from '@/features/jira/JiraWatchSettings';
+import { LocalNetworkOption } from './LocalNetworkOption';
 
 const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tokens';
 
@@ -43,6 +44,8 @@ interface Draft {
   /** Un jeton est déjà enregistré : le laisser vide le conserve. */
   hasToken: boolean;
   defaultProject: string;
+  /** Data Center du réseau local, déclaré par l'utilisateur (auto-hébergé seulement). */
+  localNetwork: boolean;
 }
 
 const emptyDraft = (): Draft => ({
@@ -55,6 +58,7 @@ const emptyDraft = (): Draft => ({
   token: '',
   hasToken: false,
   defaultProject: '',
+  localNetwork: false,
 });
 
 function toDraft(site: JiraSite): Draft {
@@ -68,6 +72,7 @@ function toDraft(site: JiraSite): Draft {
     token: '',
     hasToken: site.auth.type !== 'none' && !!site.auth.hasToken,
     defaultProject: site.defaultProject ?? '',
+    localNetwork: !!site.localNetwork,
   };
 }
 
@@ -85,6 +90,7 @@ function toSite(draft: Draft): JiraSite {
     deployment: draft.deployment,
     auth,
     defaultProject: draft.defaultProject.trim() || null,
+    localNetwork: draft.deployment === 'server' && draft.localNetwork,
   };
 }
 
@@ -124,7 +130,7 @@ function SiteForm({
           value={draft.baseUrl}
           onChange={(e) => {
             const baseUrl = e.target.value;
-            const deployment = guessDeployment(baseUrl);
+            const deployment = suggestDeployment(baseUrl);
             // L'hébergement se devine à l'adresse ; l'authentification suit si elle n'existe pas de l'autre côté.
             const authType = AUTH_CHOICES[deployment].some((c) => c.value === draft.authType)
               ? draft.authType
@@ -158,6 +164,13 @@ function SiteForm({
           }
         />
       </div>
+      {draft.deployment === 'server' && (
+        <LocalNetworkOption
+          on={draft.localNetwork}
+          baseUrl={draft.baseUrl}
+          onChange={(localNetwork) => set({ localNetwork })}
+        />
+      )}
       <div className="field full">
         <span>Connexion</span>
         <Select

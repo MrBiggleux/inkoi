@@ -16,6 +16,7 @@ export const errors = {
   io: 'Lecture ou écriture du fichier impossible',
   invalidInput: 'Paramètres invalides',
   aiNotConfigured: "Aucun fournisseur d'IA configuré",
+  aiDisabled: "Les aides IA sont désactivées sur ce poste par l'administrateur ({subject})",
   aiConfigInvalid: "Configuration de l'IA invalide",
   aiApi: "Erreur du service d'IA ({subject})",
   aiRefused: 'Le modèle a refusé la demande',
@@ -25,6 +26,8 @@ export const errors = {
   aiContextExceeded: 'Texte trop long pour le modèle {subject} : choisissez un passage plus court',
   aiModelMissing: 'Modèle « {subject} » introuvable sur le serveur',
   aiServerUnreachable: 'Serveur injoignable ({subject}) : est-il démarré ?',
+  aiBlocked:
+    'Adresse locale ou privée refusée pour un service en ligne ({subject}) : pour un serveur de votre réseau, choisissez « Modèle local » ou « Compatible OpenAI »',
   copilotMissing: 'GitHub Copilot CLI est introuvable : installez-la, puis réessayez',
   copilotLogin: 'Connexion de GitHub Copilot CLI impossible',
   commandFailed: 'Le programme externe a échoué',
@@ -32,6 +35,42 @@ export const errors = {
   connectorDisabled: "Le connecteur « {subject} » n'est pas activé",
   connectorActionNotFound: 'Action inconnue : {subject}',
   connectorFailed: 'Échec du connecteur',
+  connectorNotConfigurable: "Le connecteur « {subject} » n'a pas de réglages",
+  connectorNoSite:
+    'Aucun site configuré pour ce connecteur ({subject}) : ajoutez-en un dans Réglages → Connecteurs',
+  connectorUnknownSite: 'Site inconnu : {subject}',
+  connectorSiteNotConfigured:
+    "Le site {subject} n'est pas configuré : ajoutez-le dans Réglages → Connecteurs",
+  connectorDuplicateSite: 'Deux sites ont le même identifiant : {subject}',
+  connectorInvalidReference: '« {subject} » n’est ni une clé, ni un identifiant, ni une adresse',
+  connectorUnrecognizedUrl: 'Cette adresse ne désigne ni un ticket ni une page : {subject}',
+  connectorShortLink:
+    'Les liens courts de Confluence (/x/…) ne sont pas reconnus : ouvrez la page et copiez son adresse complète',
+  connectorIssueNotFound: 'Ticket {subject} introuvable ou invisible pour ce compte',
+  connectorPageNotFound: 'Page {subject} introuvable ou invisible pour ce compte',
+  connectorAccountRequired:
+    'Cette action demande un compte : ajoutez vos identifiants au site ({subject})',
+  connectorUnexpectedResponse: 'Réponse inattendue de {subject}',
+  connectorBlocked:
+    'Adresse locale ou privée refusée ({subject}) : pour un serveur de votre réseau, activez « Serveur du réseau local » dans les réglages du site',
+  connectorTokenRejected:
+    "{subject} refuse les identifiants : vérifiez l'adresse e-mail et le jeton d'API (Cloud) ou le jeton d'accès personnel (auto-hébergé)",
+  connectorForbidden:
+    'Accès refusé par {subject} ; après plusieurs échecs, Atlassian peut exiger une connexion dans le navigateur',
+  connectorResourceNotFound: "Introuvable sur {subject} : vérifiez l'adresse du site",
+  connectorRateLimited: '{subject} limite le nombre de requêtes : réessayez dans un instant',
+  connectorApi: '{subject} a répondu une erreur',
+  connectorPullRequestNotFound: 'Pull request {subject} introuvable ou invisible pour ce compte',
+  connectorMissingScope:
+    'Le jeton n’a pas la portée nécessaire ({subject}) : créez-en un nouveau avec cette portée',
+  connectorSsoRequired:
+    'Organisation protégée par SAML ({subject}) : autorisez le jeton pour cette organisation sur GitHub',
+  connectorOwnPullRequest:
+    'Impossible d’approuver ou de demander des changements sur votre propre pull request',
+  connectorDeviceCodeExpired: 'Le code de connexion a expiré : recommencez la connexion',
+  connectorAuthorizationDenied: 'Connexion refusée sur la page de GitHub',
+  connectorDeviceFlowDisabled:
+    'La connexion par code est désactivée pour cette application OAuth ({subject}) : activez « Device Flow » dans ses réglages sur GitHub',
   invalidUrl: 'Adresse invalide : {subject}',
   urlNotPublic: 'Adresse locale ou privée : aucun aperçu pour ce lien',
   httpStatus: 'La page a répondu {subject}',
@@ -64,7 +103,19 @@ export const errors = {
 
 /** Variantes sans sujet, quand le moteur n'en donne pas (« Erreur réseau » tout court). */
 export const errorsBare = {
+  aiDisabled: "Les aides IA sont désactivées sur ce poste par l'administrateur",
+  aiApi: "Erreur du service d'IA",
+  aiBlocked:
+    'Adresse locale ou privée refusée pour un service en ligne : pour un serveur de votre réseau, choisissez « Modèle local » ou « Compatible OpenAI »',
+  connectorMissingScope:
+    'Le jeton n’a pas la portée nécessaire : créez-en un nouveau avec la portée demandée',
   aiModelMissing: 'Aucun modèle choisi pour le serveur',
   network: 'Erreur réseau',
   timeout: 'Délai dépassé',
+  connectorBlocked:
+    'Adresse locale ou privée refusée : pour un serveur de votre réseau, activez « Serveur du réseau local » dans les réglages du site',
+  connectorTokenRejected:
+    "Identifiants refusés : vérifiez l'adresse e-mail et le jeton d'API (Cloud) ou le jeton d'accès personnel (auto-hébergé)",
+  connectorRateLimited: 'Le service limite le nombre de requêtes : réessayez dans un instant',
+  connectorApi: 'Le service a répondu une erreur',
 } satisfies Partial<Record<ErrorCode, string>>;

@@ -1,269 +1,99 @@
-//! Connecteurs : passerelles entre Notylus et des applications externes.
+//! Connecteurs propres à Notylus, et registre de l'application.
 //!
-//! Chaque connecteur publie un manifeste (identité, permissions, actions)
-//! et n'est utilisable qu'une fois activé explicitement par l'utilisateur.
-//! Les actions sont décrites par un schéma JSON, ce qui permet de les
-//! exposer telles quelles à l'IA sous forme d'outils (et, à terme, de
-//! brancher des serveurs MCP comme connecteurs).
+//! Le contrat (`Connector`, manifeste, registre, erreurs codées) et les connecteurs communs à
+//! la suite (Jira, Confluence, webhooks) viennent du kit du Bestiaire (`bestiaire-connectors`,
+//! sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md). Restent ici ceux qui ne servent qu'à
+//! Notylus : l'import depuis **Notion** (il écrit des pages, donc dépend de `notylus-core`) et
+//! **Google Agenda** (connexion OAuth, cache des évènements pour l'agenda de Notylus).
 
-pub mod confluence;
 pub mod google_calendar;
-pub mod jira;
 pub mod notion;
-mod webhook;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use thiserror::Error;
+pub use bestiaire_connectors::*;
+use bestiaire_net::ClientConfig;
 
-pub use confluence::ConfluenceConnector;
 pub use google_calendar::GoogleCalendarConnector;
-pub use jira::JiraConnector;
 pub use notion::NotionConnector;
-pub use webhook::WebhookConnector;
 
-#[derive(Debug, Error)]
-pub enum ConnectorError {
-    #[error("connecteur inconnu : {0}")]
-    UnknownConnector(String),
-    #[error("le connecteur « {0} » n'est pas activé")]
-    Disabled(String),
-    #[error("action inconnue : {0}")]
-    UnknownAction(String),
-    #[error("paramètres invalides : {0}")]
-    InvalidInput(String),
-    #[error("échec du connecteur : {0}")]
-    Failed(String),
-    #[error("opération annulée")]
-    Cancelled,
+/// Paramètre invalide, avec un message destiné au journal (Notion, Google Agenda).
+pub(crate) fn invalid_input(detail: impl fmt::Display) -> Error {
+    Error::new(ErrorCode::InvalidInput).detail(detail)
 }
 
-pub type Result<T> = std::result::Result<T, ConnectorError>;
-
-/// Permissions déclarées, affichées à l'utilisateur avant activation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum Permission {
-    /// Accès réseau ; `*` signifie « n'importe quel hôte choisi par l'utilisateur ».
-    Network {
-        hosts: Vec<String>,
-    },
-    ReadPages,
-    WritePages,
+/// Registre de Notylus : connecteurs du kit (webhook, Jira, Confluence) et ceux de Notylus
+/// (Google Agenda, Notion), tous désactivés. `client` : identité de l'application (user agent)
+/// et délais des connecteurs du kit.
+///
+/// Le connecteur GitHub du kit (`ConnectorRegistry::with_builtins`) n'est pas inscrit : il
+/// viendra avec son interface, ses réglages et son aide (épique C3).
+pub fn registry(client: &ClientConfig) -> ConnectorRegistry {
+    let mut registry = ConnectorRegistry::default();
+    registry.register(Arc::new(WebhookConnector::new(client.clone())));
+    registry.register(Arc::new(JiraConnector::new(client.clone())));
+    registry.register(Arc::new(ConfluenceConnector::new(client.clone())));
+    registry.register(Arc::new(GoogleCalendarConnector::new()));
+    registry.register(Arc::new(NotionConnector::new()));
+    registry
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ActionSpec {
-    pub id: String,
-    pub title: String,
-    pub description: String,
-    /// Schéma JSON des paramètres attendus.
-    pub input_schema: Value,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConnectorManifest {
-    pub id: String,
-    pub name: String,
-    pub version: String,
-    pub description: String,
-    pub permissions: Vec<Permission>,
-    pub actions: Vec<ActionSpec>,
-}
-
-#[async_trait]
-pub trait Connector: Send + Sync {
-    fn manifest(&self) -> &ConnectorManifest;
-    async fn invoke(&self, action: &str, input: Value) -> Result<Value>;
-
-    /// Réglages présentés à l'interface, secrets masqués ; `None` si le connecteur n'en a pas.
-    fn config(&self) -> Option<Value> {
-        None
+/// Réglages enregistrés avant le kit du Bestiaire : un site Jira ou Confluence auto-hébergé
+/// était joint sur n'importe quel réseau. Il garde cet accès (`localNetwork: true`) tant que
+/// l'utilisateur n'a pas réenregistré ses sites ; un site ajouté ensuite doit le déclarer. Les
+/// réglages enregistrés depuis portent toujours `localNetwork` et ne changent pas.
+pub fn migrate_config(id: &str, config: &mut serde_json::Value) {
+    if !matches!(id, "jira" | "confluence") {
+        return;
     }
-
-    /// Applique des réglages (validés par le connecteur) et renvoie la version à enregistrer,
-    /// secrets compris, que l'application rechargera au démarrage.
-    fn configure(&self, _config: Value) -> Result<Value> {
-        Err(ConnectorError::InvalidInput("ce connecteur n'a pas de réglages".into()))
-    }
-
-    /// Reçoit les services de l'application (ouvrir le navigateur du système…).
-    fn attach_host(&self, _host: Arc<dyn Host>) {}
-
-    /// Ce que le connecteur a changé de lui-même pendant une action (compte connecté,
-    /// cache), à enregistrer par l'application. Vide par défaut.
-    fn take_updates(&self) -> ConnectorUpdates {
-        ConnectorUpdates::default()
-    }
-
-    /// Cache enregistré à la session précédente (`ConnectorUpdates::cache`).
-    fn restore_cache(&self, _cache: Value) {}
-}
-
-/// Services de l'application offerts aux connecteurs, qui ne dépendent pas de Tauri.
-pub trait Host: Send + Sync {
-    /// Ouvre une adresse dans le navigateur du système.
-    fn open_url(&self, url: &str) -> std::result::Result<(), String>;
-}
-
-/// Changements faits par un connecteur pendant une action, à enregistrer.
-#[derive(Debug, Default, PartialEq)]
-pub struct ConnectorUpdates {
-    /// Nouvelle configuration, secrets compris (comme celle renvoyée par `configure`).
-    pub config: Option<Value>,
-    /// Cache local (données lisibles hors ligne), sans secret.
-    pub cache: Option<Value>,
-}
-
-/// État d'un connecteur tel que présenté à l'interface.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConnectorInfo {
-    #[serde(flatten)]
-    pub manifest: ConnectorManifest,
-    pub enabled: bool,
-}
-
-#[derive(Default)]
-pub struct ConnectorRegistry {
-    connectors: BTreeMap<String, Arc<dyn Connector>>,
-    enabled: BTreeSet<String>,
-}
-
-impl ConnectorRegistry {
-    /// Registre pré-rempli avec les connecteurs intégrés (tous désactivés).
-    pub fn with_builtins() -> Self {
-        let mut registry = Self::default();
-        registry.register(Arc::new(WebhookConnector::new()));
-        registry.register(Arc::new(JiraConnector::new()));
-        registry.register(Arc::new(ConfluenceConnector::new()));
-        registry.register(Arc::new(GoogleCalendarConnector::new()));
-        registry.register(Arc::new(NotionConnector::new()));
-        registry
-    }
-
-    /// Donne à chaque connecteur les services de l'application.
-    pub fn attach_host(&self, host: Arc<dyn Host>) {
-        for connector in self.connectors.values() {
-            connector.attach_host(host.clone());
+    let Some(sites) = config.get_mut("sites").and_then(serde_json::Value::as_array_mut) else {
+        return;
+    };
+    for site in sites.iter_mut().filter_map(serde_json::Value::as_object_mut) {
+        if !site.contains_key("localNetwork") {
+            let server = site.get("deployment").and_then(serde_json::Value::as_str) == Some("server");
+            site.insert("localNetwork".into(), server.into());
         }
-    }
-
-    pub fn register(&mut self, connector: Arc<dyn Connector>) {
-        self.connectors.insert(connector.manifest().id.clone(), connector);
-    }
-
-    pub fn list(&self) -> Vec<ConnectorInfo> {
-        self.connectors
-            .iter()
-            .map(|(id, c)| ConnectorInfo {
-                manifest: c.manifest().clone(),
-                enabled: self.enabled.contains(id),
-            })
-            .collect()
-    }
-
-    pub fn set_enabled(&mut self, id: &str, enabled: bool) -> Result<()> {
-        if !self.connectors.contains_key(id) {
-            return Err(ConnectorError::UnknownConnector(id.to_owned()));
-        }
-        if enabled {
-            self.enabled.insert(id.to_owned());
-        } else {
-            self.enabled.remove(id);
-        }
-        Ok(())
-    }
-
-    pub fn enabled_ids(&self) -> Vec<String> {
-        self.enabled.iter().cloned().collect()
-    }
-
-    /// Renvoie un connecteur, activé ou non (pour ses réglages).
-    pub fn get(&self, id: &str) -> Result<Arc<dyn Connector>> {
-        self.connectors
-            .get(id)
-            .cloned()
-            .ok_or_else(|| ConnectorError::UnknownConnector(id.to_owned()))
-    }
-
-    /// Renvoie un connecteur activé. Le `Arc` permet d'appeler `invoke`
-    /// sans garder de verrou sur le registre pendant l'appel réseau.
-    pub fn get_enabled(&self, id: &str) -> Result<Arc<dyn Connector>> {
-        let connector = self
-            .connectors
-            .get(id)
-            .ok_or_else(|| ConnectorError::UnknownConnector(id.to_owned()))?;
-        if !self.enabled.contains(id) {
-            return Err(ConnectorError::Disabled(id.to_owned()));
-        }
-        Ok(connector.clone())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use bestiaire_net::AppIdentity;
 
-    struct Echo(ConnectorManifest);
-
-    #[async_trait]
-    impl Connector for Echo {
-        fn manifest(&self) -> &ConnectorManifest {
-            &self.0
-        }
-        async fn invoke(&self, action: &str, input: Value) -> Result<Value> {
-            match action {
-                "echo" => Ok(input),
-                other => Err(ConnectorError::UnknownAction(other.into())),
-            }
-        }
-    }
-
-    fn echo() -> Arc<dyn Connector> {
-        Arc::new(Echo(ConnectorManifest {
-            id: "echo".into(),
-            name: "Écho".into(),
-            version: "1.0.0".into(),
-            description: "Renvoie l'entrée".into(),
-            permissions: vec![],
-            actions: vec![],
-        }))
-    }
-
-    #[tokio::test]
-    async fn connectors_must_be_enabled() {
-        let mut registry = ConnectorRegistry::default();
-        registry.register(echo());
-        assert!(matches!(registry.get_enabled("echo"), Err(ConnectorError::Disabled(_))));
-
-        registry.set_enabled("echo", true).unwrap();
-        let output = registry
-            .get_enabled("echo")
-            .unwrap()
-            .invoke("echo", json!({"a": 1}))
-            .await
-            .unwrap();
-        assert_eq!(output, json!({"a": 1}));
-        assert!(registry.list()[0].enabled);
+    #[test]
+    fn connecteurs_de_notylus_et_du_kit() {
+        let mut registry = registry(&ClientConfig::new(AppIdentity::new("Notylus", "0.1.0")));
+        let ids: Vec<_> = registry.list().into_iter().map(|c| c.manifest.id).collect();
+        assert_eq!(ids, ["confluence", "google-calendar", "jira", "notion", "webhook"]);
+        // Tous désactivés par défaut.
+        assert!(registry.list().iter().all(|c| !c.enabled));
+        assert_eq!(
+            registry.set_enabled("nope", true).unwrap_err().code,
+            ErrorCode::UnknownConnector
+        );
     }
 
     #[test]
-    fn unknown_connector_is_rejected() {
-        let mut registry = ConnectorRegistry::with_builtins();
-        assert!(matches!(
-            registry.set_enabled("nope", true),
-            Err(ConnectorError::UnknownConnector(_))
-        ));
-        assert_eq!(registry.list().len(), 5);
-        // Tous désactivés par défaut.
-        assert!(registry.list().iter().all(|c| !c.enabled));
+    fn les_sites_auto_heberges_d_avant_le_kit_gardent_le_reseau_local() {
+        let mut old = serde_json::json!({ "sites": [
+            { "id": "dc", "baseUrl": "https://jira.interne", "deployment": "server", "auth": { "type": "none" } },
+            { "id": "cloud", "baseUrl": "https://acme.atlassian.net", "auth": { "type": "none" } },
+            { "id": "neuf", "baseUrl": "https://jira2.interne", "deployment": "server", "localNetwork": false,
+              "auth": { "type": "none" } }
+        ] });
+        migrate_config("jira", &mut old);
+        let flags: Vec<_> = old["sites"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["localNetwork"].clone())
+            .collect();
+        assert_eq!(flags, [true, false, false]);
+        let mut other = serde_json::json!({ "sites": [{ "deployment": "server" }] });
+        migrate_config("google-calendar", &mut other);
+        assert!(other["sites"][0].get("localNetwork").is_none());
     }
 }

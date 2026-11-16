@@ -19,9 +19,14 @@ D'ici là, ne rien renommer au coup par coup.
 ## Organisation du code
 
 - **Cœur** : `crates/notylus-core` (modèle, SQLite, migrations `PRAGMA user_version`),
-  `notylus-connectors`, `notylus-links`, `notylus-sync` (coffre chiffré), et les fondations de la suite
-  `bestiaire-ai` (fournisseurs d'IA, repris de Gitsune : corriger ensemble) et `bestiaire-secrets` (trousseau). Ils
-  sont sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
+  `notylus-connectors` (Notion, Google Agenda, registre), `notylus-links`, `notylus-sync` (coffre chiffré). Ils sont
+  sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
+- **Kit du Bestiaire** : sous-module `vendor/bestiaire` (`git submodule update --init`) ; crates
+  `bestiaire-connectors` (Jira, Confluence, webhooks), `bestiaire-ai` (fournisseurs d'IA, flux, Copilot CLI : service
+  `Ai` dans `src-tauri/src/ai.rs`), `bestiaire-net`, `bestiaire-secrets` et paquets `@bestiaire/connectors`,
+  `@bestiaire/ai` (catalogue des modèles ; alias Vite / TS). Un défaut s'y corrige dans le dépôt `bestiaire`, puis on
+  monte le sous-module ; jamais de modification dans `vendor/`. Un nouveau code d'erreur du kit se convertit dans
+  `src-tauri/src/error.rs` et se traduit dans les trois langues.
 - **Interface** : `src/app` (coque), `src/features/*`, `src/store` (Zustand), `src/lib`. Les
   fondations reprises de la suite iront dans `src/bestiaire/` et `crates/bestiaire-*`, sans
   dépendance vers le reste de l'application (ADR 0001).
@@ -113,9 +118,11 @@ mkdir -p dist && touch dist/index.html
 
 - Une branche par issue. PR en **brouillon** tant qu'elle n'est pas prête, avec `Closes #n` dans
   la description. Fusion en squash.
-- **Dépôt privé, minutes Actions limitées** : tout vérifier en local avant de pousser, regrouper
-  les commits en un seul push, ne jamais pousser de commit vide ni relancer un job pour rien.
-  macOS compte ×10 et Windows ×2.
+- **Dépôt privé, minutes Actions limitées** : **aucune CI sur les pull requests**. Elle ne tourne
+  qu'à la publication d'une version (`release.yml` appelle `ci.yml`) ou à la demande. Tout
+  vérifier en local avant de pousser (section « Vérifications »), regrouper les commits en un
+  seul push, ne jamais pousser de commit vide ni relancer un job pour rien. macOS compte ×10 et
+  Windows ×2. Ne pas réintroduire de déclencheur `pull_request` sans demande de l'auteur.
 - Installateurs : Windows, Linux et macOS Apple Silicon. Jamais de macOS Intel ni d'universel.
 - Backlog : `scripts/github/backlog.mjs` (source unique, appliquée par
   `scripts/github/bootstrap.mjs`) et sa vue lisible [docs/ROADMAP.md](docs/ROADMAP.md), à

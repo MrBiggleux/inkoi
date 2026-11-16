@@ -12,6 +12,7 @@ export const errors: Messages['errors'] = {
   io: 'Čitanje ili upis datoteke nije moguće',
   invalidInput: 'Neispravni parametri',
   aiNotConfigured: 'Nijedan AI dobavljač nije podešen',
+  aiDisabled: 'Administrator je isključio AI pomoć na ovom računaru ({subject})',
   aiConfigInvalid: 'Neispravna AI konfiguracija',
   aiApi: 'Greška AI servisa ({subject})',
   aiRefused: 'Model je odbio zahtev',
@@ -21,6 +22,8 @@ export const errors: Messages['errors'] = {
   aiContextExceeded: 'Tekst je predugačak za model {subject}: izaberite kraći odlomak',
   aiModelMissing: 'Model „{subject}” nije pronađen na serveru',
   aiServerUnreachable: 'Server nije dostupan ({subject}): da li je pokrenut?',
+  aiBlocked:
+    'Lokalna ili privatna adresa odbijena za onlajn servis ({subject}): za server na vašoj mreži izaberite „Lokalni model” ili „Kompatibilno sa OpenAI”',
   copilotMissing: 'GitHub Copilot CLI nije pronađen: instalirajte ga, pa pokušajte ponovo',
   copilotLogin: 'Prijava na GitHub Copilot CLI nije uspela',
   commandFailed: 'Spoljni program nije uspeo',
@@ -28,6 +31,39 @@ export const errors: Messages['errors'] = {
   connectorDisabled: 'Konektor „{subject}” nije uključen',
   connectorActionNotFound: 'Nepoznata radnja: {subject}',
   connectorFailed: 'Konektor nije uspeo',
+  connectorNotConfigurable: 'Konektor „{subject}” nema podešavanja',
+  connectorNoSite:
+    'Nijedan sajt nije podešen za ovaj konektor ({subject}): dodajte ga u Podešavanja → Konektori',
+  connectorUnknownSite: 'Nepoznat sajt: {subject}',
+  connectorSiteNotConfigured: 'Sajt {subject} nije podešen: dodajte ga u Podešavanja → Konektori',
+  connectorDuplicateSite: 'Dva sajta imaju isti identifikator: {subject}',
+  connectorInvalidReference: '„{subject}” nije ni ključ, ni identifikator, ni adresa',
+  connectorUnrecognizedUrl: 'Ova adresa ne označava ni tiket ni stranicu: {subject}',
+  connectorShortLink:
+    'Kratke veze Confluence-a (/x/…) nisu prepoznate: otvorite stranicu i kopirajte njenu punu adresu',
+  connectorIssueNotFound: 'Tiket {subject} nije pronađen ili nije vidljiv ovom nalogu',
+  connectorPageNotFound: 'Stranica {subject} nije pronađena ili nije vidljiva ovom nalogu',
+  connectorAccountRequired:
+    'Ova radnja zahteva nalog: dodajte svoje podatke za prijavu sajtu ({subject})',
+  connectorUnexpectedResponse: 'Neočekivan odgovor od {subject}',
+  connectorBlocked:
+    'Lokalna ili privatna adresa je odbijena ({subject}): za server u vašoj mreži uključite „Server u lokalnoj mreži” u podešavanjima sajta',
+  connectorTokenRejected:
+    '{subject} odbija podatke za prijavu: proverite e-adresu i API token (Cloud) ili lični pristupni token (sopstveni server)',
+  connectorForbidden:
+    '{subject} je odbio pristup; posle više neuspeha, Atlassian može zahtevati prijavu u pregledaču',
+  connectorResourceNotFound: 'Nije pronađeno na {subject}: proverite adresu sajta',
+  connectorRateLimited: '{subject} ograničava broj zahteva: pokušajte ponovo za trenutak',
+  connectorApi: '{subject} je vratio grešku',
+  connectorPullRequestNotFound: 'Pull request {subject} nije pronađen ili nije vidljiv ovom nalogu',
+  connectorMissingScope: 'Token nema potreban opseg ({subject}): napravite novi sa tim opsegom',
+  connectorSsoRequired:
+    'Organizacija je zaštićena SAML-om ({subject}): odobrite token za ovu organizaciju na GitHub-u',
+  connectorOwnPullRequest: 'Ne možete odobriti niti tražiti izmene na sopstvenom pull requestu',
+  connectorDeviceCodeExpired: 'Kod za prijavu je istekao: ponovo započnite prijavu',
+  connectorAuthorizationDenied: 'Prijava je odbijena na stranici GitHub-a',
+  connectorDeviceFlowDisabled:
+    'Prijava kodom je isključena za ovu OAuth aplikaciju ({subject}): uključite „Device Flow” u njenim podešavanjima na GitHub-u',
   invalidUrl: 'Neispravna adresa: {subject}',
   urlNotPublic: 'Lokalna ili privatna adresa: nema pregleda za ovaj link',
   httpStatus: 'Stranica je odgovorila {subject}',
@@ -57,7 +93,18 @@ export const errors: Messages['errors'] = {
 };
 
 export const errorsBare: Messages['errorsBare'] = {
+  aiDisabled: 'Administrator je isključio AI pomoć na ovom računaru',
+  aiApi: 'Greška AI servisa',
+  aiBlocked:
+    'Lokalna ili privatna adresa odbijena za onlajn servis: za server na vašoj mreži izaberite „Lokalni model” ili „Kompatibilno sa OpenAI”',
+  connectorMissingScope: 'Token nema potreban opseg: napravite novi sa traženim opsegom',
   aiModelMissing: 'Nijedan model nije izabran za server',
   network: 'Greška mreže',
   timeout: 'Vreme je isteklo',
+  connectorBlocked:
+    'Lokalna ili privatna adresa je odbijena: za server u vašoj mreži uključite „Server u lokalnoj mreži” u podešavanjima sajta',
+  connectorTokenRejected:
+    'Podaci za prijavu su odbijeni: proverite e-adresu i API token (Cloud) ili lični pristupni token (sopstveni server)',
+  connectorRateLimited: 'Servis ograničava broj zahteva: pokušajte ponovo za trenutak',
+  connectorApi: 'Servis je vratio grešku',
 };

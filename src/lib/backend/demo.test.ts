@@ -174,7 +174,7 @@ describe('moteur de démonstration', () => {
     expect(page.title).toBe('Procédure de mise en production');
     await expect(
       demo.invokeConnector('confluence', 'resolve', { reference: 'https://x/pages/9' }),
-    ).rejects.toMatchObject({ code: 'connectorFailed' });
+    ).rejects.toMatchObject({ code: 'connectorPageNotFound', subject: '9' });
 
     const saved = await demo.setConnectorConfig<{ sites: Record<string, unknown>[] }>(
       'confluence',

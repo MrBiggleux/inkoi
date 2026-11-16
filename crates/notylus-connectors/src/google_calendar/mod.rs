@@ -29,7 +29,10 @@ pub use config::{normalize_feed_url, Account, CalendarChoice, Feed, GoogleCalend
 pub use events::{Cache, CachedEvent, CalendarEvent};
 pub use oauth::{Endpoints, SCOPE};
 
-use crate::{ActionSpec, Connector, ConnectorError, ConnectorManifest, ConnectorUpdates, Host, Permission, Result};
+use crate::{
+    invalid_input, ActionSpec, Connector, ConnectorManifest, ConnectorUpdates, Error, ErrorCode, Host, Permission,
+    Result,
+};
 
 /// Temps laissé pour accepter dans le navigateur.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -44,8 +47,8 @@ const MAX_WINDOW_DAYS: i64 = 400;
 
 pub const ID: &str = "google-calendar";
 
-fn failed(message: impl Into<String>) -> ConnectorError {
-    ConnectorError::Failed(message.into())
+fn failed(message: impl Into<String>) -> Error {
+    Error::failed(message.into())
 }
 
 fn action(id: &str, title: &str, description: &str, input_schema: Value) -> ActionSpec {
@@ -143,6 +146,7 @@ impl GoogleCalendarConnector {
                         json!({ "type": "object", "properties": { "from": window, "to": window } }),
                     ),
                 ],
+                credentials_from: None,
             },
             http: reqwest::Client::builder()
                 .timeout(Duration::from_secs(20))
@@ -634,15 +638,15 @@ fn resolved(
 }
 
 /// Message d'une erreur pour le rapport de synchronisation, sans le préfixe générique.
-fn message(error: ConnectorError) -> String {
-    match error {
-        ConnectorError::Failed(message) | ConnectorError::InvalidInput(message) => message,
-        other => other.to_string(),
+fn message(error: Error) -> String {
+    match error.code {
+        ErrorCode::Failed | ErrorCode::InvalidInput => error.detail.clone().unwrap_or_else(|| error.to_string()),
+        _ => error.to_string(),
     }
 }
 
 /// Message lisible pour une réponse de l'API en échec.
-fn api_error(status: StatusCode, body: &Value) -> ConnectorError {
+fn api_error(status: StatusCode, body: &Value) -> Error {
     let detail = body["error"]["message"]
         .as_str()
         .map(|m| format!(" ({m})"))
@@ -663,7 +667,7 @@ fn parse_instant(input: &Value, name: &str) -> Result<Option<DateTime<Utc>>> {
         None => Ok(None),
         Some(text) => events::instant(text)
             .map(Some)
-            .ok_or_else(|| ConnectorError::InvalidInput(format!("`{name}` : date invalide"))),
+            .ok_or_else(|| invalid_input(format!("`{name}` : date invalide"))),
     }
 }
 
@@ -740,12 +744,12 @@ impl Connector for GoogleCalendarConnector {
                 let from = parse_instant(&input, "from")?.unwrap_or(now - chrono::Duration::days(1));
                 let to = parse_instant(&input, "to")?.unwrap_or(from + chrono::Duration::days(31));
                 if to <= from || to - from > chrono::Duration::days(MAX_WINDOW_DAYS) {
-                    return Err(ConnectorError::InvalidInput("fenêtre de dates invalide".into()));
+                    return Err(invalid_input("fenêtre de dates invalide"));
                 }
                 let last_sync = self.cache.read().ok().and_then(|c| c.last_sync.clone());
                 json!({ "events": self.events(from, to), "lastSync": last_sync })
             }
-            other => return Err(ConnectorError::UnknownAction(other.into())),
+            other => return Err(Error::new(ErrorCode::UnknownAction).subject(other)),
         };
         Ok(value)
     }

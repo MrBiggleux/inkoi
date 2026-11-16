@@ -1,18 +1,10 @@
+import type { ConnectorInfo, Permission } from '@bestiaire/connectors';
 import { backend } from './backend';
 import { isDemo, isTauri } from './platform';
 
-export type Permission =
-  { kind: 'network'; hosts: string[] } | { kind: 'readPages' } | { kind: 'writePages' };
-
-export interface ConnectorInfo {
-  id: string;
-  name: string;
-  version: string;
-  description: string;
-  permissions: Permission[];
-  actions: { id: string; title: string; description: string; inputSchema: unknown }[];
-  enabled: boolean;
-}
+// Contrat du registre : types du kit du Bestiaire (`@bestiaire/connectors`, miroir du crate
+// `bestiaire-connectors`).
+export type { ConnectorInfo, Permission };
 
 /** Les connecteurs s'exécutent côté Rust (simulés en démo) : indisponibles dans la version web. */
 export const connectorsAvailable = isTauri || isDemo;

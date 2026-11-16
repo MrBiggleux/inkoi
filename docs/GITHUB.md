@@ -90,8 +90,13 @@ Une issue ouverte en cours de route reprend l'en-tête des autres (« **Épique 
   release-please).
 - **Settings › Secrets and variables › Actions › Variables** : `PUBLICATION_LOCALE` = `true`
   (aucune compilation de release sur Actions, voir [SIGNATURE.md](SIGNATURE.md)).
-- **Settings › Branches** (facultatif) : protéger `main` en exigeant les checks de la CI.
-- Étiquette **`ci:macos`** sur une PR : lance aussi la CI macOS (×10 en minutes).
+- **Settings › Branches** : ne pas exiger de checks de CI sur `main` (aucune CI ne tourne sur les PR).
+- **Aucune CI sur les pull requests** (novembre 2026, 3 000 minutes par mois épuisées) : les
+  vérifications se font en local avant de pousser. La CI complète (`ci.yml`) tourne à la
+  publication d'une version, avant la compilation des installateurs, ou à la demande (Actions ›
+  CI › Run workflow). CI macOS : à la demande seulement ; l'étiquette `ci:macos` n'a plus d'effet.
+  Synchronisation du backlog : chaque lundi et à la demande. Le titre des PR n'est plus vérifié
+  par Actions : il suit les Conventional Commits à la main.
 
 ### 2. Tableau GitHub Projects
 

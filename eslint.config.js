@@ -7,7 +7,8 @@ import tseslint from 'typescript-eslint';
 // Configuration reprise de Gitsune (ADR 0011) : mêmes règles dans toute la suite du Bestiaire.
 
 export default tseslint.config(
-  { ignores: ['dist', 'src-tauri', 'target', 'node_modules', 'docs'] },
+  // `vendor` : kit du Bestiaire (sous-module, vérifié dans son propre dépôt).
+  { ignores: ['dist', 'src-tauri', 'target', 'node_modules', 'docs', 'vendor'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

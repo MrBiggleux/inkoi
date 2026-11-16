@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-notylus-net.workspace = true
+bestiaire-net.workspace = true
 reqwest.workspace = true
 scraper = "0.27"
 serde.workspace = true

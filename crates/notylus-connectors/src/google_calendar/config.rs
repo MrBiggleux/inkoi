@@ -9,7 +9,7 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{ConnectorError, Result};
+use crate::{invalid_input, Result};
 
 /// Identifiant client OAuth (projet Google Cloud de l'utilisateur, type « Application de bureau »).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,13 +132,13 @@ impl GoogleCalendarConfig {
     /// Valide les réglages reçus de l'interface et complète ce qu'elle ne connaît pas : secrets
     /// laissés vides (gardés), compte connecté et liste des agendas (venus de Google).
     pub fn from_input(input: Value, previous: &GoogleCalendarConfig) -> Result<GoogleCalendarConfig> {
-        let input: Input = serde_json::from_value(input)
-            .map_err(|e| ConnectorError::InvalidInput(format!("configuration Google Agenda : {e}")))?;
+        let input: Input =
+            serde_json::from_value(input).map_err(|e| invalid_input(format!("configuration Google Agenda : {e}")))?;
 
         let client_id = input.client.id.trim().to_owned();
         if !client_id.is_empty() && !client_id.ends_with(".apps.googleusercontent.com") {
-            return Err(ConnectorError::InvalidInput(
-                "identifiant client inattendu : il se termine par « .apps.googleusercontent.com »".into(),
+            return Err(invalid_input(
+                "identifiant client inattendu : il se termine par « .apps.googleusercontent.com »",
             ));
         }
         let same_client = client_id == previous.client.id;
@@ -166,7 +166,7 @@ impl GoogleCalendarConfig {
             feed.secret = match feed.secret.trim() {
                 "" => old
                     .map(|f| f.secret.clone())
-                    .ok_or_else(|| ConnectorError::InvalidInput("adresse iCal manquante".into()))?,
+                    .ok_or_else(|| invalid_input("adresse iCal manquante"))?,
                 url => normalize_feed_url(url)?,
             };
             if feed.id.trim().is_empty() {
@@ -205,9 +205,8 @@ pub fn normalize_feed_url(input: &str) -> Result<String> {
         None => trimmed.to_owned(),
     };
     let invalid = || {
-        ConnectorError::InvalidInput(
-            "adresse iCal inattendue : copiez « Adresse secrète au format iCal » dans les paramètres de l'agenda"
-                .into(),
+        invalid_input(
+            "adresse iCal inattendue : copiez « Adresse secrète au format iCal » dans les paramètres de l'agenda",
         )
     };
     let url = Url::parse(&with_scheme).map_err(|_| invalid())?;

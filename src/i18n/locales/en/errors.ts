@@ -12,6 +12,7 @@ export const errors: Messages['errors'] = {
   io: 'Cannot read or write the file',
   invalidInput: 'Invalid parameters',
   aiNotConfigured: 'No AI provider configured',
+  aiDisabled: 'AI assistance is disabled on this computer by the administrator ({subject})',
   aiConfigInvalid: 'Invalid AI configuration',
   aiApi: 'AI service error ({subject})',
   aiRefused: 'The model refused the request',
@@ -21,6 +22,8 @@ export const errors: Messages['errors'] = {
   aiContextExceeded: 'Text too long for the {subject} model: choose a shorter passage',
   aiModelMissing: 'Model “{subject}” not found on the server',
   aiServerUnreachable: 'Server unreachable ({subject}): is it running?',
+  aiBlocked:
+    'Local or private address refused for an online service ({subject}): for a server on your network, choose “Local model” or “OpenAI compatible”',
   copilotMissing: 'GitHub Copilot CLI not found: install it, then try again',
   copilotLogin: 'Could not sign in to GitHub Copilot CLI',
   commandFailed: 'The external program failed',
@@ -28,6 +31,41 @@ export const errors: Messages['errors'] = {
   connectorDisabled: 'The “{subject}” connector is not enabled',
   connectorActionNotFound: 'Unknown action: {subject}',
   connectorFailed: 'Connector failed',
+  connectorNotConfigurable: 'The “{subject}” connector has no settings',
+  connectorNoSite:
+    'No site configured for this connector ({subject}): add one in Settings → Connectors',
+  connectorUnknownSite: 'Unknown site: {subject}',
+  connectorSiteNotConfigured:
+    'The site {subject} is not configured: add it in Settings → Connectors',
+  connectorDuplicateSite: 'Two sites have the same identifier: {subject}',
+  connectorInvalidReference: '“{subject}” is neither a key, an identifier nor an address',
+  connectorUnrecognizedUrl: 'This address points to neither an issue nor a page: {subject}',
+  connectorShortLink:
+    'Confluence short links (/x/…) are not recognised: open the page and copy its full address',
+  connectorIssueNotFound: 'Issue {subject} not found or not visible to this account',
+  connectorPageNotFound: 'Page {subject} not found or not visible to this account',
+  connectorAccountRequired:
+    'This action requires an account: add your credentials to the site ({subject})',
+  connectorUnexpectedResponse: 'Unexpected response from {subject}',
+  connectorBlocked:
+    'Local or private address refused ({subject}): for a server on your network, turn on “Server on the local network” in the site settings',
+  connectorTokenRejected:
+    '{subject} rejects the credentials: check the email address and API token (Cloud) or the personal access token (self-hosted)',
+  connectorForbidden:
+    'Access denied by {subject}; after several failures, Atlassian may require a sign-in in the browser',
+  connectorResourceNotFound: 'Not found on {subject}: check the site address',
+  connectorRateLimited: '{subject} is limiting requests: try again in a moment',
+  connectorApi: '{subject} returned an error',
+  connectorPullRequestNotFound: 'Pull request {subject} not found or not visible to this account',
+  connectorMissingScope:
+    'The token lacks the required scope ({subject}): create a new one with this scope',
+  connectorSsoRequired:
+    'Organization protected by SAML ({subject}): authorize the token for this organization on GitHub',
+  connectorOwnPullRequest: 'You cannot approve or request changes on your own pull request',
+  connectorDeviceCodeExpired: 'The sign-in code expired: start signing in again',
+  connectorAuthorizationDenied: 'Sign-in denied on the GitHub page',
+  connectorDeviceFlowDisabled:
+    'Sign-in by code is disabled for this OAuth app ({subject}): enable “Device Flow” in its settings on GitHub',
   invalidUrl: 'Invalid address: {subject}',
   urlNotPublic: 'Local or private address: no preview for this link',
   httpStatus: 'The page responded {subject}',
@@ -57,7 +95,19 @@ export const errors: Messages['errors'] = {
 };
 
 export const errorsBare: Messages['errorsBare'] = {
+  aiDisabled: 'AI assistance is disabled on this computer by the administrator',
+  aiApi: 'AI service error',
+  aiBlocked:
+    'Local or private address refused for an online service: for a server on your network, choose “Local model” or “OpenAI compatible”',
+  connectorMissingScope:
+    'The token lacks the required scope: create a new one with the requested scope',
   aiModelMissing: 'No model chosen for the server',
   network: 'Network error',
   timeout: 'Timed out',
+  connectorBlocked:
+    'Local or private address refused: for a server on your network, turn on “Server on the local network” in the site settings',
+  connectorTokenRejected:
+    'Credentials rejected: check the email address and API token (Cloud) or the personal access token (self-hosted)',
+  connectorRateLimited: 'The service is limiting requests: try again in a moment',
+  connectorApi: 'The service returned an error',
 };

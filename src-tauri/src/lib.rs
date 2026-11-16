@@ -14,6 +14,7 @@ mod sync;
 
 use std::sync::{Arc, Mutex};
 
+use bestiaire_net::{AppIdentity, ClientConfig};
 use bestiaire_secrets::{KeyringStore, SecretStore};
 use notylus_connectors::{ConnectorRegistry, Host, NotionConnector};
 use notylus_core::SqliteStore;
@@ -29,6 +30,13 @@ impl Host for TauriHost {
     }
 }
 
+/// Client HTTP des connecteurs du kit (Jira, Confluence, webhooks) : user agent `Notylus/<version>`,
+/// 15 s par requête (comme avant le kit), reprises sur 429 / 503 selon `Retry-After`.
+fn connector_client() -> ClientConfig {
+    ClientConfig::new(AppIdentity::new("Notylus", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(15))
+}
+
 pub struct AppState {
     pub store: Mutex<SqliteStore>,
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
@@ -36,9 +44,10 @@ pub struct AppState {
     pub notion: Arc<NotionConnector>,
     pub sync: sync::SyncHandle,
     /// Clés d'IA et jetons des connecteurs : trousseau du système (`secrets.rs`).
-    pub secrets: Box<dyn SecretStore>,
-    /// Demandes à l'IA en cours et clients HTTP (`ai.rs`).
-    pub ai: ai::AiState,
+    pub secrets: Arc<dyn SecretStore>,
+    /// Service IA du kit (`bestiaire-ai`) : clients HTTP, clés au trousseau `secrets`, demandes
+    /// en cours (`ai.rs`).
+    pub ai: bestiaire_ai::Ai,
     /// Emplacements choisis dans « Enregistrer sous », en attente d'écriture.
     pub save_targets: save_targets::SaveTargets,
     /// Dossiers de coffre choisis pour la synchronisation, en attente de connexion.
@@ -55,7 +64,7 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let store = SqliteStore::open(data_dir.join("notylus.db"))?;
-            let secrets: Box<dyn SecretStore> = Box::new(KeyringStore::new(secrets::SERVICE));
+            let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new(secrets::SERVICE));
             // Secrets des versions précédentes, encore en clair : déplacés au trousseau. S'il est
             // indisponible, rien n'est effacé et l'essai recommence au prochain lancement.
             if let Err(e) = secrets::migrate(&store, secrets.as_ref()) {
@@ -66,7 +75,7 @@ pub fn run() {
                 eprintln!("migration du réglage de l'IA reportée : {e}");
             }
 
-            let mut connectors = ConnectorRegistry::with_builtins();
+            let mut connectors = notylus_connectors::registry(&connector_client());
             let notion = Arc::new(NotionConnector::new());
             connectors.register(notion.clone());
             for info in connectors.list() {
@@ -74,6 +83,8 @@ pub fn run() {
                     connectors.get(&info.manifest.id),
                     secrets::connector_config(&store, &info.manifest.id, secrets.as_ref()),
                 ) {
+                    let mut saved = saved;
+                    notylus_connectors::migrate_config(&info.manifest.id, &mut saved);
                     // Des réglages devenus invalides (nouvelle version) sont ignorés plutôt que bloquants.
                     let _ = connector.configure(saved);
                 }
@@ -91,10 +102,11 @@ pub fn run() {
             }
 
             let sync = sync::restore(&store);
+            let ai = ai::service(secrets.clone())?;
             app.manage(AppState {
                 sync,
                 secrets,
-                ai: ai::AiState::new(),
+                ai,
                 store: Mutex::new(store),
                 connectors: tokio::sync::RwLock::new(connectors),
                 notion,

@@ -1,78 +1,36 @@
-# Économie des minutes Actions (dépôt privé : macOS compte ×10, Windows ×2), comme dans le reste
-# de la suite :
-# - pas de CI sur `main` après fusion : la PR a déjà tout vérifié ;
-# - PR en brouillon ignorées (la CI part au passage « Prête pour relecture ») ;
-# - chaque job ne tourne que si les fichiers qui le concernent ont changé (job `changes`) ;
-# - cœur et synchronisation sous Windows seulement s'ils changent (renommages atomiques,
-#   chemins) ; sous macOS : workflow à part (`ci-macos.yml`, étiquette `ci:macos` ou à la demande) ;
-# - délai maximal par job, pour qu'un job bloqué ne consomme pas des heures.
-# Sans CI sur main, le cache Rust part de zéro au premier push d'une PR (les suivants le
-# réutilisent) ; lancer la CI à la demande sur main le réchauffe pour toutes les PR.
+# Vérifications complètes (interface, cœur Rust, cœur sous Windows).
+#
+# Minutes Actions (dépôt privé, 3 000 par mois, Windows ×2, macOS ×10) : **aucune CI sur les
+# pull requests** depuis novembre 2026. Tout se vérifie en local avant de pousser (CLAUDE.md,
+# « Vérifications »). Ce workflow ne tourne que :
+# - à la publication d'une version (`release.yml` l'appelle avant de compiler les installateurs) ;
+# - à la demande (Actions › CI › Run workflow).
+# Délai maximal par job, pour qu'un job bloqué ne consomme pas des heures.
 name: CI
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
-  changes:
-    name: Fichiers modifiés
-    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
-      rust: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.rust == 'true' }}
-      core: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.core == 'true' }}
-    steps:
-      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
-        id: filter
-        if: github.event_name == 'pull_request'
-        with:
-          filters: |
-            frontend:
-              - 'src/**'
-              - 'public/**'
-              - 'scripts/**'
-              - 'index.html'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'vite.config.ts'
-              - 'tsconfig*.json'
-              - 'eslint.config.js'
-              - '.prettier*'
-              - '.github/workflows/ci.yml'
-            rust:
-              - 'crates/**'
-              - 'src-tauri/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - 'rust-toolchain.toml'
-              - '.github/workflows/ci.yml'
-            core:
-              - 'crates/notylus-core/**'
-              - 'crates/notylus-sync/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - 'rust-toolchain.toml'
-
   frontend:
     name: Interface (format, lint, types, tests, build)
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -86,12 +44,15 @@ jobs:
 
   rust:
     name: Cœur Rust (fmt, clippy, tests)
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - name: Dépendances système de Tauri
         run: |
           sudo apt-get update
@@ -109,12 +70,15 @@ jobs:
 
   core-windows:
     name: Cœur et synchronisation sous Windows
-    needs: changes
-    if: needs.changes.outputs.core == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable

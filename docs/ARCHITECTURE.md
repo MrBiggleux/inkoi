@@ -39,10 +39,13 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 │ src-tauri/  commandes IPC    │   │ IndexedDB, SDK Claude, fetch   │
 ├──────────────────────────────┤   └────────────────────────────────┘
 │ notylus-core        SQLite   │
-│ bestiaire-ai        HTTP     │
 │ notylus-connectors  HTTP…    │
 │ notylus-links       HTTP     │
 │ notylus-sync        dossier  │
+├─ vendor/bestiaire (kit) ─────┤
+│ bestiaire-connectors HTTP    │
+│ bestiaire-ai        HTTP     │
+│ bestiaire-net / -secrets     │
 └──────────────────────────────┘
 ```
 
@@ -243,9 +246,9 @@ Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
 - `crates/notylus-links` (sans Tauri) récupère l'aperçu d'une adresse : l'API **oEmbed** du site si elle est connue
   (YouTube, Vimeo, Dailymotion, Spotify, SoundCloud), sinon la page HTML lue jusqu'à `</head>` (1 Mo au plus,
   8 s, 5 redirections) puis analysée : Open Graph → Twitter Cards → `<title>` / `meta description`, icône la plus
-  nette. Seuls `http` et `https` sont acceptés, et seulement vers l'internet public : `crates/notylus-net` refuse
+  nette. Seuls `http` et `https` sont acceptés, et seulement vers l'internet public : `bestiaire-net` (kit) refuse
   l'ordinateur, le réseau local et les adresses réservées, à la résolution DNS comme à chaque redirection (SSRF).
-  Le connecteur Webhook suit la même règle. `cargo run -p notylus-links --example apercu -- <url>` pour tester.
+  Les connecteurs du kit suivent la même règle ; un site Jira ou Confluence du réseau local doit être déclaré. `cargo run -p notylus-links --example apercu -- <url>` pour tester.
 - Commande Tauri `links_preview` ; les images des aperçus viennent des sites (`img-src https:` dans la CSP) et les
   liens s'ouvrent dans le navigateur du système (`tauri-plugin-opener`).
 - Navigateur : le CORS interdit de lire les pages des autres sites. Seules les API oEmbed ouvertes (YouTube, Vimeo)
@@ -265,16 +268,32 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 ## IA
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.
-- **Six fournisseurs**, comme Gitsune (crate `bestiaire-ai`, repris de `gitsune/src-tauri/src/ai.rs` et
-  `copilot.rs`) : Claude, OpenAI et Gemini (clé d'API), GitHub Copilot (CLI de l'utilisateur, aucun jeton vu par
-  Notylus), modèle local (LM Studio, Ollama, Jan, llama.cpp : sans clé, rien ne quitte la machine) et point d'accès
-  compatible OpenAI. Réglage `ai.provider` : `{ provider, model?, endpoint? }`, `null` par défaut (désactivée).
+- **Six fournisseurs**, ceux de la suite : Claude, OpenAI et Gemini (clé d'API), GitHub Copilot (CLI de
+  l'utilisateur, aucun jeton vu par Notylus), modèle local (LM Studio, Ollama, Jan, llama.cpp : sans clé, rien ne
+  quitte la machine) et point d'accès compatible OpenAI. Réglage `ai.provider` : `{ provider, model?, endpoint? }`,
+  `null` par défaut (désactivée).
+- **Kit du Bestiaire** (#218) : la couche IA est le crate `bestiaire-ai` du sous-module (`vendor/bestiaire`, ancien
+  `crates/bestiaire-ai` de Notylus complété du meilleur de Gitsune, Loginu et Makeneko). `src-tauri/src/ai.rs` ne
+  garde que les commandes Tauri, le réglage et sa migration ; l'état de l'application est un `bestiaire_ai::Ai`
+  (`ai::service` : clients `bestiaire-net` avec le user agent `Notylus/<version>`, trousseau `AppState::secrets`,
+  demandes en cours). Reprises sur 429 / 503 / 529 avant le flux (`Retry-After`), flux coupé signalé (`network`),
+  texte trop long et modèle inconnu reconnus pour tous les fournisseurs ; les erreurs d'un serveur choisi par
+  l'utilisateur citent son hôte. Pas de règle du poste (`Policy`) : l'IA reste désactivée tant que l'utilisateur ne
+  choisit pas de fournisseur ; une variable d'environnement viendra avec le renommage en Inkoi.
 - **En flux** : `ai_complete` envoie le texte au fur et à mesure (événement `notylus://ai`, avec l'identifiant de la
-  demande) ; `ai_cancel` l'interrompt en gardant le début (`src-tauri/src/ai.rs`, `AiJobs`). `ai_check` vérifie une
-  clé, `ai_local_models` liste les modèles d'un serveur, `ai_copilot_status` décrit la CLI.
+  demande) ; `ai_cancel` l'interrompt en gardant le début (`Ai::complete`, `Ai::cancel`). `ai_check` vérifie une
+  clé, `ai_local_models` liste les modèles d'un serveur, `ai_copilot_status` décrit la CLI. Seul le texte que
+  l'interface envoie (celui que l'utilisateur a choisi) part chez le fournisseur.
+- **Catalogue** (modèles proposés, prix, serveurs locaux, exemples d'adresses) : `@bestiaire/ai`, copie générée de
+  celui du crate, réexporté par `src/lib/ai`. Noms du modèle local, du point d'accès compatible et des gammes :
+  `settings.ai` des fichiers de langue (`providerName`, `tierName`) ; prix mis en forme par `formatPrice` dans la
+  langue de l'interface. Les codes d'erreur du kit sont convertis par `src-tauri/src/error.rs` (`aiProvider` →
+  `aiApi`, `processFailed` → `commandFailed`, `aiKeystore` → `keyringUnavailable`, `blocked` → `aiBlocked`) ; un
+  test vérifie que l'interface les connaît tous.
 - Desktop/mobile : les appels passent par le cœur Rust ; la clé n'est jamais exposée au JavaScript des pages.
   Elle est rangée dans le **trousseau du système**, une par fournisseur (`ai:<fournisseur>`), jamais en base
-  (`src-tauri/src/secrets.rs`, crate `bestiaire-secrets` repris de Gitsune). `settings_get` renvoie la configuration
+  (`src-tauri/src/secrets.rs`, par `Ai::key` / `Ai::set_key` sur le trousseau `bestiaire-secrets` du kit). Une clé
+  encore en base (migration des secrets reportée, trousseau indisponible) reste lue par `ai_complete`. `settings_get` renvoie la configuration
   sans la clé (`hasKey`), et `settings_set` garde celle du fournisseur quand l'interface n'en envoie pas. L'interface ne
   lit et n'écrit que les réglages listés dans `settings_access.rs`. Les connecteurs et la synchronisation passent par
   leurs commandes dédiées.
@@ -291,7 +310,28 @@ Un connecteur publie un **manifeste** (identité, permissions, actions décrites
 Un connecteur peut avoir des **réglages** (`config()` / `configure()`) : l'application les enregistre
 (`connectors.config.<id>`) et les recharge au démarrage ; l'interface ne reçoit qu'une version sans secrets.
 
-**Jira** (`crates/notylus-connectors/src/jira`) : plusieurs sites, Cloud (e-mail + jeton d'API) ou auto-hébergé
+**Kit du Bestiaire** (#217) : le contrat (trait `Connector`, manifeste, registre, erreurs codées), Jira, Confluence
+et le webhook viennent du crate `bestiaire-connectors` du sous-module `vendor/bestiaire`, partagé avec Gitsune et
+Baku ; les types et règles côté interface, de `@bestiaire/connectors` (`src/lib/jira.ts` et `confluence.ts` les
+réexportent et gardent l'état, le collage et les demandes groupées). `crates/notylus-connectors` ne garde que Notion
+(il écrit des pages : `notylus-core`) et Google Agenda (OAuth, cache de l'agenda), et assemble le registre
+(`registry` : webhook, Jira et Confluence du kit ; son connecteur GitHub viendra avec l'épique C3). Points communs
+du kit :
+
+- **Erreurs codées** `{ code, subject?, detail? }`, sans texte dans le moteur : `noSite`, `issueNotFound`,
+  `accountRequired`, `shortLink`, `tokenRejected`, `rateLimited`… converties en `connector…` par
+  `src-tauri/src/error.rs` et traduites dans `locales/*/errors.ts`.
+- **Réseau** : un client `bestiaire-net` par connecteur, user agent `Notylus/<version>`, 15 s par requête, reprises
+  des lectures sur 429 / 503 selon `Retry-After` (20 s au plus ; au-delà, `rateLimited` tout de suite), jamais d'une
+  écriture. Internet public seulement : un Data Center interne est déclaré site par site (« Serveur du réseau
+  local », `localNetwork`). Les sites auto-hébergés enregistrés avant le kit gardent cet accès
+  (`notylus_connectors::migrate_config`) jusqu'à leur prochain enregistrement.
+- **Hébergement** Cloud ou auto-hébergé : choix de l'utilisateur enregistré dans le site ; le formulaire le propose
+  d'après l'adresse (`suggestDeployment`), le moteur ne le devine jamais.
+- **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
+  alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
+
+**Jira** (kit : `bestiaire-connectors/src/jira`) : plusieurs sites, Cloud (e-mail + jeton d'API) ou auto-hébergé
 (jeton d'accès personnel, identifiant + mot de passe) ou public (anonyme). Les tickets passent par l'API REST v2,
 commune aux deux ; la recherche par `/rest/api/3/search/jql` sur Cloud et `/rest/api/2/search` en auto-hébergé.
 Une adresse choisit son site d'elle-même (hôte + chemin de base). Le bloc `jiraIssue` de l'éditeur garde la dernière
@@ -344,8 +384,9 @@ Au-delà du ticket seul (épique #165) :
 
 Les listes et tableaux gardent leur dernier résultat dans le document (réduit par `compactIssue`), pour l'affichage
 hors ligne et les exports (titre suivi d'un tableau). Leurs vues sont chargées par `React.lazy`. Essai en direct :
-`cargo run -p notylus-connectors --example jira -- https://issues.apache.org/jira HADOOP-1`.
-**Confluence** (`crates/notylus-connectors/src/confluence`, épique #191) : mêmes formes de sites et d'identifiants
+`cargo run -p bestiaire-connectors --example jira -- https://issues.apache.org/jira HADOOP-1`, depuis
+`vendor/bestiaire`. Le kit ajoute « mes tickets ouverts » (action `my_issues`), pas encore utilisée par Notylus.
+**Confluence** (kit : `bestiaire-connectors/src/confluence`, épique #191) : mêmes formes de sites et d'identifiants
 que Jira (compte Atlassian). Les listes passent toutes par une recherche CQL, une requête par liste (pages de 100) :
 `/wiki/rest/api/search` sur Cloud (champs `content.space,content.version`, page suivante par le `cursor` de
 `_links.next`), `/rest/api/content/search` en auto-hébergé (`space,version`, `start`). Seuls les paramètres de
@@ -354,7 +395,7 @@ construite depuis lui. Pages favorites (`favourite = currentUser()`) et suivies 
 `confluenceList`), carte d'une page collée (`confluencePage` : `…/pages/<id>`, `?pageId=`, billets, ou
 `/display/ESPACE/Titre`, cherché par espace et titre) ; les cartes d'une page Notylus se rechargent en une requête
 `id in (…)` par site (`fetchConfluencePage`). Un site Confluence peut reprendre le jeton d'un site Jira : l'interface
-envoie `tokenFrom: <site Jira>` et le cœur (`secrets::borrow_tokens`) copie le jeton d'un trousseau à l'autre,
+envoie `tokenFrom: <site Jira>` et le cœur (`credentials::borrow_tokens` du kit) copie le jeton d'un trousseau à l'autre,
 seulement si les deux adresses ont le même hôte. Les blocs gardent leur dernier résultat (hors ligne, exports en
 tableau ou en aperçu de lien).
 
@@ -453,3 +494,20 @@ Une liste ouverte (`.select-popover`, rendue dans `<body>`) ne ferme pas le `Pop
 ferme avant le popover ou la fenêtre. `Modal` accepte `resizable="<clé>"` : poignée, agrandissement (bouton ou
 double-clic sur le titre) et taille gardée ; les réglages s'en servent (`features/settings/SettingsDialog.tsx`).
 `Menu` arrive avec le menu contextuel des tickets Jira (#167), `Splitter` avec la coque à panneaux (D1.1).
+
+### Kit du Bestiaire (`vendor/bestiaire`)
+
+Code partagé de la suite, dans le dépôt `bestiaire` (`docs/KIT.md` là-bas), consommé en sous-module : dépendances
+Cargo `path` (l'espace de travail exclut `vendor`), alias Vite / TypeScript `@bestiaire/*` vers
+`vendor/bestiaire/packages/*/src/index.ts`. ESLint, Prettier et Vitest ignorent `vendor/` ; la CI lit le sous-module
+avec le secret `BESTIAIRE_TOKEN` (jeton à grain fin, dépôt `bestiaire`, Contents en lecture seule). Un défaut se
+corrige dans `bestiaire`, puis `git -C vendor/bestiaire checkout <commit>` et `git add vendor/bestiaire`.
+
+| Module du kit           | Provenance                                                                                            | Remplace dans Notylus                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `bestiaire-secrets`     | Notylus `crates/bestiaire-secrets` (d5ddf2a), lui-même repris de Gitsune (ae2c599)                    | `crates/bestiaire-secrets`                              |
+| `bestiaire-net`         | Notylus `crates/notylus-net` (SSRF, d5ddf2a), Gitsune `providers/mod.rs` (client, erreurs codées)     | `crates/notylus-net`                                    |
+| `bestiaire-connectors`  | Notylus `crates/notylus-connectors` (d5ddf2a), Gitsune branche `claude/jolly-turing-klsrc2` (2bfee43) | contrat, registre, `jira/`, `confluence/`, `webhook.rs` |
+| `@bestiaire/connectors` | Notylus `src/lib/{jira,confluence}.ts` (d5ddf2a), Gitsune `src/lib/links.ts` (ae9906a)                | types et règles de `src/lib/{jira,confluence}.ts`       |
+| `bestiaire-ai`          | Notylus `crates/bestiaire-ai` (a7a2fc0), Gitsune, Loginu et Makeneko (`ai.rs`, `copilot.rs`)          | `crates/bestiaire-ai`, `AiState` de `ai.rs`             |
+| `@bestiaire/ai`         | Notylus `src/lib/ai/providers.ts` (a7a2fc0), Gitsune `src/lib/assist.ts`                              | `src/lib/ai/providers.ts`, types de `src/lib/ai`        |

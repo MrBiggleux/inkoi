@@ -306,11 +306,41 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 name = "bestiaire-ai"
 version = "0.1.0"
 dependencies = [
- "reqwest",
+ "bestiaire-net",
+ "bestiaire-secrets",
+ "regex",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "bestiaire-connectors"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bestiaire-net",
+ "bestiaire-secrets",
+ "flate2",
+ "futures-util",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "bestiaire-net"
+version = "0.1.0"
+dependencies = [
+ "httpdate",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -1867,6 +1897,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
+name = "httpdate"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
+
+[[package]]
 name = "hyper"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2650,6 +2686,7 @@ name = "notylus"
 version = "0.1.0"
 dependencies = [
  "bestiaire-ai",
+ "bestiaire-net",
  "bestiaire-secrets",
  "chrono",
  "hex",
@@ -2678,9 +2715,10 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
+ "bestiaire-connectors",
+ "bestiaire-net",
  "chrono",
  "notylus-core",
- "notylus-net",
  "reqwest",
  "serde",
  "serde_json",
@@ -2711,22 +2749,13 @@ dependencies = [
 name = "notylus-links"
 version = "0.1.0"
 dependencies = [
- "notylus-net",
+ "bestiaire-net",
  "reqwest",
  "scraper",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
-]
-
-[[package]]
-name = "notylus-net"
-version = "0.1.0"
-dependencies = [
- "reqwest",
- "tokio",
- "url",
 ]
 
 [[package]]

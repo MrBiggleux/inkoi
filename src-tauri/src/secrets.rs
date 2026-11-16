@@ -2,16 +2,20 @@
 //! chaque fournisseur d'IA et jetons des connecteurs. La base ne garde que la configuration
 //! sans eux ; l'interface ne reçoit que des booléens (`hasKey`, `hasToken`).
 //!
-//! - **IA** : une clé par fournisseur (`ai:<fournisseur>`), retrouvée quand on y revient.
+//! - **IA** : une clé par fournisseur (`ai:<fournisseur>`), retrouvée quand on y revient ; lue
+//!   et écrite par le service `Ai` du kit (`bestiaire-ai`), sur ce même trousseau.
 //! - **Connecteurs** : tout champ secret (`token`, `apiKey`, `password`, `secret`) de leur
 //!   configuration, rangé sous `connector:<id>:<chemin>` ; dans une liste, le chemin prend
-//!   l'identifiant de l'élément (`sites/acme-0/auth/token`), pas sa position.
+//!   l'identifiant de l'élément (`sites/acme-0/auth/token`), pas sa position. Règles communes
+//!   à la suite : `bestiaire_connectors::credentials` (kit du Bestiaire) ; ici, la base.
 //! - **Migration** des versions précédentes, qui gardaient ces secrets en clair dans
 //!   `settings` : copie au trousseau d'abord, puis réécriture de la base en transaction, puis
 //!   purge du fichier. Si le trousseau est indisponible, rien n'est effacé : l'application
 //!   continue de lire les anciennes valeurs et réessaie au lancement suivant.
 
+use bestiaire_ai::{Ai, Provider};
 use bestiaire_secrets::SecretStore;
+use notylus_connectors::credentials::{fill_secrets, secret_entries, strip_secrets};
 use notylus_core::SqliteStore;
 use serde_json::{Map, Value};
 
@@ -23,9 +27,6 @@ pub const SERVICE: &str = "Notylus";
 
 const CONNECTOR_CONFIG_PREFIX: &str = "connectors.config.";
 
-/// Noms des champs secrets dans la configuration d'un connecteur.
-const SECRET_FIELDS: &[&str] = &["token", "apiKey", "password", "secret"];
-
 pub fn ai_key(provider: &str) -> String {
     format!("ai:{provider}")
 }
@@ -34,20 +35,26 @@ fn provider_of(config: &Map<String, Value>) -> Option<&str> {
     config.get("provider").and_then(Value::as_str)
 }
 
+/// Fournisseur du réglage, s'il est connu du kit (un ancien `openAiCompatible` ne l'est pas).
+fn ai_provider(config: &Map<String, Value>) -> Option<Provider> {
+    config
+        .get("provider")
+        .cloned()
+        .and_then(|p| serde_json::from_value(p).ok())
+}
+
 fn non_empty(value: Option<&Value>) -> Option<&str> {
     value.and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
 /// Configuration de l'IA pour l'interface : jamais de clé, seulement `hasKey`.
-pub fn ai_for_ui(stored: Value, secrets: &dyn SecretStore) -> Value {
+pub fn ai_for_ui(stored: Value, ai: &Ai) -> Value {
     let Value::Object(mut config) = stored else {
         return stored;
     };
     // Une clé encore en base (migration pas encore faite) compte comme enregistrée.
     let legacy = non_empty(config.remove("apiKey").as_ref()).is_some();
-    let in_keychain = provider_of(&config)
-        .and_then(|p| secrets.get(&ai_key(p)).ok().flatten())
-        .is_some_and(|k| !k.is_empty());
+    let in_keychain = ai_provider(&config).is_some_and(|p| ai.key(p).ok().flatten().is_some());
     config.insert("hasKey".into(), Value::Bool(legacy || in_keychain));
     Value::Object(config)
 }
@@ -56,117 +63,20 @@ pub fn ai_for_ui(stored: Value, secrets: &dyn SecretStore) -> Value {
 /// en base, sans clé :
 /// - `apiKey` absente ou `null` : la clé du fournisseur reste celle du trousseau ;
 /// - `apiKey` vide : la clé du fournisseur est effacée ;
-/// - `hasKey` (champ d'affichage) n'est jamais enregistré.
-pub fn save_ai(incoming: Value, secrets: &dyn SecretStore) -> Result<Value> {
+/// - `hasKey` (champ d'affichage) n'est jamais enregistré ;
+/// - Copilot et le modèle local n'ont pas de clé : rien n'est écrit.
+pub fn save_ai(incoming: Value, ai: &Ai) -> Result<Value> {
     let Value::Object(mut config) = incoming else {
         return Ok(incoming);
     };
     config.remove("hasKey");
     let key = config.remove("apiKey");
-    if let (Some(provider), Some(Value::String(key))) = (provider_of(&config), key) {
-        if key.is_empty() {
-            secrets.delete(&ai_key(provider))?;
-        } else {
-            secrets.set(&ai_key(provider), &key)?;
+    if let (Some(provider), Some(Value::String(key))) = (ai_provider(&config), key) {
+        if provider.key_name().is_some() {
+            ai.set_key(provider, Some(&key))?;
         }
     }
     Ok(Value::Object(config))
-}
-
-/// Champs secrets d'une configuration de connecteur, avec leur clé au trousseau.
-fn connector_secrets(id: &str, value: &Value) -> Vec<(String, Option<String>)> {
-    fn walk(value: &Value, path: &str, out: &mut Vec<(String, Option<String>)>) {
-        match value {
-            Value::Object(map) => {
-                for (name, child) in map {
-                    let child_path = if path.is_empty() {
-                        name.clone()
-                    } else {
-                        format!("{path}/{name}")
-                    };
-                    match child {
-                        Value::String(s) if SECRET_FIELDS.contains(&name.as_str()) => {
-                            out.push((child_path, Some(s.clone()).filter(|s| !s.is_empty())));
-                        }
-                        Value::Null if SECRET_FIELDS.contains(&name.as_str()) => out.push((child_path, None)),
-                        _ => walk(child, &child_path, out),
-                    }
-                }
-            }
-            Value::Array(items) => {
-                for (index, item) in items.iter().enumerate() {
-                    let segment = item
-                        .get("id")
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.is_empty())
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| index.to_string());
-                    walk(item, &format!("{path}/{segment}"), out);
-                }
-            }
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    walk(value, "", &mut out);
-    out.into_iter()
-        .map(|(path, secret)| (format!("connector:{id}:{path}"), secret))
-        .collect()
-}
-
-/// Remplace chaque secret par une chaîne vide (forme gardée en base).
-fn strip_secrets(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            for (name, child) in map.iter_mut() {
-                if SECRET_FIELDS.contains(&name.as_str()) && child.is_string() {
-                    *child = Value::String(String::new());
-                } else {
-                    strip_secrets(child);
-                }
-            }
-        }
-        Value::Array(items) => items.iter_mut().for_each(strip_secrets),
-        _ => {}
-    }
-}
-
-/// Remet les secrets du trousseau dans les champs vides d'une configuration lue en base.
-fn fill_secrets(id: &str, value: &mut Value, secrets: &dyn SecretStore) -> Result<()> {
-    fn walk(value: &mut Value, path: &str, id: &str, secrets: &dyn SecretStore) -> Result<()> {
-        match value {
-            Value::Object(map) => {
-                for (name, child) in map.iter_mut() {
-                    let child_path = if path.is_empty() {
-                        name.clone()
-                    } else {
-                        format!("{path}/{name}")
-                    };
-                    if SECRET_FIELDS.contains(&name.as_str()) && child.as_str() == Some("") {
-                        if let Some(secret) = secrets.get(&format!("connector:{id}:{child_path}"))? {
-                            *child = Value::String(secret);
-                        }
-                    } else {
-                        walk(child, &child_path, id, secrets)?;
-                    }
-                }
-            }
-            Value::Array(items) => {
-                for (index, item) in items.iter_mut().enumerate() {
-                    let segment = item
-                        .get("id")
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.is_empty())
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| index.to_string());
-                    walk(item, &format!("{path}/{segment}"), id, secrets)?;
-                }
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-    walk(value, "", id, secrets)
 }
 
 /// Configuration d'un connecteur relue au lancement, secrets compris.
@@ -185,7 +95,7 @@ pub fn connector_config(store: &SqliteStore, id: &str, secrets: &dyn SecretStore
 pub fn save_connector_config(store: &SqliteStore, id: &str, config: &Value, secrets: &dyn SecretStore) -> Result<()> {
     let key = format!("{CONNECTOR_CONFIG_PREFIX}{id}");
     let previous = store.get_setting(&key)?;
-    let current = connector_secrets(id, config);
+    let current = secret_entries(id, config);
     for (name, secret) in &current {
         match secret {
             Some(secret) => secrets.set(name, secret)?,
@@ -193,7 +103,7 @@ pub fn save_connector_config(store: &SqliteStore, id: &str, config: &Value, secr
         }
     }
     if let Some(previous) = &previous {
-        for (name, _) in connector_secrets(id, previous) {
+        for (name, _) in secret_entries(id, previous) {
             if !current.iter().any(|(n, _)| *n == name) {
                 secrets.delete(&name)?;
             }
@@ -202,55 +112,6 @@ pub fn save_connector_config(store: &SqliteStore, id: &str, config: &Value, secr
     let mut stripped = config.clone();
     strip_secrets(&mut stripped);
     store.set_setting(&key, &stripped)?;
-    Ok(())
-}
-
-/// Hôte d'une adresse, en minuscules (`None` si l'adresse est invalide).
-fn host_of(url: &str) -> Option<String> {
-    reqwest::Url::parse(url).ok()?.host_str().map(str::to_ascii_lowercase)
-}
-
-/// Reprise du jeton d'un site d'un autre connecteur (Confluence ← Jira : même compte
-/// Atlassian). Un site qui porte `tokenFrom: "<siteId>"` et un jeton vide reçoit, du trousseau,
-/// celui du site `source` de même identifiant, **seulement si les deux adresses ont le même
-/// hôte** : une interface compromise ne peut pas envoyer le jeton Jira à une autre adresse. Le
-/// champ `tokenFrom` est toujours retiré ; l'interface n'a jamais vu le jeton.
-pub fn borrow_tokens(
-    config: &mut Value,
-    source: &str,
-    source_config: Option<&Value>,
-    secrets: &dyn SecretStore,
-) -> Result<()> {
-    let Some(sites) = config.get_mut("sites").and_then(Value::as_array_mut) else {
-        return Ok(());
-    };
-    for site in sites.iter_mut().filter_map(Value::as_object_mut) {
-        let Some(from) = site.remove("tokenFrom") else {
-            continue;
-        };
-        let from = from.as_str().unwrap_or_default();
-        let source_site = source_config
-            .and_then(|c| c["sites"].as_array())
-            .into_iter()
-            .flatten()
-            .find(|s| s["id"].as_str() == Some(from));
-        let same_host = source_site.is_some_and(|s| {
-            let theirs = s["baseUrl"].as_str().and_then(host_of);
-            theirs.is_some() && theirs == site.get("baseUrl").and_then(Value::as_str).and_then(host_of)
-        });
-        if !same_host {
-            return Err(err!(InvalidInput).detail("le site Jira repris n'a pas la même adresse que ce site"));
-        }
-        let Some(auth) = site.get_mut("auth").and_then(Value::as_object_mut) else {
-            continue;
-        };
-        if auth.get("token").and_then(Value::as_str).is_some_and(|t| !t.is_empty()) {
-            continue;
-        }
-        if let Some(token) = secrets.get(&format!("connector:{source}:sites/{from}/auth/token"))? {
-            auth.insert("token".into(), Value::String(token));
-        }
-    }
     Ok(())
 }
 
@@ -273,7 +134,7 @@ pub fn migrate(store: &SqliteStore, secrets: &dyn SecretStore) -> Result<bool> {
             continue;
         };
         let id = &key[CONNECTOR_CONFIG_PREFIX.len()..];
-        let found = connector_secrets(id, &config);
+        let found = secret_entries(id, &config);
         if found.iter().all(|(_, secret)| secret.is_none()) {
             continue;
         }
@@ -299,8 +160,15 @@ pub fn migrate(store: &SqliteStore, secrets: &dyn SecretStore) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
+
     use bestiaire_secrets::{MemoryStore, UnavailableStore};
     use serde_json::json;
+
+    /// Service IA sur un trousseau de test.
+    fn ai(secrets: Arc<dyn SecretStore>) -> Ai {
+        crate::ai::service(secrets).unwrap()
+    }
 
     fn jira(token: &str) -> Value {
         json!({ "sites": [
@@ -312,83 +180,60 @@ mod tests {
     }
 
     #[test]
-    fn un_site_confluence_reprend_le_jeton_jira_du_meme_hote() {
-        let secrets = MemoryStore::default();
-        secrets
-            .set("connector:jira:sites/acme-0/auth/token", "jeton-jira")
-            .unwrap();
-        let jira = jira("");
-        let mut config = json!({ "sites": [{
-            "id": "acme", "baseUrl": "https://ACME.atlassian.net/wiki", "tokenFrom": "acme-0",
-            "auth": { "type": "basic", "username": "moi@acme.fr", "token": "" }
-        }]});
-        borrow_tokens(&mut config, "jira", Some(&jira), &secrets).unwrap();
-        assert_eq!(config["sites"][0]["auth"]["token"], "jeton-jira");
-        assert!(config["sites"][0].get("tokenFrom").is_none());
-
-        // Une autre adresse ne reçoit jamais le jeton.
-        let mut elsewhere = json!({ "sites": [{
-            "id": "x", "baseUrl": "https://pirate.example", "tokenFrom": "acme-0",
-            "auth": { "type": "basic", "username": "moi@acme.fr", "token": "" }
-        }]});
-        assert!(borrow_tokens(&mut elsewhere, "jira", Some(&jira), &secrets).is_err());
-        assert_eq!(elsewhere["sites"][0]["auth"]["token"], "");
-    }
-
-    #[test]
     fn la_cle_d_ia_va_au_trousseau_et_jamais_en_base_ni_a_l_interface() {
-        let secrets = MemoryStore::default();
+        let secrets = Arc::new(MemoryStore::default());
+        let ai = ai(secrets.clone());
         let kept = save_ai(
             json!({ "provider": "anthropic", "model": "m", "apiKey": "sk-ant-secret", "hasKey": false }),
-            &secrets,
+            &ai,
         )
         .unwrap();
         assert_eq!(kept, json!({ "provider": "anthropic", "model": "m" }));
         assert_eq!(secrets.get("ai:anthropic").unwrap().as_deref(), Some("sk-ant-secret"));
-        let shown = ai_for_ui(kept.clone(), &secrets);
+        let shown = ai_for_ui(kept.clone(), &ai);
         assert_eq!(shown, json!({ "provider": "anthropic", "model": "m", "hasKey": true }));
     }
 
     #[test]
     fn une_cle_par_fournisseur() {
-        let secrets = MemoryStore::default();
-        save_ai(json!({ "provider": "anthropic", "apiKey": "cle-claude" }), &secrets).unwrap();
+        let secrets = Arc::new(MemoryStore::default());
+        let ai = ai(secrets.clone());
+        save_ai(json!({ "provider": "anthropic", "apiKey": "cle-claude" }), &ai).unwrap();
         let local = save_ai(
-            json!({ "provider": "local", "endpoint": "http://localhost:1234/v1", "model": "m" }),
-            &secrets,
+            json!({ "provider": "local", "endpoint": "http://localhost:1234/v1", "model": "m", "apiKey": "x" }),
+            &ai,
         )
         .unwrap();
-        // La clé de Claude ne compte pas pour un autre service.
-        assert_eq!(ai_for_ui(local, &secrets)["hasKey"], json!(false));
+        // La clé de Claude ne compte pas pour un autre service, et le modèle local n'en a pas.
+        assert_eq!(ai_for_ui(local, &ai)["hasKey"], json!(false));
+        assert_eq!(secrets.keys(), ["ai:anthropic"]);
         // Et on la retrouve en revenant à Claude.
-        let back = save_ai(
-            json!({ "provider": "anthropic", "model": "m", "hasKey": true }),
-            &secrets,
-        )
-        .unwrap();
-        assert_eq!(ai_for_ui(back, &secrets)["hasKey"], json!(true));
+        let back = save_ai(json!({ "provider": "anthropic", "model": "m", "hasKey": true }), &ai).unwrap();
+        assert_eq!(ai_for_ui(back, &ai)["hasKey"], json!(true));
         assert_eq!(secrets.get("ai:anthropic").unwrap().as_deref(), Some("cle-claude"));
     }
 
     #[test]
     fn une_cle_vide_efface() {
-        let secrets = MemoryStore::default();
-        save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &secrets).unwrap();
-        let kept = save_ai(json!({ "provider": "anthropic", "apiKey": "" }), &secrets).unwrap();
+        let secrets = Arc::new(MemoryStore::default());
+        let ai = ai(secrets.clone());
+        save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &ai).unwrap();
+        let kept = save_ai(json!({ "provider": "anthropic", "apiKey": "" }), &ai).unwrap();
         assert!(secrets.keys().is_empty());
-        assert_eq!(ai_for_ui(kept, &secrets)["hasKey"], json!(false));
+        assert_eq!(ai_for_ui(kept, &ai)["hasKey"], json!(false));
     }
 
     #[test]
     fn ia_desactivee() {
-        let secrets = MemoryStore::default();
-        assert_eq!(save_ai(Value::Null, &secrets).unwrap(), Value::Null);
-        assert_eq!(ai_for_ui(Value::Null, &secrets), Value::Null);
+        let ai = ai(Arc::new(MemoryStore::default()));
+        assert_eq!(save_ai(Value::Null, &ai).unwrap(), Value::Null);
+        assert_eq!(ai_for_ui(Value::Null, &ai), Value::Null);
     }
 
     #[test]
     fn trousseau_indisponible_rien_n_est_ecrit_ailleurs() {
-        let err = save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &UnavailableStore).unwrap_err();
+        let ai = ai(Arc::new(UnavailableStore));
+        let err = save_ai(json!({ "provider": "anthropic", "apiKey": "x" }), &ai).unwrap_err();
         assert_eq!(err.code, crate::error::ErrorCode::KeyringUnavailable);
     }
 
@@ -496,7 +341,10 @@ mod tests {
             Some(jira("jeton-v01"))
         );
         // L'application continue de fonctionner avec les anciennes valeurs.
-        assert_eq!(ai_for_ui(config, &UnavailableStore)["hasKey"], json!(true));
+        assert_eq!(
+            ai_for_ui(config, &ai(Arc::new(UnavailableStore)))["hasKey"],
+            json!(true)
+        );
     }
 
     #[test]

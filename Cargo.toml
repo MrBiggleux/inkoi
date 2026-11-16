@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/*", "src-tauri"]
+# Kit du Bestiaire (sous-module, son propre espace de travail) : dépendances `path` ci-dessous.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0" # x-release-please-version
@@ -14,9 +16,12 @@ notylus-core = { path = "crates/notylus-core" }
 notylus-connectors = { path = "crates/notylus-connectors" }
 notylus-links = { path = "crates/notylus-links" }
 notylus-sync = { path = "crates/notylus-sync" }
-notylus-net = { path = "crates/notylus-net" }
-bestiaire-secrets = { path = "crates/bestiaire-secrets" }
-bestiaire-ai = { path = "crates/bestiaire-ai" }
+# Kit du Bestiaire (sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md) : corriger là-bas,
+# puis monter le sous-module.
+bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }
+bestiaire-connectors = { path = "vendor/bestiaire/crates/bestiaire-connectors" }
+bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
+bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
 
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }

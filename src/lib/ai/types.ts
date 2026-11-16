@@ -1,10 +1,22 @@
-// Miroir de `src-tauri/src/ai.rs` et du crate `bestiaire-ai`.
+// Contrat de l'IA : types de la couche IA du kit du Bestiaire (`@bestiaire/ai`, miroir du crate
+// `bestiaire-ai`) et ceux propres à Notylus (réglage, demande), miroir de `src-tauri/src/ai.rs`.
+// Types seulement : les moteurs (`tauri.ts`, `demo.ts`) l'importent (`scripts/check-bundle.mjs`).
+import type { AiProvider } from '@bestiaire/ai';
 
-/** Fournisseurs, dans l'ordre des réglages (comme Gitsune). */
-export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local' | 'compatible';
+export type {
+  AiKeyedService,
+  AiText,
+  CopilotStatus,
+  DeviceCode,
+  KnownModel,
+  ModelTier,
+} from '@bestiaire/ai';
 
-/** Fournisseurs à clé d'API dont on propose les modèles. */
-export type AiKeyedService = 'anthropic' | 'openai' | 'gemini';
+/** Fournisseurs, dans l'ordre des réglages (`AiProvider` du kit). */
+export type AiService = AiProvider;
+
+/** Clés présentes au trousseau, par fournisseur (jamais les clés elles-mêmes). */
+export type { AiKeyStatus as AiStatus } from '@bestiaire/ai';
 
 /**
  * Réglage `ai.provider` (`null` : IA désactivée). Dans l'application, la clé n'est jamais
@@ -20,33 +32,15 @@ export interface AiConfig {
   hasKey?: boolean;
 }
 
-/** Demande : consigne, texte choisi par l'utilisateur, longueur et effort. */
+/**
+ * Demande : consigne, texte choisi par l'utilisateur, longueur et effort. Forme courte de
+ * Notylus (une consigne, un message), envoyée par `ai_complete` comme `Prompt` du kit.
+ */
 export interface AiRequest {
   system?: string;
   prompt: string;
   maxTokens?: number;
   effort?: 'low' | 'medium' | 'high';
-}
-
-/** Réponse complète, et si l'utilisateur l'a interrompue (le début est gardé). */
-export interface AiText {
-  text: string;
-  cancelled: boolean;
-}
-
-/** Clés présentes au trousseau, par fournisseur (jamais les clés elles-mêmes). */
-export interface AiStatus {
-  anthropicKey: boolean;
-  openaiKey: boolean;
-  geminiKey: boolean;
-  compatibleKey: boolean;
-}
-
-/** GitHub Copilot CLI : installée ou non, sa version et d'où vient sa connexion. */
-export interface CopilotStatus {
-  installed: boolean;
-  version?: string | null;
-  auth?: { source: 'env' | 'login' | 'gh'; login?: string | null; detail?: string | null } | null;
 }
 
 export const AI_PROVIDER_KEY = 'ai.provider';
