@@ -556,6 +556,44 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return structuredClone(page);
     },
 
+    async movePage(id, parentId, beforeId) {
+      // Même règle que `move_page` (Rust) : moyenne des voisines, renumérotation si trop proches.
+      if (beforeId === id) return getPage(id);
+      const siblings = () =>
+        [...pages.values()]
+          .filter((p) => p.parentId === parentId && p.id !== id)
+          .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+      let position: number;
+      if (beforeId === null) {
+        const last = siblings().at(-1);
+        position = last ? Math.floor(last.position) + 1 : 1;
+      } else {
+        const gap = () => {
+          const list = siblings();
+          const index = list.findIndex((p) => p.id === beforeId);
+          if (index < 0) throw new BackendError('pageNotFound', beforeId);
+          const next = list[index].position;
+          return [index ? list[index - 1].position : next - 1, next];
+        };
+        let [previous, next] = gap();
+        if (next - previous < 1e-6) {
+          siblings().forEach((p, rank) => pages.set(p.id, { ...p, position: rank + 1 }));
+          [previous, next] = gap();
+        }
+        position = (previous + next) / 2;
+      }
+      for (let current = parentId; current; current = pages.get(current)?.parentId ?? null)
+        if (current === id) throw new BackendError('invalidParent');
+      const page = {
+        ...(await getPage(id)),
+        parentId,
+        position,
+        updatedAt: new Date().toISOString(),
+      };
+      pages.set(id, page);
+      return structuredClone(page);
+    },
+
     async deletePage(id) {
       const root = await getPage(id);
       // Branche entière, parents d'abord.

@@ -6,6 +6,7 @@ permissions = [
   "allow-pages-get",
   "allow-pages-create",
   "allow-pages-update",
+  "allow-pages-move",
   "allow-pages-delete",
   "allow-pages-meta-get",
   "allow-pages-meta-list",

@@ -1,6 +1,7 @@
 import type { Messages } from '../../index';
 
 export const pages: Messages['pages'] = {
+  copyOf: '{title} (copy)',
   kinds: {
     document: { label: 'Document', description: 'Text, headings, lists, tasks, calculations' },
     notebook: {

@@ -34,6 +34,11 @@ export interface Backend {
   getPage(id: string): Promise<Page>;
   createPage(input: NewPage): Promise<Page>;
   updatePage(id: string, patch: PagePatch): Promise<Page>;
+  /**
+   * Range la page sous `parentId` (`null` : racine), juste avant la sœur `beforeId`, ou à la
+   * fin si `beforeId` est `null`. Le moteur calcule la position et refuse un cycle.
+   */
+  movePage(id: string, parentId: string | null, beforeId: string | null): Promise<Page>;
   /** Met la page et ses sous-pages à la corbeille (restaurables). */
   deletePage(id: string): Promise<void>;
 

@@ -57,6 +57,18 @@ pub fn pages_update(state: State<'_, AppState>, id: String, patch: PagePatch) ->
     with_store(&state, |s| s.update_page(&id, patch))
 }
 
+/// Range la page sous `parent_id` (racine si absent), juste avant la sœur `before_id`, ou à la
+/// fin. Le cœur calcule la position et refuse un cycle (ADR 0006).
+#[tauri::command]
+pub fn pages_move(
+    state: State<'_, AppState>,
+    id: String,
+    parent_id: Option<String>,
+    before_id: Option<String>,
+) -> CmdResult<Page> {
+    with_store(&state, |s| s.move_page(&id, parent_id.as_deref(), before_id.as_deref()))
+}
+
 /// Met la page et ses sous-pages à la corbeille (restaurables avec `trash_restore`).
 #[tauri::command]
 pub fn pages_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {

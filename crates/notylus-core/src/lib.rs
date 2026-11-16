@@ -12,6 +12,7 @@ pub mod model;
 pub mod notion;
 pub mod store;
 pub mod trash;
+pub mod tree;
 
 pub use error::{CoreError, Result};
 pub use model::{

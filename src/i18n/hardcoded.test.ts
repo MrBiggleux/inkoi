@@ -36,7 +36,7 @@ const ALLOWED_DIRS: Record<string, string> = {
 const ACCENTS = /[àâçéèêëîïôûùüÿœÀÂÇÉÈÊÎÔÛ«»]/;
 /** Mots français courants dans l'interface (aucun n'est un mot anglais ni un identifiant). */
 const WORDS =
-  /\b(le|la|les|des|une|du|pour|avec|dans|sur|est|pas|aucun|aucune|par|vous|votre|vos|ou|et|au|aux|ouvrir|fermer|annuler|supprimer|ajouter|enregistrer|retour|suivant|rappel|nouveau|nouvelle|modifier|copier|coller|rechercher|valider|choisir|importer|exporter|jour|jours|semaine|mois|heure|heures|titre|tableau|carnet|dossier|fichier|lien|vide|oui|non|chargement)\b/i;
+  /\b(le|la|les|des|une|du|pour|avec|dans|sur|est|pas|aucun|aucune|par|vous|votre|vos|ou|et|au|aux|ouvrir|fermer|annuler|supprimer|ajouter|enregistrer|retour|suivant|rappel|nouveau|nouvelle|modifier|copier|coller|rechercher|valider|choisir|importer|exporter|jour|jours|semaine|mois|heure|heures|titre|tableau|carnet|dossier|fichier|lien|vide|oui|non|chargement|copie)\b/i;
 /** Typographie française : espace avant les deux-points (« Rappel : », « … : {valeur} »). */
 const FRENCH_COLON = /(^|\S) :(\s|$)/;
 /** Chaîne technique : un seul mot sans accent (clé, classe, type MIME, identifiant…). */

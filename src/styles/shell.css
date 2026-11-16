@@ -290,16 +290,12 @@
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.tree,
-.tree ul {
+.tree {
   margin: 0;
   padding: 0;
-  list-style: none;
-}
-.tree ul {
-  overflow: hidden;
 }
 .tree-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -322,9 +318,59 @@
   background: var(--accent-soft);
   color: var(--text);
 }
+.tree-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tree-row.dragged {
+  opacity: 0.45;
+}
+.tree-scroll.dragging .tree-row {
+  cursor: grabbing;
+}
 .tree-row.drop-inside {
   box-shadow: inset 0 0 0 1.5px var(--accent);
   background: var(--accent-soft);
+}
+/* Ligne d'insertion avant ou après, au retrait de la ligne visée. */
+.tree-row.drop-before::before,
+.tree-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: calc(6px + var(--tree-depth, 0) * 14px);
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tree-row.drop-before::before {
+  top: -1px;
+}
+.tree-row.drop-after::after {
+  bottom: -1px;
+}
+/* Page saisie qui suit le pointeur pendant un glisser. */
+.tree-ghost {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  font-size: 13px;
+  pointer-events: none;
+}
+.tree-ghost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tree-toggle {
   display: grid;
@@ -386,6 +432,12 @@
 @media (hover: none) {
   .tree-actions {
     display: flex;
+  }
+}
+/* Au doigt : lignes de 44 px au moins. */
+@media (pointer: coarse) {
+  .tree-row {
+    height: 44px;
   }
 }
 .tree-hint {
@@ -682,7 +734,7 @@
 }
 .page-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md);
   transform: translateY(-2px);
 }
 .page-card strong {
@@ -792,7 +844,7 @@
   border: 1px solid var(--border-strong);
   border-radius: calc(var(--radius) * 1.5);
   background: var(--bg-elev);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
 }
 .modal-head {
@@ -833,7 +885,7 @@
   border: 1px solid var(--border-strong);
   border-radius: calc(var(--radius) * 1.5);
   background: var(--bg-elev);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
 }
 .palette-search {
@@ -922,7 +974,7 @@
   padding-top: env(safe-area-inset-top);
   border-left: 1px solid var(--border-strong);
   background: var(--bg-elev);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md);
 }
 .drawer-head {
   display: flex;
@@ -1109,7 +1161,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elev-2);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md);
   pointer-events: auto;
 }
 .toast > span {
@@ -1168,7 +1220,7 @@
     bottom: 0;
     left: 0;
     z-index: 30;
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow-md);
   }
   [data-sidebar-side='right'] .side-shell {
     left: auto;
@@ -1344,4 +1396,14 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
+}
+
+/* Texte réservé aux lecteurs d'écran (annonces `aria-live`). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
