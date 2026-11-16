@@ -14,7 +14,7 @@
   background: var(--bg-elev);
   color: var(--text-muted);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: 0.8125rem;
   transition:
     border-color var(--motion-duration),
     background var(--motion-duration);
@@ -88,7 +88,7 @@
   background: var(--media-scrim);
   color: var(--on-media);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .image-caption {
   display: block;
@@ -100,7 +100,7 @@
   background: transparent;
   color: var(--text-muted);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: center;
   opacity: 0;
   transition: opacity var(--motion-duration);
@@ -136,7 +136,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .attachment-icon {
   display: grid;
@@ -170,14 +170,14 @@
 }
 .attachment-size {
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .attachment-error {
   margin: 0;
   padding: 0 12px 10px;
   color: var(--error);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .attachment-pdf {
   display: block;

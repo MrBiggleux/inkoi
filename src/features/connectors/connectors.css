@@ -70,7 +70,7 @@
   gap: 8px;
   margin: 0 0 8px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -85,7 +85,7 @@
 }
 .connector-empty {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .connector-card {
   padding: 6px 14px 6px 6px;
@@ -137,7 +137,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: var(--warn);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 /* Ouverture animée par la hauteur de la grille (0fr → 1fr), sans mesurer le contenu. */
@@ -163,7 +163,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
 }
 .connector-option .switch {
   flex: none;

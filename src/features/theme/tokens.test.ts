@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { PALETTES } from './palettes';
 import {
   clampSidebarWidth,
+  clampUiScale,
   DEFAULT_THEME,
   keepSidebarLayout,
   PRESETS,
   pairedTheme,
   parseTheme,
   SIDEBAR_WIDTH,
+  stepUiScale,
   themeColorVars,
   themeToCssVars,
 } from './tokens';
@@ -122,7 +124,12 @@ describe('migration des thèmes de la v0.1 (ADR 0010)', () => {
     });
     expect(theme.palette).toBe('ardoise');
     expect(theme.codeColors).toBe('jetbrains');
-    expect(theme.layout).toEqual({ sidebarSide: 'right', sidebarWidth: 320, contentWidth: 'wide' });
+    expect(theme.layout).toEqual({
+      sidebarSide: 'right',
+      sidebarWidth: 320,
+      contentWidth: 'wide',
+      uiScale: 1,
+    });
     expect(theme.motion.enabled).toBe(false);
     expect(parseTheme({ id: 'github-light' }).codeColors).toBe('github');
     expect(parseTheme({ id: 'github-light' }).palette).toBe('brume');
@@ -152,6 +159,27 @@ describe('migration des thèmes de la v0.1 (ADR 0010)', () => {
     expect(theme.dark).toBe(true);
     expect(theme.colors).toEqual(colors);
     expect(theme.name).toBe('Le mien');
+  });
+});
+
+describe('taille du texte de l’interface (#68)', () => {
+  it('bornée de 90 % à 150 %, pas à pas', () => {
+    expect(clampUiScale(2)).toBe(1.5);
+    expect(clampUiScale(0.5)).toBe(0.9);
+    expect(clampUiScale(Number.NaN)).toBe(1);
+    expect(stepUiScale(1, 1)).toBe(1.1);
+    expect(stepUiScale(1.5, 1)).toBe(1.5);
+    expect(stepUiScale(0.9, -1)).toBe(0.9);
+    expect(stepUiScale(1.2, -1)).toBe(1.1);
+  });
+
+  it('variable CSS, gardée en changeant de thème, 100 % pour un ancien thème', () => {
+    const theme = { ...DEFAULT_THEME, layout: { ...DEFAULT_THEME.layout, uiScale: 1.25 } };
+    expect(themeToCssVars(theme)['--ui-scale']).toBe('1.25');
+    expect(keepSidebarLayout(PRESETS[2], theme).layout.uiScale).toBe(1.25);
+    expect(parseTheme({ palette: 'brume', layout: { sidebarSide: 'right' } }).layout.uiScale).toBe(
+      1,
+    );
   });
 });
 

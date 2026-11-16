@@ -48,7 +48,8 @@ describe('migration des thèmes exportés par la v0.1 (#67)', () => {
       ]);
       // Préréglage pur : aucune couleur posée en ligne, tout vient de la palette.
       expect(theme.colors, String(preset.id)).toBeUndefined();
-      expect(theme.layout).toEqual(preset.layout);
+      // Disposition gardée ; la taille de l'interface (nouvelle) vaut 100 %.
+      expect(theme.layout).toEqual({ ...(preset.layout as object), uiScale: 1 });
       expect(theme.motion).toEqual(preset.motion);
     }
   });

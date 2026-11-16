@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Check, Download, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Setting, Switch } from '@/components/ui';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
+import { modKey } from '@/lib/platform';
 import { pickTextFile, saveFile } from '@/lib/files';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
@@ -10,6 +11,7 @@ import { CODE_COLORS, paletteInfo, PALETTES, type CodeColorsId } from './palette
 import { ContrastPanel } from './ContrastPanel';
 import { effectiveColors, paletteColors } from './probe';
 import {
+  clampUiScale,
   COLOR_KEYS,
   FONT_STACKS,
   PRESETS,
@@ -18,6 +20,7 @@ import {
   type FontStack,
   type SyntaxColors,
   type Theme,
+  UI_SCALES,
 } from './tokens';
 import { Select } from '@/bestiaire/Select';
 
@@ -172,6 +175,7 @@ function PresetCard({
 
 export function ThemeEditor() {
   const t = useT();
+  const locale = useLocale();
   const {
     theme,
     setTheme,
@@ -357,6 +361,22 @@ export function ThemeEditor() {
 
       <section className="section">
         <h3>{t('appearance.typography.title')}</h3>
+        <Setting
+          title={t('appearance.typography.uiScale')}
+          desc={t('appearance.typography.uiScaleDesc', { keys: `${modKey} + / ${modKey} −` })}
+        >
+          <Select
+            className="setting-select"
+            aria-label={t('appearance.typography.uiScale')}
+            value={String(clampUiScale(layout.uiScale))}
+            options={UI_SCALES.map((scale) => ({
+              value: String(scale),
+              label: scale.toLocaleString(locale, { style: 'percent' }),
+            }))}
+            // La taille de l'interface ne change pas l'apparence du thème : pas de « (perso) ».
+            onChange={(value) => patch('layout', { uiScale: Number(value) })}
+          />
+        </Setting>
         <Setting title={t('appearance.typography.uiFont')}>
           <FontSelect
             value={typography.uiFont}

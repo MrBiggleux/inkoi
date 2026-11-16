@@ -34,7 +34,7 @@
   padding: 0 10px;
   border-right: var(--border-line);
   color: var(--text-muted);
-  font: 12px var(--font-mono);
+  font: 0.75rem var(--font-mono);
   line-height: 34px;
   text-align: center;
 }
@@ -55,7 +55,7 @@
   border: none;
   outline: none;
   background: transparent;
-  font: 13px var(--font-mono);
+  font: 0.8125rem var(--font-mono);
 }
 .fn-suggestions {
   position: absolute;
@@ -89,11 +89,11 @@
 }
 .fn-suggestions code {
   color: var(--accent-strong);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .fn-suggestions span {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .sheet-grid {
@@ -123,7 +123,7 @@
   border-bottom: var(--border-line);
   background: var(--bg-elev-2);
   color: var(--text-faint);
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -217,7 +217,7 @@
   flex: 1;
   min-width: 0;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .chart-range {
   width: 90px;
@@ -244,7 +244,7 @@
 }
 .axis-label {
   fill: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 .hover-band {
   fill: var(--bg-hover);
@@ -277,7 +277,7 @@
   gap: 4px 14px;
   margin-bottom: 6px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .chart-legend span {
   display: inline-flex;
@@ -306,7 +306,7 @@
   border-radius: var(--radius-sm);
   background: var(--bg-elev);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: 0.75rem;
   pointer-events: none;
 }
 .chart-tooltip span {
@@ -340,6 +340,6 @@
 }
 .donut-total {
   fill: var(--text);
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
 }

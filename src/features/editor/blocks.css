@@ -127,7 +127,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  font-size: 18px;
+  font-size: 1.125rem;
   line-height: 1;
   cursor: pointer;
   transition:
@@ -162,7 +162,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  font-size: 17px;
+  font-size: 1.0625rem;
   cursor: pointer;
 }
 .callout-emojis button:hover,

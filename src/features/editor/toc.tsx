@@ -9,6 +9,7 @@ import {
 } from '@tiptap/react';
 import { ListTree } from 'lucide-react';
 import { useT } from '@/i18n';
+import { scrollBehavior } from '@/lib/motion';
 
 export interface HeadingEntry {
   pos: number;
@@ -38,7 +39,8 @@ export function headingsOf(doc: PMNode): HeadingEntry[] {
 
 function scrollToHeading(editor: Editor, pos: number) {
   const dom = editor.view.nodeDOM(pos);
-  if (dom instanceof HTMLElement) dom.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (dom instanceof HTMLElement)
+    dom.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   const inside = Math.min(pos + 1, editor.state.doc.content.size);
   editor.view.dispatch(
     editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(inside))),

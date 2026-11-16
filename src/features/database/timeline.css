@@ -23,7 +23,7 @@
   align-items: center;
   gap: 6px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .timeline-scroll {
@@ -67,7 +67,7 @@
   padding: 4px 6px;
   border-left: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -112,7 +112,7 @@
   padding: 0 10px;
   border-right: var(--border-line);
   background: var(--bg);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .timeline-row.group .timeline-cells,
 .timeline-cells.head {
@@ -120,7 +120,7 @@
 }
 .timeline-cells.head {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .timeline-cells.group {
@@ -148,7 +148,7 @@ button.timeline-name:hover {
 .timeline-date,
 .timeline-duration {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -207,7 +207,7 @@ button.timeline-name:hover {
     color-mix(in srgb, var(--bar-hue, var(--accent)) 22%, var(--bg));
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: grab;
   touch-action: none;
 }
@@ -277,7 +277,7 @@ button.timeline-name:hover {
   background: var(--bg);
   color: var(--text-muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -293,7 +293,7 @@ button.timeline-name:hover {
   gap: 8px 16px;
 }
 .timeline-hint {
-  font-size: 11.5px;
+  font-size: 0.7188rem;
 }
 
 /* Contraste élevé : barres à bords nets, sans teinte. */

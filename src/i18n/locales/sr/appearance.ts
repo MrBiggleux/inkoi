@@ -99,10 +99,13 @@ export const appearance: Messages['appearance'] = {
   },
   typography: {
     title: 'Tipografija',
+    uiScale: 'Veličina teksta interfejsa',
+    uiScaleDesc:
+      'Meniji, paneli i podešavanja; sadržaj stranica zadržava svoju veličinu. Prečice: {keys}, i 0 za povratak na 100 %.',
     uiFont: 'Font interfejsa',
     contentFont: 'Font sadržaja',
     monoFont: 'Font koda',
-    baseSize: 'Veličina teksta',
+    baseSize: 'Veličina teksta stranica',
     lineHeight: 'Prored',
     headingWeight: 'Debljina naslova',
     headingScale: 'Razmera naslova',

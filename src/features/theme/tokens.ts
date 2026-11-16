@@ -107,6 +107,11 @@ export interface Theme {
     sidebarSide: 'left' | 'right';
     sidebarWidth: number;
     contentWidth: ContentWidth;
+    /**
+     * Taille du texte de l'interface (#68), de 0,9 à 1,5 : échelle de `rem` (taille de la racine).
+     * Le contenu des pages garde sa propre taille (`typography.baseSize`).
+     */
+    uiScale: number;
   };
   /** CSS libre, appliqué en dernier, pour les utilisateurs avancés. */
   customCss: string;
@@ -114,6 +119,19 @@ export interface Theme {
 
 /** Bornes de la barre latérale, communes au réglage et à la poignée de redimensionnement. */
 export const SIDEBAR_WIDTH = { min: 200, max: 480, default: 264 } as const;
+
+/** Tailles du texte de l'interface proposées (90 % à 150 %). */
+export const UI_SCALES = [0.9, 1, 1.1, 1.25, 1.5] as const;
+
+export const clampUiScale = (scale: number) =>
+  Number.isFinite(scale) ? Math.min(1.5, Math.max(0.9, scale)) : 1;
+
+/** Taille suivante (`step` = 1) ou précédente (`-1`) de `UI_SCALES` (Ctrl + / Ctrl −). */
+export function stepUiScale(scale: number, step: 1 | -1): number {
+  const index = UI_SCALES.findIndex((s) => s >= scale - 0.001);
+  const current = index < 0 ? UI_SCALES.length - 1 : index;
+  return UI_SCALES[Math.min(UI_SCALES.length - 1, Math.max(0, current + step))];
+}
 
 export const clampSidebarWidth = (width: number) =>
   Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
@@ -161,7 +179,12 @@ const base: Omit<Theme, 'id' | 'name' | 'palette' | 'dark'> = {
   shape: { radius: 8, borderWidth: 1, shadow: 'soft' },
   density: 'comfortable',
   motion: { enabled: true, duration: 1 },
-  layout: { sidebarSide: 'left', sidebarWidth: SIDEBAR_WIDTH.default, contentWidth: 'medium' },
+  layout: {
+    sidebarSide: 'left',
+    sidebarWidth: SIDEBAR_WIDTH.default,
+    contentWidth: 'medium',
+    uiScale: 1,
+  },
   customCss: '',
 };
 
@@ -232,12 +255,13 @@ export const PRESETS: Theme[] = [
 export const DEFAULT_THEME = PRESETS[0];
 
 /**
- * Applique un thème en gardant la disposition de la barre latérale choisie par l'utilisateur :
- * passer de « Papeterie » à « Papeterie de nuit » ne doit pas lui rendre sa largeur par défaut.
+ * Applique un thème en gardant la disposition de la barre latérale et la taille du texte de
+ * l'interface choisies par l'utilisateur : passer de « Papeterie » à « Papeterie de nuit » ne
+ * doit pas lui rendre sa largeur ni sa taille par défaut.
  */
 export function keepSidebarLayout(next: Theme, current: Theme): Theme {
-  const { sidebarSide, sidebarWidth } = current.layout;
-  return { ...next, layout: { ...next.layout, sidebarSide, sidebarWidth } };
+  const { sidebarSide, sidebarWidth, uiScale } = current.layout;
+  return { ...next, layout: { ...next.layout, sidebarSide, sidebarWidth, uiScale } };
 }
 
 /**
@@ -319,6 +343,7 @@ export function themeToCssVars(theme: Theme): Record<string, string> {
     '--motion-duration': motion.enabled ? `${Math.round(180 * motion.duration)}ms` : '0ms',
     '--sidebar-width': `${layout.sidebarWidth}px`,
     '--content-width': CONTENT_WIDTH[layout.contentWidth],
+    '--ui-scale': String(clampUiScale(layout.uiScale)),
   };
 }
 

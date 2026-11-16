@@ -1,4 +1,10 @@
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import {
+  AnimatePresence,
+  MotionConfig,
+  MotionGlobalConfig,
+  motion,
+  useReducedMotion,
+} from 'motion/react';
 import { Suspense, lazy, useEffect } from 'react';
 import { ConfirmHost } from '@/bestiaire/ConfirmHost';
 import { KitLabels } from '@/bestiaire/kitLabels';
@@ -6,6 +12,7 @@ import { ContextMenu } from '@/bestiaire/Menu';
 import { Toasts } from '@/components/Toasts';
 import { Segmented } from '@/components/ui';
 import { SettingsDialog } from '@/features/settings/SettingsDialog';
+import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useConfluence } from '@/lib/confluence';
@@ -46,6 +53,7 @@ const SaveTemplateDialog = lazy(() =>
 export function App() {
   const t = useT();
   const theme = useThemeStore((s) => s.theme);
+  const setTheme = useThemeStore((s) => s.setTheme);
   const loadTheme = useThemeStore((s) => s.load);
   const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
   const loadWorkspace = useWorkspace((s) => s.load);
@@ -116,6 +124,21 @@ export function App() {
   useHotkey('k', () => setPaletteOpen(true));
   useHotkey('\\', toggleSidebar);
   useHotkey(',', () => openSettings());
+  // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
+  // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
+  // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
+  const systemReduced = useReducedMotion();
+  useEffect(() => {
+    MotionGlobalConfig.skipAnimations = !theme.motion.enabled || !!systemReduced;
+  }, [theme.motion.enabled, systemReduced]);
+
+  // Taille du texte de l'interface (#68) : Ctrl + / Ctrl − / Ctrl 0, comme un navigateur.
+  const scaleUi = (next: (scale: number) => number) =>
+    setTheme((t) => ({ ...t, layout: { ...t.layout, uiScale: next(t.layout.uiScale) } }));
+  useHotkey('=', () => scaleUi((scale) => stepUiScale(scale, 1)));
+  useHotkey('+', () => scaleUi((scale) => stepUiScale(scale, 1)));
+  useHotkey('-', () => scaleUi((scale) => stepUiScale(scale, -1)));
+  useHotkey('0', () => scaleUi(() => 1));
 
   return (
     // Les animations suivent le thème : désactivables ou accélérables.
