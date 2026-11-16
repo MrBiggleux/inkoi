@@ -104,10 +104,13 @@ export const appearance = {
   },
   typography: {
     title: 'Typographie',
+    uiScale: "Taille du texte de l'interface",
+    uiScaleDesc:
+      'Menus, panneaux et réglages ; le contenu des pages garde sa taille. Raccourcis : {keys}, et 0 pour revenir à 100 %.',
     uiFont: "Police de l'interface",
     contentFont: 'Police du contenu',
     monoFont: 'Police du code',
-    baseSize: 'Taille du texte',
+    baseSize: 'Taille du texte des pages',
     lineHeight: 'Interlignage',
     headingWeight: 'Graisse des titres',
     headingScale: 'Échelle des titres',

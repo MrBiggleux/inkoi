@@ -114,7 +114,7 @@
   border-radius: var(--radius-sm);
   background: var(--bg-elev-2);
   color: var(--text-muted);
-  font: 500 11.5px var(--font-ui);
+  font: 500 0.7188rem var(--font-ui);
   cursor: pointer;
 }
 .code-copy {
@@ -321,7 +321,7 @@
   background: transparent;
   color: var(--text-muted);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 0.75rem;
   text-align: left;
   cursor: pointer;
 }
@@ -338,7 +338,7 @@
   flex: none;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .calc-functions span,
 .calc-suggestions span {
@@ -361,7 +361,7 @@
 .calc-help h4 {
   margin: 0 0 6px;
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -382,7 +382,7 @@
   background: var(--bg-elev-2);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
   transition:
     transform 0.12s var(--ease),
@@ -404,13 +404,13 @@
 .calc-tip {
   margin: 12px 0 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.6;
 }
 .calc-search {
   width: 100%;
   margin-bottom: 6px;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
 }
 /* Les colonnes ne débordent pas de l'aide, même avec de longues signatures. */
 .calc-help-inner > section {
@@ -598,7 +598,7 @@
   border: var(--border-line);
   border-radius: var(--radius-sm);
   background: var(--bg-elev-2);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .slash-empty {
@@ -651,7 +651,7 @@
   margin: 6px 2px 0;
   color: var(--text-faint);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .link-empty,
 .link-input {
@@ -675,7 +675,7 @@
   outline: none;
   background: transparent;
   color: var(--text);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 .link-input {
   min-width: 260px;
@@ -744,7 +744,7 @@
 .tc-label {
   margin: 0 0 6px;
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -762,7 +762,7 @@
   background: transparent;
   color: var(--text);
   font-family: var(--font-content);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -790,7 +790,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 0.7188rem;
   cursor: pointer;
 }
 .tc-custom-tabs button.active,
@@ -810,7 +810,7 @@
 .slash-group {
   margin: 8px 6px 4px;
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -923,7 +923,7 @@ body.block-dragging * {
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
-  font: 700 13px var(--font-ui);
+  font: 700 0.8125rem var(--font-ui);
 }
 .block-drag-source {
   position: fixed;
@@ -956,7 +956,7 @@ body.block-dragging * {
   place-items: center;
   width: 20px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
 }
 .block-menu .menu-item.danger:hover {
@@ -965,7 +965,7 @@ body.block-dragging * {
 .block-menu-label {
   margin: 4px 6px 6px;
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1089,14 +1089,14 @@ body.block-dragging * {
   gap: 6px;
   margin: 0 0 8px;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .backlinks-list {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 .ai-note {
   margin: 0 0 6px;

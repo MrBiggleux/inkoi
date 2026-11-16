@@ -98,10 +98,13 @@ export const appearance: Messages['appearance'] = {
   },
   typography: {
     title: 'Typography',
+    uiScale: 'Interface text size',
+    uiScaleDesc:
+      'Menus, panels and settings; page content keeps its own size. Shortcuts: {keys}, and 0 to go back to 100%.',
     uiFont: 'Interface font',
     contentFont: 'Content font',
     monoFont: 'Code font',
-    baseSize: 'Text size',
+    baseSize: 'Page text size',
     lineHeight: 'Line spacing',
     headingWeight: 'Heading weight',
     headingScale: 'Heading scale',

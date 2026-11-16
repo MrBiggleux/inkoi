@@ -94,12 +94,12 @@
   padding: 12px 14px 14px;
 }
 .tpl-body strong {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .tpl-body p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   line-height: 1.45;
 }
 .tpl-chips {
@@ -115,7 +115,7 @@
   border-radius: 10px;
   background: var(--bg-elev-2);
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 20px;
 }
 

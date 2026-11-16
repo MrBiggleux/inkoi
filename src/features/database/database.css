@@ -99,7 +99,7 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .db-table th,
 .db-table td {
@@ -192,7 +192,7 @@
   border-radius: 5px;
   background: var(--bg-elev);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   cursor: pointer;
 }
 tr:hover .open-row {
@@ -392,7 +392,7 @@ tr:hover .cell-placeholder,
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
 }
 .date-picker .field span,
 .property-menu .field span {
@@ -422,7 +422,7 @@ tr:hover .cell-placeholder,
 }
 .options-editor p {
   margin: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .option-row {
   display: flex;
@@ -437,7 +437,7 @@ tr:hover .cell-placeholder,
   width: 78px;
   height: 28px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .swatch-dot.big {
   width: 22px;
@@ -586,7 +586,7 @@ tr:hover .cell-placeholder,
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 .card-props > * {
@@ -642,7 +642,7 @@ tr:hover .cell-placeholder,
 }
 .calendar-head h3 {
   margin: 0 8px 0 2px;
-  font-size: 17px;
+  font-size: 1.0625rem;
   text-transform: capitalize;
 }
 .calendar-weekdays,
@@ -653,7 +653,7 @@ tr:hover .cell-placeholder,
 .calendar-weekdays span {
   padding: 6px 8px;
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -693,7 +693,7 @@ tr:hover .cell-placeholder,
   min-width: 24px;
   height: 24px;
   border-radius: 12px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .day.today .day-number {
@@ -722,7 +722,7 @@ tr:hover .cell-placeholder,
   border-radius: 5px;
   background: var(--accent-soft);
   color: var(--text);
-  font-size: 12px;
+  font-size: 0.75rem;
   text-align: left;
   cursor: grab;
   touch-action: manipulation;
@@ -762,7 +762,7 @@ tr:hover .cell-placeholder,
   border: none;
   outline: none;
   background: transparent;
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
 }
 .row-props {
@@ -791,7 +791,7 @@ tr:hover .cell-placeholder,
   background: var(--bg-hover);
 }
 .row-dates {
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 @media (max-width: 720px) {
@@ -824,7 +824,7 @@ tr:hover .cell-placeholder,
 /* --- Fiche : position, navigation et ajout en fin de base ---------------------------- */
 
 .row-position {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .drawer-foot {
@@ -842,7 +842,7 @@ tr:hover .cell-placeholder,
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   cursor: pointer;
   transition:
     background var(--motion-duration),

@@ -56,7 +56,7 @@
 }
 .dg-canvas .react-flow__edge-text {
   fill: var(--text);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .dg-canvas :focus-visible {
   outline: 2px solid var(--accent);
@@ -223,7 +223,7 @@
 .dg-node.shape-uiBrowser .dg-slot {
   justify-content: flex-start;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .dg-slot.vertical {
   padding: 8px 4px;
@@ -361,7 +361,7 @@ textarea.dg-editor {
 }
 .dg-palette-title {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .dg-palette-title button,
@@ -414,7 +414,7 @@ textarea.dg-editor {
   margin: 0;
   padding: 8px;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .dg-palette-hint {
   border-top: var(--border-line);
@@ -460,7 +460,7 @@ textarea.dg-editor {
 }
 .dg-icon text {
   fill: currentColor;
-  font-size: 30px;
+  font-size: 1.875rem;
   font-weight: 700;
 }
 
@@ -471,7 +471,7 @@ textarea.dg-editor {
   max-width: 340px;
   margin: 0;
   color: var(--text-faint);
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: center;
   pointer-events: none;
   transform: translate(-50%, -50%);
@@ -581,7 +581,7 @@ textarea.dg-editor {
   margin: 0;
   overflow: hidden;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

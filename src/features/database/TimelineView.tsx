@@ -35,6 +35,7 @@ import {
 } from './timeline';
 import { titleProperty } from './values';
 import './timeline.css';
+import { scrollBehavior } from '@/lib/motion';
 
 const ROW_HEIGHT = 36;
 const HEADER_HEIGHT = 52;
@@ -264,12 +265,9 @@ export function TimelineView() {
   const scrollToToday = () => {
     const scroller = scrollRef.current;
     // Défilement doux, sauf si l'utilisateur a demandé de réduire les animations.
-    const reduce =
-      document.documentElement.classList.contains('reduce-motion') ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     scroller?.scrollTo({
       left: Math.max(0, todayX - scroller.clientWidth / 3),
-      behavior: reduce ? 'auto' : 'smooth',
+      behavior: scrollBehavior(),
     });
   };
 

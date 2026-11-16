@@ -32,7 +32,7 @@
   gap: 6px;
   margin: 0 0 4px 8px;
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.4px;
   text-transform: uppercase;
@@ -120,7 +120,7 @@
 .math-error {
   margin: 0;
   color: var(--error);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .math-editor .row {
   justify-content: space-between;
@@ -143,7 +143,7 @@
   padding: 4px 6px 4px 12px;
   border-bottom: var(--border-line);
   color: var(--text-faint);
-  font: 500 12px var(--font-ui);
+  font: 500 0.75rem var(--font-ui);
 }
 .mermaid-bar span {
   display: inline-flex;
@@ -164,7 +164,7 @@
   outline: none;
   background: var(--bg-elev-2);
   color: var(--text);
-  font: 13px/1.55 var(--font-mono);
+  font: 0.8125rem/1.55 var(--font-mono);
   resize: vertical;
   tab-size: 2;
 }
@@ -183,7 +183,7 @@
 .mermaid-error {
   margin: 0;
   color: var(--error);
-  font: 12px/1.5 var(--font-mono);
+  font: 0.75rem/1.5 var(--font-mono);
   white-space: pre-wrap;
 }
 .mermaid-hint {
@@ -191,7 +191,7 @@
   padding: 6px 12px;
   border-top: var(--border-line);
   color: var(--text-faint);
-  font: 11.5px var(--font-ui);
+  font: 0.7188rem var(--font-ui);
 }
 @media (max-width: 720px) {
   .mermaid-block.editing .mermaid-body {
@@ -237,7 +237,7 @@
 .embed-error {
   margin: 6px 2px 0;
   color: var(--error);
-  font: 12px var(--font-ui);
+  font: 0.75rem var(--font-ui);
 }
 
 /* --- Dessins ------------------------------------------------------------------------- */
@@ -336,7 +336,7 @@
   place-items: center;
   margin: 0;
   color: var(--text-faint);
-  font: 13px var(--font-ui);
+  font: 0.8125rem var(--font-ui);
   pointer-events: none;
 }
 

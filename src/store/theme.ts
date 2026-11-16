@@ -147,7 +147,7 @@ export function applyTheme(
   root.dataset.sidebarSide = theme.layout.sidebarSide;
   root.dataset.density = theme.density;
   root.dataset.shadow = theme.shape.shadow;
-  root.classList.toggle('reduce-motion', !theme.motion.enabled);
+  root.dataset.motion = theme.motion.enabled ? 'on' : 'off';
   root.style.colorScheme = kind;
   document
     .querySelector('meta[name="theme-color"]')

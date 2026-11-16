@@ -25,10 +25,18 @@ body,
   margin: 0;
 }
 
+/*
+ * Taille du texte de l'interface (#68) : toutes les tailles de l'interface sont en `rem`, la
+ * racine suit le réglage (90 % à 150 %, `--ui-scale`). Le contenu des pages a sa propre taille.
+ */
+html {
+  font-size: calc(16px * var(--ui-scale, 1));
+}
+
 body {
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.45 var(--font-ui);
+  font: 0.8125rem/1.45 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   transition:
@@ -114,7 +122,7 @@ textarea {
 .btn.small {
   height: 26px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .btn:disabled {
   opacity: 0.45;
@@ -184,7 +192,7 @@ textarea.input {
 .input.mono,
 textarea.mono {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .input.bare {
   border-color: transparent;
@@ -298,7 +306,7 @@ input[type='range'] {
   border-radius: 13px;
   background: var(--bg-elev);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -321,7 +329,7 @@ input[type='range'] {
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -338,7 +346,7 @@ input[type='range'] {
   border-radius: 6px;
   background: color-mix(in srgb, var(--hue) 18%, transparent);
   color: color-mix(in srgb, var(--hue) 72%, var(--tag-mix));
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -444,7 +452,7 @@ input[type='range'] {
 }
 .popover h4 {
   margin: 2px 4px 8px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--text-faint);
   text-transform: uppercase;
@@ -485,7 +493,7 @@ input[type='range'] {
 }
 .menu-item .hint {
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .menu-item.danger,
 .menu-item.danger .menu-icon {
@@ -499,7 +507,7 @@ input[type='range'] {
 .menu-label {
   padding: 6px 8px 3px;
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -512,13 +520,13 @@ input[type='range'] {
 }
 .section h3 {
   margin: 0 0 4px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .section .hint {
   margin: 0 0 10px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 .setting {
@@ -535,7 +543,7 @@ input[type='range'] {
 }
 .setting .desc {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .field {
   display: flex;
@@ -545,7 +553,7 @@ input[type='range'] {
 }
 .field > span,
 .field > label {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
@@ -580,18 +588,26 @@ input[type='range'] {
   }
 }
 
-.reduce-motion *,
-.reduce-motion *::before,
-.reduce-motion *::after {
+/*
+ * Animations coupées (#68) : par le thème (`data-motion='off'`, réglage « Animations ») ou par le
+ * système (« réduire les animations »). Aucune animation ni transition, défilement immédiat ; les
+ * animations de Motion suivent `MotionConfig` (App.tsx).
+ */
+[data-motion='off'],
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
   animation: none !important;
   transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
