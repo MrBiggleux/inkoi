@@ -8,12 +8,23 @@
    `priority: …` ; jalon de la phase. Une épique (`type: epic`) regroupe ses sous-issues, et
    la roadmap (#1) regroupe les épiques.
 2. **Branche** : une par issue (`claude/59-contrat-backend`, `feat/…`).
-3. **PR en brouillon** tant qu'elle n'est pas prête : la CI ignore les brouillons. Titre en
-   [Conventional Commits](https://www.conventionalcommits.org/fr/) (vérifié par
-   [`pr-title.yml`](../.github/workflows/pr-title.yml)), description avec `Closes #n` et des
-   captures pour tout changement visible. Tout se vérifie en local avant de pousser, en un seul
-   push (minutes Actions comptées).
-4. **Fusion en squash** : le titre de la PR devient le commit sur `main`.
+3. **PR en brouillon** tant qu'elle n'est pas prête. Titre en
+   [Conventional Commits](https://www.conventionalcommits.org/fr/), description avec `Closes #n`
+   et des captures pour tout changement visible. Aucune CI ne tourne sur les PR : tout se vérifie
+   en local avant de pousser, en un seul push (minutes Actions comptées).
+4. **Fusion**, selon le cas :
+
+   | Cas                                                      | Fusion           | Pourquoi                                                                                              |
+   | -------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------- |
+   | PR seule (une issue)                                     | **Squash**       | le titre de la PR devient le commit sur `main`, donc une ligne du changelog                           |
+   | Pile de PR, branche d'intégration (`claude/integration`) | **Merge commit** | les commits gardent leur identité : les PR du dessus se rebranchent sur `main` sans rebase ni conflit |
+
+   Avec un merge commit, release-please lit chaque commit de la branche : ils suivent tous les
+   Conventional Commits (un commit par sujet, pas de « fix: coquille » isolé). Une pile est
+   l'exception, quand une PR dépend vraiment de la précédente ; une série de PR se regroupe plutôt
+   dans une branche d'intégration, fusionnée d'un bloc, puis les PR d'origine se ferment sans
+   fusion.
+
 5. **Release** : release-please tient à jour la PR « chore(main): release x.y.z » (CHANGELOG
    en français). La fusionner crée le tag et la release ; les installateurs se compilent et se
    signent ensuite sur un poste (`npm run publication -- --release`, voir
@@ -83,8 +94,9 @@ Une issue ouverte en cours de route reprend l'en-tête des autres (« **Épique 
 
 ### 1. Réglages du dépôt
 
-- **Settings › General › Pull Requests** : n'autoriser que **Squash merging**, message par
-  défaut « Pull request title ». Cocher « Automatically delete head branches ».
+- **Settings › General › Pull Requests** : autoriser **Squash merging** (message par défaut
+  « Pull request title ») et **Allow merge commits** (message par défaut « Pull request title and
+  description ») ; pas de rebase merging. Cocher « Automatically delete head branches ».
 - **Settings › Actions › General › Workflow permissions** : « Read and write permissions » et
   **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
   release-please).

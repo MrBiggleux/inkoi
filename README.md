@@ -157,8 +157,9 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 
 ## Publier une version
 
-Les versions suivent les titres des PR fusionnées en squash (Conventional Commits, vérifiés par
-[`pr-title.yml`](.github/workflows/pr-title.yml)). [release-please](https://github.com/googleapis/release-please)
+Les versions suivent les commits de `main` en Conventional Commits : le titre d'une PR fusionnée
+en squash, ou chaque commit d'une pile fusionnée en merge commit (voir [GITHUB.md](docs/GITHUB.md)).
+[release-please](https://github.com/googleapis/release-please)
 tient à jour une PR « chore(main): release x.y.z » avec le [CHANGELOG](CHANGELOG.md) et les numéros de version
 (`package.json`, `Cargo.toml`, `Cargo.lock`). La fusionner crée le tag et la release GitHub. Les installateurs
 Windows, macOS (Apple Silicon) et Linux se compilent ensuite sur un poste et sont signés pour les mises à jour :
