@@ -49,3 +49,22 @@ export function effectiveColors(theme: Theme) {
     syntax: { ...syntax, ...theme.syntax } as SyntaxColors,
   };
 }
+
+/**
+ * Couleurs telles que le navigateur les calcule (`color-mix`, noms de couleurs…), pour mesurer
+ * leur contraste : une valeur que le navigateur ne comprend pas reste telle quelle.
+ */
+export function resolveColors(colors: ThemeColors): ThemeColors {
+  const probe = document.createElement('span');
+  probe.hidden = true;
+  document.body.append(probe);
+  const resolved = Object.fromEntries(
+    COLOR_KEYS.map((key) => {
+      probe.style.color = '';
+      probe.style.color = colors[key];
+      return [key, probe.style.color ? getComputedStyle(probe).color : colors[key]];
+    }),
+  ) as unknown as ThemeColors;
+  probe.remove();
+  return resolved;
+}

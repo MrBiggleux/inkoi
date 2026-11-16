@@ -35,6 +35,8 @@ export const appearance: Messages['appearance'] = {
     paletteColors: 'Palette colors',
     paletteColorsDesc: 'Forgets the adjusted colors',
     reset: 'Reset',
+    advanced: 'Advanced mode',
+    advancedDesc: 'Adjust each colour, with contrast checked as you go',
     names: {
       bg: 'Background',
       surface: 'Surfaces',
@@ -51,6 +53,29 @@ export const appearance: Messages['appearance'] = {
       danger: 'Danger',
       success: 'Success',
       warning: 'Warning',
+    },
+  },
+  contrast: {
+    title: 'Contrast',
+    allGood: 'All contrast ratios are sufficient.',
+    failing: {
+      one: '{count} insufficient contrast: text will be hard to read.',
+      other: '{count} insufficient contrasts: text will be hard to read.',
+    },
+    ratio: '{ratio}:1',
+    pass: 'Sufficient',
+    expected: '{minimum}:1 expected',
+    unreadable: 'Unreadable colour',
+    pairs: {
+      text: 'Text on background',
+      textSurface: 'Text on surfaces',
+      textMuted: 'Muted text on background',
+      textFaint: 'Faint text on background',
+      accent: 'Accent on background (links)',
+      onAccent: 'Text on accent (buttons)',
+      danger: 'Danger on background',
+      success: 'Success on background',
+      warning: 'Warning on background',
     },
   },
   code: {

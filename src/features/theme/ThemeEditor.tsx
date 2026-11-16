@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Check, Download, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Setting, Switch } from '@/components/ui';
@@ -6,8 +7,10 @@ import { pickTextFile, saveFile } from '@/lib/files';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
 import { CODE_COLORS, paletteInfo, PALETTES, type CodeColorsId } from './palettes';
+import { ContrastPanel } from './ContrastPanel';
 import { effectiveColors, paletteColors } from './probe';
 import {
+  COLOR_KEYS,
   FONT_STACKS,
   PRESETS,
   parseTheme,
@@ -15,28 +18,8 @@ import {
   type FontStack,
   type SyntaxColors,
   type Theme,
-  type ThemeColors,
 } from './tokens';
 import { Select } from '@/bestiaire/Select';
-
-/** Couleurs modifiables, dans l'ordre ; leur nom est `appearance.colors.names.<clé>`. */
-const COLOR_KEYS: (keyof ThemeColors)[] = [
-  'bg',
-  'surface',
-  'surfaceAlt',
-  'hover',
-  'text',
-  'textMuted',
-  'textFaint',
-  'border',
-  'borderStrong',
-  'accent',
-  'accentText',
-  'selection',
-  'danger',
-  'success',
-  'warning',
-];
 
 /** Couleurs du code, dans l'ordre ; leur nom est `appearance.code.syntax.<clé>`. */
 const SYNTAX_KEYS: (keyof SyntaxColors)[] = [
@@ -199,6 +182,18 @@ export function ThemeEditor() {
     setSystemContrast,
   } = useThemeStore();
   const shown = effectiveColors(theme);
+  // Mode avancé : l'éditeur de couleurs et ses contrastes. Ouvert d'office pour un thème qui a
+  // déjà des couleurs à lui.
+  const [advanced, setAdvanced] = useState(() => !!theme.colors);
+  // Astuce React : un thème importé avec ses couleurs ouvre le mode avancé. L'état est ajusté
+  // pendant le rendu, quand la valeur suivie change (« adjusting state on prop change »), sans
+  // `useEffect` ni rendu supplémentaire à l'écran.
+  const hasColors = !!theme.colors;
+  const [hadColors, setHadColors] = useState(hasColors);
+  if (hasColors !== hadColors) {
+    setHadColors(hasColors);
+    if (hasColors) setAdvanced(true);
+  }
 
   /**
    * Modifie une section du thème ; un préréglage modifié devient un thème personnel,
@@ -293,31 +288,40 @@ export function ThemeEditor() {
       <section className="section">
         <h3>{t('appearance.colors.title')}</h3>
         <p className="hint">{t('appearance.colors.hint')}</p>
-        <div className="color-grid">
-          {COLOR_KEYS.map((key) => (
-            <ColorField
-              key={key}
-              label={t(`appearance.colors.names.${key}`)}
-              value={shown.colors[key]}
-              // Toutes les couleurs acceptent la transparence (sélection, survol, bordures…).
-              alpha
-              swatches={swatchesFor(theme)}
-              onChange={(value) => patch('colors', { [key]: value })}
-            />
-          ))}
-        </div>
-        {theme.colors && (
-          <Setting
-            title={t('appearance.colors.paletteColors')}
-            desc={t('appearance.colors.paletteColorsDesc')}
-          >
-            <button
-              className="btn small"
-              onClick={() => setTheme(({ colors: _colors, ...rest }) => rest)}
-            >
-              <RotateCcw size={13} /> {t('appearance.colors.reset')}
-            </button>
-          </Setting>
+        <Setting title={t('appearance.colors.advanced')} desc={t('appearance.colors.advancedDesc')}>
+          <Switch on={advanced} onChange={setAdvanced} />
+        </Setting>
+        {advanced && (
+          <>
+            <div className="color-grid">
+              {COLOR_KEYS.map((key) => (
+                <ColorField
+                  key={key}
+                  label={t(`appearance.colors.names.${key}`)}
+                  value={shown.colors[key]}
+                  // Toutes les couleurs acceptent la transparence (sélection, survol, bordures…).
+                  alpha
+                  swatches={swatchesFor(theme)}
+                  onChange={(value) => patch('colors', { [key]: value })}
+                />
+              ))}
+            </div>
+            {theme.colors && (
+              <Setting
+                title={t('appearance.colors.paletteColors')}
+                desc={t('appearance.colors.paletteColorsDesc')}
+              >
+                <button
+                  className="btn small"
+                  onClick={() => setTheme(({ colors: _colors, ...rest }) => rest)}
+                >
+                  <RotateCcw size={13} /> {t('appearance.colors.reset')}
+                </button>
+              </Setting>
+            )}
+            <h4 className="contrast-title">{t('appearance.contrast.title')}</h4>
+            <ContrastPanel colors={shown.colors} />
+          </>
         )}
       </section>
 

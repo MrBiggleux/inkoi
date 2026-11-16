@@ -381,18 +381,21 @@ const LEGACY_IDE_BG: Record<string, string> = {
   '#f6f8fa': 'github-light',
   '#f5efdc': 'solarized-light',
 };
-const LEGACY_IDE_NAMES =
-  /^(Darcula|One Dark|Nord|Solarized (sombre|clair)|GitHub (sombre|clair)|IntelliJ clair) \(perso\)$/;
+/** Noms des thèmes d'éditeurs de la v0.1 (un thème personnel s'appelait « <nom> (perso) »). */
+const LEGACY_IDE_NAMES: Record<string, string> = {
+  Darcula: 'darcula',
+  'One Dark': 'one-dark',
+  Nord: 'nord',
+  'Solarized sombre': 'solarized-dark',
+  'Solarized clair': 'solarized-light',
+  'GitHub sombre': 'github-dark',
+  'GitHub clair': 'github-light',
+  'IntelliJ clair': 'intellij-light',
+};
 
 /**
  * Lit un thème enregistré ou importé ; les champs manquants ou invalides reprennent la valeur
- * du préréglage de sa palette.
- *
- * Thèmes de la v0.1 (sans `palette`) :
- * - un préréglage devient le préréglage de sa palette ; la disposition et les animations
- *   choisies sont gardées, et un thème d'éditeur garde sa coloration du code ;
- * - un thème personnel dérivé d'un thème d'éditeur passe à la palette la plus proche en
- *   gardant ses couleurs de code ; les autres gardent toutes leurs couleurs (personnalisées).
+ * du préréglage de sa palette. Un thème de la v0.1 (sans `palette`) passe par `migrateTheme`.
  */
 export function parseTheme(input: unknown): Theme {
   if (!isObject(input)) return DEFAULT_THEME;
@@ -409,7 +412,24 @@ export function parseTheme(input: unknown): Theme {
     };
   }
 
-  // Thème de la v0.1.
+  return migrateTheme(input);
+}
+
+/** Thème exporté par la v0.1 : sans palette du Bestiaire (`palette` absente ou inconnue). */
+export const isV1Theme = (input: unknown): input is Record<string, unknown> =>
+  isObject(input) && !isPaletteId(input.palette);
+
+/**
+ * Migre un thème de la v0.1 (ADR 0010), sans rien perdre de ce qui a encore un sens :
+ * - un préréglage devient le préréglage de sa palette ; la disposition et les animations
+ *   choisies sont gardées, et un thème d'éditeur garde sa coloration du code ;
+ * - un thème personnel garde typographie, formes, densité, animations, disposition, CSS libre
+ *   et couleurs de code ; dérivé d'un thème d'éditeur, il passe à la palette la plus proche avec
+ *   la coloration de cet éditeur ; sinon, il garde toutes ses couleurs (personnalisées).
+ *
+ * Fonction pure : le même export donne toujours le même thème.
+ */
+export function migrateTheme(input: Record<string, unknown>): Theme {
   const id = typeof input.id === 'string' ? input.id : '';
   const legacy = LEGACY_PRESETS[id];
   if (legacy) {
@@ -419,15 +439,13 @@ export function parseTheme(input: unknown): Theme {
   }
   const dark = input.dark === true;
   const colors = pickColors(input.colors, COLOR_KEYS);
-  const fromIde =
-    (typeof input.name === 'string' && LEGACY_IDE_NAMES.test(input.name)) ||
-    (colors?.bg !== undefined && colors.bg.toLowerCase() in LEGACY_IDE_BG);
-  const ideId = colors?.bg ? LEGACY_IDE_BG[colors.bg.toLowerCase()] : undefined;
-  const palette: PaletteId = fromIde
-    ? (LEGACY_PRESETS[ideId ?? '']?.palette ?? (dark ? 'ardoise' : 'brume'))
-    : dark
-      ? 'lanterne-sombre'
-      : 'papeterie-clair';
+  const ideId =
+    (colors?.bg ? LEGACY_IDE_BG[colors.bg.toLowerCase()] : undefined) ??
+    (typeof input.name === 'string'
+      ? LEGACY_IDE_NAMES[input.name.replace(/ \(perso\)$/, '')]
+      : undefined);
+  const ide = ideId ? LEGACY_PRESETS[ideId] : undefined;
+  const palette: PaletteId = ide?.palette ?? (dark ? 'lanterne-sombre' : 'papeterie-clair');
   const start = PRESETS.find((p) => p.palette === palette)!;
   const { colors: _c, syntax: _s, dark: _d, ...rest } = input;
   return {
@@ -436,8 +454,8 @@ export function parseTheme(input: unknown): Theme {
     name: typeof input.name === 'string' ? input.name : t('appearance.themes.customName'),
     palette,
     dark: start.dark,
-    codeColors: 'auto',
-    colors: fromIde ? undefined : colors,
+    codeColors: ide?.codeColors ?? 'auto',
+    colors: ide ? undefined : colors,
     syntax: pickColors(input.syntax, SYNTAX_KEYS),
   };
 }

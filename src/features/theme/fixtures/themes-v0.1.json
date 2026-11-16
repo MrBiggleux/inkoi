@@ -1,0 +1,934 @@
+{
+  "presets": [
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 8,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "nuit",
+      "name": "Nuit",
+      "dark": true,
+      "syntax": {
+        "keyword": "#a594ff",
+        "string": "#3fbf8f",
+        "number": "#5aa2f0",
+        "comment": "#7a8197",
+        "type": "#e0b45c",
+        "function": "#82aaff",
+        "property": "#d08ce8",
+        "constant": "#f78c6c",
+        "link": "#7fb6d9"
+      },
+      "colors": {
+        "bg": "#0f1117",
+        "surface": "#161923",
+        "surfaceAlt": "#1d2130",
+        "hover": "#232839",
+        "text": "#e3e6ee",
+        "textMuted": "#9097ab",
+        "textFaint": "#646b80",
+        "border": "#262b3b",
+        "borderStrong": "#343a4f",
+        "accent": "#7c5cff",
+        "accentText": "#ffffff",
+        "selection": "rgba(124, 92, 255, 0.28)",
+        "danger": "#ef4444",
+        "success": "#22c55e",
+        "warning": "#f59e0b"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 8,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "jour",
+      "name": "Jour",
+      "dark": false,
+      "syntax": {
+        "keyword": "#5b3fd6",
+        "string": "#137a52",
+        "number": "#1f63c4",
+        "comment": "#6c7286",
+        "type": "#9a5b00",
+        "function": "#2f55c9",
+        "property": "#9334b8",
+        "constant": "#c2410c",
+        "link": "#2b6f99"
+      },
+      "colors": {
+        "bg": "#f7f8fb",
+        "surface": "#ffffff",
+        "surfaceAlt": "#f0f2f7",
+        "hover": "#e9ecf4",
+        "text": "#1c2030",
+        "textMuted": "#5d6478",
+        "textFaint": "#8a91a5",
+        "border": "#e1e5ee",
+        "borderStrong": "#cdd3e0",
+        "accent": "#6d4aff",
+        "accentText": "#ffffff",
+        "selection": "rgba(109, 74, 255, 0.18)",
+        "danger": "#dc2626",
+        "success": "#16a34a",
+        "warning": "#d97706"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "serif",
+        "monoFont": "mono",
+        "baseSize": 17,
+        "lineHeight": 1.65,
+        "headingWeight": 650,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 10,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "papier",
+      "name": "Papier",
+      "dark": false,
+      "syntax": {
+        "keyword": "#5b3fd6",
+        "string": "#137a52",
+        "number": "#1f63c4",
+        "comment": "#6c7286",
+        "type": "#9a5b00",
+        "function": "#2f55c9",
+        "property": "#9334b8",
+        "constant": "#c2410c",
+        "link": "#2b6f99"
+      },
+      "colors": {
+        "bg": "#f7f5f0",
+        "surface": "#fffdf9",
+        "surfaceAlt": "#efece4",
+        "hover": "#e9e5db",
+        "text": "#1f1d1a",
+        "textMuted": "#6b665c",
+        "textFaint": "#9a9488",
+        "border": "#e3dfd5",
+        "borderStrong": "#d2ccbf",
+        "accent": "#b4532a",
+        "accentText": "#ffffff",
+        "selection": "rgba(180, 83, 42, 0.16)",
+        "danger": "#c2410c",
+        "success": "#4d7c0f",
+        "warning": "#b45309"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "serif",
+        "monoFont": "mono",
+        "baseSize": 17,
+        "lineHeight": 1.65,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 8,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "graphite",
+      "name": "Graphite",
+      "dark": true,
+      "syntax": {
+        "keyword": "#a594ff",
+        "string": "#3fbf8f",
+        "number": "#5aa2f0",
+        "comment": "#7a8197",
+        "type": "#e0b45c",
+        "function": "#82aaff",
+        "property": "#d08ce8",
+        "constant": "#f78c6c",
+        "link": "#7fb6d9"
+      },
+      "colors": {
+        "bg": "#18181b",
+        "surface": "#1f1f23",
+        "surfaceAlt": "#27272c",
+        "hover": "#2e2e34",
+        "text": "#ececef",
+        "textMuted": "#a1a1aa",
+        "textFaint": "#71717a",
+        "border": "#2f2f35",
+        "borderStrong": "#3f3f46",
+        "accent": "#e4a853",
+        "accentText": "#18181b",
+        "selection": "rgba(228, 168, 83, 0.25)",
+        "danger": "#f87171",
+        "success": "#4ade80",
+        "warning": "#fbbf24"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "humanist",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 14,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "wide"
+      },
+      "customCss": "",
+      "id": "fjord",
+      "name": "Fjord",
+      "dark": false,
+      "syntax": {
+        "keyword": "#5b3fd6",
+        "string": "#137a52",
+        "number": "#1f63c4",
+        "comment": "#6c7286",
+        "type": "#9a5b00",
+        "function": "#2f55c9",
+        "property": "#9334b8",
+        "constant": "#c2410c",
+        "link": "#2b6f99"
+      },
+      "colors": {
+        "bg": "#eef3f6",
+        "surface": "#ffffff",
+        "surfaceAlt": "#e2eaef",
+        "hover": "#d9e3ea",
+        "text": "#15232d",
+        "textMuted": "#587080",
+        "textFaint": "#8aa0ae",
+        "border": "#d3dee5",
+        "borderStrong": "#bccbd5",
+        "accent": "#2f80a8",
+        "accentText": "#ffffff",
+        "selection": "rgba(47, 128, 168, 0.2)",
+        "danger": "#c8423a",
+        "success": "#2f9e6a",
+        "warning": "#c98a1b"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "geometric",
+        "contentFont": "geometric",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.333
+      },
+      "shape": {
+        "radius": 4,
+        "borderWidth": 1,
+        "shadow": "strong"
+      },
+      "density": "compact",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "encre",
+      "name": "Encre de nuit",
+      "dark": true,
+      "syntax": {
+        "keyword": "#a594ff",
+        "string": "#3fbf8f",
+        "number": "#5aa2f0",
+        "comment": "#7a8197",
+        "type": "#e0b45c",
+        "function": "#82aaff",
+        "property": "#d08ce8",
+        "constant": "#f78c6c",
+        "link": "#7fb6d9"
+      },
+      "colors": {
+        "bg": "#0d1321",
+        "surface": "#131b2e",
+        "surfaceAlt": "#1b2540",
+        "hover": "#22304f",
+        "text": "#f0f4ff",
+        "textMuted": "#8d99b8",
+        "textFaint": "#5f6b8a",
+        "border": "#24304f",
+        "borderStrong": "#33426a",
+        "accent": "#2fb5a8",
+        "accentText": "#04110f",
+        "selection": "rgba(47, 181, 168, 0.25)",
+        "danger": "#ff7a6b",
+        "success": "#4ade80",
+        "warning": "#fbbf24"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "darcula",
+      "name": "Darcula",
+      "dark": true,
+      "colors": {
+        "bg": "#2b2b2b",
+        "surface": "#313335",
+        "surfaceAlt": "#3c3f41",
+        "hover": "#4b4f52",
+        "text": "#bbbbbb",
+        "textMuted": "#9a9a9a",
+        "textFaint": "#7c7c7c",
+        "border": "#4a4d50",
+        "borderStrong": "#5e6164",
+        "accent": "#4a88c7",
+        "accentText": "#ffffff",
+        "danger": "#ff6b68",
+        "success": "#85a373",
+        "warning": "#e0a84e",
+        "selection": "color-mix(in srgb, #4a88c7 30%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#d38a4c",
+        "string": "#85a373",
+        "number": "#749fc0",
+        "comment": "#9a9a9a",
+        "type": "#e8bf6a",
+        "function": "#ffc66d",
+        "property": "#ac90ba",
+        "constant": "#d38a4c",
+        "link": "#8fa9c4"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "one-dark",
+      "name": "One Dark",
+      "dark": true,
+      "colors": {
+        "bg": "#282c34",
+        "surface": "#21252b",
+        "surfaceAlt": "#2c313a",
+        "hover": "#333842",
+        "text": "#d7dae0",
+        "textMuted": "#9da5b4",
+        "textFaint": "#6f7581",
+        "border": "#181a1f",
+        "borderStrong": "#3e4451",
+        "accent": "#61afef",
+        "accentText": "#282c34",
+        "danger": "#e17079",
+        "success": "#98c379",
+        "warning": "#d19a66",
+        "selection": "color-mix(in srgb, #61afef 30%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#c678dd",
+        "string": "#98c379",
+        "number": "#d19a66",
+        "comment": "#8e939c",
+        "type": "#e5c07b",
+        "function": "#61afef",
+        "property": "#e17079",
+        "constant": "#d19a66",
+        "link": "#56b6c2"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "nord",
+      "name": "Nord",
+      "dark": true,
+      "colors": {
+        "bg": "#2e3440",
+        "surface": "#3b4252",
+        "surfaceAlt": "#343a47",
+        "hover": "#434c5e",
+        "text": "#eceff4",
+        "textMuted": "#b4bccb",
+        "textFaint": "#808da5",
+        "border": "#434c5e",
+        "borderStrong": "#4c566a",
+        "accent": "#88c0d0",
+        "accentText": "#2e3440",
+        "danger": "#d89fa5",
+        "success": "#a3be8c",
+        "warning": "#daa08e",
+        "selection": "color-mix(in srgb, #88c0d0 30%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#97b1cc",
+        "string": "#a3be8c",
+        "number": "#c3a5be",
+        "comment": "#a5aec0",
+        "type": "#ebcb8b",
+        "function": "#88c0d0",
+        "property": "#8fbcbb",
+        "constant": "#daa08e",
+        "link": "#98b0cd"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "solarized-dark",
+      "name": "Solarized sombre",
+      "dark": true,
+      "colors": {
+        "bg": "#002b36",
+        "surface": "#073642",
+        "surfaceAlt": "#04313c",
+        "hover": "#0d4351",
+        "text": "#c0cbcb",
+        "textMuted": "#93a1a1",
+        "textFaint": "#6c8288",
+        "border": "#0e4452",
+        "borderStrong": "#1a5463",
+        "accent": "#268bd2",
+        "accentText": "#ffffff",
+        "danger": "#e87674",
+        "success": "#8da200",
+        "warning": "#eb7848",
+        "selection": "color-mix(in srgb, #268bd2 30%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#8da200",
+        "string": "#2ca9a0",
+        "number": "#e175a9",
+        "comment": "#899ca1",
+        "type": "#c09100",
+        "function": "#429fe1",
+        "property": "#9093da",
+        "constant": "#e57c4d",
+        "link": "#93a1a1"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "github-dark",
+      "name": "GitHub sombre",
+      "dark": true,
+      "colors": {
+        "bg": "#0d1117",
+        "surface": "#161b22",
+        "surfaceAlt": "#1c2128",
+        "hover": "#262c36",
+        "text": "#e6edf3",
+        "textMuted": "#9198a1",
+        "textFaint": "#6e7681",
+        "border": "#30363d",
+        "borderStrong": "#3d444d",
+        "accent": "#2f81f7",
+        "accentText": "#ffffff",
+        "danger": "#f85149",
+        "success": "#3fb950",
+        "warning": "#d29922",
+        "selection": "color-mix(in srgb, #2f81f7 30%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#ff7b72",
+        "string": "#a5d6ff",
+        "number": "#79c0ff",
+        "comment": "#8b949e",
+        "type": "#ffa657",
+        "function": "#d2a8ff",
+        "property": "#7ee787",
+        "constant": "#79c0ff",
+        "link": "#a5d6ff"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "intellij-light",
+      "name": "IntelliJ clair",
+      "dark": false,
+      "colors": {
+        "bg": "#ffffff",
+        "surface": "#f7f8fa",
+        "surfaceAlt": "#f2f3f5",
+        "hover": "#e8eaf0",
+        "text": "#1e1f22",
+        "textMuted": "#5e626e",
+        "textFaint": "#8c909c",
+        "border": "#ebecf0",
+        "borderStrong": "#c9ccd6",
+        "accent": "#3574f0",
+        "accentText": "#ffffff",
+        "danger": "#d82d3e",
+        "success": "#1e8339",
+        "warning": "#9e6603",
+        "selection": "color-mix(in srgb, #3574f0 20%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#0033b3",
+        "string": "#067d17",
+        "number": "#1750eb",
+        "comment": "#727272",
+        "type": "#7a5b00",
+        "function": "#00627a",
+        "property": "#871094",
+        "constant": "#0033b3",
+        "link": "#3a6e8f"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "github-light",
+      "name": "GitHub clair",
+      "dark": false,
+      "colors": {
+        "bg": "#f6f8fa",
+        "surface": "#ffffff",
+        "surfaceAlt": "#f0f3f6",
+        "hover": "#e8ecf0",
+        "text": "#1f2328",
+        "textMuted": "#59636e",
+        "textFaint": "#818b98",
+        "border": "#d8dee4",
+        "borderStrong": "#afb8c1",
+        "accent": "#0969da",
+        "accentText": "#ffffff",
+        "danger": "#cf222e",
+        "success": "#1a7f37",
+        "warning": "#bc4c00",
+        "selection": "color-mix(in srgb, #0969da 20%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#cf222e",
+        "string": "#0a3069",
+        "number": "#0550ae",
+        "comment": "#6a737d",
+        "type": "#953800",
+        "function": "#8250df",
+        "property": "#116329",
+        "constant": "#0550ae",
+        "link": "#0a3069"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "solarized-light",
+      "name": "Solarized clair",
+      "dark": false,
+      "colors": {
+        "bg": "#f5efdc",
+        "surface": "#fdf6e3",
+        "surfaceAlt": "#eee8d5",
+        "hover": "#e8e1cc",
+        "text": "#3c4f55",
+        "textMuted": "#5c7076",
+        "textFaint": "#7b8d8f",
+        "border": "#e2dbc4",
+        "borderStrong": "#cfc7ae",
+        "accent": "#268bd2",
+        "accentText": "#ffffff",
+        "danger": "#d22623",
+        "success": "#647400",
+        "warning": "#ac5400",
+        "selection": "color-mix(in srgb, #268bd2 20%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#647400",
+        "string": "#1c7972",
+        "number": "#c02a74",
+        "comment": "#607072",
+        "type": "#896600",
+        "function": "#1e71ac",
+        "property": "#5a5fba",
+        "constant": "#b8410f",
+        "link": "#4f6a70"
+      }
+    }
+  ],
+  "custom": [
+    {
+      "typography": {
+        "uiFont": "inter",
+        "contentFont": "slab",
+        "monoFont": "mono",
+        "baseSize": 18,
+        "lineHeight": 1.65,
+        "headingWeight": 650,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 14,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "spacious",
+      "motion": {
+        "enabled": false,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "right",
+        "sidebarWidth": 320,
+        "contentWidth": "wide"
+      },
+      "customCss": ".editor h1 { letter-spacing: -0.02em; }",
+      "id": "custom",
+      "name": "Papier (perso)",
+      "dark": false,
+      "syntax": {
+        "keyword": "#5b3fd6",
+        "string": "#137a52",
+        "number": "#1f63c4",
+        "comment": "#6c7286",
+        "type": "#9a5b00",
+        "function": "#2f55c9",
+        "property": "#9334b8",
+        "constant": "#c2410c",
+        "link": "#2b6f99"
+      },
+      "colors": {
+        "bg": "#f3ead8",
+        "surface": "#fffdf9",
+        "surfaceAlt": "#efece4",
+        "hover": "#e9e5db",
+        "text": "#1f1d1a",
+        "textMuted": "#6b665c",
+        "textFaint": "#9a9488",
+        "border": "#e3dfd5",
+        "borderStrong": "#d2ccbf",
+        "accent": "#8a3b12",
+        "accentText": "#ffffff",
+        "selection": "rgba(180, 83, 42, 0.16)",
+        "danger": "#c2410c",
+        "success": "#4d7c0f",
+        "warning": "#b45309"
+      }
+    },
+    {
+      "typography": {
+        "uiFont": "system",
+        "contentFont": "inter",
+        "monoFont": "mono",
+        "baseSize": 16,
+        "lineHeight": 1.7,
+        "headingWeight": 700,
+        "headingScale": 1.25
+      },
+      "shape": {
+        "radius": 6,
+        "borderWidth": 1,
+        "shadow": "soft"
+      },
+      "density": "comfortable",
+      "motion": {
+        "enabled": true,
+        "duration": 1
+      },
+      "layout": {
+        "sidebarSide": "left",
+        "sidebarWidth": 264,
+        "contentWidth": "medium"
+      },
+      "customCss": "",
+      "id": "custom",
+      "name": "Darcula (perso)",
+      "dark": true,
+      "colors": {
+        "bg": "#2b2b2b",
+        "surface": "#313335",
+        "surfaceAlt": "#3c3f41",
+        "hover": "#4b4f52",
+        "text": "#bbbbbb",
+        "textMuted": "#9a9a9a",
+        "textFaint": "#7c7c7c",
+        "border": "#4a4d50",
+        "borderStrong": "#5e6164",
+        "accent": "#4a88c7",
+        "accentText": "#ffffff",
+        "danger": "#ff6b68",
+        "success": "#85a373",
+        "warning": "#e0a84e",
+        "selection": "color-mix(in srgb, #4a88c7 30%, transparent)"
+      },
+      "syntax": {
+        "keyword": "#d38a4c",
+        "string": "#85a373",
+        "number": "#749fc0",
+        "comment": "#9a9a9a",
+        "type": "#e8bf6a",
+        "function": "#ffc66d",
+        "property": "#ac90ba",
+        "constant": "#d38a4c",
+        "link": "#8fa9c4"
+      }
+    }
+  ]
+}
