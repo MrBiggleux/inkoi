@@ -20,6 +20,7 @@ import { useWorkspace } from '@/store/workspace';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { createMentionedPage, currentPageId, pageChoices } from './pageLinks';
 import { Select } from '@/bestiaire/Select';
+import { t as translate, useT } from '@/i18n';
 
 // --- Date et rappel en ligne ---------------------------------------------------------------------
 
@@ -40,6 +41,7 @@ export function dateMentionContent(value: NaturalDate, reminder: ReminderOffset 
 }
 
 function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeViewProps) {
+  const t = useT();
   const attrs = node.attrs as DateAttrs;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const now = new Date();
@@ -53,8 +55,10 @@ function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeV
         className={`date-chip${overdue ? ' overdue' : ''}${attrs.done ? ' done' : ''}${attrs.date === isoDate(now) ? ' today' : ''}`}
         title={
           attrs.reminder !== 'none'
-            ? `Rappel : ${REMINDER_LABELS[attrs.reminder].toLowerCase()}`
-            : 'Modifier la date'
+            ? t('editor.mentions.reminderTitle', {
+                when: REMINDER_LABELS[attrs.reminder].toLowerCase(),
+              })
+            : t('editor.mentions.editDate')
         }
         onClick={(e) => editor.isEditable && setAnchor(e.currentTarget)}
       >
@@ -64,7 +68,7 @@ function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeV
       <Popover anchor={anchor} onClose={() => setAnchor(null)} className="date-popover">
         <div className="date-editor" onMouseDown={(e) => e.stopPropagation()}>
           <label className="field">
-            <span>Date</span>
+            <span>{t('editor.mentions.date')}</span>
             <input
               className="input"
               type="date"
@@ -73,7 +77,7 @@ function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeV
             />
           </label>
           <label className="field">
-            <span>Heure (facultative)</span>
+            <span>{t('editor.mentions.time')}</span>
             <input
               className="input"
               type="time"
@@ -82,7 +86,7 @@ function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeV
             />
           </label>
           <label className="field">
-            <span>Rappel</span>
+            <span>{t('editor.mentions.reminder')}</span>
             <Select
               value={attrs.reminder}
               onChange={(reminder) => updateAttributes({ reminder })}
@@ -96,11 +100,12 @@ function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeV
                 className="btn small"
                 onClick={() => updateAttributes({ done: !attrs.done })}
               >
-                <Check size={13} /> {attrs.done ? 'À refaire' : 'Fait'}
+                <Check size={13} />{' '}
+                {attrs.done ? t('editor.mentions.redo') : t('editor.mentions.done')}
               </button>
             )}
             <button type="button" className="btn small ghost danger" onClick={deleteNode}>
-              <Trash2 size={13} /> Retirer
+              <Trash2 size={13} /> {t('editor.actions.remove')}
             </button>
           </div>
         </div>
@@ -231,9 +236,9 @@ export function dateChoices(query: string, now = new Date()): MentionChoice[] {
       value: parsed,
       reminder: 'none',
       title: formatNaturalDate(parsed, now),
-      hint: 'Date',
+      hint: translate('editor.mentions.date'),
       icon: <CalendarDays size={16} />,
-      group: 'Dates',
+      group: translate('editor.mentions.datesGroup'),
     });
     if (parsed.time) {
       choices.unshift({
@@ -241,10 +246,12 @@ export function dateChoices(query: string, now = new Date()): MentionChoice[] {
         kind: 'date',
         value: parsed,
         reminder: '0',
-        title: `Rappel ${formatNaturalDate(parsed, now).replace(/^./, (c) => c.toLowerCase())}`,
-        hint: 'Notification, et dans Tâches',
+        title: translate('editor.mentions.reminderChoice', {
+          date: formatNaturalDate(parsed, now).replace(/^./, (c) => c.toLowerCase()),
+        }),
+        hint: translate('editor.mentions.reminderHint'),
         icon: <Bell size={16} />,
-        group: 'Dates',
+        group: translate('editor.mentions.datesGroup'),
       });
     }
   } else if (!q) {
@@ -256,9 +263,9 @@ export function dateChoices(query: string, now = new Date()): MentionChoice[] {
         value,
         reminder: 'none',
         title: formatDay(value.date, now),
-        hint: 'Date',
+        hint: translate('editor.mentions.date'),
         icon: <CalendarDays size={16} />,
-        group: 'Dates',
+        group: translate('editor.mentions.datesGroup'),
       });
     }
   }
@@ -277,7 +284,7 @@ export function personChoices(list: string[], query: string): MentionChoice[] {
       name,
       title: name,
       icon: <UserRound size={16} />,
-      group: 'Personnes',
+      group: translate('editor.mentions.peopleGroup'),
     }));
   const name = query.trim();
   if (
@@ -290,10 +297,10 @@ export function personChoices(list: string[], query: string): MentionChoice[] {
       key: `person-new:${name}`,
       kind: 'person',
       name,
-      title: `Mentionner « ${name} »`,
-      hint: 'Nouvelle personne',
+      title: translate('editor.mentions.mentionNew', { name }),
+      hint: translate('editor.mentions.newPerson'),
       icon: <UserRound size={16} />,
-      group: 'Personnes',
+      group: translate('editor.mentions.peopleGroup'),
     });
   }
   return found;
@@ -363,7 +370,7 @@ export const MentionSuggest = Extension.create({
           return [...dateChoices(query), ...pages, ...personChoices(await loadPeople(), query)];
         },
         command: ({ editor, range, props }) => insertMention(editor, range, props),
-        render: floatingMenu<MentionChoice>('Aucune correspondance'),
+        render: floatingMenu<MentionChoice>(() => translate('editor.mentions.empty')),
       }),
     ];
   },

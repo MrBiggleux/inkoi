@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { backend, type EngineError } from './backend';
 import { isTauri } from './platform';
 
@@ -99,12 +100,19 @@ export function passphraseStrength(passphrase: string): Strength {
   let score = length < MIN_PASSPHRASE || repeated ? 0 : length < 16 ? 1 : length < 22 ? 2 : 3;
   if (score > 0 && (words >= 4 || classes >= 3)) score += 1;
   const clamped = Math.min(score, 4) as Strength['score'];
-  const labels = ['Trop courte', 'Moyenne', 'Bonne', 'Très bonne', 'Excellente'];
+  // Libellés lus dans la langue courante, au moment de l'appel.
+  const labels = [
+    t('sync.strength.tooShort'),
+    t('sync.strength.fair'),
+    t('sync.strength.good'),
+    t('sync.strength.veryGood'),
+    t('sync.strength.excellent'),
+  ];
   return {
     score: clamped,
     label:
       length < MIN_PASSPHRASE
-        ? `Trop courte (${MIN_PASSPHRASE} caractères au moins)`
+        ? t('sync.strength.tooShortMin', { min: MIN_PASSPHRASE })
         : labels[clamped],
   };
 }

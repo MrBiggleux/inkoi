@@ -1,7 +1,7 @@
 import { BellOff, ExternalLink, Eye, RefreshCw } from 'lucide-react';
 import { Select } from '@/bestiaire/Select';
 import { Setting, Switch } from '@/components/ui';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import { openExternal } from '@/lib/links';
 import { relativeTime } from '@/lib/time';
 import {
@@ -18,6 +18,7 @@ import './confluence.css';
  * suivies (retirer le suivi). Les pages se suivent depuis le menu d'une carte ou d'une liste.
  */
 export function ConfluenceWatchSettings() {
+  const t = useT();
   const settings = useConfluenceWatch((s) => s.settings);
   const saveSettings = useConfluenceWatch((s) => s.saveSettings);
   const pages = useConfluenceWatch((s) => s.pages);
@@ -32,85 +33,82 @@ export function ConfluenceWatchSettings() {
 
   return (
     <div className="jira-watch-settings">
-      <h4>Pages suivies</h4>
+      <h4>{t('confluence.watch.title')}</h4>
       {pages.length ? (
-        <ul className="confluence-followed" aria-label="Pages Confluence suivies">
+        <ul className="confluence-followed" aria-label={t('confluence.watch.listLabel')}>
           {pages.map((page) => (
             <li key={followId(page)} className="jira-site-row">
               <div className="grow">
-                <strong>{page.title || 'Sans titre'}</strong>
+                <strong>{page.title || t('connectors.untitled')}</strong>
                 <small>
                   {page.siteName}
-                  {page.version ? ` · version ${page.version}` : ''}
+                  {page.version ? t('confluence.watch.version', { version: page.version }) : ''}
                   {page.remote && (
                     <>
                       {' · '}
-                      <Eye size={11} aria-hidden /> suivie aussi dans Confluence
+                      <Eye size={11} aria-hidden /> {t('confluence.watch.remote')}
                     </>
                   )}
                 </small>
               </div>
               <button
                 className="icon-btn"
-                title="Ouvrir dans Confluence"
-                aria-label={`Ouvrir ${page.title} dans Confluence`}
+                title={t('confluence.page.openInConfluence')}
+                aria-label={t('confluence.watch.openPage', { title: page.title })}
                 onClick={() => void openExternal(page.url)}
               >
                 <ExternalLink size={14} />
               </button>
               <button className="btn small" onClick={() => remove(page)}>
-                <BellOff size={13} /> Ne plus suivre
+                <BellOff size={13} /> {t('confluence.watch.unfollow')}
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="hint">
-          Aucune page suivie : choisissez « Suivre cette page » dans le menu d’une carte ou d’une
-          liste Confluence (clic droit ou touche Menu).
-        </p>
+        <p className="hint">{t('confluence.watch.empty')}</p>
       )}
-      <Setting
-        title="Vérifier les pages suivies en arrière-plan"
-        desc="Une seule requête pour toutes les pages suivies d’un site. Suspendu hors ligne et quand la fenêtre est cachée."
-      >
+      <Setting title={t('confluence.watch.poll')} desc={t('confluence.watch.pollHint')}>
         <Switch
           on={settings.enabled}
-          label="Vérifier les pages suivies en arrière-plan"
+          label={t('confluence.watch.poll')}
           onChange={(enabled) => void saveSettings({ enabled })}
         />
       </Setting>
       {settings.enabled && (
         <>
-          <Setting title="Fréquence">
+          <Setting title={t('connectors.watch.frequency')}>
             <Select
               value={String(settings.intervalMinutes)}
               onChange={(value) => void saveSettings({ intervalMinutes: Number(value) })}
-              aria-label="Fréquence de vérification des pages suivies"
+              aria-label={t('confluence.watch.frequencyLabel')}
               options={CONFLUENCE_WATCH_INTERVALS.map((m) => ({
                 value: String(m),
-                label: m < 60 ? `Toutes les ${m} minutes` : 'Toutes les heures',
+                label:
+                  m < 60
+                    ? t('connectors.watch.everyMinutes', { count: m })
+                    : t('connectors.watch.everyHour'),
               }))}
             />
           </Setting>
-          <Setting
-            title="Notifier les modifications"
-            desc="Notification du système quand quelqu’un d’autre modifie une page suivie ; vos propres modifications sont ignorées."
-          >
+          <Setting title={t('confluence.watch.notify')} desc={t('confluence.watch.notifyHint')}>
             <Switch
               on={settings.notify}
-              label="Notifier les modifications"
+              label={t('confluence.watch.notify')}
               onChange={(notify) => void saveSettings({ notify })}
             />
           </Setting>
           {pages.length > 0 && (
             <p className="jira-watch-status">
               {lastCheck
-                ? `Dernière vérification ${relativeTime(new Date(lastCheck).toISOString())}`
-                : 'Pas encore vérifié.'}
+                ? t('connectors.watch.lastCheck', {
+                    when: relativeTime(new Date(lastCheck).toISOString()),
+                  })
+                : t('connectors.watch.notChecked')}
               {error && <span className="jira-error"> {error}</span>}
               <button className="btn small" disabled={checking} onClick={() => void check()}>
-                <RefreshCw size={13} className={checking ? 'spin' : ''} /> Vérifier maintenant
+                <RefreshCw size={13} className={checking ? 'spin' : ''} />{' '}
+                {t('connectors.watch.checkNow')}
               </button>
             </p>
           )}

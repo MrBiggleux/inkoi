@@ -1,4 +1,5 @@
 // Palettes de Notylus : la liste ; leurs couleurs sont dans styles/themes.css (ADR 0010).
+import { t } from '@/i18n';
 
 export type ThemeKind = 'light' | 'dark';
 
@@ -49,14 +50,28 @@ export const isPaletteId = (id: unknown): id is PaletteId => PALETTES.some((p) =
  */
 export type CodeColorsId = 'auto' | 'jetbrains' | 'github' | 'solarized' | 'one' | 'nord';
 
-export const CODE_COLORS: { id: CodeColorsId; name: string; kinds: ThemeKind[] }[] = [
-  { id: 'auto', name: 'Automatique', kinds: ['light', 'dark'] },
+// Les noms des éditeurs de code sont des noms propres ; seuls « Automatique » et « (sombre) »
+// se traduisent, à chaque lecture (accesseurs `get name()`), jamais au chargement du module.
+export const CODE_COLORS: { id: CodeColorsId; readonly name: string; kinds: ThemeKind[] }[] = [
+  {
+    id: 'auto',
+    get name() {
+      return t('appearance.code.auto');
+    },
+    kinds: ['light', 'dark'],
+  },
   { id: 'jetbrains', name: 'Darcula / IntelliJ', kinds: ['light', 'dark'] },
   { id: 'github', name: 'GitHub', kinds: ['light', 'dark'] },
   { id: 'solarized', name: 'Solarized', kinds: ['light', 'dark'] },
   { id: 'one', name: 'One Dark / One Light', kinds: ['light', 'dark'] },
   // Nord n'a pas de variante claire : en clair, la coloration automatique s'applique.
-  { id: 'nord', name: 'Nord (sombre)', kinds: ['dark'] },
+  {
+    id: 'nord',
+    get name() {
+      return t('appearance.code.nordDark');
+    },
+    kinds: ['dark'],
+  },
 ];
 
 export const isCodeColorsId = (id: unknown): id is CodeColorsId =>

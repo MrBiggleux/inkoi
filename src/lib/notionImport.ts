@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate';
+import { currentLocale, t } from '@/i18n';
 import { BackendError } from './backend/errors';
 import type { PageKind } from './types';
 
@@ -11,8 +12,8 @@ import type { PageKind } from './types';
  *   fictif ; celle-ci en suit les règles (arborescence, identifiants, liens, bases, rapport) avec
  *   un Markdown plus simple, pour que `npm run dev` montre un vrai import.
  *
- * Ce module ne dépend que de `fflate` et des erreurs : le moteur démo peut l'importer
- * (scripts/check-bundle.mjs).
+ * Ce module ne dépend que de `fflate`, des erreurs et de l'i18n (importable partout, sans
+ * attendre le moteur) : le moteur démo peut l'importer (scripts/check-bundle.mjs).
  */
 
 export type ImportIssueCode =
@@ -48,22 +49,38 @@ export interface NotionReport {
   issuesOmitted: number;
 }
 
-/** Libellé d'une remarque du rapport (à traduire avec l'i18n, épique F3). */
-export const ISSUE_LABELS: Record<ImportIssueCode, string> = {
-  htmlKept: 'HTML gardé en texte brut',
-  unresolvedLink: 'Lien vers une page ou un fichier absent de l’export (texte gardé)',
-  missingFile: 'Image ou fichier introuvable dans l’export',
-  imageAsAttachment: 'Image trop lourde, gardée en pièce jointe',
-  unreadableText: 'Texte mal encodé : caractères illisibles remplacés',
-  invalidCsv: 'Base illisible, gardée telle quelle dans un document',
-  orphanFile: 'Fichier cité par aucune page, ajouté en pièce jointe',
-  tooLarge: 'Fichier texte trop gros, gardé en pièce jointe',
-  unsupportedBlock: 'Bloc Notion sans équivalent : texte gardé',
-};
+const ISSUE_CODES: ImportIssueCode[] = [
+  'htmlKept',
+  'unresolvedLink',
+  'missingFile',
+  'imageAsAttachment',
+  'unreadableText',
+  'invalidCsv',
+  'orphanFile',
+  'tooLarge',
+  'unsupportedBlock',
+];
 
-/** Dossier qui reçoit les pages importées. */
+/**
+ * Libellé d'une remarque du rapport, lu dans la langue courante à chaque accès (accesseurs),
+ * sans changer les appels `ISSUE_LABELS[code]`.
+ */
+export const ISSUE_LABELS = Object.defineProperties(
+  {},
+  Object.fromEntries(
+    ISSUE_CODES.map((code) => [code, { enumerable: true, get: () => t(`notion.issues.${code}`) }]),
+  ),
+) as Readonly<Record<ImportIssueCode, string>>;
+
+/** Dossier qui reçoit les pages importées (son titre, dans la langue de l'interface). */
 export const notionFolderTitle = (date = new Date()) =>
-  `Importé de Notion — ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  t('notion.folderTitle', {
+    date: date.toLocaleDateString(currentLocale(), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  });
 
 /* ── Conversion du moteur de démonstration ───────────────────────────────── */
 
@@ -341,7 +358,7 @@ export function databaseFromCsv(rows: string[][]): Json {
     });
     return { id: uid(), cells, createdAt: now, updatedAt: now };
   });
-  const views: Json[] = [{ id: uid(), name: 'Tableau', type: 'table' }];
+  const views: Json[] = [{ id: uid(), name: t('database.views.table'), type: 'table' }];
   const select = columns.find((c) => c.property.type === 'select');
   if (select) views.push({ id: uid(), name: 'Kanban', type: 'board', groupBy: select.property.id });
   const date = columns.find((c) => c.property.type === 'date');
@@ -406,7 +423,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
         kind: ext === 'md' ? 'document' : 'database',
         path,
         id: id ?? crypto.randomUUID(),
-        title: title || 'Sans titre',
+        title: title || t('common.untitled'),
         icon: null,
         parent: null,
         row: false,
@@ -430,7 +447,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
         kind: 'folder',
         path: '',
         id: id ?? crypto.randomUUID(),
-        title: title || 'Sans titre',
+        title: title || t('common.untitled'),
         icon: null,
         parent,
         row: false,
@@ -557,7 +574,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
     if (skip) continue;
     const block = attach(path);
     if (ownerIndex === null) {
-      issue('Fichiers sans page', 'orphanFile', baseName(path));
+      issue(t('notices.orphanFiles'), 'orphanFile', baseName(path));
       loose.push(block);
     } else {
       issue(nodes[ownerIndex].title, 'orphanFile', baseName(path));
@@ -626,7 +643,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
     pages.push({
       id: crypto.randomUUID(),
       parentId: null,
-      title: 'Fichiers sans page',
+      title: t('notices.orphanFiles'),
       icon: '📎',
       kind: 'document',
       content: { type: 'doc', content: loose },

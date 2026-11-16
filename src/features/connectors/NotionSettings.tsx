@@ -1,7 +1,7 @@
 import { Check, ExternalLink, FileInput, KeyRound, Trash2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import { openExternal } from '@/lib/links';
 import { testNotion, useNotion } from '@/lib/notion';
 import { toast } from '@/store/toasts';
@@ -18,6 +18,7 @@ const INTEGRATIONS_URL = 'https://www.notion.so/profile/integrations';
  * du système, jamais réaffiché), test, puis choix des pages à importer.
  */
 export function NotionSettings() {
+  const t = useT();
   const hasToken = useNotion((s) => s.hasToken);
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,7 +41,7 @@ export function NotionSettings() {
       setToken('');
       const me = await testNotion();
       toast(
-        `Connecté à Notion${me.workspace ? ` : ${me.workspace}` : ''}${me.name ? ` (${me.name})` : ''}`,
+        `${t('notion.settings.connected')}${me.workspace ? t('notion.settings.workspace', { workspace: me.workspace }) : ''}${me.name ? t('notion.settings.user', { name: me.name }) : ''}`,
         'success',
       );
     });
@@ -48,15 +49,18 @@ export function NotionSettings() {
   const test = () =>
     run(async () => {
       const me = await testNotion();
-      toast(`Connexion réussie${me.workspace ? ` : ${me.workspace}` : ''}`, 'success');
+      toast(
+        `${t('notion.settings.testOk')}${me.workspace ? t('notion.settings.workspace', { workspace: me.workspace }) : ''}`,
+        'success',
+      );
     });
 
   const forget = () =>
     run(async () => {
       const ok = await askConfirm({
-        title: 'Oublier le jeton Notion ?',
-        message: 'Il est retiré du trousseau du système. Les pages déjà importées restent.',
-        confirmLabel: 'Oublier',
+        title: t('notion.settings.forgetTitle'),
+        message: t('notion.settings.forgetMessage'),
+        confirmLabel: t('notion.settings.forget'),
         danger: true,
       });
       if (ok) await useNotion.getState().forgetToken();
@@ -66,17 +70,15 @@ export function NotionSettings() {
     <div className="notion-settings">
       <ol className="notion-guide">
         <li>
-          Créez une intégration <strong>interne</strong> sur la page des intégrations de Notion,
-          avec la seule capacité « Lire le contenu ».{' '}
+          {t('notion.settings.guideCreateBefore')}
+          <strong>{t('notion.settings.guideCreateInternal')}</strong>
+          {t('notion.settings.guideCreateAfter')}{' '}
           <button className="btn ghost small" onClick={() => void openExternal(INTEGRATIONS_URL)}>
-            Ouvrir la page des intégrations <ExternalLink size={12} aria-hidden />
+            {t('notion.settings.openIntegrations')} <ExternalLink size={12} aria-hidden />
           </button>
         </li>
-        <li>Copiez son « secret d'intégration interne » et collez-le ci-dessous.</li>
-        <li>
-          Dans Notion, sur chaque page ou base à importer : menu ⋯ › Connexions › ajoutez
-          l'intégration. Ses sous-pages suivent.
-        </li>
+        <li>{t('notion.settings.guideCopy')}</li>
+        <li>{t('notion.settings.guideShare')}</li>
       </ol>
 
       <form
@@ -87,37 +89,36 @@ export function NotionSettings() {
         }}
       >
         <label className="field full">
-          <span>{hasToken ? 'Remplacer le jeton' : "Secret d'intégration"}</span>
+          <span>{hasToken ? t('notion.settings.replaceToken') : t('notion.settings.secret')}</span>
           <input
             className="input"
             type="password"
             autoComplete="off"
             spellCheck={false}
             value={token}
-            placeholder={hasToken ? 'Jeton enregistré au trousseau' : 'ntn_…'}
+            placeholder={hasToken ? t('notion.settings.tokenSaved') : 'ntn_…'}
             onChange={(e) => setToken(e.target.value)}
           />
         </label>
         <button className="btn primary" type="submit" disabled={busy || !token.trim()}>
-          <KeyRound size={15} /> Enregistrer
+          <KeyRound size={15} /> {t('notion.settings.save')}
         </button>
       </form>
 
       {hasToken && (
         <>
           <p className="hint notion-saved">
-            <Check size={14} aria-hidden /> Jeton rangé dans le trousseau du système ; il n'est
-            jamais réaffiché. Lecture seule : rien n'est envoyé vers Notion.
+            <Check size={14} aria-hidden /> {t('notion.settings.savedHint')}
           </p>
           <div className="data-actions">
             <button className="btn primary" onClick={() => setChoosing(true)} disabled={busy}>
-              <FileInput size={15} /> Choisir les pages à importer…
+              <FileInput size={15} /> {t('notion.settings.choose')}
             </button>
             <button className="btn" onClick={test} disabled={busy}>
-              Tester la connexion
+              {t('notion.settings.test')}
             </button>
             <button className="btn" onClick={forget} disabled={busy}>
-              <Trash2 size={15} /> Oublier le jeton
+              <Trash2 size={15} /> {t('notion.settings.forgetToken')}
             </button>
           </div>
         </>

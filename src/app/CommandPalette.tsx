@@ -8,13 +8,16 @@ import {
   Search,
   Settings,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
 import type { PageKind } from '@/lib/types';
+import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
@@ -32,105 +35,130 @@ const normalize = (s: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
-const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'folder'];
+const KINDS: PageKind[] = [
+  'document',
+  'notebook',
+  'database',
+  'spreadsheet',
+  'diagram',
+  'portfolio',
+  'folder',
+];
 
 export function CommandPalette() {
-  const { paletteOpen, setPaletteOpen, toggleSidebar, openSettings, showPanel, setTemplatesOpen } =
-    useUiStore();
+  const {
+    paletteOpen,
+    setPaletteOpen,
+    toggleSidebar,
+    openSettings,
+    showPanel,
+    setTemplatesOpen,
+    setTrashOpen,
+  } = useUiStore();
+  const t = useT();
   const { pages, open, create } = useWorkspace();
   const { applyPreset, toggleDark } = useThemeStore();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
 
+  // Astuce React : `t` (de `useT`) change d'identité quand la langue change ; comme il figure
+  // dans les dépendances de `useMemo`, la liste des commandes est alors recalculée.
   const commands = useMemo<Command[]>(
     () => [
       ...pages.map((p) => ({
         id: `page:${p.id}`,
-        label: p.title || 'Sans titre',
+        label: p.title || t('common.untitled'),
         hint:
           ancestorsOf(pages, p.id)
             .slice(0, -1)
-            .map((a) => a.title || 'Sans titre')
+            .map((a) => a.title || t('common.untitled'))
             .join(' / ') || KIND_INFO[p.kind].label,
         icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
         run: () => open(p.id),
       })),
       ...KINDS.map((kind) => ({
         id: `new:${kind}`,
-        label: `Nouveau : ${KIND_INFO[kind].label.toLowerCase()}`,
-        hint: 'Créer',
+        label: t('shell.commandPalette.newKind', { kind: KIND_INFO[kind].label.toLowerCase() }),
+        hint: t('shell.commandPalette.hints.create'),
         icon: <PageIcon kind={kind} size={16} />,
         run: () => void create(kind),
       })),
       {
         id: 'templates',
-        label: 'Parcourir les modèles',
-        hint: 'Créer',
+        label: t('shell.commandPalette.commands.templates'),
+        hint: t('shell.commandPalette.hints.create'),
         icon: <LayoutTemplate size={16} />,
         run: () => setTemplatesOpen(true),
       },
       {
         id: 'agenda',
-        label: 'Tâches et rappels',
-        hint: 'Panneau',
+        label: t('shell.commandPalette.commands.agenda'),
+        hint: t('shell.commandPalette.hints.panel'),
         icon: <CalendarCheck size={16} />,
         run: () => showPanel('agenda'),
       },
       {
+        id: 'trash',
+        label: t('trash.title'),
+        hint: t('trash.open'),
+        icon: <Trash2 size={16} />,
+        run: () => setTrashOpen(true),
+      },
+      {
         id: 'sidebar',
-        label: 'Afficher / masquer la barre latérale',
-        hint: 'Affichage',
+        label: t('shell.commandPalette.commands.sidebar'),
+        hint: t('shell.commandPalette.hints.display'),
         icon: <PanelLeft size={16} />,
         run: toggleSidebar,
       },
       {
         id: 'dark',
-        label: 'Basculer clair / sombre',
-        hint: 'Affichage',
+        label: t('shell.commandPalette.commands.dark'),
+        hint: t('shell.commandPalette.hints.display'),
         icon: <Moon size={16} />,
         run: toggleDark,
       },
       {
         id: 'settings',
-        label: 'Ouvrir les réglages',
-        hint: 'Réglages',
+        label: t('shell.commandPalette.commands.settings'),
+        hint: t('shell.commandPalette.hints.settings'),
         icon: <Settings size={16} />,
         run: () => openSettings(),
       },
       {
         id: 'appearance',
-        label: "Personnaliser l'apparence",
-        hint: 'Réglages',
+        label: t('shell.commandPalette.commands.appearance'),
+        hint: t('shell.commandPalette.hints.settings'),
         icon: <Palette size={16} />,
         run: () => openSettings('appearance'),
       },
       {
         id: 'ai',
-        label: "Configurer l'IA",
-        hint: 'Réglages',
+        label: t('shell.commandPalette.commands.ai'),
+        hint: t('shell.commandPalette.hints.settings'),
         icon: <Sparkles size={16} />,
         run: () => openSettings('ai'),
       },
       {
         id: 'connectors',
-        label: 'Connecteurs',
-        hint: 'Réglages',
+        label: t('shell.commandPalette.commands.connectors'),
+        hint: t('shell.commandPalette.hints.settings'),
         icon: <Plug size={16} />,
         run: () => openSettings('connectors'),
       },
-      ...PRESETS.map((t) => ({
-        id: `theme:${t.id}`,
-        label: `Thème : ${t.name}`,
-        hint: 'Apparence',
+      ...PRESETS.map((preset) => ({
+        id: `theme:${preset.id}`,
+        label: t('shell.commandPalette.commands.theme', { name: preset.name }),
+        hint: t('shell.commandPalette.hints.appearance'),
         icon: (
           // Pastille aux couleurs de la palette (styles/themes.css), comme dans les réglages.
           <span
             className="theme-dot"
-            data-palette={t.palette}
-            data-kind={paletteInfo(t.palette).kind}
+            data-palette={preset.palette}
+            data-kind={paletteInfo(preset.palette).kind}
           />
         ),
-        run: () => applyPreset(t),
+        run: () => applyPreset(preset),
       })),
     ],
     [
@@ -143,6 +171,8 @@ export function CommandPalette() {
       toggleDark,
       showPanel,
       setTemplatesOpen,
+      setTrashOpen,
+      t,
     ],
   );
 
@@ -176,7 +206,7 @@ export function CommandPalette() {
           <motion.div
             className="palette"
             role="dialog"
-            aria-label="Palette de commandes"
+            aria-label={t('shell.commandPalette.label')}
             initial={{ opacity: 0, y: -12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
@@ -187,7 +217,7 @@ export function CommandPalette() {
               <input
                 autoFocus
                 value={query}
-                placeholder="Rechercher une page ou une commande…"
+                placeholder={t('shell.commandPalette.placeholder')}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setSelected(0);
@@ -202,7 +232,7 @@ export function CommandPalette() {
                   e.preventDefault();
                 }}
               />
-              <kbd className="kbd">Échap</kbd>
+              <kbd className="kbd">{t('shell.commandPalette.escape')}</kbd>
             </div>
             <ul>
               {results.slice(0, 60).map((command, index) => (
@@ -218,7 +248,9 @@ export function CommandPalette() {
                   </button>
                 </li>
               ))}
-              {results.length === 0 && <li className="palette-empty">Aucun résultat</li>}
+              {results.length === 0 && (
+                <li className="palette-empty">{t('shell.commandPalette.noResults')}</li>
+              )}
             </ul>
           </motion.div>
         </motion.div>

@@ -29,6 +29,8 @@ const UI_KEYS: &[&str] = &[
     "confluence.watch.state",
     // Google Agenda : synchronisation en arrière-plan et sa fréquence.
     "googleCalendar.watch",
+    // Corbeille : délai de conservation en jours (0 : jamais vidée automatiquement).
+    "trash.retentionDays",
 ];
 
 /// Réglages de l'interface et de l'IA (sans clé : elle est au trousseau), pour l'archive

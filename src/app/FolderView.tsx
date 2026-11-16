@@ -1,7 +1,9 @@
 import { FolderPlus, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { useAnchor } from '@/components/Popover';
+import { useT } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import type { Page } from '@/lib/types';
 import { childrenOf, useWorkspace } from '@/store/workspace';
@@ -9,6 +11,7 @@ import { NewPageMenu } from './NewPageMenu';
 
 /** Contenu d'un dossier : ses pages sous forme de cartes. */
 export function FolderView({ page }: { page: Page }) {
+  const t = useT();
   const { pages, open, create } = useWorkspace();
   const addMenu = useAnchor();
   const children = childrenOf(pages, page.id);
@@ -16,23 +19,21 @@ export function FolderView({ page }: { page: Page }) {
   return (
     <div className="folder-view">
       <div className="folder-toolbar">
-        <span className="muted">
-          {children.length} élément{children.length > 1 ? 's' : ''}
-        </span>
+        <span className="muted">{t('shell.folderView.items', { count: children.length })}</span>
         <div className="spacer" />
         <button className="btn" onClick={() => void create('folder', page.id)}>
-          <FolderPlus size={15} /> Sous-dossier
+          <FolderPlus size={15} /> {t('shell.folderView.subfolder')}
         </button>
         <button className="btn primary" onClick={addMenu.toggle}>
-          <Plus size={15} /> Ajouter
+          <Plus size={15} /> {t('shell.folderView.add')}
         </button>
         <NewPageMenu anchor={addMenu.anchor} onClose={addMenu.close} parentId={page.id} />
       </div>
       {children.length === 0 ? (
         <div className="folder-empty">
           <PageIcon kind="folder" size={40} />
-          <p>Ce dossier est vide.</p>
-          <p className="muted">Ajoutez-y une page, ou glissez-en une depuis la barre latérale.</p>
+          <p>{t('shell.folderView.empty')}</p>
+          <p className="muted">{t('shell.folderView.emptyHint')}</p>
         </div>
       ) : (
         <div className="card-grid">
@@ -48,7 +49,7 @@ export function FolderView({ page }: { page: Page }) {
               <span className={`page-card-icon kind-bg-${child.kind}`}>
                 <PageIcon kind={child.kind} icon={child.icon} size={22} />
               </span>
-              <strong>{child.title || 'Sans titre'}</strong>
+              <strong>{child.title || t('common.untitled')}</strong>
               <small className="muted">
                 {KIND_INFO[child.kind].label} · {relativeTime(child.updatedAt)}
               </small>

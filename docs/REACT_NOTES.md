@@ -16,6 +16,16 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
 | `*ngIf` + animations           | `{cond && <X/>}` dans `<AnimatePresence>` (Motion)       | `SettingsDialog.tsx`           |
 | `InjectionToken` + `useClass`  | Module `backend` choisi au chargement (`await import`)   | `src/lib/backend/index.ts`     |
 
+- **Contexte et portails** : les fenêtres du kit (`Modal`, rendue dans `document.body` par un
+  portail) lisent leurs textes par `useKitLabels()` (`src/bestiaire/kitLabels.ts`), fournis une
+  fois par `<KitLabels.Provider>` dans `App.tsx`. Un contexte traverse les portails : c'est
+  l'arbre React qui compte, pas l'arbre du DOM. Le kit reste ainsi sans dépendance vers l'i18n de
+  l'application, comme un `InjectionToken` d'Angular fourni par le module racine.
+- **Textes lus au rendu, pas au chargement** : une liste de module (`TEXT_COLORS`, options d'un
+  menu) garde un identifiant stable et lit son libellé par `t()` à l'affichage (accesseur
+  `get name()` ou fonction `assignedReminders()`). Une constante calculée au chargement du module
+  resterait dans la langue du démarrage.
+
 ## Pièges classiques
 
 - **Les dépendances de `useEffect`** : tout ce qui est lu dans l'effet doit figurer dans le tableau, sinon
@@ -59,6 +69,20 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   (`useState(initial)`), et seul « Enregistrer » la transforme en site. Un champ dérivé (« un site Jira a la même
   adresse ») est recalculé à chaque rendu plutôt que stocké : c'est un getter de composant Angular, pas un état à
   tenir à jour.
+- **Historique d'annulation dans une ref** (`DiagramEditor.tsx`) : la pile des états passés ne s'affiche
+  pas, elle vit donc dans un `useRef` et ne provoque aucun rendu. Un glisser envoie des dizaines de
+  changements : seule la première (`gesture.current`) crée une entrée, comme un `debounce` qui ne garde que
+  l'état de départ. Les états sont immuables : annuler, c'est remettre l'ancien objet, sans copie profonde.
+- **Générique explicite sur un composant** (`StylePanel.tsx`) : `<Select<EdgePath | ''> …>` fixe le type
+  quand TypeScript ne peut pas le déduire (valeur vide d'une sélection mixte). Même syntaxe qu'un
+  `Select<T>` en C#.
+- **Glisser-déposer natif** (`ShapePalette.tsx`, `DiagramEditor.tsx`) : la vignette porte `draggable` et range
+  l'identifiant de la forme dans `dataTransfer` sous un type maison ; le canevas accepte le dépôt dans
+  `onDragOver` (`preventDefault`) et lit la donnée dans `onDrop`. Pas de bibliothèque : c'est l'API HTML5,
+  comme le `cdkDrag` d'Angular sans le CDK.
+- **Champ non contrôlé avec `key`** (`portfolio/Viewer.tsx`) : `defaultValue` + `onBlur` enregistre le titre sans
+  état React ; `key={item.id}` recrée le champ quand on passe à l'élément suivant, ce qui remet la valeur à jour.
+  Plus simple qu'un `useState` resynchronisé par un `useEffect`, et sans rendu à chaque frappe.
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 
@@ -94,3 +118,11 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   (`GoogleCalendarSettings.tsx`) remonte le formulaire quand l'identifiant client enregistré
   change, ce qui remet ses `useState` à la valeur relue. Plus simple qu'un `useEffect` qui recopie
   la valeur dans l'état local, l'équivalent d'un `ngOnChanges` qu'on n'a pas à écrire.
+- **`children` comme emplacement** : `<PageCover>{titleOn && <PageHeader … onCover />}</PageCover>`
+  (`PageView.tsx`) pose l'en-tête de la page dans la couverture sans que celle-ci le connaisse :
+  c'est la projection de contenu d'Angular (`<ng-content>`), en plus simple.
+- **Glisser sans redessiner la liste** : dans la chronologie (`TimelineView.tsx`), chaque barre est
+  un composant `memo` qui garde son propre état de glisser (`draft`). Pendant le mouvement, seule
+  la barre tirée se redessine ; la base n'est modifiée qu'au relâcher. Le clic qui termine un
+  glisser est ignoré grâce à une `ref` (`dragged`), qui ne provoque pas de rendu, contrairement à
+  un `useState`.

@@ -1,0 +1,328 @@
+/*
+ * Vue Chronologie (TimelineView.tsx) : colonnes des tâches figées à gauche, frise à droite.
+ * Variables posées par le composant : `--day-width`, `--today-x`, `--track-width`.
+ * Couleurs : jetons du thème seulement (accent, teintes `--hue-*` des options).
+ */
+
+.timeline {
+  --cells-width: 430px;
+  --row-height: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.timeline-setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.timeline-scroll {
+  position: relative;
+  max-height: min(70vh, 720px);
+  overflow: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.timeline-canvas {
+  position: relative;
+  width: calc(var(--cells-width) + var(--track-width));
+}
+
+/* En-tête : figé en haut ; sa première cellule, aussi à gauche. */
+.timeline-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  border-bottom: var(--border-line);
+  background: var(--bg-elev);
+}
+.timeline-scale {
+  position: relative;
+  width: var(--track-width);
+  flex: none;
+}
+.timeline-scale-top,
+.timeline-scale-bottom {
+  position: relative;
+  height: 50%;
+}
+.timeline-scale-top span,
+.timeline-scale-bottom span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  padding: 4px 6px;
+  border-left: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timeline-scale-top span {
+  color: var(--text);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.timeline-scale-bottom {
+  border-top: 1px solid var(--border);
+}
+.timeline-scale-bottom span {
+  padding: 4px 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-scale-bottom span.weekend {
+  color: var(--text-faint);
+}
+
+/* Lignes */
+.timeline-row {
+  position: absolute;
+  left: 0;
+  display: flex;
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+}
+.timeline-row.group {
+  background: var(--bg-elev);
+}
+.timeline-cells {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 70px 60px;
+  align-items: center;
+  gap: 8px;
+  width: var(--cells-width);
+  flex: none;
+  padding: 0 10px;
+  border-right: var(--border-line);
+  background: var(--bg);
+  font-size: 13px;
+}
+.timeline-row.group .timeline-cells,
+.timeline-cells.head {
+  background: var(--bg-elev);
+}
+.timeline-cells.head {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.timeline-cells.group {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.timeline-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.timeline-name {
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.timeline-name:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+.timeline-date,
+.timeline-duration {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.timeline-group-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bar-hue, var(--accent));
+}
+
+/* Frise d'une ligne : week-ends grisés, ligne d'aujourd'hui. */
+.timeline-track {
+  position: relative;
+  width: var(--track-width);
+  flex: none;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--day-width) * 5),
+    color-mix(in srgb, var(--text) 5%, transparent) calc(var(--day-width) * 5)
+      calc(var(--day-width) * 7)
+  );
+}
+.timeline-track::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--today-x) + var(--day-width) / 2);
+  width: 2px;
+  background: var(--accent);
+  content: '';
+  opacity: 0.55;
+  pointer-events: none;
+}
+.timeline-track.unscheduled {
+  cursor: copy;
+}
+
+/* Barres */
+.timeline-bar {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  min-width: 8px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--bar-hue, var(--accent)) 70%, transparent);
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--bar-hue, var(--accent)) 55%, transparent) var(--bar-progress, 0%),
+      transparent var(--bar-progress, 0%)
+    ),
+    color-mix(in srgb, var(--bar-hue, var(--accent)) 22%, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: grab;
+  touch-action: none;
+}
+.timeline-bar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.timeline-bar.dragging {
+  z-index: 1;
+  box-shadow: var(--shadow-md);
+  cursor: grabbing;
+}
+.timeline-bar.done {
+  opacity: 0.7;
+}
+.timeline-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.timeline-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+.timeline-handle.start {
+  left: 0;
+}
+.timeline-handle.end {
+  right: 0;
+}
+/* Jalon : un losange centré sur son jour. */
+.timeline-bar.milestone {
+  top: 50%;
+  bottom: auto;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  margin-left: calc(var(--day-width) / 2 - 8px);
+  padding: 0;
+  border-radius: 2px;
+  background: var(--bar-hue, var(--accent));
+  transform: translateY(-50%) rotate(45deg);
+}
+/* Barre récapitulative d'un groupe. */
+.timeline-summary {
+  position: absolute;
+  top: 50%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--text-muted);
+  transform: translateY(-50%);
+}
+.timeline-schedule {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.timeline-schedule:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.timeline-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.timeline-hint {
+  font-size: 11.5px;
+}
+
+/* Contraste élevé : barres à bords nets, sans teinte. */
+[data-palette^='contraste'] .timeline-bar {
+  border-color: currentColor;
+  background:
+    linear-gradient(
+      to right,
+      var(--accent) var(--bar-progress, 0%),
+      transparent var(--bar-progress, 0%)
+    ),
+    var(--bg);
+}
+
+/* Écran étroit et tactile : seule la colonne du nom reste ; barres plus hautes. */
+@media (max-width: 720px) {
+  .timeline {
+    --cells-width: 150px;
+  }
+  .timeline-cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .timeline-date,
+  .timeline-duration {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .timeline-handle {
+    width: 14px;
+  }
+}

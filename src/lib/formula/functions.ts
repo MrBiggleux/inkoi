@@ -698,3 +698,17 @@ export const FUNCTIONS_HELP: { name: string; signature: string; description: str
       description: d.description,
     })),
   );
+
+/**
+ * Écrit une formule avec les noms français (`SOMME`) ou anglais (`SUM`) de ses fonctions :
+ * modèles et exemples suivent la langue de l'interface. Le moteur comprend les deux ; une
+ * fonction sans nom anglais garde son nom. Les textes entre guillemets ne sont pas touchés.
+ */
+export function localizeFormula(expr: string, english: boolean): string {
+  return expr.replace(/"[^"]*"|([A-ZÀ-Ü][A-ZÀ-Ü0-9._]*)(?=\s*\()/g, (match, name?: string) => {
+    if (!name) return match;
+    const def = lookupFunction(name);
+    if (!def) return match;
+    return english ? (def.names[1] ?? def.names[0]) : def.names[0];
+  });
+}

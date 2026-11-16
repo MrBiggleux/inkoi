@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Modal } from '@/bestiaire/Modal';
 import { NotionReportDialog } from '@/features/settings/NotionReportDialog';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import {
   cancelNotionImport,
   importFromNotion,
@@ -25,13 +25,12 @@ type Phase =
 
 const NO_ITEMS: NotionItem[] = [];
 
-const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-
 /**
  * Choix des pages et bases Notion à importer (arbre à cases), puis import avec progression et
  * annulation, et rapport. Une page déjà importée n'est mise à jour qu'après confirmation.
  */
 export default function NotionImportDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -98,14 +97,17 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
     let update: string[] = [];
     if (already.length) {
       const ok = await askConfirm({
-        title: `Mettre à jour ${count(already.length, 'page déjà importée', 'pages déjà importées')} ?`,
-        message: `${already.map((i) => `« ${i.title || 'Sans titre'} »`).join(', ')} : ${
-          already.length > 1
-            ? 'leur titre et leur contenu seront remplacés par la version actuelle de Notion. Sinon, elles restent telles quelles.'
-            : 'son titre et son contenu seront remplacés par la version actuelle de Notion. Sinon, elle reste telle quelle.'
-        }`,
-        confirmLabel: 'Mettre à jour',
-        cancelLabel: already.length > 1 ? 'Les garder telles quelles' : 'La garder telle quelle',
+        title: t('notion.import.updateTitle', { count: already.length }),
+        message: t('notion.import.updateMessage', {
+          count: already.length,
+          titles: already
+            .map((i) =>
+              t('notion.import.quoted', { title: i.title || t('notion.import.untitled') }),
+            )
+            .join(', '),
+        }),
+        confirmLabel: t('notion.import.update'),
+        cancelLabel: t('notion.import.keep', { count: already.length }),
       });
       if (ok) update = already.map((i) => i.pageId);
     }
@@ -159,28 +161,28 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
     <Modal
       open
       onClose={phase.kind === 'running' ? cancel : onClose}
-      title="Importer depuis Notion"
+      title={t('notion.import.title')}
       className="notion-import"
       resizable="notion-import"
       footer={
         phase.kind === 'running' ? (
           <button className="btn" onClick={cancel} disabled={phase.cancelling}>
-            {phase.cancelling ? 'Annulation…' : 'Annuler l’import'}
+            {phase.cancelling ? t('notion.import.cancelling') : t('notion.import.cancel')}
           </button>
         ) : (
           <>
             <span className="notion-import-count" aria-live="polite">
-              {count(selected.size, 'élément choisi', 'éléments choisis')}
+              {t('notion.import.selected', { count: selected.size })}
             </span>
             <button className="btn" onClick={onClose}>
-              Fermer
+              {t('common.close')}
             </button>
             <button
               className="btn primary"
               onClick={() => void start()}
               disabled={phase.kind !== 'choose' || selected.size === 0}
             >
-              Importer
+              {t('notion.import.import')}
             </button>
           </>
         )
@@ -189,7 +191,7 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
       <div className="modal-body">
         {phase.kind === 'loading' && (
           <p className="notion-import-status">
-            <Loader2 size={16} className="spin" aria-hidden /> Lecture des pages partagées…
+            <Loader2 size={16} className="spin" aria-hidden /> {t('notion.import.loading')}
           </p>
         )}
         {phase.kind === 'running' && (
@@ -197,44 +199,38 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
             <p>
               <Loader2 size={16} className="spin" aria-hidden />{' '}
               {phase.progress
-                ? `${count(phase.progress.done, 'page lue', 'pages lues')}, ${phase.progress.pending} en attente — ${phase.progress.title || 'Sans titre'}`
-                : 'Préparation…'}
+                ? t('notion.import.progress', {
+                    done: t('notion.import.pagesRead', { count: phase.progress.done }),
+                    pending: phase.progress.pending,
+                    title: phase.progress.title || t('notion.import.untitled'),
+                  })
+                : t('notion.import.preparing')}
             </p>
             <progress
               max={phase.progress ? phase.progress.done + phase.progress.pending : 1}
               value={phase.progress?.done ?? 0}
             />
-            <p className="hint">
-              Notion limite le débit à 3 requêtes par seconde : un grand espace prend quelques
-              minutes. Les fichiers sont téléchargés au fil de la lecture. Rien n'est écrit avant la
-              fin, et l'annulation n'en laisse aucune trace.
-            </p>
+            <p className="hint">{t('notion.import.rateHint')}</p>
           </div>
         )}
         {phase.kind === 'choose' && (
           <>
-            <p className="hint">
-              Cochez des pages ou des bases : leurs sous-pages et leurs bases suivent. Seules les
-              pages partagées avec l'intégration apparaissent ici.
-            </p>
+            <p className="hint">{t('notion.import.chooseHint')}</p>
             <label className="notion-import-filter">
               <Search size={15} aria-hidden />
               <input
                 className="input"
                 type="search"
-                placeholder="Filtrer par titre"
-                aria-label="Filtrer par titre"
+                placeholder={t('notion.import.filter')}
+                aria-label={t('notion.import.filter')}
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               />
             </label>
             {items.length === 0 ? (
-              <p className="muted">
-                Aucune page partagée : dans Notion, ajoutez l'intégration aux pages voulues (⋯ ›
-                Connexions).
-              </p>
+              <p className="muted">{t('notion.import.empty')}</p>
             ) : (
-              <ul className="notion-tree" role="tree" aria-label="Pages Notion partagées">
+              <ul className="notion-tree" role="tree" aria-label={t('notion.import.treeLabel')}>
                 {shown.map((node) => (
                   <TreeNode
                     key={node.item.id}
@@ -250,7 +246,7 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
               </ul>
             )}
             {phase.truncated && (
-              <p className="hint">Plus de 2 000 éléments : filtrez pour trouver les autres.</p>
+              <p className="hint">{t('notion.import.truncated', { count: 2000 })}</p>
             )}
           </>
         )}
@@ -280,6 +276,7 @@ const TreeNode = memo(function TreeNode({
   onToggle,
   onExpand,
 }: TreeNodeProps) {
+  const t = useT();
   const { item, children } = node;
   const open = expanded.has(item.id);
   const Icon = item.object === 'data_source' ? Database : FileText;
@@ -293,7 +290,7 @@ const TreeNode = memo(function TreeNode({
         {children.length ? (
           <button
             className="icon-btn notion-tree-toggle"
-            aria-label={open ? 'Replier' : 'Déplier'}
+            aria-label={open ? t('notion.import.collapse') : t('notion.import.expand')}
             onClick={() => onExpand(item.id)}
           >
             <ChevronRight size={14} className={open ? 'open' : ''} />
@@ -310,8 +307,10 @@ const TreeNode = memo(function TreeNode({
           <span className="notion-tree-icon" aria-hidden>
             {item.icon ?? <Icon size={15} />}
           </span>
-          <span className="notion-tree-title">{item.title || 'Sans titre'}</span>
-          {imported.has(item.pageId) && <span className="connector-badge">Déjà importée</span>}
+          <span className="notion-tree-title">{item.title || t('notion.import.untitled')}</span>
+          {imported.has(item.pageId) && (
+            <span className="connector-badge">{t('notion.import.alreadyImported')}</span>
+          )}
         </label>
       </div>
       {open && children.length > 0 && (

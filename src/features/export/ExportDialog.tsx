@@ -11,23 +11,24 @@ import {
 import { useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
-import { exportFormatsFor, exportPage, FORMAT_LABELS, printPage, type ExportFormat } from './index';
+import { exportFormatsFor, exportPage, printPage, type ExportFormat } from './index';
 
-const FORMAT_INFO: Record<ExportFormat, { icon: LucideIcon; description: string }> = {
-  pdf: { icon: FileText, description: 'Mise en page A4, prête à partager' },
-  docx: { icon: FileType2, description: 'Modifiable dans Word, LibreOffice, Pages' },
-  markdown: { icon: FileCode2, description: 'Texte brut structuré (Obsidian, GitHub…)' },
-  html: { icon: FileCode2, description: 'Page autonome, lisible dans un navigateur' },
-  csv: { icon: FileSpreadsheet, description: 'Ouvrable dans Excel ou LibreOffice Calc' },
-  svg: { icon: FileImage, description: 'Image vectorielle, nette à toutes les tailles' },
+const FORMAT_ICONS: Record<ExportFormat, LucideIcon> = {
+  pdf: FileText,
+  docx: FileType2,
+  markdown: FileCode2,
+  html: FileCode2,
+  csv: FileSpreadsheet,
+  svg: FileImage,
 };
 
 export function ExportDialog({ pageId }: { pageId: string }) {
+  const t = useT();
   const setDialog = useUiStore((s) => s.setDialog);
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState<ExportFormat | 'print' | null>(null);
@@ -41,11 +42,11 @@ export function ExportDialog({ pageId }: { pageId: string }) {
     try {
       const result = await exportPage(page, format);
       if (await saveFile(result.filename, result.data)) {
-        toast(`Exporté : ${result.filename}`, 'success');
+        toast(t('exporting.exported', { file: result.filename }), 'success');
         close();
       }
     } catch (error) {
-      toast(`Export impossible : ${describeError(error)}`, 'error');
+      toast(t('exporting.failed', { error: describeError(error) }), 'error');
     } finally {
       setBusy(null);
     }
@@ -55,14 +56,14 @@ export function ExportDialog({ pageId }: { pageId: string }) {
     <Modal
       open
       onClose={close}
-      title={`Exporter « ${page?.title || 'Sans titre'} »`}
+      title={t('exporting.title', { title: page?.title || t('exporting.untitled') })}
       className="export-dialog"
     >
       <div className="modal-body">
         <div className="format-grid">
           {page &&
             exportFormatsFor(page.kind).map((format) => {
-              const { icon: Icon, description } = FORMAT_INFO[format];
+              const Icon = FORMAT_ICONS[format];
               return (
                 <button
                   key={format}
@@ -71,8 +72,8 @@ export function ExportDialog({ pageId }: { pageId: string }) {
                   onClick={() => void run(format)}
                 >
                   {busy === format ? <Loader2 size={20} className="spin" /> : <Icon size={20} />}
-                  <strong>{FORMAT_LABELS[format].label}</strong>
-                  <small>{description}</small>
+                  <strong>{t(`exporting.formats.${format}.label`)}</strong>
+                  <small>{t(`exporting.formats.${format}.description`)}</small>
                 </button>
               );
             })}
@@ -87,7 +88,7 @@ export function ExportDialog({ pageId }: { pageId: string }) {
             close();
           }}
         >
-          <Printer size={15} /> Imprimer…
+          <Printer size={15} /> {t('exporting.print')}
         </button>
       </div>
     </Modal>

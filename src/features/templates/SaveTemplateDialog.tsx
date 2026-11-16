@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { backend } from '@/lib/backend';
+import { useT } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -8,6 +9,7 @@ import { saveUserTemplate } from './userTemplates';
 
 /** Enregistre une page comme modèle personnel (dans les réglages locaux). */
 export function SaveTemplateDialog({ pageId }: { pageId: string }) {
+  const t = useT();
   const setDialog = useUiStore((s) => s.setDialog);
   const [page, setPage] = useState<Page | null>(null);
   const [name, setName] = useState('');
@@ -16,29 +18,29 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
   useEffect(() => {
     void backend.getPage(pageId).then((p) => {
       setPage(p);
-      setName(p.title || 'Mon modèle');
+      setName(p.title || t('templates.save.defaultName'));
     });
-  }, [pageId]);
+  }, [pageId, t]);
 
   const close = () => setDialog(null);
   const save = async () => {
     if (!page) return;
     await saveUserTemplate({
-      name: name.trim() || 'Mon modèle',
+      name: name.trim() || t('templates.save.defaultName'),
       description,
       icon: page.icon,
       kind: page.kind,
       content: page.content,
     });
-    toast('Modèle enregistré dans « Mes modèles »', 'success');
+    toast(t('templates.save.saved'), 'success');
     close();
   };
 
   return (
-    <Modal open onClose={close} title="Enregistrer comme modèle">
+    <Modal open onClose={close} title={t('templates.save.title')}>
       <div className="modal-body">
         <label className="field">
-          <span>Nom du modèle</span>
+          <span>{t('templates.save.name')}</span>
           <input
             className="input"
             autoFocus
@@ -48,7 +50,7 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
           />
         </label>
         <label className="field">
-          <span>Description (facultative)</span>
+          <span>{t('templates.save.description')}</span>
           <input
             className="input"
             value={description}
@@ -57,10 +59,10 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
         </label>
         <div className="modal-actions">
           <button className="btn" onClick={close}>
-            Annuler
+            {t('templates.save.cancel')}
           </button>
           <button className="btn primary" onClick={() => void save()} disabled={!page}>
-            Enregistrer
+            {t('templates.save.submit')}
           </button>
         </div>
       </div>

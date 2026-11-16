@@ -1,6 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Suspense, lazy, useEffect } from 'react';
 import { ConfirmHost } from '@/bestiaire/ConfirmHost';
+import { KitLabels } from '@/bestiaire/kitLabels';
 import { ContextMenu } from '@/bestiaire/Menu';
 import { Toasts } from '@/components/Toasts';
 import { Segmented } from '@/components/ui';
@@ -9,6 +10,7 @@ import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useHotkey } from '@/lib/hooks';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
+import { useT } from '@/i18n';
 import { useLanguageStore } from '@/store/language';
 import { useAi } from '@/store/ai';
 import { startReminderLoop, useAgenda } from '@/store/agenda';
@@ -23,6 +25,7 @@ import { ActivityBar } from './ActivityBar';
 import { AgendaPanel } from './AgendaPanel';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
+import { TrashDialog } from './TrashDialog';
 import { PagesPanel } from './PagesPanel';
 import { PageView } from './PageView';
 import { SidebarResizer } from './SidebarResizer';
@@ -41,6 +44,7 @@ const SaveTemplateDialog = lazy(() =>
 );
 
 export function App() {
+  const t = useT();
   const theme = useThemeStore((s) => s.theme);
   const loadTheme = useThemeStore((s) => s.load);
   const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
@@ -119,59 +123,71 @@ export function App() {
       reducedMotion={theme.motion.enabled ? 'user' : 'always'}
       transition={{ duration: 0.2 * theme.motion.duration, ease: [0.2, 0.8, 0.2, 1] }}
     >
-      <div className="app">
-        <TitleBar />
-        <div className="workbench">
-          <ActivityBar />
-          <AnimatePresence initial={false}>
-            {sidebarOpen && (
-              <motion.aside
-                className="side-shell"
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: 'var(--sidebar-width)', opacity: 1 }}
-                exit={{ width: 0, opacity: 0 }}
-              >
-                <div className="side-switch">
-                  <Segmented
-                    value={sidePanel}
-                    options={[
-                      { value: 'pages', label: 'Pages' },
-                      { value: 'agenda', label: 'Tâches et rappels' },
-                    ]}
-                    onChange={(panel) => useUiStore.setState({ sidePanel: panel })}
-                  />
-                </div>
-                {sidePanel === 'pages' ? <PagesPanel /> : <AgendaPanel />}
-                <SidebarResizer />
-              </motion.aside>
-            )}
-          </AnimatePresence>
-          {/* Fond assombri, visible uniquement sur petit écran (voir CSS) : un toucher referme la barre. */}
-          <AnimatePresence>
-            {sidebarOpen && (
-              <motion.div
-                className="side-backdrop"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={toggleSidebar}
-              />
-            )}
-          </AnimatePresence>
-          <main className="main">{loaded && <PageView />}</main>
+      {/* Textes du kit (fenêtres, confirmations) dans la langue de l'interface. */}
+      <KitLabels.Provider
+        value={{
+          close: t('common.close'),
+          cancel: t('common.kit.cancel'),
+          maximize: t('common.kit.maximize'),
+          restore: t('common.kit.restore'),
+          resize: t('common.kit.resize'),
+        }}
+      >
+        <div className="app">
+          <TitleBar />
+          <div className="workbench">
+            <ActivityBar />
+            <AnimatePresence initial={false}>
+              {sidebarOpen && (
+                <motion.aside
+                  className="side-shell"
+                  initial={{ width: 0, opacity: 0 }}
+                  animate={{ width: 'var(--sidebar-width)', opacity: 1 }}
+                  exit={{ width: 0, opacity: 0 }}
+                >
+                  <div className="side-switch">
+                    <Segmented
+                      value={sidePanel}
+                      options={[
+                        { value: 'pages', label: t('shell.sideSwitch.pages') },
+                        { value: 'agenda', label: t('shell.sideSwitch.agenda') },
+                      ]}
+                      onChange={(panel) => useUiStore.setState({ sidePanel: panel })}
+                    />
+                  </div>
+                  {sidePanel === 'pages' ? <PagesPanel /> : <AgendaPanel />}
+                  <SidebarResizer />
+                </motion.aside>
+              )}
+            </AnimatePresence>
+            {/* Fond assombri, visible uniquement sur petit écran (voir CSS) : un toucher referme la barre. */}
+            <AnimatePresence>
+              {sidebarOpen && (
+                <motion.div
+                  className="side-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={toggleSidebar}
+                />
+              )}
+            </AnimatePresence>
+            <main className="main">{loaded && <PageView />}</main>
+          </div>
         </div>
-      </div>
-      <CommandPalette />
-      <SettingsDialog />
-      <MoveDialog />
-      <Suspense fallback={null}>
-        {templatesOpen && <TemplateBrowser />}
-        {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}
-        {dialog?.type === 'saveTemplate' && <SaveTemplateDialog pageId={dialog.pageId} />}
-      </Suspense>
-      <Toasts />
-      <ConfirmHost />
-      <ContextMenu />
+        <CommandPalette />
+        <SettingsDialog />
+        <MoveDialog />
+        <TrashDialog />
+        <Suspense fallback={null}>
+          {templatesOpen && <TemplateBrowser />}
+          {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}
+          {dialog?.type === 'saveTemplate' && <SaveTemplateDialog pageId={dialog.pageId} />}
+        </Suspense>
+        <Toasts />
+        <ConfirmHost />
+        <ContextMenu />
+      </KitLabels.Provider>
     </MotionConfig>
   );
 }

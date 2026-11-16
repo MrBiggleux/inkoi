@@ -1,10 +1,14 @@
 import { Settings } from 'lucide-react';
 import { ConnectorMark } from '@/features/connectors/ConnectorMark';
+import { useT } from '@/i18n';
 import { connectorsAvailable } from '@/lib/connectors';
 import { useConfluence } from '@/lib/confluence';
 import { useUiStore } from '@/store/ui';
 
-/** Explique comment rendre Confluence disponible (application, activation, site). */
+/**
+ * Explique comment rendre Confluence disponible (application, activation, site). `what` : objet
+ * déjà traduit (« cette page », `confluence.unavailable.*`).
+ */
 export function ConfluenceUnavailable({
   what,
   compact = false,
@@ -12,6 +16,7 @@ export function ConfluenceUnavailable({
   what: string;
   compact?: boolean;
 }) {
+  const t = useT();
   const openSettings = useUiStore((s) => s.openSettings);
   const enabled = useConfluence((s) => s.enabled);
   return (
@@ -20,15 +25,15 @@ export function ConfluenceUnavailable({
       <span>
         {!connectorsAvailable
           ? compact
-            ? 'Dernière version enregistrée : Confluence se met à jour dans l’application de bureau et mobile.'
-            : "Les pages Confluence s'affichent dans l'application de bureau et mobile."
+            ? t('connectors.unavailableReadonly', { product: 'Confluence' })
+            : t('confluence.unavailable.desktopOnly')
           : !enabled
-            ? `Activez le connecteur Confluence pour afficher ${what}.`
-            : `Ajoutez votre site Confluence (Cloud ou auto-hébergé) pour afficher ${what}.`}
+            ? t('connectors.enableToShow', { product: 'Confluence', what })
+            : t('connectors.addSiteToShow', { product: 'Confluence', what })}
       </span>
       {connectorsAvailable && (
         <button className="btn small" onClick={() => openSettings('connectors')}>
-          <Settings size={13} /> Réglages
+          <Settings size={13} /> {t('connectors.settings')}
         </button>
       )}
     </div>

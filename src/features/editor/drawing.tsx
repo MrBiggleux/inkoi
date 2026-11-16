@@ -7,6 +7,7 @@ import { strokeHit } from '@/features/ink/strokes';
 import { uid } from '@/lib/id';
 import type { InkPoint, InkStroke } from '@/lib/types';
 import { DRAWING_INKS } from '@/features/theme/contentColors';
+import { useT } from '@/i18n';
 
 const MIN_HEIGHT = 160;
 const MAX_HEIGHT = 1600;
@@ -15,6 +16,7 @@ const COLORS = [AUTO_COLOR, ...DRAWING_INKS];
 type Tool = 'pen' | 'highlighter' | 'eraser';
 
 function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: ReactNodeViewProps) {
+  const t = useT();
   const strokes = (node.attrs.strokes ?? []) as InkStroke[];
   const height = Number(node.attrs.height) || 360;
   const [active, setActive] = useState(strokes.length === 0 && editor.isEditable);
@@ -125,7 +127,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
               <button
                 type="button"
                 className={`icon-btn small${tool === 'pen' ? ' on' : ''}`}
-                title="Stylo"
+                title={t('editor.drawing.pen')}
                 onClick={() => setTool('pen')}
               >
                 <PenLine size={14} />
@@ -133,7 +135,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
               <button
                 type="button"
                 className={`icon-btn small${tool === 'highlighter' ? ' on' : ''}`}
-                title="Surligneur"
+                title={t('editor.drawing.highlighter')}
                 onClick={() => setTool('highlighter')}
               >
                 <Highlighter size={14} />
@@ -141,7 +143,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
               <button
                 type="button"
                 className={`icon-btn small${tool === 'eraser' ? ' on' : ''}`}
-                title="Gomme (efface un tracé entier)"
+                title={t('editor.drawing.eraser')}
                 onClick={() => setTool('eraser')}
               >
                 <Eraser size={14} />
@@ -153,8 +155,12 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
                   type="button"
                   className={`drawing-color${c === color ? ' on' : ''}`}
                   style={{ color: c === AUTO_COLOR ? undefined : c }}
-                  title={c === AUTO_COLOR ? 'Couleur du texte' : c}
-                  aria-label={c === AUTO_COLOR ? 'Couleur du texte' : `Couleur ${c}`}
+                  title={c === AUTO_COLOR ? t('editor.drawing.textColor') : c}
+                  aria-label={
+                    c === AUTO_COLOR
+                      ? t('editor.drawing.textColor')
+                      : t('editor.drawing.colorNamed', { color: c })
+                  }
                   onClick={() => {
                     setColor(c);
                     if (tool === 'eraser') setTool('pen');
@@ -167,7 +173,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
                   key={s}
                   type="button"
                   className={`drawing-size${s === size ? ' on' : ''}`}
-                  title={`Épaisseur ${s}`}
+                  title={t('editor.drawing.thickness', { size: s })}
                   onClick={() => setSize(s)}
                 >
                   <span style={{ width: s + 2, height: s + 2 }} />
@@ -177,7 +183,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
               <button
                 type="button"
                 className="icon-btn small"
-                title="Annuler"
+                title={t('editor.drawing.undo')}
                 onClick={undo}
                 disabled={!history.current.length}
               >
@@ -186,24 +192,24 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
               <button
                 type="button"
                 className="icon-btn small"
-                title="Tout effacer"
+                title={t('editor.drawing.clearAll')}
                 onClick={() => strokes.length && commit([])}
               >
                 <Trash2 size={14} />
               </button>
               <button type="button" className="btn small" onClick={() => setActive(false)}>
-                Terminer
+                {t('editor.actions.done')}
               </button>
             </>
           ) : (
             <>
               <button type="button" className="btn small ghost" onClick={() => setActive(true)}>
-                <Pencil size={13} /> Dessiner
+                <Pencil size={13} /> {t('editor.drawing.draw')}
               </button>
               <button
                 type="button"
                 className="icon-btn small"
-                title="Supprimer le dessin"
+                title={t('editor.drawing.deleteDrawing')}
                 onClick={deleteNode}
               >
                 <Trash2 size={14} />
@@ -227,13 +233,13 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
       </svg>
       {!strokes.length && !live && (
         <p className="drawing-empty">
-          {active ? 'Dessinez ici au stylet, au doigt ou à la souris' : 'Dessin vide'}
+          {active ? t('editor.drawing.drawHere') : t('editor.drawing.empty')}
         </p>
       )}
       {active && (
         <div
           className="drawing-resizer"
-          title="Glisser pour changer la hauteur"
+          title={t('editor.embed.resizeHeight')}
           onPointerDown={startResize}
         />
       )}

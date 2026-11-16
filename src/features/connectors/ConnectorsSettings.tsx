@@ -1,6 +1,7 @@
 import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui';
+import { useT } from '@/i18n';
 import {
   connectorsAvailable,
   describePermission,
@@ -26,6 +27,7 @@ export function ConnectorsSettings() {
   const [connectors, setConnectors] = useState<ConnectorInfo[]>([]);
   const [open, setOpen] = useState(readOpen);
   const configured = useConfiguredConnectors();
+  const t = useT();
 
   const refresh = () => {
     void listConnectors().then(setConnectors);
@@ -48,10 +50,10 @@ export function ConnectorsSettings() {
   // Prêt : activé, et configuré s'il le demande. Les autres sont à installer ou à configurer.
   const ready = (c: ConnectorInfo) => c.enabled && configured[c.id] !== false;
   const groups = [
-    { id: 'ready', title: 'Installés et configurés', items: connectors.filter(ready) },
+    { id: 'ready', title: t('connectors.groups.ready'), items: connectors.filter(ready) },
     {
       id: 'pending',
-      title: 'Non installés ou à configurer',
+      title: t('connectors.groups.pending'),
       items: connectors.filter((c) => !ready(c)),
     },
   ];
@@ -77,14 +79,16 @@ export function ConnectorsSettings() {
             <span className="connector-head-text">
               <span className="connector-title">
                 <strong>{c.name}</strong> <small className="faint">v{c.version}</small>
-                {needsSetup && <span className="connector-badge">À configurer</span>}
+                {needsSetup && (
+                  <span className="connector-badge">{t('connectors.needsSetup')}</span>
+                )}
               </span>
               <span className="muted">{c.description}</span>
             </span>
           </button>
           <Switch
             on={c.enabled}
-            label={`Activer ${c.name}`}
+            label={t('connectors.enable', { name: c.name })}
             onChange={async (on) => {
               await setConnectorEnabled(c.id, on);
               // Activé : on montre ses réglages ; désactivé, il rejoint les autres replié.
@@ -114,16 +118,9 @@ export function ConnectorsSettings() {
 
   return (
     <div className="section">
-      <h3>Connecteurs</h3>
-      <p className="hint">
-        Les connecteurs relient Notylus à d'autres applications. Chacun doit être activé
-        explicitement, après lecture de ses permissions.
-      </p>
-      {!connectorsAvailable && (
-        <p className="muted">
-          Les connecteurs sont disponibles dans l'application de bureau et mobile.
-        </p>
-      )}
+      <h3>{t('settings.sections.connectors')}</h3>
+      <p className="hint">{t('connectors.intro')}</p>
+      {!connectorsAvailable && <p className="muted">{t('connectors.unavailable')}</p>}
       {connectors.length > 0 &&
         groups.map((g) => (
           <section key={g.id} className="connector-group" aria-labelledby={`connectors-${g.id}`}>
@@ -134,9 +131,7 @@ export function ConnectorsSettings() {
               <div className="connector-list">{g.items.map(card)}</div>
             ) : (
               <p className="muted connector-empty">
-                {g.id === 'ready'
-                  ? 'Aucun connecteur prêt : activez-en un ci-dessous.'
-                  : 'Tous les connecteurs sont installés et configurés.'}
+                {g.id === 'ready' ? t('connectors.emptyReady') : t('connectors.emptyPending')}
               </p>
             )}
           </section>

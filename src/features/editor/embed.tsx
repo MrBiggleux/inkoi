@@ -4,6 +4,7 @@ import { ExternalLink, Frame, Link2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EMBED_PROVIDERS, toEmbed } from '@/lib/embed';
 import { openExternal, toUrl } from '@/lib/links';
+import { useT } from '@/i18n';
 
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 1200;
@@ -16,6 +17,7 @@ function EmbedView({
   editor,
   getPos,
 }: ReactNodeViewProps) {
+  const t = useT();
   const url = String(node.attrs.url ?? '');
   const embed = url ? toEmbed(url) : null;
   const height = Number(node.attrs.height) || embed?.height || 400;
@@ -26,7 +28,7 @@ function EmbedView({
     const address = toUrl(value);
     const found = address && toEmbed(address);
     if (!found) {
-      setError(`Adresse non reconnue. Services pris en charge : ${EMBED_PROVIDERS.join(', ')}.`);
+      setError(t('editor.embed.unrecognized', { providers: EMBED_PROVIDERS.join(', ') }));
       return;
     }
     updateAttributes({ url: address, height: found.height });
@@ -64,7 +66,7 @@ function EmbedView({
           <input
             autoFocus={!url}
             value={value || url}
-            placeholder="Adresse YouTube, Vimeo, Figma, Google Maps, CodePen, Spotify…"
+            placeholder={t('editor.embed.placeholder')}
             onChange={(e) => {
               setValue(e.target.value);
               setError(null);
@@ -76,7 +78,7 @@ function EmbedView({
             }}
           />
           <button type="button" className="btn small primary" onClick={submit}>
-            Intégrer
+            {t('editor.embed.embed')}
           </button>
         </div>
         {error && <p className="embed-error">{error}</p>}
@@ -94,7 +96,7 @@ function EmbedView({
         <button
           type="button"
           className="icon-btn small"
-          title="Ouvrir dans le navigateur"
+          title={t('editor.embed.openInBrowser')}
           onClick={() => void openExternal(url)}
         >
           <ExternalLink size={13} />
@@ -104,7 +106,7 @@ function EmbedView({
             <button
               type="button"
               className="icon-btn small"
-              title="Afficher en aperçu de lien"
+              title={t('editor.embed.showAsLink')}
               onClick={() => {
                 const pos = getPos();
                 if (typeof pos === 'number')
@@ -120,7 +122,12 @@ function EmbedView({
             >
               <Link2 size={13} />
             </button>
-            <button type="button" className="icon-btn small" title="Supprimer" onClick={deleteNode}>
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('editor.actions.delete')}
+              onClick={deleteNode}
+            >
               <Trash2 size={13} />
             </button>
           </>
@@ -138,7 +145,7 @@ function EmbedView({
       {editor.isEditable && (
         <div
           className="embed-resizer"
-          title="Glisser pour changer la hauteur"
+          title={t('editor.embed.resizeHeight')}
           onPointerDown={startResize}
         />
       )}

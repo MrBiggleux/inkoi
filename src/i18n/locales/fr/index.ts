@@ -1,9 +1,58 @@
+import { ai } from './ai';
+import { appearance } from './appearance';
 import { common } from './common';
+import { confluence } from './confluence';
+import { connectors } from './connectors';
+import { cover } from './cover';
+import { database } from './database';
+import { diagram } from './diagram';
+import { editor } from './editor';
 import { errors, errorsBare } from './errors';
+import { exporting } from './exporting';
+import { googleCalendar } from './googleCalendar';
+import { ink } from './ink';
+import { jira } from './jira';
+import { notices } from './notices';
+import { notion } from './notion';
+import { pages } from './pages';
+import { portfolio } from './portfolio';
+import { samples } from './samples';
 import { settings } from './settings';
+import { shell } from './shell';
+import { spreadsheet } from './spreadsheet';
+import { sync } from './sync';
+import { templates } from './templates';
+import { trash } from './trash';
 
 /**
  * Référence des traductions : son type définit les clés (voir `src/i18n/index.ts`). Les textes
  * sont rangés par zone, un fichier par zone et par langue (mêmes fichiers en `en/` et `sr/`).
  */
-export const fr = { common, settings, errors, errorsBare };
+export const fr = {
+  common,
+  cover,
+  database,
+  diagram,
+  pages,
+  portfolio,
+  settings,
+  trash,
+  ai,
+  appearance,
+  confluence,
+  connectors,
+  editor,
+  exporting,
+  googleCalendar,
+  ink,
+  jira,
+  notion,
+  notices,
+  samples,
+  shell,
+  spreadsheet,
+  sync,
+  templates,
+  errors,
+  errorsBare,
+};

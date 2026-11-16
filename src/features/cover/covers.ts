@@ -1,11 +1,25 @@
 import type { CSSProperties } from 'react';
 import { COVER_COLORS, COVER_GRADIENTS } from '@/features/theme/contentColors';
+import type { Messages, Translate } from '@/i18n';
 import { safeColor } from '@/lib/color';
-import type { PageCover } from '@/lib/types';
+import type { CoverHeight, PageCover } from '@/lib/types';
 
 /** Dégradés et couleurs de couverture : features/theme/contentColors.ts. */
 export const GRADIENTS = COVER_GRADIENTS;
 export { COVER_COLORS };
+
+type GradientId = keyof Messages['cover']['gradientNames'];
+
+/**
+ * Nom affiché d'un dégradé, traduit à partir de son identifiant enregistré ; un dégradé sans
+ * traduction (ajouté depuis) garde le nom de `COVER_GRADIENTS`.
+ */
+export function gradientName(t: Translate, gradient: { id: string; name: string }): string {
+  const key = `cover.gradientNames.${gradient.id as GradientId}` as const;
+  // Une clé inconnue est rendue telle quelle par `t` : on retombe alors sur le nom d'origine.
+  const name = t(key);
+  return name === key ? gradient.name : name;
+}
 
 /** Adresse d'image acceptée : web sécurisé ou image intégrée. */
 export const isSafeImage = (url: string) =>
@@ -35,3 +49,10 @@ export function coverStyle(cover: PageCover): CSSProperties {
 export function randomCover(): PageCover {
   return { type: 'gradient', value: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)].id };
 }
+
+/** Hauteurs proposées, de la plus basse à la plus haute. */
+export const COVER_HEIGHTS: readonly CoverHeight[] = ['small', 'medium', 'large'];
+
+/** Hauteur d'une couverture ; une valeur inconnue (version plus récente) vaut `medium`. */
+export const coverHeight = (cover: PageCover): CoverHeight =>
+  COVER_HEIGHTS.includes(cover.height as CoverHeight) ? (cover.height as CoverHeight) : 'medium';

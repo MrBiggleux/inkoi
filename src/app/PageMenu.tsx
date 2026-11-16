@@ -3,10 +3,10 @@ import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
-import { toast } from '@/store/toasts';
+import { useT } from '@/i18n';
+import { useToasts } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { askConfirm } from '@/bestiaire/confirm';
 
 interface PageMenuProps {
   page: PageSummary;
@@ -17,7 +17,8 @@ interface PageMenuProps {
 
 /** Actions sur une page : partagé entre l'arborescence et l'en-tête de page. */
 export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
-  const { duplicate, remove } = useWorkspace();
+  const t = useT();
+  const { duplicate, remove, restore } = useWorkspace();
   const setDialog = useUiStore((s) => s.setDialog);
   const run = (action: () => void) => () => {
     onClose();
@@ -28,16 +29,20 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
   return (
     <Popover anchor={anchor} onClose={onClose} placement="bottom-end">
       {onRename && (
-        <MenuItem icon={<Pencil size={15} />} label="Renommer" onClick={run(onRename)} />
+        <MenuItem
+          icon={<Pencil size={15} />}
+          label={t('shell.pageMenu.rename')}
+          onClick={run(onRename)}
+        />
       )}
       <MenuItem
         icon={<FolderInput size={15} />}
-        label="Déplacer vers…"
+        label={t('shell.pageMenu.move')}
         onClick={run(() => setDialog({ type: 'move', pageId: page.id }))}
       />
       <MenuItem
         icon={<Copy size={15} />}
-        label="Dupliquer"
+        label={t('shell.pageMenu.duplicate')}
         onClick={run(() => void duplicate(page.id))}
       />
       {exportable && (
@@ -45,12 +50,12 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
           <MenuSeparator />
           <MenuItem
             icon={<Download size={15} />}
-            label="Exporter…"
+            label={t('shell.pageMenu.export')}
             onClick={run(() => setDialog({ type: 'export', pageId: page.id }))}
           />
           <MenuItem
             icon={<Printer size={15} />}
-            label="Imprimer"
+            label={t('shell.pageMenu.print')}
             onClick={run(async () => {
               const { printPage } = await import('@/features/export');
               await printPage(await backend.getPage(page.id));
@@ -58,7 +63,7 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
           />
           <MenuItem
             icon={<LayoutTemplate size={15} />}
-            label="Enregistrer comme modèle"
+            label={t('shell.pageMenu.saveTemplate')}
             onClick={run(() => setDialog({ type: 'saveTemplate', pageId: page.id }))}
           />
         </>
@@ -66,23 +71,21 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
       <MenuSeparator />
       <MenuItem
         icon={<Trash2 size={15} />}
-        label="Supprimer"
+        label={t('shell.pageMenu.delete')}
         danger
         onClick={run(() => {
-          const what =
-            page.kind === 'folder'
-              ? 'ce dossier et tout son contenu'
-              : 'cette page et ses sous-pages';
-          void askConfirm({
-            title: `Supprimer « ${page.title || 'Sans titre'} » ?`,
-            message: `Cela supprime ${what}.`,
-            confirmLabel: 'Supprimer',
-            danger: true,
-          }).then(async (ok) => {
-            if (!ok) return;
-            await remove(page.id);
-            toast('Page supprimée');
-          });
+          // Plus de confirmation : la page part à la corbeille, avec ses sous-pages, et
+          // « Annuler » la ramène aussitôt.
+          void remove(page.id).then(() =>
+            useToasts.getState().push(
+              {
+                kind: 'success',
+                message: t('trash.moved', { title: page.title || t('trash.untitled') }),
+                action: { label: t('trash.undo'), run: () => void restore(page.id) },
+              },
+              8000,
+            ),
+          );
         })}
       />
     </Popover>

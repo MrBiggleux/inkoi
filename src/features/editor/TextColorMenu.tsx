@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { ColorPicker } from '@/components/ColorPicker';
 import { HIGHLIGHT, TEXT_COLORS, translucent } from '@/features/theme/contentColors';
+import { useT } from '@/i18n';
+import { textColorLabel } from './colorLabels';
 
 /** Couleur proposée au premier choix d'une teinte personnalisée : le bleu de la palette. */
 const DEFAULT_CUSTOM = TEXT_COLORS[5].color;
@@ -16,6 +18,7 @@ type Target = 'text' | 'highlight';
 
 /** Couleur du texte et du surlignage, depuis la barre de mise en forme. */
 export function TextColorMenu({ editor }: { editor: Editor }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState<Target | null>(null);
   const current = useEditorState({
@@ -55,7 +58,12 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
         key={name}
         className={`tc-swatch${active ? ' active' : ''}`}
         title={name}
-        aria-label={`${target === 'text' ? 'Texte' : 'Surlignage'} ${name.toLowerCase()}`}
+        aria-label={t(
+          target === 'text' ? 'editor.colors.textNamed' : 'editor.colors.highlightNamed',
+          {
+            color: name.toLowerCase(),
+          },
+        )}
         style={
           target === 'text' ? { color: color ?? undefined } : { background: value ?? undefined }
         }
@@ -72,7 +80,7 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
     <div className="tc-menu">
       <button
         className="tc-trigger"
-        title="Couleur du texte et surlignage"
+        title={t('editor.colors.menu')}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
@@ -89,17 +97,17 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
           >
-            <p className="tc-label">Couleur du texte</p>
+            <p className="tc-label">{t('editor.colors.text')}</p>
             <div className="tc-grid">
-              {swatch('text', 'Par défaut', null)}
-              {PALETTE.map((p) => swatch('text', p.name, p.color))}
+              {swatch('text', t('editor.colors.default'), null)}
+              {PALETTE.map((p) => swatch('text', textColorLabel(p.id), p.color))}
             </div>
-            <p className="tc-label">Surlignage</p>
+            <p className="tc-label">{t('editor.colors.highlight')}</p>
             <div className="tc-grid">
-              {swatch('highlight', 'Aucun', null)}
-              {PALETTE.map((p) => swatch('highlight', p.name, p.color))}
+              {swatch('highlight', t('editor.colors.none'), null)}
+              {PALETTE.map((p) => swatch('highlight', textColorLabel(p.id), p.color))}
             </div>
-            <p className="tc-label">Personnalisé</p>
+            <p className="tc-label">{t('editor.colors.custom')}</p>
             <div className="tc-custom-tabs">
               {(['text', 'highlight'] as const).map((target) => (
                 <button
@@ -107,7 +115,11 @@ export function TextColorMenu({ editor }: { editor: Editor }) {
                   className={custom === target ? 'active' : ''}
                   onClick={() => setCustom((c) => (c === target ? null : target))}
                 >
-                  {target === 'text' ? 'Texte…' : 'Surlignage…'}
+                  {t(
+                    target === 'text'
+                      ? 'editor.colors.customText'
+                      : 'editor.colors.customHighlight',
+                  )}
                 </button>
               ))}
             </div>

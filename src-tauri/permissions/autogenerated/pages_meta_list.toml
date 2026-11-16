@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-meta-list"
+description = "Enables the pages_meta_list command without any pre-configured scope."
+commands.allow = ["pages_meta_list"]
+
+[[permission]]
+identifier = "deny-pages-meta-list"
+description = "Denies the pages_meta_list command without any pre-configured scope."
+commands.deny = ["pages_meta_list"]

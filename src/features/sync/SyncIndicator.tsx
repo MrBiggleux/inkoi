@@ -3,10 +3,11 @@ import { relativeTime } from '@/lib/time';
 import { useSync } from '@/store/sync';
 import { useUiStore } from '@/store/ui';
 import './sync.css';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 
 /** État de la synchronisation dans la barre d'activité ; un clic ouvre ses réglages. */
 export function SyncIndicator() {
+  const t = useT();
   const phase = useSync((s) => s.phase);
   const status = useSync((s) => s.status);
   const openSettings = useUiStore((s) => s.openSettings);
@@ -22,14 +23,16 @@ export function SyncIndicator() {
           : CloudCheck;
   const title =
     phase === 'syncing'
-      ? 'Synchronisation en cours…'
+      ? t('sync.indicator.syncing')
       : phase === 'locked'
-        ? 'Coffre verrouillé : cliquez pour le déverrouiller'
+        ? t('sync.indicator.locked')
         : phase === 'error'
-          ? `Synchronisation en échec : ${status?.lastError ? describeError(status.lastError) : ''}`
+          ? t('sync.indicator.error', {
+              error: status?.lastError ? describeError(status.lastError) : '',
+            })
           : status?.lastSync
-            ? `Synchronisé ${relativeTime(status.lastSync)}`
-            : 'Synchronisation';
+            ? t('sync.indicator.synced', { when: relativeTime(status.lastSync) })
+            : t('sync.title');
 
   return (
     <button

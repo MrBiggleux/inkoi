@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { useT } from '@/i18n';
 import { modKey } from '@/lib/platform';
 
 /**
@@ -11,6 +12,7 @@ import { modKey } from '@/lib/platform';
  * Ctrl+Entrée), mais la réponse s'affiche dans le menu au lieu d'aller dans l'éditeur.
  */
 export function AiWritePanel({ onWrite }: { onWrite: (instruction: string) => void }) {
+  const t = useT();
   const [instruction, setInstruction] = useState('');
   const send = () => {
     if (instruction.trim()) onWrite(instruction.trim());
@@ -28,8 +30,8 @@ export function AiWritePanel({ onWrite }: { onWrite: (instruction: string) => vo
         rows={2}
         autoFocus
         value={instruction}
-        placeholder="Que faire de ce texte ? Par exemple : « plus concis », « en liste à puces »…"
-        aria-label="Demander à l'IA"
+        placeholder={t('ai.write.placeholder')}
+        aria-label={t('ai.write.label')}
         onChange={(e) => setInstruction(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -39,9 +41,9 @@ export function AiWritePanel({ onWrite }: { onWrite: (instruction: string) => vo
         }}
       />
       <div className="ai-write-foot">
-        <span className="faint">{modKey}+Entrée</span>
+        <span className="faint">{t('ai.write.shortcut', { mod: modKey })}</span>
         <button type="submit" className="btn small primary" disabled={!instruction.trim()}>
-          <Sparkles size={13} /> Rédiger
+          <Sparkles size={13} /> {t('ai.write.submit')}
         </button>
       </div>
     </form>

@@ -9,6 +9,7 @@ import {
 import type { DatabaseContent } from '@/features/database/model';
 import { documentAgendaItems } from '@/features/editor/docAgenda';
 import { dueGoogleReminders, reminderLabel } from '@/features/googleCalendar/agenda';
+import { currentLocale, t } from '@/i18n';
 import { notify } from '@/lib/notify';
 import { backend } from '@/lib/backend';
 import { openExternal } from '@/lib/links';
@@ -86,12 +87,15 @@ export const useAgenda = create<AgendaState>((set, get) => ({
 
 /** Rappel d'un ticket Jira : notification système, et toast qui ouvre le ticket. */
 function notifyJira(item: AgendaItem, jira: NonNullable<AgendaItem['jira']>) {
-  void notify(`Échéance Jira : ${item.title}`, `${jira.siteName} · ${formatDue(item.date)}`);
+  void notify(
+    t('notices.jira.due', { title: item.title }),
+    `${jira.siteName} · ${formatDue(item.date)}`,
+  );
   useToasts.getState().push(
     {
       kind: 'reminder',
       message: `${item.title} · ${formatDue(item.date)}`,
-      action: { label: 'Ouvrir', run: () => void openExternal(jira.url) },
+      action: { label: t('notices.open'), run: () => void openExternal(jira.url) },
     },
     12_000,
   );
@@ -100,10 +104,14 @@ function notifyJira(item: AgendaItem, jira: NonNullable<AgendaItem['jira']>) {
 /** « aujourd'hui », « demain » ou la date de l'échéance. */
 function formatDue(date: string): string {
   const bucket = bucketOf({ date, done: false } as AgendaItem, new Date());
-  if (bucket === 'today') return "échéance aujourd'hui";
-  if (bucket === 'tomorrow') return 'échéance demain';
-  if (bucket === 'overdue') return 'échéance dépassée';
-  return `échéance le ${new Date(`${date.slice(0, 10)}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+  if (bucket === 'today') return t('notices.due.today');
+  if (bucket === 'tomorrow') return t('notices.due.tomorrow');
+  if (bucket === 'overdue') return t('notices.due.overdue');
+  const day = new Date(`${date.slice(0, 10)}T12:00`).toLocaleDateString(currentLocale(), {
+    day: 'numeric',
+    month: 'long',
+  });
+  return t('notices.due.on', { date: day });
 }
 
 /**
@@ -128,13 +136,13 @@ export function startReminderLoop(): () => void {
     for (const { event, key } of google) {
       fired.add(key);
       const when = reminderLabel(event, now);
-      void notify(`Rappel : ${event.title}`, `${event.calendarName} · ${when}`);
+      void notify(t('notices.reminder', { title: event.title }), `${event.calendarName} · ${when}`);
       const url = event.url;
       useToasts.getState().push(
         {
           kind: 'reminder',
           message: `${event.title} · ${when}`,
-          action: url ? { label: 'Ouvrir', run: () => void openExternal(url) } : undefined,
+          action: url ? { label: t('notices.open'), run: () => void openExternal(url) } : undefined,
         },
         12_000,
       );
@@ -146,13 +154,21 @@ export function startReminderLoop(): () => void {
         continue;
       }
       const page = useWorkspace.getState().pages.find((p) => p.id === item.pageId);
-      const when = item.date.includes('T') ? ` à ${item.date.slice(11, 16)}` : '';
-      void notify(`Rappel : ${item.title}`, `${page?.title || 'Tâches'}${when}`);
+      const when = item.date.includes('T')
+        ? t('notices.atTime', { time: item.date.slice(11, 16) })
+        : '';
+      void notify(
+        t('notices.reminder', { title: item.title }),
+        `${page?.title || t('notices.tasks')}${when}`,
+      );
       useToasts.getState().push(
         {
           kind: 'reminder',
           message: `${item.title}${when}`,
-          action: { label: 'Ouvrir', run: () => useWorkspace.getState().open(item.pageId) },
+          action: {
+            label: t('notices.open'),
+            run: () => useWorkspace.getState().open(item.pageId),
+          },
         },
         12_000,
       );

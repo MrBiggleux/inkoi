@@ -1,11 +1,16 @@
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import Suggestion from '@tiptap/suggestion';
+import { t, type Messages } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { insertColumns, insertTable, insertToggle } from './blocks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { dateMentionContent } from './mentions';
 import { createSubpage } from './pageLinks';
+
+/** Identifiant d'une commande : ses textes sont sous `editor.slash.items.<id>`. */
+export type SlashId = keyof Messages['editor']['slash']['items'];
+type SlashGroup = keyof Messages['editor']['slash']['groups'];
 
 interface SlashItem extends MenuChoice {
   keywords: string[];
@@ -14,7 +19,17 @@ interface SlashItem extends MenuChoice {
   available?: () => boolean;
 }
 
-type Spec = Omit<SlashItem, 'key' | 'group'>;
+/** Commande sans ses textes, traduits à l'affichage (la langue peut changer en cours de route). */
+interface Spec {
+  id: SlashId;
+  icon: SlashItem['icon'];
+  keywords: string[];
+  run: SlashItem['run'];
+  available?: SlashItem['available'];
+}
+
+/** Titre traduit d'une commande (aussi repris par les transformations de blocs). */
+export const slashTitle = (id: SlashId) => t(`editor.slash.items.${id}.title`);
 
 /**
  * Insère un bloc autonome (diagramme, dessin…) suivi d'une ligne vide où placer le curseur :
@@ -29,104 +44,90 @@ function insertBlock(editor: Editor, range: Range, node: Record<string, unknown>
 }
 
 /** Groupes du menu, dans l'ordre d'affichage. */
-const GROUPS: [string, Spec[]][] = [
+const GROUPS: [SlashGroup, Spec[]][] = [
   [
-    'Blocs de base',
+    'basic',
     [
       {
-        title: 'Texte',
-        hint: 'Paragraphe simple',
+        id: 'text',
         icon: '¶',
-        keywords: ['paragraphe', 'text'],
+        keywords: ['paragraphe', 'text', 'paragraph'],
         run: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run(),
       },
       {
-        title: 'Titre 1',
-        hint: 'Grand titre de section',
+        id: 'heading1',
         icon: 'H1',
         keywords: ['h1', 'heading'],
         run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 1 }).run(),
       },
       {
-        title: 'Titre 2',
-        hint: 'Titre moyen',
+        id: 'heading2',
         icon: 'H2',
         keywords: ['h2', 'heading'],
         run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 2 }).run(),
       },
       {
-        title: 'Titre 3',
-        hint: 'Petit titre',
+        id: 'heading3',
         icon: 'H3',
         keywords: ['h3', 'heading'],
         run: (e, r) => e.chain().focus().deleteRange(r).setHeading({ level: 3 }).run(),
       },
       {
-        title: 'Liste à puces',
-        hint: 'Liste simple',
+        id: 'bulletList',
         icon: '•',
         keywords: ['ul', 'bullet', 'puce'],
         run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run(),
       },
       {
-        title: 'Liste numérotée',
-        hint: 'Liste ordonnée',
+        id: 'orderedList',
         icon: '1.',
-        keywords: ['ol', 'ordered', 'numéro'],
+        keywords: ['ol', 'ordered', 'numéro', 'numbered'],
         run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run(),
       },
       {
-        title: 'Tâches',
-        hint: 'Liste de cases à cocher',
+        id: 'taskList',
         icon: '☑',
         keywords: ['todo', 'task', 'checkbox', 'tâche'],
         run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run(),
       },
       {
-        title: 'Bloc dépliant',
-        hint: 'Contenu masqué sous un titre',
+        id: 'toggle',
         icon: '▸',
         keywords: ['toggle', 'depliant', 'details', 'accordeon', 'replier'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e)),
       },
       {
-        title: 'Titre dépliant 1',
-        hint: 'Grand titre qui se replie',
+        id: 'toggleHeading1',
         icon: '▸1',
         keywords: ['toggle heading', 'titre', 'h1', 'depliant'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e, 1)),
       },
       {
-        title: 'Titre dépliant 2',
-        hint: 'Titre moyen qui se replie',
+        id: 'toggleHeading2',
         icon: '▸2',
         keywords: ['toggle heading', 'titre', 'h2', 'depliant'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e, 2)),
       },
       {
-        title: 'Titre dépliant 3',
-        hint: 'Petit titre qui se replie',
+        id: 'toggleHeading3',
         icon: '▸3',
         keywords: ['toggle heading', 'titre', 'h3', 'depliant'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertToggle(e, 3)),
       },
       {
-        title: 'Citation',
-        hint: 'Mettre en exergue',
+        id: 'quote',
         icon: '❝',
         keywords: ['quote', 'blockquote'],
         run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run(),
       },
       {
-        title: 'Encadré',
-        hint: 'Note, conseil, alerte avec icône',
+        id: 'callout',
         icon: '💡',
         keywords: ['callout', 'encadre', 'note', 'info', 'alerte', 'conseil', 'attention'],
         run: (e, r) => e.chain().focus().deleteRange(r).wrapIn('callout').run(),
       },
       {
-        title: 'Séparateur',
-        hint: 'Ligne horizontale',
+        id: 'divider',
         icon: '—',
         keywords: ['hr', 'divider', 'ligne'],
         run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run(),
@@ -134,18 +135,16 @@ const GROUPS: [string, Spec[]][] = [
     ],
   ],
   [
-    'Pages',
+    'pages',
     [
       {
-        title: 'Page',
-        hint: 'Nouvelle sous-page, ouverte aussitôt',
+        id: 'page',
         icon: '📄',
         keywords: ['page', 'sous-page', 'subpage', 'nouvelle page'],
         run: (e, r) => void createSubpage(e, r),
       },
       {
-        title: 'Lien vers une page',
-        hint: 'Mentionner une page (ou tapez [[)',
+        id: 'pageLink',
         icon: '↗',
         keywords: ['lien', 'page', 'mention', 'link', '[['],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent('[[').run(),
@@ -153,18 +152,16 @@ const GROUPS: [string, Spec[]][] = [
     ],
   ],
   [
-    'Dates et mentions',
+    'dates',
     [
       {
-        title: 'Date',
-        hint: 'Tapez « demain », « lundi 14h », « 25/12 »…',
+        id: 'date',
         icon: '📅',
-        keywords: ['date', 'jour', 'echeance', 'calendrier', '@'],
+        keywords: ['date', 'jour', 'echeance', 'calendrier', 'due', 'calendar', '@'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent('@').run(),
       },
       {
-        title: 'Rappel',
-        hint: 'Notification et panneau Tâches',
+        id: 'reminder',
         icon: '🔔',
         keywords: ['rappel', 'reminder', 'alarme', 'notification', 'echeance', 'tache'],
         run: (e, r) => {
@@ -181,15 +178,13 @@ const GROUPS: [string, Spec[]][] = [
         },
       },
       {
-        title: 'Mentionner',
-        hint: 'Une personne, une page ou une date (@)',
+        id: 'mention',
         icon: '@',
         keywords: ['mention', 'personne', 'people', 'arobase', '@'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent('@').run(),
       },
       {
-        title: 'Emoji',
-        hint: 'Tapez « : » puis un nom (:fusée:)',
+        id: 'emoji',
         icon: '😀',
         keywords: ['emoji', 'smiley', 'emoticone', 'icone'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent(':').run(),
@@ -197,11 +192,10 @@ const GROUPS: [string, Spec[]][] = [
     ],
   ],
   [
-    'Médias',
+    'media',
     [
       {
-        title: 'Image',
-        hint: 'Importer, coller ou glisser une image',
+        id: 'image',
         icon: '🖼',
         keywords: ['image', 'photo', 'picture', 'img', 'capture'],
         run: (e, r) =>
@@ -213,8 +207,7 @@ const GROUPS: [string, Spec[]][] = [
             .run(),
       },
       {
-        title: 'Fichier, PDF, audio ou vidéo',
-        hint: 'Lecteur intégré selon le type',
+        id: 'file',
         icon: '📎',
         keywords: [
           'fichier',
@@ -230,8 +223,7 @@ const GROUPS: [string, Spec[]][] = [
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'attachment' }).run(),
       },
       {
-        title: 'Aperçu de lien',
-        hint: 'Carte avec titre, image et site',
+        id: 'linkPreview',
         icon: '🔗',
         keywords: ['lien', 'link', 'signet', 'bookmark', 'url', 'web'],
         run: (e, r) =>
@@ -243,8 +235,7 @@ const GROUPS: [string, Spec[]][] = [
             .run(),
       },
       {
-        title: 'Intégration',
-        hint: 'YouTube, Vimeo, Figma, Google Maps, CodePen, Spotify…',
+        id: 'embed',
         icon: '▣',
         keywords: [
           'integration',
@@ -262,74 +253,90 @@ const GROUPS: [string, Spec[]][] = [
         run: (e, r) => insertBlock(e, r, { type: 'embed' }),
       },
       {
-        title: 'Dessin',
-        hint: 'Croquis au stylet ou à la souris',
+        id: 'drawing',
         icon: '✎',
         keywords: ['dessin', 'croquis', 'encre', 'stylet', 'drawing', 'sketch', 'main levee'],
         run: (e, r) => insertBlock(e, r, { type: 'drawing' }),
       },
+      {
+        id: 'portfolio',
+        icon: '▦',
+        keywords: [
+          'portfolio',
+          'galerie',
+          'gallery',
+          'images',
+          'vidéos',
+          'videos',
+          'médias',
+          'media',
+          'liens',
+          'links',
+        ],
+        run: (e, r) => insertBlock(e, r, { type: 'portfolioView' }),
+      },
     ],
   ],
   [
-    'Mise en page',
+    'layout',
     [
       {
-        title: 'Tableau',
-        hint: 'Lignes et colonnes, en-tête',
+        id: 'table',
         icon: '▦',
         keywords: ['table', 'tableau', 'grille', 'grid'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertTable(e)),
       },
       {
-        title: '2 colonnes',
-        hint: 'Côte à côte, redimensionnables',
+        id: 'columns2',
         icon: '◫',
         keywords: ['colonnes', 'columns', 'layout', 'cote a cote'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 2)),
       },
       {
-        title: '3 colonnes',
-        hint: 'Trois blocs côte à côte',
+        id: 'columns3',
         icon: '▥',
         keywords: ['colonnes', 'columns', 'layout'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 3)),
       },
       {
-        title: '4 colonnes',
-        hint: 'Quatre blocs côte à côte',
+        id: 'columns4',
         icon: '▦',
         keywords: ['colonnes', 'columns', 'layout'],
         run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertColumns(e, 4)),
       },
       {
-        title: 'Table des matières',
-        hint: 'Titres du document, à jour en direct',
+        id: 'toc',
         icon: '☰',
-        keywords: ['table des matieres', 'sommaire', 'toc', 'plan', 'titres'],
+        keywords: [
+          'table des matieres',
+          'sommaire',
+          'toc',
+          'plan',
+          'titres',
+          'contents',
+          'outline',
+        ],
         run: (e, r) => insertBlock(e, r, { type: 'tableOfContents' }),
       },
     ],
   ],
   [
-    'Avancé',
+    'advanced',
     [
       {
-        title: 'Code',
-        hint: 'Coloration syntaxique, 30 langages',
+        id: 'code',
         icon: '</>',
         keywords: ['code', 'pre', 'programme', 'syntaxe'],
         run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run(),
       },
       {
-        title: 'Équation',
-        hint: 'Formule LaTeX centrée (ou $$ puis espace)',
+        id: 'equation',
         icon: '∑',
         keywords: ['equation', 'math', 'latex', 'katex', 'formule', 'tex'],
         run: (e, r) => insertBlock(e, r, { type: 'mathBlock', attrs: { latex: '' } }),
       },
       {
-        title: 'Équation en ligne',
-        hint: 'Dans le texte (ou $x^2$)',
+        id: 'inlineEquation',
         icon: '√',
         keywords: ['equation', 'math', 'latex', 'inline', 'formule'],
         run: (e, r) =>
@@ -341,8 +348,7 @@ const GROUPS: [string, Spec[]][] = [
             .run(),
       },
       {
-        title: 'Diagramme Mermaid',
-        hint: 'Organigramme, séquence, Gantt… en direct',
+        id: 'mermaid',
         icon: '⎇',
         keywords: [
           'mermaid',
@@ -353,15 +359,16 @@ const GROUPS: [string, Spec[]][] = [
           'gantt',
           'sequence',
           'organigramme',
+          'diagram',
         ],
         run: (e, r) => insertBlock(e, r, { type: 'mermaid', attrs: { code: '' } }),
       },
       {
-        title: 'Calcul',
-        hint: 'Formule calculée en direct, avec aide',
+        id: 'calc',
         icon: '=',
         keywords: [
           'calc',
+          'calculation',
           'formule',
           'math',
           'somme',
@@ -382,25 +389,22 @@ const GROUPS: [string, Spec[]][] = [
     ],
   ],
   [
-    'Bases de données',
+    'databases',
     [
       {
-        title: 'Vue de base',
-        hint: 'Une base existante, dans ce document',
+        id: 'databaseView',
         icon: '▤',
         keywords: ['base', 'database', 'vue', 'tableau', 'table', 'bdd'],
         run: (e, r) => insertBlock(e, r, { type: 'databaseView' }),
       },
       {
-        title: 'Kanban de base',
-        hint: 'Une base en colonnes, dans ce document',
+        id: 'databaseBoard',
         icon: '▥',
         keywords: ['kanban', 'board', 'base', 'colonnes', 'tableau'],
         run: (e, r) => insertBlock(e, r, { type: 'databaseView', attrs: { prefer: 'board' } }),
       },
       {
-        title: 'Calendrier de base',
-        hint: "Les dates d'une base, dans ce document",
+        id: 'databaseCalendar',
         icon: '🗓',
         keywords: ['calendrier', 'calendar', 'base', 'agenda'],
         run: (e, r) => insertBlock(e, r, { type: 'databaseView', attrs: { prefer: 'calendar' } }),
@@ -408,11 +412,10 @@ const GROUPS: [string, Spec[]][] = [
     ],
   ],
   [
-    'Connecteurs',
+    'connectors',
     [
       {
-        title: 'Ticket Jira',
-        hint: 'Clé, adresse ou recherche dans Jira',
+        id: 'jiraIssue',
         icon: 'J',
         keywords: ['jira', 'ticket', 'issue', 'atlassian', 'bug', 'story', 'tache'],
         run: (e, r) =>
@@ -425,18 +428,16 @@ const GROUPS: [string, Spec[]][] = [
         available: () => useJira.getState().enabled,
       },
       {
-        title: 'Liste Jira',
-        hint: "Tickets d'un filtre enregistré ou d'une requête JQL",
+        id: 'jiraList',
         icon: 'J',
-        keywords: ['jira', 'liste', 'filtre', 'jql', 'requete', 'tickets'],
+        keywords: ['jira', 'liste', 'filtre', 'jql', 'requete', 'tickets', 'list', 'filter'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'jiraList' }).run(),
         available: () => useJira.getState().enabled,
       },
       {
-        title: 'Mes tickets Jira',
-        hint: 'Tickets qui me sont assignés, non terminés',
+        id: 'jiraMine',
         icon: 'J',
-        keywords: ['jira', 'mes', 'assignes', 'tickets', 'moi'],
+        keywords: ['jira', 'mes', 'assignes', 'tickets', 'moi', 'mine', 'assigned'],
         run: (e, r) =>
           e
             .chain()
@@ -447,16 +448,14 @@ const GROUPS: [string, Spec[]][] = [
         available: () => useJira.getState().enabled,
       },
       {
-        title: 'Tableau Jira',
-        hint: "Tableau Scrum ou Kanban d'un projet",
+        id: 'jiraBoard',
         icon: 'J',
         keywords: ['jira', 'tableau', 'board', 'scrum', 'kanban', 'sprint'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'jiraBoard' }).run(),
         available: () => useJira.getState().enabled,
       },
       {
-        title: 'Pages Confluence favorites',
-        hint: 'Mes pages marquées d’une étoile dans Confluence',
+        id: 'confluenceFavourites',
         icon: 'C',
         keywords: ['confluence', 'pages', 'favorites', 'favoris', 'starred', 'etoile', 'wiki'],
         run: (e, r) =>
@@ -469,8 +468,7 @@ const GROUPS: [string, Spec[]][] = [
         available: () => useConfluence.getState().enabled,
       },
       {
-        title: 'Pages Confluence suivies',
-        hint: 'Pages que je suis (« Watched ») dans Confluence',
+        id: 'confluenceWatched',
         icon: 'C',
         keywords: ['confluence', 'pages', 'suivies', 'watched', 'observer', 'wiki'],
         run: (e, r) =>
@@ -486,14 +484,27 @@ const GROUPS: [string, Spec[]][] = [
   ],
 ];
 
-export const SLASH_ITEMS: SlashItem[] = GROUPS.flatMap(([group, items]) =>
-  items.map((item) => ({ ...item, group, key: item.title })),
-);
+/**
+ * Commandes du menu, avec leurs textes dans la langue courante : construites à l'appel (et non
+ * au chargement du module) pour suivre un changement de langue sans relancer.
+ */
+export function slashItems(): SlashItem[] {
+  return GROUPS.flatMap(([group, items]) => {
+    const groupTitle = t(`editor.slash.groups.${group}`);
+    return items.map(({ id, ...item }) => ({
+      ...item,
+      key: id,
+      title: slashTitle(id),
+      hint: t(`editor.slash.items.${id}.hint`),
+      group: groupTitle,
+    }));
+  });
+}
 
 /** Commandes correspondant à la saisie (titre ou mot-clé, sans accents ni casse) et disponibles. */
 export function filterItems(query: string): SlashItem[] {
   const q = normalize(query);
-  return SLASH_ITEMS.filter(
+  return slashItems().filter(
     (item) =>
       (item.available?.() ?? true) &&
       [item.title, ...item.keywords].some((k) => normalize(k).includes(q)),
@@ -519,7 +530,7 @@ export const SlashCommands = Extension.create({
         },
         items: ({ query }) => filterItems(query),
         command: ({ editor, range, props }) => props.run(editor, range),
-        render: floatingMenu<SlashItem>('Aucun bloc'),
+        render: floatingMenu<SlashItem>(() => t('editor.slash.empty')),
       }),
     ];
   },

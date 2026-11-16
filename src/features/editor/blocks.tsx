@@ -20,6 +20,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Popover, useAnchor } from '@/components/Popover';
+import { t, useT } from '@/i18n';
+import { toneLabel } from './colorLabels';
 import './blocks.css';
 
 // --- Blocs dépliants et titres dépliants ------------------------------------------------------
@@ -45,7 +47,10 @@ export const Toggle = Details.extend({
   persist: true,
   // Appelé à la création et à chaque mise à jour du bloc : on en profite pour refléter le niveau de titre.
   renderToggleButton: ({ element, isOpen, node }) => {
-    element.setAttribute('aria-label', isOpen ? 'Replier' : 'Déplier');
+    element.setAttribute(
+      'aria-label',
+      t(isOpen ? 'editor.blocks.collapse' : 'editor.blocks.expand'),
+    );
     element.setAttribute('aria-expanded', String(isOpen));
     const heading = node.attrs.heading as HeadingLevel | null;
     if (heading) element.parentElement?.setAttribute('data-heading', String(heading));
@@ -107,18 +112,9 @@ const CALLOUT_EMOJIS = [
   '📎',
   '🗓️',
 ];
-export const TONE_LABELS: Record<CalloutTone, string> = {
-  gray: 'Gris',
-  blue: 'Bleu',
-  green: 'Vert',
-  yellow: 'Jaune',
-  orange: 'Orange',
-  red: 'Rouge',
-  purple: 'Violet',
-  pink: 'Rose',
-};
 
 function CalloutView({ node, updateAttributes }: NodeViewProps) {
+  const t = useT();
   const picker = useAnchor();
   const tone = node.attrs.color as CalloutTone;
   return (
@@ -127,7 +123,7 @@ function CalloutView({ node, updateAttributes }: NodeViewProps) {
         className="callout-emoji"
         contentEditable={false}
         onClick={picker.toggle}
-        title="Icône et couleur"
+        title={t('editor.blocks.calloutPicker')}
       >
         {node.attrs.emoji}
       </button>
@@ -144,14 +140,14 @@ function CalloutView({ node, updateAttributes }: NodeViewProps) {
           ))}
         </div>
         <div className="callout-tones">
-          {CALLOUT_TONES.map((t) => (
+          {CALLOUT_TONES.map((c) => (
             <button
-              key={t}
-              data-color={t}
-              title={TONE_LABELS[t]}
-              aria-label={`Couleur ${TONE_LABELS[t]}`}
-              className={t === tone ? 'active' : ''}
-              onClick={() => updateAttributes({ color: t })}
+              key={c}
+              data-color={c}
+              title={toneLabel(c)}
+              aria-label={t('editor.colors.toneNamed', { color: toneLabel(c) })}
+              className={c === tone ? 'active' : ''}
+              onClick={() => updateAttributes({ color: c })}
             />
           ))}
         </div>
@@ -293,7 +289,7 @@ export const Columns = Node.create({
           const handle = document.createElement('div');
           handle.className = 'columns-resizer';
           handle.contentEditable = 'false';
-          handle.title = 'Glisser pour redimensionner · double-clic : largeurs égales';
+          handle.title = t('editor.blocks.resizeColumns');
           handle.addEventListener('pointerdown', (event) => {
             event.preventDefault();
             handle.setPointerCapture(event.pointerId);
@@ -396,47 +392,48 @@ export const insertTable = (editor: Editor) =>
 
 /** Barre d'outils du tableau, au-dessus de celui-ci quand le curseur y est. */
 export function TableMenu({ editor }: { editor: Editor }) {
+  const t = useT();
   const actions = [
     {
       icon: ArrowUpToLine,
-      title: 'Ligne au-dessus',
+      title: t('editor.blocks.table.rowAbove'),
       run: () => editor.chain().focus().addRowBefore().run(),
     },
     {
       icon: ArrowDownToLine,
-      title: 'Ligne en dessous',
+      title: t('editor.blocks.table.rowBelow'),
       run: () => editor.chain().focus().addRowAfter().run(),
     },
     {
       icon: ArrowLeftToLine,
-      title: 'Colonne à gauche',
+      title: t('editor.blocks.table.columnLeft'),
       run: () => editor.chain().focus().addColumnBefore().run(),
     },
     {
       icon: ArrowRightToLine,
-      title: 'Colonne à droite',
+      title: t('editor.blocks.table.columnRight'),
       run: () => editor.chain().focus().addColumnAfter().run(),
     },
     {
       icon: Heading,
-      title: "Ligne d'en-tête",
+      title: t('editor.blocks.table.headerRow'),
       run: () => editor.chain().focus().toggleHeaderRow().run(),
     },
     {
       icon: Rows3,
-      title: 'Supprimer la ligne',
+      title: t('editor.blocks.table.deleteRow'),
       run: () => editor.chain().focus().deleteRow().run(),
       danger: true,
     },
     {
       icon: Columns3,
-      title: 'Supprimer la colonne',
+      title: t('editor.blocks.table.deleteColumn'),
       run: () => editor.chain().focus().deleteColumn().run(),
       danger: true,
     },
     {
       icon: Trash2,
-      title: 'Supprimer le tableau',
+      title: t('editor.blocks.table.deleteTable'),
       run: () => editor.chain().focus().deleteTable().run(),
       danger: true,
     },

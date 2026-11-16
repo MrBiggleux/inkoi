@@ -1,6 +1,7 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { lazy, Suspense } from 'react';
+import { t } from '@/i18n';
 import type { ConfluencePage } from '@/lib/confluence';
 
 // Vues chargées à la demande : une page sans bloc Confluence ne charge pas leur code.
@@ -71,7 +72,7 @@ export const ConfluenceListBlock = Node.create({
     return [
       'div',
       mergeAttributes(HTMLAttributes, { 'data-confluence-list': node.attrs.kind }),
-      pages.map((p) => p.title).join('\n') || 'Pages Confluence',
+      pages.map((p) => p.title).join('\n') || t('editor.confluence.listFallback'),
     ];
   },
 

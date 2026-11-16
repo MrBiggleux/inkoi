@@ -117,7 +117,13 @@ mkdir -p dist && touch dist/index.html
 ## GitHub et CI
 
 - Une branche par issue. PR en **brouillon** tant qu'elle n'est pas prête, avec `Closes #n` dans
-  la description. Fusion en squash.
+  la description.
+- **Fusion** : en **squash** pour une PR seule (son titre devient la ligne du changelog) ; en
+  **merge commit** pour une pile de PR ou une branche d'intégration, que l'auteur fusionne en une
+  fois (les PR du dessus suivent sans rebase). Chaque commit d'une branche suit donc lui aussi les
+  Conventional Commits : il peut arriver tel quel dans le changelog. Les piles restent
+  l'exception, quand une PR dépend vraiment de la précédente ; une série se regroupe plutôt dans
+  une branche d'intégration (`claude/integration`) fusionnée d'un bloc.
 - **Dépôt privé, minutes Actions limitées** : **aucune CI sur les pull requests**. Elle ne tourne
   qu'à la publication d'une version (`release.yml` appelle `ci.yml`) ou à la demande. Tout
   vérifier en local avant de pousser (section « Vérifications »), regrouper les commits en un

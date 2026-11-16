@@ -1,4 +1,5 @@
 import type { ConnectorInfo, Permission } from '@bestiaire/connectors';
+import { t } from '@/i18n';
 import { backend } from './backend';
 import { isDemo, isTauri } from './platform';
 
@@ -32,11 +33,11 @@ export function describePermission(permission: Permission): string {
   switch (permission.kind) {
     case 'network':
       return permission.hosts.includes('*')
-        ? 'Accès réseau (URL de votre choix)'
-        : `Accès réseau : ${permission.hosts.join(', ')}`;
+        ? t('connectors.permissions.networkAny')
+        : t('connectors.permissions.networkHosts', { hosts: permission.hosts.join(', ') });
     case 'readPages':
-      return 'Lecture des pages';
+      return t('connectors.permissions.readPages');
     case 'writePages':
-      return 'Modification des pages';
+      return t('connectors.permissions.writePages');
   }
 }

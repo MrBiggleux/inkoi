@@ -12,7 +12,7 @@ import {
 import { openExternal } from '@/lib/links';
 import { toast } from '@/store/toasts';
 import '@/features/jira/jira.css';
-import { describeError } from '@/i18n';
+import { describeError, useT, type MessageKey } from '@/i18n';
 import { askConfirm } from '@/bestiaire/confirm';
 import { JiraWatchSettings } from '@/features/jira/JiraWatchSettings';
 import { LocalNetworkOption } from './LocalNetworkOption';
@@ -21,15 +21,23 @@ const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tok
 
 type AuthType = JiraAuth['type'];
 
-const AUTH_CHOICES: Record<JiraDeployment, { value: AuthType; label: string; hint: string }[]> = {
+/** Choix de connexion par hébergement ; libellés et aides sont des clés de traduction. */
+const AUTH_CHOICES: Record<
+  JiraDeployment,
+  { value: AuthType; label: MessageKey; hint: MessageKey }[]
+> = {
   cloud: [
-    { value: 'basic', label: "E-mail + jeton d'API", hint: 'Recommandé pour Jira Cloud' },
-    { value: 'none', label: 'Site public', hint: 'Lecture des tickets publics seulement' },
+    { value: 'basic', label: 'connectors.site.auth.basicCloud', hint: 'jira.settings.cloudHint' },
+    { value: 'none', label: 'connectors.site.auth.public', hint: 'jira.settings.publicHint' },
   ],
   server: [
-    { value: 'bearer', label: 'Jeton personnel', hint: 'Recommandé (Jira 8.14 et suivants)' },
-    { value: 'basic', label: 'Identifiant + mot de passe', hint: 'Si les jetons sont désactivés' },
-    { value: 'none', label: 'Site public', hint: 'Lecture des tickets publics seulement' },
+    { value: 'bearer', label: 'connectors.site.auth.bearer', hint: 'jira.settings.bearerHint' },
+    {
+      value: 'basic',
+      label: 'connectors.site.auth.basicServer',
+      hint: 'connectors.site.auth.basicServerHint',
+    },
+    { value: 'none', label: 'connectors.site.auth.public', hint: 'jira.settings.publicHint' },
   ],
 };
 
@@ -104,11 +112,16 @@ function SiteForm({
   onSave: (draft: Draft) => Promise<void>;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const choices = AUTH_CHOICES[draft.deployment];
-  const tokenPlaceholder = draft.hasToken ? 'Enregistré — laisser vide pour le garder' : '';
+  const choices = AUTH_CHOICES[draft.deployment].map((c) => ({
+    value: c.value,
+    label: t(c.label),
+    hint: t(c.hint),
+  }));
+  const tokenPlaceholder = draft.hasToken ? t('connectors.site.tokenSaved') : '';
   const isCloud = draft.deployment === 'cloud';
 
   return (
@@ -121,12 +134,12 @@ function SiteForm({
       }}
     >
       <label className="field full">
-        <span>Adresse du site</span>
+        <span>{t('connectors.site.address')}</span>
         <input
           className="input"
           autoFocus
           required
-          placeholder="https://equipe.atlassian.net ou https://jira.entreprise.fr"
+          placeholder={t('jira.settings.addressPlaceholder')}
           value={draft.baseUrl}
           onChange={(e) => {
             const baseUrl = e.target.value;
@@ -140,23 +153,23 @@ function SiteForm({
         />
       </label>
       <div className="field full">
-        <span>Hébergement</span>
+        <span>{t('connectors.site.hosting')}</span>
         <Select
           className="setting-select wide"
-          aria-label="Hébergement"
+          aria-label={t('connectors.site.hosting')}
           value={draft.deployment}
           options={[
             {
               value: 'cloud',
-              label: 'Jira Cloud',
+              label: t('jira.settings.cloud'),
               icon: <Cloud size={15} />,
-              hint: 'Site en …atlassian.net',
+              hint: t('connectors.site.cloudHint'),
             },
             {
               value: 'server',
-              label: 'Auto-hébergé',
+              label: t('connectors.site.selfHosted'),
               icon: <Server size={15} />,
-              hint: 'Jira Server ou Data Center de votre entreprise',
+              hint: t('jira.settings.serverHint'),
             },
           ]}
           onChange={(deployment) =>
@@ -172,10 +185,10 @@ function SiteForm({
         />
       )}
       <div className="field full">
-        <span>Connexion</span>
+        <span>{t('connectors.site.connection')}</span>
         <Select
           className="setting-select wide"
-          aria-label="Connexion"
+          aria-label={t('connectors.site.connection')}
           value={draft.authType}
           options={choices}
           onChange={(authType) => set({ authType })}
@@ -183,7 +196,7 @@ function SiteForm({
       </div>
       {draft.authType === 'basic' && (
         <label className="field">
-          <span>{isCloud ? 'Adresse e-mail Atlassian' : 'Identifiant'}</span>
+          <span>{isCloud ? t('connectors.site.email') : t('connectors.site.username')}</span>
           <input
             className="input"
             required
@@ -197,10 +210,10 @@ function SiteForm({
         <label className={`field${draft.authType === 'bearer' ? ' full' : ''}`}>
           <span>
             {draft.authType === 'bearer'
-              ? "Jeton d'accès personnel"
+              ? t('connectors.site.personalToken')
               : isCloud
-                ? "Jeton d'API"
-                : 'Mot de passe'}
+                ? t('connectors.site.apiToken')
+                : t('connectors.site.password')}
           </span>
           <input
             className="input"
@@ -215,33 +228,33 @@ function SiteForm({
       )}
       <p className="hint full">
         {draft.authType === 'none'
-          ? 'Lecture anonyme : seuls les projets publics sont visibles.'
+          ? t('jira.settings.anonymousHint')
           : isCloud
-            ? "Le jeton d'API remplace votre mot de passe ; vous pouvez le révoquer à tout moment."
+            ? t('jira.settings.cloudTokenHint')
             : draft.authType === 'bearer'
-              ? "Dans Jira : avatar → Profil → Jetons d'accès personnels (Jira 8.14 ou plus récent)."
-              : "Préférez un jeton d'accès personnel si votre version de Jira le permet."}{' '}
+              ? t('jira.settings.bearerTokenHint')
+              : t('jira.settings.passwordHint')}{' '}
         {isCloud && draft.authType === 'basic' && (
           <button
             type="button"
             className="link-btn"
             onClick={() => void openExternal(API_TOKENS_URL)}
           >
-            Créer un jeton d'API <ExternalLink size={11} />
+            {t('connectors.site.createApiToken')} <ExternalLink size={11} />
           </button>
         )}
       </p>
       <label className="field">
-        <span>Nom affiché (facultatif)</span>
+        <span>{t('connectors.site.displayName')}</span>
         <input
           className="input"
-          placeholder="Jira de l'équipe"
+          placeholder={t('jira.settings.namePlaceholder')}
           value={draft.name}
           onChange={(e) => set({ name: e.target.value })}
         />
       </label>
       <label className="field">
-        <span>Projet par défaut (facultatif)</span>
+        <span>{t('jira.settings.defaultProject')}</span>
         <input
           className="input"
           placeholder="PROJ"
@@ -251,10 +264,11 @@ function SiteForm({
       </label>
       <div className="row full">
         <button className="btn primary small" type="submit" disabled={saving}>
-          <Check size={13} /> {saving ? 'Vérification…' : 'Enregistrer et tester'}
+          <Check size={13} />{' '}
+          {saving ? t('connectors.site.checking') : t('connectors.site.saveAndTest')}
         </button>
         <button className="btn ghost small" type="button" onClick={onCancel}>
-          <X size={13} /> Annuler
+          <X size={13} /> {t('connectors.cancel')}
         </button>
       </div>
     </form>
@@ -263,25 +277,28 @@ function SiteForm({
 
 /** Sites Jira du connecteur : ajout, modification, test de connexion, suppression. */
 export function JiraSettings() {
+  const t = useT();
   const { sites, saveSites } = useJira();
   // `null` : aucun formulaire ; `""` : nouveau site ; sinon l'identifiant du site modifié.
   const [editing, setEditing] = useState<string | null>(sites.length ? null : '');
   const [tests, setTests] = useState<Record<string, { ok: boolean; message: string }>>({});
 
   const test = async (id: string) => {
-    setTests((t) => ({ ...t, [id]: { ok: true, message: 'Test en cours…' } }));
+    setTests((all) => ({ ...all, [id]: { ok: true, message: t('connectors.site.testing') } }));
     try {
       const result = await testJira(id);
-      const who = result.user ? `connecté en tant que ${result.user}` : 'lecture anonyme';
-      setTests((t) => ({
-        ...t,
+      const who = result.user
+        ? t('jira.settings.connectedAs', { user: result.user })
+        : t('jira.settings.anonymous');
+      setTests((all) => ({
+        ...all,
         [id]: {
           ok: true,
           message: `${result.serverTitle ?? 'Jira'} ${result.version ?? ''} — ${who}`,
         },
       }));
     } catch (e) {
-      setTests((t) => ({ ...t, [id]: { ok: false, message: describeError(e) } }));
+      setTests((all) => ({ ...all, [id]: { ok: false, message: describeError(e) } }));
     }
   };
 
@@ -301,9 +318,9 @@ export function JiraSettings() {
 
   const remove = async (site: JiraSite) => {
     const ok = await askConfirm({
-      title: `Retirer le site ${site.name} ?`,
-      message: 'Les tickets déjà insérés restent affichés.',
-      confirmLabel: 'Retirer',
+      title: t('connectors.site.removeTitle', { name: site.name }),
+      message: t('jira.settings.removeMessage'),
+      confirmLabel: t('connectors.site.remove'),
       danger: true,
     });
     if (!ok) return;
@@ -326,8 +343,11 @@ export function JiraSettings() {
               <div className="grow">
                 <strong>{site.name}</strong>
                 <small>
-                  {site.baseUrl} · {site.deployment === 'cloud' ? 'Cloud' : 'Auto-hébergé'}
-                  {site.auth.type === 'none' ? ' · public' : ''}
+                  {site.baseUrl} ·{' '}
+                  {site.deployment === 'cloud'
+                    ? t('connectors.site.cloud')
+                    : t('connectors.site.selfHosted')}
+                  {site.auth.type === 'none' ? ` · ${t('connectors.site.public')}` : ''}
                 </small>
                 {tests[site.id] && (
                   <span className={`jira-test ${tests[site.id].ok ? 'ok' : 'ko'}`}>
@@ -336,12 +356,20 @@ export function JiraSettings() {
                 )}
               </div>
               <button className="btn small" onClick={() => void test(site.id)}>
-                Tester
+                {t('connectors.site.test')}
               </button>
-              <button className="icon-btn" title="Modifier" onClick={() => setEditing(site.id)}>
+              <button
+                className="icon-btn"
+                title={t('connectors.site.edit')}
+                onClick={() => setEditing(site.id)}
+              >
                 <Pencil size={14} />
               </button>
-              <button className="icon-btn" title="Retirer" onClick={() => void remove(site)}>
+              <button
+                className="icon-btn"
+                title={t('connectors.site.remove')}
+                onClick={() => void remove(site)}
+              >
                 <Trash2 size={14} />
               </button>
             </div>
@@ -352,7 +380,7 @@ export function JiraSettings() {
         <SiteForm initial={emptyDraft()} onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <button className="btn small" style={{ marginTop: 10 }} onClick={() => setEditing('')}>
-          <Plus size={13} /> Ajouter un site Jira
+          <Plus size={13} /> {t('jira.settings.addSite')}
         </button>
       )}
       {sites.length > 0 && <JiraWatchSettings />}

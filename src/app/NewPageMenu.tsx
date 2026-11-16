@@ -1,12 +1,22 @@
 import { LayoutTemplate } from 'lucide-react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { Popover } from '@/components/Popover';
 import { MenuSeparator } from '@/components/ui';
+import { useT } from '@/i18n';
 import type { PageKind } from '@/lib/types';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 
-const KINDS: PageKind[] = ['document', 'notebook', 'database', 'spreadsheet', 'folder'];
+const KINDS: PageKind[] = [
+  'document',
+  'notebook',
+  'database',
+  'spreadsheet',
+  'diagram',
+  'portfolio',
+  'folder',
+];
 
 interface NewPageMenuProps {
   anchor: HTMLElement | null;
@@ -22,6 +32,7 @@ export function NewPageMenu({
   parentId = null,
   placement = 'bottom-end',
 }: NewPageMenuProps) {
+  const t = useT();
   const create = useWorkspace((s) => s.create);
   const { closeSidebarOnMobile, setTemplatesOpen } = useUiStore();
 
@@ -58,8 +69,8 @@ export function NewPageMenu({
           <LayoutTemplate size={16} />
         </span>
         <span className="label">
-          <strong>Depuis un modèle…</strong>
-          <small>Tâches, projet, budget, partition…</small>
+          <strong>{t('shell.newPageMenu.fromTemplate')}</strong>
+          <small>{t('shell.newPageMenu.fromTemplateHint')}</small>
         </span>
       </button>
     </Popover>

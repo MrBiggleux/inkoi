@@ -1,10 +1,17 @@
 [[set]]
 identifier = "pages"
-description = "Lire, créer, modifier et supprimer les pages."
+description = "Lire, créer, modifier et supprimer les pages, leurs métadonnées et la corbeille."
 permissions = [
   "allow-pages-list",
   "allow-pages-get",
   "allow-pages-create",
   "allow-pages-update",
   "allow-pages-delete",
+  "allow-pages-meta-get",
+  "allow-pages-meta-list",
+  "allow-pages-meta-update",
+  "allow-trash-list",
+  "allow-trash-restore",
+  "allow-trash-delete",
+  "allow-trash-empty",
 ]

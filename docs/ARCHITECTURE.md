@@ -81,9 +81,10 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
 ## Modèle de données
 
 - **Page** : `id`, `parentId` (arborescence), `title`, `icon`, `kind`, `content` (JSON), `position`, `cover`.
-  `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y }` ; les images importées sont
+  `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y, height?, title? }`
+  (`height` : `small`, `medium` par défaut ou `large` ; `title` : icône et titre posés sur la couverture, #220) ; les images importées sont
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
-  `kind` vaut `document`, `notebook`, `database`, `spreadsheet` ou `folder` (dossier sans contenu).
+  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram` ou `folder` (dossier sans contenu).
 - Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul, les marques `textStyle`
   (couleur) et `highlight` (couleur de surlignage)). Le calcul dans le texte est une règle de saisie (`inlineCalc.ts`) :
   il n'ajoute que du texte. L'italique `*…*` suit la règle Markdown (pas d'espace intérieur) pour ne pas avaler les `*`.
@@ -123,10 +124,47 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   coordonnées de page (indépendantes du zoom). Les papiers sont générés en SVG (`features/ink/paper.ts`) : le même
   dessin sert à l'écran, dans les miniatures et dans les exports PDF.
 - Base de données (`features/database/model.ts`) : `properties` (colonnes typées, options colorées), `rows`
-  (valeurs par id de propriété), `views` (tableau, kanban groupé par une sélection, calendrier sur une date ; filtres,
-  tris, colonnes masquées, agrégats). Toutes les opérations sont des fonctions pures (`ops.ts`), testées.
+  (valeurs par id de propriété), `views` (tableau, kanban groupé par une sélection, calendrier sur une date,
+  chronologie ; filtres, tris, colonnes masquées, agrégats). Toutes les opérations sont des fonctions pures (`ops.ts`), testées.
+- **Chronologie** (`TimelineView.tsx`, `timeline.ts`, #127) : Gantt façon Microsoft Project. La vue
+  garde `dateProperty` (début), `endProperty` (fin incluse ; sans elle, des jalons),
+  `progressProperty` (nombre, pourcentage ou sur 100 ; sinon terminé = 100 %), `groupBy` (sélection,
+  barre récapitulative par groupe) et `scale` (`day`, `week`, `month`). Colonnes des tâches figées à
+  gauche, frise virtualisée (`@tanstack/react-virtual`), vue chargée par `React.lazy`. Une barre se
+  glisse ou s'étire au pointeur (jours entiers, heure des dates gardée) ou au clavier (flèches,
+  Maj : fin, Alt : début) ; une tâche sans date se planifie d'un clic. Les dépendances entre
+  tâches attendent la propriété Relation (#128).
 - Tableur (`features/spreadsheet/model.ts`) : cellules non vides indexées par référence (`B7`), saisie brute
   (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage.
+- Portfolio (`features/portfolio/`, #232) : `content` = `PortfolioContent` versionné
+  (`docs/formats/portfolio.md`) : éléments image, vidéo, lien, fichier, note. Fichiers locaux en
+  pièces jointes (images avec une vignette JPEG de 640 px à part, `media.ts`), donc dans l'export
+  complet et la synchronisation ; liens et vidéos en ligne : aperçu obtenu par le cœur
+  (`useLinkPreview`), lecteur des services autorisés par la CSP (`toEmbed`). Opérations pures et
+  testées (`ops.ts`). Cartes `memo` ; mosaïque en colonnes CSS ; visionneuse (`Viewer.tsx`) ; bloc
+  de document `portfolioView` (`editor/portfolioEmbed.tsx`, vue chargée à la demande).
+- Diagramme (`features/diagram/`, #119, ADR 0008) : `content` = `DiagramContent` versionné
+  (`docs/formats/diagram.md`) : formes (rectangle, décision, base de données, document, note…),
+  connecteurs entre leurs points d'accroche, vue du canevas. Affiché par React Flow
+  (`@xyflow/react`, MIT ; lien d'attribution masqué, crédit ici), dont les variables `--xy-*`
+  reçoivent les jetons du thème ; couleurs des formes en teintes `--hue-*`. Un contenu illisible ou
+  d'une version plus récente n'est jamais remplacé (`readDiagram`). Opérations pures et testées dans
+  `ops.ts` (ajouter, relier, supprimer) et `layout.ts` (#121 : guides d'alignement, aligner et
+  répartir, dupliquer, côtés d'accroche face à face, ordre de lecture pour Tab, historique de 100
+  états qui n'annule jamais la vue). Le clavier du canevas est celui de l'éditeur, pas celui de
+  React Flow (`disableKeyboardA11y`) ; la barre de style (`StylePanel.tsx`) occupe une rangée au-dessus
+  du canevas et ne cache aucune forme.
+  - **Bibliothèque des formes** (#230) : `library.ts` (identifiant, taille, disposition du texte, pictogramme Lucide ;
+    catégories par type de diagramme, une forme pouvant figurer dans plusieurs), `shapes.ts` (géométries, la plupart
+    en repère unitaire mis à l'échelle par `unit`), `ShapeNode` (dispositions : centrée, compartiments `--`, sous la
+    forme, pictogramme, bandeau, zone `textBox`), `ShapePalette` (recherche sans accents, récentes et catégories
+    ouvertes dans `localStorage` par `recentShapes.ts`, glisser-déposer `application/x-notylus-shape`). Une forme
+    inconnue est gardée et dessinée en rectangle.
+  - **Import draw.io et Visio** (#234, `import/`) : `drawio.ts` (XML `mxfile`, pages compressées en DEFLATE brut
+    - base64, géométrie relative aux groupes, classes UML en pile, styles) et `vsdx.ts` (ZIP OPC lu par fflate,
+      masters et héritage des cellules, pouces → 96 px, origine en bas à gauche, groupes, `Connects`). Correspondance
+      de formes par mots-clés (`shapeFromName`), teintes par `nearestHue`, fusion par `mergeImported` (identifiants
+      neufs, côtés face à face). Lecteurs chargés à la demande ; l'import passe par l'historique (Ctrl+Z).
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules
@@ -169,7 +207,37 @@ savent écrire : encadré → citation avec emoji, dépliant → titre ou paragr
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
-- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`).
+- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`, #79) :
+  - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
+    (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré ;
+  - chaque migration et son `user_version` sont dans une même transaction : une coupure laisse la base à la
+    dernière version complète. Une migration ne contient donc ni `BEGIN`, ni `PRAGMA foreign_keys` (sans effet
+    dans une transaction ; utiliser `PRAGMA defer_foreign_keys`) ;
+  - `tests/fixtures/v0.1.db`, écrite par le cœur de la v0.1 (`generer_v0_1.rs`), est relue champ à champ après
+    migration par `tests/migrations.rs`. Toute nouvelle migration doit garder ce test vert.
+- **Contenu illisible** (#80, migration n° 4) : jamais remplacé par `null`. `get_page` copie le texte brut dans
+  `pages_quarantine` (une ligne par contenu distinct) et échoue avec `CorruptContent` (code `corruptContent`) ;
+  `PageView` affiche alors un message au lieu de l'éditeur, donc rien ne l'écrase. Renommer ou déplacer la page
+  garde le contenu brut ; seul « Repartir d'une page vide » (confirmé, `content: null` dans le patch) le
+  remplace, l'original restant en quarantaine. `import_page` (synchronisation, archive) met l'original de côté
+  avant de le remplacer ; la synchronisation n'envoie jamais une page illisible ; l'archive l'omet de
+  `pages.json` et range les contenus bruts dans `quarantine.json`. Une couverture illisible est affichée
+  absente mais gardée en base.
+- **Métadonnées et corbeille** (#81, migration n° 5, ADR 0003) :
+  - `page_meta` (`meta.rs`) : épinglée, étiquettes (nettoyées par `normalize_tags` : espaces, doublons sans la
+    casse, 60 caractères), apparence propre (JSON opaque). Une page sans ligne a les valeurs par défaut ; la ligne part
+    avec la page (`ON DELETE CASCADE`). Commandes `pages_meta_get` / `_list` / `_update` ; aucune interface encore
+    (accueil, épinglés et filtres de la refonte). Exportées dans l'archive (`page_meta.json`), pas encore
+    synchronisées.
+  - `trash` (`trash.rs`) : `pages_delete` met la page et toute sa branche (requête récursive, parents d'abord) dans une
+    seule ligne, colonnes brutes comprises (un contenu illisible y reste tel quel), avec ses métadonnées. La restauration
+    remet tout à l'identique, à la racine si le parent a disparu ; elle est refusée (`pageExists`) si la page est
+    revenue entre-temps. Vidage après `trash.retentionDays` jours (30 par défaut, 0 : jamais) au démarrage et à
+    l'ouverture de la corbeille. « Remplacer les pages locales » de la synchronisation passe aussi par la corbeille.
+    Pour la synchronisation, une page à la corbeille est une page supprimée ; restaurée, elle repart comme une
+    nouvelle version.
+  - Interface : suppression sans confirmation suivie d'un toast « Annuler » ; `TrashDialog` (barre d'activité, palette)
+    pour restaurer, supprimer définitivement, vider et choisir le délai.
 
 ## Imports
 
@@ -444,7 +512,7 @@ purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'e
   une nouvelle autorisation et l'activation d'une seconde API dans le projet de l'utilisateur ; elle n'a pas de
   `syncToken` (seulement `updatedMin`, sans les suppressions sauf `showDeleted`) et l'échéance d'une tâche n'a pas
   d'heure (l'API la tronque à la date). Ce serait une sous-issue à part, si le besoin se confirme.
-- Pas de logo officiel : Google réserve l'usage de ses icônes ; le connecteur a une icône d'agenda teintée.
+- Logo officiel (SVG Logos, CC0 1.0, `src/assets/connectors/`), comme Jira, Confluence, Notion et les webhooks (#219).
 
 Les actions étant décrites en JSON Schema, elles pourront être exposées directement à l'IA comme outils.
 Étape suivante prévue : un connecteur générique **MCP** (Model Context Protocol) pour brancher n'importe quel

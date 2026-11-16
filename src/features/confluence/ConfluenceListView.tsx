@@ -12,7 +12,7 @@ import {
 import { Select } from '@/bestiaire/Select';
 import { Segmented } from '@/components/ui';
 import { ConnectorMark } from '@/features/connectors/ConnectorMark';
-import { describeError } from '@/i18n';
+import { describeError, useT } from '@/i18n';
 import {
   confluenceList,
   LIST_TITLES,
@@ -61,6 +61,7 @@ const Row = memo(function Row({
   height: number;
   onMenu: (page: ConfluencePage, e: React.MouseEvent) => void;
 }) {
+  const t = useT();
   return (
     <div
       id={id}
@@ -74,7 +75,7 @@ const Row = memo(function Row({
       <span className="confluence-icon">
         <PageIcon kind={page.kind} size={12} />
       </span>
-      <span className="confluence-row-title">{page.title || 'Sans titre'}</span>
+      <span className="confluence-row-title">{page.title || t('connectors.untitled')}</span>
       <span className="confluence-col-space faint">{spaceLabel(page)}</span>
       <span className="confluence-col-author">{page.author ?? ''}</span>
       <span className="faint">{page.modified ? relativeTime(page.modified) : ''}</span>
@@ -180,6 +181,7 @@ export function ConfluenceListView({
   const siteId = (node.attrs.siteId as string | null) ?? null;
   const result = (node.attrs.result as ListResult | null) ?? null;
   const error = (node.attrs.error as string | null) ?? null;
+  const t = useT();
   const ready = useConfluence((s) => s.enabled && s.sites.length > 0);
   const sites = useConfluence((s) => s.sites);
   const [loading, setLoading] = useState(false);
@@ -217,10 +219,14 @@ export function ConfluenceListView({
   const title = LIST_TITLES[kind];
   const pages = result?.pages ?? [];
   const blockMenu = (): MenuItem[] => [
-    ready && { label: 'Rafraîchir la liste', icon: <RefreshCw size={14} />, onClick: () => load() },
+    ready && {
+      label: t('connectors.refreshList'),
+      icon: <RefreshCw size={14} />,
+      onClick: () => load(),
+    },
     editor.isEditable && '-',
     editor.isEditable && {
-      label: 'Supprimer le bloc',
+      label: t('connectors.deleteBlock'),
       icon: <Trash2 size={14} />,
       danger: true,
       onClick: deleteNode,
@@ -235,9 +241,10 @@ export function ConfluenceListView({
           <strong>{title}</strong>
           {result && (
             <span className="faint">
-              {pages.length}
-              {result.truncated ? '+' : ''} page{pages.length > 1 ? 's' : ''} ·{' '}
-              {relativeTime(new Date(result.fetchedAt).toISOString())}
+              {result.truncated
+                ? t('confluence.list.pagesTruncated', { count: pages.length })
+                : t('confluence.list.pages', { count: pages.length })}{' '}
+              · {relativeTime(new Date(result.fetchedAt).toISOString())}
             </span>
           )}
           <span className="spacer" />
@@ -246,8 +253,8 @@ export function ConfluenceListView({
               value={kind}
               onChange={(next) => updateAttributes({ kind: next, result: null, error: null })}
               options={[
-                { value: 'favourites', label: 'Favorites' },
-                { value: 'watched', label: 'Suivies' },
+                { value: 'favourites', label: t('confluence.list.favouritesTab') },
+                { value: 'watched', label: t('confluence.list.watchedTab') },
               ]}
             />
           )}
@@ -255,7 +262,7 @@ export function ConfluenceListView({
             <Select
               value={siteId ?? sites[0].id}
               onChange={(next) => updateAttributes({ siteId: next, result: null, error: null })}
-              aria-label="Site Confluence"
+              aria-label={t('confluence.list.site')}
               options={sites.map((s) => ({ value: s.id, label: s.name }))}
             />
           )}
@@ -263,8 +270,8 @@ export function ConfluenceListView({
             <button
               type="button"
               className="icon-btn small"
-              title="Rafraîchir la liste"
-              aria-label="Rafraîchir la liste"
+              title={t('connectors.refreshList')}
+              aria-label={t('connectors.refreshList')}
               onClick={() => load()}
             >
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
@@ -273,18 +280,20 @@ export function ConfluenceListView({
           <button
             type="button"
             className="icon-btn small"
-            title="Options de la liste"
-            aria-label="Options de la liste"
+            title={t('connectors.listOptions')}
+            aria-label={t('connectors.listOptions')}
             aria-haspopup="menu"
             onClick={(e) => openMenuBelow(e.currentTarget, blockMenu())}
           >
             <MoreHorizontal size={14} />
           </button>
         </div>
-        {!ready && <ConfluenceUnavailable what="cette liste" compact={!!result} />}
+        {!ready && (
+          <ConfluenceUnavailable what={t('confluence.unavailable.list')} compact={!!result} />
+        )}
         {error && (
           <p className="jira-error">
-            {result ? 'Mise à jour impossible : ' : ''}
+            {result ? t('connectors.updateFailed') : ''}
             {error}
           </p>
         )}
@@ -297,7 +306,7 @@ export function ConfluenceListView({
                 pageMenuItems(page, [
                   ...(ready ? followMenuItems(page) : []),
                   ready && {
-                    label: 'Rafraîchir la liste',
+                    label: t('connectors.refreshList'),
                     icon: <RefreshCw size={14} />,
                     onClick: () => load(),
                   },
@@ -307,8 +316,8 @@ export function ConfluenceListView({
           ) : (
             <p className="jira-empty faint">
               {kind === 'favourites'
-                ? 'Aucune page favorite : ajoutez-en avec l’étoile de Confluence.'
-                : 'Aucune page suivie.'}
+                ? t('confluence.list.noFavourites')
+                : t('confluence.list.noWatched')}
             </p>
           )
         ) : (
@@ -320,7 +329,9 @@ export function ConfluenceListView({
           )
         )}
         {result?.truncated && (
-          <p className="jira-empty faint">Liste limitée aux {pages.length} premières pages.</p>
+          <p className="jira-empty faint">
+            {t('confluence.list.truncated', { count: pages.length })}
+          </p>
         )}
       </div>
     </NodeViewWrapper>

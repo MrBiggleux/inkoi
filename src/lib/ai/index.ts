@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { backend } from '../backend';
 import type { AiRequest, AiText } from './types';
 
@@ -42,33 +43,47 @@ export function startCompletion(request: AiRequest, onText: (chunk: string) => v
   };
 }
 
-/** Actions IA prêtes à l'emploi, appliquées à une sélection de texte. */
+/**
+ * Actions IA prêtes à l'emploi, appliquées à une sélection de texte. Le libellé est lu dans la
+ * langue courante à chaque accès (accesseur) ; les consignes envoyées au modèle restent en
+ * français (elles demandent de répondre dans la langue du texte).
+ */
 export const AI_ACTIONS = [
   {
     id: 'improve',
-    label: "Améliorer l'écriture",
+    get label() {
+      return t('ai.actions.improve');
+    },
     prompt:
       'Améliore le style et la clarté du texte suivant, en conservant sa langue et son sens. Réponds uniquement avec le texte réécrit.',
   },
   {
     id: 'summarize',
-    label: 'Résumer',
+    get label() {
+      return t('ai.actions.summarize');
+    },
     prompt: "Résume le texte suivant en quelques points clés, dans sa langue d'origine.",
   },
   {
     id: 'continue',
-    label: 'Continuer',
+    get label() {
+      return t('ai.actions.continue');
+    },
     prompt:
       'Poursuis le texte suivant de façon naturelle, dans le même ton et la même langue. Réponds uniquement avec la suite.',
   },
   {
     id: 'translate-en',
-    label: 'Traduire en anglais',
+    get label() {
+      return t('ai.actions.translateEn');
+    },
     prompt: 'Traduis le texte suivant en anglais. Réponds uniquement avec la traduction.',
   },
   {
     id: 'todo',
-    label: 'Extraire les tâches',
+    get label() {
+      return t('ai.actions.todo');
+    },
     prompt:
       'Extrais du texte suivant la liste des actions à faire, une par ligne, sans commentaire.',
   },

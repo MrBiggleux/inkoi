@@ -1,0 +1,143 @@
+import type { Messages } from '../../index';
+
+export const templates: Messages['templates'] = {
+  title: 'Šabloni',
+  all: 'Svi',
+  mine: 'Moji šabloni',
+  search: 'Pretraži šablone…',
+  target: 'Stranice će biti napravljene u fascikli „{folder}”.',
+  personal: 'Lični šablon',
+  deleteMine: 'Obriši ovaj šablon',
+  emptyMine:
+    'Nema ličnih šablona. Otvorite stranicu, pa izaberite „⋯ › Sačuvaj kao šablon” da biste je ponovo koristili.',
+  created: 'Napravljeno: „{name}”',
+  createdIn: 'Napravljeno: „{name}” u fascikli „{folder}”',
+  categories: {
+    productivite: 'Produktivnost',
+    travail: 'Posao',
+    personnel: 'Lično',
+    etudes: 'Učenje',
+    creatif: 'Kreativno',
+  },
+  save: {
+    title: 'Sačuvaj kao šablon',
+    name: 'Naziv šablona',
+    defaultName: 'Moj šablon',
+    description: 'Opis (neobavezno)',
+    cancel: 'Otkaži',
+    submit: 'Sačuvaj',
+    saved: 'Šablon je sačuvan u „Moji šabloni”',
+  },
+  features: {
+    kanban: 'Kanban',
+    reminders: 'Podsetnici',
+    calendar: 'Kalendar',
+    planning: 'Plan',
+    customFields: 'Prilagođena polja',
+    timeline: 'Vremenska linija',
+    progress: 'Napredak',
+    milestones: 'Prekretnice',
+    emailLinks: 'Imejl linkovi',
+    sum: 'Zbir',
+    pipeline: 'Prodajni tok',
+    ratings: 'Ocene',
+    average: 'Prosek',
+    formulas: 'Formule',
+    chart: 'Grafikon',
+    currency: 'Valuta',
+    vat: 'PDV',
+    percentage: 'Procenat',
+    checkboxes: 'Polja za potvrdu',
+    routine: 'Rutina',
+    calcBlock: 'Blok za računanje',
+    highlight: 'Isticanje',
+    cornell: 'Kornel metoda',
+    music: 'Muzika',
+    drawing: 'Crtanje',
+    panels: 'Kadrovi',
+    darkPaper: 'Tamni papir',
+    folder: 'Fascikla',
+    budget: 'Budžet',
+  },
+  catalog: {
+    taches: {
+      name: 'Zadaci i podsetnici',
+      description:
+        'Lista zadataka sa prioritetima, rokovima i podsetnicima, kao kanban, tabela ili kalendar.',
+    },
+    projet: {
+      name: 'Upravljanje projektom',
+      description: 'Timska kanban tabla: zaostali zadaci, pregled, nosioci, procene i prekretnice.',
+    },
+    planning: {
+      name: 'Plan projekta',
+      description:
+        'Gantov dijagram kao u Microsoft Projectu: faze, zadaci, trajanje, napredak i prekretnice.',
+    },
+    crm: {
+      name: 'Kontakti i klijenti',
+      description: 'Mali CRM: firme, kontakt podaci, prodajni status i procenjena vrednost.',
+    },
+    lecture: {
+      name: 'Lista za čitanje',
+      description: 'Knjige za čitanje, započete i pročitane, sa autorom, žanrom i ocenom.',
+    },
+    budget: {
+      name: 'Mesečni budžet',
+      description:
+        'Planirano, stvarno i razlika po kategoriji, sa izračunatim zbirovima i grafikonom.',
+    },
+    devis: {
+      name: 'Ponuda / faktura',
+      description: 'Stavke, količine, jedinične cene, PDV i ukupan iznos, izračunati automatski.',
+    },
+    habitudes: {
+      name: 'Praćenje navika',
+      description: 'Jedan red po navici, jedna kolona po danu, sa izračunatom uspešnošću.',
+    },
+    reunion: {
+      name: 'Zapisnik sa sastanka',
+      description: 'Učesnici, dnevni red, odluke i zaduženja sa nosiocima.',
+    },
+    journal: {
+      name: 'Dnevnik',
+      description: 'Zahvalnost, prioriteti dana i večernji osvrt.',
+    },
+    semaine: {
+      name: 'Nedeljni plan',
+      description: 'Ciljevi, sastanci i zadaci raspoređeni po danima.',
+    },
+    revision: {
+      name: 'Podsetnik za učenje',
+      description: 'Definicije, ključni pojmovi, izračunate formule i pitanja za samoproveru.',
+    },
+    cornell: {
+      name: 'Beleške sa predavanja (Kornel)',
+      description: 'Kornel metoda: ključne reči levo, beleške desno, sažetak dole.',
+    },
+    partition: {
+      name: 'Notni papir',
+      description: 'Prazni notni sistemi za komponovanje ili prepisivanje melodije olovkom.',
+    },
+    tablature: {
+      name: 'Tablatura za gitaru',
+      description: 'Šest žica po sistemu za zapisivanje rifova i akorda.',
+    },
+    croquis: {
+      name: 'Blok za skice',
+      description: 'Diskretan papir sa tačkicama za crtanje, šeme i prelom.',
+    },
+    storyboard: {
+      name: 'Knjiga snimanja',
+      description: 'Šest kadrova sa natpisima za video, strip ili korisničko putovanje.',
+    },
+    ardoise: {
+      name: 'Školska tabla',
+      description: 'Tamni papir na kvadratiće za objašnjavanje, računanje i crtanje kredom.',
+    },
+    voyage: {
+      name: 'Priprema putovanja',
+      description: 'Kompletna fascikla: plan puta u kalendaru, spisak za kofer i budžet.',
+    },
+  },
+};

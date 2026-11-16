@@ -5,22 +5,37 @@
  * la seule exception à « aucune couleur hors de styles/themes.css » : toutes sont ici (test
  * dans contentColors.test.ts), dans l'esprit des palettes Papeterie et Lanterne (DESIGN §2).
  */
+import { t, type Messages } from '@/i18n';
 import type { PaperColor } from '@/lib/types';
+
+type TextColorId = keyof Messages['appearance']['textColors'];
+
+/**
+ * Couleur du texte : identifiant stable, nom visible traduit à chaque lecture (langue
+ * courante), jamais figé au chargement du module.
+ */
+const textColor = (id: TextColorId, color: string) => ({
+  id,
+  color,
+  get name() {
+    return t(`appearance.textColors.${id}`);
+  },
+});
 
 /**
  * Couleurs du texte et des blocs : tons d'encre lisibles sur fond clair comme sombre (3:1 au
  * moins sur Papeterie et Papeterie de nuit) ; le surlignage en reprend une version translucide.
  */
-export const TEXT_COLORS: { name: string; color: string }[] = [
-  { name: 'Gris', color: '#8a8580' },
-  { name: 'Brun', color: '#a0714a' },
-  { name: 'Orange', color: '#cc7438' },
-  { name: 'Jaune', color: '#a8841f' },
-  { name: 'Vert', color: '#4f9a6a' },
-  { name: 'Bleu', color: '#4f7cba' },
-  { name: 'Violet', color: '#8b6fc4' },
-  { name: 'Rose', color: '#c75b93' },
-  { name: 'Rouge', color: '#cf5548' },
+export const TEXT_COLORS: { id: TextColorId; readonly name: string; color: string }[] = [
+  textColor('gray', '#8a8580'),
+  textColor('brown', '#a0714a'),
+  textColor('orange', '#cc7438'),
+  textColor('yellow', '#a8841f'),
+  textColor('green', '#4f9a6a'),
+  textColor('blue', '#4f7cba'),
+  textColor('purple', '#8b6fc4'),
+  textColor('pink', '#c75b93'),
+  textColor('red', '#cf5548'),
 ];
 
 /** Surlignage par défaut (jaune fluo du surligneur). */
@@ -101,65 +116,48 @@ export const PAPER_PALETTES: Record<PaperColor, PaperPalette> = {
   },
 };
 
+type CoverGradientId = keyof Messages['appearance']['covers'];
+
+/** Dégradé de couverture : son nom visible est traduit à la lecture (langue courante). */
+const gradient = (id: CoverGradientId, css: string) => ({
+  id,
+  css,
+  get name() {
+    return t(`appearance.covers.${id}`);
+  },
+});
+
 /**
  * Dégradés de couverture : pas de fichier à télécharger, rendu net à toutes les tailles. Les
  * identifiants sont enregistrés dans les pages : ne jamais les changer.
  */
-export const COVER_GRADIENTS: { id: string; name: string; css: string }[] = [
-  {
-    id: 'aurore',
-    name: 'Aurore',
-    css: 'linear-gradient(120deg, #3f5170 0%, #8b6f9c 48%, #e6b79c 100%)',
-  },
-  {
-    id: 'lagon',
-    name: 'Lagon',
-    css: 'linear-gradient(135deg, #2f6b6e 0%, #5e9c97 50%, #bcd9cf 100%)',
-  },
-  {
-    id: 'crepuscule',
-    name: 'Crépuscule',
-    css: 'linear-gradient(160deg, #1c1a22 0%, #4a3a5e 55%, #b56d72 100%)',
-  },
-  { id: 'menthe', name: 'Menthe', css: 'linear-gradient(120deg, #dfeccf 0%, #8fbf9a 100%)' },
-  { id: 'lavande', name: 'Lavande', css: 'linear-gradient(135deg, #dcd2ea 0%, #a9b8d4 100%)' },
-  { id: 'corail', name: 'Corail', css: 'linear-gradient(120deg, #c8664a 0%, #e8b08a 100%)' },
-  {
-    id: 'ocean',
-    name: 'Océan',
-    css: 'linear-gradient(160deg, #141a2e 0%, #2a4466 50%, #5d7191 100%)',
-  },
-  {
-    id: 'sable',
-    name: 'Sable',
-    css: 'linear-gradient(120deg, #f3eee4 0%, #e3cfae 60%, #c9a77c 100%)',
-  },
-  {
-    id: 'foret',
-    name: 'Forêt',
-    css: 'linear-gradient(150deg, #1e3a2f 0%, #3d6b4f 50%, #8fb08a 100%)',
-  },
-  { id: 'peche', name: 'Pêche', css: 'linear-gradient(120deg, #f6e6d6 0%, #e8b49a 100%)' },
-  {
-    id: 'nebuleuse',
-    name: 'Nébuleuse',
-    css: 'radial-gradient(circle at 20% 30%, rgba(169, 184, 212, 0.45), transparent 45%), radial-gradient(circle at 75% 60%, rgba(181, 109, 114, 0.4), transparent 50%), linear-gradient(135deg, #0c0e14, #1d2638)',
-  },
-  {
-    id: 'pastel',
-    name: 'Pastel',
-    css: 'radial-gradient(circle at 15% 20%, #f3dcd4, transparent 40%), radial-gradient(circle at 85% 30%, #d6e2ee, transparent 45%), radial-gradient(circle at 50% 90%, #f4ead0, transparent 50%), #f3eee4',
-  },
-  {
-    id: 'ardoise',
-    name: 'Ardoise',
-    css: 'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px) 0 0 / 14px 14px, linear-gradient(135deg, #24262c, #3a3d46)',
-  },
-  {
-    id: 'papier',
-    name: 'Papier',
-    css: 'repeating-linear-gradient(0deg, rgba(120, 100, 70, 0.08) 0 1px, transparent 1px 26px), linear-gradient(180deg, #fbf6ea, #f1e7d0)',
-  },
+export const COVER_GRADIENTS: { id: CoverGradientId; readonly name: string; css: string }[] = [
+  gradient('aurore', 'linear-gradient(120deg, #3f5170 0%, #8b6f9c 48%, #e6b79c 100%)'),
+  gradient('lagon', 'linear-gradient(135deg, #2f6b6e 0%, #5e9c97 50%, #bcd9cf 100%)'),
+  gradient('crepuscule', 'linear-gradient(160deg, #1c1a22 0%, #4a3a5e 55%, #b56d72 100%)'),
+  gradient('menthe', 'linear-gradient(120deg, #dfeccf 0%, #8fbf9a 100%)'),
+  gradient('lavande', 'linear-gradient(135deg, #dcd2ea 0%, #a9b8d4 100%)'),
+  gradient('corail', 'linear-gradient(120deg, #c8664a 0%, #e8b08a 100%)'),
+  gradient('ocean', 'linear-gradient(160deg, #141a2e 0%, #2a4466 50%, #5d7191 100%)'),
+  gradient('sable', 'linear-gradient(120deg, #f3eee4 0%, #e3cfae 60%, #c9a77c 100%)'),
+  gradient('foret', 'linear-gradient(150deg, #1e3a2f 0%, #3d6b4f 50%, #8fb08a 100%)'),
+  gradient('peche', 'linear-gradient(120deg, #f6e6d6 0%, #e8b49a 100%)'),
+  gradient(
+    'nebuleuse',
+    'radial-gradient(circle at 20% 30%, rgba(169, 184, 212, 0.45), transparent 45%), radial-gradient(circle at 75% 60%, rgba(181, 109, 114, 0.4), transparent 50%), linear-gradient(135deg, #0c0e14, #1d2638)',
+  ),
+  gradient(
+    'pastel',
+    'radial-gradient(circle at 15% 20%, #f3dcd4, transparent 40%), radial-gradient(circle at 85% 30%, #d6e2ee, transparent 45%), radial-gradient(circle at 50% 90%, #f4ead0, transparent 50%), #f3eee4',
+  ),
+  gradient(
+    'ardoise',
+    'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px) 0 0 / 14px 14px, linear-gradient(135deg, #24262c, #3a3d46)',
+  ),
+  gradient(
+    'papier',
+    'repeating-linear-gradient(0deg, rgba(120, 100, 70, 0.08) 0 1px, transparent 1px 26px), linear-gradient(180deg, #fbf6ea, #f1e7d0)',
+  ),
 ];
 
 /** Couleurs unies de couverture. */

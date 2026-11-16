@@ -1,4 +1,7 @@
-/** Fenêtre des réglages (sections) et section « Général ». */
+/**
+ * Fenêtre des réglages (sections), sections « Général » et « Données ». La section
+ * « Apparence » (éditeur de thème) a sa propre zone : `appearance`.
+ */
 export const settings = {
   title: 'Réglages',
   sectionsLabel: 'Sections des réglages',
@@ -14,7 +17,6 @@ export const settings = {
     language: 'Langue',
     languageHint:
       "Langue de l'interface, des dates et des nombres. Au premier lancement, celle du système.",
-    partial: 'La traduction avance écran par écran : certains textes restent en français.',
   },
   ai: {
     /** Fournisseurs sans nom de marque (les autres gardent celui du catalogue de `@bestiaire/ai`). */
@@ -34,5 +36,50 @@ export const settings = {
     localNetworkHint:
       'Par sécurité, Notylus ne joint que l’internet public. Activez cette option pour un Data Center installé dans votre entreprise (adresse privée, VPN).',
     localNetworkSuggested: 'Cette adresse semble locale : l’option est sans doute nécessaire.',
+  },
+  /** Section « Données » : export et import de l'archive, import Notion, ancienne version web. */
+  data: {
+    title: 'Toutes mes données',
+    hint: "Une archive ZIP lisible sans Notylus : toutes vos pages, vos réglages et vos pièces jointes. Les clés et les jetons, rangés dans le trousseau du système, n'en font jamais partie.",
+    demoNote: 'En démonstration, elle contient les pages simulées.',
+    export: 'Exporter toutes mes données',
+    exporting: 'Export en cours…',
+    import: 'Importer une archive',
+    importing: 'Import en cours…',
+    importHint:
+      "L'import n'écrase rien : les pages arrivent dans un dossier « Données importées », une page déjà présente est gardée telle quelle, et vos réglages actuels restent en place. L'IA reste désactivée tant que vous ne l'avez pas choisie ici.",
+    exported: 'Archive enregistrée : {pages}, {attachments}',
+    imported: { one: '{count} page importée', other: '{count} pages importées' },
+    alreadyThere: { one: '{count} déjà présente', other: '{count} déjà présentes' },
+    nothingToImport: 'Rien à importer : toutes ces pages sont déjà là',
+    notionTitle: 'Importer depuis Notion',
+    notionHint:
+      "Dans Notion, ouvrez le menu ⋯ d'une page ou de l'espace, choisissez « Exporter », format « Markdown & CSV » avec les sous-pages, puis choisissez ici le ZIP téléchargé (un gros export découpé en plusieurs parties est accepté tel quel). Aucun compte ni réseau : tout se passe sur cet appareil.",
+    notionImport: 'Importer un export Notion',
+    notionRule:
+      "Même règle : rien n'est écrasé, les pages arrivent dans un dossier « Importé de Notion » et un second import ne crée pas de doublon. Ce qui ne se convertit pas tel quel est gardé en texte et listé dans le rapport.",
+    legacyTitle: "Données de l'ancienne version web",
+    legacyHint:
+      "Ce navigateur garde des pages de la version web de Notylus, qui n'est plus maintenue. Récupérez-les dans une archive, puis importez-la dans l'application de bureau. Rien n'est effacé du navigateur.",
+    legacyRecover: 'Récupérer dans une archive',
+    legacyRecovering: 'Récupération…',
+    legacySaved: 'Archive de la version web enregistrée : {pages}',
+  },
+  /** Rapport d'un import Notion. */
+  notionReport: {
+    title: 'Import depuis Notion',
+    openPages: 'Ouvrir les pages importées',
+    pagesCreated: { one: '{count} page créée', other: '{count} pages créées' },
+    databases: { one: '{count} base ({rows})', other: '{count} bases ({rows})' },
+    rows: { one: '{count} ligne', other: '{count} lignes' },
+    skipped: { one: '{count} page déjà importée', other: '{count} pages déjà importées' },
+    nothing: 'Rien à importer.',
+    alreadyThere:
+      "Ces pages sont déjà là : elles n'ont pas été remplacées. Supprimez-les d'abord pour les importer à nouveau.",
+    allConverted: 'Tout a été converti.',
+    toCheck: 'À vérifier',
+    toCheckHint:
+      "Ces éléments n'ont pas pu être convertis tels quels. Leur contenu est gardé dans la page, en texte ou en pièce jointe.",
+    more: { one: '… et {count} autre remarque.', other: '… et {count} autres remarques.' },
   },
 };

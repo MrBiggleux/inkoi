@@ -1,8 +1,9 @@
 import { LayoutTemplate, Search, Sparkles, Trash2, User } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
-import { KIND_INFO } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
+import { useT } from '@/i18n';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -21,6 +22,7 @@ const normalize = (s: string) =>
     .toLowerCase();
 
 export function TemplateBrowser() {
+  const tr = useT();
   const setTemplatesOpen = useUiStore((s) => s.setTemplatesOpen);
   const { pages, currentId } = useWorkspace();
   const [filter, setFilter] = useState<Filter>('all');
@@ -34,14 +36,15 @@ export function TemplateBrowser() {
   const target = current?.kind === 'folder' ? current : null;
   const close = () => setTemplatesOpen(false);
 
-  const visible = useMemo(() => {
-    const q = normalize(query.trim());
-    return TEMPLATES.filter(
-      (t) =>
-        (filter === 'all' || filter === t.category) &&
-        (!q || normalize(`${t.name} ${t.description} ${t.features.join(' ')}`).includes(q)),
-    );
-  }, [filter, query]);
+  // Recalculé à chaque rendu (une vingtaine de modèles) : les noms sont lus dans la langue
+  // courante, et `useT` redessine le composant quand elle change. Astuce React : un `useMemo`
+  // ne verrait pas ce changement, ses dépendances ne mentionnant pas la langue.
+  const q = normalize(query.trim());
+  const visible = TEMPLATES.filter(
+    (t) =>
+      (filter === 'all' || filter === t.category) &&
+      (!q || normalize(`${t.name} ${t.description} ${t.features.join(' ')}`).includes(q)),
+  );
 
   const visibleMine = mine.filter(
     (t) => !query || normalize(`${t.name} ${t.description}`).includes(normalize(query)),
@@ -50,7 +53,12 @@ export function TemplateBrowser() {
   const use = async (build: () => Parameters<typeof instantiate>[0], name: string) => {
     close();
     await instantiate(build(), target?.id ?? null);
-    toast(`« ${name} » créé${target ? ` dans « ${target.title} »` : ''}`, 'success');
+    toast(
+      target
+        ? tr('templates.createdIn', { name, folder: target.title })
+        : tr('templates.created', { name }),
+      'success',
+    );
   };
 
   return (
@@ -59,7 +67,7 @@ export function TemplateBrowser() {
       onClose={close}
       title={
         <>
-          <LayoutTemplate size={17} /> Modèles
+          <LayoutTemplate size={17} /> {tr('templates.title')}
         </>
       }
       className="templates-modal"
@@ -67,7 +75,7 @@ export function TemplateBrowser() {
       <div className="templates-layout">
         <nav className="templates-nav">
           <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
-            <Sparkles size={14} /> Tous
+            <Sparkles size={14} /> {tr('templates.all')}
           </button>
           {CATEGORIES.map((c) => (
             <button
@@ -75,12 +83,12 @@ export function TemplateBrowser() {
               className={filter === c.id ? 'active' : ''}
               onClick={() => setFilter(c.id)}
             >
-              {c.label}
+              {tr(`templates.categories.${c.id}`)}
               <span className="faint">{TEMPLATES.filter((t) => t.category === c.id).length}</span>
             </button>
           ))}
           <button className={filter === 'mine' ? 'active' : ''} onClick={() => setFilter('mine')}>
-            <User size={14} /> Mes modèles
+            <User size={14} /> {tr('templates.mine')}
             <span className="faint">{mine.length}</span>
           </button>
         </nav>
@@ -90,14 +98,14 @@ export function TemplateBrowser() {
             <input
               className="input"
               autoFocus
-              placeholder="Rechercher un modèle…"
+              placeholder={tr('templates.search')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
           {target && (
             <p className="faint templates-target">
-              Les pages seront créées dans le dossier « {target.title} ».
+              {tr('templates.target', { folder: target.title })}
             </p>
           )}
           <div className="templates-grid">
@@ -157,13 +165,13 @@ export function TemplateBrowser() {
                     <strong>
                       <span>{t.icon}</span> {t.name}
                     </strong>
-                    <p>{t.description || 'Modèle personnel'}</p>
+                    <p>{t.description || tr('templates.personal')}</p>
                     <div className="tpl-chips">
                       <span className={`kind-pill kind-${t.kind}`}>{KIND_INFO[t.kind].label}</span>
                       <span className="spacer" />
                       <button
                         className="icon-btn small"
-                        title="Supprimer ce modèle"
+                        title={tr('templates.deleteMine')}
                         onClick={async (e) => {
                           e.stopPropagation();
                           await deleteUserTemplate(t.id);
@@ -178,10 +186,7 @@ export function TemplateBrowser() {
               ))}
           </div>
           {filter === 'mine' && !mine.length && (
-            <p className="muted templates-empty">
-              Aucun modèle personnel. Ouvrez une page, puis « ⋯ › Enregistrer comme modèle » pour la
-              réutiliser.
-            </p>
+            <p className="muted templates-empty">{tr('templates.emptyMine')}</p>
           )}
         </div>
       </div>

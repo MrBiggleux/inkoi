@@ -7,8 +7,9 @@ import { Cell } from './Cell';
 import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
 import type { AggregateKind, Property } from './model';
-import { addProperty, addRow, aggregate, AGGREGATE_LABELS, aggregatesFor, updateView } from './ops';
+import { addProperty, addRow, aggregate, AGGREGATE_KEYS, aggregatesFor, updateView } from './ops';
 import { AddPropertyMenu, PropertyMenu } from './PropertyMenu';
+import { useT } from '@/i18n';
 
 function HeaderCell({ property }: { property: Property }) {
   const menu = useAnchor();
@@ -27,6 +28,7 @@ function HeaderCell({ property }: { property: Property }) {
 
 function AggregateCell({ property }: { property: Property }) {
   const { db, view, rows, change } = useDatabase();
+  const t = useT();
   const menu = useAnchor();
   const kind = view.aggregates?.[property.id] ?? 'none';
   const result = aggregate(db, rows, property, kind);
@@ -52,10 +54,10 @@ function AggregateCell({ property }: { property: Property }) {
     <td className={`aggregate${kind === 'none' ? ' empty' : ''}`}>
       <button onClick={menu.toggle}>
         {kind === 'none' ? (
-          'Calculer'
+          t('database.aggregates.compute')
         ) : (
           <>
-            <span className="faint">{AGGREGATE_LABELS[kind]}</span> {shown}
+            <span className="faint">{t(AGGREGATE_KEYS[kind])}</span> {shown}
           </>
         )}
       </button>
@@ -63,7 +65,7 @@ function AggregateCell({ property }: { property: Property }) {
         {aggregatesFor(property).map((k) => (
           <MenuItem
             key={k}
-            label={AGGREGATE_LABELS[k]}
+            label={t(AGGREGATE_KEYS[k])}
             active={k === kind}
             onClick={() => choose(k)}
           />
@@ -75,6 +77,7 @@ function AggregateCell({ property }: { property: Property }) {
 
 export function TableView() {
   const { db, view, rows, change, openRow } = useDatabase();
+  const t = useT();
   const addMenu = useAnchor();
   const [flash, setFlash] = useState<string | null>(null);
   const properties = db.properties.filter((p) => !view.hidden?.includes(p.id));
@@ -100,7 +103,7 @@ export function TableView() {
             <th className="col-add">
               <button
                 className="icon-btn small"
-                title="Ajouter une propriété"
+                title={t('database.table.addProperty')}
                 onClick={addMenu.toggle}
               >
                 <Plus size={14} />
@@ -121,8 +124,12 @@ export function TableView() {
                   <div className="td-inner">
                     <Cell row={row} property={p} />
                     {p.type === 'title' && (
-                      <button className="open-row" title="Ouvrir" onClick={() => openRow(row.id)}>
-                        <Maximize2 size={12} /> Ouvrir
+                      <button
+                        className="open-row"
+                        title={t('database.open')}
+                        onClick={() => openRow(row.id)}
+                      >
+                        <Maximize2 size={12} /> {t('database.open')}
                       </button>
                     )}
                   </div>
@@ -142,7 +149,7 @@ export function TableView() {
         </tfoot>
       </table>
       <button className="add-row" onClick={newRow}>
-        <Plus size={14} /> Nouvelle ligne
+        <Plus size={14} /> {t('database.newRow')}
       </button>
     </div>
   );

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { solidHex } from '@/lib/color';
 import type {
   Content,
@@ -286,7 +287,7 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
         return {
           stack: [
             {
-              text: pdfText(`🖼 ${image.alt || 'Image'}`),
+              text: pdfText(`🖼 ${image.alt || t('exporting.image')}`),
               link: safeHref(image.src) ?? undefined,
               color: ACCENT,
             },
@@ -332,7 +333,7 @@ export const isWideTable = (table: TableData) => table.headers.length > 6;
 
 export function tableToPdf(table: TableData): Content {
   const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
-  if (width === 0) return { text: 'Tableau vide', italics: true, color: MUTED };
+  if (width === 0) return { text: t('exporting.emptyTable'), italics: true, color: MUTED };
   const header: TableCell[] = Array.from({ length: width }, (_, i) => ({
     text: pdfText(table.headers[i] ?? ''),
     style: 'tableHeader',
@@ -378,7 +379,7 @@ function baseDefinition(
       margin: [0, 22, 0, 0],
     }),
     content: [
-      { text: pdfText(heading).trim() || 'Sans titre', style: 'title' },
+      { text: pdfText(heading).trim() || t('exporting.untitled'), style: 'title' },
       {
         canvas: [
           { type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 1.5, lineColor: ACCENT },

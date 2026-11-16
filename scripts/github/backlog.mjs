@@ -1261,6 +1261,27 @@ Passage à l'option (c) de l'ADR 0001 pour les connecteurs : ils sont extraits d
     domaines: ['ui', 'connectors'],
   },
   {
+    cle: 'F4.11',
+    numero: 219,
+    epique: 'F4',
+    titre: 'feat(ui): logos officiels de Google Agenda, Notion et des webhooks',
+    taille: 'S',
+    dependances: ['F4.8'],
+    priorite: 'low',
+    contexte:
+      "Depuis {{F4.8}}, Jira et Confluence ont leur logo officiel dans Réglages › Connecteurs ; Google Agenda, Notion et Webhook n'ont qu'une icône teintée. Ajoutée le 14 novembre 2026 à la demande de l'auteur.",
+    aFaire: [
+      'Logos de Google Agenda, Notion et des webhooks, même source que Jira et Confluence (SVG Logos, CC0 1.0), sources dans `src/assets/connectors/README.md`',
+      '`marks.ts` : logos à la place des icônes teintées, qui restent pour un connecteur sans logo',
+      'Pastille claire sous les logos de marque, en sombre aussi (jeton `--logo-plate`)',
+    ],
+    criteres: [
+      'Logos lisibles dans toutes les palettes, clair, sombre et contraste élevé',
+      'Aucun script ni ressource extérieure dans les SVG',
+    ],
+    domaines: ['ui', 'connectors'],
+  },
+  {
     cle: 'F5.1',
     numero: 6,
     epique: 'F5',
@@ -1611,6 +1632,25 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     contexte: 'La couverture devient la page ouverte.',
     aFaire: ['Élément partagé Motion (`layoutId`)', 'Retour à la bibliothèque animé'],
     criteres: ['Coupée par « réduire les animations »'],
+  },
+  {
+    cle: 'D2.5',
+    numero: 220,
+    epique: 'D2',
+    titre: 'feat(ui): hauteur de la couverture et titre sur la couverture',
+    taille: 'S',
+    dependances: [],
+    contexte:
+      "La couverture d'une page a une hauteur fixe et le titre s'affiche dessous : sur un petit écran, l'en-tête prend beaucoup de place avant le contenu. Ajoutée le 14 novembre 2026 à la demande de l'auteur.",
+    aFaire: [
+      'Hauteur au choix (basse, moyenne par défaut, haute), enregistrée avec la couverture',
+      'Option « Titre sur la couverture » : icône, titre et informations posés en bas du bandeau, sur un voile lisible',
+      "Menu « Disposition » dans la barre d'actions de la couverture ; textes de la couverture dans les trois langues",
+    ],
+    criteres: [
+      'Les pages existantes gardent leur apparence',
+      'Titre lisible sur toutes les couvertures, contraste élevé compris',
+    ],
   },
   {
     cle: 'D3.1',
@@ -2169,6 +2209,28 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     domaines: ['ui'],
   },
   {
+    cle: 'D7.3',
+    numero: 232,
+    epique: 'D7',
+    titre: "feat(portfolio): page Portfolio de médias et bloc d'intégration",
+    taille: 'L',
+    dependances: [],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : rassembler des images, liens, vidéos YouTube, fichiers… dans une sorte de portfolio, et intégrer ces médias dans les pages.",
+    aFaire: [
+      'Type de page Portfolio, contenu versionné (`docs/formats/portfolio.md`) : image, vidéo, lien, fichier, note ; titre, légende, étiquettes',
+      "Ajout par bouton, glisser-déposer, collage d'une adresse ou d'une image ; pièces jointes avec vignette réduite",
+      'Mosaïque, grille, liste ; filtres par type et étiquette ; recherche ; tri ; réordonner',
+      'Visionneuse : image, lecteur vidéo, aperçu de lien, PDF ; précédent / suivant au clavier',
+      'Bloc de document `/Portfolio`',
+    ],
+    criteres: [
+      'Utilisable au clavier (ajout, parcours, visionneuse, réordonner)',
+      "Une image ou un fichier ajouté survit à l'export complet et à la synchronisation",
+    ],
+    domaines: ['ui'],
+  },
+  {
     cle: 'D7.2',
     numero: 118,
     epique: 'D7',
@@ -2193,8 +2255,9 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     epique: 'C1',
     titre: 'feat(diagram): page Diagramme et format versionné',
     taille: 'M',
-    dependances: ['B1.2'],
-    contexte: 'ADR 0008 : React Flow (`@xyflow/react`).',
+    dependances: [],
+    contexte:
+      "ADR 0008 : React Flow (`@xyflow/react`). Avancée le 14 novembre 2026 à la demande de l'auteur (éditeur façon Visio / draw.io), avant le modèle typé (B1.2) : le contenu reste un JSON versionné et validé côté interface.",
     aFaire: [
       'Type de page Diagramme, `DiagramContent { schema, mode, nodes, edges, ink, viewport }`',
       '`docs/formats/diagram.md`',
@@ -2223,8 +2286,15 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     titre: 'feat(diagram): organigrammes et flux',
     taille: 'M',
     dependances: ['C1.1'],
-    contexte: 'Formes, connecteurs, alignement.',
-    aFaire: ['Formes de base, connecteurs avec étiquettes', 'Aimantation et alignement'],
+    contexte:
+      "Formes, connecteurs, alignement. Avancée le 14 novembre 2026 à la demande de l'auteur, juste après #119.",
+    aFaire: [
+      'Formes de base, connecteurs avec étiquettes',
+      'Aimantation et alignement',
+      'Barre de style (forme, couleur, texte, tracé, flèches, pointillés), poignées de taille',
+      'Guides d’alignement, aligner et répartir, dupliquer, annuler / rétablir',
+      'Clavier : Tab, flèches, Entrée, C pour relier, raccourcis Ctrl',
+    ],
     criteres: ['Utilisable au clavier'],
   },
   {
@@ -2269,6 +2339,46 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     criteres: ['Modifications concurrentes fusionnées (test)'],
   },
   {
+    cle: 'C1.8',
+    numero: 230,
+    epique: 'C1',
+    titre: 'feat(diagram): bibliothèque de formes par catégories',
+    taille: 'L',
+    dependances: ['C1.3'],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : une bibliothèque riche, classée par catégories et types de diagrammes, comme celles de Visio ou de draw.io.",
+    aFaire: [
+      'Registre des formes : catégorie, taille par défaut, géométrie, disposition du texte (centré, compartiments, sous une icône, bandeau)',
+      'Catégories : général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes, pictogrammes',
+      'Panneau des formes : recherche, catégories repliables, formes récentes, glisser-déposer sur le canevas, ajout au clavier',
+      'Une forme inconnue (version plus récente) est gardée telle quelle et affichée comme un rectangle',
+    ],
+    criteres: [
+      'Plus de 100 formes, nommées dans les trois langues',
+      'Utilisable au clavier : recherche, catégories, ajout',
+    ],
+  },
+  {
+    cle: 'C1.9',
+    numero: 234,
+    epique: 'C1',
+    titre: 'feat(diagram): import de diagrammes draw.io et Visio',
+    taille: 'L',
+    dependances: ['C1.8'],
+    contexte:
+      "Demande de l'auteur (15 novembre 2026) : reprendre les diagrammes faits dans draw.io (diagrams.net) et Microsoft Visio.",
+    aFaire: [
+      'draw.io : `.drawio`, `.xml`, `.drawio.svg` ; pages compressées ou non ; groupes et couloirs ; texte HTML ; styles',
+      'Visio : `.vsdx` ; pages ; formes via leurs masters ; texte ; groupes ; connecteurs',
+      'Correspondance avec la bibliothèque de formes ; couleurs ramenées aux teintes du thème',
+      'Bouton « Importer » et dépôt sur le canevas ; choix de la page ; compte rendu',
+    ],
+    criteres: [
+      'Tests sur des fichiers draw.io et Visio, compressés ou non',
+      '`.vsd` (binaire) refusé avec un message clair',
+    ],
+  },
+  {
     cle: 'C1.7',
     numero: 125,
     epique: 'C1',
@@ -2304,11 +2414,14 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     epique: 'C2',
     titre: 'feat(database): vue Chronologie (frise et Gantt)',
     taille: 'L',
-    dependances: ['B2.2'],
-    contexte: 'Nouvelle vue de base de données.',
+    dependances: [],
+    contexte:
+      "Nouvelle vue de base de données, façon Microsoft Project. Avancée le 14 novembre 2026 à la demande de l'auteur, avant le reste de la phase 6 ; les dépendances entre tâches passent à {{C2.3}}, qui apporte la propriété Relation.",
     aFaire: [
-      'Frise sur une ou deux dates, glisser pour déplacer ou étirer',
-      'Regroupement, jalons, dépendances simples',
+      'Frise sur une ou deux dates, glisser pour déplacer ou étirer, au clavier aussi',
+      'Colonnes des tâches (début, fin, durée), échelle jours, semaines ou mois, aujourd’hui',
+      'Regroupement par une sélection avec barre récapitulative, jalons, avancement',
+      'Modèles « Planning de projet », « Gestion de projet » et « Tâches et rappels »',
     ],
     criteres: ['Fluide sur 2 000 lignes, utilisable au clavier'],
     domaines: ['projects', 'editor'],
@@ -2324,6 +2437,7 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     aFaire: [
       "Propriété Relation (une ou plusieurs lignes d'une autre base)",
       'Cumuls : somme, nombre, moyenne, min, max des lignes liées',
+      'Dépendances entre tâches dans la chronologie (relation vers la même base, flèches, décalage des suivantes), reportées de {{C2.2}}',
     ],
     criteres: ['Relations indexées dans `links`'],
     domaines: ['projects', 'editor'],

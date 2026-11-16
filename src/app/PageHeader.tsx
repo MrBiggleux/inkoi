@@ -1,8 +1,10 @@
 import { ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { useState } from 'react';
-import { KIND_INFO, PageIcon } from '@/components/PageIcon';
+import { PageIcon } from '@/components/PageIcon';
+import { KIND_INFO } from '@/components/kinds';
 import { CoverPicker } from '@/features/cover/PageCover';
 import { Popover, useAnchor } from '@/components/Popover';
+import { useT } from '@/i18n';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { relativeTime } from '@/lib/time';
 import type { Page, PageCover } from '@/lib/types';
@@ -51,13 +53,19 @@ const ICONS = [
 export function PageHeader({
   page,
   onCoverChange,
+  onCover = false,
 }: {
   page: Page;
   onCoverChange: (cover: PageCover | null) => void;
+  /** Posé sur la couverture (option « Titre sur la couverture ») : couleurs du voile. */
+  onCover?: boolean;
 }) {
+  const t = useT();
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === page.id));
   const update = useWorkspace((s) => s.update);
-  const [title, setTitle] = useState(page.title);
+  // Le titre à jour vient de l'arbre des pages : l'en-tête est recréé quand il passe sur la
+  // couverture ou en sort, alors que `page` garde le titre du chargement.
+  const [title, setTitle] = useState(summary?.title ?? page.title);
   const [icon, setIcon] = useState(page.icon);
   const picker = useAnchor();
   const menu = useAnchor();
@@ -74,9 +82,13 @@ export function PageHeader({
   };
 
   return (
-    <header className="page-header">
+    <header className={`page-header${onCover ? ' on-cover' : ''}`}>
       <div className="page-header-top">
-        <button className="page-icon" onClick={picker.toggle} aria-label="Changer l'icône">
+        <button
+          className="page-icon"
+          onClick={picker.toggle}
+          aria-label={t('shell.pageHeader.changeIcon')}
+        >
           {icon ? icon : <PageIcon kind={page.kind} size={30} />}
         </button>
         <div className="page-meta">
@@ -84,12 +96,16 @@ export function PageHeader({
             <PageIcon kind={page.kind} size={12} />
             {KIND_INFO[page.kind].label}
           </span>
-          {summary && <span className="faint">Modifié {relativeTime(summary.updatedAt)}</span>}
+          {summary && (
+            <span className="faint">
+              {t('shell.pageHeader.modified', { time: relativeTime(summary.updatedAt) })}
+            </span>
+          )}
         </div>
         <div className="spacer" />
         {!page.cover && (
           <button className="add-cover" onClick={coverPicker.toggle}>
-            <ImagePlus size={14} /> Ajouter une couverture
+            <ImagePlus size={14} /> {t('cover.add')}
           </button>
         )}
         <CoverPicker
@@ -98,7 +114,7 @@ export function PageHeader({
           onPick={onCoverChange}
           current={null}
         />
-        <button className="icon-btn" title="Actions de la page" onClick={menu.toggle}>
+        <button className="icon-btn" title={t('shell.pageHeader.actions')} onClick={menu.toggle}>
           <MoreHorizontal size={17} />
         </button>
         {summary && <PageMenu page={summary} anchor={menu.anchor} onClose={menu.close} />}
@@ -106,7 +122,7 @@ export function PageHeader({
       <input
         className="page-title"
         value={title}
-        placeholder="Sans titre"
+        placeholder={t('common.untitled')}
         onChange={(e) => {
           setTitle(e.target.value);
           saveTitle(e.target.value);
@@ -114,7 +130,7 @@ export function PageHeader({
       />
       <Popover anchor={picker.anchor} onClose={picker.close} className="icon-grid">
         <div className="icon-grid-head">
-          <SmilePlus size={14} /> Icône de la page
+          <SmilePlus size={14} /> {t('shell.pageHeader.iconTitle')}
         </div>
         <div className="icon-grid-items">
           {ICONS.map((i) => (
@@ -125,7 +141,7 @@ export function PageHeader({
         </div>
         {icon && (
           <button className="btn small ghost icon-remove" onClick={() => chooseIcon(null)}>
-            Utiliser l'icône du type
+            {t('shell.pageHeader.useKindIcon')}
           </button>
         )}
       </Popover>

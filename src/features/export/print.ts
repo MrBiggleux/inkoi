@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { pageToHtml } from './html';
 
@@ -22,7 +23,7 @@ export async function printPage(page: Page): Promise<void> {
       frame.srcdoc = html;
     });
     const win = frame.contentWindow;
-    if (!win) throw new Error("Impression impossible : fenêtre d'impression indisponible.");
+    if (!win) throw new Error(t('exporting.printUnavailable'));
     // Laisse le temps aux polices système de se charger avant la mise en page.
     await win.document.fonts?.ready;
     await new Promise<void>((resolve) => {

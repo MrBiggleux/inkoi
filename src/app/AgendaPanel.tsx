@@ -26,6 +26,7 @@ import {
   upcomingGroups,
 } from '@/features/googleCalendar/agenda';
 import '@/features/googleCalendar/googleCalendar.css';
+import { useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { StatusPill, TypeIcon } from '@/features/jira/JiraCard';
 import { openExternal } from '@/lib/links';
@@ -40,12 +41,13 @@ const ORDER: AgendaBucket[] = ['overdue', 'today', 'tomorrow', 'week', 'later', 
 
 /** Bouton « masquer » d'une tâche Jira (elle revient si le ticket quitte puis rejoint la liste). */
 function HideJiraTask({ id, label }: { id: Pick<JiraIssue, 'siteId' | 'key'>; label: string }) {
+  const t = useT();
   const hide = useJiraWatch((s) => s.hide);
   return (
     <button
       className="icon-btn small"
-      title="Masquer cette tâche"
-      aria-label={`Masquer ${label}`}
+      title={t('shell.agendaPanel.hideTask')}
+      aria-label={t('shell.agendaPanel.hide', { label })}
       onClick={() => void hide(id)}
     >
       <EyeOff size={13} />
@@ -63,6 +65,7 @@ function JiraIssueSection({
   icon: React.ReactNode;
   issues: JiraIssue[];
 }) {
+  const t = useT();
   if (!issues.length) return null;
   return (
     <section className="agenda-group bucket-jira" aria-label={title}>
@@ -74,7 +77,7 @@ function JiraIssueSection({
           <TypeIcon name={issue.issueType?.name} size={12} />
           <button
             className="agenda-main"
-            title={`Ouvrir ${issue.key} dans Jira`}
+            title={t('shell.agendaPanel.openInJira', { key: issue.key })}
             onClick={() => void openExternal(issue.url)}
           >
             <span className="agenda-title">{issue.summary || issue.key}</span>
@@ -93,6 +96,7 @@ function JiraIssueSection({
 
 /** Panneau « Tâches et rappels » : échéances des bases et documents, puis tickets Jira. */
 export function AgendaPanel() {
+  const t = useT();
   const { items: pageItems, jira: jiraItems, loadAll } = useAgenda();
   const items = useMemo(() => [...pageItems, ...jiraItems], [pageItems, jiraItems]);
   const { pages, open, updateContent } = useWorkspace();
@@ -150,9 +154,9 @@ export function AgendaPanel() {
   return (
     <div className="side-panel">
       <header className="side-head">
-        <h2>Tâches et rappels</h2>
+        <h2>{t('shell.agendaPanel.title')}</h2>
         <button className={`chip${showDone ? ' on' : ''}`} onClick={() => setShowDone((v) => !v)}>
-          <Check size={12} /> Terminées
+          <Check size={12} /> {t('shell.agendaPanel.showDone')}
         </button>
       </header>
       <div className="agenda-scroll">
@@ -162,13 +166,10 @@ export function AgendaPanel() {
           googleCount === 0 && (
             <div className="agenda-empty">
               <CalendarClock size={28} className="faint" />
-              <p>Aucune échéance.</p>
-              <p className="muted">
-                Ajoutez une date à une ligne de base de données pour la voir ici, avec un rappel si
-                besoin.
-              </p>
+              <p>{t('shell.agendaPanel.empty')}</p>
+              <p className="muted">{t('shell.agendaPanel.emptyHint')}</p>
               <button className="btn small primary" onClick={() => setTemplatesOpen(true)}>
-                Créer une liste de tâches
+                {t('shell.agendaPanel.createTaskList')}
               </button>
             </div>
           )}
@@ -185,8 +186,8 @@ export function AgendaPanel() {
                   <div key={`${item.pageId}:${item.rowId}`} className="agenda-item jira-task">
                     <button
                       className="check jira-open"
-                      title={`Ouvrir ${jira.key} dans Jira`}
-                      aria-label={`Ouvrir ${jira.key} dans Jira`}
+                      title={t('shell.agendaPanel.openInJira', { key: jira.key })}
+                      aria-label={t('shell.agendaPanel.openInJira', { key: jira.key })}
                       onClick={() => void openExternal(jira.url)}
                     >
                       <ExternalLink size={10} />
@@ -196,7 +197,9 @@ export function AgendaPanel() {
                       <span className="agenda-meta">
                         <span className="agenda-date">{formatDate(item.date)}</span>
                         {item.reminder !== 'none' && <Bell size={11} />}
-                        <span className="agenda-source">Jira · {jira.siteName}</span>
+                        <span className="agenda-source">
+                          {t('shell.agendaPanel.jiraSource', { site: jira.siteName })}
+                        </span>
                       </span>
                     </button>
                     <HideJiraTask id={jira} label={jira.key} />
@@ -211,7 +214,9 @@ export function AgendaPanel() {
                 >
                   <button
                     className="check"
-                    aria-label={item.done ? 'Marquer à faire' : 'Marquer terminé'}
+                    aria-label={
+                      item.done ? t('shell.agendaPanel.markTodo') : t('shell.agendaPanel.markDone')
+                    }
                     onClick={() => void toggleDone(item)}
                   >
                     {item.done && <Check size={12} />}
@@ -232,7 +237,7 @@ export function AgendaPanel() {
                       {page && (
                         <span className="agenda-source">
                           <PageIcon kind={page.kind} icon={page.icon} size={11} />{' '}
-                          {page.title || 'Sans titre'}
+                          {page.title || t('common.untitled')}
                         </span>
                       )}
                     </span>
@@ -243,9 +248,13 @@ export function AgendaPanel() {
           </section>
         ))}
         {googleCount > 0 && (
-          <section className="agenda-group bucket-google" aria-label="Évènements Google Agenda">
+          <section
+            className="agenda-group bucket-google"
+            aria-label={t('shell.agendaPanel.googleEvents')}
+          >
             <h3>
-              <CalendarDays size={12} /> Google Agenda <span className="faint">{googleCount}</span>
+              <CalendarDays size={12} /> {t('shell.agendaPanel.google')}{' '}
+              <span className="faint">{googleCount}</span>
             </h3>
             {googleGroups.map(({ bucket, events }) => (
               <div key={bucket} role="group" aria-label={GOOGLE_BUCKET_LABELS[bucket]}>
@@ -257,7 +266,9 @@ export function AgendaPanel() {
                       <span className="agenda-title">{event.title}</span>
                       <span className="agenda-meta">
                         <span className="agenda-date">{eventTimeLabel(event)}</span>
-                        {event.reminders.length > 0 && <Bell size={11} aria-label="Rappel" />}
+                        {event.reminders.length > 0 && (
+                          <Bell size={11} aria-label={t('shell.agendaPanel.reminder')} />
+                        )}
                         <span className="agenda-source">{event.calendarName}</span>
                       </span>
                     </>
@@ -272,7 +283,7 @@ export function AgendaPanel() {
                       {url ? (
                         <button
                           className="agenda-main"
-                          title="Ouvrir dans Google Agenda"
+                          title={t('shell.agendaPanel.openInGoogle')}
                           onClick={() => void openExternal(url)}
                         >
                           {content}
@@ -289,12 +300,16 @@ export function AgendaPanel() {
         )}
         {assignedOn && (
           <JiraIssueSection
-            title="Jira · assignés sans échéance"
+            title={t('shell.agendaPanel.jiraUndated')}
             icon={<UserRound size={12} />}
             issues={undated}
           />
         )}
-        <JiraIssueSection title="Jira · mentionné" icon={<AtSign size={12} />} issues={jiraTasks} />
+        <JiraIssueSection
+          title={t('shell.agendaPanel.jiraMentioned')}
+          icon={<AtSign size={12} />}
+          issues={jiraTasks}
+        />
       </div>
     </div>
   );

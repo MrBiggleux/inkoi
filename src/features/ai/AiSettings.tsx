@@ -28,25 +28,21 @@ import { AiProviderMark } from './AiProviderMark';
 
 type Choice = AiService | 'off';
 
-const HINTS: Record<AiService, string> = {
-  anthropic: "Clé d'API Anthropic",
-  openai: "Clé d'API OpenAI",
-  gemini: "Clé d'API Google AI Studio",
-  copilot: 'Par GitHub Copilot CLI, avec votre abonnement',
-  local: 'LM Studio, Ollama, Jan… rien ne quitte la machine',
-  compatible: 'Mistral, OpenRouter, Azure OpenAI… avec votre clé',
-};
-
 /** Fournisseurs avec leur logo officiel (`AiProviderMark`), dans l'ordre du catalogue du kit. */
 const providerChoices = (
   t: Translate,
 ): { value: Choice; label: string; icon: ReactNode; hint: string }[] => [
-  { value: 'off', label: 'Désactivée', icon: <PowerOff size={15} />, hint: "Aucune fonction d'IA" },
+  {
+    value: 'off',
+    label: t('ai.settings.off'),
+    icon: <PowerOff size={15} />,
+    hint: t('ai.settings.offHint'),
+  },
   ...AI_PROVIDERS.map((provider) => ({
     value: provider,
     label: providerName(provider, t),
     icon: <AiProviderMark provider={provider} />,
-    hint: HINTS[provider],
+    hint: t(`ai.settings.hints.${provider}`),
   })),
 ];
 
@@ -134,7 +130,7 @@ export function AiSettings() {
     try {
       await backend.aiCopilotLogin((device) => setLogin(device));
       setCopilot(await backend.aiCopilotStatus());
-      setCheck({ state: 'ok', message: 'GitHub Copilot est connecté' });
+      setCheck({ state: 'ok', message: t('ai.settings.copilot.connected') });
     } catch (error) {
       setCheck({ state: 'error', message: describeError(error) });
     } finally {
@@ -157,20 +153,20 @@ export function AiSettings() {
         setCheck({
           state: 'ok',
           message: found.length
-            ? `Serveur joignable : ${found.length} modèle${found.length > 1 ? 's' : ''}`
-            : 'Serveur joignable, mais aucun modèle chargé',
+            ? t('ai.settings.serverModels', { count: found.length })
+            : t('ai.settings.serverNoModel'),
         });
       } else if (config.provider === 'copilot') {
         const status = await backend.aiCopilotStatus();
         setCopilot(status);
         setCheck(
           status.installed
-            ? { state: 'ok', message: 'GitHub Copilot CLI est prête' }
-            : { state: 'error', message: 'GitHub Copilot CLI est introuvable' },
+            ? { state: 'ok', message: t('ai.settings.copilot.ready') }
+            : { state: 'error', message: t('ai.settings.copilot.notFound') },
         );
       } else {
         await backend.aiCheck(config.provider, keyDraft || undefined);
-        setCheck({ state: 'ok', message: 'Clé acceptée' });
+        setCheck({ state: 'ok', message: t('ai.settings.keyAccepted') });
       }
     } catch (error) {
       setCheck({ state: 'error', message: describeError(error) });
@@ -185,20 +181,16 @@ export function AiSettings() {
 
   return (
     <div className="section ai-settings">
-      <h3>Intelligence artificielle</h3>
+      <h3>{t('ai.settings.title')}</h3>
       <p className="hint">
-        Désactivée par défaut. Seul le texte que vous choisissez est envoyé, au fournisseur choisi
-        ici, avec votre clé ou votre abonnement ; un modèle local garde tout sur la machine.
-        {isTauri
-          ? ' Les clés sont rangées dans le trousseau du système, jamais dans vos notes, et ne sont plus affichées une fois enregistrées.'
-          : " Version de démonstration : l'IA est simulée, aucune clé n'est enregistrée ni envoyée."}
+        {t('ai.settings.intro')} {isTauri ? t('ai.settings.introApp') : t('ai.settings.introDemo')}
       </p>
 
       <label className="field">
-        <span>Fournisseur</span>
+        <span>{t('ai.settings.provider')}</span>
         <Select
           className="setting-select wide"
-          aria-label="Fournisseur d'IA"
+          aria-label={t('ai.settings.providerLabel')}
           value={config?.provider ?? 'off'}
           options={providerChoices(t)}
           onChange={choose}
@@ -207,10 +199,10 @@ export function AiSettings() {
 
       {keyed && config && (
         <label className="field">
-          <span>Modèle</span>
+          <span>{t('ai.settings.model')}</span>
           <Select
             className="setting-select wide"
-            aria-label="Modèle"
+            aria-label={t('ai.settings.model')}
             value={config.model || keyed.models[0].id}
             options={keyed.models.map((m) => ({
               value: m.id,
@@ -226,23 +218,26 @@ export function AiSettings() {
         <>
           <p className="muted">
             {copilot === null
-              ? 'Recherche de GitHub Copilot CLI…'
+              ? t('ai.settings.copilot.searching')
               : copilot.installed
-                ? `GitHub Copilot CLI ${copilot.version ?? ''} trouvée${
-                    copilot.auth
-                      ? `, connectée${copilot.auth.login ? ` (${copilot.auth.login})` : ''}`
-                      : ', pas encore connectée à votre compte GitHub'
-                  }.`
-                : 'GitHub Copilot CLI est introuvable sur cet ordinateur.'}
+                ? copilot.auth
+                  ? copilot.auth.login
+                    ? t('ai.settings.copilot.foundAs', {
+                        version: copilot.version ?? '',
+                        login: copilot.auth.login,
+                      })
+                    : t('ai.settings.copilot.foundConnected', { version: copilot.version ?? '' })
+                  : t('ai.settings.copilot.foundNotConnected', { version: copilot.version ?? '' })
+                : t('ai.settings.copilot.missing')}
           </p>
           {copilot && !copilot.installed && (
             <button className="btn small" onClick={() => void backend.openUrl(COPILOT_INSTALL_URL)}>
-              <ExternalLink size={13} /> Installer GitHub Copilot CLI
+              <ExternalLink size={13} /> {t('ai.settings.copilot.install')}
             </button>
           )}
           {copilot?.installed && !copilot.auth && !login && (
             <button className="btn small primary" onClick={() => void connectCopilot()}>
-              <LogIn size={13} /> Connecter GitHub Copilot
+              <LogIn size={13} /> {t('ai.settings.copilot.connect')}
             </button>
           )}
           {login && (
@@ -250,7 +245,7 @@ export function AiSettings() {
               {login.code ? (
                 <>
                   <span>
-                    Saisissez ce code sur GitHub :{' '}
+                    {t('ai.settings.copilot.enterCode')}{' '}
                     <strong className="copilot-code">{login.code}</strong>
                   </span>
                   <div className="row">
@@ -260,23 +255,23 @@ export function AiSettings() {
                         void backend.openUrl(login.url ?? 'https://github.com/login/device')
                       }
                     >
-                      <ExternalLink size={13} /> Ouvrir la page de GitHub
+                      <ExternalLink size={13} /> {t('ai.settings.copilot.openGitHub')}
                     </button>
                     <button
                       className="btn small ghost"
                       onClick={() => void backend.aiCopilotLoginCancel()}
                     >
-                      Annuler
+                      {t('ai.settings.copilot.cancel')}
                     </button>
                   </div>
                 </>
               ) : (
-                <span className="faint">Demande du code à GitHub Copilot CLI…</span>
+                <span className="faint">{t('ai.settings.copilot.requestingCode')}</span>
               )}
             </div>
           )}
           <label className="field">
-            <span>Modèle</span>
+            <span>{t('ai.settings.model')}</span>
             <input
               className="input"
               value={config.model ?? ''}
@@ -289,17 +284,17 @@ export function AiSettings() {
 
       {config?.provider === 'local' && (
         <label className="field">
-          <span>Serveur</span>
+          <span>{t('ai.settings.server')}</span>
           <Select
             className="setting-select wide"
-            aria-label="Serveur local"
+            aria-label={t('ai.settings.localServer')}
             value={localServerOf(config.endpoint ?? '')?.id ?? 'other'}
             options={[
               ...LOCAL_SERVERS.map((s) => ({ value: s.id as string, label: s.name, hint: s.url })),
               {
                 value: 'other',
-                label: 'Autre adresse',
-                hint: 'llama.cpp sur un autre port, machine du réseau…',
+                label: t('ai.settings.otherAddress'),
+                hint: t('ai.settings.otherAddressHint'),
               },
             ]}
             onChange={(id) => {
@@ -314,7 +309,7 @@ export function AiSettings() {
       {(config?.provider === 'local' || config?.provider === 'compatible') && (
         <>
           <label className="field">
-            <span>Adresse de l'API</span>
+            <span>{t('ai.settings.endpoint')}</span>
             {config.provider === 'compatible' ? (
               <Combobox
                 className="input"
@@ -333,12 +328,14 @@ export function AiSettings() {
             )}
           </label>
           <label className="field">
-            <span>Modèle</span>
+            <span>{t('ai.settings.model')}</span>
             <Combobox
               className="input"
               value={config.model ?? ''}
               suggestions={models}
-              placeholder={models.length ? 'Choisissez un modèle' : 'Listez les modèles du serveur'}
+              placeholder={
+                models.length ? t('ai.settings.chooseModel') : t('ai.settings.listFirst')
+              }
               onChange={(model) => void save({ ...config, model })}
             />
           </label>
@@ -347,7 +344,7 @@ export function AiSettings() {
 
       {needsKey && config && (
         <div className="field">
-          <label htmlFor="ai-key">Clé d'API</label>
+          <label htmlFor="ai-key">{t('ai.settings.apiKey')}</label>
           <div className="row ai-key-row">
             <input
               id="ai-key"
@@ -355,20 +352,16 @@ export function AiSettings() {
               type="password"
               autoComplete="off"
               value={keyDraft}
-              placeholder={
-                hasKey
-                  ? 'Clé enregistrée (masquée) : tapez pour la remplacer'
-                  : (keyed?.keyPlaceholder ?? '')
-              }
+              placeholder={hasKey ? t('ai.settings.keySaved') : (keyed?.keyPlaceholder ?? '')}
               onChange={(e) => setKeyDraft(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && keyDraft && void saveKey(keyDraft)}
             />
             <button className="btn" disabled={!keyDraft} onClick={() => void saveKey(keyDraft)}>
-              Enregistrer
+              {t('ai.settings.save')}
             </button>
             {hasKey && (
               <button className="btn ghost" onClick={() => void saveKey('')}>
-                Supprimer
+                {t('ai.settings.delete')}
               </button>
             )}
           </div>
@@ -378,7 +371,7 @@ export function AiSettings() {
               className="link-btn"
               onClick={() => void backend.openUrl(keyed.keysUrl!)}
             >
-              <ExternalLink size={12} /> Créer une clé
+              <ExternalLink size={12} /> {t('ai.settings.createKey')}
             </button>
           )}
         </div>
@@ -392,14 +385,14 @@ export function AiSettings() {
             disabled={check?.state === 'running'}
           >
             {config.provider === 'local' || config.provider === 'compatible'
-              ? 'Lister les modèles'
+              ? t('ai.settings.listModels')
               : config.provider === 'copilot'
-                ? 'Vérifier GitHub Copilot CLI'
-                : 'Vérifier la clé'}
+                ? t('ai.settings.checkCopilot')
+                : t('ai.settings.checkKey')}
           </button>
           {check && (
             <span className={`ai-check ${check.state}`} role="status">
-              {check.state === 'running' && 'Vérification…'}
+              {check.state === 'running' && t('ai.settings.checking')}
               {check.state === 'ok' && (
                 <>
                   <Check size={14} /> {check.message}
@@ -414,7 +407,11 @@ export function AiSettings() {
           )}
         </div>
       )}
-      {config && <p className="faint">Fournisseur actif : {providerName(config.provider, t)}</p>}
+      {config && (
+        <p className="faint">
+          {t('ai.settings.active', { provider: providerName(config.provider, t) })}
+        </p>
+      )}
     </div>
   );
 }

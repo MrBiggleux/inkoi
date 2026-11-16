@@ -3,11 +3,17 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from 
 import { Code2, Eye, Workflow } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useThemeStore } from '@/store/theme';
+import { t as translate, useT } from '@/i18n';
 
-export const MERMAID_SAMPLE = `flowchart LR
-  idee[Idée] --> choix{Retenue ?}
-  choix -->|Oui| projet[Projet]
-  choix -->|Non| archive[Archives]`;
+/** Diagramme d'exemple, libellés dans la langue courante (lus à l'appel). */
+export const mermaidSample = () => {
+  const s = (key: 'idea' | 'kept' | 'yes' | 'no' | 'project' | 'archive') =>
+    translate(`editor.mermaid.sample.${key}`);
+  return `flowchart LR
+  idee[${s('idea')}] --> choix{${s('kept')}}
+  choix -->|${s('yes')}| projet[${s('project')}]
+  choix -->|${s('no')}| archive[${s('archive')}]`;
+};
 
 let counter = 0;
 let queue: Promise<unknown> = Promise.resolve();
@@ -43,7 +49,8 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
   const code = String(node.attrs.code ?? '');
   const dark = useThemeStore((s) => s.theme.dark);
   const [editing, setEditing] = useState(!code);
-  const [draft, setDraft] = useState(code || MERMAID_SAMPLE);
+  const t = useT();
+  const [draft, setDraft] = useState(() => code || mermaidSample());
   const [svg, setSvg] = useState('');
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -90,12 +97,12 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
     >
       <div className="mermaid-bar">
         <span>
-          <Workflow size={14} /> Diagramme
+          <Workflow size={14} /> {t('editor.mermaid.diagram')}
         </span>
         {editor.isEditable &&
           (editing ? (
             <button type="button" className="btn small" onClick={save}>
-              <Eye size={13} /> Terminer
+              <Eye size={13} /> {t('editor.actions.done')}
             </button>
           ) : (
             <button
@@ -106,7 +113,7 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
                 setEditing(true);
               }}
             >
-              <Code2 size={13} /> Modifier
+              <Code2 size={13} /> {t('editor.actions.edit')}
             </button>
           ))}
       </div>
@@ -147,12 +154,7 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
           )}
         </div>
       </div>
-      {editing && (
-        <p className="mermaid-hint">
-          Syntaxe Mermaid : flowchart, sequenceDiagram, gantt, classDiagram, pie… · Ctrl + Entrée
-          pour terminer
-        </p>
-      )}
+      {editing && <p className="mermaid-hint">{t('editor.mermaid.hint')}</p>}
     </NodeViewWrapper>
   );
 }

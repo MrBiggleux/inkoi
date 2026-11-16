@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { t } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
 import { GOOGLE_CALENDAR, useGoogleCalendar } from '@/lib/googleCalendar';
 import { useJira } from '@/lib/jira';
@@ -21,7 +22,10 @@ export interface ConnectorUi {
    * et après chaque activation, pour que l'éditeur (collage, commande « / ») le suive aussitôt.
    */
   load?: () => Promise<void>;
-  /** Remplace « Accès réseau : … » quand les hôtes sont ceux que l'utilisateur configure. */
+  /**
+   * Remplace « Accès réseau : … » quand les hôtes sont ceux que l'utilisateur configure ; un
+   * accesseur le lit dans la langue courante à chaque affichage.
+   */
   network?: string;
 }
 
@@ -29,22 +33,30 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
   jira: {
     Settings: JiraSettings,
     load: () => useJira.getState().load(),
-    network: 'Accès réseau : uniquement vos sites Jira',
+    get network() {
+      return t('connectors.network.jira');
+    },
   },
   [GOOGLE_CALENDAR]: {
     Settings: GoogleCalendarSettings,
     load: () => useGoogleCalendar.getState().load(),
-    network: 'Accès réseau : uniquement Google (API Google Agenda, connexion, adresses iCal)',
+    get network() {
+      return t('connectors.network.googleCalendar');
+    },
   },
   confluence: {
     Settings: ConfluenceSettings,
     load: () => useConfluence.getState().load(),
-    network: 'Accès réseau : uniquement vos sites Confluence',
+    get network() {
+      return t('connectors.network.confluence');
+    },
   },
   notion: {
     Settings: NotionSettings,
     load: () => useNotion.getState().load(),
-    network: 'Accès réseau : api.notion.com et les fichiers hébergés par Notion, en lecture seule',
+    get network() {
+      return t('connectors.network.notion');
+    },
   },
 };
 

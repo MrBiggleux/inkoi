@@ -32,7 +32,6 @@ export function GeneralSettings() {
         />
       </label>
       <p className="hint">{t('settings.general.languageHint')}</p>
-      <p className="hint">{t('settings.general.partial')}</p>
     </div>
   );
 }

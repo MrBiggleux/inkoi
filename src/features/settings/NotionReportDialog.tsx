@@ -1,9 +1,8 @@
 import { CheckCircle2, FolderOpen, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import { Modal } from '@/bestiaire/Modal';
+import { useT } from '@/i18n';
 import { ISSUE_LABELS, type ImportIssue, type NotionReport } from '@/lib/notionImport';
-
-const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 /**
  * Rapport d'un import Notion : ce qui a été créé, puis ce qui n'a pas pu être converti tel quel,
@@ -19,6 +18,7 @@ export function NotionReportDialog({
   /** Ouvre le dossier des pages importées. */
   onOpen?: () => void;
 }) {
+  const t = useT();
   // Astuce React : `useMemo` recalcule le regroupement seulement si le rapport change (comme un
   // `computed` Angular), pas à chaque rendu de la fenêtre.
   const groups = useMemo(() => {
@@ -32,18 +32,21 @@ export function NotionReportDialog({
   }, [report]);
 
   const summary = [
-    count(report.pages, 'page créée', 'pages créées'),
+    t('settings.notionReport.pagesCreated', { count: report.pages }),
     report.databases &&
-      `${count(report.databases, 'base', 'bases')} (${count(report.rows, 'ligne', 'lignes')})`,
-    report.attachments && count(report.attachments, 'pièce jointe', 'pièces jointes'),
-    report.skipped && count(report.skipped, 'page déjà importée', 'pages déjà importées'),
+      t('settings.notionReport.databases', {
+        count: report.databases,
+        rows: t('settings.notionReport.rows', { count: report.rows }),
+      }),
+    report.attachments && t('common.attachments', { count: report.attachments }),
+    report.skipped && t('settings.notionReport.skipped', { count: report.skipped }),
   ].filter(Boolean);
 
   return (
     <Modal
       open
       onClose={onClose}
-      title="Import depuis Notion"
+      title={t('settings.notionReport.title')}
       className="notion-report"
       footer={
         <>
@@ -55,11 +58,11 @@ export function NotionReportDialog({
                 onClose();
               }}
             >
-              <FolderOpen size={15} /> Ouvrir les pages importées
+              <FolderOpen size={15} /> {t('settings.notionReport.openPages')}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Fermer
+            {t('common.close')}
           </button>
         </>
       }
@@ -68,24 +71,20 @@ export function NotionReportDialog({
         <p className="notion-report-summary">
           <CheckCircle2 size={18} aria-hidden /> {summary.join(' · ')}
         </p>
-        {!report.pages && !report.skipped && <p className="muted">Rien à importer.</p>}
+        {!report.pages && !report.skipped && (
+          <p className="muted">{t('settings.notionReport.nothing')}</p>
+        )}
         {report.skipped > 0 && !report.pages && (
-          <p className="muted">
-            Ces pages sont déjà là : elles n'ont pas été remplacées. Supprimez-les d'abord pour les
-            importer à nouveau.
-          </p>
+          <p className="muted">{t('settings.notionReport.alreadyThere')}</p>
         )}
         {groups.length === 0 ? (
-          report.pages > 0 && <p className="muted">Tout a été converti.</p>
+          report.pages > 0 && <p className="muted">{t('settings.notionReport.allConverted')}</p>
         ) : (
           <section aria-labelledby="notion-report-issues">
             <h4 id="notion-report-issues" className="notion-report-title">
-              <TriangleAlert size={16} aria-hidden /> À vérifier
+              <TriangleAlert size={16} aria-hidden /> {t('settings.notionReport.toCheck')}
             </h4>
-            <p className="hint">
-              Ces éléments n'ont pas pu être convertis tels quels. Leur contenu est gardé dans la
-              page, en texte ou en pièce jointe.
-            </p>
+            <p className="hint">{t('settings.notionReport.toCheckHint')}</p>
             <div className="notion-report-issues" tabIndex={0}>
               {groups.map(([code, issues]) => (
                 <div key={code} className="notion-report-group">
@@ -104,7 +103,7 @@ export function NotionReportDialog({
               ))}
               {report.issuesOmitted > 0 && (
                 <p className="muted">
-                  … et {count(report.issuesOmitted, 'autre remarque', 'autres remarques')}.
+                  {t('settings.notionReport.more', { count: report.issuesOmitted })}
                 </p>
               )}
             </div>

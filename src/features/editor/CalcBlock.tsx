@@ -8,8 +8,11 @@ import {
   formatValue,
   FUNCTIONS_HELP,
   isError,
+  localizeFormula,
   normalizeInline,
 } from '@/lib/formula';
+import { useT } from '@/i18n';
+import { useLanguageStore } from '@/store/language';
 
 /** Une entrée par fonction (nom français en premier), sans `prop()` réservée aux bases. */
 const FUNCTIONS = FUNCTIONS_HELP.filter(
@@ -30,14 +33,14 @@ const OPERATORS: [string, string][] = [
 ];
 
 const EXAMPLES = [
-  { expr: '1250 * 12', label: 'Multiplier' },
-  { expr: '(100 + 20) * 1,2', label: 'Parenthèses, décimales' },
-  { expr: '80 * 15 %', label: 'Pourcentage' },
-  { expr: 'SOMME(4; 8; 15)', label: 'Somme' },
-  { expr: 'ARRONDI(10 / 3; 2)', label: 'Arrondi à 2 décimales' },
-  { expr: 'SI(5 > 3; "oui"; "non")', label: 'Condition' },
-  { expr: 'JOURS("2026-12-25"; AUJOURDHUI())', label: 'Jours avant une date' },
-];
+  { expr: '1250 * 12', label: 'multiply' },
+  { expr: '(100 + 20) * 1,2', label: 'decimals' },
+  { expr: '80 * 15 %', label: 'percent' },
+  { expr: 'SOMME(4; 8; 15)', label: 'sum' },
+  { expr: 'ARRONDI(10 / 3; 2)', label: 'round' },
+  { expr: 'SI(5 > 3; "✓"; "✗")', label: 'condition' },
+  { expr: 'JOURS("2026-12-25"; AUJOURDHUI())', label: 'days' },
+] as const;
 
 /** Compare sans tenir compte de la casse ni des accents. */
 const fold = (s: string) =>
@@ -53,6 +56,8 @@ function wordBefore(value: string, caret: number): string {
 
 /** Vue du bloc : saisie de l'expression, autocomplétion, aide et résultat recalculé à chaque frappe. */
 function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
+  const t = useT();
+  const language = useLanguageStore((s) => s.language);
   const expr = String(node.attrs.expr ?? '');
   const result = expr.trim() ? evaluateExpression(normalizeInline(expr)) : null;
   const error = isError(result);
@@ -117,7 +122,7 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
           ref={input}
           className="calc-input"
           value={expr}
-          placeholder="Calcul, ex. 1250 * 12 % ou SOMME(4; 8; 15)"
+          placeholder={t('editor.calc.placeholder')}
           spellCheck={false}
           onChange={(e) => {
             updateAttributes({ expr: e.target.value });
@@ -136,7 +141,7 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
         </span>
         <button
           className={`calc-help-toggle${helpOpen ? ' active' : ''}`}
-          title="Aide : opérateurs, fonctions et exemples"
+          title={t('editor.calc.help')}
           aria-expanded={helpOpen}
           onClick={() => setHelpOpen((o) => !o)}
         >
@@ -172,7 +177,7 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
           >
             <div className="calc-help-inner">
               <section>
-                <h4>Opérateurs</h4>
+                <h4>{t('editor.calc.operators')}</h4>
                 <div className="calc-chips">
                   {OPERATORS.map(([label, text]) => (
                     <button key={label} onClick={() => insert(text)}>
@@ -180,43 +185,51 @@ function CalcView({ node, updateAttributes, selected }: NodeViewProps) {
                     </button>
                   ))}
                 </div>
-                <h4>Exemples</h4>
+                <h4>{t('editor.calc.examples')}</h4>
                 <div className="calc-examples">
-                  {EXAMPLES.map((e) => (
+                  {EXAMPLES.map(({ expr: example, label }) => ({
+                    // Noms des fonctions dans la langue de l'interface (`SOMME` / `SUM`).
+                    expr: localizeFormula(example, language !== 'fr'),
+                    label,
+                  })).map((e) => (
                     <button
                       key={e.expr}
-                      title="Utiliser cet exemple"
+                      title={t('editor.calc.useExample')}
                       onClick={() => insert(e.expr, 0, expr.length)}
                     >
                       <code>{e.expr}</code>
-                      <span>{e.label}</span>
+                      <span>{t(`editor.calc.example.${e.label}`)}</span>
                     </button>
                   ))}
                 </div>
                 <p className="calc-tip">
-                  Dans le texte aussi : tapez <kbd className="kbd">12 × 3 =</kbd> puis une espace
-                  pour obtenir le résultat.
+                  {t('editor.calc.tipBefore')} <kbd className="kbd">12 × 3 =</kbd>{' '}
+                  {t('editor.calc.tipAfter')}
                 </p>
               </section>
               <section>
                 <h4>
-                  Fonctions <span className="faint">({FUNCTIONS.length})</span>
+                  {t('editor.calc.functions')} <span className="faint">({FUNCTIONS.length})</span>
                 </h4>
                 <input
                   className="input calc-search"
-                  placeholder="Rechercher une fonction…"
+                  placeholder={t('editor.calc.searchFunction')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={(e) => e.stopPropagation()}
                 />
                 <div className="calc-functions">
                   {listed.map((f) => (
-                    <button key={f.name} title="Insérer" onClick={() => insert(`${f.name}(`)}>
+                    <button
+                      key={f.name}
+                      title={t('editor.actions.insert')}
+                      onClick={() => insert(`${f.name}(`)}
+                    >
                       <code>{f.signature}</code>
                       <span>{f.description}</span>
                     </button>
                   ))}
-                  {!listed.length && <p className="faint">Aucune fonction ne correspond.</p>}
+                  {!listed.length && <p className="faint">{t('editor.calc.noFunction')}</p>}
                 </div>
               </section>
             </div>

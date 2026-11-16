@@ -27,6 +27,8 @@ import {
   isError,
   referencedCells,
   toRef,
+  type ErrorCode,
+  type FormulaError,
 } from '@/lib/formula';
 import { uid } from '@/lib/id';
 import type { Page } from '@/lib/types';
@@ -52,26 +54,74 @@ import {
 } from './ops';
 import './sheet.css';
 import { Select } from '@/bestiaire/Select';
+import { useLocale, useT, type MessageKey, type Translate } from '@/i18n';
 
-const NUMBER_FORMATS: { value: NonNullable<SheetCell['format']>; label: string }[] = [
-  { value: 'auto', label: 'Automatique' },
-  { value: 'number', label: 'Nombre (2 déc.)' },
-  { value: 'currency', label: 'Monétaire €' },
-  { value: 'percent', label: 'Pourcentage' },
-];
+const NUMBER_FORMAT_KEYS: Record<NonNullable<SheetCell['format']>, MessageKey> = {
+  auto: 'spreadsheet.numberFormats.auto',
+  number: 'spreadsheet.numberFormats.number',
+  currency: 'spreadsheet.numberFormats.currency',
+  percent: 'spreadsheet.numberFormats.percent',
+};
+const numberFormatOptions = (t: Translate) =>
+  (Object.keys(NUMBER_FORMAT_KEYS) as NonNullable<SheetCell['format']>[]).map((value) => ({
+    value,
+    label: t(NUMBER_FORMAT_KEYS[value]),
+  }));
 
 const DEFAULT_WIDTH = 110;
 const HISTORY = 100;
-const CHART_LABELS: Record<ChartType, string> = {
-  bar: 'Barres',
-  line: 'Courbes',
-  area: 'Aires',
-  pie: 'Anneau',
+const CHART_KEYS: Record<ChartType, MessageKey> = {
+  bar: 'spreadsheet.chart.types.bar',
+  line: 'spreadsheet.chart.types.line',
+  area: 'spreadsheet.chart.types.area',
+  pie: 'spreadsheet.chart.types.pie',
 };
+
+const ERROR_KEYS: Record<ErrorCode, MessageKey> = {
+  '#DIV/0!': 'spreadsheet.errors.divZero',
+  '#REF!': 'spreadsheet.errors.ref',
+  '#NAME?': 'spreadsheet.errors.name',
+  '#VALUE!': 'spreadsheet.errors.value',
+  '#CYCLE!': 'spreadsheet.errors.cycle',
+  '#ERROR!': 'spreadsheet.errors.error',
+  '#N/A': 'spreadsheet.errors.na',
+  '#NUM!': 'spreadsheet.errors.num',
+};
+
+/**
+ * Infobulle d'une cellule en erreur. Le moteur (`src/lib/formula`) donne un détail en français
+ * (« Fonction inconnue : FOO ») : il est gardé en français, et remplacé ailleurs par le message
+ * traduit de son code.
+ */
+const errorTitle = (t: Translate, locale: string, error: FormulaError) =>
+  (locale.startsWith('fr') && error.message) || t(ERROR_KEYS[error.code]);
+
+/**
+ * Clé de la description de chaque nom de fonction : celle du premier nom de sa définition
+ * (`SUM` → `SOMME`, `NB.SI` → `NB_SI`). Les noms d'une même fonction partagent sa description.
+ */
+const FUNCTION_KEYS = (() => {
+  const first = new Map<string, string>();
+  const keys = new Map<string, MessageKey>();
+  for (const f of FUNCTIONS_HELP) {
+    if (!first.has(f.description)) first.set(f.description, f.name.replace(/\./g, '_'));
+    keys.set(f.name, `spreadsheet.functions.${first.get(f.description)}` as MessageKey);
+  }
+  return keys;
+})();
+
+/** Description traduite d'une fonction (celle du moteur, en français, si elle manque). */
+function functionDescription(t: Translate, f: (typeof FUNCTIONS_HELP)[number]): string {
+  const key = FUNCTION_KEYS.get(f.name);
+  const text = key ? t(key) : f.description;
+  return text === key ? f.description : text;
+}
 
 const single = (pos: CellPos): Selection => ({ anchor: pos, focus: pos });
 
 export function SpreadsheetView({ page }: { page: Page }) {
+  const t = useT();
+  const locale = useLocale();
   const [sheet, setSheet] = useState<SheetContent>(() => readSheet(page.content));
   const sheetRef = useRef(sheet);
   const history = useRef<{ undo: SheetContent[]; redo: SheetContent[] }>({ undo: [], redo: [] });
@@ -190,7 +240,9 @@ export function SpreadsheetView({ page }: { page: Page }) {
   const insertChart = () => {
     const oneCell = b.top === b.bottom && b.left === b.right;
     const range = oneCell ? guessRange() : selectionRange(selection);
-    change((s) => addChart(s, { id: uid(), type: 'bar', title: 'Graphique', range }));
+    change((s) =>
+      addChart(s, { id: uid(), type: 'bar', title: t('spreadsheet.chart.defaultTitle'), range }),
+    );
   };
 
   /** Sans sélection : la zone remplie autour de A1. */
@@ -245,23 +297,23 @@ export function SpreadsheetView({ page }: { page: Page }) {
   return (
     <div className="sheet">
       <div className="sheet-toolbar">
-        <button className="icon-btn" title="Annuler (Ctrl+Z)" onClick={undo}>
+        <button className="icon-btn" title={t('spreadsheet.undo')} onClick={undo}>
           <Undo2 size={15} />
         </button>
-        <button className="icon-btn" title="Rétablir (Ctrl+Y)" onClick={redo}>
+        <button className="icon-btn" title={t('spreadsheet.redo')} onClick={redo}>
           <Redo2 size={15} />
         </button>
         <span className="toolbar-sep" />
         <button
           className={`icon-btn${activeCell?.bold ? ' active' : ''}`}
-          title="Gras (Ctrl+B)"
+          title={t('spreadsheet.bold')}
           onClick={() => toggleFormat('bold')}
         >
           <Bold size={15} />
         </button>
         <button
           className={`icon-btn${activeCell?.italic ? ' active' : ''}`}
-          title="Italique (Ctrl+I)"
+          title={t('spreadsheet.italic')}
           onClick={() => toggleFormat('italic')}
         >
           <Italic size={15} />
@@ -269,39 +321,39 @@ export function SpreadsheetView({ page }: { page: Page }) {
         <Segmented
           value={activeCell?.align ?? 'auto'}
           options={[
-            { value: 'left', label: <AlignLeft size={14} />, title: 'À gauche' },
-            { value: 'center', label: <AlignCenter size={14} />, title: 'Centré' },
-            { value: 'right', label: <AlignRight size={14} />, title: 'À droite' },
+            { value: 'left', label: <AlignLeft size={14} />, title: t('spreadsheet.alignLeft') },
+            {
+              value: 'center',
+              label: <AlignCenter size={14} />,
+              title: t('spreadsheet.alignCenter'),
+            },
+            { value: 'right', label: <AlignRight size={14} />, title: t('spreadsheet.alignRight') },
           ]}
           onChange={(align) => setFormat({ align: align as SheetCell['align'] })}
         />
         <Select
           value={activeCell?.format ?? 'auto'}
           onChange={(format) => setFormat({ format })}
-          title="Format des nombres"
-          aria-label="Format des nombres"
-          options={NUMBER_FORMATS}
+          title={t('spreadsheet.numberFormat')}
+          aria-label={t('spreadsheet.numberFormat')}
+          options={numberFormatOptions(t)}
         />
         <span className="toolbar-sep" />
-        <button
-          className="btn small"
-          onClick={insertChart}
-          title="Graphique à partir de la sélection"
-        >
-          <BarChart3 size={14} /> Graphique
+        <button className="btn small" onClick={insertChart} title={t('spreadsheet.insertChart')}>
+          <BarChart3 size={14} /> {t('spreadsheet.chart.label')}
         </button>
         <span className="spacer" />
         <button
           className="btn small ghost"
           onClick={() => change((s) => ({ ...s, rows: s.rows + 20 }))}
         >
-          <Plus size={13} /> 20 lignes
+          <Plus size={13} /> {t('spreadsheet.addRows', { count: 20 })}
         </button>
         <button
           className="btn small ghost"
           onClick={() => change((s) => ({ ...s, cols: s.cols + 1 }))}
         >
-          <Plus size={13} /> Colonne
+          <Plus size={13} /> {t('spreadsheet.addColumn')}
         </button>
       </div>
 
@@ -311,7 +363,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
         <div className="formula-input">
           <input
             value={editing?.ref === activeRef ? editing.value : (activeCell?.v ?? '')}
-            placeholder="Valeur ou formule, ex. =SOMME(B2:B10)"
+            placeholder={t('spreadsheet.formulaPlaceholder')}
             onFocus={() => !editing && setEditing({ ref: activeRef, value: activeCell?.v ?? '' })}
             onChange={(e) => setEditing({ ref: activeRef, value: e.target.value })}
             onKeyDown={(e) => {
@@ -337,7 +389,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
                   }}
                 >
                   <code>{f.signature}</code>
-                  <span>{f.description}</span>
+                  <span>{functionDescription(t, f)}</span>
                 </button>
               ))}
             </div>
@@ -486,7 +538,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
                           onBlur={() => finishEdit()}
                         />
                       ) : (
-                        <span title={isError(value) ? value.message : undefined}>
+                        <span title={isError(value) ? errorTitle(t, locale, value) : undefined}>
                           {display(ref)}
                         </span>
                       )}
@@ -511,7 +563,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
                 />
                 <button
                   className="icon-btn"
-                  title="Supprimer le graphique"
+                  title={t('spreadsheet.chart.delete')}
                   onClick={() => change((s) => deleteChart(s, chart.id))}
                 >
                   <Trash2 size={14} />
@@ -520,16 +572,16 @@ export function SpreadsheetView({ page }: { page: Page }) {
               <div className="chart-controls">
                 <Segmented
                   value={chart.type}
-                  options={(Object.keys(CHART_LABELS) as ChartType[]).map((t) => ({
-                    value: t,
-                    label: CHART_LABELS[t],
+                  options={(Object.keys(CHART_KEYS) as ChartType[]).map((type) => ({
+                    value: type,
+                    label: t(CHART_KEYS[type]),
                   }))}
                   onChange={(type) => change((s) => updateChart(s, chart.id, { type }))}
                 />
                 <input
                   className="input mono chart-range"
                   defaultValue={chart.range}
-                  title="Plage de données : libellés en 1re colonne, séries ensuite"
+                  title={t('spreadsheet.chart.range')}
                   onBlur={(e) =>
                     change((s) =>
                       updateChart(s, chart.id, {

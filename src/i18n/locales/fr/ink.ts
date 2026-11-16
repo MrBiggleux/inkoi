@@ -1,0 +1,67 @@
+/** Carnets manuscrits : outils, encres, papiers et barre d'outils. */
+export const ink = {
+  toolbar: "Outils d'écriture",
+  tools: {
+    pen: 'Stylo',
+    highlighter: 'Surligneur',
+    eraser: 'Gomme',
+  },
+  /** Nom d'une encre, pour les lecteurs d'écran. */
+  color: 'Encre : {name}',
+  /** Noms des encres de `INKS` (contentColors.ts), dans le même ordre ; `auto` suit le papier. */
+  inks: {
+    auto: 'Automatique',
+    navy: 'Bleu nuit',
+    red: 'Rouge',
+    green: 'Vert',
+    ochre: 'Ocre',
+    violet: 'Violet',
+  },
+  size: 'Épaisseur {size}',
+  paper: 'Papier',
+  choosePaper: 'Choisir le papier',
+  penOnly: 'Stylet seul',
+  penOnlyHint: 'Ignore le doigt et la paume : seul le stylet écrit, le doigt fait défiler',
+  undo: 'Annuler',
+  redo: 'Rétablir',
+  clearPage: 'Effacer la page',
+  clearConfirm: {
+    title: 'Effacer tous les tracés de la page ?',
+    message: 'Le bouton Annuler de la barre d’outils les rétablit.',
+    confirm: 'Effacer',
+  },
+  categories: {
+    ecriture: 'Écriture',
+    quadrillage: 'Quadrillages',
+    musique: 'Musique',
+    organisation: 'Organisation',
+    dessin: 'Dessin',
+  },
+  paperColors: {
+    white: 'Blanc',
+    cream: 'Crème',
+    gray: 'Gris',
+    dark: 'Ardoise',
+  },
+  papers: {
+    blank: { label: 'Vierge', description: 'Page unie, sans motif.' },
+    lined: { label: 'Lignée', description: 'Lignes horizontales régulières.' },
+    linedWide: { label: 'Grands interlignes', description: 'Lignes espacées pour écrire gros.' },
+    college: { label: 'Cahier (marge)', description: 'Lignes, en-tête et marge rouge.' },
+    calligraphy: {
+      label: 'Calligraphie / Seyès',
+      description: 'Réglure française : interlignes fins, verticales et marge.',
+    },
+    grid: { label: 'Carreaux', description: 'Grands carreaux réguliers.' },
+    gridSmall: { label: 'Petits carreaux', description: 'Quadrillage fin de 5 mm.' },
+    dots: { label: 'Pointillés', description: 'Grille de points discrète.' },
+    graph: { label: 'Millimétré', description: 'Graduations fines et repères forts.' },
+    isometric: { label: 'Isométrique', description: 'Trame à 30° pour la perspective.' },
+    hexagon: { label: 'Hexagones', description: "Nid d'abeille pour schémas et cartes." },
+    music: { label: 'Partition', description: 'Portées de cinq lignes.' },
+    tablature: { label: 'Tablature guitare', description: 'Portées de six cordes.' },
+    tasks: { label: 'Liste de tâches', description: 'Case à cocher sur chaque ligne.' },
+    cornell: { label: 'Cornell', description: "En-tête, colonne d'indices, notes et résumé." },
+    storyboard: { label: 'Storyboard', description: 'Six cases 16:9 avec légendes.' },
+  },
+};

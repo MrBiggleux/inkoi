@@ -1,0 +1,112 @@
+/**
+ * Connecteur Jira : réglages des sites (`JiraSettings`), suivi de mes tickets, blocs « Liste
+ * Jira » et « Tableau Jira », cartes et menus des tickets (`src/features/jira/`).
+ */
+export const jira = {
+  settings: {
+    cloudHint: 'Recommandé pour Jira Cloud',
+    publicHint: 'Lecture des tickets publics seulement',
+    bearerHint: 'Recommandé (Jira 8.14 et suivants)',
+    addressPlaceholder: 'https://equipe.atlassian.net ou https://jira.entreprise.fr',
+    cloud: 'Jira Cloud',
+    serverHint: 'Jira Server ou Data Center de votre entreprise',
+    anonymousHint: 'Lecture anonyme : seuls les projets publics sont visibles.',
+    cloudTokenHint:
+      "Le jeton d'API remplace votre mot de passe ; vous pouvez le révoquer à tout moment.",
+    bearerTokenHint:
+      "Dans Jira : avatar → Profil → Jetons d'accès personnels (Jira 8.14 ou plus récent).",
+    passwordHint: "Préférez un jeton d'accès personnel si votre version de Jira le permet.",
+    namePlaceholder: "Jira de l'équipe",
+    defaultProject: 'Projet par défaut (facultatif)',
+    connectedAs: 'connecté en tant que {user}',
+    anonymous: 'lecture anonyme',
+    removeMessage: 'Les tickets déjà insérés restent affichés.',
+    addSite: 'Ajouter un site Jira',
+  },
+  watch: {
+    title: 'Suivi de mes tickets',
+    poll: 'Interroger Jira en arrière-plan',
+    pollHint:
+      'Mes tickets assignés et mes mentions, pour les sites avec un compte. Suspendu hors ligne et quand la fenêtre est cachée.',
+    frequencyLabel: "Fréquence d'interrogation",
+    notify: 'Notifier les nouvelles assignations',
+    notifyHint: 'Notification du système quand un ticket vous est assigné.',
+    assignedTasks: 'Tickets assignés dans les tâches',
+    assignedTasksHint:
+      'Datés à leur échéance dans le panneau Tâches, avec un rappel ; ceux sans échéance dans une section à part.',
+    reminder: "Rappel à l'échéance",
+    reminderLabel: "Rappel à l'échéance d'un ticket",
+    mentions: 'Mentions dans les tâches',
+    mentionsHint:
+      "Tickets en cours où vous êtes mentionné, dans le panneau Tâches. Rien n'est envoyé à Jira.",
+    noAccount: 'Ajoutez les identifiants d’un site pour suivre vos tickets.',
+  },
+  /** Accès indisponible : « pour afficher {what} ». */
+  unavailable: {
+    desktopOnly: "Les tickets Jira s'affichent dans l'application de bureau et mobile.",
+    issue: 'ce ticket',
+    list: 'cette liste',
+    board: 'ce tableau',
+  },
+  issue: {
+    open: 'Ouvrir {key} dans Jira',
+    openInJira: 'Ouvrir dans Jira',
+    copyKey: 'Copier la clé',
+    unassigned: 'Non assigné',
+    priority: 'Priorité {priority}',
+    due: 'Échéance {date}',
+    updated: 'Mis à jour {when}',
+  },
+  issues: { one: '{count} ticket', other: '{count} tickets' },
+  issuesTruncated: { one: '{count}+ ticket', other: '{count}+ tickets' },
+  columns: {
+    key: 'Clé',
+    summary: 'Résumé',
+    status: 'Statut',
+    assignee: 'Personne',
+    priority: 'Priorité',
+    dueDate: 'Échéance',
+    updated: 'Mis à jour',
+  },
+  site: 'Site Jira',
+  list: {
+    mine: 'Mes tickets Jira',
+    jql: 'Requête JQL',
+    title: 'Liste Jira',
+    filters: 'Filtres',
+    jqlTab: 'JQL',
+    filtersLabel: 'Filtres Jira',
+    loadingFilters: 'Chargement des filtres…',
+    noFilters: 'Aucun filtre favori ni enregistré : écrivez une requête JQL.',
+    submitHint: 'Ctrl + Entrée pour afficher',
+    show: 'Afficher',
+    changeSource: 'Changer la source',
+    columns: 'Colonnes',
+    empty: 'Aucun ticket.',
+    truncated: {
+      one: 'Liste limitée au premier ticket : affinez la requête.',
+      other: 'Liste limitée aux {count} premiers tickets : affinez la requête.',
+    },
+  },
+  board: {
+    project: 'Projet Jira',
+    projectPlaceholder: 'Clé du projet (PAY), ou vide pour tous les tableaux',
+    search: 'Chercher',
+    boardsLabel: 'Tableaux Jira',
+    searching: 'Recherche…',
+    boards: 'Tableaux',
+    noBoards: 'Aucun tableau pour ce projet.',
+    kinds: { scrum: 'Scrum', kanban: 'Kanban', simple: 'Simple' },
+    refresh: 'Rafraîchir le tableau',
+    change: 'Changer de tableau',
+    fallbackTitle: 'Tableau Jira',
+    sprintEnd: ' · fin le {date}',
+    options: 'Options du tableau',
+    noSprint: 'Aucun sprint actif sur ce tableau.',
+    column: { one: '{name}, {count} ticket', other: '{name}, {count} tickets' },
+    truncated: {
+      one: 'Tableau limité au premier ticket.',
+      other: 'Tableau limité aux {count} premiers tickets.',
+    },
+  },
+};

@@ -1,7 +1,7 @@
 import { Archive, Download, FileInput, History, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { archiveFileName, importFolderTitle } from '@/lib/archive';
-import { describeError } from '@/i18n';
+import { archiveFileName } from '@/lib/archive';
+import { currentLocale, describeError, t as translate, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { exportLegacyWebData, hasLegacyWebData } from '@/lib/legacyWeb';
 import { notionFolderTitle, type NotionReport } from '@/lib/notionImport';
@@ -10,14 +10,23 @@ import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { NotionReportDialog } from './NotionReportDialog';
 
-const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-
 /**
  * « Toutes mes données » : une archive ZIP avec toutes les pages, les réglages (sans aucun
  * secret) et les pièces jointes, et son import, qui n'écrase rien. Dans le navigateur, récupère
  * aussi les données de l'ancienne version web (IndexedDB, lue sans être modifiée).
  */
+/** Dossier qui reçoit les pages d'une archive importée, daté dans la langue courante. */
+const importFolderTitle = (date = new Date()) =>
+  translate('notices.importFolder', {
+    date: date.toLocaleDateString(currentLocale(), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  });
+
 export function DataSettings() {
+  const t = useT();
   const [busy, setBusy] = useState<'export' | 'import' | 'notion' | 'legacy' | null>(null);
   const [legacy, setLegacy] = useState(false);
   const [notionReport, setNotionReport] = useState<NotionReport | null>(null);
@@ -42,7 +51,10 @@ export function DataSettings() {
       const manifest = await backend.dataExport(archiveFileName());
       if (manifest)
         toast(
-          `Archive enregistrée : ${count(manifest.pages, 'page', 'pages')}, ${count(manifest.attachments, 'pièce jointe', 'pièces jointes')}`,
+          t('settings.data.exported', {
+            pages: t('common.pages', { count: manifest.pages }),
+            attachments: t('common.attachments', { count: manifest.attachments }),
+          }),
           'success',
         );
     });
@@ -55,11 +67,11 @@ export function DataSettings() {
       if (report.folderId) useWorkspace.getState().open(report.folderId);
       toast(
         report.pages
-          ? count(report.pages, 'page importée', 'pages importées') +
+          ? t('settings.data.imported', { count: report.pages }) +
               (report.skipped
-                ? `, ${count(report.skipped, 'déjà présente', 'déjà présentes')}`
+                ? `, ${t('settings.data.alreadyThere', { count: report.skipped })}`
                 : '')
-          : 'Rien à importer : toutes ces pages sont déjà là',
+          : t('settings.data.nothingToImport'),
         'success',
       );
     });
@@ -77,52 +89,39 @@ export function DataSettings() {
       const { blob, manifest } = await exportLegacyWebData();
       if (await backend.saveFile(archiveFileName().replace('notylus-', 'notylus-web-'), blob))
         toast(
-          `Archive de la version web enregistrée : ${count(manifest.pages, 'page', 'pages')}`,
+          t('settings.data.legacySaved', { pages: t('common.pages', { count: manifest.pages }) }),
           'success',
         );
     });
 
   return (
     <div className="section data-settings">
-      <h3>Toutes mes données</h3>
+      <h3>{t('settings.data.title')}</h3>
       <p className="hint">
-        Une archive ZIP lisible sans Notylus : toutes vos pages, vos réglages et vos pièces jointes.
-        Les clés et les jetons, rangés dans le trousseau du système, n'en font jamais partie.
-        {isDemo && ' En démonstration, elle contient les pages simulées.'}
+        {t('settings.data.hint')}
+        {isDemo && ` ${t('settings.data.demoNote')}`}
       </p>
       <div className="data-actions">
         <button className="btn primary" onClick={exportAll} disabled={busy !== null}>
           <Download size={15} />{' '}
-          {busy === 'export' ? 'Export en cours…' : 'Exporter toutes mes données'}
+          {busy === 'export' ? t('settings.data.exporting') : t('settings.data.export')}
         </button>
         <button className="btn" onClick={importArchive} disabled={busy !== null}>
-          <Upload size={15} /> {busy === 'import' ? 'Import en cours…' : 'Importer une archive'}
+          <Upload size={15} />{' '}
+          {busy === 'import' ? t('settings.data.importing') : t('settings.data.import')}
         </button>
       </div>
-      <p className="hint">
-        L'import n'écrase rien : les pages arrivent dans un dossier « Données importées », une page
-        déjà présente est gardée telle quelle, et vos réglages actuels restent en place. L'IA reste
-        désactivée tant que vous ne l'avez pas choisie ici.
-      </p>
+      <p className="hint">{t('settings.data.importHint')}</p>
 
-      <h3>Importer depuis Notion</h3>
-      <p className="hint">
-        Dans Notion, ouvrez le menu ⋯ d'une page ou de l'espace, choisissez « Exporter », format «
-        Markdown &amp; CSV » avec les sous-pages, puis choisissez ici le ZIP téléchargé (un gros
-        export découpé en plusieurs parties est accepté tel quel). Aucun compte ni réseau : tout se
-        passe sur cet appareil.
-      </p>
+      <h3>{t('settings.data.notionTitle')}</h3>
+      <p className="hint">{t('settings.data.notionHint')}</p>
       <div className="data-actions">
         <button className="btn" onClick={importNotion} disabled={busy !== null}>
           <FileInput size={15} />{' '}
-          {busy === 'notion' ? 'Import en cours…' : 'Importer un export Notion'}
+          {busy === 'notion' ? t('settings.data.importing') : t('settings.data.notionImport')}
         </button>
       </div>
-      <p className="hint">
-        Même règle : rien n'est écrasé, les pages arrivent dans un dossier « Importé de Notion » et
-        un second import ne crée pas de doublon. Ce qui ne se convertit pas tel quel est gardé en
-        texte et listé dans le rapport.
-      </p>
+      <p className="hint">{t('settings.data.notionRule')}</p>
       {notionReport && (
         <NotionReportDialog
           report={notionReport}
@@ -137,16 +136,14 @@ export function DataSettings() {
         <div className="card data-legacy">
           <div className="data-legacy-head">
             <History size={16} aria-hidden />
-            <strong>Données de l'ancienne version web</strong>
+            <strong>{t('settings.data.legacyTitle')}</strong>
           </div>
-          <p className="muted">
-            Ce navigateur garde des pages de la version web de Notylus, qui n'est plus maintenue.
-            Récupérez-les dans une archive, puis importez-la dans l'application de bureau. Rien
-            n'est effacé du navigateur.
-          </p>
+          <p className="muted">{t('settings.data.legacyHint')}</p>
           <button className="btn" onClick={recoverLegacy} disabled={busy !== null}>
             <Archive size={15} />{' '}
-            {busy === 'legacy' ? 'Récupération…' : 'Récupérer dans une archive'}
+            {busy === 'legacy'
+              ? t('settings.data.legacyRecovering')
+              : t('settings.data.legacyRecover')}
           </button>
         </div>
       )}

@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Select } from '@/bestiaire/Select';
 import { Switch } from '@/components/ui';
-import { describeError } from '@/i18n';
+import { describeError, useT, type MessageKey } from '@/i18n';
 import {
   hostOf,
   testConfluence,
@@ -34,18 +34,39 @@ const API_TOKENS_URL = 'https://id.atlassian.com/manage-profile/security/api-tok
 
 type AuthType = ConfluenceAuth['type'];
 
+/** Choix de connexion par hébergement ; libellés et aides sont des clés de traduction. */
 const AUTH_CHOICES: Record<
   ConfluenceDeployment,
-  { value: AuthType; label: string; hint: string }[]
+  { value: AuthType; label: MessageKey; hint: MessageKey }[]
 > = {
   cloud: [
-    { value: 'basic', label: "E-mail + jeton d'API", hint: 'Le même jeton que pour Jira Cloud' },
-    { value: 'none', label: 'Site public', hint: 'Lecture des espaces publics seulement' },
+    {
+      value: 'basic',
+      label: 'connectors.site.auth.basicCloud',
+      hint: 'confluence.settings.cloudHint',
+    },
+    {
+      value: 'none',
+      label: 'connectors.site.auth.public',
+      hint: 'confluence.settings.publicHint',
+    },
   ],
   server: [
-    { value: 'bearer', label: 'Jeton personnel', hint: 'Recommandé (Confluence 7.9 et suivants)' },
-    { value: 'basic', label: 'Identifiant + mot de passe', hint: 'Si les jetons sont désactivés' },
-    { value: 'none', label: 'Site public', hint: 'Lecture des espaces publics seulement' },
+    {
+      value: 'bearer',
+      label: 'connectors.site.auth.bearer',
+      hint: 'confluence.settings.bearerHint',
+    },
+    {
+      value: 'basic',
+      label: 'connectors.site.auth.basicServer',
+      hint: 'connectors.site.auth.basicServerHint',
+    },
+    {
+      value: 'none',
+      label: 'connectors.site.auth.public',
+      hint: 'confluence.settings.publicHint',
+    },
   ],
 };
 
@@ -152,11 +173,16 @@ function SiteForm({
   onSave: (draft: Draft, tokenFrom: string | null) => Promise<void>;
   onCancel: () => void;
 }) {
+  const t = useT();
   const jiraSites = useJira((s) => s.sites);
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const choices = AUTH_CHOICES[draft.deployment];
+  const choices = AUTH_CHOICES[draft.deployment].map((c) => ({
+    value: c.value,
+    label: t(c.label),
+    hint: t(c.hint),
+  }));
   const isCloud = draft.deployment === 'cloud';
   const twin = jiraTwin(draft, jiraSites);
   const borrowing = !!twin && draft.borrow && !draft.token && !draft.hasToken;
@@ -171,12 +197,12 @@ function SiteForm({
       }}
     >
       <label className="field full">
-        <span>Adresse du site</span>
+        <span>{t('connectors.site.address')}</span>
         <input
           className="input"
           autoFocus
           required
-          placeholder="https://equipe.atlassian.net ou https://wiki.entreprise.fr"
+          placeholder={t('confluence.settings.addressPlaceholder')}
           value={draft.baseUrl}
           onChange={(e) => {
             const baseUrl = e.target.value;
@@ -189,23 +215,23 @@ function SiteForm({
         />
       </label>
       <div className="field full">
-        <span>Hébergement</span>
+        <span>{t('connectors.site.hosting')}</span>
         <Select
           className="setting-select wide"
-          aria-label="Hébergement"
+          aria-label={t('connectors.site.hosting')}
           value={draft.deployment}
           options={[
             {
               value: 'cloud',
-              label: 'Confluence Cloud',
+              label: t('confluence.settings.cloud'),
               icon: <Cloud size={15} />,
-              hint: 'Site en …atlassian.net',
+              hint: t('connectors.site.cloudHint'),
             },
             {
               value: 'server',
-              label: 'Auto-hébergé',
+              label: t('connectors.site.selfHosted'),
               icon: <Server size={15} />,
-              hint: 'Confluence Server ou Data Center de votre entreprise',
+              hint: t('confluence.settings.serverHint'),
             },
           ]}
           onChange={(deployment) =>
@@ -221,10 +247,10 @@ function SiteForm({
         />
       )}
       <div className="field full">
-        <span>Connexion</span>
+        <span>{t('connectors.site.connection')}</span>
         <Select
           className="setting-select wide"
-          aria-label="Connexion"
+          aria-label={t('connectors.site.connection')}
           value={draft.authType}
           options={choices}
           onChange={(authType) => set({ authType })}
@@ -232,7 +258,7 @@ function SiteForm({
       </div>
       {draft.authType === 'basic' && (
         <label className="field">
-          <span>{isCloud ? 'Adresse e-mail Atlassian' : 'Identifiant'}</span>
+          <span>{isCloud ? t('connectors.site.email') : t('connectors.site.username')}</span>
           <input
             className="input"
             required
@@ -246,10 +272,10 @@ function SiteForm({
         <label className={`field${draft.authType === 'bearer' ? ' full' : ''}`}>
           <span>
             {draft.authType === 'bearer'
-              ? "Jeton d'accès personnel"
+              ? t('connectors.site.personalToken')
               : isCloud
-                ? "Jeton d'API"
-                : 'Mot de passe'}
+                ? t('connectors.site.apiToken')
+                : t('connectors.site.password')}
           </span>
           <input
             className="input"
@@ -258,9 +284,9 @@ function SiteForm({
             required={!draft.hasToken && !borrowing}
             placeholder={
               borrowing
-                ? `Repris du site Jira « ${twin.name} »`
+                ? t('confluence.settings.borrowedFrom', { name: twin.name })
                 : draft.hasToken
-                  ? 'Enregistré — laisser vide pour le garder'
+                  ? t('connectors.site.tokenSaved')
                   : ''
             }
             value={draft.token}
@@ -272,48 +298,46 @@ function SiteForm({
         <div className="full confluence-borrow">
           <Switch
             on={draft.borrow}
-            label="Reprendre le jeton du site Jira"
+            label={t('confluence.settings.borrow')}
             onChange={(borrow) => set({ borrow, token: '' })}
           />
-          <span>
-            Reprendre le jeton du site Jira « {twin.name} » : même adresse, même compte Atlassian.
-            Il passe d’un trousseau à l’autre sans être affiché.
-          </span>
+          <span>{t('confluence.settings.borrowHint', { name: twin.name })}</span>
         </div>
       )}
       <p className="hint full">
         {draft.authType === 'none'
-          ? 'Lecture anonyme : seuls les espaces publics sont visibles, sans favoris ni pages suivies.'
+          ? t('confluence.settings.anonymousHint')
           : isCloud
-            ? "Le jeton d'API d'Atlassian sert à la fois pour Jira et Confluence ; il reste dans le trousseau du système."
+            ? t('confluence.settings.cloudTokenHint')
             : draft.authType === 'bearer'
-              ? "Dans Confluence : avatar → Paramètres → Jetons d'accès personnels."
-              : "Préférez un jeton d'accès personnel si votre version de Confluence le permet."}{' '}
+              ? t('confluence.settings.bearerTokenHint')
+              : t('confluence.settings.passwordHint')}{' '}
         {isCloud && draft.authType === 'basic' && (
           <button
             type="button"
             className="link-btn"
             onClick={() => void openExternal(API_TOKENS_URL)}
           >
-            Créer un jeton d'API <ExternalLink size={11} />
+            {t('connectors.site.createApiToken')} <ExternalLink size={11} />
           </button>
         )}
       </p>
       <label className="field full">
-        <span>Nom affiché (facultatif)</span>
+        <span>{t('connectors.site.displayName')}</span>
         <input
           className="input"
-          placeholder="Wiki de l'équipe"
+          placeholder={t('confluence.settings.namePlaceholder')}
           value={draft.name}
           onChange={(e) => set({ name: e.target.value })}
         />
       </label>
       <div className="row full">
         <button className="btn primary small" type="submit" disabled={saving}>
-          <Check size={13} /> {saving ? 'Vérification…' : 'Enregistrer et tester'}
+          <Check size={13} />{' '}
+          {saving ? t('connectors.site.checking') : t('connectors.site.saveAndTest')}
         </button>
         <button className="btn ghost small" type="button" onClick={onCancel}>
-          <X size={13} /> Annuler
+          <X size={13} /> {t('connectors.cancel')}
         </button>
       </div>
     </form>
@@ -325,6 +349,7 @@ function SiteForm({
  * modification, test de connexion, suppression.
  */
 export function ConfluenceSettings() {
+  const t = useT();
   const { sites, saveSites } = useConfluence();
   const jiraSites = useJira((s) => s.sites);
   // `null` : aucun formulaire ; `""` : nouveau site ; sinon l'identifiant du site modifié.
@@ -339,15 +364,20 @@ export function ConfluenceSettings() {
   );
 
   const test = async (id: string) => {
-    setTests((t) => ({ ...t, [id]: { ok: true, message: 'Test en cours…' } }));
+    setTests((all) => ({ ...all, [id]: { ok: true, message: t('connectors.site.testing') } }));
     try {
       const { user } = await testConfluence(id);
-      setTests((t) => ({
-        ...t,
-        [id]: { ok: true, message: user ? `Connecté en tant que ${user}` : 'Lecture anonyme' },
+      setTests((all) => ({
+        ...all,
+        [id]: {
+          ok: true,
+          message: user
+            ? t('confluence.settings.connectedAs', { user })
+            : t('confluence.settings.anonymous'),
+        },
       }));
     } catch (e) {
-      setTests((t) => ({ ...t, [id]: { ok: false, message: describeError(e) } }));
+      setTests((all) => ({ ...all, [id]: { ok: false, message: describeError(e) } }));
     }
   };
 
@@ -367,9 +397,9 @@ export function ConfluenceSettings() {
 
   const remove = async (site: ConfluenceSite) => {
     const ok = await askConfirm({
-      title: `Retirer le site ${site.name} ?`,
-      message: 'Les pages déjà insérées restent affichées.',
-      confirmLabel: 'Retirer',
+      title: t('connectors.site.removeTitle', { name: site.name }),
+      message: t('confluence.settings.removeMessage'),
+      confirmLabel: t('connectors.site.remove'),
       danger: true,
     });
     if (!ok) return;
@@ -397,8 +427,11 @@ export function ConfluenceSettings() {
               <div className="grow">
                 <strong>{site.name}</strong>
                 <small>
-                  {site.baseUrl} · {site.deployment === 'cloud' ? 'Cloud' : 'Auto-hébergé'}
-                  {site.auth.type === 'none' ? ' · public' : ''}
+                  {site.baseUrl} ·{' '}
+                  {site.deployment === 'cloud'
+                    ? t('connectors.site.cloud')
+                    : t('connectors.site.selfHosted')}
+                  {site.auth.type === 'none' ? ` · ${t('connectors.site.public')}` : ''}
                 </small>
                 {tests[site.id] && (
                   <span className={`jira-test ${tests[site.id].ok ? 'ok' : 'ko'}`}>
@@ -407,12 +440,20 @@ export function ConfluenceSettings() {
                 )}
               </div>
               <button className="btn small" onClick={() => void test(site.id)}>
-                Tester
+                {t('connectors.site.test')}
               </button>
-              <button className="icon-btn" title="Modifier" onClick={() => setEditing(site.id)}>
+              <button
+                className="icon-btn"
+                title={t('connectors.site.edit')}
+                onClick={() => setEditing(site.id)}
+              >
                 <Pencil size={14} />
               </button>
-              <button className="icon-btn" title="Retirer" onClick={() => void remove(site)}>
+              <button
+                className="icon-btn"
+                title={t('connectors.site.remove')}
+                onClick={() => void remove(site)}
+              >
                 <Trash2 size={14} />
               </button>
             </div>
@@ -424,16 +465,16 @@ export function ConfluenceSettings() {
       ) : (
         <div className="row confluence-add">
           <button className="btn small" onClick={() => startNew(emptyDraft())}>
-            <Plus size={13} /> Ajouter un site Confluence
+            <Plus size={13} /> {t('confluence.settings.addSite')}
           </button>
           {suggestions.map((site) => (
             <button
               key={site.id}
               className="btn small ghost"
-              title={`Même adresse que le site Jira : ${site.baseUrl}`}
+              title={t('confluence.settings.fromJiraTitle', { url: site.baseUrl })}
               onClick={() => startNew(fromJira(site))}
             >
-              <Download size={13} /> Reprendre « {site.name} » de Jira
+              <Download size={13} /> {t('confluence.settings.fromJira', { name: site.name })}
             </button>
           ))}
         </div>

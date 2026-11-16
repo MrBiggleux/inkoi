@@ -1,6 +1,7 @@
 import { Copy, ExternalLink, Globe, Play } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { t as translate, useT } from '@/i18n';
 import { domainOf, openExternal, type LinkPreview } from '@/lib/links';
 import { useLinkPreview } from '@/lib/useLinkPreview';
 import { toast } from '@/store/toasts';
@@ -91,7 +92,8 @@ export function LinkCard({ preview, loading = false, layout = 'block', onOpen }:
 
 export const copyLink = async (url: string) => {
   await navigator.clipboard.writeText(url);
-  toast('Lien copié', 'success');
+  // Hors composant : `t` est lu au moment de la copie, dans la langue courante.
+  toast(translate('shell.linkCard.copied'), 'success');
 };
 
 interface FloatingLinkCardProps {
@@ -112,6 +114,7 @@ export function FloatingLinkCard({
   onPointerLeave,
   actions,
 }: FloatingLinkCardProps) {
+  const t = useT();
   const { preview, loading } = useLinkPreview(url);
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: rect.left, top: rect.bottom + 6 });
@@ -136,10 +139,10 @@ export function FloatingLinkCard({
       {preview && <LinkCard preview={preview} loading={loading} layout="compact" />}
       <div className="floating-link-actions">
         <button className="btn small ghost" onClick={() => void openExternal(url)}>
-          <ExternalLink size={13} /> Ouvrir
+          <ExternalLink size={13} /> {t('shell.linkCard.open')}
         </button>
         <button className="btn small ghost" onClick={() => void copyLink(url)}>
-          <Copy size={13} /> Copier
+          <Copy size={13} /> {t('shell.linkCard.copy')}
         </button>
         {actions}
       </div>

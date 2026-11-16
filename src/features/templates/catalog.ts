@@ -1,4 +1,7 @@
+import { currentLocale, t, type Messages } from '@/i18n';
 import type { PageKind } from '@/lib/types';
+import { localizeFormula } from '@/lib/formula';
+import { useLanguageStore } from '@/store/language';
 import {
   b,
   bullets,
@@ -19,450 +22,815 @@ import {
   type TemplatePage,
 } from './builders';
 
+/** Nom propre de l'exemple (identique dans toutes les langues). */
+// i18n-ignore
+const OWNER = 'Inès';
+
+/** Formule écrite avec les noms de fonctions de la langue de l'interface (`SOMME` / `SUM`). */
+const formula = (expr: string) =>
+  localizeFormula(expr, useLanguageStore.getState().language !== 'fr');
+
+/**
+ * Catalogue des modèles. Noms, descriptions et points forts sont lus dans la langue courante à
+ * chaque accès (accesseurs) ; le contenu est construit par `build()`, dans la langue de
+ * l'interface au moment de la création : il appartient ensuite à l'utilisateur.
+ */
+
 export type TemplateCategory = 'productivite' | 'travail' | 'personnel' | 'etudes' | 'creatif';
 
-export const CATEGORIES: { id: TemplateCategory; label: string }[] = [
-  { id: 'productivite', label: 'Productivité' },
-  { id: 'travail', label: 'Travail' },
-  { id: 'personnel', label: 'Personnel' },
-  { id: 'etudes', label: 'Études' },
-  { id: 'creatif', label: 'Créatif' },
+const CATEGORY_IDS: TemplateCategory[] = [
+  'productivite',
+  'travail',
+  'personnel',
+  'etudes',
+  'creatif',
 ];
+
+export const CATEGORIES: { id: TemplateCategory; readonly label: string }[] = CATEGORY_IDS.map(
+  (id) => ({
+    id,
+    get label() {
+      return t(`templates.categories.${id}`);
+    },
+  }),
+);
 
 export interface Template {
   id: string;
-  name: string;
-  description: string;
+  readonly name: string;
+  readonly description: string;
   category: TemplateCategory;
   icon: string;
   /** Type de la page principale (aperçu, filtre). */
   kind: PageKind;
   /** Points forts affichés sur la carte. */
-  features: string[];
+  readonly features: string[];
   build: () => TemplatePage;
 }
 
-const STATUS = ['À faire:gray', 'En cours:blue', 'Terminé:green!'];
-const PRIORITY = ['Haute:red', 'Moyenne:orange', 'Basse:gray'];
+type TemplateId = keyof Messages['templates']['catalog'];
+type FeatureKey = keyof Messages['templates']['features'];
 
-export const tasksTemplate: Template = {
+/** Modèle du catalogue : nom, description et points forts traduits à chaque lecture. */
+function template(spec: {
+  id: TemplateId;
+  category: TemplateCategory;
+  icon: string;
+  kind: PageKind;
+  features: FeatureKey[];
+  build: () => TemplatePage;
+}): Template {
+  const { features, ...rest } = spec;
+  return {
+    ...rest,
+    get name() {
+      return t(`templates.catalog.${spec.id}.name`);
+    },
+    get description() {
+      return t(`templates.catalog.${spec.id}.description`);
+    },
+    get features() {
+      return features.map((f) => t(`templates.features.${f}`));
+    },
+  };
+}
+
+/** Jours de la semaine dans la langue courante, à partir du lundi, avec une majuscule. */
+function weekdays(width: 'long' | 'short'): string[] {
+  const locale = currentLocale();
+  const format = new Intl.DateTimeFormat(locale, { weekday: width });
+  // Le 1er janvier 2024 est un lundi.
+  return Array.from({ length: 7 }, (_, n) => {
+    const name = format.format(new Date(2024, 0, 1 + n)).replace(/\.$/, '');
+    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+  });
+}
+
+/** Options « À faire / En cours / Terminé » (la dernière marque une tâche terminée). */
+const status = () => ({
+  todo: t('samples.status.todo'),
+  doing: t('samples.status.doing'),
+  done: t('samples.status.done'),
+});
+const statusOptions = (s: ReturnType<typeof status>) => [
+  `${s.todo}:gray`,
+  `${s.doing}:blue`,
+  `${s.done}:green!`,
+];
+
+export const tasksTemplate = template({
   id: 'taches',
-  name: 'Tâches et rappels',
-  description:
-    'Liste de tâches avec priorités, échéances et rappels, en kanban, tableau ou calendrier.',
   category: 'productivite',
   icon: '✅',
   kind: 'database',
-  features: ['Kanban', 'Rappels', 'Calendrier'],
-  build: () => ({
-    kind: 'database',
-    title: 'Tâches',
-    icon: '✅',
-    content: database(
-      [
-        { name: 'Tâche', type: 'title' },
-        { name: 'Statut', type: 'select', options: STATUS },
-        { name: 'Priorité', type: 'select', options: PRIORITY },
-        {
-          name: 'Étiquettes',
-          type: 'multiSelect',
-          options: ['Perso:purple', 'Travail:blue', 'Maison:green', 'Courses:yellow'],
-        },
-        { name: 'Échéance', type: 'date', withTime: true, reminder: '15' },
-      ],
-      [
-        {
-          Tâche: 'Préparer la réunion de lundi',
-          Statut: 'En cours',
-          Priorité: 'Haute',
-          Étiquettes: ['Travail'],
-          Échéance: day(0, '17:00'),
-        },
-        {
-          Tâche: 'Appeler le garage',
-          Statut: 'À faire',
-          Priorité: 'Moyenne',
-          Étiquettes: ['Perso'],
-          Échéance: day(1, '10:00'),
-        },
-        {
-          Tâche: 'Acheter des ampoules',
-          Statut: 'À faire',
-          Priorité: 'Basse',
-          Étiquettes: ['Maison', 'Courses'],
-          Échéance: day(3, '18:30'),
-        },
-        {
-          Tâche: 'Envoyer le rapport mensuel',
-          Statut: 'À faire',
-          Priorité: 'Haute',
-          Étiquettes: ['Travail'],
-          Échéance: day(-1, '12:00'),
-        },
-        {
-          Tâche: 'Réserver les billets de train',
-          Statut: 'Terminé',
-          Priorité: 'Moyenne',
-          Étiquettes: ['Perso'],
-          Échéance: day(-2, '20:00'),
-        },
-      ],
-      [
-        { name: 'Kanban', type: 'board', by: 'Statut' },
-        { name: 'Liste', type: 'table', sort: ['Échéance', 'asc'] },
-        { name: 'Calendrier', type: 'calendar', by: 'Échéance' },
-      ],
-    ),
-  }),
-};
+  features: ['kanban', 'reminders', 'calendar'],
+  build: () => {
+    const s = status();
+    const P = {
+      task: t('samples.tasks.props.task'),
+      status: t('samples.tasks.props.status'),
+      priority: t('samples.tasks.props.priority'),
+      tags: t('samples.tasks.props.tags'),
+      due: t('samples.tasks.props.due'),
+    };
+    const prio = {
+      high: t('samples.priority.high'),
+      medium: t('samples.priority.medium'),
+      low: t('samples.priority.low'),
+    };
+    const tag = {
+      personal: t('samples.tasks.tags.personal'),
+      work: t('samples.tasks.tags.work'),
+      home: t('samples.tasks.tags.home'),
+      shopping: t('samples.tasks.tags.shopping'),
+    };
+    return {
+      kind: 'database',
+      title: t('samples.tasks.title'),
+      icon: '✅',
+      content: database(
+        [
+          { name: P.task, type: 'title' },
+          { name: P.status, type: 'select', options: statusOptions(s) },
+          {
+            name: P.priority,
+            type: 'select',
+            options: [`${prio.high}:red`, `${prio.medium}:orange`, `${prio.low}:gray`],
+          },
+          {
+            name: P.tags,
+            type: 'multiSelect',
+            options: [
+              `${tag.personal}:purple`,
+              `${tag.work}:blue`,
+              `${tag.home}:green`,
+              `${tag.shopping}:yellow`,
+            ],
+          },
+          { name: P.due, type: 'date', withTime: true, reminder: '15' },
+        ],
+        [
+          {
+            [P.task]: t('samples.tasks.rows.meeting'),
+            [P.status]: s.doing,
+            [P.priority]: prio.high,
+            [P.tags]: [tag.work],
+            [P.due]: day(0, '17:00'),
+          },
+          {
+            [P.task]: t('samples.tasks.rows.garage'),
+            [P.status]: s.todo,
+            [P.priority]: prio.medium,
+            [P.tags]: [tag.personal],
+            [P.due]: day(1, '10:00'),
+          },
+          {
+            [P.task]: t('samples.tasks.rows.bulbs'),
+            [P.status]: s.todo,
+            [P.priority]: prio.low,
+            [P.tags]: [tag.home, tag.shopping],
+            [P.due]: day(3, '18:30'),
+          },
+          {
+            [P.task]: t('samples.tasks.rows.report'),
+            [P.status]: s.todo,
+            [P.priority]: prio.high,
+            [P.tags]: [tag.work],
+            [P.due]: day(-1, '12:00'),
+          },
+          {
+            [P.task]: t('samples.tasks.rows.tickets'),
+            [P.status]: s.done,
+            [P.priority]: prio.medium,
+            [P.tags]: [tag.personal],
+            [P.due]: day(-2, '20:00'),
+          },
+        ],
+        [
+          { name: t('samples.tasks.views.board'), type: 'board', by: P.status },
+          { name: t('samples.tasks.views.list'), type: 'table', sort: [P.due, 'asc'] },
+          { name: t('samples.tasks.views.calendar'), type: 'calendar', by: P.due },
+          {
+            name: t('samples.tasks.views.timeline'),
+            type: 'timeline',
+            by: P.due,
+            group: P.status,
+            scale: 'day',
+          },
+        ],
+      ),
+    };
+  },
+});
 
-const projectTemplate: Template = {
+const projectTemplate = template({
   id: 'projet',
-  name: 'Gestion de projet',
-  description: "Tableau kanban d'équipe : backlog, revue, responsables, estimations et jalons.",
   category: 'travail',
   icon: '🚀',
   kind: 'database',
-  features: ['Kanban', 'Champs personnalisés', 'Étiquettes'],
-  build: () => ({
-    kind: 'database',
-    title: 'Projet Atlas',
-    cover: { type: 'gradient', value: 'aurore' },
-    icon: '🚀',
-    content: database(
-      [
-        { name: 'Ticket', type: 'title' },
-        {
-          name: 'Étape',
-          type: 'select',
-          options: [
-            'Backlog:gray',
-            'À faire:yellow',
-            'En cours:blue',
-            'En revue:purple',
-            'Livré:green!',
-          ],
-        },
-        { name: 'Responsable', type: 'text' },
-        { name: 'Estimation (j)', type: 'number' },
-        {
-          name: 'Type',
-          type: 'multiSelect',
-          options: ['Fonctionnalité:blue', 'Bug:red', 'Design:pink', 'Technique:brown'],
-        },
-        { name: 'Jalon', type: 'date' },
-        { name: 'Validé', type: 'checkbox' },
-      ],
-      [
-        {
-          Ticket: "Maquettes de l'écran d'accueil",
-          Étape: 'En revue',
-          Responsable: 'Camille',
-          'Estimation (j)': 3,
-          Type: ['Design'],
-          Jalon: day(4),
-        },
-        {
-          Ticket: "API d'authentification",
-          Étape: 'En cours',
-          Responsable: 'Lucas',
-          'Estimation (j)': 5,
-          Type: ['Fonctionnalité', 'Technique'],
-          Jalon: day(9),
-        },
-        {
-          Ticket: "Plantage à l'export PDF",
-          Étape: 'À faire',
-          Responsable: 'Inès',
-          'Estimation (j)': 1,
-          Type: ['Bug'],
-          Jalon: day(2),
-        },
-        { Ticket: 'Tests de charge', Étape: 'Backlog', 'Estimation (j)': 2, Type: ['Technique'] },
-        {
-          Ticket: 'Page de tarification',
-          Étape: 'Livré',
-          Responsable: 'Camille',
-          'Estimation (j)': 2,
-          Type: ['Fonctionnalité'],
-          Jalon: day(-3),
-          Validé: true,
-        },
-      ],
-      [
-        { name: 'Tableau de bord', type: 'board', by: 'Étape' },
-        { name: 'Tous les tickets', type: 'table' },
-        { name: 'Jalons', type: 'calendar', by: 'Jalon' },
-      ],
-    ),
-  }),
-};
+  features: ['kanban', 'planning', 'customFields'],
+  build: () => {
+    const P = {
+      ticket: t('samples.project.props.ticket'),
+      stage: t('samples.project.props.stage'),
+      owner: t('samples.project.props.owner'),
+      estimate: t('samples.project.props.estimate'),
+      type: t('samples.project.props.type'),
+      start: t('samples.project.props.start'),
+      milestone: t('samples.project.props.milestone'),
+      approved: t('samples.project.props.approved'),
+    };
+    const stage = {
+      backlog: t('samples.project.stages.backlog'),
+      todo: t('samples.project.stages.todo'),
+      doing: t('samples.project.stages.doing'),
+      review: t('samples.project.stages.review'),
+      shipped: t('samples.project.stages.shipped'),
+    };
+    const type = {
+      feature: t('samples.project.types.feature'),
+      bug: t('samples.project.types.bug'),
+      design: t('samples.project.types.design'),
+      tech: t('samples.project.types.tech'),
+    };
+    return {
+      kind: 'database',
+      title: t('samples.project.title'),
+      cover: { type: 'gradient', value: 'aurore' },
+      icon: '🚀',
+      content: database(
+        [
+          { name: P.ticket, type: 'title' },
+          {
+            name: P.stage,
+            type: 'select',
+            options: [
+              `${stage.backlog}:gray`,
+              `${stage.todo}:yellow`,
+              `${stage.doing}:blue`,
+              `${stage.review}:purple`,
+              `${stage.shipped}:green!`,
+            ],
+          },
+          { name: P.owner, type: 'text' },
+          { name: P.estimate, type: 'number' },
+          {
+            name: P.type,
+            type: 'multiSelect',
+            options: [
+              `${type.feature}:blue`,
+              `${type.bug}:red`,
+              `${type.design}:pink`,
+              `${type.tech}:brown`,
+            ],
+          },
+          { name: P.start, type: 'date' },
+          { name: P.milestone, type: 'date' },
+          { name: P.approved, type: 'checkbox' },
+        ],
+        [
+          {
+            [P.ticket]: t('samples.project.rows.mockups'),
+            [P.stage]: stage.review,
+            [P.owner]: 'Camille',
+            [P.estimate]: 3,
+            [P.type]: [type.design],
+            [P.start]: day(1),
+            [P.milestone]: day(4),
+          },
+          {
+            [P.ticket]: t('samples.project.rows.auth'),
+            [P.stage]: stage.doing,
+            [P.owner]: 'Lucas',
+            [P.estimate]: 5,
+            [P.type]: [type.feature, type.tech],
+            [P.start]: day(-1),
+            [P.milestone]: day(9),
+          },
+          {
+            [P.ticket]: t('samples.project.rows.pdfCrash'),
+            [P.stage]: stage.todo,
+            [P.owner]: OWNER,
+            [P.estimate]: 1,
+            [P.type]: [type.bug],
+            [P.start]: day(2),
+            [P.milestone]: day(2),
+          },
+          {
+            [P.ticket]: t('samples.project.rows.loadTests'),
+            [P.stage]: stage.backlog,
+            [P.estimate]: 2,
+            [P.type]: [type.tech],
+          },
+          {
+            [P.ticket]: t('samples.project.rows.pricing'),
+            [P.stage]: stage.shipped,
+            [P.owner]: 'Camille',
+            [P.estimate]: 2,
+            [P.type]: [type.feature],
+            [P.start]: day(-6),
+            [P.milestone]: day(-3),
+            [P.approved]: true,
+          },
+        ],
+        [
+          { name: t('samples.project.views.board'), type: 'board', by: P.stage },
+          { name: t('samples.project.views.all'), type: 'table' },
+          { name: t('samples.project.views.milestones'), type: 'calendar', by: P.milestone },
+          {
+            name: t('samples.project.views.planning'),
+            type: 'timeline',
+            by: P.start,
+            end: P.milestone,
+            group: P.stage,
+          },
+        ],
+      ),
+    };
+  },
+});
 
-const crmTemplate: Template = {
+const planningTemplate = template({
+  id: 'planning',
+  category: 'travail',
+  icon: '📅',
+  kind: 'database',
+  features: ['timeline', 'progress', 'milestones'],
+  build: () => {
+    const s = status();
+    const P = {
+      task: t('samples.planning.props.task'),
+      phase: t('samples.planning.props.phase'),
+      start: t('samples.planning.props.start'),
+      end: t('samples.planning.props.end'),
+      progress: t('samples.planning.props.progress'),
+      owner: t('samples.planning.props.owner'),
+      status: t('samples.planning.props.status'),
+    };
+    const phase = {
+      scoping: t('samples.planning.phases.scoping'),
+      design: t('samples.planning.phases.design'),
+      build: t('samples.planning.phases.build'),
+      launch: t('samples.planning.phases.launch'),
+    };
+    const row = (key: keyof Messages['samples']['planning']['rows']) =>
+      t(`samples.planning.rows.${key}`);
+    return {
+      kind: 'database',
+      title: t('samples.planning.title'),
+      icon: '📅',
+      content: database(
+        [
+          { name: P.task, type: 'title' },
+          {
+            name: P.phase,
+            type: 'select',
+            options: [
+              `${phase.scoping}:purple`,
+              `${phase.design}:blue`,
+              `${phase.build}:orange`,
+              `${phase.launch}:green`,
+            ],
+          },
+          { name: P.start, type: 'date' },
+          { name: P.end, type: 'date' },
+          { name: P.progress, type: 'number', numberFormat: 'percent' },
+          { name: P.owner, type: 'text' },
+          { name: P.status, type: 'select', options: statusOptions(s) },
+        ],
+        [
+          {
+            [P.task]: row('workshops'),
+            [P.phase]: phase.scoping,
+            [P.start]: day(-14),
+            [P.end]: day(-10),
+            [P.progress]: 1,
+            [P.owner]: 'Camille',
+            [P.status]: s.done,
+          },
+          {
+            [P.task]: row('brief'),
+            [P.phase]: phase.scoping,
+            [P.start]: day(-8),
+            [P.progress]: 1,
+            [P.status]: s.done,
+          },
+          {
+            [P.task]: row('mockups'),
+            [P.phase]: phase.design,
+            [P.start]: day(-7),
+            [P.end]: day(-1),
+            [P.progress]: 1,
+            [P.owner]: OWNER,
+            [P.status]: s.done,
+          },
+          {
+            [P.task]: row('architecture'),
+            [P.phase]: phase.design,
+            [P.start]: day(-4),
+            [P.end]: day(2),
+            [P.progress]: 0.7,
+            [P.owner]: 'Lucas',
+            [P.status]: s.doing,
+          },
+          {
+            [P.task]: row('development'),
+            [P.phase]: phase.build,
+            [P.start]: day(1),
+            [P.end]: day(15),
+            [P.progress]: 0.2,
+            [P.owner]: 'Lucas',
+            [P.status]: s.doing,
+          },
+          {
+            [P.task]: row('content'),
+            [P.phase]: phase.build,
+            [P.start]: day(6),
+            [P.end]: day(13),
+            [P.progress]: 0,
+            [P.owner]: 'Camille',
+            [P.status]: s.todo,
+          },
+          {
+            [P.task]: row('acceptance'),
+            [P.phase]: phase.build,
+            [P.start]: day(16),
+            [P.end]: day(21),
+            [P.progress]: 0,
+            [P.owner]: OWNER,
+            [P.status]: s.todo,
+          },
+          {
+            [P.task]: row('training'),
+            [P.phase]: phase.launch,
+            [P.start]: day(22),
+            [P.end]: day(23),
+            [P.progress]: 0,
+            [P.status]: s.todo,
+          },
+          {
+            [P.task]: row('golive'),
+            [P.phase]: phase.launch,
+            [P.start]: day(24),
+            [P.progress]: 0,
+            [P.status]: s.todo,
+          },
+          { [P.task]: row('review'), [P.phase]: phase.launch, [P.progress]: 0, [P.status]: s.todo },
+        ],
+        [
+          {
+            name: t('samples.planning.views.planning'),
+            type: 'timeline',
+            by: P.start,
+            end: P.end,
+            progress: P.progress,
+            group: P.phase,
+            scale: 'week',
+          },
+          { name: t('samples.planning.views.table'), type: 'table', sort: [P.start, 'asc'] },
+          { name: t('samples.planning.views.board'), type: 'board', by: P.status },
+        ],
+      ),
+    };
+  },
+});
+
+const crmTemplate = template({
   id: 'crm',
-  name: 'Contacts et clients',
-  description: 'Mini-CRM : entreprises, coordonnées, statut commercial et valeur estimée.',
   category: 'travail',
   icon: '🤝',
   kind: 'database',
-  features: ['Liens e-mail', 'Somme', 'Pipeline'],
+  features: ['emailLinks', 'sum', 'pipeline'],
   build: () => {
+    const P = {
+      name: t('samples.crm.props.name'),
+      company: t('samples.crm.props.company'),
+      status: t('samples.crm.props.status'),
+      email: t('samples.crm.props.email'),
+      phone: t('samples.crm.props.phone'),
+      value: t('samples.crm.props.value'),
+      lastContact: t('samples.crm.props.lastContact'),
+    };
+    const st = {
+      prospect: t('samples.crm.statuses.prospect'),
+      talking: t('samples.crm.statuses.talking'),
+      client: t('samples.crm.statuses.client'),
+      inactive: t('samples.crm.statuses.inactive'),
+    };
     const content = database(
       [
-        { name: 'Nom', type: 'title' },
-        { name: 'Entreprise', type: 'text' },
+        { name: P.name, type: 'title' },
+        { name: P.company, type: 'text' },
         {
-          name: 'Statut',
+          name: P.status,
           type: 'select',
-          options: ['Prospect:yellow', 'En discussion:blue', 'Client:green', 'Inactif:gray'],
+          options: [
+            `${st.prospect}:yellow`,
+            `${st.talking}:blue`,
+            `${st.client}:green`,
+            `${st.inactive}:gray`,
+          ],
         },
-        { name: 'E-mail', type: 'email' },
-        { name: 'Téléphone', type: 'phone' },
-        { name: 'Valeur', type: 'number', numberFormat: 'currency' },
-        { name: 'Dernier contact', type: 'date' },
+        { name: P.email, type: 'email' },
+        { name: P.phone, type: 'phone' },
+        { name: P.value, type: 'number', numberFormat: 'currency' },
+        { name: P.lastContact, type: 'date' },
       ],
       [
         {
-          Nom: 'Claire Martin',
-          Entreprise: 'Atelier Lumen',
-          Statut: 'Client',
-          'E-mail': 'claire@lumen.fr',
-          Valeur: 4800,
-          'Dernier contact': day(-6),
+          [P.name]: 'Claire Martin',
+          [P.company]: 'Atelier Lumen',
+          [P.status]: st.client,
+          [P.email]: 'claire@lumen.fr',
+          [P.value]: 4800,
+          [P.lastContact]: day(-6),
         },
         {
-          Nom: 'Hugo Bernard',
-          Entreprise: 'Nordia',
-          Statut: 'En discussion',
-          'E-mail': 'hugo@nordia.eu',
-          Téléphone: '06 12 34 56 78',
-          Valeur: 12000,
-          'Dernier contact': day(-1),
+          [P.name]: 'Hugo Bernard',
+          [P.company]: 'Nordia',
+          [P.status]: st.talking,
+          [P.email]: 'hugo@nordia.eu',
+          [P.phone]: '06 12 34 56 78',
+          [P.value]: 12000,
+          [P.lastContact]: day(-1),
         },
         {
-          Nom: 'Sofia Rossi',
-          Entreprise: 'Vela Studio',
-          Statut: 'Prospect',
-          'E-mail': 'sofia@vela.studio',
-          Valeur: 2500,
+          [P.name]: 'Sofia Rossi',
+          [P.company]: 'Vela Studio',
+          [P.status]: st.prospect,
+          [P.email]: 'sofia@vela.studio',
+          [P.value]: 2500,
         },
       ],
       [
-        { name: 'Contacts', type: 'table' },
-        { name: 'Pipeline', type: 'board', by: 'Statut' },
+        { name: t('samples.crm.views.contacts'), type: 'table' },
+        { name: t('samples.crm.views.pipeline'), type: 'board', by: P.status },
       ],
     );
     content.views[0].aggregates = { [content.properties[5].id]: 'sum' };
-    return { kind: 'database', title: 'Contacts', icon: '🤝', content };
+    return { kind: 'database', title: t('samples.crm.title'), icon: '🤝', content };
   },
-};
+});
 
-const readingTemplate: Template = {
+const readingTemplate = template({
   id: 'lecture',
-  name: 'Liste de lecture',
-  description: 'Livres à lire, en cours et lus, avec auteur, genre et note.',
   category: 'personnel',
   icon: '📚',
   kind: 'database',
-  features: ['Kanban', 'Notes', 'Moyenne'],
+  features: ['kanban', 'ratings', 'average'],
   build: () => {
+    const P = {
+      title: t('samples.reading.props.title'),
+      author: t('samples.reading.props.author'),
+      status: t('samples.reading.props.status'),
+      genre: t('samples.reading.props.genre'),
+      rating: t('samples.reading.props.rating'),
+    };
+    const st = {
+      toRead: t('samples.reading.statuses.toRead'),
+      reading: t('samples.reading.statuses.reading'),
+      read: t('samples.reading.statuses.read'),
+    };
+    const genre = {
+      novel: t('samples.reading.genres.novel'),
+      essay: t('samples.reading.genres.essay'),
+      scifi: t('samples.reading.genres.scifi'),
+      crime: t('samples.reading.genres.crime'),
+      comics: t('samples.reading.genres.comics'),
+    };
     const content = database(
       [
-        { name: 'Titre', type: 'title' },
-        { name: 'Auteur', type: 'text' },
-        { name: 'Statut', type: 'select', options: ['À lire:gray', 'En cours:blue', 'Lu:green!'] },
+        { name: P.title, type: 'title' },
+        { name: P.author, type: 'text' },
         {
-          name: 'Genre',
+          name: P.status,
+          type: 'select',
+          options: [`${st.toRead}:gray`, `${st.reading}:blue`, `${st.read}:green!`],
+        },
+        {
+          name: P.genre,
           type: 'multiSelect',
-          options: ['Roman:purple', 'Essai:orange', 'SF:blue', 'Policier:red', 'BD:yellow'],
+          options: [
+            `${genre.novel}:purple`,
+            `${genre.essay}:orange`,
+            `${genre.scifi}:blue`,
+            `${genre.crime}:red`,
+            `${genre.comics}:yellow`,
+          ],
         },
-        { name: 'Note /5', type: 'number' },
+        { name: P.rating, type: 'number' },
       ],
       [
         {
-          Titre: "L'Étranger",
-          Auteur: 'Albert Camus',
-          Statut: 'Lu',
-          Genre: ['Roman'],
-          'Note /5': 5,
+          [P.title]: t('samples.reading.books.stranger'),
+          [P.author]: 'Albert Camus',
+          [P.status]: st.read,
+          [P.genre]: [genre.novel],
+          [P.rating]: 5,
         },
-        { Titre: 'Dune', Auteur: 'Frank Herbert', Statut: 'En cours', Genre: ['SF'] },
-        { Titre: 'Sapiens', Auteur: 'Yuval Noah Harari', Statut: 'À lire', Genre: ['Essai'] },
         {
-          Titre: 'Le Chien des Baskerville',
-          Auteur: 'Arthur Conan Doyle',
-          Statut: 'Lu',
-          Genre: ['Policier'],
-          'Note /5': 4,
+          [P.title]: 'Dune',
+          [P.author]: 'Frank Herbert',
+          [P.status]: st.reading,
+          [P.genre]: [genre.scifi],
+        },
+        {
+          [P.title]: 'Sapiens',
+          [P.author]: 'Yuval Noah Harari',
+          [P.status]: st.toRead,
+          [P.genre]: [genre.essay],
+        },
+        {
+          [P.title]: t('samples.reading.books.hound'),
+          [P.author]: 'Arthur Conan Doyle',
+          [P.status]: st.read,
+          [P.genre]: [genre.crime],
+          [P.rating]: 4,
         },
       ],
       [
-        { name: 'Étagère', type: 'board', by: 'Statut' },
-        { name: 'Tous les livres', type: 'table' },
+        { name: t('samples.reading.views.shelf'), type: 'board', by: P.status },
+        { name: t('samples.reading.views.all'), type: 'table' },
       ],
     );
     content.views[1].aggregates = { [content.properties[4].id]: 'average' };
     return {
       kind: 'database',
-      title: 'Ma bibliothèque',
+      title: t('samples.reading.title'),
       icon: '📚',
       cover: { type: 'gradient', value: 'sable' },
       content,
     };
   },
-};
+});
 
-const budgetTemplate: Template = {
+const budgetTemplate = template({
   id: 'budget',
-  name: 'Budget mensuel',
-  description: 'Prévu, réel et écart par catégorie, avec totaux calculés et graphique.',
   category: 'personnel',
   icon: '💰',
   kind: 'spreadsheet',
-  features: ['Formules', 'Graphique', 'Monétaire'],
-  build: () => ({
-    kind: 'spreadsheet',
-    title: 'Budget mensuel',
-    icon: '💰',
-    content: sheet(
-      [
-        ['Catégorie', 'Prévu', 'Réel', 'Écart', '% du réel'],
-        ['Logement', 950, 950, '=B2-C2', '=C2/$C$9'],
-        ['Courses', 420, 465.3, '=B3-C3', '=C3/$C$9'],
-        ['Transports', 120, 96.5, '=B4-C4', '=C4/$C$9'],
-        ['Loisirs', 150, 182, '=B5-C5', '=C5/$C$9'],
-        ['Santé', 60, 25, '=B6-C6', '=C6/$C$9'],
-        ['Épargne', 300, 300, '=B7-C7', '=C7/$C$9'],
-        [],
+  features: ['formulas', 'chart', 'currency'],
+  build: () => {
+    const row = (key: keyof Messages['samples']['budget']['rows']) =>
+      t(`samples.budget.rows.${key}`);
+    return {
+      kind: 'spreadsheet',
+      title: t('samples.budget.title'),
+      icon: '💰',
+      content: sheet(
         [
-          'Total',
-          '=SOMME(B2:B7)',
-          '=SOMME(C2:C7)',
-          '=B9-C9',
-          '=SI(D9>=0; "Dans le budget"; "Dépassement")',
+          [
+            t('samples.budget.headers.category'),
+            t('samples.budget.headers.planned'),
+            t('samples.budget.headers.actual'),
+            t('samples.budget.headers.difference'),
+            t('samples.budget.headers.share'),
+          ],
+          [row('housing'), 950, 950, '=B2-C2', '=C2/$C$9'],
+          [row('groceries'), 420, 465.3, '=B3-C3', '=C3/$C$9'],
+          [row('transport'), 120, 96.5, '=B4-C4', '=C4/$C$9'],
+          [row('leisure'), 150, 182, '=B5-C5', '=C5/$C$9'],
+          [row('health'), 60, 25, '=B6-C6', '=C6/$C$9'],
+          [row('savings'), 300, 300, '=B7-C7', '=C7/$C$9'],
+          [],
+          [
+            t('samples.budget.total'),
+            formula(`=SOMME(B2:B7)`),
+            formula(`=SOMME(C2:C7)`),
+            '=B9-C9',
+            formula(`=SI(D9>=0; "${t('samples.budget.within')}"; "${t('samples.budget.over')}")`),
+          ],
         ],
-      ],
-      {
-        bold: [0, 8],
-        formats: { B: 'currency', C: 'currency', D: 'currency', E: 'percent' },
-        widths: { 0: 140, 4: 130 },
-        charts: [{ type: 'bar', title: 'Prévu et réel par catégorie', range: 'A1:C7' }],
-      },
-    ),
-  }),
-};
+        {
+          bold: [0, 8],
+          formats: { B: 'currency', C: 'currency', D: 'currency', E: 'percent' },
+          widths: { 0: 140, 4: 130 },
+          charts: [{ type: 'bar', title: t('samples.budget.chart'), range: 'A1:C7' }],
+        },
+      ),
+    };
+  },
+});
 
-const invoiceTemplate: Template = {
+const invoiceTemplate = template({
   id: 'devis',
-  name: 'Devis / facture',
-  description: 'Lignes, quantités, prix unitaires, TVA et total TTC calculés automatiquement.',
   category: 'travail',
   icon: '🧾',
   kind: 'spreadsheet',
-  features: ['Formules', 'TVA', 'Monétaire'],
-  build: () => ({
-    kind: 'spreadsheet',
-    title: 'Devis n° 2026-014',
-    icon: '🧾',
-    content: sheet(
-      [
-        ['Désignation', 'Quantité', 'Prix unitaire HT', 'Total HT'],
-        ['Atelier de cadrage (jour)', 2, 650, '=B2*C2'],
-        ['Maquettes interactives', 1, 1800, '=B3*C3'],
-        ['Développement (jour)', 8, 600, '=B4*C4'],
-        ['Mise en production', 1, 400, '=B5*C5'],
-        [],
-        ['', '', 'Total HT', '=SOMME(D2:D5)'],
-        ['', '', 'TVA 20 %', '=ARRONDI(D7*20%; 2)'],
-        ['', '', 'Total TTC', '=D7+D8'],
-      ],
-      {
-        bold: [0, 8],
-        formats: { C: 'currency', D: 'currency' },
-        widths: { 0: 220, 2: 140, 3: 120 },
-      },
-    ),
-  }),
-};
+  features: ['formulas', 'vat', 'currency'],
+  build: () => {
+    const row = (key: keyof Messages['samples']['invoice']['rows']) =>
+      t(`samples.invoice.rows.${key}`);
+    return {
+      kind: 'spreadsheet',
+      title: t('samples.invoice.title'),
+      icon: '🧾',
+      content: sheet(
+        [
+          [
+            t('samples.invoice.headers.item'),
+            t('samples.invoice.headers.quantity'),
+            t('samples.invoice.headers.unitPrice'),
+            t('samples.invoice.headers.total'),
+          ],
+          [row('workshop'), 2, 650, '=B2*C2'],
+          [row('mockups'), 1, 1800, '=B3*C3'],
+          [row('development'), 8, 600, '=B4*C4'],
+          [row('golive'), 1, 400, '=B5*C5'],
+          [],
+          ['', '', t('samples.invoice.totalExcl'), formula(`=SOMME(D2:D5)`)],
+          ['', '', t('samples.invoice.vat'), formula(`=ARRONDI(D7*20%; 2)`)],
+          ['', '', t('samples.invoice.totalIncl'), '=D7+D8'],
+        ],
+        {
+          bold: [0, 8],
+          formats: { C: 'currency', D: 'currency' },
+          widths: { 0: 220, 2: 140, 3: 120 },
+        },
+      ),
+    };
+  },
+});
 
-const habitsTemplate: Template = {
+const habitsTemplate = template({
   id: 'habitudes',
-  name: "Suivi d'habitudes",
-  description: 'Une ligne par habitude, une colonne par jour, taux de réussite calculé.',
   category: 'productivite',
   icon: '🌱',
   kind: 'spreadsheet',
-  features: ['Formules', 'Pourcentage', 'Graphique'],
-  build: () => ({
-    kind: 'spreadsheet',
-    title: 'Habitudes de la semaine',
-    icon: '🌱',
-    content: sheet(
-      [
-        ['Habitude', 'Réussite', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
-        ['Méditer 10 min', '=MOYENNE(C2:I2)', 1, 1, 0, 1, 1, 0, 1],
-        ['Marcher 8 000 pas', '=MOYENNE(C3:I3)', 1, 0, 1, 1, 0, 1, 1],
-        ['Lire 20 pages', '=MOYENNE(C4:I4)', 0, 1, 1, 1, 1, 1, 0],
-        ["Pas d'écran après 22 h", '=MOYENNE(C5:I5)', 1, 1, 0, 0, 1, 0, 0],
-      ],
-      {
-        bold: [0],
-        formats: { B: 'percent' },
-        widths: { 0: 180, 2: 56, 3: 56, 4: 56, 5: 56, 6: 56, 7: 56, 8: 56 },
-        charts: [{ type: 'bar', title: 'Taux de réussite', range: 'A1:B5' }],
-      },
-    ),
-  }),
-};
+  features: ['formulas', 'percentage', 'chart'],
+  build: () => {
+    const row = (key: keyof Messages['samples']['habits']['rows']) =>
+      t(`samples.habits.rows.${key}`);
+    return {
+      kind: 'spreadsheet',
+      title: t('samples.habits.title'),
+      icon: '🌱',
+      content: sheet(
+        [
+          [
+            t('samples.habits.headers.habit'),
+            t('samples.habits.headers.success'),
+            ...weekdays('short'),
+          ],
+          [row('meditate'), formula(`=MOYENNE(C2:I2)`), 1, 1, 0, 1, 1, 0, 1],
+          [row('walk'), formula(`=MOYENNE(C3:I3)`), 1, 0, 1, 1, 0, 1, 1],
+          [row('read'), formula(`=MOYENNE(C4:I4)`), 0, 1, 1, 1, 1, 1, 0],
+          [row('screens'), formula(`=MOYENNE(C5:I5)`), 1, 1, 0, 0, 1, 0, 0],
+        ],
+        {
+          bold: [0],
+          formats: { B: 'percent' },
+          widths: { 0: 180, 2: 56, 3: 56, 4: 56, 5: 56, 6: 56, 7: 56, 8: 56 },
+          charts: [{ type: 'bar', title: t('samples.habits.chart'), range: 'A1:B5' }],
+        },
+      ),
+    };
+  },
+});
 
-const meetingTemplate: Template = {
+const meetingTemplate = template({
   id: 'reunion',
-  name: 'Compte rendu de réunion',
-  description: 'Participants, ordre du jour, décisions et actions avec responsables.',
   category: 'travail',
   icon: '🗓️',
   kind: 'document',
-  features: ['Cases à cocher'],
+  features: ['checkboxes'],
   build: () => ({
     kind: 'document',
-    title: `Réunion d'équipe — ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`,
+    title: t('samples.meeting.title', {
+      date: new Date().toLocaleDateString(currentLocale(), { day: 'numeric', month: 'long' }),
+    }),
     icon: '🗓️',
     content: doc(
-      p(b('Participants : '), 'Camille, Lucas, Inès'),
-      p(b('Objectif : '), 'faire le point sur le lancement et répartir les prochaines actions.'),
-      h(2, 'Ordre du jour'),
+      p(b(t('samples.meeting.participantsLabel')), t('samples.meeting.participants')),
+      p(b(t('samples.meeting.goalLabel')), t('samples.meeting.goal')),
+      h(2, t('samples.meeting.agenda')),
       numbered(
-        'Avancement du sprint',
-        'Retours des premiers utilisateurs',
-        'Planning du lancement',
+        t('samples.meeting.agendaItems.sprint'),
+        t('samples.meeting.agendaItems.feedback'),
+        t('samples.meeting.agendaItems.planning'),
       ),
-      h(2, 'Notes'),
-      bullets(
-        "Le sprint est à 80 % : il reste l'export PDF et les tests de charge.",
-        'Les testeurs apprécient le mode sombre ; la recherche doit être plus visible.',
-      ),
-      h(2, 'Décisions'),
-      quote("Lancement de la bêta publique repoussé d'une semaine pour stabiliser l'export."),
-      h(2, 'Actions'),
-      todos("Lucas — corriger le plantage de l'export PDF", "Inès — rédiger l'annonce de la bêta", [
-        'Camille — partager les maquettes finales',
+      h(2, t('samples.meeting.notes')),
+      bullets(t('samples.meeting.notesItems.sprint'), t('samples.meeting.notesItems.testers')),
+      h(2, t('samples.meeting.decisions')),
+      quote(t('samples.meeting.decision')),
+      h(2, t('samples.meeting.actions')),
+      todos(t('samples.meeting.actionItems.lucas'), t('samples.meeting.actionItems.ines'), [
+        t('samples.meeting.actionItems.camille'),
         true,
       ]),
     ),
   }),
-};
+});
 
-const journalTemplate: Template = {
+const journalTemplate = template({
   id: 'journal',
-  name: 'Journal quotidien',
-  description: 'Gratitude, priorités du jour et bilan du soir.',
   category: 'personnel',
   icon: '📔',
   kind: 'document',
-  features: ['Routine'],
+  features: ['routine'],
   build: () => ({
     kind: 'document',
-    title: new Date().toLocaleDateString('fr-FR', {
+    title: new Date().toLocaleDateString(currentLocale(), {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -470,275 +838,297 @@ const journalTemplate: Template = {
     cover: { type: 'gradient', value: 'peche' },
     icon: '📔',
     content: doc(
-      h(2, '☀️ Ce matin'),
-      p(i('Trois choses pour lesquelles je suis reconnaissant·e :')),
+      h(2, t('samples.journal.morning')),
+      p(i(t('samples.journal.grateful'))),
       numbered('', '', ''),
-      p(i('Les trois priorités du jour :')),
+      p(i(t('samples.journal.priorities'))),
       todos('', '', ''),
-      h(2, '🌙 Ce soir'),
-      p(i("Ce qui s'est bien passé :")),
+      h(2, t('samples.journal.evening')),
+      p(i(t('samples.journal.wentWell'))),
       empty(),
-      p(i("Ce que j'ai appris :")),
+      p(i(t('samples.journal.learned'))),
       empty(),
     ),
   }),
-};
+});
 
-const weekTemplate: Template = {
+const weekTemplate = template({
   id: 'semaine',
-  name: 'Planning de la semaine',
-  description: 'Objectifs, rendez-vous et tâches répartis jour par jour.',
   category: 'productivite',
   icon: '📅',
   kind: 'document',
-  features: ['Cases à cocher'],
+  features: ['checkboxes'],
   build: () => ({
     kind: 'document',
-    title: 'Ma semaine',
+    title: t('samples.week.title'),
     cover: { type: 'gradient', value: 'lavande' },
     icon: '📅',
     content: doc(
-      h(2, '🎯 Objectifs'),
-      todos('Terminer la présentation', 'Faire du sport 3 fois', 'Appeler mes parents'),
-      ...['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'].flatMap((d) => [h(3, d), todos('')]),
-      h(3, 'Week-end'),
-      bullets('Idées de sorties…'),
+      h(2, t('samples.week.goals')),
+      todos(
+        t('samples.week.goalItems.presentation'),
+        t('samples.week.goalItems.sport'),
+        t('samples.week.goalItems.parents'),
+      ),
+      // Du lundi au vendredi, dans la langue courante.
+      ...weekdays('long')
+        .slice(0, 5)
+        .flatMap((d) => [h(3, d), todos('')]),
+      h(3, t('samples.week.weekend')),
+      bullets(t('samples.week.outings')),
     ),
   }),
-};
+});
 
-const revisionTemplate: Template = {
+const revisionTemplate = template({
   id: 'revision',
-  name: 'Fiche de révision',
-  description: "Définitions, notions clés, formules calculées et questions d'auto-évaluation.",
   category: 'etudes',
   icon: '🎓',
   kind: 'document',
-  features: ['Bloc calcul', 'Surlignage'],
+  features: ['calcBlock', 'highlight'],
   build: () => ({
     kind: 'document',
-    title: 'Physique — Énergie cinétique',
+    title: t('samples.revision.title'),
     icon: '🎓',
     content: doc(
-      h(2, 'Définition'),
+      h(2, t('samples.revision.definition')),
       p(
-        "L'énergie cinétique est l'énergie que possède un corps du fait de son ",
-        mark('mouvement'),
-        '.',
+        t('samples.revision.definitionBefore'),
+        mark(t('samples.revision.definitionMark')),
+        t('samples.revision.definitionAfter'),
       ),
-      quote('Ec = ½ × m × v²   (m en kg, v en m/s, Ec en joules)'),
-      h(2, 'Application'),
-      p('Une voiture de 1 200 kg roule à 90 km/h, soit 25 m/s :'),
+      quote(t('samples.revision.formula')),
+      h(2, t('samples.revision.application')),
+      p(t('samples.revision.car')),
       calc('0.5 * 1200 * 25^2'),
-      p("À 130 km/h (36,1 m/s), l'énergie est plus que doublée :"),
+      p(t('samples.revision.faster')),
       calc('ARRONDI(0.5 * 1200 * 36.1^2 / (0.5 * 1200 * 25^2); 2)'),
-      h(2, 'Questions'),
+      h(2, t('samples.revision.questions')),
       todos(
-        'Que devient Ec si la vitesse double ?',
-        'Pourquoi la distance de freinage augmente-t-elle si vite ?',
+        t('samples.revision.questionItems.double'),
+        t('samples.revision.questionItems.braking'),
       ),
     ),
   }),
-};
+});
 
-const cornellTemplate: Template = {
+const cornellTemplate = template({
   id: 'cornell',
-  name: 'Notes de cours (Cornell)',
-  description: 'Méthode Cornell : mots-clés à gauche, notes à droite, synthèse en bas.',
   category: 'etudes',
   icon: '✍️',
   kind: 'notebook',
-  features: ['Méthode Cornell'],
+  features: ['cornell'],
   build: () => ({
     kind: 'notebook',
-    title: 'Cours du jour',
+    title: t('samples.notebooks.cornell'),
     icon: '✍️',
     content: notebook('cornell'),
   }),
-};
+});
 
-const musicTemplate: Template = {
+const musicTemplate = template({
   id: 'partition',
-  name: 'Partition',
-  description: 'Portées vierges pour composer ou recopier une mélodie au stylet.',
   category: 'creatif',
   icon: '🎼',
   kind: 'notebook',
-  features: ['Musique'],
+  features: ['music'],
   build: () => ({
     kind: 'notebook',
-    title: 'Composition',
+    title: t('samples.notebooks.music'),
     icon: '🎼',
     content: notebook('music', 'white'),
   }),
-};
+});
 
-const tabTemplate: Template = {
+const tabTemplate = template({
   id: 'tablature',
-  name: 'Tablature guitare',
-  description: 'Six cordes par portée pour noter riffs et accords.',
   category: 'creatif',
   icon: '🎸',
   kind: 'notebook',
-  features: ['Musique'],
+  features: ['music'],
   build: () => ({
     kind: 'notebook',
-    title: 'Riffs',
+    title: t('samples.notebooks.tablature'),
     icon: '🎸',
     content: notebook('tablature', 'white'),
   }),
-};
+});
 
-const sketchTemplate: Template = {
+const sketchTemplate = template({
   id: 'croquis',
-  name: 'Carnet de croquis',
-  description: 'Papier pointillé discret pour dessiner, schématiser, mettre en page.',
   category: 'creatif',
   icon: '🎨',
   kind: 'notebook',
-  features: ['Dessin'],
-  build: () => ({ kind: 'notebook', title: 'Croquis', icon: '🎨', content: notebook('dots') }),
-};
+  features: ['drawing'],
+  build: () => ({
+    kind: 'notebook',
+    title: t('samples.notebooks.sketch'),
+    icon: '🎨',
+    content: notebook('dots'),
+  }),
+});
 
-const storyboardTemplate: Template = {
+const storyboardTemplate = template({
   id: 'storyboard',
-  name: 'Storyboard',
-  description: 'Six cases avec légendes pour une vidéo, une BD ou un parcours utilisateur.',
   category: 'creatif',
   icon: '🎬',
   kind: 'notebook',
-  features: ['Cases'],
+  features: ['panels'],
   build: () => ({
     kind: 'notebook',
-    title: 'Storyboard',
+    title: t('samples.notebooks.storyboard'),
     icon: '🎬',
     content: notebook('storyboard', 'white'),
   }),
-};
+});
 
-const darkBoardTemplate: Template = {
+const darkBoardTemplate = template({
   id: 'ardoise',
-  name: 'Tableau noir',
-  description: 'Papier ardoise quadrillé pour expliquer, calculer, dessiner à la craie.',
   category: 'etudes',
   icon: '🧮',
   kind: 'notebook',
-  features: ['Papier sombre'],
+  features: ['darkPaper'],
   build: () => ({
     kind: 'notebook',
-    title: 'Tableau',
+    title: t('samples.notebooks.blackboard'),
     icon: '🧮',
     content: notebook('grid', 'dark'),
   }),
-};
+});
 
-const tripTemplate: Template = {
+const tripTemplate = template({
   id: 'voyage',
-  name: 'Préparer un voyage',
-  description: 'Un dossier complet : itinéraire en calendrier, valise à cocher et budget.',
   category: 'personnel',
   icon: '✈️',
   kind: 'folder',
-  features: ['Dossier', 'Calendrier', 'Budget'],
-  build: () => ({
-    kind: 'folder',
-    title: 'Voyage à Lisbonne',
-    cover: { type: 'gradient', value: 'lagon' },
-    icon: '✈️',
-    children: [
-      {
-        kind: 'database',
-        title: 'Itinéraire',
-        icon: '🗺️',
-        content: database(
-          [
-            { name: 'Étape', type: 'title' },
-            {
-              name: 'Type',
-              type: 'select',
-              options: [
-                'Transport:blue',
-                'Hébergement:purple',
-                'Visite:green',
-                'Restaurant:orange',
-              ],
-            },
-            { name: 'Quand', type: 'date', withTime: true, reminder: '60' },
-            { name: 'Réservé', type: 'checkbox' },
-            { name: 'Lien', type: 'url' },
-          ],
-          [
-            {
-              Étape: 'Vol Paris → Lisbonne',
-              Type: 'Transport',
-              Quand: day(20, '08:15'),
-              Réservé: true,
-            },
-            {
-              Étape: 'Hôtel à Alfama',
-              Type: 'Hébergement',
-              Quand: day(20, '15:00'),
-              Réservé: true,
-            },
-            { Étape: 'Tour de Belém', Type: 'Visite', Quand: day(21, '10:00') },
-            { Étape: 'Dîner au Time Out Market', Type: 'Restaurant', Quand: day(21, '20:00') },
-            { Étape: 'Sintra', Type: 'Visite', Quand: day(22, '09:30') },
-          ],
-          [
-            { name: 'Calendrier', type: 'calendar', by: 'Quand' },
-            { name: 'Liste', type: 'table', sort: ['Quand', 'asc'] },
-          ],
-        ),
-      },
-      {
-        kind: 'document',
-        title: 'Valise',
-        icon: '🧳',
-        content: doc(
-          h(2, 'Essentiels'),
-          todos(
-            ["Passeport / carte d'identité", true],
-            'Chargeurs',
-            'Adaptateur',
-            'Trousse de toilette',
+  features: ['folder', 'calendar', 'budget'],
+  build: () => {
+    const P = {
+      step: t('samples.trip.itinerary.props.step'),
+      type: t('samples.trip.itinerary.props.type'),
+      when: t('samples.trip.itinerary.props.when'),
+      booked: t('samples.trip.itinerary.props.booked'),
+      link: t('samples.trip.itinerary.props.link'),
+    };
+    const type = {
+      transport: t('samples.trip.itinerary.types.transport'),
+      lodging: t('samples.trip.itinerary.types.lodging'),
+      visit: t('samples.trip.itinerary.types.visit'),
+      restaurant: t('samples.trip.itinerary.types.restaurant'),
+    };
+    const step = (key: keyof Messages['samples']['trip']['itinerary']['rows']) =>
+      t(`samples.trip.itinerary.rows.${key}`);
+    const cost = (key: keyof Messages['samples']['trip']['budget']['rows']) =>
+      t(`samples.trip.budget.rows.${key}`);
+    return {
+      kind: 'folder',
+      title: t('samples.trip.title'),
+      cover: { type: 'gradient', value: 'lagon' },
+      icon: '✈️',
+      children: [
+        {
+          kind: 'database',
+          title: t('samples.trip.itinerary.title'),
+          icon: '🗺️',
+          content: database(
+            [
+              { name: P.step, type: 'title' },
+              {
+                name: P.type,
+                type: 'select',
+                options: [
+                  `${type.transport}:blue`,
+                  `${type.lodging}:purple`,
+                  `${type.visit}:green`,
+                  `${type.restaurant}:orange`,
+                ],
+              },
+              { name: P.when, type: 'date', withTime: true, reminder: '60' },
+              { name: P.booked, type: 'checkbox' },
+              { name: P.link, type: 'url' },
+            ],
+            [
+              {
+                [P.step]: step('flight'),
+                [P.type]: type.transport,
+                [P.when]: day(20, '08:15'),
+                [P.booked]: true,
+              },
+              {
+                [P.step]: step('hotel'),
+                [P.type]: type.lodging,
+                [P.when]: day(20, '15:00'),
+                [P.booked]: true,
+              },
+              { [P.step]: step('belem'), [P.type]: type.visit, [P.when]: day(21, '10:00') },
+              { [P.step]: step('dinner'), [P.type]: type.restaurant, [P.when]: day(21, '20:00') },
+              { [P.step]: step('sintra'), [P.type]: type.visit, [P.when]: day(22, '09:30') },
+            ],
+            [
+              { name: t('samples.trip.itinerary.views.calendar'), type: 'calendar', by: P.when },
+              {
+                name: t('samples.trip.itinerary.views.list'),
+                type: 'table',
+                sort: [P.when, 'asc'],
+              },
+            ],
           ),
-          h(2, 'Vêtements'),
-          todos('Chaussures de marche', 'Veste légère', 'Maillot de bain'),
-        ),
-      },
-      {
-        kind: 'spreadsheet',
-        title: 'Budget du voyage',
-        icon: '💶',
-        content: sheet(
-          [
-            ['Poste', 'Montant'],
-            ['Vols', 180],
-            ['Hôtel (3 nuits)', 360],
-            ['Repas', 200],
-            ['Visites', 85],
-            ['Transports locaux', 40],
-            [],
-            ['Total', '=SOMME(B2:B6)'],
-            ['Par jour', '=B8/3'],
-          ],
-          {
-            bold: [0, 7],
-            formats: { B: 'currency' },
-            widths: { 0: 160 },
-            charts: [{ type: 'pie', title: 'Répartition', range: 'A1:B6' }],
-          },
-        ),
-      },
-    ],
-  }),
-};
+        },
+        {
+          kind: 'document',
+          title: t('samples.trip.packing.title'),
+          icon: '🧳',
+          content: doc(
+            h(2, t('samples.trip.packing.essentials')),
+            todos(
+              [t('samples.trip.packing.essentialItems.id'), true],
+              t('samples.trip.packing.essentialItems.chargers'),
+              t('samples.trip.packing.essentialItems.adapter'),
+              t('samples.trip.packing.essentialItems.toiletries'),
+            ),
+            h(2, t('samples.trip.packing.clothes')),
+            todos(
+              t('samples.trip.packing.clothesItems.shoes'),
+              t('samples.trip.packing.clothesItems.jacket'),
+              t('samples.trip.packing.clothesItems.swimsuit'),
+            ),
+          ),
+        },
+        {
+          kind: 'spreadsheet',
+          title: t('samples.trip.budget.title'),
+          icon: '💶',
+          content: sheet(
+            [
+              [t('samples.trip.budget.headers.item'), t('samples.trip.budget.headers.amount')],
+              [cost('flights'), 180],
+              [cost('hotel'), 360],
+              [cost('meals'), 200],
+              [cost('visits'), 85],
+              [cost('transport'), 40],
+              [],
+              [t('samples.trip.budget.total'), formula(`=SOMME(B2:B6)`)],
+              [t('samples.trip.budget.perDay'), '=B8/3'],
+            ],
+            {
+              bold: [0, 7],
+              formats: { B: 'currency' },
+              widths: { 0: 160 },
+              charts: [{ type: 'pie', title: t('samples.trip.budget.chart'), range: 'A1:B6' }],
+            },
+          ),
+        },
+      ],
+    };
+  },
+});
 
 export const TEMPLATES: Template[] = [
   tasksTemplate,
   habitsTemplate,
   weekTemplate,
   projectTemplate,
+  planningTemplate,
   crmTemplate,
   meetingTemplate,
   invoiceTemplate,

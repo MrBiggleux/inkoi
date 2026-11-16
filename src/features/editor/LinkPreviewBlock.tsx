@@ -10,6 +10,7 @@ import { toEmbed } from '@/lib/embed';
 import { confluenceReferenceIn } from '@/lib/confluence';
 import { jiraReferenceIn } from '@/lib/jira';
 import { basicPreview, fetchLinkPreview, openExternal, toUrl, type LinkPreview } from '@/lib/links';
+import { useT } from '@/i18n';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -22,6 +23,7 @@ function EmptyLink({
   onSubmit: (url: string) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [value, setValue] = useState('');
   const url = toUrl(value);
   return (
@@ -30,7 +32,7 @@ function EmptyLink({
       <input
         autoFocus
         value={value}
-        placeholder="Collez ou tapez une adresse, puis Entrée"
+        placeholder={t('editor.links.placeholder')}
         onChange={(e) => setValue(e.target.value)}
         // Les touches restent dans le champ au lieu de piloter l'éditeur.
         onKeyDown={(e) => {
@@ -40,7 +42,7 @@ function EmptyLink({
         }}
       />
       <button className="btn small primary" disabled={!url} onClick={() => url && onSubmit(url)}>
-        Créer l'aperçu
+        {t('editor.links.createPreview')}
       </button>
     </div>
   );
@@ -55,6 +57,7 @@ function LinkPreviewView({
   getPos,
   selected,
 }: NodeViewProps) {
+  const t = useT();
   const url = String(node.attrs.url ?? '');
   const status = node.attrs.status as Status;
 
@@ -116,19 +119,23 @@ function LinkPreviewView({
         onOpen={() => void openExternal(url)}
       />
       <div className="link-block-actions" contentEditable={false}>
-        <button className="icon-btn small" title="Ouvrir" onClick={() => void openExternal(url)}>
+        <button
+          className="icon-btn small"
+          title={t('editor.actions.open')}
+          onClick={() => void openExternal(url)}
+        >
           <ExternalLink size={14} />
         </button>
         <button
           className="icon-btn small"
-          title="Copier le lien"
+          title={t('editor.actions.copyLink')}
           onClick={() => void copyLink(url)}
         >
           <Copy size={14} />
         </button>
         <button
           className="icon-btn small"
-          title="Actualiser l'aperçu"
+          title={t('editor.links.refreshPreview')}
           onClick={() => {
             void fetchLinkPreview(url, true).catch(() => undefined);
             updateAttributes({ status: 'loading' });
@@ -139,7 +146,7 @@ function LinkPreviewView({
         {toEmbed(url) && (
           <button
             className="icon-btn small"
-            title={`Intégrer le lecteur ${toEmbed(url)!.provider}`}
+            title={t('editor.links.embedPlayer', { provider: toEmbed(url)!.provider })}
             onClick={() => {
               const pos = getPos();
               if (typeof pos === 'number')
@@ -158,18 +165,16 @@ function LinkPreviewView({
         )}
         <button
           className="icon-btn small"
-          title="Remplacer par un lien simple"
+          title={t('editor.links.toInline')}
           onClick={toInlineLink}
         >
           <Link2Off size={14} />
         </button>
-        <button className="icon-btn small" title="Supprimer" onClick={deleteNode}>
+        <button className="icon-btn small" title={t('editor.actions.delete')} onClick={deleteNode}>
           <Trash2 size={14} />
         </button>
       </div>
-      {status === 'error' && (
-        <p className="link-error">Aperçu indisponible : la page n'a pas pu être lue.</p>
-      )}
+      {status === 'error' && <p className="link-error">{t('editor.links.unavailable')}</p>}
     </NodeViewWrapper>
   );
 }

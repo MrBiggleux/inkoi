@@ -1,6 +1,7 @@
 import { Check, Download, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Setting, Switch } from '@/components/ui';
+import { useT } from '@/i18n';
 import { pickTextFile, saveFile } from '@/lib/files';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
@@ -18,47 +19,50 @@ import {
 } from './tokens';
 import { Select } from '@/bestiaire/Select';
 
-const COLOR_LABELS: Record<keyof ThemeColors, string> = {
-  bg: 'Fond',
-  surface: 'Surfaces',
-  surfaceAlt: 'Surfaces secondaires',
-  hover: 'Survol',
-  text: 'Texte',
-  textMuted: 'Texte atténué',
-  textFaint: 'Texte discret',
-  border: 'Bordures',
-  borderStrong: 'Bordures marquées',
-  accent: 'Accent',
-  accentText: 'Texte sur accent',
-  selection: 'Sélection',
-  danger: 'Danger',
-  success: 'Succès',
-  warning: 'Avertissement',
-};
+/** Couleurs modifiables, dans l'ordre ; leur nom est `appearance.colors.names.<clé>`. */
+const COLOR_KEYS: (keyof ThemeColors)[] = [
+  'bg',
+  'surface',
+  'surfaceAlt',
+  'hover',
+  'text',
+  'textMuted',
+  'textFaint',
+  'border',
+  'borderStrong',
+  'accent',
+  'accentText',
+  'selection',
+  'danger',
+  'success',
+  'warning',
+];
 
-const SYNTAX_LABELS: Record<keyof SyntaxColors, string> = {
-  keyword: 'Mots-clés',
-  string: 'Chaînes',
-  number: 'Nombres',
-  comment: 'Commentaires',
-  type: 'Types',
-  function: 'Fonctions',
-  property: 'Propriétés',
-  constant: 'Constantes',
-  link: 'Liens',
-};
+/** Couleurs du code, dans l'ordre ; leur nom est `appearance.code.syntax.<clé>`. */
+const SYNTAX_KEYS: (keyof SyntaxColors)[] = [
+  'keyword',
+  'string',
+  'number',
+  'comment',
+  'type',
+  'function',
+  'property',
+  'constant',
+  'link',
+];
 
 /**
  * Petit extrait de code pour juger la coloration syntaxique : couleurs lues dans les variables
  * `--syn-*` du document (palette, coloration choisie et couleurs personnalisées).
  */
 function SyntaxPreview() {
+  const t = useT();
   const c = (key: keyof SyntaxColors, text: string) => (
     <span style={{ color: `var(--syn-${key})` }}>{text}</span>
   );
   return (
     <pre className="syntax-preview">
-      {c('comment', '// Total des dépenses du mois')}
+      {c('comment', t('appearance.code.sampleComment'))}
       {'\n'}
       {c('keyword', 'export function ')}
       {c('function', 'total')}
@@ -82,16 +86,6 @@ function SyntaxPreview() {
     </pre>
   );
 }
-
-const FONT_LABELS: Record<FontStack, string> = {
-  inter: 'Inter',
-  system: 'Système',
-  humanist: 'Humaniste',
-  geometric: 'Géométrique',
-  serif: 'Sérif',
-  slab: 'Slab',
-  mono: 'Monospace',
-};
 
 /** Nuancier : les accents du thème actuel et des palettes, puis la palette par défaut. */
 function swatchesFor(theme: Theme): string[] {
@@ -133,13 +127,14 @@ function Range(props: {
 }
 
 function FontSelect({ value, onChange }: { value: FontStack; onChange: (f: FontStack) => void }) {
+  const t = useT();
   return (
     <Select
       value={value}
       onChange={onChange}
       options={(Object.keys(FONT_STACKS) as FontStack[]).map((f) => ({
         value: f,
-        label: FONT_LABELS[f],
+        label: t(`appearance.typography.fonts.${f}`),
       }))}
     />
   );
@@ -193,6 +188,7 @@ function PresetCard({
 }
 
 export function ThemeEditor() {
+  const t = useT();
   const {
     theme,
     setTheme,
@@ -209,14 +205,17 @@ export function ThemeEditor() {
    * sauf pour la disposition et la coloration du code, qui n'en changent pas l'apparence.
    */
   function patch<K extends keyof Theme>(section: K, value: Partial<Theme[K]> | Theme[K]) {
-    setTheme((t) => {
+    setTheme((prev) => {
       const isPreset =
-        section !== 'layout' && section !== 'codeColors' && PRESETS.some((p) => p.id === t.id);
-      const current = t[section];
+        section !== 'layout' && section !== 'codeColors' && PRESETS.some((p) => p.id === prev.id);
+      const current = prev[section];
       const next = typeof current === 'object' ? { ...current, ...(value as object) } : value;
       return {
-        ...t,
-        ...(isPreset && { id: 'custom', name: `${t.name} (perso)` }),
+        ...prev,
+        ...(isPreset && {
+          id: 'custom',
+          name: t('appearance.themes.customOf', { name: prev.name }),
+        }),
         [section]: next,
       };
     });
@@ -225,7 +224,7 @@ export function ThemeEditor() {
   const exportTheme = async () => {
     const blob = new Blob([JSON.stringify(theme, null, 2)], { type: 'application/json' });
     const name = `${theme.name.replace(/\W+/g, '-').toLowerCase() || 'theme'}.notylus-theme.json`;
-    if (await saveFile(name, blob)) toast('Thème exporté', 'success');
+    if (await saveFile(name, blob)) toast(t('appearance.themes.exported'), 'success');
   };
 
   const importTheme = async () => {
@@ -233,19 +232,19 @@ export function ThemeEditor() {
     if (!file) return;
     try {
       setTheme(parseTheme(JSON.parse(file.text)));
-      toast('Thème importé', 'success');
+      toast(t('appearance.themes.imported'), 'success');
     } catch {
-      toast("Ce fichier n'est pas un thème valide.", 'error');
+      toast(t('appearance.themes.invalid'), 'error');
     }
   };
 
-  const { typography: t, shape, motion, layout } = theme;
+  const { typography, shape, motion, layout } = theme;
 
   return (
     <div className="theme-editor">
       <section className="section">
-        <h3>Thèmes</h3>
-        <p className="hint">Un point de départ, que tout ce qui suit permet d'ajuster.</p>
+        <h3>{t('appearance.themes.title')}</h3>
+        <p className="hint">{t('appearance.themes.hint')}</p>
         <div className="presets">
           {PRESETS.filter((p) => !paletteInfo(p.palette).highContrast).map((preset) => (
             <PresetCard
@@ -256,7 +255,7 @@ export function ThemeEditor() {
             />
           ))}
         </div>
-        <p className="preset-group">Contraste élevé</p>
+        <p className="preset-group">{t('appearance.themes.highContrast')}</p>
         <div className="presets">
           {PRESETS.filter((p) => paletteInfo(p.palette).highContrast).map((preset) => (
             <PresetCard
@@ -268,39 +267,37 @@ export function ThemeEditor() {
           ))}
         </div>
         <Setting
-          title="Suivre le système"
-          desc="Bascule entre le thème clair et le thème sombre associé"
+          title={t('appearance.themes.followSystem')}
+          desc={t('appearance.themes.followSystemDesc')}
         >
           <Switch on={followSystem} onChange={setFollowSystem} />
         </Setting>
         <Setting
-          title="Suivre le contraste élevé du système"
-          desc="Passe au thème à contraste élevé quand le système le demande"
+          title={t('appearance.themes.followContrast')}
+          desc={t('appearance.themes.followContrastDesc')}
         >
           <Switch on={systemContrast} onChange={setSystemContrast} />
         </Setting>
-        <Setting title="Partager" desc="Un thème est un simple fichier JSON">
+        <Setting title={t('appearance.themes.share')} desc={t('appearance.themes.shareDesc')}>
           <div className="row">
             <button className="btn small" onClick={exportTheme}>
-              <Download size={13} /> Exporter
+              <Download size={13} /> {t('appearance.themes.export')}
             </button>
             <button className="btn small" onClick={importTheme}>
-              <Upload size={13} /> Importer
+              <Upload size={13} /> {t('appearance.themes.import')}
             </button>
           </div>
         </Setting>
       </section>
 
       <section className="section">
-        <h3>Couleurs</h3>
-        <p className="hint">
-          Celles de la palette, que vous pouvez ajuster. Le contraste élevé les remplace toujours.
-        </p>
+        <h3>{t('appearance.colors.title')}</h3>
+        <p className="hint">{t('appearance.colors.hint')}</p>
         <div className="color-grid">
-          {(Object.keys(COLOR_LABELS) as (keyof ThemeColors)[]).map((key) => (
+          {COLOR_KEYS.map((key) => (
             <ColorField
               key={key}
-              label={COLOR_LABELS[key]}
+              label={t(`appearance.colors.names.${key}`)}
               value={shown.colors[key]}
               // Toutes les couleurs acceptent la transparence (sélection, survol, bordures…).
               alpha
@@ -310,23 +307,24 @@ export function ThemeEditor() {
           ))}
         </div>
         {theme.colors && (
-          <Setting title="Couleurs de la palette" desc="Oublie les couleurs ajustées">
+          <Setting
+            title={t('appearance.colors.paletteColors')}
+            desc={t('appearance.colors.paletteColorsDesc')}
+          >
             <button
               className="btn small"
               onClick={() => setTheme(({ colors: _colors, ...rest }) => rest)}
             >
-              <RotateCcw size={13} /> Rétablir
+              <RotateCcw size={13} /> {t('appearance.colors.reset')}
             </button>
           </Setting>
         )}
       </section>
 
       <section className="section">
-        <h3>Coloration du code</h3>
-        <p className="hint">
-          Couleurs des blocs de code : celles de la palette, ou celles d'un éditeur de code.
-        </p>
-        <div className="code-colors" role="radiogroup" aria-label="Coloration du code">
+        <h3>{t('appearance.code.title')}</h3>
+        <p className="hint">{t('appearance.code.hint')}</p>
+        <div className="code-colors" role="radiogroup" aria-label={t('appearance.code.title')}>
           {CODE_COLORS.map((option) => (
             <button
               key={option.id}
@@ -341,10 +339,10 @@ export function ThemeEditor() {
         </div>
         <SyntaxPreview />
         <div className="color-grid">
-          {(Object.keys(SYNTAX_LABELS) as (keyof SyntaxColors)[]).map((key) => (
+          {SYNTAX_KEYS.map((key) => (
             <ColorField
               key={key}
-              label={SYNTAX_LABELS[key]}
+              label={t(`appearance.code.syntax.${key}`)}
               value={shown.syntax[key]}
               swatches={swatchesFor(theme)}
               onChange={(value) => patch('syntax', { [key]: value })}
@@ -354,49 +352,58 @@ export function ThemeEditor() {
       </section>
 
       <section className="section">
-        <h3>Typographie</h3>
-        <Setting title="Police de l'interface">
-          <FontSelect value={t.uiFont} onChange={(v) => patch('typography', { uiFont: v })} />
-        </Setting>
-        <Setting title="Police du contenu">
+        <h3>{t('appearance.typography.title')}</h3>
+        <Setting title={t('appearance.typography.uiFont')}>
           <FontSelect
-            value={t.contentFont}
+            value={typography.uiFont}
+            onChange={(v) => patch('typography', { uiFont: v })}
+          />
+        </Setting>
+        <Setting title={t('appearance.typography.contentFont')}>
+          <FontSelect
+            value={typography.contentFont}
             onChange={(v) => patch('typography', { contentFont: v })}
           />
         </Setting>
-        <Setting title="Police du code">
-          <FontSelect value={t.monoFont} onChange={(v) => patch('typography', { monoFont: v })} />
+        <Setting title={t('appearance.typography.monoFont')}>
+          <FontSelect
+            value={typography.monoFont}
+            onChange={(v) => patch('typography', { monoFont: v })}
+          />
         </Setting>
-        <Setting title="Taille du texte">
+        <Setting title={t('appearance.typography.baseSize')}>
           <Range
-            value={t.baseSize}
+            value={typography.baseSize}
             min={13}
             max={24}
             unit=" px"
             onChange={(v) => patch('typography', { baseSize: v })}
           />
         </Setting>
-        <Setting title="Interlignage">
+        <Setting title={t('appearance.typography.lineHeight')}>
           <Range
-            value={t.lineHeight}
+            value={typography.lineHeight}
             min={1.2}
             max={2.2}
             step={0.05}
             onChange={(v) => patch('typography', { lineHeight: v })}
           />
         </Setting>
-        <Setting title="Graisse des titres">
+        <Setting title={t('appearance.typography.headingWeight')}>
           <Range
-            value={t.headingWeight}
+            value={typography.headingWeight}
             min={400}
             max={900}
             step={50}
             onChange={(v) => patch('typography', { headingWeight: v })}
           />
         </Setting>
-        <Setting title="Échelle des titres" desc="Rapport de taille entre deux niveaux de titre">
+        <Setting
+          title={t('appearance.typography.headingScale')}
+          desc={t('appearance.typography.headingScaleDesc')}
+        >
           <Range
-            value={t.headingScale}
+            value={typography.headingScale}
             min={1.1}
             max={1.6}
             step={0.025}
@@ -406,8 +413,8 @@ export function ThemeEditor() {
       </section>
 
       <section className="section">
-        <h3>Formes et densité</h3>
-        <Setting title="Arrondi des angles">
+        <h3>{t('appearance.shape.title')}</h3>
+        <Setting title={t('appearance.shape.radius')}>
           <Range
             value={shape.radius}
             min={0}
@@ -416,7 +423,7 @@ export function ThemeEditor() {
             onChange={(v) => patch('shape', { radius: v })}
           />
         </Setting>
-        <Setting title="Épaisseur des bordures">
+        <Setting title={t('appearance.shape.borderWidth')}>
           <Range
             value={shape.borderWidth}
             min={0}
@@ -425,32 +432,52 @@ export function ThemeEditor() {
             onChange={(v) => patch('shape', { borderWidth: v })}
           />
         </Setting>
-        <Setting title="Ombres">
+        <Setting title={t('appearance.shape.shadow')}>
           <Select
             className="setting-select"
-            aria-label="Ombres"
+            aria-label={t('appearance.shape.shadow')}
             value={shape.shadow}
             options={[
-              { value: 'none', label: 'Aucune', hint: 'Surfaces à plat, séparées par leurs bords' },
-              { value: 'soft', label: 'Douces', hint: 'Relief léger des fenêtres et des menus' },
+              {
+                value: 'none',
+                label: t('appearance.shape.shadows.none'),
+                hint: t('appearance.shape.shadows.noneHint'),
+              },
+              {
+                value: 'soft',
+                label: t('appearance.shape.shadows.soft'),
+                hint: t('appearance.shape.shadows.softHint'),
+              },
               {
                 value: 'strong',
-                label: 'Marquées',
-                hint: 'Relief net, pour bien détacher les surfaces',
+                label: t('appearance.shape.shadows.strong'),
+                hint: t('appearance.shape.shadows.strongHint'),
               },
             ]}
             onChange={(v) => patch('shape', { shadow: v })}
           />
         </Setting>
-        <Setting title="Densité">
+        <Setting title={t('appearance.shape.density')}>
           <Select
             className="setting-select"
-            aria-label="Densité"
+            aria-label={t('appearance.shape.density')}
             value={theme.density}
             options={[
-              { value: 'compact', label: 'Compacte', hint: "Plus d'éléments à l'écran" },
-              { value: 'comfortable', label: 'Confort', hint: 'Espacement par défaut' },
-              { value: 'spacious', label: 'Aérée', hint: 'Plus d’air, cibles plus grandes' },
+              {
+                value: 'compact',
+                label: t('appearance.shape.densities.compact'),
+                hint: t('appearance.shape.densities.compactHint'),
+              },
+              {
+                value: 'comfortable',
+                label: t('appearance.shape.densities.comfortable'),
+                hint: t('appearance.shape.densities.comfortableHint'),
+              },
+              {
+                value: 'spacious',
+                label: t('appearance.shape.densities.spacious'),
+                hint: t('appearance.shape.densities.spaciousHint'),
+              },
             ]}
             onChange={(v) => patch('density', v)}
           />
@@ -458,22 +485,26 @@ export function ThemeEditor() {
       </section>
 
       <section className="section">
-        <h3>Disposition</h3>
-        <Setting title="Barre latérale">
+        <h3>{t('appearance.layout.title')}</h3>
+        <Setting title={t('appearance.layout.sidebar')}>
           <Select
             className="setting-select"
-            aria-label="Barre latérale"
+            aria-label={t('appearance.layout.sidebar')}
             value={layout.sidebarSide}
             options={[
-              { value: 'left', label: 'À gauche', icon: <PanelLeft size={15} /> },
-              { value: 'right', label: 'À droite', icon: <PanelRight size={15} /> },
+              { value: 'left', label: t('appearance.layout.left'), icon: <PanelLeft size={15} /> },
+              {
+                value: 'right',
+                label: t('appearance.layout.right'),
+                icon: <PanelRight size={15} />,
+              },
             ]}
             onChange={(v) => patch('layout', { sidebarSide: v })}
           />
         </Setting>
         <Setting
-          title="Largeur de la barre"
-          desc="Ou faites glisser son bord ; double-clic pour revenir à la largeur par défaut"
+          title={t('appearance.layout.sidebarWidth')}
+          desc={t('appearance.layout.sidebarWidthDesc')}
         >
           <Range
             value={layout.sidebarWidth}
@@ -484,16 +515,35 @@ export function ThemeEditor() {
             onChange={(v) => patch('layout', { sidebarWidth: v })}
           />
         </Setting>
-        <Setting title="Largeur du texte" desc="Documents et carnets">
+        <Setting
+          title={t('appearance.layout.contentWidth')}
+          desc={t('appearance.layout.contentWidthDesc')}
+        >
           <Select
             className="setting-select"
-            aria-label="Largeur du texte"
+            aria-label={t('appearance.layout.contentWidth')}
             value={layout.contentWidth}
             options={[
-              { value: 'narrow', label: 'Étroite', hint: 'Lignes courtes, lecture reposante' },
-              { value: 'medium', label: 'Moyenne', hint: 'Largeur par défaut' },
-              { value: 'wide', label: 'Large', hint: 'Pour les tableaux et les images' },
-              { value: 'full', label: 'Pleine', hint: 'Toute la largeur de la fenêtre' },
+              {
+                value: 'narrow',
+                label: t('appearance.layout.widths.narrow'),
+                hint: t('appearance.layout.widths.narrowHint'),
+              },
+              {
+                value: 'medium',
+                label: t('appearance.layout.widths.medium'),
+                hint: t('appearance.layout.widths.mediumHint'),
+              },
+              {
+                value: 'wide',
+                label: t('appearance.layout.widths.wide'),
+                hint: t('appearance.layout.widths.wideHint'),
+              },
+              {
+                value: 'full',
+                label: t('appearance.layout.widths.full'),
+                hint: t('appearance.layout.widths.fullHint'),
+              },
             ]}
             onChange={(v) => patch('layout', { contentWidth: v })}
           />
@@ -501,11 +551,11 @@ export function ThemeEditor() {
       </section>
 
       <section className="section">
-        <h3>Animations</h3>
-        <Setting title="Activer les animations">
+        <h3>{t('appearance.motion.title')}</h3>
+        <Setting title={t('appearance.motion.enabled')}>
           <Switch on={motion.enabled} onChange={(v) => patch('motion', { enabled: v })} />
         </Setting>
-        <Setting title="Durée" desc="Multiplicateur de la durée des transitions">
+        <Setting title={t('appearance.motion.duration')} desc={t('appearance.motion.durationDesc')}>
           <Range
             value={motion.duration}
             min={0.5}
@@ -518,8 +568,8 @@ export function ThemeEditor() {
       </section>
 
       <section className="section">
-        <h3>CSS personnalisé</h3>
-        <p className="hint">Pour aller plus loin : ce CSS est appliqué après le thème.</p>
+        <h3>{t('appearance.customCss.title')}</h3>
+        <p className="hint">{t('appearance.customCss.hint')}</p>
         <textarea
           className="input mono"
           rows={6}

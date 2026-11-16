@@ -1,19 +1,24 @@
 import { Copy, ExternalLink } from 'lucide-react';
 import { copyLink } from '@/components/LinkCard';
 import type { MenuItem } from '@/bestiaire/contextMenu';
+import { t } from '@/i18n';
 import type { ConfluencePage } from '@/lib/confluence';
 import { openExternal } from '@/lib/links';
 
 /** Entrées communes du menu d'une page (carte, liste), suivies des entrées du bloc. */
 export function pageMenuItems(page: ConfluencePage, extra: MenuItem[] = []): MenuItem[] {
   return [
-    `#${page.title || 'Page Confluence'}`,
+    `#${page.title || t('confluence.page.fallbackTitle')}`,
     {
-      label: 'Ouvrir dans Confluence',
+      label: t('confluence.page.openInConfluence'),
       icon: <ExternalLink size={14} />,
       onClick: () => void openExternal(page.url),
     },
-    { label: "Copier l'adresse", icon: <Copy size={14} />, onClick: () => void copyLink(page.url) },
+    {
+      label: t('confluence.page.copyAddress'),
+      icon: <Copy size={14} />,
+      onClick: () => void copyLink(page.url),
+    },
     extra.length > 0 && '-',
     ...extra,
   ];

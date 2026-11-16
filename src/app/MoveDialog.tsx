@@ -2,6 +2,7 @@ import { CornerDownRight, Home } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { PageIcon } from '@/components/PageIcon';
+import { useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -15,6 +16,7 @@ const normalize = (s: string) =>
 
 /** « Déplacer vers… » : alternative au glisser-déposer, utilisable au doigt. */
 export function MoveDialog() {
+  const t = useT();
   const { dialog, setDialog } = useUiStore();
   const { pages, move } = useWorkspace();
   const [query, setQuery] = useState('');
@@ -47,7 +49,9 @@ export function MoveDialog() {
     if (!page) return;
     void move(page.id, target?.id ?? null).then(() =>
       toast(
-        target ? `Déplacé dans « ${target.title || 'Sans titre'} »` : 'Déplacé à la racine',
+        target
+          ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
+          : t('shell.move.movedToRoot'),
         'success',
       ),
     );
@@ -58,14 +62,14 @@ export function MoveDialog() {
     <Modal
       open={!!page}
       onClose={close}
-      title={`Déplacer « ${page?.title || 'Sans titre'} »`}
+      title={t('shell.move.title', { title: page?.title || t('common.untitled') })}
       className="move-dialog"
     >
       <div className="modal-body">
         <input
           className="input"
           autoFocus
-          placeholder="Rechercher un dossier ou une page…"
+          placeholder={t('shell.move.search')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -78,7 +82,7 @@ export function MoveDialog() {
             <span className="menu-icon">
               <Home size={15} />
             </span>
-            <span className="label">Racine de l'espace</span>
+            <span className="label">{t('shell.move.root')}</span>
           </button>
           {destinations.map(({ page: target, depth }) => (
             <button
@@ -90,7 +94,7 @@ export function MoveDialog() {
             >
               {depth > 0 && <CornerDownRight size={12} className="faint" />}
               <PageIcon kind={target.kind} icon={target.icon} size={15} />
-              <span className="label">{target.title || 'Sans titre'}</span>
+              <span className="label">{target.title || t('common.untitled')}</span>
             </button>
           ))}
         </div>

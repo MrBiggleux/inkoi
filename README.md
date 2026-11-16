@@ -21,13 +21,15 @@ Notylus réunit dans une seule application ce qu'on trouve d'habitude dans plusi
 | **Excel / Numbers**   | tableur avec formules (noms français), graphiques                                       |
 | **Todoist / Rappels** | tâches avec échéances, rappels et notifications système                                 |
 
-Vos données restent sur votre appareil (SQLite), et s'emportent en une seule archive quand vous le voulez.
+Vos données restent sur votre appareil (SQLite), et s'emportent en une seule archive quand vous le voulez. Avant
+chaque mise à jour du format de la base, une copie est faite automatiquement (dossier `backups/`, 5 gardées).
 L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, Gemini), votre abonnement
 **GitHub Copilot** ou un **modèle local** (LM Studio, Ollama…) ; les clés restent dans le trousseau du système.
 
 ## Fonctionnalités
 
-- 🗂️ **Pages et dossiers** : arborescence, glisser-déposer pour ranger, « Déplacer vers… », fil d'Ariane, duplication
+- 🗂️ **Pages et dossiers** : arborescence, glisser-déposer pour ranger, « Déplacer vers… », fil d'Ariane, duplication,
+  **corbeille** (une page supprimée part avec ses sous-pages, « Annuler » la ramène, restaurable 30 jours par défaut)
 - 📄 **Documents** : titres, listes, tâches, citations, code, **couleur du texte et surlignage** (nuancier ou couleur libre),
   menu `/` classé par groupes, **blocs de calcul** avec aide et autocomplétion des fonctions, **calcul dans le texte**
   (`12 × 3 =` puis espace)
@@ -55,10 +57,20 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir
 - 🗃️ **Bases de données** : propriétés typées (texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **formule**),
   vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris),
-  **calendrier** ; filtres, tris, recherche, fiche détaillée avec notes (navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
+  **calendrier**, **chronologie** (Gantt façon Microsoft Project : barres à glisser et étirer, jalons, avancement,
+  regroupement par phase ; modèle « Planning de projet ») ; filtres, tris, recherche, fiche détaillée avec notes (navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
   (en retard, aujourd'hui, demain…) avec coche rapide
+- 🖼️ **Portfolios** : images, vidéos (YouTube, Vimeo… ou fichiers), liens avec aperçu, fichiers et notes rassemblés en
+  mosaïque, grille ou liste ; ajout par glisser-déposer ou collage, étiquettes, filtres, recherche, visionneuse au
+  clavier ; bloc `/Portfolio` pour les montrer dans un document
+- 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, **bibliothèque de 148 formes** en 10 catégories
+  (général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes,
+  pictogrammes) avec recherche, formes récentes et glisser-déposer, **import draw.io et Visio** (`.drawio`, `.xml`,
+  `.drawio.svg`, `.vsdx`), connecteurs entre leurs points d'accroche avec texte, tracé droit, à angles droits ou courbe, flèches et
+  pointillés, couleurs, poignées de taille, guides d'alignement, aligner et répartir, dupliquer, annuler / rétablir,
+  aimantation à la grille, vue d'ensemble, entièrement au clavier (Tab, flèches, C pour relier)
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau)
 - ✍️ **Carnets manuscrits** : pression du stylet, événements regroupés, bouton gomme, mode « stylet seul », 16 papiers
@@ -145,8 +157,9 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 
 ## Publier une version
 
-Les versions suivent les titres des PR fusionnées en squash (Conventional Commits, vérifiés par
-[`pr-title.yml`](.github/workflows/pr-title.yml)). [release-please](https://github.com/googleapis/release-please)
+Les versions suivent les commits de `main` en Conventional Commits : le titre d'une PR fusionnée
+en squash, ou chaque commit d'une pile fusionnée en merge commit (voir [GITHUB.md](docs/GITHUB.md)).
+[release-please](https://github.com/googleapis/release-please)
 tient à jour une PR « chore(main): release x.y.z » avec le [CHANGELOG](CHANGELOG.md) et les numéros de version
 (`package.json`, `Cargo.toml`, `Cargo.lock`). La fusionner crée le tag et la release GitHub. Les installateurs
 Windows, macOS (Apple Silicon) et Linux se compilent ensuite sur un poste et sont signés pour les mises à jour :

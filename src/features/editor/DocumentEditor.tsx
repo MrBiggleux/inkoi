@@ -9,6 +9,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } from 'lucide-react';
 import { NodeSelection } from '@tiptap/pm/state';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
+import { t as translate, useT } from '@/i18n';
 import { openExternal } from '@/lib/links';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
@@ -18,6 +19,7 @@ import { Callout, Column, Columns, TableMenu, tableExtensions, toggleExtensions 
 import { CalcBlock } from './CalcBlock';
 import { CodeBlock } from './codeBlock';
 import { DatabaseInline } from './databaseView';
+import { PortfolioEmbed } from './portfolioEmbed';
 import { DrawingBlock } from './drawing';
 import { EmbedBlock } from './embed';
 import { EmojiSuggest } from './emoji';
@@ -41,14 +43,15 @@ import './editor.css';
 import './rich.css';
 
 const MARKS = [
-  { mark: 'bold', icon: Bold, title: 'Gras' },
-  { mark: 'italic', icon: ItalicIcon, title: 'Italique' },
-  { mark: 'strike', icon: Strikethrough, title: 'Barré' },
-  { mark: 'code', icon: Code, title: 'Code' },
-  { mark: 'highlight', icon: Highlighter, title: 'Surligner' },
+  { mark: 'bold', icon: Bold },
+  { mark: 'italic', icon: ItalicIcon },
+  { mark: 'strike', icon: Strikethrough },
+  { mark: 'code', icon: Code },
+  { mark: 'highlight', icon: Highlighter },
 ] as const;
 
 export function DocumentEditor({ page }: { page: Page }) {
+  const t = useT();
   const save = usePageSaver<JSONContent>(page, 600, (content) =>
     useAgenda.getState().updateDocument(page.id, content),
   );
@@ -75,8 +78,18 @@ export function DocumentEditor({ page }: { page: Page }) {
       TextStyle,
       Color,
       TaskList,
-      TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: 'Écrivez, ou tapez « / » pour insérer un bloc…' }),
+      TaskItem.configure({
+        nested: true,
+        // Lu à chaque rendu de la case : suit la langue de l'interface.
+        a11y: {
+          checkboxLabel: (node) =>
+            node.textContent
+              ? translate('editor.taskCheckbox', { text: node.textContent })
+              : translate('editor.taskCheckboxEmpty'),
+        },
+      }),
+      // Fonction relue à chaque rendu des décorations : le texte suit la langue courante.
+      Placeholder.configure({ placeholder: () => translate('editor.format.placeholder') }),
       // Garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir continuer à écrire.
       TrailingNode,
       Italic,
@@ -104,6 +117,7 @@ export function DocumentEditor({ page }: { page: Page }) {
       EmbedBlock,
       DrawingBlock,
       DatabaseInline,
+      PortfolioEmbed,
       ...mentionExtensions,
       EmojiSuggest,
       BlockColor,
@@ -146,10 +160,10 @@ export function DocumentEditor({ page }: { page: Page }) {
           return editor.view.hasFocus() && state.doc.textBetween(from, to).trim().length > 0;
         }}
       >
-        {MARKS.map(({ mark, icon: Icon, title }) => (
+        {MARKS.map(({ mark, icon: Icon }) => (
           <button
             key={mark}
-            title={title}
+            title={t(`editor.format.${mark}`)}
             className={active[mark] ? 'is-active' : ''}
             onClick={() => editor.chain().focus().toggleMark(mark).run()}
           >
@@ -158,10 +172,7 @@ export function DocumentEditor({ page }: { page: Page }) {
         ))}
         <TextColorMenu editor={editor} />
         <LinkButton editor={editor} />
-        <button
-          title="Interpréter le Markdown (# titres, listes, **gras**…)"
-          onClick={() => interpretMarkdown(editor)}
-        >
+        <button title={t('editor.format.markdown')} onClick={() => interpretMarkdown(editor)}>
           <Hash size={15} />
         </button>
         <AiSelectionMenu editor={editor} />
@@ -175,7 +186,7 @@ export function DocumentEditor({ page }: { page: Page }) {
       <button
         className="editor-tail"
         tabIndex={-1}
-        aria-label="Ajouter une ligne à la fin"
+        aria-label={t('editor.format.addLineAtEnd')}
         onClick={() => {
           // Comme Notion : un clic sous le texte reprend la dernière ligne vide ou en crée une.
           const last = editor.state.doc.lastChild;

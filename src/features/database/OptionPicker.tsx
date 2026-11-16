@@ -4,6 +4,7 @@ import { Popover } from '@/components/Popover';
 import type { Property, SelectOption } from './model';
 import { addOption } from './ops';
 import { useDatabase } from './context';
+import { useT } from '@/i18n';
 
 export function Tag({ option }: { option: SelectOption }) {
   return (
@@ -24,6 +25,7 @@ interface OptionPickerProps {
 /** Choix d'une ou plusieurs options, avec création à la volée (« Créer “urgent” »). */
 export function OptionPicker({ property, value, anchor, onClose, onChange }: OptionPickerProps) {
   const { change } = useDatabase();
+  const t = useT();
   const [query, setQuery] = useState('');
   const multi = property.type === 'multiSelect';
   const selected = new Set(Array.isArray(value) ? value : value ? [value] : []);
@@ -60,7 +62,9 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
       <input
         className="input"
         autoFocus
-        placeholder={multi ? 'Chercher ou créer une étiquette…' : 'Chercher ou créer une option…'}
+        placeholder={t(
+          multi ? 'database.optionPicker.searchTag' : 'database.optionPicker.searchOption',
+        )}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -80,14 +84,14 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
         ))}
         {q && !exact && (
           <button className="menu-item" onClick={create}>
-            <Plus size={14} /> Créer{' '}
+            <Plus size={14} /> {t('database.optionPicker.create')}{' '}
             <span className="tag" data-color="gray">
               {query.trim()}
             </span>
           </button>
         )}
         {!filtered.length && !q && (
-          <p className="faint option-empty">Aucune option. Tapez pour en créer une.</p>
+          <p className="faint option-empty">{t('database.optionPicker.none')}</p>
         )}
       </div>
       {selected.size > 0 && (
@@ -95,7 +99,7 @@ export function OptionPicker({ property, value, anchor, onClose, onChange }: Opt
           className="btn small ghost option-clear"
           onClick={() => onChange(multi ? [] : null)}
         >
-          Tout effacer
+          {t('database.optionPicker.clearAll')}
         </button>
       )}
     </Popover>

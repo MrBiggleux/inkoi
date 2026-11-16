@@ -1,8 +1,9 @@
+import { t } from '@/i18n';
 import type { Page } from '@/lib/types';
 
-/** Titre affiché en tête d'export : emoji éventuel + titre (ou « Sans titre »). */
+/** Titre affiché en tête d'export : emoji éventuel + titre (ou « Sans titre » dans la langue courante). */
 export function pageHeading(page: Pick<Page, 'title' | 'icon'>): string {
-  const title = page.title.trim() || 'Sans titre';
+  const title = page.title.trim() || t('exporting.untitled');
   return page.icon ? `${page.icon} ${title}` : title;
 }
 
@@ -18,7 +19,7 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
     .replace(/-+$/, '');
-  return slug || 'sans-titre';
+  return slug || t('exporting.untitledFile');
 }
 
 export function exportFilename(title: string, extension: string): string {

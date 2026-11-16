@@ -4,6 +4,7 @@
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useKitLabels } from './kitLabels';
 import { useModalSize } from './useModalSize';
 import './bestiaire.css';
 
@@ -62,14 +63,20 @@ export function Modal({
   title,
   className = '',
   footer,
-  closeLabel = 'Fermer',
+  closeLabel: closeText,
   width,
   resizable,
-  maximizeLabel = 'Agrandir',
-  restoreLabel = 'Rétablir la taille',
-  resizeLabel = 'Glisser pour redimensionner, double-clic pour la taille par défaut',
+  maximizeLabel: maximizeText,
+  restoreLabel: restoreText,
+  resizeLabel: resizeText,
   children,
 }: ModalProps) {
+  // Textes absents : ceux que l'application fournit au kit (`KitLabelsProvider`).
+  const labels = useKitLabels();
+  const closeLabel = closeText ?? labels.close;
+  const maximizeLabel = maximizeText ?? labels.maximize;
+  const restoreLabel = restoreText ?? labels.restore;
+  const resizeLabel = resizeText ?? labels.resize;
   const box = useRef<HTMLDivElement>(null);
   const sizing = useModalSize(resizable, box, open);
   // Astuce React : une ref garde la dernière valeur sans relancer l'effet (pas de fuite de

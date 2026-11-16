@@ -33,6 +33,38 @@ describe('moteur de démonstration', () => {
     await expect(demo.getPage(child.id)).rejects.toMatchObject({ code: 'pageNotFound' });
   });
 
+  it('corbeille : une page supprimée revient avec ses sous-pages et leurs métadonnées', async () => {
+    const demo = createDemoBackend();
+    const root = await demo.createPage({ parentId: null, title: 'Racine', kind: 'folder' });
+    const page = await demo.createPage({ parentId: root.id, title: 'Projet', kind: 'document' });
+    const child = await demo.createPage({ parentId: page.id, title: 'Notes', kind: 'document' });
+    await demo.updatePage(child.id, { content: { type: 'doc' } });
+    const meta = await demo.updatePageMeta(child.id, { pinned: true, tags: [' A ', 'a', 'B'] });
+    expect(meta.tags).toEqual(['A', 'B']);
+
+    await demo.deletePage(page.id);
+    expect((await demo.listPages()).map((p) => p.title)).toEqual(['Racine']);
+    expect(await demo.listPageMeta()).toEqual([]);
+    const [entry] = await demo.listTrash();
+    expect(entry).toMatchObject({ pageId: page.id, title: 'Projet', pages: 2, parentId: root.id });
+
+    expect(await demo.restoreFromTrash(page.id)).toBe(page.id);
+    expect((await demo.getPage(child.id)).content).toEqual({ type: 'doc' });
+    expect(await demo.getPageMeta(child.id)).toEqual(meta);
+    expect((await demo.getPage(page.id)).parentId).toBe(root.id);
+    expect(await demo.listTrash()).toEqual([]);
+    await expect(demo.restoreFromTrash(page.id)).rejects.toMatchObject({ code: 'pageNotFound' });
+
+    // Parent disparu : retour à la racine ; vider la corbeille.
+    await demo.deletePage(page.id);
+    await demo.deletePage(root.id);
+    await demo.deleteFromTrash(root.id);
+    await demo.restoreFromTrash(page.id);
+    expect((await demo.getPage(page.id)).parentId).toBeNull();
+    await demo.deletePage(page.id);
+    expect(await demo.emptyTrash()).toBe(1);
+  });
+
   it('la clé d’IA n’est jamais rendue, seulement `hasKey`', async () => {
     const demo = createDemoBackend();
     expect(await demo.getSetting('ai.provider')).toBeNull();

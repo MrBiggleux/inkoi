@@ -2,6 +2,7 @@ import { Copy, ExternalLink } from 'lucide-react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { copyLink } from '@/components/LinkCard';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
+import { t } from '@/i18n';
 import type { JiraIssue } from '@/lib/jira';
 import { openExternal } from '@/lib/links';
 
@@ -10,11 +11,15 @@ export function issueMenuItems(issue: JiraIssue, extra: MenuItem[] = []): MenuIt
   return [
     `#${issue.key}`,
     {
-      label: 'Ouvrir dans Jira',
+      label: t('jira.issue.openInJira'),
       icon: <ExternalLink size={14} />,
       onClick: () => void openExternal(issue.url),
     },
-    { label: 'Copier la clé', icon: <Copy size={14} />, onClick: () => void copyLink(issue.key) },
+    {
+      label: t('jira.issue.copyKey'),
+      icon: <Copy size={14} />,
+      onClick: () => void copyLink(issue.key),
+    },
     extra.length > 0 && '-',
     ...extra,
   ];

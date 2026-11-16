@@ -101,8 +101,13 @@ export interface PropertySpec {
 export interface ViewSpec {
   name: string;
   type: View['type'];
-  /** Nom de la propriété de regroupement (kanban) ou de date (calendrier). */
+  /** Nom de la propriété de regroupement (kanban) ou de date (calendrier, début de la chronologie). */
   by?: string;
+  /** Chronologie : fin, avancement et regroupement (noms des propriétés), échelle. */
+  end?: string;
+  progress?: string;
+  group?: string;
+  scale?: View['scale'];
   hidden?: string[];
   sort?: [string, 'asc' | 'desc'];
 }
@@ -155,7 +160,12 @@ export function database(
     name: spec.name,
     type: spec.type,
     ...(spec.type === 'board' && spec.by && { groupBy: byName(spec.by).id }),
-    ...(spec.type === 'calendar' && spec.by && { dateProperty: byName(spec.by).id }),
+    ...((spec.type === 'calendar' || spec.type === 'timeline') &&
+      spec.by && { dateProperty: byName(spec.by).id }),
+    ...(spec.end && { endProperty: byName(spec.end).id }),
+    ...(spec.progress && { progressProperty: byName(spec.progress).id }),
+    ...(spec.group && { groupBy: byName(spec.group).id }),
+    ...(spec.scale && { scale: spec.scale }),
     ...(spec.hidden && { hidden: spec.hidden.map((n) => byName(n).id) }),
     ...(spec.sort && { sorts: [{ propertyId: byName(spec.sort[0]).id, direction: spec.sort[1] }] }),
   }));

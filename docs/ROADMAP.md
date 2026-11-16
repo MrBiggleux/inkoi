@@ -220,6 +220,8 @@ jour au lieu d'être dupliquée.
   avec icônes et descriptions. Ajoutée le 29 octobre 2026 (#181).
 - `feat(ui): connecteurs groupés (configurés, à configurer) et détail repliable` (S). Cartes
   repliables, état gardé, badge « À configurer ». Ajoutée le 30 octobre 2026 (#194).
+- `feat(ui): logos officiels de Google Agenda, Notion et des webhooks` (S). Même source que Jira et
+  Confluence, pastille claire en sombre. Ajoutée le 14 novembre 2026 (#219).
 
 **F5. Trousseau et IA**
 
@@ -324,6 +326,8 @@ parallèle, sur le modèle de Jira)
   épinglés.
 - `feat(ui): animation d'ouverture d'un carnet` (S). Élément partagé Motion, coupé par
   « réduire les animations ».
+- `feat(ui): hauteur de la couverture et titre sur la couverture` (S). Bandeau bas, moyen ou haut ;
+  icône et titre posés sur la couverture. Ajoutée le 14 novembre 2026 (#220).
 
 **D3. Accueil**
 
@@ -420,20 +424,30 @@ parallèle, sur le modèle de Jira)
 - `feat(templates): refonte visuelle des 18 modèles` (M).
 - `feat(templates): carnets de lecture, de voyage et de recettes, notes de réunion, Cornell avec
 résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
+- `feat(portfolio): page Portfolio de médias et bloc d'intégration` (L, #232). Images, vidéos,
+  liens, fichiers et notes ; mosaïque, filtres, visionneuse ; bloc `/Portfolio`. Ajoutée le
+  15 novembre 2026 à la demande de l'auteur.
 
 ### Phase 5 — Diagrammes
 
 **C1. Diagrammes**
 
 - `feat(diagram): page Diagramme et format versionné` (M). React Flow, thèmes,
-  `docs/formats/diagram.md`.
+  `docs/formats/diagram.md`. Avancée le 14 novembre 2026 à la demande de l'auteur, avec #121 (#119).
 - `feat(diagram): cartes mentales au clavier` (L). Tab et Entrée, replier, réorganiser, mise en
   page automatique.
-- `feat(diagram): organigrammes et flux` (M). Formes, connecteurs, alignement.
+- `feat(diagram): organigrammes et flux` (M). Formes, connecteurs, alignement. Avancée le 14 novembre
+  2026 avec #119 : barre de style, guides, aligner et répartir, annuler, clavier complet (#121).
 - `feat(diagram): tableau blanc libre avec calque d'encre` (L). Notes, formes, cadres, lasso
   partagé avec les carnets.
 - `feat(editor): bloc diagramme et conversion depuis Mermaid` (M).
 - `feat(diagram): exports SVG, PNG et PDF, synchronisation` (M).
+- `feat(diagram): bibliothèque de formes par catégories` (L, #230). 148 formes en 10 catégories
+  (logigramme, BPMN, UML, entité-relation, organigramme, réseau, maquettes…), recherche, récentes,
+  glisser-déposer. Ajoutée le 15 novembre 2026 à la demande de l'auteur.
+- `feat(diagram): import de diagrammes draw.io et Visio` (L, #234). `.drawio`, `.xml`,
+  `.drawio.svg`, `.vsdx` ; formes, texte, couleurs, connecteurs. Ajoutée le 15 novembre 2026 à la
+  demande de l'auteur.
 - `feat(ai): générer, compléter et transformer un diagramme` (M). Depuis une sélection ou une
   page, vers un plan ou des tâches, et inversement.
 
@@ -442,8 +456,11 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 **C2. Projets**
 
 - `feat(projects): page Projet` (M). Description, état, liens, jalons.
-- `feat(database): vue Chronologie (frise et Gantt)` (L).
+- `feat(database): vue Chronologie (frise et Gantt)` (L). Façon Microsoft Project : colonnes des
+  tâches, barres à glisser et étirer, jalons, avancement, regroupement ; modèle « Planning de
+  projet ». Avancée le 14 novembre 2026 à la demande de l'auteur (#127).
 - `feat(database): relations entre bases et cumuls` (M). **Reprend #15** (relations et rollup).
+  Reçoit les dépendances entre tâches de la chronologie.
 - `feat(templates): modèle « Projet logiciel »` (S). Carte mentale, roadmap et tableau de tâches.
 
 **C3. Connecteur GitHub**

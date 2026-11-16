@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useAnchor } from '@/components/Popover';
+import { useT, type Translate } from '@/i18n';
 import { useHotkey } from '@/lib/hooks';
 import type {
   InkPoint,
@@ -30,16 +31,27 @@ type Tool = InkTool | 'eraser';
 
 /** Couleurs d'encre ; la première suit le papier (noire sur clair, claire sur ardoise). */
 const SIZES = [3, 6, 12];
-const TOOLS: [Tool, typeof PenTool, string][] = [
-  ['pen', PenTool, 'Stylo'],
-  ['highlighter', Highlighter, 'Surligneur'],
-  ['eraser', Eraser, 'Gomme'],
+const TOOLS: [Tool, typeof PenTool][] = [
+  ['pen', PenTool],
+  ['highlighter', Highlighter],
+  ['eraser', Eraser],
 ];
+/** Noms des encres de `INKS`, dans le même ordre (contentColors.ts : bleu nuit, rouge, vert…). */
+const INK_NAMES = ['navy', 'red', 'green', 'ochre', 'violet'] as const;
+
+/** Nom affiché d'une encre ; une encre sans nom connu garde sa valeur. */
+function inkName(color: string, defaultInk: string, t: Translate): string {
+  if (color === defaultInk) return t('ink.inks.auto');
+  const name = INK_NAMES[INKS.indexOf(color)];
+  return name ? t(`ink.inks.${name}`) : color;
+}
+
 const ERASER_RADIUS = 10;
 /** Bouton « gomme » à l'arrière de nombreux stylets (Surface Pen, Wacom…). */
 const PEN_ERASER_BUTTON = 32;
 
 export function NotebookEditor({ page }: { page: Page }) {
+  const t = useT();
   const [notebook, setNotebook] = useState<NotebookContent>(() => readNotebook(page.content));
   const [tool, setTool] = useState<Tool>('pen');
   const defaultInk = paletteOf(notebook.paperColor).defaultInk;
@@ -202,24 +214,24 @@ export function NotebookEditor({ page }: { page: Page }) {
   const clearPage = async () => {
     if (!notebook.strokes.length) return;
     const ok = await askConfirm({
-      title: 'Effacer tous les tracés de la page ?',
-      message: 'Le bouton Annuler de la barre d’outils les rétablit.',
-      confirmLabel: 'Effacer',
+      title: t('ink.clearConfirm.title'),
+      message: t('ink.clearConfirm.message'),
+      confirmLabel: t('ink.clearConfirm.confirm'),
       danger: true,
     });
     if (ok) commit([], notebook.strokes);
   };
 
-  const paperLabel = PAPERS.find((p) => p.id === notebook.paper)?.label ?? 'Papier';
+  const paperLabel = PAPERS.find((p) => p.id === notebook.paper)?.label ?? t('ink.paper');
 
   return (
     <div className="notebook">
-      <div className="ink-toolbar" role="toolbar" aria-label="Outils d'écriture">
+      <div className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
         <div className="segmented">
-          {TOOLS.map(([id, Icon, label]) => (
+          {TOOLS.map(([id, Icon]) => (
             <button
               key={id}
-              title={label}
+              title={t(`ink.tools.${id}`)}
               className={tool === id ? 'active' : ''}
               onClick={() => setTool(id)}
             >
@@ -233,7 +245,7 @@ export function NotebookEditor({ page }: { page: Page }) {
               key={c}
               className={`swatch${ink === c ? ' active' : ''}`}
               style={{ background: c }}
-              aria-label={`Couleur ${c}`}
+              aria-label={t('ink.color', { name: inkName(c, defaultInk, t) })}
               onClick={() => setColor(c === defaultInk ? null : c)}
             />
           ))}
@@ -244,13 +256,13 @@ export function NotebookEditor({ page }: { page: Page }) {
               key={s}
               className={size === s ? 'active' : ''}
               onClick={() => setSize(s)}
-              aria-label={`Épaisseur ${s}`}
+              aria-label={t('ink.size', { size: s })}
             >
               <span className="size-dot" style={{ width: s + 2, height: s + 2 }} />
             </button>
           ))}
         </div>
-        <button className="btn small" onClick={paperMenu.toggle} title="Choisir le papier">
+        <button className="btn small" onClick={paperMenu.toggle} title={t('ink.choosePaper')}>
           <ScrollText size={14} /> {paperLabel}
         </button>
         <PaperPicker
@@ -262,20 +274,25 @@ export function NotebookEditor({ page }: { page: Page }) {
         />
         <button
           className={`btn small${penOnly ? ' primary' : ''}`}
-          title="Ignore le doigt et la paume : seul le stylet écrit, le doigt fait défiler"
+          title={t('ink.penOnlyHint')}
           onClick={() => setPenOnly((v) => !v)}
         >
-          <Hand size={14} /> Stylet seul
+          <Hand size={14} /> {t('ink.penOnly')}
         </button>
         <span className="spacer" />
-        <button className="icon-btn" onClick={undo} disabled={!history.undo.length} title="Annuler">
+        <button
+          className="icon-btn"
+          onClick={undo}
+          disabled={!history.undo.length}
+          title={t('ink.undo')}
+        >
           <Undo2 size={16} />
         </button>
         <button
           className="icon-btn"
           onClick={redo}
           disabled={!history.redo.length}
-          title="Rétablir"
+          title={t('ink.redo')}
         >
           <Redo2 size={16} />
         </button>
@@ -283,7 +300,7 @@ export function NotebookEditor({ page }: { page: Page }) {
           className="icon-btn"
           onClick={clearPage}
           disabled={!notebook.strokes.length}
-          title="Effacer la page"
+          title={t('ink.clearPage')}
         >
           <Trash2 size={16} />
         </button>

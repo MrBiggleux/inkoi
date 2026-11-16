@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { formatSize } from '@/lib/attachments';
 import { safeColor } from '@/lib/color';
 import { evaluateExpression, formatValue, isError, normalizeInline } from '@/lib/formula';
@@ -60,7 +61,7 @@ export function docBlocks(content: unknown): PMNode[] {
 export function plainText(node: PMNode): string {
   if (node.type === 'text') return node.text ?? '';
   if (node.type === 'hardBreak') return '\n';
-  if (node.type === 'pageMention') return String(node.attrs?.title || 'Page');
+  if (node.type === 'pageMention') return String(node.attrs?.title || t('exporting.page'));
   const parts = children(node).map(plainText);
   return isInlineContainer(node) || !children(node).length
     ? parts.join('')
@@ -107,17 +108,17 @@ function jiraCollection(node: PMNode): PMNode[] {
         board?: { name: string; columns: { name: string; issues: ExportedIssue[] }[] };
       } | null
     )?.board;
-    title = board?.name ?? String(attrs.boardName ?? 'Tableau Jira');
+    title = board?.name ?? String(attrs.boardName ?? t('exporting.jira.board'));
     for (const column of board?.columns ?? [])
       for (const issue of column.issues) rows.push({ column: column.name, issue });
   } else {
     const source = attrs.source as { kind: string; name?: string; jql?: string } | null;
     title =
       source?.kind === 'mine'
-        ? 'Mes tickets Jira'
+        ? t('exporting.jira.mine')
         : source?.kind === 'filter'
-          ? (source.name ?? 'Filtre Jira')
-          : `Jira : ${source?.jql ?? ''}`;
+          ? (source.name ?? t('exporting.jira.filter'))
+          : t('exporting.jira.query', { jql: source?.jql ?? '' });
     for (const issue of (attrs.result as { issues?: ExportedIssue[] } | null)?.issues ?? [])
       rows.push({ issue });
   }
@@ -126,13 +127,13 @@ function jiraCollection(node: PMNode): PMNode[] {
   const board = node.type === 'jiraBoard';
   const table = {
     headers: [
-      ...(board ? ['Colonne'] : []),
-      'Clé',
-      'Résumé',
-      'Statut',
-      'Personne',
-      'Priorité',
-      'Échéance',
+      ...(board ? [t('exporting.jira.columns.column')] : []),
+      t('exporting.jira.columns.key'),
+      t('exporting.jira.columns.summary'),
+      t('exporting.jira.columns.status'),
+      t('exporting.jira.columns.assignee'),
+      t('exporting.jira.columns.priority'),
+      t('exporting.jira.columns.due'),
     ],
     rows: rows.map(({ column, issue }) => [
       ...(board ? [column ?? ''] : []),
@@ -160,15 +161,26 @@ const pageSpace = (page: ExportedPage) => page.space?.name || page.space?.key ||
 
 /** Liste de pages Confluence : son titre en gras, puis la dernière version connue en tableau. */
 function confluenceCollection(node: PMNode): PMNode[] {
-  const kind = node.attrs?.kind === 'watched' ? 'suivies' : 'favorites';
   const pages = (node.attrs?.result as { pages?: ExportedPage[] } | null)?.pages ?? [];
   const head: PMNode = {
     type: 'paragraph',
-    content: [textNode(`Pages Confluence ${kind}`, [{ type: 'bold' }])],
+    content: [
+      textNode(
+        node.attrs?.kind === 'watched'
+          ? t('exporting.confluence.watched')
+          : t('exporting.confluence.favorites'),
+        [{ type: 'bold' }],
+      ),
+    ],
   };
   if (!pages.length) return [head];
   const table = {
-    headers: ['Titre', 'Espace', 'Modifiée par', 'Modifiée le'],
+    headers: [
+      t('exporting.confluence.columns.title'),
+      t('exporting.confluence.columns.space'),
+      t('exporting.confluence.columns.modifiedBy'),
+      t('exporting.confluence.columns.modifiedOn'),
+    ],
     rows: pages.map((page) => [
       page.title,
       pageSpace(page),
@@ -186,8 +198,8 @@ function confluenceCard(node: PMNode): PMNode[] {
   if (!page) return reference ? [{ type: 'linkPreview', attrs: { url: reference } }] : [];
   const details = [
     pageSpace(page),
-    page.author && `modifiée par ${page.author}`,
-    page.modified && `le ${page.modified.slice(0, 10)}`,
+    page.author && t('exporting.confluence.modifiedBy', { name: page.author }),
+    page.modified && t('exporting.confluence.modifiedOn', { date: page.modified.slice(0, 10) }),
   ].filter(Boolean);
   return [
     {
@@ -259,13 +271,15 @@ function simplify(node: PMNode): PMNode[] {
       return [
         {
           type: 'paragraph',
-          content: [textNode(`📄 ${String(node.attrs?.title || 'Page')}`, [{ type: 'bold' }])],
+          content: [
+            textNode(`📄 ${String(node.attrs?.title || t('exporting.page'))}`, [{ type: 'bold' }]),
+          ],
         },
       ];
     case 'pageMention':
-      return [textNode(String(node.attrs?.title || 'Page'), node.marks)];
+      return [textNode(String(node.attrs?.title || t('exporting.page')), node.marks)];
     case 'attachment': {
-      const name = String(node.attrs?.name || 'Fichier');
+      const name = String(node.attrs?.name || t('exporting.file'));
       const size = Number(node.attrs?.size) || 0;
       return [
         {
@@ -304,12 +318,12 @@ function simplify(node: PMNode): PMNode[] {
     case 'embed': {
       const url = String(node.attrs?.url ?? '');
       if (!url) return [];
-      const provider = toEmbed(url)?.provider ?? 'Intégration';
+      const provider = toEmbed(url)?.provider ?? t('exporting.embed');
       return [
         {
           type: 'paragraph',
           content: [
-            textNode(`▶ ${provider} : `),
+            textNode(t('exporting.embedLine', { provider })),
             textNode(url, [{ type: 'link', attrs: { href: url } }]),
           ],
         },
@@ -319,11 +333,14 @@ function simplify(node: PMNode): PMNode[] {
       return [
         {
           type: 'paragraph',
-          content: [
-            textNode("▤ Vue d'une base de données (exportez la base pour son contenu)", [
-              { type: 'italic' },
-            ]),
-          ],
+          content: [textNode(t('exporting.databaseView'), [{ type: 'italic' }])],
+        },
+      ];
+    case 'portfolioView':
+      return [
+        {
+          type: 'paragraph',
+          content: [textNode(`▦ ${t('portfolio.exportPlaceholder')}`, [{ type: 'italic' }])],
         },
       ];
     case 'drawing': {
@@ -333,7 +350,12 @@ function simplify(node: PMNode): PMNode[] {
       const svg = drawingSvg(strokes, height);
       // Le SVG produit n'est fait que de caractères ASCII : btoa suffit.
       const src = `data:image/svg+xml;base64,${btoa(svg)}`;
-      return [{ type: 'image', attrs: { src, alt: 'Dessin', width: 100, ratio: height / 1000 } }];
+      return [
+        {
+          type: 'image',
+          attrs: { src, alt: t('exporting.drawing'), width: 100, ratio: height / 1000 },
+        },
+      ];
     }
     default:
       return node.content ? [{ ...node, content: inner() }] : [node];
@@ -431,8 +453,12 @@ function jiraParts(node: PMNode): { title: PMNode[]; description: PMNode[]; site
   const details = [
     issue.status?.name,
     issue.issueType?.name,
-    issue.assignee ? `assigné à ${issue.assignee.name}` : 'non assigné',
-    issue.priority ? `priorité ${issue.priority.name.toLowerCase()}` : null,
+    issue.assignee
+      ? t('exporting.jira.assignedTo', { name: issue.assignee.name })
+      : t('exporting.jira.unassigned'),
+    issue.priority
+      ? t('exporting.jira.priority', { name: issue.priority.name.toLowerCase() })
+      : null,
   ].filter(Boolean);
   return {
     title: [

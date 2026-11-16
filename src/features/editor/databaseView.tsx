@@ -9,16 +9,11 @@ import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
 import { currentPageId } from './pageLinks';
+import { useT } from '@/i18n';
 
 const DatabaseView = lazy(() =>
   import('@/features/database/DatabaseView').then((m) => ({ default: m.DatabaseView })),
 );
-
-const VIEW_NAMES: Record<ViewType, string> = {
-  table: 'tableau',
-  board: 'kanban',
-  calendar: 'calendrier',
-};
 
 /** Vue de ce type dans la base (créée au besoin) : identifiant et contenu à enregistrer. */
 export function ensureView(
@@ -44,21 +39,22 @@ function Picker({
 }) {
   // Sélection de la liste entière puis filtre : un sélecteur qui renvoie un nouveau tableau
   // à chaque appel ferait boucler le rendu (Zustand 5).
+  const t = useT();
   const pages = useWorkspace((s) => s.pages);
   const databases = useMemo(() => pages.filter((p) => p.kind === 'database'), [pages]);
   return (
     <div className="db-inline-picker">
       <p>
-        <Table2 size={15} /> Afficher une base de données{prefer ? ` en ${VIEW_NAMES[prefer]}` : ''}
+        <Table2 size={15} /> {t(`editor.database.pick.${prefer ?? 'any'}`)}
       </p>
       <div className="db-inline-choices">
         {databases.map((p) => (
           <button key={p.id} type="button" className="btn small" onClick={() => onPick(p.id)}>
-            <PageIcon kind={p.kind} icon={p.icon} size={14} /> {p.title || 'Sans titre'}
+            <PageIcon kind={p.kind} icon={p.icon} size={14} /> {p.title || t('editor.untitled')}
           </button>
         ))}
         <button type="button" className="btn small primary" onClick={onCreate}>
-          <Plus size={14} /> Nouvelle base
+          <Plus size={14} /> {t('editor.database.newDatabase')}
         </button>
       </div>
     </div>
@@ -66,6 +62,7 @@ function Picker({
 }
 
 function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactNodeViewProps) {
+  const t = useT();
   const pageId = node.attrs.pageId as string | null;
   const prefer = (node.attrs.prefer as ViewType | null) ?? null;
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
@@ -96,7 +93,12 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
   const create = async () => {
     const created = await useWorkspace
       .getState()
-      .create('database', currentPageId(editor), { title: 'Nouvelle base' }, { open: false });
+      .create(
+        'database',
+        currentPageId(editor),
+        { title: t('editor.database.newDatabase') },
+        { open: false },
+      );
     await pick(created.id);
   };
 
@@ -118,10 +120,10 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
           type="button"
           className="db-inline-title"
           onClick={() => open(pageId)}
-          title="Ouvrir la base"
+          title={t('editor.database.open')}
         >
           {summary ? <PageIcon kind="database" icon={summary.icon} size={16} /> : null}
-          {summary ? summary.title || 'Sans titre' : 'Base supprimée'}
+          {summary ? summary.title || t('editor.untitled') : t('editor.database.deleted')}
           {summary && <ExternalLink size={13} />}
         </button>
       </div>
@@ -137,7 +139,7 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
       ) : summary ? (
         <div className="loading-bar" />
       ) : (
-        <p className="faint">La base affichée ici a été supprimée.</p>
+        <p className="faint">{t('editor.database.deletedNotice')}</p>
       )}
     </NodeViewWrapper>
   );

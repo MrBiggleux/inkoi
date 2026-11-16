@@ -6,7 +6,15 @@ import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
-import type { NewPage, Page, PagePatch, PageSummary } from '../types';
+import type {
+  NewPage,
+  Page,
+  PageMeta,
+  PageMetaPatch,
+  PagePatch,
+  PageSummary,
+  TrashEntry,
+} from '../types';
 
 export * from './errors';
 
@@ -26,7 +34,23 @@ export interface Backend {
   getPage(id: string): Promise<Page>;
   createPage(input: NewPage): Promise<Page>;
   updatePage(id: string, patch: PagePatch): Promise<Page>;
+  /** Met la page et ses sous-pages à la corbeille (restaurables). */
   deletePage(id: string): Promise<void>;
+
+  /* Métadonnées de page (épinglée, étiquettes, apparence) */
+  getPageMeta(id: string): Promise<PageMeta>;
+  /** Métadonnées de toutes les pages qui en ont. */
+  listPageMeta(): Promise<PageMeta[]>;
+  updatePageMeta(id: string, patch: PageMetaPatch): Promise<PageMeta>;
+
+  /* Corbeille */
+  /** Du plus récent au plus ancien ; les entrées plus vieilles que le délai choisi partent d'abord. */
+  listTrash(): Promise<TrashEntry[]>;
+  /** Restaure la page et ses sous-pages ; renvoie son identifiant. */
+  restoreFromTrash(id: string): Promise<string>;
+  deleteFromTrash(id: string): Promise<void>;
+  /** Renvoie le nombre d'entrées supprimées. */
+  emptyTrash(): Promise<number>;
 
   /* Réglages de l'interface (liste fermée côté Rust : `settings_access.rs`) */
   getSetting<T>(key: string): Promise<T | null>;

@@ -252,6 +252,8 @@
   --shadow-md: 0 4px 14px rgb(43 38 32 / 0.14);
   --shadow-lg: 0 12px 30px rgb(43 38 32 / 0.18);
   --scrim: rgb(28 24 20 / 0.35);
+  /* Fond des logos de marque (connecteurs) : leurs couleurs sont prévues pour un fond clair. */
+  --logo-plate: var(--bg);
   --hue-gray: #6f6a62;
   --hue-brown: #8a5a3c;
   --hue-orange: #b4602a;
@@ -266,6 +268,8 @@
   --kind-database: #6e4f8f;
   --kind-spreadsheet: #4e7a55;
   --kind-folder: #9a7b12;
+  --kind-diagram: #2f6b6e;
+  --kind-portfolio: #a13d6a;
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
@@ -284,6 +288,7 @@
   --shadow-md: 0 4px 14px rgb(0 0 0 / 0.45);
   --shadow-lg: 0 12px 30px rgb(0 0 0 / 0.55);
   --scrim: rgb(5 8 15 / 0.55);
+  --logo-plate: #f1eff4;
   --hue-gray: #a8a39a;
   --hue-brown: #c49a7a;
   --hue-orange: #e0915e;
@@ -298,6 +303,8 @@
   --kind-database: #b59ad6;
   --kind-spreadsheet: #8fbf96;
   --kind-folder: #d9b85a;
+  --kind-diagram: #7cc4c0;
+  --kind-portfolio: #e894b8;
   --series-1: #3987e5;
   --series-2: #d95926;
   --series-3: #199e70;

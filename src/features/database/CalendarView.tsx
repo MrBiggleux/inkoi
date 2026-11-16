@@ -27,9 +27,17 @@ import { addProperty, addRow, setCell, updateView } from './ops';
 import { isRowDone } from './agenda';
 import { titleProperty } from './values';
 import { Select } from '@/bestiaire/Select';
-import { useLocale } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 
-const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+/** Jours de la semaine abrégés (lundi → dimanche) dans la langue de l'interface : « Lun », « Mon »… */
+function weekdays(locale: string): string[] {
+  const format = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  // Le 5 janvier 2026 est un lundi.
+  return Array.from({ length: 7 }, (_, i) => {
+    const name = format.format(new Date(2026, 0, 5 + i)).replace(/\.$/, '');
+    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+  });
+}
 /** Liste vide partagée : une case sans évènement garde la même prop d'un rendu à l'autre. */
 const NO_EVENTS: GoogleEvent[] = [];
 
@@ -60,6 +68,7 @@ function initialMonth(rows: Row[], propertyId: string | undefined) {
 
 function EventChip({ row, property }: { row: Row; property: Property }) {
   const { db, openRow } = useDatabase();
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: row.id });
   const title = titleProperty(db);
   const value = String(row.cells[property.id]);
@@ -77,7 +86,7 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
       }}
     >
       {value.includes('T') && <span className="event-time">{value.slice(11, 16)}</span>}
-      <span>{String(row.cells[title.id] ?? '') || 'Sans titre'}</span>
+      <span>{String(row.cells[title.id] ?? '') || t('database.untitled')}</span>
     </button>
   );
 }
@@ -91,6 +100,7 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
  * glisser-déposer) ; les props restent stables (même objet évènement, même jour).
  */
 const GoogleChip = memo(function GoogleChip({ event, day }: { event: GoogleEvent; day: string }) {
+  const t = useT();
   const first = eventDays(event)[0] === day;
   const label = eventTimeLabel(event, day);
   const url = event.url;
@@ -100,7 +110,11 @@ const GoogleChip = memo(function GoogleChip({ event, day }: { event: GoogleEvent
       className={`event-chip gcal-chip${event.allDay ? ' all-day' : ''}${first ? '' : ' continued'}${event.tentative ? ' tentative' : ''}`}
       style={{ '--gcal-color': event.color ?? undefined } as CSSProperties}
       title={`${event.title} · ${label} · ${event.calendarName}`}
-      aria-label={`${event.title}, ${label}, ${event.calendarName} (Google Agenda)`}
+      aria-label={t('database.calendar.googleEvent', {
+        title: event.title,
+        when: label,
+        calendar: event.calendarName,
+      })}
       disabled={!url}
       onDoubleClick={(e) => e.stopPropagation()}
       onClick={(e) => {
@@ -152,6 +166,7 @@ function Day({
   google: GoogleEvent[];
 }) {
   const { change, openRow } = useDatabase();
+  const t = useT();
   const key = isoDate(date);
   const { setNodeRef, isOver } = useDroppable({ id: key });
   const today = key === isoDate(new Date());
@@ -174,7 +189,7 @@ function Day({
     >
       <div className="day-head">
         <span className="day-number">{date.getDate()}</span>
-        <button className="icon-btn small day-add" title="Ajouter" onClick={add}>
+        <button className="icon-btn small day-add" title={t('database.add')} onClick={add}>
           <Plus size={12} />
         </button>
       </div>
@@ -200,6 +215,8 @@ function Day({
 export function CalendarView() {
   const { db, view, rows, change } = useDatabase();
   const locale = useLocale();
+  const t = useT();
+  const weekdayNames = useMemo(() => weekdays(locale), [locale]);
   const [cursor, setCursor] = useState(() => initialMonth(rows, view.dateProperty));
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -230,17 +247,17 @@ export function CalendarView() {
   if (!property) {
     return (
       <div className="view-empty">
-        <p>Le calendrier place les lignes selon une propriété de type « Date ».</p>
+        <p>{t('database.calendar.emptyHint')}</p>
         <button
           className="btn primary"
           onClick={() =>
             change((d) => {
-              const [next, date] = addProperty(d, 'date', 'Date');
+              const [next, date] = addProperty(d, 'date', t('database.defaults.date'));
               return updateView(next, view.id, { dateProperty: date.id });
             })
           }
         >
-          Créer une propriété « Date »
+          {t('database.calendar.createDate')}
         </button>
       </div>
     );
@@ -271,7 +288,11 @@ export function CalendarView() {
     <div className="calendar">
       <div className="calendar-head">
         <h3>{label}</h3>
-        <button className="icon-btn" title="Mois précédent" onClick={() => shift(-1)}>
+        <button
+          className="icon-btn"
+          title={t('database.calendar.previousMonth')}
+          onClick={() => shift(-1)}
+        >
           <ChevronLeft size={16} />
         </button>
         <button
@@ -281,9 +302,13 @@ export function CalendarView() {
             setCursor({ year: now.getFullYear(), month: now.getMonth() });
           }}
         >
-          Aujourd'hui
+          {t('database.today')}
         </button>
-        <button className="icon-btn" title="Mois suivant" onClick={() => shift(1)}>
+        <button
+          className="icon-btn"
+          title={t('database.calendar.nextMonth')}
+          onClick={() => shift(1)}
+        >
           <ChevronRight size={16} />
         </button>
         <span className="spacer" />
@@ -296,21 +321,23 @@ export function CalendarView() {
               change((d) => updateView(d, view.id, { googleCalendar: !view.googleCalendar }))
             }
           >
-            <CalendarDays size={12} aria-hidden /> Afficher Google Agenda
+            <CalendarDays size={12} aria-hidden /> {t('database.calendar.showGoogle')}
           </button>
         )}
         {dates.length > 1 && (
           <Select
             value={property.id}
-            aria-label="Propriété de date"
+            aria-label={t('database.calendar.dateProperty')}
             onChange={(dateProperty) => change((d) => updateView(d, view.id, { dateProperty }))}
             options={dates.map((p) => ({ value: p.id, label: p.name }))}
           />
         )}
-        {undated > 0 && <span className="faint">{undated} sans date</span>}
+        {undated > 0 && (
+          <span className="faint">{t('database.calendar.undated', { count: undated })}</span>
+        )}
       </div>
       <div className="calendar-weekdays">
-        {WEEKDAYS.map((d) => (
+        {weekdayNames.map((d) => (
           <span key={d}>{d}</span>
         ))}
       </div>

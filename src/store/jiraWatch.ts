@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { describeError } from '@/i18n';
+import { describeError, t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import {
   compactIssue,
@@ -47,11 +47,14 @@ export const DEFAULT_WATCH: JiraWatchSettings = {
   assignedReminder: '0',
 };
 
-/** Rappels proposés pour l'échéance d'un ticket (minutes avant 9 h le jour de l'échéance). */
-export const ASSIGNED_REMINDERS: { value: ReminderOffset; label: string }[] = [
-  { value: '0', label: 'Le jour même à 9 h' },
-  { value: '1440', label: 'La veille à 9 h' },
-  { value: 'none', label: 'Aucun rappel' },
+/**
+ * Rappels proposés pour l'échéance d'un ticket (minutes avant 9 h le jour de l'échéance). Les
+ * libellés sont lus à chaque appel, dans la langue courante.
+ */
+export const assignedReminders = (): { value: ReminderOffset; label: string }[] => [
+  { value: '0', label: t('notices.jira.reminders.sameDay') },
+  { value: '1440', label: t('notices.jira.reminders.dayBefore') },
+  { value: 'none', label: t('notices.jira.reminders.none') },
 ];
 
 export const WATCH_INTERVALS = [5, 15, 30, 60];
@@ -93,7 +96,7 @@ export function assignedAgendaItems(
       pageId: `jira:${issue.siteId}`,
       rowId: issue.key,
       propertyId: 'jira',
-      title: `${issue.key} · ${issue.summary || 'Sans titre'}`,
+      title: `${issue.key} · ${issue.summary || t('common.untitled')}`,
       date: issue.dueDate!.slice(0, 10),
       reminder,
       done: false,
@@ -230,7 +233,7 @@ export const useJiraWatch = create<JiraWatchState>((set, get) => ({
         if (settings.notify && fresh.length) await notifyAssigned(fresh);
         if (settings.mentions) mentions.push(...(await jiraMentions(site.id)).map(compactIssue));
       } catch (e) {
-        error = `${site.name} : ${describeError(e)}`;
+        error = t('common.labelled', { label: site.name, value: describeError(e) });
       }
     }
     const assigned = currentAssigned();
@@ -261,7 +264,7 @@ export const useJiraWatch = create<JiraWatchState>((set, get) => ({
 async function notifyAssigned(issues: JiraIssue[]) {
   if (issues.length > MAX_NOTIFICATIONS) {
     await notify(
-      `${issues.length} tickets Jira vous sont assignés`,
+      t('notices.jira.assignedMany', { count: issues.length }),
       issues
         .slice(0, MAX_NOTIFICATIONS)
         .map((i) => i.key)
@@ -270,7 +273,10 @@ async function notifyAssigned(issues: JiraIssue[]) {
     return;
   }
   for (const issue of issues)
-    await notify(`Ticket Jira assigné : ${issue.key}`, `${issue.summary} · ${issue.siteName}`);
+    await notify(
+      t('notices.jira.assigned', { key: issue.key }),
+      `${issue.summary} · ${issue.siteName}`,
+    );
 }
 
 /**

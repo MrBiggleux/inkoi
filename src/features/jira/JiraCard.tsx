@@ -3,7 +3,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { jiraDate, type JiraIssue } from '@/lib/jira';
 import { relativeTime } from '@/lib/time';
 import './jira.css';
-import { currentLocale } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 
 /** Icône et couleur du type de ticket, sans dépendre des images du serveur (souvent protégées). */
 function typeStyle(name = ''): { icon: typeof Bug; tone: string } {
@@ -83,13 +83,15 @@ interface JiraCardProps {
 
 /** Carte d'un ticket : type, clé, titre, statut, personne assignée, priorité, mise à jour. */
 export function JiraCard({ issue, onOpen, refreshing = false, onKeyDown }: JiraCardProps) {
+  const t = useT();
+  const locale = useLocale();
   const tone = STATUS_TONE[issue.status?.category ?? ''] ?? 'gray';
   return (
     <div
       className={`jira-card tone-${tone}${refreshing ? ' refreshing' : ''}`}
       role="link"
       tabIndex={0}
-      title={`Ouvrir ${issue.key} dans Jira`}
+      title={t('jira.issue.open', { key: issue.key })}
       onClick={onOpen}
       aria-haspopup="menu"
       onKeyDown={(e) => {
@@ -104,7 +106,7 @@ export function JiraCard({ issue, onOpen, refreshing = false, onKeyDown }: JiraC
         <span className="spacer" />
         <StatusPill status={issue.status} />
       </div>
-      <p className="jira-summary">{issue.summary || 'Sans titre'}</p>
+      <p className="jira-summary">{issue.summary || t('connectors.untitled')}</p>
       {issue.description && <p className="jira-description">{issue.description}</p>}
       <div className="jira-meta">
         {issue.assignee ? (
@@ -113,19 +115,24 @@ export function JiraCard({ issue, onOpen, refreshing = false, onKeyDown }: JiraC
             {issue.assignee.name}
           </span>
         ) : (
-          <span className="faint">Non assigné</span>
+          <span className="faint">{t('jira.issue.unassigned')}</span>
         )}
-        {issue.priority && <span>Priorité {issue.priority.name.toLowerCase()}</span>}
+        {issue.priority && (
+          <span>{t('jira.issue.priority', { priority: issue.priority.name.toLowerCase() })}</span>
+        )}
         {issue.dueDate && (
           <span>
-            Échéance{' '}
-            {new Date(issue.dueDate).toLocaleDateString(currentLocale(), {
-              day: 'numeric',
-              month: 'short',
+            {t('jira.issue.due', {
+              date: new Date(issue.dueDate).toLocaleDateString(locale, {
+                day: 'numeric',
+                month: 'short',
+              }),
             })}
           </span>
         )}
-        {issue.updated && <span>Mis à jour {relativeTime(jiraDate(issue.updated))}</span>}
+        {issue.updated && (
+          <span>{t('jira.issue.updated', { when: relativeTime(jiraDate(issue.updated)) })}</span>
+        )}
         {issue.labels.length > 0 && (
           <span className="jira-labels">
             <Tag size={11} />

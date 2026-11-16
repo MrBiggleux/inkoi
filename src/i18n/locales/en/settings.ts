@@ -15,7 +15,6 @@ export const settings: Messages['settings'] = {
     language: 'Language',
     languageHint:
       'Language of the interface, dates and numbers. On first launch, the system language.',
-    partial: 'The translation is progressing screen by screen: some texts are still in French.',
   },
   ai: {
     providers: {
@@ -33,5 +32,48 @@ export const settings: Messages['settings'] = {
     localNetworkHint:
       'For security, Notylus only reaches the public internet. Turn this on for a Data Center hosted by your company (private address, VPN).',
     localNetworkSuggested: 'This address looks local: the option is probably needed.',
+  },
+  data: {
+    title: 'All my data',
+    hint: 'A ZIP archive readable without Notylus: all your pages, settings and attachments. Keys and tokens, kept in the system keychain, are never part of it.',
+    demoNote: 'In the demo, it contains the simulated pages.',
+    export: 'Export all my data',
+    exporting: 'Exporting…',
+    import: 'Import an archive',
+    importing: 'Importing…',
+    importHint:
+      'Importing overwrites nothing: pages arrive in an “Imported data” folder, a page that already exists is kept as is, and your current settings stay in place. AI stays off until you turn it on here.',
+    exported: 'Archive saved: {pages}, {attachments}',
+    imported: { one: '{count} page imported', other: '{count} pages imported' },
+    alreadyThere: { one: '{count} already there', other: '{count} already there' },
+    nothingToImport: 'Nothing to import: all these pages are already there',
+    notionTitle: 'Import from Notion',
+    notionHint:
+      'In Notion, open the ⋯ menu of a page or of the workspace, choose “Export”, the “Markdown & CSV” format with subpages, then choose the downloaded ZIP here (a large export split into several parts is accepted as is). No account and no network: everything happens on this device.',
+    notionImport: 'Import a Notion export',
+    notionRule:
+      'Same rule: nothing is overwritten, pages arrive in an “Imported from Notion” folder and a second import creates no duplicates. Anything that cannot be converted as is is kept as text and listed in the report.',
+    legacyTitle: 'Data from the old web version',
+    legacyHint:
+      'This browser holds pages from the web version of Notylus, which is no longer maintained. Recover them in an archive, then import it into the desktop app. Nothing is erased from the browser.',
+    legacyRecover: 'Recover in an archive',
+    legacyRecovering: 'Recovering…',
+    legacySaved: 'Web version archive saved: {pages}',
+  },
+  notionReport: {
+    title: 'Import from Notion',
+    openPages: 'Open the imported pages',
+    pagesCreated: { one: '{count} page created', other: '{count} pages created' },
+    databases: { one: '{count} database ({rows})', other: '{count} databases ({rows})' },
+    rows: { one: '{count} row', other: '{count} rows' },
+    skipped: { one: '{count} page already imported', other: '{count} pages already imported' },
+    nothing: 'Nothing to import.',
+    alreadyThere:
+      'These pages are already there: they were not replaced. Delete them first to import them again.',
+    allConverted: 'Everything was converted.',
+    toCheck: 'To check',
+    toCheckHint:
+      'These items could not be converted as is. Their content is kept in the page, as text or as an attachment.',
+    more: { one: '… and {count} other note.', other: '… and {count} other notes.' },
   },
 };

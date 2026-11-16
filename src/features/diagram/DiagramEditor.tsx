@@ -1,0 +1,798 @@
+import {
+  applyEdgeChanges,
+  applyNodeChanges,
+  Background,
+  BackgroundVariant,
+  ConnectionMode,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type EdgeChange,
+  type NodeChange,
+  type Viewport,
+  ViewportPortal,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import { useT, type Translate } from '@/i18n';
+import type { Page } from '@/lib/types';
+import { toast } from '@/store/toasts';
+import { usePageSaver } from '@/store/workspace';
+import { Modal } from '@/bestiaire/Modal';
+import { Select } from '@/bestiaire/Select';
+import { FileInput } from 'lucide-react';
+import type { DiagramContent, DiagramNode, ShapeKind, Side } from './model';
+import {
+  alignmentGuides,
+  alignNodes,
+  distributeNodes,
+  duplicateNodes,
+  facingSides,
+  nextNode,
+  record,
+  redo,
+  selectionOf,
+  undo,
+  type Guides,
+  type History,
+} from './layout';
+import {
+  addNode,
+  connect,
+  GRID,
+  readDiagram,
+  removeItems,
+  snap,
+  updateEdges,
+  updateNodes,
+  visibleEdges,
+} from './ops';
+import { toFlowEdge } from './flow';
+import { shapeDefaultText, shapeLabel } from './labels';
+import { isShapeId } from './library';
+import { rememberShape } from './recentShapes';
+import { SHAPE_DRAG_TYPE, ShapePalette } from './ShapePalette';
+import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
+import { StylePanel } from './StylePanel';
+import {
+  IMPORT_ACCEPT,
+  ImportError,
+  isDiagramFile,
+  mergeImported,
+  readDiagramFile,
+  type ImportedDiagram,
+  type ImportPage,
+} from './import';
+import './diagram.css';
+
+const NODE_TYPES = { shape: ShapeNode };
+
+/**
+ * Nœuds React Flow déjà construits, par forme du modèle : une forme inchangée (même objet) garde
+ * son nœud, et `ShapeNode` (memo) ne se redessine pas. La `WeakMap` oublie les formes disparues.
+ */
+const FLOW_NODES = new WeakMap<DiagramNode, { key: unknown[]; node: ShapeFlowNode }>();
+
+/** Textes d'accessibilité de React Flow, dans la langue de l'interface. */
+function ariaLabels(t: Translate) {
+  return {
+    'node.a11yDescription.default': t('diagram.a11y.node'),
+    'node.a11yDescription.keyboardDisabled': t('diagram.a11y.nodeNoKeyboard'),
+    'node.a11yDescription.ariaLiveMessage': ({
+      direction,
+      x,
+      y,
+    }: {
+      direction: string;
+      x: number;
+      y: number;
+    }) => t('diagram.a11y.moved', { direction, x: Math.round(x), y: Math.round(y) }),
+    'edge.a11yDescription.default': t('diagram.a11y.edge'),
+    'controls.ariaLabel': t('diagram.a11y.controls'),
+    'controls.zoomIn.ariaLabel': t('diagram.zoomIn'),
+    'controls.zoomOut.ariaLabel': t('diagram.zoomOut'),
+    'controls.fitView.ariaLabel': t('diagram.fit'),
+    'controls.interactive.ariaLabel': t('diagram.a11y.lock'),
+    'minimap.ariaLabel': t('diagram.minimap'),
+    'handle.ariaLabel': t('diagram.a11y.handle'),
+  };
+}
+
+/** Message d'un échec d'import, dans la langue de l'interface. */
+function importErrorMessage(t: Translate, error: unknown): string {
+  return t(`diagram.import.errors.${error instanceof ImportError ? error.code : 'invalid'}`);
+}
+
+interface EditorProps {
+  initial: DiagramContent;
+  readOnly: boolean;
+  onSave: (diagram: DiagramContent) => void;
+}
+
+/** La touche vise-t-elle un champ de saisie (texte d'une forme, d'un connecteur, liste) ? */
+const typing = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    !!target.closest('.select-popover'));
+
+function Editor({ initial, readOnly, onSave }: EditorProps) {
+  const t = useT();
+  const flow = useReactFlow();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLInputElement>(null);
+  const connectId = useId();
+  const [diagram, setDiagram] = useState(initial);
+  const current = useRef(initial);
+  const history = useRef<History>({ past: [], future: [] });
+  // Une seule entrée d'historique par glisser ou redimensionnement, prise à son début.
+  const gesture = useRef(false);
+  const clipboard = useRef<ReturnType<typeof selectionOf> | null>(null);
+  const pastes = useRef(0);
+  // Échap vide la sélection et rend Tab au reste de la page.
+  const releaseTab = useRef(false);
+  const [selectedNodes, setSelectedNodes] = useState<ReadonlySet<string>>(() => new Set());
+  const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(() => new Set());
+  const [editing, setEditing] = useState<string | null>(null);
+  const [guides, setGuides] = useState<Guides | null>(null);
+  // Fichier importé de plusieurs pages : page à choisir.
+  const [importChoice, setImportChoice] = useState<{
+    file: string;
+    pages: ImportPage[];
+    index: number;
+  } | null>(null);
+  const [announce, setAnnounce] = useState('');
+
+  /**
+   * Applique un changement au diagramme et l'enregistre (sauvegarde retardée). `track: false` :
+   * pas d'entrée d'historique (vue du canevas, suite d'un glisser).
+   */
+  const commit = useCallback(
+    (update: (d: DiagramContent) => DiagramContent, track = true) => {
+      const before = current.current;
+      const next = update(before);
+      if (next === before) return;
+      if (track) history.current = record(history.current, before);
+      current.current = next;
+      setDiagram(next);
+      if (!readOnly) onSave(next);
+    },
+    [onSave, readOnly],
+  );
+
+  const replace = useCallback(
+    (next: DiagramContent) => {
+      current.current = next;
+      setDiagram(next);
+      onSave(next);
+      // Une forme disparue ne reste pas sélectionnée.
+      const ids = new Set(next.nodes.map((n) => n.id));
+      setSelectedNodes((s) => new Set([...s].filter((id) => ids.has(id))));
+      setSelectedEdges(new Set());
+    },
+    [onSave],
+  );
+
+  const select = useCallback(
+    (nodeIds: Iterable<string>, edgeIds: Iterable<string> = []) => {
+      const nodesSet = new Set(nodeIds);
+      setSelectedNodes(nodesSet);
+      setSelectedEdges(new Set(edgeIds));
+      releaseTab.current = false;
+      const chosen = current.current.nodes.filter((n) => nodesSet.has(n.id));
+      setAnnounce(
+        chosen.length === 1
+          ? t('diagram.nodeLabel', {
+              shape: shapeLabel(t, chosen[0].shape),
+              text: chosen[0].text || t('diagram.emptyText'),
+            })
+          : t('diagram.selection', { count: nodesSet.size }),
+      );
+    },
+    [t],
+  );
+
+  const onText = useCallback(
+    (id: string, text: string) =>
+      commit((d) =>
+        d.nodes.find((n) => n.id === id)?.text === text ? d : updateNodes(d, [id], { text }),
+      ),
+    [commit],
+  );
+  const onEditEnd = useCallback(() => {
+    setEditing(null);
+    // Le focus revient au canevas : le clavier continue de piloter la sélection.
+    wrapper.current?.focus();
+  }, []);
+
+  const nodes = useMemo(
+    () =>
+      diagram.nodes.map((n: DiagramNode) => {
+        const isEditing = editing === n.id;
+        const isSelected = selectedNodes.has(n.id);
+        const key = [isEditing, isSelected, readOnly, onText, onEditEnd, t];
+        // Nœud React Flow gardé tant que sa forme et son état ne changent pas (memo de ShapeNode).
+        const previous = FLOW_NODES.get(n);
+        if (previous && previous.key.every((k, i) => k === key[i])) return previous.node;
+        const node: ShapeFlowNode = {
+          id: n.id,
+          type: 'shape',
+          position: { x: n.x, y: n.y },
+          width: n.width,
+          height: n.height,
+          selected: isSelected,
+          ariaLabel: t('diagram.nodeLabel', {
+            shape: shapeLabel(t, n.shape),
+            text: n.text || t('diagram.emptyText'),
+          }),
+          data: { node: n, editing: isEditing, readOnly, onText, onEditEnd } satisfies ShapeData,
+        };
+        FLOW_NODES.set(n, { key, node });
+        return node;
+      }),
+    [diagram.nodes, editing, selectedNodes, readOnly, onText, onEditEnd, t],
+  );
+
+  const edges = useMemo(
+    () => visibleEdges(diagram).map((e) => toFlowEdge(e, selectedEdges.has(e.id))),
+    [diagram, selectedEdges],
+  );
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange<ShapeFlowNode>[]) => {
+      const removed = changes.flatMap((c) => (c.type === 'remove' ? [c.id] : []));
+      if (removed.length) commit((d) => removeItems(d, removed));
+      if (changes.some((c) => c.type === 'select')) {
+        const applied = applyNodeChanges(changes, nodes);
+        select(
+          applied.filter((n) => n.selected).map((n) => n.id),
+          selectedEdges,
+        );
+      }
+
+      const moves = changes.flatMap((c) => (c.type === 'position' && c.position ? [c] : []));
+      const sizes = changes.flatMap((c) =>
+        c.type === 'dimensions' && c.dimensions && c.setAttributes ? [c] : [],
+      );
+      const ended = changes.some(
+        (c) =>
+          (c.type === 'position' && c.dragging === false) ||
+          (c.type === 'dimensions' && c.resizing === false),
+      );
+      if (moves.length || sizes.length) {
+        const first = !gesture.current;
+        gesture.current = true;
+        // Une seule forme déplacée : guides d'alignement sur les autres.
+        let aligned: Guides | null = null;
+        if (moves.length === 1 && !sizes.length) {
+          const moving = current.current.nodes.find((n) => n.id === moves[0].id);
+          if (moving) {
+            aligned = alignmentGuides(
+              { ...moving, ...moves[0].position! },
+              current.current.nodes.filter((n) => n.id !== moving.id),
+            );
+          }
+        }
+        setGuides(
+          aligned && (aligned.vertical.length || aligned.horizontal.length) ? aligned : null,
+        );
+        commit(
+          (d) =>
+            updateNodes(d, [...moves.map((m) => m.id), ...sizes.map((c) => c.id)], (n) => {
+              const move = moves.find((m) => m.id === n.id);
+              const size = sizes.find((c) => c.id === n.id);
+              return {
+                ...(move && (aligned ? { x: aligned.x, y: aligned.y } : move.position)),
+                ...(size && {
+                  width: snap(size.dimensions!.width),
+                  height: snap(size.dimensions!.height),
+                }),
+              };
+            }),
+          first,
+        );
+      }
+      if (ended) {
+        gesture.current = false;
+        setGuides(null);
+      }
+    },
+    [commit, nodes, select, selectedEdges],
+  );
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange[]) => {
+      const removed = changes.flatMap((c) => (c.type === 'remove' ? [c.id] : []));
+      if (removed.length) commit((d) => removeItems(d, [], removed));
+      if (changes.some((c) => c.type === 'select')) {
+        const applied = applyEdgeChanges(changes, edges);
+        select(
+          selectedNodes,
+          applied.filter((e) => e.selected).map((e) => e.id),
+        );
+      }
+    },
+    [commit, edges, select, selectedNodes],
+  );
+
+  const onConnect = useCallback(
+    (c: Connection) =>
+      commit(
+        (d) =>
+          connect(d, {
+            source: c.source,
+            target: c.target,
+            sourceSide: (c.sourceHandle as Side | null) ?? undefined,
+            targetSide: (c.targetHandle as Side | null) ?? undefined,
+          })[0],
+      ),
+    [commit],
+  );
+
+  /** Ajoute une forme au point du canevas donné (ou au centre de la vue) et la sélectionne. */
+  const add = useCallback(
+    (shape: ShapeKind, at?: { x: number; y: number }) => {
+      const box = wrapper.current?.getBoundingClientRect();
+      const point =
+        at ??
+        flow.screenToFlowPosition({
+          x: (box?.left ?? 0) + (box?.width ?? 0) / 2,
+          y: (box?.top ?? 0) + (box?.height ?? 0) / 2,
+        });
+      let id = '';
+      commit((d) => {
+        const [next, node] = addNode(d, shape, point.x, point.y, shapeDefaultText(t, shape));
+        id = node.id;
+        return next;
+      });
+      select([id]);
+      setEditing(id);
+    },
+    [commit, flow, select, t],
+  );
+
+  // Forme glissée depuis la bibliothèque : posée là où on la lâche.
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    const types = event.dataTransfer.types;
+    if (readOnly || !(types.includes(SHAPE_DRAG_TYPE) || types.includes('Files'))) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  };
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    // Fichier draw.io ou Visio déposé sur le canevas : importé.
+    const file = [...event.dataTransfer.files].find((f) => isDiagramFile(f.name));
+    if (!readOnly && file) {
+      event.preventDefault();
+      void importFile(file);
+      return;
+    }
+    const shape = event.dataTransfer.getData(SHAPE_DRAG_TYPE);
+    if (readOnly || !isShapeId(shape)) return;
+    event.preventDefault();
+    rememberShape(shape);
+    add(shape, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+  };
+
+  /** Ajoute une page importée (draw.io, Visio) à côté du diagramme, la sélectionne et la cadre. */
+  const applyImport = useCallback(
+    (page: ImportPage) => {
+      setImportChoice(null);
+      let imported: ImportedDiagram;
+      try {
+        imported = page.read();
+      } catch (error) {
+        toast(importErrorMessage(t, error), 'error');
+        return;
+      }
+      let ids: string[] = [];
+      commit((d) => {
+        const [next, added] = mergeImported(d, imported);
+        ids = added;
+        return next;
+      });
+      if (!ids.length) {
+        toast(t('diagram.import.errors.empty'), 'error');
+        return;
+      }
+      select(ids);
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(
+        () =>
+          void flow.fitView({
+            nodes: ids.map((id) => ({ id })),
+            padding: 0.15,
+            duration: reduced ? 0 : 300,
+          }),
+      );
+      const done = t('diagram.import.done', {
+        shapes: t('diagram.import.shapes', { count: ids.length }),
+        edges: t('diagram.import.edges', { count: imported.edges.length }),
+      });
+      toast(
+        imported.skipped
+          ? `${done} ${t('diagram.import.skipped', { count: imported.skipped })}`
+          : done,
+        imported.skipped ? 'info' : 'success',
+      );
+    },
+    [commit, flow, select, t],
+  );
+
+  /** Lit un fichier ; plusieurs pages : l'utilisateur choisit laquelle importer. */
+  const importFile = useCallback(
+    async (file: File) => {
+      try {
+        const pages = await readDiagramFile(file);
+        if (pages.length === 1) applyImport(pages[0]);
+        else setImportChoice({ file: file.name, pages, index: 0 });
+      } catch (error) {
+        toast(importErrorMessage(t, error), 'error');
+      }
+    },
+    [applyImport, t],
+  );
+
+  const pickImport = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = IMPORT_ACCEPT;
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (file) void importFile(file);
+    };
+    input.click();
+  };
+
+  const removeSelection = useCallback(() => {
+    commit((d) => removeItems(d, selectedNodes, selectedEdges));
+    select([]);
+  }, [commit, select, selectedNodes, selectedEdges]);
+
+  const duplicate = useCallback(
+    (source = selectionOf(current.current, selectedNodes), offset?: number) => {
+      if (!source.nodes.length) return;
+      let ids: string[] = [];
+      commit((d) => {
+        const [next, created] = duplicateNodes(d, source, offset);
+        ids = created;
+        return next;
+      });
+      select(ids);
+    },
+    [commit, select, selectedNodes],
+  );
+
+  const connectTo = useCallback(
+    (target: string) => {
+      const [source] = selectedNodes;
+      const from = current.current.nodes.find((n) => n.id === source);
+      const to = current.current.nodes.find((n) => n.id === target);
+      if (!from || !to) return;
+      commit((d) => connect(d, { source: from.id, target: to.id, ...facingSides(from, to) })[0]);
+      select([to.id]);
+      wrapper.current?.focus();
+    },
+    [commit, select, selectedNodes],
+  );
+
+  /** Garde la forme sélectionnée au clavier dans la partie visible du canevas. */
+  const reveal = useCallback(
+    (id: string) => {
+      const node = current.current.nodes.find((n) => n.id === id);
+      const box = wrapper.current?.getBoundingClientRect();
+      if (!node || !box) return;
+      const topLeft = flow.flowToScreenPosition({ x: node.x, y: node.y });
+      const bottomRight = flow.flowToScreenPosition({
+        x: node.x + node.width,
+        y: node.y + node.height,
+      });
+      if (
+        topLeft.x < box.left ||
+        topLeft.y < box.top ||
+        bottomRight.x > box.right ||
+        bottomRight.y > box.bottom
+      )
+        void flow.setCenter(node.x + node.width / 2, node.y + node.height / 2, {
+          zoom: flow.getZoom(),
+        });
+    },
+    [flow],
+  );
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (readOnly || editing || typing(event.target)) return;
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    const run = (action: () => void) => {
+      event.preventDefault();
+      action();
+    };
+    // Annuler / rétablir : la vue du canevas reste celle du moment.
+    const travel = (move: typeof undo) => {
+      const step = move(history.current, current.current);
+      if (!step) return;
+      history.current = step[0];
+      replace(step[1]);
+    };
+    if (mod && key === 'z' && !event.shiftKey) return run(() => travel(undo));
+    if (mod && (key === 'y' || (key === 'z' && event.shiftKey))) return run(() => travel(redo));
+    if (mod && key === 'a') return run(() => select(current.current.nodes.map((n) => n.id)));
+    if (mod && key === 'd') return run(() => duplicate());
+    if (mod && key === 'c' && selectedNodes.size) {
+      clipboard.current = selectionOf(current.current, selectedNodes);
+      pastes.current = 0;
+      return;
+    }
+    if (mod && key === 'v' && clipboard.current)
+      return run(() => duplicate(clipboard.current!, GRID * 2 * ++pastes.current));
+    if (mod) return;
+
+    if (event.key === 'Tab' && current.current.nodes.length && !releaseTab.current)
+      return run(() => {
+        const [now] = selectedNodes;
+        const next = nextNode(current.current, now ?? null, event.shiftKey);
+        if (next) {
+          select([next]);
+          reveal(next);
+        }
+      });
+    if (event.key === 'Escape')
+      return run(() => {
+        select([]);
+        releaseTab.current = true;
+      });
+    if (event.key === 'Delete' || event.key === 'Backspace')
+      return selectedNodes.size || selectedEdges.size ? run(removeSelection) : undefined;
+    if (event.key === 'Enter') {
+      if (selectedNodes.size === 1) return run(() => setEditing([...selectedNodes][0]));
+      if (selectedEdges.size === 1) return run(() => labelRef.current?.focus());
+    }
+    if (key === 'c' && selectedNodes.size === 1)
+      return run(() => document.getElementById(connectId)?.focus());
+    const arrows: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const arrow = arrows[event.key];
+    if (arrow && selectedNodes.size)
+      return run(() => {
+        // Flèches : un pas de grille ; Maj : un pixel.
+        const step = event.shiftKey ? 1 : GRID;
+        commit((d) =>
+          updateNodes(d, selectedNodes, (n) => ({
+            x: n.x + arrow[0] * step,
+            y: n.y + arrow[1] * step,
+          })),
+        );
+      });
+  };
+
+  const onDoubleClick = (event: MouseEvent) => {
+    if (readOnly) return;
+    const target = event.target as HTMLElement;
+    const nodeElement = target.closest('.react-flow__node');
+    if (nodeElement) {
+      const id = nodeElement.getAttribute('data-id');
+      if (id) setEditing(id);
+      return;
+    }
+    if (target.closest('.react-flow__edge')) {
+      // Double-clic sur un connecteur : son texte, dans la barre de style.
+      requestAnimationFrame(() => labelRef.current?.focus());
+      return;
+    }
+    if (!target.classList.contains('react-flow__pane')) return;
+    add('rounded', flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+  };
+
+  const onMoveEnd = useCallback(
+    (_: unknown, viewport: Viewport) =>
+      commit(
+        (d) =>
+          d.viewport.x === viewport.x &&
+          d.viewport.y === viewport.y &&
+          d.viewport.zoom === viewport.zoom
+            ? d
+            : { ...d, viewport },
+        false,
+      ),
+    [commit],
+  );
+
+  const chosenNodes = useMemo(
+    () => diagram.nodes.filter((n) => selectedNodes.has(n.id)),
+    [diagram.nodes, selectedNodes],
+  );
+  const chosenEdges = useMemo(
+    () => diagram.edges.filter((e) => selectedEdges.has(e.id)),
+    [diagram.edges, selectedEdges],
+  );
+  const targets = useMemo(
+    () =>
+      chosenNodes.length === 1
+        ? diagram.nodes
+            .filter((n) => n.id !== chosenNodes[0].id)
+            .map((n) => ({ id: n.id, label: n.text || shapeLabel(t, n.shape) }))
+        : [],
+    [chosenNodes, diagram.nodes, t],
+  );
+
+  return (
+    <div className="dg-editor-shell">
+      {!readOnly && <ShapePalette onAdd={(shape) => add(shape)} />}
+      <div className="dg-main">
+        {!readOnly && (
+          // Rangée fixe au-dessus du canevas : la barre de style ne cache jamais une forme.
+          <div className="dg-toolbar">
+            {chosenNodes.length > 0 || chosenEdges.length > 0 ? (
+              <StylePanel
+                nodes={chosenNodes}
+                edges={chosenEdges}
+                labelRef={labelRef}
+                onNodes={(patch) => commit((d) => updateNodes(d, selectedNodes, patch))}
+                onEdges={(patch) => commit((d) => updateEdges(d, selectedEdges, patch))}
+                onAlign={(how) => commit((d) => alignNodes(d, selectedNodes, how))}
+                onDistribute={(axis) => commit((d) => distributeNodes(d, selectedNodes, axis))}
+                onDuplicate={() => duplicate()}
+                onDelete={removeSelection}
+                targets={targets}
+                onConnectTo={connectTo}
+                connectId={connectId}
+              />
+            ) : (
+              <p className="dg-hint" aria-hidden>
+                {t('diagram.keyboardHint')}
+              </p>
+            )}
+            <button
+              type="button"
+              className="btn small dg-import"
+              title={t('diagram.import.hint')}
+              onClick={pickImport}
+            >
+              <FileInput size={15} aria-hidden /> {t('diagram.import.button')}
+            </button>
+          </div>
+        )}
+        <div
+          ref={wrapper}
+          className="dg-canvas"
+          role="application"
+          tabIndex={0}
+          aria-label={t('diagram.canvas')}
+          aria-describedby={`${connectId}-hint`}
+          onDoubleClick={onDoubleClick}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          onKeyDown={onKeyDown}
+        >
+          <ReactFlow<ShapeFlowNode>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onMoveEnd={onMoveEnd}
+            defaultViewport={initial.viewport}
+            connectionMode={ConnectionMode.Loose}
+            snapToGrid
+            snapGrid={[GRID, GRID]}
+            zoomOnDoubleClick={false}
+            // Clavier géré par le canevas (Tab, flèches, Suppr, raccourcis) : voir `onKeyDown`.
+            deleteKeyCode={null}
+            disableKeyboardA11y
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
+            nodesDraggable={!readOnly && !editing}
+            nodesConnectable={!readOnly}
+            elementsSelectable={!readOnly}
+            minZoom={0.1}
+            maxZoom={4}
+            ariaLabelConfig={ariaLabels(t)}
+            // Lien vers le site de React Flow masqué (licence MIT ; crédit dans ARCHITECTURE.md).
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
+            <Controls showInteractive={false} />
+            <MiniMap pannable zoomable ariaLabel={t('diagram.minimap')} />
+            {guides && (
+              <ViewportPortal>
+                {guides.vertical.map((g, i) => (
+                  <span
+                    key={`v${i}`}
+                    className="dg-guide vertical"
+                    style={{ transform: `translate(${g.x}px, ${g.from}px)`, height: g.to - g.from }}
+                  />
+                ))}
+                {guides.horizontal.map((g, i) => (
+                  <span
+                    key={`h${i}`}
+                    className="dg-guide horizontal"
+                    style={{ transform: `translate(${g.from}px, ${g.y}px)`, width: g.to - g.from }}
+                  />
+                ))}
+              </ViewportPortal>
+            )}
+          </ReactFlow>
+          {diagram.nodes.length === 0 && !readOnly && (
+            <p className="dg-empty">{t('diagram.empty')}</p>
+          )}
+          <span id={`${connectId}-hint`} className="dg-live">
+            {t('diagram.keyboardHint')}
+          </span>
+          <span className="dg-live" aria-live="polite">
+            {announce}
+          </span>
+        </div>
+      </div>
+      <Modal
+        open={!!importChoice}
+        onClose={() => setImportChoice(null)}
+        title={t('diagram.import.title')}
+        closeLabel={t('common.close')}
+        width={460}
+        footer={
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => importChoice && applyImport(importChoice.pages[importChoice.index])}
+          >
+            {t('diagram.import.importPage')}
+          </button>
+        }
+      >
+        {importChoice && (
+          <div className="modal-body dg-import-choice">
+            <p className="faint">{importChoice.file}</p>
+            <label className="field">
+              <span>{t('diagram.import.choosePage')}</span>
+              <Select
+                aria-label={t('diagram.import.choosePage')}
+                value={String(importChoice.index)}
+                options={importChoice.pages.map((page, i) => ({
+                  value: String(i),
+                  label: page.name,
+                }))}
+                onChange={(value) => setImportChoice({ ...importChoice, index: Number(value) })}
+              />
+            </label>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+/** Page Diagramme : organigrammes et flux sur un canevas (React Flow, ADR 0008). */
+export function DiagramEditor({ page }: { page: Page }) {
+  const t = useT();
+  const read = useMemo(() => readDiagram(page.content), [page.content]);
+  const save = usePageSaver<DiagramContent>(page, 400);
+  // Version plus récente ou contenu illisible : rien n'est affiché en écriture, rien n'est remplacé.
+  if (!read.ok)
+    return (
+      <p className={`dg-message${read.reason === 'invalid' ? ' error' : ''}`} role="alert">
+        {t(read.reason === 'invalid' ? 'diagram.invalid' : 'diagram.newer')}
+      </p>
+    );
+  return (
+    <ReactFlowProvider>
+      <Editor initial={read.diagram} readOnly={false} onSave={save} />
+    </ReactFlowProvider>
+  );
+}

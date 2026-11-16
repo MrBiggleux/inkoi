@@ -16,6 +16,7 @@ export const DatabaseContext = createContext<DatabaseContextValue | null>(null);
 /** Accès à la base ouverte depuis n'importe quel composant de la vue. */
 export function useDatabase(): DatabaseContextValue {
   const value = useContext(DatabaseContext);
+  // i18n-ignore : erreur de développement, jamais affichée.
   if (!value) throw new Error('useDatabase doit être utilisé dans une DatabaseView');
   return value;
 }
