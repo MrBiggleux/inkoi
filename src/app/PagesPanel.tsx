@@ -13,8 +13,10 @@ import {
 } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { useAnchor } from '@/components/Popover';
+import { folderPalette, folderSettings } from '@/features/folders/model';
 import { useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
+import { useLibrary } from '@/store/library';
 import { toast } from '@/store/toasts';
 import { playSound } from '@/store/sounds';
 import { useUiStore } from '@/store/ui';
@@ -75,6 +77,12 @@ const TreeRowView = memo(function TreeRowView({
   const t = useT();
   const { page, depth } = row;
   const title = page.title || t('common.untitled');
+  // Couleur du dossier (#86) : sélecteur étroit, seule la ligne du dossier changé se redessine.
+  const appearance = useLibrary((s) =>
+    page.kind === 'folder' ? s.metas.get(page.id)?.appearance : undefined,
+  );
+  const tint =
+    page.kind === 'folder' ? folderPalette(page.id, folderSettings(appearance)).base : undefined;
   const classes = [
     'tree-row',
     active && 'active',
@@ -95,7 +103,11 @@ const TreeRowView = memo(function TreeRowView({
       tabIndex={focused ? 0 : -1}
       data-tree-id={page.id}
       className={classes.join(' ')}
-      style={{ paddingLeft: 6 + depth * 14, ['--tree-depth' as string]: depth }}
+      style={{
+        paddingLeft: 6 + depth * 14,
+        ['--tree-depth' as string]: depth,
+        ...(tint && { ['--folder-tint' as string]: tint }),
+      }}
       // Fondu seulement : la hauteur reste au CSS (30 px, 44 px au doigt). Animer `height`
       // jusqu'à « auto » laissait `height: auto` en ligne, qui écrasait le CSS et tassait l'arbre.
       initial={{ opacity: 0 }}
@@ -206,6 +218,10 @@ export function PagesPanel() {
     const timer = setTimeout(() => setSettledId(null), 900);
     return () => clearTimeout(timer);
   }, [settledId]);
+  // Couleurs des dossiers (#86) : métadonnées lues une fois, en une requête.
+  useEffect(() => {
+    if (!useLibrary.getState().loaded) void useLibrary.getState().load();
+  }, []);
   const typed = useRef({ text: '', at: 0 });
   // Après un déplacement au clavier, le focus suit la page déplacée.
   const refocus = useRef(false);

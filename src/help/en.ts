@@ -75,6 +75,7 @@ export const en: HelpContent = {
             '**With the keyboard**: arrows browse the tree (→ expands, ← collapses), Enter opens, {key:rename} renames, {key:pageMenu} opens the page actions.',
             '**Move with the keyboard**: {key:movePage} moves the page up or down among its siblings, {key:nestPage} puts it inside the previous page or takes it out.',
             'The **library** ({key:library}, or the button next to “+” in Pages) shelves your notebooks: covers or list, sorting, filters by type, thumbnails of recent pages. Pin a page (page menu or right-click on a book) to keep it on top. **Notebook cover…** (same menu): tint and pattern, imported image, pen drawing or last page.',
+            'A **folder** shows its subfolders as colored sleeves and its notebooks as covers, or everything as a list. Its toolbar sets the **color**, the view, the **sort order** (manual, recent, title, type) and “**Pinned first**”. Its icon (or an emoji) and banner are chosen as for any page. These settings follow the folder to your other devices.',
             '**Move to…**, **Duplicate** and **Export** are in the page menu (⋯ button or right-click).',
           ],
         },
@@ -283,7 +284,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'The passphrase is never written to the folder: without it, the data cannot be read. A page edited on two devices keeps the most recent version, the other one stays in a copy.',
+          text: 'The passphrase is never written to the folder: without it, the data cannot be read. A page edited on two devices keeps the most recent version, the other one stays in a copy. Pins, covers and folder settings travel with their page.',
         },
       ],
     },

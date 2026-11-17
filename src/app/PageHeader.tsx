@@ -1,13 +1,15 @@
 import { ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO } from '@/components/kinds';
 import { CoverPicker } from '@/features/cover/PageCover';
 import { Popover, useAnchor } from '@/components/Popover';
+import { folderPalette, folderSettings } from '@/features/folders/model';
 import { useT } from '@/i18n';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { relativeTime } from '@/lib/time';
 import type { Page, PageCover } from '@/lib/types';
+import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
 import { PageMenu } from './PageMenu';
 
@@ -67,6 +69,12 @@ export function PageHeader({
   // couverture ou en sort, alors que `page` garde le titre du chargement.
   const [title, setTitle] = useState(summary?.title ?? page.title);
   const [icon, setIcon] = useState(page.icon);
+  // Dossier (#86) : la tuile de l'icône prend la couleur du dossier.
+  const folderAppearance = useLibrary((s) =>
+    page.kind === 'folder' ? s.metas.get(page.id)?.appearance : undefined,
+  );
+  const tint =
+    page.kind === 'folder' ? folderPalette(page.id, folderSettings(folderAppearance)) : undefined;
   const picker = useAnchor();
   const menu = useAnchor();
   const coverPicker = useAnchor();
@@ -85,7 +93,15 @@ export function PageHeader({
     <header className={`page-header${onCover ? ' on-cover' : ''}`}>
       <div className="page-header-top">
         <button
-          className="page-icon"
+          className={`page-icon${tint ? ' folder-tile' : ''}`}
+          style={
+            tint &&
+            ({
+              '--book': tint.base,
+              '--book-label': tint.label,
+              '--book-ink': tint.ink,
+            } as CSSProperties)
+          }
           onClick={picker.toggle}
           aria-label={t('shell.pageHeader.changeIcon')}
         >

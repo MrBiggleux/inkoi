@@ -152,6 +152,9 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
+/** Teinte tirée d'un identifiant, toujours la même (livres, pochettes des dossiers). */
+export const defaultPalette = (id: string) => BOOK_COVERS[hash(id) % BOOK_COVERS.length];
+
 /**
  * Couverture d'un livre : celle choisie dans son apparence (`page_meta.appearance.cover`,
  * éditeur de couverture, #85) si elle est valide, sinon une couverture tirée de son
@@ -200,15 +203,19 @@ export function strokeD(points: [number, number][]): string {
 }
 
 /**
- * Apparence d'une page avec sa couverture remplacée (ou retirée : `null`), les autres
- * réglages d'apparence gardés.
+ * Apparence d'une page avec une de ses parties (`cover`, `folder`…) remplacée, ou retirée
+ * (`null`), les autres gardées ; `null` si plus rien ne reste.
  */
-export function withCover(appearance: unknown, cover: Partial<BookCover> | null): unknown {
+export function withAppearance(appearance: unknown, key: string, value: unknown): unknown {
   const rest = { ...((appearance as Record<string, unknown> | null) ?? {}) };
-  delete rest.cover;
-  const next = cover ? { ...rest, cover } : rest;
+  delete rest[key];
+  const next = value ? { ...rest, [key]: value } : rest;
   return Object.keys(next).length ? next : null;
 }
+
+/** Apparence avec la couverture remplacée (ou retirée : `null`). */
+export const withCover = (appearance: unknown, cover: Partial<BookCover> | null): unknown =>
+  withAppearance(appearance, 'cover', cover);
 
 /** Nombre de livres par rangée pour une largeur disponible. */
 export const columnsFor = (width: number, bookWidth: number, gap: number) =>

@@ -9,7 +9,6 @@ import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { FolderView } from './FolderView';
 import { PageHeader } from './PageHeader';
 import { Illustration } from '@/components/Illustration';
 
@@ -29,6 +28,7 @@ const DiagramEditor = lazy(() =>
 const PortfolioView = lazy(() =>
   import('@/features/portfolio/PortfolioView').then((m) => ({ default: m.PortfolioView })),
 );
+const FolderView = lazy(() => import('@/features/folders/FolderView'));
 const SpreadsheetView = lazy(() =>
   import('@/features/spreadsheet/SpreadsheetView').then((m) => ({ default: m.SpreadsheetView })),
 );
