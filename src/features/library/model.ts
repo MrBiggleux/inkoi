@@ -78,13 +78,69 @@ export const recentOf = (pages: readonly PageSummary[], count: number) =>
 export const BOOK_PATTERNS = ['linen', 'dots', 'waves', 'grid', 'plain'] as const;
 export type BookPattern = (typeof BOOK_PATTERNS)[number];
 
+/**
+ * Face d'une couverture (#85) : teinte et motif, image importée (pièce jointe), dessin au
+ * stylet, ou aperçu de la dernière page du carnet.
+ */
+export const COVER_STYLES = ['color', 'image', 'drawing', 'page'] as const;
+export type CoverStyle = (typeof COVER_STYLES)[number];
+
+/** Trait d'une couverture dessinée, en coordonnées de la couverture (132 × 180). */
+export interface CoverStroke {
+  color: string;
+  width: number;
+  points: [number, number][];
+}
+
+export const COVER_WIDTH = 132;
+export const COVER_HEIGHT = 180;
+
 export interface BookCover {
   base: string;
   shade: string;
   label: string;
   ink: string;
   pattern: BookPattern;
+  style: CoverStyle;
+  /** Pièce jointe de l'image (`style: 'image'`). */
+  image?: string;
+  /** Traits du dessin (`style: 'drawing'`). */
+  drawing?: CoverStroke[];
 }
+
+const isColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+/** Traits valides d'un dessin enregistré (bornés : pas de dessin démesuré dans les métadonnées). */
+export function readStrokes(value: unknown): CoverStroke[] {
+  if (!Array.isArray(value)) return [];
+  const inside = (p: unknown): p is [number, number] =>
+    Array.isArray(p) &&
+    p.length === 2 &&
+    p.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+    p[0] >= -10 &&
+    p[0] <= COVER_WIDTH + 10 &&
+    p[1] >= -10 &&
+    p[1] <= COVER_HEIGHT + 10;
+  return value
+    .filter(
+      (s): s is CoverStroke =>
+        !!s &&
+        isColor((s as CoverStroke).color) &&
+        typeof (s as CoverStroke).width === 'number' &&
+        Array.isArray((s as CoverStroke).points),
+    )
+    .slice(0, MAX_STROKES)
+    .map((s) => ({
+      color: s.color,
+      width: Math.min(12, Math.max(0.5, s.width)),
+      points: s.points.filter(inside).slice(0, MAX_POINTS),
+    }))
+    .filter((s) => s.points.length > 0);
+}
+
+/** Bornes d'un dessin de couverture (traits, points par trait). */
+export const MAX_STROKES = 200;
+export const MAX_POINTS = 400;
 
 /** Empreinte stable d'un identifiant (FNV-1a) : la même page garde sa couverture. */
 function hash(text: string): number {
@@ -106,8 +162,17 @@ export function bookCover(id: string, appearance?: unknown): BookCover {
   const h = hash(id);
   const palette = BOOK_COVERS[h % BOOK_COVERS.length];
   const pattern = BOOK_PATTERNS[(h >>> 8) % BOOK_PATTERNS.length];
-  const isColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  const style = COVER_STYLES.includes(chosen?.style as CoverStyle)
+    ? (chosen!.style as CoverStyle)
+    : 'color';
+  const image = typeof chosen?.image === 'string' && chosen.image ? chosen.image : undefined;
+  const drawing = readStrokes(chosen?.drawing);
   return {
+    // Image ou dessin manquant : retour à la teinte.
+    style:
+      (style === 'image' && !image) || (style === 'drawing' && !drawing.length) ? 'color' : style,
+    ...(image && { image }),
+    ...(drawing.length && { drawing }),
     base: isColor(chosen?.base) ? chosen.base : palette.base,
     shade: isColor(chosen?.shade) ? chosen.shade : palette.shade,
     label: isColor(chosen?.label) ? chosen.label : palette.label,
@@ -116,6 +181,33 @@ export function bookCover(id: string, appearance?: unknown): BookCover {
       ? (chosen!.pattern as BookPattern)
       : pattern,
   };
+}
+
+/** Chemin SVG lissé d'un trait (milieux des segments, courbes quadratiques). */
+export function strokeD(points: [number, number][]): string {
+  if (points.length === 1) {
+    const [x, y] = points[0];
+    return `M${x} ${y}l0.01 0`;
+  }
+  let d = `M${points[0][0]} ${points[0][1]}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i];
+    const [nx, ny] = points[i + 1];
+    d += ` Q${x} ${y} ${(x + nx) / 2} ${(y + ny) / 2}`;
+  }
+  const [lx, ly] = points[points.length - 1];
+  return `${d} L${lx} ${ly}`;
+}
+
+/**
+ * Apparence d'une page avec sa couverture remplacée (ou retirée : `null`), les autres
+ * réglages d'apparence gardés.
+ */
+export function withCover(appearance: unknown, cover: Partial<BookCover> | null): unknown {
+  const rest = { ...((appearance as Record<string, unknown> | null) ?? {}) };
+  delete rest.cover;
+  const next = cover ? { ...rest, cover } : rest;
+  return Object.keys(next).length ? next : null;
 }
 
 /** Nombre de livres par rangée pour une largeur disponible. */

@@ -75,7 +75,7 @@ export const fr: HelpContent = {
             '**Glisser-déposer** : en haut ou en bas d’une ligne pour placer la page avant ou après, au milieu pour la ranger dedans. Au doigt, un **appui long** saisit la page ; Échap annule.',
             '**Au clavier** : les flèches parcourent l’arbre (→ déplie, ← replie), Entrée ouvre, {key:rename} renomme, {key:pageMenu} ouvre les actions de la page.',
             '**Déplacer au clavier** : {key:movePage} monte ou descend la page parmi ses voisines, {key:nestPage} la range dans la page précédente ou l’en sort.',
-            'La **bibliothèque** ({key:library}, ou le bouton à côté de « + » dans Pages) range vos carnets en étagère : couvertures ou liste, tri, filtres par type, miniatures des pages récentes. Épinglez une page (menu de la page ou clic droit sur un livre) pour la garder en tête.',
+            'La **bibliothèque** ({key:library}, ou le bouton à côté de « + » dans Pages) range vos carnets en étagère : couvertures ou liste, tri, filtres par type, miniatures des pages récentes. Épinglez une page (menu de la page ou clic droit sur un livre) pour la garder en tête. **Couverture du carnet…** (même menu) : teinte et motif, image importée, dessin au stylet ou dernière page.',
             '**Déplacer vers…**, **Dupliquer** et **Exporter** sont dans le menu de la page (bouton ⋯ ou clic droit).',
           ],
         },

@@ -74,7 +74,7 @@ export const sr: HelpContent = {
             '**Prevuci i otpusti**: na vrh ili dno reda da staviš stranicu pre ili posle, na sredinu da je staviš unutra. Prstom, **dugi pritisak** uzima stranicu; Esc otkazuje.',
             '**Tastaturom**: strelice prolaze kroz stablo (→ otvara, ← zatvara), Enter otvara stranicu, {key:rename} preimenuje, {key:pageMenu} otvara radnje stranice.',
             '**Premeštanje tastaturom**: {key:movePage} pomera stranicu gore ili dole među sestrinskim, {key:nestPage} je stavlja u prethodnu stranicu ili je vadi.',
-            '**Biblioteka** ({key:library}, ili dugme pored „+“ u Stranicama) slaže tvoje sveske na policu: korice ili lista, sortiranje, filteri po vrsti, minijature nedavnih stranica. Zakači stranicu (meni stranice ili desni klik na knjigu) da ostane na vrhu.',
+            '**Biblioteka** ({key:library}, ili dugme pored „+“ u Stranicama) slaže tvoje sveske na policu: korice ili lista, sortiranje, filteri po vrsti, minijature nedavnih stranica. Zakači stranicu (meni stranice ili desni klik na knjigu) da ostane na vrhu. **Korice sveske…** (isti meni): boja i šara, uvezena slika, crtež olovkom ili poslednja stranica.',
             '**Premesti u…**, **Dupliraj** i **Izvezi** su u meniju stranice (dugme ⋯ ili desni klik).',
           ],
         },

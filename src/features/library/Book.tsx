@@ -1,5 +1,5 @@
-import { Pin } from 'lucide-react';
-import { memo, type CSSProperties } from 'react';
+import { Palette, Pin } from 'lucide-react';
+import { memo } from 'react';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO } from '@/components/kinds';
@@ -7,13 +7,20 @@ import { t } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import type { PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
+import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { CoverFace } from './CoverFace';
 import type { BookCover } from './model';
 
 /** Menu d'un livre (clic droit, Maj+F10) : l'ouvrir, l'épingler ou le désépingler. */
 function bookMenu(page: PageSummary, pinned: boolean): MenuItem[] {
   return [
     { label: t('library.open'), onClick: () => useWorkspace.getState().open(page.id) },
+    {
+      label: t('library.cover.edit'),
+      icon: <Palette size={14} />,
+      onClick: () => useUiStore.getState().setDialog({ type: 'cover', pageId: page.id }),
+    },
     {
       label: pinned ? t('library.unpin') : t('library.pin'),
       icon: <Pin size={14} />,
@@ -39,12 +46,6 @@ interface BookProps {
  */
 export const Book = memo(function Book({ page, cover, pinned, tabbable, index, now }: BookProps) {
   const title = page.title || t('common.untitled');
-  const style = {
-    '--book': cover.base,
-    '--book-shade': cover.shade,
-    '--book-label': cover.label,
-    '--book-ink': cover.ink,
-  } as CSSProperties;
   return (
     <button
       type="button"
@@ -60,17 +61,21 @@ export const Book = memo(function Book({ page, cover, pinned, tabbable, index, n
         openMenuFrom(e.currentTarget, bookMenu(page, pinned));
       }}
     >
-      <span className={`book-cover pattern-${cover.pattern}`} style={style} aria-hidden>
-        <span className="book-label">{title}</span>
-        <span className="book-kind">
-          <PageIcon kind={page.kind} icon={page.icon} size={14} />
-        </span>
-        {pinned && (
-          <span className="book-pin">
-            <Pin size={12} />
-          </span>
-        )}
-      </span>
+      <CoverFace
+        cover={cover}
+        title={title}
+        kind={page.kind}
+        icon={page.icon}
+        pageId={page.id}
+        updatedAt={page.updatedAt}
+        pin={
+          pinned && (
+            <span className="book-pin">
+              <Pin size={12} />
+            </span>
+          )
+        }
+      />
       <span className="book-title">{title}</span>
       <span className="book-meta">
         {KIND_INFO[page.kind].label} · {relativeTime(page.updatedAt, now)}

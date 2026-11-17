@@ -74,7 +74,7 @@ export const en: HelpContent = {
             '**Drag and drop**: onto the top or bottom of a row to place the page before or after, onto the middle to put it inside. With a finger, a **long press** picks the page up; Esc cancels.',
             '**With the keyboard**: arrows browse the tree (→ expands, ← collapses), Enter opens, {key:rename} renames, {key:pageMenu} opens the page actions.',
             '**Move with the keyboard**: {key:movePage} moves the page up or down among its siblings, {key:nestPage} puts it inside the previous page or takes it out.',
-            'The **library** ({key:library}, or the button next to “+” in Pages) shelves your notebooks: covers or list, sorting, filters by type, thumbnails of recent pages. Pin a page (page menu or right-click on a book) to keep it on top.',
+            'The **library** ({key:library}, or the button next to “+” in Pages) shelves your notebooks: covers or list, sorting, filters by type, thumbnails of recent pages. Pin a page (page menu or right-click on a book) to keep it on top. **Notebook cover…** (same menu): tint and pattern, imported image, pen drawing or last page.',
             '**Move to…**, **Duplicate** and **Export** are in the page menu (⋯ button or right-click).',
           ],
         },
