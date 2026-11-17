@@ -9,7 +9,7 @@ import {
   useJira,
   type JiraIssue,
 } from '@/lib/jira';
-import { notify } from '@/lib/notify';
+import { notify } from './notifications';
 import type { AgendaItem } from '@/features/database/agenda';
 import type { ReminderOffset } from '@/features/database/model';
 import { useAgenda } from './agenda';

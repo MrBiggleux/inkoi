@@ -20,6 +20,7 @@ import { shapeLabel } from './labels';
 import { CATEGORIES } from './library';
 import type { DiagramEdge, DiagramHue, DiagramNode, EdgePath } from './model';
 import { HUES } from './ops';
+import { shortcutText } from '@/lib/shortcuts';
 
 const FONT_SIZES = ['12', '14', '16', '20', '24', '32'];
 const ALIGNMENTS: { how: Alignment; icon: typeof AlignStartVertical }[] = [
@@ -269,7 +270,10 @@ export const StylePanel = memo(function StylePanel({
         <button
           type="button"
           className="icon-btn dg-tool"
-          title={`${t('diagram.duplicate')} (Ctrl+D)`}
+          title={t('common.withShortcut', {
+            label: t('diagram.duplicate'),
+            keys: shortcutText('duplicate', t),
+          })}
           aria-label={t('diagram.duplicate')}
           onClick={onDuplicate}
         >

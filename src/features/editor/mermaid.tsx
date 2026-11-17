@@ -4,6 +4,7 @@ import { Code2, Eye, Workflow } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useThemeStore } from '@/store/theme';
 import { t as translate, useT } from '@/i18n';
+import { shortcutText } from '@/lib/shortcuts';
 
 /** Diagramme d'exemple, libellés dans la langue courante (lus à l'appel). */
 export const mermaidSample = () => {
@@ -154,7 +155,11 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
           )}
         </div>
       </div>
-      {editing && <p className="mermaid-hint">{t('editor.mermaid.hint')}</p>}
+      {editing && (
+        <p className="mermaid-hint">
+          {t('editor.mermaid.hint', { keys: shortcutText('submit', t) })}
+        </p>
+      )}
     </NodeViewWrapper>
   );
 }

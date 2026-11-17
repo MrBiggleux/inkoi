@@ -1,13 +1,15 @@
 import { ChevronRight, Moon, PanelLeft, Plus, Search, Settings, Sun } from 'lucide-react';
 import { Fragment } from 'react';
+import { NotificationCenter } from '@/components/NotificationCenter';
 import { useAnchor } from '@/components/Popover';
 import { PageIcon } from '@/components/PageIcon';
 import { useT } from '@/i18n';
-import { isDemo, modKey } from '@/lib/platform';
+import { isDemo } from '@/lib/platform';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
+import { shortcutText } from '@/lib/shortcuts';
 
 export function TitleBar() {
   const t = useT();
@@ -22,7 +24,7 @@ export function TitleBar() {
       <button
         className="icon-btn"
         onClick={toggleSidebar}
-        title={t('shell.titleBar.sidebar', { shortcut: `${modKey} + \\` })}
+        title={t('shell.titleBar.sidebar', { shortcut: shortcutText('sidebar', t) })}
       >
         <PanelLeft size={17} />
       </button>
@@ -53,13 +55,14 @@ export function TitleBar() {
       <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
         <Search size={14} />
         <span>{t('shell.titleBar.search')}</span>
-        <kbd className="kbd">{modKey} K</kbd>
+        <kbd className="kbd">{shortcutText('palette', t)}</kbd>
       </button>
       <button className="btn primary new-btn" onClick={newMenu.toggle}>
         <Plus size={15} />
         <span>{t('shell.titleBar.new')}</span>
       </button>
       <NewPageMenu anchor={newMenu.anchor} onClose={newMenu.close} />
+      <NotificationCenter />
       <button
         className="icon-btn"
         onClick={toggleDark}

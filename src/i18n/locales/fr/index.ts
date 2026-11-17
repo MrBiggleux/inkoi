@@ -19,6 +19,7 @@ import { portfolio } from './portfolio';
 import { samples } from './samples';
 import { settings } from './settings';
 import { shell } from './shell';
+import { shortcuts } from './shortcuts';
 import { spreadsheet } from './spreadsheet';
 import { sync } from './sync';
 import { templates } from './templates';
@@ -50,6 +51,7 @@ export const fr = {
   notices,
   samples,
   shell,
+  shortcuts,
   spreadsheet,
   sync,
   templates,

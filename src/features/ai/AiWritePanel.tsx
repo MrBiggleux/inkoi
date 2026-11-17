@@ -1,7 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { modKey } from '@/lib/platform';
+import { shortcutText } from '@/lib/shortcuts';
 
 /**
  * « Demander à l'IA » : on décrit ce que le texte choisi doit devenir (« plus concis »,
@@ -41,7 +41,7 @@ export function AiWritePanel({ onWrite }: { onWrite: (instruction: string) => vo
         }}
       />
       <div className="ai-write-foot">
-        <span className="faint">{t('ai.write.shortcut', { mod: modKey })}</span>
+        <span className="faint">{shortcutText('submit', t)}</span>
         <button type="submit" className="btn small primary" disabled={!instruction.trim()}>
           <Sparkles size={13} /> {t('ai.write.submit')}
         </button>

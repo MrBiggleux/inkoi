@@ -946,6 +946,19 @@
 .palette-empty {
   padding: 14px;
 }
+/* Titre de section (« Récents », « Toutes les commandes ») et raccourci d'une commande (#73). */
+.palette-section {
+  margin: 8px 10px 4px;
+  color: var(--text-faint);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.palette li button .kbd {
+  margin-left: 4px;
+  flex: none;
+}
 .theme-dot {
   width: 14px;
   height: 14px;
@@ -1463,4 +1476,132 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* --- Centre de notifications (#73) ------------------------------------------------- */
+
+.notification-bell {
+  position: relative;
+}
+.notification-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.notification-badge.error {
+  background: var(--error);
+}
+.popover.notifications {
+  width: min(380px, calc(100vw - 24px));
+  padding: 0;
+}
+.notifications-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: var(--border-line);
+}
+.notifications-head h2 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.notifications-empty {
+  margin: 0;
+  padding: 18px 14px;
+  color: var(--text-faint);
+}
+.notifications-list {
+  max-height: min(60vh, 480px);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+.notification {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+.notification.unread {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.notification > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.notification.error > svg {
+  color: var(--error);
+}
+.notification.success > svg {
+  color: var(--ok);
+}
+.notification-body {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notification-body small {
+  color: var(--text-faint);
+}
+.notification-body .btn {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+/* --- Liste des raccourcis (#73) ----------------------------------------------------- */
+
+.shortcut-list {
+  display: grid;
+  gap: 14px;
+}
+.shortcut-list h4 {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.shortcut-list dl {
+  margin: 0;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  border-bottom: var(--border-line);
+}
+.shortcut-row dt {
+  color: var(--text);
+}
+.shortcut-row dd {
+  margin: 0;
+}
+.shortcut-keys,
+.shortcut-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.shortcut-keys {
+  gap: 8px;
 }

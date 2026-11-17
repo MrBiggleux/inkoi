@@ -243,7 +243,7 @@ export const diagram = {
   connectTo: 'Relier à…',
   connectHint: 'Choisissez la forme d’arrivée (Échap pour annuler)',
   keyboardHint:
-    'Tab : forme suivante · Flèches : déplacer (Maj : 1 px) · Entrée : modifier le texte · C : relier · Suppr : supprimer · Ctrl+D : dupliquer · Ctrl+Z / Ctrl+Y',
+    'Tab : forme suivante · Flèches : déplacer (Maj : 1 px) · Entrée : modifier le texte · C : relier · Suppr : supprimer · {duplicate} : dupliquer · {undo} / {redo}',
   selection: { one: '{count} élément sélectionné', other: '{count} éléments sélectionnés' },
   import: {
     button: 'Importer',

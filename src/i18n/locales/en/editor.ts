@@ -124,7 +124,7 @@ export const editor: Messages['editor'] = {
 
   blockMenu: {
     addBelow: 'Add a block below',
-    grip: 'Drag to move ({modifier}: copy) · click: block actions',
+    grip: 'Drag to move ({keys}: copy) · click: block actions',
     actions: 'Block actions',
     transform: 'Turn into…',
     color: 'Color…',
@@ -270,7 +270,7 @@ export const editor: Messages['editor'] = {
   },
 
   math: {
-    validateBlock: 'Ctrl + Enter to confirm',
+    validateBlock: '{keys} to confirm',
     validateInline: 'Enter to confirm',
     escToCancel: 'Esc to cancel',
     ok: 'OK',
@@ -280,7 +280,7 @@ export const editor: Messages['editor'] = {
 
   mermaid: {
     diagram: 'Diagram',
-    hint: 'Mermaid syntax: flowchart, sequenceDiagram, gantt, classDiagram, pie… · Ctrl + Enter to finish',
+    hint: 'Mermaid syntax: flowchart, sequenceDiagram, gantt, classDiagram, pie… · {keys} to finish',
     sample: {
       idea: 'Idea',
       kept: 'Keep it?',

@@ -14,7 +14,7 @@ import { Segmented } from '@/components/ui';
 import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
-import { useHotkey } from '@/lib/hooks';
+import { useShortcut } from '@/lib/hooks';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { useT } from '@/i18n';
@@ -121,9 +121,9 @@ export function App() {
     return () => query.removeEventListener('change', onChange);
   }, [syncWithSystem]);
 
-  useHotkey('k', () => setPaletteOpen(true));
-  useHotkey('\\', toggleSidebar);
-  useHotkey(',', () => openSettings());
+  useShortcut('palette', () => setPaletteOpen(true));
+  useShortcut('sidebar', toggleSidebar);
+  useShortcut('settings', () => openSettings());
   // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
   // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
   // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
@@ -135,10 +135,9 @@ export function App() {
   // Taille du texte de l'interface (#68) : Ctrl + / Ctrl − / Ctrl 0, comme un navigateur.
   const scaleUi = (next: (scale: number) => number) =>
     setTheme((t) => ({ ...t, layout: { ...t.layout, uiScale: next(t.layout.uiScale) } }));
-  useHotkey('=', () => scaleUi((scale) => stepUiScale(scale, 1)));
-  useHotkey('+', () => scaleUi((scale) => stepUiScale(scale, 1)));
-  useHotkey('-', () => scaleUi((scale) => stepUiScale(scale, -1)));
-  useHotkey('0', () => scaleUi(() => 1));
+  useShortcut('uiLarger', () => scaleUi((scale) => stepUiScale(scale, 1)));
+  useShortcut('uiSmaller', () => scaleUi((scale) => stepUiScale(scale, -1)));
+  useShortcut('uiReset', () => scaleUi(() => 1));
 
   return (
     // Les animations suivent le thème : désactivables ou accélérables.

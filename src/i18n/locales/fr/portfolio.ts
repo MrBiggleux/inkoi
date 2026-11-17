@@ -20,7 +20,7 @@ export const portfolio = {
   urlInvalid: 'Aucune adresse web reconnue',
   empty: 'Ce portfolio est vide.',
   emptyHint:
-    'Glissez des fichiers ici, collez une adresse ou une image (Ctrl+V), ou utilisez « Ajouter ».',
+    'Glissez des fichiers ici, collez une adresse ou une image ({keys}), ou utilisez « Ajouter ».',
   noMatch: 'Aucun élément ne correspond.',
   search: 'Rechercher dans le portfolio…',
   filterKind: 'Type',

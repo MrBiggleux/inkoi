@@ -7,6 +7,7 @@ import { Sigma } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Popover } from '@/components/Popover';
 import { useT } from '@/i18n';
+import { shortcutText } from '@/lib/shortcuts';
 
 /** Rendu KaTeX ; une formule invalide affiche son erreur plutôt que de casser la page. */
 export function renderMath(
@@ -78,8 +79,10 @@ function MathEditor({
       {preview.error && value && <p className="math-error">{preview.error}</p>}
       <div className="row">
         <small className="muted">
-          {block ? t('editor.math.validateBlock') : t('editor.math.validateInline')} ·{' '}
-          {t('editor.math.escToCancel')}
+          {block
+            ? t('editor.math.validateBlock', { keys: shortcutText('submit', t) })
+            : t('editor.math.validateInline')}{' '}
+          · {t('editor.math.escToCancel')}
         </small>
         <button type="button" className="btn small primary" onClick={() => onDone(value)}>
           {t('editor.math.ok')}

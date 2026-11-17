@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { useAnchor } from '@/components/Popover';
 import { useT, type Translate } from '@/i18n';
-import { useHotkey } from '@/lib/hooks';
+import { useShortcut } from '@/lib/hooks';
 import type {
   InkPoint,
   InkStroke,
@@ -202,8 +202,9 @@ export function NotebookEditor({ page }: { page: Page }) {
     save(next);
   };
 
-  useHotkey('z', undo);
-  useHotkey('y', redo);
+  // Touches et modificateurs exacts : Ctrl+Maj+Z rétablit (avant, il annulait).
+  useShortcut('undo', undo);
+  useShortcut('redo', redo);
 
   const setPaper = (paper: PaperStyle, paperColor: PaperColor) => {
     const next = { ...notebook, paper, paperColor };

@@ -89,11 +89,25 @@ export const shell = {
     empty: 'Ce dossier est vide.',
     emptyHint: 'Ajoutez-y une page, ou glissez-en une depuis la barre latérale.',
   },
+  /** Centre de notifications (cloche de la barre de titre). */
+  notifications: {
+    title: 'Notifications',
+    openUnread: {
+      one: 'Notifications : {count} non lue',
+      other: 'Notifications : {count} non lues',
+    },
+    empty: 'Aucune notification pour l’instant.',
+    clear: 'Tout effacer',
+    remove: 'Retirer cette notification',
+    repeated: '×{count}',
+  },
   commandPalette: {
     label: 'Palette de commandes',
     placeholder: 'Rechercher une page ou une commande…',
     escape: 'Échap',
     noResults: 'Aucun résultat',
+    recent: 'Récents',
+    all: 'Toutes les commandes',
     newKind: 'Nouveau : {kind}',
     hints: {
       create: 'Créer',

@@ -20,7 +20,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Popover } from '@/components/Popover';
-import { isMac } from '@/lib/platform';
 import { beginBlockDrag, blockAt, ITEM_TYPES, type BlockTarget } from './blockDrag';
 import { useT } from '@/i18n';
 import { CALLOUT_TONES, insertToggle, unwrapColumns, type CalloutTone } from './blocks';
@@ -28,6 +27,7 @@ import { textColorLabel, toneLabel, type TextColorId } from './colorLabels';
 import { interpretMarkdown, looksLikeMarkdown } from './markdown';
 import { slashTitle, type SlashId } from './slashCommands';
 import { TEXT_COLORS } from '@/features/theme/contentColors';
+import { shortcutText } from '@/lib/shortcuts';
 
 // --- Couleur de fond d'un bloc ------------------------------------------------------------------
 
@@ -336,7 +336,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
           role="button"
           tabIndex={0}
           className="block-handle-btn grip"
-          title={t('editor.blockMenu.grip', { modifier: isMac ? '⌥' : 'Ctrl' })}
+          title={t('editor.blockMenu.grip', { keys: shortcutText('copyBlock', t) })}
           aria-label={t('editor.blockMenu.actions')}
           onPointerDown={onPointerDown}
           onClick={(e) => {

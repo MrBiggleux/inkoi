@@ -1,6 +1,5 @@
 import { ChevronDown, ChevronUp, Copy, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { modKey } from '@/lib/platform';
 import { relativeTime } from '@/lib/time';
 import { useUiStore } from '@/store/ui';
 import { Cell } from './Cell';
@@ -10,6 +9,7 @@ import { addRow, deleteRow, duplicateRow, setCell, updateRow } from './ops';
 import { titleProperty } from './values';
 import { askConfirm } from '@/bestiaire/confirm';
 import { useT } from '@/i18n';
+import { shortcutText } from '@/lib/shortcuts';
 
 /** Détail d'une ligne : toutes ses propriétés et des notes libres. */
 export function RowDrawer({ rowId }: { rowId: string | null }) {
@@ -165,7 +165,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               <button className="add-row-end" onClick={addAtEnd}>
                 <Plus size={15} />
                 {t('database.newRow')}
-                <span className="kbd">{modKey} ↵</span>
+                <span className="kbd">{shortcutText('submit', t)}</span>
               </button>
             </footer>
           </motion.aside>

@@ -1,9 +1,9 @@
 import { CalendarCheck, Files, LayoutTemplate, Search, Settings, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { SyncIndicator } from '@/features/sync/SyncIndicator';
-import { modKey } from '@/lib/platform';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
+import { shortcutText } from '@/lib/shortcuts';
 
 /** Barre verticale d'icônes : panneaux latéraux et accès rapides. */
 export function ActivityBar() {
@@ -48,7 +48,7 @@ export function ActivityBar() {
       </button>
       <button
         className="activity-btn"
-        title={t('shell.activityBar.search', { shortcut: `${modKey} + K` })}
+        title={t('shell.activityBar.search', { shortcut: shortcutText('palette', t) })}
         onClick={() => setPaletteOpen(true)}
       >
         <Search size={19} />

@@ -20,7 +20,7 @@ export const portfolio: Messages['portfolio'] = {
     'YouTube, Vimeo, Dailymotion, Loom, an online image or any web page. Several addresses: one per line.',
   urlInvalid: 'No web address recognised',
   empty: 'This portfolio is empty.',
-  emptyHint: 'Drop files here, paste an address or an image (Ctrl+V), or use “Add”.',
+  emptyHint: 'Drop files here, paste an address or an image ({keys}), or use “Add”.',
   noMatch: 'No item matches.',
   search: 'Search the portfolio…',
   filterKind: 'Type',

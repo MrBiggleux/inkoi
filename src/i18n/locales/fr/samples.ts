@@ -326,7 +326,7 @@ export const samples = {
       notebook:
         'Créez un carnet manuscrit et choisissez son papier (partition, Cornell, millimétré…)',
       templates: 'Parcourez les modèles avec le bouton « Nouveau »',
-      palette: 'Ouvrez la palette de commandes avec Ctrl/⌘ + K',
+      palette: 'Ouvrez la palette de commandes avec {keys}',
     },
     calcTitle: 'Calculs dans le texte',
     inlineCalc:

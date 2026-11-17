@@ -1,6 +1,24 @@
 /** Textes communs à plusieurs écrans. */
 export const common = {
   close: 'Fermer',
+  /** Libellé suivi de son raccourci : « Dupliquer (Ctrl+D) ». */
+  withShortcut: '{label} ({keys})',
+  /** Noms des touches, pour les raccourcis (`src/lib/shortcuts.ts`) sous Windows et Linux. */
+  keys: {
+    ctrl: 'Ctrl',
+    alt: 'Alt',
+    shift: 'Maj',
+    enter: 'Entrée',
+    escape: 'Échap',
+    tab: 'Tab',
+    space: 'Espace',
+    delete: 'Suppr',
+    up: '↑',
+    down: '↓',
+    left: '←',
+    right: '→',
+    click: 'clic',
+  },
   /** Libellé suivi d'une valeur (typographie de la langue : espace avant « : » en français). */
   labelled: '{label} : {value}',
   /** Textes des composants du kit (`src/bestiaire`), fournis par `KitLabelsProvider`. */

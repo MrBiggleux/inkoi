@@ -2,6 +2,22 @@ import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
   close: 'Zatvori',
+  withShortcut: '{label} ({keys})',
+  keys: {
+    ctrl: 'Ctrl',
+    alt: 'Alt',
+    shift: 'Shift',
+    enter: 'Enter',
+    escape: 'Esc',
+    tab: 'Tab',
+    space: 'Razmak',
+    delete: 'Del',
+    up: '↑',
+    down: '↓',
+    left: '←',
+    right: '→',
+    click: 'klik',
+  },
   labelled: '{label}: {value}',
   kit: {
     cancel: 'Otkaži',

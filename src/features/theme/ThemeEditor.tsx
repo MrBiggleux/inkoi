@@ -3,7 +3,6 @@ import { Check, Download, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucid
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Setting, Switch } from '@/components/ui';
 import { useLocale, useT } from '@/i18n';
-import { modKey } from '@/lib/platform';
 import { pickTextFile, saveFile } from '@/lib/files';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
@@ -23,6 +22,7 @@ import {
   UI_SCALES,
 } from './tokens';
 import { Select } from '@/bestiaire/Select';
+import { shortcutText } from '@/lib/shortcuts';
 
 /** Couleurs du code, dans l'ordre ; leur nom est `appearance.code.syntax.<clé>`. */
 const SYNTAX_KEYS: (keyof SyntaxColors)[] = [
@@ -363,7 +363,10 @@ export function ThemeEditor() {
         <h3>{t('appearance.typography.title')}</h3>
         <Setting
           title={t('appearance.typography.uiScale')}
-          desc={t('appearance.typography.uiScaleDesc', { keys: `${modKey} + / ${modKey} −` })}
+          desc={t('appearance.typography.uiScaleDesc', {
+            keys: `${shortcutText('uiLarger', t)} / ${shortcutText('uiSmaller', t)}`,
+            reset: shortcutText('uiReset', t),
+          })}
         >
           <Select
             className="setting-select"

@@ -1,0 +1,171 @@
+/**
+ * Raccourcis clavier nommés (#73, repris de Gitsune `src/lib/shortcuts.ts`). Affichés selon le
+ * système : symboles sur macOS (⌘⇧Z, comme les menus d'Apple), noms de touches traduits sous
+ * Windows et Linux (Ctrl+Maj+Z). Aucun texte de l'interface n'écrit une touche en dur : il
+ * reçoit `shortcutText(nom)`, et la liste complète s'affiche dans les réglages (et l'aide, #74).
+ *
+ * Écarts avec Gitsune : `aliases` (autres touches acceptées pour le même geste, comme
+ * Ctrl+Maj+Z pour rétablir) et `matchesShortcut`, qui compare tous les modificateurs.
+ */
+import type { MessageKey, Translate } from '@/i18n';
+import { isMac } from './platform';
+
+export interface Combo {
+  /** Ctrl (Windows, Linux) ou ⌘ (macOS). */
+  mod?: boolean;
+  shift?: boolean;
+  alt?: boolean;
+  /** Touche (`KeyboardEvent.key`, insensible à la casse) ou nom de `NAMED`. */
+  key: string;
+}
+
+/** Touches nommées : symbole macOS et clé de traduction (`common.keys.*`) ailleurs. */
+const NAMED: Record<string, { mac?: string; key: MessageKey }> = {
+  Enter: { mac: '↩', key: 'common.keys.enter' },
+  Escape: { mac: '⎋', key: 'common.keys.escape' },
+  Tab: { mac: '⇥', key: 'common.keys.tab' },
+  Space: { mac: '␣', key: 'common.keys.space' },
+  Delete: { mac: '⌦', key: 'common.keys.delete' },
+  ArrowUp: { mac: '↑', key: 'common.keys.up' },
+  ArrowDown: { mac: '↓', key: 'common.keys.down' },
+  ArrowLeft: { mac: '←', key: 'common.keys.left' },
+  ArrowRight: { mac: '→', key: 'common.keys.right' },
+  // Pas de symbole pour un clic : le mot traduit, aussi sur macOS.
+  Click: { key: 'common.keys.click' },
+};
+
+/** Touches d'un raccourci, une par une (pour des `<kbd>` séparés). */
+export function comboKeys(combo: Combo, t: Translate, mac = isMac): string[] {
+  const named = NAMED[combo.key];
+  if (mac) {
+    return [
+      ...(combo.mod ? ['⌘'] : []),
+      ...(combo.alt ? ['⌥'] : []),
+      ...(combo.shift ? ['⇧'] : []),
+      named ? (named.mac ?? t(named.key)) : combo.key.toUpperCase(),
+    ];
+  }
+  return [
+    ...(combo.mod ? [t('common.keys.ctrl')] : []),
+    ...(combo.alt ? [t('common.keys.alt')] : []),
+    ...(combo.shift ? [t('common.keys.shift')] : []),
+    named ? t(named.key) : combo.key.toUpperCase(),
+  ];
+}
+
+/** Raccourci en texte : « ⌘⇧Z » sur macOS, « Ctrl+Maj+Z » ailleurs. */
+export const formatShortcut = (combo: Combo, t: Translate, mac = isMac) =>
+  comboKeys(combo, t, mac).join(mac ? '' : '+');
+
+export interface ShortcutDef {
+  combo: Combo;
+  /** Variante macOS (affichée et reconnue sur macOS à la place de `combo`). */
+  mac?: Combo;
+  /** Autres touches reconnues pour le même geste, non affichées (Ctrl+Maj+Z pour rétablir). */
+  aliases?: Combo[];
+  /** Seconde touche du même geste, dans l'autre sens, affichée après « / » (↑ après ↓). */
+  also?: Combo;
+}
+
+/**
+ * Raccourcis de Notylus, par nom. Libellés : `shortcuts.names.<nom>` ; groupes :
+ * `SHORTCUT_GROUPS`. Les gestionnaires restent dans les vues (App, éditeurs, arbre…), qui
+ * reconnaissent la touche par `matchesShortcut`.
+ */
+const DEFS = {
+  // Application
+  palette: { combo: { mod: true, key: 'K' } },
+  sidebar: { combo: { mod: true, key: '\\' } },
+  settings: { combo: { mod: true, key: ',' } },
+  uiLarger: { combo: { mod: true, key: '+' }, aliases: [{ mod: true, key: '=' }] },
+  uiSmaller: { combo: { mod: true, key: '-' } },
+  uiReset: { combo: { mod: true, key: '0' } },
+  // Édition (documents, tableur, diagrammes, carnets)
+  undo: { combo: { mod: true, key: 'Z' } },
+  redo: {
+    combo: { mod: true, key: 'Y' },
+    mac: { mod: true, shift: true, key: 'Z' },
+    aliases: [
+      { mod: true, shift: true, key: 'Z' },
+      { mod: true, key: 'Y' },
+    ],
+  },
+  bold: { combo: { mod: true, key: 'B' } },
+  italic: { combo: { mod: true, key: 'I' } },
+  paste: { combo: { mod: true, key: 'V' } },
+  duplicate: { combo: { mod: true, key: 'D' } },
+  submit: { combo: { mod: true, key: 'Enter' } },
+  openLink: { combo: { mod: true, key: 'Click' } },
+  copyBlock: { combo: { alt: true, key: 'Click' } },
+  // Arbre des pages
+  rename: { combo: { key: 'F2' } },
+  pageMenu: { combo: { shift: true, key: 'F10' } },
+  movePage: {
+    combo: { alt: true, key: 'ArrowUp' },
+    also: { alt: true, key: 'ArrowDown' },
+  },
+  nestPage: {
+    combo: { alt: true, key: 'ArrowRight' },
+    also: { alt: true, key: 'ArrowLeft' },
+  },
+} satisfies Record<string, ShortcutDef>;
+
+export type ShortcutName = keyof typeof DEFS;
+export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
+
+/** Groupes de la liste des raccourcis (réglages, aide), dans l'ordre d'affichage. */
+export const SHORTCUT_GROUPS: { id: 'app' | 'editing' | 'tree'; names: ShortcutName[] }[] = [
+  { id: 'app', names: ['palette', 'sidebar', 'settings', 'uiLarger', 'uiSmaller', 'uiReset'] },
+  {
+    id: 'editing',
+    names: [
+      'undo',
+      'redo',
+      'bold',
+      'italic',
+      'paste',
+      'duplicate',
+      'submit',
+      'openLink',
+      'copyBlock',
+    ],
+  },
+  { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },
+];
+
+/** Touches d'un raccourci nommé sur ce système (variante macOS comprise). */
+export function comboOf(name: ShortcutName, mac = isMac): Combo {
+  const def: ShortcutDef = SHORTCUTS[name];
+  return (mac && def.mac) || def.combo;
+}
+
+/** Raccourci nommé en texte (« Ctrl+K », « ⌘⇧Z », « Alt+↑ / Alt+↓ »). */
+export function shortcutText(name: ShortcutName, t: Translate, mac = isMac): string {
+  const def: ShortcutDef = SHORTCUTS[name];
+  const main = formatShortcut(comboOf(name, mac), t, mac);
+  return def.also ? `${main} / ${formatShortcut(def.also, t, mac)}` : main;
+}
+
+/** Touches lues dans un évènement clavier (sous-ensemble de `KeyboardEvent`). */
+export type KeyInput = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
+
+function comboMatches(combo: Combo, e: KeyInput): boolean {
+  const mod = e.ctrlKey || e.metaKey;
+  // Maj produit « + » sur certains claviers : elle n'est exigée que si le raccourci la demande.
+  const shiftFree = combo.key === '+';
+  return (
+    !!combo.mod === mod &&
+    !!combo.alt === e.altKey &&
+    (shiftFree || !!combo.shift === e.shiftKey) &&
+    e.key.toLowerCase() === combo.key.toLowerCase()
+  );
+}
+
+/**
+ * Vrai si l'évènement est le raccourci `name` : touche **et** modificateurs exacts. Ctrl+Maj+Z
+ * n'est donc plus pris pour Ctrl+Z (annuler), mais reconnu comme rétablir.
+ */
+export function matchesShortcut(e: KeyInput, name: ShortcutName, mac = isMac): boolean {
+  const def: ShortcutDef = SHORTCUTS[name];
+  return [comboOf(name, mac), def.combo, ...(def.aliases ?? [])].some((c) => comboMatches(c, e));
+}

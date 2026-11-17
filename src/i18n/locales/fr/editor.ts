@@ -140,7 +140,7 @@ export const editor = {
   /** Poignée et menu d'un bloc (« + » et « ⋮⋮ »). */
   blockMenu: {
     addBelow: 'Ajouter un bloc en dessous',
-    grip: 'Glisser pour déplacer ({modifier} : copier) · clic : actions du bloc',
+    grip: 'Glisser pour déplacer ({keys} : copier) · clic : actions du bloc',
     actions: 'Actions du bloc',
     transform: 'Transformer en…',
     color: 'Couleur…',
@@ -293,7 +293,7 @@ export const editor = {
 
   /** Équations KaTeX. */
   math: {
-    validateBlock: 'Ctrl + Entrée pour valider',
+    validateBlock: '{keys} pour valider',
     validateInline: 'Entrée pour valider',
     escToCancel: 'Échap pour annuler',
     ok: 'OK',
@@ -303,7 +303,7 @@ export const editor = {
 
   mermaid: {
     diagram: 'Diagramme',
-    hint: 'Syntaxe Mermaid : flowchart, sequenceDiagram, gantt, classDiagram, pie… · Ctrl + Entrée pour terminer',
+    hint: 'Syntaxe Mermaid : flowchart, sequenceDiagram, gantt, classDiagram, pie… · {keys} pour terminer',
     /** Libellés du diagramme d'exemple (sans crochets, accolades ni barres verticales). */
     sample: {
       idea: 'Idée',

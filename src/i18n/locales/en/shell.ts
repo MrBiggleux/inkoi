@@ -86,11 +86,21 @@ export const shell: Messages['shell'] = {
     empty: 'This folder is empty.',
     emptyHint: 'Add a page to it, or drag one here from the sidebar.',
   },
+  notifications: {
+    title: 'Notifications',
+    openUnread: { one: 'Notifications: {count} unread', other: 'Notifications: {count} unread' },
+    empty: 'No notifications yet.',
+    clear: 'Clear all',
+    remove: 'Remove this notification',
+    repeated: '×{count}',
+  },
   commandPalette: {
     label: 'Command palette',
     placeholder: 'Search for a page or a command…',
     escape: 'Esc',
     noResults: 'No results',
+    recent: 'Recent',
+    all: 'All commands',
     newKind: 'New: {kind}',
     hints: {
       create: 'Create',

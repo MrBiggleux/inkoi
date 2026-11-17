@@ -1,4 +1,5 @@
 import { Select } from '@/bestiaire/Select';
+import { ShortcutList } from '@/components/ShortcutList';
 import { LANGUAGES, useT, type Language } from '@/i18n';
 import { useLanguageStore } from '@/store/language';
 
@@ -9,7 +10,8 @@ const LANGUAGE_OPTIONS = LANGUAGES.map(({ code, name, flag: Flag }) => ({
 }));
 
 /**
- * Réglages généraux : langue de l'interface (dates et nombres compris).
+ * Réglages généraux : langue de l'interface (dates et nombres compris) et liste des raccourcis
+ * clavier.
  *
  * Astuce React : `useT()` abonne le composant à la langue ; choisir une autre langue le
  * redessine aussitôt, déjà traduit, sans recharger la page.
@@ -32,6 +34,9 @@ export function GeneralSettings() {
         />
       </label>
       <p className="hint">{t('settings.general.languageHint')}</p>
+      <h3>{t('shortcuts.title')}</h3>
+      <p className="hint">{t('shortcuts.hint')}</p>
+      <ShortcutList />
     </div>
   );
 }

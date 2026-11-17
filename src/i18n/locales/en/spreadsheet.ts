@@ -1,10 +1,10 @@
 import type { Messages } from '../../index';
 
 export const spreadsheet: Messages['spreadsheet'] = {
-  undo: 'Undo (Ctrl+Z)',
-  redo: 'Redo (Ctrl+Y)',
-  bold: 'Bold (Ctrl+B)',
-  italic: 'Italic (Ctrl+I)',
+  undo: 'Undo ({keys})',
+  redo: 'Redo ({keys})',
+  bold: 'Bold ({keys})',
+  italic: 'Italic ({keys})',
   alignLeft: 'Left',
   alignCenter: 'Centre',
   alignRight: 'Right',

@@ -11,12 +11,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO } from '@/components/kinds';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
+import { fuzzyScore } from '@/lib/fuzzy';
+import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import type { PageKind } from '@/lib/types';
+import { useRecentCommands } from '@/store/recentCommands';
 import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
@@ -27,14 +30,16 @@ interface Command {
   label: string;
   hint: string;
   icon: ReactNode;
+  /** Raccourci de la même action, affiché à droite (`lib/shortcuts.ts`). */
+  shortcut?: ShortcutName;
   run: () => void;
 }
 
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+/** Ligne affichée : une commande, précédée du titre de sa section quand elle en ouvre une. */
+interface Entry {
+  command: Command;
+  section?: string;
+}
 const KINDS: PageKind[] = [
   'document',
   'notebook',
@@ -109,6 +114,7 @@ export function CommandPalette() {
         label: t('shell.commandPalette.commands.sidebar'),
         hint: t('shell.commandPalette.hints.display'),
         icon: <PanelLeft size={16} />,
+        shortcut: 'sidebar',
         run: toggleSidebar,
       },
       {
@@ -123,6 +129,7 @@ export function CommandPalette() {
         label: t('shell.commandPalette.commands.settings'),
         hint: t('shell.commandPalette.hints.settings'),
         icon: <Settings size={16} />,
+        shortcut: 'settings',
         run: () => openSettings(),
       },
       {
@@ -176,10 +183,40 @@ export function CommandPalette() {
     ],
   );
 
-  const results = useMemo(() => {
-    const q = normalize(query.trim());
-    return q ? commands.filter((c) => normalize(`${c.label} ${c.hint}`).includes(q)) : commands;
-  }, [commands, query]);
+  const recent = useRecentCommands((s) => s.ids);
+  useEffect(() => {
+    if (paletteOpen) void useRecentCommands.getState().load();
+  }, [paletteOpen]);
+
+  // Sans requête : les commandes récentes d'abord, puis toutes les autres. Avec une requête :
+  // score flou (lettres dans l'ordre, débuts de mot), les meilleures en tête.
+  const entries = useMemo<Entry[]>(() => {
+    if (query.trim()) {
+      return commands
+        .map((command) => ({
+          command,
+          score: fuzzyScore(query, `${command.label} ${command.hint}`),
+        }))
+        .filter((r) => r.score >= 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 60)
+        .map(({ command }) => ({ command }));
+    }
+    const byId = new Map(commands.map((c) => [c.id, c]));
+    const recents = recent.flatMap((id) => byId.get(id) ?? []);
+    const rest = commands.filter((c) => !recent.includes(c.id)).slice(0, 60);
+    return [
+      ...recents.map((command, i) => ({
+        command,
+        section: i === 0 ? t('shell.commandPalette.recent') : undefined,
+      })),
+      ...rest.map((command, i) => ({
+        command,
+        section: i === 0 && recents.length ? t('shell.commandPalette.all') : undefined,
+      })),
+    ];
+  }, [commands, query, recent, t]);
+  const results = entries.map((e) => e.command);
 
   const close = () => {
     setPaletteOpen(false);
@@ -190,6 +227,7 @@ export function CommandPalette() {
   const execute = (command: Command | undefined) => {
     if (!command) return;
     close();
+    useRecentCommands.getState().use(command.id);
     command.run();
   };
 
@@ -235,8 +273,9 @@ export function CommandPalette() {
               <kbd className="kbd">{t('shell.commandPalette.escape')}</kbd>
             </div>
             <ul>
-              {results.slice(0, 60).map((command, index) => (
+              {entries.map(({ command, section }, index) => (
                 <li key={command.id}>
+                  {section && <p className="palette-section">{section}</p>}
                   <button
                     className={index === selected ? 'selected' : ''}
                     onMouseEnter={() => setSelected(index)}
@@ -245,6 +284,9 @@ export function CommandPalette() {
                     <span className="palette-icon">{command.icon}</span>
                     <span className="palette-label">{command.label}</span>
                     <small>{command.hint}</small>
+                    {command.shortcut && (
+                      <kbd className="kbd">{shortcutText(command.shortcut, t)}</kbd>
+                    )}
                   </button>
                 </li>
               ))}

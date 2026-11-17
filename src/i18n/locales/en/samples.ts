@@ -323,7 +323,7 @@ export const samples: Messages['samples'] = {
       tasks: 'Open “Tasks”: kanban, calendar and reminders',
       notebook: 'Create a handwritten notebook and pick its paper (sheet music, Cornell, graph…)',
       templates: 'Browse the templates with the “New” button',
-      palette: 'Open the command palette with Ctrl/⌘ + K',
+      palette: 'Open the command palette with {keys}',
     },
     calcTitle: 'Calculations in your text',
     inlineCalc:
