@@ -1,4 +1,4 @@
-import { ChevronRight, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, LibraryBig, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   memo,
@@ -401,6 +401,15 @@ export function PagesPanel() {
           {t('shell.pagesPanel.title')}
         </h2>
         <span className="spacer" />
+        <button
+          type="button"
+          className="icon-btn small"
+          title={t('library.title')}
+          aria-label={t('library.title')}
+          onClick={() => useUiStore.getState().showLibrary()}
+        >
+          <LibraryBig size={15} />
+        </button>
         <button
           className="icon-btn small"
           title={t('shell.pagesPanel.newPage')}

@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   CircleHelp,
   CornerDownRight,
+  LibraryBig,
   ListTree,
   Maximize2,
   PanelsTopLeft,
@@ -102,6 +103,14 @@ export function CommandPalette() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <CalendarCheck size={16} />,
         run: () => useLayout.getState().show('tasks'),
+      },
+      {
+        id: 'library',
+        label: t('library.title'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <LibraryBig size={16} />,
+        shortcut: 'library',
+        run: () => useUiStore.getState().showLibrary(),
       },
       {
         id: 'outline',

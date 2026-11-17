@@ -1,0 +1,58 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { LibraryFilter, LibraryMode, LibrarySort } from '@/features/library/model';
+import { backend } from '@/lib/backend';
+import type { PageMeta } from '@/lib/types';
+import { toast } from './toasts';
+import { describeError } from '@/i18n';
+
+interface LibraryState {
+  /** Métadonnées des pages (épinglé, apparence), lues en une fois. */
+  metas: Map<string, PageMeta>;
+  loaded: boolean;
+  mode: LibraryMode;
+  sort: LibrarySort;
+  filter: LibraryFilter;
+  load: () => Promise<void>;
+  /** Épingle ou désépingle une page (étagère du haut de la bibliothèque). */
+  togglePin: (pageId: string) => Promise<void>;
+  setMode: (mode: LibraryMode) => void;
+  setSort: (sort: LibrarySort) => void;
+  setFilter: (filter: LibraryFilter) => void;
+}
+
+/**
+ * Bibliothèque (#84) : métadonnées des pages et préférences d'affichage (vue, tri, filtre),
+ * gardées dans le stockage local comme la disposition des panneaux.
+ */
+export const useLibrary = create<LibraryState>()(
+  persist(
+    (set, get) => ({
+      metas: new Map(),
+      loaded: false,
+      mode: 'covers',
+      sort: 'recent',
+      filter: 'all',
+      async load() {
+        const list = await backend.listPageMeta();
+        set({ metas: new Map(list.map((m) => [m.pageId, m])), loaded: true });
+      },
+      async togglePin(pageId) {
+        const pinned = !get().metas.get(pageId)?.pinned;
+        try {
+          const meta = await backend.updatePageMeta(pageId, { pinned });
+          set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
+        } catch (e) {
+          toast(describeError(e), 'error');
+        }
+      },
+      setMode: (mode) => set({ mode }),
+      setSort: (sort) => set({ sort }),
+      setFilter: (filter) => set({ filter }),
+    }),
+    {
+      name: 'inkoi.library',
+      partialize: (s) => ({ mode: s.mode, sort: s.sort, filter: s.filter }),
+    },
+  ),
+);

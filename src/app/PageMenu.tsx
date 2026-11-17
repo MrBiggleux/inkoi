@@ -1,10 +1,21 @@
-import { Copy, Download, FolderInput, LayoutTemplate, Pencil, Printer, Trash2 } from 'lucide-react';
+import { useEffect } from 'react';
+import {
+  Copy,
+  Download,
+  FolderInput,
+  LayoutTemplate,
+  Pencil,
+  Pin,
+  Printer,
+  Trash2,
+} from 'lucide-react';
 import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { useT } from '@/i18n';
 import { useToasts } from '@/store/toasts';
+import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 
@@ -25,6 +36,12 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
     action();
   };
   const exportable = page.kind !== 'folder';
+  // Épinglée dans la bibliothèque (#84) ; métadonnées lues à la première ouverture du menu.
+  const pinned = useLibrary((s) => !!s.metas.get(page.id)?.pinned);
+  const loaded = useLibrary((s) => s.loaded);
+  useEffect(() => {
+    if (!loaded) void useLibrary.getState().load();
+  }, [loaded]);
 
   return (
     <Popover anchor={anchor} onClose={onClose} placement="bottom-end">
@@ -45,6 +62,13 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
         label={t('shell.pageMenu.duplicate')}
         onClick={run(() => void duplicate(page.id))}
       />
+      {page.kind !== 'folder' && (
+        <MenuItem
+          icon={<Pin size={15} />}
+          label={pinned ? t('library.unpin') : t('library.pin')}
+          onClick={run(() => void useLibrary.getState().togglePin(page.id))}
+        />
+      )}
       {exportable && (
         <>
           <MenuSeparator />

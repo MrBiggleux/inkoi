@@ -7,6 +7,10 @@ export type SettingsTab = 'general' | 'appearance' | 'sync' | 'ai' | 'connectors
 export type PageDialog = { type: 'move' | 'export' | 'saveTemplate'; pageId: string };
 
 interface UiState {
+  /** Vue principale : la page ouverte, ou la bibliothèque (#84). */
+  view: 'page' | 'library';
+  /** Ouvre la bibliothèque (une page ouverte ensuite la remplace). */
+  showLibrary: () => void;
   paletteOpen: boolean;
   templatesOpen: boolean;
   /** Fenêtre des réglages ouverte. */
@@ -54,6 +58,11 @@ export function toggleSidebar() {
 }
 
 export const useUiStore = create<UiState>((set) => ({
+  view: 'page',
+  showLibrary: () => {
+    closeDrawers();
+    set({ view: 'library', paletteOpen: false });
+  },
   paletteOpen: false,
   templatesOpen: false,
   settingsOpen: false,

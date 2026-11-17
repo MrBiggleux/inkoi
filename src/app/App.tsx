@@ -44,6 +44,8 @@ const ExportDialog = lazy(() =>
 );
 // Aide intégrée (#74) : chargée à la première ouverture (F1, bouton, palette, nouveautés).
 const HelpDialog = lazy(() => import('@/features/help/HelpDialog'));
+// Bibliothèque (#84) : chargée à sa première ouverture.
+const Library = lazy(() => import('@/features/library/Library'));
 // Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
 const UpdateDialog = lazy(() => import('@/features/updates/UpdateDialog'));
 const SaveTemplateDialog = lazy(() =>
@@ -61,6 +63,7 @@ export function App() {
   const loadWorkspace = useWorkspace((s) => s.load);
   const loaded = useWorkspace((s) => s.loaded);
   const templatesOpen = useUiStore((s) => s.templatesOpen);
+  const view = useUiStore((s) => s.view);
   const dialog = useUiStore((s) => s.dialog);
   const { setPaletteOpen, openSettings } = useUiStore.getState();
   const dock = useDockValue();
@@ -140,6 +143,7 @@ export function App() {
 
   useShortcut('palette', () => setPaletteOpen(true));
   useShortcut('sidebar', toggleSidebar);
+  useShortcut('library', () => useUiStore.getState().showLibrary());
   useShortcut('focus', () => {
     const { focus: on, setFocus } = useLayout.getState();
     setFocus(!on);
@@ -200,7 +204,13 @@ export function App() {
                     {t('shell.focus.exit', { shortcut: shortcutText('focus', t) })}
                   </button>
                 )}
-                {loaded && <PageView />}
+                {loaded && view === 'library' ? (
+                  <Suspense fallback={<div className="loading-bar" />}>
+                    <Library />
+                  </Suspense>
+                ) : (
+                  loaded && <PageView />
+                )}
               </main>
             </DockLayout>
           </div>

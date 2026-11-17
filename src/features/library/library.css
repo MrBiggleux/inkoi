@@ -1,0 +1,404 @@
+/*
+ * Bibliothèque (#84, maquette `docs/design/maquettes/captures/a-light-bibliotheque.webp`).
+ * Couleurs de l'interface : jetons du thème ; couleurs des couvertures : variables posées par
+ * livre (`--book`, `--book-shade`, `--book-label`), venues de `contentColors.ts`.
+ */
+.library {
+  /* Toute la zone de la page (`.main` est en position relative), défilement propre. */
+  position: absolute;
+  inset: 0;
+  padding: 28px clamp(16px, 4vw, 48px) 48px;
+  overflow-y: auto;
+}
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.library-head .spacer {
+  flex: 1;
+}
+.library-date {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.library-head h1 {
+  margin: 2px 0 0;
+  font-family: var(--font-content);
+  font-size: 2.25rem;
+  letter-spacing: -0.01em;
+}
+.library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0 6px;
+}
+.library-section {
+  margin: 22px 0 12px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+/* ── Étagère ───────────────────────────────────────────────────────────── */
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+/* Planche sous une rangée de livres. */
+.shelf-board {
+  height: 10px;
+  margin: 8px -12px 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-elev-2));
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--text) 10%, transparent);
+}
+.book-grid {
+  position: relative;
+}
+.book-grid-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0 28px;
+  width: 100%;
+}
+.book-grid-row .shelf-board {
+  flex-basis: calc(100% + 24px);
+  margin-top: 6px;
+}
+
+/* ── Un livre ──────────────────────────────────────────────────────────── */
+.book {
+  display: flex;
+  flex-direction: column;
+  width: 132px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.book-cover {
+  position: relative;
+  display: block;
+  width: 132px;
+  height: 180px;
+  overflow: hidden;
+  border-radius: 3px 8px 8px 3px;
+  background-color: var(--book);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--text) 18%, transparent),
+    0 8px 18px -10px color-mix(in srgb, var(--text) 45%, transparent);
+  transition:
+    transform var(--motion-duration) var(--ease),
+    box-shadow var(--motion-duration) var(--ease);
+}
+/* Tranche : bande plus sombre côté reliure. */
+.book-cover::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 9px;
+  background: var(--book-shade);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--book-label) 25%, transparent);
+}
+.book:hover .book-cover,
+.book:focus-visible .book-cover {
+  transform: translateY(-4px) rotate(-0.6deg);
+  box-shadow:
+    0 2px 4px color-mix(in srgb, var(--text) 18%, transparent),
+    0 16px 26px -12px color-mix(in srgb, var(--text) 50%, transparent);
+}
+.book:focus-visible {
+  outline: none;
+}
+.book:focus-visible .book-cover {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+/* Motifs de couverture, dans l'ombre de la teinte. */
+.pattern-linen {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--book-shade) 45%, transparent) 0 1px,
+      transparent 1px 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--book-shade) 35%, transparent) 0 1px,
+      transparent 1px 4px
+    );
+}
+.pattern-dots {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--book-label) 35%, transparent) 1.2px,
+    transparent 1.6px
+  );
+  background-size: 12px 12px;
+}
+.pattern-waves {
+  background-image: radial-gradient(
+    circle at 50% 120%,
+    transparent 9px,
+    color-mix(in srgb, var(--book-shade) 55%, transparent) 10px 11px,
+    transparent 12px
+  );
+  background-size: 18px 14px;
+}
+.pattern-grid {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--book-shade) 50%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--book-shade) 50%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 11px 11px;
+}
+/* Étiquette collée, au titre du livre. */
+.book-label {
+  position: absolute;
+  top: 26px;
+  right: 14px;
+  left: 22px;
+  display: -webkit-box;
+  padding: 6px 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--book-label);
+  color: var(--book-ink);
+  font-family: var(--font-content);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--book-shade) 40%, transparent);
+}
+.book-kind {
+  position: absolute;
+  bottom: 10px;
+  left: 18px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--book-label) 85%, transparent);
+}
+.book-pin {
+  position: absolute;
+  top: 7px;
+  left: 15px;
+  color: var(--book-label);
+}
+/* Carnet : élastique ; document : marque-page. */
+.kind-notebook .book-cover::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 16px;
+  width: 6px;
+  background: var(--book-shade);
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--book-label) 20%, transparent);
+}
+.kind-document .book-cover::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 24px;
+  width: 12px;
+  height: 36px;
+  background: var(--book-label);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  opacity: 0.85;
+}
+.book-title {
+  display: block;
+  margin-top: 10px;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-meta {
+  display: block;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Récents : miniatures du contenu ───────────────────────────────────── */
+.recents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 20px;
+}
+.recent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 120px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-duration) var(--ease);
+}
+.recent:hover .thumb,
+.recent:focus-visible .thumb {
+  transform: translateY(-3px);
+}
+.recent:focus-visible {
+  outline: none;
+}
+.recent:focus-visible .thumb {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.thumb-heading,
+.thumb-line {
+  overflow: hidden;
+  font-size: 0.5625rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thumb-heading {
+  font-weight: 700;
+}
+.thumb-line {
+  color: var(--text-muted);
+}
+.thumb-notebook {
+  padding: 0;
+  background-image: repeating-linear-gradient(transparent 0 13px, var(--border) 13px 14px);
+}
+.thumb-notebook svg {
+  width: 100%;
+  height: 100%;
+}
+/* Schémas des autres types (bases, tableurs, diagrammes, portfolios). */
+.thumb-database,
+.thumb-spreadsheet {
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size:
+    100% 18px,
+    46px 100%;
+}
+.thumb-diagram {
+  background-image:
+    radial-gradient(circle at 50% 50%, transparent 13px, var(--accent) 14px 15px, transparent 16px),
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    14px 14px,
+    14px 14px;
+}
+.thumb-portfolio {
+  background-image:
+    linear-gradient(var(--accent-soft), var(--accent-soft)),
+    linear-gradient(var(--bg-elev-2), var(--bg-elev-2)),
+    linear-gradient(var(--bg-elev-2), var(--bg-elev-2));
+  background-position:
+    14px 14px,
+    82px 14px,
+    14px 66px;
+  background-size:
+    60px 44px,
+    60px 92px,
+    60px 40px;
+  background-repeat: no-repeat;
+}
+
+/* ── Liste ─────────────────────────────────────────────────────────────── */
+.book-list {
+  position: relative;
+}
+.book-list-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.book-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.book-row:hover {
+  background: var(--bg-hover);
+}
+.book-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.book-row-title {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-row-kind,
+.book-row-date {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.book-row-kind {
+  width: 140px;
+}
+.book-row-date {
+  width: 120px;
+  text-align: right;
+}
+@media (max-width: 720px) {
+  .book-row-kind {
+    display: none;
+  }
+}

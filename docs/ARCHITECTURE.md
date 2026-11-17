@@ -606,6 +606,18 @@ publique vient de `INKOI_UPDATE_PUBKEY` ou de `src-tauri/updates.pub`, lus par `
 (pastille de la barre de titre, fenêtre chargée à la demande, section de Réglages › Général). Le moteur de démo
 est à jour, sauf avec `?update` dans l'adresse (captures).
 
+### Bibliothèque (#84)
+
+Vue principale (`ui.view === 'library'`, quittée à l'ouverture d'une page), chargée à la demande :
+`features/library/Library.tsx`. Logique pure et testée dans `library/model.ts` : filtres par type, tri (récents,
+titre selon la langue, type), épinglés (`page_meta.pinned`, lus en une fois par `listPageMeta`), couverture stable tirée
+de l'identifiant (`BOOK_COVERS` de `contentColors.ts`, motif CSS) en attendant celle choisie dans
+`page_meta.appearance.cover` (#85), navigation au clavier dans la grille (`gridMove`). La grille et la liste sont
+virtualisées (`@tanstack/react-virtual`, rangées de livres) ; seules les 5 pages récentes sont lues pour leurs
+miniatures (`Thumbnail.tsx`, mises en cache pour la séance). Préférences (vue, tri, filtre) : stockage local
+`inkoi.library`. Épingler : menu de la page, clic droit ou Maj+F10 sur un livre. Le cadenas du journal viendra avec
+le journal (phase 4).
+
 ### États vides, micro-animations et sons (#83)
 
 - **Illustrations** (`components/Illustration.tsx`) : un dessin au trait par type d'objet vide (page, dossier,

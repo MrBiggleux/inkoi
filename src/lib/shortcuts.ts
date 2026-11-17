@@ -83,6 +83,7 @@ const DEFS = {
   sidebar: { combo: { mod: true, key: '\\' } },
   settings: { combo: { mod: true, key: ',' } },
   focus: { combo: { mod: true, shift: true, key: 'F' } },
+  library: { combo: { mod: true, shift: true, key: 'L' } },
   uiLarger: { combo: { mod: true, key: '+' }, aliases: [{ mod: true, key: '=' }] },
   uiSmaller: { combo: { mod: true, key: '-' } },
   uiReset: { combo: { mod: true, key: '0' } },
@@ -123,7 +124,17 @@ export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
 export const SHORTCUT_GROUPS: { id: 'app' | 'editing' | 'tree'; names: ShortcutName[] }[] = [
   {
     id: 'app',
-    names: ['palette', 'help', 'sidebar', 'focus', 'settings', 'uiLarger', 'uiSmaller', 'uiReset'],
+    names: [
+      'palette',
+      'help',
+      'sidebar',
+      'focus',
+      'library',
+      'settings',
+      'uiLarger',
+      'uiSmaller',
+      'uiReset',
+    ],
   },
   {
     id: 'editing',
