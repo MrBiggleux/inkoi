@@ -12,6 +12,7 @@ import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
 import { shortcutText } from '@/lib/shortcuts';
+import { startBookFlights, useFlight } from '@/store/flight';
 import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
 import { startInterfaceSounds, useSounds } from '@/store/sounds';
 import { greetAfterUpdate, useHelp } from '@/store/help';
@@ -48,6 +49,7 @@ const HelpDialog = lazy(() => import('@/features/help/HelpDialog'));
 const CoverEditor = lazy(() => import('@/features/library/CoverEditor'));
 // Bibliothèque (#84) : chargée à sa première ouverture.
 const Library = lazy(() => import('@/features/library/Library'));
+const BookFlight = lazy(() => import('@/features/library/BookFlight'));
 // Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
 const UpdateDialog = lazy(() => import('@/features/updates/UpdateDialog'));
 const SaveTemplateDialog = lazy(() =>
@@ -105,6 +107,8 @@ export function App() {
     const stopDrawers = keepOneDrawer(isNarrowScreen);
     // Mises à jour (#72) : peu après le lancement, puis toutes les 6 heures (réglable).
     const stopUpdates = startUpdateChecks();
+    // Ouverture d'un carnet (#87) : la couverture vole jusqu'à la page, et retour.
+    const stopFlights = startBookFlights();
     // Suivi Jira : nouvelles assignations et mentions, interrogation espacée.
     const stopJiraWatch = startJiraWatch();
     // Suivi Confluence : modifications des pages suivies, interrogation espacée.
@@ -123,6 +127,7 @@ export function App() {
       stopSounds();
       stopDrawers();
       stopUpdates();
+      stopFlights();
       stopJiraWatch();
       stopConfluenceWatch();
       stopGoogleWatch();
@@ -158,6 +163,7 @@ export function App() {
   }, [loaded]);
   const helpMounted = useHelp((s) => s.mounted);
   const updateDialog = useUpdates((s) => s.dialogOpen);
+  const flight = useFlight((s) => s.flight);
   // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
   // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
   // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
@@ -231,6 +237,9 @@ export function App() {
             la première ouverture, puis gardée pour l'animation de fermeture. */}
         <Suspense fallback={null}>{helpMounted && <HelpDialog />}</Suspense>
         <Suspense fallback={null}>{updateDialog && <UpdateDialog />}</Suspense>
+        <Suspense fallback={null}>
+          {flight && <BookFlight key={flight.key} flight={flight} />}
+        </Suspense>
         <Toasts />
         <ConfirmHost />
         <ContextMenu />

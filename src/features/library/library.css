@@ -554,3 +554,42 @@
     align-items: center;
   }
 }
+
+/* ── Carnet en vol (#87) ───────────────────────────────────────────────── */
+.book-flight {
+  position: fixed;
+  z-index: 35;
+  perspective: 1800px;
+  pointer-events: none;
+}
+/* Feuille découverte quand la couverture s'ouvre : couleur de la page. */
+.book-flight-paper {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px 8px 8px 3px;
+  background: var(--bg);
+  box-shadow: 0 18px 40px -20px color-mix(in srgb, var(--text) 45%, transparent);
+}
+.book-flight-cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  backface-visibility: hidden;
+}
+.book-flight .book-cover {
+  width: 100%;
+  height: 100%;
+}
+/* Étiquette centrée, à sa taille de livre agrandie de moitié, pas étirée sur toute la page. */
+.book-flight .book-label {
+  top: 12%;
+  right: auto;
+  left: 50%;
+  width: min(60%, 220px);
+  transform: translateX(-50%);
+  font-size: 1.05rem;
+}
+/* Le livre attend sur l'étagère que sa copie en vol le rejoigne. */
+.book.in-flight .book-cover {
+  visibility: hidden;
+}

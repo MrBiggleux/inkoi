@@ -6,6 +6,7 @@ import { KIND_INFO } from '@/components/kinds';
 import { t } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import type { PageSummary } from '@/lib/types';
+import { useFlight } from '@/store/flight';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -53,10 +54,13 @@ interface BookProps {
  */
 export const Book = memo(function Book({ page, cover, pinned, tabbable, index, now }: BookProps) {
   const title = page.title || t('common.untitled');
+  // Retour à la bibliothèque (#87) : caché le temps que sa copie en vol le rejoigne.
+  const landing = useFlight((s) => s.flight?.dir === 'close' && s.flight.id === page.id);
   return (
     <button
       type="button"
-      className={`book kind-${page.kind}`}
+      className={`book kind-${page.kind}${landing ? ' in-flight' : ''}`}
+      data-book-id={page.id}
       data-index={index}
       tabIndex={tabbable ? 0 : -1}
       aria-label={`${title}, ${KIND_INFO[page.kind].label}${pinned ? `, ${t('library.pinned')}` : ''}`}
