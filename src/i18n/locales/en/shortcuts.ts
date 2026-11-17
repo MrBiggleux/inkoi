@@ -10,6 +10,7 @@ export const shortcuts: Messages['shortcuts'] = {
   },
   names: {
     palette: 'Command palette',
+    help: 'Help',
     sidebar: 'Show or hide the sidebar',
     settings: 'Settings',
     uiLarger: 'Larger interface text',

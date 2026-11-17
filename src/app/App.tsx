@@ -15,6 +15,7 @@ import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
+import { greetAfterUpdate, useHelp } from '@/store/help';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { useT } from '@/i18n';
@@ -44,6 +45,8 @@ const TemplateBrowser = lazy(() =>
 const ExportDialog = lazy(() =>
   import('@/features/export/ExportDialog').then((m) => ({ default: m.ExportDialog })),
 );
+// Aide intégrée (#74) : chargée à la première ouverture (F1, bouton, palette, nouveautés).
+const HelpDialog = lazy(() => import('@/features/help/HelpDialog'));
 const SaveTemplateDialog = lazy(() =>
   import('@/features/templates/SaveTemplateDialog').then((m) => ({
     default: m.SaveTemplateDialog,
@@ -124,6 +127,12 @@ export function App() {
   useShortcut('palette', () => setPaletteOpen(true));
   useShortcut('sidebar', toggleSidebar);
   useShortcut('settings', () => openSettings());
+  useShortcut('help', () => useHelp.getState().show());
+  // Après une mise à jour : les nouveautés, une fois l'espace de travail chargé.
+  useEffect(() => {
+    if (loaded) void greetAfterUpdate();
+  }, [loaded]);
+  const helpMounted = useHelp((s) => s.mounted);
   // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
   // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
   // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
@@ -206,6 +215,9 @@ export function App() {
           {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}
           {dialog?.type === 'saveTemplate' && <SaveTemplateDialog pageId={dialog.pageId} />}
         </Suspense>
+        {/* Suspense à part : le chargement de l'aide ne masque pas une autre fenêtre. Montée dès
+            la première ouverture, puis gardée pour l'animation de fermeture. */}
+        <Suspense fallback={null}>{helpMounted && <HelpDialog />}</Suspense>
         <Toasts />
         <ConfirmHost />
         <ContextMenu />

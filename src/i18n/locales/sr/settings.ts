@@ -14,6 +14,12 @@ export const settings: Messages['settings'] = {
   general: {
     language: 'Jezik',
     languageHint: 'Jezik interfejsa, datuma i brojeva. Pri prvom pokretanju, jezik sistema.',
+    help: 'Pomoć',
+    helpHint: 'Vodič kroz svaku funkciju, prečice i napomene o izdanju.',
+    openHelp: 'Otvori pomoć',
+    openReleases: 'Napomene o izdanju',
+    whatsNew: 'Prikaži novosti posle ažuriranja',
+    whatsNewHint: 'Napomene nove verzije otvaraju se jednom, pri prvom pokretanju posle nje.',
   },
   ai: {
     providers: {

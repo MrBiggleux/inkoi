@@ -1,0 +1,384 @@
+import type { HelpContent } from './types';
+
+/** Help in English (same topics and blocks as `fr.ts`). */
+export const en: HelpContent = {
+  title: 'Help',
+  search: 'Search the help…',
+  noResults: 'No topic matches.',
+  groups: {
+    use: 'Write and organize',
+    connect: 'Connect',
+    configure: 'Configure',
+    reference: 'Reference',
+  },
+  copy: 'Copy',
+  copied: 'Copied',
+  shortcuts: {
+    head: ['Action', 'Shortcut'],
+    extra: [
+      ['Block menu, on an empty line', '`/`'],
+      ['Mention a page (or create it)', '`[[`'],
+      ['Date, reminder, page or person', '`@`'],
+      ['Emoji by name (`:rocket:`)', '`:`'],
+      ['Calculation in the text (`12 * 3 =`)', '`=` then space'],
+      ['Menu of a page, a block or a card', 'right-click'],
+      ['Rename a page in the tree', 'double-click'],
+      ['Pick up a page in the tree with a finger', 'long press'],
+      ['Close a window, the help, a menu or the palette', 'Esc'],
+    ],
+  },
+  topics: {
+    start: {
+      title: 'Getting started',
+      summary: 'Create your first pages, find your way around the window and run a command.',
+      keywords: 'new create template palette command search sidebar breadcrumb home',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Notylus brings together block **documents**, **databases**, a **spreadsheet**, handwritten **notebooks**, **diagrams** and **portfolios**. Everything stays on your device, with no account and no subscription.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Create a page with the **New** button in the title bar: pick its type, or start from a **template** (tasks, project, budget, meeting, trip…).',
+            'Organize your pages in the **tree** of the sidebar ({key:sidebar} to show or hide it): see [Pages and folders](#pages).',
+            'Search for a page or a command in the **palette** ({key:palette}): a few letters in order are enough (“bdgt” finds “Budget”). The latest commands come first.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'The **breadcrumb** in the title bar shows where the open page is.',
+            'The **bell** keeps the notifications of the session (moved pages, reminders, Jira and Confluence watches): read them at your own pace.',
+            '**Settings** ({key:settings}) cover language, appearance, AI, connectors, sync and your data.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'This help opens with {key:help}, from the **?** button in the title bar or from the palette. Search ignores accents and case: “cafe” finds “Café”.',
+        },
+      ],
+    },
+    pages: {
+      title: 'Pages and folders',
+      summary:
+        'Organize your pages in the tree, with the keyboard or the mouse, and get a deleted page back.',
+      keywords: 'tree folder subpage move drag rename duplicate trash restore delete keyboard',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Drag and drop**: onto the top or bottom of a row to place the page before or after, onto the middle to put it inside. With a finger, a **long press** picks the page up; Esc cancels.',
+            '**With the keyboard**: arrows browse the tree (→ expands, ← collapses), Enter opens, {key:rename} renames, {key:pageMenu} opens the page actions.',
+            '**Move with the keyboard**: {key:movePage} moves the page up or down among its siblings, {key:nestPage} puts it inside the previous page or takes it out.',
+            '**Move to…**, **Duplicate** and **Export** are in the page menu (⋯ button or right-click).',
+          ],
+        },
+        { type: 'h', text: 'Trash' },
+        {
+          type: 'p',
+          text: 'A deleted page goes to the **trash** with its subpages. It is kept there for 30 days by default (adjustable, or never emptied); “Restore” puts it back where it was, with all its content.',
+        },
+      ],
+    },
+    documents: {
+      title: 'Documents and blocks',
+      summary:
+        'Write with blocks: headings, lists, tasks, tables, columns, media, calculations and links.',
+      keywords:
+        'block slash heading list task quote code table column callout toggle image file pdf link preview mention backlink calculation formula equation latex mermaid embed youtube markdown handle color',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Type `/` on an empty line to pick a block, sorted in groups: text, lists, media, advanced, connectors. Selected text is formatted from the floating bar ({key:bold}, {key:italic}); `#`, `-` or `1.` at the start of a line create a heading or a list.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Block handle**: `+` inserts a block below; dragging ⋮⋮ moves the block ({key:copyBlock} copies it); a click opens its actions (turn into, color, duplicate, move up, delete).',
+            '**Links between pages**: `/Page` creates a subpage, `[[` mentions a page; at the bottom of the page, “Mentioned in…” lists the backlinks.',
+            '**Web links**: hover a link for its preview card, {key:openLink} to open it. An address pasted alone on a line becomes a rich card.',
+            '**Calculations**: `12 * 3 =` then space writes the result; the **Calculation** block updates live, with the list of functions.',
+            '**Media**: images imported, pasted ({key:paste}) or dropped, attached files with a player for PDF, audio and video, embeds (YouTube, Figma, Google Maps…).',
+            '**Advanced blocks**: table of contents, LaTeX equations, Mermaid diagrams, pen drawing, database view, portfolio.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Paste Markdown (`# Heading`, lists, tables): it is formatted. For a block or a formula, {key:submit} confirms.',
+        },
+      ],
+    },
+    databases: {
+      title: 'Databases',
+      summary: 'Typed rows, shown as a table, board, calendar or timeline.',
+      keywords:
+        'database property column view table board kanban calendar timeline gantt milestone filter sort formula csv row card',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone or **formula**. A database can be shown in several ways, each with its own filters and sorts.',
+        },
+        {
+          type: 'table',
+          head: ['View', 'For'],
+          rows: [
+            ['Table', 'entering and comparing; totals at the foot of columns'],
+            ['Board', 'following a status: drag cards from one column to another'],
+            ['Calendar', 'seeing dates; also Google Calendar events'],
+            ['Timeline', 'planning: bars to drag and stretch, milestones, progress, phases'],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'A row opens in its **card**, with notes; {key:submit} moves on to a new row.',
+            '**CSV import and export** from the toolbar.',
+            'An existing database can also be shown **in a document** (`/Database view`).',
+          ],
+        },
+      ],
+    },
+    spreadsheet: {
+      title: 'Spreadsheet',
+      summary: 'Cells, formulas in French or English, formats and charts.',
+      keywords: 'spreadsheet cell formula sum average if function chart format excel copy paste',
+      blocks: [
+        {
+          type: 'p',
+          text: 'A formula starts with `=`: `=SUM(B2:B7)`, `=IF(A1>0; "yes"; "no")`. Functions can be written in English or French (`SUM` or `SOMME`), with `;` or `,` between arguments.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Arrows and Tab to move, Enter or {key:rename} to edit a cell, typing directly replaces its content.',
+            '{key:undo} undoes, {key:redo} redoes; {key:bold} and {key:italic} format.',
+            'Currency and percentage formats; copy and paste with Excel.',
+            '**Charts**: bars, lines, areas or donut, from a range.',
+          ],
+        },
+      ],
+    },
+    notebooks: {
+      title: 'Handwritten notebooks',
+      summary: 'Write and draw with a pen, on the paper of your choice.',
+      keywords: 'notebook pen ink pressure eraser paper lined cornell sheet music graph drawing',
+      blocks: [
+        {
+          type: 'p',
+          text: 'A notebook follows the pen **pressure**. Pick its **paper** among 16 designs (lined, Seyès, Cornell, sheet music, tablature, graph, isometric, storyboard…), in 4 tints including slate.',
+        },
+        {
+          type: 'list',
+          items: [
+            'The pen’s **eraser** button erases; **pen only** mode ignores fingers and palm.',
+            '{key:undo} undoes the last stroke, {key:redo} brings it back.',
+            'For a sketch in the middle of a text, use the **Drawing** block of a document.',
+          ],
+        },
+      ],
+    },
+    diagrams: {
+      title: 'Diagrams',
+      summary: 'Org charts and flowcharts in the style of Visio or draw.io, imports included.',
+      keywords:
+        'diagram shape connector arrow org chart flowchart bpmn uml network mockup visio drawio import align grid',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Drag a shape from the **library** (148 shapes in 10 categories, with search and recent shapes), then connect it from its connection points. A connector is drawn straight, with right angles or curved.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**With the keyboard**: Tab goes from shape to shape, arrows move it (Shift: 1 px), Enter edits its text, `C` connects it, Del removes it.',
+            '{key:duplicate} duplicates the selection; {key:undo} and {key:redo} undo and redo.',
+            'Align, distribute, snap to grid and overview are in the toolbar.',
+            '**Import** a draw.io (`.drawio`, `.xml`, `.drawio.svg`) or Visio (`.vsdx`) diagram: import button, or drop the file on the canvas.',
+          ],
+        },
+      ],
+    },
+    portfolio: {
+      title: 'Portfolios',
+      summary: 'Gather images, videos, links, files and notes as a mosaic, grid or list.',
+      keywords: 'portfolio image video youtube link file note mosaic grid tag viewer',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'Add an item by **dropping** it, **pasting** it ({key:paste}) or with **Add**: image, video (YouTube, Vimeo… or a file), link with preview, file or note.',
+            'Sort with **tags**, filter, search; switch the layout (mosaic, grid, list).',
+            'The **viewer** opens on an item and is browsed with the arrows.',
+            'The `/Portfolio` block shows a portfolio in the middle of a document.',
+          ],
+        },
+      ],
+    },
+    tasks: {
+      title: 'Tasks and reminders',
+      summary: 'Due dates, reminders and the panel that gathers them.',
+      keywords: 'task due date reminder notification panel date tomorrow overdue agenda',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'In a document, `@` suggests a date: “tomorrow 9am” creates a reminder. `/Reminder` adds one directly.',
+            'In a database, a **date** column gives a due date, with a time and a reminder (on time, 5 minutes… 1 day before).',
+            'The **Tasks panel** (activity bar) gathers due dates: overdue, today, tomorrow… with a quick checkbox.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Reminders trigger a **system notification** and stay in the bell. They only ring while the application is open.',
+        },
+      ],
+    },
+    connectors: {
+      title: 'Connectors',
+      summary: 'Jira, Confluence, Google Calendar, Notion and webhooks, disabled by default.',
+      keywords:
+        'connector jira issue confluence page google calendar notion webhook token cloud data center local network zscaler watch',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Enable a connector in Settings › Connectors. Its `/` commands only appear once it is enabled; tokens and keys stay in the **system keychain**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Jira** (Cloud or self-hosted): `/Jira issue`, or paste a key (`PROJ-123`) or an address; `/Jira list`, `/My Jira issues`, `/Jira board`; notification of new assignments.',
+            '**Confluence**: favorite and followed pages, card of a pasted page, notification when someone else edits it.',
+            '**Google Calendar** (read only): events in the database calendar and the Tasks panel, with their reminders.',
+            '**Notion**: import of the pages and databases shared with your integration.',
+            '**Webhook**: sends a request to n8n, Zapier, Make…',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Behind a corporate proxy such as Zscaler, or for an internal server, turn on **Server on the local network** for the site: without it, Notylus refuses private addresses for security.',
+        },
+      ],
+    },
+    sync: {
+      title: 'Sync',
+      summary: 'Find your pages on several devices, end-to-end encrypted.',
+      keywords:
+        'sync device folder onedrive drive nas syncthing passphrase encryption conflict copy',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Notylus syncs through a **folder** you already sync (OneDrive, Google Drive, NAS share, Syncthing…), with no server and no account. Everything in it is **encrypted**: unreadable files and opaque names.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'In Settings › Sync, choose the folder and a **passphrase**.',
+            'On the other device, choose the same folder and the same passphrase.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The passphrase is never written to the folder: without it, the data cannot be read. A page edited on two devices keeps the most recent version, the other one stays in a copy.',
+        },
+      ],
+    },
+    ai: {
+      title: 'Artificial intelligence',
+      summary: 'Improve, summarize or translate a chosen text, with your own key.',
+      keywords:
+        'ai artificial intelligence claude openai gemini copilot local model ollama lm studio key summarize translate',
+      blocks: [
+        {
+          type: 'p',
+          text: 'AI is **disabled** by default: nothing shows until you choose it in Settings › Artificial intelligence. It works with your key (Claude, OpenAI, Gemini), your GitHub Copilot subscription or a local model (LM Studio, Ollama…).',
+        },
+        {
+          type: 'list',
+          items: [
+            'Select some text: **improve**, **summarize**, **continue**, **translate**, **extract tasks**, or a free instruction.',
+            'The answer shows as it comes; **Stop** interrupts it.',
+            'Only the chosen text is sent; the key stays in the system keychain.',
+          ],
+        },
+      ],
+    },
+    appearance: {
+      title: 'Appearance and accessibility',
+      summary: 'Themes, contrast, text size, animations and fonts.',
+      keywords:
+        'theme color dark light contrast text size font animation reduce accessibility keyboard focus css',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Themes** Papeterie, Lanterne, Brume and Ardoise, light and dark; the theme can follow the system.',
+            '**High contrast**: two themes, picked automatically when the system asks for it.',
+            '**Interface text size** from 90% to 150%: {key:uiLarger}, {key:uiSmaller}, {key:uiReset}. Page content keeps its own size.',
+            '**Animations**: turned off by the setting or by the system’s “reduce motion”.',
+            '**Advanced mode**: each color can be adjusted, and contrast is checked as you go.',
+            'Fonts, density, corners, shadows, layout and free CSS; a theme exports and imports as JSON (those of the old version too).',
+          ],
+        },
+      ],
+    },
+    data: {
+      title: 'Your data',
+      summary: 'Backups, the “All my data” archive, Notion import and unreadable content.',
+      keywords:
+        'data archive zip export import backup notion trash unreadable quarantine pdf word markdown',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**All my data** (Settings › Data): a ZIP archive readable without Notylus, and its import, which overwrites nothing.',
+            '**Notion import**: a “Markdown & CSV” export (ZIP), with no account and no network; a report lists what could not be converted as is.',
+            '**Export a page**: PDF, Word, Markdown, HTML, CSV or SVG depending on its type, from its menu.',
+            '**Automatic backup** before each update of the database format (`backups` folder, 5 kept).',
+            '**Unreadable content** is set aside as is, never erased: the page says so and offers to start again from an empty page.',
+          ],
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Keyboard shortcuts',
+      summary: 'All the shortcuts, with the keys of your system.',
+      keywords: 'shortcut keyboard key ctrl cmd command',
+      blocks: [
+        {
+          type: 'p',
+          text: 'On macOS, ⌘ replaces Ctrl and ⌥ replaces Alt. The same list is in Settings › General.',
+        },
+        { type: 'shortcuts' },
+      ],
+    },
+    releases: {
+      title: 'Release notes',
+      summary: 'What is new and fixed in each version.',
+      keywords: 'version new changelog update fixes',
+      blocks: [{ type: 'releases' }],
+    },
+  },
+  releases: {
+    installed: 'Installed',
+    isNew: 'New',
+    note: '',
+    untranslated: 'This version is not translated yet: its notes are shown in French.',
+    empty: 'No release notes yet: they will appear with the first published version.',
+    sections: {
+      '✨': 'New features',
+      '🐛': 'Fixes',
+      '⚡': 'Performance',
+      '♻️': 'Code refactoring',
+      '📚': 'Documentation',
+    },
+  },
+  whatsNew: {
+    title: 'What’s new in Notylus {version}',
+    hint: 'Find these notes at any time in the help ({key:help}).',
+    close: 'Close',
+    closeForever: 'Close and don’t show again',
+    closeTitle: 'These notes will come back with the next update',
+    closeForeverTitle: 'Don’t show what’s new after an update',
+  },
+};

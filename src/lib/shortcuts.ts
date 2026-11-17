@@ -75,6 +75,11 @@ export interface ShortcutDef {
 const DEFS = {
   // Application
   palette: { combo: { mod: true, key: 'K' } },
+  help: {
+    combo: { key: 'F1' },
+    mac: { mod: true, shift: true, key: '?' },
+    aliases: [{ key: 'F1' }],
+  },
   sidebar: { combo: { mod: true, key: '\\' } },
   settings: { combo: { mod: true, key: ',' } },
   uiLarger: { combo: { mod: true, key: '+' }, aliases: [{ mod: true, key: '=' }] },
@@ -115,7 +120,10 @@ export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
 
 /** Groupes de la liste des raccourcis (réglages, aide), dans l'ordre d'affichage. */
 export const SHORTCUT_GROUPS: { id: 'app' | 'editing' | 'tree'; names: ShortcutName[] }[] = [
-  { id: 'app', names: ['palette', 'sidebar', 'settings', 'uiLarger', 'uiSmaller', 'uiReset'] },
+  {
+    id: 'app',
+    names: ['palette', 'help', 'sidebar', 'settings', 'uiLarger', 'uiSmaller', 'uiReset'],
+  },
   {
     id: 'editing',
     names: [

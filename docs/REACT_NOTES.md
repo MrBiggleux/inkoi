@@ -159,3 +159,13 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   la barre tirée se redessine ; la base n'est modifiée qu'au relâcher. Le clic qui termine un
   glisser est ignoré grâce à une `ref` (`dragged`), qui ne provoque pas de rendu, contrairement à
   un `useState`.
+- **Fenêtre chargée à la demande, puis gardée** : l'aide (`features/help/HelpDialog.tsx`) est
+  importée par `React.lazy` (`export default` : `lazy` attend un module dont l'export par défaut
+  est le composant). `App.tsx` ne la monte qu'après la première ouverture (`mounted` du store
+  `useHelp`), puis la laisse montée : son animation de fermeture (`AnimatePresence`) peut se jouer,
+  et la rouvrir ne recharge rien. C'est le chargement paresseux d'un module Angular
+  (`loadComponent`), sans routeur.
+- **Contenu en données plutôt qu'en JSX** : les textes de l'aide (`src/help/fr.ts`, `en.ts`,
+  `sr.ts`) sont des objets typés (`HelpContent`) avec des blocs (`p`, `list`, `tip`…) qu'un seul
+  composant `Block` dessine. TypeScript refuse un sujet manquant, et un test vérifie que les trois
+  langues ont les mêmes blocs et citent les mêmes raccourcis.

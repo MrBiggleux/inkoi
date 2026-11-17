@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 // Défini par `tauri android dev` / `tauri ios dev` pour exposer le serveur au téléphone.
@@ -9,8 +10,16 @@ const host = process.env.TAURI_DEV_HOST;
 // `@bestiaire/*`, lus dans leurs sources (aucune étape de build).
 const kit = fileURLToPath(new URL('./vendor/bestiaire/packages', import.meta.url));
 
+// Version de l'application (package.json, tenu par release-please) : notes de version (#74).
+const { version } = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as {
+  version: string;
+};
+
 export default defineConfig({
   plugins: [react()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: {
     alias: [
       { find: /^@bestiaire\/([^/]+)$/, replacement: `${kit}/$1/src/index.ts` },

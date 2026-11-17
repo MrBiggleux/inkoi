@@ -17,6 +17,13 @@ export const settings = {
     language: 'Langue',
     languageHint:
       "Langue de l'interface, des dates et des nombres. Au premier lancement, celle du système.",
+    help: 'Aide',
+    helpHint: 'Guide de chaque fonction, raccourcis et notes de version.',
+    openHelp: "Ouvrir l'aide",
+    openReleases: 'Notes de version',
+    whatsNew: 'Afficher les nouveautés après une mise à jour',
+    whatsNewHint:
+      'Les notes de la nouvelle version s’ouvrent une fois, au premier démarrage qui suit.',
   },
   ai: {
     /** Fournisseurs sans nom de marque (les autres gardent celui du catalogue de `@bestiaire/ai`). */

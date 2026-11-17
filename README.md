@@ -88,7 +88,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   arbre, lecture seule, débit de Notion respecté, import annulable, mise à jour d'une page déjà importée seulement
   après confirmation
 - 🌍 **Langues** : français, anglais et serbe (latin), au choix dans Réglages › Général (celle du système au
-  premier lancement) ; dates et nombres suivent la langue. La traduction des écrans avance par étapes
+  premier lancement) ; dates et nombres suivent la langue, tous les écrans sont traduits
+- ❓ **Aide intégrée** (F1, bouton ? de la barre de titre, palette) : un guide par fonction, recherche sans accents,
+  liste des raccourcis avec les touches du système, et **notes de version** ouvertes une fois après une mise à jour
+  (« Fermer et ne plus montrer », réglage dans Réglages › Général)
 - 🎨 **Interface** : thèmes Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre, et deux thèmes à contraste
   élevé (pris automatiquement quand le système le demande), suivi du thème système, coloration du code au choix
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables

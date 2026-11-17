@@ -15,6 +15,12 @@ export const settings: Messages['settings'] = {
     language: 'Language',
     languageHint:
       'Language of the interface, dates and numbers. On first launch, the system language.',
+    help: 'Help',
+    helpHint: 'A guide to each feature, shortcuts and release notes.',
+    openHelp: 'Open help',
+    openReleases: 'Release notes',
+    whatsNew: 'Show what’s new after an update',
+    whatsNewHint: 'The notes of the new version open once, at the first start after it.',
   },
   ai: {
     providers: {

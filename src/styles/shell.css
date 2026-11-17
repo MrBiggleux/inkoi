@@ -1568,6 +1568,13 @@
 
 /* --- Liste des raccourcis (#73) ----------------------------------------------------- */
 
+/* Réglages › Général : boutons de l'aide (#74, la fenêtre a son propre CSS chargé avec elle). */
+.help-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .shortcut-list {
   display: grid;
   gap: 14px;
