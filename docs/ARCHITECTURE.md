@@ -631,6 +631,17 @@ miniatures (`Thumbnail.tsx`, mises en cache pour la séance). Préférences (vue
 l'aperçu. En contraste élevé, les couvertures prennent les jetons du thème (`library.css`). Épingler : menu de la page, clic droit ou Maj+F10 sur un livre. Le cadenas du journal viendra avec
 le journal (phase 4).
 
+**Ouverture d'un carnet** (#87, `store/flight.ts`, `library/BookFlight.tsx`) : `startBookFlights` écoute le passage
+entre la bibliothèque et une page (`useUiStore.subscribe`). Le rappel s'exécute avant que React ne retire la
+bibliothèque : la couverture cliquée (`[data-book-id]`) est encore à l'écran et se mesure. `BookFlight` (chargé avec la
+bibliothèque) pose une copie de la couverture (`CoverFace`) au-dessus de l'interface et l'anime par `useAnimate` :
+vol jusqu'à la zone de la page, couverture qui pivote autour de la reliure sur une feuille de la couleur de la page,
+puis fondu. Au retour, la page se referme et rejoint son livre, attendu quelques images (étagère chargée à la demande
+et virtualisée) et caché pendant ce temps (`.in-flight`) ; hors de la vue, la couverture se range en s'effaçant. Pas
+de `layoutId` : un élément partagé de Motion suppose l'ancien et le nouvel élément dans le même rendu, alors que la
+bibliothèque disparaît d'un coup et que la page arrive après sa lecture. Jamais lancé quand les animations sont coupées
+(`reducedMotion`), ni pour un dossier ; durée multipliée par la vitesse des animations du thème.
+
 ### Dossiers personnalisables (#86)
 
 `features/folders/FolderView.tsx` (chargée à la demande par `PageView`) montre le contenu d'un dossier : sous-dossiers

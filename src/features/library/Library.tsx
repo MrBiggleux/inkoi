@@ -46,6 +46,8 @@ export default function Library() {
 
   useEffect(() => {
     void useLibrary.getState().load();
+    // Carnet en vol (#87) : module chargé d'avance, l'ouverture ne l'attend pas.
+    void import('./BookFlight');
   }, []);
 
   const books = useMemo(

@@ -187,3 +187,9 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Lire le DOM dans l'évènement plutôt que dans une `ref`** : `useGridKeys` part de `e.currentTarget` (le conteneur)
   et de `e.target` (le livre qui a le focus). Pas de `ref` à brancher, et l'index reste juste quand la grille a été
   retriée (épinglé remonté) entre deux touches.
+- **Animation en séquence** : `useAnimate` (Motion) renvoie une `scope` (la `ref` de l'élément) et une fonction
+  `animate` dont chaque appel est une promesse ; `await` les enchaîne (vol, ouverture, fondu) dans `BookFlight.tsx`.
+  C'est le `group`/`sequence` d'`@angular/animations`, en code ordinaire. La `key` du vol (`<BookFlight key=…>`)
+  recrée le composant à chaque nouveau vol : l'animation repart de zéro sans état à remettre à la main.
+- **Mesurer avant que React ne retire un élément** : `useUiStore.subscribe` s'exécute dès le `setState`, avant le
+  rendu. La couverture de la bibliothèque est donc encore dans le DOM quand on mesure sa position (`store/flight.ts`).
