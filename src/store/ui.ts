@@ -1,15 +1,12 @@
 import { create } from 'zustand';
+import { zoneOf } from '@/bestiaire/docking';
+import { useLayout } from './layout';
 
 export type SettingsTab = 'general' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'data';
 /** Boîte de dialogue ouverte sur une page. */
 export type PageDialog = { type: 'move' | 'export' | 'saveTemplate'; pageId: string };
 
-/** Panneau affiché à côté de la barre d'activité. */
-export type SidePanel = 'pages' | 'agenda';
-
 interface UiState {
-  sidebarOpen: boolean;
-  sidePanel: SidePanel;
   paletteOpen: boolean;
   templatesOpen: boolean;
   /** Fenêtre des réglages ouverte. */
@@ -21,10 +18,7 @@ interface UiState {
   /** Ligne de base de données ouverte dans le panneau de détail. */
   openRow: { pageId: string; rowId: string } | null;
   dialog: PageDialog | null;
-  toggleSidebar: () => void;
-  /** Ouvre un panneau ; un second clic sur le panneau actif replie la barre latérale. */
-  showPanel: (panel: SidePanel) => void;
-  /** Sur petit écran, la barre recouvre la page : on la referme après une action. */
+  /** Sur petit écran, les panneaux recouvrent la page : on les referme après une action. */
   closeSidebarOnMobile: () => void;
   setPaletteOpen: (open: boolean) => void;
   setTemplatesOpen: (open: boolean) => void;
@@ -39,9 +33,27 @@ interface UiState {
 export const isNarrowScreen = () =>
   typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches;
 
-export const useUiStore = create<UiState>((set, get) => ({
-  sidebarOpen: !isNarrowScreen(),
-  sidePanel: 'pages',
+/** Sur petit écran, replie les zones latérales (tiroirs) qui recouvrent la page. */
+function closeDrawers() {
+  if (!isNarrowScreen()) return;
+  const { collapse } = useLayout.getState();
+  collapse('left');
+  collapse('right');
+}
+
+/**
+ * Barre latérale (bouton de la barre de titre, Ctrl+\) : la zone du panneau Pages, repliée ou
+ * dépliée ; Pages rouvert s'il était fermé (#82).
+ */
+export function toggleSidebar() {
+  const { docking, show, toggleZone, setFocus, focus } = useLayout.getState();
+  if (focus) setFocus(false);
+  const zone = zoneOf(docking, 'pages');
+  if (docking.hidden.includes('pages')) show('pages');
+  else toggleZone(zone);
+}
+
+export const useUiStore = create<UiState>((set) => ({
   paletteOpen: false,
   templatesOpen: false,
   settingsOpen: false,
@@ -49,27 +61,20 @@ export const useUiStore = create<UiState>((set, get) => ({
   settingsTab: 'appearance',
   openRow: null,
   dialog: null,
-  toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-  showPanel(panel) {
-    const { sidePanel, sidebarOpen } = get();
-    if (sidePanel === panel && sidebarOpen) set({ sidebarOpen: false });
-    else set({ sidePanel: panel, sidebarOpen: true });
-  },
-  closeSidebarOnMobile: () => {
-    if (isNarrowScreen()) set({ sidebarOpen: false });
-  },
+  closeSidebarOnMobile: closeDrawers,
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
-  setTemplatesOpen: (templatesOpen) =>
-    set({ templatesOpen, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
-  setTrashOpen: (trashOpen) =>
-    set({ trashOpen, paletteOpen: false, ...(isNarrowScreen() && { sidebarOpen: false }) }),
-  openSettings: (tab) =>
-    set((s) => ({
-      settingsOpen: true,
-      settingsTab: tab ?? s.settingsTab,
-      paletteOpen: false,
-      ...(isNarrowScreen() && { sidebarOpen: false }),
-    })),
+  setTemplatesOpen: (templatesOpen) => {
+    closeDrawers();
+    set({ templatesOpen, paletteOpen: false });
+  },
+  setTrashOpen: (trashOpen) => {
+    closeDrawers();
+    set({ trashOpen, paletteOpen: false });
+  },
+  openSettings: (tab) => {
+    closeDrawers();
+    set((s) => ({ settingsOpen: true, settingsTab: tab ?? s.settingsTab, paletteOpen: false }));
+  },
   closeSettings: () => set({ settingsOpen: false }),
   setOpenRow: (openRow) => set({ openRow }),
   setDialog: (dialog) => set({ dialog }),

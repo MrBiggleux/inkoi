@@ -169,3 +169,12 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
   `sr.ts`) sont des objets typés (`HelpContent`) avec des blocs (`p`, `list`, `tip`…) qu'un seul
   composant `Block` dessine. TypeScript refuse un sujet manquant, et un test vérifie que les trois
   langues ont les mêmes blocs et citent les mêmes raccourcis.
+- **Contexte plutôt qu'injection** : le dock du kit (`src/bestiaire/Dock.tsx`) reçoit le registre des
+  panneaux, leurs textes et le store de disposition par `DockProvider` (`dockContext.ts`), posé une fois dans
+  `App.tsx` ; chaque composant du dock le lit par `useDock()`. C'est l'équivalent d'un service fourni par un module
+  Angular, sans dépendance du kit vers l'application (ADR 0001). La valeur est préparée par `useMemo`
+  (`app/panels.tsx`) : un nouvel objet à chaque rendu redessinerait tous les panneaux.
+- **Abonnement à un store hors d'un composant** : `useLayout.subscribe((state, previous) => …)`
+  (`keepOneDrawer`, `store/layout.ts`) réagit à un changement de disposition sans rendu React, comme un
+  `subscribe` RxJS sur un `BehaviorSubject` ; la fonction renvoyée arrête l'abonnement (dans le nettoyage de
+  l'effet).

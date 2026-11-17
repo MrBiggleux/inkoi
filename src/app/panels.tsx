@@ -1,0 +1,71 @@
+import { CalendarCheck, CornerDownRight, Files, ListTree } from 'lucide-react';
+import { useMemo } from 'react';
+import type { DockContextValue, DockPanel } from '@/bestiaire/dockContext';
+import type { LayoutStore } from '@/bestiaire/dockLayout';
+import { BacklinksPanel } from '@/features/panels/BacklinksPanel';
+import { OutlinePanel } from '@/features/panels/OutlinePanel';
+import { useT } from '@/i18n';
+import { shortcutText } from '@/lib/shortcuts';
+import { useAgenda } from '@/store/agenda';
+import { DEFAULT_SIZES, useLayout, type PanelId } from '@/store/layout';
+import { AgendaPanel } from './AgendaPanel';
+import { PagesPanel } from './PagesPanel';
+
+/**
+ * Registre des panneaux d'Inkoi et textes du dock (#82). Astuce React : `useMemo` garde le même
+ * objet tant que la langue et la pastille ne changent pas ; les composants du dock, qui le
+ * lisent par contexte, ne se redessinent pas pour rien.
+ */
+export function useDockValue(): DockContextValue {
+  const t = useT();
+  const urgent = useAgenda((s) => s.urgentCount);
+  return useMemo(() => {
+    const panels: Record<PanelId, DockPanel> = {
+      pages: { title: t('panels.pages.title'), icon: Files, render: () => <PagesPanel /> },
+      tasks: {
+        title: t('panels.tasks.title'),
+        icon: CalendarCheck,
+        render: () => <AgendaPanel />,
+        badge: urgent,
+      },
+      outline: { title: t('panels.outline.title'), icon: ListTree, render: () => <OutlinePanel /> },
+      backlinks: {
+        title: t('panels.backlinks.title'),
+        icon: CornerDownRight,
+        render: () => <BacklinksPanel />,
+      },
+    };
+    return {
+      // Le kit voit des identifiants quelconques ; le store d'Inkoi n'accepte que les siens.
+      store: useLayout as unknown as LayoutStore,
+      panels,
+      defaultSizes: DEFAULT_SIZES,
+      labels: {
+        panels: t('dock.panels'),
+        menu: t('dock.menu'),
+        close: t('dock.close'),
+        collapse: t('dock.collapse'),
+        closeGroup: t('dock.closeGroup'),
+        tabHint: t('dock.tabHint', { keys: shortcutText('pageMenu', t) }),
+        dock: {
+          left: t('dock.dockLeft'),
+          right: t('dock.dockRight'),
+          bottom: t('dock.dockBottom'),
+          footer: t('dock.dockFooter'),
+        },
+        splitBeside: t('dock.splitBeside'),
+        splitStacked: t('dock.splitStacked'),
+        reset: t('dock.reset'),
+        dropTab: t('dock.dropTab'),
+        dropLeft: t('dock.dropLeft'),
+        dropRight: t('dock.dropRight'),
+        dropAbove: t('dock.dropAbove'),
+        dropBelow: t('dock.dropBelow'),
+        dockHere: t('dock.dockHere'),
+        resizeZone: t('dock.resizeZone'),
+        resizeGroups: t('dock.resizeGroups'),
+        closeDrawer: t('dock.closeDrawer'),
+      },
+    };
+  }, [t, urgent]);
+}

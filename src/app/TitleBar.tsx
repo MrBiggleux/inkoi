@@ -9,7 +9,9 @@ import {
   Sun,
 } from 'lucide-react';
 import { Fragment } from 'react';
+import { PanelsMenu } from '@/bestiaire/Dock';
 import { NotificationCenter } from '@/components/NotificationCenter';
+import { SyncIndicator } from '@/features/sync/SyncIndicator';
 import { UpdateBadge } from '@/features/updates/UpdateBadge';
 import { useAnchor } from '@/components/Popover';
 import { PageIcon } from '@/components/PageIcon';
@@ -17,7 +19,8 @@ import { useT } from '@/i18n';
 import { isDemo } from '@/lib/platform';
 import { useHelp } from '@/store/help';
 import { useThemeStore } from '@/store/theme';
-import { useUiStore } from '@/store/ui';
+import { toggleSidebar, useUiStore } from '@/store/ui';
+import { PANEL_IDS } from '@/store/layout';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
 import { shortcutText } from '@/lib/shortcuts';
@@ -25,7 +28,7 @@ import { shortcutText } from '@/lib/shortcuts';
 export function TitleBar() {
   const t = useT();
   const { pages, currentId, open } = useWorkspace();
-  const { toggleSidebar, setPaletteOpen, openSettings } = useUiStore();
+  const { setPaletteOpen, openSettings } = useUiStore();
   const { theme, toggleDark } = useThemeStore();
   const newMenu = useAnchor();
   const path = currentId ? ancestorsOf(pages, currentId) : [];
@@ -33,9 +36,11 @@ export function TitleBar() {
   return (
     <header className="titlebar">
       <button
+        type="button"
         className="icon-btn"
         onClick={toggleSidebar}
         title={t('shell.titleBar.sidebar', { shortcut: shortcutText('sidebar', t) })}
+        aria-label={t('shell.titleBar.sidebar', { shortcut: shortcutText('sidebar', t) })}
       >
         <PanelLeft size={17} />
       </button>
@@ -74,7 +79,9 @@ export function TitleBar() {
       </button>
       <NewPageMenu anchor={newMenu.anchor} onClose={newMenu.close} />
       <UpdateBadge />
+      <SyncIndicator />
       <NotificationCenter />
+      <PanelsMenu order={PANEL_IDS} />
       <button
         type="button"
         className="icon-btn"

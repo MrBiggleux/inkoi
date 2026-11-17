@@ -36,13 +36,14 @@ export function SyncIndicator() {
 
   return (
     <button
-      className="activity-btn sync-indicator"
+      type="button"
+      className="icon-btn sync-indicator"
       data-phase={phase}
       title={title}
       aria-label={title}
       onClick={() => openSettings('sync')}
     >
-      <Icon size={19} className={phase === 'syncing' ? 'spin' : undefined} />
+      <Icon size={16} className={phase === 'syncing' ? 'spin' : undefined} />
     </button>
   );
 }

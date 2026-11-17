@@ -4,6 +4,7 @@ import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Setting, Switch } from '@/components/ui';
 import { useLocale, useT } from '@/i18n';
 import { pickTextFile, saveFile } from '@/lib/files';
+import { placeSidebar, resizeSidebar, sidebarSideOf, useLayout } from '@/store/layout';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
 import { CODE_COLORS, paletteInfo, PALETTES, type CodeColorsId } from './palettes';
@@ -238,6 +239,9 @@ export function ThemeEditor() {
   };
 
   const { typography, shape, motion, layout } = theme;
+  // Barre latérale : lue dans la disposition des panneaux (#82), qui fait foi.
+  const sidebarSide = useLayout((s) => sidebarSideOf(s.docking));
+  const sidebarWidth = useLayout((s) => s.sizes[sidebarSideOf(s.docking)]);
 
   return (
     <div className="theme-editor">
@@ -517,7 +521,7 @@ export function ThemeEditor() {
           <Select
             className="setting-select"
             aria-label={t('appearance.layout.sidebar')}
-            value={layout.sidebarSide}
+            value={sidebarSide}
             options={[
               { value: 'left', label: t('appearance.layout.left'), icon: <PanelLeft size={15} /> },
               {
@@ -526,7 +530,11 @@ export function ThemeEditor() {
                 icon: <PanelRight size={15} />,
               },
             ]}
-            onChange={(v) => patch('layout', { sidebarSide: v })}
+            onChange={(v) => {
+              // La barre latérale est la zone du panneau Pages (#82) ; le thème garde le choix.
+              patch('layout', { sidebarSide: v });
+              placeSidebar(v);
+            }}
           />
         </Setting>
         <Setting
@@ -534,12 +542,15 @@ export function ThemeEditor() {
           desc={t('appearance.layout.sidebarWidthDesc')}
         >
           <Range
-            value={layout.sidebarWidth}
+            value={sidebarWidth}
             min={SIDEBAR_WIDTH.min}
             max={SIDEBAR_WIDTH.max}
             step={4}
             unit=" px"
-            onChange={(v) => patch('layout', { sidebarWidth: v })}
+            onChange={(v) => {
+              patch('layout', { sidebarWidth: v });
+              resizeSidebar(v);
+            }}
           />
         </Setting>
         <Setting

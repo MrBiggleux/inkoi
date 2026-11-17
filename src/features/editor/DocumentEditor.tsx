@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import { useEffect } from 'react';
 import Highlight from '@tiptap/extension-highlight';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
@@ -35,6 +36,7 @@ import { ConfluenceListBlock, ConfluencePageBlock } from './confluenceBlocks';
 import { LinkPreviewBlock } from './LinkPreviewBlock';
 import { interpretMarkdown, markdownExtensions } from './markdown';
 import { mediaExtensions } from './media';
+import { useActiveEditor } from './activeEditor';
 import { Backlinks, PageContext, pageLinkExtensions } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
 import { SlashCommands } from './slashCommands';
@@ -136,6 +138,14 @@ export function DocumentEditor({ page }: { page: Page }) {
     },
     onUpdate: ({ editor }) => save(editor.getJSON()),
   });
+  // Éditeur ouvert, pour le panneau Sommaire (#82).
+  useEffect(() => {
+    if (!editor) return;
+    useActiveEditor.setState({ editor });
+    return () => {
+      if (useActiveEditor.getState().editor === editor) useActiveEditor.setState({ editor: null });
+    };
+  }, [editor]);
 
   // Ne re-rend la barre que lorsque l'état des marques change.
   const active = useEditorState({

@@ -1,21 +1,8 @@
 import type { Messages } from '../../index';
 
 export const shell: Messages['shell'] = {
-  activityBar: {
-    panels: 'Paneli',
-    pages: 'Stranice i fascikle',
-    agenda: 'Zadaci i podsetnici',
-    templates: 'Šabloni',
-    search: 'Pretraga ({shortcut})',
-    settings: 'Podešavanja',
-  },
-  sideSwitch: {
-    pages: 'Stranice',
-    agenda: 'Zadaci i podsetnici',
-  },
-  sidebarResizer: {
-    label: 'Promeni širinu bočne trake',
-    hint: 'Prevucite da promenite širinu · dvostruki klik: podrazumevana širina',
+  focus: {
+    exit: 'Izađi iz režima fokusa ({shortcut})',
   },
   titleBar: {
     sidebar: 'Bočna traka ({shortcut})',
@@ -116,6 +103,9 @@ export const shell: Messages['shell'] = {
       help: 'Pomoć',
     },
     commands: {
+      outline: 'Prikaži sadržaj',
+      backlinks: 'Prikaži povratne veze',
+      focus: 'Režim fokusa: samo stranica',
       templates: 'Pregledaj šablone',
       agenda: 'Zadaci i podsetnici',
       sidebar: 'Prikaži / sakrij bočnu traku',

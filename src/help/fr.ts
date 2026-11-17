@@ -32,7 +32,7 @@ export const fr: HelpContent = {
       title: 'Premiers pas',
       summary: 'Créer ses premières pages, se repérer dans la fenêtre et trouver une commande.',
       keywords:
-        'nouveau créer modèle palette commande recherche barre latérale fil d ariane accueil',
+        'nouveau créer modèle palette commande recherche barre latérale panneau onglet sommaire rétroliens focus fil d ariane accueil',
       blocks: [
         {
           type: 'p',
@@ -51,6 +51,7 @@ export const fr: HelpContent = {
           items: [
             'Le **fil d’Ariane** de la barre de titre montre où se trouve la page ouverte.',
             'La **cloche** garde les notifications de la séance (pages déplacées, rappels, suivis Jira et Confluence) : relisez-les à votre rythme.',
+            'Les **panneaux** (Pages, Tâches, Sommaire, Rétroliens) s’affichent depuis le bouton Panneaux de la barre de titre. Glissez un onglet pour l’ancrer ailleurs (à gauche, à droite, sous la page) ; au clavier, {key:pageMenu} sur un onglet ouvre son menu. Le **mode focus** ({key:focus}) ne laisse que la page.',
             'Les **réglages** ({key:settings}) règlent la langue, l’apparence, l’IA, les connecteurs, la synchronisation et vos données.',
             'Une **nouvelle version** s’annonce par une pastille dans la barre de titre : ses notes, puis « Installer et redémarrer ». L’installateur est vérifié (empreinte et signature) avant d’être lancé ; la recherche automatique se règle dans Réglages › Général.',
           ],
@@ -232,7 +233,7 @@ export const fr: HelpContent = {
           items: [
             'Dans un document, `@` propose une date : « demain 9h » crée un rappel. `/Rappel` en ajoute un directement.',
             'Dans une base, une colonne **date** donne une échéance, avec heure et rappel (à l’heure, 5 minutes… 1 jour avant).',
-            'Le **panneau Tâches** (barre d’activité) rassemble les échéances : en retard, aujourd’hui, demain… avec une coche rapide.',
+            'Le **panneau Tâches** (onglet à côté de Pages) rassemble les échéances : en retard, aujourd’hui, demain… avec une coche rapide.',
           ],
         },
         {

@@ -236,7 +236,7 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     l'ouverture de la corbeille. « Remplacer les pages locales » de la synchronisation passe aussi par la corbeille.
     Pour la synchronisation, une page à la corbeille est une page supprimée ; restaurée, elle repart comme une
     nouvelle version.
-  - Interface : suppression sans confirmation suivie d'un toast « Annuler » ; `TrashDialog` (barre d'activité, palette)
+  - Interface : suppression sans confirmation suivie d'un toast « Annuler » ; `TrashDialog` (pied du panneau Pages, palette)
     pour restaurer, supprimer définitivement, vider et choisir le délai.
 
 ## Imports
@@ -549,14 +549,38 @@ code garde sa coloration du code.
 Modules repris des autres applications du Bestiaire (ADR 0001), sans dépendance vers le reste d'Inkoi : ESLint y
 refuse les imports `@/…` et `../…`. Chaque fichier porte en tête sa provenance et ses écarts.
 
-| Module                          | Provenance                                    | Écarts                                                    |
-| ------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| `listbox.ts` (+ tests)          | Gitsune `src/lib/listbox.ts` (36e18ba)        | aucun                                                     |
-| `Select.tsx` (Select, Combobox) | Gitsune `src/components/Select.tsx` (36e18ba) | styles dans `bestiaire.css`, liste au-dessus des popovers |
-| `Modal.tsx`                     | Gitsune `Modal` de `src/components/ui.tsx`    | focus initial, piège du focus, focus rendu à la fermeture |
-| `confirm.ts`, `ConfirmHost.tsx` | Gitsune `ConfirmDialog` (`SimpleDialogs.tsx`) | appel par promesse : `await askConfirm({ … })`            |
-| `useModalSize.ts` (+ tests)     | Gitsune `useModalSize` de `ui.tsx` (ae2c599)  | clé `bestiaire.modal.<clé>`, bornes testées               |
-| `i18n/` (+ tests)               | Gitsune `src/i18n/` (ae2c599)                 | moteur seul, `createI18n` paramétré par les langues       |
+| Module                          | Provenance                                    | Écarts                                                                 |
+| ------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
+| `listbox.ts` (+ tests)          | Gitsune `src/lib/listbox.ts` (36e18ba)        | aucun                                                                  |
+| `Select.tsx` (Select, Combobox) | Gitsune `src/components/Select.tsx` (36e18ba) | styles dans `bestiaire.css`, liste au-dessus des popovers              |
+| `Modal.tsx`                     | Gitsune `Modal` de `src/components/ui.tsx`    | focus initial, piège du focus, focus rendu à la fermeture              |
+| `confirm.ts`, `ConfirmHost.tsx` | Gitsune `ConfirmDialog` (`SimpleDialogs.tsx`) | appel par promesse : `await askConfirm({ … })`                         |
+| `useModalSize.ts` (+ tests)     | Gitsune `useModalSize` de `ui.tsx` (ae2c599)  | clé `bestiaire.modal.<clé>`, bornes testées                            |
+| `i18n/` (+ tests)               | Gitsune `src/i18n/` (ae2c599)                 | moteur seul, `createI18n` paramétré par les langues                    |
+| `docking.ts` (+ tests)          | Loginu `src/lib/docking.ts` (d1cbe0a)         | générique (panneaux de l'application), sans les anciennes versions     |
+| `dockLayout.ts` (+ tests)       | Loginu `src/store/layout.ts` (d1cbe0a)        | fabrique `createLayoutStore`, `toggleZone`, `seed`                     |
+| `dockDrag.ts`                   | Loginu `src/store/drag.ts` (d1cbe0a)          | panneau quelconque, pas de glisser au doigt                            |
+| `Dock.tsx`, `dockContext.ts`    | Loginu `Dock.tsx`, `PanelsMenu.tsx` (d1cbe0a) | registre et textes par contexte, tiroirs, mode focus, menus au clavier |
+
+### Coque à panneaux ancrables (#82, ADR 0013)
+
+La coque n'a plus de barre d'activité (DESIGN §1) : la barre de titre porte la recherche, Nouveau, la synchronisation,
+les notifications, le bouton **Panneaux**, l'aide, le thème et les réglages ; la page est entourée de quatre zones
+d'ancrage (`Dock.tsx` du kit : gauche, droite, sous la page, tout en bas), chacune faite de groupes d'onglets.
+
+- **Panneaux** : `store/layout.ts` (`PANEL_IDS`, `DEFAULT_DOCKING`, store `inkoi.layout` du stockage local) et
+  `app/panels.tsx` (registre, textes du dock). Pages et Tâches à gauche ; Sommaire (`features/panels/OutlinePanel`,
+  titres du document ouvert lus par `useActiveEditor`) et Rétroliens (`BacklinksPanel`, `editor/backlinks.ts`) dans la
+  zone de droite, repliée. Bibliothèque, IA et Propriétés viendront avec les fonctions qu'ils montrent.
+- **Déplacer** : glisser un onglet (évènements pointeur, guides façon Visual Studio), ou son menu (clic droit, Maj+F10,
+  touche Menu) : ancrer à gauche, à droite, sous la page, tout en bas, séparer, fermer, replier, disposition d'origine.
+  Poignées de zone et de groupe au clavier (flèches, Origine).
+- **Barre latérale** : la zone du panneau Pages (`toggleSidebar`, `Ctrl+\`). Le réglage d'apparence « Barre latérale
+  à gauche / à droite » et sa largeur agissent sur cette zone (`placeSidebar`, `resizeSidebar`) ; à la première
+  ouverture, la disposition reprend ceux du thème (`seedLayout`).
+- **Mode focus** (`focus`, `Ctrl+Maj+F`) : la page seule, non enregistré. **Écran étroit** : zones latérales en
+  tiroirs, une seule à la fois (`keepOneDrawer`), repliées au démarrage et après une action (`closeSidebarOnMobile`).
+- `Splitter` de Gitsune n'est pas repris : les poignées du dock le remplacent, et aucun autre écran n'en a besoin.
 
 Une liste ouverte (`.select-popover`, rendue dans `<body>`) ne ferme pas le `Popover` qui la contient, et Échap la
 ferme avant le popover ou la fenêtre. `Modal` accepte `resizable="<clé>"` : poignée, agrandissement (bouton ou

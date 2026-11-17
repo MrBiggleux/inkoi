@@ -3,13 +3,13 @@ import { PluginKey } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import Suggestion from '@tiptap/suggestion';
 import { ArrowUpRight, CornerDownRight, FilePlus2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { describeError, t, useT } from '@/i18n';
-import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
+import { useBacklinkSources } from './backlinks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 
 // --- Page en cours ------------------------------------------------------------------------------
@@ -254,45 +254,10 @@ export async function createMentionedPage(editor: Editor, range: Range, title: s
 
 // --- Rétroliens ---------------------------------------------------------------------------------
 
-/** Identifiants des pages citées par un document (mentions et blocs « page »). */
-export function linkedPageIds(content: unknown): Set<string> {
-  const ids = new Set<string>();
-  const visit = (node: unknown) => {
-    if (!node || typeof node !== 'object') return;
-    const n = node as { type?: string; attrs?: { pageId?: unknown }; content?: unknown[] };
-    if ((n.type === 'pageMention' || n.type === 'pageLink') && typeof n.attrs?.pageId === 'string')
-      ids.add(n.attrs.pageId);
-    n.content?.forEach(visit);
-  };
-  visit(content);
-  return ids;
-}
-
 /** Pages qui mentionnent celle-ci, affichées sous le document (« Rétroliens »). */
 export function Backlinks({ pageId }: { pageId: string }) {
   const t = useT();
-  const pages = useWorkspace((s) => s.pages);
-  const [sources, setSources] = useState<string[] | null>(null);
-  const documents = pages.filter((p) => p.kind === 'document' && p.id !== pageId);
-  // Recalculé quand une page change (ajout, renommage, modification).
-  const stamp = documents.map((p) => p.updatedAt).join();
-
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all(documents.map((p) => backend.getPage(p.id).catch(() => null))).then(
-      (loaded) => {
-        if (cancelled) return;
-        setSources(
-          loaded.filter((p) => p && linkedPageIds(p.content).has(pageId)).map((p) => p!.id),
-        );
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-    // `documents` est dérivé de `pages` : `stamp` suffit à détecter un changement.
-  }, [pageId, stamp]);
-
+  const sources = useBacklinkSources(pageId);
   if (!sources?.length) return null;
   return (
     <section className="backlinks" contentEditable={false}>

@@ -37,7 +37,8 @@ export function headingsOf(doc: PMNode): HeadingEntry[] {
   return headings;
 }
 
-function scrollToHeading(editor: Editor, pos: number) {
+/** Fait défiler jusqu'au titre et y place le curseur (bloc Sommaire, panneau Sommaire). */
+export function scrollToHeading(editor: Editor, pos: number) {
   const dom = editor.view.nodeDOM(pos);
   if (dom instanceof HTMLElement)
     dom.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });

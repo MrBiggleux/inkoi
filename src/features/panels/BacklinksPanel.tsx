@@ -1,0 +1,33 @@
+import { PageIcon } from '@/components/PageIcon';
+import { useBacklinkSources } from '@/features/editor/backlinks';
+import { useT } from '@/i18n';
+import { useWorkspace } from '@/store/workspace';
+import './panels.css';
+
+/** Panneau Rétroliens (#82) : les pages qui citent la page ouverte (lien ou mention). */
+export function BacklinksPanel() {
+  const t = useT();
+  const currentId = useWorkspace((s) => s.currentId);
+  const pages = useWorkspace((s) => s.pages);
+  const open = useWorkspace((s) => s.open);
+  const sources = useBacklinkSources(currentId);
+  if (!currentId) return <p className="panel-empty">{t('panels.backlinks.noPage')}</p>;
+  if (sources === null) return <p className="panel-empty">{t('panels.backlinks.loading')}</p>;
+  if (!sources.length) return <p className="panel-empty">{t('panels.backlinks.empty')}</p>;
+  return (
+    <ul className="backlinks-panel" aria-label={t('panels.backlinks.title')}>
+      {sources.map((id) => {
+        const page = pages.find((p) => p.id === id);
+        if (!page) return null;
+        return (
+          <li key={id}>
+            <button type="button" className="backlinks-entry" onClick={() => void open(id)}>
+              <PageIcon kind={page.kind} icon={page.icon} size={15} />
+              <span>{page.title || t('common.untitled')}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

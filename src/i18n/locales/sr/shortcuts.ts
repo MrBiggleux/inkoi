@@ -12,6 +12,7 @@ export const shortcuts: Messages['shortcuts'] = {
     palette: 'Paleta komandi',
     help: 'Pomoć',
     sidebar: 'Prikaži ili sakrij bočnu traku',
+    focus: 'Režim fokusa (samo stranica)',
     settings: 'Podešavanja',
     uiLarger: 'Veći tekst interfejsa',
     uiSmaller: 'Manji tekst interfejsa',

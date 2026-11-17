@@ -154,7 +154,8 @@ export function AgendaPanel() {
   return (
     <div className="side-panel">
       <header className="side-head">
-        <h2>{t('shell.agendaPanel.title')}</h2>
+        <h2 className="sr-only">{t('shell.agendaPanel.title')}</h2>
+        <span className="spacer" />
         <button className={`chip${showDone ? ' on' : ''}`} onClick={() => setShowDone((v) => !v)}>
           <Check size={12} /> {t('shell.agendaPanel.showDone')}
         </button>

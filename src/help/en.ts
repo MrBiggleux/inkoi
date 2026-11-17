@@ -31,7 +31,8 @@ export const en: HelpContent = {
     start: {
       title: 'Getting started',
       summary: 'Create your first pages, find your way around the window and run a command.',
-      keywords: 'new create template palette command search sidebar breadcrumb home',
+      keywords:
+        'new create template palette command search sidebar panel tab outline backlinks focus breadcrumb home',
       blocks: [
         {
           type: 'p',
@@ -50,6 +51,7 @@ export const en: HelpContent = {
           items: [
             'The **breadcrumb** in the title bar shows where the open page is.',
             'The **bell** keeps the notifications of the session (moved pages, reminders, Jira and Confluence watches): read them at your own pace.',
+            'The **panels** (Pages, Tasks, Outline, Backlinks) are shown from the Panels button of the title bar. Drag a tab to dock it elsewhere (left, right, below the page); with the keyboard, {key:pageMenu} on a tab opens its menu. **Focus mode** ({key:focus}) leaves the page alone.',
             '**Settings** ({key:settings}) cover language, appearance, AI, connectors, sync and your data.',
             'A **new version** shows up as a badge in the title bar: its notes, then “Install and restart”. The installer is verified (checksum and signature) before it runs; automatic checks are set in Settings › General.',
           ],
@@ -226,7 +228,7 @@ export const en: HelpContent = {
           items: [
             'In a document, `@` suggests a date: “tomorrow 9am” creates a reminder. `/Reminder` adds one directly.',
             'In a database, a **date** column gives a due date, with a time and a reminder (on time, 5 minutes… 1 day before).',
-            'The **Tasks panel** (activity bar) gathers due dates: overdue, today, tomorrow… with a quick checkbox.',
+            'The **Tasks panel** (tab next to Pages) gathers due dates: overdue, today, tomorrow… with a quick checkbox.',
           ],
         },
         {

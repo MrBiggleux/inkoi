@@ -4,6 +4,7 @@ import { common } from './common';
 import { confluence } from './confluence';
 import { connectors } from './connectors';
 import { cover } from './cover';
+import { dock } from './dock';
 import { database } from './database';
 import { diagram } from './diagram';
 import { editor } from './editor';
@@ -15,6 +16,7 @@ import { jira } from './jira';
 import { notices } from './notices';
 import { notion } from './notion';
 import { pages } from './pages';
+import { panels } from './panels';
 import { portfolio } from './portfolio';
 import { samples } from './samples';
 import { settings } from './settings';
@@ -57,6 +59,8 @@ export const fr = {
   sync,
   templates,
   updates,
+  dock,
+  panels,
   errors,
   errorsBare,
 };

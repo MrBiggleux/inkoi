@@ -1,20 +1,18 @@
-import {
-  AnimatePresence,
-  MotionConfig,
-  MotionGlobalConfig,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { Minimize2 } from 'lucide-react';
+import { MotionConfig, MotionGlobalConfig, useReducedMotion } from 'motion/react';
 import { Suspense, lazy, useEffect } from 'react';
 import { ConfirmHost } from '@/bestiaire/ConfirmHost';
 import { KitLabels } from '@/bestiaire/kitLabels';
 import { ContextMenu } from '@/bestiaire/Menu';
 import { Toasts } from '@/components/Toasts';
-import { Segmented } from '@/components/ui';
+import { DockLayout } from '@/bestiaire/Dock';
+import { DockProvider } from '@/bestiaire/dockContext';
 import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
+import { shortcutText } from '@/lib/shortcuts';
+import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
 import { greetAfterUpdate, useHelp } from '@/store/help';
 import { startUpdateChecks, useUpdates } from '@/store/updates';
 import { useConfluence } from '@/lib/confluence';
@@ -28,16 +26,13 @@ import { startGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { startJiraWatch } from '@/store/jiraWatch';
 import { startSyncLoop } from '@/store/sync';
 import { applyTheme, useThemeStore } from '@/store/theme';
-import { useUiStore } from '@/store/ui';
+import { isNarrowScreen, toggleSidebar, useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { ActivityBar } from './ActivityBar';
-import { AgendaPanel } from './AgendaPanel';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
 import { TrashDialog } from './TrashDialog';
-import { PagesPanel } from './PagesPanel';
+import { useDockValue } from './panels';
 import { PageView } from './PageView';
-import { SidebarResizer } from './SidebarResizer';
 import { TitleBar } from './TitleBar';
 
 const TemplateBrowser = lazy(() =>
@@ -64,15 +59,11 @@ export function App() {
   const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
   const loadWorkspace = useWorkspace((s) => s.load);
   const loaded = useWorkspace((s) => s.loaded);
-  const {
-    sidebarOpen,
-    sidePanel,
-    templatesOpen,
-    dialog,
-    toggleSidebar,
-    setPaletteOpen,
-    openSettings,
-  } = useUiStore();
+  const templatesOpen = useUiStore((s) => s.templatesOpen);
+  const dialog = useUiStore((s) => s.dialog);
+  const { setPaletteOpen, openSettings } = useUiStore.getState();
+  const dock = useDockValue();
+  const focus = useLayout((s) => s.focus);
 
   // Langue de l'interface (réglage `ui.language`, sinon celle du système) ; `lang` de la page
   // pour les lecteurs d'écran, la césure et le correcteur orthographique.
@@ -83,7 +74,16 @@ export function App() {
 
   useEffect(() => {
     void useLanguageStore.getState().load();
-    void loadTheme();
+    // Première disposition des panneaux d'après la barre latérale du thème (avant #82).
+    void loadTheme().then(() => {
+      const { sidebarSide, sidebarWidth } = useThemeStore.getState().theme.layout;
+      seedLayout(sidebarSide, sidebarWidth);
+      // Écran étroit : la page d'abord, les panneaux s'ouvrent en tiroirs à la demande.
+      if (isNarrowScreen()) {
+        useLayout.getState().collapse('left');
+        useLayout.getState().collapse('right');
+      }
+    });
     void loadWorkspace().then(() => useAgenda.getState().loadAll());
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
     void useJira.getState().load();
@@ -92,6 +92,8 @@ export function App() {
     // IA : désactivée par défaut, rien n'en est affiché tant qu'aucun fournisseur n'est choisi.
     void useAi.getState().load();
     const stopReminders = startReminderLoop();
+    // Écran étroit : un seul tiroir de panneaux ouvert à la fois.
+    const stopDrawers = keepOneDrawer(isNarrowScreen);
     // Mises à jour (#72) : peu après le lancement, puis toutes les 6 heures (réglable).
     const stopUpdates = startUpdateChecks();
     // Suivi Jira : nouvelles assignations et mentions, interrogation espacée.
@@ -109,6 +111,7 @@ export function App() {
     return () => {
       stopped = true;
       stopReminders();
+      stopDrawers();
       stopUpdates();
       stopJiraWatch();
       stopConfluenceWatch();
@@ -132,6 +135,10 @@ export function App() {
 
   useShortcut('palette', () => setPaletteOpen(true));
   useShortcut('sidebar', toggleSidebar);
+  useShortcut('focus', () => {
+    const { focus: on, setFocus } = useLayout.getState();
+    setFocus(!on);
+  });
   useShortcut('settings', () => openSettings());
   useShortcut('help', () => useHelp.getState().show());
   // Après une mise à jour : les nouveautés, une fois l'espace de travail chargé.
@@ -171,48 +178,28 @@ export function App() {
           resize: t('common.kit.resize'),
         }}
       >
-        <div className="app">
-          <TitleBar />
-          <div className="workbench">
-            <ActivityBar />
-            <AnimatePresence initial={false}>
-              {sidebarOpen && (
-                <motion.aside
-                  className="side-shell"
-                  initial={{ width: 0, opacity: 0 }}
-                  animate={{ width: 'var(--sidebar-width)', opacity: 1 }}
-                  exit={{ width: 0, opacity: 0 }}
-                >
-                  <div className="side-switch">
-                    <Segmented
-                      value={sidePanel}
-                      options={[
-                        { value: 'pages', label: t('shell.sideSwitch.pages') },
-                        { value: 'agenda', label: t('shell.sideSwitch.agenda') },
-                      ]}
-                      onChange={(panel) => useUiStore.setState({ sidePanel: panel })}
-                    />
-                  </div>
-                  {sidePanel === 'pages' ? <PagesPanel /> : <AgendaPanel />}
-                  <SidebarResizer />
-                </motion.aside>
-              )}
-            </AnimatePresence>
-            {/* Fond assombri, visible uniquement sur petit écran (voir CSS) : un toucher referme la barre. */}
-            <AnimatePresence>
-              {sidebarOpen && (
-                <motion.div
-                  className="side-backdrop"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  onClick={toggleSidebar}
-                />
-              )}
-            </AnimatePresence>
-            <main className="main">{loaded && <PageView />}</main>
+        {/* Panneaux ancrables (#82, ADR 0013) autour de la page ; le menu Panneaux est dans la
+            barre de titre, d'où le contexte au-dessus d'elle. */}
+        <DockProvider value={dock}>
+          <div className="app">
+            <TitleBar />
+            <DockLayout>
+              <main className="main">
+                {focus && (
+                  <button
+                    type="button"
+                    className="btn small focus-exit"
+                    onClick={() => useLayout.getState().setFocus(false)}
+                  >
+                    <Minimize2 size={13} aria-hidden />
+                    {t('shell.focus.exit', { shortcut: shortcutText('focus', t) })}
+                  </button>
+                )}
+                {loaded && <PageView />}
+              </main>
+            </DockLayout>
           </div>
-        </div>
+        </DockProvider>
         <CommandPalette />
         <SettingsDialog />
         <MoveDialog />

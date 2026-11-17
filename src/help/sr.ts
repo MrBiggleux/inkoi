@@ -31,7 +31,8 @@ export const sr: HelpContent = {
     start: {
       title: 'Prvi koraci',
       summary: 'Napravi prve stranice, snađi se u prozoru i pokreni komandu.',
-      keywords: 'nova napravi šablon paleta komanda pretraga bočna traka putanja početak',
+      keywords:
+        'nova napravi šablon paleta komanda pretraga bočna traka panel kartica sadržaj povratne veze fokus putanja početak',
       blocks: [
         {
           type: 'p',
@@ -50,6 +51,7 @@ export const sr: HelpContent = {
           items: [
             '**Putanja** u naslovnoj traci pokazuje gde se nalazi otvorena stranica.',
             '**Zvono** čuva obaveštenja sesije (premeštene stranice, podsetnici, praćenja Jire i Confluencea): pročitaj ih svojim tempom.',
+            '**Paneli** (Stranice, Zadaci, Sadržaj, Povratne veze) prikazuju se dugmetom Paneli u naslovnoj traci. Prevuci karticu da je usidriš negde drugde (levo, desno, ispod stranice); tastaturom, {key:pageMenu} na kartici otvara njen meni. **Režim fokusa** ({key:focus}) ostavlja samo stranicu.',
             '**Podešavanja** ({key:settings}) obuhvataju jezik, izgled, VI, konektore, sinhronizaciju i tvoje podatke.',
             '**Nova verzija** se najavljuje značkom u naslovnoj traci: njene napomene, pa „Instaliraj i ponovo pokreni“. Instalacija se proverava (otisak i potpis) pre pokretanja; automatska provera se podešava u Podešavanja › Opšte.',
           ],
@@ -231,7 +233,7 @@ export const sr: HelpContent = {
           items: [
             'U dokumentu `@` predlaže datum: „sutra 9h“ pravi podsetnik. `/Podsetnik` ga dodaje direktno.',
             'U bazi, kolona **datum** daje rok, sa vremenom i podsetnikom (na vreme, 5 minuta… 1 dan ranije).',
-            '**Panel zadataka** (traka aktivnosti) okuplja rokove: zakasneli, danas, sutra… sa brzim poljem za potvrdu.',
+            '**Panel zadataka** (kartica pored Stranica) okuplja rokove: zakasneli, danas, sutra… sa brzim poljem za potvrdu.',
           ],
         },
         {

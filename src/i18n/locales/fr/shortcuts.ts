@@ -11,6 +11,7 @@ export const shortcuts = {
     palette: 'Palette de commandes',
     help: 'Aide',
     sidebar: 'Afficher ou masquer la barre latérale',
+    focus: 'Mode focus (la page seule)',
     settings: 'Réglages',
     uiLarger: "Agrandir le texte de l'interface",
     uiSmaller: "Réduire le texte de l'interface",

@@ -3,21 +3,8 @@
  * panneaux latéraux, palette de commandes, menus de page, dialogue « Déplacer vers… ».
  */
 export const shell = {
-  activityBar: {
-    panels: 'Panneaux',
-    pages: 'Pages et dossiers',
-    agenda: 'Tâches et rappels',
-    templates: 'Modèles',
-    search: 'Rechercher ({shortcut})',
-    settings: 'Réglages',
-  },
-  sideSwitch: {
-    pages: 'Pages',
-    agenda: 'Tâches et rappels',
-  },
-  sidebarResizer: {
-    label: 'Redimensionner la barre latérale',
-    hint: 'Glisser pour redimensionner · double-clic : largeur par défaut',
+  focus: {
+    exit: 'Quitter le mode focus ({shortcut})',
   },
   titleBar: {
     sidebar: 'Barre latérale ({shortcut})',
@@ -119,6 +106,9 @@ export const shell = {
       help: 'Aide',
     },
     commands: {
+      outline: 'Afficher le sommaire',
+      backlinks: 'Afficher les rétroliens',
+      focus: 'Mode focus : la page seule',
       templates: 'Parcourir les modèles',
       agenda: 'Tâches et rappels',
       sidebar: 'Afficher / masquer la barre latérale',

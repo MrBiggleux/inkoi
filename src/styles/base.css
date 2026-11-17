@@ -9,7 +9,6 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --border-line: var(--border-width) solid var(--border);
   --titlebar-height: 44px;
-  --activity-width: 48px;
 }
 
 *,
