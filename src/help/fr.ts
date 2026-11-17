@@ -52,6 +52,7 @@ export const fr: HelpContent = {
             'Le **fil d’Ariane** de la barre de titre montre où se trouve la page ouverte.',
             'La **cloche** garde les notifications de la séance (pages déplacées, rappels, suivis Jira et Confluence) : relisez-les à votre rythme.',
             'Les **réglages** ({key:settings}) règlent la langue, l’apparence, l’IA, les connecteurs, la synchronisation et vos données.',
+            'Une **nouvelle version** s’annonce par une pastille dans la barre de titre : ses notes, puis « Installer et redémarrer ». L’installateur est vérifié (empreinte et signature) avant d’être lancé ; la recherche automatique se règle dans Réglages › Général.',
           ],
         },
         {

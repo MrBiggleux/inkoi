@@ -16,6 +16,7 @@ notylus-core = { path = "crates/notylus-core" }
 notylus-connectors = { path = "crates/notylus-connectors" }
 notylus-links = { path = "crates/notylus-links" }
 notylus-sync = { path = "crates/notylus-sync" }
+bestiaire-updater = { path = "crates/bestiaire-updater" }
 # Kit du Bestiaire (sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md) : corriger là-bas,
 # puis monter le sous-module.
 bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }

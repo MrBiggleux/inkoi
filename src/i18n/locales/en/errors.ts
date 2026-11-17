@@ -82,6 +82,9 @@ export const errors: Messages['errors'] = {
   unsupportedVault: 'This vault was created by a newer version of Notylus',
   vaultExists: 'A vault already exists in this folder',
   vaultCorrupt: 'Unreadable vault file (incomplete or modified)',
+  updateFailed: 'Update failed',
+  updateChecksum: 'Damaged update file ({subject}): its checksum does not match, it was deleted',
+  updateSignature: 'Update refused: its signature is missing or invalid. Nothing was installed',
   notAnArchive: 'This file is not a Notylus archive',
   unsupportedArchive: 'Archive created by a newer version of Notylus: update the application',
   notANotionExport:

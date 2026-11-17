@@ -6,6 +6,7 @@ import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
+import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
   NewPage,
   Page,
@@ -155,6 +156,20 @@ export interface Backend {
   syncNow(): Promise<SyncReport>;
   syncConfigure(settings: { deviceName?: string; auto?: boolean }): Promise<SyncStatus>;
   syncDisconnect(): Promise<SyncStatus>;
+
+  /* Mises à jour (#72) */
+  /** Cherche une version plus récente sur le site du Bestiaire ; `null` : à jour. */
+  checkUpdate(prerelease: boolean): Promise<UpdateInfo | null>;
+  /**
+   * Télécharge l'installateur de `version` (trouvée par la dernière recherche) et en vérifie
+   * l'empreinte et la signature ; `onProgress(reçu, total)`.
+   */
+  downloadUpdate(
+    version: string,
+    onProgress: (received: number, total: number) => void,
+  ): Promise<void>;
+  /** Lance l'installateur vérifié par le moteur (aucun chemin ne vient de l'interface). */
+  installUpdate(): Promise<InstallOutcome>;
 }
 
 /**

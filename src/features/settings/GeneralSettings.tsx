@@ -3,6 +3,7 @@ import { BookOpen, CircleHelp } from 'lucide-react';
 import { useEffect } from 'react';
 import { ShortcutList } from '@/components/ShortcutList';
 import { Setting, Switch } from '@/components/ui';
+import { UpdateSettings } from '@/features/updates/UpdateSettings';
 import { LANGUAGES, useT, type Language } from '@/i18n';
 import { useHelp } from '@/store/help';
 import { useLanguageStore } from '@/store/language';
@@ -63,6 +64,7 @@ export function GeneralSettings() {
           onChange={(on) => useOnboarding.getState().setReleaseNotes(on)}
         />
       </Setting>
+      <UpdateSettings />
       <h3>{t('shortcuts.title')}</h3>
       <p className="hint">{t('shortcuts.hint')}</p>
       <ShortcutList />

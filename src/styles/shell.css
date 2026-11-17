@@ -1568,6 +1568,41 @@
 
 /* --- Liste des raccourcis (#73) ----------------------------------------------------- */
 
+/* Mise à jour disponible (#72) : pastille de la barre de titre. */
+.update-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration),
+    transform var(--motion-duration) var(--ease);
+}
+.update-badge:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  transform: translateY(-1px);
+}
+@media (pointer: coarse) {
+  .update-badge {
+    height: 44px;
+  }
+}
+/* Réglages › Général › Mises à jour. */
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Réglages › Général : boutons de l'aide (#74, la fenêtre a son propre CSS chargé avec elle). */
 .help-buttons {
   display: flex;

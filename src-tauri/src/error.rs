@@ -181,6 +181,13 @@ pub enum ErrorCode {
     VaultExists,
     /// Fichier du coffre incomplet, modifié ou illisible ; `detail`.
     VaultCorrupt,
+    /* Mises à jour */
+    /// Manifeste illisible, version introuvable, installation impossible ; `detail`.
+    UpdateFailed,
+    /// Taille ou empreinte de l'installateur différente du site ; `subject` : le fichier.
+    UpdateChecksum,
+    /// Signature absente ou invalide : la mise à jour est refusée ; `detail`.
+    UpdateSignature,
     /* Archive « toutes mes données » */
     /// Le fichier choisi n'est pas une archive Notylus.
     NotAnArchive,
@@ -336,6 +343,20 @@ impl From<ConnectorError> for Error {
             code,
             subject: e.subject,
             detail: e.detail,
+        }
+    }
+}
+
+/// Erreurs des mises à jour (`bestiaire-updater`).
+impl From<bestiaire_updater::Error> for Error {
+    fn from(e: bestiaire_updater::Error) -> Self {
+        use bestiaire_updater::Error as Update;
+        match e {
+            Update::Net(e) => e.into(),
+            Update::Failed(detail) => err!(UpdateFailed).detail(detail),
+            Update::Checksum(file) => err!(UpdateChecksum, file),
+            Update::Signature(detail) => err!(UpdateSignature).detail(detail),
+            Update::Io(e) => err!(Io).detail(e),
         }
     }
 }

@@ -11,6 +11,7 @@ mod save_targets;
 mod secrets;
 mod settings_access;
 mod sync;
+mod updates;
 
 use std::sync::{Arc, Mutex};
 
@@ -52,6 +53,8 @@ pub struct AppState {
     pub save_targets: save_targets::SaveTargets,
     /// Dossiers de coffre choisis pour la synchronisation, en attente de connexion.
     pub sync_folders: save_targets::SaveTargets,
+    /// Mises à jour depuis le site du Bestiaire (#72, `updates.rs`).
+    pub updates: updates::Updates,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -107,6 +110,7 @@ pub fn run() {
 
             let sync = sync::restore(&store);
             let ai = ai::service(secrets.clone())?;
+            let updates = updates::service()?;
             app.manage(AppState {
                 sync,
                 secrets,
@@ -116,6 +120,7 @@ pub fn run() {
                 notion,
                 save_targets: save_targets::SaveTargets::default(),
                 sync_folders: save_targets::SaveTargets::default(),
+                updates,
             });
             Ok(())
         })
@@ -165,6 +170,9 @@ pub fn run() {
             sync::sync_now,
             sync::sync_configure,
             sync::sync_disconnect,
+            updates::updates_check,
+            updates::updates_download,
+            updates::updates_install,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Notylus");

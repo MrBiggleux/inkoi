@@ -80,6 +80,10 @@ export const errors: Messages['errors'] = {
   unsupportedVault: 'Ovaj sef je napravila novija verzija programa Notylus',
   vaultExists: 'Sef već postoji u ovoj fascikli',
   vaultCorrupt: 'Datoteka sefa je nečitljiva (nepotpuna ili izmenjena)',
+  updateFailed: 'Ažuriranje nije uspelo',
+  updateChecksum: 'Oštećena datoteka ažuriranja ({subject}): otisak se ne poklapa, obrisana je',
+  updateSignature:
+    'Ažuriranje odbijeno: potpis nedostaje ili nije ispravan. Ništa nije instalirano',
   notAnArchive: 'Ova datoteka nije Notylus arhiva',
   unsupportedArchive: 'Arhivu je napravila novija verzija programa Notylus: ažurirajte aplikaciju',
   notANotionExport:

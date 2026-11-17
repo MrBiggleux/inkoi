@@ -16,6 +16,7 @@ import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
 import { greetAfterUpdate, useHelp } from '@/store/help';
+import { startUpdateChecks, useUpdates } from '@/store/updates';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { useT } from '@/i18n';
@@ -47,6 +48,8 @@ const ExportDialog = lazy(() =>
 );
 // Aide intégrée (#74) : chargée à la première ouverture (F1, bouton, palette, nouveautés).
 const HelpDialog = lazy(() => import('@/features/help/HelpDialog'));
+// Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
+const UpdateDialog = lazy(() => import('@/features/updates/UpdateDialog'));
 const SaveTemplateDialog = lazy(() =>
   import('@/features/templates/SaveTemplateDialog').then((m) => ({
     default: m.SaveTemplateDialog,
@@ -89,6 +92,8 @@ export function App() {
     // IA : désactivée par défaut, rien n'en est affiché tant qu'aucun fournisseur n'est choisi.
     void useAi.getState().load();
     const stopReminders = startReminderLoop();
+    // Mises à jour (#72) : peu après le lancement, puis toutes les 6 heures (réglable).
+    const stopUpdates = startUpdateChecks();
     // Suivi Jira : nouvelles assignations et mentions, interrogation espacée.
     const stopJiraWatch = startJiraWatch();
     // Suivi Confluence : modifications des pages suivies, interrogation espacée.
@@ -104,6 +109,7 @@ export function App() {
     return () => {
       stopped = true;
       stopReminders();
+      stopUpdates();
       stopJiraWatch();
       stopConfluenceWatch();
       stopGoogleWatch();
@@ -133,6 +139,7 @@ export function App() {
     if (loaded) void greetAfterUpdate();
   }, [loaded]);
   const helpMounted = useHelp((s) => s.mounted);
+  const updateDialog = useUpdates((s) => s.dialogOpen);
   // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
   // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
   // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
@@ -218,6 +225,7 @@ export function App() {
         {/* Suspense à part : le chargement de l'aide ne masque pas une autre fenêtre. Montée dès
             la première ouverture, puis gardée pour l'animation de fermeture. */}
         <Suspense fallback={null}>{helpMounted && <HelpDialog />}</Suspense>
+        <Suspense fallback={null}>{updateDialog && <UpdateDialog />}</Suspense>
         <Toasts />
         <ConfirmHost />
         <ContextMenu />

@@ -51,6 +51,7 @@ export const en: HelpContent = {
             'The **breadcrumb** in the title bar shows where the open page is.',
             'The **bell** keeps the notifications of the session (moved pages, reminders, Jira and Confluence watches): read them at your own pace.',
             '**Settings** ({key:settings}) cover language, appearance, AI, connectors, sync and your data.',
+            'A **new version** shows up as a badge in the title bar: its notes, then “Install and restart”. The installer is verified (checksum and signature) before it runs; automatic checks are set in Settings › General.',
           ],
         },
         {

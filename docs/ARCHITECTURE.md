@@ -563,6 +563,25 @@ ferme avant le popover ou la fenêtre. `Modal` accepte `resizable="<clé>"` : po
 double-clic sur le titre) et taille gardée ; les réglages s'en servent (`features/settings/SettingsDialog.tsx`).
 `Menu` arrive avec le menu contextuel des tickets Jira (#167), `Splitter` avec la coque à panneaux (D1.1).
 
+### Mises à jour (`crates/bestiaire-updater`, #72)
+
+Crate autonome (ADR 0001, option b), sans Tauri, repris de Gitsune `src-tauri/src/updater.rs` et paramétré par
+l'application (`UpdaterConfig` : clé du manifeste, version, clé publique) : à déplacer dans le kit quand une seconde
+application l'adoptera. Il lit `https://bestiaire-apps.runasp.net/telechargements/manifeste.json`, choisit la version la
+plus récente (préversions sur demande, et toujours celles de la version de test installée) et l'installateur du
+système (NSIS ou MSI sous Windows, AppImage ou paquet sous Linux, image disque sous macOS). Le téléchargement est
+vérifié par sa taille, son empreinte SHA-256 et, si une clé publique est compilée, sa signature minisign
+(`<installateur>.sig`, `tauri signer sign`) : une signature absente ou invalide est refusée, le fichier supprimé.
+L'installation ne lance que le fichier vérifié, gardé par le moteur. Tests : choix de la version et du fichier,
+chemins sûrs, signature et empreinte refusées, et téléchargement de bout en bout sur un serveur local.
+
+`src-tauri/src/updates.rs` en fait les commandes `updates_check`, `updates_download` (avancement par
+`notylus://update-progress`) et `updates_install` (Notylus se ferme, ou le fichier est ouvert par le système). La clé
+publique vient de `NOTYLUS_UPDATE_PUBKEY` ou de `src-tauri/updates.pub`, lus par `build.rs`
+([SIGNATURE.md](SIGNATURE.md)). Interface : `store/updates.ts` (réglage `ui.updates`), `features/updates/`
+(pastille de la barre de titre, fenêtre chargée à la demande, section de Réglages › Général). Le moteur de démo
+est à jour, sauf avec `?update` dans l'adresse (captures).
+
 ### Kit du Bestiaire (`vendor/bestiaire`)
 
 Code partagé de la suite, dans le dépôt `bestiaire` (`docs/KIT.md` là-bas), consommé en sous-module : dépendances

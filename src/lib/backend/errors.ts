@@ -82,6 +82,10 @@ export type ErrorCode =
   | 'unsupportedVault'
   | 'vaultExists'
   | 'vaultCorrupt'
+  /* Mises à jour */
+  | 'updateFailed'
+  | 'updateChecksum'
+  | 'updateSignature'
   /* Archive « toutes mes données » */
   | 'notAnArchive'
   | 'unsupportedArchive'

@@ -27,8 +27,15 @@ La clé porte déjà le nom d'Inkoi (ADR 0015) : elle sert aussi après le renom
   hors du poste (gestionnaire de mots de passe) : sans eux, plus aucune mise à jour ne pourra
   être signée, et il faudrait publier une version à installer à la main avec une nouvelle clé
   publique.
-- **Clé publique** (`inkoi-updates.key.pub`) : pas secrète. Elle est versionnée dans
-  `src-tauri/updates.pub` et compilée dans l'application par la mise à jour automatique (#72).
+- **Clé publique** (`inkoi-updates.key.pub`) : pas secrète. La copier telle quelle dans
+  `src-tauri/updates.pub` et la versionner (commit `build: clé publique des mises à jour`) : `build.rs` la compile
+  dans l'application (#72), et la variable `NOTYLUS_UPDATE_PUBKEY` la remplace si elle est définie à la
+  compilation.
+
+  Tant que ce fichier n'existe pas, la mise à jour ne vérifie que l'empreinte SHA-256 publiée sur le site (la
+  fenêtre l'indique : « Empreinte vérifiée »). Dès qu'il existe, toute mise à jour sans signature valide est
+  refusée : publier alors chaque installateur avec son `.sig`, sinon l'application ne pourra plus se mettre à
+  jour d'elle-même.
 
 ## 2. Publier une version
 
@@ -59,7 +66,15 @@ Sans clé, le script s'arrête avant de compiler (réglage `"signature": true` d
 `publication` de `package.json`). `--sans-signature` publie quand même, pour un essai.
 `npm run publication -- --aide` liste toutes les options.
 
-## 3. Plus de compilation sur Actions
+## 3. Ce que vérifie l'application
+
+À la recherche (au lancement, puis toutes les 6 heures, ou Réglages › Général › Rechercher maintenant), Notylus
+lit `https://bestiaire-apps.runasp.net/telechargements/manifeste.json` et cherche l'entrée `notylus` (elle deviendra
+`inkoi` avec le renommage, #75). Le site range chaque `.sig` à côté de son installateur et le décrit dans le
+manifeste (nature `signature`). Au téléchargement : taille et empreinte du manifeste, puis signature avec la clé
+compilée. En cas d'écart, le fichier est supprimé et rien n'est lancé.
+
+## 4. Plus de compilation sur Actions
 
 `release.yml` ne compile plus rien dès que la variable de dépôt `PUBLICATION_LOCALE` vaut
 `true` : Settings › Secrets and variables › Actions › onglet **Variables** ›

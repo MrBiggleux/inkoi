@@ -51,6 +51,7 @@ export const sr: HelpContent = {
             '**Putanja** u naslovnoj traci pokazuje gde se nalazi otvorena stranica.',
             '**Zvono** čuva obaveštenja sesije (premeštene stranice, podsetnici, praćenja Jire i Confluencea): pročitaj ih svojim tempom.',
             '**Podešavanja** ({key:settings}) obuhvataju jezik, izgled, VI, konektore, sinhronizaciju i tvoje podatke.',
+            '**Nova verzija** se najavljuje značkom u naslovnoj traci: njene napomene, pa „Instaliraj i ponovo pokreni“. Instalacija se proverava (otisak i potpis) pre pokretanja; automatska provera se podešava u Podešavanja › Opšte.',
           ],
         },
         {
