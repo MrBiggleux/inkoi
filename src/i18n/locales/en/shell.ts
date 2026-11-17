@@ -27,6 +27,7 @@ export const shell: Messages['shell'] = {
     lightTheme: 'Light theme',
     darkTheme: 'Dark theme',
     settings: 'Settings',
+    help: 'Help ({shortcut})',
   },
   pageView: {
     emptyTitle: 'No page open',
@@ -108,6 +109,7 @@ export const shell: Messages['shell'] = {
       display: 'View',
       settings: 'Settings',
       appearance: 'Appearance',
+      help: 'Help',
     },
     commands: {
       templates: 'Browse templates',
@@ -119,6 +121,8 @@ export const shell: Messages['shell'] = {
       ai: 'Set up AI',
       connectors: 'Connectors',
       theme: 'Theme: {name}',
+      help: 'Open help',
+      releases: 'Release notes',
     },
   },
   agendaPanel: {

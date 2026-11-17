@@ -1,0 +1,389 @@
+import type { HelpContent } from './types';
+
+/** Pomoć na srpskom, latinica (iste teme i isti blokovi kao `fr.ts`). */
+export const sr: HelpContent = {
+  title: 'Pomoć',
+  search: 'Pretraži pomoć…',
+  noResults: 'Nijedna tema ne odgovara.',
+  groups: {
+    use: 'Pisanje i organizacija',
+    connect: 'Povezivanje',
+    configure: 'Podešavanja',
+    reference: 'Podsetnik',
+  },
+  copy: 'Kopiraj',
+  copied: 'Kopirano',
+  shortcuts: {
+    head: ['Radnja', 'Prečica'],
+    extra: [
+      ['Meni blokova, u praznom redu', '`/`'],
+      ['Pomeni stranicu (ili je napravi)', '`[[`'],
+      ['Datum, podsetnik, stranica ili osoba', '`@`'],
+      ['Emodži po imenu (`:rocket:`)', '`:`'],
+      ['Proračun u tekstu (`12 * 3 =`)', '`=` pa razmak'],
+      ['Meni stranice, bloka ili kartice', 'desni klik'],
+      ['Preimenuj stranicu u stablu', 'dvoklik'],
+      ['Uzmi stranicu u stablu prstom', 'dugi pritisak'],
+      ['Zatvori prozor, pomoć, meni ili paletu', 'Esc'],
+    ],
+  },
+  topics: {
+    start: {
+      title: 'Prvi koraci',
+      summary: 'Napravi prve stranice, snađi se u prozoru i pokreni komandu.',
+      keywords: 'nova napravi šablon paleta komanda pretraga bočna traka putanja početak',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Notylus objedinjuje **dokumente** sa blokovima, **baze podataka**, **tabelu**, rukom pisane **sveske**, **dijagrame** i **portfolije**. Sve ostaje na tvom uređaju, bez naloga i bez pretplate.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Napravi stranicu dugmetom **Nova** u naslovnoj traci: izaberi njen tip ili kreni od **šablona** (zadaci, projekat, budžet, sastanak, putovanje…).',
+            'Rasporedi stranice u **stablu** bočne trake ({key:sidebar} je prikazuje ili sakriva): vidi [Stranice i fascikle](#pages).',
+            'Potraži stranicu ili komandu u **paleti** ({key:palette}): dovoljno je nekoliko slova po redu („bdžt“ nalazi „Budžet“). Poslednje komande su prve.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            '**Putanja** u naslovnoj traci pokazuje gde se nalazi otvorena stranica.',
+            '**Zvono** čuva obaveštenja sesije (premeštene stranice, podsetnici, praćenja Jire i Confluencea): pročitaj ih svojim tempom.',
+            '**Podešavanja** ({key:settings}) obuhvataju jezik, izgled, VI, konektore, sinhronizaciju i tvoje podatke.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Ova pomoć se otvara sa {key:help}, dugmetom **?** u naslovnoj traci ili iz palete. Pretraga zanemaruje dijakritike i velika slova: „cetvrtak“ nalazi „Četvrtak“.',
+        },
+      ],
+    },
+    pages: {
+      title: 'Stranice i fascikle',
+      summary: 'Rasporedi stranice u stablu, tastaturom ili mišem, i vrati obrisanu stranicu.',
+      keywords:
+        'stablo fascikla podstranica premesti prevuci preimenuj dupliraj korpa vrati obriši tastatura',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Prevuci i otpusti**: na vrh ili dno reda da staviš stranicu pre ili posle, na sredinu da je staviš unutra. Prstom, **dugi pritisak** uzima stranicu; Esc otkazuje.',
+            '**Tastaturom**: strelice prolaze kroz stablo (→ otvara, ← zatvara), Enter otvara stranicu, {key:rename} preimenuje, {key:pageMenu} otvara radnje stranice.',
+            '**Premeštanje tastaturom**: {key:movePage} pomera stranicu gore ili dole među sestrinskim, {key:nestPage} je stavlja u prethodnu stranicu ili je vadi.',
+            '**Premesti u…**, **Dupliraj** i **Izvezi** su u meniju stranice (dugme ⋯ ili desni klik).',
+          ],
+        },
+        { type: 'h', text: 'Korpa' },
+        {
+          type: 'p',
+          text: 'Obrisana stranica ide u **korpu** zajedno sa podstranicama. Podrazumevano se tamo čuva 30 dana (podesivo, ili se nikad ne prazni); „Vrati“ je vraća na mesto, sa celim sadržajem.',
+        },
+      ],
+    },
+    documents: {
+      title: 'Dokumenti i blokovi',
+      summary:
+        'Piši u blokovima: naslovi, liste, zadaci, tabele, kolone, mediji, proračuni i veze.',
+      keywords:
+        'blok kosa crta naslov lista zadatak citat kod tabela kolona napomena preklopnik slika fajl pdf veza pregled pomen povratna veza proračun formula jednačina latex mermaid ugradnja youtube markdown ručka boja',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Otkucaj `/` u praznom redu da izabereš blok, raspoređen po grupama: tekst, liste, mediji, napredno, konektori. Izabrani tekst se oblikuje iz plutajuće trake ({key:bold}, {key:italic}); `#`, `-` ili `1.` na početku reda prave naslov ili listu.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Ručka bloka**: `+` umeće blok ispod; prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (pretvori, boja, dupliraj, pomeri gore, obriši).',
+            '**Veze između stranica**: `/Stranica` pravi podstranicu, `[[` pominje stranicu; na dnu stranice „Pomenuto u…“ navodi povratne veze.',
+            '**Veb veze**: zadrži pokazivač na vezi za karticu pregleda, {key:openLink} da je otvoriš. Adresa nalepljena sama u redu postaje bogata kartica.',
+            '**Proračuni**: `12 * 3 =` pa razmak upisuje rezultat; blok **Proračun** se ažurira uživo, sa spiskom funkcija.',
+            '**Mediji**: slike uvezene, nalepljene ({key:paste}) ili prevučene, priloženi fajlovi sa plejerom za PDF, zvuk i video, ugradnje (YouTube, Figma, Google Maps…).',
+            '**Napredni blokovi**: sadržaj, LaTeX jednačine, Mermaid dijagrami, crtež olovkom, prikaz baze, portfolio.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Nalepi Markdown (`# Naslov`, liste, tabele): biće oblikovan. U bloku ili formuli, {key:submit} potvrđuje.',
+        },
+      ],
+    },
+    databases: {
+      title: 'Baze podataka',
+      summary: 'Tipizovani redovi, prikazani kao tabela, tabla, kalendar ili vremenska linija.',
+      keywords:
+        'baza svojstvo kolona prikaz tabela tabla kanban kalendar vremenska linija gantogram prekretnica filter sortiranje formula csv red kartica',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem.',
+        },
+        {
+          type: 'table',
+          head: ['Prikaz', 'Za'],
+          rows: [
+            ['Tabela', 'unos i poređenje; zbirovi na dnu kolona'],
+            ['Tabla', 'praćenje statusa: prevuci kartice iz jedne kolone u drugu'],
+            ['Kalendar', 'pregled datuma; i događaji iz Google kalendara'],
+            [
+              'Vremenska linija',
+              'planiranje: trake za prevlačenje i razvlačenje, prekretnice, napredak, faze',
+            ],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Red se otvara u svojoj **kartici**, sa beleškama; {key:submit} prelazi na novi red.',
+            '**Uvoz i izvoz CSV-a** iz trake s alatkama.',
+            'Postojeća baza može se prikazati i **u dokumentu** (`/Prikaz baze`).',
+          ],
+        },
+      ],
+    },
+    spreadsheet: {
+      title: 'Tabela',
+      summary: 'Ćelije, formule na francuskom ili engleskom, formati i grafikoni.',
+      keywords:
+        'tabela ćelija formula zbir prosek ako funkcija grafikon format excel kopiraj nalepi',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Formula počinje sa `=`: `=SUM(B2:B7)`, `=IF(A1>0; "da"; "ne")`. Funkcije se pišu na engleskom ili francuskom (`SUM` ili `SOMME`), sa `;` ili `,` između argumenata.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Strelice i Tab za kretanje, Enter ili {key:rename} za izmenu ćelije, direktno kucanje zamenjuje njen sadržaj.',
+            '{key:undo} poništava, {key:redo} vraća; {key:bold} i {key:italic} oblikuju.',
+            'Formati valute i procenta; kopiranje i lepljenje sa Excelom.',
+            '**Grafikoni**: stubci, linije, površine ili prsten, iz opsega.',
+          ],
+        },
+      ],
+    },
+    notebooks: {
+      title: 'Rukom pisane sveske',
+      summary: 'Piši i crtaj olovkom, na papiru po izboru.',
+      keywords:
+        'sveska olovka mastilo pritisak gumica papir linije cornell notni milimetarski crtež',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Sveska prati **pritisak** olovke. Izaberi njen **papir** među 16 vrsta (linije, Seyès, Cornell, notni, tablatura, milimetarski, izometrijski, storiboard…), u 4 nijanse, uključujući škriljac.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Dugme **gumice** na olovci briše; režim **samo olovka** zanemaruje prste i dlan.',
+            '{key:undo} poništava poslednji potez, {key:redo} ga vraća.',
+            'Za skicu usred teksta koristi blok **Crtež** u dokumentu.',
+          ],
+        },
+      ],
+    },
+    diagrams: {
+      title: 'Dijagrami',
+      summary: 'Organigrami i dijagrami toka u stilu Visia ili draw.io, sa uvozom.',
+      keywords:
+        'dijagram oblik konektor strelica organigram tok bpmn uml mreža maketa visio drawio uvoz poravnaj mreža',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Prevuci oblik iz **biblioteke** (148 oblika u 10 kategorija, sa pretragom i nedavnim oblicima), pa ga poveži iz njegovih tačaka spajanja. Konektor se crta prav, pod pravim uglom ili zakrivljen.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Tastaturom**: Tab ide od oblika do oblika, strelice ga pomeraju (Shift: 1 px), Enter menja njegov tekst, `C` ga povezuje, Del ga briše.',
+            '{key:duplicate} duplira izbor; {key:undo} i {key:redo} poništavaju i vraćaju.',
+            'Poravnanje, raspoređivanje, lepljenje za mrežu i pregled su u traci s alatkama.',
+            '**Uvezi** dijagram iz draw.io (`.drawio`, `.xml`, `.drawio.svg`) ili Visia (`.vsdx`): dugme za uvoz ili prevuci fajl na platno.',
+          ],
+        },
+      ],
+    },
+    portfolio: {
+      title: 'Portfoliji',
+      summary: 'Okupi slike, video snimke, veze, fajlove i beleške kao mozaik, mrežu ili listu.',
+      keywords: 'portfolio slika video youtube veza fajl beleška mozaik mreža oznaka preglednik',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'Dodaj stavku **prevlačenjem**, **lepljenjem** ({key:paste}) ili dugmetom **Dodaj**: slika, video (YouTube, Vimeo… ili fajl), veza sa pregledom, fajl ili beleška.',
+            'Razvrstaj pomoću **oznaka**, filtriraj, pretraži; promeni raspored (mozaik, mreža, lista).',
+            '**Preglednik** se otvara na stavci i prelistava strelicama.',
+            'Blok `/Portfolio` prikazuje portfolio usred dokumenta.',
+          ],
+        },
+      ],
+    },
+    tasks: {
+      title: 'Zadaci i podsetnici',
+      summary: 'Rokovi, podsetnici i panel koji ih okuplja.',
+      keywords: 'zadatak rok podsetnik obaveštenje panel datum sutra zakasnelo agenda',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'U dokumentu `@` predlaže datum: „sutra 9h“ pravi podsetnik. `/Podsetnik` ga dodaje direktno.',
+            'U bazi, kolona **datum** daje rok, sa vremenom i podsetnikom (na vreme, 5 minuta… 1 dan ranije).',
+            '**Panel zadataka** (traka aktivnosti) okuplja rokove: zakasneli, danas, sutra… sa brzim poljem za potvrdu.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Podsetnici pokreću **sistemsko obaveštenje** i ostaju u zvonu. Oglašavaju se samo dok je aplikacija otvorena.',
+        },
+      ],
+    },
+    connectors: {
+      title: 'Konektori',
+      summary: 'Jira, Confluence, Google kalendar, Notion i webhookovi, podrazumevano isključeni.',
+      keywords:
+        'konektor jira tiket confluence stranica google kalendar notion webhook token cloud data center lokalna mreža zscaler praćenje',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Uključi konektor u Podešavanja › Konektori. Njegove `/` komande se pojavljuju tek kad je uključen; tokeni i ključevi ostaju u **sistemskom privesku ključeva**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Jira** (Cloud ili na sopstvenom serveru): `/Jira tiket`, ili nalepi ključ (`PROJ-123`) ili adresu; `/Jira lista`, `/Moji Jira tiketi`, `/Jira tabla`; obaveštenje o novim dodelama.',
+            '**Confluence**: omiljene i praćene stranice, kartica nalepljene stranice, obaveštenje kad je neko drugi izmeni.',
+            '**Google kalendar** (samo čitanje): događaji u kalendaru baza i panelu zadataka, sa svojim podsetnicima.',
+            '**Notion**: uvoz stranica i baza podeljenih sa tvojom integracijom.',
+            '**Webhook**: šalje zahtev ka n8n, Zapier, Make…',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Iza korporativnog proksija kao što je Zscaler, ili za interni server, uključi **Server na lokalnoj mreži** za taj sajt: bez toga Notylus iz bezbednosnih razloga odbija privatne adrese.',
+        },
+      ],
+    },
+    sync: {
+      title: 'Sinhronizacija',
+      summary: 'Pronađi svoje stranice na više uređaja, šifrovano s kraja na kraj.',
+      keywords:
+        'sinhronizacija uređaj fascikla onedrive drive nas syncthing lozinka šifrovanje sukob kopija',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Notylus se sinhronizuje preko **fascikle** koju već sinhronizuješ (OneDrive, Google Drive, NAS deljenje, Syncthing…), bez servera i bez naloga. Sve u njoj je **šifrovano**: nečitljivi fajlovi i neprozirna imena.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'U Podešavanja › Sinhronizacija izaberi fasciklu i **lozinku**.',
+            'Na drugom uređaju izaberi istu fasciklu i istu lozinku.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Lozinka se nikad ne upisuje u fasciklu: bez nje podaci se ne mogu pročitati. Stranica izmenjena na dva uređaja zadržava najnoviju verziju, druga ostaje u kopiji.',
+        },
+      ],
+    },
+    ai: {
+      title: 'Veštačka inteligencija',
+      summary: 'Poboljšaj, sažmi ili prevedi izabrani tekst, sopstvenim ključem.',
+      keywords:
+        'vi veštačka inteligencija claude openai gemini copilot lokalni model ollama lm studio ključ sažmi prevedi',
+      blocks: [
+        {
+          type: 'p',
+          text: 'VI je podrazumevano **isključena**: ništa se ne prikazuje dok je ne izabereš u Podešavanja › Veštačka inteligencija. Radi sa tvojim ključem (Claude, OpenAI, Gemini), tvojom GitHub Copilot pretplatom ili lokalnim modelom (LM Studio, Ollama…).',
+        },
+        {
+          type: 'list',
+          items: [
+            'Izaberi tekst: **poboljšaj**, **sažmi**, **nastavi**, **prevedi**, **izdvoji zadatke** ili slobodno uputstvo.',
+            'Odgovor se prikazuje kako stiže; **Zaustavi** ga prekida.',
+            'Šalje se samo izabrani tekst; ključ ostaje u sistemskom privesku ključeva.',
+          ],
+        },
+      ],
+    },
+    appearance: {
+      title: 'Izgled i pristupačnost',
+      summary: 'Teme, kontrast, veličina teksta, animacije i fontovi.',
+      keywords:
+        'tema boja tamna svetla kontrast veličina teksta font animacija smanji pristupačnost tastatura fokus css',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Teme** Papeterie, Lanterne, Brume i Ardoise, svetle i tamne; tema može da prati sistem.',
+            '**Visok kontrast**: dve teme, birane automatski kada ga sistem zatraži.',
+            '**Veličina teksta interfejsa** od 90% do 150%: {key:uiLarger}, {key:uiSmaller}, {key:uiReset}. Sadržaj stranica zadržava svoju veličinu.',
+            '**Animacije**: isključuje ih podešavanje ili sistemsko „smanji pokrete“.',
+            '**Napredni režim**: svaka boja se može podesiti, a kontrast se proverava usput.',
+            'Fontovi, gustina, uglovi, senke, raspored i slobodan CSS; tema se izvozi i uvozi kao JSON (i one iz stare verzije).',
+          ],
+        },
+      ],
+    },
+    data: {
+      title: 'Tvoji podaci',
+      summary: 'Rezervne kopije, arhiva „Svi moji podaci“, uvoz iz Notiona i nečitljiv sadržaj.',
+      keywords:
+        'podaci arhiva zip izvoz uvoz rezervna kopija notion korpa nečitljivo karantin pdf word markdown',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Svi moji podaci** (Podešavanja › Podaci): ZIP arhiva čitljiva bez Notylusa, i njen uvoz, koji ništa ne prepisuje.',
+            '**Uvoz iz Notiona**: izvoz „Markdown & CSV“ (ZIP), bez naloga i bez mreže; izveštaj navodi šta nije moglo da se prenese kakvo jeste.',
+            '**Izvoz stranice**: PDF, Word, Markdown, HTML, CSV ili SVG, zavisno od tipa, iz njenog menija.',
+            '**Automatska rezervna kopija** pre svake promene formata baze (fascikla `backups`, čuva se 5).',
+            '**Nečitljiv sadržaj** se sklanja netaknut, nikad se ne briše: stranica to kaže i nudi da se krene od prazne stranice.',
+          ],
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Prečice na tastaturi',
+      summary: 'Sve prečice, sa tasterima tvog sistema.',
+      keywords: 'prečica tastatura taster ctrl cmd komanda',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Na macOS-u ⌘ zamenjuje Ctrl, a ⌥ zamenjuje Alt. Isti spisak je u Podešavanja › Opšte.',
+        },
+        { type: 'shortcuts' },
+      ],
+    },
+    releases: {
+      title: 'Napomene o izdanju',
+      summary: 'Šta je novo i ispravljeno u svakoj verziji.',
+      keywords: 'verzija novo izmene ažuriranje ispravke',
+      blocks: [{ type: 'releases' }],
+    },
+  },
+  releases: {
+    installed: 'Instalirano',
+    isNew: 'Novo',
+    note: '',
+    untranslated: 'Ova verzija još nije prevedena: njene napomene su prikazane na francuskom.',
+    empty: 'Još nema napomena o izdanju: pojaviće se sa prvom objavljenom verzijom.',
+    sections: {
+      '✨': 'Novosti',
+      '🐛': 'Ispravke',
+      '⚡': 'Performanse',
+      '♻️': 'Preuređenje koda',
+      '📚': 'Dokumentacija',
+    },
+  },
+  whatsNew: {
+    title: 'Novosti u Notylusu {version}',
+    hint: 'Ove napomene su uvek dostupne u pomoći ({key:help}).',
+    close: 'Zatvori',
+    closeForever: 'Zatvori i ne prikazuj više',
+    closeTitle: 'Ove napomene će se vratiti sa sledećim ažuriranjem',
+    closeForeverTitle: 'Ne prikazuj novosti posle ažuriranja',
+  },
+};

@@ -29,6 +29,8 @@ const ALLOWED_FILES: Record<string, string> = {
 /** Dossiers exemptés, avec leur raison. */
 const ALLOWED_DIRS: Record<string, string> = {
   'i18n/locales/': 'fichiers de traduction',
+  'help/':
+    'aide intégrée (#74) : contenu en données, un fichier par langue, vérifié par help.test.ts',
   'lib/formula/':
     'langue des formules (noms français et anglais, messages) : traduction à part, avec le choix des noms de fonctions',
 };

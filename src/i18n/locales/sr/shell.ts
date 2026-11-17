@@ -27,6 +27,7 @@ export const shell: Messages['shell'] = {
     lightTheme: 'Svetla tema',
     darkTheme: 'Tamna tema',
     settings: 'Podešavanja',
+    help: 'Pomoć ({shortcut})',
   },
   pageView: {
     emptyTitle: 'Nijedna stranica nije otvorena',
@@ -112,6 +113,7 @@ export const shell: Messages['shell'] = {
       display: 'Prikaz',
       settings: 'Podešavanja',
       appearance: 'Izgled',
+      help: 'Pomoć',
     },
     commands: {
       templates: 'Pregledaj šablone',
@@ -123,6 +125,8 @@ export const shell: Messages['shell'] = {
       ai: 'Podesi veštačku inteligenciju',
       connectors: 'Konektori',
       theme: 'Tema: {name}',
+      help: 'Otvori pomoć',
+      releases: 'Napomene o izdanju',
     },
   },
   agendaPanel: {

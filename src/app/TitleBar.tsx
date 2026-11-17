@@ -1,10 +1,20 @@
-import { ChevronRight, Moon, PanelLeft, Plus, Search, Settings, Sun } from 'lucide-react';
+import {
+  ChevronRight,
+  CircleHelp,
+  Moon,
+  PanelLeft,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+} from 'lucide-react';
 import { Fragment } from 'react';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { useAnchor } from '@/components/Popover';
 import { PageIcon } from '@/components/PageIcon';
 import { useT } from '@/i18n';
 import { isDemo } from '@/lib/platform';
+import { useHelp } from '@/store/help';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
@@ -63,6 +73,15 @@ export function TitleBar() {
       </button>
       <NewPageMenu anchor={newMenu.anchor} onClose={newMenu.close} />
       <NotificationCenter />
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => useHelp.getState().show()}
+        title={t('shell.titleBar.help', { shortcut: shortcutText('help', t) })}
+        aria-label={t('shell.titleBar.help', { shortcut: shortcutText('help', t) })}
+      >
+        <CircleHelp size={16} />
+      </button>
       <button
         className="icon-btn"
         onClick={toggleDark}

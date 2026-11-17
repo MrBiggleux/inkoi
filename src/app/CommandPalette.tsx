@@ -1,5 +1,7 @@
 import {
+  BookOpen,
   CalendarCheck,
+  CircleHelp,
   LayoutTemplate,
   Moon,
   PanelLeft,
@@ -19,6 +21,7 @@ import { PRESETS } from '@/features/theme/tokens';
 import { fuzzyScore } from '@/lib/fuzzy';
 import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import type { PageKind } from '@/lib/types';
+import { useHelp } from '@/store/help';
 import { useRecentCommands } from '@/store/recentCommands';
 import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
@@ -152,6 +155,21 @@ export function CommandPalette() {
         hint: t('shell.commandPalette.hints.settings'),
         icon: <Plug size={16} />,
         run: () => openSettings('connectors'),
+      },
+      {
+        id: 'help',
+        label: t('shell.commandPalette.commands.help'),
+        hint: t('shell.commandPalette.hints.help'),
+        icon: <CircleHelp size={16} />,
+        shortcut: 'help',
+        run: () => useHelp.getState().show(),
+      },
+      {
+        id: 'releases',
+        label: t('shell.commandPalette.commands.releases'),
+        hint: t('shell.commandPalette.hints.help'),
+        icon: <BookOpen size={16} />,
+        run: () => useHelp.getState().show('releases'),
       },
       ...PRESETS.map((preset) => ({
         id: `theme:${preset.id}`,

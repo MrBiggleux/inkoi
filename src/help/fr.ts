@@ -1,0 +1,391 @@
+import type { HelpContent } from './types';
+
+/** Aide en français (langue de référence). */
+export const fr: HelpContent = {
+  title: 'Aide',
+  search: 'Rechercher dans l’aide…',
+  noResults: 'Aucun sujet ne correspond.',
+  groups: {
+    use: 'Écrire et ranger',
+    connect: 'Relier',
+    configure: 'Régler',
+    reference: 'Repères',
+  },
+  copy: 'Copier',
+  copied: 'Copié',
+  shortcuts: {
+    head: ['Action', 'Raccourci'],
+    extra: [
+      ['Menu des blocs, dans une ligne vide', '`/`'],
+      ['Mentionner une page (ou la créer)', '`[[`'],
+      ['Date, rappel, page ou personne', '`@`'],
+      ['Emoji par son nom (`:fusée:`)', '`:`'],
+      ['Calcul dans le texte (`12 * 3 =`)', '`=` puis espace'],
+      ['Menu d’une page, d’un bloc ou d’une carte', 'clic droit'],
+      ['Renommer une page de l’arbre', 'double-clic'],
+      ['Saisir une page de l’arbre au doigt', 'appui long'],
+      ['Fermer une fenêtre, l’aide, un menu ou la palette', 'Échap'],
+    ],
+  },
+  topics: {
+    start: {
+      title: 'Premiers pas',
+      summary: 'Créer ses premières pages, se repérer dans la fenêtre et trouver une commande.',
+      keywords:
+        'nouveau créer modèle palette commande recherche barre latérale fil d ariane accueil',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Notylus réunit des **documents** à blocs, des **bases de données**, un **tableur**, des **carnets** manuscrits, des **diagrammes** et des **portfolios**. Tout reste sur votre appareil, sans compte ni abonnement.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Créez une page avec le bouton **Nouveau** de la barre de titre : choisissez son type, ou partez d’un **modèle** (tâches, projet, budget, réunion, voyage…).',
+            'Rangez vos pages dans l’**arbre** de la barre latérale ({key:sidebar} pour l’afficher ou la masquer) : voir [Pages et dossiers](#pages).',
+            'Cherchez une page ou une commande dans la **palette** ({key:palette}) : quelques lettres suffisent, dans l’ordre (« bdgt » trouve « Budget »). Les dernières commandes lancées viennent en tête.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Le **fil d’Ariane** de la barre de titre montre où se trouve la page ouverte.',
+            'La **cloche** garde les notifications de la séance (pages déplacées, rappels, suivis Jira et Confluence) : relisez-les à votre rythme.',
+            'Les **réglages** ({key:settings}) règlent la langue, l’apparence, l’IA, les connecteurs, la synchronisation et vos données.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Cette aide s’ouvre avec {key:help}, depuis le bouton **?** de la barre de titre ou depuis la palette. La recherche ignore les accents : « reglages » trouve « Réglages ».',
+        },
+      ],
+    },
+    pages: {
+      title: 'Pages et dossiers',
+      summary:
+        'Ranger ses pages dans l’arbre, au clavier ou à la souris, et retrouver une page supprimée.',
+      keywords:
+        'arbre dossier sous-page déplacer glisser renommer dupliquer corbeille restaurer supprimer clavier',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Glisser-déposer** : en haut ou en bas d’une ligne pour placer la page avant ou après, au milieu pour la ranger dedans. Au doigt, un **appui long** saisit la page ; Échap annule.',
+            '**Au clavier** : les flèches parcourent l’arbre (→ déplie, ← replie), Entrée ouvre, {key:rename} renomme, {key:pageMenu} ouvre les actions de la page.',
+            '**Déplacer au clavier** : {key:movePage} monte ou descend la page parmi ses voisines, {key:nestPage} la range dans la page précédente ou l’en sort.',
+            '**Déplacer vers…**, **Dupliquer** et **Exporter** sont dans le menu de la page (bouton ⋯ ou clic droit).',
+          ],
+        },
+        { type: 'h', text: 'Corbeille' },
+        {
+          type: 'p',
+          text: 'Une page supprimée part dans la **corbeille** avec ses sous-pages. Elle s’y garde 30 jours par défaut (délai réglable, ou jamais vidée) ; « Restaurer » la remet à sa place, avec tout son contenu.',
+        },
+      ],
+    },
+    documents: {
+      title: 'Documents et blocs',
+      summary:
+        'Écrire avec des blocs : titres, listes, tâches, tableaux, colonnes, médias, calculs et liens.',
+      keywords:
+        'bloc slash titre liste tâche citation code tableau colonne encadré dépliant image fichier pdf lien aperçu mention rétrolien calcul formule équation latex mermaid intégration youtube markdown poignée couleur',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Tapez `/` dans une ligne vide pour choisir un bloc, classés par groupes : texte, listes, médias, avancés, connecteurs. Le texte sélectionné se met en forme par la barre flottante ({key:bold}, {key:italic}) ; `#`, `-` ou `1.` en début de ligne créent un titre ou une liste.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Poignée de bloc** : `+` insère un bloc dessous ; glisser ⋮⋮ déplace le bloc ({key:copyBlock} le copie) ; un clic ouvre ses actions (transformer, couleur, dupliquer, monter, supprimer).',
+            '**Liens entre pages** : `/Page` crée une sous-page, `[[` mentionne une page ; en bas de page, « Mentionnée dans… » liste les rétroliens.',
+            '**Liens web** : survolez un lien pour sa carte d’aperçu, {key:openLink} pour l’ouvrir. Une adresse collée seule sur une ligne devient une carte enrichie.',
+            '**Calculs** : `12 * 3 =` puis espace écrit le résultat ; le bloc **Calcul** se met à jour en direct, avec la liste des fonctions.',
+            '**Médias** : images importées, collées ({key:paste}) ou glissées, fichiers joints avec lecteur pour les PDF, l’audio et la vidéo, intégrations (YouTube, Figma, Google Maps…).',
+            '**Blocs avancés** : table des matières, équations LaTeX, diagrammes Mermaid, dessin au stylet, vue d’une base de données, portfolio.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Collez du Markdown (`# Titre`, listes, tableaux) : il est mis en forme. Pour un bloc ou une formule, {key:submit} valide.',
+        },
+      ],
+    },
+    databases: {
+      title: 'Bases de données',
+      summary: 'Des lignes typées, vues en tableau, kanban, calendrier ou chronologie.',
+      keywords:
+        'base propriété colonne vue tableau kanban calendrier chronologie gantt jalon filtre tri formule csv fiche ligne',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Chaque colonne a un **type** : texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone ou **formule**. Une base se montre de plusieurs façons, chacune avec ses filtres et ses tris.',
+        },
+        {
+          type: 'table',
+          head: ['Vue', 'Pour'],
+          rows: [
+            ['Tableau', 'saisir et comparer ; agrégats en pied de colonne'],
+            ['Kanban', 'suivre un état : glissez les cartes d’une colonne à l’autre'],
+            ['Calendrier', 'voir les dates ; aussi les évènements Google Agenda'],
+            ['Chronologie', 'planifier : barres à glisser et étirer, jalons, avancement, phases'],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Une ligne s’ouvre dans sa **fiche**, avec des notes ; {key:submit} enchaîne sur une nouvelle ligne.',
+            '**Import et export CSV** depuis la barre d’outils.',
+            'Une base existante peut aussi s’afficher **dans un document** (`/Vue de base`).',
+          ],
+        },
+      ],
+    },
+    spreadsheet: {
+      title: 'Tableur',
+      summary:
+        'Des cellules, des formules en français ou en anglais, des formats et des graphiques.',
+      keywords:
+        'tableur cellule formule somme moyenne si fonction graphique format excel copier coller',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Une formule commence par `=` : `=SOMME(B2:B7)`, `=SI(A1>0; "oui"; "non")`. Les fonctions s’écrivent en français ou en anglais (`SOMME` ou `SUM`), avec `;` ou `,` entre les arguments.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Flèches et Tab pour se déplacer, Entrée ou {key:rename} pour modifier une cellule, taper directement remplace son contenu.',
+            '{key:undo} annule, {key:redo} rétablit ; {key:bold} et {key:italic} mettent en forme.',
+            'Formats monétaire et pourcentage ; copier-coller avec Excel.',
+            '**Graphiques** : barres, courbes, aires ou anneau, à partir d’une plage.',
+          ],
+        },
+      ],
+    },
+    notebooks: {
+      title: 'Carnets manuscrits',
+      summary: 'Écrire et dessiner au stylet, sur le papier de son choix.',
+      keywords:
+        'carnet stylet encre pression gomme papier ligné seyès cornell partition millimétré dessin',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Un carnet suit la **pression** du stylet. Choisissez son **papier** parmi 16 modèles (ligné, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard…), en 4 teintes dont l’ardoise.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Le bouton **gomme** du stylet efface ; le mode **stylet seul** ignore le doigt et la paume.',
+            '{key:undo} annule le dernier tracé, {key:redo} le rétablit.',
+            'Pour un croquis au milieu d’un texte, utilisez le bloc **Dessin** d’un document.',
+          ],
+        },
+      ],
+    },
+    diagrams: {
+      title: 'Diagrammes',
+      summary: 'Organigrammes et logigrammes à la façon de Visio ou de draw.io, imports compris.',
+      keywords:
+        'diagramme forme connecteur flèche organigramme logigramme bpmn uml réseau maquette visio drawio importer aligner grille',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Glissez une forme depuis la **bibliothèque** (148 formes en 10 catégories, avec recherche et formes récentes), puis reliez-la par ses points d’accroche. Un connecteur se trace droit, à angles droits ou en courbe.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Au clavier** : Tab passe d’une forme à l’autre, les flèches la déplacent (Maj : 1 px), Entrée modifie son texte, `C` la relie, Suppr la retire.',
+            '{key:duplicate} duplique la sélection ; {key:undo} et {key:redo} annulent et rétablissent.',
+            'Aligner, répartir, aimantation à la grille et vue d’ensemble sont dans la barre d’outils.',
+            '**Importer** un diagramme draw.io (`.drawio`, `.xml`, `.drawio.svg`) ou Visio (`.vsdx`) : bouton d’import, ou glissez le fichier sur le canevas.',
+          ],
+        },
+      ],
+    },
+    portfolio: {
+      title: 'Portfolios',
+      summary: 'Rassembler images, vidéos, liens, fichiers et notes en mosaïque, grille ou liste.',
+      keywords:
+        'portfolio image vidéo youtube lien fichier note mosaïque grille étiquette visionneuse',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'Ajoutez un élément en le **glissant**, en le **collant** ({key:paste}) ou par **Ajouter** : image, vidéo (YouTube, Vimeo… ou fichier), lien avec aperçu, fichier ou note.',
+            'Classez avec des **étiquettes**, filtrez, cherchez ; changez d’affichage (mosaïque, grille, liste).',
+            'La **visionneuse** s’ouvre sur un élément et se parcourt avec les flèches.',
+            'Le bloc `/Portfolio` montre un portfolio au milieu d’un document.',
+          ],
+        },
+      ],
+    },
+    tasks: {
+      title: 'Tâches et rappels',
+      summary: 'Des échéances, des rappels et le panneau qui les rassemble.',
+      keywords: 'tâche échéance rappel notification panneau date demain retard agenda',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'Dans un document, `@` propose une date : « demain 9h » crée un rappel. `/Rappel` en ajoute un directement.',
+            'Dans une base, une colonne **date** donne une échéance, avec heure et rappel (à l’heure, 5 minutes… 1 jour avant).',
+            'Le **panneau Tâches** (barre d’activité) rassemble les échéances : en retard, aujourd’hui, demain… avec une coche rapide.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les rappels déclenchent une **notification du système** et restent dans la cloche. Ils ne sonnent que lorsque l’application est ouverte.',
+        },
+      ],
+    },
+    connectors: {
+      title: 'Connecteurs',
+      summary: 'Jira, Confluence, Google Agenda, Notion et webhooks, désactivés par défaut.',
+      keywords:
+        'connecteur jira ticket confluence page google agenda notion webhook jeton cloud data center réseau local zscaler suivi',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Activez un connecteur dans Réglages › Connecteurs. Ses commandes `/` n’apparaissent qu’une fois activé ; jetons et clés restent dans le **trousseau du système**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Jira** (Cloud ou auto-hébergé) : `/Ticket Jira`, ou collez une clé (`PROJ-123`) ou une adresse ; `/Liste Jira`, `/Mes tickets Jira`, `/Tableau Jira` ; notification des nouvelles assignations.',
+            '**Confluence** : pages favorites et suivies, carte d’une page collée, notification quand quelqu’un d’autre la modifie.',
+            '**Google Agenda** (lecture seule) : évènements dans le calendrier des bases et le panneau Tâches, avec leurs rappels.',
+            '**Notion** : import des pages et des bases partagées avec votre intégration.',
+            '**Webhook** : envoie une requête vers n8n, Zapier, Make…',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Derrière un proxy d’entreprise comme Zscaler, ou pour un serveur interne, activez **Serveur du réseau local** sur le site : sans cette option, Notylus refuse les adresses privées par sécurité.',
+        },
+      ],
+    },
+    sync: {
+      title: 'Synchronisation',
+      summary: 'Retrouver ses pages sur plusieurs appareils, chiffrées de bout en bout.',
+      keywords:
+        'synchronisation appareil dossier onedrive drive nas syncthing phrase secrète chiffrement conflit copie',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Notylus synchronise par un **dossier** que vous synchronisez déjà (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Tout y est **chiffré** : fichiers illisibles et noms opaques.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Dans Réglages › Synchronisation, choisissez le dossier et une **phrase secrète**.',
+            'Sur l’autre appareil, choisissez le même dossier et la même phrase.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'La phrase secrète n’est jamais écrite dans le dossier : sans elle, les données ne se relisent pas. Une page modifiée sur deux appareils garde la version la plus récente, l’autre reste dans une copie.',
+        },
+      ],
+    },
+    ai: {
+      title: 'Intelligence artificielle',
+      summary: 'Améliorer, résumer ou traduire un texte choisi, avec votre propre clé.',
+      keywords:
+        'ia intelligence artificielle claude openai gemini copilot modèle local ollama lm studio clé résumer traduire',
+      blocks: [
+        {
+          type: 'p',
+          text: 'L’IA est **désactivée** par défaut : rien n’apparaît tant que vous ne l’avez pas choisie dans Réglages › Intelligence artificielle. Elle fonctionne avec votre clé (Claude, OpenAI, Gemini), votre abonnement GitHub Copilot ou un modèle local (LM Studio, Ollama…).',
+        },
+        {
+          type: 'list',
+          items: [
+            'Sélectionnez un texte : **améliorer**, **résumer**, **continuer**, **traduire**, **extraire les tâches**, ou une consigne libre.',
+            'La réponse s’affiche au fil de l’eau ; **Arrêter** l’interrompt.',
+            'Seul le texte choisi est envoyé ; la clé reste dans le trousseau du système.',
+          ],
+        },
+      ],
+    },
+    appearance: {
+      title: 'Apparence et accessibilité',
+      summary: 'Thèmes, contraste, taille du texte, animations et polices.',
+      keywords:
+        'thème couleur sombre clair contraste taille texte police animation réduire accessibilité clavier focus css',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Thèmes** Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre ; le thème suit le système si vous le souhaitez.',
+            '**Contraste élevé** : deux thèmes, pris d’eux-mêmes quand le système le demande.',
+            '**Taille du texte de l’interface** de 90 % à 150 % : {key:uiLarger}, {key:uiSmaller}, {key:uiReset}. Le contenu des pages garde sa propre taille.',
+            '**Animations** : coupées par le réglage ou par « réduire les animations » du système.',
+            '**Mode avancé** : chaque couleur s’ajuste, et le contraste se vérifie en direct.',
+            'Polices, densité, arrondis, ombres, disposition et CSS libre ; un thème s’exporte et s’importe en JSON (ceux de l’ancienne version aussi).',
+          ],
+        },
+      ],
+    },
+    data: {
+      title: 'Vos données',
+      summary: 'Sauvegardes, archive « Toutes mes données », import Notion et contenus illisibles.',
+      keywords:
+        'données archive zip export import sauvegarde backup notion corbeille illisible quarantaine pdf word markdown',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Toutes mes données** (Réglages › Données) : une archive ZIP lisible sans Notylus, et son import, qui n’écrase rien.',
+            '**Import Notion** : un export « Markdown & CSV » (ZIP), sans compte ni réseau ; un rapport liste ce qui n’a pas pu être converti tel quel.',
+            '**Export d’une page** : PDF, Word, Markdown, HTML, CSV ou SVG selon son type, depuis son menu.',
+            '**Sauvegarde automatique** avant chaque mise à jour du format de la base (dossier `backups`, 5 gardées).',
+            'Un **contenu illisible** est mis de côté tel quel, jamais effacé : la page l’indique et propose de repartir d’une page vide.',
+          ],
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Raccourcis clavier',
+      summary: 'Tous les raccourcis, avec les touches de votre système.',
+      keywords: 'raccourci clavier touche ctrl cmd commande',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Sur macOS, ⌘ remplace Ctrl et ⌥ remplace Alt. La même liste se trouve dans Réglages › Général.',
+        },
+        { type: 'shortcuts' },
+      ],
+    },
+    releases: {
+      title: 'Notes de version',
+      summary: 'Les nouveautés et corrections de chaque version.',
+      keywords: 'version nouveautés changelog mise à jour corrections',
+      blocks: [{ type: 'releases' }],
+    },
+  },
+  releases: {
+    installed: 'Installée',
+    isNew: 'Nouveau',
+    note: '',
+    untranslated: '',
+    empty:
+      'Aucune note de version pour l’instant : elles apparaîtront avec la première version publiée.',
+    sections: {
+      '✨': 'Nouveautés',
+      '🐛': 'Corrections',
+      '⚡': 'Performances',
+      '♻️': 'Refonte du code',
+      '📚': 'Documentation',
+    },
+  },
+  whatsNew: {
+    title: 'Nouveautés de Notylus {version}',
+    hint: 'Retrouvez ces notes à tout moment dans l’aide ({key:help}).',
+    close: 'Fermer',
+    closeForever: 'Fermer et ne plus montrer',
+    closeTitle: 'Ces notes reviendront à la prochaine mise à jour',
+    closeForeverTitle: 'Ne plus montrer les nouveautés après une mise à jour',
+  },
+};

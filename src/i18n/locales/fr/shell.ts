@@ -29,6 +29,7 @@ export const shell = {
     lightTheme: 'Thème clair',
     darkTheme: 'Thème sombre',
     settings: 'Réglages',
+    help: 'Aide ({shortcut})',
   },
   pageView: {
     emptyTitle: 'Aucune page ouverte',
@@ -115,6 +116,7 @@ export const shell = {
       display: 'Affichage',
       settings: 'Réglages',
       appearance: 'Apparence',
+      help: 'Aide',
     },
     commands: {
       templates: 'Parcourir les modèles',
@@ -126,6 +128,8 @@ export const shell = {
       ai: "Configurer l'IA",
       connectors: 'Connecteurs',
       theme: 'Thème : {name}',
+      help: "Ouvrir l'aide",
+      releases: 'Notes de version',
     },
   },
   agendaPanel: {
