@@ -1,13 +1,4 @@
-import {
-  AtSign,
-  Bell,
-  CalendarClock,
-  CalendarDays,
-  Check,
-  ExternalLink,
-  EyeOff,
-  UserRound,
-} from 'lucide-react';
+import { AtSign, Bell, CalendarDays, Check, ExternalLink, EyeOff, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { setMentionDone } from '@/features/editor/docAgenda';
@@ -36,6 +27,8 @@ import { issueId, useJiraWatch } from '@/store/jiraWatch';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { EmptyState } from '@/components/Illustration';
+import { playSound } from '@/store/sounds';
 
 const ORDER: AgendaBucket[] = ['overdue', 'today', 'tomorrow', 'week', 'later', 'done'];
 
@@ -138,6 +131,7 @@ export function AgendaPanel() {
   }, [items, showDone]);
 
   const toggleDone = async (item: AgendaItem) => {
+    if (!item.done) playSound('check');
     const page = await backend.getPage(item.pageId);
     // Date écrite dans un document : la tâche qui la contient est cochée.
     if (item.propertyId === 'mention') {
@@ -165,14 +159,16 @@ export function AgendaPanel() {
           jiraTasks.length === 0 &&
           undated.length === 0 &&
           googleCount === 0 && (
-            <div className="agenda-empty">
-              <CalendarClock size={28} className="faint" />
-              <p>{t('shell.agendaPanel.empty')}</p>
-              <p className="muted">{t('shell.agendaPanel.emptyHint')}</p>
+            <EmptyState
+              kind="tasks"
+              compact
+              title={t('shell.agendaPanel.empty')}
+              hint={t('shell.agendaPanel.emptyHint')}
+            >
               <button className="btn small primary" onClick={() => setTemplatesOpen(true)}>
                 {t('shell.agendaPanel.createTaskList')}
               </button>
-            </div>
+            </EmptyState>
           )}
         {groups.map(({ bucket, items: bucketItems }) => (
           <section key={bucket} className={`agenda-group bucket-${bucket}`}>
@@ -220,7 +216,7 @@ export function AgendaPanel() {
                     }
                     onClick={() => void toggleDone(item)}
                   >
-                    {item.done && <Check size={12} />}
+                    {item.done && <Check size={12} className="check-pop" />}
                   </button>
                   <button
                     className="agenda-main"

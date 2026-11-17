@@ -5,6 +5,7 @@ import { useActiveEditor } from '@/features/editor/activeEditor';
 import { headingsOf, scrollToHeading, type HeadingEntry } from '@/features/editor/toc';
 import { useT } from '@/i18n';
 import './panels.css';
+import { EmptyState } from '@/components/Illustration';
 
 /**
  * Panneau Sommaire (#82) : les titres du document ouvert, à jour en direct ; un clic y mène.
@@ -13,7 +14,7 @@ import './panels.css';
 export function OutlinePanel() {
   const t = useT();
   const editor = useActiveEditor((s) => s.editor);
-  if (!editor) return <p className="panel-empty">{t('panels.outline.noDocument')}</p>;
+  if (!editor) return <EmptyState kind="outline" compact title={t('panels.outline.noDocument')} />;
   return <Outline editor={editor} />;
 }
 
@@ -32,7 +33,8 @@ function Outline({ editor }: { editor: Editor }) {
       selector: ({ editor: e }) => (e ? headingsOf(e.state.doc) : []),
       equalityFn: sameHeadings,
     }) ?? [];
-  if (!headings.length) return <p className="panel-empty">{t('panels.outline.empty')}</p>;
+  if (!headings.length)
+    return <EmptyState kind="outline" compact title={t('panels.outline.empty')} />;
   const minLevel = Math.min(...headings.map((h) => h.level));
   return (
     <nav className="outline-panel" aria-label={t('panels.outline.title')}>

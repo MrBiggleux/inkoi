@@ -167,6 +167,9 @@ export const appearance: Messages['appearance'] = {
     enabled: 'Enable animations',
     duration: 'Duration',
     durationDesc: 'Multiplier for the duration of transitions',
+    sounds: 'Subtle sounds',
+    soundsDesc:
+      'A soft sound when you tick a task, open a page or drop a page in the tree. Off by default.',
   },
   customCss: {
     title: 'Custom CSS',

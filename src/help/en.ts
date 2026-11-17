@@ -318,7 +318,7 @@ export const en: HelpContent = {
             '**Themes** Papeterie, Lanterne, Brume and Ardoise, light and dark; the theme can follow the system.',
             '**High contrast**: two themes, picked automatically when the system asks for it.',
             '**Interface text size** from 90% to 150%: {key:uiLarger}, {key:uiSmaller}, {key:uiReset}. Page content keeps its own size.',
-            '**Animations**: turned off by the setting or by the system’s “reduce motion”.',
+            '**Animations**: turned off by the setting or by the system’s “reduce motion”. **Subtle sounds** (task ticked, page opened, page dropped) are turned on in the same place; they are off by default.',
             '**Advanced mode**: each color can be adjusted, and contrast is checked as you go.',
             'Fonts, density, corners, shadows, layout and free CSS; a theme exports and imports as JSON (those of the old version too).',
           ],

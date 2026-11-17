@@ -3,6 +3,7 @@ import { useBacklinkSources } from '@/features/editor/backlinks';
 import { useT } from '@/i18n';
 import { useWorkspace } from '@/store/workspace';
 import './panels.css';
+import { EmptyState } from '@/components/Illustration';
 
 /** Panneau Rétroliens (#82) : les pages qui citent la page ouverte (lien ou mention). */
 export function BacklinksPanel() {
@@ -11,9 +12,10 @@ export function BacklinksPanel() {
   const pages = useWorkspace((s) => s.pages);
   const open = useWorkspace((s) => s.open);
   const sources = useBacklinkSources(currentId);
-  if (!currentId) return <p className="panel-empty">{t('panels.backlinks.noPage')}</p>;
+  if (!currentId) return <EmptyState kind="links" compact title={t('panels.backlinks.noPage')} />;
   if (sources === null) return <p className="panel-empty">{t('panels.backlinks.loading')}</p>;
-  if (!sources.length) return <p className="panel-empty">{t('panels.backlinks.empty')}</p>;
+  if (!sources.length)
+    return <EmptyState kind="links" compact title={t('panels.backlinks.empty')} />;
   return (
     <ul className="backlinks-panel" aria-label={t('panels.backlinks.title')}>
       {sources.map((id) => {

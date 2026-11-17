@@ -218,6 +218,10 @@
   height: 16px;
   cursor: pointer;
 }
+/* Case cochée : un petit rebond (#83), coupé par « réduire les animations ». */
+.prose ul[data-type='taskList'] input[type='checkbox']:checked {
+  animation: check-pop calc(var(--motion-duration, 0.2s) * 1.5) var(--ease);
+}
 .prose ul[data-type='taskList'] li[data-checked='true'] > div {
   color: var(--text-faint);
   text-decoration: line-through;

@@ -1,4 +1,4 @@
-import { FilePlus2, Link2, Plus, Search, StickyNote, Upload } from 'lucide-react';
+import { Link2, Plus, Search, StickyNote, Upload } from 'lucide-react';
 import {
   useCallback,
   useMemo,
@@ -42,6 +42,7 @@ import {
 import { Viewer } from './Viewer';
 import './portfolio.css';
 import { shortcutText } from '@/lib/shortcuts';
+import { EmptyState } from '@/components/Illustration';
 
 const LAYOUTS: PortfolioLayout[] = ['masonry', 'grid', 'list'];
 const SORTS: PortfolioSort[] = ['manual', 'recent', 'title', 'kind'];
@@ -343,13 +344,13 @@ function Editor({
         {reorder && visible.length > 1 && ` · ${t('portfolio.reorderHint')}`}
       </p>
       {portfolio.items.length === 0 ? (
-        <div className="pf-empty">
-          <FilePlus2 size={30} aria-hidden />
-          <p>{t('portfolio.empty')}</p>
-          <p className="faint">{t('portfolio.emptyHint', { keys: shortcutText('paste', t) })}</p>
-        </div>
+        <EmptyState
+          kind="portfolio"
+          title={t('portfolio.empty')}
+          hint={t('portfolio.emptyHint', { keys: shortcutText('paste', t) })}
+        />
       ) : visible.length === 0 ? (
-        <p className="pf-empty faint">{t('portfolio.noMatch')}</p>
+        <EmptyState kind="search" compact title={t('portfolio.noMatch')} />
       ) : (
         <div className={`pf-items layout-${portfolio.layout}`}>
           {visible.map((item) => (

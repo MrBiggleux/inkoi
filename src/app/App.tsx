@@ -13,6 +13,7 @@ import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
 import { shortcutText } from '@/lib/shortcuts';
 import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
+import { startInterfaceSounds, useSounds } from '@/store/sounds';
 import { greetAfterUpdate, useHelp } from '@/store/help';
 import { startUpdateChecks, useUpdates } from '@/store/updates';
 import { useConfluence } from '@/lib/confluence';
@@ -92,6 +93,9 @@ export function App() {
     // IA : désactivée par défaut, rien n'en est affiché tant qu'aucun fournisseur n'est choisi.
     void useAi.getState().load();
     const stopReminders = startReminderLoop();
+    // Sons discrets (#83) : désactivés par défaut.
+    void useSounds.getState().load();
+    const stopSounds = startInterfaceSounds();
     // Écran étroit : un seul tiroir de panneaux ouvert à la fois.
     const stopDrawers = keepOneDrawer(isNarrowScreen);
     // Mises à jour (#72) : peu après le lancement, puis toutes les 6 heures (réglable).
@@ -111,6 +115,7 @@ export function App() {
     return () => {
       stopped = true;
       stopReminders();
+      stopSounds();
       stopDrawers();
       stopUpdates();
       stopJiraWatch();

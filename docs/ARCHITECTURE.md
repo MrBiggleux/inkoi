@@ -606,6 +606,18 @@ publique vient de `INKOI_UPDATE_PUBKEY` ou de `src-tauri/updates.pub`, lus par `
 (pastille de la barre de titre, fenêtre chargée à la demande, section de Réglages › Général). Le moteur de démo
 est à jour, sauf avec `?update` dans l'adresse (captures).
 
+### États vides, micro-animations et sons (#83)
+
+- **Illustrations** (`components/Illustration.tsx`) : un dessin au trait par type d'objet vide (page, dossier,
+  tâches, corbeille, recherche, notifications, portfolio, sommaire, rétroliens, tableau), trait en `currentColor`,
+  aplats et élément animé à l'accent du thème ; `EmptyState` y ajoute le texte et les actions.
+- **Animations** : la page s'ouvre en fondu (existant), la couverture aussi ; une coche rebondit (`check-pop`) ; une page
+  déposée dans l'arbre « se pose » (`settle`, sur sa seule ligne : pas d'animation de mise en page de tout l'arbre,
+  trop coûteuse sur 5 000 pages). Tout est coupé par `data-motion` et « réduire les animations » (base.css).
+- **Sons** (`lib/sounds.ts`, `store/sounds.ts`) : synthétisés par Web Audio (aucun fichier), réglage `ui.sounds`
+  désactivé par défaut (Apparence › Animations). Case cochée (un seul écouteur `change` pour toute l'application),
+  page ouverte, page déposée dans l'arbre.
+
 ### Renommage en Inkoi (#75, ADR 0015)
 
 Précédent de Loginu (ex-Loggy) : tout ce que l'on voit ou tape prend le nouveau nom, ce qui est invisible et lié aux

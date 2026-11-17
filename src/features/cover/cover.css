@@ -2,6 +2,8 @@
 
 .page-cover {
   position: relative;
+  /* Nouvelle page : la couverture apparaît en fondu (#83). */
+  animation: fade-in calc(var(--motion-duration, 0.2s) * 2) var(--ease);
   height: clamp(150px, 28vh, 260px);
   /* Pleine largeur : annule les marges intérieures de la zone de défilement. */
   margin: calc(var(--space) * -5) calc(var(--space) * -4) calc(var(--space) * 2.5);
