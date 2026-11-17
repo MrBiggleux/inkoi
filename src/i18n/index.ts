@@ -4,7 +4,7 @@ import { LANGUAGES } from './languages';
 import { fr } from './locales/fr';
 
 /**
- * Traductions de Notylus (français, anglais, serbe latin) sur le moteur de la suite
+ * Traductions d’Inkoi (français, anglais, serbe latin) sur le moteur de la suite
  * (`src/bestiaire/i18n`, repris de Gitsune).
  *
  * - `locales/fr/` est la référence : son type définit les clés (`Messages`). Une autre langue

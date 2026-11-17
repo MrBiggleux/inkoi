@@ -33,13 +33,13 @@ export const notices = {
   confluence: {
     followTitle: 'Suivre aussi dans Confluence ?',
     followMessage:
-      'Notylus vous ajoutera aux observateurs de « {title} » sur {site} : la page sera suivie dans Notylus et dans Confluence, qui vous enverra aussi ses propres notifications.',
+      'Inkoi vous ajoutera aux observateurs de « {title} » sur {site} : la page sera suivie dans Inkoi et dans Confluence, qui vous enverra aussi ses propres notifications.',
     followConfirm: 'Suivre dans Confluence',
     unfollowTitle: 'Ne plus suivre aussi dans Confluence ?',
     unfollowMessage:
-      'Notylus a ajouté votre suivi de « {title} » dans Confluence. Le retirer aussi là-bas ?',
+      'Inkoi a ajouté votre suivi de « {title} » dans Confluence. Le retirer aussi là-bas ?',
     unfollowConfirm: 'Retirer aussi dans Confluence',
-    unfollowLocal: 'Seulement dans Notylus',
+    unfollowLocal: 'Seulement dans Inkoi',
     changed: 'Page Confluence modifiée : {title}',
     changedMany: {
       one: '{count} page Confluence suivie a été modifiée',

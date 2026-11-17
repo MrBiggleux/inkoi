@@ -153,10 +153,10 @@ export function applyTheme(
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg-elev').trim());
 
-  let style = document.getElementById('notylus-custom-css');
+  let style = document.getElementById('inkoi-custom-css');
   if (!style) {
     style = document.createElement('style');
-    style.id = 'notylus-custom-css';
+    style.id = 'inkoi-custom-css';
     document.head.append(style);
   }
   style.textContent = theme.customCss;

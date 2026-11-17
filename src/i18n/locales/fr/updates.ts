@@ -1,14 +1,13 @@
-/** Mises à jour de Notylus (#72, site du Bestiaire) : pastille, fenêtre, Réglages › Général. */
+/** Mises à jour d’Inkoi (#72, site du Bestiaire) : pastille, fenêtre, Réglages › Général. */
 export const updates = {
   title: 'Mises à jour',
   badge: 'Version {version}',
-  available: 'Notylus {version} est disponible',
-  upToDate: 'Notylus est à jour.',
+  available: 'Inkoi {version} est disponible',
+  upToDate: 'Inkoi est à jour.',
   from: 'Vous avez la {version}',
   prerelease: 'Préversion',
   signed: 'Signée',
-  signedHint:
-    'L’installateur est vérifié par sa signature (clé de Notylus) et son empreinte SHA-256.',
+  signedHint: 'L’installateur est vérifié par sa signature (clé d’Inkoi) et son empreinte SHA-256.',
   checksum: 'Empreinte vérifiée',
   checksumHint:
     'L’installateur est vérifié par l’empreinte SHA-256 publiée sur le site (pas encore de signature).',
@@ -19,15 +18,15 @@ export const updates = {
   skip: 'Ignorer cette version',
   downloading: 'Téléchargement… {percent} %',
   installing: 'Vérification et lancement de l’installateur…',
-  restarting: 'Installation en cours : Notylus va redémarrer.',
-  opened: 'L’installateur est ouvert : suivez ses étapes, puis relancez Notylus.',
+  restarting: 'Installation en cours : Inkoi va redémarrer.',
+  opened: 'L’installateur est ouvert : suivez ses étapes, puis relancez Inkoi.',
   noNotes: 'Pas de notes pour cette version.',
   site: 'Page des téléchargements',
   settings: {
     current: 'Version installée : {version}',
     check: 'Rechercher maintenant',
     checking: 'Recherche…',
-    upToDate: 'Notylus est à jour.',
+    upToDate: 'Inkoi est à jour.',
     available: 'Version {version} disponible',
     show: 'Voir',
     auto: 'Rechercher les mises à jour automatiquement',

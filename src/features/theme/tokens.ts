@@ -375,7 +375,7 @@ function pickColors<K extends string>(source: unknown, keys: readonly K[]) {
 }
 
 /**
- * Thèmes de la v0.1 et leur palette (ADR 0010) : les six thèmes de Notylus servent de cibles
+ * Thèmes de la v0.1 et leur palette (ADR 0010) : les six thèmes d’Inkoi servent de cibles
  * de migration, les thèmes d'éditeurs de code gardent leur coloration du code.
  */
 const LEGACY_PRESETS: Record<string, { palette: PaletteId; codeColors?: CodeColorsId }> = {

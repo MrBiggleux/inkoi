@@ -315,7 +315,7 @@ export const samples = {
 
   /** Page d'accueil du premier lancement. */
   welcome: {
-    title: 'Bienvenue dans Notylus',
+    title: 'Bienvenue dans Inkoi',
     intro: 'Vos notes restent sur votre appareil. ',
     introBold: 'Aucun compte, aucun abonnement.',
     start: 'Pour commencer',

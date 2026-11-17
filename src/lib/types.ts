@@ -1,4 +1,4 @@
-// Miroir TypeScript des types Rust de `notylus-core` (sérialisés en camelCase).
+// Miroir TypeScript des types Rust de `inkoi-core` (sérialisés en camelCase).
 
 /**
  * - document : blocs de texte (Notion / Craft)

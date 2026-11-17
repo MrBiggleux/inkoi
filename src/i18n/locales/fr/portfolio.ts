@@ -56,7 +56,7 @@ export const portfolio = {
   tags: 'Étiquettes',
   tagsHint: 'Séparées par des virgules',
   noteText: 'Texte de la note',
-  newer: "Ce portfolio vient d'une version plus récente de Notylus : il n'a pas été modifié.",
+  newer: "Ce portfolio vient d'une version plus récente d’Inkoi : il n'a pas été modifié.",
   invalid: "Le contenu de ce portfolio est illisible ; il n'a pas été modifié.",
   embed: {
     choose: 'Afficher un portfolio',

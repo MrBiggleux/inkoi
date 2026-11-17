@@ -122,7 +122,7 @@ export const getConfluencePages = (ids: string[], siteId?: string | null) =>
 export const testConfluence = (siteId: string) =>
   invokeConnector<{ user: string | null }>('confluence', 'test', { siteId });
 
-/** Délai pendant lequel les demandes de pages sont regroupées (montage d'une page Notylus). */
+/** Délai pendant lequel les demandes de pages sont regroupées (montage d'une page Inkoi). */
 const BATCH_DELAY = 40;
 
 interface Waiter {

@@ -1,15 +1,15 @@
-# Vision de Notylus
+# Vision d'Inkoi
 
-> Statut : **validé** (28 octobre 2026). L'application sera renommée **Inkoi** en phase 1
-> (ADR 0015) ; ce document parle encore de Notylus jusque-là. Documents liés : [ROADMAP.md](ROADMAP.md),
+> Statut : **validé** (28 octobre 2026). L'application, d'abord appelée Notylus, a été renommée
+> **Inkoi** en phase 1 (ADR 0015, #75). Documents liés : [ROADMAP.md](ROADMAP.md),
 > [DESIGN.md](DESIGN.md), [AUDIT.md](AUDIT.md), [adr/](adr/).
 
 ## En une phrase
 
-**Notylus est le carnet où vit un projet, de l'idée au suivi, et l'endroit où l'on a envie
+**Inkoi est le carnet où vit un projet, de l'idée au suivi, et l'endroit où l'on a envie
 d'écrire tous les jours.** Il est local d'abord, sans compte, sans serveur et sans abonnement.
 
-Notylus était d'abord un clone gratuit et hors ligne de Notion et de Craft. Il garde cet héritage
+Inkoi était d'abord un clone gratuit et hors ligne de Notion et de Craft. Il garde cet héritage
 (documents à blocs, bases de données, carnets au stylet) mais change d'ambition sur deux points :
 
 1. **Piloter un projet sans changer d'outil.** L'idée griffonnée devient une carte mentale, puis
@@ -52,7 +52,7 @@ partage d'un coffre synchronisé entre ses propres appareils.
 
 - **Local d'abord** : les données vivent sur l'appareil (SQLite). La synchronisation passe par un
   dossier que l'utilisateur synchronise déjà, chiffré de bout en bout. Il n'y a aucun serveur
-  Notylus.
+  Inkoi.
 - **Sans compte ni abonnement** : l'IA fonctionne avec la clé de l'utilisateur ou un modèle
   local. GitHub fonctionne avec son propre jeton.
 - **Les secrets restent dans le trousseau du système**, jamais en base ni dans l'interface.
@@ -67,16 +67,16 @@ partage d'un coffre synchronisé entre ses propres appareils.
 - **Pas de régression** : chaque fonction du README continue de marcher à chaque PR. Les données
   v0.1 sont migrées sans perte, avec une sauvegarde automatique avant chaque migration.
 
-## Ce que Notylus ne fera pas
+## Ce qu'Inkoi ne fera pas
 
-- **Pas de service en ligne** : ni compte Notylus, ni serveur de synchronisation, ni
+- **Pas de service en ligne** : ni compte Inkoi, ni serveur de synchronisation, ni
   collaboration en temps réel avec d'autres personnes, ni publication de pages sur le web.
 - **Pas de modèle commercial** : ni abonnement, ni fonction « pro », ni télémétrie. Aucune
   requête réseau sans action ou réglage explicite, en dehors de la vérification des mises à jour,
   désactivable.
 - **Pas d'IA imposée** : l'IA est désactivée par défaut et aucun contenu ne part sans action de
   l'utilisateur. Le journal verrouillé n'est jamais envoyé.
-- **Pas de clone de GitHub ni de Jira** : Notylus affiche, relie et modifie les issues, mais
+- **Pas de clone de GitHub ni de Jira** : Inkoi affiche, relie et modifie les issues, mais
   n'implémente ni la revue de code ni les PR. Ce rôle revient à Gitsune.
 - **Pas de tableur complet façon Excel** : le tableur reste un outil de calcul et de graphiques,
   sans macros ni tableaux croisés dynamiques.
@@ -88,10 +88,10 @@ partage d'un coffre synchronisé entre ses propres appareils.
 
 ## Comment on saura que c'est réussi
 
-- L'auteur pilote Notylus lui-même dans Notylus : idées, roadmap, issues GitHub et tableau de
+- L'auteur pilote Inkoi lui-même dans Inkoi : idées, roadmap, issues GitHub et tableau de
   bord.
 - L'auteur ouvre son journal ou son bullet journal tous les jours, de préférence au stylet.
 - Les cibles de performance (ADR 0003) sont tenues sur la machine de référence et mesurées dans
   la CI locale.
 - Aucune perte de données lors des migrations (tests sur une base v0.1 réelle).
-- Notylus figure sur le site du Bestiaire et se met à jour tout seul.
+- Inkoi figure sur le site du Bestiaire et se met à jour tout seul.

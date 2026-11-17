@@ -5,7 +5,7 @@ export const diagram: Messages['diagram'] = {
   empty:
     'Pick a shape in the bar, or double-click the canvas. Drag from one connection point to another to link two shapes.',
   newer:
-    'This diagram was saved by a newer version of Notylus: update the application to edit it. Nothing was changed.',
+    'This diagram was saved by a newer version of Inkoi: update the application to edit it. Nothing was changed.',
   invalid:
     'This diagram cannot be read: it is neither shown nor replaced, so nothing is lost. An application backup or another device may hold a sound version.',
   a11y: {

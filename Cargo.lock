@@ -2158,6 +2158,106 @@ dependencies = [
 ]
 
 [[package]]
+name = "inkoi"
+version = "0.1.0"
+dependencies = [
+ "bestiaire-ai",
+ "bestiaire-net",
+ "bestiaire-secrets",
+ "bestiaire-updater",
+ "chrono",
+ "hex",
+ "inkoi-connectors",
+ "inkoi-core",
+ "inkoi-links",
+ "inkoi-sync",
+ "keyring",
+ "percent-encoding",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+ "tokio",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "inkoi-connectors"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "bestiaire-connectors",
+ "bestiaire-net",
+ "chrono",
+ "inkoi-core",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "inkoi-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "csv",
+ "percent-encoding",
+ "pulldown-cmark",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "inkoi-links"
+version = "0.1.0"
+dependencies = [
+ "bestiaire-net",
+ "reqwest",
+ "scraper",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "inkoi-sync"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "chacha20poly1305",
+ "chrono",
+ "flate2",
+ "getrandom 0.3.4",
+ "hex",
+ "hmac",
+ "inkoi-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "inout"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2702,106 +2802,6 @@ dependencies = [
  "serde",
  "tauri-winrt-notification",
  "zbus 5.19.0",
-]
-
-[[package]]
-name = "notylus"
-version = "0.1.0"
-dependencies = [
- "bestiaire-ai",
- "bestiaire-net",
- "bestiaire-secrets",
- "bestiaire-updater",
- "chrono",
- "hex",
- "keyring",
- "notylus-connectors",
- "notylus-core",
- "notylus-links",
- "notylus-sync",
- "percent-encoding",
- "reqwest",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
- "tokio",
- "uuid",
- "zeroize",
-]
-
-[[package]]
-name = "notylus-connectors"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "bestiaire-connectors",
- "bestiaire-net",
- "chrono",
- "notylus-core",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "notylus-core"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "csv",
- "percent-encoding",
- "pulldown-cmark",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "notylus-links"
-version = "0.1.0"
-dependencies = [
- "bestiaire-net",
- "reqwest",
- "scraper",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "notylus-sync"
-version = "0.1.0"
-dependencies = [
- "argon2",
- "chacha20poly1305",
- "chrono",
- "flate2",
- "getrandom 0.3.4",
- "hex",
- "hmac",
- "notylus-core",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
- "zeroize",
 ]
 
 [[package]]

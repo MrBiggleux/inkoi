@@ -6,7 +6,7 @@ import { zipSync, type Zippable } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { databaseFromCsv, parseCsv, readNotionExport, splitTitle } from './notionImport';
 
-const FIXTURE = join(__dirname, '../../crates/notylus-core/tests/fixtures/notion-export');
+const FIXTURE = join(__dirname, '../../crates/inkoi-core/tests/fixtures/notion-export');
 
 /** Fichiers de l'export fictif (le même que les tests du cœur Rust). */
 function fixtureFiles(dir = FIXTURE, prefix = ''): Zippable {

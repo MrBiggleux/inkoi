@@ -1,19 +1,22 @@
 <p align="center">
-  <img src="public/icon.svg" width="96" alt="Notylus" />
+  <img src="public/icon.svg" width="96" alt="Inkoi" />
 </p>
 
-<h1 align="center">Notylus</h1>
+<h1 align="center">Inkoi</h1>
 
 <p align="center">
   Documents à blocs, carnets manuscrits et IA — <strong>local-first, sans abonnement</strong>.<br/>
   Windows · macOS · Linux · Android · iOS (démonstration dans le navigateur)
 </p>
 
+> **Anciennement Notylus** (renommée en novembre 2026, ADR 0015) : une installation existante retrouve ses pages,
+> ses clés et son coffre de synchronisation après la mise à jour.
+
 ---
 
-Notylus réunit dans une seule application ce qu'on trouve d'habitude dans plusieurs :
+Inkoi réunit dans une seule application ce qu'on trouve d'habitude dans plusieurs :
 
-| Inspiration           | Dans Notylus                                                                            |
+| Inspiration           | Dans Inkoi                                                                              |
 | --------------------- | --------------------------------------------------------------------------------------- |
 | **Notion**            | pages et dossiers, blocs, menu `/`, bases de données (tableau, kanban, calendrier)      |
 | **Craft**             | rendu soigné, typographie, thèmes très personnalisables, animations                     |
@@ -112,7 +115,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   notification des nouvelles assignations, tickets assignés dans les tâches (rappel à l'échéance) et tickets en
   cours où vous êtes mentionné ; connecteur **Confluence** (Cloud ou auto-hébergé, sites Jira Cloud repris avec leur
   jeton) : `/Pages Confluence favorites` et `/Pages Confluence suivies`, collage d'une adresse de page pour une carte
-  (espace, dernier auteur, date), suivi d'une page (dans Notylus, ou aussi dans Confluence après confirmation) et
+  (espace, dernier auteur, date), suivi d'une page (dans Inkoi, ou aussi dans Confluence après confirmation) et
   notification quand quelqu'un d'autre la modifie ; connecteur **Google Agenda** en lecture seule (compte Google par
   OAuth avec votre propre identifiant client, ou adresse iCal secrète), agendas au choix, synchronisation
   incrémentale espacée et cache lisible hors ligne, évènements dans la vue calendrier des bases (bascule « Afficher
@@ -190,9 +193,9 @@ src/features/        editor · ink · database · spreadsheet · templates · ex
 src/lib/formula/     Moteur de formules (tableur, bases de données, blocs de calcul)
 src/                 Interface React + TypeScript (partagée desktop / mobile / démo)
 src-tauri/           Application Tauri 2 : commandes IPC vers le cœur Rust
-crates/notylus-core  Modèle (pages, encre) + stockage SQLite
-crates/notylus-connectors  Connecteurs propres à Notylus (Notion, Google Agenda) et registre
-crates/notylus-links Aperçus de liens (Open Graph, oEmbed)
+crates/inkoi-core  Modèle (pages, encre) + stockage SQLite
+crates/inkoi-connectors  Connecteurs propres à Inkoi (Notion, Google Agenda) et registre
+crates/inkoi-links Aperçus de liens (Open Graph, oEmbed)
 vendor/bestiaire     Kit du Bestiaire (sous-module) : connecteurs Jira, Confluence et webhooks,
                      fournisseurs IA (Claude, OpenAI, Gemini, Copilot, local, compatible),
                      réseau limité à l'internet public, trousseau du système

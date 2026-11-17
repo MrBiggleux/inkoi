@@ -3,7 +3,7 @@ import { BackendError } from './backend/errors';
 import type { Page } from './types';
 
 /*
- * Archive « toutes mes données », côté interface : même format que `notylus_core::archive`
+ * Archive « toutes mes données », côté interface : même format que `inkoi_core::archive`
  * (Rust), qui l'importe dans l'application. Écrite par le moteur de démonstration et par la
  * récupération des données de l'ancienne version web (`legacyWeb.ts`). Ce module ne dépend que de
  * `fflate` et des erreurs : le moteur démo peut l'importer (scripts/check-bundle.mjs).
@@ -44,9 +44,9 @@ export interface ArchiveContent {
   attachments: ArchiveAttachment[];
 }
 
-/** `notylus-2026-10-30.zip` */
+/** `inkoi-2026-10-30.zip` */
 export const archiveFileName = (date = new Date()) =>
-  `notylus-${date.toISOString().slice(0, 10)}.zip`;
+  `inkoi-${date.toISOString().slice(0, 10)}.zip`;
 
 /** Même règle que le cœur (`is_attachment_id`) : aucun chemin ne sort du dossier. */
 export const isAttachmentId = (id: string) =>

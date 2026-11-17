@@ -83,8 +83,8 @@ export const errors = {
   syncFolderMissing: 'Dossier de synchronisation introuvable (lecteur réseau déconnecté ?)',
   syncPassphraseChanged: 'La phrase secrète du coffre a changé : déverrouillez-le à nouveau',
   wrongPassphrase: 'Phrase secrète incorrecte',
-  notAVault: 'Ce dossier ne contient pas de coffre Notylus valide',
-  unsupportedVault: 'Ce coffre a été créé par une version plus récente de Notylus',
+  notAVault: 'Ce dossier ne contient pas de coffre Inkoi valide',
+  unsupportedVault: 'Ce coffre a été créé par une version plus récente d’Inkoi',
   vaultExists: 'Un coffre existe déjà dans ce dossier',
   vaultCorrupt: 'Fichier du coffre illisible (incomplet ou modifié)',
   updateFailed: 'Mise à jour impossible',
@@ -92,9 +92,9 @@ export const errors = {
     'Fichier de mise à jour abîmé ({subject}) : son empreinte ne correspond pas, il a été supprimé',
   updateSignature:
     'Mise à jour refusée : sa signature est absente ou invalide. Rien n’a été installé',
-  notAnArchive: "Ce fichier n'est pas une archive Notylus",
+  notAnArchive: "Ce fichier n'est pas une archive Inkoi",
   unsupportedArchive:
-    'Archive créée par une version plus récente de Notylus : mettez l’application à jour',
+    'Archive créée par une version plus récente d’Inkoi : mettez l’application à jour',
   notANotionExport:
     'Ce fichier n’est pas un export Notion : dans Notion, choisissez « Exporter », format « Markdown & CSV »',
   keyringUnavailable:

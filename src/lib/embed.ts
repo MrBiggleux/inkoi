@@ -69,7 +69,7 @@ const PROVIDERS: Provider[] = [
     height: 480,
     match: (url) =>
       host(url) === 'figma.com' && /^\/(file|design|proto|board|slides)\//.test(url.pathname)
-        ? `https://www.figma.com/embed?embed_host=notylus&url=${encodeURIComponent(url.href)}`
+        ? `https://www.figma.com/embed?embed_host=inkoi&url=${encodeURIComponent(url.href)}`
         : null,
   },
   {

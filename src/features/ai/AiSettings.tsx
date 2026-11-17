@@ -122,7 +122,7 @@ export function AiSettings() {
 
   /**
    * Connexion de Copilot CLI par code d'appareil : la CLI donne un code, l'utilisateur le saisit
-   * sur GitHub ; Notylus ne voit jamais le jeton.
+   * sur GitHub ; Inkoi ne voit jamais le jeton.
    */
   const connectCopilot = async () => {
     setCheck(null);

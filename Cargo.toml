@@ -8,14 +8,14 @@ exclude = ["vendor"]
 version = "0.1.0" # x-release-please-version
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/MrBiggleux/notylus"
+repository = "https://github.com/MrBiggleux/inkoi"
 rust-version = "1.80"
 
 [workspace.dependencies]
-notylus-core = { path = "crates/notylus-core" }
-notylus-connectors = { path = "crates/notylus-connectors" }
-notylus-links = { path = "crates/notylus-links" }
-notylus-sync = { path = "crates/notylus-sync" }
+inkoi-core = { path = "crates/inkoi-core" }
+inkoi-connectors = { path = "crates/inkoi-connectors" }
+inkoi-links = { path = "crates/inkoi-links" }
+inkoi-sync = { path = "crates/inkoi-sync" }
 bestiaire-updater = { path = "crates/bestiaire-updater" }
 # Kit du Bestiaire (sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md) : corriger là-bas,
 # puis monter le sous-module.

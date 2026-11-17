@@ -12,7 +12,7 @@ const run = (action: () => Promise<unknown>, done?: string) =>
   );
 
 /**
- * Entrées « Suivre » du menu d'une page, lues au moment d'ouvrir le menu : suivre dans Notylus,
+ * Entrées « Suivre » du menu d'une page, lues au moment d'ouvrir le menu : suivre dans Inkoi,
  * suivre aussi dans Confluence (confirmé), ou arrêter le suivi.
  */
 export function followMenuItems(page: ConfluencePage): MenuItem[] {
@@ -45,6 +45,6 @@ export function followMenuItems(page: ConfluencePage): MenuItem[] {
   ];
 }
 
-/** Page suivie dans Notylus : sélecteur étroit, la carte ne se redessine que s'il change. */
+/** Page suivie dans Inkoi : sélecteur étroit, la carte ne se redessine que s'il change. */
 export const useFollowed = (page: Pick<ConfluencePage, 'siteId' | 'id'> | null) =>
   useConfluenceWatch((s) => !!page && s.pages.some((p) => followId(p) === followId(page)));

@@ -370,7 +370,7 @@ function baseDefinition(
     pageSize: 'A4',
     pageOrientation: landscape ? 'landscape' : 'portrait',
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN + 6],
-    info: { title: heading, creator: 'Notylus', producer: 'Notylus' },
+    info: { title: heading, creator: 'Inkoi', producer: 'Inkoi' },
     footer: (current, total) => ({
       text: `${current} / ${total}`,
       alignment: 'center',
@@ -423,7 +423,7 @@ export function notebookToPdfDefinition(heading: string, content: unknown): TDoc
   return {
     pageSize: 'A4',
     pageMargins: [0, 0, 0, 0],
-    info: { title: heading, creator: 'Notylus', producer: 'Notylus' },
+    info: { title: heading, creator: 'Inkoi', producer: 'Inkoi' },
     // Les textes SVG (ex. « TAB ») passent par une police standard : pdfmake ne sait pas y charger Roboto.
     content: [{ svg, width: A4.width, height: A4.height, font: 'Helvetica' }],
   };

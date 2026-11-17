@@ -97,7 +97,7 @@ describe('parseTheme', () => {
 });
 
 describe('migration des thèmes de la v0.1 (ADR 0010)', () => {
-  it('les six thèmes de Notylus deviennent les préréglages de leur palette', () => {
+  it('les six thèmes d’Inkoi deviennent les préréglages de leur palette', () => {
     const cibles = {
       jour: 'papeterie-clair',
       papier: 'papeterie-clair',

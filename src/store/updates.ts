@@ -6,7 +6,7 @@ import type { UpdateInfo } from '@/lib/updates';
 const KEY = 'ui.updates';
 /** Première recherche automatique, un peu après le lancement (le temps de tout ouvrir). */
 const FIRST_CHECK_DELAY = 20_000;
-/** Puis une recherche toutes les 6 heures tant que Notylus reste ouvert. */
+/** Puis une recherche toutes les 6 heures tant qu’Inkoi reste ouvert. */
 const CHECK_INTERVAL = 6 * 3600_000;
 
 type Phase = 'idle' | 'downloading' | 'installing' | 'restarting' | 'opened';
@@ -21,7 +21,7 @@ interface UpdatesState extends Saved {
   loaded: boolean;
   /** Version disponible ; `null` : à jour (ou pas encore cherché). */
   info: UpdateInfo | null;
-  /** Une recherche a abouti (pour dire « Notylus est à jour »). */
+  /** Une recherche a abouti (pour dire « Inkoi est à jour »). */
   checked: boolean;
   checking: boolean;
   phase: Phase;
@@ -41,7 +41,7 @@ interface UpdatesState extends Saved {
 }
 
 /**
- * Mises à jour de Notylus (#72, repris de Gitsune `store/updates.ts`) : le moteur lit le
+ * Mises à jour d’Inkoi (#72, repris de Gitsune `store/updates.ts`) : le moteur lit le
  * manifeste du site du Bestiaire, télécharge l'installateur et en vérifie l'empreinte et la
  * signature. Écart : réglages et version ignorée dans le réglage `ui.updates` du moteur, pas
  * dans le `localStorage`.
@@ -135,7 +135,7 @@ let started = false;
 
 /**
  * Recherches automatiques (une seule lecture d'un petit manifeste) : peu après le lancement,
- * puis toutes les 6 heures tant que Notylus reste ouvert. Démarrées une fois par session ;
+ * puis toutes les 6 heures tant qu’Inkoi reste ouvert. Démarrées une fois par session ;
  * renvoie l'arrêt (rechargement à chaud, tests).
  */
 export function startUpdateChecks(): () => void {

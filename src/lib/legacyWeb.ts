@@ -84,7 +84,7 @@ export async function exportLegacyWebData(): Promise<{ blob: Blob; manifest: Arc
     );
     const { bytes, manifest } = buildArchive(
       { pages, settings: withoutSecrets(settings), attachments },
-      'Notylus web',
+      'Inkoi web',
     );
     return {
       blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }),

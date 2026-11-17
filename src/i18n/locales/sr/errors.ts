@@ -76,16 +76,16 @@ export const errors: Messages['errors'] = {
   syncFolderMissing: 'Fascikla za sinhronizaciju nije pronađena (mrežni disk nije povezan?)',
   syncPassphraseChanged: 'Tajna fraza sefa je promenjena: ponovo ga otključajte',
   wrongPassphrase: 'Pogrešna tajna fraza',
-  notAVault: 'Ova fascikla ne sadrži ispravan Notylus sef',
-  unsupportedVault: 'Ovaj sef je napravila novija verzija programa Notylus',
+  notAVault: 'Ova fascikla ne sadrži ispravan Inkoi sef',
+  unsupportedVault: 'Ovaj sef je napravila novija verzija programa Inkoi',
   vaultExists: 'Sef već postoji u ovoj fascikli',
   vaultCorrupt: 'Datoteka sefa je nečitljiva (nepotpuna ili izmenjena)',
   updateFailed: 'Ažuriranje nije uspelo',
   updateChecksum: 'Oštećena datoteka ažuriranja ({subject}): otisak se ne poklapa, obrisana je',
   updateSignature:
     'Ažuriranje odbijeno: potpis nedostaje ili nije ispravan. Ništa nije instalirano',
-  notAnArchive: 'Ova datoteka nije Notylus arhiva',
-  unsupportedArchive: 'Arhivu je napravila novija verzija programa Notylus: ažurirajte aplikaciju',
+  notAnArchive: 'Ova datoteka nije Inkoi arhiva',
+  unsupportedArchive: 'Arhivu je napravila novija verzija programa Inkoi: ažurirajte aplikaciju',
   notANotionExport:
     'Ova datoteka nije Notion izvoz: u programu Notion izaberite „Export”, format „Markdown & CSV”',
   keyringUnavailable:

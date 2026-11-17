@@ -178,5 +178,5 @@ export function cleDeSignature(env) {
   );
 }
 
-/** Signature minisign d'un installateur, publiée à côté de lui (`Notylus_0.2.0_x64-setup.exe.sig`). */
+/** Signature minisign d'un installateur, publiée à côté de lui (`Inkoi_0.2.0_x64-setup.exe.sig`). */
 export const nomSignature = (nom) => `${nom}.sig`;

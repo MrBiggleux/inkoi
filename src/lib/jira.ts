@@ -22,7 +22,7 @@ import {
 } from '@bestiaire/connectors';
 
 // Types et règles du connecteur : kit du Bestiaire (`@bestiaire/connectors`, miroir du crate
-// `bestiaire-connectors`, docs/ARCHITECTURE.md). Ce module garde ce qui est propre à Notylus :
+// `bestiaire-connectors`, docs/ARCHITECTURE.md). Ce module garde ce qui est propre à Inkoi :
 // l'état partagé, le collage dans l'éditeur, les demandes groupées.
 export {
   atlassianDate as jiraDate,

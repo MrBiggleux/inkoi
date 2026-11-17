@@ -41,7 +41,7 @@ export function TitleBar() {
       </button>
       <div className="brand">
         <img src="/icon.svg" alt="" />
-        <span>Notylus</span>
+        <span>Inkoi</span>
         {isDemo && (
           <span className="demo-badge" title={t('shell.titleBar.demoHint')}>
             {t('shell.titleBar.demo')}

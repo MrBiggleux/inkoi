@@ -4,7 +4,7 @@
  */
 export const connectors = {
   intro:
-    "Les connecteurs relient Notylus à d'autres applications. Chacun doit être activé explicitement, après lecture de ses permissions.",
+    "Les connecteurs relient Inkoi à d'autres applications. Chacun doit être activé explicitement, après lecture de ses permissions.",
   unavailable: "Les connecteurs sont disponibles dans l'application de bureau et mobile.",
   groups: {
     ready: 'Installés et configurés',

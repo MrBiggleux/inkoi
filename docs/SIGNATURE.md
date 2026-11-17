@@ -1,6 +1,6 @@
 # Publication et signature des mises à jour
 
-Les versions de Notylus se compilent **sur un poste**, pas sur GitHub Actions (minutes comptées,
+Les versions d'Inkoi se compilent **sur un poste**, pas sur GitHub Actions (minutes comptées,
 ADR 0011). Le script commun de la suite, `npm run publication`, compile les installateurs du
 système courant, les signe et prépare les notes de version pour le site du Bestiaire.
 
@@ -29,7 +29,7 @@ La clé porte déjà le nom d'Inkoi (ADR 0015) : elle sert aussi après le renom
   publique.
 - **Clé publique** (`inkoi-updates.key.pub`) : pas secrète. La copier telle quelle dans
   `src-tauri/updates.pub` et la versionner (commit `build: clé publique des mises à jour`) : `build.rs` la compile
-  dans l'application (#72), et la variable `NOTYLUS_UPDATE_PUBKEY` la remplace si elle est définie à la
+  dans l'application (#72), et la variable `INKOI_UPDATE_PUBKEY` la remplace si elle est définie à la
   compilation.
 
   Tant que ce fichier n'existe pas, la mise à jour ne vérifie que l'empreinte SHA-256 publiée sur le site (la
@@ -54,8 +54,8 @@ Le script :
 1. compile les installateurs de ce système (`tauri build`) ;
 2. les copie dans `publication/<version>/` avec `notes.md` (section du CHANGELOG) et complète
    `publication/historique.json` ;
-3. signe chaque installateur : `Notylus_x.y.z_x64-setup.exe.sig` à côté de
-   `Notylus_x.y.z_x64-setup.exe` ;
+3. signe chaque installateur : `Inkoi_x.y.z_x64-setup.exe.sig` à côté de
+   `Inkoi_x.y.z_x64-setup.exe` ;
 4. avec `--release`, joint installateurs et signatures à la release GitHub, puis prévient le site
    du Bestiaire, qui se republie.
 
@@ -68,9 +68,9 @@ Sans clé, le script s'arrête avant de compiler (réglage `"signature": true` d
 
 ## 3. Ce que vérifie l'application
 
-À la recherche (au lancement, puis toutes les 6 heures, ou Réglages › Général › Rechercher maintenant), Notylus
-lit `https://bestiaire-apps.runasp.net/telechargements/manifeste.json` et cherche l'entrée `notylus` (elle deviendra
-`inkoi` avec le renommage, #75). Le site range chaque `.sig` à côté de son installateur et le décrit dans le
+À la recherche (au lancement, puis toutes les 6 heures, ou Réglages › Général › Rechercher maintenant), Inkoi
+lit `https://bestiaire-apps.runasp.net/telechargements/manifeste.json` et cherche l'entrée `inkoi` (dossier
+`telechargements/inkoi/` du site). Le site range chaque `.sig` à côté de son installateur et le décrit dans le
 manifeste (nature `signature`). Au téléchargement : taille et empreinte du manifeste, puis signature avec la clé
 compilée. En cas d'écart, le fichier est supprimé et rien n'est lancé.
 

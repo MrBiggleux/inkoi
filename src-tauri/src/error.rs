@@ -27,10 +27,10 @@ use std::fmt;
 
 use bestiaire_ai::{Error as AiError, ErrorCode as AiCode};
 use bestiaire_secrets::SecretError;
-use notylus_connectors::{Error as ConnectorError, ErrorCode as ConnectorCode};
-use notylus_core::CoreError;
-use notylus_links::LinkError;
-use notylus_sync::SyncError;
+use inkoi_connectors::{Error as ConnectorError, ErrorCode as ConnectorCode};
+use inkoi_core::CoreError;
+use inkoi_links::LinkError;
+use inkoi_sync::SyncError;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -101,7 +101,7 @@ pub enum ErrorCode {
     ConnectorDisabled,
     /// `subject` : l'action demandée.
     ConnectorActionNotFound,
-    /// Échec d'un connecteur de Notylus (Notion, Google Agenda) ; `detail`.
+    /// Échec d'un connecteur d'Inkoi (Notion, Google Agenda) ; `detail`.
     ConnectorFailed,
     /// Le connecteur n'a pas de réglages ; `subject` : son identifiant.
     ConnectorNotConfigurable,
@@ -189,7 +189,7 @@ pub enum ErrorCode {
     /// Signature absente ou invalide : la mise à jour est refusée ; `detail`.
     UpdateSignature,
     /* Archive « toutes mes données » */
-    /// Le fichier choisi n'est pas une archive Notylus.
+    /// Le fichier choisi n'est pas une archive Inkoi.
     NotAnArchive,
     /// Archive créée par une version plus récente ; `subject` : son format.
     UnsupportedArchive,
@@ -262,7 +262,7 @@ impl From<CoreError> for Error {
 }
 
 /// Erreurs de la couche IA du kit (`bestiaire-ai`) : un code par cas, sujet et détail repris
-/// tels quels. Les codes du kit qui ont déjà un équivalent dans Notylus le gardent
+/// tels quels. Les codes du kit qui ont déjà un équivalent dans Inkoi le gardent
 /// (`aiProvider` → `aiApi`, `processFailed` → `commandFailed`, trousseau → `keyringUnavailable`).
 impl From<AiError> for Error {
     fn from(e: AiError) -> Self {
@@ -297,7 +297,7 @@ impl From<AiError> for Error {
     }
 }
 
-/// Erreurs des connecteurs (`bestiaire-connectors` du kit, et ceux de Notylus) : un code par
+/// Erreurs des connecteurs (`bestiaire-connectors` du kit, et ceux d'Inkoi) : un code par
 /// cas, sujet et détail repris tels quels.
 impl From<ConnectorError> for Error {
     fn from(e: ConnectorError) -> Self {
@@ -417,9 +417,9 @@ impl From<SecretError> for Error {
     }
 }
 
-impl From<notylus_core::archive::ArchiveError> for Error {
-    fn from(e: notylus_core::archive::ArchiveError) -> Self {
-        use notylus_core::archive::ArchiveError;
+impl From<inkoi_core::archive::ArchiveError> for Error {
+    fn from(e: inkoi_core::archive::ArchiveError) -> Self {
+        use inkoi_core::archive::ArchiveError;
         match e {
             ArchiveError::NotAnArchive => err!(NotAnArchive),
             ArchiveError::Unsupported(version) => err!(UnsupportedArchive, version.to_string()),
@@ -431,9 +431,9 @@ impl From<notylus_core::archive::ArchiveError> for Error {
     }
 }
 
-impl From<notylus_core::notion::NotionError> for Error {
-    fn from(e: notylus_core::notion::NotionError) -> Self {
-        use notylus_core::notion::NotionError;
+impl From<inkoi_core::notion::NotionError> for Error {
+    fn from(e: inkoi_core::notion::NotionError) -> Self {
+        use inkoi_core::notion::NotionError;
         match e {
             NotionError::NotAnExport => err!(NotANotionExport),
             NotionError::Io(e) => err!(Io).detail(e),
@@ -537,7 +537,7 @@ mod tests {
         assert_eq!(e.code, ErrorCode::KeyringUnavailable);
     }
 
-    /// Chaque code du kit devient un code de Notylus, traduit par l'interface (miroir
+    /// Chaque code du kit devient un code d'Inkoi, traduit par l'interface (miroir
     /// `src/lib/backend/errors.ts`, textes `src/i18n/locales/*/errors.ts`).
     #[test]
     fn codes_du_kit_traduits_par_l_interface() {

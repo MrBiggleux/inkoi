@@ -17,7 +17,7 @@ describe('intégrations', () => {
 
   it('maquettes, cartes, code et musique', () => {
     expect(toEmbed('https://www.figma.com/design/AbC123/Maquette')?.src).toMatch(
-      /^https:\/\/www\.figma\.com\/embed\?embed_host=notylus&url=/,
+      /^https:\/\/www\.figma\.com\/embed\?embed_host=inkoi&url=/,
     );
     expect(toEmbed('https://www.google.com/maps/place/Tour+Eiffel/@48.8583,2.2944,17z')?.src).toBe(
       'https://maps.google.com/maps?q=Tour%20Eiffel&output=embed',

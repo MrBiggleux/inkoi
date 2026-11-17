@@ -7,7 +7,7 @@ import {
   setConnectorConfig,
 } from './connectors';
 
-// Miroir des types du connecteur Rust `notylus-connectors::google_calendar` (camelCase).
+// Miroir des types du connecteur Rust `inkoi-connectors::google_calendar` (camelCase).
 
 export const GOOGLE_CALENDAR = 'google-calendar';
 

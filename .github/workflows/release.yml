@@ -185,7 +185,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
-          releaseName: Notylus ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          releaseName: Inkoi ${{ needs.release-please.outputs.tag_name || github.ref_name }}
           releaseDraft: false
           args: ${{ matrix.args }}
 
@@ -237,6 +237,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: notylus-${{ matrix.platform }}-${{ strategy.job-index }}
+          name: inkoi-${{ matrix.platform }}-${{ strategy.job-index }}
           path: target/**/release/bundle/**
           if-no-files-found: ignore

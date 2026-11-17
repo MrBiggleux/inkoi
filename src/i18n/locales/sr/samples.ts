@@ -313,7 +313,7 @@ export const samples: Messages['samples'] = {
   },
 
   welcome: {
-    title: 'Dobro došli u Notylus',
+    title: 'Dobro došli u Inkoi',
     intro: 'Vaše beleške ostaju na vašem uređaju. ',
     introBold: 'Bez naloga, bez pretplate.',
     start: 'Za početak',

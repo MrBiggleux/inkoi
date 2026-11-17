@@ -35,12 +35,12 @@ export const settings: Messages['settings'] = {
   connectors: {
     localNetwork: 'Server u lokalnoj mreži',
     localNetworkHint:
-      'Iz bezbednosnih razloga, Notylus pristupa samo javnom internetu. Uključite ovu opciju za Data Center u vašoj firmi (privatna adresa, VPN), ili za Cloud sajt kome se pristupa preko korporativnog proksija kao što je Zscaler, koji adresu usmerava kroz lokalnu mrežu.',
+      'Iz bezbednosnih razloga, Inkoi pristupa samo javnom internetu. Uključite ovu opciju za Data Center u vašoj firmi (privatna adresa, VPN), ili za Cloud sajt kome se pristupa preko korporativnog proksija kao što je Zscaler, koji adresu usmerava kroz lokalnu mrežu.',
     localNetworkSuggested: 'Ova adresa izgleda lokalno: opcija je verovatno potrebna.',
   },
   data: {
     title: 'Svi moji podaci',
-    hint: 'ZIP arhiva čitljiva i bez Notylusa: sve vaše stranice, podešavanja i prilozi. Ključevi i tokeni, sačuvani u sistemskom privesku ključeva, nikada nisu deo nje.',
+    hint: 'ZIP arhiva čitljiva i bez Inkoija: sve vaše stranice, podešavanja i prilozi. Ključevi i tokeni, sačuvani u sistemskom privesku ključeva, nikada nisu deo nje.',
     demoNote: 'U demonstraciji sadrži simulirane stranice.',
     export: 'Izvezi sve moje podatke',
     exporting: 'Izvoz u toku…',
@@ -68,7 +68,7 @@ export const settings: Messages['settings'] = {
       'Isto pravilo: ništa se ne prepisuje, stranice stižu u fasciklu „Uvezeno iz Notiona“, a drugi uvoz ne pravi duplikate. Ono što se ne može pretvoriti takvo kakvo jeste čuva se kao tekst i navodi u izveštaju.',
     legacyTitle: 'Podaci iz stare veb verzije',
     legacyHint:
-      'Ovaj pregledač čuva stranice iz veb verzije Notylusa, koja se više ne održava. Sačuvajte ih u arhivu, a zatim je uvezite u aplikaciju za računar. Ništa se ne briše iz pregledača.',
+      'Ovaj pregledač čuva stranice iz veb verzije Inkoija, koja se više ne održava. Sačuvajte ih u arhivu, a zatim je uvezite u aplikaciju za računar. Ništa se ne briše iz pregledača.',
     legacyRecover: 'Sačuvaj u arhivu',
     legacyRecovering: 'Čuvanje…',
     legacySaved: 'Arhiva veb verzije je sačuvana: {pages}',

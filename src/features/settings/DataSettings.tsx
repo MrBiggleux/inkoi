@@ -87,7 +87,7 @@ export function DataSettings() {
   const recoverLegacy = () =>
     run('legacy', async () => {
       const { blob, manifest } = await exportLegacyWebData();
-      if (await backend.saveFile(archiveFileName().replace('notylus-', 'notylus-web-'), blob))
+      if (await backend.saveFile(archiveFileName().replace('inkoi-', 'inkoi-web-'), blob))
         toast(
           t('settings.data.legacySaved', { pages: t('common.pages', { count: manifest.pages }) }),
           'success',

@@ -1,4 +1,4 @@
-//! IA de Notylus : réglage `ai.provider`, demandes en flux vers le fournisseur choisi et
+//! IA d'Inkoi : réglage `ai.provider`, demandes en flux vers le fournisseur choisi et
 //! annulation, par le service `Ai` du kit du Bestiaire (`bestiaire-ai`, sous-module
 //! `vendor/bestiaire`). Ici ne restent que les commandes Tauri, le réglage et sa migration.
 //!
@@ -6,7 +6,7 @@
 //! `{ provider: "anthropic" | "openai" | "gemini" | "copilot" | "local" | "compatible",
 //!    model?, endpoint? }` ; `null` : IA désactivée (par défaut).
 //!
-//! Le texte arrive à l'interface au fur et à mesure (événement `notylus://ai`, avec l'identifiant
+//! Le texte arrive à l'interface au fur et à mesure (événement `inkoi://ai`, avec l'identifiant
 //! de la demande) ; `ai_cancel` l'interrompt en gardant ce qui est déjà reçu.
 //!
 //! Pas de règle du poste (`Policy`) : l'IA reste désactivée tant que l'utilisateur ne choisit
@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use bestiaire_ai::{Ai, AiClient, AiText, AppIdentity, Effort, Prompt, Provider, Target};
 use bestiaire_secrets::SecretStore;
-use notylus_core::SqliteStore;
+use inkoi_core::SqliteStore;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, State};
@@ -27,12 +27,12 @@ use crate::settings_access::AI_PROVIDER_KEY;
 use crate::AppState;
 
 /// Événement : morceau de texte reçu pour la demande `opId`.
-pub const AI_EVENT: &str = "notylus://ai";
+pub const AI_EVENT: &str = "inkoi://ai";
 
-/// Service IA de l'application : clients HTTP (user agent `Notylus/<version>`), clés au
+/// Service IA de l'application : clients HTTP (user agent `Inkoi/<version>`), clés au
 /// trousseau (`ai:<fournisseur>`, le même que `AppState::secrets`) et demandes en cours.
 pub fn service(secrets: Arc<dyn SecretStore>) -> bestiaire_ai::Result<Ai> {
-    let client = AiClient::new(AppIdentity::new("Notylus", env!("CARGO_PKG_VERSION")))?;
+    let client = AiClient::new(AppIdentity::new("Inkoi", env!("CARGO_PKG_VERSION")))?;
     Ok(Ai::new(client, secrets))
 }
 
@@ -113,7 +113,7 @@ fn stored_config(state: &AppState) -> CmdResult<(AiConfig, Value)> {
 }
 
 /// Envoie la demande au fournisseur choisi dans les réglages ; le texte part en flux vers
-/// l'interface (`notylus://ai`), la demande s'annule par `ai_cancel`. Seul le texte reçu de
+/// l'interface (`inkoi://ai`), la demande s'annule par `ai_cancel`. Seul le texte reçu de
 /// l'interface (celui que l'utilisateur a choisi) est envoyé.
 #[tauri::command]
 pub async fn ai_complete(app: AppHandle, state: State<'_, AppState>, request: AiRequest) -> CmdResult<AiText> {
@@ -197,10 +197,10 @@ pub async fn ai_copilot_status() -> CmdResult<bestiaire_ai::copilot::CopilotStat
 }
 
 /// Événement : code à saisir sur GitHub pour connecter Copilot CLI (`{ code, url }`).
-pub const COPILOT_CODE_EVENT: &str = "notylus://copilot-code";
+pub const COPILOT_CODE_EVENT: &str = "inkoi://copilot-code";
 
 /// Connecte GitHub Copilot CLI au compte GitHub par code : le code affiché par la CLI part vers
-/// l'interface (`notylus://copilot-code`), qui le montre avec la page où le saisir. Notylus ne
+/// l'interface (`inkoi://copilot-code`), qui le montre avec la page où le saisir. Inkoi ne
 /// voit aucun jeton : la CLI le garde elle-même.
 #[tauri::command]
 pub async fn ai_copilot_login(app: AppHandle) -> CmdResult<()> {

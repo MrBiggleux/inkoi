@@ -6,9 +6,9 @@ import type { PageKind } from './types';
 /*
  * Import d'un export Notion « Markdown & CSV », côté interface.
  *
- * - Types du rapport (miroir de `notylus_core::notion::NotionReport`) et leurs libellés.
+ * - Types du rapport (miroir de `inkoi_core::notion::NotionReport`) et leurs libellés.
  * - `readNotionExport` : conversion du moteur de démonstration. La conversion de référence est
- *   celle du cœur Rust (`crates/notylus-core/src/notion/`, ADR 0006), testée sur le même export
+ *   celle du cœur Rust (`crates/inkoi-core/src/notion/`, ADR 0006), testée sur le même export
  *   fictif ; celle-ci en suit les règles (arborescence, identifiants, liens, bases, rapport) avec
  *   un Markdown plus simple, pour que `npm run dev` montre un vrai import.
  *

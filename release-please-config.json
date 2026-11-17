@@ -54,7 +54,7 @@
   ],
   "packages": {
     ".": {
-      "package-name": "notylus",
+      "package-name": "inkoi",
       "changelog-path": "CHANGELOG.md",
       "versioning": "prerelease",
       "prerelease-type": "beta.1",
@@ -67,37 +67,32 @@
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'notylus')].version"
+          "jsonpath": "$.package[?(@.name.value == 'inkoi')].version"
         },
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'notylus-core')].version"
+          "jsonpath": "$.package[?(@.name.value == 'inkoi-core')].version"
         },
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'notylus-ai')].version"
+          "jsonpath": "$.package[?(@.name.value == 'bestiaire-updater')].version"
         },
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'notylus-connectors')].version"
+          "jsonpath": "$.package[?(@.name.value == 'inkoi-connectors')].version"
         },
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'notylus-links')].version"
+          "jsonpath": "$.package[?(@.name.value == 'inkoi-links')].version"
         },
         {
           "type": "toml",
           "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'notylus-net')].version"
-        },
-        {
-          "type": "toml",
-          "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'notylus-sync')].version"
+          "jsonpath": "$.package[?(@.name.value == 'inkoi-sync')].version"
         }
       ]
     }

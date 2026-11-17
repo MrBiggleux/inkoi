@@ -78,7 +78,7 @@ export interface Backend {
   /** Ouvre la pièce jointe avec l'application du système (app) ou dans un onglet (web). */
   openAttachment(id: string, name: string): Promise<void>;
 
-  /* Toutes mes données (archive ZIP, `notylus_core::archive`) */
+  /* Toutes mes données (archive ZIP, `inkoi_core::archive`) */
   /**
    * Exporte toutes les pages, les réglages (sans secret) et les pièces jointes : le cœur ouvre
    * « Enregistrer sous » et écrit l'archive. `null` si l'utilisateur annule.

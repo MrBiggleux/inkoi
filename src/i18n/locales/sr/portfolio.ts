@@ -55,7 +55,7 @@ export const portfolio: Messages['portfolio'] = {
   tags: 'Oznake',
   tagsHint: 'Odvojene zarezima',
   noteText: 'Tekst beleške',
-  newer: 'Ovaj portfolio potiče iz novije verzije Notylusa: nije izmenjen.',
+  newer: 'Ovaj portfolio potiče iz novije verzije Inkoija: nije izmenjen.',
   invalid: 'Sadržaj ovog portfolija je nečitljiv; nije izmenjen.',
   embed: {
     choose: 'Prikaži portfolio',

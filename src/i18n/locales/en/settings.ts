@@ -36,12 +36,12 @@ export const settings: Messages['settings'] = {
   connectors: {
     localNetwork: 'Server on the local network',
     localNetworkHint:
-      'For security, Notylus only reaches the public internet. Turn this on for a Data Center hosted by your company (private address, VPN), or for a Cloud site reached through a corporate proxy such as Zscaler, which routes the address through the local network.',
+      'For security, Inkoi only reaches the public internet. Turn this on for a Data Center hosted by your company (private address, VPN), or for a Cloud site reached through a corporate proxy such as Zscaler, which routes the address through the local network.',
     localNetworkSuggested: 'This address looks local: the option is probably needed.',
   },
   data: {
     title: 'All my data',
-    hint: 'A ZIP archive readable without Notylus: all your pages, settings and attachments. Keys and tokens, kept in the system keychain, are never part of it.',
+    hint: 'A ZIP archive readable without Inkoi: all your pages, settings and attachments. Keys and tokens, kept in the system keychain, are never part of it.',
     demoNote: 'In the demo, it contains the simulated pages.',
     export: 'Export all my data',
     exporting: 'Exporting…',
@@ -61,7 +61,7 @@ export const settings: Messages['settings'] = {
       'Same rule: nothing is overwritten, pages arrive in an “Imported from Notion” folder and a second import creates no duplicates. Anything that cannot be converted as is is kept as text and listed in the report.',
     legacyTitle: 'Data from the old web version',
     legacyHint:
-      'This browser holds pages from the web version of Notylus, which is no longer maintained. Recover them in an archive, then import it into the desktop app. Nothing is erased from the browser.',
+      'This browser holds pages from the web version of Inkoi, which is no longer maintained. Recover them in an archive, then import it into the desktop app. Nothing is erased from the browser.',
     legacyRecover: 'Recover in an archive',
     legacyRecovering: 'Recovering…',
     legacySaved: 'Web version archive saved: {pages}',

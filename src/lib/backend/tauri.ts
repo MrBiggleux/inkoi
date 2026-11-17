@@ -54,10 +54,10 @@ export const tauriBackend: Backend = {
   dataImportNotion: (folderTitle) => invoke('data_import_notion', { folderTitle }),
 
   async aiComplete(request, onText) {
-    // Le texte arrive par l'événement `notylus://ai` (src-tauri/src/ai.rs) : on écoute avant
+    // Le texte arrive par l'événement `inkoi://ai` (src-tauri/src/ai.rs) : on écoute avant
     // d'envoyer la demande, et on arrête d'écouter à la fin, quelle qu'elle soit.
     const { listen } = await import('@tauri-apps/api/event');
-    const unlisten = await listen<{ opId: string; text: string }>('notylus://ai', (event) => {
+    const unlisten = await listen<{ opId: string; text: string }>('inkoi://ai', (event) => {
       if (event.payload.opId === request.opId) onText(event.payload.text);
     });
     try {
@@ -74,7 +74,7 @@ export const tauriBackend: Backend = {
   aiCopilotStatus: () => invoke('ai_copilot_status'),
   async aiCopilotLogin(onCode) {
     const { listen } = await import('@tauri-apps/api/event');
-    const unlisten = await listen<{ code: string; url: string }>('notylus://copilot-code', (e) =>
+    const unlisten = await listen<{ code: string; url: string }>('inkoi://copilot-code', (e) =>
       onCode(e.payload),
     );
     try {
@@ -91,10 +91,10 @@ export const tauriBackend: Backend = {
   setConnectorConfig: (id, config) => invoke('connectors_set_config', { id, config }),
   invokeConnector: (id, action, input) => invoke('connectors_invoke', { id, action, input }),
   async notionImport(request, onProgress) {
-    // Avancement par l'événement `notylus://notion-progress` (src-tauri/src/notion.rs).
+    // Avancement par l'événement `inkoi://notion-progress` (src-tauri/src/notion.rs).
     const { listen } = await import('@tauri-apps/api/event');
     const unlisten = await listen<{ opId: string; done: number; pending: number; title: string }>(
-      'notylus://notion-progress',
+      'inkoi://notion-progress',
       ({ payload: { opId, ...progress } }) => {
         if (opId === request.opId) onProgress(progress);
       },
@@ -129,11 +129,11 @@ export const tauriBackend: Backend = {
 
   checkUpdate: (prerelease) => invoke('updates_check', { prerelease }),
   async downloadUpdate(version, onProgress) {
-    // Avancement par l'événement `notylus://update-progress` (src-tauri/src/updates.rs).
+    // Avancement par l'événement `inkoi://update-progress` (src-tauri/src/updates.rs).
     const opId = `update-${Date.now().toString(36)}`;
     const { listen } = await import('@tauri-apps/api/event');
     const unlisten = await listen<{ opId: string; received: number; total: number }>(
-      'notylus://update-progress',
+      'inkoi://update-progress',
       ({ payload }) => {
         if (payload.opId === opId) onProgress(payload.received, payload.total);
       },

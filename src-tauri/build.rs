@@ -1,4 +1,4 @@
-// Chaque commande de Notylus doit être autorisée explicitement dans `capabilities/` : le
+// Chaque commande d'Inkoi doit être autorisée explicitement dans `capabilities/` : le
 // manifeste de l'application en fait une permission (`allow-<commande>`), regroupées par
 // domaine dans `permissions/*.toml`. Une commande ajoutée ici sans être autorisée est refusée.
 const COMMANDS: &[&str] = &[
@@ -64,16 +64,17 @@ const COMMANDS: &[&str] = &[
 
 fn main() {
     // Clé publique des mises à jour (#72, docs/SIGNATURE.md) : la variable
-    // `NOTYLUS_UPDATE_PUBKEY` si elle est donnée, sinon `updates.pub` s'il existe. Compilée dans
-    // Notylus, elle rend la signature obligatoire.
+    // `INKOI_UPDATE_PUBKEY` si elle est donnée (ou l'ancienne `NOTYLUS_UPDATE_PUBKEY`, #75),
+    // sinon `updates.pub` s'il existe. Compilée dans Inkoi, elle rend la signature obligatoire.
+    println!("cargo:rerun-if-env-changed=INKOI_UPDATE_PUBKEY");
     println!("cargo:rerun-if-env-changed=NOTYLUS_UPDATE_PUBKEY");
     println!("cargo:rerun-if-changed=updates.pub");
-    if std::env::var_os("NOTYLUS_UPDATE_PUBKEY").is_none() {
-        if let Ok(key) = std::fs::read_to_string("updates.pub") {
-            let key = key.trim();
-            if !key.is_empty() {
-                println!("cargo:rustc-env=NOTYLUS_UPDATE_PUBKEY={key}");
-            }
+    if std::env::var_os("INKOI_UPDATE_PUBKEY").is_none() {
+        let key = std::env::var("NOTYLUS_UPDATE_PUBKEY")
+            .ok()
+            .or_else(|| std::fs::read_to_string("updates.pub").ok());
+        if let Some(key) = key.as_deref().map(str::trim).filter(|k| !k.is_empty()) {
+            println!("cargo:rustc-env=INKOI_UPDATE_PUBKEY={key}");
         }
     }
     tauri_build::try_build(

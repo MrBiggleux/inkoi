@@ -47,7 +47,7 @@ export interface SyncStatus {
 export interface FolderInfo {
   /** Jeton du dossier choisi, à renvoyer à `connect` : l'interface ne manipule jamais de chemin. */
   token: string;
-  /** Dossier du coffre : celui choisi, ou son sous-dossier « Notylus » (affichage seulement). */
+  /** Dossier du coffre : celui choisi, ou son sous-dossier « Inkoi » (affichage seulement). */
   vaultDir: string;
   exists: boolean;
   hasPages: boolean;

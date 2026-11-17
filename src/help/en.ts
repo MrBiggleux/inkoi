@@ -35,7 +35,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Notylus brings together block **documents**, **databases**, a **spreadsheet**, handwritten **notebooks**, **diagrams** and **portfolios**. Everything stays on your device, with no account and no subscription.',
+          text: 'Inkoi brings together block **documents**, **databases**, a **spreadsheet**, handwritten **notebooks**, **diagrams** and **portfolios**. Everything stays on your device, with no account and no subscription.',
         },
         {
           type: 'steps',
@@ -257,7 +257,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Behind a corporate proxy such as Zscaler, or for an internal server, turn on **Server on the local network** for the site: without it, Notylus refuses private addresses for security.',
+          text: 'Behind a corporate proxy such as Zscaler, or for an internal server, turn on **Server on the local network** for the site: without it, Inkoi refuses private addresses for security.',
         },
       ],
     },
@@ -269,7 +269,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Notylus syncs through a **folder** you already sync (OneDrive, Google Drive, NAS share, Syncthing…), with no server and no account. Everything in it is **encrypted**: unreadable files and opaque names.',
+          text: 'Inkoi syncs through a **folder** you already sync (OneDrive, Google Drive, NAS share, Syncthing…), with no server and no account. Everything in it is **encrypted**: unreadable files and opaque names.',
         },
         {
           type: 'steps',
@@ -332,7 +332,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**All my data** (Settings › Data): a ZIP archive readable without Notylus, and its import, which overwrites nothing.',
+            '**All my data** (Settings › Data): a ZIP archive readable without Inkoi, and its import, which overwrites nothing.',
             '**Notion import**: a “Markdown & CSV” export (ZIP), with no account and no network; a report lists what could not be converted as is.',
             '**Export a page**: PDF, Word, Markdown, HTML, CSV or SVG depending on its type, from its menu.',
             '**Automatic backup** before each update of the database format (`backups` folder, 5 kept).',
@@ -375,7 +375,7 @@ export const en: HelpContent = {
     },
   },
   whatsNew: {
-    title: 'What’s new in Notylus {version}',
+    title: 'What’s new in Inkoi {version}',
     hint: 'Find these notes at any time in the help ({key:help}).',
     close: 'Close',
     closeForever: 'Close and don’t show again',

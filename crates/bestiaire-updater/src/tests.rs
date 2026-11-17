@@ -51,42 +51,42 @@ fn version_la_plus_recente() {
 #[test]
 fn installateur_du_systeme() {
     let files = [
-        file("Notylus_0.5.0_x64-setup.exe", "windows", Some("x64"), "installateur"),
-        file("Notylus_0.5.0_x64-setup.exe.sig", "windows", Some("x64"), "signature"),
-        file("Notylus-0.5.0-portable.zip", "windows", None, "portable"),
-        file("Notylus_0.5.0_aarch64.dmg", "macos", Some("aarch64"), "installateur"),
-        file("Notylus_0.5.0_amd64.deb", "linux", Some("amd64"), "installateur"),
-        file("Notylus_0.5.0_amd64.AppImage", "linux", Some("amd64"), "installateur"),
+        file("Inkoi_0.5.0_x64-setup.exe", "windows", Some("x64"), "installateur"),
+        file("Inkoi_0.5.0_x64-setup.exe.sig", "windows", Some("x64"), "signature"),
+        file("Inkoi-0.5.0-portable.zip", "windows", None, "portable"),
+        file("Inkoi_0.5.0_aarch64.dmg", "macos", Some("aarch64"), "installateur"),
+        file("Inkoi_0.5.0_amd64.deb", "linux", Some("amd64"), "installateur"),
+        file("Inkoi_0.5.0_amd64.AppImage", "linux", Some("amd64"), "installateur"),
     ];
     let (exe, sig) = pick_file(&files, "windows", "x64", false).unwrap();
-    assert_eq!(exe.nom, "Notylus_0.5.0_x64-setup.exe");
-    assert_eq!(sig.unwrap().nom, "Notylus_0.5.0_x64-setup.exe.sig");
+    assert_eq!(exe.nom, "Inkoi_0.5.0_x64-setup.exe");
+    assert_eq!(sig.unwrap().nom, "Inkoi_0.5.0_x64-setup.exe.sig");
     assert!(pick_file(&files, "windows", "arm64", false).is_none());
     let (dmg, none) = pick_file(&files, "macos", "arm64", false).unwrap();
-    assert_eq!(dmg.nom, "Notylus_0.5.0_aarch64.dmg");
+    assert_eq!(dmg.nom, "Inkoi_0.5.0_aarch64.dmg");
     assert!(none.is_none());
     // Linux : le paquet, sauf depuis une AppImage, qui se remplace sur place.
     assert_eq!(
         pick_file(&files, "linux", "x64", false).unwrap().0.nom,
-        "Notylus_0.5.0_amd64.deb"
+        "Inkoi_0.5.0_amd64.deb"
     );
     assert_eq!(
         pick_file(&files, "linux", "x64", true).unwrap().0.nom,
-        "Notylus_0.5.0_amd64.AppImage"
+        "Inkoi_0.5.0_amd64.AppImage"
     );
 }
 
 #[test]
 fn chemins_et_noms_surs() {
-    assert!(safe_path("notylus", "notylus/0.5.0/Notylus setup.exe"));
+    assert!(safe_path("notylus", "notylus/0.5.0/Inkoi setup.exe"));
     assert!(!safe_path("notylus", "notylus/../gitsune/x.exe"));
     assert!(!safe_path("notylus", "/notylus/x.exe"));
     assert!(!safe_path("notylus", "gitsune/0.1.0/x.exe"));
     assert!(!safe_path("notylus", "notylus\\x.exe"));
     let updater = Updater::new(UpdaterConfig::new("notylus", "0.1.0"));
     assert_eq!(
-        updater.file_url("notylus/0.5.0/Notylus 0.5.0.exe"),
-        "https://bestiaire-apps.runasp.net/telechargements/notylus/0.5.0/Notylus%200.5.0.exe"
+        updater.file_url("notylus/0.5.0/Inkoi 0.5.0.exe"),
+        "https://bestiaire-apps.runasp.net/telechargements/notylus/0.5.0/Inkoi%200.5.0.exe"
     );
     assert_eq!(sanitize("../../evil.exe", "notylus"), "evil.exe");
     assert_eq!(sanitize("..", "notylus"), "notylus-update");
@@ -128,14 +128,14 @@ fn manifeste_du_site() {
               "versions": [{
                 "version": "0.4.0", "date": "2026-10-26", "notes": "Nouveautés",
                 "fichiers": [{
-                  "nom": "Notylus_0.4.0_x64-setup.exe",
-                  "chemin": "notylus/0.4.0/Notylus_0.4.0_x64-setup.exe",
+                  "nom": "Inkoi_0.4.0_x64-setup.exe",
+                  "chemin": "notylus/0.4.0/Inkoi_0.4.0_x64-setup.exe",
                   "os": "windows", "arch": "x64", "format": "exe", "nature": "installateur",
                   "taille": 42553042, "modifie": 1793124941919,
                   "sha256": "7724a0cc51298470adfa444a5459f4d72db4c5f231a95d87b003cdc3cbd37875"
                 }, {
-                  "nom": "Notylus_0.4.0_x64-setup.exe.sig",
-                  "chemin": "notylus/0.4.0/Notylus_0.4.0_x64-setup.exe.sig",
+                  "nom": "Inkoi_0.4.0_x64-setup.exe.sig",
+                  "chemin": "notylus/0.4.0/Inkoi_0.4.0_x64-setup.exe.sig",
                   "os": "windows", "arch": "x64", "format": "sig", "nature": "signature",
                   "taille": 420
                 }]
@@ -204,7 +204,7 @@ async fn serve(files: Vec<(String, Vec<u8>)>) -> String {
 fn site_with(content: &[u8], signature: Option<&str>, sha256: &str) -> Vec<(String, Vec<u8>)> {
     let (os, arch) = platform();
     let format = formats(os, false)[0];
-    let name = format!("Notylus_9.0.0.{format}");
+    let name = format!("Inkoi_9.0.0.{format}");
     let entry = |nom: &str, nature: &str, format: &str, extra: &str| {
         format!(
             r#"{{"nom":"{nom}","chemin":"notylus/9.0.0/{nom}","os":"{os}","arch":"{arch}","format":"{format}","nature":"{nature}"{extra}}}"#
@@ -247,6 +247,8 @@ async fn run(files: Vec<(String, Vec<u8>)>, key: Option<&str>, current: &str) ->
         .build()?;
     let mut config = UpdaterConfig::new("notylus", current).public_key(key);
     config.site = site;
+    // Un dossier par essai : les tests tournent en parallèle sur la même version.
+    config.download_dir = std::env::temp_dir().join(format!("bestiaire-updater-{current}-{}", std::process::id()));
     let updater = Updater::new(config);
     let info = updater.check(&client, false).await?.expect("version proposée");
     assert_eq!(info.version, "9.0.0");

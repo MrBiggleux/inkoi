@@ -27,12 +27,12 @@ export const notices: Messages['notices'] = {
   confluence: {
     followTitle: 'Also watch in Confluence?',
     followMessage:
-      'Notylus will add you to the watchers of “{title}” on {site}: the page will be followed in Notylus and in Confluence, which will also send its own notifications.',
+      'Inkoi will add you to the watchers of “{title}” on {site}: the page will be followed in Inkoi and in Confluence, which will also send its own notifications.',
     followConfirm: 'Watch in Confluence',
     unfollowTitle: 'Also stop watching in Confluence?',
-    unfollowMessage: 'Notylus added your watch on “{title}” in Confluence. Remove it there too?',
+    unfollowMessage: 'Inkoi added your watch on “{title}” in Confluence. Remove it there too?',
     unfollowConfirm: 'Also remove in Confluence',
-    unfollowLocal: 'Only in Notylus',
+    unfollowLocal: 'Only in Inkoi',
     changed: 'Confluence page updated: {title}',
     changedMany: {
       one: '{count} followed Confluence page was updated',

@@ -5,7 +5,7 @@ export const diagram: Messages['diagram'] = {
   empty:
     'Izaberite oblik na traci ili dvaput kliknite na platno. Prevucite od jedne tačke spajanja do druge da biste povezali dva oblika.',
   newer:
-    'Ovaj dijagram je sačuvala novija verzija Notylusa: ažurirajte aplikaciju da biste ga menjali. Ništa nije promenjeno.',
+    'Ovaj dijagram je sačuvala novija verzija Inkoija: ažurirajte aplikaciju da biste ga menjali. Ništa nije promenjeno.',
   invalid:
     'Ovaj dijagram ne može da se pročita: niti se prikazuje niti se zamenjuje, da se ništa ne izgubi. Rezervna kopija aplikacije ili drugi uređaj mogu imati ispravnu verziju.',
   a11y: {

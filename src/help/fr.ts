@@ -36,7 +36,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Notylus réunit des **documents** à blocs, des **bases de données**, un **tableur**, des **carnets** manuscrits, des **diagrammes** et des **portfolios**. Tout reste sur votre appareil, sans compte ni abonnement.',
+          text: 'Inkoi réunit des **documents** à blocs, des **bases de données**, un **tableur**, des **carnets** manuscrits, des **diagrammes** et des **portfolios**. Tout reste sur votre appareil, sans compte ni abonnement.',
         },
         {
           type: 'steps',
@@ -263,7 +263,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Derrière un proxy d’entreprise comme Zscaler, ou pour un serveur interne, activez **Serveur du réseau local** sur le site : sans cette option, Notylus refuse les adresses privées par sécurité.',
+          text: 'Derrière un proxy d’entreprise comme Zscaler, ou pour un serveur interne, activez **Serveur du réseau local** sur le site : sans cette option, Inkoi refuse les adresses privées par sécurité.',
         },
       ],
     },
@@ -275,7 +275,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Notylus synchronise par un **dossier** que vous synchronisez déjà (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Tout y est **chiffré** : fichiers illisibles et noms opaques.',
+          text: 'Inkoi synchronise par un **dossier** que vous synchronisez déjà (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Tout y est **chiffré** : fichiers illisibles et noms opaques.',
         },
         {
           type: 'steps',
@@ -338,7 +338,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Toutes mes données** (Réglages › Données) : une archive ZIP lisible sans Notylus, et son import, qui n’écrase rien.',
+            '**Toutes mes données** (Réglages › Données) : une archive ZIP lisible sans Inkoi, et son import, qui n’écrase rien.',
             '**Import Notion** : un export « Markdown & CSV » (ZIP), sans compte ni réseau ; un rapport liste ce qui n’a pas pu être converti tel quel.',
             '**Export d’une page** : PDF, Word, Markdown, HTML, CSV ou SVG selon son type, depuis son menu.',
             '**Sauvegarde automatique** avant chaque mise à jour du format de la base (dossier `backups`, 5 gardées).',
@@ -382,7 +382,7 @@ export const fr: HelpContent = {
     },
   },
   whatsNew: {
-    title: 'Nouveautés de Notylus {version}',
+    title: 'Nouveautés d’Inkoi {version}',
     hint: 'Retrouvez ces notes à tout moment dans l’aide ({key:help}).',
     close: 'Fermer',
     closeForever: 'Fermer et ne plus montrer',

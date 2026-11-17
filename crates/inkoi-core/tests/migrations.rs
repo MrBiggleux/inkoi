@@ -1,0 +1,254 @@
+//! Migration d'une base réelle de la v0.1 (`fixtures/v0.1.db`, écrite par le cœur du commit
+//! `77c91f0` avec `fixtures/generer_v0_1.rs`) : chaque champ relu par la version actuelle est
+//! comparé à la ligne brute de la v0.1. Issue 79.
+
+use std::path::{Path, PathBuf};
+
+use chrono::{DateTime, Utc};
+use inkoi_core::store::SCHEMA_VERSION;
+use inkoi_core::{PageKind, SqliteStore};
+use rusqlite::Connection;
+use serde_json::{json, Value};
+
+const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/v0.1.db");
+/// `user_version` des bases écrites par la v0.1.
+const V0_1_SCHEMA: i64 = 3;
+
+/// Copie de la base de référence dans un dossier jetable, comme le dossier de données.
+fn copy_fixture() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notylus.db");
+    std::fs::copy(FIXTURE, &path).unwrap();
+    (dir, path)
+}
+
+struct RawPage {
+    id: String,
+    parent_id: Option<String>,
+    title: String,
+    icon: Option<String>,
+    kind: String,
+    content: String,
+    position: f64,
+    created_at: String,
+    updated_at: String,
+    cover: Option<String>,
+}
+
+/// Lignes telles que la v0.1 les a écrites, lues sans passer par le cœur.
+fn raw_pages(path: &Path) -> Vec<RawPage> {
+    let conn = Connection::open(path).unwrap();
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover
+             FROM pages ORDER BY id",
+        )
+        .unwrap();
+    stmt.query_map([], |r| {
+        Ok(RawPage {
+            id: r.get(0)?,
+            parent_id: r.get(1)?,
+            title: r.get(2)?,
+            icon: r.get(3)?,
+            kind: r.get(4)?,
+            content: r.get(5)?,
+            position: r.get(6)?,
+            created_at: r.get(7)?,
+            updated_at: r.get(8)?,
+            cover: r.get(9)?,
+        })
+    })
+    .unwrap()
+    .map(|r| r.unwrap())
+    .collect()
+}
+
+fn raw_settings(path: &Path) -> Vec<(String, String)> {
+    let conn = Connection::open(path).unwrap();
+    let mut stmt = conn.prepare("SELECT key, value FROM settings ORDER BY key").unwrap();
+    stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect()
+}
+
+#[test]
+fn fixture_is_a_v0_1_database() {
+    let conn = Connection::open(FIXTURE).unwrap();
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+    assert_eq!(version, V0_1_SCHEMA);
+    let kinds: Vec<String> = conn
+        .prepare("SELECT DISTINCT kind FROM pages ORDER BY kind")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect();
+    // Tous les types de page de la v0.1.
+    assert_eq!(kinds, ["database", "document", "folder", "notebook", "spreadsheet"]);
+}
+
+#[test]
+fn v0_1_database_is_migrated_field_by_field() {
+    let (dir, path) = copy_fixture();
+    let before = raw_pages(&path);
+    let settings_before = raw_settings(&path);
+
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+
+    // Pages : chaque colonne de la v0.1, relue par le cœur actuel.
+    let mut pages = store.all_pages().unwrap();
+    pages.sort_by(|a, b| a.id.cmp(&b.id));
+    assert_eq!(pages.len(), before.len());
+    for (page, raw) in pages.iter().zip(&before) {
+        assert_eq!(page.id, raw.id);
+        assert_eq!(page.parent_id, raw.parent_id, "{}", raw.id);
+        assert_eq!(page.title, raw.title, "{}", raw.id);
+        assert_eq!(page.icon, raw.icon, "{}", raw.id);
+        assert_eq!(page.kind.as_str(), raw.kind, "{}", raw.id);
+        assert_eq!(page.position, raw.position, "{}", raw.id);
+        assert_eq!(
+            page.created_at,
+            raw.created_at.parse::<DateTime<Utc>>().unwrap(),
+            "{}",
+            raw.id
+        );
+        assert_eq!(
+            page.updated_at,
+            raw.updated_at.parse::<DateTime<Utc>>().unwrap(),
+            "{}",
+            raw.id
+        );
+        assert_eq!(
+            page.content,
+            serde_json::from_str::<Value>(&raw.content).unwrap(),
+            "{}",
+            raw.id
+        );
+        assert_eq!(
+            page.cover,
+            raw.cover.as_deref().map(|c| serde_json::from_str::<Value>(c).unwrap()),
+            "{}",
+            raw.id
+        );
+    }
+
+    // Quelques valeurs vérifiées à la main : texte, nombres, null, pièce jointe, encre.
+    let get = |id: &str| store.get_page(id).unwrap();
+    let document = get("document");
+    assert_eq!(
+        (document.kind, document.title.as_str()),
+        (PageKind::Document, "Compte rendu")
+    );
+    assert_eq!(
+        document.cover,
+        Some(json!({ "type": "gradient", "value": "aurore", "y": 40 }))
+    );
+    assert_eq!(
+        document.content["content"][1]["content"][2]["text"],
+        " : accents é è à ç, émoji 🚀, guillemets « »."
+    );
+    assert_eq!(
+        document.content["content"][4]["attrs"],
+        json!({ "id": "piece-jointe-1.pdf", "name": "Contrat.pdf", "mime": "application/pdf", "size": 48213 })
+    );
+    let carnet = get("carnet");
+    assert_eq!(carnet.kind, PageKind::Notebook);
+    assert_eq!(
+        carnet.content["strokes"][0]["points"][1],
+        json!({ "x": 30.5, "y": 42.25, "p": 0.8 })
+    );
+    let base = get("base");
+    assert_eq!(base.content["rows"][0]["cells"]["montant"], json!(1250.5));
+    assert_eq!(base.content["rows"][1]["cells"]["echeance"], Value::Null);
+    assert_eq!(base.content["activeViewId"], "vue-kanban");
+    let tableur = get("tableur");
+    assert_eq!(tableur.content["cells"]["B4"]["v"], "=SOMME(B2:B3)");
+    let vierge = get("vierge");
+    assert_eq!((vierge.title.as_str(), &vierge.content), ("", &Value::Null));
+    assert_eq!(vierge.position, 2.5);
+    assert_eq!(get("sous-page").parent_id.as_deref(), Some("document"));
+    // Arborescence : les quatre enfants du dossier, dans l’ordre.
+    let children: Vec<_> = store
+        .list_pages()
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.parent_id.as_deref() == Some("dossier"))
+        .map(|p| p.id)
+        .collect();
+    assert_eq!(children, ["document", "carnet", "base", "tableur"]);
+
+    // Réglages : tous relus à l'identique.
+    for (key, value) in &settings_before {
+        assert_eq!(
+            store.get_setting(key).unwrap(),
+            Some(serde_json::from_str::<Value>(value).unwrap()),
+            "{key}"
+        );
+    }
+    assert_eq!(store.get_setting("ui.theme").unwrap(), Some(json!("dark")));
+
+    // État de synchronisation : page suivie, page supprimée, fichiers distants.
+    let mut rows = store.sync_rows().unwrap();
+    rows.sort_by(|a, b| a.page_id.cmp(&b.page_id));
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        (
+            rows[0].page_id.as_str(),
+            rows[0].vv.as_str(),
+            rows[0].hash.as_str(),
+            rows[0].deleted
+        ),
+        ("document", r#"{"appareil-1":3,"appareil-2":1}"#, "b3f1c0de", false)
+    );
+    assert_eq!(rows[0].updated_at, "2026-10-20T18:00:00+00:00");
+    assert_eq!((rows[1].page_id.as_str(), rows[1].deleted), ("page-supprimee", true));
+    let stamps = store.sync_file_stamps().unwrap();
+    assert_eq!(stamps.len(), 2);
+    assert_eq!(stamps["pages/document.enc"], "2026-10-20T18:05:00Z|4096");
+
+    // Une base migrée a été sauvegardée d'abord, telle quelle ; une base déjà à jour, non.
+    let backups = dir.path().join("backups");
+    if SCHEMA_VERSION > V0_1_SCHEMA {
+        let saved: Vec<_> = std::fs::read_dir(&backups)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(saved.len(), 1);
+        let copy = Connection::open(&saved[0]).unwrap();
+        let version: i64 = copy.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, V0_1_SCHEMA);
+        assert_eq!(raw_pages(&saved[0]).len(), before.len());
+    } else {
+        assert!(!backups.exists());
+    }
+
+    // Rouverte : rien ne change, aucune nouvelle sauvegarde.
+    drop(store);
+    let count = |d: &Path| std::fs::read_dir(d).map(|r| r.count()).unwrap_or(0);
+    let saved = count(&backups);
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.all_pages().unwrap().len(), before.len());
+    assert_eq!(count(&backups), saved);
+}
+
+#[test]
+fn v0_1_database_stays_writable() {
+    let (_dir, path) = copy_fixture();
+    let store = SqliteStore::open(&path).unwrap();
+    let page = store
+        .create_page(inkoi_core::NewPage {
+            parent_id: Some("dossier".into()),
+            title: "Nouvelle".into(),
+            icon: None,
+            kind: PageKind::Document,
+        })
+        .unwrap();
+    // Placée après les quatre enfants de la v0.1.
+    assert_eq!(page.position, 5.0);
+    store.delete_page("dossier").unwrap();
+    // Suppression en cascade : il ne reste que les pages de la racine.
+    let left: Vec<_> = store.list_pages().unwrap().into_iter().map(|p| p.id).collect();
+    assert_eq!(left, ["vierge"]);
+}

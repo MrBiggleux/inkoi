@@ -6,7 +6,7 @@
  *
  *   gh auth refresh -s project            # une fois : le tableau demande la portée `project`
  *   node scripts/github/bootstrap.mjs --dry-run
- *   node scripts/github/bootstrap.mjs [--repo MrBiggleux/notylus] [--sans-projet] [--update]
+ *   node scripts/github/bootstrap.mjs [--repo MrBiggleux/inkoi] [--sans-projet] [--update]
  *
  * - `--dry-run` : lit le dépôt mais n'écrit rien ; affiche ce qui serait créé ou modifié.
  * - Une issue est retrouvée par son `numero` (même fermée ou renommée), sinon par son titre :
@@ -100,9 +100,9 @@ const ecrire = (methode, chemin, corps) =>
 function depotParDefaut() {
   try {
     const url = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' });
-    return depotGitHub(url) ?? 'MrBiggleux/notylus';
+    return depotGitHub(url) ?? 'MrBiggleux/inkoi';
   } catch {
-    return 'MrBiggleux/notylus';
+    return 'MrBiggleux/inkoi';
   }
 }
 
@@ -111,7 +111,7 @@ const PROPRIETAIRE = DEPOT.split('/')[0];
 
 /** Empêche deux exécutions simultanées sur ce poste (cause des doublons). */
 function verrouiller() {
-  const verrou = path.join(tmpdir(), `notylus-bootstrap-${DEPOT.replace('/', '-')}.lock`);
+  const verrou = path.join(tmpdir(), `inkoi-bootstrap-${DEPOT.replace('/', '-')}.lock`);
   try {
     closeSync(openSync(verrou, 'wx'));
   } catch {

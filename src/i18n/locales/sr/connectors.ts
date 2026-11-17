@@ -2,7 +2,7 @@ import type { Messages } from '../../index';
 
 export const connectors: Messages['connectors'] = {
   intro:
-    'Konektori povezuju Notylus sa drugim aplikacijama. Svaki se mora izričito uključiti, nakon čitanja njegovih dozvola.',
+    'Konektori povezuju Inkoi sa drugim aplikacijama. Svaki se mora izričito uključiti, nakon čitanja njegovih dozvola.',
   unavailable: 'Konektori su dostupni u desktop i mobilnoj aplikaciji.',
   groups: {
     ready: 'Instalirani i podešeni',

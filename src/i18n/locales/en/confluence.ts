@@ -47,7 +47,7 @@ export const confluence: Messages['confluence'] = {
     follow: 'Follow this page',
     followed: 'You are following “{title}”',
     followRemote: 'Also watch in Confluence…',
-    followedRemote: 'You are following “{title}” in Notylus and Confluence',
+    followedRemote: 'You are following “{title}” in Inkoi and Confluence',
   },
   unavailable: {
     desktopOnly: 'Confluence pages are shown in the desktop and mobile app.',

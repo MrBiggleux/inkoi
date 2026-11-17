@@ -1,5 +1,5 @@
 // Repris de Gitsune `src/components/Select.tsx` (36e18ba) ; écarts : styles dans bestiaire.css,
-// liste ouverte au-dessus des `Popover` de Notylus (z-index de `.select-popover`).
+// liste ouverte au-dessus des `Popover` d’Inkoi (z-index de `.select-popover`).
 import { Check, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {

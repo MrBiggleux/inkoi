@@ -1,5 +1,5 @@
 // Repris de Gitsune `src/components/ui.tsx` (`Modal`, 36e18ba) ; écarts : focus initial, piège
-// du focus (Tab reste dans la fenêtre) et focus rendu à la fermeture ; classes de Notylus
+// du focus (Tab reste dans la fenêtre) et focus rendu à la fermeture ; classes d’Inkoi
 // (`overlay`, `modal`, `modal-head`) ; textes passés en props (pas d'i18n dans la suite).
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';

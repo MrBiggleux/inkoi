@@ -1,4 +1,4 @@
-# Notylus — notes pour les agents
+# Inkoi — notes pour les agents
 
 Notes, documents à blocs, carnets au stylet, diagrammes, projets et tableaux de bord, en local
 d'abord : Tauri 2 + React 19 / TypeScript (Vite) + cœur Rust (SQLite). Application de la suite
@@ -13,13 +13,16 @@ d'abord : Tauri 2 + React 19 / TypeScript (Vite) + cœur Rust (SQLite). Applicat
 - les décisions de [docs/adr/](docs/adr/) (0001 à 0015 acceptées le 28 octobre 2026). Une
   nouvelle décision au statut « proposé » ne s'implémente pas avant d'être acceptée.
 
-**Nom** : l'application sera renommée **Inkoi** (ADR 0015) par une PR dédiée de la phase 1.
-D'ici là, ne rien renommer au coup par coup.
+**Nom** : **Inkoi** depuis #75 (ADR 0015), anciennement Notylus. Tout ce que l'on voit ou tape porte
+le nouveau nom ; les identifiants liés aux données gardent l'ancien (identifiant Tauri, `notylus.db`, clés
+`localStorage`, format d'archive, en-tête du coffre) et les anciens noms restent reconnus (trousseau, dossier du
+coffre) : voir « Renommage » dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Le backlog (`backlog.mjs`, ROADMAP)
+garde ses textes.
 
 ## Organisation du code
 
-- **Cœur** : `crates/notylus-core` (modèle, SQLite, migrations `PRAGMA user_version`),
-  `notylus-connectors` (Notion, Google Agenda, registre), `notylus-links`, `notylus-sync` (coffre chiffré). Ils sont
+- **Cœur** : `crates/inkoi-core` (modèle, SQLite, migrations `PRAGMA user_version`),
+  `inkoi-connectors` (Notion, Google Agenda, registre), `inkoi-links`, `inkoi-sync` (coffre chiffré). Ils sont
   sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
 - **Kit du Bestiaire** : sous-module `vendor/bestiaire` (`git submodule update --init`) ; crates
   `bestiaire-connectors` (Jira, Confluence, webhooks), `bestiaire-ai` (fournisseurs d'IA, flux, Copilot CLI : service
@@ -68,7 +71,7 @@ D'ici là, ne rien renommer au coup par coup.
 - **Listes et fenêtres** : `Select` (choix dans une liste) ou `Combobox` (texte libre + suggestions) de
   `src/bestiaire/Select.tsx`, `Modal` de `src/bestiaire/Modal.tsx` (focus piégé, Échap) et `askConfirm`
   (`src/bestiaire/confirm.ts`). ESLint refuse `<select>`, `<datalist>`, `confirm()`, `alert()` et `prompt()`.
-  `src/bestiaire/` ne dépend de rien d'autre dans Notylus (ADR 0001, règle ESLint).
+  `src/bestiaire/` ne dépend de rien d'autre dans Inkoi (ADR 0001, règle ESLint).
 - **Accessibilité** : chaque nouvelle fonction est utilisable au clavier, respecte « réduire les
   animations » et garde des zones de toucher d'au moins 44 px.
 - **Secrets** : clés et jetons uniquement dans le trousseau du système (crate `keyring`), jamais
@@ -85,7 +88,7 @@ D'ici là, ne rien renommer au coup par coup.
 
 Les cibles et le jeu de données de référence sont dans l'ADR 0007 : 5 000 pages, un document de
 2 000 blocs, un carnet de 200 pages, une base de 20 000 lignes. Mesurer avant et après tout
-changement sur un chemin chaud. L'exemple `cargo run --release -p notylus-core --example perf`
+changement sur un chemin chaud. L'exemple `cargo run --release -p inkoi-core --example perf`
 est livré en phase 3.
 
 - **Cœur** : aucun parcours de toutes les pages pour une opération courante ; utiliser les tables

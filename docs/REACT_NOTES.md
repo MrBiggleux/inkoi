@@ -1,6 +1,6 @@
 # Notes React pour un développeur Angular
 
-Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angular / AngularJS.
+Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular / AngularJS.
 
 | Angular                        | React (dans ce dépôt)                                    | Exemple                        |
 | ------------------------------ | -------------------------------------------------------- | ------------------------------ |

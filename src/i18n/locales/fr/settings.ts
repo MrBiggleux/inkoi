@@ -41,13 +41,13 @@ export const settings = {
   connectors: {
     localNetwork: 'Serveur du réseau local',
     localNetworkHint:
-      'Par sécurité, Notylus ne joint que l’internet public. Activez cette option pour un Data Center installé dans votre entreprise (adresse privée, VPN), ou pour un site Cloud joint à travers un proxy d’entreprise comme Zscaler, qui fait passer l’adresse par le réseau local.',
+      'Par sécurité, Inkoi ne joint que l’internet public. Activez cette option pour un Data Center installé dans votre entreprise (adresse privée, VPN), ou pour un site Cloud joint à travers un proxy d’entreprise comme Zscaler, qui fait passer l’adresse par le réseau local.',
     localNetworkSuggested: 'Cette adresse semble locale : l’option est sans doute nécessaire.',
   },
   /** Section « Données » : export et import de l'archive, import Notion, ancienne version web. */
   data: {
     title: 'Toutes mes données',
-    hint: "Une archive ZIP lisible sans Notylus : toutes vos pages, vos réglages et vos pièces jointes. Les clés et les jetons, rangés dans le trousseau du système, n'en font jamais partie.",
+    hint: "Une archive ZIP lisible sans Inkoi : toutes vos pages, vos réglages et vos pièces jointes. Les clés et les jetons, rangés dans le trousseau du système, n'en font jamais partie.",
     demoNote: 'En démonstration, elle contient les pages simulées.',
     export: 'Exporter toutes mes données',
     exporting: 'Export en cours…',
@@ -67,7 +67,7 @@ export const settings = {
       "Même règle : rien n'est écrasé, les pages arrivent dans un dossier « Importé de Notion » et un second import ne crée pas de doublon. Ce qui ne se convertit pas tel quel est gardé en texte et listé dans le rapport.",
     legacyTitle: "Données de l'ancienne version web",
     legacyHint:
-      "Ce navigateur garde des pages de la version web de Notylus, qui n'est plus maintenue. Récupérez-les dans une archive, puis importez-la dans l'application de bureau. Rien n'est effacé du navigateur.",
+      "Ce navigateur garde des pages de la version web d’Inkoi, qui n'est plus maintenue. Récupérez-les dans une archive, puis importez-la dans l'application de bureau. Rien n'est effacé du navigateur.",
     legacyRecover: 'Récupérer dans une archive',
     legacyRecovering: 'Récupération…',
     legacySaved: 'Archive de la version web enregistrée : {pages}',

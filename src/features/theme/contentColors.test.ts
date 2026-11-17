@@ -81,7 +81,7 @@ describe('couleurs de contenu', () => {
 describe('couleurs du texte importées de Notion', () => {
   it('la copie du cœur Rust (notion/blocks.rs) reste identique à TEXT_COLORS', () => {
     const rust = readFileSync(
-      path.resolve(SRC, '../crates/notylus-core/src/notion/blocks.rs'),
+      path.resolve(SRC, '../crates/inkoi-core/src/notion/blocks.rs'),
       'utf8',
     );
     const table = /pub const TEXT_COLORS[^=]*=\s*\[([\s\S]*?)\];/.exec(rust)?.[1] ?? '';

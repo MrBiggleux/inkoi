@@ -1,5 +1,5 @@
 /*
- * Palettes de Notylus (ADR 0010, DESIGN §2) : seule source des couleurs de l'interface, aucun
+ * Palettes d'Inkoi (ADR 0010, DESIGN §2) : seule source des couleurs de l'interface, aucun
  * autre CSS n'en contient (test : themes.test.ts). `data-palette` choisit la palette et
  * `data-kind` sa famille (clair ou sombre) ; les deux sont posés sur <html> par store/theme.ts,
  * et sur les aperçus des réglages, d'où des sélecteurs d'attribut plutôt que `:root`. La liste

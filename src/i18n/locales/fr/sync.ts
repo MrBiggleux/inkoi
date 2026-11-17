@@ -23,7 +23,7 @@ export const sync = {
   setup: {
     title: 'Synchroniser vos appareils',
     intro:
-      "Notylus dépose vos pages dans un dossier que vous synchronisez déjà. Tout est chiffré sur cet appareil avant d'y être écrit : le service de stockage ne voit que des fichiers illisibles.",
+      "Inkoi dépose vos pages dans un dossier que vous synchronisez déjà. Tout est chiffré sur cet appareil avant d'y être écrit : le service de stockage ne voit que des fichiers illisibles.",
     oneDriveAlt: 'ou Google Drive pour ordinateur',
     nasAlt: 'partage réseau, Synology Drive, Syncthing…',
     folderStep: '1. Dossier',
@@ -31,7 +31,7 @@ export const sync = {
     newVault: 'Un nouveau coffre sera créé ici',
     change: 'Changer',
     folderHint:
-      'Sur le premier appareil, choisissez par exemple votre dossier OneDrive : un sous-dossier « Notylus » y sera créé. Sur les suivants, choisissez le même dossier.',
+      'Sur le premier appareil, choisissez par exemple votre dossier OneDrive : un sous-dossier « Inkoi » y sera créé. Sur les suivants, choisissez le même dossier.',
     chooseFolder: 'Choisir un dossier…',
     passphraseStep: '2. Phrase secrète du coffre',
     joinStep: '2. Rejoindre le coffre',

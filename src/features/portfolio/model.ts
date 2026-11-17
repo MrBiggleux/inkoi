@@ -5,7 +5,7 @@
  * que la référence, l'export complet et la synchronisation les transportent.
  */
 
-/** Version du format écrite par cette version de Notylus. */
+/** Version du format écrite par cette version d’Inkoi. */
 export const PORTFOLIO_SCHEMA = 1;
 
 export type ItemKind = 'image' | 'video' | 'link' | 'file' | 'note';

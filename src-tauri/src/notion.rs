@@ -1,15 +1,15 @@
-//! Import depuis Notion par l'API (connecteur `notion`, `notylus_connectors::notion`).
+//! Import depuis Notion par l'API (connecteur `notion`, `inkoi_connectors::notion`).
 //!
 //! La lecture se fait au débit permis par Notion, sans verrouiller la base ; l'avancement part
-//! vers l'interface par l'événement `notylus://notion-progress`. Seule l'écriture finale, en une
+//! vers l'interface par l'événement `inkoi://notion-progress`. Seule l'écriture finale, en une
 //! transaction, verrouille la base : interrompu ou en échec, l'import n'écrit rien (et les
 //! fichiers déjà téléchargés sont effacés).
 
 use std::collections::HashSet;
 
-use notylus_connectors::notion::{fetch, ImportRequest, Progress, Root};
-use notylus_core::import::{self, ImportFolder};
-use notylus_core::notion::NotionReport;
+use inkoi_connectors::notion::{fetch, ImportRequest, Progress, Root};
+use inkoi_core::import::{self, ImportFolder};
+use inkoi_core::notion::NotionReport;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
@@ -53,7 +53,7 @@ pub async fn notion_import(
     let op_id = request.op_id.clone();
     let emit = |progress: Progress| {
         let _ = app.emit(
-            "notylus://notion-progress",
+            "inkoi://notion-progress",
             ProgressEvent {
                 op_id: &op_id,
                 progress,

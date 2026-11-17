@@ -125,7 +125,7 @@ describe('suivi Confluence', () => {
     });
     expect(useConfluenceWatch.getState().pages[0].remote).toBe(true);
 
-    // Arrêter : « Seulement dans Notylus » ne touche pas à Confluence.
+    // Arrêter : « Seulement dans Inkoi » ne touche pas à Confluence.
     askConfirm.mockResolvedValueOnce(false);
     await useConfluenceWatch.getState().unfollow(useConfluenceWatch.getState().pages[0]);
     expect(invokeConnector).not.toHaveBeenCalledWith('confluence', 'unwatch', expect.anything());

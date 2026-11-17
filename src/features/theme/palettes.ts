@@ -1,4 +1,4 @@
-// Palettes de Notylus : la liste ; leurs couleurs sont dans styles/themes.css (ADR 0010).
+// Palettes d’Inkoi : la liste ; leurs couleurs sont dans styles/themes.css (ADR 0010).
 import { t } from '@/i18n';
 
 export type ThemeKind = 'light' | 'dark';

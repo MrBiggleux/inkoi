@@ -6,7 +6,7 @@
 
 import type { ShapeId } from './library';
 
-/** Version du format écrite par cette version de Notylus. */
+/** Version du format écrite par cette version d’Inkoi. */
 export const DIAGRAM_SCHEMA = 1;
 
 /** Type de diagramme : flux et organigrammes aujourd'hui ; carte mentale et tableau blanc ensuite. */

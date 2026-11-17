@@ -100,7 +100,7 @@ export function runAiAction(
   const action = AI_ACTIONS.find((a) => a.id === actionId)!;
   return startCompletion(
     {
-      system: "Tu es l'assistant d'écriture intégré à Notylus, une application de prise de notes.",
+      system: "Tu es l'assistant d'écriture intégré à Inkoi, une application de prise de notes.",
       prompt: `${action.prompt}\n\n---\n${text}`,
       maxTokens: 4096,
       effort: actionId === 'summarize' || actionId === 'todo' ? 'low' : 'medium',
@@ -118,7 +118,7 @@ export function runAiInstruction(
   return startCompletion(
     {
       system:
-        "Tu es l'assistant d'écriture intégré à Notylus, une application de prise de notes. Réponds uniquement avec le texte demandé, dans la langue du texte d'origine, sans commentaire.",
+        "Tu es l'assistant d'écriture intégré à Inkoi, une application de prise de notes. Réponds uniquement avec le texte demandé, dans la langue du texte d'origine, sans commentaire.",
       prompt: `${instruction}\n\n---\n${text}`,
       maxTokens: 4096,
     },

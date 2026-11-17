@@ -8,7 +8,7 @@ const ink = (id: (typeof TEXT_COLORS)[number]['id']) => TEXT_COLORS.find((c) => 
 
 /**
  * Illustration abstraite pour la démo, en SVG (aucun fichier ni ressource extérieure) : un
- * dégradé et quelques formes aux couleurs de contenu de Notylus.
+ * dégradé et quelques formes aux couleurs de contenu d’Inkoi.
  */
 function artwork(
   from: string,

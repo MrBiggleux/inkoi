@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Notylus",
+  "productName": "Inkoi",
   "version": "../package.json",
   "identifier": "io.github.mrbiggleux.notylus",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Notylus",
+        "title": "Inkoi",
         "width": 1280,
         "height": 820,
         "minWidth": 380,

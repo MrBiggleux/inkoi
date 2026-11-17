@@ -19,7 +19,7 @@ export const sync: Messages['sync'] = {
   setup: {
     title: 'Sinhronizujte svoje uređaje',
     intro:
-      'Notylus smešta vaše stranice u fasciklu koju već sinhronizujete. Sve se šifruje na ovom uređaju pre upisa: servis za skladištenje vidi samo nečitljive fajlove.',
+      'Inkoi smešta vaše stranice u fasciklu koju već sinhronizujete. Sve se šifruje na ovom uređaju pre upisa: servis za skladištenje vidi samo nečitljive fajlove.',
     oneDriveAlt: 'ili Google Drive za računar',
     nasAlt: 'deljena mrežna fascikla, Synology Drive, Syncthing…',
     folderStep: '1. Fascikla',
@@ -27,7 +27,7 @@ export const sync: Messages['sync'] = {
     newVault: 'Ovde će biti napravljen novi sef',
     change: 'Promeni',
     folderHint:
-      'Na prvom uređaju izaberite, na primer, svoju OneDrive fasciklu: u njoj će biti napravljena potfascikla „Notylus”. Na sledećim uređajima izaberite istu fasciklu.',
+      'Na prvom uređaju izaberite, na primer, svoju OneDrive fasciklu: u njoj će biti napravljena potfascikla „Inkoi”. Na sledećim uređajima izaberite istu fasciklu.',
     chooseFolder: 'Izaberi fasciklu…',
     passphraseStep: '2. Tajna fraza sefa',
     joinStep: '2. Pridruživanje sefu',

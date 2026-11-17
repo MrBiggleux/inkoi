@@ -35,7 +35,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Notylus objedinjuje **dokumente** sa blokovima, **baze podataka**, **tabelu**, rukom pisane **sveske**, **dijagrame** i **portfolije**. Sve ostaje na tvom uređaju, bez naloga i bez pretplate.',
+          text: 'Inkoi objedinjuje **dokumente** sa blokovima, **baze podataka**, **tabelu**, rukom pisane **sveske**, **dijagrame** i **portfolije**. Sve ostaje na tvom uređaju, bez naloga i bez pretplate.',
         },
         {
           type: 'steps',
@@ -262,7 +262,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Iza korporativnog proksija kao što je Zscaler, ili za interni server, uključi **Server na lokalnoj mreži** za taj sajt: bez toga Notylus iz bezbednosnih razloga odbija privatne adrese.',
+          text: 'Iza korporativnog proksija kao što je Zscaler, ili za interni server, uključi **Server na lokalnoj mreži** za taj sajt: bez toga Inkoi iz bezbednosnih razloga odbija privatne adrese.',
         },
       ],
     },
@@ -274,7 +274,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Notylus se sinhronizuje preko **fascikle** koju već sinhronizuješ (OneDrive, Google Drive, NAS deljenje, Syncthing…), bez servera i bez naloga. Sve u njoj je **šifrovano**: nečitljivi fajlovi i neprozirna imena.',
+          text: 'Inkoi se sinhronizuje preko **fascikle** koju već sinhronizuješ (OneDrive, Google Drive, NAS deljenje, Syncthing…), bez servera i bez naloga. Sve u njoj je **šifrovano**: nečitljivi fajlovi i neprozirna imena.',
         },
         {
           type: 'steps',
@@ -337,7 +337,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Svi moji podaci** (Podešavanja › Podaci): ZIP arhiva čitljiva bez Notylusa, i njen uvoz, koji ništa ne prepisuje.',
+            '**Svi moji podaci** (Podešavanja › Podaci): ZIP arhiva čitljiva bez Inkoija, i njen uvoz, koji ništa ne prepisuje.',
             '**Uvoz iz Notiona**: izvoz „Markdown & CSV“ (ZIP), bez naloga i bez mreže; izveštaj navodi šta nije moglo da se prenese kakvo jeste.',
             '**Izvoz stranice**: PDF, Word, Markdown, HTML, CSV ili SVG, zavisno od tipa, iz njenog menija.',
             '**Automatska rezervna kopija** pre svake promene formata baze (fascikla `backups`, čuva se 5).',
@@ -380,7 +380,7 @@ export const sr: HelpContent = {
     },
   },
   whatsNew: {
-    title: 'Novosti u Notylusu {version}',
+    title: 'Novosti u Inkoiju {version}',
     hint: 'Ove napomene su uvek dostupne u pomoći ({key:help}).',
     close: 'Zatvori',
     closeForever: 'Zatvori i ne prikazuj više',

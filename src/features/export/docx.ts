@@ -464,7 +464,7 @@ function buildDocument(
   });
   return new Document({
     title: heading,
-    creator: 'Notylus',
+    creator: 'Inkoi',
     styles: {
       default: {
         document: {

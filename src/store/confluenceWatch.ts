@@ -47,7 +47,7 @@ export interface FollowedPage {
   url: string;
   /** Dernière version vue : seules les suivantes sont notifiées. */
   version: number | null;
-  /** Suivie aussi dans Confluence (observateur ajouté par Notylus). */
+  /** Suivie aussi dans Confluence (observateur ajouté par Inkoi). */
   remote: boolean;
   followedAt: number;
 }
@@ -94,7 +94,7 @@ interface ConfluenceWatchState {
   load: () => Promise<void>;
   saveSettings: (patch: Partial<ConfluenceWatchSettings>) => Promise<void>;
   /**
-   * Suit une page dans Notylus ; `remote` la suit aussi dans Confluence, après confirmation
+   * Suit une page dans Inkoi ; `remote` la suit aussi dans Confluence, après confirmation
    * (écriture vers un service externe). Renvoie `false` si rien n'a changé.
    */
   follow: (page: ConfluencePage, options?: { remote?: boolean }) => Promise<boolean>;

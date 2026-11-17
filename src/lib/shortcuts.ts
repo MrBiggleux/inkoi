@@ -68,7 +68,7 @@ export interface ShortcutDef {
 }
 
 /**
- * Raccourcis de Notylus, par nom. Libellés : `shortcuts.names.<nom>` ; groupes :
+ * Raccourcis d’Inkoi, par nom. Libellés : `shortcuts.names.<nom>` ; groupes :
  * `SHORTCUT_GROUPS`. Les gestionnaires restent dans les vues (App, éditeurs, arbre…), qui
  * reconnaissent la touche par `matchesShortcut`.
  */

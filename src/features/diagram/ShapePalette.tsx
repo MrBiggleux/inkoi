@@ -7,7 +7,7 @@ import { rememberShape, setLibraryOpen, toggleCategory, useLibraryState } from '
 import { shapeGeometry } from './shapes';
 
 /** Type de donnée d'un glisser-déposer de forme vers le canevas. */
-export const SHAPE_DRAG_TYPE = 'application/x-notylus-shape';
+export const SHAPE_DRAG_TYPE = 'application/x-inkoi-shape';
 
 const normalize = (s: string) =>
   s

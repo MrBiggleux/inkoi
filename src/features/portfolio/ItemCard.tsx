@@ -36,14 +36,14 @@ export const ItemCard = memo(function ItemCard({
         draggable: true,
         onDragStart: (e: DragEvent) => {
           e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/x-notylus-portfolio', item.id);
+          e.dataTransfer.setData('text/x-inkoi-portfolio', item.id);
           onDragStart?.(item.id);
         },
         onDragOver: (e: DragEvent) => {
-          if (e.dataTransfer.types.includes('text/x-notylus-portfolio')) e.preventDefault();
+          if (e.dataTransfer.types.includes('text/x-inkoi-portfolio')) e.preventDefault();
         },
         onDrop: (e: DragEvent) => {
-          if (!e.dataTransfer.types.includes('text/x-notylus-portfolio')) return;
+          if (!e.dataTransfer.types.includes('text/x-inkoi-portfolio')) return;
           e.preventDefault();
           e.stopPropagation();
           onDropOn?.(item.id);

@@ -7,9 +7,9 @@ export const googleCalendar = {
   guide: {
     summary: 'Créer votre identifiant client Google (une fois, environ 5 minutes)',
     intro:
-      'Notylus ne passe par aucun serveur : il se connecte à Google avec un identifiant qui vous appartient, créé dans votre propre projet Google Cloud (gratuit).',
+      'Inkoi ne passe par aucun serveur : il se connecte à Google avec un identifiant qui vous appartient, créé dans votre propre projet Google Cloud (gratuit).',
     projectLink: 'Créez un projet',
-    projectAfter: ' dans la console Google Cloud (nom libre, par exemple « Notylus »).',
+    projectAfter: ' dans la console Google Cloud (nom libre, par exemple « Inkoi »).',
     apiBefore: 'Dans ce projet, ',
     apiLink: "activez l'API Google Calendar",
     apiAfter: '.',

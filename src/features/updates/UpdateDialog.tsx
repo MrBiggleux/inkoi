@@ -16,9 +16,9 @@ import { UpdateNotes } from './UpdateNotes';
 import './updates.css';
 
 /**
- * Nouvelle version de Notylus (#72, reprise de Gitsune) : notes, taille, vérification
+ * Nouvelle version d’Inkoi (#72, reprise de Gitsune) : notes, taille, vérification
  * (empreinte, signature), puis « Installer et redémarrer » (téléchargement avec progression,
- * installateur lancé, Notylus se ferme), « Plus tard » ou « Ignorer cette version ». Chargée à
+ * installateur lancé, Inkoi se ferme), « Plus tard » ou « Ignorer cette version ». Chargée à
  * la demande (`React.lazy`, voir `App.tsx`).
  */
 export default function UpdateDialog() {

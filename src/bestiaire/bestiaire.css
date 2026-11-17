@@ -1,7 +1,7 @@
 /*
  * Composants repris de la suite du Bestiaire (Select, Combobox, Modal, confirmation).
  * Repris de Gitsune `src/styles/app.css` (36e18ba) ; écarts : `.menu.select-popover`
- * autonome (Notylus n'a pas la classe `.menu` de Gitsune), séparateurs et titres de liste.
+ * autonome (Inkoi n'a pas la classe `.menu` de Gitsune), séparateurs et titres de liste.
  * Couleurs : jetons de styles/themes.css seulement.
  */
 
@@ -70,7 +70,7 @@
 }
 
 /* Liste ouverte : le panneau des menus, à la largeur du bouton, défilante, au-dessus des
-   popovers (80) et des fenêtres (60) de Notylus. */
+   popovers (80) et des fenêtres (60) d'Inkoi. */
 .menu.select-popover {
   position: fixed;
   z-index: 95;

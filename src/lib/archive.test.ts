@@ -70,7 +70,7 @@ describe('archive « toutes mes données »', () => {
   });
 
   it('noms de fichiers sûrs', () => {
-    expect(archiveFileName(new Date('2026-10-30T12:00:00Z'))).toBe('notylus-2026-10-30.zip');
+    expect(archiveFileName(new Date('2026-10-30T12:00:00Z'))).toBe('inkoi-2026-10-30.zip');
     expect(isAttachmentId('3f2a-b.png')).toBe(true);
     for (const id of ['', '.cache', 'a/b', 'a\\b', '..', 'x'.repeat(65)])
       expect(isAttachmentId(id)).toBe(false);

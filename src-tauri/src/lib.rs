@@ -17,8 +17,8 @@ use std::sync::{Arc, Mutex};
 
 use bestiaire_net::{AppIdentity, ClientConfig};
 use bestiaire_secrets::{KeyringStore, SecretStore};
-use notylus_connectors::{ConnectorRegistry, Host, NotionConnector};
-use notylus_core::SqliteStore;
+use inkoi_connectors::{ConnectorRegistry, Host, NotionConnector};
+use inkoi_core::SqliteStore;
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
 
@@ -31,11 +31,10 @@ impl Host for TauriHost {
     }
 }
 
-/// Client HTTP des connecteurs du kit (Jira, Confluence, webhooks) : user agent `Notylus/<version>`,
+/// Client HTTP des connecteurs du kit (Jira, Confluence, webhooks) : user agent `Inkoi/<version>`,
 /// 15 s par requête (comme avant le kit), reprises sur 429 / 503 selon `Retry-After`.
 fn connector_client() -> ClientConfig {
-    ClientConfig::new(AppIdentity::new("Notylus", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(15))
+    ClientConfig::new(AppIdentity::new("Inkoi", env!("CARGO_PKG_VERSION"))).timeout(std::time::Duration::from_secs(15))
 }
 
 pub struct AppState {
@@ -71,7 +70,11 @@ pub fn run() {
             if let Err(e) = store.trash_purge_expired(chrono::Utc::now()) {
                 eprintln!("vidage de la corbeille reporté : {e}");
             }
-            let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new(secrets::SERVICE));
+            // Trousseau sous « Inkoi », les secrets de « Notylus » repris à leur lecture (#75).
+            let secrets: Arc<dyn SecretStore> = Arc::new(secrets::RenamedStore::new(
+                KeyringStore::new(secrets::SERVICE),
+                KeyringStore::new(secrets::LEGACY_SERVICE),
+            ));
             // Secrets des versions précédentes, encore en clair : déplacés au trousseau. S'il est
             // indisponible, rien n'est effacé et l'essai recommence au prochain lancement.
             if let Err(e) = secrets::migrate(&store, secrets.as_ref()) {
@@ -82,7 +85,7 @@ pub fn run() {
                 eprintln!("migration du réglage de l'IA reportée : {e}");
             }
 
-            let mut connectors = notylus_connectors::registry(&connector_client());
+            let mut connectors = inkoi_connectors::registry(&connector_client());
             let notion = Arc::new(NotionConnector::new());
             connectors.register(notion.clone());
             for info in connectors.list() {
@@ -91,7 +94,7 @@ pub fn run() {
                     secrets::connector_config(&store, &info.manifest.id, secrets.as_ref()),
                 ) {
                     let mut saved = saved;
-                    notylus_connectors::migrate_config(&info.manifest.id, &mut saved);
+                    inkoi_connectors::migrate_config(&info.manifest.id, &mut saved);
                     // Des réglages devenus invalides (nouvelle version) sont ignorés plutôt que bloquants.
                     let _ = connector.configure(saved);
                 }
@@ -175,5 +178,5 @@ pub fn run() {
             updates::updates_install,
         ])
         .run(tauri::generate_context!())
-        .expect("erreur au lancement de Notylus");
+        .expect("erreur au lancement d'Inkoi");
 }

@@ -20,5 +20,5 @@ export interface UpdateInfo {
   pageUrl: string;
 }
 
-/** `restarting` : Notylus se ferme et redémarre ; `opened` : fichier ouvert par le système. */
+/** `restarting` : Inkoi se ferme et redémarre ; `opened` : fichier ouvert par le système. */
 export type InstallOutcome = 'restarting' | 'opened';

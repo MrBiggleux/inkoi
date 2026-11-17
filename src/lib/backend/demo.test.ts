@@ -260,7 +260,7 @@ describe('moteur de démonstration', () => {
 
   it('import d’un export Notion : rien d’écrasé, dossier d’import, rapport', async () => {
     const bytes = zipSync(
-      notionExport(join(__dirname, '../../../crates/notylus-core/tests/fixtures/notion-export')),
+      notionExport(join(__dirname, '../../../crates/inkoi-core/tests/fixtures/notion-export')),
     );
     const demo = createDemoBackend({
       pickFile: async () => new Blob([bytes as Uint8Array<ArrayBuffer>]),

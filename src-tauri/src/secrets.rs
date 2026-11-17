@@ -1,4 +1,4 @@
-//! Secrets de Notylus au trousseau du système (crate `bestiaire-secrets`) : clé d'API de
+//! Secrets d'Inkoi au trousseau du système (crate `bestiaire-secrets`) : clé d'API de
 //! chaque fournisseur d'IA et jetons des connecteurs. La base ne garde que la configuration
 //! sans eux ; l'interface ne reçoit que des booléens (`hasKey`, `hasToken`).
 //!
@@ -15,15 +15,61 @@
 
 use bestiaire_ai::{Ai, Provider};
 use bestiaire_secrets::SecretStore;
-use notylus_connectors::credentials::{fill_secrets, secret_entries, strip_secrets};
-use notylus_core::SqliteStore;
+use inkoi_connectors::credentials::{fill_secrets, secret_entries, strip_secrets};
+use inkoi_core::SqliteStore;
 use serde_json::{Map, Value};
 
 use crate::error::Result;
 use crate::settings_access::AI_PROVIDER_KEY;
 
 /// Service du trousseau, commun à la synchronisation (`sync.rs`).
-pub const SERVICE: &str = "Notylus";
+pub const SERVICE: &str = "Inkoi";
+/// Service des versions d'avant le renommage (#75, ADR 0015) : encore lu, jamais écrit.
+pub const LEGACY_SERVICE: &str = "Notylus";
+
+/// Trousseau après le renommage (#75) : les secrets enregistrés sous l'ancien nom (`Notylus`)
+/// sont encore trouvés, puis recopiés sous le nouveau (`Inkoi`) et effacés de l'ancien à leur
+/// première lecture. On ne peut pas lister le trousseau : chaque secret passe donc au nouveau
+/// service quand il est lu, sans rien perdre s'il ne l'est jamais.
+pub struct RenamedStore<C, L> {
+    current: C,
+    legacy: L,
+}
+
+impl<C: SecretStore, L: SecretStore> RenamedStore<C, L> {
+    pub fn new(current: C, legacy: L) -> Self {
+        Self { current, legacy }
+    }
+}
+
+impl<C: SecretStore, L: SecretStore> SecretStore for RenamedStore<C, L> {
+    fn get(&self, key: &str) -> bestiaire_secrets::Result<Option<String>> {
+        if let Some(value) = self.current.get(key)? {
+            return Ok(Some(value));
+        }
+        let Some(value) = self.legacy.get(key).ok().flatten() else {
+            return Ok(None);
+        };
+        // Recopié d'abord : l'ancien n'est effacé que si le nouveau l'a bien reçu.
+        if self.current.set(key, &value).is_ok() {
+            let _ = self.legacy.delete(key);
+        }
+        Ok(Some(value))
+    }
+
+    fn set(&self, key: &str, value: &str) -> bestiaire_secrets::Result<()> {
+        self.current.set(key, value)?;
+        // Une ancienne valeur ne doit pas revenir après un effacement.
+        let _ = self.legacy.delete(key);
+        Ok(())
+    }
+
+    fn delete(&self, key: &str) -> bestiaire_secrets::Result<()> {
+        self.current.delete(key)?;
+        let _ = self.legacy.delete(key);
+        Ok(())
+    }
+}
 
 const CONNECTOR_CONFIG_PREFIX: &str = "connectors.config.";
 
@@ -160,6 +206,30 @@ pub fn migrate(store: &SqliteStore, secrets: &dyn SecretStore) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Installation d'avant le renommage (#75) : ses secrets, sous « Notylus », sont retrouvés et
+    /// passent sous « Inkoi » à leur première lecture ; écrire ou effacer vide l'ancien service.
+    #[test]
+    fn secrets_de_l_ancien_service_repris() {
+        use bestiaire_secrets::MemoryStore;
+        let legacy = MemoryStore::default();
+        legacy.set("ai:anthropic", "sk-ancienne").unwrap();
+        legacy.set("jira:site", "jeton").unwrap();
+        let store = RenamedStore::new(MemoryStore::default(), legacy);
+        assert_eq!(store.get("ai:anthropic").unwrap().as_deref(), Some("sk-ancienne"));
+        assert_eq!(
+            store.current.get("ai:anthropic").unwrap().as_deref(),
+            Some("sk-ancienne")
+        );
+        assert_eq!(store.legacy.get("ai:anthropic").unwrap(), None);
+        // Une nouvelle valeur remplace l'ancienne partout.
+        store.set("jira:site", "nouveau").unwrap();
+        assert_eq!(store.legacy.get("jira:site").unwrap(), None);
+        assert_eq!(store.get("jira:site").unwrap().as_deref(), Some("nouveau"));
+        store.delete("jira:site").unwrap();
+        assert_eq!(store.get("jira:site").unwrap(), None);
+        assert_eq!(store.get("absent").unwrap(), None);
+    }
     use std::sync::Arc;
 
     use bestiaire_secrets::{MemoryStore, UnavailableStore};

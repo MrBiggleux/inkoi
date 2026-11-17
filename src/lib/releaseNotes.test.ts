@@ -15,19 +15,19 @@ import {
 // Forme écrite par release-please (voir release-please-config.json : sections avec emoji).
 const sample = `# Changelog
 
-## [0.3.0](https://github.com/MrBiggleux/notylus/compare/v0.2.0...v0.3.0) (2026-11-02)
+## [0.3.0](https://github.com/MrBiggleux/inkoi/compare/v0.2.0...v0.3.0) (2026-11-02)
 
 
 ### ✨ Nouveautés
 
-* aide intégrée ([#33](https://github.com/MrBiggleux/notylus/issues/33)) ([abc1234](https://github.com/MrBiggleux/notylus/commit/abc1234))
-* **onglets:** groupes repliables ([def5678](https://github.com/MrBiggleux/notylus/commit/def5678))
+* aide intégrée ([#33](https://github.com/MrBiggleux/inkoi/issues/33)) ([abc1234](https://github.com/MrBiggleux/inkoi/commit/abc1234))
+* **onglets:** groupes repliables ([def5678](https://github.com/MrBiggleux/inkoi/commit/def5678))
 
 ### 🐛 Corrections
 
-* badge de pull à jour ([0123abc](https://github.com/MrBiggleux/notylus/commit/0123abc))
+* badge de pull à jour ([0123abc](https://github.com/MrBiggleux/inkoi/commit/0123abc))
 
-## [0.2.0](https://github.com/MrBiggleux/notylus/compare/v0.1.0...v0.2.0) (2026-10-23)
+## [0.2.0](https://github.com/MrBiggleux/inkoi/compare/v0.1.0...v0.2.0) (2026-10-23)
 
 ### ✨ Nouveautés
 

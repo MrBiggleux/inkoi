@@ -264,7 +264,7 @@ function htmlDocument(title: string, body: string, styles = STYLES): string {
   return (
     `<!DOCTYPE html>\n<html lang="${escapeHtml(t('exporting.htmlLang'))}">\n<head>\n<meta charset="utf-8">\n` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
-    `<meta name="generator" content="Notylus">\n<title>${escapeHtml(title)}</title>\n` +
+    `<meta name="generator" content="Inkoi">\n<title>${escapeHtml(title)}</title>\n` +
     `<style>${styles}</style>\n</head>\n<body>\n${body}\n</body>\n</html>\n`
   );
 }

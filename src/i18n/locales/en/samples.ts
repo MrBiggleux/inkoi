@@ -313,7 +313,7 @@ export const samples: Messages['samples'] = {
   },
 
   welcome: {
-    title: 'Welcome to Notylus',
+    title: 'Welcome to Inkoi',
     intro: 'Your notes stay on your device. ',
     introBold: 'No account, no subscription.',
     start: 'Getting started',

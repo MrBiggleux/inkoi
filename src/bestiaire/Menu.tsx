@@ -1,6 +1,6 @@
 // Repris de Gitsune `src/components/Menu.tsx` ; écarts : ouverture au clavier (touche Menu,
 // Maj+F10 : `openMenuFrom`, focus sur la première entrée), focus rendu à l'élément d'origine à
-// la fermeture, Échap ne remonte pas à l'éditeur, Tab ferme le menu, classes de Notylus
+// la fermeture, Échap ne remonte pas à l'éditeur, Tab ferme le menu, classes d’Inkoi
 // (`menu-item`, `label`, `hint`) et libellés accessibles.
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';

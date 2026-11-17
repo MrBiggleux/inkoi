@@ -5,10 +5,10 @@
 //! Les erreurs sont structurées (`error.rs`) : côté TypeScript, la promesse est rejetée avec
 //! `{ code, subject?, detail? }`.
 
-use notylus_connectors::{credentials, ConnectorInfo};
-use notylus_core::{NewPage, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, SqliteStore, TrashEntry};
-use notylus_links::LinkPreview;
-use notylus_sync::is_attachment_id;
+use inkoi_connectors::{credentials, ConnectorInfo};
+use inkoi_core::{NewPage, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, SqliteStore, TrashEntry};
+use inkoi_links::LinkPreview;
+use inkoi_sync::is_attachment_id;
 use percent_encoding::percent_decode_str;
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
@@ -23,7 +23,7 @@ const ENABLED_CONNECTORS_KEY: &str = "connectors.enabled";
 /// Cache local d'un connecteur (évènements lisibles hors ligne…), sans secret.
 pub const CONNECTOR_CACHE_PREFIX: &str = "connectors.cache.";
 
-fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> notylus_core::Result<T>) -> CmdResult<T> {
+fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> inkoi_core::Result<T>) -> CmdResult<T> {
     let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
     Ok(f(&store)?)
 }
@@ -254,7 +254,7 @@ pub async fn files_choose_save_path(
 
 /// Nom de fichier d'une pièce jointe : identifiant unique + extension d'origine (assainie).
 fn attachment_file_name(original: &str) -> String {
-    notylus_core::import::new_attachment_id(original)
+    inkoi_core::import::new_attachment_id(original)
 }
 
 pub(crate) fn attachments_dir(app: &tauri::AppHandle) -> CmdResult<std::path::PathBuf> {
@@ -296,7 +296,7 @@ pub fn attachments_path(app: tauri::AppHandle, id: String) -> CmdResult<String> 
 /// Aperçu enrichi d'un lien (titre, description, image…), récupéré côté Rust : pas de CORS.
 #[tauri::command]
 pub async fn links_preview(url: String) -> CmdResult<LinkPreview> {
-    Ok(notylus_links::fetch_preview(&url).await?)
+    Ok(inkoi_links::fetch_preview(&url).await?)
 }
 
 #[cfg(test)]

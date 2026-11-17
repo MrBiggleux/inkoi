@@ -104,7 +104,7 @@ export interface HelpContent {
   };
   /** Nouveautés affichées après une mise à jour (pied de la fenêtre). */
   whatsNew: {
-    /** Titre de la fenêtre : « Nouveautés de Notylus {version} ». */
+    /** Titre de la fenêtre : « Nouveautés d’Inkoi {version} ». */
     title: string;
     /** Rappel à gauche des boutons. */
     hint: string;

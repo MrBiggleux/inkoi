@@ -4,7 +4,7 @@ export const diagram = {
   empty:
     'Choisissez une forme dans la barre, ou double-cliquez sur le canevas. Tirez d’un point d’accroche à un autre pour relier deux formes.',
   newer:
-    'Ce diagramme a été enregistré par une version plus récente de Notylus : mettez l’application à jour pour le modifier. Rien n’a été changé.',
+    'Ce diagramme a été enregistré par une version plus récente d’Inkoi : mettez l’application à jour pour le modifier. Rien n’a été changé.',
   invalid:
     'Ce diagramme est illisible : il n’est ni affiché ni remplacé, pour ne rien perdre. Une sauvegarde de l’application ou un autre appareil peuvent en avoir une version saine.',
   a11y: {

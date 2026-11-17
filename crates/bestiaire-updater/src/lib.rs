@@ -3,7 +3,7 @@
 //! Repris de Gitsune `src-tauri/src/updater.rs` (mise à jour du 2 novembre 2026). Écarts :
 //!
 //! - **sans Tauri** et paramétré par l'application ([`UpdaterConfig`] : clé du manifeste,
-//!   version, clé publique), au lieu de constantes en dur (ADR 0001 de Notylus) ;
+//!   version, clé publique), au lieu de constantes en dur (ADR 0001 d'Inkoi) ;
 //! - état gardé dans [`Updater`] plutôt que dans des statiques ;
 //! - erreurs propres au crate ([`Error`]), converties par l'application ;
 //! - l'installation renvoie ce que l'application doit faire ensuite ([`Installed`]) : se
@@ -66,12 +66,16 @@ pub struct UpdaterConfig {
     pub public_key: Option<String>,
     /// Adresse du site (par défaut [`SITE`]).
     pub site: String,
+    /// Dossier des téléchargements (par défaut `<temp>/<app>-update`), un sous-dossier par version.
+    pub download_dir: PathBuf,
 }
 
 impl UpdaterConfig {
     pub fn new(app: impl Into<String>, current: impl Into<String>) -> Self {
+        let app = app.into();
         Self {
-            app: app.into(),
+            download_dir: std::env::temp_dir().join(format!("{app}-update")),
+            app,
             current: current.into(),
             public_key: None,
             site: SITE.to_string(),
@@ -280,7 +284,7 @@ impl Updater {
             (None, _) => None,
         };
 
-        let dir = download_dir(&self.config.app, version);
+        let dir = self.config.download_dir.join(version);
         std::fs::create_dir_all(&dir)?;
         let target = dir.join(sanitize(&found.file.nom, &self.config.app));
         let partial = target.with_extension("part");
@@ -484,11 +488,6 @@ fn check_file(file: &ManifestFile, received: u64, digest: &str) -> Result<()> {
     } else {
         Err(Error::Checksum(file.nom.clone()))
     }
-}
-
-/// Dossier des téléchargements de mise à jour.
-fn download_dir(app: &str, version: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("{app}-update")).join(version)
 }
 
 /// Vérifie la signature minisign (`.sig` de `tauri signer sign` : fichier de signature encodé

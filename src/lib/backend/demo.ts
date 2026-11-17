@@ -724,7 +724,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
             })),
           ),
         },
-        'Notylus (démo)',
+        'Inkoi (démo)',
       );
       await this.saveFile(fileName, new Blob([bytes as Uint8Array<ArrayBuffer>]));
       return manifest;
@@ -976,7 +976,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         if (!notion.hasToken)
           throw new BackendError('connectorFailed', undefined, 'aucun jeton Notion');
         if (action === 'test')
-          return { name: 'Notylus (démo)', workspace: 'Espace Lune (démo)' } as T;
+          return { name: 'Inkoi (démo)', workspace: 'Espace Lune (démo)' } as T;
         const query = String((input as { query?: string } | null)?.query ?? '').toLowerCase();
         const items = DEMO_NOTION_ITEMS.filter((i) => i.title.toLowerCase().includes(query));
         return structuredClone({ items, truncated: false }) as T;
@@ -1125,10 +1125,10 @@ function demoUpdate() {
     // i18n-ignore (notes publiées sur le site, en français comme le CHANGELOG)
     notes: '### ✨ Nouveautés\n\n* aide intégrée (F1)\n* mises à jour automatiques\n',
     prerelease: false,
-    file: { name: `Notylus_${version}_x64-setup.exe`, size: 48_000_000 },
+    file: { name: `Inkoi_${version}_x64-setup.exe`, size: 48_000_000 },
     signed: true,
     installs: true,
-    pageUrl: 'https://bestiaire-apps.runasp.net/#/notylus',
+    pageUrl: 'https://bestiaire-apps.runasp.net/#/inkoi',
   };
 }
 

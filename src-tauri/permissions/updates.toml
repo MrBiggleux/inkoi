@@ -1,4 +1,4 @@
 [[set]]
 identifier = "updates"
-description = "Chercher, télécharger et installer les mises à jour de Notylus (#72)."
+description = "Chercher, télécharger et installer les mises à jour d'Inkoi (#72)."
 permissions = ["allow-updates-check", "allow-updates-download", "allow-updates-install"]

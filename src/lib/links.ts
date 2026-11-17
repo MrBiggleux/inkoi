@@ -1,6 +1,6 @@
 import { backend } from './backend';
 
-/** Miroir de `notylus_links::LinkPreview`. */
+/** Miroir de `inkoi_links::LinkPreview`. */
 export interface LinkPreview {
   url: string;
   title?: string | null;

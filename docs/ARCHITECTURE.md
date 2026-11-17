@@ -38,10 +38,10 @@ d'interface. Les points sensibles (stockage, appels IA, connecteurs, clés) rest
 ┌───────────────▼──────────────┐   ┌────────────▼───────────────────┐
 │ src-tauri/  commandes IPC    │   │ IndexedDB, SDK Claude, fetch   │
 ├──────────────────────────────┤   └────────────────────────────────┘
-│ notylus-core        SQLite   │
-│ notylus-connectors  HTTP…    │
-│ notylus-links       HTTP     │
-│ notylus-sync        dossier  │
+│ inkoi-core        SQLite   │
+│ inkoi-connectors  HTTP…    │
+│ inkoi-links       HTTP     │
+│ inkoi-sync        dossier  │
 ├─ vendor/bestiaire (kit) ─────┤
 │ bestiaire-connectors HTTP    │
 │ bestiaire-ai        HTTP     │
@@ -72,7 +72,7 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   moteur du navigateur lève les mêmes codes (`BackendError`), et `unavailableInBrowser` pour ce qui demande le
   cœur Rust. `backend/errors.ts` reste sans dépendance : les moteurs l'importent (`check-bundle.mjs`).
 - **Langues** (F3) : moteur de la suite dans `src/bestiaire/i18n` (`createI18n`, clés typées `Paths<typeof fr>`,
-  pluriels `Intl.PluralRules`, `few` en serbe), textes de Notylus dans `src/i18n/locales/{fr,en,sr}/` (un
+  pluriels `Intl.PluralRules`, `few` en serbe), textes d'Inkoi dans `src/i18n/locales/{fr,en,sr}/` (un
   fichier par zone, le français est la référence typée). Composants : `useT()` et `useLocale()` ; stores et
   fonctions : `t()` et `currentLocale()`. Langue enregistrée dans `ui.language` (`store/language.ts`), celle du
   système au premier lancement, choisie dans Réglages › Général ; `lang` de la page suit. Les tests tournent en
@@ -158,7 +158,7 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     catégories par type de diagramme, une forme pouvant figurer dans plusieurs), `shapes.ts` (géométries, la plupart
     en repère unitaire mis à l'échelle par `unit`), `ShapeNode` (dispositions : centrée, compartiments `--`, sous la
     forme, pictogramme, bandeau, zone `textBox`), `ShapePalette` (recherche sans accents, récentes et catégories
-    ouvertes dans `localStorage` par `recentShapes.ts`, glisser-déposer `application/x-notylus-shape`). Une forme
+    ouvertes dans `localStorage` par `recentShapes.ts`, glisser-déposer `application/x-inkoi-shape`). Une forme
     inconnue est gardée et dessinée en rectangle.
   - **Import draw.io et Visio** (#234, `import/`) : `drawio.ts` (XML `mxfile`, pages compressées en DEFLATE brut
     - base64, géométrie relative aux groupes, classes UML en pile, styles) et `vsdx.ts` (ZIP OPC lu par fflate,
@@ -207,7 +207,7 @@ savent écrire : encadré → citation avec emoji, dépliant → titre ou paragr
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
-- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/notylus-core/src/store.rs`, #79) :
+- Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
     (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré ;
   - chaque migration et son `user_version` sont dans une même transaction : une coupure laisse la base à la
@@ -241,11 +241,11 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
 ## Imports
 
-- **Règle commune** (`notylus_core::import`) : rien n'est écrasé. Une page déjà présente (même identifiant) est
+- **Règle commune** (`inkoi_core::import`) : rien n'est écrasé. Une page déjà présente (même identifiant) est
   gardée telle quelle, les pages racines arrivent dans un dossier créé pour l'occasion (seulement si une page y
   arrive), tout s'écrit dans une transaction, et une pièce jointe n'est jamais remplacée (fichier `.partiel` renommé
   à la fin, identifiant vérifié par `is_attachment_id`). Utilisée par l'archive « toutes mes données » et par Notion.
-- **Export Notion « Markdown & CSV »** (`notylus_core::notion`, commande `data_import_notion`) :
+- **Export Notion « Markdown & CSV »** (`inkoi_core::notion`, commande `data_import_notion`) :
   - `export.rs` lit le ZIP et ses parties imbriquées (copiées dans un fichier temporaire), noms en UTF-8 même sans
     l'indicateur du ZIP. Arborescence d'après les chemins : `Page <id>.md` et son dossier `Page <id>/`, base
     `Base <id>.csv` (ou `_all.csv`, toutes les lignes) et son dossier, une page par ligne ; un dossier sans page
@@ -264,18 +264,18 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
   - Lecture et conversion (`plan`) hors du fil de l'interface et sans verrou ; seule l'écriture (`Plan::commit`)
     verrouille la base. 1 000 pages : environ 0,2 s en version optimisée (test `mille_pages`).
   - Le moteur démo convertit en TypeScript (`lib/notionImport.ts`, mêmes règles, Markdown simplifié), testé sur le
-    même export fictif (`crates/notylus-core/tests/fixtures/notion-export/`).
+    même export fictif (`crates/inkoi-core/tests/fixtures/notion-export/`).
 
 ## Synchronisation
 
-`crates/notylus-sync` (sans Tauri) synchronise la base avec un **coffre** : un dossier que l'utilisateur synchronise
-déjà par ailleurs (OneDrive, Google Drive pour ordinateur, partage du NAS, Syncthing…). Aucun serveur Notylus.
+`crates/inkoi-sync` (sans Tauri) synchronise la base avec un **coffre** : un dossier que l'utilisateur synchronise
+déjà par ailleurs (OneDrive, Google Drive pour ordinateur, partage du NAS, Syncthing…). Aucun serveur Inkoi.
 
 ```
-Notylus/notylus-sync.json                   en-tête en clair : paramètres Argon2id, sel, texte de contrôle
-Notylus/devices/<appareil>/device.enc       nom de l'appareil, dernière synchronisation
-Notylus/devices/<appareil>/pages/<nom>.enc  dernière version de chaque page écrite par cet appareil
-Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
+Inkoi/inkoi-sync.json                   en-tête en clair : paramètres Argon2id, sel, texte de contrôle
+Inkoi/devices/<appareil>/device.enc       nom de l'appareil, dernière synchronisation
+Inkoi/devices/<appareil>/pages/<nom>.enc  dernière version de chaque page écrite par cet appareil
+Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
 ```
 
 - **Chiffrement** : clé de 32 octets dérivée de la phrase secrète (Argon2id, 64 Mio, 3 passes), sous-clés HMAC-SHA256
@@ -311,12 +311,12 @@ Notylus/attachments/<nom>.enc               pièces jointes (écrites une fois)
 
 ## Aperçus de liens
 
-- `crates/notylus-links` (sans Tauri) récupère l'aperçu d'une adresse : l'API **oEmbed** du site si elle est connue
+- `crates/inkoi-links` (sans Tauri) récupère l'aperçu d'une adresse : l'API **oEmbed** du site si elle est connue
   (YouTube, Vimeo, Dailymotion, Spotify, SoundCloud), sinon la page HTML lue jusqu'à `</head>` (1 Mo au plus,
   8 s, 5 redirections) puis analysée : Open Graph → Twitter Cards → `<title>` / `meta description`, icône la plus
   nette. Seuls `http` et `https` sont acceptés, et seulement vers l'internet public : `bestiaire-net` (kit) refuse
   l'ordinateur, le réseau local et les adresses réservées, à la résolution DNS comme à chaque redirection (SSRF).
-  Les connecteurs du kit suivent la même règle ; un site Jira ou Confluence du réseau local doit être déclaré. `cargo run -p notylus-links --example apercu -- <url>` pour tester.
+  Les connecteurs du kit suivent la même règle ; un site Jira ou Confluence du réseau local doit être déclaré. `cargo run -p inkoi-links --example apercu -- <url>` pour tester.
 - Commande Tauri `links_preview` ; les images des aperçus viennent des sites (`img-src https:` dans la CSP) et les
   liens s'ouvrent dans le navigateur du système (`tauri-plugin-opener`).
 - Navigateur : le CORS interdit de lire les pages des autres sites. Seules les API oEmbed ouvertes (YouTube, Vimeo)
@@ -337,18 +337,18 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.
 - **Six fournisseurs**, ceux de la suite : Claude, OpenAI et Gemini (clé d'API), GitHub Copilot (CLI de
-  l'utilisateur, aucun jeton vu par Notylus), modèle local (LM Studio, Ollama, Jan, llama.cpp : sans clé, rien ne
+  l'utilisateur, aucun jeton vu par Inkoi), modèle local (LM Studio, Ollama, Jan, llama.cpp : sans clé, rien ne
   quitte la machine) et point d'accès compatible OpenAI. Réglage `ai.provider` : `{ provider, model?, endpoint? }`,
   `null` par défaut (désactivée).
 - **Kit du Bestiaire** (#218) : la couche IA est le crate `bestiaire-ai` du sous-module (`vendor/bestiaire`, ancien
-  `crates/bestiaire-ai` de Notylus complété du meilleur de Gitsune, Loginu et Makeneko). `src-tauri/src/ai.rs` ne
+  `crates/bestiaire-ai` d'Inkoi complété du meilleur de Gitsune, Loginu et Makeneko). `src-tauri/src/ai.rs` ne
   garde que les commandes Tauri, le réglage et sa migration ; l'état de l'application est un `bestiaire_ai::Ai`
-  (`ai::service` : clients `bestiaire-net` avec le user agent `Notylus/<version>`, trousseau `AppState::secrets`,
+  (`ai::service` : clients `bestiaire-net` avec le user agent `Inkoi/<version>`, trousseau `AppState::secrets`,
   demandes en cours). Reprises sur 429 / 503 / 529 avant le flux (`Retry-After`), flux coupé signalé (`network`),
   texte trop long et modèle inconnu reconnus pour tous les fournisseurs ; les erreurs d'un serveur choisi par
   l'utilisateur citent son hôte. Pas de règle du poste (`Policy`) : l'IA reste désactivée tant que l'utilisateur ne
   choisit pas de fournisseur ; une variable d'environnement viendra avec le renommage en Inkoi.
-- **En flux** : `ai_complete` envoie le texte au fur et à mesure (événement `notylus://ai`, avec l'identifiant de la
+- **En flux** : `ai_complete` envoie le texte au fur et à mesure (événement `inkoi://ai`, avec l'identifiant de la
   demande) ; `ai_cancel` l'interrompt en gardant le début (`Ai::complete`, `Ai::cancel`). `ai_check` vérifie une
   clé, `ai_local_models` liste les modèles d'un serveur, `ai_copilot_status` décrit la CLI. Seul le texte que
   l'interface envoie (celui que l'utilisateur a choisi) part chez le fournisseur.
@@ -381,19 +381,19 @@ Un connecteur peut avoir des **réglages** (`config()` / `configure()`) : l'appl
 **Kit du Bestiaire** (#217) : le contrat (trait `Connector`, manifeste, registre, erreurs codées), Jira, Confluence
 et le webhook viennent du crate `bestiaire-connectors` du sous-module `vendor/bestiaire`, partagé avec Gitsune et
 Baku ; les types et règles côté interface, de `@bestiaire/connectors` (`src/lib/jira.ts` et `confluence.ts` les
-réexportent et gardent l'état, le collage et les demandes groupées). `crates/notylus-connectors` ne garde que Notion
-(il écrit des pages : `notylus-core`) et Google Agenda (OAuth, cache de l'agenda), et assemble le registre
+réexportent et gardent l'état, le collage et les demandes groupées). `crates/inkoi-connectors` ne garde que Notion
+(il écrit des pages : `inkoi-core`) et Google Agenda (OAuth, cache de l'agenda), et assemble le registre
 (`registry` : webhook, Jira et Confluence du kit ; son connecteur GitHub viendra avec l'épique C3). Points communs
 du kit :
 
 - **Erreurs codées** `{ code, subject?, detail? }`, sans texte dans le moteur : `noSite`, `issueNotFound`,
   `accountRequired`, `shortLink`, `tokenRejected`, `rateLimited`… converties en `connector…` par
   `src-tauri/src/error.rs` et traduites dans `locales/*/errors.ts`.
-- **Réseau** : un client `bestiaire-net` par connecteur, user agent `Notylus/<version>`, 15 s par requête, reprises
+- **Réseau** : un client `bestiaire-net` par connecteur, user agent `Inkoi/<version>`, 15 s par requête, reprises
   des lectures sur 429 / 503 selon `Retry-After` (20 s au plus ; au-delà, `rateLimited` tout de suite), jamais d'une
   écriture. Internet public seulement : un Data Center interne est déclaré site par site (« Serveur du réseau
   local », `localNetwork`). Les sites auto-hébergés enregistrés avant le kit gardent cet accès
-  (`notylus_connectors::migrate_config`) jusqu'à leur prochain enregistrement.
+  (`inkoi_connectors::migrate_config`) jusqu'à leur prochain enregistrement.
 - **Hébergement** Cloud ou auto-hébergé : choix de l'utilisateur enregistré dans le site ; le formulaire le propose
   d'après l'adresse (`suggestDeployment`), le moteur ne le devine jamais.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
@@ -409,7 +409,7 @@ dans l'action `get_issues` (JQL `key in (…)`, 100 clés par lot) ; sur Cloud, 
 requête, qui est relancée une fois sans les clés citées dans l'erreur. Le menu contextuel d'un ticket (clic droit,
 touche Menu ou Maj+F10) utilise `Menu` de la suite (`src/bestiaire/Menu.tsx`).
 
-**Notion** (`crates/notylus-connectors/src/notion`, commandes `notion_import` / `notion_cancel`, `src-tauri/src/notion.rs`) :
+**Notion** (`crates/inkoi-connectors/src/notion`, commandes `notion_import` / `notion_cancel`, `src-tauri/src/notion.rs`) :
 import de pages et de bases partagées avec une intégration interne, en lecture seule. Le jeton (champ `token` des
 réglages) va au trousseau ; l'interface ne voit que `hasToken`.
 
@@ -421,10 +421,10 @@ réglages) va au trousseau ; l'interface ne voit que `hasToken`.
   `/v1/data_sources/{id}`, lignes par `POST /v1/data_sources/{id}/query`). Les sous-pages et bases incorporées
   suivent. Les fichiers hébergés par Notion (adresse signée valable une heure, hôtes `*.amazonaws.com`,
   `file.notion.so`…) sont téléchargés dès la page lue ; un fichier externe garde son adresse. La conversion
-  (`notylus_core::notion::api`, mêmes blocs et même rapport que le ZIP) se fait une fois tout lu.
+  (`inkoi_core::notion::api`, mêmes blocs et même rapport que le ZIP) se fait une fois tout lu.
 - Écriture en une transaction (`import::write_pages`, puis `import::update_pages` pour les pages déjà importées dont
   l'utilisateur a confirmé la mise à jour, `askConfirm`). Interrompu ou en échec : rien n'est écrit, les fichiers
-  téléchargés sont effacés. Avancement : événement `notylus://notion-progress`.
+  téléchargés sont effacés. Avancement : événement `inkoi://notion-progress`.
 - Interface : `NotionSettings.tsx` (guide, jeton, test) et `NotionImportDialog.tsx` (arbre à cases tiré de
   `/v1/search`, progression, annulation, rapport). Moteur démo : espace simulé (`backend/demoNotion.ts`).
 - Couleurs du texte et du surlignage de Notion : les teintes de `TEXT_COLORS` (copie dans `notion/blocks.rs`,
@@ -453,7 +453,7 @@ Au-delà du ticket seul (épique #165) :
 Les listes et tableaux gardent leur dernier résultat dans le document (réduit par `compactIssue`), pour l'affichage
 hors ligne et les exports (titre suivi d'un tableau). Leurs vues sont chargées par `React.lazy`. Essai en direct :
 `cargo run -p bestiaire-connectors --example jira -- https://issues.apache.org/jira HADOOP-1`, depuis
-`vendor/bestiaire`. Le kit ajoute « mes tickets ouverts » (action `my_issues`), pas encore utilisée par Notylus.
+`vendor/bestiaire`. Le kit ajoute « mes tickets ouverts » (action `my_issues`), pas encore utilisée par Inkoi.
 **Confluence** (kit : `bestiaire-connectors/src/confluence`, épique #191) : mêmes formes de sites et d'identifiants
 que Jira (compte Atlassian). Les listes passent toutes par une recherche CQL, une requête par liste (pages de 100) :
 `/wiki/rest/api/search` sur Cloud (champs `content.space,content.version`, page suivante par le `cursor` de
@@ -461,7 +461,7 @@ que Jira (compte Atlassian). Les listes passent toutes par une recherche CQL, un
 `_links.next` sont repris, jamais l'adresse : la requête reste sur le site configuré, et l'adresse de chaque page est
 construite depuis lui. Pages favorites (`favourite = currentUser()`) et suivies (`watcher = currentUser()`, bloc
 `confluenceList`), carte d'une page collée (`confluencePage` : `…/pages/<id>`, `?pageId=`, billets, ou
-`/display/ESPACE/Titre`, cherché par espace et titre) ; les cartes d'une page Notylus se rechargent en une requête
+`/display/ESPACE/Titre`, cherché par espace et titre) ; les cartes d'une page Inkoi se rechargent en une requête
 `id in (…)` par site (`fetchConfluencePage`). Un site Confluence peut reprendre le jeton d'un site Jira : l'interface
 envoie `tokenFrom: <site Jira>` et le cœur (`credentials::borrow_tokens` du kit) copie le jeton d'un trousseau à l'autre,
 seulement si les deux adresses ont le même hôte. Les blocs gardent leur dernier résultat (hors ligne, exports en
@@ -483,7 +483,7 @@ Les jetons sont rangés dans le trousseau du système (`connector:<id>:<chemin>`
 que `hasToken`. Les secrets en clair des versions précédentes sont déplacés au trousseau au lancement, puis la base est
 purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'essai recommence au lancement suivant.
 
-**Google Agenda** (`crates/notylus-connectors/src/google_calendar`, épique #196), en lecture seule :
+**Google Agenda** (`crates/inkoi-connectors/src/google_calendar`, épique #196), en lecture seule :
 
 - **Connexion** : OAuth 2.0 pour applications de bureau. Le navigateur du système s'ouvre (service `Host` donné aux
   connecteurs par l'application, `tauri-plugin-opener`), Google revient sur `http://127.0.0.1:<port>` (port éphémère),
@@ -546,7 +546,7 @@ code garde sa coloration du code.
 
 ## Fondations de la suite (`src/bestiaire/`)
 
-Modules repris des autres applications du Bestiaire (ADR 0001), sans dépendance vers le reste de Notylus : ESLint y
+Modules repris des autres applications du Bestiaire (ADR 0001), sans dépendance vers le reste d'Inkoi : ESLint y
 refuse les imports `@/…` et `../…`. Chaque fichier porte en tête sa provenance et ses écarts.
 
 | Module                          | Provenance                                    | Écarts                                                    |
@@ -576,11 +576,34 @@ L'installation ne lance que le fichier vérifié, gardé par le moteur. Tests : 
 chemins sûrs, signature et empreinte refusées, et téléchargement de bout en bout sur un serveur local.
 
 `src-tauri/src/updates.rs` en fait les commandes `updates_check`, `updates_download` (avancement par
-`notylus://update-progress`) et `updates_install` (Notylus se ferme, ou le fichier est ouvert par le système). La clé
-publique vient de `NOTYLUS_UPDATE_PUBKEY` ou de `src-tauri/updates.pub`, lus par `build.rs`
+`inkoi://update-progress`) et `updates_install` (Inkoi se ferme, ou le fichier est ouvert par le système). La clé
+publique vient de `INKOI_UPDATE_PUBKEY` ou de `src-tauri/updates.pub`, lus par `build.rs`
 ([SIGNATURE.md](SIGNATURE.md)). Interface : `store/updates.ts` (réglage `ui.updates`), `features/updates/`
 (pastille de la barre de titre, fenêtre chargée à la demande, section de Réglages › Général). Le moteur de démo
 est à jour, sauf avec `?update` dans l'adresse (captures).
+
+### Renommage en Inkoi (#75, ADR 0015)
+
+Précédent de Loginu (ex-Loggy) : tout ce que l'on voit ou tape prend le nouveau nom, ce qui est invisible et lié aux
+données reste tel quel, et les anciens noms restent acceptés là où ils ont pu être enregistrés.
+
+| Élément                                  | Après le renommage                                                                        |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Interface, aide, fenêtre, installateurs  | « Inkoi » (`productName`, paquet `inkoi`, binaire `inkoi`)                                |
+| Crates                                   | `inkoi-core`, `inkoi-connectors`, `inkoi-links`, `inkoi-sync`                             |
+| Événements du moteur                     | `inkoi://…`                                                                               |
+| User agent, archive exportée             | `Inkoi/<version>`, `inkoi-<date>.zip`, thèmes `*.inkoi-theme.json`                        |
+| Manifeste des mises à jour, clé publique | entrée `inkoi` ; `INKOI_UPDATE_PUBKEY` (l'ancienne `NOTYLUS_UPDATE_PUBKEY` reste lue)     |
+| Trousseau                                | service `Inkoi` ; un secret du service `Notylus` est repris à sa lecture (`RenamedStore`) |
+| Dossier du coffre de synchronisation     | `Inkoi/` ; un coffre `Notylus/` existant est retrouvé et gardé                            |
+| **Gardés** : identifiant Tauri           | `io.github.mrbiggleux.notylus` (dossier des données, WebView, réglages)                   |
+| **Gardés** : base et sauvegardes         | `notylus.db`, `backups/notylus-<date>-….db`                                               |
+| **Gardés** : formats                     | archive `notylus-archive`, en-tête du coffre `notylus-sync.json` et son texte de contrôle |
+| **Gardés** : stockage du navigateur      | clés `notylus.*` du `localStorage`, base IndexedDB `notylus` de l'ancienne version web    |
+
+Sous Windows, l'installateur d'Inkoi s'installe à côté de l'ancien « Notylus » (nom de produit différent) : les
+données sont partagées (même identifiant). Pour désinstaller l'ancienne entrée, **laisser décochée** la case qui
+supprime les données de l'application : ce sont aussi celles d'Inkoi.
 
 ### Kit du Bestiaire (`vendor/bestiaire`)
 
@@ -590,7 +613,7 @@ Cargo `path` (l'espace de travail exclut `vendor`), alias Vite / TypeScript `@be
 avec le secret `BESTIAIRE_TOKEN` (jeton à grain fin, dépôt `bestiaire`, Contents en lecture seule). Un défaut se
 corrige dans `bestiaire`, puis `git -C vendor/bestiaire checkout <commit>` et `git add vendor/bestiaire`.
 
-| Module du kit           | Provenance                                                                                            | Remplace dans Notylus                                   |
+| Module du kit           | Provenance                                                                                            | Remplace dans Inkoi                                     |
 | ----------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `bestiaire-secrets`     | Notylus `crates/bestiaire-secrets` (d5ddf2a), lui-même repris de Gitsune (ae2c599)                    | `crates/bestiaire-secrets`                              |
 | `bestiaire-net`         | Notylus `crates/notylus-net` (SSRF, d5ddf2a), Gitsune `providers/mod.rs` (client, erreurs codées)     | `crates/notylus-net`                                    |

@@ -9,7 +9,7 @@ import {
 } from './connectors';
 
 /*
- * Connecteur Notion (miroir de `notylus_connectors::notion`) : jeton d'intégration au trousseau
+ * Connecteur Notion (miroir de `inkoi_connectors::notion`) : jeton d'intégration au trousseau
  * (l'interface ne reçoit que `hasToken`), pages partagées et import par l'API.
  */
 

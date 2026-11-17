@@ -57,7 +57,7 @@ body:
     id: criteres
     attributes:
       label: Critères communs
-      description: Toute fonction de Notylus les respecte (CLAUDE.md).
+      description: Toute fonction d’Inkoi les respecte (CLAUDE.md).
       options:
         - label: Utilisable au clavier, zones de toucher d'au moins 44 px
         - label: Respecte « réduire les animations » et le contraste élevé

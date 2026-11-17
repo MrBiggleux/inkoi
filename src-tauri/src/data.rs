@@ -1,12 +1,12 @@
 //! « Toutes mes données » : export complet en une archive et import (ADR 0002,
-//! `notylus_core::archive`), et import d'un export Notion (`notylus_core::notion`). Le cœur ouvre
+//! `inkoi_core::archive`), et import d'un export Notion (`inkoi_core::notion`). Le cœur ouvre
 //! lui-même les boîtes de dialogue : l'interface ne choisit ni ne voit aucun chemin, et les
 //! fichiers (pièces jointes comprises) ne passent pas par elle.
 
 use std::collections::HashSet;
 
-use notylus_core::archive::{self, ImportReport, Manifest};
-use notylus_core::notion::{self, NotionReport};
+use inkoi_core::archive::{self, ImportReport, Manifest};
+use inkoi_core::notion::{self, NotionReport};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -16,10 +16,10 @@ use crate::error::Result as CmdResult;
 use crate::settings_access;
 use crate::AppState;
 
-const GENERATOR: &str = concat!("Notylus ", env!("CARGO_PKG_VERSION"));
+const GENERATOR: &str = concat!("Inkoi ", env!("CARGO_PKG_VERSION"));
 
 /// Réglages exportés : ceux de l'interface et de l'IA, sans aucun secret.
-fn exportable_settings(store: &notylus_core::SqliteStore) -> CmdResult<Vec<(String, Value)>> {
+fn exportable_settings(store: &inkoi_core::SqliteStore) -> CmdResult<Vec<(String, Value)>> {
     let mut settings = Vec::new();
     for key in settings_access::exportable_keys() {
         if let Some(mut value) = store.get_setting(key)? {
@@ -47,7 +47,7 @@ pub async fn data_export(
         .file()
         .set_parent(&window)
         .set_file_name(file_name)
-        .add_filter("Archive Notylus", &["zip"])
+        .add_filter("Archive Inkoi", &["zip"])
         .save_file(move |path| {
             let _ = sender.send(path);
         });
@@ -92,7 +92,7 @@ pub async fn data_import(
         .dialog()
         .file()
         .set_parent(&window)
-        .add_filter("Archive Notylus", &["zip"])
+        .add_filter("Archive Inkoi", &["zip"])
         .pick_file(move |path| {
             let _ = sender.send(path);
         });
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn aucun_secret_dans_les_reglages_exportes() {
-        let store = notylus_core::SqliteStore::open_in_memory().unwrap();
+        let store = inkoi_core::SqliteStore::open_in_memory().unwrap();
         store
             .set_setting(
                 "ai.provider",

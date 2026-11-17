@@ -1,6 +1,6 @@
 [package]
-name = "notylus"
-description = "Notylus — notes, documents et carnets manuscrits, en local"
+name = "inkoi"
+description = "Inkoi — notes, documents et carnets manuscrits, en local"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,7 @@ repository.workspace = true
 
 [lib]
 # staticlib/cdylib sont requis pour les builds mobiles (iOS/Android).
-name = "notylus_lib"
+name = "inkoi_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -20,10 +20,10 @@ bestiaire-net.workspace = true
 bestiaire-secrets.workspace = true
 bestiaire-updater.workspace = true
 chrono.workspace = true
-notylus-connectors.workspace = true
-notylus-core.workspace = true
-notylus-links.workspace = true
-notylus-sync.workspace = true
+inkoi-connectors.workspace = true
+inkoi-core.workspace = true
+inkoi-links.workspace = true
+inkoi-sync.workspace = true
 percent-encoding = "2.3.2"
 reqwest.workspace = true
 serde.workspace = true

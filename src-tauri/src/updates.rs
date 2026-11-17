@@ -1,6 +1,6 @@
-//! Mises à jour de Notylus depuis le site du Bestiaire (#72) : le crate `bestiaire-updater`
+//! Mises à jour d'Inkoi depuis le site du Bestiaire (#72) : le crate `bestiaire-updater`
 //! (manifeste, empreinte SHA-256, signature minisign, installation), paramétré ici par
-//! l'identité de Notylus. Les commandes ne font que transmettre ; l'installation ne lance que
+//! l'identité d'Inkoi. Les commandes ne font que transmettre ; l'installation ne lance que
 //! le fichier téléchargé et vérifié par le moteur, jamais un chemin venu de l'interface.
 
 use bestiaire_net::{AppIdentity, ClientConfig, HttpClient};
@@ -14,13 +14,13 @@ use crate::AppState;
 
 type CmdResult<T> = Result<T>;
 
-/// Clé de Notylus dans le manifeste du site.
-const APP: &str = "notylus";
+/// Clé d'Inkoi dans le manifeste du site.
+const APP: &str = "inkoi";
 
 /// Clé publique minisign des mises à jour : `src-tauri/updates.pub` (lu par `build.rs`) ou la
-/// variable `NOTYLUS_UPDATE_PUBKEY` à la compilation (docs/SIGNATURE.md). Avec elle, une mise
+/// variable `INKOI_UPDATE_PUBKEY` à la compilation (docs/SIGNATURE.md). Avec elle, une mise
 /// à jour non signée ou mal signée est refusée ; sans elle, seule l'empreinte est vérifiée.
-const PUBLIC_KEY: Option<&str> = option_env!("NOTYLUS_UPDATE_PUBKEY");
+const PUBLIC_KEY: Option<&str> = option_env!("INKOI_UPDATE_PUBKEY");
 
 /// Service des mises à jour de l'état de l'application.
 pub struct Updates {
@@ -29,7 +29,7 @@ pub struct Updates {
 }
 
 pub fn service() -> Result<Updates> {
-    let client = ClientConfig::new(AppIdentity::new("Notylus", env!("CARGO_PKG_VERSION"))).build()?;
+    let client = ClientConfig::new(AppIdentity::new("Inkoi", env!("CARGO_PKG_VERSION"))).build()?;
     let config = UpdaterConfig::new(APP, env!("CARGO_PKG_VERSION")).public_key(PUBLIC_KEY);
     Ok(Updates {
         updater: Updater::new(config),
@@ -41,7 +41,7 @@ pub fn service() -> Result<Updates> {
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InstallOutcome {
-    /// L'installateur est lancé, Notylus se ferme (puis redémarre).
+    /// L'installateur est lancé, Inkoi se ferme (puis redémarre).
     Restarting,
     /// Le fichier est ouvert par le système (image disque, paquet) : à installer à la main.
     Opened,
@@ -55,7 +55,7 @@ struct ProgressEvent<'a> {
     total: u64,
 }
 
-/// Cherche une version plus récente ; `None` : Notylus est à jour.
+/// Cherche une version plus récente ; `None` : Inkoi est à jour.
 #[tauri::command]
 pub async fn updates_check(state: State<'_, AppState>, prerelease: bool) -> CmdResult<Option<UpdateInfo>> {
     let updates = &state.updates;
@@ -63,7 +63,7 @@ pub async fn updates_check(state: State<'_, AppState>, prerelease: bool) -> CmdR
 }
 
 /// Télécharge et vérifie la version trouvée par la dernière recherche ; avancement par
-/// l'événement `notylus://update-progress`.
+/// l'événement `inkoi://update-progress`.
 #[tauri::command]
 pub async fn updates_download(
     app: AppHandle,
@@ -76,7 +76,7 @@ pub async fn updates_download(
         .updater
         .download(&updates.client, &version, |received, total| {
             let _ = app.emit(
-                "notylus://update-progress",
+                "inkoi://update-progress",
                 ProgressEvent {
                     op_id: &op_id,
                     received,
@@ -88,7 +88,7 @@ pub async fn updates_download(
     Ok(())
 }
 
-/// Lance l'installateur vérifié : Notylus se ferme un instant après (le temps de répondre), ou
+/// Lance l'installateur vérifié : Inkoi se ferme un instant après (le temps de répondre), ou
 /// le fichier est ouvert par le système.
 #[tauri::command]
 pub fn updates_install(app: AppHandle, state: State<'_, AppState>) -> CmdResult<InstallOutcome> {

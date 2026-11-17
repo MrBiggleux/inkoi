@@ -50,7 +50,7 @@ export default tseslint.config(
             'Pas d’attribut `list` (suggestions natives d’un <datalist>, hors thème) : utilisez <Combobox> de la suite (#69).',
         },
       ],
-      // Notylus : une déstructuration dont une seule variable est réaffectée reste en `let`.
+      // Inkoi : une déstructuration dont une seule variable est réaffectée reste en `let`.
       'prefer-const': ['error', { destructuring: 'all' }],
       // Contrat interface ↔ moteur (ADR 0004) : `invoke` et les greffons Tauri ne s'appellent
       // que depuis `src/lib/backend/tauri.ts`, derrière l'interface `Backend`.
@@ -86,7 +86,7 @@ export default tseslint.config(
     },
   },
   {
-    // Fondations de la suite (ADR 0001) : rien de propre à Notylus, pour les extraire un jour.
+    // Fondations de la suite (ADR 0001) : rien de propre à Inkoi, pour les extraire un jour.
     files: ['src/bestiaire/**'],
     rules: {
       'no-restricted-imports': [
@@ -96,7 +96,7 @@ export default tseslint.config(
             {
               group: ['@/*', '../*'],
               message:
-                'src/bestiaire/ ne dépend pas du reste de Notylus (ADR 0001) : paramètres ou props.',
+                'src/bestiaire/ ne dépend pas du reste d’Inkoi (ADR 0001) : paramètres ou props.',
             },
             {
               group: ['@tauri-apps/*'],

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions de la fenêtre principale : les commandes de Notylus par domaine (permissions/*.toml, build.rs) et les greffons utilisés.",
+  "description": "Permissions de la fenêtre principale : les commandes d’Inkoi par domaine (permissions/*.toml, build.rs) et les greffons utilisés.",
   "windows": ["main"],
   "permissions": [
     "core:default",

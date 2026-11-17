@@ -5,7 +5,7 @@ import type { DiagramContent, DiagramEdge, DiagramHue, DiagramNode } from '../mo
 
 /*
  * Socle commun des imports de diagrammes (draw.io, Visio) : chaque format produit des formes et
- * des connecteurs dans le format de Notylus (`docs/formats/diagram.md`), puis `mergeImported`
+ * des connecteurs dans le format d’Inkoi (`docs/formats/diagram.md`), puis `mergeImported`
  * les ajoute au diagramme ouvert. Fonctions pures, testées.
  */
 

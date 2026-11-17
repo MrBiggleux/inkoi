@@ -34,10 +34,10 @@ const info = (patch: Partial<UpdateInfo> = {}): UpdateInfo => ({
   date: '2026-11-17',
   notes: '### ✨ Nouveautés\n\n* mises à jour',
   prerelease: false,
-  file: { name: 'Notylus_0.2.0_x64-setup.exe', size: 100 },
+  file: { name: 'Inkoi_0.2.0_x64-setup.exe', size: 100 },
   signed: true,
   installs: true,
-  pageUrl: 'https://bestiaire-apps.runasp.net/#/notylus',
+  pageUrl: 'https://bestiaire-apps.runasp.net/#/inkoi',
   ...patch,
 });
 
@@ -90,7 +90,7 @@ describe('mises à jour (#72)', () => {
     engine.info = info({ file: null, installs: false });
     await useUpdates.getState().check();
     await useUpdates.getState().install();
-    expect(backend.openUrl).toHaveBeenCalledWith('https://bestiaire-apps.runasp.net/#/notylus');
+    expect(backend.openUrl).toHaveBeenCalledWith('https://bestiaire-apps.runasp.net/#/inkoi');
     expect(engine.installed).toBe(0);
   });
 

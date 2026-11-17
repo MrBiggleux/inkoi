@@ -48,7 +48,7 @@ export const confluence: Messages['confluence'] = {
     follow: 'Prati ovu stranicu',
     followed: 'Pratite „{title}”',
     followRemote: 'Prati i u Confluenceu…',
-    followedRemote: 'Pratite „{title}” u Notylusu i Confluenceu',
+    followedRemote: 'Pratite „{title}” u Inkoiju i Confluenceu',
   },
   unavailable: {
     desktopOnly: 'Confluence stranice se prikazuju u desktop i mobilnoj aplikaciji.',

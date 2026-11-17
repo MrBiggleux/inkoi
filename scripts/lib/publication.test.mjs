@@ -161,8 +161,8 @@ describe('publication locale', () => {
     expect(cleDeSignature({ TAURI_SIGNING_PRIVATE_KEY_PATH: '~/.tauri/inkoi-updates.key' })).toBe(
       true,
     );
-    expect(nomSignature('Notylus_0.2.0_x64-setup.exe')).toBe('Notylus_0.2.0_x64-setup.exe.sig');
+    expect(nomSignature('Inkoi_0.2.0_x64-setup.exe')).toBe('Inkoi_0.2.0_x64-setup.exe.sig');
     // La signature n'est pas prise pour un installateur.
-    expect(estInstallateur(nomSignature('Notylus_0.2.0_amd64.deb'))).toBe(false);
+    expect(estInstallateur(nomSignature('Inkoi_0.2.0_amd64.deb'))).toBe(false);
   });
 });

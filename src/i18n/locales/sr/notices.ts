@@ -28,13 +28,13 @@ export const notices: Messages['notices'] = {
   confluence: {
     followTitle: 'Pratiti i u Confluenceu?',
     followMessage:
-      'Notylus će vas dodati među posmatrače stranice „{title}” na {site}: stranica će se pratiti u Notylusu i u Confluenceu, koji će vam slati i svoja obaveštenja.',
+      'Inkoi će vas dodati među posmatrače stranice „{title}” na {site}: stranica će se pratiti u Inkoiju i u Confluenceu, koji će vam slati i svoja obaveštenja.',
     followConfirm: 'Prati u Confluenceu',
     unfollowTitle: 'Prestati s praćenjem i u Confluenceu?',
     unfollowMessage:
-      'Notylus je dodao vaše praćenje stranice „{title}” u Confluenceu. Ukloniti ga i tamo?',
+      'Inkoi je dodao vaše praćenje stranice „{title}” u Confluenceu. Ukloniti ga i tamo?',
     unfollowConfirm: 'Ukloni i u Confluenceu',
-    unfollowLocal: 'Samo u Notylusu',
+    unfollowLocal: 'Samo u Inkoiju',
     changed: 'Izmenjena Confluence stranica: {title}',
     changedMany: {
       one: 'Izmenjena je {count} praćena Confluence stranica',

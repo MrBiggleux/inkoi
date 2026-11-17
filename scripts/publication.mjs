@@ -48,7 +48,7 @@
  *   signature     `true` : refuser de publier des installateurs non signés (défaut : false)
  *
  * Script commun aux applications de la suite (Datanuki, Gitsune, Makeneko, Loginu,
- * Snapitachi, Galerisu, Notylus) : le corriger dans toutes.
+ * Snapitachi, Galerisu, Inkoi) : le corriger dans toutes.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';

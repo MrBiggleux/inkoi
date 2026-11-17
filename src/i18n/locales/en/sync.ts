@@ -19,7 +19,7 @@ export const sync: Messages['sync'] = {
   setup: {
     title: 'Sync your devices',
     intro:
-      'Notylus stores your pages in a folder you already sync. Everything is encrypted on this device before being written there: the storage service only sees unreadable files.',
+      'Inkoi stores your pages in a folder you already sync. Everything is encrypted on this device before being written there: the storage service only sees unreadable files.',
     oneDriveAlt: 'or Google Drive for desktop',
     nasAlt: 'network share, Synology Drive, Syncthing…',
     folderStep: '1. Folder',
@@ -27,7 +27,7 @@ export const sync: Messages['sync'] = {
     newVault: 'A new vault will be created here',
     change: 'Change',
     folderHint:
-      'On the first device, choose your OneDrive folder for example: a “Notylus” subfolder will be created in it. On the next ones, choose the same folder.',
+      'On the first device, choose your OneDrive folder for example: a “Inkoi” subfolder will be created in it. On the next ones, choose the same folder.',
     chooseFolder: 'Choose a folder…',
     passphraseStep: '2. Vault passphrase',
     joinStep: '2. Join the vault',

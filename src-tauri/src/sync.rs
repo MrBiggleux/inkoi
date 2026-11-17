@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
-use notylus_core::SqliteStore;
-use notylus_sync::{read_header, SyncError, SyncOptions, SyncReport, Vault};
+use inkoi_core::SqliteStore;
+use inkoi_sync::{read_header, SyncError, SyncOptions, SyncReport, Vault};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -22,7 +22,9 @@ use crate::AppState;
 const CONFIG_KEY: &str = "sync.config";
 const LAST_SYNC_KEY: &str = "sync.lastSync";
 /// Sous-dossier créé dans le dossier choisi (OneDrive, Google Drive…) pour ne rien y éparpiller.
-const VAULT_DIR: &str = "Notylus";
+const VAULT_DIR: &str = "Inkoi";
+/// Dossier du coffre avant le renommage (#75) : toujours reconnu.
+const LEGACY_VAULT_DIR: &str = "Notylus";
 const KEYRING_SERVICE: &str = crate::secrets::SERVICE;
 
 /// Réglages de synchronisation de cet appareil (jamais synchronisés eux-mêmes).
@@ -84,7 +86,7 @@ pub struct SyncStatus {
 pub struct FolderInfo {
     /// Jeton du dossier choisi, à renvoyer à `sync_connect` (l'interface ne fournit jamais de chemin).
     token: String,
-    /// Dossier du coffre (le dossier choisi ou son sous-dossier « Notylus »), pour l'affichage.
+    /// Dossier du coffre (le dossier choisi ou son sous-dossier « Inkoi »), pour l'affichage.
     vault_dir: String,
     /// Un coffre existe déjà : il faut sa phrase secrète.
     exists: bool,
@@ -116,7 +118,7 @@ fn load_config(store: &SqliteStore) -> Option<SyncConfig> {
         .and_then(|v| serde_json::from_value(v).ok())
 }
 
-fn with_store<T>(state: &AppState, f: impl FnOnce(&SqliteStore) -> notylus_core::Result<T>) -> CmdResult<T> {
+fn with_store<T>(state: &AppState, f: impl FnOnce(&SqliteStore) -> inkoi_core::Result<T>) -> CmdResult<T> {
     let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
     Ok(f(&store)?)
 }
@@ -160,11 +162,16 @@ fn default_device_name() -> String {
         .unwrap_or_else(|| "Cet appareil".into())
 }
 
-/// Le dossier choisi s'il contient déjà un coffre, sinon son sous-dossier « Notylus ».
+/// Le dossier choisi s'il contient déjà un coffre, sinon son sous-dossier « Inkoi », ou
+/// « Notylus » s'il y en a déjà un (coffre créé avant le renommage, #75 : les autres appareils,
+/// encore sur une ancienne version, continuent d'y écrire).
 fn vault_dir(chosen: &Path) -> PathBuf {
-    let is_vault = |p: &Path| p.join(notylus_sync::HEADER_FILE).is_file();
-    if is_vault(chosen) || chosen.file_name().is_some_and(|n| n == VAULT_DIR) {
+    let is_vault = |p: &Path| p.join(inkoi_sync::HEADER_FILE).is_file();
+    let named = |name: &str| chosen.file_name().is_some_and(|n| n == name);
+    if is_vault(chosen) || named(VAULT_DIR) || named(LEGACY_VAULT_DIR) {
         chosen.to_path_buf()
+    } else if is_vault(&chosen.join(LEGACY_VAULT_DIR)) {
+        chosen.join(LEGACY_VAULT_DIR)
     } else {
         chosen.join(VAULT_DIR)
     }
@@ -194,7 +201,7 @@ pub async fn sync_choose_folder(window: WebviewWindow, state: State<'_, AppState
     let dir = vault_dir(&folder.into_path().map_err(|e| err!(Io).detail(e))?);
     Ok(Some(FolderInfo {
         exists: read_header(&dir)?.is_some(),
-        has_pages: notylus_sync::has_pages(&dir),
+        has_pages: inkoi_sync::has_pages(&dir),
         vault_dir: dir.to_string_lossy().into_owned(),
         token: state.sync_folders.grant(dir),
     }))
@@ -229,7 +236,7 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
     let vault = tauri::async_runtime::spawn_blocking(move || -> Result<Vault, SyncError> {
         match read_header(&vault_root)? {
             Some(header) => Vault::unlock(&header, &passphrase),
-            None => notylus_sync::create_vault(&vault_root, &passphrase, false),
+            None => inkoi_sync::create_vault(&vault_root, &passphrase, false),
         }
     })
     .await??;
@@ -312,7 +319,7 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<SyncReport> {
             session.ensure_vault().map(|vault| (vault, session.config.clone()))
         };
         let result = opened.and_then(|(vault, config)| {
-            notylus_sync::sync(
+            inkoi_sync::sync(
                 &state.store,
                 &SyncOptions {
                     root: Path::new(&config.folder),
@@ -395,18 +402,46 @@ fn clean_name(name: &str) -> String {
 mod keychain {
     use zeroize::Zeroizing;
 
+    fn entry_in(service: &str, vault: &str) -> Option<keyring::Entry> {
+        keyring::Entry::new(service, &format!("coffre-{vault}")).ok()
+    }
+
     fn entry(vault: &str) -> Option<keyring::Entry> {
-        keyring::Entry::new(super::KEYRING_SERVICE, &format!("coffre-{vault}")).ok()
+        entry_in(super::KEYRING_SERVICE, vault)
+    }
+
+    /// Clé enregistrée avant le renommage (#75), sous l'ancien service.
+    fn legacy(vault: &str) -> Option<keyring::Entry> {
+        entry_in(crate::secrets::LEGACY_SERVICE, vault)
     }
 
     pub fn save(vault: &str, key: &[u8; 32]) {
         if let Some(entry) = entry(vault) {
-            let _ = entry.set_password(&Zeroizing::new(hex::encode(key)));
+            if entry.set_password(&Zeroizing::new(hex::encode(key))).is_ok() {
+                if let Some(old) = legacy(vault) {
+                    let _ = old.delete_credential();
+                }
+            }
         }
     }
 
     pub fn load(vault: &str) -> Option<Zeroizing<[u8; 32]>> {
-        let secret = Zeroizing::new(entry(vault)?.get_password().ok()?);
+        let current = entry(vault).and_then(|e| e.get_password().ok());
+        let secret = Zeroizing::new(match current {
+            Some(secret) => secret,
+            // Clé de l'ancien service : reprise sous le nouveau (puis effacée de l'ancien).
+            None => {
+                let secret = legacy(vault)?.get_password().ok()?;
+                if let Some(new) = entry(vault) {
+                    if new.set_password(&secret).is_ok() {
+                        if let Some(old) = legacy(vault) {
+                            let _ = old.delete_credential();
+                        }
+                    }
+                }
+                secret
+            }
+        });
         let bytes = Zeroizing::new(hex::decode(secret.as_str()).ok()?);
         let mut key = Zeroizing::new([0u8; 32]);
         if bytes.len() != key.len() {
@@ -417,7 +452,7 @@ mod keychain {
     }
 
     pub fn forget(vault: &str) {
-        if let Some(entry) = entry(vault) {
+        for entry in [entry(vault), legacy(vault)].into_iter().flatten() {
             let _ = entry.delete_credential();
         }
     }
@@ -430,11 +465,26 @@ mod tests {
     #[test]
     fn vault_folder_is_created_inside_the_chosen_one() {
         let dir = std::env::temp_dir().join(format!("notylus-test-{}", uuid::Uuid::new_v4().simple()));
-        assert_eq!(vault_dir(&dir), dir.join("Notylus"));
-        assert_eq!(vault_dir(&dir.join("Notylus")), dir.join("Notylus"));
+        assert_eq!(vault_dir(&dir), dir.join("Inkoi"));
+        assert_eq!(vault_dir(&dir.join("Inkoi")), dir.join("Inkoi"));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join(notylus_sync::HEADER_FILE), "{}").unwrap();
+        std::fs::write(dir.join(inkoi_sync::HEADER_FILE), "{}").unwrap();
         assert_eq!(vault_dir(&dir), dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Coffre créé avant le renommage (#75) : le dossier « Notylus » est retrouvé, choisi
+    /// directement ou par son dossier parent ; sans lui, le nouveau coffre va dans « Inkoi ».
+    #[test]
+    fn ancien_dossier_du_coffre_reconnu() {
+        let dir = std::env::temp_dir().join(format!("inkoi-legacy-{}", uuid::Uuid::new_v4().simple()));
+        let legacy = dir.join("Notylus");
+        assert_eq!(vault_dir(&legacy), legacy);
+        std::fs::create_dir_all(&legacy).unwrap();
+        // Dossier « Notylus » sans coffre : ignoré.
+        assert_eq!(vault_dir(&dir), dir.join("Inkoi"));
+        std::fs::write(legacy.join(inkoi_sync::HEADER_FILE), "{}").unwrap();
+        assert_eq!(vault_dir(&dir), legacy);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

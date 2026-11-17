@@ -51,7 +51,7 @@ export const portfolio: Messages['portfolio'] = {
   tags: 'Tags',
   tagsHint: 'Separated by commas',
   noteText: 'Note text',
-  newer: 'This portfolio comes from a newer version of Notylus: it was not changed.',
+  newer: 'This portfolio comes from a newer version of Inkoi: it was not changed.',
   invalid: 'The content of this portfolio is unreadable; it was not changed.',
   embed: {
     choose: 'Show a portfolio',

@@ -2,7 +2,7 @@ import type { Messages } from '../../index';
 
 export const connectors: Messages['connectors'] = {
   intro:
-    'Connectors link Notylus to other apps. Each one must be enabled explicitly, after reading its permissions.',
+    'Connectors link Inkoi to other apps. Each one must be enabled explicitly, after reading its permissions.',
   unavailable: 'Connectors are available in the desktop and mobile app.',
   groups: {
     ready: 'Installed and configured',

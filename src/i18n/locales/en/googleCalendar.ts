@@ -4,9 +4,9 @@ export const googleCalendar: Messages['googleCalendar'] = {
   guide: {
     summary: 'Create your Google client ID (once, about 5 minutes)',
     intro:
-      'Notylus goes through no server: it connects to Google with an ID that belongs to you, created in your own Google Cloud project (free).',
+      'Inkoi goes through no server: it connects to Google with an ID that belongs to you, created in your own Google Cloud project (free).',
     projectLink: 'Create a project',
-    projectAfter: ' in the Google Cloud console (any name, for example “Notylus”).',
+    projectAfter: ' in the Google Cloud console (any name, for example “Inkoi”).',
     apiBefore: 'In this project, ',
     apiLink: 'enable the Google Calendar API',
     apiAfter: '.',

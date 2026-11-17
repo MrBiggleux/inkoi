@@ -112,7 +112,7 @@ Une issue ouverte en cours de route reprend l'en-tête des autres (« **Épique 
 
 ### 2. Tableau GitHub Projects
 
-`node scripts/github/bootstrap.mjs` crée le tableau **Notylus — Roadmap**, le relie au dépôt, y
+`node scripts/github/bootstrap.mjs` crée le tableau **Inkoi — Roadmap**, le relie au dépôt, y
 ajoute les épiques et les issues et remplit ses champs :
 
 | Champ    | Valeurs                                    |

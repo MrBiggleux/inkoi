@@ -222,7 +222,7 @@ export function ThemeEditor() {
 
   const exportTheme = async () => {
     const blob = new Blob([JSON.stringify(theme, null, 2)], { type: 'application/json' });
-    const name = `${theme.name.replace(/\W+/g, '-').toLowerCase() || 'theme'}.notylus-theme.json`;
+    const name = `${theme.name.replace(/\W+/g, '-').toLowerCase() || 'theme'}.inkoi-theme.json`;
     if (await saveFile(name, blob)) toast(t('appearance.themes.exported'), 'success');
   };
 

@@ -49,7 +49,7 @@ export const confluence = {
     follow: 'Suivre cette page',
     followed: 'Vous suivez « {title} »',
     followRemote: 'Suivre aussi dans Confluence…',
-    followedRemote: 'Vous suivez « {title} » dans Notylus et Confluence',
+    followedRemote: 'Vous suivez « {title} » dans Inkoi et Confluence',
   },
   /** Accès indisponible : « pour afficher {what} ». */
   unavailable: {
