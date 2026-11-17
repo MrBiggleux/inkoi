@@ -8,6 +8,7 @@ import { relativeTime } from '@/lib/time';
 import type { Page } from '@/lib/types';
 import { childrenOf, useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
+import { EmptyState } from '@/components/Illustration';
 
 /** Contenu d'un dossier : ses pages sous forme de cartes. */
 export function FolderView({ page }: { page: Page }) {
@@ -30,11 +31,11 @@ export function FolderView({ page }: { page: Page }) {
         <NewPageMenu anchor={addMenu.anchor} onClose={addMenu.close} parentId={page.id} />
       </div>
       {children.length === 0 ? (
-        <div className="folder-empty">
-          <PageIcon kind="folder" size={40} />
-          <p>{t('shell.folderView.empty')}</p>
-          <p className="muted">{t('shell.folderView.emptyHint')}</p>
-        </div>
+        <EmptyState
+          kind="folder"
+          title={t('shell.folderView.empty')}
+          hint={t('shell.folderView.emptyHint')}
+        />
       ) : (
         <div className="card-grid">
           {children.map((child, index) => (

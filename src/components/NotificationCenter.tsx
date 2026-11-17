@@ -4,6 +4,7 @@ import { relativeTime } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import { useNotifications, type NotificationKind } from '@/store/notifications';
 import { Popover, useAnchor } from './Popover';
+import { EmptyState } from './Illustration';
 
 const ICONS: Record<NotificationKind, typeof Info> = {
   info: Info,
@@ -86,7 +87,7 @@ function NotificationList({ onClose }: { onClose: () => void }) {
         )}
       </header>
       {items.length === 0 ? (
-        <p className="notifications-empty">{t('shell.notifications.empty')}</p>
+        <EmptyState kind="notifications" compact title={t('shell.notifications.empty')} />
       ) : (
         <ul className="notifications-list">
           {items.map((item) => {

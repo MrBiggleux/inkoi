@@ -41,6 +41,7 @@ import {
 import { titleProperty } from './values';
 import { askConfirm } from '@/bestiaire/confirm';
 import { t as translate, useT } from '@/i18n';
+import { Illustration } from '@/components/Illustration';
 
 /** En-tête de la colonne des cartes sans option : « Sans statut ». */
 const noValueLabel = (property: Property) =>
@@ -266,6 +267,7 @@ export function BoardView() {
   if (!group) {
     return (
       <div className="view-empty">
+        <Illustration kind="board" size={96} />
         <p>{t('database.board.emptyHint')}</p>
         {selects.length ? (
           <div className="row">

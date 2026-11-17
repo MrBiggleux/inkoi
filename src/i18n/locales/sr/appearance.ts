@@ -168,6 +168,9 @@ export const appearance: Messages['appearance'] = {
     enabled: 'Uključi animacije',
     duration: 'Trajanje',
     durationDesc: 'Množilac trajanja prelaza',
+    sounds: 'Diskretni zvuci',
+    soundsDesc:
+      'Tih zvuk kad označiš zadatak, otvoriš stranicu ili spustiš stranicu u stablo. Podrazumevano isključeni.',
   },
   customCss: {
     title: 'Prilagođeni CSS',

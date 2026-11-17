@@ -5,6 +5,7 @@ import { Setting, Switch } from '@/components/ui';
 import { useLocale, useT } from '@/i18n';
 import { pickTextFile, saveFile } from '@/lib/files';
 import { placeSidebar, resizeSidebar, sidebarSideOf, useLayout } from '@/store/layout';
+import { useSounds } from '@/store/sounds';
 import { useThemeStore } from '@/store/theme';
 import { toast } from '@/store/toasts';
 import { CODE_COLORS, paletteInfo, PALETTES, type CodeColorsId } from './palettes';
@@ -239,6 +240,7 @@ export function ThemeEditor() {
   };
 
   const { typography, shape, motion, layout } = theme;
+  const sounds = useSounds((s) => s.enabled);
   // Barre latérale : lue dans la disposition des panneaux (#82), qui fait foi.
   const sidebarSide = useLayout((s) => sidebarSideOf(s.docking));
   const sidebarWidth = useLayout((s) => s.sizes[sidebarSideOf(s.docking)]);
@@ -601,6 +603,14 @@ export function ThemeEditor() {
             step={0.1}
             unit="×"
             onChange={(v) => patch('motion', { duration: v })}
+          />
+        </Setting>
+        {/* Sons (#83) : réglage de l'appareil, hors du thème (non exporté avec lui). */}
+        <Setting title={t('appearance.motion.sounds')} desc={t('appearance.motion.soundsDesc')}>
+          <Switch
+            on={sounds}
+            label={t('appearance.motion.sounds')}
+            onChange={(v) => useSounds.getState().setEnabled(v)}
           />
         </Setting>
       </section>

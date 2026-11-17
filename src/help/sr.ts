@@ -323,7 +323,7 @@ export const sr: HelpContent = {
             '**Teme** Papeterie, Lanterne, Brume i Ardoise, svetle i tamne; tema može da prati sistem.',
             '**Visok kontrast**: dve teme, birane automatski kada ga sistem zatraži.',
             '**Veličina teksta interfejsa** od 90% do 150%: {key:uiLarger}, {key:uiSmaller}, {key:uiReset}. Sadržaj stranica zadržava svoju veličinu.',
-            '**Animacije**: isključuje ih podešavanje ili sistemsko „smanji pokrete“.',
+            '**Animacije**: isključuje ih podešavanje ili sistemsko „smanji pokrete“. **Diskretni zvuci** (označen zadatak, otvorena stranica, spuštena stranica) uključuju se na istom mestu; podrazumevano su isključeni.',
             '**Napredni režim**: svaka boja se može podesiti, a kontrast se proverava usput.',
             'Fontovi, gustina, uglovi, senke, raspored i slobodan CSS; tema se izvozi i uvozi kao JSON (i one iz stare verzije).',
           ],

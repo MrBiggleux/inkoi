@@ -16,6 +16,7 @@ import { useAnchor } from '@/components/Popover';
 import { useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
+import { playSound } from '@/store/sounds';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
@@ -51,6 +52,8 @@ interface RowProps {
   renaming: boolean;
   dragged: boolean;
   drop: DropZone | null;
+  /** Vient d'être déplacée : sa ligne se pose (#83). */
+  settled: boolean;
   actions: RowActions;
 }
 
@@ -66,6 +69,7 @@ const TreeRowView = memo(function TreeRowView({
   renaming,
   dragged,
   drop,
+  settled,
   actions,
 }: RowProps) {
   const t = useT();
@@ -76,6 +80,7 @@ const TreeRowView = memo(function TreeRowView({
     active && 'active',
     dragged && 'dragged',
     drop && `drop-${drop}`,
+    settled && 'settled',
   ].filter(Boolean);
 
   return (
@@ -194,6 +199,13 @@ export function PagesPanel() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement; add: boolean } | null>(null);
   const [announce, setAnnounce] = useState('');
+  // Page qui vient d'être déplacée : sa ligne se « pose » (#83), un instant.
+  const [settledId, setSettledId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!settledId) return;
+    const timer = setTimeout(() => setSettledId(null), 900);
+    return () => clearTimeout(timer);
+  }, [settledId]);
   const typed = useRef({ text: '', at: 0 });
   // Après un déplacement au clavier, le focus suit la page déplacée.
   const refocus = useRef(false);
@@ -255,6 +267,8 @@ export function PagesPanel() {
           })
         : t('shell.pagesPanel.movedRoot', { title: titleOf(page), index, count: siblings.length });
       setAnnounce(message);
+      setSettledId(id);
+      playSound('drop');
       if (fromKeyboard) {
         refocus.current = true;
         setFocusedId(id);
@@ -417,6 +431,7 @@ export function PagesPanel() {
                 focused={row.page.id === focusId}
                 renaming={row.page.id === renamingId}
                 dragged={row.page.id === drag.draggedId}
+                settled={row.page.id === settledId}
                 drop={target?.kind === 'row' && target.id === row.page.id ? target.zone : null}
                 actions={actions}
               />

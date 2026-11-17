@@ -323,7 +323,7 @@ export const fr: HelpContent = {
             '**Thèmes** Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre ; le thème suit le système si vous le souhaitez.',
             '**Contraste élevé** : deux thèmes, pris d’eux-mêmes quand le système le demande.',
             '**Taille du texte de l’interface** de 90 % à 150 % : {key:uiLarger}, {key:uiSmaller}, {key:uiReset}. Le contenu des pages garde sa propre taille.',
-            '**Animations** : coupées par le réglage ou par « réduire les animations » du système.',
+            '**Animations** : coupées par le réglage ou par « réduire les animations » du système. Les **sons discrets** (case cochée, page ouverte, page déposée) s’activent au même endroit ; ils sont coupés par défaut.',
             '**Mode avancé** : chaque couleur s’ajuste, et le contraste se vérifie en direct.',
             'Polices, densité, arrondis, ombres, disposition et CSS libre ; un thème s’exporte et s’importe en JSON (ceux de l’ancienne version aussi).',
           ],

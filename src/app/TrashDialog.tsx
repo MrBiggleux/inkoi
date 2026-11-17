@@ -10,6 +10,7 @@ import { DEFAULT_TRASH_RETENTION_DAYS, TRASH_RETENTION_KEY, type TrashEntry } fr
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { EmptyState } from '@/components/Illustration';
 
 /** Délais proposés, en jours ; 0 : jamais vidée automatiquement. */
 const RETENTIONS = ['7', '30', '90', '365', '0'] as const;
@@ -125,7 +126,9 @@ export function TrashDialog() {
         <p className="muted trash-intro">
           {retention > 0 ? t('trash.intro', { count: retention }) : t('trash.introNever')}
         </p>
-        {entries && entries.length === 0 && <p className="trash-empty">{t('trash.empty')}</p>}
+        {entries && entries.length === 0 && (
+          <EmptyState kind="trash" compact title={t('trash.empty')} />
+        )}
         {!!entries?.length && (
           <ul className="trash-list">
             {entries.map((entry) => (

@@ -174,6 +174,9 @@ export const appearance = {
     enabled: 'Activer les animations',
     duration: 'Durée',
     durationDesc: 'Multiplicateur de la durée des transitions',
+    sounds: 'Sons discrets',
+    soundsDesc:
+      'Un bruit léger quand on coche une tâche, ouvre une page ou dépose une page dans l’arbre. Désactivés par défaut.',
   },
   customCss: {
     title: 'CSS personnalisé',

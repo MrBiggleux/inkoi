@@ -569,6 +569,22 @@ input[type='range'] {
     opacity: 0;
   }
 }
+/* Rebond d'une coche (#83). */
+@keyframes check-pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+.check-pop {
+  animation: check-pop calc(var(--motion-duration, 0.2s) * 1.5) var(--ease);
+}
+/* Élément qui vient d'être déposé : il se pose, avec un halo d'accent qui s'éteint (#83). */
+@keyframes settle {
+  from {
+    background-color: var(--accent-soft);
+    transform: scale(1.02);
+  }
+}
 @keyframes fade-up {
   from {
     opacity: 0;

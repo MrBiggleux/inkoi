@@ -245,19 +245,6 @@
   -webkit-line-clamp: 8;
 }
 
-.pf-empty {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 48px 16px;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius);
-  color: var(--text-muted);
-  text-align: center;
-}
-.pf-empty p {
-  margin: 0;
-}
 .pf-drop {
   position: absolute;
   inset: 0;

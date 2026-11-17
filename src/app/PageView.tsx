@@ -11,6 +11,7 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { FolderView } from './FolderView';
 import { PageHeader } from './PageHeader';
+import { Illustration } from '@/components/Illustration';
 
 // Chargés à la demande : chaque éditeur n'est téléchargé qu'à sa première utilisation.
 const DocumentEditor = lazy(() =>
@@ -177,7 +178,7 @@ export function PageView() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
           >
-            <img src="/icon.svg" alt="" />
+            <Illustration kind="start" size={180} />
             <h1>{t('shell.pageView.emptyTitle')}</h1>
             <p className="muted">{t('shell.pageView.emptyHint')}</p>
             <div className="row">
