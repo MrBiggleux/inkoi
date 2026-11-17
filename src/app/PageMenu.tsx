@@ -4,6 +4,7 @@ import {
   Download,
   FolderInput,
   LayoutTemplate,
+  Palette,
   Pencil,
   Pin,
   Printer,
@@ -62,6 +63,13 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
         label={t('shell.pageMenu.duplicate')}
         onClick={run(() => void duplicate(page.id))}
       />
+      {page.kind !== 'folder' && (
+        <MenuItem
+          icon={<Palette size={15} />}
+          label={t('library.cover.edit')}
+          onClick={run(() => setDialog({ type: 'cover', pageId: page.id }))}
+        />
+      )}
       {page.kind !== 'folder' && (
         <MenuItem
           icon={<Pin size={15} />}

@@ -4,7 +4,10 @@ import { useLayout } from './layout';
 
 export type SettingsTab = 'general' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'data';
 /** Boîte de dialogue ouverte sur une page. */
-export type PageDialog = { type: 'move' | 'export' | 'saveTemplate'; pageId: string };
+export type PageDialog = {
+  type: 'move' | 'export' | 'saveTemplate' | 'cover';
+  pageId: string;
+};
 
 interface UiState {
   /** Vue principale : la page ouverte, ou la bibliothèque (#84). */

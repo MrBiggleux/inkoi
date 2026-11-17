@@ -44,6 +44,8 @@ const ExportDialog = lazy(() =>
 );
 // Aide intégrée (#74) : chargée à la première ouverture (F1, bouton, palette, nouveautés).
 const HelpDialog = lazy(() => import('@/features/help/HelpDialog'));
+// Éditeur de couverture d'un carnet (#85).
+const CoverEditor = lazy(() => import('@/features/library/CoverEditor'));
 // Bibliothèque (#84) : chargée à sa première ouverture.
 const Library = lazy(() => import('@/features/library/Library'));
 // Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
@@ -223,6 +225,7 @@ export function App() {
           {templatesOpen && <TemplateBrowser />}
           {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}
           {dialog?.type === 'saveTemplate' && <SaveTemplateDialog pageId={dialog.pageId} />}
+          {dialog?.type === 'cover' && <CoverEditor pageId={dialog.pageId} />}
         </Suspense>
         {/* Suspense à part : le chargement de l'aide ne masque pas une autre fenêtre. Montée dès
             la première ouverture, puis gardée pour l'animation de fermeture. */}

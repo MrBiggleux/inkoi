@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { LibraryFilter, LibraryMode, LibrarySort } from '@/features/library/model';
+import {
+  withCover,
+  type BookCover,
+  type LibraryFilter,
+  type LibraryMode,
+  type LibrarySort,
+} from '@/features/library/model';
 import { backend } from '@/lib/backend';
 import type { PageMeta } from '@/lib/types';
 import { toast } from './toasts';
@@ -14,6 +20,8 @@ interface LibraryState {
   sort: LibrarySort;
   filter: LibraryFilter;
   load: () => Promise<void>;
+  /** Couverture choisie (#85) ; `null` : celle par défaut. Les erreurs remontent à l'appelant. */
+  setCover: (pageId: string, cover: BookCover | null) => Promise<void>;
   /** Épingle ou désépingle une page (étagère du haut de la bibliothèque). */
   togglePin: (pageId: string) => Promise<void>;
   setMode: (mode: LibraryMode) => void;
@@ -36,6 +44,11 @@ export const useLibrary = create<LibraryState>()(
       async load() {
         const list = await backend.listPageMeta();
         set({ metas: new Map(list.map((m) => [m.pageId, m])), loaded: true });
+      },
+      async setCover(pageId, cover) {
+        const appearance = withCover(get().metas.get(pageId)?.appearance ?? null, cover);
+        const meta = await backend.updatePageMeta(pageId, { appearance });
+        set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
       },
       async togglePin(pageId) {
         const pinned = !get().metas.get(pageId)?.pinned;

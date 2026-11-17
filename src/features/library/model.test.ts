@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { PageMeta, PageSummary } from '@/lib/types';
-import { bookCover, columnsFor, gridMove, pinnedOf, recentOf, shelve } from './model';
+import {
+  bookCover,
+  columnsFor,
+  gridMove,
+  pinnedOf,
+  readStrokes,
+  recentOf,
+  shelve,
+  strokeD,
+  withCover,
+} from './model';
 
 const page = (
   id: string,
@@ -93,5 +103,70 @@ describe('bibliothèque (#84)', () => {
     expect(gridMove(9, 'PageUp', 10, 4, { page: 2 })).toBe(1);
     expect(gridMove(0, 'Tab', 10, 4)).toBeNull();
     expect(gridMove(0, 'ArrowRight', 0, 4)).toBeNull();
+  });
+});
+
+describe('couvertures choisies (#85)', () => {
+  it('lit la face choisie, et revient à la teinte si l’image ou le dessin manque', () => {
+    expect(bookCover('a').style).toBe('color');
+    expect(bookCover('a', { cover: { style: 'page' } }).style).toBe('page');
+    expect(bookCover('a', { cover: { style: 'image', image: 'att-1' } })).toMatchObject({
+      style: 'image',
+      image: 'att-1',
+    });
+    expect(bookCover('a', { cover: { style: 'image' } }).style).toBe('color');
+    expect(bookCover('a', { cover: { style: 'drawing', drawing: [] } }).style).toBe('color');
+    const drawn = bookCover('a', {
+      cover: { style: 'drawing', drawing: [{ color: '#223344', width: 3, points: [[10, 20]] }] },
+    });
+    expect(drawn.style).toBe('drawing');
+  });
+
+  it('nettoie un dessin enregistré', () => {
+    expect(readStrokes('nope')).toEqual([]);
+    const strokes = readStrokes([
+      {
+        color: '#223344',
+        width: 99,
+        points: [
+          [10, 10],
+          [500, 10],
+          [20, 30],
+        ],
+      },
+      { color: 'red', width: 2, points: [[1, 1]] },
+      { color: '#223344', width: 2, points: [] },
+    ]);
+    expect(strokes).toEqual([
+      {
+        color: '#223344',
+        width: 12,
+        points: [
+          [10, 10],
+          [20, 30],
+        ],
+      },
+    ]);
+  });
+
+  it('remplace la couverture sans toucher au reste de l’apparence', () => {
+    expect(withCover({ font: 'serif' }, { style: 'page' })).toEqual({
+      font: 'serif',
+      cover: { style: 'page' },
+    });
+    expect(withCover({ font: 'serif', cover: { style: 'page' } }, null)).toEqual({ font: 'serif' });
+    expect(withCover({ cover: { style: 'page' } }, null)).toBeNull();
+    expect(withCover(null, null)).toBeNull();
+  });
+
+  it('dessine un trait lissé', () => {
+    expect(strokeD([[1, 2]])).toBe('M1 2l0.01 0');
+    expect(
+      strokeD([
+        [0, 0],
+        [10, 0],
+        [20, 10],
+      ]),
+    ).toBe('M0 0 Q10 0 15 5 L20 10');
   });
 });

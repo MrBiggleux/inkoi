@@ -615,7 +615,13 @@ de l'identifiant (`BOOK_COVERS` de `contentColors.ts`, motif CSS) en attendant c
 `page_meta.appearance.cover` (#85), navigation au clavier dans la grille (`gridMove`). La grille et la liste sont
 virtualisées (`@tanstack/react-virtual`, rangées de livres) ; seules les 5 pages récentes sont lues pour leurs
 miniatures (`Thumbnail.tsx`, mises en cache pour la séance). Préférences (vue, tri, filtre) : stockage local
-`inkoi.library`. Épingler : menu de la page, clic droit ou Maj+F10 sur un livre. Le cadenas du journal viendra avec
+`inkoi.library`.
+
+**Éditeur de couverture** (#85, `CoverEditor.tsx`, menu de la page ou du livre) : `page_meta.appearance.cover` =
+`{ style, base, shade, label, ink, pattern, image?, drawing? }`. `style` : teinte et motif, image (pièce jointe réduite à
+480 px, jamais dans les métadonnées lues en bloc), dessin (traits bornés, `readStrokes`) ou dernière page (miniature
+`Thumbnail`, générée à l'affichage du livre et gardée pour la séance). `CoverFace.tsx` dessine la face pour le livre et
+l'aperçu. En contraste élevé, les couvertures prennent les jetons du thème (`library.css`). Épingler : menu de la page, clic droit ou Maj+F10 sur un livre. Le cadenas du journal viendra avec
 le journal (phase 4).
 
 ### États vides, micro-animations et sons (#83)

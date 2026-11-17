@@ -129,7 +129,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   modifiée sur deux appareils garde la version la plus récente et conserve l'autre dans une copie
 - 📚 **Bibliothèque** (`Ctrl/⌘ + Maj + L`) : les carnets en étagère, couvertures (teinte, motif, tranche, étiquette,
   élastique ou marque-page) ou liste, épinglés en tête, miniatures du contenu des pages récentes, tri et filtres par
-  type ; grille virtualisée et parcourue au clavier
+  type ; grille virtualisée et parcourue au clavier ; **éditeur de couverture** : teinte et motif, image importée,
+  couverture dessinée au stylet ou dernière page du carnet (couvertures aux couleurs du thème en contraste élevé)
 - ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Sommaire du document et
   Rétroliens, en onglets que l'on glisse à gauche, à droite ou sous la page (guides de dépôt, ou au clavier par le menu
   de l'onglet), zones redimensionnables, disposition gardée ; barre latérale (`Ctrl/⌘ + \`), **mode focus**
