@@ -1,0 +1,30 @@
+/** Bibliothèque de carnets (#84). */
+export const library = {
+  title: 'Bibliothèque',
+  open: 'Ouvrir',
+  pin: 'Épingler dans la bibliothèque',
+  unpin: 'Retirer des épinglés',
+  pinned: 'Épinglés',
+  recents: 'Récents',
+  all: 'Tous les carnets · {count}',
+  empty: 'Aucun carnet de ce type.',
+  emptyHint: 'Choisissez un autre filtre, ou créez-en un avec « Nouveau carnet ».',
+  newNotebook: 'Nouveau carnet',
+  mode: { covers: 'Couvertures', list: 'Liste' },
+  sort: {
+    label: 'Trier la bibliothèque',
+    prefix: 'Trier : {sort}',
+    recent: 'récents',
+    title: 'titre',
+    kind: 'type',
+  },
+  filters: {
+    label: 'Filtrer par type',
+    all: 'Tout',
+    notebook: 'Carnets',
+    document: 'Documents',
+    data: 'Bases et tableurs',
+    diagram: 'Diagrammes',
+    portfolio: 'Portfolios',
+  },
+};

@@ -13,6 +13,7 @@ export const shortcuts: Messages['shortcuts'] = {
     help: 'Help',
     sidebar: 'Show or hide the sidebar',
     focus: 'Focus mode (the page only)',
+    library: 'Notebook library',
     settings: 'Settings',
     uiLarger: 'Larger interface text',
     uiSmaller: 'Smaller interface text',

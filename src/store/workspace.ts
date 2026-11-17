@@ -6,6 +6,7 @@ import { isDemo } from '@/lib/platform';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
 import { t } from '@/i18n';
 import { useToasts } from './toasts';
+import { useUiStore } from './ui';
 
 /**
  * Version de la page sur laquelle un éditeur travaille : si elle a été remplacée entre-temps
@@ -107,6 +108,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   open(id) {
     set({ currentId: id });
+    // Ouvrir une page quitte la bibliothèque (#84).
+    useUiStore.setState({ view: 'page' });
     void backend.setSetting(LAST_PAGE_KEY, id);
   },
 

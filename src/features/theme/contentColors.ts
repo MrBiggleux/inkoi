@@ -174,6 +174,22 @@ export const COVER_COLORS = [
   '#d9dee7',
 ];
 
+/**
+ * Couvertures des livres de la bibliothèque (#84) : teinte, ombre (tranche, motif, élastique),
+ * étiquette et encre du titre (contraste ≥ 4,5:1 sur l'étiquette, testé). Choisies une fois par carnet (`library/model.ts`), à défaut d'une couverture
+ * choisie par l'utilisateur (éditeur de couverture, #85).
+ */
+export const BOOK_COVERS: { base: string; shade: string; label: string; ink: string }[] = [
+  { base: '#3f5170', shade: '#2c3a52', label: '#f6f1e7', ink: '#2c3a52' },
+  { base: '#b4602a', shade: '#8a461d', label: '#f6f1e7', ink: '#7a3d18' },
+  { base: '#6e4f7e', shade: '#523a5e', label: '#f6f1e7', ink: '#523a5e' },
+  { base: '#2f6b6e', shade: '#214d50', label: '#f6f1e7', ink: '#214d50' },
+  { base: '#c9a227', shade: '#9a7a17', label: '#fbf6e8', ink: '#5e4a0c' },
+  { base: '#4e7a55', shade: '#38593d', label: '#f6f1e7', ink: '#38593d' },
+  { base: '#a34a5c', shade: '#7c3545', label: '#f6f1e7', ink: '#7c3545' },
+  { base: '#e7e1d5', shade: '#c9c0ae', label: '#ffffff', ink: '#4d463a' },
+];
+
 /** Couleurs d'impression des exports (PDF, Word, HTML) : accent encre de Chine, sur blanc. */
 export const PRINT = {
   accent: '#3f5170',

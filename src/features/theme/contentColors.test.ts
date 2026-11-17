@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COVER_GRADIENTS, PAPER_PALETTES, TEXT_COLORS } from './contentColors';
+import { BOOK_COVERS, COVER_GRADIENTS, PAPER_PALETTES, TEXT_COLORS } from './contentColors';
 
 const SRC = path.resolve(__dirname, '../..');
 
@@ -57,6 +57,11 @@ describe('aucune couleur en dur (ADR 0010)', () => {
 });
 
 describe('couleurs de contenu', () => {
+  it('titre lisible (4,5:1) sur l’étiquette de chaque couverture de livre (#84)', () => {
+    for (const cover of BOOK_COVERS)
+      expect(contrast(cover.ink, cover.label), cover.base).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('couleurs du texte lisibles (3:1) sur Papeterie et Papeterie de nuit', () => {
     for (const { name, color } of TEXT_COLORS) {
       expect(contrast(color, '#fbf8f2'), `${name} sur clair`).toBeGreaterThanOrEqual(3);
