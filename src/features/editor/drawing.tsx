@@ -25,7 +25,9 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
   const [size, setSize] = useState(6);
   const [live, setLive] = useState<InkStroke | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const history = useRef<InkStroke[][]>([]);
+  // Historique d'annulation : un état (et non une ref), pour que le bouton « Annuler » suive
+  // (une ref ne provoque aucun rendu ; le bouton restait figé).
+  const [history, setHistory] = useState<InkStroke[][]>([]);
 
   const point = (e: ReactPointerEvent): InkPoint => {
     const box = svg.current!.getBoundingClientRect();
@@ -38,7 +40,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
   };
 
   const commit = (next: InkStroke[]) => {
-    history.current = [...history.current.slice(-49), strokes];
+    setHistory((h) => [...h.slice(-49), strokes]);
     updateAttributes({ strokes: next });
   };
 
@@ -85,8 +87,10 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
   };
 
   const undo = () => {
-    const previous = history.current.pop();
-    if (previous) updateAttributes({ strokes: previous });
+    const previous = history.at(-1);
+    if (!previous) return;
+    setHistory((h) => h.slice(0, -1));
+    updateAttributes({ strokes: previous });
   };
 
   const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -185,7 +189,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
                 className="icon-btn small"
                 title={t('editor.drawing.undo')}
                 onClick={undo}
-                disabled={!history.current.length}
+                disabled={!history.length}
               >
                 <Undo2 size={14} />
               </button>

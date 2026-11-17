@@ -290,7 +290,12 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
   const size = Math.min(HEIGHT - 20, width * 0.45);
   const radius = size / 2;
   const inner = radius * 0.6;
-  let angle = -Math.PI / 2;
+  // Angles de début et de fin de chaque part, calculés d'avance (aucune variable réaffectée
+  // pendant le rendu : React Compiler l'exige).
+  const bounds = slices.reduce<{ start: number; end: number }[]>((acc, s) => {
+    const start = acc.at(-1)?.end ?? -Math.PI / 2;
+    return [...acc, { start, end: start + (s.value / total) * Math.PI * 2 }];
+  }, []);
 
   const arc = (start: number, end: number) => {
     const large = end - start > Math.PI ? 1 : 0;
@@ -309,13 +314,12 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
         onMouseLeave={() => setHover(null)}
       >
         {slices.map((s, i) => {
-          const start = angle;
-          angle += (s.value / total) * Math.PI * 2;
+          const { start, end } = bounds[i];
           return (
             <path
               key={s.label}
               className={`slice${hover === i ? ' active' : ''}`}
-              d={arc(start, angle)}
+              d={arc(start, end)}
               fill={seriesColor(i)}
               onMouseEnter={() => setHover(i)}
             />

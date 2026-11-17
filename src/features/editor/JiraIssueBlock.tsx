@@ -2,7 +2,8 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import type { Editor } from '@tiptap/core';
 import { Copy, ExternalLink, ListRestart, Pencil, RefreshCw, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useSearch } from '@/lib/useSearch';
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
 import { copyLink } from '@/components/LinkCard';
 import { JiraCard, StatusPill, TypeIcon } from '@/features/jira/JiraCard';
 import { JiraUnavailable } from '@/features/jira/JiraUnavailable';
@@ -48,28 +49,21 @@ function JiraPicker({
   const sites = useJira((s) => s.sites);
   const [query, setQuery] = useState(initial);
   const [siteId, setSiteId] = useState(sites[0]?.id ?? '');
-  const [results, setResults] = useState<JiraIssue[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const isReference = !!parseJiraKey(query) || /^https?:\/\//.test(query.trim());
-
-  useEffect(() => {
-    // Une adresse se résout d'elle-même à la validation : inutile de la chercher.
-    if (/^https?:\/\//.test(query.trim())) return setResults([]);
-    let cancelled = false;
-    setSearching(true);
-    const timer = setTimeout(() => {
-      searchJira(query, siteId)
-        .then((found) => !cancelled && (setResults(found), setError(null), setActive(0)))
-        .catch((e) => !cancelled && (setResults([]), setError(describeError(e))))
-        .finally(() => !cancelled && setSearching(false));
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, siteId]);
+  // Une adresse se résout d'elle-même à la validation : inutile de la chercher.
+  const isUrl = /^https?:\/\//.test(query.trim());
+  const {
+    items: results,
+    error,
+    searching,
+  } = useSearch(isUrl ? null : `${siteId}\n${query}`, () => searchJira(query, siteId));
+  // Nouveaux résultats : la sélection revient au premier (ajustée pendant le rendu).
+  const [shownResults, setShownResults] = useState(results);
+  if (shownResults !== results) {
+    setShownResults(results);
+    setActive(0);
+  }
 
   const submit = () => {
     if (results[active] && !isReference) onPick(results[active].key, results[active].siteId);
@@ -145,7 +139,9 @@ function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }:
   const issue = node.attrs.issue as JiraIssue | null;
   const ready = useJira((s) => s.enabled && s.sites.length > 0);
   const [editing, setEditing] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  // Astuce React : une transition asynchrone (React 19) tient `refreshing` à vrai tant que la
+  // tâche dure, sans `setState` au début ni à la fin : rien n'est écrit pendant l'effet.
+  const [refreshing, startRefresh] = useTransition();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -158,33 +154,38 @@ function JiraIssueView({ editor, node, updateAttributes, deleteNode, selected }:
   // une adresse jamais résolue passe par `resolve`, qui retrouve son site.
   const key = issue?.key ?? parseJiraKey(reference);
   const load = (silent = false) => {
-    if (silent) setRefreshing(true);
-    (key ? fetchJiraIssue(key, siteId) : resolveJira(reference, siteId))
-      .then(
-        (found) =>
-          mounted.current &&
+    const task = async () => {
+      try {
+        const found = await (key ? fetchJiraIssue(key, siteId) : resolveJira(reference, siteId));
+        if (mounted.current)
           updateAttributes({
             issue: found,
             siteId: found.siteId,
             status: 'ready',
             error: null,
             fetchedAt: Date.now(),
-          }),
-      )
-      .catch(
-        (e) => mounted.current && updateAttributes({ status: 'error', error: describeError(e) }),
-      )
-      .finally(() => mounted.current && setRefreshing(false));
+          });
+      } catch (e) {
+        if (mounted.current) updateAttributes({ status: 'error', error: describeError(e) });
+      }
+    };
+    if (silent) startRefresh(task);
+    else void task();
   };
 
-  useEffect(() => {
-    if (!reference || !ready) return;
+  // Astuce React : `useEffectEvent` lit l'état du moment (statut, date du ticket, dernier `load`)
+  // sans en faire des dépendances : l'effet ne se relance qu'au montage et quand la référence ou
+  // l'accès changent. C'est aussi ce qui permet de lever « chargement » depuis l'effet.
+  const loadIfNeeded = useEffectEvent(() => {
     if (status === 'loading') load();
     // Ticket déjà affiché mais ancien : rechargé en arrière-plan, la carte reste visible.
     else if (status === 'ready' && Date.now() - Number(node.attrs.fetchedAt ?? 0) > STALE_AFTER)
       load(true);
-    // Uniquement au montage et quand la référence change.
-  }, [reference, ready, status === 'loading']);
+  });
+  const waiting = status === 'loading';
+  useEffect(() => {
+    if (reference && ready) loadIfNeeded();
+  }, [reference, ready, waiting]);
 
   // Astuce React : `load` change à chaque rendu ; la ref garde la dernière version sans
   // réinscrire le bloc à chaque frappe (l'équivalent d'un champ de classe en Angular).

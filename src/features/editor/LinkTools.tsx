@@ -67,7 +67,11 @@ function UrlInput({
 export function EditorLinkHover({ editor }: { editor: Editor }) {
   const t = useT();
   const card = useHoverCard<LinkTarget>();
-  const [editing, setEditing] = useState(false);
+  // Lien en cours de modification : une autre cible n'est plus en édition (état dérivé, sans
+  // effet qui remette `editing` à faux quand la cible change).
+  const [editingTarget, setEditingTarget] = useState<LinkTarget | null>(null);
+  const editing = !!card.target && editingTarget === card.target;
+  const setEditing = (on: boolean) => setEditingTarget(on ? card.target : null);
   const { show, hide, close } = card;
 
   useEffect(() => {
@@ -117,10 +121,6 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
       editor.off('selectionUpdate', onSelection);
     };
   }, [editor, show, hide]);
-
-  useEffect(() => {
-    setEditing(false);
-  }, [card.target]);
 
   const target = card.target;
   if (!target) return null;

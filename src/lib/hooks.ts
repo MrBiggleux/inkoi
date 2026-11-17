@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 
 /** Sauvegardes en attente de tous les composants, à exécuter avant une synchronisation. */
 const pendingFlushes = new Set<() => void>();
@@ -23,10 +23,16 @@ export function useDebouncedCallback<A extends unknown[]>(fn: (...args: A) => vo
     pendingFlushes.delete(flush.current);
     fnRef.current(...args);
   });
-  fnRef.current = fn;
+  // Astuce React : une ref ne s'écrit pas pendant le rendu (React Compiler) ; la dernière
+  // version de `fn` y est rangée juste après chaque rendu, avant tout événement.
+  useLayoutEffect(() => {
+    fnRef.current = fn;
+  });
 
   useEffect(() => {
-    return () => flush.current();
+    // `flush.current` ne change jamais (créée une fois) : lue au montage.
+    const flushNow = flush.current;
+    return () => flushNow();
   }, []);
 
   return (...args: A) => {
@@ -38,13 +44,14 @@ export function useDebouncedCallback<A extends unknown[]>(fn: (...args: A) => vo
 
 /** Exécute `handler` sur un raccourci clavier global (Ctrl ou ⌘ + touche). */
 export function useHotkey(key: string, handler: () => void) {
-  const handlerRef = useRef(handler);
-  handlerRef.current = handler;
+  // Astuce React : `useEffectEvent` lit toujours le dernier `handler` sans relancer l'effet,
+  // ce que faisait une ref recopiée à chaque rendu.
+  const onHotkey = useEffectEvent(handler);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === key) {
         event.preventDefault();
-        handlerRef.current();
+        onHotkey();
       }
     };
     window.addEventListener('keydown', onKeyDown);

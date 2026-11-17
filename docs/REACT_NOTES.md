@@ -34,6 +34,30 @@ Repères pour lire (et faire évoluer) le code de Notylus quand on vient d'Angul
   pendant le glisser et lit la cible par `document.elementFromPoint`. Un même code sert la
   souris, le stylet et le doigt (appui long), là où le glisser-déposer HTML5 ne marche qu'à la
   souris.
+- **État dérivé plutôt que `setState` dans un effet** (#149, règle `set-state-in-effect` de
+  React Compiler). Un effet qui remet un état à zéro quand une prop change provoque un second
+  rendu, et il affiche un instant l'ancienne valeur. Quatre remèdes, du plus simple au plus fin :
+  1. **Garder la clé avec la donnée** : l'image en échec retient l'adresse qui a échoué
+     (`brokenSrc === src`, `LinkCard.tsx`), l'aperçu garde l'adresse qu'il concerne
+     (`useLinkPreview.ts`). Une nouvelle adresse repart d'elle-même, sans rien remettre à zéro.
+  2. **Calculer pendant le rendu** : « recherche en cours » n'est pas un état, c'est « les
+     résultats ne sont pas ceux de la requête affichée » (`useSearch.ts`).
+  3. **Ajuster pendant le rendu** quand il faut vraiment un état : comparer à la valeur
+     précédente, gardée elle aussi en état, et corriger aussitôt (`ColorPicker.tsx`,
+     `floatingMenu.tsx`). React refait le rendu avant d'afficher quoi que ce soit.
+  4. **`useTransition` avec une fonction asynchrone** pour un indicateur de chargement :
+     `isPending` reste vrai tant que la tâche dure, sans `setLoading(true)` au début
+     (`JiraIssueBlock.tsx`, listes et tableaux Jira, blocs Confluence).
+
+  **Piège** de l'état dérivé : une valeur calculée pendant le rendu doit garder son identité tant
+  qu'elle ne change pas. `?? []` ou `basicPreview(url)` créent un nouvel objet à chaque rendu ;
+  un composant qui le compare (`!==`) ou qui en dépend dans un effet se relance alors sans fin
+  (« Too many re-renders », « Maximum update depth exceeded »). Une constante partagée (`NONE`)
+  ou un `useMemo` règlent la question ; `hooks.identity.test.tsx` le vérifie.
+
+  Et pour lire la dernière version d'une valeur dans un effet sans le relancer, `useEffectEvent`
+  (`useHotkey`) ; pour « maintenant » pendant le rendu, une source extérieure lue par
+  `useSyncExternalStore` (`useNow.ts`), jamais `Date.now()` directement.
 
 ## Pièges classiques
 

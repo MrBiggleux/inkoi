@@ -11,7 +11,16 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  type KeyboardEvent,
+  memo,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { openMenuBelow, openMenuFrom, isMenuKey, type MenuItem } from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
 import { Segmented } from '@/components/ui';
@@ -43,6 +52,7 @@ import { Avatar, StatusPill, TypeIcon } from './JiraCard';
 import { JiraUnavailable } from './JiraUnavailable';
 import './jira.css';
 import { currentLocale } from '@/i18n';
+import { useSearch } from '@/lib/useSearch';
 
 /** Source d'une liste : requête JQL, filtre enregistré, ou « Mes tickets ». */
 export type ListSource =
@@ -93,20 +103,10 @@ function ListSetup({
   const [siteId, setSiteId] = useState(initialSite ?? sites[0]?.id ?? '');
   const [tab, setTab] = useState<'filters' | 'jql'>(initial?.kind === 'jql' ? 'jql' : 'filters');
   const [jql, setJql] = useState(initial?.kind === 'jql' ? initial.jql : '');
-  const [filters, setFilters] = useState<JiraFilter[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (tab !== 'filters') return;
-    let cancelled = false;
-    setFilters(null);
-    jiraFilters(siteId)
-      .then((found) => !cancelled && (setFilters(found), setError(null)))
-      .catch((e) => !cancelled && (setFilters([]), setError(describeError(e))));
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, siteId]);
+  // Filtres du site, relus quand l'onglet ou le site change ; `null` pendant le chargement.
+  const search = useSearch(tab === 'filters' ? siteId : null, () => jiraFilters(siteId), 0);
+  const filters: JiraFilter[] | null = search.searching ? null : search.items;
+  const error = search.error;
 
   return (
     <div
@@ -424,7 +424,8 @@ export function JiraListView({
   const t = useT();
   const ready = useJira((s) => s.enabled && s.sites.length > 0);
   const [editing, setEditing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // Transition asynchrone : `loading` vaut vrai tant que la requête dure (voir JiraIssueBlock).
+  const [loading, startLoading] = useTransition();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -435,11 +436,10 @@ export function JiraListView({
 
   const load = (from: ListSource | null = source, site: string | null = siteId) => {
     if (!from) return;
-    setLoading(true);
-    queryJira(sourceQuery(from), site)
-      .then(
-        (list) =>
-          mounted.current &&
+    startLoading(async () => {
+      try {
+        const list = await queryJira(sourceQuery(from), site);
+        if (mounted.current)
           updateAttributes({
             result: {
               issues: list.issues.map(compactIssue),
@@ -447,18 +447,22 @@ export function JiraListView({
               fetchedAt: Date.now(),
             },
             error: null,
-          }),
-      )
-      .catch((e) => mounted.current && updateAttributes({ error: describeError(e) }))
-      .finally(() => mounted.current && setLoading(false));
+          });
+      } catch (e) {
+        if (mounted.current) updateAttributes({ error: describeError(e) });
+      }
+    });
   };
 
-  useEffect(() => {
-    if (!source || !ready) return;
-    // Jamais chargée, ou ancienne : rechargée, la dernière version reste affichée entre-temps.
+  // Jamais chargée, ou ancienne : rechargée, la dernière version reste affichée entre-temps.
+  // Au montage et quand la source change ; l'événement lit le résultat du moment.
+  const loadIfStale = useEffectEvent(() => {
     if (!result || Date.now() - result.fetchedAt > STALE_AFTER) load();
-    // Au montage et quand la source change.
-  }, [ready, JSON.stringify(source), siteId]);
+  });
+  const sourceKey = JSON.stringify(source);
+  useEffect(() => {
+    if (sourceKey !== 'null' && ready) loadIfStale();
+  }, [ready, sourceKey, siteId]);
 
   const issues = useMemo(() => sortIssues(result?.issues ?? [], sort), [result, sort]);
 

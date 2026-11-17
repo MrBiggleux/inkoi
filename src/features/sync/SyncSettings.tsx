@@ -29,6 +29,7 @@ import { relativeTime } from '@/lib/time';
 import { useSync, type SyncPhase } from '@/store/sync';
 import './sync.css';
 import { describeError, useT } from '@/i18n';
+import { useNow } from '@/lib/useNow';
 
 export function SyncSettings() {
   const t = useT();
@@ -388,16 +389,6 @@ function Unlock({
   );
 }
 
-/** Rafraîchit l'affichage des durées relatives (« il y a 2 minutes »). */
-function useNow(every: number) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), every);
-    return () => clearInterval(timer);
-  }, [every]);
-  return now;
-}
-
 /** Icône de chaque état ; son titre est le texte `sync.phase.<état>`. */
 const HERO: Record<SyncPhase, { icon: typeof CloudCheck }> = {
   unavailable: { icon: CloudAlert },
@@ -420,7 +411,7 @@ function Dashboard({
   onRun: () => void;
 }) {
   const t = useT();
-  const now = useNow(30_000);
+  const now = useNow();
   const [name, setName] = useState(status.deviceName);
   const report = status.lastReport;
   const { icon: Icon } = HERO[phase];

@@ -1,6 +1,6 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { Copy, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useTransition } from 'react';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 import { copyLink } from '@/components/LinkCard';
 import { describeError, useT } from '@/i18n';
@@ -41,7 +41,8 @@ export function ConfluencePageView({
   const page = node.attrs.page as ConfluencePage | null;
   const t = useT();
   const ready = useConfluence((s) => s.enabled && s.sites.length > 0);
-  const [refreshing, setRefreshing] = useState(false);
+  // Transition asynchrone : `refreshing` vaut vrai tant que la requête dure (voir JiraIssueBlock).
+  const [refreshing, startRefresh] = useTransition();
   const followed = useFollowed(page);
   const mounted = useRef(true);
   useEffect(() => {
@@ -55,31 +56,37 @@ export function ConfluencePageView({
   // une adresse jamais résolue passe par `resolve`, qui retrouve son site.
   const id = page?.id ?? parseConfluenceId(reference);
   const load = (silent = false) => {
-    if (silent) setRefreshing(true);
-    (id ? fetchConfluencePage(id, page?.siteId ?? siteId) : resolveConfluence(reference, siteId))
-      .then(
-        (found) =>
-          mounted.current &&
+    const task = async () => {
+      try {
+        const found = await (id
+          ? fetchConfluencePage(id, page?.siteId ?? siteId)
+          : resolveConfluence(reference, siteId));
+        if (mounted.current)
           updateAttributes({
             page: found,
             siteId: found.siteId,
             status: 'ready',
             error: null,
             fetchedAt: Date.now(),
-          }),
-      )
-      .catch(
-        (e) => mounted.current && updateAttributes({ status: 'error', error: describeError(e) }),
-      )
-      .finally(() => mounted.current && setRefreshing(false));
+          });
+      } catch (e) {
+        if (mounted.current) updateAttributes({ status: 'error', error: describeError(e) });
+      }
+    };
+    if (silent) startRefresh(task);
+    else void task();
   };
 
-  useEffect(() => {
-    if (!reference || !ready) return;
+  // À charger, ou ancienne : l'événement lit le statut et la date du moment.
+  const loadIfNeeded = useEffectEvent(() => {
     if (status === 'loading') load();
     else if (status === 'ready' && Date.now() - Number(node.attrs.fetchedAt ?? 0) > STALE_AFTER)
       load(true);
-  }, [reference, ready, status === 'loading']);
+  });
+  const waiting = status === 'loading';
+  useEffect(() => {
+    if (reference && ready) loadIfNeeded();
+  }, [reference, ready, waiting]);
 
   const url = page?.url ?? (/^https?:\/\//.test(reference) ? reference : null);
   const extra: MenuItem[] = [

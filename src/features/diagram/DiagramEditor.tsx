@@ -64,6 +64,7 @@ import { shapeDefaultText, shapeLabel } from './labels';
 import { isShapeId } from './library';
 import { rememberShape } from './recentShapes';
 import { SHAPE_DRAG_TYPE, ShapePalette } from './ShapePalette';
+import { ShapeActionsContext } from './shapeActions';
 import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
 import { StylePanel } from './StylePanel';
 import {
@@ -216,13 +217,15 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     // Le focus revient au canevas : le clavier continue de piloter la sélection.
     wrapper.current?.focus();
   }, []);
+  // Actions des formes, par contexte (voir shapeActions.ts).
+  const shapeActions = useMemo(() => ({ onText, onEditEnd }), [onText, onEditEnd]);
 
   const nodes = useMemo(
     () =>
       diagram.nodes.map((n: DiagramNode) => {
         const isEditing = editing === n.id;
         const isSelected = selectedNodes.has(n.id);
-        const key = [isEditing, isSelected, readOnly, onText, onEditEnd, t];
+        const key = [isEditing, isSelected, readOnly, t];
         // Nœud React Flow gardé tant que sa forme et son état ne changent pas (memo de ShapeNode).
         const previous = FLOW_NODES.get(n);
         if (previous && previous.key.every((k, i) => k === key[i])) return previous.node;
@@ -237,12 +240,12 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
             shape: shapeLabel(t, n.shape),
             text: n.text || t('diagram.emptyText'),
           }),
-          data: { node: n, editing: isEditing, readOnly, onText, onEditEnd } satisfies ShapeData,
+          data: { node: n, editing: isEditing, readOnly } satisfies ShapeData,
         };
         FLOW_NODES.set(n, { key, node });
         return node;
       }),
-    [diagram.nodes, editing, selectedNodes, readOnly, onText, onEditEnd, t],
+    [diagram.nodes, editing, selectedNodes, readOnly, t],
   );
 
   const edges = useMemo(
@@ -680,55 +683,63 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
           onDrop={onDrop}
           onKeyDown={onKeyDown}
         >
-          <ReactFlow<ShapeFlowNode>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onMoveEnd={onMoveEnd}
-            defaultViewport={initial.viewport}
-            connectionMode={ConnectionMode.Loose}
-            snapToGrid
-            snapGrid={[GRID, GRID]}
-            zoomOnDoubleClick={false}
-            // Clavier géré par le canevas (Tab, flèches, Suppr, raccourcis) : voir `onKeyDown`.
-            deleteKeyCode={null}
-            disableKeyboardA11y
-            selectionKeyCode="Shift"
-            multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
-            nodesDraggable={!readOnly && !editing}
-            nodesConnectable={!readOnly}
-            elementsSelectable={!readOnly}
-            minZoom={0.1}
-            maxZoom={4}
-            ariaLabelConfig={ariaLabels(t)}
-            // Lien vers le site de React Flow masqué (licence MIT ; crédit dans ARCHITECTURE.md).
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
-            <Controls showInteractive={false} />
-            <MiniMap pannable zoomable ariaLabel={t('diagram.minimap')} />
-            {guides && (
-              <ViewportPortal>
-                {guides.vertical.map((g, i) => (
-                  <span
-                    key={`v${i}`}
-                    className="dg-guide vertical"
-                    style={{ transform: `translate(${g.x}px, ${g.from}px)`, height: g.to - g.from }}
-                  />
-                ))}
-                {guides.horizontal.map((g, i) => (
-                  <span
-                    key={`h${i}`}
-                    className="dg-guide horizontal"
-                    style={{ transform: `translate(${g.from}px, ${g.y}px)`, width: g.to - g.from }}
-                  />
-                ))}
-              </ViewportPortal>
-            )}
-          </ReactFlow>
+          <ShapeActionsContext.Provider value={shapeActions}>
+            <ReactFlow<ShapeFlowNode>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={NODE_TYPES}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onMoveEnd={onMoveEnd}
+              defaultViewport={initial.viewport}
+              connectionMode={ConnectionMode.Loose}
+              snapToGrid
+              snapGrid={[GRID, GRID]}
+              zoomOnDoubleClick={false}
+              // Clavier géré par le canevas (Tab, flèches, Suppr, raccourcis) : voir `onKeyDown`.
+              deleteKeyCode={null}
+              disableKeyboardA11y
+              selectionKeyCode="Shift"
+              multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
+              nodesDraggable={!readOnly && !editing}
+              nodesConnectable={!readOnly}
+              elementsSelectable={!readOnly}
+              minZoom={0.1}
+              maxZoom={4}
+              ariaLabelConfig={ariaLabels(t)}
+              // Lien vers le site de React Flow masqué (licence MIT ; crédit dans ARCHITECTURE.md).
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
+              <Controls showInteractive={false} />
+              <MiniMap pannable zoomable ariaLabel={t('diagram.minimap')} />
+              {guides && (
+                <ViewportPortal>
+                  {guides.vertical.map((g, i) => (
+                    <span
+                      key={`v${i}`}
+                      className="dg-guide vertical"
+                      style={{
+                        transform: `translate(${g.x}px, ${g.from}px)`,
+                        height: g.to - g.from,
+                      }}
+                    />
+                  ))}
+                  {guides.horizontal.map((g, i) => (
+                    <span
+                      key={`h${i}`}
+                      className="dg-guide horizontal"
+                      style={{
+                        transform: `translate(${g.from}px, ${g.y}px)`,
+                        width: g.to - g.from,
+                      }}
+                    />
+                  ))}
+                </ViewportPortal>
+              )}
+            </ReactFlow>
+          </ShapeActionsContext.Provider>
           {diagram.nodes.length === 0 && !readOnly && (
             <p className="dg-empty">{t('diagram.empty')}</p>
           )}

@@ -1,7 +1,16 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  type KeyboardEvent,
+  memo,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import {
   isMenuKey,
   openMenu,
@@ -184,7 +193,8 @@ export function ConfluenceListView({
   const t = useT();
   const ready = useConfluence((s) => s.enabled && s.sites.length > 0);
   const sites = useConfluence((s) => s.sites);
-  const [loading, setLoading] = useState(false);
+  // Transition asynchrone : `loading` vaut vrai tant que la requête dure (voir JiraIssueBlock).
+  const [loading, startLoading] = useTransition();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -195,25 +205,27 @@ export function ConfluenceListView({
 
   // Une seule requête CQL par liste, quel que soit le nombre de pages.
   const load = (from: ConfluenceListKind = kind, site: string | null = siteId) => {
-    setLoading(true);
-    confluenceList(from, site)
-      .then(
-        (list) =>
-          mounted.current &&
+    startLoading(async () => {
+      try {
+        const list = await confluenceList(from, site);
+        if (mounted.current)
           updateAttributes({
             result: { pages: list.pages, truncated: list.truncated, fetchedAt: Date.now() },
             siteId: site ?? list.pages[0]?.siteId ?? null,
             error: null,
-          }),
-      )
-      .catch((e) => mounted.current && updateAttributes({ error: describeError(e) }))
-      .finally(() => mounted.current && setLoading(false));
+          });
+      } catch (e) {
+        if (mounted.current) updateAttributes({ error: describeError(e) });
+      }
+    });
   };
 
-  useEffect(() => {
-    if (!ready) return;
-    // Jamais chargée, ou ancienne : rechargée, la dernière version reste affichée entre-temps.
+  // Jamais chargée, ou ancienne : rechargée, la dernière version reste affichée entre-temps.
+  const loadIfStale = useEffectEvent(() => {
     if (!result || Date.now() - result.fetchedAt > STALE_AFTER) load();
+  });
+  useEffect(() => {
+    if (ready) loadIfStale();
   }, [ready, kind, siteId]);
 
   const title = LIST_TITLES[kind];
