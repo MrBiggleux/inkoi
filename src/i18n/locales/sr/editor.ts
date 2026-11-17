@@ -127,7 +127,7 @@ export const editor: Messages['editor'] = {
 
   blockMenu: {
     addBelow: 'Dodaj blok ispod',
-    grip: 'Prevucite za pomeranje ({modifier}: kopiranje) · klik: radnje bloka',
+    grip: 'Prevucite za pomeranje ({keys}: kopiranje) · klik: radnje bloka',
     actions: 'Radnje bloka',
     transform: 'Pretvori u…',
     color: 'Boja…',
@@ -274,7 +274,7 @@ export const editor: Messages['editor'] = {
   },
 
   math: {
-    validateBlock: 'Ctrl + Enter za potvrdu',
+    validateBlock: '{keys} za potvrdu',
     validateInline: 'Enter za potvrdu',
     escToCancel: 'Esc za otkazivanje',
     ok: 'U redu',
@@ -284,7 +284,7 @@ export const editor: Messages['editor'] = {
 
   mermaid: {
     diagram: 'Dijagram',
-    hint: 'Mermaid sintaksa: flowchart, sequenceDiagram, gantt, classDiagram, pie… · Ctrl + Enter za kraj',
+    hint: 'Mermaid sintaksa: flowchart, sequenceDiagram, gantt, classDiagram, pie… · {keys} za kraj',
     sample: {
       idea: 'Ideja',
       kept: 'Prihvaćena?',

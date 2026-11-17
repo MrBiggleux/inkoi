@@ -73,7 +73,7 @@ export const jira: Messages['jira'] = {
     filtersLabel: 'Jira filteri',
     loadingFilters: 'Učitavanje filtera…',
     noFilters: 'Nema omiljenih ni sačuvanih filtera: napišite JQL upit.',
-    submitHint: 'Ctrl + Enter za prikaz',
+    submitHint: '{keys} za prikaz',
     show: 'Prikaži',
     changeSource: 'Promeni izvor',
     columns: 'Kolone',

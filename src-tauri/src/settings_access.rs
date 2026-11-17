@@ -17,6 +17,8 @@ const UI_KEYS: &[&str] = &[
     "ui.lastPage",
     "ui.systemContrast",
     "ui.language",
+    // Palette de commandes : identifiants des dernières commandes lancées (#73).
+    "ui.recentCommands",
     "templates.user",
     "reminders.fired",
     // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées
@@ -56,6 +58,7 @@ mod tests {
     fn seules_les_cles_de_l_interface_sont_accessibles() {
         assert!(check_key("ui.theme").is_ok());
         assert!(check_key("ui.language").is_ok());
+        assert!(check_key("ui.recentCommands").is_ok());
         assert!(check_key(AI_PROVIDER_KEY).is_ok());
         assert!(check_key("jira.watch").is_ok());
         assert!(check_key("confluence.watch.state").is_ok());

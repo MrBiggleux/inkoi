@@ -77,6 +77,7 @@ import {
   type ImportPage,
 } from './import';
 import './diagram.css';
+import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 
 const NODE_TYPES = { shape: ShapeNode };
 
@@ -529,10 +530,10 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       history.current = step[0];
       replace(step[1]);
     };
-    if (mod && key === 'z' && !event.shiftKey) return run(() => travel(undo));
-    if (mod && (key === 'y' || (key === 'z' && event.shiftKey))) return run(() => travel(redo));
+    if (matchesShortcut(event, 'undo')) return run(() => travel(undo));
+    if (matchesShortcut(event, 'redo')) return run(() => travel(redo));
     if (mod && key === 'a') return run(() => select(current.current.nodes.map((n) => n.id)));
-    if (mod && key === 'd') return run(() => duplicate());
+    if (matchesShortcut(event, 'duplicate')) return run(() => duplicate());
     if (mod && key === 'c' && selectedNodes.size) {
       clipboard.current = selectionOf(current.current, selectedNodes);
       pastes.current = 0;
@@ -658,7 +659,11 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
               />
             ) : (
               <p className="dg-hint" aria-hidden>
-                {t('diagram.keyboardHint')}
+                {t('diagram.keyboardHint', {
+                  duplicate: shortcutText('duplicate', t),
+                  undo: shortcutText('undo', t),
+                  redo: shortcutText('redo', t),
+                })}
               </p>
             )}
             <button
@@ -744,7 +749,11 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
             <p className="dg-empty">{t('diagram.empty')}</p>
           )}
           <span id={`${connectId}-hint`} className="dg-live">
-            {t('diagram.keyboardHint')}
+            {t('diagram.keyboardHint', {
+              duplicate: shortcutText('duplicate', t),
+              undo: shortcutText('undo', t),
+              redo: shortcutText('redo', t),
+            })}
           </span>
           <span className="dg-live" aria-live="polite">
             {announce}

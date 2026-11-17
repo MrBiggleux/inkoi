@@ -1,0 +1,31 @@
+/** Raccourcis clavier nommés (`src/lib/shortcuts.ts`) : groupes et libellés de la liste. */
+export const shortcuts = {
+  title: 'Raccourcis clavier',
+  hint: 'Sur macOS, ⌘ remplace Ctrl et ⌥ remplace Alt.',
+  groups: {
+    app: 'Application',
+    editing: 'Édition',
+    tree: 'Arbre des pages',
+  },
+  names: {
+    palette: 'Palette de commandes',
+    sidebar: 'Afficher ou masquer la barre latérale',
+    settings: 'Réglages',
+    uiLarger: "Agrandir le texte de l'interface",
+    uiSmaller: "Réduire le texte de l'interface",
+    uiReset: "Texte de l'interface à 100 %",
+    undo: 'Annuler',
+    redo: 'Rétablir',
+    bold: 'Gras',
+    italic: 'Italique',
+    paste: 'Coller (image, adresse, fichier)',
+    duplicate: 'Dupliquer la sélection (diagramme)',
+    submit: 'Valider un bloc ou un formulaire',
+    openLink: 'Ouvrir un lien',
+    copyBlock: 'Copier un bloc en le glissant',
+    rename: 'Renommer la page',
+    pageMenu: 'Actions de la page',
+    movePage: 'Monter ou descendre la page',
+    nestPage: 'Ranger dans la page précédente ou en sortir',
+  },
+};

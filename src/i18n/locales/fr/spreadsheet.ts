@@ -5,10 +5,10 @@
  * point y devient `_` : `NB.SI` → `NB_SI`).
  */
 export const spreadsheet = {
-  undo: 'Annuler (Ctrl+Z)',
-  redo: 'Rétablir (Ctrl+Y)',
-  bold: 'Gras (Ctrl+B)',
-  italic: 'Italique (Ctrl+I)',
+  undo: 'Annuler ({keys})',
+  redo: 'Rétablir ({keys})',
+  bold: 'Gras ({keys})',
+  italic: 'Italique ({keys})',
   alignLeft: 'À gauche',
   alignCenter: 'Centré',
   alignRight: 'À droite',

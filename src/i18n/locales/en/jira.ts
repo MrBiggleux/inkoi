@@ -73,7 +73,7 @@ export const jira: Messages['jira'] = {
     filtersLabel: 'Jira filters',
     loadingFilters: 'Loading filters…',
     noFilters: 'No starred or saved filter: write a JQL query.',
-    submitHint: 'Ctrl + Enter to show',
+    submitHint: '{keys} to show',
     show: 'Show',
     changeSource: 'Change source',
     columns: 'Columns',

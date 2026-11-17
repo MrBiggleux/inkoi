@@ -78,7 +78,7 @@ export const jira = {
     filtersLabel: 'Filtres Jira',
     loadingFilters: 'Chargement des filtres…',
     noFilters: 'Aucun filtre favori ni enregistré : écrivez une requête JQL.',
-    submitHint: 'Ctrl + Entrée pour afficher',
+    submitHint: '{keys} pour afficher',
     show: 'Afficher',
     changeSource: 'Changer la source',
     columns: 'Colonnes',

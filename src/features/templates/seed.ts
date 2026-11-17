@@ -6,6 +6,7 @@ import { useLanguageStore } from '@/store/language';
 import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
+import { shortcutText } from '@/lib/shortcuts';
 
 /**
  * Pages de la démo (`npm run dev`, ADR 0002) : journal fictif, base, réunion, carnet et un suivi de
@@ -96,7 +97,7 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
         t('samples.welcome.steps.tasks'),
         t('samples.welcome.steps.notebook'),
         t('samples.welcome.steps.templates'),
-        t('samples.welcome.steps.palette'),
+        t('samples.welcome.steps.palette', { keys: shortcutText('palette', t) }),
       ),
       h(2, t('samples.welcome.calcTitle')),
       p(t('samples.welcome.inlineCalc')),

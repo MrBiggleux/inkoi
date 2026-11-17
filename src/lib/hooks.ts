@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { matchesShortcut, type ShortcutName } from './shortcuts';
 
 /** Sauvegardes en attente de tous les composants, à exécuter avant une synchronisation. */
 const pendingFlushes = new Set<() => void>();
@@ -42,19 +43,21 @@ export function useDebouncedCallback<A extends unknown[]>(fn: (...args: A) => vo
   };
 }
 
-/** Exécute `handler` sur un raccourci clavier global (Ctrl ou ⌘ + touche). */
-export function useHotkey(key: string, handler: () => void) {
+/**
+ * Exécute `handler` sur un raccourci clavier global nommé (`lib/shortcuts.ts`), touche et
+ * modificateurs exacts : Ctrl+Maj+Z n'est pas Ctrl+Z.
+ */
+export function useShortcut(name: ShortcutName, handler: () => void) {
   // Astuce React : `useEffectEvent` lit toujours le dernier `handler` sans relancer l'effet,
   // ce que faisait une ref recopiée à chaque rendu.
-  const onHotkey = useEffectEvent(handler);
+  const onShortcut = useEffectEvent(handler);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === key) {
-        event.preventDefault();
-        onHotkey();
-      }
+      if (!matchesShortcut(event, name)) return;
+      event.preventDefault();
+      onShortcut();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [key]);
+  }, [name]);
 }

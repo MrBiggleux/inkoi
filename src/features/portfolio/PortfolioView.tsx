@@ -41,6 +41,7 @@ import {
 } from './ops';
 import { Viewer } from './Viewer';
 import './portfolio.css';
+import { shortcutText } from '@/lib/shortcuts';
 
 const LAYOUTS: PortfolioLayout[] = ['masonry', 'grid', 'list'];
 const SORTS: PortfolioSort[] = ['manual', 'recent', 'title', 'kind'];
@@ -345,7 +346,7 @@ function Editor({
         <div className="pf-empty">
           <FilePlus2 size={30} aria-hidden />
           <p>{t('portfolio.empty')}</p>
-          <p className="faint">{t('portfolio.emptyHint')}</p>
+          <p className="faint">{t('portfolio.emptyHint', { keys: shortcutText('paste', t) })}</p>
         </div>
       ) : visible.length === 0 ? (
         <p className="pf-empty faint">{t('portfolio.noMatch')}</p>

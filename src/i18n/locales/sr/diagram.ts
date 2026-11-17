@@ -243,7 +243,7 @@ export const diagram: Messages['diagram'] = {
   connectTo: 'Poveži sa…',
   connectHint: 'Izaberite ciljni oblik (Esc za otkazivanje)',
   keyboardHint:
-    'Tab: sledeći oblik · Strelice: pomeri (Shift: 1 px) · Enter: izmeni tekst · C: poveži · Del: obriši · Ctrl+D: dupliraj · Ctrl+Z / Ctrl+Y',
+    'Tab: sledeći oblik · Strelice: pomeri (Shift: 1 px) · Enter: izmeni tekst · C: poveži · Del: obriši · {duplicate}: dupliraj · {undo} / {redo}',
   selection: {
     one: '{count} izabrana stavka',
     few: '{count} izabrane stavke',

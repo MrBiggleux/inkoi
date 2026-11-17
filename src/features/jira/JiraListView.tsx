@@ -53,6 +53,7 @@ import { JiraUnavailable } from './JiraUnavailable';
 import './jira.css';
 import { currentLocale } from '@/i18n';
 import { useSearch } from '@/lib/useSearch';
+import { shortcutText } from '@/lib/shortcuts';
 
 /** Source d'une liste : requête JQL, filtre enregistré, ou « Mes tickets ». */
 export type ListSource =
@@ -185,7 +186,9 @@ function ListSetup({
             }}
           />
           <div className="jira-jql-actions">
-            <span className="faint">{t('jira.list.submitHint')}</span>
+            <span className="faint">
+              {t('jira.list.submitHint', { keys: shortcutText('submit', t) })}
+            </span>
             <button type="button" className="btn small" onClick={onCancel}>
               {t('connectors.cancel')}
             </button>

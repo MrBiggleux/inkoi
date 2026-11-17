@@ -55,6 +55,7 @@ import {
 import './sheet.css';
 import { Select } from '@/bestiaire/Select';
 import { useLocale, useT, type MessageKey, type Translate } from '@/i18n';
+import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 
 const NUMBER_FORMAT_KEYS: Record<NonNullable<SheetCell['format']>, MessageKey> = {
   auto: 'spreadsheet.numberFormats.auto',
@@ -197,16 +198,14 @@ export function SpreadsheetView({ page }: { page: Page }) {
 
   const onGridKeyDown = (e: KeyboardEvent) => {
     if (editing) return;
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') {
+    const run = (action: () => void) => {
       e.preventDefault();
-      if (e.shiftKey) redo();
-      else undo();
-      return;
-    }
-    if (mod && e.key.toLowerCase() === 'y') return (e.preventDefault(), redo());
-    if (mod && e.key.toLowerCase() === 'b') return (e.preventDefault(), toggleFormat('bold'));
-    if (mod && e.key.toLowerCase() === 'i') return (e.preventDefault(), toggleFormat('italic'));
+      action();
+    };
+    if (matchesShortcut(e, 'undo')) return run(undo);
+    if (matchesShortcut(e, 'redo')) return run(redo);
+    if (matchesShortcut(e, 'bold')) return run(() => toggleFormat('bold'));
+    if (matchesShortcut(e, 'italic')) return run(() => toggleFormat('italic'));
     const arrows: Record<string, [number, number]> = {
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
@@ -225,7 +224,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       change((s) => clearValues(s, selection));
-    } else if (e.key.length === 1 && !mod) {
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
       // Taper un caractère remplace le contenu, comme dans Excel.
       e.preventDefault();
       setEditing({ ref: activeRef, value: e.key });
@@ -297,23 +296,31 @@ export function SpreadsheetView({ page }: { page: Page }) {
   return (
     <div className="sheet">
       <div className="sheet-toolbar">
-        <button className="icon-btn" title={t('spreadsheet.undo')} onClick={undo}>
+        <button
+          className="icon-btn"
+          title={t('spreadsheet.undo', { keys: shortcutText('undo', t) })}
+          onClick={undo}
+        >
           <Undo2 size={15} />
         </button>
-        <button className="icon-btn" title={t('spreadsheet.redo')} onClick={redo}>
+        <button
+          className="icon-btn"
+          title={t('spreadsheet.redo', { keys: shortcutText('redo', t) })}
+          onClick={redo}
+        >
           <Redo2 size={15} />
         </button>
         <span className="toolbar-sep" />
         <button
           className={`icon-btn${activeCell?.bold ? ' active' : ''}`}
-          title={t('spreadsheet.bold')}
+          title={t('spreadsheet.bold', { keys: shortcutText('bold', t) })}
           onClick={() => toggleFormat('bold')}
         >
           <Bold size={15} />
         </button>
         <button
           className={`icon-btn${activeCell?.italic ? ' active' : ''}`}
-          title={t('spreadsheet.italic')}
+          title={t('spreadsheet.italic', { keys: shortcutText('italic', t) })}
           onClick={() => toggleFormat('italic')}
         >
           <Italic size={15} />

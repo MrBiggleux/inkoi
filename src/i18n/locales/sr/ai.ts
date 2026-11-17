@@ -22,7 +22,6 @@ export const ai: Messages['ai'] = {
   write: {
     placeholder: 'Šta uraditi sa ovim tekstom? Na primer: „sažetije”, „kao lista sa tačkama”…',
     label: 'Pitaj AI',
-    shortcut: '{mod}+Enter',
     submit: 'Napiši',
   },
   settings: {

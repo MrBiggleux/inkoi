@@ -243,7 +243,7 @@ export const diagram: Messages['diagram'] = {
   connectTo: 'Connect to…',
   connectHint: 'Pick the target shape (Esc to cancel)',
   keyboardHint:
-    'Tab: next shape · Arrows: move (Shift: 1 px) · Enter: edit text · C: connect · Del: delete · Ctrl+D: duplicate · Ctrl+Z / Ctrl+Y',
+    'Tab: next shape · Arrows: move (Shift: 1 px) · Enter: edit text · C: connect · Del: delete · {duplicate}: duplicate · {undo} / {redo}',
   selection: { one: '{count} item selected', other: '{count} items selected' },
   import: {
     button: 'Import',

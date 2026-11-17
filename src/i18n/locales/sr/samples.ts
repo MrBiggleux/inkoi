@@ -323,7 +323,7 @@ export const samples: Messages['samples'] = {
       tasks: 'Otvorite „Zadaci”: kanban, kalendar i podsetnici',
       notebook: 'Napravite rukopisnu svesku i izaberite papir (notni, Kornel, milimetarski…)',
       templates: 'Pregledajte šablone pomoću dugmeta „Novo”',
-      palette: 'Otvorite paletu komandi sa Ctrl/⌘ + K',
+      palette: 'Otvorite paletu komandi sa {keys}',
     },
     calcTitle: 'Računanje u tekstu',
     inlineCalc: 'Otkucajte račun, zatim „=” i razmak, i rezultat se dodaje: 1250 * 12 = 15000',

@@ -9,7 +9,7 @@ import {
   type ConfluenceChange,
   type ConfluencePage,
 } from '@/lib/confluence';
-import { notify } from '@/lib/notify';
+import { notify } from './notifications';
 import { isoDate } from '@/lib/time';
 
 const SETTINGS_KEY = 'confluence.watch';

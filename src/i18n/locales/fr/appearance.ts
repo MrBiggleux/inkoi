@@ -106,7 +106,7 @@ export const appearance = {
     title: 'Typographie',
     uiScale: "Taille du texte de l'interface",
     uiScaleDesc:
-      'Menus, panneaux et réglages ; le contenu des pages garde sa taille. Raccourcis : {keys}, et 0 pour revenir à 100 %.',
+      'Menus, panneaux et réglages ; le contenu des pages garde sa taille. Raccourcis : {keys}, et {reset} pour revenir à 100 %.',
     uiFont: "Police de l'interface",
     contentFont: 'Police du contenu',
     monoFont: 'Police du code',

@@ -86,11 +86,25 @@ export const shell: Messages['shell'] = {
     empty: 'Ova fascikla je prazna.',
     emptyHint: 'Dodajte u nju stranicu ili je prevucite iz bočne trake.',
   },
+  notifications: {
+    title: 'Obaveštenja',
+    openUnread: {
+      one: 'Obaveštenja: {count} nepročitano',
+      few: 'Obaveštenja: {count} nepročitana',
+      other: 'Obaveštenja: {count} nepročitanih',
+    },
+    empty: 'Još nema obaveštenja.',
+    clear: 'Obriši sve',
+    remove: 'Ukloni ovo obaveštenje',
+    repeated: '×{count}',
+  },
   commandPalette: {
     label: 'Paleta komandi',
     placeholder: 'Potražite stranicu ili komandu…',
     escape: 'Esc',
     noResults: 'Nema rezultata',
+    recent: 'Nedavno',
+    all: 'Sve komande',
     newKind: 'Novo: {kind}',
     hints: {
       create: 'Napravi',

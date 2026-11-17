@@ -20,7 +20,7 @@ export const portfolio: Messages['portfolio'] = {
     'YouTube, Vimeo, Dailymotion, Loom, slika na mreži ili bilo koja veb stranica. Više adresa: jedna po redu.',
   urlInvalid: 'Nije prepoznata nijedna veb adresa',
   empty: 'Ovaj portfolio je prazan.',
-  emptyHint: 'Prevucite datoteke ovde, nalepite adresu ili sliku (Ctrl+V), ili koristite „Dodaj”.',
+  emptyHint: 'Prevucite datoteke ovde, nalepite adresu ili sliku ({keys}), ili koristite „Dodaj”.',
   noMatch: 'Nijedna stavka ne odgovara.',
   search: 'Pretraži portfolio…',
   filterKind: 'Vrsta',

@@ -23,7 +23,6 @@ export const ai: Messages['ai'] = {
     placeholder:
       'What should happen to this text? For example: “more concise”, “as a bullet list”…',
     label: 'Ask AI',
-    shortcut: '{mod}+Enter',
     submit: 'Write',
   },
   settings: {

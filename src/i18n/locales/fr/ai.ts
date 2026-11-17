@@ -27,7 +27,6 @@ export const ai = {
   write: {
     placeholder: 'Que faire de ce texte ? Par exemple : « plus concis », « en liste à puces »…',
     label: "Demander à l'IA",
-    shortcut: '{mod}+Entrée',
     submit: 'Rédiger',
   },
   settings: {
