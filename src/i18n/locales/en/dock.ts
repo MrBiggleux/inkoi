@@ -1,0 +1,26 @@
+import type { Messages } from '../../index';
+
+export const dock: Messages['dock'] = {
+  panels: 'Panels',
+  menu: 'Panels: show, hide, rearrange',
+  close: 'Close the panel',
+  collapse: 'Collapse the area',
+  closeGroup: 'Close this panel group',
+  tabHint: 'Drag to move the panel; right-click or {keys} for its menu',
+  dockLeft: 'Dock left',
+  dockRight: 'Dock right',
+  dockBottom: 'Dock below the page',
+  dockFooter: 'Dock at the very bottom',
+  splitBeside: 'Split: side by side',
+  splitStacked: 'Split: stacked',
+  reset: 'Default panel layout',
+  dropTab: 'Add to the tabs',
+  dropLeft: 'New group on the left',
+  dropRight: 'New group on the right',
+  dropAbove: 'New group above',
+  dropBelow: 'New group below',
+  dockHere: 'Dock here',
+  resizeZone: 'Drag or use the arrows to resize; double-click: default size',
+  resizeGroups: 'Share the space between both groups',
+  closeDrawer: 'Close the panels',
+};

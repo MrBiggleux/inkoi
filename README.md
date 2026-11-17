@@ -125,8 +125,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
   dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page
   modifiée sur deux appareils garde la version la plus récente et conserve l'autre dans une copie
-- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`), barre latérale (`Ctrl/⌘ + \`) redimensionnable en glissant son bord
-  (double-clic : largeur par défaut, glisser presque à zéro : repliée)
+- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Sommaire du document et
+  Rétroliens, en onglets que l'on glisse à gauche, à droite ou sous la page (guides de dépôt, ou au clavier par le menu
+  de l'onglet), zones redimensionnables, disposition gardée ; barre latérale (`Ctrl/⌘ + \`), **mode focus**
+  (`Ctrl/⌘ + Maj + F`, la page seule) et tiroirs sur petit écran
 
 La suite est suivie dans la [roadmap (#1)](../../issues/1), ses sous-issues et le tableau GitHub Projects.
 
@@ -188,7 +190,7 @@ préversions (`0.2.0-beta.1`…) tant que `"prerelease": true` dans [`release-pl
 Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). En bref :
 
 ```
-src/app/             Coque : barre de titre, barre d'activité, arborescence, agenda, palette
+src/app/             Coque : barre de titre, panneaux ancrables, arborescence, agenda, palette
 src/features/        editor · ink · database · spreadsheet · templates · export · theme · ai
 src/lib/formula/     Moteur de formules (tableur, bases de données, blocs de calcul)
 src/                 Interface React + TypeScript (partagée desktop / mobile / démo)

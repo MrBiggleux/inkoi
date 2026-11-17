@@ -1,0 +1,436 @@
+/*
+ * Panneaux ancrables (kit, ADR 0013), repris de Loginu `src/styles/app.css` (d1cbe0a). Écarts :
+ * onglets sans capitales (DESIGN §1), tailles de texte en rem, espace de travail
+ * (`.dock-workspace`), tiroirs sur écran étroit, mode focus, pastille d'onglet, zones de toucher
+ * de 44 px. Couleurs : jetons du thème seulement.
+ */
+
+/* ── Espace de travail : zones latérales, page et zone du bas, puis « tout en bas » ── */
+.dock-workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.dock-row {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: min(180px, 35vh);
+}
+.dock-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: min(320px, 50vw);
+  min-height: 0;
+}
+.dock-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: min(160px, 25vh);
+}
+
+.dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-elev);
+  animation: fade-in var(--motion-duration, 0.2s);
+}
+/* Fenêtre réduite après coup : les zones rétrécissent avant la grille, qui garde sa place. */
+.dock-left,
+.dock-right,
+.dock-bottom,
+.dock-footer {
+  flex: 0 1 auto;
+}
+.dock-left {
+  border-right: 1px solid var(--border);
+}
+.dock-right {
+  border-left: 1px solid var(--border);
+}
+.dock-bottom,
+.dock-footer {
+  flex-direction: row;
+  border-top: 1px solid var(--border);
+}
+/* Groupe de panneaux : superposé aux autres (zones latérales) ou à côté (zone du bas). */
+.dock-group {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  animation: fade-in var(--motion-duration, 0.2s);
+}
+.dock-split {
+  position: relative;
+  z-index: 7;
+  flex: none;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.dock-split.stacked {
+  height: 1px;
+  cursor: row-resize;
+}
+.dock-split.beside {
+  width: 1px;
+  cursor: col-resize;
+}
+/* Zone de saisie plus large que le trait. */
+.dock-split::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+.dock-split.beside::before {
+  inset: 0 -3px;
+}
+.dock-split:hover,
+.dock-split.dragging {
+  background: var(--accent);
+}
+.dock-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  flex: none;
+  padding: 0 6px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+.dock-tabs {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.dock-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 550;
+  cursor: grab;
+  white-space: nowrap;
+}
+.dock-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.dock-tab.active {
+  color: var(--text);
+  background: var(--bg-elev-2);
+}
+.dock-tab {
+  touch-action: none;
+}
+/* Groupe étroit : seul l'onglet affiché garde son nom. */
+.dock-head {
+  container-type: inline-size;
+}
+@container (max-width: 200px) {
+  .dock-tab:not(.active) .dock-tab-label {
+    display: none;
+  }
+}
+.dock-tabs {
+  position: relative;
+  border-radius: var(--radius-sm);
+  transition: box-shadow 0.12s ease;
+}
+.dock-tabs.drop {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.dock-tab.drop-before {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.dock-tab-marker {
+  align-self: stretch;
+  width: 2px;
+  margin: 3px 0;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.dock-group {
+  position: relative;
+}
+.dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.dock-resizer {
+  position: absolute;
+  z-index: 8;
+  transition: background 0.15s;
+}
+.dock-resizer:hover,
+.dock-resizer.dragging {
+  background: var(--accent);
+}
+.dock-resizer-left {
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  width: 5px;
+  cursor: col-resize;
+}
+.dock-resizer-right {
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 5px;
+  cursor: col-resize;
+}
+.dock-resizer-bottom,
+.dock-resizer-footer {
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 5px;
+  cursor: row-resize;
+}
+body.resizing-col,
+body.resizing-col * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+body.resizing-row,
+body.resizing-row * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+
+body.dnd-active,
+body.dnd-active * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Guides de dépôt (glisser d'un onglet), comme Visual Studio (repris de Makeneko). */
+.dock-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  animation: fade-in 0.12s;
+}
+.dock-preview {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  animation: pop-in 0.12s var(--ease);
+}
+.dock-preview.left {
+  top: 4px;
+  left: 4px;
+}
+.dock-preview.right {
+  top: 4px;
+  right: 4px;
+}
+.dock-preview.bottom {
+  right: 4px;
+  left: 4px;
+}
+.dock-preview.footer {
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+}
+/* Guides d'un groupe : l'ajouter à ses onglets, ou ouvrir un groupe à côté. */
+.group-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.group-compass {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  translate: -50% -50%;
+}
+.group-guides.column .group-compass {
+  flex-direction: column;
+}
+.dock-guide.small {
+  position: static;
+  width: 32px;
+  height: 32px;
+}
+.group-preview {
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.group-guides.row .group-preview.before {
+  right: 50%;
+}
+.group-guides.row .group-preview.after {
+  left: 50%;
+}
+.group-guides.column .group-preview.before {
+  bottom: 50%;
+}
+.group-guides.column .group-preview.after {
+  top: 50%;
+}
+.dock-guide {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow-md);
+  color: var(--text-muted);
+  pointer-events: auto;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    transform 0.12s;
+}
+.dock-guide.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  transform: scale(1.08);
+}
+.dock-guide.edge.left {
+  top: 50%;
+  left: 10px;
+  translate: 0 -50%;
+}
+.dock-guide.edge.right {
+  top: 50%;
+  right: 10px;
+  translate: 0 -50%;
+}
+.dock-guide.edge.footer {
+  bottom: 10px;
+  left: 50%;
+  translate: -50% 0;
+}
+.dock-compass {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 136px;
+  height: 92px;
+  translate: -50% -50%;
+}
+.dock-compass .dock-guide.left {
+  top: 0;
+  left: 0;
+}
+.dock-compass .dock-guide.right {
+  top: 0;
+  right: 0;
+}
+.dock-compass .dock-guide.bottom {
+  bottom: 0;
+  left: 48px;
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: var(--shadow-md);
+}
+
+/* Pastille d'un onglet (éléments en attente). */
+.dock-badge {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.dock-tab:focus-visible,
+.dock-split:focus-visible,
+.dock-resizer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ── Écran étroit : zones latérales en tiroirs par-dessus la page ── */
+.dock-workspace.narrow .dock-left,
+.dock-workspace.narrow .dock-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 30;
+  max-width: min(88vw, 360px);
+  box-shadow: var(--shadow-md);
+}
+.dock-workspace.narrow .dock-left {
+  left: 0;
+}
+.dock-workspace.narrow .dock-right {
+  right: 0;
+}
+.dock-workspace.narrow .dock-resizer {
+  display: none;
+}
+.dock-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  border: none;
+  background: var(--scrim);
+  animation: fade-in var(--motion-duration, 0.2s);
+}
+
+/* Zones de toucher de 44 px. */
+@media (pointer: coarse) {
+  .dock-head {
+    height: 48px;
+  }
+  .dock-tab {
+    min-height: 44px;
+  }
+  .dock-hide {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

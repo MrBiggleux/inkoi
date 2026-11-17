@@ -7,7 +7,8 @@ vi.mock('@/lib/backend', async (importOriginal) => ({
 }));
 
 const { columnWidths, resizeColumns } = await import('./blocks');
-const { linkedPageIds, pageChoices } = await import('./pageLinks');
+const { pageChoices } = await import('./pageLinks');
+const { linkedPageIds } = await import('./backlinks');
 const { filterItems } = await import('./slashCommands');
 const { useJira } = await import('@/lib/jira');
 

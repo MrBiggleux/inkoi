@@ -2,6 +2,10 @@ import {
   BookOpen,
   CalendarCheck,
   CircleHelp,
+  CornerDownRight,
+  ListTree,
+  Maximize2,
+  PanelsTopLeft,
   LayoutTemplate,
   Moon,
   PanelLeft,
@@ -22,10 +26,11 @@ import { fuzzyScore } from '@/lib/fuzzy';
 import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import type { PageKind } from '@/lib/types';
 import { useHelp } from '@/store/help';
+import { useLayout } from '@/store/layout';
 import { useRecentCommands } from '@/store/recentCommands';
 import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
-import { useUiStore } from '@/store/ui';
+import { toggleSidebar, useUiStore } from '@/store/ui';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
 
 interface Command {
@@ -54,15 +59,8 @@ const KINDS: PageKind[] = [
 ];
 
 export function CommandPalette() {
-  const {
-    paletteOpen,
-    setPaletteOpen,
-    toggleSidebar,
-    openSettings,
-    showPanel,
-    setTemplatesOpen,
-    setTrashOpen,
-  } = useUiStore();
+  const { paletteOpen, setPaletteOpen, openSettings, setTemplatesOpen, setTrashOpen } =
+    useUiStore();
   const t = useT();
   const { pages, open, create } = useWorkspace();
   const { applyPreset, toggleDark } = useThemeStore();
@@ -103,7 +101,36 @@ export function CommandPalette() {
         label: t('shell.commandPalette.commands.agenda'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <CalendarCheck size={16} />,
-        run: () => showPanel('agenda'),
+        run: () => useLayout.getState().show('tasks'),
+      },
+      {
+        id: 'outline',
+        label: t('shell.commandPalette.commands.outline'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <ListTree size={16} />,
+        run: () => useLayout.getState().show('outline'),
+      },
+      {
+        id: 'backlinks',
+        label: t('shell.commandPalette.commands.backlinks'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <CornerDownRight size={16} />,
+        run: () => useLayout.getState().show('backlinks'),
+      },
+      {
+        id: 'focus',
+        label: t('shell.commandPalette.commands.focus'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <Maximize2 size={16} />,
+        shortcut: 'focus',
+        run: () => useLayout.getState().setFocus(!useLayout.getState().focus),
+      },
+      {
+        id: 'resetLayout',
+        label: t('dock.reset'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <PanelsTopLeft size={16} />,
+        run: () => useLayout.getState().resetLayout(),
       },
       {
         id: 'trash',
@@ -186,19 +213,7 @@ export function CommandPalette() {
         run: () => applyPreset(preset),
       })),
     ],
-    [
-      pages,
-      open,
-      create,
-      toggleSidebar,
-      openSettings,
-      applyPreset,
-      toggleDark,
-      showPanel,
-      setTemplatesOpen,
-      setTrashOpen,
-      t,
-    ],
+    [pages, open, create, openSettings, applyPreset, toggleDark, setTemplatesOpen, setTrashOpen, t],
   );
 
   const recent = useRecentCommands((s) => s.ids);

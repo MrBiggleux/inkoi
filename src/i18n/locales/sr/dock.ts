@@ -1,0 +1,26 @@
+import type { Messages } from '../../index';
+
+export const dock: Messages['dock'] = {
+  panels: 'Paneli',
+  menu: 'Paneli: prikaži, sakrij, preuredi',
+  close: 'Zatvori panel',
+  collapse: 'Skupi oblast',
+  closeGroup: 'Zatvori ovu grupu panela',
+  tabHint: 'Prevuci da pomeriš panel; desni klik ili {keys} za njegov meni',
+  dockLeft: 'Usidri levo',
+  dockRight: 'Usidri desno',
+  dockBottom: 'Usidri ispod stranice',
+  dockFooter: 'Usidri sasvim dole',
+  splitBeside: 'Podeli: jedan pored drugog',
+  splitStacked: 'Podeli: jedan ispod drugog',
+  reset: 'Početni raspored panela',
+  dropTab: 'Dodaj među kartice',
+  dropLeft: 'Nova grupa levo',
+  dropRight: 'Nova grupa desno',
+  dropAbove: 'Nova grupa iznad',
+  dropBelow: 'Nova grupa ispod',
+  dockHere: 'Usidri ovde',
+  resizeZone: 'Prevuci ili koristi strelice za promenu veličine; dvoklik: početna veličina',
+  resizeGroups: 'Podeli prostor između dve grupe',
+  closeDrawer: 'Zatvori panele',
+};

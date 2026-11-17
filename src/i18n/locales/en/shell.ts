@@ -1,21 +1,8 @@
 import type { Messages } from '../../index';
 
 export const shell: Messages['shell'] = {
-  activityBar: {
-    panels: 'Panels',
-    pages: 'Pages and folders',
-    agenda: 'Tasks and reminders',
-    templates: 'Templates',
-    search: 'Search ({shortcut})',
-    settings: 'Settings',
-  },
-  sideSwitch: {
-    pages: 'Pages',
-    agenda: 'Tasks and reminders',
-  },
-  sidebarResizer: {
-    label: 'Resize the sidebar',
-    hint: 'Drag to resize · double-click: default width',
+  focus: {
+    exit: 'Leave focus mode ({shortcut})',
   },
   titleBar: {
     sidebar: 'Sidebar ({shortcut})',
@@ -112,6 +99,9 @@ export const shell: Messages['shell'] = {
       help: 'Help',
     },
     commands: {
+      outline: 'Show the outline',
+      backlinks: 'Show the backlinks',
+      focus: 'Focus mode: the page only',
       templates: 'Browse templates',
       agenda: 'Tasks and reminders',
       sidebar: 'Show / hide the sidebar',

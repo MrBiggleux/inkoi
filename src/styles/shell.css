@@ -11,9 +11,7 @@
   flex: 1;
   min-height: 0;
 }
-[data-sidebar-side='right'] .workbench {
-  flex-direction: row-reverse;
-}
+
 .main {
   position: relative;
   flex: 1;
@@ -122,159 +120,40 @@
   margin-left: 4px;
 }
 
-/* --- Barre d'activité ---------------------------------------------------------- */
-
-.activity-bar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: var(--activity-width);
-  flex: none;
-  padding: 8px 0 10px;
-  border-right: var(--border-line);
-  background: var(--bg-elev);
-}
-[data-sidebar-side='right'] .activity-bar {
-  border-right: none;
-  border-left: var(--border-line);
-}
-.activity-btn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  transition:
-    background var(--motion-duration),
-    color var(--motion-duration);
-}
-.activity-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-.activity-btn.active {
-  color: var(--text);
-}
-.activity-btn.active::before {
-  content: '';
-  position: absolute;
-  left: -6px;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-[data-sidebar-side='right'] .activity-btn.active::before {
-  left: auto;
-  right: -6px;
-}
-.activity-btn .badge {
-  position: absolute;
-  top: 3px;
-  right: 2px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--error);
-  color: white;
-  font-size: 0.625rem;
-  font-weight: 700;
-  line-height: 16px;
-  animation: pop-in 0.25s var(--ease);
-}
-
 /* --- Panneau latéral ------------------------------------------------------------ */
 
-.side-shell {
-  position: relative;
-  flex: none;
-  overflow: hidden;
-  border-right: var(--border-line);
-  background: var(--bg-elev);
-}
-[data-sidebar-side='right'] .side-shell {
-  border-right: none;
-  border-left: var(--border-line);
-}
-.side-backdrop,
-.side-switch {
-  display: none;
-}
-
-/* Poignée de redimensionnement sur le bord intérieur de la barre */
-.side-resizer {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
-  width: 7px;
-  cursor: col-resize;
-  touch-action: none;
-  outline: none;
-}
-.side-resizer::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 2px;
-  background: transparent;
-  transition: background var(--motion-duration) 0.1s;
-}
-.side-resizer:hover::after,
-.side-resizer:focus-visible::after,
-.resizing-sidebar .side-resizer::after {
-  background: var(--accent);
-}
-[data-sidebar-side='right'] .side-resizer,
-[data-sidebar-side='right'] .side-resizer::after {
-  right: auto;
-  left: 0;
-}
-/* Relâcher ici replie la barre : on l'annonce en estompant son contenu
-   (l'opacité de la barre elle-même est pilotée par son animation d'ouverture). */
-.side-shell > :not(.side-resizer) {
-  transition: opacity var(--motion-duration);
-}
-.side-shell:has(.side-resizer.collapsing) > :not(.side-resizer) {
-  opacity: 0.35;
-}
-.resizing-sidebar,
-.resizing-sidebar * {
-  cursor: col-resize !important;
-  user-select: none;
-}
 .side-panel {
   display: flex;
   flex-direction: column;
-  width: var(--sidebar-width);
   height: 100%;
+  min-height: 0;
+}
+/* Pied du panneau Pages : la corbeille (#82, elle quittait la barre d'activité). */
+.side-foot {
+  display: flex;
+  flex: none;
+  padding: 6px 8px;
+  border-top: var(--border-line);
+}
+/* Mode focus (#82) : la page seule, et de quoi en sortir. */
+.focus-exit {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  z-index: 5;
+  opacity: 0.55;
+  transition: opacity var(--motion-duration);
+}
+.focus-exit:hover,
+.focus-exit:focus-visible {
+  opacity: 1;
 }
 .side-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 42px;
+  height: 34px;
   padding: 0 8px 0 14px;
-}
-.side-head h2 {
-  flex: 1;
-  margin: 0;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
 }
 .tree-scroll {
   flex: 1;
@@ -439,12 +318,6 @@
   .tree-row {
     height: 44px;
   }
-}
-.tree-hint {
-  margin: 14px 10px 0;
-  color: var(--text-faint);
-  font-size: 0.7188rem;
-  line-height: 1.5;
 }
 
 /* --- Agenda --------------------------------------------------------------------- */
@@ -1257,16 +1130,11 @@
 /* --- Mobile ------------------------------------------------------------------------- */
 
 @media (max-width: 720px) {
-  /* La barre recouvre la page : pas de redimensionnement. */
-  .side-resizer {
-    display: none;
-  }
   .brand span,
   .search-trigger span,
   .search-trigger .kbd,
   .new-btn span,
-  .hide-mobile,
-  .activity-bar {
+  .hide-mobile {
     display: none;
   }
   .search-trigger {
@@ -1283,45 +1151,6 @@
   .breadcrumb .crumb:not(.current),
   .breadcrumb > svg {
     display: none;
-  }
-  .side-shell {
-    position: fixed;
-    top: calc(var(--titlebar-height) + env(safe-area-inset-top));
-    bottom: 0;
-    left: 0;
-    z-index: 30;
-    box-shadow: var(--shadow-md);
-  }
-  [data-sidebar-side='right'] .side-shell {
-    left: auto;
-    right: 0;
-  }
-  .side-shell {
-    display: flex;
-    flex-direction: column;
-  }
-  .side-switch {
-    display: block;
-    padding: 8px 8px 0;
-  }
-  .side-switch .segmented {
-    display: flex;
-  }
-  .side-switch .segmented button {
-    flex: 1;
-    justify-content: center;
-  }
-  .side-panel {
-    min-height: 0;
-    flex: 1;
-  }
-  .side-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 29;
-    background: var(--scrim);
-    backdrop-filter: blur(2px);
   }
   .page-scroll {
     padding: calc(var(--space) * 3) calc(var(--space) * 2) calc(var(--space) * 10);

@@ -1,4 +1,4 @@
-import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
+import { ChevronRight, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   memo,
@@ -382,7 +382,11 @@ export function PagesPanel() {
   return (
     <div className="side-panel">
       <header className="side-head">
-        <h2 id="pages-panel-title">{t('shell.pagesPanel.title')}</h2>
+        {/* Titre déjà porté par l'onglet du panneau (#82) : gardé pour les lecteurs d'écran. */}
+        <h2 id="pages-panel-title" className="sr-only">
+          {t('shell.pagesPanel.title')}
+        </h2>
+        <span className="spacer" />
         <button
           className="icon-btn small"
           title={t('shell.pagesPanel.newPage')}
@@ -400,6 +404,7 @@ export function PagesPanel() {
           ref={tree}
           role="tree"
           aria-labelledby="pages-panel-title"
+          aria-describedby="pages-panel-hint"
           className="tree"
           onKeyDown={onKeyDown}
         >
@@ -418,8 +423,20 @@ export function PagesPanel() {
             ))}
           </AnimatePresence>
         </div>
-        <p className="tree-hint">{t('shell.pagesPanel.dropHint')}</p>
+        {/* Mode d'emploi pour les lecteurs d'écran ; à l'écran, l'aide le donne (DESIGN §1). */}
+        <p id="pages-panel-hint" className="sr-only">
+          {t('shell.pagesPanel.dropHint')}
+        </p>
       </div>
+      <footer className="side-foot">
+        <button
+          type="button"
+          className="btn ghost small"
+          onClick={() => useUiStore.getState().setTrashOpen(true)}
+        >
+          <Trash2 size={14} aria-hidden /> {t('trash.title')}
+        </button>
+      </footer>
       <span className="sr-only" aria-live="polite">
         {announce}
       </span>

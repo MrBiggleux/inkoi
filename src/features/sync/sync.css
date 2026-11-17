@@ -297,17 +297,17 @@
   width: 180px;
 }
 
-/* Indicateur de la barre d'activité. */
-.activity-btn.sync-indicator[data-phase='idle'] {
+/* Indicateur de la barre de titre. */
+.sync-indicator[data-phase='idle'] {
   color: var(--text-faint);
 }
-.activity-btn.sync-indicator[data-phase='syncing'] {
+.sync-indicator[data-phase='syncing'] {
   color: var(--accent);
 }
-.activity-btn.sync-indicator[data-phase='error'] {
+.sync-indicator[data-phase='error'] {
   color: var(--error);
 }
-.activity-btn.sync-indicator[data-phase='error']::after {
+.sync-indicator[data-phase='error']::after {
   content: '';
   position: absolute;
   top: 7px;
