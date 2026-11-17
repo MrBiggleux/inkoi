@@ -12,15 +12,22 @@ import { useWorkspace } from '@/store/workspace';
 import { CoverFace } from './CoverFace';
 import type { BookCover } from './model';
 
-/** Menu d'un livre (clic droit, Maj+F10) : l'ouvrir, l'épingler ou le désépingler. */
+/**
+ * Menu d'un livre (clic droit, Maj+F10) : l'ouvrir, changer sa couverture, l'épingler ou le
+ * désépingler. Un dossier (#86) n'a pas de couverture : sa couleur se choisit dans sa vue.
+ */
 function bookMenu(page: PageSummary, pinned: boolean): MenuItem[] {
   return [
     { label: t('library.open'), onClick: () => useWorkspace.getState().open(page.id) },
-    {
-      label: t('library.cover.edit'),
-      icon: <Palette size={14} />,
-      onClick: () => useUiStore.getState().setDialog({ type: 'cover', pageId: page.id }),
-    },
+    ...(page.kind === 'folder'
+      ? []
+      : [
+          {
+            label: t('library.cover.edit'),
+            icon: <Palette size={14} />,
+            onClick: () => useUiStore.getState().setDialog({ type: 'cover', pageId: page.id }),
+          },
+        ]),
     {
       label: pinned ? t('library.unpin') : t('library.pin'),
       icon: <Pin size={14} />,

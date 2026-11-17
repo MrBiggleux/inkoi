@@ -29,7 +29,7 @@ use std::time::UNIX_EPOCH;
 
 use chrono::{DateTime, Utc};
 pub use inkoi_core::is_attachment_id;
-use inkoi_core::{Page, SqliteStore, SyncRow};
+use inkoi_core::{Page, PageMeta, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -147,6 +147,8 @@ struct Local {
     /// Empreinte de la dernière version échangée (`None` : page jamais synchronisée).
     synced: Option<String>,
     page: Option<Page>,
+    /// Ligne de `page_meta` lue (`None` : valeurs par défaut).
+    meta: Option<PageMeta>,
     hash: String,
     /// `updated_at` lu, pour détecter une modification pendant la synchronisation.
     updated_at: Option<String>,
@@ -159,6 +161,8 @@ struct Local {
 struct Candidate<'a> {
     vv: VersionVector,
     page: Option<&'a Page>,
+    /// `None` : version sans métadonnées (écrite avant #86) ou page supprimée.
+    meta: Option<&'a PageMeta>,
     hash: String,
 }
 
@@ -174,6 +178,8 @@ impl Candidate<'_> {
 struct PagePlan {
     /// `Some(Some(page))` : écrire la page ; `Some(None)` : la supprimer.
     apply: Option<Option<Page>>,
+    /// Métadonnées à écrire avec la page appliquée (absentes : celles d'ici sont gardées).
+    meta: Option<PageMeta>,
     row: Option<SyncRow>,
     copies: Vec<(Page, SyncRow)>,
     stamps: Vec<(String, String)>,
@@ -286,7 +292,7 @@ fn scan_remote(
             match record {
                 // Le nom et l'auteur doivent correspondre à l'emplacement du fichier.
                 Ok(record) if record.device == device_id && options.vault.file_name("page", &record.id) == stem => {
-                    let hash = content_hash(record.page.as_ref());
+                    let hash = content_hash(record.page.as_ref(), record.meta.as_ref());
                     remotes.entry(record.id.clone()).or_default().push(Remote {
                         record,
                         hash,
@@ -309,6 +315,11 @@ fn snapshot(
 ) -> Result<(HashMap<String, Local>, HashSet<String>)> {
     let summaries = store.list_pages()?;
     let rows: HashMap<String, SyncRow> = store.sync_rows()?.into_iter().map(|r| (r.page_id.clone(), r)).collect();
+    let mut metas: HashMap<String, PageMeta> = store
+        .all_page_meta()?
+        .into_iter()
+        .map(|m| (m.page_id.clone(), m))
+        .collect();
     let mut known: HashSet<String> = rows.keys().cloned().collect();
     let mut locals = HashMap::new();
     let vv_of = |row: Option<&SyncRow>| -> VersionVector {
@@ -330,7 +341,8 @@ fn snapshot(
             Err(inkoi_core::CoreError::CorruptContent(_)) => continue,
             Err(e) => return Err(e.into()),
         };
-        let hash = content_hash(Some(&page));
+        let meta = metas.remove(&summary.id);
+        let hash = content_hash(Some(&page), meta.as_ref());
         let dirty = row.is_none_or(|r| r.deleted || r.hash != hash);
         locals.insert(
             summary.id.clone(),
@@ -338,6 +350,7 @@ fn snapshot(
                 vv: vv_of(row),
                 synced: row.map(|r| r.hash.clone()),
                 page: Some(page),
+                meta,
                 hash,
                 updated_at: Some(stamp),
                 dirty,
@@ -355,7 +368,8 @@ fn snapshot(
                     vv: vv_of(Some(row)),
                     synced: Some(row.hash.clone()),
                     page: None,
-                    hash: content_hash(None),
+                    meta: None,
+                    hash: content_hash(None, None),
                     updated_at: None,
                     dirty: !row.deleted,
                     touched: false,
@@ -371,7 +385,8 @@ fn snapshot(
                 vv: VersionVector::new(),
                 synced: None,
                 page: None,
-                hash: content_hash(None),
+                meta: None,
+                hash: content_hash(None, None),
                 updated_at: None,
                 dirty: false,
                 touched: false,
@@ -413,6 +428,17 @@ fn row(id: &str, vv: &VersionVector, page: Option<&Page>, hash: &str) -> SyncRow
     }
 }
 
+/// Métadonnées publiées avec la version locale d'une page (aucune pour une suppression).
+fn local_meta(id: &str, local: &Local) -> Option<PageMeta> {
+    local.page.as_ref()?;
+    Some(local.meta.clone().unwrap_or_else(|| PageMeta {
+        page_id: id.to_owned(),
+        pinned: false,
+        tags: Vec::new(),
+        appearance: None,
+    }))
+}
+
 fn resolve(
     id: &str,
     local: &Local,
@@ -436,6 +462,7 @@ fn resolve(
         })
         .collect();
 
+    let published = local_meta(id, local);
     if fresh.is_empty() {
         if local.dirty {
             plan.counter += 1;
@@ -446,6 +473,7 @@ fn resolve(
                 device: me.to_owned(),
                 vv: vv.clone(),
                 page: local.page.clone(),
+                meta: published.clone(),
             });
             out.row = Some(row(id, &vv, local.page.as_ref(), &local.hash));
         } else if local.touched {
@@ -462,18 +490,21 @@ fn resolve(
         candidates.push(Candidate {
             vv,
             page: local.page.as_ref(),
+            meta: published.as_ref(),
             hash: local.hash.clone(),
         });
     } else if let Some(hash) = &local.synced {
         candidates.push(Candidate {
             vv: local.vv.clone(),
             page: local.page.as_ref(),
+            meta: published.as_ref(),
             hash: hash.clone(),
         });
     }
     candidates.extend(fresh.iter().map(|r| Candidate {
         vv: r.record.vv.clone(),
         page: r.record.page.as_ref(),
+        meta: r.record.meta.as_ref(),
         hash: r.hash.clone(),
     }));
     // Têtes : versions qu'aucune autre ne prolonge.
@@ -506,6 +537,7 @@ fn resolve(
             device: me.to_owned(),
             vv: merged.clone(),
             page: winner.page.cloned(),
+            meta: winner.meta.cloned(),
         });
         let mut copy_id = None;
         let mut copied = HashSet::new();
@@ -521,12 +553,13 @@ fn resolve(
             }
             plan.counter += 1;
             let vv: VersionVector = [(me.to_owned(), plan.counter)].into();
-            let hash = content_hash(Some(&copy));
+            let hash = content_hash(Some(&copy), None);
             plan.writes.push(PageRecord {
                 id: copy.id.clone(),
                 device: me.to_owned(),
                 vv: vv.clone(),
                 page: Some(copy.clone()),
+                meta: None,
             });
             let copy_row = row(&copy.id, &vv, Some(&copy), &hash);
             out.copies.push((copy, copy_row));
@@ -545,6 +578,7 @@ fn resolve(
 
     if winner.hash != local.hash {
         out.apply = Some(winner.page.cloned());
+        out.meta = winner.page.and(winner.meta).cloned();
         out.received = true;
     }
     out.row = Some(row(id, &merged, winner.page, &winner.hash));
@@ -581,14 +615,24 @@ fn apply(
         .into_iter()
         .map(|s| (s.id, s.updated_at.to_rfc3339()))
         .collect();
+    let current_meta: HashMap<String, PageMeta> = store
+        .all_page_meta()?
+        .into_iter()
+        .map(|m| (m.page_id.clone(), m))
+        .collect();
     let mut upserts: HashMap<&str, &Page> = HashMap::new();
+    let mut metas: Vec<&PageMeta> = Vec::new();
     let mut deletions = Vec::new();
     for (id, page_plan) in &plan.pages {
         // Modifiée pendant la synchronisation : on n'écrase rien, le prochain passage s'en charge.
-        let unchanged = current.get(id) == locals[id].updated_at.as_ref();
+        let meta_unchanged = current_meta.get(id) == locals[id].meta.as_ref();
+        let unchanged = current.get(id) == locals[id].updated_at.as_ref() && meta_unchanged;
         if page_plan.apply.is_some() && !unchanged {
             report.postponed += 1;
             continue;
+        }
+        if let Some(meta) = &page_plan.meta {
+            metas.push(meta);
         }
         match &page_plan.apply {
             Some(Some(page)) => {
@@ -608,7 +652,15 @@ fn apply(
             report.conflicts.push(conflict.clone());
         }
         for row in page_plan.row.iter().chain(page_plan.copies.iter().map(|(_, r)| r)) {
-            store.put_sync_row(row)?;
+            if row.page_id == *id && !meta_unchanged {
+                // Métadonnées changées pendant le passage : la page sera réexaminée au suivant.
+                store.put_sync_row(&SyncRow {
+                    updated_at: String::new(),
+                    ..row.clone()
+                })?;
+            } else {
+                store.put_sync_row(row)?;
+            }
         }
         for (path, stamp) in &page_plan.stamps {
             store.put_sync_file_stamp(path, stamp)?;
@@ -631,6 +683,12 @@ fn apply(
                 store.import_page(page)?;
                 report.changed.push(id.to_owned());
             }
+        }
+    }
+    for meta in metas {
+        // Page reçue puis supprimée ici dans la même transaction : rien à écrire.
+        if store.page_exists(&meta.page_id)? {
+            store.replace_page_meta(meta)?;
         }
     }
     for id in deletions {

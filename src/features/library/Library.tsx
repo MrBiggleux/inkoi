@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { LayoutGrid, List, Plus } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
 import { Segmented } from '@/components/ui';
@@ -13,7 +13,6 @@ import { Book, BookRow } from './Book';
 import {
   bookCover,
   columnsFor,
-  gridMove,
   LIBRARY_FILTERS,
   pinnedOf,
   recentOf,
@@ -21,6 +20,7 @@ import {
   type LibrarySort,
 } from './model';
 import { Thumbnail } from './Thumbnail';
+import { useGridKeys } from './useGridKeys';
 import './library.css';
 
 /** Dimensions d'un livre (px) : largeur, hauteur de la rangée (couverture et légende), écart. */
@@ -192,28 +192,6 @@ function Shelf({ books, now }: { books: PageSummary[]; now: number }) {
   );
 }
 
-/**
- * Livre à atteindre au clavier dans une grille : flèches, Origine, Fin, Page précédente et
- * suivante ; un seul livre est dans l'ordre de tabulation (« roving tabindex »).
- */
-function useGridKeys(count: number, columns: number, scrollTo: (index: number) => void) {
-  const [focus, setFocus] = useState(0);
-  const current = Math.min(focus, Math.max(0, count - 1));
-  const container = useRef<HTMLDivElement>(null);
-  const onKeyDown = (e: KeyboardEvent) => {
-    const next = gridMove(current, e.key, count, columns, { ctrl: e.ctrlKey || e.metaKey });
-    if (next === null) return;
-    e.preventDefault();
-    setFocus(next);
-    scrollTo(next);
-    // Le livre visé n'existe peut-être pas encore (virtualisation) : focus après le rendu.
-    requestAnimationFrame(() =>
-      container.current?.querySelector<HTMLElement>(`[data-index="${next}"]`)?.focus(),
-    );
-  };
-  return { current, container, onKeyDown, setFocus };
-}
-
 /** Décalage de la grille dans la zone de défilement (sections au-dessus d'elle). */
 function useScrollMargin(ref: React.RefObject<HTMLElement | null>) {
   const [margin, setMargin] = useState(0);
@@ -259,10 +237,7 @@ function BookGrid({ books, now }: { books: PageSummary[]; now: number }) {
 
   return (
     <div
-      ref={(el) => {
-        grid.current = el;
-        keys.container.current = el;
-      }}
+      ref={grid}
       className="book-grid"
       role="grid"
       aria-rowcount={rows}
@@ -321,10 +296,7 @@ function BookList({ books, now }: { books: PageSummary[]; now: number }) {
   );
   return (
     <div
-      ref={(el) => {
-        list.current = el;
-        keys.container.current = el;
-      }}
+      ref={list}
       className="book-list"
       role="list"
       style={{ height: virtualizer.getTotalSize() }}

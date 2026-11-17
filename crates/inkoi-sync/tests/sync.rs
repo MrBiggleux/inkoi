@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use inkoi_core::{NewPage, Page, PageKind, PagePatch, SqliteStore};
+use inkoi_core::{NewPage, Page, PageKind, PageMeta, PageMetaPatch, PagePatch, SqliteStore};
 use inkoi_sync::{create_vault, read_header, sync, SyncOptions, SyncReport, Vault, CONFLICT_SUFFIX};
 use serde_json::json;
 use tempfile::TempDir;
@@ -376,4 +376,90 @@ fn incomplete_files_are_read_later() {
     std::fs::write(&file, &full).unwrap();
     assert_eq!(b.sync(folder.path()).received, 1);
     assert!(b.page(&page.id).is_some());
+}
+
+fn set_meta(device: &Device, id: &str, patch: PageMetaPatch) {
+    device.store.lock().unwrap().update_page_meta(id, patch).unwrap();
+}
+
+fn meta_of(device: &Device, id: &str) -> PageMeta {
+    device.store.lock().unwrap().page_meta(id).unwrap()
+}
+
+#[test]
+fn page_meta_travels_with_the_page() {
+    let (folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let page = a.create("Voyages", None, json!({"type": "doc"}));
+    a.sync(folder.path());
+    b.sync(folder.path());
+    assert!(!meta_of(b, &page.id).pinned);
+
+    // Épinglée et apparence choisie sur A, sans toucher au contenu : la date de la page ne bouge pas.
+    set_meta(
+        a,
+        &page.id,
+        PageMetaPatch {
+            pinned: Some(true),
+            tags: Some(vec!["Japon".into()]),
+            appearance: Some(Some(json!({ "folder": { "color": "teal", "view": "list" } }))),
+        },
+    );
+    assert_eq!(a.sync(folder.path()).sent, 1);
+    let report = b.sync(folder.path());
+    assert_eq!(report.received, 1);
+    assert_eq!(meta_of(b, &page.id), meta_of(a, &page.id));
+
+    // Rien de changé : rien de renvoyé.
+    assert_eq!(a.sync(folder.path()).sent, 0);
+    assert_eq!(b.sync(folder.path()).sent, 0);
+
+    // Retour aux valeurs par défaut sur B : A suit.
+    set_meta(
+        b,
+        &page.id,
+        PageMetaPatch {
+            pinned: Some(false),
+            tags: Some(vec![]),
+            appearance: Some(None),
+        },
+    );
+    assert_eq!(b.sync(folder.path()).sent, 1);
+    a.sync(folder.path());
+    let meta = meta_of(a, &page.id);
+    assert!(!meta.pinned && meta.tags.is_empty() && meta.appearance.is_none());
+    assert!(a.store.lock().unwrap().all_page_meta().unwrap().is_empty());
+}
+
+#[test]
+fn meta_only_conflict_converges_without_copy() {
+    let (folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let page = a.create("Recettes", None, json!({"type": "doc"}));
+    a.sync(folder.path());
+    b.sync(folder.path());
+    set_meta(
+        a,
+        &page.id,
+        PageMetaPatch {
+            pinned: Some(true),
+            ..Default::default()
+        },
+    );
+    set_meta(
+        b,
+        &page.id,
+        PageMetaPatch {
+            tags: Some(vec!["Cuisine".into()]),
+            ..Default::default()
+        },
+    );
+    a.sync(folder.path());
+    let report = b.sync(folder.path());
+    assert!(report.conflicts.iter().all(|c| c.copy_id.is_none()));
+    a.sync(folder.path());
+    b.sync(folder.path());
+    assert_eq!(meta_of(a, &page.id), meta_of(b, &page.id));
+    assert_eq!(a.pages().len(), 1);
+    assert_eq!(b.pages().len(), 1);
 }

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { withFolderSettings, type FolderSettings } from '@/features/folders/model';
 import {
   withCover,
   type BookCover,
@@ -22,6 +23,8 @@ interface LibraryState {
   load: () => Promise<void>;
   /** Couverture choisie (#85) ; `null` : celle par défaut. Les erreurs remontent à l'appelant. */
   setCover: (pageId: string, cover: BookCover | null) => Promise<void>;
+  /** Réglages d'un dossier (#86), appliqués tout de suite et rétablis si l'écriture échoue. */
+  setFolder: (pageId: string, patch: Partial<FolderSettings>) => Promise<void>;
   /** Épingle ou désépingle une page (étagère du haut de la bibliothèque). */
   togglePin: (pageId: string) => Promise<void>;
   setMode: (mode: LibraryMode) => void;
@@ -49,6 +52,30 @@ export const useLibrary = create<LibraryState>()(
         const appearance = withCover(get().metas.get(pageId)?.appearance ?? null, cover);
         const meta = await backend.updatePageMeta(pageId, { appearance });
         set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
+      },
+      async setFolder(pageId, patch) {
+        const previous = get().metas.get(pageId);
+        const appearance = withFolderSettings(previous?.appearance ?? null, patch);
+        const optimistic: PageMeta = {
+          pageId,
+          pinned: false,
+          tags: [],
+          ...previous,
+          appearance,
+        };
+        set((s) => ({ metas: new Map(s.metas).set(pageId, optimistic) }));
+        try {
+          const meta = await backend.updatePageMeta(pageId, { appearance });
+          set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
+        } catch (e) {
+          set((s) => {
+            const metas = new Map(s.metas);
+            if (previous) metas.set(pageId, previous);
+            else metas.delete(pageId);
+            return { metas };
+          });
+          toast(describeError(e), 'error');
+        }
       },
       async togglePin(pageId) {
         const pinned = !get().metas.get(pageId)?.pinned;

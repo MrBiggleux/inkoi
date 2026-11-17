@@ -76,6 +76,7 @@ export const fr: HelpContent = {
             '**Au clavier** : les flèches parcourent l’arbre (→ déplie, ← replie), Entrée ouvre, {key:rename} renomme, {key:pageMenu} ouvre les actions de la page.',
             '**Déplacer au clavier** : {key:movePage} monte ou descend la page parmi ses voisines, {key:nestPage} la range dans la page précédente ou l’en sort.',
             'La **bibliothèque** ({key:library}, ou le bouton à côté de « + » dans Pages) range vos carnets en étagère : couvertures ou liste, tri, filtres par type, miniatures des pages récentes. Épinglez une page (menu de la page ou clic droit sur un livre) pour la garder en tête. **Couverture du carnet…** (même menu) : teinte et motif, image importée, dessin au stylet ou dernière page.',
+            'Un **dossier** montre ses sous-dossiers en pochettes de couleur et ses carnets en couvertures, ou tout en liste. Sa barre d’outils choisit la **couleur**, la vue, le **tri** (ordre manuel, récents, titre, type) et « **Épinglés d’abord** ». L’icône (ou un emoji) et la bannière se choisissent comme pour toute page. Ces réglages suivent le dossier sur vos autres appareils.',
             '**Déplacer vers…**, **Dupliquer** et **Exporter** sont dans le menu de la page (bouton ⋯ ou clic droit).',
           ],
         },
@@ -288,7 +289,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'La phrase secrète n’est jamais écrite dans le dossier : sans elle, les données ne se relisent pas. Une page modifiée sur deux appareils garde la version la plus récente, l’autre reste dans une copie.',
+          text: 'La phrase secrète n’est jamais écrite dans le dossier : sans elle, les données ne se relisent pas. Une page modifiée sur deux appareils garde la version la plus récente, l’autre reste dans une copie. Les épinglés, couvertures et réglages des dossiers voyagent avec leur page.',
         },
       ],
     },

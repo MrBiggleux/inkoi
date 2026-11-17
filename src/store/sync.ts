@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { flushPendingSaves } from '@/lib/hooks';
 import { syncApi, syncAvailable, type SyncReport, type SyncStatus } from '@/lib/sync';
 import { useToasts } from './toasts';
+import { useLibrary } from './library';
 import { settleWrites, useWorkspace } from './workspace';
 import { describeError, t } from '@/i18n';
 
@@ -72,6 +73,8 @@ export const useSync = create<SyncState>((set, get) => ({
           .getState()
           .refresh(report.changed)
           .finally(() => (refreshing = false));
+        // Les métadonnées voyagent avec les pages (#86) : épinglés, couvertures, dossiers.
+        if (useLibrary.getState().loaded) await useLibrary.getState().load();
       }
       announce(report, manual);
       return report;

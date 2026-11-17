@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
 use flate2::Compression;
-use inkoi_core::Page;
+use inkoi_core::{Page, PageMeta};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -25,6 +25,15 @@ pub struct PageRecord {
     pub vv: VersionVector,
     /// `None` : la page a été supprimée.
     pub page: Option<Page>,
+    /// Métadonnées de la page (épinglée, étiquettes, apparence : #86). Absentes des versions
+    /// écrites avant elles : les métadonnées locales sont alors gardées.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<PageMeta>,
+}
+
+/// Métadonnées aux valeurs par défaut (aucune ligne dans `page_meta`).
+pub fn is_default_meta(meta: &PageMeta) -> bool {
+    !meta.pinned && meta.tags.is_empty() && meta.appearance.is_none()
 }
 
 /// Un appareil relié au coffre, pour l'affichage (« PC du bureau, il y a 5 min »).
@@ -38,18 +47,31 @@ pub struct DeviceInfo {
 
 /// Empreinte d'une version : ce qui compte pour l'utilisateur (titre, contenu, place…),
 /// sans les dates, pour qu'un simple réenregistrement ne crée pas de nouvelle version.
-pub fn content_hash(page: Option<&Page>) -> String {
+/// Les métadonnées n'y entrent que si elles diffèrent des valeurs par défaut : une page sans
+/// métadonnées garde l'empreinte qu'elle avait avant leur synchronisation (#86), et n'est pas
+/// renvoyée pour rien.
+pub fn content_hash(page: Option<&Page>, meta: Option<&PageMeta>) -> String {
     match page {
         None => "supprimée".into(),
-        Some(p) => digest(&serde_json::json!({
-            "parentId": p.parent_id,
-            "title": p.title,
-            "icon": p.icon,
-            "cover": p.cover,
-            "kind": p.kind,
-            "content": p.content,
-            "position": p.position,
-        })),
+        Some(p) => {
+            let mut value = serde_json::json!({
+                "parentId": p.parent_id,
+                "title": p.title,
+                "icon": p.icon,
+                "cover": p.cover,
+                "kind": p.kind,
+                "content": p.content,
+                "position": p.position,
+            });
+            if let Some(meta) = meta.filter(|m| !is_default_meta(m)) {
+                value["meta"] = serde_json::json!({
+                    "pinned": meta.pinned,
+                    "tags": meta.tags,
+                    "appearance": meta.appearance,
+                });
+            }
+            digest(&value)
+        }
     }
 }
 
@@ -154,11 +176,29 @@ mod tests {
         let a = page(serde_json::from_str(r#"{"type":"doc","content":[{"a":1,"b":2}]}"#).unwrap());
         let mut b = page(serde_json::from_str(r#"{"content":[{"b":2,"a":1}],"type":"doc"}"#).unwrap());
         b.updated_at = a.updated_at + chrono::Duration::hours(1);
-        assert_eq!(content_hash(Some(&a)), content_hash(Some(&b)));
+        assert_eq!(content_hash(Some(&a), None), content_hash(Some(&b), None));
         b.title = "Autre".into();
-        assert_ne!(content_hash(Some(&a)), content_hash(Some(&b)));
+        assert_ne!(content_hash(Some(&a), None), content_hash(Some(&b), None));
         assert_eq!(body_hash(&a), body_hash(&b));
-        assert_ne!(content_hash(Some(&a)), content_hash(None));
+        assert_ne!(content_hash(Some(&a), None), content_hash(None, None));
+    }
+
+    #[test]
+    fn default_meta_keeps_the_previous_hash() {
+        let a = page(json!({"type": "doc"}));
+        let mut meta = PageMeta {
+            page_id: "p".into(),
+            pinned: false,
+            tags: vec![],
+            appearance: None,
+        };
+        let plain = content_hash(Some(&a), None);
+        assert_eq!(content_hash(Some(&a), Some(&meta)), plain);
+        meta.pinned = true;
+        let pinned = content_hash(Some(&a), Some(&meta));
+        assert_ne!(pinned, plain);
+        meta.appearance = Some(json!({"folder": {"view": "list"}}));
+        assert_ne!(content_hash(Some(&a), Some(&meta)), pinned);
     }
 
     #[test]
@@ -169,9 +209,20 @@ mod tests {
             device: "d".into(),
             vv: [("d".to_string(), 3)].into(),
             page: Some(page(json!({"type": "doc"}))),
+            meta: Some(PageMeta {
+                page_id: "p".into(),
+                pinned: true,
+                tags: vec!["Voyage".into()],
+                appearance: None,
+            }),
         };
         let sealed = seal_json(&vault, "page", &record).unwrap();
         assert_eq!(open_json::<PageRecord>(&vault, "page", &sealed).unwrap(), record);
+        // Version écrite avant la synchronisation des métadonnées : toujours lisible.
+        let old = PageRecord { meta: None, ..record };
+        let sealed = seal_json(&vault, "page", &old).unwrap();
+        assert!(!String::from_utf8_lossy(&serde_json::to_vec(&old).unwrap()).contains("meta"));
+        assert_eq!(open_json::<PageRecord>(&vault, "page", &sealed).unwrap(), old);
         let sealed = seal_attachment(&vault, "a.pdf", b"%PDF").unwrap();
         assert_eq!(
             open_attachment(&vault, &sealed).unwrap(),

@@ -84,7 +84,23 @@ impl SqliteStore {
             meta.appearance = appearance;
         }
         self.put_page_meta(&meta)?;
+        // Les métadonnées voyagent avec la page (#86) : la date de la page ne bouge pas, la
+        // synchronisation doit donc la réexaminer au prochain passage.
+        self.conn
+            .execute("UPDATE sync_pages SET updated_at = '' WHERE page_id = ?1", [page_id])?;
         Ok(meta)
+    }
+
+    /// Remplace les métadonnées par celles reçues d'un autre appareil (synchronisation) : étiquettes
+    /// renettoyées, page inconnue refusée.
+    pub fn replace_page_meta(&self, meta: &PageMeta) -> Result<()> {
+        if !self.page_exists(&meta.page_id)? {
+            return Err(CoreError::PageNotFound(meta.page_id.clone()));
+        }
+        self.put_page_meta(&PageMeta {
+            tags: normalize_tags(meta.tags.iter().cloned()),
+            ..meta.clone()
+        })
     }
 
     /// Écrit les métadonnées telles quelles ; une ligne aux valeurs par défaut est supprimée.
@@ -181,5 +197,48 @@ mod tests {
             .unwrap();
         assert!(store.all_page_meta().unwrap().is_empty());
         assert!(matches!(store.page_meta("inconnue"), Err(CoreError::PageNotFound(_))));
+    }
+
+    #[test]
+    fn user_changes_are_seen_by_sync_but_replacements_are_not() {
+        use crate::model::SyncRow;
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = page(&store);
+        let row = SyncRow {
+            page_id: id.clone(),
+            vv: "{}".into(),
+            hash: "h".into(),
+            updated_at: "2026-11-17T10:00:00+00:00".into(),
+            deleted: false,
+        };
+        store.put_sync_row(&row).unwrap();
+
+        // Reçue d'un autre appareil : l'état de synchronisation est gardé.
+        store
+            .replace_page_meta(&PageMeta {
+                page_id: id.clone(),
+                pinned: true,
+                tags: vec!["A".into(), "a".into()],
+                appearance: None,
+            })
+            .unwrap();
+        assert_eq!(store.page_meta(&id).unwrap().tags, ["A"]);
+        assert_eq!(store.sync_rows().unwrap(), [row]);
+
+        // Changée ici : la page est à réexaminer.
+        store
+            .update_page_meta(
+                &id,
+                PageMetaPatch {
+                    pinned: Some(false),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(store.sync_rows().unwrap()[0].updated_at, "");
+        assert!(matches!(
+            store.replace_page_meta(&default_meta("inconnue")),
+            Err(CoreError::PageNotFound(_))
+        ));
     }
 }

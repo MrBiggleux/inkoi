@@ -178,3 +178,12 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
   (`keepOneDrawer`, `store/layout.ts`) réagit à un changement de disposition sans rendu React, comme un
   `subscribe` RxJS sur un `BehaviorSubject` ; la fonction renvoyée arrête l'abonnement (dans le nettoyage de
   l'effet).
+- **Mise à jour optimiste** : `useLibrary.setFolder` (`store/library.ts`, #86) écrit tout de suite le nouveau
+  réglage dans le store, puis l'envoie au moteur ; en cas d'erreur, l'ancienne valeur revient et une notification
+  l'explique. L'interface ne guette pas la réponse, comme un `patchState` avant l'appel HTTP dans un store NgRx.
+- **Sélecteur qui renvoie `undefined` pour la plupart des lignes** : chaque ligne de l'arbre lit
+  `useLibrary((s) => page.kind === 'folder' ? s.metas.get(page.id)?.appearance : undefined)`. Zustand compare le
+  résultat par `Object.is` : quand un dossier change de couleur, seule sa ligne se redessine, pas les 5 000 autres.
+- **Lire le DOM dans l'évènement plutôt que dans une `ref`** : `useGridKeys` part de `e.currentTarget` (le conteneur)
+  et de `e.target` (le livre qui a le focus). Pas de `ref` à brancher, et l'index reste juste quand la grille a été
+  retriée (épinglé remonté) entre deux touches.

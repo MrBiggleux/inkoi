@@ -226,9 +226,8 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 - **Métadonnées et corbeille** (#81, migration n° 5, ADR 0003) :
   - `page_meta` (`meta.rs`) : épinglée, étiquettes (nettoyées par `normalize_tags` : espaces, doublons sans la
     casse, 60 caractères), apparence propre (JSON opaque). Une page sans ligne a les valeurs par défaut ; la ligne part
-    avec la page (`ON DELETE CASCADE`). Commandes `pages_meta_get` / `_list` / `_update` ; aucune interface encore
-    (accueil, épinglés et filtres de la refonte). Exportées dans l'archive (`page_meta.json`), pas encore
-    synchronisées.
+    avec la page (`ON DELETE CASCADE`). Commandes `pages_meta_get` / `_list` / `_update`. Exportées dans l'archive
+    (`page_meta.json`) et synchronisées avec leur page (#86, voir « Synchronisation »).
   - `trash` (`trash.rs`) : `pages_delete` met la page et toute sa branche (requête récursive, parents d'abord) dans une
     seule ligne, colonnes brutes comprises (un contenu illisible y reste tel quel), avec ses métadonnées. La restauration
     remet tout à l'identique, à la racine si le parent a disparu ; elle est refusée (`pageExists`) si la page est
@@ -295,6 +294,13 @@ Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
   perdante devient une page « (version en conflit) » dont l'identifiant dérive de la version, et une version de fusion
   est publiée. Tous les appareils convergent sans ping-pong, même s'ils résolvent le même conflit en parallèle.
   Une différence de titre ou de place seule ne crée pas de copie.
+- **Métadonnées** (#86) : chaque version porte aussi la ligne `page_meta` de la page (épinglée, étiquettes, apparence :
+  couvertures, réglages des dossiers). Elles entrent dans l'empreinte seulement si elles diffèrent des valeurs par
+  défaut (une page sans métadonnées garde son empreinte d'avant). Un changement de métadonnées ne touche pas
+  `updated_at` (le tri « récents » ne bouge pas) : `update_page_meta` vide le `updated_at` de `sync_pages` pour que le
+  passage suivant réexamine la page. Une version écrite avant #86 n'a pas de métadonnées : celles de l'appareil sont
+  gardées. Deux changements parallèles de métadonnées seules se départagent comme deux versions (pas de copie de
+  conflit), l'un des deux est donc perdu ; une fusion champ par champ viendra avec la synchronisation par bloc.
 - **Suppressions** : version « supprimée » ; une modification l'emporte sur une suppression parallèle. Les sous-pages
   encore présentes d'une page supprimée ailleurs remontent d'un niveau.
 - **État local** (migration n° 3) : `sync_pages` (vecteur et empreinte de la dernière version échangée, `updated_at`
@@ -306,6 +312,7 @@ Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
   modification. Les sauvegardes retardées des éditeurs partent d'abord (`flushPendingSaves`), puis les pages reçues
   sont rechargées. Une sauvegarde faite sur une version remplacée entre-temps (`usePageSaver`) n'écrase rien : elle
   devient une page « (modifications locales) ».
+- Après un passage qui a changé des pages, les métadonnées sont relues (`useLibrary.load`).
 - Limites actuelles : fusion à l'échelle de la page (pas encore de CRDT par bloc), pièces jointes jamais supprimées
   du coffre, réglages (thème, connecteurs) propres à chaque appareil, pas de changement de phrase secrète.
 
@@ -623,6 +630,19 @@ miniatures (`Thumbnail.tsx`, mises en cache pour la séance). Préférences (vue
 `Thumbnail`, générée à l'affichage du livre et gardée pour la séance). `CoverFace.tsx` dessine la face pour le livre et
 l'aperçu. En contraste élevé, les couvertures prennent les jetons du thème (`library.css`). Épingler : menu de la page, clic droit ou Maj+F10 sur un livre. Le cadenas du journal viendra avec
 le journal (phase 4).
+
+### Dossiers personnalisables (#86)
+
+`features/folders/FolderView.tsx` (chargée à la demande par `PageView`) montre le contenu d'un dossier : sous-dossiers
+en pochettes de leur couleur, autres pages en couvertures (`Book` de la bibliothèque), ou tout en liste (`BookRow`).
+Réglages dans `page_meta.appearance.folder` = `{ color?, view?, sort?, pinnedFirst? }`, seuls les écarts au défaut étant
+gardés (`withFolderSettings`) ; logique pure et testée dans `folders/model.ts` (lecture tolérante, tri stable, épinglés
+d'abord, comptes en un parcours). Couleur : une des `BOOK_COVERS` de `contentColors.ts`, ou tirée de l'identifiant ;
+elle teinte aussi la tuile d'icône de l'en-tête et l'icône du dossier dans le panneau Pages (variable locale
+`--folder-tint`), et s'efface devant le contraste élevé. L'icône (ou l'emoji) et la bannière sont celles de toute page
+(`pages.icon`, `pages.cover`). Changement appliqué tout de suite et rétabli si l'écriture échoue
+(`useLibrary.setFolder`). Parcours au clavier commun avec la bibliothèque (`library/useGridKeys.ts`, parti du livre
+qui a le focus).
 
 ### États vides, micro-animations et sons (#83)
 

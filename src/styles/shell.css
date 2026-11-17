@@ -192,6 +192,14 @@
     color var(--motion-duration),
     box-shadow var(--motion-duration);
 }
+/* Dossier (#86) : son icône prend la couleur du dossier, sauf en contraste élevé (ADR 0010). */
+.tree-row .kind-folder {
+  color: var(--folder-tint, var(--kind-folder));
+}
+[data-palette^='contraste'] .tree-row .kind-folder,
+[data-forced='on'] .tree-row .kind-folder {
+  color: var(--kind-folder);
+}
 .tree-row:hover {
   background: var(--bg-hover);
   color: var(--text);
@@ -452,6 +460,24 @@
   gap: 10px;
   margin-bottom: 6px;
 }
+/* Dossier (#86) : tuile de sa couleur (variables posées par l'en-tête, `contentColors.ts`). */
+.page-icon.folder-tile {
+  border-color: transparent;
+  background: var(--book);
+  color: var(--book-label);
+}
+.page-icon.folder-tile .kind-icon {
+  color: var(--book-label);
+}
+[data-palette^='contraste'] .page-icon.folder-tile,
+[data-forced='on'] .page-icon.folder-tile {
+  border: var(--border-line);
+  background: var(--bg-elev);
+}
+[data-palette^='contraste'] .page-icon.folder-tile .kind-icon,
+[data-forced='on'] .page-icon.folder-tile .kind-icon {
+  color: var(--kind-folder);
+}
 .page-icon {
   display: grid;
   place-items: center;
@@ -570,47 +596,6 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
-}
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 12px;
-}
-.page-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 16px;
-  border: var(--border-line);
-  border-radius: calc(var(--radius) * 1.5);
-  background: var(--bg-elev);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color var(--motion-duration),
-    transform 0.15s var(--ease),
-    box-shadow var(--motion-duration);
-}
-.page-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-.page-card strong {
-  overflow: hidden;
-  max-width: 100%;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.page-card-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 6px;
-  border-radius: var(--radius);
-  background: var(--bg-elev-2);
 }
 .kind-bg-document {
   background: color-mix(in srgb, var(--kind-document) 14%, transparent);

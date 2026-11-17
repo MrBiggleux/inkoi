@@ -75,6 +75,7 @@ export const sr: HelpContent = {
             '**Tastaturom**: strelice prolaze kroz stablo (→ otvara, ← zatvara), Enter otvara stranicu, {key:rename} preimenuje, {key:pageMenu} otvara radnje stranice.',
             '**Premeštanje tastaturom**: {key:movePage} pomera stranicu gore ili dole među sestrinskim, {key:nestPage} je stavlja u prethodnu stranicu ili je vadi.',
             '**Biblioteka** ({key:library}, ili dugme pored „+“ u Stranicama) slaže tvoje sveske na policu: korice ili lista, sortiranje, filteri po vrsti, minijature nedavnih stranica. Zakači stranicu (meni stranice ili desni klik na knjigu) da ostane na vrhu. **Korice sveske…** (isti meni): boja i šara, uvezena slika, crtež olovkom ili poslednja stranica.',
+            '**Fascikla** prikazuje podfascikle kao fascikle u boji i sveske kao korice, ili sve kao listu. Njena traka sa alatkama bira **boju**, prikaz, **redosled** (ručni, nedavno, naslov, vrsta) i „**Prikačene prve**“. Ikona (ili emodži) i baner biraju se kao za svaku stranicu. Ova podešavanja prate fasciklu na tvojim drugim uređajima.',
             '**Premesti u…**, **Dupliraj** i **Izvezi** su u meniju stranice (dugme ⋯ ili desni klik).',
           ],
         },
@@ -288,7 +289,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Lozinka se nikad ne upisuje u fasciklu: bez nje podaci se ne mogu pročitati. Stranica izmenjena na dva uređaja zadržava najnoviju verziju, druga ostaje u kopiji.',
+          text: 'Lozinka se nikad ne upisuje u fasciklu: bez nje podaci se ne mogu pročitati. Stranica izmenjena na dva uređaja zadržava najnoviju verziju, druga ostaje u kopiji. Prikačene stranice, korice i podešavanja fascikli putuju sa svojom stranicom.',
         },
       ],
     },
