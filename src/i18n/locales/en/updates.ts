@@ -1,0 +1,41 @@
+import type { Messages } from '../../index';
+
+export const updates: Messages['updates'] = {
+  title: 'Updates',
+  badge: 'Version {version}',
+  available: 'Notylus {version} is available',
+  upToDate: 'Notylus is up to date.',
+  from: 'You have {version}',
+  prerelease: 'Pre-release',
+  signed: 'Signed',
+  signedHint: 'The installer is verified by its signature (Notylus key) and its SHA-256 checksum.',
+  checksum: 'Checksum verified',
+  checksumHint:
+    'The installer is verified by the SHA-256 checksum published on the site (no signature yet).',
+  installRestart: 'Install and restart',
+  downloadOpen: 'Download and open',
+  openSite: 'View on the site',
+  later: 'Later',
+  skip: 'Skip this version',
+  downloading: 'Downloading… {percent}%',
+  installing: 'Verifying and starting the installer…',
+  restarting: 'Installing: Notylus will restart.',
+  opened: 'The installer is open: follow its steps, then start Notylus again.',
+  noNotes: 'No notes for this version.',
+  site: 'Downloads page',
+  settings: {
+    current: 'Installed version: {version}',
+    check: 'Check now',
+    checking: 'Checking…',
+    upToDate: 'Notylus is up to date.',
+    available: 'Version {version} available',
+    show: 'View',
+    auto: 'Check for updates automatically',
+    autoDesc:
+      'At startup, then every 6 hours: a single read of the downloads site, nothing is sent.',
+    prerelease: 'Offer pre-releases',
+    prereleaseDesc: 'Test versions (0.6.0-beta.1…), before their final release.',
+    skipped: 'Version {version} skipped',
+    unskip: 'Offer it again',
+  },
+};

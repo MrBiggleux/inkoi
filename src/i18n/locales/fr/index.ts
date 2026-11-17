@@ -24,6 +24,7 @@ import { spreadsheet } from './spreadsheet';
 import { sync } from './sync';
 import { templates } from './templates';
 import { trash } from './trash';
+import { updates } from './updates';
 
 /**
  * Référence des traductions : son type définit les clés (voir `src/i18n/index.ts`). Les textes
@@ -55,6 +56,7 @@ export const fr = {
   spreadsheet,
   sync,
   templates,
+  updates,
   errors,
   errorsBare,
 };

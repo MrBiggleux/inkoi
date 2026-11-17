@@ -56,9 +56,26 @@ const COMMANDS: &[&str] = &[
     "sync_now",
     "sync_configure",
     "sync_disconnect",
+    // Mises à jour (#72)
+    "updates_check",
+    "updates_download",
+    "updates_install",
 ];
 
 fn main() {
+    // Clé publique des mises à jour (#72, docs/SIGNATURE.md) : la variable
+    // `NOTYLUS_UPDATE_PUBKEY` si elle est donnée, sinon `updates.pub` s'il existe. Compilée dans
+    // Notylus, elle rend la signature obligatoire.
+    println!("cargo:rerun-if-env-changed=NOTYLUS_UPDATE_PUBKEY");
+    println!("cargo:rerun-if-changed=updates.pub");
+    if std::env::var_os("NOTYLUS_UPDATE_PUBKEY").is_none() {
+        if let Ok(key) = std::fs::read_to_string("updates.pub") {
+            let key = key.trim();
+            if !key.is_empty() {
+                println!("cargo:rustc-env=NOTYLUS_UPDATE_PUBKEY={key}");
+            }
+        }
+    }
     tauri_build::try_build(
         tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
     )

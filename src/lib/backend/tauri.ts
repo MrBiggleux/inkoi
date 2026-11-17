@@ -126,4 +126,23 @@ export const tauriBackend: Backend = {
   syncNow: () => invoke('sync_now'),
   syncConfigure: (settings) => invoke('sync_configure', { settings }),
   syncDisconnect: () => invoke('sync_disconnect'),
+
+  checkUpdate: (prerelease) => invoke('updates_check', { prerelease }),
+  async downloadUpdate(version, onProgress) {
+    // Avancement par l'événement `notylus://update-progress` (src-tauri/src/updates.rs).
+    const opId = `update-${Date.now().toString(36)}`;
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string; received: number; total: number }>(
+      'notylus://update-progress',
+      ({ payload }) => {
+        if (payload.opId === opId) onProgress(payload.received, payload.total);
+      },
+    );
+    try {
+      await invoke('updates_download', { version, opId });
+    } finally {
+      unlisten();
+    }
+  },
+  installUpdate: () => invoke('updates_install'),
 };

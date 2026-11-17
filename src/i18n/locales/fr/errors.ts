@@ -87,6 +87,11 @@ export const errors = {
   unsupportedVault: 'Ce coffre a été créé par une version plus récente de Notylus',
   vaultExists: 'Un coffre existe déjà dans ce dossier',
   vaultCorrupt: 'Fichier du coffre illisible (incomplet ou modifié)',
+  updateFailed: 'Mise à jour impossible',
+  updateChecksum:
+    'Fichier de mise à jour abîmé ({subject}) : son empreinte ne correspond pas, il a été supprimé',
+  updateSignature:
+    'Mise à jour refusée : sa signature est absente ou invalide. Rien n’a été installé',
   notAnArchive: "Ce fichier n'est pas une archive Notylus",
   unsupportedArchive:
     'Archive créée par une version plus récente de Notylus : mettez l’application à jour',

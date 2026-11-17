@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Fragment } from 'react';
 import { NotificationCenter } from '@/components/NotificationCenter';
+import { UpdateBadge } from '@/features/updates/UpdateBadge';
 import { useAnchor } from '@/components/Popover';
 import { PageIcon } from '@/components/PageIcon';
 import { useT } from '@/i18n';
@@ -72,6 +73,7 @@ export function TitleBar() {
         <span>{t('shell.titleBar.new')}</span>
       </button>
       <NewPageMenu anchor={newMenu.anchor} onClose={newMenu.close} />
+      <UpdateBadge />
       <NotificationCenter />
       <button
         type="button"

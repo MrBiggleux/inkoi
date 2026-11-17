@@ -1086,6 +1086,49 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     syncNow: unavailable,
     syncConfigure: unavailable,
     syncDisconnect: () => Promise.resolve({ ...NO_SYNC }),
+
+    /*
+     * Mises à jour (#72) : la démo est à jour, sauf avec `?update` dans l'adresse (captures de
+     * la pastille et de la fenêtre) ; le téléchargement est simulé, rien n'est installé.
+     */
+    async checkUpdate() {
+      await wait(300);
+      return demoUpdateWanted() ? demoUpdate() : null;
+    },
+    async downloadUpdate(_version, onProgress) {
+      const total = 48_000_000;
+      for (let step = 1; step <= 10; step++) {
+        await wait(120);
+        onProgress((total * step) / 10, total);
+      }
+    },
+    installUpdate: () => Promise.resolve('opened'),
+  };
+}
+
+const demoUpdateWanted = () => {
+  try {
+    return new URLSearchParams(location.search).has('update');
+  } catch {
+    return false;
+  }
+};
+
+/** Version simulée : la mineure suivante de la version de la démo. */
+function demoUpdate() {
+  const [major, minor] = __APP_VERSION__.split('.').map(Number);
+  const version = `${major}.${minor + 1}.0`;
+  return {
+    current: __APP_VERSION__,
+    version,
+    date: new Date().toISOString().slice(0, 10),
+    // i18n-ignore (notes publiées sur le site, en français comme le CHANGELOG)
+    notes: '### ✨ Nouveautés\n\n* aide intégrée (F1)\n* mises à jour automatiques\n',
+    prerelease: false,
+    file: { name: `Notylus_${version}_x64-setup.exe`, size: 48_000_000 },
+    signed: true,
+    installs: true,
+    pageUrl: 'https://bestiaire-apps.runasp.net/#/notylus',
   };
 }
 

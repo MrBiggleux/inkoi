@@ -25,6 +25,7 @@ import { spreadsheet } from './spreadsheet';
 import { sync } from './sync';
 import { templates } from './templates';
 import { trash } from './trash';
+import { updates } from './updates';
 
 export const sr: Messages = {
   common,
@@ -52,6 +53,7 @@ export const sr: Messages = {
   spreadsheet,
   sync,
   templates,
+  updates,
   errors,
   errorsBare,
 };
