@@ -109,3 +109,28 @@
 [data-forced='on'] .look-swatch {
   border-color: var(--text);
 }
+
+/* Styles enregistrés (#92). */
+.look-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.look-styles li {
+  display: flex;
+  align-items: center;
+}
+.look-styles .chip {
+  min-height: 36px;
+}
+.look-save {
+  display: flex;
+  gap: 6px;
+}
+.look-save .input {
+  flex: 1;
+  min-width: 0;
+}

@@ -703,6 +703,23 @@ bornées à la lecture.
   « / Décoration », le menu de la page ou le bouton du carnet (`store/decor.ts` : l'éditeur ouvert reçoit le motif et
   le pose au milieu de la partie visible).
 
+### Thèmes personnels et packs (#92, reprend #8)
+
+- **Mes thèmes** (`features/theme/personal.ts`, testé ; `PersonalThemes.tsx`) : réglage `ui.themes`, identifiants
+  `perso-…`, 50 au plus, noms uniques. Le thème personnel appliqué suit ses retouches (`useThemeStore.setTheme` met à
+  jour sa copie) ; un préréglage modifié reste `custom` tant qu'il n'est pas enregistré.
+- **Styles de page** (`SavedLook` de `appearance/model.ts`, `store/looks.ts`, réglage `ui.looks`) : une apparence par
+  objet (#89) nommée, appliquée en un clic depuis le panneau Apparence.
+- **Mes images** (`store/decorLibrary.ts`, réglage `decor.library`) : images de décoration importées (#91), reposées
+  depuis le sélecteur.
+- **Pack** (`features/theme/packs.ts`, testé ; `packActions.ts`) : archive zip `.inkoi-pack` (`fflate`) avec
+  `pack.json` (format, version, nom, thème actif, thèmes, styles, liste des images) et `images/<n>.svg|png`. Les
+  polices ne voyagent pas : un thème nomme celles qu'Inkoi embarque (#90). À la lecture : tailles annoncées vérifiées
+  avant décompression (30 Mo au total, 2 Mo par image, 200 images), seuls `pack.json` et `images/<n>.<ext>` sont lus,
+  thèmes relus par `parseTheme`, styles par `readSavedLooks`, SVG assainis (`sanitizeSvg`), PNG reconnus à leur
+  signature, version plus récente refusée. L'import applique le thème du pack (même rendu que chez son auteur) et ajoute
+  thèmes, styles et images à ceux de l'appareil ; « Importer » accepte aussi un thème seul en JSON (#8).
+
 ### Accueil (#88)
 
 Vue principale `ui.view === 'home'` (`features/home/Home.tsx`, chargée à la demande), affichée au démarrage si le réglage

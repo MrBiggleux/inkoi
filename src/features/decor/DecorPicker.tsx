@@ -1,11 +1,13 @@
-import { ImagePlus } from 'lucide-react';
-import { useRef, useState, type CSSProperties } from 'react';
+import { ImagePlus, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { Segmented } from '@/components/ui';
 import { useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { toast } from '@/store/toasts';
 import { useDecor, type DecorChoice } from '@/store/decor';
+import { useDecorLibrary } from '@/store/decorLibrary';
+import { useAttachmentUrl } from '@/features/portfolio/media';
 import { BuiltinArt } from './library';
 import { STAMPS, STICKER_IDS, TONE_VAR, WASHI, type StampId, type StickerId } from './motifs';
 import { TONES, type Tone } from './model';
@@ -52,6 +54,11 @@ export default function DecorPicker() {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const { place, closePicker } = useDecor.getState();
+  const library = useDecorLibrary((s) => s.images);
+  const libraryLoaded = useDecorLibrary((s) => s.loaded);
+  useEffect(() => {
+    if (!libraryLoaded) void useDecorLibrary.getState().load();
+  }, [libraryLoaded]);
 
   const choose = (choice: Omit<DecorChoice, 'tone'>) => place({ ...choice, tone });
 
@@ -64,6 +71,9 @@ export default function DecorPicker() {
         ? new Blob([sanitizeSvg(await file.text())], { type: 'image/svg+xml' })
         : await shrinkToPng(file);
       const id = await backend.saveAttachment(data, svg ? 'decoration.svg' : 'decoration.png');
+      // Gardée dans « Mes images » (#92) : reposée plus tard, partagée en pack.
+      const name = file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('decor.types.image');
+      useDecorLibrary.getState().add([{ id, name, kind: svg ? 'svg' : 'png' }]);
       choose({ type: 'image', ref: id });
     } catch {
       toast(t('decor.importFailed'), 'error');
@@ -136,6 +146,33 @@ export default function DecorPicker() {
                 if (file) void importFile(file);
               }}
             />
+            {library.length === 0 ? (
+              <p className="hint">{t('decor.library.empty')}</p>
+            ) : (
+              <div className="decor-grid">
+                {library.map((image) => (
+                  <div key={image.id} className="decor-library-item">
+                    <button
+                      type="button"
+                      className="decor-choice"
+                      onClick={() => choose({ type: 'image', ref: image.id })}
+                    >
+                      <LibraryThumb id={image.id} />
+                      <span>{image.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn small decor-library-remove"
+                      aria-label={t('decor.library.remove', { name: image.name })}
+                      title={t('decor.library.remove', { name: image.name })}
+                      onClick={() => useDecorLibrary.getState().remove(image.id)}
+                    >
+                      <X size={12} aria-hidden />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="decor-grid">
@@ -155,4 +192,10 @@ export default function DecorPicker() {
       </div>
     </Modal>
   );
+}
+
+/** Vignette d'une image de « Mes images » (pièce jointe, affichée par `<img>`). */
+function LibraryThumb({ id }: { id: string }) {
+  const url = useAttachmentUrl(id);
+  return url ? <img className="decor-art" src={url} alt="" /> : <span className="decor-art" />;
 }

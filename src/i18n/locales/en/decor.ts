@@ -23,6 +23,7 @@ export const decor: Messages['decor'] = {
   washi: { stripes: 'Stripes', dots: 'Dots', grid: 'Grid', zigzag: 'Zigzag', plain: 'Plain' },
   stamps: { done: 'Done', important: 'Important', review: 'To review', favorite: 'Favorite' },
   stampDate: 'Today’s date',
+  library: { empty: 'Imported images will appear here.', remove: 'Remove “{name}” from my images' },
   import: 'Import an image…',
   importHint:
     'PNG, JPEG, WebP or SVG. An SVG is cleaned before being kept: scripts, links and styles are removed.',

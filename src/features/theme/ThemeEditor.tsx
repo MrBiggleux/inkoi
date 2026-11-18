@@ -1,9 +1,11 @@
+import { exportPack, importAppearance } from './packActions';
+import { PersonalThemes } from './PersonalThemes';
 import { useState } from 'react';
-import { Check, Download, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
+import { Check, Download, Package, PanelLeft, PanelRight, RotateCcw, Upload } from 'lucide-react';
 import { ColorField, DEFAULT_SWATCHES } from '@/components/ColorPicker';
 import { Setting, Switch } from '@/components/ui';
 import { useLocale, useT } from '@/i18n';
-import { pickTextFile, saveFile } from '@/lib/files';
+import { saveFile } from '@/lib/files';
 import { placeSidebar, resizeSidebar, sidebarSideOf, useLayout } from '@/store/layout';
 import { useSounds } from '@/store/sounds';
 import { useThemeStore } from '@/store/theme';
@@ -16,7 +18,6 @@ import {
   COLOR_KEYS,
   FONT_STACKS,
   PRESETS,
-  parseTheme,
   SIDEBAR_WIDTH,
   type FontStack,
   type SyntaxColors,
@@ -234,17 +235,6 @@ export function ThemeEditor() {
     if (await saveFile(name, blob)) toast(t('appearance.themes.exported'), 'success');
   };
 
-  const importTheme = async () => {
-    const file = await pickTextFile('application/json,.json');
-    if (!file) return;
-    try {
-      setTheme(parseTheme(JSON.parse(file.text)));
-      toast(t('appearance.themes.imported'), 'success');
-    } catch {
-      toast(t('appearance.themes.invalid'), 'error');
-    }
-  };
-
   const { typography, shape, motion, layout } = theme;
   const sounds = useSounds((s) => s.enabled);
   // Barre latérale : lue dans la disposition des panneaux (#82), qui fait foi.
@@ -294,11 +284,20 @@ export function ThemeEditor() {
             <button className="btn small" onClick={exportTheme}>
               <Download size={13} /> {t('appearance.themes.export')}
             </button>
-            <button className="btn small" onClick={importTheme}>
-              <Upload size={13} /> {t('appearance.themes.import')}
+            <button className="btn small" onClick={() => void exportPack()}>
+              <Package size={13} /> {t('appearance.packs.export')}
+            </button>
+            <button className="btn small" onClick={() => void importAppearance()}>
+              <Upload size={13} /> {t('appearance.packs.import')}
             </button>
           </div>
         </Setting>
+      </section>
+
+      <section className="section">
+        <h3>{t('appearance.personal.title')}</h3>
+        <p className="hint">{t('appearance.personal.hint')}</p>
+        <PersonalThemes />
       </section>
 
       <section className="section">

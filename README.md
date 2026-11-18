@@ -103,7 +103,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   élevé (pris automatiquement quand le système le demande), suivi du thème système, coloration du code au choix
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
   (sélecteur avec transparence et pipette), polices,
-  densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON ; états vides
+  densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON ; **mes thèmes**
+  (enregistrer, renommer, dupliquer) et **packs** `.inkoi-pack` (thèmes, styles de page, images de décoration) ; états vides
   illustrés (dessins aux couleurs du thème), transitions et petites animations coupées par « réduire les animations »,
   sons discrets facultatifs (désactivés par défaut)
 - ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches, ou consigne libre

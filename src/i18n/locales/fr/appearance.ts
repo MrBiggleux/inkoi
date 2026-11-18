@@ -12,8 +12,8 @@ export const appearance = {
     followContrast: 'Suivre le contraste élevé du système',
     followContrastDesc: 'Passe au thème à contraste élevé quand le système le demande',
     share: 'Partager',
-    shareDesc: 'Un thème est un simple fichier JSON',
-    export: 'Exporter',
+    shareDesc: 'Un thème seul (JSON), ou un pack : thèmes, styles de page et images',
+    export: 'Exporter le thème',
     import: 'Importer',
     exported: 'Thème exporté',
     imported: 'Thème importé',
@@ -21,6 +21,39 @@ export const appearance = {
     /** Nom d'un préréglage modifié, devenu thème personnel. */
     customOf: '{name} (perso)',
     customName: 'Thème personnel',
+  },
+  /** Thèmes personnels enregistrés (#92). */
+  personal: {
+    title: 'Mes thèmes',
+    hint: 'Gardez plusieurs thèmes à vous : un clic en applique un, ses retouches s’y enregistrent.',
+    empty: 'Aucun thème enregistré.',
+    save: 'Enregistrer le thème actuel',
+    namePlaceholder: 'Nom du thème',
+    nameLabel: 'Nom du nouveau thème',
+    apply: 'Appliquer « {name} »',
+    active: 'actif',
+    rename: 'Renommer',
+    renameLabel: 'Nouveau nom de « {name} »',
+    duplicate: 'Dupliquer',
+    delete: 'Supprimer',
+    deleteConfirm: {
+      title: 'Supprimer « {name} » ?',
+      message:
+        'Le thème est retiré de la liste. S’il est appliqué, l’apparence actuelle ne change pas.',
+      confirm: 'Supprimer',
+    },
+  },
+  /** Packs d'apparence (#92). */
+  packs: {
+    export: 'Exporter un pack',
+    import: 'Importer un thème ou un pack',
+    exported: 'Pack exporté',
+    imported: '« {name} » importé : {themes} thème(s), {looks} style(s), {images} image(s)',
+    errors: {
+      notPack: 'Ce fichier n’est ni un thème ni un pack Inkoi.',
+      newerVersion: 'Ce pack vient d’une version plus récente d’Inkoi : mettez Inkoi à jour.',
+      tooLarge: 'Ce pack est trop volumineux.',
+    },
   },
   /** Noms des préréglages, par palette (Papeterie, Lanterne, Brume, Ardoise : noms de la suite). */
   presets: {

@@ -21,6 +21,10 @@ export const decor = {
   washi: { stripes: 'Rayures', dots: 'Pois', grid: 'Carreaux', zigzag: 'Zigzag', plain: 'Unie' },
   stamps: { done: 'Fait', important: 'Important', review: 'À revoir', favorite: 'Coup de cœur' },
   stampDate: 'Date du jour',
+  library: {
+    empty: 'Les images importées apparaîtront ici.',
+    remove: 'Retirer « {name} » de mes images',
+  },
   import: 'Importer une image…',
   importHint:
     'PNG, JPEG, WebP ou SVG. Un SVG est nettoyé avant d’être gardé : scripts, liens et styles en sont retirés.',

@@ -11,10 +11,20 @@ import {
   type Theme,
 } from '@/features/theme/tokens';
 import { backend } from '@/lib/backend';
+import {
+  asPersonal,
+  cleanName,
+  isPersonalId,
+  MAX_PERSONAL_THEMES,
+  readPersonalThemes,
+  uniqueName,
+} from '@/features/theme/personal';
 
 const THEME_KEY = 'ui.theme';
 const FOLLOW_SYSTEM_KEY = 'ui.followSystem';
 const SYSTEM_CONTRAST_KEY = 'ui.systemContrast';
+/** Thèmes personnels enregistrés (#92). */
+const PERSONAL_KEY = 'ui.themes';
 
 interface ThemeState {
   theme: Theme;
@@ -25,7 +35,17 @@ interface ThemeState {
    * Windows) : la palette à contraste élevé de la famille remplace alors celle du thème.
    */
   systemContrast: boolean;
+  /** Thèmes personnels enregistrés (#92), dans l'ordre de la liste. */
+  personal: Theme[];
   load: () => Promise<void>;
+  /** Enregistre le thème actif comme thème personnel, et le garde actif (ses retouches suivent). */
+  savePersonal: (name: string) => void;
+  renamePersonal: (id: string, name: string) => void;
+  duplicatePersonal: (id: string) => void;
+  deletePersonal: (id: string) => void;
+  applyPersonal: (id: string) => void;
+  /** Ajoute des thèmes (pack importé), sous des noms libres ; renvoie ceux ajoutés. */
+  addPersonal: (themes: Theme[]) => Theme[];
   /** Remplace le thème (préréglage, import) ou le modifie via une fonction. */
   setTheme: (next: Theme | ((current: Theme) => Theme)) => void;
   /** Applique un préréglage en conservant la disposition de la barre latérale. */
@@ -41,19 +61,27 @@ interface ThemeState {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let personalTimer: ReturnType<typeof setTimeout> | undefined;
+const savePersonalList = (list: Theme[]) => {
+  clearTimeout(personalTimer);
+  personalTimer = setTimeout(() => void backend.setSetting(PERSONAL_KEY, list), 300);
+};
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
   theme: DEFAULT_THEME,
+  personal: [],
   followSystem: true,
   systemContrast: true,
 
   async load() {
-    const [saved, follow, contrast] = await Promise.all([
+    const [saved, follow, contrast, personal] = await Promise.all([
       backend.getSetting<unknown>(THEME_KEY),
       backend.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
       backend.getSetting<boolean>(SYSTEM_CONTRAST_KEY),
+      backend.getSetting<unknown>(PERSONAL_KEY),
     ]);
     set({
+      personal: readPersonalThemes(personal),
       ...(saved ? { theme: parseTheme(saved) } : {}),
       followSystem: follow ?? true,
       systemContrast: contrast ?? true,
@@ -64,9 +92,87 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   setTheme(next) {
     const theme = typeof next === 'function' ? next(get().theme) : next;
     set({ theme });
+    // Thème personnel actif : sa copie enregistrée suit les retouches.
+    if (isPersonalId(theme.id) && get().personal.some((p) => p.id === theme.id)) {
+      const personal = get().personal.map((p) => (p.id === theme.id ? theme : p));
+      set({ personal });
+      savePersonalList(personal);
+    }
     // Les curseurs émettent beaucoup d'événements : on regroupe les écritures.
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void backend.setSetting(THEME_KEY, theme), 300);
+  },
+
+  savePersonal(name) {
+    const { theme, personal } = get();
+    if (personal.length >= MAX_PERSONAL_THEMES) return;
+    const saved = asPersonal(
+      theme,
+      cleanName(name, theme.name),
+      personal.map((p) => p.name),
+    );
+    const list = [...personal, saved];
+    set({ personal: list });
+    savePersonalList(list);
+    get().setTheme(saved);
+  },
+
+  renamePersonal(id, name) {
+    const { personal, theme } = get();
+    const others = personal.filter((p) => p.id !== id).map((p) => p.name);
+    const list = personal.map((p) =>
+      p.id === id ? { ...p, name: uniqueName(cleanName(name, p.name), others) } : p,
+    );
+    set({ personal: list });
+    savePersonalList(list);
+    const renamed = list.find((p) => p.id === id);
+    if (renamed && theme.id === id) get().setTheme({ ...theme, name: renamed.name });
+  },
+
+  duplicatePersonal(id) {
+    const { personal } = get();
+    const source = personal.find((p) => p.id === id);
+    if (!source || personal.length >= MAX_PERSONAL_THEMES) return;
+    const index = personal.indexOf(source);
+    const copy = asPersonal(
+      source,
+      source.name,
+      personal.map((p) => p.name),
+    );
+    const list = [...personal.slice(0, index + 1), copy, ...personal.slice(index + 1)];
+    set({ personal: list });
+    savePersonalList(list);
+  },
+
+  deletePersonal(id) {
+    const list = get().personal.filter((p) => p.id !== id);
+    set({ personal: list });
+    savePersonalList(list);
+    // Le thème affiché reste à l'écran, mais n'est plus lié à la liste.
+    if (get().theme.id === id) get().setTheme({ ...get().theme, id: 'custom' });
+  },
+
+  applyPersonal(id) {
+    const theme = get().personal.find((p) => p.id === id);
+    if (theme) get().setTheme(keepSidebarLayout(theme, get().theme));
+  },
+
+  addPersonal(themes) {
+    const list = [...get().personal];
+    const added: Theme[] = [];
+    for (const theme of themes) {
+      if (list.length >= MAX_PERSONAL_THEMES) break;
+      const copy = asPersonal(
+        theme,
+        theme.name,
+        list.map((p) => p.name),
+      );
+      list.push(copy);
+      added.push(copy);
+    }
+    set({ personal: list });
+    savePersonalList(list);
+    return added;
   },
 
   applyPreset(preset) {

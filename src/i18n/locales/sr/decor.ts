@@ -29,6 +29,10 @@ export const decor: Messages['decor'] = {
   },
   stamps: { done: 'Urađeno', important: 'Važno', review: 'Za proveru', favorite: 'Omiljeno' },
   stampDate: 'Današnji datum',
+  library: {
+    empty: 'Uvezene slike će se pojaviti ovde.',
+    remove: 'Ukloni „{name}“ iz mojih slika',
+  },
   import: 'Uvezi sliku…',
   importHint:
     'PNG, JPEG, WebP ili SVG. SVG se čisti pre čuvanja: skripte, veze i stilovi se uklanjaju.',

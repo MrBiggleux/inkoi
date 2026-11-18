@@ -331,6 +331,8 @@ export const sr: HelpContent = {
             '**Animacije**: isključuje ih podešavanje ili sistemsko „smanji pokrete“. **Diskretni zvuci** (označen zadatak, otvorena stranica, spuštena stranica) uključuju se na istom mestu; podrazumevano su isključeni.',
             '**Napredni režim**: svaka boja se može podesiti, a kontrast se proverava usput.',
             'Fontovi, gustina, uglovi, senke, raspored i slobodan CSS; tema se izvozi i uvozi kao JSON (i one iz stare verzije).',
+            '**Moje teme**: sačuvaj trenutnu temu, pa primenjuj, preimenuj, dupliraj ili briši svoje teme; izmene primenjene teme čuvaju se u njoj.',
+            '**Paket** (`.inkoi-pack`) okuplja trenutnu temu, tvoje teme, stilove stranica (panel Izgled) i slike ukrasa: uvezen negde drugde, daje isti izgled. SVG iz paketa se čisti kao pri uvozu.',
           ],
         },
       ],

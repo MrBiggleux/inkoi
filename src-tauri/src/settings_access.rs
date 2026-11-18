@@ -27,6 +27,10 @@ const UI_KEYS: &[&str] = &[
     "ui.sounds",
     // Accueil personnel (#88) : widgets affichés, leur ordre, accueil au démarrage.
     "ui.home",
+    // Thèmes personnels, styles de page enregistrés et images de décoration (#92).
+    "ui.themes",
+    "ui.looks",
+    "decor.library",
     "templates.user",
     "reminders.fired",
     // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées

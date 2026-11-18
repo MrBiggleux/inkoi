@@ -94,3 +94,30 @@ export function lookAttributes(look: PageLook): {
   }
   return { style: style as CSSProperties, data };
 }
+
+/** Style de page enregistré (#92) : une apparence complète, nommée, à réappliquer en un clic. */
+export interface SavedLook {
+  id: string;
+  name: string;
+  look: PageLook;
+}
+export const MAX_SAVED_LOOKS = 100;
+
+/** Styles enregistrés lus (réglage `ui.looks` ou pack) : apparences relues, entrées vides retirées. */
+export function readSavedLooks(value: unknown): SavedLook[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((raw) => {
+      const r = (raw ?? {}) as { id?: unknown; name?: unknown; look?: unknown };
+      const look = readLook({ page: r.look });
+      const name =
+        typeof r.name === 'string' ? r.name.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+      return {
+        id: typeof r.id === 'string' && r.id ? r.id : crypto.randomUUID(),
+        name,
+        look,
+      };
+    })
+    .filter((s) => s.name && Object.keys(s.look).length > 0)
+    .slice(0, MAX_SAVED_LOOKS);
+}

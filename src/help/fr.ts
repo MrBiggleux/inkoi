@@ -331,6 +331,8 @@ export const fr: HelpContent = {
             '**Animations** : coupées par le réglage ou par « réduire les animations » du système. Les **sons discrets** (case cochée, page ouverte, page déposée) s’activent au même endroit ; ils sont coupés par défaut.',
             '**Mode avancé** : chaque couleur s’ajuste, et le contraste se vérifie en direct.',
             'Polices, densité, arrondis, ombres, disposition et CSS libre ; un thème s’exporte et s’importe en JSON (ceux de l’ancienne version aussi).',
+            '**Mes thèmes** : enregistrez le thème actuel, puis appliquez, renommez, dupliquez ou supprimez vos thèmes ; les retouches d’un thème appliqué s’y enregistrent.',
+            'Un **pack** (`.inkoi-pack`) réunit le thème actuel, vos thèmes, vos styles de page (panneau Apparence) et vos images de décoration : importé ailleurs, il redonne le même rendu. Les SVG d’un pack sont nettoyés comme à l’import.',
           ],
         },
       ],

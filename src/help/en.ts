@@ -326,6 +326,8 @@ export const en: HelpContent = {
             '**Animations**: turned off by the setting or by the system’s “reduce motion”. **Subtle sounds** (task ticked, page opened, page dropped) are turned on in the same place; they are off by default.',
             '**Advanced mode**: each color can be adjusted, and contrast is checked as you go.',
             'Fonts, density, corners, shadows, layout and free CSS; a theme exports and imports as JSON (those of the old version too).',
+            '**My themes**: save the current theme, then apply, rename, duplicate or delete your themes; the tweaks of an applied theme are saved into it.',
+            'A **pack** (`.inkoi-pack`) gathers the current theme, your themes, your page styles (Appearance panel) and your decoration images: imported elsewhere, it gives the same look. A pack’s SVGs are cleaned as on import.',
           ],
         },
       ],

@@ -164,3 +164,22 @@
   left: 64px;
   pointer-events: none;
 }
+
+/* Mes images (#92). */
+.decor-import .decor-grid {
+  width: 100%;
+}
+.decor-library-item {
+  position: relative;
+}
+.decor-library-item .decor-choice {
+  width: 100%;
+}
+.decor-choice img.decor-art {
+  object-fit: contain;
+}
+.decor-library-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}

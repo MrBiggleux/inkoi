@@ -1,15 +1,16 @@
-import { Check, RotateCcw } from 'lucide-react';
-import { useEffect, type CSSProperties } from 'react';
+import { Check, Plus, RotateCcw, X } from 'lucide-react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
 import { PAGE_ACCENTS, PAGE_BACKGROUNDS } from '@/features/theme/contentColors';
 import { FONT_STACKS, type ContentWidth, type FontStack } from '@/features/theme/tokens';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/store/library';
+import { useLooks } from '@/store/looks';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { FONTS, PAPERS, readLook, WIDTHS, type Paper } from './model';
+import { FONTS, PAPERS, readLook, WIDTHS, type PageLook, type Paper } from './model';
 import './appearance.css';
 
 const THEME = 'theme';
@@ -145,6 +146,8 @@ export function AppearancePanel() {
 
       {contrast && <p className="hint look-contrast">{t('panels.appearance.contrast')}</p>}
 
+      <SavedStyles pageId={id} look={look} />
+
       <button
         type="button"
         className="btn small"
@@ -199,5 +202,79 @@ function Swatches<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Styles enregistrés (#92) : l'apparence de cette page gardée sous un nom, réappliquée en un clic
+ * ailleurs, et partagée dans un pack.
+ */
+function SavedStyles({ pageId, look }: { pageId: string; look: PageLook }) {
+  const t = useT();
+  const looks = useLooks((s) => s.looks);
+  const loaded = useLooks((s) => s.loaded);
+  const [name, setName] = useState('');
+  useEffect(() => {
+    if (!loaded) void useLooks.getState().load();
+  }, [loaded]);
+  const empty = Object.keys(look).length === 0;
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    useLooks.getState().save(name, look);
+    setName('');
+  };
+  // Un style remplace toute l'apparence : un réglage absent revient au thème.
+  const apply = (saved: PageLook) =>
+    void useLibrary.getState().setLook(pageId, {
+      font: saved.font ?? null,
+      paper: saved.paper ?? null,
+      accent: saved.accent ?? null,
+      width: saved.width ?? null,
+      background: saved.background ?? null,
+    });
+  return (
+    <fieldset className="look-field">
+      <legend>{t('panels.appearance.styles.title')}</legend>
+      {looks.length === 0 ? (
+        <p className="hint">{t('panels.appearance.styles.empty')}</p>
+      ) : (
+        <ul className="look-styles">
+          {looks.map((saved) => (
+            <li key={saved.id}>
+              <button
+                type="button"
+                className="chip"
+                aria-label={t('panels.appearance.styles.apply', { name: saved.name })}
+                onClick={() => apply(saved.look)}
+              >
+                {saved.name}
+              </button>
+              <button
+                type="button"
+                className="icon-btn small"
+                aria-label={t('panels.appearance.styles.remove', { name: saved.name })}
+                title={t('panels.appearance.styles.remove', { name: saved.name })}
+                onClick={() => useLooks.getState().remove(saved.id)}
+              >
+                <X size={12} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="look-save" onSubmit={save}>
+        <input
+          className="input"
+          value={name}
+          maxLength={60}
+          placeholder={t('panels.appearance.styles.namePlaceholder')}
+          aria-label={t('panels.appearance.styles.namePlaceholder')}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button type="submit" className="btn small" disabled={empty || !name.trim()}>
+          <Plus size={13} aria-hidden /> {t('panels.appearance.styles.save')}
+        </button>
+      </form>
+    </fieldset>
   );
 }

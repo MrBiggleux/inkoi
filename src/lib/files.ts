@@ -22,6 +22,18 @@ export function pickTextFile(accept: string): Promise<{ name: string; text: stri
   });
 }
 
+/** Ouvre un fichier choisi par l'utilisateur, tel quel (pack d'apparence…). */
+export function pickFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
 /** Ouvre une image choisie par l'utilisateur (couverture…). */
 export function pickImageFile(): Promise<File | null> {
   return new Promise((resolve) => {
