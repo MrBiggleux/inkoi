@@ -6,6 +6,7 @@ mod error;
 mod ai;
 mod commands;
 mod data;
+mod db;
 mod notion;
 mod save_targets;
 mod secrets;
@@ -13,12 +14,12 @@ mod settings_access;
 mod sync;
 mod updates;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use bestiaire_net::{AppIdentity, ClientConfig};
 use bestiaire_secrets::{KeyringStore, SecretStore};
 use inkoi_connectors::{ConnectorRegistry, Host, NotionConnector};
-use inkoi_core::SqliteStore;
+use inkoi_core::Database;
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
 
@@ -38,7 +39,8 @@ fn connector_client() -> ClientConfig {
 }
 
 pub struct AppState {
-    pub store: Mutex<SqliteStore>,
+    /// Base locale : un écrivain et des lecteurs WAL (#95), lus par `db.rs`.
+    pub db: Arc<Database>,
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
     /// Le connecteur Notion, aussi inscrit au registre : ses imports passent par `notion.rs`.
     pub notion: Arc<NotionConnector>,
@@ -65,7 +67,12 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let store = SqliteStore::open(data_dir.join("notylus.db"))?;
+            let db = Arc::new(Database::open(
+                data_dir.join("notylus.db"),
+                inkoi_core::pool::DEFAULT_READERS,
+            )?);
+            // Démarrage : l'écrivain, le temps des reprises et de la lecture des réglages.
+            let store = db.writer().lock().map_err(|_| inkoi_core::CoreError::Unavailable)?;
             // Corbeille : les entrées plus anciennes que le délai choisi partent au démarrage.
             if let Err(e) = store.trash_purge_expired(chrono::Utc::now()) {
                 eprintln!("vidage de la corbeille reporté : {e}");
@@ -112,13 +119,14 @@ pub fn run() {
             }
 
             let sync = sync::restore(&store);
+            drop(store);
             let ai = ai::service(secrets.clone())?;
             let updates = updates::service()?;
             app.manage(AppState {
                 sync,
                 secrets,
                 ai,
-                store: Mutex::new(store),
+                db,
                 connectors: tokio::sync::RwLock::new(connectors),
                 notion,
                 save_targets: save_targets::SaveTargets::default(),

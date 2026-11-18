@@ -11,6 +11,7 @@ pub mod ink;
 pub mod meta;
 pub mod model;
 pub mod notion;
+pub mod pool;
 pub mod store;
 pub mod trash;
 pub mod tree;
@@ -22,4 +23,5 @@ pub use error::{CoreError, Result};
 pub use model::{
     is_attachment_id, NewPage, Page, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary, SyncRow, TrashEntry,
 };
+pub use pool::Database;
 pub use store::{QuarantinedContent, SqliteStore};

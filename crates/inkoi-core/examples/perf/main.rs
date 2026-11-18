@@ -15,9 +15,10 @@
 mod generate;
 
 use std::path::{Path, PathBuf};
+use std::sync::{mpsc, Arc};
 use std::time::Instant;
 
-use inkoi_core::{PageKind, PagePatch, SqliteStore};
+use inkoi_core::{Database, PageKind, PagePatch, SqliteStore};
 use serde_json::Value;
 
 use generate::Landmarks;
@@ -278,6 +279,65 @@ fn run(dir: &Path) {
         (cold, warm),
         None,
         "tâches matérialisées à venir (B2)",
+    );
+
+    // Pool (#95) : lire une page pendant qu'une écriture longue tient l'écrivain (synchronisation
+    // qui applique ses pages, import…). Avant #95, une seule connexion : la lecture attendait.
+    let db = Arc::new(Database::open(&path, 2).expect("pool"));
+    let light = documents
+        .iter()
+        .find(|id| **id != marks.heavy_document)
+        .expect("document léger")
+        .to_string();
+    let during_write = |on_writer: bool| -> f64 {
+        let (started, ready) = mpsc::channel();
+        let writer = {
+            let (db, id, content) = (db.clone(), marks.heavy_document.clone(), content.clone());
+            std::thread::spawn(move || {
+                db.write(|s| {
+                    s.transaction(|s| {
+                        started.send(()).expect("signal");
+                        // Huit enregistrements du document de 2 000 blocs : environ 100 ms.
+                        for _ in 0..8 {
+                            s.update_page(
+                                &id,
+                                PagePatch {
+                                    content: Some(content.clone()),
+                                    ..Default::default()
+                                },
+                            )?;
+                        }
+                        Ok(())
+                    })
+                })
+                .expect("écriture longue")
+            })
+        };
+        ready.recv().expect("écriture commencée");
+        let start = Instant::now();
+        let page = if on_writer {
+            db.write(|s| s.get_page(&light))
+        } else {
+            db.read(|s| s.get_page(&light))
+        };
+        let elapsed = start.elapsed().as_secs_f64() * 1e3;
+        page.expect("lecture");
+        writer.join().expect("fil d'écriture");
+        elapsed
+    };
+    let pooled = (during_write(false), during_write(false));
+    let single = (during_write(true), during_write(true));
+    add(
+        "Lecture d'une page pendant un enregistrement long (lecteur du pool)",
+        pooled,
+        Some(16.0),
+        "WAL : n'attend pas l'écrivain (#95)",
+    );
+    add(
+        "Même lecture sur la connexion d'écriture (fonctionnement d'avant #95)",
+        single,
+        None,
+        "attend la fin de l'écriture",
     );
 
     // Volumes réels de la base mesurée.

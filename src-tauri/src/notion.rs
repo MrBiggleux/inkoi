@@ -15,7 +15,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::commands::attachments_dir;
 use crate::error::Result as CmdResult;
-use crate::AppState;
+use crate::{db, AppState};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,10 +45,11 @@ pub async fn notion_import(
     // Connecteur activé, sinon refusé.
     state.connectors.read().await.get_enabled("notion")?;
     let client = state.notion.client(&request.op_id)?;
-    let existing: HashSet<String> = {
-        let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-        store.list_pages()?.into_iter().map(|p| p.id).collect()
-    };
+    let existing: HashSet<String> = db::read(&state, |s| s.list_pages())
+        .await?
+        .into_iter()
+        .map(|p| p.id)
+        .collect();
     let files = attachments_dir(&app)?;
     let op_id = request.op_id.clone();
     let emit = |progress: Progress| {
@@ -74,19 +75,23 @@ pub async fn notion_import(
     state.notion.finish(&request.op_id);
     let fetched = fetched?;
     let mut report = fetched.report;
-    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-    let written = store.transaction(|s| {
-        let written = import::write_pages(
-            s,
-            fetched.pages,
-            ImportFolder {
-                title: &request.folder_title,
-                icon: "📥",
-            },
-        )?;
-        let updated = import::update_pages(s, fetched.updates)?;
-        Ok((written, updated))
-    });
+    // Écriture finale en une transaction, hors du fil de l'interface (#95).
+    let (pages, updates, folder_title) = (fetched.pages, fetched.updates, request.folder_title);
+    let written = db::write(&state, move |store| {
+        Ok(store.transaction(|s| {
+            let written = import::write_pages(
+                s,
+                pages,
+                ImportFolder {
+                    title: &folder_title,
+                    icon: "📥",
+                },
+            )?;
+            let updated = import::update_pages(s, updates)?;
+            Ok((written, updated))
+        }))
+    })
+    .await?;
     match written {
         Ok((written, updated)) => {
             report.pages = written.pages;

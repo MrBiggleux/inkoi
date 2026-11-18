@@ -17,7 +17,7 @@ use tauri_plugin_dialog::DialogExt;
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Result as CmdResult};
-use crate::AppState;
+use crate::{db, AppState};
 
 const CONFIG_KEY: &str = "sync.config";
 const LAST_SYNC_KEY: &str = "sync.lastSync";
@@ -118,13 +118,18 @@ fn load_config(store: &SqliteStore) -> Option<SyncConfig> {
         .and_then(|v| serde_json::from_value(v).ok())
 }
 
+/// Sur l'écrivain ; à n'appeler que hors du fil de l'interface (`spawn_blocking`, #95).
 fn with_store<T>(state: &AppState, f: impl FnOnce(&SqliteStore) -> inkoi_core::Result<T>) -> CmdResult<T> {
-    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
+    let store = db::writer(state)?;
     Ok(f(&store)?)
 }
 
 fn status(state: &AppState) -> CmdResult<SyncStatus> {
-    let last_sync = with_store(state, |s| s.get_setting(LAST_SYNC_KEY))?.and_then(|v| serde_json::from_value(v).ok());
+    // Sur un lecteur : l'état s'affiche même pendant qu'un passage écrit.
+    let last_sync = state
+        .db
+        .read(|s| s.get_setting(LAST_SYNC_KEY))?
+        .and_then(|v| serde_json::from_value(v).ok());
     let session = state.sync.session.lock()?;
     Ok(match session.as_ref() {
         Some(s) => SyncStatus {
@@ -178,8 +183,8 @@ fn vault_dir(chosen: &Path) -> PathBuf {
 }
 
 #[tauri::command]
-pub fn sync_status(state: State<'_, AppState>) -> CmdResult<SyncStatus> {
-    status(&state)
+pub async fn sync_status(app: AppHandle) -> CmdResult<SyncStatus> {
+    db::blocking(app, status).await
 }
 
 /// Ouvre le choix du dossier de synchronisation côté cœur, puis décrit ce qu'il contient.
@@ -320,7 +325,7 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<SyncReport> {
         };
         let result = opened.and_then(|(vault, config)| {
             inkoi_sync::sync(
-                &state.store,
+                state.db.writer(),
                 &SyncOptions {
                     root: Path::new(&config.folder),
                     vault: &vault,
@@ -357,7 +362,11 @@ pub struct SyncSettings {
 }
 
 #[tauri::command]
-pub fn sync_configure(state: State<'_, AppState>, settings: SyncSettings) -> CmdResult<SyncStatus> {
+pub async fn sync_configure(app: AppHandle, settings: SyncSettings) -> CmdResult<SyncStatus> {
+    db::blocking(app, move |state| configure(state, settings)).await
+}
+
+fn configure(state: &AppState, settings: SyncSettings) -> CmdResult<SyncStatus> {
     let config = {
         let mut session = state.sync.session.lock()?;
         let session = session.as_mut().ok_or(err!(SyncNotConfigured))?;
@@ -369,24 +378,28 @@ pub fn sync_configure(state: State<'_, AppState>, settings: SyncSettings) -> Cmd
         }
         session.config.clone()
     };
-    with_store(&state, |s| s.set_setting(CONFIG_KEY, &serde_json::to_value(&config)?))?;
-    status(&state)
+    with_store(state, |s| s.set_setting(CONFIG_KEY, &serde_json::to_value(&config)?))?;
+    status(state)
 }
 
 /// Délie cet appareil : les pages restent ici, le dossier reste intact pour les autres appareils.
 #[tauri::command]
-pub fn sync_disconnect(state: State<'_, AppState>) -> CmdResult<SyncStatus> {
+pub async fn sync_disconnect(app: AppHandle) -> CmdResult<SyncStatus> {
+    db::blocking(app, disconnect).await
+}
+
+fn disconnect(state: &AppState) -> CmdResult<SyncStatus> {
     if let Some(session) = state.sync.session.lock()?.take() {
         keychain::forget(&session.config.vault);
     }
-    with_store(&state, |s| {
+    with_store(state, |s| {
         s.transaction(|s| {
             s.clear_sync_state()?;
             s.set_setting(CONFIG_KEY, &serde_json::Value::Null)?;
             s.set_setting(LAST_SYNC_KEY, &serde_json::Value::Null)
         })
     })?;
-    status(&state)
+    status(state)
 }
 
 fn clean_name(name: &str) -> String {

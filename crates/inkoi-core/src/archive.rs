@@ -21,7 +21,7 @@ use serde_json::Value;
 use zip::write::SimpleFileOptions;
 
 use crate::import::{self, ImportFolder, ImportedPage};
-use crate::{is_attachment_id, CoreError, PageKind, SqliteStore};
+use crate::{is_attachment_id, CoreError, Database, PageKind, SqliteStore};
 
 pub const FORMAT: &str = "notylus-archive";
 pub const VERSION: u32 = 1;
@@ -118,6 +118,34 @@ fn date(value: Option<&str>) -> Option<DateTime<Utc>> {
 
 /// Écrit l'archive complète : pages, réglages choisis (`settings`, déjà filtrés : aucun
 /// secret) et fichiers du dossier des pièces jointes.
+/// Exporte la base dans `path` (#95) : sur un lecteur du pool, en une transaction de lecture, donc
+/// cohérent et sans bloquer les enregistrements. Un contenu illisible fait refaire l'export par
+/// l'écrivain, qui le met en quarantaine (`quarantine.json`).
+pub fn export_to_file(
+    db: &Database,
+    settings: &[(String, Value)],
+    attachments_dir: &Path,
+    generator: &str,
+    path: &Path,
+) -> Result<Manifest> {
+    db.read_or_retry(
+        |store| {
+            let file = std::fs::File::create(path)?;
+            store.conn.execute_batch("BEGIN").map_err(CoreError::from)?;
+            let result = export(
+                store,
+                settings,
+                attachments_dir,
+                generator,
+                std::io::BufWriter::new(file),
+            );
+            let _ = store.conn.execute_batch("COMMIT");
+            result
+        },
+        |e| matches!(e, ArchiveError::Core(CoreError::CorruptContent(_))),
+    )
+}
+
 pub fn export<W: Write + Seek>(
     store: &SqliteStore,
     settings: &[(String, Value)],
@@ -367,6 +395,33 @@ mod tests {
         assert_eq!(quarantine.len(), 1);
         assert_eq!(quarantine[0]["pageId"], note.id);
         assert_eq!(quarantine[0]["content"], r#"{"type": "doc""#);
+    }
+
+    /// Export depuis le pool (#95) : sur un lecteur ; un contenu illisible fait refaire l'export
+    /// par l'écrivain, et la quarantaine reste complète.
+    #[test]
+    fn export_depuis_le_pool() {
+        let dir = temp_dir("pool");
+        let db = Database::open(dir.join("notylus.db"), 2).unwrap();
+        let (folder, note) = db.write(|s| Ok(sample(s))).unwrap();
+        let path = dir.join("archive.zip");
+        let manifest = export_to_file(&db, &[], &dir.join("attachments"), "Inkoi test", &path).unwrap();
+        assert_eq!(manifest.pages, 2);
+
+        db.write(|s| {
+            s.corrupt_content_for_tests(&note.id);
+            Ok(())
+        })
+        .unwrap();
+        let manifest = export_to_file(&db, &[], &dir.join("attachments"), "Inkoi test", &path).unwrap();
+        assert_eq!(manifest.pages, 1);
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+        let pages: Vec<Page> = read_json(&mut zip, "pages.json").unwrap().unwrap();
+        assert_eq!(pages[0].id, folder.id);
+        let quarantine: Vec<Value> = read_json(&mut zip, "quarantine.json").unwrap().unwrap();
+        assert_eq!(quarantine.len(), 1);
+        assert_eq!(quarantine[0]["pageId"], note.id);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

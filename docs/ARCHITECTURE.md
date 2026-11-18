@@ -66,6 +66,11 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   `links_*`, `sync_*`). Chacune est déclarée dans `src-tauri/build.rs` (`COMMANDS`), qui en fait une permission
   `allow-<commande>` ; `src-tauri/permissions/*.toml` les regroupe par domaine et `capabilities/default.json`
   n'accorde que ces groupes. Une commande non déclarée est refusée.
+- **Hors du fil de l'interface** (#95) : une commande Tauri synchrone s'exécute sur le fil principal et fige la
+  fenêtre tant qu'elle travaille. Les commandes sont donc `async` et font leur travail bloquant dans `spawn_blocking`
+  par `src-tauri/src/db.rs` : `db::read` (lecteur du pool), `db::write` (écrivain), `db::blocking` (trousseau,
+  accès multiples). Le test `commands_do_not_run_on_the_main_thread` refuse toute commande synchrone hors d'une courte
+  liste (annulations, chemin d'une pièce jointe, lancement de l'installateur).
 - **Erreurs** : `src-tauri/src/error.rs` convertit les erreurs des crates en `{ code, subject?, detail? }`
   (`ErrorCode` en camelCase, macros `err!` / `bail!`). L'interface les affiche avec `describeError`
   (`src/i18n`), dans la langue choisie : un texte par code dans `locales/*/errors.ts`, exigé par le type. Le
@@ -225,6 +230,13 @@ savent écrire : encadré → citation avec emoji, dépliant → titre ou paragr
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
+- **Pool de connexions** (`crates/inkoi-core/src/pool.rs`, #95) : `Database` ouvre un écrivain (qui migre la base) et
+  quatre lecteurs en lecture seule (`SqliteStore::open_reader`, `query_only`). En WAL, une lecture n'attend pas une
+  écriture : ouvrir une page pendant qu'une synchronisation applique ses pages prend 0,2 à 3 ms au lieu de ~70 ms
+  (`docs/PERFORMANCE.md`). Un lecteur ne peut pas mettre un contenu illisible en quarantaine : `Database::read` refait
+  alors la lecture sur l'écrivain. L'export d'archive se fait sur un lecteur, dans une transaction de lecture
+  (`archive::export_to_file`) : cohérent, sans bloquer les enregistrements. La synchronisation garde l'écrivain
+  (`Database::writer`), comme avant.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
     (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré ;

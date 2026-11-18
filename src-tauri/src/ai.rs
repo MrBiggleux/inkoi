@@ -24,7 +24,7 @@ use tauri::{AppHandle, Emitter, State};
 use crate::error::Result as CmdResult;
 use crate::secrets::ai_key;
 use crate::settings_access::AI_PROVIDER_KEY;
-use crate::AppState;
+use crate::{db, AppState};
 
 /// Événement : morceau de texte reçu pour la demande `opId`.
 pub const AI_EVENT: &str = "inkoi://ai";
@@ -102,10 +102,8 @@ fn legacy_key(provider: Provider, stored: &Value) -> Option<String> {
 
 fn stored_config(state: &AppState) -> CmdResult<(AiConfig, Value)> {
     let raw = state
-        .store
-        .lock()
-        .map_err(|_| err!(DatabaseUnavailable))?
-        .get_setting(AI_PROVIDER_KEY)?
+        .db
+        .read(|s| s.get_setting(AI_PROVIDER_KEY))?
         .filter(|v| !v.is_null())
         .ok_or(err!(AiNotConfigured))?;
     let config = serde_json::from_value(raw.clone()).map_err(|e| err!(AiConfigInvalid).detail(e))?;
@@ -160,8 +158,9 @@ pub fn ai_cancel(state: State<'_, AppState>, op_id: String) {
 
 /// Clés enregistrées au trousseau, par fournisseur (jamais les clés elles-mêmes).
 #[tauri::command]
-pub fn ai_status(state: State<'_, AppState>) -> CmdResult<bestiaire_ai::KeyStatus> {
-    Ok(state.ai.key_status()?)
+pub async fn ai_status(app: AppHandle) -> CmdResult<bestiaire_ai::KeyStatus> {
+    // Trousseau du système (D-Bus, Keychain) : hors du fil de l'interface (#95).
+    db::blocking(app, |state| Ok(state.ai.key_status()?)).await
 }
 
 /// Vérifie une clé : celle saisie (`key`) ou, à défaut, celle du trousseau. Rien d'autre n'est

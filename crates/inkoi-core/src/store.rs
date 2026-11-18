@@ -168,6 +168,9 @@ fn prune_backups(dir: &Path, keep: usize) -> std::io::Result<()> {
 
 pub struct SqliteStore {
     pub(crate) conn: Connection,
+    /// Connexion de lecture du pool (`Database`, #95) : n'écrit rien, pas même la quarantaine,
+    /// que l'écrivain refait en relisant la page.
+    read_only: bool,
 }
 
 impl SqliteStore {
@@ -179,14 +182,31 @@ impl SqliteStore {
         Self::init(Connection::open(path)?, backups.as_deref())
     }
 
+    /// Connexion de lecture seule sur une base déjà ouverte (et migrée) par un écrivain. En WAL,
+    /// elle lit pendant qu'une écriture est en cours, sans l'attendre.
+    pub fn open_reader(path: impl AsRef<Path>) -> Result<Self> {
+        use rusqlite::OpenFlags;
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI,
+        )?;
+        conn.execute_batch("PRAGMA query_only = ON; PRAGMA busy_timeout = 5000;")?;
+        Ok(Self { conn, read_only: true })
+    }
+
+    /// Connexion de lecture seule.
+    pub fn is_reader(&self) -> bool {
+        self.read_only
+    }
+
     pub fn open_in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?, None)
     }
 
     fn init(mut conn: Connection, backups: Option<&Path>) -> Result<Self> {
-        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")?;
+        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
         migrate(&mut conn, MIGRATIONS, backups)?;
-        Ok(Self { conn })
+        Ok(Self { conn, read_only: false })
     }
 
     /// Version du schéma de la base ouverte (`PRAGMA user_version`).
@@ -233,7 +253,8 @@ impl SqliteStore {
         for stored in rows {
             match self.readable(stored?) {
                 Ok(page) => pages.push(page),
-                Err(CoreError::CorruptContent(_)) => {}
+                // Un lecteur ne peut pas mettre en quarantaine : l'écrivain refera la lecture.
+                Err(CoreError::CorruptContent(_)) if !self.read_only => {}
                 Err(e) => return Err(e),
             }
         }
@@ -264,6 +285,9 @@ impl SqliteStore {
 
     /// Met un contenu illisible de côté, une seule fois par contenu distinct.
     fn quarantine(&self, page_id: &str, content: &str, error: &str) -> Result<()> {
+        if self.read_only {
+            return Ok(());
+        }
         self.conn.execute(
             "INSERT OR IGNORE INTO pages_quarantine (page_id, content, error, quarantined_at)
              VALUES (?1, ?2, ?3, ?4)",

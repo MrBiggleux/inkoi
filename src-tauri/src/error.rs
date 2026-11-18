@@ -264,6 +264,7 @@ impl From<CoreError> for Error {
             CoreError::CorruptContent(id) => err!(CorruptContent, id),
             CoreError::AlreadyExists(id) => err!(PageExists, id),
             CoreError::Backup(e) => err!(Io).detail(e),
+            CoreError::Unavailable => err!(DatabaseUnavailable),
             CoreError::ReadOnlyContent(id) => err!(ReadOnlyContent, id),
             CoreError::UnknownKind(kind) => err!(UnknownKind, kind),
             CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),

@@ -14,7 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::commands::attachments_dir;
 use crate::error::Result as CmdResult;
 use crate::settings_access;
-use crate::AppState;
+use crate::{db, AppState};
 
 const GENERATOR: &str = concat!("Inkoi ", env!("CARGO_PKG_VERSION"));
 
@@ -56,16 +56,19 @@ pub async fn data_export(
     };
     let path = path.into_path().map_err(|e| err!(Io).detail(e))?;
     let files = attachments_dir(&app)?;
-    let settings = {
-        let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-        exportable_settings(&store)?
-    };
+    let settings = db::write(&state, exportable_settings).await?;
     // Écriture dans un fichier voisin, renommé à la fin : jamais d'archive à moitié écrite.
     let partial = path.with_extension("zip.partiel");
+    // Sur un lecteur, en une transaction de lecture (#95) : l'archive est cohérente et les
+    // enregistrements continuent pendant l'export. Un contenu illisible la fait refaire par
+    // l'écrivain, qui le met en quarantaine (`quarantine.json`).
     let manifest = {
-        let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-        let file = std::fs::File::create(&partial)?;
-        archive::export(&store, &settings, &files, GENERATOR, std::io::BufWriter::new(file))
+        let (db, partial) = (state.db.clone(), partial.clone());
+        tauri::async_runtime::spawn_blocking(move || {
+            archive::export_to_file(&db, &settings, &files, GENERATOR, &partial)
+        })
+        .await
+        .map_err(|e| err!(Internal).detail(e))?
     };
     match manifest {
         Ok(manifest) => {
@@ -101,9 +104,12 @@ pub async fn data_import(
     };
     let path = path.into_path().map_err(|e| err!(Io).detail(e))?;
     let files = attachments_dir(&app)?;
-    let file = std::io::BufReader::new(std::fs::File::open(path)?);
-    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-    Ok(Some(archive::import(&store, &files, &importable, &folder_title, file)?))
+    // Lecture et écriture hors du fil de l'interface (#95), sur l'écrivain, en une transaction.
+    db::write(&state, move |store| {
+        let file = std::io::BufReader::new(std::fs::File::open(path)?);
+        Ok(Some(archive::import(store, &files, &importable, &folder_title, file)?))
+    })
+    .await
 }
 
 /// Importe un export Notion « Markdown & CSV » (ZIP) choisi dans la boîte de dialogue (`None` si
@@ -131,13 +137,10 @@ pub async fn data_import_notion(
     let files = attachments_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<NotionReport>> {
         let state = app.state::<AppState>();
-        let existing: HashSet<String> = {
-            let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-            store.list_pages()?.into_iter().map(|p| p.id).collect()
-        };
+        let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
         let file = std::io::BufReader::new(std::fs::File::open(path)?);
         let plan = notion::plan(file, &existing)?;
-        let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
+        let store = db::writer(&state)?;
         Ok(Some(plan.commit(&store, &files, &folder_title)?))
     })
     .await

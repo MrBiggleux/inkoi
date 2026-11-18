@@ -17,15 +17,18 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::error::Result as CmdResult;
 use crate::settings_access::{self, AI_PROVIDER_KEY};
-use crate::{save_targets, secrets, AppState};
+use crate::{db, save_targets, secrets, AppState};
 
 const ENABLED_CONNECTORS_KEY: &str = "connectors.enabled";
 /// Cache local d'un connecteur (évènements lisibles hors ligne…), sans secret.
 pub const CONNECTOR_CACHE_PREFIX: &str = "connectors.cache.";
 
-fn with_store<T>(state: &State<'_, AppState>, f: impl FnOnce(&SqliteStore) -> inkoi_core::Result<T>) -> CmdResult<T> {
-    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-    Ok(f(&store)?)
+/// Écriture sur l'écrivain, avec une fonction du cœur (erreurs du cœur converties).
+async fn write<T: Send + 'static>(
+    state: &AppState,
+    f: impl FnOnce(&SqliteStore) -> inkoi_core::Result<T> + Send + 'static,
+) -> CmdResult<T> {
+    db::write(state, move |s| Ok(f(s)?)).await
 }
 
 pub fn enabled_connectors(store: &SqliteStore) -> Vec<String> {
@@ -38,88 +41,95 @@ pub fn enabled_connectors(store: &SqliteStore) -> Vec<String> {
 }
 
 #[tauri::command]
-pub fn pages_list(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary>> {
-    with_store(&state, |s| s.list_pages())
+pub async fn pages_list(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary>> {
+    db::read(&state, |s| s.list_pages()).await
 }
 
 #[tauri::command]
-pub fn pages_get(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
-    with_store(&state, |s| s.get_page(&id))
+pub async fn pages_get(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
+    db::read(&state, move |s| s.get_page(&id)).await
 }
 
 #[tauri::command]
-pub fn pages_create(state: State<'_, AppState>, input: NewPage) -> CmdResult<Page> {
-    with_store(&state, |s| s.create_page(input))
+pub async fn pages_create(state: State<'_, AppState>, input: NewPage) -> CmdResult<Page> {
+    write(&state, move |s| s.create_page(input)).await
 }
 
 #[tauri::command]
-pub fn pages_update(state: State<'_, AppState>, id: String, patch: PagePatch) -> CmdResult<Page> {
-    with_store(&state, |s| s.update_page(&id, patch))
+pub async fn pages_update(state: State<'_, AppState>, id: String, patch: PagePatch) -> CmdResult<Page> {
+    write(&state, move |s| s.update_page(&id, patch)).await
 }
 
 /// Range la page sous `parent_id` (racine si absent), juste avant la sœur `before_id`, ou à la
 /// fin. Le cœur calcule la position et refuse un cycle (ADR 0006).
 #[tauri::command]
-pub fn pages_move(
+pub async fn pages_move(
     state: State<'_, AppState>,
     id: String,
     parent_id: Option<String>,
     before_id: Option<String>,
 ) -> CmdResult<Page> {
-    with_store(&state, |s| s.move_page(&id, parent_id.as_deref(), before_id.as_deref()))
+    write(&state, move |s| {
+        s.move_page(&id, parent_id.as_deref(), before_id.as_deref())
+    })
+    .await
 }
 
 /// Met la page et ses sous-pages à la corbeille (restaurables avec `trash_restore`).
 #[tauri::command]
-pub fn pages_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
-    with_store(&state, |s| s.trash_page(&id).map(|_| ()))
+pub async fn pages_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    write(&state, move |s| s.trash_page(&id).map(|_| ())).await
 }
 
 #[tauri::command]
-pub fn pages_meta_get(state: State<'_, AppState>, id: String) -> CmdResult<PageMeta> {
-    with_store(&state, |s| s.page_meta(&id))
+pub async fn pages_meta_get(state: State<'_, AppState>, id: String) -> CmdResult<PageMeta> {
+    db::read(&state, move |s| s.page_meta(&id)).await
 }
 
 #[tauri::command]
-pub fn pages_meta_list(state: State<'_, AppState>) -> CmdResult<Vec<PageMeta>> {
-    with_store(&state, |s| s.all_page_meta())
+pub async fn pages_meta_list(state: State<'_, AppState>) -> CmdResult<Vec<PageMeta>> {
+    db::read(&state, |s| s.all_page_meta()).await
 }
 
 #[tauri::command]
-pub fn pages_meta_update(state: State<'_, AppState>, id: String, patch: PageMetaPatch) -> CmdResult<PageMeta> {
-    with_store(&state, |s| s.update_page_meta(&id, patch))
+pub async fn pages_meta_update(state: State<'_, AppState>, id: String, patch: PageMetaPatch) -> CmdResult<PageMeta> {
+    write(&state, move |s| s.update_page_meta(&id, patch)).await
 }
 
 /// Contenu de la corbeille ; les entrées trop anciennes partent d'abord.
 #[tauri::command]
-pub fn trash_list(state: State<'_, AppState>) -> CmdResult<Vec<TrashEntry>> {
-    with_store(&state, |s| {
+pub async fn trash_list(state: State<'_, AppState>) -> CmdResult<Vec<TrashEntry>> {
+    write(&state, |s| {
         s.trash_purge_expired(chrono::Utc::now())?;
         s.trash_list()
     })
+    .await
 }
 
 #[tauri::command]
-pub fn trash_restore(state: State<'_, AppState>, id: String) -> CmdResult<String> {
-    with_store(&state, |s| s.trash_restore(&id))
+pub async fn trash_restore(state: State<'_, AppState>, id: String) -> CmdResult<String> {
+    write(&state, move |s| s.trash_restore(&id)).await
 }
 
 #[tauri::command]
-pub fn trash_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
-    with_store(&state, |s| s.trash_delete(&id))
+pub async fn trash_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    write(&state, move |s| s.trash_delete(&id)).await
 }
 
 #[tauri::command]
-pub fn trash_empty(state: State<'_, AppState>) -> CmdResult<usize> {
-    with_store(&state, |s| s.trash_empty())
+pub async fn trash_empty(state: State<'_, AppState>) -> CmdResult<usize> {
+    write(&state, |s| s.trash_empty()).await
 }
 
 /// Lit un réglage de l'interface (liste dans `settings_access`). La clé d'IA n'en sort pas :
 /// l'interface reçoit `hasKey`.
 #[tauri::command]
-pub fn settings_get(state: State<'_, AppState>, key: String) -> CmdResult<Option<Value>> {
+pub async fn settings_get(state: State<'_, AppState>, key: String) -> CmdResult<Option<Value>> {
     settings_access::check_key(&key)?;
-    let value = with_store(&state, |s| s.get_setting(&key))?;
+    let value = {
+        let key = key.clone();
+        db::read(&state, move |s| s.get_setting(&key)).await?
+    };
     Ok(if key == AI_PROVIDER_KEY {
         value.map(|v| secrets::ai_for_ui(v, &state.ai))
     } else {
@@ -130,14 +140,14 @@ pub fn settings_get(state: State<'_, AppState>, key: String) -> CmdResult<Option
 /// Enregistre un réglage de l'interface. Pour l'IA, la clé va au trousseau du système (une
 /// clé absente garde celle du fournisseur) ; la base ne garde que le reste.
 #[tauri::command]
-pub fn settings_set(state: State<'_, AppState>, key: String, value: Value) -> CmdResult<()> {
+pub async fn settings_set(state: State<'_, AppState>, key: String, value: Value) -> CmdResult<()> {
     settings_access::check_key(&key)?;
     let value = if key == AI_PROVIDER_KEY {
         secrets::save_ai(value, &state.ai)?
     } else {
         value
     };
-    with_store(&state, |s| s.set_setting(&key, &value))
+    write(&state, move |s| s.set_setting(&key, &value)).await
 }
 
 #[tauri::command]
@@ -150,7 +160,7 @@ pub async fn connectors_set_enabled(state: State<'_, AppState>, id: String, enab
     let mut registry = state.connectors.write().await;
     registry.set_enabled(&id, enabled)?;
     let ids = serde_json::json!(registry.enabled_ids());
-    with_store(&state, |s| s.set_setting(ENABLED_CONNECTORS_KEY, &ids))
+    write(&state, move |s| s.set_setting(ENABLED_CONNECTORS_KEY, &ids)).await
 }
 
 /// Réglages d'un connecteur pour l'interface : les secrets n'en sortent pas.
@@ -179,9 +189,11 @@ pub async fn connectors_set_config(state: State<'_, AppState>, id: String, confi
         credentials::borrow_tokens(&mut config, source, source_config.as_ref(), state.secrets.as_ref())?;
     }
     let stored = connector.configure(config)?;
-    let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-    secrets::save_connector_config(&store, &id, &stored, state.secrets.as_ref())?;
-    drop(store);
+    let secrets = state.secrets.clone();
+    db::write(&state, move |s| {
+        secrets::save_connector_config(s, &id, &stored, secrets.as_ref())
+    })
+    .await?;
     Ok(connector.config())
 }
 
@@ -198,13 +210,17 @@ pub async fn connectors_invoke(
     // même si elle a échoué ensuite : un accès révoqué doit être oublié.
     let updates = connector.take_updates();
     if updates.config.is_some() || updates.cache.is_some() {
-        let store = state.store.lock().map_err(|_| err!(DatabaseUnavailable))?;
-        if let Some(config) = &updates.config {
-            secrets::save_connector_config(&store, &id, config, state.secrets.as_ref())?;
-        }
-        if let Some(cache) = &updates.cache {
-            store.set_setting(&format!("{CONNECTOR_CACHE_PREFIX}{id}"), cache)?;
-        }
+        let secrets = state.secrets.clone();
+        db::write(&state, move |store| {
+            if let Some(config) = &updates.config {
+                secrets::save_connector_config(store, &id, config, secrets.as_ref())?;
+            }
+            if let Some(cache) = &updates.cache {
+                store.set_setting(&format!("{CONNECTOR_CACHE_PREFIX}{id}"), cache)?;
+            }
+            Ok(())
+        })
+        .await?;
     }
     Ok(result?)
 }
@@ -215,7 +231,7 @@ pub async fn connectors_invoke(
 /// L'emplacement n'est jamais donné par l'interface : l'en-tête `x-token` porte le jeton à
 /// usage unique obtenu par `files_choose_save_path`, après le choix de l'utilisateur.
 #[tauri::command]
-pub fn files_write(state: State<'_, AppState>, request: Request<'_>) -> CmdResult<()> {
+pub async fn files_write(app: tauri::AppHandle, request: Request<'_>) -> CmdResult<()> {
     let InvokeBody::Raw(data) = request.body() else {
         bail!(InvalidInput);
     };
@@ -223,8 +239,16 @@ pub fn files_write(state: State<'_, AppState>, request: Request<'_>) -> CmdResul
         .headers()
         .get("x-token")
         .and_then(|v| v.to_str().ok())
-        .ok_or(err!(PathNotAllowed))?;
-    state.save_targets.write(token, data)
+        .ok_or(err!(PathNotAllowed))?
+        .to_owned();
+    // Fichier écrit hors du fil de l'interface (#95) : un PDF ou une archive peut être gros.
+    let data = data.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        app.state::<AppState>().save_targets.write(&token, &data)
+    })
+    .await
+    .map_err(|e| err!(Internal).detail(e))?
 }
 
 /// Ouvre la boîte de dialogue « Enregistrer sous » et renvoie un jeton à usage unique pour
@@ -269,7 +293,7 @@ pub(crate) fn attachments_dir(app: &tauri::AppHandle) -> CmdResult<std::path::Pa
 /// Le contenu arrive en binaire brut, son nom d'origine (encodé) dans l'en-tête `x-name` ;
 /// renvoie l'identifiant du fichier, à garder dans le document.
 #[tauri::command]
-pub fn attachments_save(app: tauri::AppHandle, request: Request<'_>) -> CmdResult<String> {
+pub async fn attachments_save(app: tauri::AppHandle, request: Request<'_>) -> CmdResult<String> {
     let InvokeBody::Raw(data) = request.body() else {
         bail!(InvalidInput);
     };
@@ -280,7 +304,12 @@ pub fn attachments_save(app: tauri::AppHandle, request: Request<'_>) -> CmdResul
         .map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned())
         .unwrap_or_default();
     let id = attachment_file_name(&name);
-    std::fs::write(attachments_dir(&app)?.join(&id), data)?;
+    let path = attachments_dir(&app)?.join(&id);
+    // Écriture hors du fil de l'interface (#95) : une vidéo peut peser des centaines de Mo.
+    let data = data.clone();
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(path, data))
+        .await
+        .map_err(|e| err!(Internal).detail(e))??;
     Ok(id)
 }
 

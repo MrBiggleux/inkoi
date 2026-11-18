@@ -55,6 +55,17 @@ Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 2000
 | Ouverture de la base de 20 000 lignes (lecture)                    |       93.4 |       37.7 |          — |            | lignes dans le JSON ; `db_rows` à venir (B2) |
 | Agenda (méthode actuelle : lire bases et documents)                |      241.9 |      252.1 |          — |            | tâches matérialisées à venir (B2)            |
 
+Pool de connexions (#95, même machine, 18 novembre 2026) : lire une page légère pendant qu'une transaction enregistre
+huit fois le document de 2 000 blocs.
+
+| Opération                                                             | Froid (ms) |  Chaud (ms) | Cible (ms) | Écart | Remarque                      |
+| --------------------------------------------------------------------- | ---------: | ----------: | ---------: | ----- | ----------------------------- |
+| Lecture d'une page pendant un enregistrement long (lecteur du pool)   |  1.9 à 2.8 |   0.2 à 0.3 |         16 | ✅    | WAL : n'attend pas l'écrivain |
+| Même lecture sur la connexion d'écriture (fonctionnement d'avant #95) |       65.0 | 68.4 à 69.8 |          — |       | attend la fin de l'écriture   |
+
+Les commandes ne s'exécutent plus sur le fil de l'interface (#95, test `commands_do_not_run_on_the_main_thread`) :
+une lecture lente ou une attente de verrou ne fige plus la fenêtre, quelle que soit sa durée.
+
 ### Synchronisation
 
 | Synchronisation               | Durée (ms) | Remarque            |

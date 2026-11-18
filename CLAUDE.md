@@ -93,7 +93,9 @@ changement sur un chemin chaud : `cargo run --release -p inkoi-core --example pe
 méthode dans [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 - **Cœur** : aucun parcours de toutes les pages pour une opération courante ; utiliser les tables
-  indexées (relations, tâches, FTS5). Travail lourd hors du fil de l'interface.
+  indexées (relations, tâches, FTS5). Travail lourd hors du fil de l'interface : toute commande Tauri est
+  `async` et passe par `src-tauri/src/db.rs` (`db::read` sur un lecteur du pool, `db::write` sur l'écrivain,
+  `db::blocking`), un test refuse les commandes synchrones (#95).
 - **Réseau** : aucune requête par ligne (lots, GraphQL avec alias, cache, debounce).
 - **Interface** :
   - listes longues virtualisées ;
