@@ -63,4 +63,8 @@ export const ink: Messages['ink'] = {
     cornell: { label: 'Kornel', description: 'Zaglavlje, kolona s natuknicama, beleške i rezime.' },
     storyboard: { label: 'Storibord', description: 'Šest kadrova 16:9 sa natpisima.' },
   },
+  /** Mode développeur (#93). */
+  latency:
+    'Kašnjenje poteza: medijana {median} ms · 95 % {p95} ms · maks. {max} ms ({count} tačaka)',
+  latencySlow: 'iznad 16 ms',
 };

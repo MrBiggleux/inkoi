@@ -5,6 +5,7 @@ import { ShortcutList } from '@/components/ShortcutList';
 import { Setting, Switch } from '@/components/ui';
 import { UpdateSettings } from '@/features/updates/UpdateSettings';
 import { LANGUAGES, useT, type Language } from '@/i18n';
+import { useDevTools } from '@/store/devtools';
 import { useHelp } from '@/store/help';
 import { useHome } from '@/store/home';
 import { useLanguageStore } from '@/store/language';
@@ -35,6 +36,7 @@ export function GeneralSettings() {
     if (!onboardingLoaded) void useOnboarding.getState().load();
   }, [onboardingLoaded]);
   const homeAtStartup = useHome((s) => s.startup);
+  const inkLatency = useDevTools((s) => s.inkLatency);
   const showHelp = (topic?: 'releases') => useHelp.getState().show(topic);
   return (
     <div className="section general-settings">
@@ -75,6 +77,14 @@ export function GeneralSettings() {
         />
       </Setting>
       <UpdateSettings />
+      <h3>{t('settings.general.developer')}</h3>
+      <Setting title={t('settings.general.inkLatency')} desc={t('settings.general.inkLatencyHint')}>
+        <Switch
+          on={inkLatency}
+          label={t('settings.general.inkLatency')}
+          onChange={(on) => useDevTools.getState().setInkLatency(on)}
+        />
+      </Setting>
       <h3>{t('shortcuts.title')}</h3>
       <p className="hint">{t('shortcuts.hint')}</p>
       <ShortcutList />

@@ -21,6 +21,10 @@ export const settings: Messages['settings'] = {
     openReleases: 'Release notes',
     whatsNew: 'Show what’s new after an update',
     whatsNewHint: 'The notes of the new version open once, at the first start after it.',
+    developer: 'Developer',
+    inkLatency: 'Measure stroke latency',
+    inkLatencyHint:
+      'Shows, above a notebook, the delay between the pointer and the screen (target: under 16 ms).',
   },
   ai: {
     providers: {

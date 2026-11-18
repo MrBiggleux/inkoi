@@ -20,6 +20,10 @@ export const settings: Messages['settings'] = {
     openReleases: 'Napomene o izdanju',
     whatsNew: 'Prikaži novosti posle ažuriranja',
     whatsNewHint: 'Napomene nove verzije otvaraju se jednom, pri prvom pokretanju posle nje.',
+    developer: 'Programer',
+    inkLatency: 'Meri kašnjenje poteza',
+    inkLatencyHint:
+      'Prikazuje, iznad sveske, kašnjenje između pokazivača i ekrana (cilj: manje od 16 ms).',
   },
   ai: {
     providers: {

@@ -64,4 +64,8 @@ export const ink = {
     cornell: { label: 'Cornell', description: "En-tête, colonne d'indices, notes et résumé." },
     storyboard: { label: 'Storyboard', description: 'Six cases 16:9 avec légendes.' },
   },
+  /** Mode développeur (#93). */
+  latency:
+    'Mesure de la latence du trait : médiane {median} ms · 95 % {p95} ms · max {max} ms ({count} points)',
+  latencySlow: 'au-dessus de 16 ms',
 };

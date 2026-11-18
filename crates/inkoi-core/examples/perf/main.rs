@@ -1,0 +1,316 @@
+//! Mesures de référence (ADR 0007, #93).
+//!
+//! ```text
+//! cargo run --release -p inkoi-core --example perf -- --generate <dossier>
+//! cargo run --release -p inkoi-core --example perf -- --run <dossier>
+//! ```
+//!
+//! `--generate` crée `<dossier>/notylus.db`, base synthétique déterministe (5 000 pages, document
+//! de 2 000 blocs, carnet de 50 000 tracés, base de 20 000 lignes, 30 000 liens, 2 000 tâches).
+//! `--run` mesure chaque opération deux fois, à froid puis à chaud, sur une copie de la base (la
+//! référence ne change pas), et affiche un tableau Markdown à reporter dans `docs/PERFORMANCE.md`.
+//! Les opérations que le cœur ne fait pas encore (rétroliens, recherche, agenda) sont mesurées
+//! par la méthode actuelle de l'application : lire toutes les pages concernées.
+
+mod generate;
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use inkoi_core::{PageKind, PagePatch, SqliteStore};
+use serde_json::Value;
+
+use generate::Landmarks;
+
+const DB: &str = "notylus.db";
+const LANDMARKS: &str = "perf-landmarks.json";
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let dir = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .map(PathBuf::from)
+    };
+    let (generate_dir, run_dir) = (dir("--generate"), dir("--run"));
+    if generate_dir.is_none() && run_dir.is_none() {
+        eprintln!("Usage : perf --generate <dossier> | --run <dossier>");
+        std::process::exit(2);
+    }
+    if let Some(dir) = generate_dir {
+        generate_into(&dir);
+    }
+    if let Some(dir) = run_dir {
+        run(&dir);
+    }
+}
+
+fn generate_into(dir: &Path) {
+    std::fs::create_dir_all(dir).expect("dossier");
+    let path = dir.join(DB);
+    if path.exists() {
+        std::fs::remove_file(&path).expect("ancienne base");
+    }
+    let start = Instant::now();
+    let store = SqliteStore::open(&path).expect("base");
+    let landmarks = generate::generate(&store).expect("génération");
+    let landmarks = serde_json::json!({
+        "heavyDocument": landmarks.heavy_document,
+        "heavyNotebook": landmarks.heavy_notebook,
+        "heavyDatabase": landmarks.heavy_database,
+        "mostLinked": landmarks.most_linked,
+    });
+    std::fs::write(dir.join(LANDMARKS), landmarks.to_string()).expect("repères");
+    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    println!(
+        "Base générée : {} ({} pages, {:.0} Mo) en {:.1} s",
+        path.display(),
+        generate::TOTAL,
+        size as f64 / 1e6,
+        start.elapsed().as_secs_f64()
+    );
+}
+
+fn landmarks(dir: &Path) -> Landmarks {
+    let raw: Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.join(LANDMARKS)).expect("repères : lancer --generate d'abord"),
+    )
+    .expect("repères lisibles");
+    let get = |k: &str| raw[k].as_str().expect("repère").to_owned();
+    Landmarks {
+        heavy_document: get("heavyDocument"),
+        heavy_notebook: get("heavyNotebook"),
+        heavy_database: get("heavyDatabase"),
+        most_linked: get("mostLinked"),
+    }
+}
+
+/// Une ligne du tableau : opération, froid, chaud, cible.
+struct Row {
+    name: &'static str,
+    cold: f64,
+    warm: f64,
+    target: Option<f64>,
+    note: &'static str,
+}
+
+/// Mesure `f` deux fois (froid, puis chaud), en millisecondes.
+fn twice<T>(mut f: impl FnMut() -> T) -> (f64, f64, T) {
+    let start = Instant::now();
+    let _ = f();
+    let cold = start.elapsed().as_secs_f64() * 1e3;
+    let start = Instant::now();
+    let value = f();
+    (cold, start.elapsed().as_secs_f64() * 1e3, value)
+}
+
+/// Parcourt un contenu JSON : appelle `f` sur chaque objet.
+fn walk(value: &Value, f: &mut impl FnMut(&serde_json::Map<String, Value>)) {
+    match value {
+        Value::Object(map) => {
+            f(map);
+            for v in map.values() {
+                walk(v, f);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|v| walk(v, f)),
+        _ => {}
+    }
+}
+
+fn run(dir: &Path) {
+    let marks = landmarks(dir);
+    // Copie : les écritures mesurées ne touchent pas la base de référence.
+    let work = tempfile::tempdir().expect("dossier temporaire");
+    let path = work.path().join(DB);
+    std::fs::copy(dir.join(DB), &path).expect("copie de la base");
+    let mut rows = Vec::new();
+    let mut add = |name, (cold, warm): (f64, f64), target, note| {
+        rows.push(Row {
+            name,
+            cold,
+            warm,
+            target,
+            note,
+        });
+    };
+
+    // Démarrage côté cœur : ouvrir la base, lire l'arborescence et les métadonnées.
+    let (cold, warm, (store, count)) = twice(|| {
+        let store = SqliteStore::open(&path).expect("base");
+        let pages = store.list_pages().expect("pages");
+        let _ = store.all_page_meta().expect("métadonnées");
+        (store, pages.len())
+    });
+    add(
+        "Ouverture de la base, arborescence et métadonnées",
+        (cold, warm),
+        None,
+        "part du démarrage (< 800 ms)",
+    );
+
+    let (cold, warm, page) = twice(|| store.get_page(&marks.heavy_document).expect("document"));
+    add(
+        "Ouverture du document de 2 000 blocs (lecture)",
+        (cold, warm),
+        Some(300.0),
+        "hors rendu de l'éditeur",
+    );
+
+    let content = page.content.clone();
+    let (cold, warm, _) = twice(|| {
+        store
+            .update_page(
+                &marks.heavy_document,
+                PagePatch {
+                    content: Some(content.clone()),
+                    ..Default::default()
+                },
+            )
+            .expect("enregistrement")
+    });
+    add(
+        "Enregistrement de ce document",
+        (cold, warm),
+        Some(30.0),
+        "sans relations ni index (pas encore)",
+    );
+
+    let summaries = store.list_pages().expect("pages");
+    let documents: Vec<&str> = summaries
+        .iter()
+        .filter(|p| p.kind == PageKind::Document)
+        .map(|p| p.id.as_str())
+        .collect();
+    let (cold, warm, sources) = twice(|| {
+        let mut sources = 0;
+        for id in &documents {
+            let page = store.get_page(id).expect("document");
+            let mut cites = false;
+            walk(&page.content, &mut |node| {
+                cites |= node.get("type").and_then(Value::as_str) == Some("pageMention")
+                    && node.get("attrs").and_then(|a| a.get("pageId")).and_then(Value::as_str)
+                        == Some(marks.most_linked.as_str());
+            });
+            sources += usize::from(cites);
+        }
+        sources
+    });
+    add(
+        "Rétroliens d'une page (méthode actuelle : lire tous les documents)",
+        (cold, warm),
+        Some(5.0),
+        "table `links` à venir (B2)",
+    );
+
+    let (cold, warm, _) = twice(|| {
+        store
+            .list_pages()
+            .expect("pages")
+            .into_iter()
+            .filter(|p| p.title.to_lowercase().contains("jardin"))
+            .take(50)
+            .count()
+    });
+    add(
+        "Recherche dans les titres (palette actuelle)",
+        (cold, warm),
+        Some(50.0),
+        "",
+    );
+
+    let all_ids: Vec<&str> = summaries.iter().map(|p| p.id.as_str()).collect();
+    let (cold, warm, hits) = twice(|| {
+        let mut hits = 0;
+        for id in &all_ids {
+            if let Ok(page) = store.get_page(id) {
+                hits += usize::from(page.content.to_string().contains("Lisbonne"));
+            }
+        }
+        hits
+    });
+    add(
+        "Recherche dans le contenu (sans index : lire toutes les pages)",
+        (cold, warm),
+        Some(50.0),
+        "FTS5 à venir (B2)",
+    );
+
+    let (cold, warm, notebook) = twice(|| store.get_page(&marks.heavy_notebook).expect("carnet"));
+    add(
+        "Ouverture du carnet de 50 000 tracés (lecture)",
+        (cold, warm),
+        Some(400.0),
+        "une seule page par carnet aujourd'hui",
+    );
+
+    let (cold, warm, database) = twice(|| store.get_page(&marks.heavy_database).expect("base"));
+    add(
+        "Ouverture de la base de 20 000 lignes (lecture)",
+        (cold, warm),
+        None,
+        "lignes dans le JSON ; `db_rows` à venir (B2)",
+    );
+
+    let sources_ids: Vec<&str> = summaries
+        .iter()
+        .filter(|p| matches!(p.kind, PageKind::Document | PageKind::Database))
+        .map(|p| p.id.as_str())
+        .collect();
+    let (cold, warm, tasks) = twice(|| {
+        let mut tasks = 0;
+        for id in &sources_ids {
+            let page = store.get_page(id).expect("page");
+            walk(&page.content, &mut |node| {
+                let dated_mention = node.get("type").and_then(Value::as_str) == Some("dateMention");
+                let dated_row = node
+                    .get("cells")
+                    .and_then(|c| c.get("date"))
+                    .is_some_and(|d| d.is_string());
+                tasks += usize::from(dated_mention || dated_row);
+            });
+        }
+        tasks
+    });
+    add(
+        "Agenda (méthode actuelle : lire bases et documents)",
+        (cold, warm),
+        None,
+        "tâches matérialisées à venir (B2)",
+    );
+
+    // Volumes réels de la base mesurée.
+    let mut links = 0;
+    for id in &documents {
+        walk(&store.get_page(id).expect("document").content, &mut |node| {
+            links += usize::from(node.get("type").and_then(Value::as_str) == Some("pageMention"));
+        });
+    }
+    let strokes = notebook.content["strokes"].as_array().map_or(0, Vec::len);
+    let db_rows = database.content["rows"].as_array().map_or(0, Vec::len);
+    let blocks = page.content["content"].as_array().map_or(0, Vec::len);
+
+    println!("## Mesures (`cargo run --release -p inkoi-core --example perf -- --run`)\n");
+    println!(
+        "Base : {count} pages, document de {blocks} blocs, carnet de {strokes} tracés, base de {db_rows} lignes, \
+         {links} liens, {tasks} tâches datées ; {sources} pages citent la page la plus liée ; {hits} pages contiennent \
+         le mot cherché.\n"
+    );
+    println!("| Opération | Froid (ms) | Chaud (ms) | Cible (ms) | Écart | Remarque |");
+    println!("| --- | ---: | ---: | ---: | --- | --- |");
+    for row in &rows {
+        let target = row.target.map_or("—".to_owned(), |t| format!("{t:.0}"));
+        // L'utilisateur subit d'abord la mesure à froid : elle seule vaut un ✅.
+        let status = match row.target {
+            Some(t) if row.cold <= t => "✅",
+            Some(t) if row.warm <= t => "⚠️ à froid",
+            Some(_) => "❌",
+            None => "",
+        };
+        println!(
+            "| {} | {:.1} | {:.1} | {} | {} | {} |",
+            row.name, row.cold, row.warm, target, status, row.note
+        );
+    }
+}

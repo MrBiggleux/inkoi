@@ -38,8 +38,10 @@ import {
   type Decoration,
 } from '@/features/decor/model';
 import { useDecor } from '@/store/decor';
+import { useDevTools } from '@/store/devtools';
 import { usePageSaver } from '@/store/workspace';
 import { PAPERS, paletteOf, paperDataUri } from './paper';
+import { LATENCY_TARGET, useInkLatency } from './inkLatency';
 import { PaperPicker } from './PaperPicker';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, readNotebook, strokeHit } from './strokes';
 import './notebook.css';
@@ -96,6 +98,8 @@ export function NotebookEditor({ page }: { page: Page }) {
   } | null>(null);
 
   const save = usePageSaver<NotebookContent>(page, 800);
+  // Mode développeur : latence du trait (ADR 0007).
+  const latency = useInkLatency(useDevTools((s) => s.inkLatency));
 
   const commit = (strokes: InkStroke[], before: InkStroke[]) => {
     const next = { ...notebook, strokes };
@@ -192,6 +196,7 @@ export function NotebookEditor({ page }: { page: Page }) {
     const ctx = liveRef.current!.getContext('2d')!;
     ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
     drawStroke(ctx, current.stroke, false);
+    latency.record(event.timeStamp);
   };
 
   const onPointerUp = () => {
@@ -359,6 +364,17 @@ export function NotebookEditor({ page }: { page: Page }) {
         </button>
       </div>
 
+      {latency.stats && (
+        <p className="ink-latency" aria-live="off">
+          {t('ink.latency', {
+            median: latency.stats.median.toFixed(1),
+            p95: latency.stats.p95.toFixed(1),
+            max: latency.stats.max.toFixed(1),
+            count: latency.stats.count,
+          })}
+          {latency.stats.p95 > LATENCY_TARGET && <strong> · {t('ink.latencySlow')}</strong>}
+        </p>
+      )}
       <div ref={containerRef} className="paper-viewport">
         <div className="paper" style={{ width: PAGE_WIDTH * scale, height: PAGE_HEIGHT * scale }}>
           <img

@@ -88,8 +88,9 @@ garde ses textes.
 
 Les cibles et le jeu de données de référence sont dans l'ADR 0007 : 5 000 pages, un document de
 2 000 blocs, un carnet de 200 pages, une base de 20 000 lignes. Mesurer avant et après tout
-changement sur un chemin chaud. L'exemple `cargo run --release -p inkoi-core --example perf`
-est livré en phase 3.
+changement sur un chemin chaud : `cargo run --release -p inkoi-core --example perf -- --generate <dossier>` puis
+`--run <dossier>` (et `-p inkoi-sync --example perf -- <dossier>` pour la synchronisation) ; mesures de référence et
+méthode dans [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 - **Cœur** : aucun parcours de toutes les pages pour une opération courante ; utiliser les tables
   indexées (relations, tâches, FTS5). Travail lourd hors du fil de l'interface.

@@ -63,4 +63,7 @@ export const ink: Messages['ink'] = {
     cornell: { label: 'Cornell', description: 'Header, cue column, notes and summary.' },
     storyboard: { label: 'Storyboard', description: 'Six 16:9 frames with captions.' },
   },
+  /** Mode développeur (#93). */
+  latency: 'Stroke latency: median {median} ms · 95% {p95} ms · max {max} ms ({count} points)',
+  latencySlow: 'above 16 ms',
 };

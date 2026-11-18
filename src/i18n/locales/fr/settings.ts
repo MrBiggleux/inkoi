@@ -24,6 +24,10 @@ export const settings = {
     whatsNew: 'Afficher les nouveautés après une mise à jour',
     whatsNewHint:
       'Les notes de la nouvelle version s’ouvrent une fois, au premier démarrage qui suit.',
+    developer: 'Développeur',
+    inkLatency: 'Mesurer la latence du trait',
+    inkLatencyHint:
+      'Affiche, au-dessus d’un carnet, le délai entre le pointeur et l’écran (cible : moins de 16 ms).',
   },
   ai: {
     /** Fournisseurs sans nom de marque (les autres gardent celui du catalogue de `@bestiaire/ai`). */

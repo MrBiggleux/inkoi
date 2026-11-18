@@ -1,0 +1,84 @@
+# Performances
+
+Cibles, jeu de données et règles : [ADR 0007](adr/0007-cibles-de-performance.md). Ce document garde les
+**mesures de référence** ; toute PR qui touche un chemin chaud y joint ses chiffres avant et après.
+
+## Mesurer
+
+```bash
+# Base de référence déterministe (graine fixe : la même base, octet pour octet, d'une machine à l'autre)
+cargo run --release -p inkoi-core --example perf -- --generate <dossier>
+# Mesures du cœur, chaque opération à froid puis à chaud, sur une copie de la base
+cargo run --release -p inkoi-core --example perf -- --run <dossier>
+# Passage de synchronisation sur la même base
+cargo run --release -p inkoi-sync --example perf -- <dossier>
+```
+
+La base (`<dossier>/notylus.db`, 76 Mo) contient :
+
+- **5 000 pages** :
+  - 3 500 documents, 500 carnets, 350 bases, 250 tableurs, 300 dossiers et 100 diagrammes ;
+  - les projets et les tableaux de bord de l'ADR comptent comme bases et tableurs, en attendant leurs types de page ;
+- un **document de 2 000 blocs** : titres, paragraphes, listes, tableaux, images et 300 mentions ;
+- un **carnet de 50 000 tracés**. Le modèle n'a encore qu'une page par carnet : le carnet de 200 pages de l'ADR y porte tous ses tracés ;
+- une **base de 20 000 lignes** et 15 propriétés, dont 2 formules ;
+- **30 000 liens** (mentions de pages) et **2 000 tâches datées**, réparties à moitié entre la grande base et des documents ;
+- quelques pages épinglées.
+
+Elle s'ouvre telle quelle dans l'application. Les opérations que le cœur ne fait pas encore sont mesurées par la
+**méthode actuelle** de l'application, qui lit toutes les pages concernées : rétroliens, recherche dans le contenu,
+agenda. Ces lignes sont le point de départ des optimisations de la phase 3 (B2).
+
+**Latence du trait** : Réglages › Général › Développeur › « Mesurer la latence du trait ». Au-dessus d'un carnet
+s'affichent la médiane, le 95ᵉ centile et le maximum des 240 derniers points. Chaque `pointermove` dessiné est
+horodaté, puis mesuré au `requestAnimationFrame` suivant (`features/ink/inkLatency.ts`).
+
+## Mesures de référence (18 novembre 2026)
+
+Machine : conteneur Linux, Intel Xeon 2,1 GHz, 4 cœurs, SSD, build `--release`. Ce n'est pas la machine de
+référence de l'ADR (portable milieu de gamme) : les chiffres valent pour comparer avant et après, pas comme verdict
+définitif. « Écart » : ✅ si la mesure **à froid** tient la cible, ⚠️ si seule la mesure à chaud la tient.
+
+### Cœur
+
+Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 20000 lignes, 30000 liens, 2000 tâches datées ; 871 pages citent la page la plus liée ; 3510 pages contiennent le mot cherché.
+
+| Opération                                                          | Froid (ms) | Chaud (ms) | Cible (ms) | Écart      | Remarque                                     |
+| ------------------------------------------------------------------ | ---------: | ---------: | ---------: | ---------- | -------------------------------------------- |
+| Ouverture de la base, arborescence et métadonnées                  |       28.3 |       23.8 |          — |            | part du démarrage (< 800 ms)                 |
+| Ouverture du document de 2 000 blocs (lecture)                     |        5.6 |        1.8 |        300 | ✅         | hors rendu de l'éditeur                      |
+| Enregistrement de ce document                                      |       16.2 |        9.2 |         30 | ✅         | sans relations ni index (pas encore)         |
+| Rétroliens d'une page (méthode actuelle : lire tous les documents) |       79.0 |       78.3 |          5 | ❌         | table `links` à venir (B2)                   |
+| Recherche dans les titres (palette actuelle)                       |       21.4 |       21.4 |         50 | ✅         |                                              |
+| Recherche dans le contenu (sans index : lire toutes les pages)     |     1734.4 |     1381.7 |         50 | ❌         | FTS5 à venir (B2)                            |
+| Ouverture du carnet de 50 000 tracés (lecture)                     |      618.7 |      367.5 |        400 | ⚠️ à froid | une seule page par carnet aujourd'hui        |
+| Ouverture de la base de 20 000 lignes (lecture)                    |       93.4 |       37.7 |          — |            | lignes dans le JSON ; `db_rows` à venir (B2) |
+| Agenda (méthode actuelle : lire bases et documents)                |      241.9 |      252.1 |          — |            | tâches matérialisées à venir (B2)            |
+
+### Synchronisation
+
+| Synchronisation               | Durée (ms) | Remarque            |
+| ----------------------------- | ---------: | ------------------- |
+| Premier passage (coffre neuf) |     8538.8 | 5000 pages envoyées |
+| Passage sans changement       |       49.2 | 0 pages envoyées    |
+
+Cible du passage sans changement : 300 ms → ✅
+
+### Interface (mode démo, Chromium sans écran)
+
+| Mesure                                                                                               |                                    Résultat |  Cible | Écart     |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------: | -----: | --------- |
+| Accueil affiché après le début de la navigation (build de production, `vite preview`, 5 chargements) |                                550 à 620 ms | 800 ms | ✅        |
+| Latence du trait, carnet de démonstration (240 points)                                               | médiane 2,6 ms · 95 % 13,8 ms · max 17,6 ms |  16 ms | ✅ (95 %) |
+
+## Lecture
+
+- **Rétroliens** (79 ms pour une cible de 5 ms), **recherche dans le contenu** (1,7 s pour 50 ms) et **agenda**
+  (240 ms) : tous relisent toutes les pages. Ce sont les chantiers B2 : table `links` remplie à l'écriture, FTS5,
+  tâches matérialisées.
+- **Carnet de 50 000 tracés** : 619 ms à froid, 368 ms à chaud, pour une cible de 400 ms. Tout le contenu est un seul
+  JSON. Les pages de carnet (à venir) permettront de ne lire que la page affichée.
+- **Base de 20 000 lignes** : 93 ms à froid, lecture seule ; le filtre et le tri se font dans l'interface. La table
+  `db_rows` (B2) sortira les lignes du JSON.
+- Lecture et enregistrement du grand document, recherche dans les titres et passage de synchronisation sans changement
+  tiennent leurs cibles.

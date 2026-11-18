@@ -145,3 +145,14 @@
     top: calc(var(--space) * -3 + 4px);
   }
 }
+
+/* Mode développeur : latence du trait (#93). */
+.ink-latency {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+.ink-latency strong {
+  color: var(--error);
+}
