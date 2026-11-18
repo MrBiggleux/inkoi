@@ -4,8 +4,11 @@ use serde::{Deserialize, Serialize};
 /// Type de page : document à blocs (façon Notion/Craft), carnet manuscrit
 /// (façon GoodNotes), base de données, tableur, dossier, diagramme (organigrammes, flux…) ou
 /// portfolio (collection d'images, vidéos, liens et fichiers).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+///
+/// `Unknown` garde le nom d'un type venu d'une version plus récente (synchronisation, archive) :
+/// la page reste listée, déplaçable et renommable, mais son contenu n'est jamais réécrit
+/// (`CoreError::ReadOnlyContent`, #94). Sérialisé comme une simple chaîne.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PageKind {
     Document,
     Notebook,
@@ -16,10 +19,23 @@ pub enum PageKind {
     Diagram,
     /// Contenu `PortfolioContent` versionné (`docs/formats/portfolio.md`).
     Portfolio,
+    /// Type inconnu de cette version, conservé tel quel.
+    Unknown(String),
 }
 
 impl PageKind {
-    pub fn as_str(self) -> &'static str {
+    /// Types connus de cette version, dans l'ordre du menu « Nouveau ».
+    pub const KNOWN: [PageKind; 7] = [
+        PageKind::Document,
+        PageKind::Notebook,
+        PageKind::Database,
+        PageKind::Spreadsheet,
+        PageKind::Folder,
+        PageKind::Diagram,
+        PageKind::Portfolio,
+    ];
+
+    pub fn as_str(&self) -> &str {
         match self {
             PageKind::Document => "document",
             PageKind::Notebook => "notebook",
@@ -28,19 +44,67 @@ impl PageKind {
             PageKind::Folder => "folder",
             PageKind::Diagram => "diagram",
             PageKind::Portfolio => "portfolio",
+            PageKind::Unknown(kind) => kind,
         }
     }
 
+    /// Type lu tel quel : un nom inconnu devient `Unknown` (jamais un document, qui serait
+    /// réécrit par l'éditeur de documents).
     pub fn parse(value: &str) -> Self {
         match value {
+            "document" => PageKind::Document,
             "notebook" => PageKind::Notebook,
             "database" => PageKind::Database,
             "spreadsheet" => PageKind::Spreadsheet,
             "folder" => PageKind::Folder,
             "diagram" => PageKind::Diagram,
             "portfolio" => PageKind::Portfolio,
-            _ => PageKind::Document,
+            other => PageKind::Unknown(other.to_owned()),
         }
+    }
+
+    pub fn is_known(&self) -> bool {
+        !matches!(self, PageKind::Unknown(_))
+    }
+}
+
+impl Serialize for PageKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for PageKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        Ok(PageKind::parse(&String::deserialize(deserializer)?))
+    }
+}
+
+/// Côté TypeScript, les seuls types connus (`PageKind::KNOWN`) : un type inconnu arrive comme une
+/// chaîne quelconque, que l'interface traite par `kindInfo` (#94).
+#[cfg(test)]
+impl ts_rs::TS for PageKind {
+    type WithoutGenerics = Self;
+    type OptionInnerType = Self;
+
+    fn name(_: &ts_rs::Config) -> String {
+        "PageKind".into()
+    }
+
+    fn inline(_: &ts_rs::Config) -> String {
+        PageKind::KNOWN
+            .iter()
+            .map(|kind| format!("\"{}\"", kind.as_str()))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    fn decl(cfg: &ts_rs::Config) -> String {
+        format!("type PageKind = {};", Self::inline(cfg))
+    }
+
+    fn decl_concrete(cfg: &ts_rs::Config) -> String {
+        Self::decl(cfg)
     }
 }
 
@@ -48,6 +112,7 @@ impl PageKind {
 ///
 /// `content` est un JSON opaque pour le cœur : document ProseMirror pour les
 /// documents, `NotebookContent` pour les carnets.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Page {
@@ -57,15 +122,21 @@ pub struct Page {
     pub icon: Option<String>,
     /// Image de couverture (dégradé, couleur ou image), JSON opaque pour le cœur.
     #[serde(default)]
+    #[cfg_attr(test, ts(type = "unknown"))]
     pub cover: Option<serde_json::Value>,
     pub kind: PageKind,
+    #[cfg_attr(test, ts(type = "unknown"))]
     pub content: serde_json::Value,
+    /// Schéma du contenu (`content::current_schema`) ; 1 pour tout contenu d'avant #94.
+    #[serde(default = "crate::content::first_schema")]
+    pub schema: u16,
     pub position: f64,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 
 /// Version légère d'une page pour l'arborescence de la barre latérale.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageSummary {
@@ -78,39 +149,49 @@ pub struct PageSummary {
     pub updated_at: DateTime<Utc>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewPage {
     pub parent_id: Option<String>,
     #[serde(default)]
     pub title: String,
+    #[cfg_attr(test, ts(optional = nullable))]
     pub icon: Option<String>,
     pub kind: PageKind,
 }
 
 /// Mise à jour partielle : seuls les champs présents sont modifiés.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PagePatch {
+    #[cfg_attr(test, ts(optional))]
     pub title: Option<String>,
     /// `Some(None)` retire l'icône.
     #[serde(default, with = "double_option")]
+    #[cfg_attr(test, ts(optional, type = "string | null"))]
     pub icon: Option<Option<String>>,
     /// `Some(None)` remonte la page à la racine.
     #[serde(default, with = "double_option")]
+    #[cfg_attr(test, ts(optional, type = "string | null"))]
     pub parent_id: Option<Option<String>>,
     /// Absent : inchangé. `null` (`Some(Value::Null)`) : page vierge, par exemple pour repartir
     /// d'un contenu neuf après une quarantaine.
     #[serde(default, deserialize_with = "present")]
+    #[cfg_attr(test, ts(optional, type = "unknown"))]
     pub content: Option<serde_json::Value>,
+    #[cfg_attr(test, ts(optional))]
     pub position: Option<f64>,
     /// `Some(None)` retire la couverture.
     #[serde(default, with = "double_option")]
+    #[cfg_attr(test, ts(optional, type = "unknown"))]
     pub cover: Option<Option<serde_json::Value>>,
 }
 
 /// Métadonnées d'une page (table `page_meta`, ADR 0003) : hors du contenu, pour être lues sans
 /// l'ouvrir (accueil, épinglés, filtres).
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageMeta {
@@ -119,21 +200,27 @@ pub struct PageMeta {
     /// Étiquettes sans doublon (casse ignorée), dans l'ordre choisi.
     pub tags: Vec<String>,
     /// Apparence propre à la page (papier, police, accent…), JSON opaque pour le cœur.
+    #[cfg_attr(test, ts(type = "unknown"))]
     pub appearance: Option<serde_json::Value>,
 }
 
 /// Mise à jour partielle des métadonnées : seuls les champs présents changent.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageMetaPatch {
+    #[cfg_attr(test, ts(optional))]
     pub pinned: Option<bool>,
+    #[cfg_attr(test, ts(optional))]
     pub tags: Option<Vec<String>>,
     /// `Some(None)` retire l'apparence propre.
     #[serde(default, with = "double_option")]
+    #[cfg_attr(test, ts(optional, type = "unknown"))]
     pub appearance: Option<Option<serde_json::Value>>,
 }
 
 /// Page mise à la corbeille, avec ses sous-pages (`pages` les compte toutes).
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrashEntry {
@@ -205,18 +292,16 @@ mod tests {
 
     #[test]
     fn page_kind_roundtrip() {
-        for kind in [
-            PageKind::Document,
-            PageKind::Notebook,
-            PageKind::Database,
-            PageKind::Spreadsheet,
-            PageKind::Folder,
-            PageKind::Diagram,
-            PageKind::Portfolio,
-        ] {
+        for kind in PageKind::KNOWN {
             assert_eq!(PageKind::parse(kind.as_str()), kind);
-            assert_eq!(serde_json::to_value(kind).unwrap(), kind.as_str());
+            assert_eq!(serde_json::to_value(&kind).unwrap(), kind.as_str());
+            assert!(kind.is_known());
         }
+        // Un type d'une version plus récente garde son nom, à l'aller comme au retour.
+        let future: PageKind = serde_json::from_str(r#""project""#).unwrap();
+        assert_eq!(future, PageKind::Unknown("project".into()));
+        assert!(!future.is_known());
+        assert_eq!(serde_json::to_string(&future).unwrap(), r#""project""#);
     }
 
     #[test]

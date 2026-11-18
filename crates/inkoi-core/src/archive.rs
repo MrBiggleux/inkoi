@@ -86,6 +86,9 @@ struct ArchivePage {
     kind: String,
     #[serde(default)]
     content: Value,
+    /// Absent des archives d'avant #94 : schéma 1.
+    #[serde(default = "crate::content::first_schema")]
+    schema: u16,
     #[serde(default)]
     position: f64,
     #[serde(default)]
@@ -262,8 +265,14 @@ pub fn import<R: Read + Seek>(
             title: page.title,
             icon: page.icon,
             cover: page.cover,
-            kind: PageKind::parse(&page.kind),
+            // Type absent (très ancienne archive) : document, comme avant #94. Un type nommé mais
+            // inconnu reste tel quel (`PageKind::Unknown`), en lecture seule.
+            kind: match page.kind.as_str() {
+                "" => PageKind::Document,
+                kind => PageKind::parse(kind),
+            },
             content: page.content,
+            schema: page.schema,
             position: page.position,
             created_at: date(page.created_at.as_deref()),
             updated_at: date(page.updated_at.as_deref()),

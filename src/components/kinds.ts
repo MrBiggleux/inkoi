@@ -1,5 +1,6 @@
 import {
   Database,
+  FileQuestion,
   FileText,
   Folder,
   GalleryVerticalEnd,
@@ -10,6 +11,12 @@ import {
 } from 'lucide-react';
 import { t } from '@/i18n';
 import type { PageKind } from '@/lib/types';
+
+interface KindInfo {
+  readonly label: string;
+  readonly description: string;
+  icon: LucideIcon;
+}
 
 const ICONS: Record<PageKind, LucideIcon> = {
   document: FileText,
@@ -38,4 +45,23 @@ export const KIND_INFO = Object.fromEntries(
       icon: ICONS[kind],
     },
   ]),
-) as Record<PageKind, { readonly label: string; readonly description: string; icon: LucideIcon }>;
+) as Record<PageKind, KindInfo>;
+
+const UNKNOWN: KindInfo = {
+  get label() {
+    return t('pages.unknownKind.label');
+  },
+  get description() {
+    return t('pages.unknownKind.description');
+  },
+  icon: FileQuestion,
+};
+
+/**
+ * Infos d'un type lu sur une page : un type écrit par une version plus récente (#94) n'est pas
+ * dans `KIND_INFO` et prend une icône et un nom génériques plutôt que de faire planter l'écran.
+ * `KIND_INFO[kind]` reste réservé aux listes de types connus (menu « Nouveau », modèles).
+ */
+export function kindInfo(kind: string): KindInfo {
+  return Object.hasOwn(KIND_INFO, kind) ? KIND_INFO[kind as PageKind] : UNKNOWN;
+}

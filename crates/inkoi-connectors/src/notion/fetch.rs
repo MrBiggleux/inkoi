@@ -523,6 +523,7 @@ impl Fetcher<'_> {
                 cover: raw.cover,
                 kind,
                 content,
+                schema: inkoi_core::FIRST_SCHEMA,
                 position: *position,
                 created_at: raw.created,
                 updated_at: raw.updated,

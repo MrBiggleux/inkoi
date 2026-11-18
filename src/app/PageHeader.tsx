@@ -1,7 +1,7 @@
 import { ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { KIND_INFO } from '@/components/kinds';
+import { kindInfo } from '@/components/kinds';
 import { CoverPicker } from '@/features/cover/PageCover';
 import { Popover, useAnchor } from '@/components/Popover';
 import { folderPalette, folderSettings } from '@/features/folders/model';
@@ -110,7 +110,7 @@ export function PageHeader({
         <div className="page-meta">
           <span className={`kind-pill kind-${page.kind}`}>
             <PageIcon kind={page.kind} size={12} />
-            {KIND_INFO[page.kind].label}
+            {kindInfo(page.kind).label}
           </span>
           {summary && (
             <span className="faint">

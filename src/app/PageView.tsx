@@ -8,7 +8,9 @@ import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
 import { lookAttributes, readLook } from '@/features/appearance/model';
+import { isReadOnlyPage } from '@/lib/pageKinds';
 import { useLibrary } from '@/store/library';
+import { useUpdates } from '@/store/updates';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { PageHeader } from './PageHeader';
@@ -36,6 +38,8 @@ const SpreadsheetView = lazy(() =>
 );
 
 function Editor({ page }: { page: Page }) {
+  // Type ou schéma d'une version plus récente (#94) : aucun éditeur, donc aucune réécriture.
+  if (isReadOnlyPage(page)) return <ReadOnlyPage page={page} />;
   switch (page.kind) {
     case 'document':
       return <DocumentEditor page={page} />;
@@ -52,6 +56,30 @@ function Editor({ page }: { page: Page }) {
     case 'portfolio':
       return <PortfolioView page={page} />;
   }
+}
+
+/**
+ * Page écrite par une version plus récente d'Inkoi (#94) : son contenu est gardé tel quel (le cœur
+ * refuse de le réécrire). Titre, place et corbeille restent utilisables depuis l'en-tête.
+ */
+function ReadOnlyPage({ page }: { page: Page }) {
+  const t = useT();
+  return (
+    <div className="page-failure-box page-readonly" role="note">
+      <strong>{t('pages.readOnly.title')}</strong>
+      <p>{t('pages.readOnly.body', { kind: page.kind })}</p>
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          useUpdates.getState().showDialog(true);
+          void useUpdates.getState().check();
+        }}
+      >
+        {t('pages.readOnly.update')}
+      </button>
+    </div>
+  );
 }
 
 /**

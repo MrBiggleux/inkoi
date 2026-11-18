@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { backend } from '@/lib/backend';
 import { isDemo } from '@/lib/platform';
+import { isReadOnlyPage } from '@/lib/pageKinds';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
 import { t } from '@/i18n';
 import { useToasts } from './toasts';
@@ -156,6 +157,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   async duplicate(id) {
     const source = await backend.getPage(id);
+    // Contenu d'une version plus récente (#94) : une copie le relabelliserait au schéma actuel.
+    if (isReadOnlyPage(source)) {
+      useToasts.getState().push({ message: t('pages.readOnly.duplicate'), kind: 'error' });
+      return source;
+    }
     const copy = await get().create(source.kind, source.parentId, {
       title: source.title ? t('pages.copyOf', { title: source.title }) : '',
       icon: source.icon,

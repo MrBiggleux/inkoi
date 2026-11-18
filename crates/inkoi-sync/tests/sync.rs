@@ -47,7 +47,9 @@ impl Device {
                 parent_id: parent.map(str::to_owned),
                 title: title.into(),
                 icon: None,
-                kind: PageKind::Document,
+                // Contenu quelconque (`{"v": …}`) : un tableur l'accepte tel quel, un document
+                // exigerait un nœud racine `doc` (#94).
+                kind: PageKind::Spreadsheet,
             })
             .unwrap();
         tick();
@@ -462,4 +464,67 @@ fn meta_only_conflict_converges_without_copy() {
     assert_eq!(meta_of(a, &page.id), meta_of(b, &page.id));
     assert_eq!(a.pages().len(), 1);
     assert_eq!(b.pages().len(), 1);
+}
+
+/// #94 : une page d'un type inconnu (écrite par une version plus récente) circule intacte ; une
+/// version d'un format plus récent n'est ni lue ni écrasée.
+#[test]
+fn future_pages_and_records_are_kept() {
+    let (folder, devices) = setup(&["pc", "portable"]);
+    let [a, b] = &devices[..] else { unreachable!() };
+    let content = json!({ "milestones": [{ "id": "m1" }], "zeta": 1 });
+    let now = chrono::Utc::now();
+    let future = Page {
+        id: "projet".into(),
+        parent_id: None,
+        title: "Projet".into(),
+        icon: None,
+        cover: None,
+        kind: PageKind::Unknown("project".into()),
+        content: content.clone(),
+        schema: 3,
+        position: 1.0,
+        created_at: now,
+        updated_at: now,
+    };
+    a.store.lock().unwrap().import_page(&future).unwrap();
+    assert_eq!(a.sync(folder.path()).sent, 1);
+    assert_eq!(b.sync(folder.path()).received, 1);
+    let received = b.page("projet").unwrap();
+    assert_eq!(
+        (received.kind.as_str(), received.schema, &received.content),
+        ("project", 3, &content)
+    );
+
+    // Renommée sur l'autre appareil : le contenu revient tel quel.
+    tick();
+    b.store
+        .lock()
+        .unwrap()
+        .update_page(
+            "projet",
+            PagePatch {
+                title: Some("Projet renommé".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(b.sync(folder.path()).sent, 1);
+    assert_eq!(a.sync(folder.path()).received, 1);
+    let back = a.page("projet").unwrap();
+    assert_eq!((back.title.as_str(), back.kind.as_str()), ("Projet renommé", "project"));
+    assert_eq!(back.content, content);
+
+    // Version d'un format plus récent, posée par un troisième appareil : laissée de côté.
+    let device = format!("{:0>32}", hex("futur"));
+    let dir = folder.path().join("devices").join(&device).join("pages");
+    std::fs::create_dir_all(&dir).unwrap();
+    let record = json!({ "format": 2, "id": "projet", "device": device, "vv": { device.clone(): 9 }, "nouveau": {} });
+    let sealed = inkoi_sync::record::seal_json(&a.vault, "page", &record).unwrap();
+    let file = dir.join(format!("{}.enc", a.vault.file_name("page", "projet")));
+    std::fs::write(&file, &sealed).unwrap();
+    let report = a.sync(folder.path());
+    assert_eq!((report.newer, report.unreadable, report.received), (1, 0, 0));
+    assert_eq!(a.page("projet").unwrap().title, "Projet renommé");
+    assert_eq!(std::fs::read(&file).unwrap(), sealed);
 }

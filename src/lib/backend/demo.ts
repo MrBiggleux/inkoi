@@ -10,12 +10,14 @@ import {
   DEFAULT_TRASH_RETENTION_DAYS,
   TRASH_RETENTION_KEY,
   type Page,
+  type PageKind,
   type PageMeta,
   type PageSummary,
   type TrashEntry,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
+import { isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -498,6 +500,23 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   // Google Agenda simulé : compte connecté, agendas et évènements autour d'aujourd'hui.
   const googleCalendar = createDemoGoogleCalendar();
   const aiRuns = new Map<string, { cancelled: boolean }>();
+  // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
+  if (demoFutureWanted()) {
+    const now = new Date().toISOString();
+    pages.set('demo-future', {
+      id: 'demo-future',
+      parentId: null,
+      title: 'Feuille de route 2027',
+      icon: null,
+      kind: 'project' as PageKind,
+      content: { milestones: [{ id: 'm1', title: 'Lancement', due: '2027-01-04' }] },
+      schema: 1,
+      cover: null,
+      position: 0.5,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
   const copilot = { loggedIn: false, cancel: false };
 
   const getPage = async (id: string): Promise<Page> => {
@@ -523,6 +542,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     getPage,
 
     async createPage(input) {
+      // Même règle que le cœur (#94) : on ne crée que ce que l'on sait éditer.
+      if (!isKnownKind(input.kind)) throw new BackendError('unknownKind', input.kind);
       const siblings = [...pages.values()].filter((p) => p.parentId === input.parentId);
       const now = new Date().toISOString();
       const page: Page = {
@@ -532,6 +553,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         icon: input.icon ?? null,
         kind: input.kind,
         content: null,
+        schema: 1,
         cover: null,
         position: Math.max(0, ...siblings.map((p) => p.position)) + 1,
         createdAt: now,
@@ -551,7 +573,11 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         )
           if (current === id) throw new BackendError('invalidParent');
       }
-      const page = { ...(await getPage(id)), ...patch, updatedAt: new Date().toISOString() };
+      const current = await getPage(id);
+      // Contenu d'une version plus récente : jamais réécrit (#94), comme dans le cœur.
+      if (patch.content !== undefined && isReadOnlyPage(current))
+        throw new BackendError('readOnlyContent', id);
+      const page = { ...current, ...patch, updatedAt: new Date().toISOString() };
       pages.set(id, page);
       return structuredClone(page);
     },
@@ -819,7 +845,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           ).id;
           parentId = report.folderId;
         }
-        pages.set(page.id, { ...page, parentId, cover: null, createdAt: now, updatedAt: now });
+        pages.set(page.id, {
+          schema: 1,
+          ...page,
+          parentId,
+          cover: null,
+          createdAt: now,
+          updatedAt: now,
+        });
         report.pages++;
       }
       return report;
@@ -1042,6 +1075,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           }
           const siblings = [...pages.values()].filter((p) => p.parentId === parentId);
           pages.set(page.id, {
+            schema: 1,
             ...structuredClone(page),
             parentId,
             cover: null,
@@ -1105,6 +1139,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     installUpdate: () => Promise.resolve('opened'),
   };
 }
+
+const demoFutureWanted = () => {
+  try {
+    return new URLSearchParams(location.search).has('future');
+  } catch {
+    return false;
+  }
+};
 
 const demoUpdateWanted = () => {
   try {

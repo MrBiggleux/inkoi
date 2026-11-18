@@ -84,7 +84,25 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y, height?, title? }`
   (`height` : `small`, `medium` par défaut ou `large` ; `title` : icône et titre posés sur la couverture, #220) ; les images importées sont
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
-  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram` ou `folder` (dossier sans contenu).
+  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `portfolio` ou `folder` (dossier sans
+  contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, 1 pour tout ce qui existe.
+- **Contenu typé et versionné** (#94, ADR 0003 §1) :
+  - `PageKind::Unknown(nom)` garde un type écrit par une version plus récente (synchronisation, archive) au lieu de le
+    lire comme un document. `crates/inkoi-core/src/content.rs` donne une vue typée du contenu par type (`PageContent` :
+    document `{ type: "doc" }`, carnet, base, objets opaques pour le reste ; champs non typés gardés) et le dernier
+    schéma connu par type (`current_schema`).
+  - Règles du cœur : une page d'un type inconnu ou d'un schéma plus récent reste listée, renommable, déplaçable et
+    supprimable, mais `update_page` refuse d'en réécrire le contenu (`ReadOnlyContent`, code `readOnlyContent`) ;
+    `create_page` refuse un type inconnu (`unknownKind`) ; un contenu dont la forme ne correspond pas au type est refusé
+    (`invalidContent`). Corbeille, archive (`schema` dans `pages.json`, 1 s'il manque) et `import_page` gardent le type et
+    le schéma tels quels. Test d'acceptation : `unknown_kind_is_never_rewritten` (`store.rs`).
+  - Interface : `kindInfo(kind)` (icône et nom génériques), `isReadOnlyPage` (`src/lib/pageKinds.ts`) ; `PageView` affiche
+    un avis à la place de l'éditeur, le menu de la page n'offre ni copie, ni export, ni modèle. Démo : `?future`.
+  - Types du contrat **générés** depuis `model.rs` par ts-rs (dépendance de test seulement) dans
+    `src/lib/generated/core.ts` ; `ts_export_is_up_to_date` échoue si le fichier n'est plus à jour (régénérer :
+    `INKOI_BLESS=1 cargo test -p inkoi-core ts_export`). `src/lib/types.ts` en reprend les types et ne précise que les
+    champs opaques pour le cœur (`cover`). ts-rs plutôt que specta : il suit les attributs serde déjà en place
+    (`rename_all`, `default`, `flatten`), sans dépendre de la version de Tauri ni ajouter de code au binaire.
 - Document : `content` = JSON ProseMirror (avec le nœud `calc` pour les blocs de calcul, les marques `textStyle`
   (couleur) et `highlight` (couleur de surlignage)). Le calcul dans le texte est une règle de saisie (`inlineCalc.ts`) :
   il n'ajoute que du texte. L'italique `*…*` suit la règle Markdown (pas d'espace intérieur) pour ne pas avaler les `*`.
@@ -301,6 +319,10 @@ Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
   passage suivant réexamine la page. Une version écrite avant #86 n'a pas de métadonnées : celles de l'appareil sont
   gardées. Deux changements parallèles de métadonnées seules se départagent comme deux versions (pas de copie de
   conflit), l'un des deux est donc perdu ; une fusion champ par champ viendra avec la synchronisation par bloc.
+- **Formats** (#94) : chaque version porte `format` (`RECORD_FORMAT`, 1 ; absent des versions d'avant). Une version d'un
+  format plus récent n'est ni lue ni remplacée : elle est comptée dans `SyncReport.newer` (« en attente de mise à
+  jour » dans les réglages). Le type et le schéma d'une page voyagent avec elle ; le schéma n'entre dans l'empreinte
+  qu'au-delà de 1 (les empreintes d'avant ne changent pas).
 - **Suppressions** : version « supprimée » ; une modification l'emporte sur une suppression parallèle. Les sous-pages
   encore présentes d'une page supprimée ailleurs remontent d'un niveau.
 - **État local** (migration n° 3) : `sync_pages` (vecteur et empreinte de la dernière version échangée, `updated_at`

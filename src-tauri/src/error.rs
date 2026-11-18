@@ -51,6 +51,13 @@ pub enum ErrorCode {
     PageExists,
     /// Contenu de page illisible, mis en quarantaine sans être remplacé ; `subject` : la page.
     CorruptContent,
+    /// Contenu d'un type ou d'un schéma venu d'une version plus récente : jamais réécrit (#94) ;
+    /// `subject` : la page.
+    ReadOnlyContent,
+    /// Type de page inconnu de cette version ; `subject` : le type.
+    UnknownKind,
+    /// Contenu dont la forme ne correspond pas au type de la page ; `subject` : la page, `detail`.
+    InvalidContent,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
     /* Fichiers */
@@ -257,6 +264,9 @@ impl From<CoreError> for Error {
             CoreError::CorruptContent(id) => err!(CorruptContent, id),
             CoreError::AlreadyExists(id) => err!(PageExists, id),
             CoreError::Backup(e) => err!(Io).detail(e),
+            CoreError::ReadOnlyContent(id) => err!(ReadOnlyContent, id),
+            CoreError::UnknownKind(kind) => err!(UnknownKind, kind),
+            CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),
         }
     }
 }

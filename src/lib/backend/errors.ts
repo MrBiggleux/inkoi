@@ -13,6 +13,9 @@ export type ErrorCode =
   | 'databaseUnavailable'
   | 'invalidData'
   | 'corruptContent'
+  | 'readOnlyContent'
+  | 'unknownKind'
+  | 'invalidContent'
   | 'pageExists'
   | 'settingNotAllowed'
   /* Fichiers */

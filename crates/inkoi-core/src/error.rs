@@ -19,6 +19,15 @@ pub enum CoreError {
     /// Sauvegarde avant migration impossible : la base n'est pas migrée.
     #[error("sauvegarde avant migration impossible : {0}")]
     Backup(std::io::Error),
+    /// Contenu d'un type ou d'un schéma inconnu de cette version : lisible, jamais réécrit (#94).
+    #[error("contenu en lecture seule pour cette version : {0}")]
+    ReadOnlyContent(String),
+    /// Création d'une page d'un type que cette version ne connaît pas.
+    #[error("type de page inconnu : {0}")]
+    UnknownKind(String),
+    /// Contenu dont la forme ne correspond pas à son type (document sans nœud `doc`…).
+    #[error("contenu invalide pour la page {page} : {reason}")]
+    InvalidContent { page: String, reason: String },
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

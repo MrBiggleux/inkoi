@@ -292,7 +292,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Lozinka se nikad ne upisuje u fasciklu: bez nje podaci se ne mogu pročitati. Stranica izmenjena na dva uređaja zadržava najnoviju verziju, druga ostaje u kopiji. Prikačene stranice, korice i podešavanja fascikli putuju sa svojom stranicom.',
+          text: 'Lozinka se nikad ne upisuje u fasciklu: bez nje podaci se ne mogu pročitati. Stranica izmenjena na dva uređaja zadržava najnoviju verziju, druga ostaje u kopiji. Prikačene stranice, korice i podešavanja fascikli putuju sa svojom stranicom. Stranica koju je napravila novija verzija Inkoija čuva se nepromenjena: možete je preimenovati i premestiti, a njen sadržaj se otvara posle ažuriranja.',
         },
       ],
     },

@@ -74,6 +74,11 @@ export const sync: Messages['sync'] = {
     received: { one: 'primljena', few: 'primljene', other: 'primljenih' },
     attachments: { one: 'prilog', few: 'priloga', other: 'priloga' },
     conflicts: { one: 'sukob', few: 'sukoba', other: 'sukoba' },
+    newer: {
+      one: 'izmena iz novije verzije Inkoija, čeka ažuriranje',
+      few: 'izmene iz novije verzije Inkoija, čekaju ažuriranje',
+      other: 'izmena iz novije verzije Inkoija, čeka ažuriranje',
+    },
   },
   devices: 'Povezani uređaji',
   thisDevice: 'ovaj uređaj',

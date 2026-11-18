@@ -287,7 +287,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'The passphrase is never written to the folder: without it, the data cannot be read. A page edited on two devices keeps the most recent version, the other one stays in a copy. Pins, covers and folder settings travel with their page.',
+          text: 'The passphrase is never written to the folder: without it, the data cannot be read. A page edited on two devices keeps the most recent version, the other one stays in a copy. Pins, covers and folder settings travel with their page. A page created by a newer version of Inkoi is kept as is: you can rename and move it, and its content opens after the update.',
         },
       ],
     },

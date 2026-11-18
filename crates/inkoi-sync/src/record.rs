@@ -15,10 +15,29 @@ use crate::crypto::Vault;
 use crate::error::{Result, SyncError};
 use crate::vv::VersionVector;
 
+/// Format des versions de pages écrites par cette version (#94). Les versions d'avant #94 n'ont
+/// pas de champ `format` : elles sont au format 1. Une version d'un format plus récent n'est ni
+/// lue ni remplacée : elle attend une mise à jour d'Inkoi (`SyncReport::newer`).
+pub const RECORD_FORMAT: u16 = 1;
+
+fn first_format() -> u16 {
+    1
+}
+
+/// Format d'une version encore brute, avant de la lire comme `PageRecord`.
+pub fn record_format(value: &Value) -> u16 {
+    value
+        .get("format")
+        .and_then(Value::as_u64)
+        .map_or(1, |f| u16::try_from(f).unwrap_or(u16::MAX))
+}
+
 /// Une version d'une page, écrite par un appareil dans son propre dossier.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageRecord {
+    #[serde(default = "first_format")]
+    pub format: u16,
     pub id: String,
     /// Appareil auteur de cette version.
     pub device: String,
@@ -63,6 +82,10 @@ pub fn content_hash(page: Option<&Page>, meta: Option<&PageMeta>) -> String {
                 "content": p.content,
                 "position": p.position,
             });
+            // Le schéma n'y entre qu'au-delà de 1 : les empreintes d'avant #94 ne changent pas.
+            if p.schema != inkoi_core::FIRST_SCHEMA {
+                value["schema"] = p.schema.into();
+            }
             if let Some(meta) = meta.filter(|m| !is_default_meta(m)) {
                 value["meta"] = serde_json::json!({
                     "pinned": meta.pinned,
@@ -78,7 +101,11 @@ pub fn content_hash(page: Option<&Page>, meta: Option<&PageMeta>) -> String {
 /// Empreinte du seul corps de la page : deux versions qui ne diffèrent que par le titre
 /// ou la place ne justifient pas une copie de conflit.
 pub fn body_hash(page: &Page) -> String {
-    digest(&serde_json::json!({ "kind": page.kind, "content": page.content }))
+    let mut value = serde_json::json!({ "kind": page.kind, "content": page.content });
+    if page.schema != inkoi_core::FIRST_SCHEMA {
+        value["schema"] = page.schema.into();
+    }
+    digest(&value)
 }
 
 fn digest(value: &Value) -> String {
@@ -165,6 +192,7 @@ mod tests {
             cover: None,
             kind: PageKind::Document,
             content,
+            schema: 1,
             position: 1.0,
             created_at: Utc::now(),
             updated_at: Utc::now(),
@@ -205,6 +233,7 @@ mod tests {
     fn records_and_attachments_roundtrip() {
         let (vault, _) = Vault::create_light("phrase").unwrap();
         let record = PageRecord {
+            format: RECORD_FORMAT,
             id: "p".into(),
             device: "d".into(),
             vv: [("d".to_string(), 3)].into(),
@@ -228,5 +257,32 @@ mod tests {
             open_attachment(&vault, &sealed).unwrap(),
             ("a.pdf".to_string(), b"%PDF".to_vec())
         );
+    }
+
+    #[test]
+    fn record_format_and_schema_in_hashes() {
+        // Version d'avant #94 : sans `format`, lue au format 1, et sans `schema` (page au schéma 1).
+        let old = json!({ "id": "p", "device": "d", "vv": {}, "page": null });
+        assert_eq!(record_format(&old), 1);
+        let record: PageRecord = serde_json::from_value(old).unwrap();
+        assert_eq!(record.format, 1);
+        assert_eq!(record_format(&json!({ "format": 2 })), 2);
+        assert!(record_format(&json!({ "format": 70000 })) > RECORD_FORMAT);
+
+        // L'empreinte d'une page au schéma 1 ne change pas avec #94 ; un autre schéma la change.
+        let a = page(json!({"type": "doc"}));
+        let unchanged = content_hash(Some(&a), None);
+        let b = Page { schema: 2, ..a.clone() };
+        assert_ne!(content_hash(Some(&b), None), unchanged);
+        assert_ne!(body_hash(&b), body_hash(&a));
+        // Type inconnu : gardé dans l'empreinte comme dans la version.
+        let c = Page {
+            kind: PageKind::Unknown("project".into()),
+            ..a.clone()
+        };
+        assert_ne!(content_hash(Some(&c), None), unchanged);
+        let json = serde_json::to_value(&c).unwrap();
+        assert_eq!(json["kind"], "project");
+        assert_eq!(serde_json::from_value::<Page>(json).unwrap(), c);
     }
 }

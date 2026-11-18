@@ -22,7 +22,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { KIND_INFO } from '@/components/kinds';
+import { KIND_INFO, kindInfo } from '@/components/kinds';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
 import { fuzzyScore } from '@/lib/fuzzy';
@@ -81,7 +81,7 @@ export function CommandPalette() {
           ancestorsOf(pages, p.id)
             .slice(0, -1)
             .map((a) => a.title || t('common.untitled'))
-            .join(' / ') || KIND_INFO[p.kind].label,
+            .join(' / ') || kindInfo(p.kind).label,
         icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
         run: () => open(p.id),
       })),

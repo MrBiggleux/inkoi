@@ -8,6 +8,10 @@ export const errors: Messages['errors'] = {
   invalidData: 'Nečitljivi podaci',
   pageExists: 'Ova stranica već postoji: u međuvremenu se vratila (sinhronizacija ili uvoz)',
   corruptContent: 'Nečitljiv sadržaj stranice, sklonjen bez izmena',
+  readOnlyContent:
+    'Stranicu je napravila novija verzija Inkoija: njen sadržaj se ovde ne može menjati',
+  unknownKind: 'Ova verzija Inkoija ne poznaje ovaj tip stranice',
+  invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
   settingNotAllowed: 'Podešavanje nije dostupno iz interfejsa: {subject}',
   pathNotAllowed: 'Lokacija nije dozvoljena: izaberite je u dijalogu',
   invalidAttachment: 'Prilog nije pronađen',

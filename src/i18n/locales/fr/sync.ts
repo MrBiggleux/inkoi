@@ -81,6 +81,10 @@ export const sync = {
     received: { one: 'reçue', other: 'reçues' },
     attachments: { one: 'pièce jointe', other: 'pièces jointes' },
     conflicts: { one: 'conflit', other: 'conflits' },
+    newer: {
+      one: 'version d’une version plus récente d’Inkoi, en attente de mise à jour',
+      other: 'versions d’une version plus récente d’Inkoi, en attente de mise à jour',
+    },
   },
   devices: 'Appareils reliés',
   thisDevice: 'cet appareil',

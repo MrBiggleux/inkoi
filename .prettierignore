@@ -10,3 +10,5 @@ CHANGELOG.md
 docs/design/maquettes
 # Exports Notion fictifs : écrits comme Notion les produit (indentation, titres), à garder tels quels.
 crates/inkoi-core/tests/fixtures
+# Types générés depuis Rust (ts-rs, #94) : relus par `cargo test`, pas mis en forme.
+src/lib/generated

@@ -1,4 +1,10 @@
 // Miroir TypeScript des types Rust de `inkoi-core` (sérialisés en camelCase).
+import type * as Core from './generated/core';
+
+/*
+ * Types du contrat générés depuis le modèle Rust (`src/lib/generated/core.ts`, #94) ; seuls les
+ * champs que le cœur garde opaques (`cover`) sont précisés ici.
+ */
 
 /**
  * - document : blocs de texte (Notion / Craft)
@@ -6,19 +12,14 @@
  * - database : base de données avec vues tableau, kanban, calendrier
  * - spreadsheet : tableur avec formules et graphiques
  * - folder : dossier regroupant d'autres pages
+ * - diagram, portfolio : diagrammes, collections de médias
+ *
+ * Une page écrite par une version plus récente peut porter un autre type : il arrive tel quel
+ * (chaîne inconnue) et se lit par `kindInfo` / `isKnownKind` (`src/lib/pageKinds.ts`).
  */
-export type PageKind =
-  'document' | 'notebook' | 'database' | 'spreadsheet' | 'folder' | 'diagram' | 'portfolio';
+export type PageKind = Core.PageKind;
 
-export interface PageSummary {
-  id: string;
-  parentId: string | null;
-  title: string;
-  icon: string | null;
-  kind: PageKind;
-  position: number;
-  updatedAt: string;
-}
+export type PageSummary = Core.PageSummary;
 
 /** Couverture d'une page, façon Notion. */
 export interface PageCover {
@@ -35,57 +36,29 @@ export interface PageCover {
 
 export type CoverHeight = 'small' | 'medium' | 'large';
 
-export interface Page extends PageSummary {
-  /** Document ProseMirror (JSON) ou `NotebookContent`, `null` pour une page vierge. */
-  content: unknown;
+/**
+ * Page complète. `content` : document ProseMirror (JSON), `NotebookContent`…, `null` pour une
+ * page vierge ; `schema` : version de sa forme (lecture seule au-delà de celle que l'on connaît).
+ */
+export interface Page extends Omit<Core.Page, 'cover'> {
   cover?: PageCover | null;
-  createdAt: string;
 }
 
-export interface NewPage {
-  parentId: string | null;
-  title: string;
-  icon?: string | null;
-  kind: PageKind;
-}
+export type NewPage = Core.NewPage;
 
-export interface PagePatch {
-  title?: string;
-  icon?: string | null;
-  parentId?: string | null;
-  content?: unknown;
-  position?: number;
+export interface PagePatch extends Omit<Core.PagePatch, 'cover'> {
   /** `null` retire la couverture. */
   cover?: PageCover | null;
 }
 
 /** Métadonnées d'une page (`page_meta`) : lues sans ouvrir la page (accueil, filtres). */
-export interface PageMeta {
-  pageId: string;
-  pinned: boolean;
-  /** Étiquettes nettoyées par le cœur (espaces, doublons sans tenir compte de la casse). */
-  tags: string[];
-  /** Apparence propre à la page (papier, police, accent…). */
-  appearance: unknown;
-}
+export type PageMeta = Core.PageMeta;
 
-export interface PageMetaPatch {
-  pinned?: boolean;
-  tags?: string[];
-  /** `null` retire l'apparence propre. */
-  appearance?: unknown;
-}
+/** `appearance: null` retire l'apparence propre. */
+export type PageMetaPatch = Core.PageMetaPatch;
 
 /** Page à la corbeille, avec ses sous-pages (`pages` les compte toutes). */
-export interface TrashEntry {
-  pageId: string;
-  parentId: string | null;
-  title: string;
-  icon: string | null;
-  kind: PageKind;
-  pages: number;
-  deletedAt: string;
-}
+export type TrashEntry = Core.TrashEntry;
 
 /** Réglage du délai de conservation de la corbeille, en jours (0 : jamais vidée). */
 export const TRASH_RETENTION_KEY = 'trash.retentionDays';

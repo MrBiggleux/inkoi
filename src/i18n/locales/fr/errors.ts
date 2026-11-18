@@ -12,6 +12,10 @@ export const errors = {
   invalidData: 'Données illisibles',
   pageExists: 'Cette page existe déjà : elle est revenue entre-temps (synchronisation ou import)',
   corruptContent: 'Contenu de la page illisible, mis de côté sans être modifié',
+  readOnlyContent:
+    'Page créée par une version plus récente d’Inkoi : son contenu ne peut pas être modifié ici',
+  unknownKind: 'Type de page inconnu de cette version d’Inkoi',
+  invalidContent: 'Contenu refusé : il ne correspond pas au type de la page',
   settingNotAllowed: "Réglage non accessible depuis l'interface : {subject}",
   pathNotAllowed: 'Emplacement non autorisé : choisissez-le dans la boîte de dialogue',
   invalidAttachment: 'Pièce jointe introuvable',

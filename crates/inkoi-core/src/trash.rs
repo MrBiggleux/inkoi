@@ -29,6 +29,9 @@ struct RawPage {
     created_at: String,
     updated_at: String,
     cover: Option<String>,
+    /// Absent des corbeilles écrites avant #94 : schéma 1.
+    #[serde(default = "crate::content::first_schema")]
+    content_schema: u16,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -81,6 +84,7 @@ impl SqliteStore {
                     created_at: r.get(7)?,
                     updated_at: r.get(8)?,
                     cover: r.get(9)?,
+                    content_schema: r.get(10)?,
                 })
             })?
             .collect::<std::result::Result<_, _>>()?;
@@ -181,8 +185,9 @@ impl SqliteStore {
                     other => other.clone(),
                 };
                 s.conn.execute(
-                    "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                    "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover,
+                                        content_schema)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
                      ON CONFLICT(id) DO NOTHING",
                     params![
                         page.id,
@@ -195,6 +200,7 @@ impl SqliteStore {
                         page.created_at,
                         page.updated_at,
                         page.cover,
+                        page.content_schema,
                     ],
                 )?;
             }

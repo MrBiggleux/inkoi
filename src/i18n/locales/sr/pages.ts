@@ -14,4 +14,11 @@ export const pages: Messages['pages'] = {
       description: 'Slike, video snimci, linkovi i datoteke na jednom mestu',
     },
   },
+  unknownKind: { label: 'Nepoznat tip', description: 'Napravila ju je novija verzija Inkoija' },
+  readOnly: {
+    title: 'Stranica iz novije verzije Inkoija',
+    body: 'Ovu stranicu ({kind}) napravila je novija verzija Inkoija. Čuva se nepromenjena i normalno se sinhronizuje: možete je preimenovati, premestiti ili baciti u korpu, ali se njen sadržaj otvara tek posle ažuriranja.',
+    update: 'Proveri ažuriranja',
+    duplicate: 'Ova verzija Inkoija ne može da duplira ovu stranicu',
+  },
 };

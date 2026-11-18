@@ -292,7 +292,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'La phrase secrète n’est jamais écrite dans le dossier : sans elle, les données ne se relisent pas. Une page modifiée sur deux appareils garde la version la plus récente, l’autre reste dans une copie. Les épinglés, couvertures et réglages des dossiers voyagent avec leur page.',
+          text: 'La phrase secrète n’est jamais écrite dans le dossier : sans elle, les données ne se relisent pas. Une page modifiée sur deux appareils garde la version la plus récente, l’autre reste dans une copie. Les épinglés, couvertures et réglages des dossiers voyagent avec leur page. Une page créée par une version plus récente d’Inkoi est gardée telle quelle : renommable et déplaçable, son contenu s’ouvre après la mise à jour.',
         },
       ],
     },

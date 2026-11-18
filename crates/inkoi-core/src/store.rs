@@ -10,6 +10,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
+use crate::content;
 use crate::error::{CoreError, Result};
 use crate::model::{NewPage, Page, PageKind, PagePatch, PageSummary, SyncRow};
 
@@ -82,6 +83,10 @@ const MIGRATIONS: &[&str] = &[
         payload     TEXT NOT NULL
     );
     CREATE INDEX trash_deleted ON trash(deleted_at);
+"#,
+    // Schéma du contenu de chaque page (issue 94, ADR 0003 §1) : 1 pour tout ce qui existe.
+    r#"
+    ALTER TABLE pages ADD COLUMN content_schema INTEGER NOT NULL DEFAULT 1;
 "#,
 ];
 
@@ -301,6 +306,10 @@ impl SqliteStore {
     }
 
     pub fn create_page(&self, new: NewPage) -> Result<Page> {
+        // Une version ne crée que ce qu'elle sait éditer.
+        let Some(schema) = content::current_schema(&new.kind) else {
+            return Err(CoreError::UnknownKind(new.kind.as_str().to_owned()));
+        };
         if let Some(parent) = &new.parent_id {
             if !self.page_exists(parent)? {
                 return Err(CoreError::PageNotFound(parent.clone()));
@@ -320,13 +329,15 @@ impl SqliteStore {
             cover: None,
             kind: new.kind,
             content: serde_json::Value::Null,
+            schema,
             position,
             created_at: now,
             updated_at: now,
         };
         self.conn.execute(
-            "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at,
+                                content_schema)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 page.id,
                 page.parent_id,
@@ -337,6 +348,7 @@ impl SqliteStore {
                 page.position,
                 page.created_at.to_rfc3339(),
                 page.updated_at.to_rfc3339(),
+                page.schema,
             ],
         )?;
         Ok(page)
@@ -345,8 +357,21 @@ impl SqliteStore {
     /// Seuls les champs présents changent. Sur une page au contenu illisible, le contenu brut
     /// reste tel quel tant que `patch.content` est absent (renommer, déplacer) ; un nouveau
     /// contenu le remplace, l'original restant en quarantaine. La couverture suit la même règle.
+    ///
+    /// Le contenu d'un type ou d'un schéma inconnu de cette version n'est jamais réécrit
+    /// (`ReadOnlyContent`) ; un nouveau contenu doit avoir la forme de son type (`InvalidContent`).
     pub fn update_page(&self, id: &str, patch: PagePatch) -> Result<Page> {
         let stored = self.load(id)?;
+        if let Some(content) = &patch.content {
+            let page = &stored.page;
+            if !content::is_writable(&page.kind, page.schema) {
+                return Err(CoreError::ReadOnlyContent(id.to_owned()));
+            }
+            content::validate(&page.kind, content).map_err(|e| CoreError::InvalidContent {
+                page: id.to_owned(),
+                reason: e.0,
+            })?;
+        }
         if let Some(error) = &stored.content_error {
             self.quarantine(id, &stored.content_raw, error)?;
         }
@@ -455,12 +480,14 @@ impl SqliteStore {
             }
         }
         self.conn.execute(
-            "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+            "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover,
+                                content_schema)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT(id) DO UPDATE SET
                 parent_id = excluded.parent_id, title = excluded.title, icon = excluded.icon,
                 kind = excluded.kind, content = excluded.content, position = excluded.position,
-                created_at = excluded.created_at, updated_at = excluded.updated_at, cover = excluded.cover",
+                created_at = excluded.created_at, updated_at = excluded.updated_at, cover = excluded.cover,
+                content_schema = excluded.content_schema",
             params![
                 page.id,
                 parent_id,
@@ -472,6 +499,7 @@ impl SqliteStore {
                 page.created_at.to_rfc3339(),
                 page.updated_at.to_rfc3339(),
                 page.cover.as_ref().map(|c| c.to_string()),
+                page.schema,
             ],
         )?;
         Ok(())
@@ -589,7 +617,7 @@ impl SqliteStore {
 }
 
 pub(crate) const PAGE_COLUMNS: &str =
-    "id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover";
+    "id, parent_id, title, icon, kind, content, position, created_at, updated_at, cover, content_schema";
 
 /// Contenu mis de côté parce qu'illisible (`pages_quarantine`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -629,6 +657,7 @@ fn stored_from_row(row: &Row<'_>) -> rusqlite::Result<StoredPage> {
             cover: cover_raw.as_deref().and_then(|c| serde_json::from_str(c).ok()),
             kind: PageKind::parse(&row.get::<_, String>(4)?),
             content,
+            schema: row.get(10)?,
             position: row.get(6)?,
             created_at: parse_date(row, 7)?,
             updated_at: parse_date(row, 8)?,
@@ -1049,5 +1078,147 @@ mod tests {
         }
         drop(store);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Page écrite par une version plus récente, telle qu'elle arrive (synchronisation, archive).
+    fn future_page(store: &SqliteStore, id: &str, kind: &str, schema: u16) -> String {
+        let content = r#"{"milestones":[{"id":"m1","due":"2027-01-04"}],"zeta":1,"alpha":[3,2,1]}"#;
+        store
+            .conn
+            .execute(
+                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at,
+                                    content_schema)
+                 VALUES (?1, NULL, 'Venue du futur', NULL, ?2, ?3, 1, ?4, ?4, ?5)",
+                params![id, kind, content, Utc::now().to_rfc3339(), schema],
+            )
+            .unwrap();
+        content.to_owned()
+    }
+
+    #[test]
+    fn unknown_kind_is_never_rewritten() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let raw = future_page(&store, "projet", "project", 1);
+        let folder = store.create_page(new_page(None, "Dossier")).unwrap();
+
+        // Listée, ouverte, avec son type d'origine.
+        let summary = store
+            .list_pages()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == "projet")
+            .unwrap();
+        assert_eq!(summary.kind, PageKind::Unknown("project".into()));
+        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "project");
+
+        // Renommer, déplacer : permis, contenu identique à l'octet.
+        store
+            .update_page(
+                "projet",
+                PagePatch {
+                    title: Some("Renommée".into()),
+                    parent_id: Some(Some(folder.id.clone())),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(raw_content(&store, "projet").0, raw);
+
+        // Réécrire le contenu : refusé, rien ne change.
+        let error = store
+            .update_page(
+                "projet",
+                PagePatch {
+                    content: Some(json!({ "type": "doc", "content": [] })),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+        assert!(
+            matches!(&error, CoreError::ReadOnlyContent(id) if id == "projet"),
+            "{error}"
+        );
+        assert_eq!(raw_content(&store, "projet").0, raw);
+        let page = store.get_page("projet").unwrap();
+        assert_eq!(page.title, "Renommée");
+
+        // Corbeille aller-retour : type, schéma et contenu gardés.
+        store.trash_page("projet").unwrap();
+        store.trash_restore("projet").unwrap();
+        assert_eq!(raw_content(&store, "projet").0, raw);
+        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "project");
+
+        // Réécrite telle quelle par la synchronisation : le type survit.
+        store.import_page(&page).unwrap();
+        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "project");
+
+        // Cette version ne crée pas de page d'un type qu'elle ne connaît pas.
+        let error = store
+            .create_page(NewPage {
+                kind: PageKind::Unknown("project".into()),
+                ..new_page(None, "x")
+            })
+            .unwrap_err();
+        assert!(
+            matches!(&error, CoreError::UnknownKind(kind) if kind == "project"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn newer_schema_is_read_only_and_kept_on_import() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let raw = future_page(&store, "doc-v2", "document", 2);
+        let page = store.get_page("doc-v2").unwrap();
+        assert_eq!((page.kind.clone(), page.schema), (PageKind::Document, 2));
+        let error = store
+            .update_page(
+                "doc-v2",
+                PagePatch {
+                    content: Some(json!({ "type": "doc", "content": [] })),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+        assert!(matches!(error, CoreError::ReadOnlyContent(_)));
+        assert_eq!(raw_content(&store, "doc-v2").0, raw);
+        // Réimportée (archive, synchronisation) : le schéma suit la page.
+        store
+            .import_page(&Page {
+                id: "copie".into(),
+                ..page
+            })
+            .unwrap();
+        assert_eq!(store.get_page("copie").unwrap().schema, 2);
+    }
+
+    #[test]
+    fn content_must_match_its_kind() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let doc = store.create_page(new_page(None, "Doc")).unwrap();
+        assert_eq!(doc.schema, 1);
+        let error = store
+            .update_page(
+                &doc.id,
+                PagePatch {
+                    content: Some(json!({ "paper": "dotted", "strokes": [] })),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+        assert!(
+            matches!(&error, CoreError::InvalidContent { page, .. } if *page == doc.id),
+            "{error}"
+        );
+        // `null` reste permis : page vierge (après une quarantaine, par exemple).
+        store
+            .update_page(
+                &doc.id,
+                PagePatch {
+                    content: Some(serde_json::Value::Null),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
     }
 }

@@ -29,6 +29,8 @@ export interface SyncReport {
   attachmentsReceived: number;
   unreadable: number;
   postponed: number;
+  /** Versions écrites par une version plus récente d'Inkoi, laissées de côté (#94). */
+  newer: number;
   devices: SyncDevice[];
 }
 

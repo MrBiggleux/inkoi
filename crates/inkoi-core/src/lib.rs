@@ -4,6 +4,7 @@
 //! Tauri (desktop + mobile) et pourra être compilé en WebAssembly plus tard.
 
 pub mod archive;
+pub mod content;
 pub mod error;
 pub mod import;
 pub mod ink;
@@ -13,7 +14,10 @@ pub mod notion;
 pub mod store;
 pub mod trash;
 pub mod tree;
+#[cfg(test)]
+mod ts_export;
 
+pub use content::{PageContent, FIRST_SCHEMA};
 pub use error::{CoreError, Result};
 pub use model::{
     is_attachment_id, NewPage, Page, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary, SyncRow, TrashEntry,

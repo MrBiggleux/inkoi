@@ -22,6 +22,7 @@ import { useDecor } from '@/store/decor';
 import { useLayout } from '@/store/layout';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
+import { isKnownKind } from '@/lib/pageKinds';
 import { useWorkspace } from '@/store/workspace';
 
 interface PageMenuProps {
@@ -40,7 +41,9 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
     onClose();
     action();
   };
-  const exportable = page.kind !== 'folder';
+  // Type d'une version plus récente (#94) : ni copie, ni export, ni modèle de son contenu.
+  const known = isKnownKind(page.kind);
+  const exportable = known && page.kind !== 'folder';
   // Épinglée dans la bibliothèque (#84) ; métadonnées lues à la première ouverture du menu.
   const pinned = useLibrary((s) => !!s.metas.get(page.id)?.pinned);
   const loaded = useLibrary((s) => s.loaded);
@@ -62,12 +65,14 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
         label={t('shell.pageMenu.move')}
         onClick={run(() => setDialog({ type: 'move', pageId: page.id }))}
       />
-      <MenuItem
-        icon={<Copy size={15} />}
-        label={t('shell.pageMenu.duplicate')}
-        onClick={run(() => void duplicate(page.id))}
-      />
-      {page.kind !== 'folder' && (
+      {known && (
+        <MenuItem
+          icon={<Copy size={15} />}
+          label={t('shell.pageMenu.duplicate')}
+          onClick={run(() => void duplicate(page.id))}
+        />
+      )}
+      {known && page.kind !== 'folder' && (
         <MenuItem
           icon={<Palette size={15} />}
           label={t('library.cover.edit')}

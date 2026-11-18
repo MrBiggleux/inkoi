@@ -36,7 +36,8 @@ use sha2::{Digest, Sha256};
 use crate::crypto::{Vault, VaultHeader};
 use crate::error::{Result, SyncError};
 use crate::record::{
-    body_hash, content_hash, open_attachment, open_json, seal_attachment, seal_json, DeviceInfo, PageRecord,
+    body_hash, content_hash, open_attachment, open_json, record_format, seal_attachment, seal_json, DeviceInfo,
+    PageRecord, RECORD_FORMAT,
 };
 use crate::vv::{compare, merge, Causality, VersionVector};
 
@@ -130,6 +131,8 @@ pub struct SyncReport {
     pub unreadable: usize,
     /// Pages laissées pour le prochain passage (modifiées pendant la synchronisation).
     pub postponed: usize,
+    /// Versions écrites par une version plus récente d'Inkoi, laissées de côté (#94).
+    pub newer: usize,
     pub devices: Vec<DeviceInfo>,
 }
 
@@ -286,9 +289,15 @@ fn scan_remote(
             if !recent && stamps.get(&path) == Some(&stamp) {
                 continue;
             }
-            let record = std::fs::read(file.path())
+            let raw = std::fs::read(file.path())
                 .map_err(SyncError::from)
-                .and_then(|data| open_json::<PageRecord>(options.vault, "page", &data));
+                .and_then(|data| open_json::<serde_json::Value>(options.vault, "page", &data));
+            // Version d'un format plus récent (#94) : laissée telle quelle jusqu'à la mise à jour.
+            if raw.as_ref().is_ok_and(|v| record_format(v) > RECORD_FORMAT) {
+                report.newer += 1;
+                continue;
+            }
+            let record = raw.and_then(|v| serde_json::from_value::<PageRecord>(v).map_err(SyncError::from));
             match record {
                 // Le nom et l'auteur doivent correspondre à l'emplacement du fichier.
                 Ok(record) if record.device == device_id && options.vault.file_name("page", &record.id) == stem => {
@@ -469,6 +478,7 @@ fn resolve(
             let mut vv = local.vv.clone();
             vv.insert(me.to_owned(), plan.counter);
             plan.writes.push(PageRecord {
+                format: RECORD_FORMAT,
                 id: id.to_owned(),
                 device: me.to_owned(),
                 vv: vv.clone(),
@@ -533,6 +543,7 @@ fn resolve(
         plan.counter += 1;
         merged.insert(me.to_owned(), plan.counter);
         plan.writes.push(PageRecord {
+            format: RECORD_FORMAT,
             id: id.to_owned(),
             device: me.to_owned(),
             vv: merged.clone(),
@@ -555,6 +566,7 @@ fn resolve(
             let vv: VersionVector = [(me.to_owned(), plan.counter)].into();
             let hash = content_hash(Some(&copy), None);
             plan.writes.push(PageRecord {
+                format: RECORD_FORMAT,
                 id: copy.id.clone(),
                 device: me.to_owned(),
                 vv: vv.clone(),

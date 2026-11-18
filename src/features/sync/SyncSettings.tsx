@@ -460,6 +460,11 @@ function Dashboard({
                 {t('sync.stats.conflicts', { count: report.conflicts.length })}
               </span>
             )}
+            {report.newer > 0 && (
+              <span className="warn">
+                <strong>{report.newer}</strong> {t('sync.stats.newer', { count: report.newer })}
+              </span>
+            )}
           </div>
         )}
       </div>

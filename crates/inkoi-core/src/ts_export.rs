@@ -1,0 +1,58 @@
+//! Types TypeScript du contrat, générés depuis le modèle Rust (#94) : `src/lib/generated/core.ts`.
+//!
+//! Le test compare le fichier enregistré à la génération : un champ ajouté, renommé ou retiré
+//! côté Rust sans mise à jour de l'interface échoue ici (et en CI, qui lance `cargo test`).
+//! Régénérer : `INKOI_BLESS=1 cargo test -p inkoi-core ts_export`.
+
+use std::path::PathBuf;
+
+use ts_rs::{Config, TS};
+
+use crate::model::{NewPage, Page, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary, TrashEntry};
+
+fn generated() -> String {
+    let cfg = Config::new();
+    let mut out = String::from(
+        "// Généré depuis `crates/inkoi-core/src/model.rs` par `ts_export.rs` : ne pas modifier.\n\
+         // Régénérer : INKOI_BLESS=1 cargo test -p inkoi-core ts_export\n",
+    );
+    for decl in [
+        PageKind::decl(&cfg),
+        PageSummary::decl(&cfg),
+        Page::decl(&cfg),
+        NewPage::decl(&cfg),
+        PagePatch::decl(&cfg),
+        PageMeta::decl(&cfg),
+        PageMetaPatch::decl(&cfg),
+        TrashEntry::decl(&cfg),
+    ] {
+        out.push_str("\nexport ");
+        out.push_str(&decl);
+        out.push('\n');
+    }
+    out.push_str(&format!(
+        "\n/** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */\nexport const PAGE_KINDS: readonly PageKind[] = [{}];\n",
+        PageKind::KNOWN
+            .iter()
+            .map(|k| format!("\"{}\"", k.as_str()))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
+    out
+}
+
+#[test]
+fn ts_export_is_up_to_date() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/generated/core.ts");
+    let fresh = generated();
+    if std::env::var_os("INKOI_BLESS").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &fresh).unwrap();
+        return;
+    }
+    let saved = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        saved == fresh,
+        "src/lib/generated/core.ts n'est plus à jour : INKOI_BLESS=1 cargo test -p inkoi-core ts_export\n\n{fresh}"
+    );
+}

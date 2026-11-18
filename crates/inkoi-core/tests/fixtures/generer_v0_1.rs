@@ -33,6 +33,7 @@ fn page(id: &str, parent: Option<&str>, title: &str, icon: Option<&str>, kind: P
         cover: None,
         kind,
         content: serde_json::Value::Null,
+        schema: 1,
         position,
         created_at: date(1, 9),
         updated_at: date(20, 18),

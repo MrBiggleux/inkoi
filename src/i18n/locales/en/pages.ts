@@ -17,4 +17,11 @@ export const pages: Messages['pages'] = {
       description: 'Images, videos, links and files gathered together',
     },
   },
+  unknownKind: { label: 'Unknown type', description: 'Created by a newer version of Inkoi' },
+  readOnly: {
+    title: 'Page from a newer version of Inkoi',
+    body: 'This page ({kind}) was created by a newer version of Inkoi. It is kept as is and syncs normally: you can rename it, move it or put it in the trash, but its content only opens after an update.',
+    update: 'Check for updates',
+    duplicate: 'This version of Inkoi cannot duplicate this page',
+  },
 };

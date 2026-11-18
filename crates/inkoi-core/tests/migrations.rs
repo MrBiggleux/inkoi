@@ -107,6 +107,9 @@ fn v0_1_database_is_migrated_field_by_field() {
         assert_eq!(page.title, raw.title, "{}", raw.id);
         assert_eq!(page.icon, raw.icon, "{}", raw.id);
         assert_eq!(page.kind.as_str(), raw.kind, "{}", raw.id);
+        // Migration n°6 (#94) : tout contenu de la v0.1 est au schéma 1, type connu.
+        assert_eq!(page.schema, 1, "{}", raw.id);
+        assert!(page.kind.is_known(), "{}", raw.id);
         assert_eq!(page.position, raw.position, "{}", raw.id);
         assert_eq!(
             page.created_at,

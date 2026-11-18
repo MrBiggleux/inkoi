@@ -1,5 +1,6 @@
 import type { PageKind } from '@/lib/types';
-import { KIND_INFO } from './kinds';
+import { isKnownKind } from '@/lib/pageKinds';
+import { kindInfo } from './kinds';
 
 /** Icône d'une page : son émoji s'il y en a un, sinon l'icône colorée de son type. */
 export function PageIcon({
@@ -18,6 +19,6 @@ export function PageIcon({
       </span>
     );
   }
-  const Icon = KIND_INFO[kind].icon;
-  return <Icon size={size} className={`kind-icon kind-${kind}`} />;
+  const Icon = kindInfo(kind).icon;
+  return <Icon size={size} className={`kind-icon kind-${isKnownKind(kind) ? kind : 'unknown'}`} />;
 }

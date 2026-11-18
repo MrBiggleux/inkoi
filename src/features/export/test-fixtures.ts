@@ -19,6 +19,7 @@ export function makePage(
     kind,
     position: 0,
     content,
+    schema: 1,
     createdAt: '2026-10-20T08:00:00Z',
     updatedAt: '2026-10-20T08:00:00Z',
   };

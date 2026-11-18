@@ -2,7 +2,7 @@ import { Palette, Pin } from 'lucide-react';
 import { memo } from 'react';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 import { PageIcon } from '@/components/PageIcon';
-import { KIND_INFO } from '@/components/kinds';
+import { kindInfo } from '@/components/kinds';
 import { t } from '@/i18n';
 import { relativeTime } from '@/lib/time';
 import type { PageSummary } from '@/lib/types';
@@ -63,7 +63,7 @@ export const Book = memo(function Book({ page, cover, pinned, tabbable, index, n
       data-book-id={page.id}
       data-index={index}
       tabIndex={tabbable ? 0 : -1}
-      aria-label={`${title}, ${KIND_INFO[page.kind].label}${pinned ? `, ${t('library.pinned')}` : ''}`}
+      aria-label={`${title}, ${kindInfo(page.kind).label}${pinned ? `, ${t('library.pinned')}` : ''}`}
       onClick={() => useWorkspace.getState().open(page.id)}
       onContextMenu={(e) => openMenu(e, bookMenu(page, pinned))}
       onKeyDown={(e) => {
@@ -89,7 +89,7 @@ export const Book = memo(function Book({ page, cover, pinned, tabbable, index, n
       />
       <span className="book-title">{title}</span>
       <span className="book-meta">
-        {KIND_INFO[page.kind].label} · {relativeTime(page.updatedAt, now)}
+        {kindInfo(page.kind).label} · {relativeTime(page.updatedAt, now)}
       </span>
     </button>
   );
@@ -121,7 +121,7 @@ export const BookRow = memo(function BookRow({
       <PageIcon kind={page.kind} icon={page.icon} size={16} />
       <span className="book-row-title">{title}</span>
       {pinned && <Pin size={12} className="faint" aria-label={t('library.pinned')} />}
-      <span className="book-row-kind">{KIND_INFO[page.kind].label}</span>
+      <span className="book-row-kind">{kindInfo(page.kind).label}</span>
       <span className="book-row-date">{relativeTime(page.updatedAt, now)}</span>
     </button>
   );

@@ -11,4 +11,12 @@ export const pages = {
     diagram: { label: 'Diagramme', description: 'Organigrammes, flux, formes et connecteurs' },
     portfolio: { label: 'Portfolio', description: 'Images, vidéos, liens et fichiers rassemblés' },
   },
+  /** Type écrit par une version plus récente d'Inkoi (#94). */
+  unknownKind: { label: 'Type inconnu', description: 'Créée par une version plus récente d’Inkoi' },
+  readOnly: {
+    title: 'Page d’une version plus récente d’Inkoi',
+    body: 'Cette page ({kind}) a été créée par une version plus récente d’Inkoi. Elle est gardée telle quelle et se synchronise normalement : vous pouvez la renommer, la déplacer ou la mettre à la corbeille, mais son contenu ne s’ouvre qu’après une mise à jour.',
+    update: 'Rechercher une mise à jour',
+    duplicate: 'Cette page ne peut pas être dupliquée par cette version d’Inkoi',
+  },
 };

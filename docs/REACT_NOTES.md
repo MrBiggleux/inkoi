@@ -211,3 +211,10 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Un seul gestionnaire, le geste dans `data-*`** : `DecorLayer` donne le même `onPointerDown` au corps et aux poignées,
   qui lit `e.currentTarget.dataset.gesture`. Pas de fonction fabriquée pendant le rendu (`begin('move')`), que le
   compilateur React refuse quand elle touche une `ref`.
+- **Garde de type plutôt que `as`** : `isKnownKind(kind): kind is PageKind` (`src/lib/pageKinds.ts`) dit au
+  compilateur qu'après le test, `kind` est un type connu ; une page d'une version plus récente (#94) passe donc par
+  `kindInfo(kind)` au lieu d'un `KIND_INFO[kind]` qui renverrait `undefined` et ferait planter l'écran. C'est le
+  `if (x is Foo foo)` de C#. `Object.hasOwn` évite qu'un type nommé `toString` trouve une méthode d'objet.
+- **Types générés depuis le serveur** : `src/lib/generated/core.ts` vient du modèle Rust (ts-rs), comme un client
+  généré par NSwag depuis un contrat C#. On ne l'édite jamais ; `types.ts` le reprend par `Omit<…> & {…}` pour préciser
+  un champ opaque (`cover`).
