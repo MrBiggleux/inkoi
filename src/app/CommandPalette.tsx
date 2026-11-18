@@ -4,6 +4,7 @@ import {
   CircleHelp,
   CornerDownRight,
   House,
+  Paintbrush,
   LibraryBig,
   ListTree,
   Maximize2,
@@ -120,6 +121,13 @@ export function CommandPalette() {
         icon: <LibraryBig size={16} />,
         shortcut: 'library',
         run: () => useUiStore.getState().showLibrary(),
+      },
+      {
+        id: 'appearance',
+        label: t('panels.appearance.title'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <Paintbrush size={16} />,
+        run: () => useLayout.getState().show('appearance'),
       },
       {
         id: 'outline',

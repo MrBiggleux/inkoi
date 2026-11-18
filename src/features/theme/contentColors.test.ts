@@ -1,7 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOOK_COVERS, COVER_GRADIENTS, PAPER_PALETTES, TEXT_COLORS } from './contentColors';
+import {
+  BOOK_COVERS,
+  COVER_GRADIENTS,
+  PAGE_ACCENTS,
+  PAGE_BACKGROUNDS,
+  PAGE_ON_ACCENT,
+  PAPER_PALETTES,
+  TEXT_COLORS,
+} from './contentColors';
 
 const SRC = path.resolve(__dirname, '../..');
 
@@ -92,5 +100,46 @@ describe('couleurs du texte importées de Notion', () => {
     const table = /pub const TEXT_COLORS[^=]*=\s*\[([\s\S]*?)\];/.exec(rust)?.[1] ?? '';
     const hexes = [...table.matchAll(/"(#[0-9a-f]{6})"/g)].map((m) => m[1]);
     expect(hexes).toEqual(TEXT_COLORS.map((c) => c.color));
+  });
+});
+
+describe('apparence par objet (#89)', () => {
+  // Palettes du thème (hors contraste élevé, où l'apparence par objet est ignorée).
+  const css = readFileSync(path.join(SRC, 'styles/themes.css'), 'utf8');
+  const palettes = [...css.matchAll(/\[data-palette='([^']+)'\]\s*\{([^}]*)\}/g)]
+    .map(([, name, body]) => ({
+      name,
+      bg: /--bg:\s*(#[0-9a-f]{6})/i.exec(body)?.[1],
+      text: /--text:\s*(#[0-9a-f]{6})/i.exec(body)?.[1],
+    }))
+    .filter((p): p is { name: string; bg: string; text: string } => !!p.bg && !!p.text)
+    .filter((p) => !p.name.startsWith('contraste'));
+  const kind = (bg: string) =>
+    contrast(bg, '#000000') > contrast(bg, '#ffffff') ? 'light' : 'dark';
+
+  it('le texte de chaque palette reste lisible sur chaque fond de page', () => {
+    expect(palettes.length).toBeGreaterThan(3);
+    for (const palette of palettes) {
+      const side = kind(palette.bg);
+      for (const bg of PAGE_BACKGROUNDS)
+        expect(
+          contrast(palette.text, bg[side]),
+          `${palette.name} / ${bg.id}`,
+        ).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it('chaque accent se lit sur le fond du thème et sur chaque fond de page', () => {
+    for (const palette of palettes) {
+      const side = kind(palette.bg);
+      for (const accent of PAGE_ACCENTS) {
+        for (const bg of [palette.bg, ...PAGE_BACKGROUNDS.map((b) => b[side])])
+          expect(
+            contrast(accent[side], bg),
+            `${palette.name} / ${accent.id}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(accent[side], PAGE_ON_ACCENT[side])).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

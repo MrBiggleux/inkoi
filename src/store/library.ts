@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { withLook, type PageLook } from '@/features/appearance/model';
 import { withFolderSettings, type FolderSettings } from '@/features/folders/model';
 import {
   withCover,
@@ -25,6 +26,8 @@ interface LibraryState {
   setCover: (pageId: string, cover: BookCover | null) => Promise<void>;
   /** Réglages d'un dossier (#86), appliqués tout de suite et rétablis si l'écriture échoue. */
   setFolder: (pageId: string, patch: Partial<FolderSettings>) => Promise<void>;
+  /** Apparence d'une page (#89) ; `null` rend un réglage au thème. Appliquée tout de suite. */
+  setLook: (pageId: string, patch: { [K in keyof PageLook]?: PageLook[K] | null }) => Promise<void>;
   /** Épingle ou désépingle une page (étagère du haut de la bibliothèque). */
   togglePin: (pageId: string) => Promise<void>;
   setMode: (mode: LibraryMode) => void;
@@ -38,31 +41,15 @@ interface LibraryState {
  */
 export const useLibrary = create<LibraryState>()(
   persist(
-    (set, get) => ({
-      metas: new Map(),
-      loaded: false,
-      mode: 'covers',
-      sort: 'recent',
-      filter: 'all',
-      async load() {
-        const list = await backend.listPageMeta();
-        set({ metas: new Map(list.map((m) => [m.pageId, m])), loaded: true });
-      },
-      async setCover(pageId, cover) {
-        const appearance = withCover(get().metas.get(pageId)?.appearance ?? null, cover);
-        const meta = await backend.updatePageMeta(pageId, { appearance });
-        set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
-      },
-      async setFolder(pageId, patch) {
+    (set, get) => {
+      /**
+       * Écrit l'apparence d'une page tout de suite dans le store (réglage visible sans attendre),
+       * puis dans la base ; rétablie et signalée si l'écriture échoue.
+       */
+      const writeAppearance = async (pageId: string, change: (appearance: unknown) => unknown) => {
         const previous = get().metas.get(pageId);
-        const appearance = withFolderSettings(previous?.appearance ?? null, patch);
-        const optimistic: PageMeta = {
-          pageId,
-          pinned: false,
-          tags: [],
-          ...previous,
-          appearance,
-        };
+        const appearance = change(previous?.appearance ?? null);
+        const optimistic: PageMeta = { pageId, pinned: false, tags: [], ...previous, appearance };
         set((s) => ({ metas: new Map(s.metas).set(pageId, optimistic) }));
         try {
           const meta = await backend.updatePageMeta(pageId, { appearance });
@@ -76,20 +63,42 @@ export const useLibrary = create<LibraryState>()(
           });
           toast(describeError(e), 'error');
         }
-      },
-      async togglePin(pageId) {
-        const pinned = !get().metas.get(pageId)?.pinned;
-        try {
-          const meta = await backend.updatePageMeta(pageId, { pinned });
+      };
+      return {
+        metas: new Map(),
+        loaded: false,
+        mode: 'covers',
+        sort: 'recent',
+        filter: 'all',
+        async load() {
+          const list = await backend.listPageMeta();
+          set({ metas: new Map(list.map((m) => [m.pageId, m])), loaded: true });
+        },
+        async setCover(pageId, cover) {
+          const appearance = withCover(get().metas.get(pageId)?.appearance ?? null, cover);
+          const meta = await backend.updatePageMeta(pageId, { appearance });
           set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
-        } catch (e) {
-          toast(describeError(e), 'error');
-        }
-      },
-      setMode: (mode) => set({ mode }),
-      setSort: (sort) => set({ sort }),
-      setFilter: (filter) => set({ filter }),
-    }),
+        },
+        setLook(pageId, patch) {
+          return writeAppearance(pageId, (a) => withLook(a, patch));
+        },
+        setFolder(pageId, patch) {
+          return writeAppearance(pageId, (a) => withFolderSettings(a, patch));
+        },
+        async togglePin(pageId) {
+          const pinned = !get().metas.get(pageId)?.pinned;
+          try {
+            const meta = await backend.updatePageMeta(pageId, { pinned });
+            set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
+          } catch (e) {
+            toast(describeError(e), 'error');
+          }
+        },
+        setMode: (mode) => set({ mode }),
+        setSort: (sort) => set({ sort }),
+        setFilter: (filter) => set({ filter }),
+      };
+    },
     {
       name: 'inkoi.library',
       partialize: (s) => ({ mode: s.mode, sort: s.sort, filter: s.filter }),

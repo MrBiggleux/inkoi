@@ -1160,3 +1160,89 @@ body.block-dragging * {
   letter-spacing: 0.08em;
   user-select: all;
 }
+
+/* --- Papier aligné (#89) ------------------------------------------------------------ */
+/*
+ * Document sur papier à lignes, points ou quadrillage (panneau Apparence) : le texte suit une
+ * même grille de lignes, comme un cahier. Chaque bloc de texte a une hauteur multiple d'une
+ * ligne (`--look-line`, interligne du thème) et dessine ses propres traits depuis son haut :
+ * le texte reste sur ses lignes même après une image ou un tableau, dont la hauteur est libre.
+ * Les espaces entre blocs sont des marges intérieures, donc lignées elles aussi.
+ */
+.page-look[data-look-kind='document'][data-look-paper] {
+  --look-line: calc(var(--font-size-base) * var(--line-height));
+  /* Trait juste sous la ligne de base du texte courant. */
+  --look-rule: calc(var(--look-line) / 2 + var(--font-size-base) * 0.5);
+  --look-ink: color-mix(in srgb, var(--border) 75%, transparent);
+  --look-dot: color-mix(in srgb, var(--border-strong) 75%, transparent);
+  /* Les traits sont portés par les blocs, pas par le fond de la page. */
+  background-image: none;
+}
+.page-look[data-look-kind='document'][data-look-paper]
+  .prose
+  > :is(p, h1, h2, h3, ul, ol, blockquote) {
+  margin-top: 0;
+  margin-bottom: 0;
+  line-height: var(--look-line);
+}
+/* Après un bloc libre (image, tableau, code…), le texte reprend une ligne plus bas. */
+.page-look[data-look-kind='document'][data-look-paper]
+  .prose
+  > :not(p, h1, h2, h3, ul, ol, blockquote)
+  + :is(p, h1, h2, h3, ul, ol, blockquote) {
+  padding-top: var(--look-line);
+}
+/* Titres : une ligne vide au-dessus, sur deux lignes pour les grands. */
+.page-look[data-look-kind='document'][data-look-paper] .prose > :is(h1, h2, h3) {
+  padding-top: var(--look-line);
+}
+.page-look[data-look-kind='document'][data-look-paper] .prose > :is(h1, h2, h3):first-child {
+  padding-top: 0;
+}
+.page-look[data-look-kind='document'][data-look-paper] .prose > :is(h1, h2) {
+  line-height: calc(var(--look-line) * 2);
+}
+.page-look[data-look-kind='document'][data-look-paper] .prose :is(li, li > p, blockquote > p) {
+  margin: 0;
+  line-height: var(--look-line);
+}
+.page-look[data-look-kind='document'][data-look-paper] .prose blockquote {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.page-look[data-look-kind='document'][data-look-paper] .prose ul[data-type='taskList'] li > label {
+  display: flex;
+  align-items: center;
+  height: var(--look-line);
+  margin-top: 0;
+}
+/* Traits, points ou carreaux, depuis le haut de chaque bloc de texte et de la fin du document. */
+.page-look[data-look-kind='document'][data-look-paper='lined']
+  :is(.prose > :is(p, h1, h2, h3, ul, ol, blockquote), .editor-tail) {
+  background-image: repeating-linear-gradient(
+    transparent 0 var(--look-rule),
+    var(--look-ink) var(--look-rule) calc(var(--look-rule) + 1px),
+    transparent calc(var(--look-rule) + 1px) var(--look-line)
+  );
+}
+.page-look[data-look-kind='document'][data-look-paper='grid']
+  :is(.prose > :is(p, h1, h2, h3, ul, ol, blockquote), .editor-tail) {
+  background-image:
+    linear-gradient(var(--look-ink) 1px, transparent 1px),
+    linear-gradient(90deg, var(--look-ink) 1px, transparent 1px);
+  background-position: 0 var(--look-rule);
+  background-size: var(--look-line) var(--look-line);
+}
+.page-look[data-look-kind='document'][data-look-paper='dotted']
+  :is(.prose > :is(p, h1, h2, h3, ul, ol, blockquote), .editor-tail) {
+  background-image: radial-gradient(circle, var(--look-dot) 1.2px, transparent 1.6px);
+  background-position: 0 calc(var(--look-rule) - var(--look-line) / 2);
+  background-size: var(--look-line) var(--look-line);
+}
+/* La zone de fin, lignée, prend la place laissée vide sous le texte. */
+.page-look[data-look-kind='document'][data-look-paper] .prose {
+  min-height: 0;
+}
+.page-look[data-look-kind='document'][data-look-paper] .editor-tail {
+  min-height: 40vh;
+}

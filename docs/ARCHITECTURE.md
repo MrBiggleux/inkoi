@@ -655,6 +655,25 @@ elle teinte aussi la tuile d'icône de l'en-tête et l'icône du dossier dans le
 (`useLibrary.setFolder`). Parcours au clavier commun avec la bibliothèque (`library/useGridKeys.ts`, parti du livre
 qui a le focus).
 
+### Apparence par objet (#89, ADR 0010 couche 3)
+
+`page_meta.appearance.page` = `{ font?, paper?, accent?, width?, background? }` (`features/appearance/model.ts`,
+lecture tolérante, un réglage absent suit le thème), synchronisé avec la page (#86). `PageView` pose sur son conteneur
+(`.page-scroll.page-look`) des variables **locales** : `--font-content` et `--content-width` directement, et pour les
+couleurs les deux variantes (`--look-accent-light` / `-dark`, `--look-bg-light` / `-dark`) avec des attributs
+`data-look-*`. `shell.css` choisit la variante selon `data-kind` et n'applique accent et fond qu'hors contraste élevé
+(`:root:not([data-palette^='contraste']):not([data-forced='on'])`) ; `--accent-soft` et `--selection` sont recalculés
+localement (ceux de `:root` gardent l'accent du thème). Le papier (lignes, points, quadrillage) est dessiné aux jetons
+du thème et reste en contraste élevé ; les pages d'un carnet gardent leur propre papier. Dans un **document**, le texte
+est aligné sur le papier comme dans un cahier (`editor.css`, « Papier aligné ») : chaque bloc de texte a une hauteur
+multiple d'une ligne (`--look-line`, interligne du thème), les espaces entre blocs sont des marges intérieures, et chaque
+bloc dessine ses traits depuis son haut. Le texte retombe donc sur ses lignes même après une image ou un tableau, dont la
+hauteur est libre. Teintes dans
+`contentColors.ts` (`PAGE_ACCENTS`, `PAGE_BACKGROUNDS`), contrastes testés contre toutes les palettes : texte ≥ 7:1 sur
+chaque fond, accent ≥ 4,5:1 sur le fond du thème et sur chaque fond. Réglage par le panneau **Apparence** du dock
+(`AppearancePanel.tsx`, page ouverte), ouvert par « Apparence… » du menu de la page ou la palette ; écriture
+immédiate, rétablie si elle échoue (`useLibrary.setLook`, même chemin que les réglages des dossiers).
+
 ### Accueil (#88)
 
 Vue principale `ui.view === 'home'` (`features/home/Home.tsx`, chargée à la demande), affichée au démarrage si le réglage

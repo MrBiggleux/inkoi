@@ -1,7 +1,8 @@
-import { CalendarCheck, CornerDownRight, Files, ListTree } from 'lucide-react';
+import { CalendarCheck, CornerDownRight, Files, ListTree, Palette } from 'lucide-react';
 import { useMemo } from 'react';
 import type { DockContextValue, DockPanel } from '@/bestiaire/dockContext';
 import type { LayoutStore } from '@/bestiaire/dockLayout';
+import { AppearancePanel } from '@/features/appearance/AppearancePanel';
 import { BacklinksPanel } from '@/features/panels/BacklinksPanel';
 import { OutlinePanel } from '@/features/panels/OutlinePanel';
 import { useT } from '@/i18n';
@@ -33,6 +34,11 @@ export function useDockValue(): DockContextValue {
         title: t('panels.backlinks.title'),
         icon: CornerDownRight,
         render: () => <BacklinksPanel />,
+      },
+      appearance: {
+        title: t('panels.appearance.title'),
+        icon: Palette,
+        render: () => <AppearancePanel />,
       },
     };
     return {

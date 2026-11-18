@@ -12,7 +12,7 @@ import { createLayoutStore } from '@/bestiaire/dockLayout';
  * Panneaux d'Inkoi (#82, ADR 0013), dans l'ordre du menu Panneaux. Nouveau panneau : l'ajouter
  * ici, à sa place d'origine dans `DEFAULT_DOCKING`, puis dans le registre (`app/panels.tsx`).
  */
-export const PANEL_IDS = ['pages', 'tasks', 'outline', 'backlinks'] as const;
+export const PANEL_IDS = ['pages', 'tasks', 'outline', 'backlinks', 'appearance'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
 const group = (id: string, panels: PanelId[]): DockGroup<PanelId> => ({
@@ -24,13 +24,13 @@ const group = (id: string, panels: PanelId[]): DockGroup<PanelId> => ({
 
 /**
  * Disposition d'origine, volontairement simple (ADR 0013, DESIGN §1) : la barre latérale à
- * gauche (Pages, Tâches), rien à droite. Le Sommaire et les Rétroliens y attendent, zone
+ * gauche (Pages, Tâches), rien à droite. Le Sommaire, les Rétroliens et l'Apparence (#89) y attendent, zone
  * repliée, d'être ouverts par le menu Panneaux.
  */
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [group('left', ['pages', 'tasks'])],
-    right: [group('right', ['outline', 'backlinks'])],
+    right: [group('right', ['outline', 'backlinks', 'appearance'])],
     bottom: [],
     footer: [],
   },
@@ -71,9 +71,12 @@ export function seedLayout(side: 'left' | 'right', width: number) {
       zones: {
         ...DEFAULT_DOCKING.zones,
         left: [],
-        right: [group('right', ['pages', 'tasks']), group('right-2', ['outline', 'backlinks'])],
+        right: [
+          group('right', ['pages', 'tasks']),
+          group('right-2', ['outline', 'backlinks', 'appearance']),
+        ],
       },
-      hidden: ['outline', 'backlinks'],
+      hidden: ['outline', 'backlinks', 'appearance'],
       collapsed: [],
     },
     { right: width },

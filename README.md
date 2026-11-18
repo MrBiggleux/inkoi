@@ -132,6 +132,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   type ; grille virtualisée et parcourue au clavier ; **éditeur de couverture** : teinte et motif, image importée,
   couverture dessinée au stylet ou dernière page du carnet (couvertures aux couleurs du thème en contraste élevé) ; un
   carnet s'ouvre comme un livre ; **dossiers** en pochettes de couleur, grille ou liste, tri et épinglés d'abord
+- 🎨 **Apparence par objet** (panneau Apparence, menu de la page) : police, papier (lignes, points, quadrillage),
+  accent, largeur et fond propres à une page, un carnet ou un dossier, synchronisés avec elle ; couleurs ignorées en
+  contraste élevé
 - 🏠 **Accueil** (`Ctrl/⌘ + Maj + H`, au démarrage par défaut) : salutation et widgets choisis et réorganisés (souris,
   doigt ou clavier) : page du jour (modèle Journal, retrouvée sur chaque appareil), citation du jour, tâches du jour à
   cocher, étagère des récents, épinglés

@@ -434,6 +434,59 @@
   overflow-y: auto;
   padding: calc(var(--space) * 5) calc(var(--space) * 4) calc(var(--space) * 12);
 }
+/*
+ * Apparence par objet (#89, ADR 0010 couche 3) : variables locales posées par la page
+ * (`features/appearance/model.ts`). Police et largeur s'appliquent toujours ; papier aussi
+ * (traits aux jetons du thème) ; accent et fond seulement hors contraste élevé, dans la variante
+ * claire ou sombre du thème.
+ */
+:root[data-kind='light']:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-look-accent] {
+  --accent: var(--look-accent-light);
+  --on-accent: var(--look-on-accent-light);
+}
+:root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-look-accent] {
+  --accent: var(--look-accent-dark);
+  --on-accent: var(--look-on-accent-dark);
+}
+/* Jetons dérivés de l'accent, recalculés ici (ceux de `:root` gardent l'accent du thème). */
+.page-look[data-look-accent] {
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --selection: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+:root[data-kind='light']:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-look-bg] {
+  background-color: var(--look-bg-light);
+}
+:root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-look-bg] {
+  background-color: var(--look-bg-dark);
+}
+/* Papier : le motif défile avec la page (`local`). */
+.page-look[data-look-paper] {
+  background-attachment: local;
+}
+.page-look[data-look-paper='lined'] {
+  background-image: repeating-linear-gradient(
+    transparent 0 31px,
+    color-mix(in srgb, var(--border) 70%, transparent) 31px 32px
+  );
+}
+.page-look[data-look-paper='dotted'] {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--border-strong) 70%, transparent) 1.2px,
+    transparent 1.6px
+  );
+  background-size: 24px 24px;
+}
+.page-look[data-look-paper='grid'] {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
 .page {
   max-width: var(--content-width);
   margin: 0 auto;

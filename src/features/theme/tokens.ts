@@ -278,7 +278,7 @@ export function pairedTheme(theme: Theme): Theme {
 }
 
 const DENSITY_SCALE: Record<Density, number> = { compact: 0.8, comfortable: 1, spacious: 1.25 };
-const CONTENT_WIDTH: Record<ContentWidth, string> = {
+export const CONTENT_WIDTH: Record<ContentWidth, string> = {
   narrow: '600px',
   medium: '740px',
   wide: '960px',

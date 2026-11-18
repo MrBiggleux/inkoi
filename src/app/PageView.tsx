@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
@@ -7,6 +7,8 @@ import { describeError, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
+import { lookAttributes, readLook } from '@/features/appearance/model';
+import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { PageHeader } from './PageHeader';
@@ -104,6 +106,11 @@ export function PageView() {
   const page = currentId ? loaded : null;
   // Échec d'ouverture de la page courante (contenu illisible, page disparue…).
   const [failure, setFailure] = useState<{ id: string; error: unknown } | null>(null);
+  // Apparence propre à la page (#89) : variables locales sur son conteneur, jamais sur `:root`.
+  const appearance = useLibrary((s) =>
+    currentId ? s.metas.get(currentId)?.appearance : undefined,
+  );
+  const look = useMemo(() => lookAttributes(readLook(appearance)), [appearance]);
 
   useEffect(() => {
     if (!currentId) return;
@@ -141,7 +148,13 @@ export function PageView() {
     page?.kind === 'portfolio';
 
   return (
-    <div className="page-scroll">
+    <div
+      className="page-scroll page-look"
+      style={look.style}
+      {...look.data}
+      // Papier d'un document : traits portés par les blocs de texte (editor.css, #89).
+      data-look-kind={page?.kind}
+    >
       {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
       {page?.cover && (
         <PageCover key={page.id} cover={page.cover} onChange={changeCover} wide={wide}>

@@ -200,3 +200,7 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Deux sélecteurs plutôt qu'un `&&`** : `useWorkspace((s) => s.loaded) && useHome((s) => s.loaded)` appelle le second
   hook seulement si le premier est vrai ; React exige le même ordre d'appels à chaque rendu (règle des hooks). On lit
   donc les deux, puis on les combine (`App.tsx`).
+- **Variables CSS locales plutôt qu'un contexte React** : l'apparence d'une page (#89) n'est pas transmise par props ni
+  par contexte aux éditeurs. `PageView` pose `style={{ '--font-content': … }}` sur son conteneur, et tout ce qui est
+  dessous (texte, liens, boutons) suit par la cascade CSS, sans un seul rendu React de plus. C'est la portée locale des
+  variables, comme un `:host` d'Angular qui redéfinit des propriétés personnalisées.

@@ -227,3 +227,31 @@ export const GOOGLE_CALENDAR_COLORS = {
   basil: '#16a765',
   tomato: '#f83a22',
 };
+
+/**
+ * Apparence par objet (#89, ADR 0010 couche 3) : accents d'une page, en variante claire et
+ * sombre (choisie par `data-kind`), avec le texte posé dessus. Contrastes testés contre les fonds
+ * de toutes les palettes (`contentColors.test.ts`) ; ignorés en contraste élevé.
+ */
+export type PageAccentId = 'ink' | 'terracotta' | 'plum' | 'teal' | 'sage' | 'berry';
+export const PAGE_ACCENTS: { id: PageAccentId; light: string; dark: string }[] = [
+  { id: 'ink', light: '#3f5170', dark: '#b7c4de' },
+  { id: 'terracotta', light: '#a04e1d', dark: '#eaa47c' },
+  { id: 'plum', light: '#6e4f7e', dark: '#cdb0dc' },
+  { id: 'teal', light: '#2c6669', dark: '#8fcac7' },
+  { id: 'sage', light: '#46704c', dark: '#a9cfa9' },
+  { id: 'berry', light: '#9c4457', dark: '#e8a3b1' },
+];
+/** Texte posé sur un accent de page (clair, puis sombre). */
+export const PAGE_ON_ACCENT = { light: '#ffffff', dark: '#16141a' } as const;
+
+/** Fonds d'une page : teintes douces, claire et sombre ; le texte du thème reste lisible dessus. */
+export type PageBackgroundId = 'cream' | 'sand' | 'sage' | 'sky' | 'rose' | 'lavender';
+export const PAGE_BACKGROUNDS: { id: PageBackgroundId; light: string; dark: string }[] = [
+  { id: 'cream', light: '#fbf5e6', dark: '#26221c' },
+  { id: 'sand', light: '#f3ebde', dark: '#2a251f' },
+  { id: 'sage', light: '#edf2e8', dark: '#1e2520' },
+  { id: 'sky', light: '#eaf1f7', dark: '#1b212a' },
+  { id: 'rose', light: '#f7ebeb', dark: '#2a1f22' },
+  { id: 'lavender', light: '#f0ecf6', dark: '#221f2a' },
+];

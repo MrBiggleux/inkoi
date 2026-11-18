@@ -4,6 +4,7 @@ import {
   Download,
   FolderInput,
   LayoutTemplate,
+  Paintbrush,
   Palette,
   Pencil,
   Pin,
@@ -16,6 +17,7 @@ import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { useT } from '@/i18n';
 import { useToasts } from '@/store/toasts';
+import { useLayout } from '@/store/layout';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -70,6 +72,15 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
           onClick={run(() => setDialog({ type: 'cover', pageId: page.id }))}
         />
       )}
+      <MenuItem
+        icon={<Paintbrush size={15} />}
+        label={t('panels.appearance.menu')}
+        onClick={run(() => {
+          // Le panneau règle la page ouverte : celle du menu le devient.
+          useWorkspace.getState().open(page.id);
+          useLayout.getState().show('appearance');
+        })}
+      />
       {page.kind !== 'folder' && (
         <MenuItem
           icon={<Pin size={15} />}
