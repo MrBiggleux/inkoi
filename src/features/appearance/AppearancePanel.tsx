@@ -49,7 +49,7 @@ export function AppearancePanel() {
       value: f,
       label: t(`appearance.typography.fonts.${f}`),
       icon: (
-        <span className="look-font-sample" style={{ fontFamily: FONT_STACKS[f] }} aria-hidden>
+        <span className="font-sample" style={{ fontFamily: FONT_STACKS[f] }} aria-hidden>
           Aa
         </span>
       ),

@@ -657,6 +657,12 @@ qui a le focus).
 
 ### Apparence par objet (#89, ADR 0010 couche 3)
 
+**Polices embarquées** (#90) : Literata, Fraunces, Caveat, Kalam et Patrick Hand (licence OFL, `THIRD_PARTY.md`)
+s'ajoutent aux piles de `FONT_STACKS`, donc au thème comme au panneau Apparence. `src/styles/fonts.css`, généré par
+`scripts/fonts.mjs` depuis les paquets Fontsource, ne déclare que des `woff2` latin et latin étendu ; une police n'est
+téléchargée par la WebView qu'à son premier usage (`unicode-range`), aucune requête ne sort de l'application. Le test
+`styles/fonts.test.ts` garde ces règles.
+
 `page_meta.appearance.page` = `{ font?, paper?, accent?, width?, background? }` (`features/appearance/model.ts`,
 lecture tolérante, un réglage absent suit le thème), synchronisé avec la page (#86). `PageView` pose sur son conteneur
 (`.page-scroll.page-look`) des variables **locales** : `--font-content` et `--content-width` directement, et pour les

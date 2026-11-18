@@ -4,6 +4,8 @@
  */
 
 @import '@fontsource-variable/inter';
+/* Polices manuscrites et de journal (#90), embarquées. */
+@import './fonts.css';
 
 :root {
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -625,4 +627,13 @@ input[type='range'] {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Aperçu d'une police dans une liste (thème, panneau Apparence). */
+.font-sample {
+  display: inline-block;
+  width: 24px;
+  font-size: 0.9375rem;
+  line-height: 1;
+  text-align: center;
 }

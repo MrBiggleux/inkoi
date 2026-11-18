@@ -123,6 +123,12 @@ function FontSelect({ value, onChange }: { value: FontStack; onChange: (f: FontS
       options={(Object.keys(FONT_STACKS) as FontStack[]).map((f) => ({
         value: f,
         label: t(`appearance.typography.fonts.${f}`),
+        // Aperçu dans la police elle-même (#90).
+        icon: (
+          <span className="font-sample" style={{ fontFamily: FONT_STACKS[f] }} aria-hidden>
+            Aa
+          </span>
+        ),
       }))}
     />
   );

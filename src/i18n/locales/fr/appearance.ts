@@ -123,6 +123,11 @@ export const appearance = {
       serif: 'Sérif',
       slab: 'Slab',
       mono: 'Monospace',
+      literata: 'Literata (livre)',
+      fraunces: 'Fraunces (journal)',
+      caveat: 'Caveat (manuscrite)',
+      kalam: 'Kalam (manuscrite)',
+      patrickHand: 'Patrick Hand (manuscrite)',
     },
   },
   shape: {

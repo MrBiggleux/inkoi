@@ -22,6 +22,12 @@ export const FONT_STACKS = {
   serif: '"Iowan Old Style", "Palatino Linotype", "URW Palladio L", P052, Charter, Georgia, serif',
   slab: 'Rockwell, "Rockwell Nova", "Roboto Slab", "DejaVu Serif", "Sitka Small", serif',
   mono: 'ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace',
+  // Polices de journal et manuscrites (#90), embarquées (styles/fonts.css, licence OFL).
+  literata: '"Literata Variable", Literata, Georgia, serif',
+  fraunces: '"Fraunces Variable", Fraunces, Georgia, serif',
+  caveat: '"Caveat Variable", Caveat, "Segoe Print", "Bradley Hand", cursive',
+  kalam: 'Kalam, "Segoe Print", "Bradley Hand", cursive',
+  patrickHand: '"Patrick Hand", "Segoe Print", "Bradley Hand", cursive',
 } as const;
 
 export type FontStack = keyof typeof FONT_STACKS;

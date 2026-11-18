@@ -118,6 +118,11 @@ export const appearance: Messages['appearance'] = {
       serif: 'Serifni',
       slab: 'Slab',
       mono: 'Monospace',
+      literata: 'Literata (knjiga)',
+      fraunces: 'Fraunces (dnevnik)',
+      caveat: 'Caveat (rukopisni)',
+      kalam: 'Kalam (rukopisni)',
+      patrickHand: 'Patrick Hand (rukopisni)',
     },
   },
   shape: {
