@@ -204,3 +204,10 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
   par contexte aux éditeurs. `PageView` pose `style={{ '--font-content': … }}` sur son conteneur, et tout ce qui est
   dessous (texte, liens, boutons) suit par la cascade CSS, sans un seul rendu React de plus. C'est la portée locale des
   variables, comme un `:host` d'Angular qui redéfinit des propriétés personnalisées.
+- **Ordre des `ref` et des effets** : les effets de mise en page d'un enfant s'exécutent avant que la `ref` posée par son
+  parent ne soit attachée. Un calque qui mesurait `ref` de son parent lisait donc `null` et ne s'affichait jamais ; il
+  mesure maintenant son propre élément (`features/decor/DocumentDecorations.tsx`). En Angular, c'est la différence entre
+  `ngAfterViewInit` du parent et celui de l'enfant.
+- **Un seul gestionnaire, le geste dans `data-*`** : `DecorLayer` donne le même `onPointerDown` au corps et aux poignées,
+  qui lit `e.currentTarget.dataset.gesture`. Pas de fonction fabriquée pendant le rendu (`begin('move')`), que le
+  compilateur React refuse quand elle touche une `ref`.

@@ -1,0 +1,166 @@
+/*
+ * Décorations (#91). Teinte : `--decor-tone`, un jeton du thème posé par décoration
+ * (`library.tsx`, `TONE_VAR`) ; aucune couleur en dur.
+ */
+.decor-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.decor {
+  position: absolute;
+  color: var(--decor-tone);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+}
+.decor:active {
+  cursor: grabbing;
+}
+.decor-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--text) 22%, transparent));
+}
+.decor-image .decor-art {
+  height: auto;
+}
+.decor-stamp .decor-art {
+  filter: none;
+}
+.decor-missing {
+  aspect-ratio: 4 / 3;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+}
+.decor:focus {
+  outline: none;
+}
+/* Cadre et poignées : seulement sur la décoration choisie. */
+.decor-frame,
+.decor-handle {
+  display: none;
+}
+.decor:focus .decor-frame,
+.decor:focus-within .decor-frame {
+  position: absolute;
+  inset: -6px;
+  display: block;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.decor:focus .decor-handle,
+.decor:focus-within .decor-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid var(--bg-elev);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-md);
+}
+/* Zone de toucher de 44 px autour de chaque poignée. */
+.decor-handle::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+.decor-rotate {
+  top: -44px;
+  left: calc(50% - 13px);
+  cursor: grab;
+}
+.decor-resize {
+  right: -19px;
+  bottom: -19px;
+  cursor: nwse-resize;
+}
+.decor-remove {
+  top: -19px;
+  right: -19px;
+  background: var(--error) !important;
+  cursor: pointer;
+}
+
+/* ── Sélecteur ──────────────────────────────────────────────────────── */
+.decor-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.decor-tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.decor-tone {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--bg-elev);
+  border-radius: 50%;
+  background: var(--decor-tone);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  cursor: pointer;
+}
+.decor-tone[aria-checked='true'] {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.decor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+.decor-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 96px;
+  padding: 10px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--decor-tone);
+  font: inherit;
+  cursor: pointer;
+}
+.decor-choice:hover,
+.decor-choice:focus-visible {
+  border-color: var(--accent);
+}
+.decor-choice .decor-art {
+  max-width: 100%;
+  height: 56px;
+}
+.decor-choice.washi .decor-art {
+  height: 26px;
+}
+.decor-choice span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.decor-import {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+/* Document : le calque couvre la colonne de texte, pas la marge de la poignée de bloc. */
+.decor-host {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 64px;
+  pointer-events: none;
+}

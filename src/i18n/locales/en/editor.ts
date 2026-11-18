@@ -50,6 +50,7 @@ export const editor: Messages['editor'] = {
       mention: { title: 'Mention', hint: 'A person, a page or a date (@)' },
       emoji: { title: 'Emoji', hint: 'Type “:” then a name (:rocket:)' },
       image: { title: 'Image', hint: 'Upload, paste or drop an image' },
+      decoration: { title: 'Decoration', hint: 'Sticker, washi tape, stamp or image' },
       file: { title: 'File, PDF, audio or video', hint: 'Built-in player for each type' },
       linkPreview: { title: 'Link preview', hint: 'Card with title, image and site' },
       embed: { title: 'Embed', hint: 'YouTube, Vimeo, Figma, Google Maps, CodePen, Spotify…' },

@@ -8,6 +8,7 @@ import {
   Palette,
   Pencil,
   Pin,
+  Sticker,
   Printer,
   Trash2,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { useT } from '@/i18n';
 import { useToasts } from '@/store/toasts';
+import { useDecor } from '@/store/decor';
 import { useLayout } from '@/store/layout';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
@@ -70,6 +72,17 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
           icon={<Palette size={15} />}
           label={t('library.cover.edit')}
           onClick={run(() => setDialog({ type: 'cover', pageId: page.id }))}
+        />
+      )}
+      {(page.kind === 'document' || page.kind === 'notebook') && (
+        <MenuItem
+          icon={<Sticker size={15} />}
+          label={t('decor.menu')}
+          onClick={run(() => {
+            // Le sélecteur s'ouvre dès que l'éditeur de cette page est prêt.
+            useWorkspace.getState().open(page.id);
+            useDecor.getState().openPicker();
+          })}
         />
       )}
       <MenuItem

@@ -1,8 +1,19 @@
-import { Eraser, Hand, Highlighter, PenTool, Redo2, ScrollText, Trash2, Undo2 } from 'lucide-react';
+import {
+  Eraser,
+  Hand,
+  Highlighter,
+  PenTool,
+  Redo2,
+  ScrollText,
+  Sticker,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -19,6 +30,14 @@ import type {
   PaperColor,
   PaperStyle,
 } from '@/lib/types';
+import { DecorLayer } from '@/features/decor/DecorLayer';
+import {
+  createDecoration,
+  readDecorations,
+  visibleArea,
+  type Decoration,
+} from '@/features/decor/model';
+import { useDecor } from '@/store/decor';
 import { usePageSaver } from '@/store/workspace';
 import { PAPERS, paletteOf, paperDataUri } from './paper';
 import { PaperPicker } from './PaperPicker';
@@ -225,6 +244,32 @@ export function NotebookEditor({ page }: { page: Page }) {
 
   const paperLabel = PAPERS.find((p) => p.id === notebook.paper)?.label ?? t('ink.paper');
 
+  // Décorations (#91) : en unités de page (largeur `PAGE_WIDTH`, comme l'encre).
+  const decorations = useMemo(() => readDecorations(notebook.decorations), [notebook.decorations]);
+  const setDecorations = (next: Decoration[]) => {
+    const updated = { ...notebook, decorations: next.length ? next : undefined };
+    setNotebook(updated);
+    save(updated);
+  };
+  const latest = useRef({ notebook, setDecorations });
+  useEffect(() => {
+    latest.current = { notebook, setDecorations };
+  });
+  useEffect(() => {
+    return useDecor.getState().register((choice) => {
+      const { notebook: current, setDecorations: write } = latest.current;
+      const list = readDecorations(current.decorations);
+      // Au milieu de la partie visible de la page.
+      const paper = containerRef.current?.querySelector('.paper')?.getBoundingClientRect();
+      const view = visibleArea();
+      const y = paper
+        ? Math.min(PAGE_HEIGHT - 60, Math.max(60, (view.top + view.height / 2 - paper.top) / scale))
+        : PAGE_HEIGHT / 3;
+      const x = PAGE_WIDTH / 2 + ((list.length % 5) - 2) * 40;
+      write([...list, createDecoration(choice.type, choice.ref, choice.tone, { x, y })]);
+    });
+  }, [scale]);
+
   return (
     <div className="notebook">
       <div className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
@@ -280,6 +325,13 @@ export function NotebookEditor({ page }: { page: Page }) {
         >
           <Hand size={14} /> {t('ink.penOnly')}
         </button>
+        <button
+          className="btn small"
+          onClick={() => useDecor.getState().openPicker()}
+          title={t('decor.menu')}
+        >
+          <Sticker size={14} aria-hidden /> {t('decor.title')}
+        </button>
         <span className="spacer" />
         <button
           className="icon-btn"
@@ -325,6 +377,7 @@ export function NotebookEditor({ page }: { page: Page }) {
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
           />
+          <DecorLayer decorations={decorations} scale={scale} onChange={setDecorations} />
         </div>
       </div>
     </div>

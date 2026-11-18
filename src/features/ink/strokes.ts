@@ -13,6 +13,10 @@ export function readNotebook(content: unknown): NotebookContent {
     paper: value?.paper ?? EMPTY_NOTEBOOK.paper,
     paperColor: value?.paperColor ?? EMPTY_NOTEBOOK.paperColor,
     strokes: value?.strokes ?? [],
+    // Gardées telles quelles : `readDecorations` les valide à l'affichage (#91).
+    ...(Array.isArray(value?.decorations) && value.decorations.length
+      ? { decorations: value.decorations }
+      : {}),
   };
 }
 

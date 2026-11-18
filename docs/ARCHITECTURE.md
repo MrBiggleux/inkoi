@@ -680,6 +680,29 @@ chaque fond, accent ≥ 4,5:1 sur le fond du thème et sur chaque fond. Réglage
 (`AppearancePanel.tsx`, page ouverte), ouvert par « Apparence… » du menu de la page ou la palette ; écriture
 immédiate, rétablie si elle échoue (`useLibrary.setLook`, même chemin que les réglages des dossiers).
 
+### Décorations (#91)
+
+`features/decor/` : autocollants, washi tapes, tampons et images importées, posés librement sur une page. Modèle
+(`model.ts`, testé) : `{ id, type, ref, tone, x, y, size, rotate }`, centre et largeur dans une page large de 1 000
+unités (le carnet : ses propres unités ; un document : la largeur de sa colonne de texte), 100 au plus par page, valeurs
+bornées à la lecture.
+
+- **Stockage dans le contenu** : attribut `decorations` du nœud racine d'un document (`decoratedDocument.ts`,
+  `tr.setDocAttribute`, donc dans l'historique d'annulation) ; champ `decorations` du contenu d'un carnet. Elles sont
+  enregistrées, synchronisées et archivées avec la page.
+- **Motifs intégrés** (`library.tsx`, dessins originaux) : SVG en `currentColor` sur `--decor-tone`, un jeton du thème
+  (`accent`, `ok`, `warn`, `error`, `text-muted`) ; liseré d'autocollant en `--bg-elev`. Ils suivent le thème, le mode
+  sombre et le contraste élevé. Un tampon garde une clé (texte traduit à l'affichage) ou `date:AAAA-MM-JJ`.
+- **Import** : PNG, JPEG ou WebP réduits à 800 px en PNG (transparence gardée) ; SVG passé par `sanitizeSvg` (liste
+  blanche d'éléments et d'attributs de dessin, aucune référence hors du fichier, ni `javascript:` ni `data:`), testé
+  contre les attaques connues (script, `on*`, `foreignObject`, `set`/`animate`, `style`, `image`, `use` extérieur). Le
+  fichier est une pièce jointe affichée par `<img>`, où aucun script ne s'exécute de toute façon.
+- **Calque** (`DecorLayer.tsx`) : au-dessus du texte ou de l'encre, il ne capte que les clics sur les décorations.
+  Glisser, poignées de rotation et de taille (pointeur, enregistré au relâcher), clavier (flèches, `[` `]`, `+` `−`,
+  Suppr), consigne pour les lecteurs d'écran. Sélecteur `DecorPicker.tsx` (chargé à la demande), ouvert par la commande
+  « / Décoration », le menu de la page ou le bouton du carnet (`store/decor.ts` : l'éditeur ouvert reçoit le motif et
+  le pose au milieu de la partie visible).
+
 ### Accueil (#88)
 
 Vue principale `ui.view === 'home'` (`features/home/Home.tsx`, chargée à la demande), affichée au démarrage si le réglage

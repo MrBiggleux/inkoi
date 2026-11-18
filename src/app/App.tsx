@@ -12,6 +12,7 @@ import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
 import { shortcutText } from '@/lib/shortcuts';
+import { useDecor } from '@/store/decor';
 import { startBookFlights, useFlight } from '@/store/flight';
 import { showHomeAtStartup, useHome } from '@/store/home';
 import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
@@ -52,6 +53,7 @@ const CoverEditor = lazy(() => import('@/features/library/CoverEditor'));
 const Library = lazy(() => import('@/features/library/Library'));
 const Home = lazy(() => import('@/features/home/Home'));
 const BookFlight = lazy(() => import('@/features/library/BookFlight'));
+const DecorPicker = lazy(() => import('@/features/decor/DecorPicker'));
 // Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
 const UpdateDialog = lazy(() => import('@/features/updates/UpdateDialog'));
 const SaveTemplateDialog = lazy(() =>
@@ -173,6 +175,7 @@ export function App() {
   const helpMounted = useHelp((s) => s.mounted);
   const updateDialog = useUpdates((s) => s.dialogOpen);
   const flight = useFlight((s) => s.flight);
+  const decorPicker = useDecor((s) => s.pickerOpen);
   // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
   // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
   // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
@@ -245,6 +248,7 @@ export function App() {
           {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}
           {dialog?.type === 'saveTemplate' && <SaveTemplateDialog pageId={dialog.pageId} />}
           {dialog?.type === 'cover' && <CoverEditor pageId={dialog.pageId} />}
+          {decorPicker && <DecorPicker />}
         </Suspense>
         {/* Suspense à part : le chargement de l'aide ne masque pas une autre fenêtre. Montée dès
             la première ouverture, puis gardée pour l'animation de fermeture. */}

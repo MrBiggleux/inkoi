@@ -57,6 +57,7 @@ export const editor = {
       mention: { title: 'Mentionner', hint: 'Une personne, une page ou une date (@)' },
       emoji: { title: 'Emoji', hint: 'Tapez « : » puis un nom (:fusée:)' },
       image: { title: 'Image', hint: 'Importer, coller ou glisser une image' },
+      decoration: { title: 'Décoration', hint: 'Autocollant, washi tape, tampon ou image' },
       file: { title: 'Fichier, PDF, audio ou vidéo', hint: 'Lecteur intégré selon le type' },
       linkPreview: { title: 'Aperçu de lien', hint: 'Carte avec titre, image et site' },
       embed: {

@@ -37,6 +37,8 @@ import { LinkPreviewBlock } from './LinkPreviewBlock';
 import { interpretMarkdown, markdownExtensions } from './markdown';
 import { mediaExtensions } from './media';
 import { useActiveEditor } from './activeEditor';
+import { DecoratedDocument } from '@/features/decor/decoratedDocument';
+import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
 import { Backlinks, PageContext, pageLinkExtensions } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
 import { SlashCommands } from './slashCommands';
@@ -60,7 +62,10 @@ export function DocumentEditor({ page }: { page: Page }) {
 
   const editor = useEditor({
     extensions: [
+      // Document avec ses décorations (#91, attribut du nœud racine).
+      DecoratedDocument,
       StarterKit.configure({
+        document: false,
         italic: false,
         // Les liens s'ouvrent par Ctrl/⌘ + clic ou depuis leur carte d'aperçu ; le collage d'une
         // adresse est géré par LinkPreviewBlock (aperçu enrichi dans une ligne vide).
@@ -192,6 +197,7 @@ export function DocumentEditor({ page }: { page: Page }) {
       <div className="editor-shell">
         <BlockHandle editor={editor} />
         <EditorContent editor={editor} />
+        <DocumentDecorations editor={editor} />
       </div>
       <button
         className="editor-tail"

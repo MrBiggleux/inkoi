@@ -50,6 +50,7 @@ export const editor: Messages['editor'] = {
       mention: { title: 'Pomeni', hint: 'Osobu, stranicu ili datum (@)' },
       emoji: { title: 'Emodži', hint: 'Otkucajte „:“ pa naziv (:rocket:)' },
       image: { title: 'Slika', hint: 'Uvezite, nalepite ili prevucite sliku' },
+      decoration: { title: 'Ukras', hint: 'Nalepnica, washi traka, pečat ili slika' },
       file: { title: 'Fajl, PDF, audio ili video', hint: 'Ugrađeni plejer prema vrsti' },
       linkPreview: { title: 'Pregled veze', hint: 'Kartica sa naslovom, slikom i sajtom' },
       embed: {

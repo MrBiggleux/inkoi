@@ -7,6 +7,7 @@ import { connectors } from './connectors';
 import { cover } from './cover';
 import { dock } from './dock';
 import { database } from './database';
+import { decor } from './decor';
 import { diagram } from './diagram';
 import { editor } from './editor';
 import { errors, errorsBare } from './errors';
@@ -35,6 +36,7 @@ export const sr: Messages = {
   common,
   cover,
   database,
+  decor,
   diagram,
   pages,
   portfolio,

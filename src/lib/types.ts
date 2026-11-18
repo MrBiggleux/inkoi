@@ -132,4 +132,6 @@ export interface NotebookContent {
   paper: PaperStyle;
   paperColor?: PaperColor;
   strokes: InkStroke[];
+  /** Autocollants, washi tapes, tampons et images (#91), en unités de page. */
+  decorations?: unknown[];
 }

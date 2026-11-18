@@ -1,3 +1,4 @@
+import { createDecoration } from '@/features/decor/model';
 import { architectureSample, leaveRequestFlow } from '@/features/diagram/samples';
 import { inspirationSample } from '@/features/portfolio/samples';
 import { t } from '@/i18n';
@@ -118,6 +119,21 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
       TEMPLATES.find((t) => t.id === id)!.build(),
     ),
   };
+  if (demo) {
+    // Démo : une washi tape et un tampon sur la page d'accueil (#91).
+    welcome.content = {
+      ...(welcome.content as object),
+      attrs: {
+        decorations: [
+          {
+            ...createDecoration('washi', 'stripes', 'accent', { x: 900, y: 10 }, 'demo-washi'),
+            rotate: 32,
+          },
+          createDecoration('stamp', 'favorite', 'error', { x: 860, y: 250 }, 'demo-stamp'),
+        ],
+      },
+    };
+  }
   const roots = [welcome, tasksTemplate.build(), examples, ...(demo ? [demoExamples()] : [])];
   for (const page of roots) await createTree(page, null);
 }

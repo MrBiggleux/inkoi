@@ -1,5 +1,6 @@
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import Suggestion from '@tiptap/suggestion';
+import { useDecor } from '@/store/decor';
 import { t, type Messages } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
@@ -205,6 +206,24 @@ const GROUPS: [SlashGroup, Spec[]][] = [
             .deleteRange(r)
             .insertContent({ type: 'image', attrs: { src: null } })
             .run(),
+      },
+      {
+        id: 'decoration',
+        icon: '🌸',
+        keywords: [
+          'autocollant',
+          'sticker',
+          'washi',
+          'tampon',
+          'stamp',
+          'decoration',
+          'ukras',
+          'nalepnica',
+        ],
+        run: (e, r) => {
+          e.chain().focus().deleteRange(r).run();
+          useDecor.getState().openPicker();
+        },
       },
       {
         id: 'file',
