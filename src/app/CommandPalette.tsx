@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   CircleHelp,
   CornerDownRight,
+  House,
   LibraryBig,
   ListTree,
   Maximize2,
@@ -103,6 +104,14 @@ export function CommandPalette() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <CalendarCheck size={16} />,
         run: () => useLayout.getState().show('tasks'),
+      },
+      {
+        id: 'home',
+        label: t('home.title'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <House size={16} />,
+        shortcut: 'home',
+        run: () => useUiStore.getState().showHome(),
       },
       {
         id: 'library',

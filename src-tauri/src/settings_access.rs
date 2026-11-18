@@ -25,6 +25,8 @@ const UI_KEYS: &[&str] = &[
     "ui.updates",
     // Sons discrets de l'interface (#83), désactivés par défaut.
     "ui.sounds",
+    // Accueil personnel (#88) : widgets affichés, leur ordre, accueil au démarrage.
+    "ui.home",
     "templates.user",
     "reminders.fired",
     // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées

@@ -6,6 +6,7 @@ import { Setting, Switch } from '@/components/ui';
 import { UpdateSettings } from '@/features/updates/UpdateSettings';
 import { LANGUAGES, useT, type Language } from '@/i18n';
 import { useHelp } from '@/store/help';
+import { useHome } from '@/store/home';
 import { useLanguageStore } from '@/store/language';
 import { useOnboarding } from '@/store/onboarding';
 
@@ -16,7 +17,8 @@ const LANGUAGE_OPTIONS = LANGUAGES.map(({ code, name, flag: Flag }) => ({
 }));
 
 /**
- * Réglages généraux : langue de l'interface (dates et nombres compris), aide et nouveautés après
+ * Réglages généraux : langue de l'interface (dates et nombres compris), accueil au démarrage
+ * (#88), aide et nouveautés après
  * une mise à jour (#74), liste des raccourcis clavier.
  *
  * Astuce React : `useT()` abonne le composant à la langue ; choisir une autre langue le
@@ -32,6 +34,7 @@ export function GeneralSettings() {
   useEffect(() => {
     if (!onboardingLoaded) void useOnboarding.getState().load();
   }, [onboardingLoaded]);
+  const homeAtStartup = useHome((s) => s.startup);
   const showHelp = (topic?: 'releases') => useHelp.getState().show(topic);
   return (
     <div className="section general-settings">
@@ -47,6 +50,13 @@ export function GeneralSettings() {
         />
       </label>
       <p className="hint">{t('settings.general.languageHint')}</p>
+      <Setting title={t('home.settings.startup')} desc={t('home.settings.startupHint')}>
+        <Switch
+          on={homeAtStartup}
+          label={t('home.settings.startup')}
+          onChange={(on) => useHome.getState().setStartup(on)}
+        />
+      </Setting>
       <h3>{t('settings.general.help')}</h3>
       <p className="hint">{t('settings.general.helpHint')}</p>
       <div className="help-buttons">

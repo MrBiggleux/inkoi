@@ -14,6 +14,7 @@ import { exporting } from './exporting';
 import { googleCalendar } from './googleCalendar';
 import { ink } from './ink';
 import { jira } from './jira';
+import { home } from './home';
 import { library } from './library';
 import { notices } from './notices';
 import { notion } from './notion';
@@ -59,6 +60,7 @@ export const sr: Messages = {
   updates,
   dock,
   panels,
+  home,
   library,
   errors,
   errorsBare,

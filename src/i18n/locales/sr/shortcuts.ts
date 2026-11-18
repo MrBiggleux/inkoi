@@ -14,6 +14,7 @@ export const shortcuts: Messages['shortcuts'] = {
     sidebar: 'Prikaži ili sakrij bočnu traku',
     focus: 'Režim fokusa (samo stranica)',
     library: 'Biblioteka svezaka',
+    home: 'Početna',
     settings: 'Podešavanja',
     uiLarger: 'Veći tekst interfejsa',
     uiSmaller: 'Manji tekst interfejsa',

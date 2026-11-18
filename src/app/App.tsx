@@ -13,6 +13,7 @@ import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
 import { shortcutText } from '@/lib/shortcuts';
 import { startBookFlights, useFlight } from '@/store/flight';
+import { showHomeAtStartup, useHome } from '@/store/home';
 import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
 import { startInterfaceSounds, useSounds } from '@/store/sounds';
 import { greetAfterUpdate, useHelp } from '@/store/help';
@@ -49,6 +50,7 @@ const HelpDialog = lazy(() => import('@/features/help/HelpDialog'));
 const CoverEditor = lazy(() => import('@/features/library/CoverEditor'));
 // Bibliothèque (#84) : chargée à sa première ouverture.
 const Library = lazy(() => import('@/features/library/Library'));
+const Home = lazy(() => import('@/features/home/Home'));
 const BookFlight = lazy(() => import('@/features/library/BookFlight'));
 // Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
 const UpdateDialog = lazy(() => import('@/features/updates/UpdateDialog'));
@@ -65,7 +67,11 @@ export function App() {
   const loadTheme = useThemeStore((s) => s.load);
   const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
   const loadWorkspace = useWorkspace((s) => s.load);
-  const loaded = useWorkspace((s) => s.loaded);
+  // Prêt quand l'espace de travail et le réglage de l'accueil sont lus : pas de page affichée
+  // un instant avant l'accueil.
+  const workspaceLoaded = useWorkspace((s) => s.loaded);
+  const homeLoaded = useHome((s) => s.loaded);
+  const loaded = workspaceLoaded && homeLoaded;
   const templatesOpen = useUiStore((s) => s.templatesOpen);
   const view = useUiStore((s) => s.view);
   const dialog = useUiStore((s) => s.dialog);
@@ -93,6 +99,8 @@ export function App() {
       }
     });
     void loadWorkspace().then(() => useAgenda.getState().loadAll());
+    // Accueil (#88) : affiché au démarrage si le réglage le demande, avant le premier rendu.
+    void showHomeAtStartup();
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
     void useJira.getState().load();
     // Connecteur Confluence : cartes des adresses de pages collées, blocs « / ».
@@ -151,6 +159,7 @@ export function App() {
   useShortcut('palette', () => setPaletteOpen(true));
   useShortcut('sidebar', toggleSidebar);
   useShortcut('library', () => useUiStore.getState().showLibrary());
+  useShortcut('home', () => useUiStore.getState().showHome());
   useShortcut('focus', () => {
     const { focus: on, setFocus } = useLayout.getState();
     setFocus(!on);
@@ -215,6 +224,10 @@ export function App() {
                 {loaded && view === 'library' ? (
                   <Suspense fallback={<div className="loading-bar" />}>
                     <Library />
+                  </Suspense>
+                ) : loaded && view === 'home' ? (
+                  <Suspense fallback={<div className="loading-bar" />}>
+                    <Home />
                   </Suspense>
                 ) : (
                   loaded && <PageView />

@@ -55,6 +55,8 @@ export const rectOf = (el: Element): FlightRect => {
 export function startBookFlights(): () => void {
   return useUiStore.subscribe((state, previous) => {
     if (state.view === previous.view) return;
+    // Entre la bibliothèque et une page seulement (pas d'étagère sur l'accueil).
+    if (![state.view, previous.view].includes('library')) return;
     const { currentId, pages } = useWorkspace.getState();
     const page = currentId ? pages.find((p) => p.id === currentId) : undefined;
     if (!page || page.kind === 'folder' || reducedMotion()) {

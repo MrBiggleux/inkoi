@@ -13,6 +13,7 @@ export const shortcuts = {
     sidebar: 'Afficher ou masquer la barre latérale',
     focus: 'Mode focus (la page seule)',
     library: 'Bibliothèque des carnets',
+    home: 'Accueil',
     settings: 'Réglages',
     uiLarger: "Agrandir le texte de l'interface",
     uiSmaller: "Réduire le texte de l'interface",

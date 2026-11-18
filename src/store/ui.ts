@@ -10,10 +10,12 @@ export type PageDialog = {
 };
 
 interface UiState {
-  /** Vue principale : la page ouverte, ou la bibliothèque (#84). */
-  view: 'page' | 'library';
+  /** Vue principale : la page ouverte, la bibliothèque (#84) ou l'accueil (#88). */
+  view: 'page' | 'library' | 'home';
   /** Ouvre la bibliothèque (une page ouverte ensuite la remplace). */
   showLibrary: () => void;
+  /** Ouvre l'accueil (une page ouverte ensuite le remplace). */
+  showHome: () => void;
   paletteOpen: boolean;
   templatesOpen: boolean;
   /** Fenêtre des réglages ouverte. */
@@ -65,6 +67,10 @@ export const useUiStore = create<UiState>((set) => ({
   showLibrary: () => {
     closeDrawers();
     set({ view: 'library', paletteOpen: false });
+  },
+  showHome: () => {
+    closeDrawers();
+    set({ view: 'home', paletteOpen: false });
   },
   paletteOpen: false,
   templatesOpen: false,

@@ -4,16 +4,18 @@ import {
   bucketOf,
   dueReminders,
   reminderKey,
+  setRowDone,
   type AgendaItem,
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
-import { documentAgendaItems } from '@/features/editor/docAgenda';
+import { documentAgendaItems, setMentionDone } from '@/features/editor/docAgenda';
 import { dueGoogleReminders, reminderLabel } from '@/features/googleCalendar/agenda';
 import { currentLocale, t } from '@/i18n';
 import { notify } from '@/lib/notify';
 import { backend } from '@/lib/backend';
 import { openExternal } from '@/lib/links';
 import { useGoogleCalendarWatch } from './googleCalendarWatch';
+import { playSound } from './sounds';
 import { useToasts } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -84,6 +86,26 @@ export const useAgenda = create<AgendaState>((set, get) => ({
     set({ jira, urgentCount: countUrgent([...get().items, ...jira]) });
   },
 }));
+
+/**
+ * Coche ou décoche une tâche d'une page (ligne de base ou tâche d'un document qui porte une
+ * date), depuis le panneau Tâches ou l'accueil (#88).
+ */
+export async function toggleAgendaItem(item: AgendaItem): Promise<void> {
+  if (!item.done) playSound('check');
+  const page = await backend.getPage(item.pageId);
+  const { updateContent } = useWorkspace.getState();
+  // Date écrite dans un document : la tâche qui la contient est cochée.
+  if (item.propertyId === 'mention') {
+    const content = setMentionDone(page.content, item.rowId, !item.done);
+    await updateContent(item.pageId, content);
+    useAgenda.getState().updateDocument(item.pageId, content);
+    return;
+  }
+  const db = setRowDone(page.content as DatabaseContent, item.rowId, !item.done);
+  await updateContent(item.pageId, db);
+  useAgenda.getState().updateDatabase(item.pageId, db);
+}
 
 /** Rappel d'un ticket Jira : notification système, et toast qui ouvre le ticket. */
 function notifyJira(item: AgendaItem, jira: NonNullable<AgendaItem['jira']>) {

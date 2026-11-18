@@ -655,6 +655,26 @@ elle teinte aussi la tuile d'icône de l'en-tête et l'icône du dossier dans le
 (`useLibrary.setFolder`). Parcours au clavier commun avec la bibliothèque (`library/useGridKeys.ts`, parti du livre
 qui a le focus).
 
+### Accueil (#88)
+
+Vue principale `ui.view === 'home'` (`features/home/Home.tsx`, chargée à la demande), affichée au démarrage si le réglage
+`ui.home` le demande (`{ startup, widgets }`, propre à l'appareil, liste blanche de `settings_access.rs`). `App` attend
+ce réglage et l'espace de travail avant le premier rendu : pas de page affichée un instant avant l'accueil. Raccourci
+`home`, bouton du panneau Pages, palette.
+
+- **Widgets** (`widgets.tsx`) : page du jour, citation du jour (domaine public, `home.quotes`, tirée par le numéro du
+  jour), tâches du jour (`todayTasks` : en retard, du jour, cochées du jour ; cochées sur place par `toggleAgendaItem`,
+  partagée avec le panneau Tâches), étagère des récents (tranches aux couleurs des couvertures), épinglés. Les habitudes
+  et « il y a un an » viendront avec leurs sources (suivi d'habitudes, journal de la phase 4).
+- **Page du jour** : créée avec le modèle « Journal » et marquée par `page_meta.appearance.journal.date`
+  (`AAAA-MM-JJ`, à l'heure locale). La marque est synchronisée avec la page : un autre appareil retrouve la même page du
+  jour au lieu d'en créer une seconde. La colonne « date du journal » de l'ADR 0003 viendra avec le journal.
+- **Personnaliser** : retirer, ajouter, réorganiser (dnd-kit : souris, doigt, clavier avec annonces traduites pour les
+  lecteurs d'écran). Grille « bento » en CSS (`grid-auto-flow: dense`, page du jour sur deux rangées).
+- **Rapidité** : rien n'est lu hors de la mémoire, sauf le contenu de la page du jour. Mesuré sur le build de
+  production (`vite preview`, mode démo qui recrée ses exemples à chaque chargement) : accueil affiché 550 à 620 ms
+  après le début de la navigation (cible : 800 ms).
+
 ### États vides, micro-animations et sons (#83)
 
 - **Illustrations** (`components/Illustration.tsx`) : un dessin au trait par type d'objet vide (page, dossier,

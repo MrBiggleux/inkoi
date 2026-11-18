@@ -193,3 +193,10 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
   recrée le composant à chaque nouveau vol : l'animation repart de zéro sans état à remettre à la main.
 - **Mesurer avant que React ne retire un élément** : `useUiStore.subscribe` s'exécute dès le `setState`, avant le
   rendu. La couverture de la bibliothèque est donc encore dans le DOM quand on mesure sa position (`store/flight.ts`).
+- **Glisser-déposer accessible** : l'accueil (`features/home/Home.tsx`) réorganise ses widgets avec dnd-kit. La poignée
+  reçoit `setActivatorNodeRef`, `attributes` et `listeners` de `useSortable` ; le `KeyboardSensor` permet Espace puis
+  les flèches, et `accessibility.announcements` donne aux lecteurs d'écran des phrases traduites. C'est le `cdkDrag` du
+  CDK d'Angular, en plus explicite.
+- **Deux sélecteurs plutôt qu'un `&&`** : `useWorkspace((s) => s.loaded) && useHome((s) => s.loaded)` appelle le second
+  hook seulement si le premier est vrai ; React exige le même ordre d'appels à chaque rendu (règle des hooks). On lit
+  donc les deux, puis on les combine (`App.tsx`).

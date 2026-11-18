@@ -1,15 +1,7 @@
 import { AtSign, Bell, CalendarDays, Check, ExternalLink, EyeOff, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { setMentionDone } from '@/features/editor/docAgenda';
-import {
-  BUCKET_LABELS,
-  bucketOf,
-  setRowDone,
-  type AgendaBucket,
-  type AgendaItem,
-} from '@/features/database/agenda';
-import type { DatabaseContent } from '@/features/database/model';
+import { BUCKET_LABELS, bucketOf, type AgendaBucket } from '@/features/database/agenda';
 import { formatDate } from '@/features/database/values';
 import {
   eventTimeLabel,
@@ -18,17 +10,15 @@ import {
 } from '@/features/googleCalendar/agenda';
 import '@/features/googleCalendar/googleCalendar.css';
 import { useT } from '@/i18n';
-import { backend } from '@/lib/backend';
 import { StatusPill, TypeIcon } from '@/features/jira/JiraCard';
 import { openExternal } from '@/lib/links';
 import type { JiraIssue } from '@/lib/jira';
 import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { issueId, useJiraWatch } from '@/store/jiraWatch';
-import { useAgenda } from '@/store/agenda';
+import { toggleAgendaItem, useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { EmptyState } from '@/components/Illustration';
-import { playSound } from '@/store/sounds';
 
 const ORDER: AgendaBucket[] = ['overdue', 'today', 'tomorrow', 'week', 'later', 'done'];
 
@@ -92,7 +82,7 @@ export function AgendaPanel() {
   const t = useT();
   const { items: pageItems, jira: jiraItems, loadAll } = useAgenda();
   const items = useMemo(() => [...pageItems, ...jiraItems], [pageItems, jiraItems]);
-  const { pages, open, updateContent } = useWorkspace();
+  const { pages, open } = useWorkspace();
   const { setOpenRow, setTemplatesOpen, closeSidebarOnMobile } = useUiStore();
   const [showDone, setShowDone] = useState(false);
   const mentions = useJiraWatch((s) => s.mentions);
@@ -130,20 +120,7 @@ export function AgendaPanel() {
     })).filter((g) => g.items.length > 0 && (showDone || g.bucket !== 'done'));
   }, [items, showDone]);
 
-  const toggleDone = async (item: AgendaItem) => {
-    if (!item.done) playSound('check');
-    const page = await backend.getPage(item.pageId);
-    // Date écrite dans un document : la tâche qui la contient est cochée.
-    if (item.propertyId === 'mention') {
-      const content = setMentionDone(page.content, item.rowId, !item.done);
-      await updateContent(item.pageId, content);
-      useAgenda.getState().updateDocument(item.pageId, content);
-      return;
-    }
-    const db = setRowDone(page.content as DatabaseContent, item.rowId, !item.done);
-    await updateContent(item.pageId, db);
-    useAgenda.getState().updateDatabase(item.pageId, db);
-  };
+  const toggleDone = toggleAgendaItem;
 
   return (
     <div className="side-panel">
