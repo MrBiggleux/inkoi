@@ -322,6 +322,12 @@ pub fn attachments_path(app: tauri::AppHandle, id: String) -> CmdResult<String> 
     Ok(attachments_dir(&app)?.join(id).to_string_lossy().into_owned())
 }
 
+/// Pages qui citent `page_id` (mention ou bloc « page »), lues dans l'index `links` (#96).
+#[tauri::command]
+pub async fn links_backlinks(state: State<'_, AppState>, page_id: String) -> CmdResult<Vec<String>> {
+    db::read(&state, move |s| s.backlinks(&page_id)).await
+}
+
 /// Aperçu enrichi d'un lien (titre, description, image…), récupéré côté Rust : pas de CORS.
 #[tauri::command]
 pub async fn links_preview(url: String) -> CmdResult<LinkPreview> {

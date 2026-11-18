@@ -16,7 +16,7 @@ use crate::model::{NewPage, Page, PageKind, PagePatch, PageSummary, SyncRow};
 
 /// Migrations appliquées dans l'ordre ; l'index + 1 est stocké dans
 /// `PRAGMA user_version`. Ne jamais modifier une migration déjà publiée.
-const MIGRATIONS: &[&str] = &[
+pub(crate) const MIGRATIONS: &[&str] = &[
     r#"
     CREATE TABLE pages (
         id          TEXT PRIMARY KEY,
@@ -88,6 +88,8 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE pages ADD COLUMN content_schema INTEGER NOT NULL DEFAULT 1;
 "#,
+    // Relations indexées (issue 96) : table `links` et rattrapage des documents existants.
+    crate::links::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -104,7 +106,7 @@ pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 /// Une migration ne doit donc contenir ni `BEGIN` / `COMMIT`, ni `PRAGMA foreign_keys` (sans
 /// effet dans une transaction) : une reconstruction de table s'écrit avec
 /// `PRAGMA defer_foreign_keys = ON`.
-fn migrate(conn: &mut Connection, migrations: &[&str], backups: Option<&Path>) -> Result<Option<PathBuf>> {
+pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str], backups: Option<&Path>) -> Result<Option<PathBuf>> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     let target = migrations.len() as i64;
     if version >= target {
@@ -385,6 +387,11 @@ impl SqliteStore {
     /// Le contenu d'un type ou d'un schéma inconnu de cette version n'est jamais réécrit
     /// (`ReadOnlyContent`) ; un nouveau contenu doit avoir la forme de son type (`InvalidContent`).
     pub fn update_page(&self, id: &str, patch: PagePatch) -> Result<Page> {
+        // Contenu et liens (`links`, #96) : tout est écrit, ou rien.
+        self.transaction(|s| s.update_page_inner(id, patch))
+    }
+
+    fn update_page_inner(&self, id: &str, patch: PagePatch) -> Result<Page> {
         let stored = self.load(id)?;
         if let Some(content) = &patch.content {
             let page = &stored.page;
@@ -420,6 +427,7 @@ impl SqliteStore {
             }
             page.parent_id = parent_id;
         }
+        let content_changed = patch.content.is_some();
         if let Some(content) = patch.content {
             page.content = content;
         }
@@ -445,6 +453,9 @@ impl SqliteStore {
                 cover_sql,
             ],
         )?;
+        if content_changed {
+            self.index_links(&page.id, &page.kind, &page.content)?;
+        }
         Ok(page)
     }
 
@@ -488,6 +499,13 @@ impl SqliteStore {
     ///
     /// Un parent absent, ou qui ferait de la page sa propre descendante, est remplacé par la racine.
     pub fn import_page(&self, page: &Page) -> Result<()> {
+        self.transaction(|s| {
+            s.import_page_inner(page)?;
+            s.index_links(&page.id, &page.kind, &page.content)
+        })
+    }
+
+    fn import_page_inner(&self, page: &Page) -> Result<()> {
         let parent_id = page
             .parent_id
             .as_deref()

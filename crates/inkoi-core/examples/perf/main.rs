@@ -175,7 +175,7 @@ fn run(dir: &Path) {
         "Enregistrement de ce document",
         (cold, warm),
         Some(30.0),
-        "sans relations ni index (pas encore)",
+        "liens indexés à l'écriture (#96)",
     );
 
     let summaries = store.list_pages().expect("pages");
@@ -198,11 +198,24 @@ fn run(dir: &Path) {
         }
         sources
     });
+    let full_scan = (cold, warm);
+    let (cold, warm, indexed) = twice(|| store.backlinks(&marks.most_linked).expect("rétroliens"));
+    assert_eq!(
+        indexed.len(),
+        sources,
+        "l'index et la relecture doivent donner les mêmes pages"
+    );
     add(
-        "Rétroliens d'une page (méthode actuelle : lire tous les documents)",
+        "Rétroliens d'une page (index `links`)",
         (cold, warm),
         Some(5.0),
-        "table `links` à venir (B2)",
+        "table remplie à l'écriture (#96)",
+    );
+    add(
+        "Rétroliens en relisant tous les documents (avant #96)",
+        full_scan,
+        None,
+        "pour comparaison",
     );
 
     let (cold, warm, _) = twice(|| {

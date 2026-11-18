@@ -211,6 +211,10 @@ impl SqliteStore {
                     params![meta.page_id, meta.pinned, meta.tags, meta.appearance],
                 )?;
             }
+            // Liens des pages restaurées (#96) : recalculés depuis leur contenu.
+            for page in &payload.pages {
+                s.reindex_links(&page.id)?;
+            }
             s.conn.execute("DELETE FROM trash WHERE page_id = ?1", [id])?;
             Ok(id.to_owned())
         })

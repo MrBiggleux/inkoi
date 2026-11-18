@@ -13,6 +13,7 @@ export const tauriBackend: Backend = {
   updatePage: (id, patch) => invoke('pages_update', { id, patch }),
   movePage: (id, parentId, beforeId) => invoke('pages_move', { id, parentId, beforeId }),
   deletePage: (id) => invoke('pages_delete', { id }),
+  backlinks: (pageId) => invoke('links_backlinks', { pageId }),
 
   getPageMeta: (id) => invoke('pages_meta_get', { id }),
   listPageMeta: () => invoke('pages_meta_list'),

@@ -1,0 +1,314 @@
+//! Relations indexées entre pages (#96, ADR 0003) : table `links`, remplie à l'écriture.
+//!
+//! Chaque enregistrement d'un document remplace ses lignes, dans la même transaction que le
+//! contenu : les rétroliens d'une page se lisent alors par l'index `links_target`, sans relire un
+//! seul document. Une page supprimée emporte ses liens (`ON DELETE CASCADE`) ; les liens qui la
+//! visent restent, pour revenir avec elle si elle est restaurée.
+
+use std::collections::BTreeSet;
+
+use rusqlite::params;
+use serde_json::Value;
+
+use crate::error::Result;
+use crate::model::PageKind;
+use crate::store::SqliteStore;
+
+/// Nœuds d'un document qui citent une page : mention en ligne (`[[`) et bloc « page ».
+pub const LINK_NODES: [&str; 2] = ["pageMention", "pageLink"];
+
+/// Liens d'un contenu : (page citée, type de nœud), sans doublon. Seuls les documents en ont.
+pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static str)> {
+    let mut links = BTreeSet::new();
+    if *kind == PageKind::Document {
+        visit(content, &mut links);
+    }
+    links
+}
+
+fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>) {
+    match value {
+        Value::Object(node) => {
+            let kind = node
+                .get("type")
+                .and_then(Value::as_str)
+                .and_then(|t| LINK_NODES.iter().find(|k| **k == t));
+            if let Some(kind) = kind {
+                if let Some(target) = node.get("attrs").and_then(|a| a.get("pageId")).and_then(Value::as_str) {
+                    links.insert((target.to_owned(), *kind));
+                }
+            }
+            // Une mention ne contient rien d'autre ; seul `content` porte des enfants.
+            if let Some(children) = node.get("content") {
+                visit(children, links);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| visit(item, links)),
+        _ => {}
+    }
+}
+
+/// Rattrapage de la migration n° 7 : les mêmes liens que [`extract`], calculés par SQLite pour les
+/// documents existants (seulement ceux qui contiennent une mention ou un bloc « page »).
+macro_rules! backfill_sql {
+    () => {
+        r#"
+    INSERT OR IGNORE INTO links (source, target, kind)
+    SELECT p.id, json_extract(j.value, '$.attrs.pageId'), json_extract(j.value, '$.type')
+    FROM pages p, json_tree(p.content) j
+    WHERE p.kind = 'document'
+      AND (instr(p.content, '"pageMention"') > 0 OR instr(p.content, '"pageLink"') > 0)
+      AND json_valid(p.content)
+      AND j.type = 'object'
+      AND json_extract(j.value, '$.type') IN ('pageMention', 'pageLink')
+      AND json_type(j.value, '$.attrs.pageId') = 'text';
+"#
+    };
+}
+
+#[cfg(test)]
+const BACKFILL: &str = backfill_sql!();
+
+/// Migration n° 7 : la table, son index par cible, puis le rattrapage des documents existants.
+pub(crate) const MIGRATION: &str = concat!(
+    r#"
+    CREATE TABLE links (
+        source  TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        target  TEXT NOT NULL,
+        kind    TEXT NOT NULL,
+        PRIMARY KEY (source, target, kind)
+    ) WITHOUT ROWID;
+    CREATE INDEX links_target ON links(target);
+"#,
+    backfill_sql!()
+);
+
+impl SqliteStore {
+    /// Remplace les liens de `source` par ceux de son contenu. À appeler dans la transaction qui
+    /// écrit ce contenu.
+    pub(crate) fn index_links(&self, source: &str, kind: &PageKind, content: &Value) -> Result<()> {
+        let wanted = extract(kind, content);
+        // Le plus souvent (saisie de texte), les liens ne changent pas : rien n'est réécrit.
+        let current: BTreeSet<(String, String)> = {
+            let mut stmt = self
+                .conn
+                .prepare_cached("SELECT target, kind FROM links WHERE source = ?1")?;
+            let rows = stmt.query_map([source], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        let wanted_rows: BTreeSet<(String, String)> =
+            wanted.iter().map(|(t, k)| (t.clone(), (*k).to_owned())).collect();
+        if current == wanted_rows {
+            return Ok(());
+        }
+        let mut delete = self
+            .conn
+            .prepare_cached("DELETE FROM links WHERE source = ?1 AND target = ?2 AND kind = ?3")?;
+        for (target, kind) in current.difference(&wanted_rows) {
+            delete.execute(params![source, target, kind])?;
+        }
+        let mut insert = self
+            .conn
+            .prepare_cached("INSERT OR IGNORE INTO links (source, target, kind) VALUES (?1, ?2, ?3)")?;
+        for (target, kind) in wanted_rows.difference(&current) {
+            insert.execute(params![source, target, kind])?;
+        }
+        Ok(())
+    }
+
+    /// Recalcule les liens d'une page à partir de son contenu enregistré (restauration). Un contenu
+    /// illisible n'a pas de liens.
+    pub(crate) fn reindex_links(&self, source: &str) -> Result<()> {
+        let (kind, raw): (String, String) =
+            self.conn
+                .query_row("SELECT kind, content FROM pages WHERE id = ?1", [source], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })?;
+        let content = serde_json::from_str(&raw).unwrap_or(Value::Null);
+        self.index_links(source, &PageKind::parse(&kind), &content)
+    }
+
+    /// Pages qui citent `target` (mention ou bloc « page »), elle-même exclue, dans l'ordre de
+    /// l'arborescence. Lu par l'index : ne dépend pas du nombre de pages.
+    pub fn backlinks(&self, target: &str) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT p.id FROM pages p
+             WHERE p.id IN (SELECT source FROM links WHERE target = ?1) AND p.id <> ?1
+             ORDER BY p.position, p.id",
+        )?;
+        let rows = stmt.query_map([target], |r| r.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Pages citées par `source` (tests, diagnostic).
+    pub fn outgoing_links(&self, source: &str) -> Result<Vec<String>> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT DISTINCT target FROM links WHERE source = ?1 ORDER BY target")?;
+        let rows = stmt.query_map([source], |r| r.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{NewPage, PagePatch};
+    use serde_json::json;
+
+    fn mention(id: &str) -> Value {
+        json!({ "type": "pageMention", "attrs": { "pageId": id, "title": "x" } })
+    }
+
+    fn doc(nodes: Vec<Value>) -> Value {
+        json!({ "type": "doc", "content": [{ "type": "paragraph", "content": nodes }] })
+    }
+
+    fn page(store: &SqliteStore, title: &str) -> String {
+        store
+            .create_page(NewPage {
+                parent_id: None,
+                title: title.into(),
+                icon: None,
+                kind: PageKind::Document,
+            })
+            .unwrap()
+            .id
+    }
+
+    fn write(store: &SqliteStore, id: &str, content: Value) {
+        store
+            .update_page(
+                id,
+                PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn extract_finds_mentions_and_page_blocks_once() {
+        let content = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [mention("a"), mention("a"), { "type": "text", "text": "b" }] },
+            { "type": "pageLink", "attrs": { "pageId": "b" } },
+            { "type": "columns", "content": [{ "type": "column", "content": [
+                { "type": "paragraph", "content": [mention("c")] }
+            ]}]},
+            { "type": "pageMention", "attrs": { "pageId": 3 } },
+        ]});
+        let links: Vec<_> = extract(&PageKind::Document, &content).into_iter().collect();
+        assert_eq!(
+            links,
+            [
+                ("a".to_owned(), "pageMention"),
+                ("b".to_owned(), "pageLink"),
+                ("c".to_owned(), "pageMention")
+            ]
+        );
+        assert!(extract(&PageKind::Notebook, &content).is_empty());
+    }
+
+    #[test]
+    fn backlinks_follow_every_write() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let target = page(&store, "Cible");
+        let (a, b) = (page(&store, "A"), page(&store, "B"));
+        write(&store, &a, doc(vec![mention(&target)]));
+        write(&store, &b, doc(vec![mention(&target), mention(&b)]));
+        assert_eq!(store.backlinks(&target).unwrap(), [a.clone(), b.clone()]);
+        // Une page qui se cite elle-même n'est pas son propre rétrolien.
+        assert!(store.backlinks(&b).unwrap().is_empty());
+
+        // Mention retirée : le lien part avec elle.
+        write(&store, &a, doc(vec![]));
+        assert_eq!(store.backlinks(&target).unwrap(), std::slice::from_ref(&b));
+
+        // Corbeille : la source part avec ses liens, et revient avec eux.
+        store.trash_page(&b).unwrap();
+        assert!(store.backlinks(&target).unwrap().is_empty());
+        store.trash_restore(&b).unwrap();
+        assert_eq!(store.backlinks(&target).unwrap(), std::slice::from_ref(&b));
+
+        // Page reçue d'un autre appareil (synchronisation, archive) : indexée aussi.
+        let mut copy = store.get_page(&a).unwrap();
+        copy.id = "venue-d-ailleurs".into();
+        copy.content = doc(vec![mention(&target)]);
+        store.import_page(&copy).unwrap();
+        let mut sources = store.backlinks(&target).unwrap();
+        sources.sort();
+        let mut expected = vec![b.clone(), copy.id.clone()];
+        expected.sort();
+        assert_eq!(sources, expected);
+
+        // Renommer ou déplacer ne touche pas aux liens.
+        store
+            .update_page(
+                &b,
+                PagePatch {
+                    title: Some("B renommée".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let mut expected = vec![b.clone(), target.clone()];
+        expected.sort();
+        assert_eq!(store.outgoing_links(&b).unwrap(), expected);
+    }
+
+    #[test]
+    fn backfill_matches_extract() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let target = page(&store, "Cible");
+        let source = page(&store, "Source");
+        let content = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [mention(&target), mention("disparue")] },
+            { "type": "pageLink", "attrs": { "pageId": &target } },
+            { "type": "pageMention", "attrs": { "pageId": null } },
+        ]});
+        write(&store, &source, content.clone());
+        let indexed: Vec<(String, String, String)> = rows(&store);
+        store.conn.execute("DELETE FROM links", []).unwrap();
+        store.conn.execute_batch(BACKFILL).unwrap();
+        assert_eq!(rows(&store), indexed);
+        assert_eq!(indexed.len(), extract(&PageKind::Document, &content).len());
+    }
+
+    /// Base d'avant #96 (schéma 6) avec des mentions : la migration n° 7 remplit `links`.
+    #[test]
+    fn migration_backfills_existing_documents() {
+        use crate::store::{migrate, MIGRATIONS};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            migrate(&mut conn, &MIGRATIONS[..6], None).unwrap();
+            let insert = "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                          VALUES (?1, NULL, ?1, NULL, ?2, ?3, 1, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')";
+            conn.execute(insert, params!["cible", "document", r#"{"type":"doc"}"#])
+                .unwrap();
+            let cites = doc(vec![mention("cible")]).to_string();
+            conn.execute(insert, params!["source", "document", cites]).unwrap();
+            // Un carnet ne cite rien ; un contenu illisible est ignoré sans bloquer la migration.
+            conn.execute(insert, params!["carnet", "notebook", cites]).unwrap();
+            conn.execute(insert, params!["abimee", "document", r#"{"type":"pageMention""#])
+                .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.backlinks("cible").unwrap(), ["source"]);
+        assert!(store.outgoing_links("carnet").unwrap().is_empty());
+        assert!(dir.path().join("backups").exists());
+    }
+
+    fn rows(store: &SqliteStore) -> Vec<(String, String, String)> {
+        let mut stmt = store
+            .conn
+            .prepare("SELECT source, target, kind FROM links ORDER BY source, target, kind")
+            .unwrap();
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap()
+    }
+}

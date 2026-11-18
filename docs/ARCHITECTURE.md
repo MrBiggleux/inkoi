@@ -116,7 +116,7 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   `widths`), tables TipTap, `image` (`data:` PNG/JPEG réduite à 1800 px, `width` en %, `caption`), `attachment`
   (référence `{ id, name, mime, size }`), `pageLink` (sous-page) et `pageMention` (`[[`, en ligne). Les titres des
   pages liées sont lus en direct dans l'arborescence ; l'attribut `title` n'est qu'une copie pour l'export. Les
-  rétroliens sont calculés en parcourant les documents (`linkedPageIds`). L'attribut global `background` (`data-bg`)
+  rétroliens viennent de l'index `links` du cœur (#96, voir plus bas). L'attribut global `background` (`data-bg`)
   colore le fond d'un bloc.
 - Blocs avancés : `tableOfContents` (calculé en direct, `headingsOf`), `mathInline` / `mathBlock` (attribut `latex`,
   rendu KaTeX), `mermaid` (attribut `code`, bibliothèque chargée à la demande, rendus en file), `embed` (adresse
@@ -237,6 +237,15 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
   alors la lecture sur l'écrivain. L'export d'archive se fait sur un lecteur, dans une transaction de lecture
   (`archive::export_to_file`) : cohérent, sans bloquer les enregistrements. La synchronisation garde l'écrivain
   (`Database::writer`), comme avant.
+- **Relations indexées** (`crates/inkoi-core/src/links.rs`, #96, migration n° 7) : table `links (source, target, kind)`
+  et index `links_target`. Chaque écriture d'un document (`update_page` avec contenu, `import_page` : synchronisation,
+  archive, imports ; restauration de la corbeille) remplace ses liens dans la **même transaction**, en ne réécrivant
+  que ce qui a changé (une saisie de texte ne touche pas la table). Liens = mentions `pageMention` et blocs `pageLink`
+  (`links::extract`, miroir TypeScript `src/lib/pageLinks.ts` pour la démo). La source supprimée emporte ses liens
+  (`ON DELETE CASCADE`) ; ceux qui visent une page à la corbeille restent, pour revenir avec elle. La migration
+  rattrape les documents existants en SQL (`json_tree`), avec la même règle (test `backfill_matches_extract`).
+  Commande `links_backlinks` → `backend.backlinks(pageId)`, lue par `useBacklinkSources` (bas de page et panneau
+  Rétroliens) : une requête au lieu de relire tous les documents.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
     (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré ;

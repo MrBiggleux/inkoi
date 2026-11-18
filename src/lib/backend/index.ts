@@ -42,6 +42,11 @@ export interface Backend {
   movePage(id: string, parentId: string | null, beforeId: string | null): Promise<Page>;
   /** Met la page et ses sous-pages à la corbeille (restaurables). */
   deletePage(id: string): Promise<void>;
+  /**
+   * Pages qui citent `pageId` (mention ou bloc « page »), elle-même exclue, dans l'ordre de
+   * l'arborescence. Lues dans l'index du cœur (#96), sans relire les documents.
+   */
+  backlinks(pageId: string): Promise<string[]>;
 
   /* Métadonnées de page (épinglée, étiquettes, apparence) */
   getPageMeta(id: string): Promise<PageMeta>;

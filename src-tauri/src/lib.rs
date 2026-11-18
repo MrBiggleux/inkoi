@@ -169,6 +169,7 @@ pub fn run() {
             commands::attachments_save,
             commands::attachments_path,
             commands::links_preview,
+            commands::links_backlinks,
             data::data_export,
             data::data_import,
             data::data_import_notion,

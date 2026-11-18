@@ -123,7 +123,8 @@ export function CommandPalette() {
         run: () => useUiStore.getState().showLibrary(),
       },
       {
-        id: 'appearance',
+        // Distinct de la commande « Apparence » des réglages : deux entrées, deux clés.
+        id: 'appearancePanel',
         label: t('panels.appearance.title'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <Paintbrush size={16} />,

@@ -1,6 +1,7 @@
 [[set]]
 identifier = "links"
-description = "Récupérer l'aperçu d'un lien public."
+description = "Récupérer l'aperçu d'un lien public et les rétroliens d'une page."
 permissions = [
   "allow-links-preview",
+  "allow-links-backlinks",
 ]

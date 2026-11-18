@@ -48,6 +48,7 @@ const COMMANDS: &[&str] = &[
     "notion_cancel",
     // Liens
     "links_preview",
+    "links_backlinks",
     // Synchronisation
     "sync_status",
     "sync_choose_folder",

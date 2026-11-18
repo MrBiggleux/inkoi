@@ -18,6 +18,7 @@ import {
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { isKnownKind, isReadOnlyPage } from '../pageKinds';
+import { linkedPageIds } from '../pageLinks';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -618,6 +619,15 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
       pages.set(id, page);
       return structuredClone(page);
+    },
+
+    async backlinks(pageId) {
+      // Même résultat que l'index du cœur (#96) ; ici, les pages simulées sont relues.
+      return [...pages.values()]
+        .filter((p) => p.id !== pageId && p.kind === 'document')
+        .filter((p) => linkedPageIds(p.content).has(pageId))
+        .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+        .map((p) => p.id);
     },
 
     async deletePage(id) {
