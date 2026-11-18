@@ -18,6 +18,8 @@ base64 = "0.22"
 csv = "1"
 percent-encoding = "2"
 pulldown-cmark = { version = "0.13", default-features = false }
+# Filtres des bases (#97) : comparaison sans accents, comme `normalize` côté interface.
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 # Types TypeScript générés depuis le modèle (#94) : seulement à la compilation des tests.

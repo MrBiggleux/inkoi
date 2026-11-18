@@ -218,3 +218,7 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Types générés depuis le serveur** : `src/lib/generated/core.ts` vient du modèle Rust (ts-rs), comme un client
   généré par NSwag depuis un contrat C#. On ne l'édite jamais ; `types.ts` le reprend par `Omit<…> & {…}` pour préciser
   un champ opaque (`cover`).
+- **Trier sur des clés calculées d'avance** : `visibleRows` (`features/database/ops.ts`, #97) calcule la clé de tri de
+  chaque ligne une seule fois (`rows.map(...)`), puis trie ces clés. Un comparateur qui formate une date ou appelle
+  `localeCompare` est appelé n log n fois : 20 000 lignes passaient de 21 s à 30 ms. C'est le `OrderBy(x => clé)` de
+  LINQ, qui calcule aussi la clé une fois par élément, contrairement à un `Comparison<T>` écrit à la main.

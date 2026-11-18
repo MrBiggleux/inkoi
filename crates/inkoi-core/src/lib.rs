@@ -5,6 +5,8 @@
 
 pub mod archive;
 pub mod content;
+pub mod database;
+pub mod db_rows;
 pub mod error;
 pub mod import;
 pub mod ink;

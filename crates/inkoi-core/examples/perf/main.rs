@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::time::Instant;
 
+use inkoi_core::database::RowQuery;
 use inkoi_core::{Database, PageKind, PagePatch, SqliteStore};
 use serde_json::Value;
 
@@ -264,7 +265,58 @@ fn run(dir: &Path) {
         "Ouverture de la base de 20 000 lignes (lecture)",
         (cold, warm),
         None,
-        "lignes dans le JSON ; `db_rows` à venir (B2)",
+        "lignes dans `db_rows` (#97), contenu réassemblé",
+    );
+
+    // Filtres et tris côté cœur (#97) : SQLite ne sort que les cellules utiles.
+    let query = |filters: Value, sorts: Value| -> RowQuery {
+        serde_json::from_value(serde_json::json!({ "filters": filters, "sorts": sorts })).expect("requête")
+    };
+    let contains = query(
+        serde_json::json!([{ "propertyId": "title", "operator": "contains", "value": "e" }]),
+        serde_json::json!([]),
+    );
+    let (cold, warm, kept) = twice(|| store.query_rows(&marks.heavy_database, &contains).expect("filtre"));
+    add(
+        "Base de 20 000 lignes : filtre « contient » (cœur)",
+        (cold, warm),
+        Some(100.0),
+        "lecture des seules cellules utiles (#97)",
+    );
+    let sorted = query(
+        serde_json::json!([{ "propertyId": "statut", "operator": "notEquals", "value": "Terminé" }]),
+        serde_json::json!([{ "propertyId": "title", "direction": "asc" }, { "propertyId": "prix", "direction": "desc" }]),
+    );
+    let (cold, warm, ordered) = twice(|| store.query_rows(&marks.heavy_database, &sorted).expect("tri"));
+    add(
+        "Base de 20 000 lignes : filtre et deux tris (cœur)",
+        (cold, warm),
+        Some(100.0),
+        "tri naturel, clés calculées une fois",
+    );
+    assert!(!kept.is_empty() && !ordered.is_empty(), "requêtes vides");
+
+    // Enregistrer une cellule : seule la ligne changée est réécrite (avant : tout le JSON).
+    let mut edited = database.content.clone();
+    let mut flip = false;
+    let (cold, warm, _) = twice(|| {
+        flip = !flip;
+        edited["rows"][10_000]["cells"]["title"] = Value::String(format!("Cellule modifiée {flip}"));
+        store
+            .update_page(
+                &marks.heavy_database,
+                PagePatch {
+                    content: Some(edited.clone()),
+                    ..Default::default()
+                },
+            )
+            .expect("enregistrement de la base")
+    });
+    add(
+        "Enregistrement d'une cellule de la base de 20 000 lignes",
+        (cold, warm),
+        Some(100.0),
+        "une ligne réécrite dans `db_rows` (#97)",
     );
 
     let sources_ids: Vec<&str> = summaries

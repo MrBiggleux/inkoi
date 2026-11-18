@@ -43,17 +43,31 @@ définitif. « Écart » : ✅ si la mesure **à froid** tient la cible, ⚠️ 
 
 Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 20000 lignes, 30000 liens, 2000 tâches datées ; 871 pages citent la page la plus liée ; 3510 pages contiennent le mot cherché.
 
-| Opération                                                              | Froid (ms) | Chaud (ms) | Cible (ms) | Écart      | Remarque                                                                  |
-| ---------------------------------------------------------------------- | ---------: | ---------: | ---------: | ---------- | ------------------------------------------------------------------------- |
-| Ouverture de la base, arborescence et métadonnées                      |       28.3 |       23.8 |          — |            | part du démarrage (< 800 ms)                                              |
-| Ouverture du document de 2 000 blocs (lecture)                         |        5.6 |        1.8 |        300 | ✅         | hors rendu de l'éditeur                                                   |
-| Enregistrement de ce document                                          |       16.2 |        9.2 |         30 | ✅         | sans relations ni index (pas encore)                                      |
-| Rétroliens d'une page (index `links`, #96, mesuré le 18 novembre 2026) |  2.0 à 2.7 |  1.8 à 2.2 |          5 | ✅         | table remplie à l'écriture ; avant : 79 ms en relisant tous les documents |
-| Recherche dans les titres (palette actuelle)                           |       21.4 |       21.4 |         50 | ✅         |                                                                           |
-| Recherche dans le contenu (sans index : lire toutes les pages)         |     1734.4 |     1381.7 |         50 | ❌         | FTS5 à venir (B2)                                                         |
-| Ouverture du carnet de 50 000 tracés (lecture)                         |      618.7 |      367.5 |        400 | ⚠️ à froid | une seule page par carnet aujourd'hui                                     |
-| Ouverture de la base de 20 000 lignes (lecture)                        |       93.4 |       37.7 |          — |            | lignes dans le JSON ; `db_rows` à venir (B2)                              |
-| Agenda (méthode actuelle : lire bases et documents)                    |      241.9 |      252.1 |          — |            | tâches matérialisées à venir (B2)                                         |
+| Opération                                                              |   Froid (ms) |  Chaud (ms) | Cible (ms) | Écart      | Remarque                                                                  |
+| ---------------------------------------------------------------------- | -----------: | ----------: | ---------: | ---------- | ------------------------------------------------------------------------- |
+| Ouverture de la base, arborescence et métadonnées                      |         28.3 |        23.8 |          — |            | part du démarrage (< 800 ms)                                              |
+| Ouverture du document de 2 000 blocs (lecture)                         |          5.6 |         1.8 |        300 | ✅         | hors rendu de l'éditeur                                                   |
+| Enregistrement de ce document                                          |         16.2 |         9.2 |         30 | ✅         | sans relations ni index (pas encore)                                      |
+| Rétroliens d'une page (index `links`, #96, mesuré le 18 novembre 2026) |    2.0 à 2.7 |   1.8 à 2.2 |          5 | ✅         | table remplie à l'écriture ; avant : 79 ms en relisant tous les documents |
+| Recherche dans les titres (palette actuelle)                           |         21.4 |        21.4 |         50 | ✅         |                                                                           |
+| Recherche dans le contenu (sans index : lire toutes les pages)         |       1734.4 |      1381.7 |         50 | ❌         | FTS5 à venir (B2)                                                         |
+| Ouverture du carnet de 50 000 tracés (lecture)                         |        618.7 |       367.5 |        400 | ⚠️ à froid | une seule page par carnet aujourd'hui                                     |
+| Ouverture de la base de 20 000 lignes (lecture)                        |         93.4 |        37.7 |          — |            | lignes dans le JSON (avant #97)                                           |
+| Base de 20 000 lignes : filtre « contient » (cœur, #97)                |  38.7 à 44.5 | 36.4 à 41.9 |        100 | ✅         | lecture des seules cellules utiles                                        |
+| Base de 20 000 lignes : filtre et deux tris (cœur, #97)                | 69.3 à 106.3 | 66.4 à 70.2 |        100 | ⚠️ à froid | clés de tri calculées une fois                                            |
+| Agenda (méthode actuelle : lire bases et documents)                    |        241.9 |       252.1 |          — |            | tâches matérialisées à venir (B2)                                         |
+
+Bases de données (#97, même machine, 18 novembre 2026) : enregistrer une cellule de la base de 20 000 lignes (le
+contenu complet arrive de l'interface), et filtrer ou trier dans les vues (`visibleRows`, Node, mesures de développement).
+
+| Opération                              | Avant (`main`) |        Après | Cible |
+| -------------------------------------- | -------------: | -----------: | ----: |
+| Enregistrement d'une cellule, froid    |   357 à 366 ms | 122 à 148 ms |     — |
+| Enregistrement d'une cellule, chaud    |   215 à 236 ms |  85 à 116 ms |     — |
+| Vue : filtre « contient » sur une date |       1 169 ms |   35 à 59 ms |   100 |
+| Vue : tri par titre                    |       1 726 ms |  68 à 101 ms |   100 |
+| Vue : tri par date                     |      21 291 ms |   30 à 32 ms |   100 |
+| Vue : filtre puis tri                  |              — |   60 à 75 ms |   100 |
 
 Pool de connexions (#95, même machine, 18 novembre 2026) : lire une page légère pendant qu'une transaction enregistre
 huit fois le document de 2 000 blocs.

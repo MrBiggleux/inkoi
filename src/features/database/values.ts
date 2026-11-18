@@ -37,16 +37,63 @@ export function optionName(property: Property, id: string): string {
   return property.options?.find((o) => o.id === id)?.name ?? '';
 }
 
+/** Formateurs de dates gardés par langue : en créer un par cellule coûte cher (filtres, exports). */
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormat(withTime: boolean): Intl.DateTimeFormat {
+  const key = `${currentLocale()}|${withTime}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(currentLocale(), {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      ...(withTime && { hour: '2-digit', minute: '2-digit' }),
+    });
+    dateFormats.set(key, format);
+  }
+  return format;
+}
+
 /** Formate une date ISO locale (`2026-10-21` ou `2026-10-21T09:30`) dans la langue de l'interface. */
 export function formatDate(value: string, withTime = value.includes('T')): string {
   const date = new Date(value.length === 10 ? `${value}T00:00` : value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(currentLocale(), {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    ...(withTime && { hour: '2-digit', minute: '2-digit' }),
-  });
+  return dateFormat(withTime).format(date);
+}
+
+const isDigit = (code: number) => code >= 48 && code <= 57;
+
+/**
+ * Comparaison « naturelle » de deux textes déjà normalisés : les suites de chiffres se comparent
+ * comme des nombres (« réunion 9 » avant « réunion 10 »), le reste unité par unité (UTF-16).
+ * Identique côté cœur (`compare_natural`, inkoi-core) : même ordre dans l'interface et en Rust.
+ * Sans allocation : appelée des centaines de milliers de fois pour trier 20 000 lignes.
+ */
+export function compareNatural(a: string, b: string): number {
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const [ca, cb] = [a.charCodeAt(i), b.charCodeAt(j)];
+    if (isDigit(ca) && isDigit(cb)) {
+      // Zéros de tête ignorés, puis la suite la plus longue est le plus grand nombre.
+      while (i < a.length && a.charCodeAt(i) === 48) i++;
+      while (j < b.length && b.charCodeAt(j) === 48) j++;
+      const [si, sj] = [i, j];
+      while (i < a.length && isDigit(a.charCodeAt(i))) i++;
+      while (j < b.length && isDigit(b.charCodeAt(j))) j++;
+      if (i - si !== j - sj) return i - si - (j - sj);
+      for (let k = 0; k < i - si; k++) {
+        const d = a.charCodeAt(si + k) - b.charCodeAt(sj + k);
+        if (d) return d;
+      }
+    } else {
+      if (ca !== cb) return ca - cb;
+      i++;
+      j++;
+    }
+  }
+  return a.length - i - (b.length - j);
 }
 
 /** Texte affiché pour une cellule (exports, recherche, cartes). */

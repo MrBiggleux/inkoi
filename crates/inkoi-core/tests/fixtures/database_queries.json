@@ -1,0 +1,79 @@
+{
+  "description": "Suite de cas partagée des filtres et tris des bases (#97). Lue par src/features/database/queries.test.ts (visibleRows) et crates/inkoi-core/src/database.rs (query_rows) : les deux doivent donner les mêmes lignes, dans le même ordre. « unsupported » : cas que le cœur refuse (formules, texte localisé des nombres et des dates), laissés aux vues de l'interface.",
+  "database": {
+    "properties": [
+      { "id": "t", "name": "Nom", "type": "title" },
+      {
+        "id": "s",
+        "name": "Statut",
+        "type": "select",
+        "options": [
+          { "id": "o1", "name": "À faire", "color": "gray" },
+          { "id": "o2", "name": "En cours", "color": "blue" },
+          { "id": "o3", "name": "Fait", "color": "green", "done": true }
+        ]
+      },
+      {
+        "id": "m",
+        "name": "Étiquettes",
+        "type": "multiSelect",
+        "options": [
+          { "id": "g1", "name": "Rouge", "color": "red" },
+          { "id": "g2", "name": "Vert", "color": "green" }
+        ]
+      },
+      { "id": "n", "name": "Montant", "type": "number" },
+      { "id": "d", "name": "Échéance", "type": "date" },
+      { "id": "c", "name": "Fait ?", "type": "checkbox" },
+      { "id": "u", "name": "Lien", "type": "url" },
+      { "id": "f", "name": "Double", "type": "formula", "formula": "prop(\"Montant\") * 2" }
+    ],
+    "rows": [
+      { "id": "r1", "cells": { "t": "Écrire le rapport 10", "s": "o2", "m": ["g1"], "n": 12, "d": "2026-03-05", "c": true, "u": "https://a.fr" }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r2", "cells": { "t": "ecrire la note 2", "s": "o1", "m": [], "n": 3.5, "d": "2026-01-20", "c": false }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r3", "cells": { "t": "Appeler Zoé", "s": "o3", "m": ["g1", "g2"], "n": -1, "d": "2026-03-05T09:30", "c": true }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r4", "cells": { "t": "", "s": null, "n": null, "d": null }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r5", "cells": { "t": "Réunion 9", "s": "disparue", "m": ["g2"], "n": 100, "d": "2025-12-31" }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r6", "cells": { "t": "réunion 10", "s": "o2", "n": 0, "d": "2026-02-01" }, "notes": "Salle B", "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" }
+    ],
+    "views": [],
+    "activeViewId": "v"
+  },
+  "cases": [
+    { "name": "aucun filtre ni tri : ordre des lignes", "expected": ["r1", "r2", "r3", "r4", "r5", "r6"] },
+    { "name": "contient, sans accents ni casse", "filters": [{ "propertyId": "t", "operator": "contains", "value": "ECRIRE" }], "expected": ["r1", "r2"] },
+    { "name": "contient un texte vide : tout", "filters": [{ "propertyId": "t", "operator": "contains", "value": "" }], "expected": ["r1", "r2", "r3", "r4", "r5", "r6"] },
+    { "name": "sélection égale au nom de l'option", "filters": [{ "propertyId": "s", "operator": "equals", "value": "en cours" }], "expected": ["r1", "r6"] },
+    { "name": "sélection différente (vide et option disparue comprises)", "filters": [{ "propertyId": "s", "operator": "notEquals", "value": "En cours" }], "expected": ["r2", "r3", "r4", "r5"] },
+    { "name": "étiquettes : une des options", "filters": [{ "propertyId": "m", "operator": "contains", "value": "vert" }], "expected": ["r3", "r5"] },
+    { "name": "nombre supérieur", "filters": [{ "propertyId": "n", "operator": "greater", "value": "10" }], "expected": ["r1", "r5"] },
+    { "name": "nombre inférieur, saisi à la française", "filters": [{ "propertyId": "n", "operator": "less", "value": "0,5" }], "expected": ["r3", "r6"] },
+    { "name": "nombre supérieur, groupes de milliers", "filters": [{ "propertyId": "n", "operator": "greater", "value": "1 000" }], "expected": [] },
+    { "name": "date après (heure comprise)", "filters": [{ "propertyId": "d", "operator": "greater", "value": "2026-02-01" }], "expected": ["r1", "r3"] },
+    { "name": "date avant", "filters": [{ "propertyId": "d", "operator": "less", "value": "2026-01-31" }], "expected": ["r2", "r5"] },
+    { "name": "titre vide", "filters": [{ "propertyId": "t", "operator": "isEmpty" }], "expected": ["r4"] },
+    { "name": "étiquettes vides (liste vide ou absente)", "filters": [{ "propertyId": "m", "operator": "isEmpty" }], "expected": ["r2", "r4", "r6"] },
+    { "name": "date renseignée", "filters": [{ "propertyId": "d", "operator": "isNotEmpty" }], "expected": ["r1", "r2", "r3", "r5", "r6"] },
+    { "name": "case cochée", "filters": [{ "propertyId": "c", "operator": "isChecked" }], "expected": ["r1", "r3"] },
+    { "name": "case non cochée (absente comprise)", "filters": [{ "propertyId": "c", "operator": "isNotChecked" }], "expected": ["r2", "r4", "r5", "r6"] },
+    { "name": "case : texte affiché ✓", "filters": [{ "propertyId": "c", "operator": "equals", "value": "✓" }], "expected": ["r1", "r3"] },
+    { "name": "lien contient", "filters": [{ "propertyId": "u", "operator": "contains", "value": "a.fr" }], "expected": ["r1"] },
+    { "name": "deux filtres : tous doivent passer", "filters": [{ "propertyId": "t", "operator": "contains", "value": "réunion" }, { "propertyId": "n", "operator": "greater", "value": "5" }], "expected": ["r5"] },
+    { "name": "propriété disparue : filtre ignoré", "filters": [{ "propertyId": "zz", "operator": "equals", "value": "x" }], "expected": ["r1", "r2", "r3", "r4", "r5", "r6"] },
+    { "name": "tri du texte : naturel, sans accents, vides en dernier", "sorts": [{ "propertyId": "t", "direction": "asc" }], "expected": ["r3", "r2", "r1", "r5", "r6", "r4"] },
+    { "name": "tri du texte décroissant : vides toujours en dernier", "sorts": [{ "propertyId": "t", "direction": "desc" }], "expected": ["r6", "r5", "r1", "r2", "r3", "r4"] },
+    { "name": "tri des nombres décroissant", "sorts": [{ "propertyId": "n", "direction": "desc" }], "expected": ["r5", "r1", "r2", "r6", "r3", "r4"] },
+    { "name": "tri des sélections : ordre des options, inconnue d'abord", "sorts": [{ "propertyId": "s", "direction": "asc" }], "expected": ["r5", "r2", "r1", "r6", "r3", "r4"] },
+    { "name": "tri des dates : chronologique", "sorts": [{ "propertyId": "d", "direction": "asc" }], "expected": ["r5", "r2", "r6", "r1", "r3", "r4"] },
+    { "name": "tri des cases décroissant", "sorts": [{ "propertyId": "c", "direction": "desc" }], "expected": ["r1", "r3", "r2", "r4", "r5", "r6"] },
+    { "name": "deux tris : statut puis montant", "sorts": [{ "propertyId": "s", "direction": "asc" }, { "propertyId": "n", "direction": "asc" }], "expected": ["r5", "r2", "r6", "r1", "r3", "r4"] },
+    { "name": "filtre puis tri", "filters": [{ "propertyId": "d", "operator": "isNotEmpty" }], "sorts": [{ "propertyId": "n", "direction": "asc" }], "expected": ["r3", "r6", "r2", "r1", "r5"] }
+  ],
+  "unsupported": [
+    { "name": "filtre sur une formule", "filters": [{ "propertyId": "f", "operator": "greater", "value": "10" }] },
+    { "name": "tri sur une formule", "sorts": [{ "propertyId": "f", "direction": "asc" }] },
+    { "name": "texte d'un nombre (formaté selon la langue)", "filters": [{ "propertyId": "n", "operator": "contains", "value": "12" }] },
+    { "name": "texte d'une date (formatée selon la langue)", "filters": [{ "propertyId": "d", "operator": "contains", "value": "mars" }] },
+    { "name": "comparaison numérique d'un texte", "filters": [{ "propertyId": "t", "operator": "greater", "value": "3" }] }
+  ]
+}

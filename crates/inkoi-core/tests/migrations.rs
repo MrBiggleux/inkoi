@@ -166,6 +166,20 @@ fn v0_1_database_is_migrated_field_by_field() {
     assert_eq!(base.content["rows"][0]["cells"]["montant"], json!(1250.5));
     assert_eq!(base.content["rows"][1]["cells"]["echeance"], Value::Null);
     assert_eq!(base.content["activeViewId"], "vue-kanban");
+    // Migration n° 8 (#97) : les lignes sont dans `db_rows`, le contenu ne garde que `rows: []`.
+    {
+        let conn = Connection::open(&path).unwrap();
+        let moved: i64 = conn
+            .query_row("SELECT COUNT(*) FROM db_rows WHERE page_id = 'base'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(moved as usize, base.content["rows"].as_array().unwrap().len());
+        let kept: String = conn
+            .query_row("SELECT content ->> '$.rows' FROM pages WHERE id = 'base'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(kept, "[]");
+    }
     let tableur = get("tableur");
     assert_eq!(tableur.content["cells"]["B4"]["v"], "=SOMME(B2:B3)");
     let vierge = get("vierge");

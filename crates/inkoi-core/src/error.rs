@@ -19,6 +19,9 @@ pub enum CoreError {
     /// Sauvegarde avant migration impossible : la base n'est pas migrée.
     #[error("sauvegarde avant migration impossible : {0}")]
     Backup(std::io::Error),
+    /// Filtre ou tri qu'il faut laisser à l'interface (formule, texte localisé) : `{0}` dit lequel.
+    #[error("requête non prise en charge par le cœur : {0}")]
+    UnsupportedQuery(String),
     /// Connexion inutilisable : un fil s'est interrompu en la tenant (verrou empoisonné).
     #[error("base de données indisponible")]
     Unavailable,

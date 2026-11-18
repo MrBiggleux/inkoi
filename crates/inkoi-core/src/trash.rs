@@ -32,6 +32,9 @@ struct RawPage {
     /// Absent des corbeilles écrites avant #94 : schéma 1.
     #[serde(default = "crate::content::first_schema")]
     content_schema: u16,
+    /// Lignes d'une base rangées dans `db_rows` (#97), JSON brut ; absentes avant.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    rows: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -71,7 +74,7 @@ impl SqliteStore {
                 .collect::<Vec<_>>()
                 .join(", ")
         ))?;
-        let pages: Vec<RawPage> = stmt
+        let mut pages: Vec<RawPage> = stmt
             .query_map([id], |r| {
                 Ok(RawPage {
                     id: r.get(0)?,
@@ -85,9 +88,14 @@ impl SqliteStore {
                     updated_at: r.get(8)?,
                     cover: r.get(9)?,
                     content_schema: r.get(10)?,
+                    rows: Vec::new(),
                 })
             })?
             .collect::<std::result::Result<_, _>>()?;
+        // Lignes des bases : la cascade les efface avec la page, la corbeille les garde.
+        for page in &mut pages {
+            page.rows = self.stored_rows(&page.id)?;
+        }
         let Some(root) = pages.first() else {
             return Err(CoreError::PageNotFound(id.to_owned()));
         };
@@ -210,6 +218,9 @@ impl SqliteStore {
                      ON CONFLICT(page_id) DO NOTHING",
                     params![meta.page_id, meta.pinned, meta.tags, meta.appearance],
                 )?;
+            }
+            for page in &payload.pages {
+                s.restore_rows(&page.id, &page.rows)?;
             }
             // Liens des pages restaurées (#96) : recalculés depuis leur contenu.
             for page in &payload.pages {

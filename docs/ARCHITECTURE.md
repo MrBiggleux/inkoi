@@ -149,6 +149,19 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
 - Base de données (`features/database/model.ts`) : `properties` (colonnes typées, options colorées), `rows`
   (valeurs par id de propriété), `views` (tableau, kanban groupé par une sélection, calendrier sur une date,
   chronologie ; filtres, tris, colonnes masquées, agrégats). Toutes les opérations sont des fonctions pures (`ops.ts`), testées.
+  - **Stockage des lignes** (#97, migration n° 8, `crates/inkoi-core/src/db_rows.rs`) : table `db_rows (page_id, position,
+data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés et vues avec `"rows": []` ; `get_page`
+    remet les lignes, `update_page` et `import_page` les rangent et ne réécrivent que celles qui changent. Le reste de
+    l'application (vues, synchronisation, archive, corbeille) voit le même JSON qu'avant. Une base dont une ligne n'est
+    pas un objet garde ses lignes dans le contenu, telles quelles.
+  - **Filtres et tris** : mêmes règles dans les vues (`visibleRows`) et dans le cœur (`database.rs`, `query_rows` :
+    SQLite ne sort que les cellules utiles), vérifiées par la suite de cas partagée
+    `crates/inkoi-core/tests/fixtures/database_queries.json`. Tri par clés calculées une fois par ligne, texte comparé
+    « naturellement » sans accents ni casse (`compareNatural` / `compare_natural`, unités UTF-16), dates dans l'ordre
+    chronologique, vides toujours en dernier. Le cœur refuse (`UnsupportedQuery`) ce qu'il ne reproduirait pas à
+    l'identique : formules, texte affiché (localisé) des nombres et des dates. `query_rows` servira aux tâches
+    matérialisées et aux tableaux de bord ; les vues interactives filtrent toujours dans l'interface, qui a les
+    modifications pas encore enregistrées.
 - **Chronologie** (`TimelineView.tsx`, `timeline.ts`, #127) : Gantt façon Microsoft Project. La vue
   garde `dateProperty` (début), `endProperty` (fin incluse ; sans elle, des jalons),
   `progressProperty` (nombre, pourcentage ou sur 100 ; sinon terminé = 100 %), `groupBy` (sélection,

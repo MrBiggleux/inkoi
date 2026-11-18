@@ -90,6 +90,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
 "#,
     // Relations indexées (issue 96) : table `links` et rattrapage des documents existants.
     crate::links::MIGRATION,
+    // Lignes des bases dans une table dédiée (issue 97).
+    crate::db_rows::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -277,7 +279,11 @@ impl SqliteStore {
 
     fn readable(&self, stored: StoredPage) -> Result<Page> {
         match stored.content_error {
-            None => Ok(stored.page),
+            None => {
+                let mut page = stored.page;
+                self.assemble_rows(&mut page)?;
+                Ok(page)
+            }
             Some(error) => {
                 self.quarantine(&stored.page.id, &stored.content_raw, &error)?;
                 Err(CoreError::CorruptContent(stored.page.id))
@@ -406,8 +412,9 @@ impl SqliteStore {
         if let Some(error) = &stored.content_error {
             self.quarantine(id, &stored.content_raw, error)?;
         }
+        // Bases (#97) : les lignes vont dans `db_rows`, le contenu garde le reste.
         let content_sql = match &patch.content {
-            Some(content) => content.to_string(),
+            Some(content) => crate::db_rows::content_to_store(&stored.page.kind, stored.page.schema, content),
             None => stored.content_raw,
         };
         let cover_sql = match &patch.cover {
@@ -454,7 +461,10 @@ impl SqliteStore {
             ],
         )?;
         if content_changed {
+            self.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
             self.index_links(&page.id, &page.kind, &page.content)?;
+        } else {
+            self.assemble_rows(&mut page)?;
         }
         Ok(page)
     }
@@ -501,6 +511,7 @@ impl SqliteStore {
     pub fn import_page(&self, page: &Page) -> Result<()> {
         self.transaction(|s| {
             s.import_page_inner(page)?;
+            s.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
             s.index_links(&page.id, &page.kind, &page.content)
         })
     }
@@ -536,7 +547,7 @@ impl SqliteStore {
                 page.title,
                 page.icon,
                 page.kind.as_str(),
-                page.content.to_string(),
+                crate::db_rows::content_to_store(&page.kind, page.schema, &page.content),
                 page.position,
                 page.created_at.to_rfc3339(),
                 page.updated_at.to_rfc3339(),
