@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-search"
+description = "Enables the pages_search command without any pre-configured scope."
+commands.allow = ["pages_search"]
+
+[[permission]]
+identifier = "deny-pages-search"
+description = "Denies the pages_search command without any pre-configured scope."
+commands.deny = ["pages_search"]

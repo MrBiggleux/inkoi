@@ -593,3 +593,15 @@
 .book.in-flight .book-cover {
   visibility: hidden;
 }
+
+/* Dossier intelligent (#99) : puce du filtre et son bouton « Modifier ». */
+.smart-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.smart-chip .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

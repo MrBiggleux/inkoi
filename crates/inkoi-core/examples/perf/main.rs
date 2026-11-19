@@ -245,11 +245,32 @@ fn run(dir: &Path) {
         }
         hits
     });
+    let full_scan = (cold, warm);
+    // Recherche plein texte (#5) : index FTS5, 50 résultats avec extrait.
+    let (cold, warm, found) = twice(|| store.search("Lisbonne", 50).expect("recherche"));
+    assert_eq!(
+        found.len(),
+        hits.min(50),
+        "l'index et la relecture doivent trouver autant de pages"
+    );
     add(
-        "Recherche dans le contenu (sans index : lire toutes les pages)",
+        "Recherche dans le contenu (FTS5, 50 résultats avec extrait)",
         (cold, warm),
         Some(50.0),
-        "FTS5 à venir (B2)",
+        "index par bloc, bm25 (#5)",
+    );
+    let (cold, warm, _) = twice(|| store.search("lisb", 50).expect("recherche"));
+    add(
+        "Recherche pendant la frappe (préfixe « lisb »)",
+        (cold, warm),
+        Some(50.0),
+        "dernier mot en début de mot",
+    );
+    add(
+        "Recherche en relisant toutes les pages (avant #5)",
+        full_scan,
+        None,
+        "pour comparaison",
     );
 
     let (cold, warm, notebook) = twice(|| store.get_page(&marks.heavy_notebook).expect("carnet"));

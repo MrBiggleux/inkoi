@@ -15,6 +15,7 @@ pub mod meta;
 pub mod model;
 pub mod notion;
 pub mod pool;
+pub mod search;
 pub mod store;
 pub mod tasks;
 pub mod trash;

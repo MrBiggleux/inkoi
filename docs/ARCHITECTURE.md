@@ -256,6 +256,17 @@ savent écrire : encadré → citation avec emoji, dépliant → titre ou paragr
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
+- **Recherche plein texte** (`crates/inkoi-core/src/search.rs`, #5, migration n° 10) : `search_text (page_id, block, text)`,
+  une ligne par titre (bloc `''`, tenue par des déclencheurs sur `pages`), par bloc de premier niveau d'un document
+  (`bN`) et par ligne de base (`r:<id>`) ; l'index FTS5 `search` (`unicode61 remove_diacritics 2` : sans accents ni
+  casse) en est le reflet, à contenu externe, tenu par des déclencheurs. Une écriture ne réécrit que les blocs
+  changés ; pour une base aux propriétés inchangées, seules les lignes que `store_rows` a réécrites sont réindexées.
+  `search(query, limit)` : chaque mot entre guillemets (aucun opérateur interprété), le dernier en préfixe, classement
+  bm25, un résultat par page avec son extrait (passages entre `\u0001` et `\u0002`, rendus en `<mark>` sans HTML).
+  Commande `pages_search` ; la palette ajoute une section « Dans le contenu » (requête après 150 ms de pause), et
+  ouvrir un résultat mène au bloc (sélection + décoration `search-flash`, `searchFlash.ts`) ou à la fiche de la ligne.
+  Extraction miroir en TypeScript (`src/lib/searchText.ts`, démo), suite partagée `search_cases.json`. Pas encore
+  indexés : carnets (en attente de l'OCR), tableurs, diagrammes, portfolios (titre seulement).
 - **Pool de connexions** (`crates/inkoi-core/src/pool.rs`, #95) : `Database` ouvre un écrivain (qui migre la base) et
   quatre lecteurs en lecture seule (`SqliteStore::open_reader`, `query_only`). En WAL, une lecture n'attend pas une
   écriture : ouvrir une page pendant qu'une synchronisation applique ses pages prend 0,2 à 3 ms au lieu de ~70 ms
@@ -692,6 +703,15 @@ de l'identifiant (`BOOK_COVERS` de `contentColors.ts`, motif CSS) en attendant c
 virtualisées (`@tanstack/react-virtual`, rangées de livres) ; seules les 5 pages récentes sont lues pour leurs
 miniatures (`Thumbnail.tsx`, mises en cache pour la séance). Préférences (vue, tri, filtre) : stockage local
 `inkoi.library`.
+
+**Dossiers intelligents** (#99, `features/smartFolders/`) : filtres enregistrés dans le réglage `ui.smartFolders`
+(archive comprise, propres à l'appareil comme les autres réglages) : étiquettes (toutes exigées, casse ignorée), types
+(aucun : tous sauf les dossiers), date de modification, texte. Logique pure et testée (`model.ts`) ; le texte passe
+par la recherche plein texte (#5, `searchPages`, 500 pages au plus). `useSmartFolderPages` (`store/smartFolders.ts`)
+lit pages et métadonnées dans leurs stores et relance la recherche du texte quand une page est modifiée : un dossier
+suit chaque changement sans rechargement. Affichés comme filtres de la bibliothèque (à la place du filtre par type) et
+dans la barre latérale (`SmartFolderList`, nombre de pages en direct) ; fenêtre d'édition `SmartFolderDialog` (nombre
+de pages trouvées pendant la saisie).
 
 **Éditeur de couverture** (#85, `CoverEditor.tsx`, menu de la page ou du livre) : `page_meta.appearance.cover` =
 `{ style, base, shade, label, ink, pattern, image?, drawing? }`. `style` : teinte et motif, image (pièce jointe réduite à

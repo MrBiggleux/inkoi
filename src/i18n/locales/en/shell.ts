@@ -107,6 +107,7 @@ export const shell: Messages['shell'] = {
     noResults: 'No results',
     recent: 'Recent',
     all: 'All commands',
+    inContent: 'In page content',
     newKind: 'New: {kind}',
     hints: {
       create: 'Create',

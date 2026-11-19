@@ -50,7 +50,7 @@ Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 2000
 | Enregistrement de ce document                                          |         16.2 |         9.2 |         30 | ✅         | sans relations ni index (pas encore)                                      |
 | Rétroliens d'une page (index `links`, #96, mesuré le 18 novembre 2026) |    2.0 à 2.7 |   1.8 à 2.2 |          5 | ✅         | table remplie à l'écriture ; avant : 79 ms en relisant tous les documents |
 | Recherche dans les titres (palette actuelle)                           |         21.4 |        21.4 |         50 | ✅         |                                                                           |
-| Recherche dans le contenu (sans index : lire toutes les pages)         |       1734.4 |      1381.7 |         50 | ❌         | FTS5 à venir (B2)                                                         |
+| Recherche dans le contenu (FTS5, #5, 50 résultats avec extrait)        |  17.4 à 18.9 | 16.0 à 17.1 |         50 | ✅         | avant : 1,7 s en relisant toutes les pages                                |
 | Ouverture du carnet de 50 000 tracés (lecture)                         |        618.7 |       367.5 |        400 | ⚠️ à froid | une seule page par carnet aujourd'hui                                     |
 | Ouverture de la base de 20 000 lignes (lecture)                        |         93.4 |        37.7 |          — |            | lignes dans le JSON (avant #97)                                           |
 | Base de 20 000 lignes : filtre « contient » (cœur, #97)                |  38.7 à 44.5 | 36.4 à 41.9 |        100 | ✅         | lecture des seules cellules utiles                                        |
@@ -100,8 +100,8 @@ Cible du passage sans changement : 300 ms → ✅
 
 - **Rétroliens** : réglés par #96 (index `links`) : 2 ms au lieu de 79 ms, pour une cible de 5 ms ; l'enregistrement
   du document de 2 000 blocs reste autour de 9 à 12 ms à chaud (les liens ne sont réécrits que s'ils changent).
-- **Recherche dans le contenu** (1,7 s pour 50 ms) et **agenda** (240 ms) relisent encore toutes les pages : chantiers
-  B2 suivants (FTS5, tâches matérialisées).
+- **Recherche dans le contenu** : réglée par #5 (FTS5) : 16 à 19 ms au lieu de 1,7 s ; l'index coûte environ 4 ms à
+  l'enregistrement du document de 2 000 blocs (13 à 16 ms à chaud, cible 30 ms). **Agenda** : réglé par #98 (`tasks`).
 - **Carnet de 50 000 tracés** : 619 ms à froid, 368 ms à chaud, pour une cible de 400 ms. Tout le contenu est un seul
   JSON. Les pages de carnet (à venir) permettront de ne lire que la page affichée.
 - **Base de 20 000 lignes** : 93 ms à froid, lecture seule ; le filtre et le tri se font dans l'interface. La table

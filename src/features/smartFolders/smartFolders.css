@@ -1,0 +1,102 @@
+/* Dossiers intelligents (#99) : fenêtre d'édition et liste de la barre latérale. */
+.smart-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 70vh;
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+}
+.smart-editor fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.smart-editor legend {
+  margin-bottom: 6px;
+}
+.smart-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.smart-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+}
+.smart-preview {
+  margin: 0;
+  color: var(--text-muted);
+}
+.smart-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.smart-actions .spacer {
+  flex: 1;
+}
+
+.smart-list {
+  padding: 4px 8px 8px;
+  border-top: 1px solid var(--border);
+}
+.smart-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.smart-list h3 {
+  margin: 6px 4px;
+  color: var(--text-faint);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.smart-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.smart-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.smart-row:hover,
+.smart-row.active {
+  background: var(--bg-hover);
+}
+.smart-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.smart-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.smart-count {
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+/* Au doigt : 44 px au moins. */
+@media (pointer: coarse) {
+  .smart-row,
+  .smart-chips .chip {
+    min-height: 44px;
+  }
+}

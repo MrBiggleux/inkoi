@@ -840,6 +840,30 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* Résultat dans le contenu (#5) : titre de la page et extrait, passages trouvés surlignés. */
+.palette li button.palette-hit {
+  height: auto;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.palette-hit-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+.palette-snippet {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-snippet mark {
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
 .palette li button .kbd {
   margin-left: 4px;
   flex: none;

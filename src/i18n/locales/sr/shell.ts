@@ -115,6 +115,7 @@ export const shell: Messages['shell'] = {
     noResults: 'Nema rezultata',
     recent: 'Nedavno',
     all: 'Sve komande',
+    inContent: 'U sadržaju stranica',
     newKind: 'Novo: {kind}',
     hints: {
       create: 'Napravi',

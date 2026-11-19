@@ -1246,3 +1246,17 @@ body.block-dragging * {
 .page-look[data-look-kind='document'][data-look-paper] .editor-tail {
   min-height: 40vh;
 }
+
+/* Bloc ouvert depuis la recherche (#5) : un fond d'accent qui s'efface ; coupé avec les animations. */
+.ProseMirror .search-flash {
+  border-radius: var(--radius-sm);
+  animation: search-flash 1.6s ease-out;
+}
+@keyframes search-flash {
+  from {
+    background: var(--accent-soft);
+  }
+  to {
+    background: transparent;
+  }
+}

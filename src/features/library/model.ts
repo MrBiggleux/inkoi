@@ -49,6 +49,21 @@ export function shelve(
   locale: string,
   untitled: string,
 ): PageSummary[] {
+  return sortBooks(
+    pages.filter((p) => matchesFilter(p, filter)),
+    sort,
+    locale,
+    untitled,
+  );
+}
+
+/** Livres triés (dossier intelligent, #99, ou filtre par type). */
+export function sortBooks(
+  pages: readonly PageSummary[],
+  sort: LibrarySort,
+  locale: string,
+  untitled: string,
+): PageSummary[] {
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
   const title = (p: PageSummary) => p.title || untitled;
   const byRecent = (a: PageSummary, b: PageSummary) => b.updatedAt.localeCompare(a.updatedAt);
@@ -60,7 +75,7 @@ export function shelve(
         ? byTitle
         : (a: PageSummary, b: PageSummary) =>
             KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || byTitle(a, b);
-  return pages.filter((p) => matchesFilter(p, filter)).sort(compare);
+  return [...pages].sort(compare);
 }
 
 /** Pages épinglées, dans l'ordre de la bibliothèque. */

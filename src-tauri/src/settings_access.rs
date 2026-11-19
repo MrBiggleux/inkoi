@@ -32,6 +32,8 @@ const UI_KEYS: &[&str] = &[
     "ui.looks",
     "decor.library",
     "templates.user",
+    // Dossiers intelligents (#99) : filtres enregistrés (étiquettes, types, date, texte).
+    "ui.smartFolders",
     "reminders.fired",
     // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées
     // (clés et titres, aucun identifiant de compte).

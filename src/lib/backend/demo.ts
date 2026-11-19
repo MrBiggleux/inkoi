@@ -20,6 +20,7 @@ import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { linkedPageIds } from '../pageLinks';
 import { pageTasks } from '../tasks';
+import { foldText, MARK_END, MARK_START, searchBlocks } from '../searchText';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -620,6 +621,36 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
       pages.set(id, page);
       return structuredClone(page);
+    },
+
+    async searchPages(query, limit = 50) {
+      // Même découpage que l'index du cœur (#5), sans classement fin : le titre d'abord, puis
+      // les blocs dans l'ordre. Le dernier mot peut n'être qu'un début de mot, comme en FTS5.
+      const words = foldText(query)
+        .split(/\s+/u)
+        .filter((w) => /[\p{L}\p{N}]/u.test(w));
+      if (!words.length) return [];
+      const matches = (text: string) => {
+        const folded = foldText(text);
+        return words.every((w) => folded.includes(w));
+      };
+      const snippet = (text: string) => {
+        const folded = foldText(text);
+        const at = folded.indexOf(words[0]);
+        if (at < 0) return text;
+        // `foldText` garde la longueur pour les accents usuels : les positions se reportent.
+        const end = at + words[0].length;
+        const start = Math.max(0, at - 40);
+        return `${start ? '…' : ''}${text.slice(start, at)}${MARK_START}${text.slice(at, end)}${MARK_END}${text.slice(end, end + 60)}`;
+      };
+      const hits = [];
+      for (const page of [...pages.values()].sort((a, b) => a.position - b.position)) {
+        const blocks = [{ block: '', text: page.title }, ...searchBlocks(page.kind, page.content)];
+        const hit = blocks.find((b) => matches(b.text));
+        if (hit) hits.push({ pageId: page.id, block: hit.block, snippet: snippet(hit.text) });
+        if (hits.length >= limit) break;
+      }
+      return hits;
     },
 
     async listTasks() {

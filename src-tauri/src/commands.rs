@@ -322,6 +322,18 @@ pub fn attachments_path(app: tauri::AppHandle, id: String) -> CmdResult<String> 
     Ok(attachments_dir(&app)?.join(id).to_string_lossy().into_owned())
 }
 
+/// Recherche plein texte (#5) : pages qui contiennent tous les mots, les plus pertinentes
+/// d'abord, avec le meilleur passage de chacune et son extrait.
+#[tauri::command]
+pub async fn pages_search(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<usize>,
+) -> CmdResult<Vec<inkoi_core::search::SearchHit>> {
+    let limit = limit.unwrap_or(50).clamp(1, 200);
+    db::read(&state, move |s| s.search(&query, limit)).await
+}
+
 /// Pages qui citent `page_id` (mention ou bloc « page »), lues dans l'index `links` (#96).
 #[tauri::command]
 pub async fn links_backlinks(state: State<'_, AppState>, page_id: String) -> CmdResult<Vec<String>> {

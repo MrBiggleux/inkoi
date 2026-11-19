@@ -1,0 +1,38 @@
+/** Dossiers intelligents (#99) : filtres enregistrés, dans la bibliothèque et la barre latérale. */
+export const smartFolders = {
+  title: 'Dossiers intelligents',
+  /** Titre de la bibliothèque filtrée par un dossier intelligent. */
+  heading: '{name} · {count}',
+  create: 'Dossier intelligent',
+  createLabel: 'Créer un dossier intelligent',
+  edit: 'Modifier « {name} »',
+  dialogNew: 'Nouveau dossier intelligent',
+  dialogEdit: 'Dossier intelligent',
+  name: 'Nom',
+  namePlaceholder: 'Ex. : voyages de l’année',
+  text: 'Texte',
+  textPlaceholder: 'Mots cherchés dans le titre et le contenu',
+  kinds: 'Types',
+  kindsHint: 'Aucun choisi : tous les types, sauf les dossiers.',
+  tags: 'Étiquettes',
+  tagsHint: 'Toutes les étiquettes choisies sont exigées.',
+  noTags: 'Aucune étiquette pour l’instant : ajoutez-en depuis l’en-tête d’une page.',
+  updated: 'Modifiée',
+  periods: {
+    any: 'À tout moment',
+    day: 'Depuis hier',
+    week: 'Cette semaine',
+    month: 'Ce mois-ci',
+    year: 'Cette année',
+  },
+  count: { one: '{count} page', other: '{count} pages' },
+  searching: 'Recherche…',
+  save: 'Enregistrer',
+  cancel: 'Annuler',
+  delete: 'Supprimer',
+  deleteConfirm: {
+    title: 'Supprimer « {name} » ?',
+    message: 'Seul le filtre disparaît : les pages restent où elles sont.',
+  },
+  empty: 'Aucune page ne remplit ces critères pour l’instant.',
+};

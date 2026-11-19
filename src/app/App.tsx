@@ -35,6 +35,7 @@ import { useWorkspace } from '@/store/workspace';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
 import { TrashDialog } from './TrashDialog';
+import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { useDockValue } from './panels';
 import { PageView } from './PageView';
 import { TitleBar } from './TitleBar';
@@ -243,6 +244,7 @@ export function App() {
         <SettingsDialog />
         <MoveDialog />
         <TrashDialog />
+        <SmartFolderDialog />
         <Suspense fallback={null}>
           {templatesOpen && <TemplateBrowser />}
           {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}

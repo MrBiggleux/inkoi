@@ -18,6 +18,7 @@ import { jira } from './jira';
 import { home } from './home';
 import { library } from './library';
 import { notices } from './notices';
+import { smartFolders } from './smartFolders';
 import { notion } from './notion';
 import { pages } from './pages';
 import { panels } from './panels';
@@ -53,6 +54,7 @@ export const en: Messages = {
   jira,
   notion,
   notices,
+  smartFolders,
   samples,
   shell,
   shortcuts,

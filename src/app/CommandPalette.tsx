@@ -25,12 +25,15 @@ import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO, kindInfo } from '@/components/kinds';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
+import { backend } from '@/lib/backend';
 import { fuzzyScore } from '@/lib/fuzzy';
+import { MARK_END, MARK_START, type SearchHit } from '@/lib/searchText';
 import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import type { PageKind } from '@/lib/types';
 import { useHelp } from '@/store/help';
 import { useLayout } from '@/store/layout';
 import { useRecentCommands } from '@/store/recentCommands';
+import { openSearchHit } from '@/store/searchTarget';
 import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { toggleSidebar, useUiStore } from '@/store/ui';
@@ -43,8 +46,32 @@ interface Command {
   icon: ReactNode;
   /** Raccourci de la même action, affiché à droite (`lib/shortcuts.ts`). */
   shortcut?: ShortcutName;
+  /** Résultat dans le contenu (#5) : extrait, passages trouvés entre marqueurs. */
+  snippet?: string;
   run: () => void;
 }
+
+/** Extrait d'un résultat : les passages trouvés en `<mark>`, sans HTML venu du contenu. */
+function Snippet({ text }: { text: string }) {
+  const parts = text.split(MARK_START);
+  return (
+    <span className="palette-snippet">
+      {parts[0]}
+      {parts.slice(1).map((part, i) => {
+        const [found, rest = ''] = part.split(MARK_END);
+        return (
+          <span key={i}>
+            <mark>{found}</mark>
+            {rest}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Délai avant de chercher dans le contenu : une requête par pause de frappe. */
+const SEARCH_DELAY = 150;
 
 /** Ligne affichée : une commande, précédée du titre de sa section quand elle en ouvre une. */
 interface Entry {
@@ -69,6 +96,27 @@ export function CommandPalette() {
   const { applyPreset, toggleDark } = useThemeStore();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
+  // Résultats dans le contenu (#5), pour la requête `query` (une réponse arrivée trop tard pour
+  // une autre requête est ignorée).
+  const [found, setFound] = useState<{ query: string; hits: SearchHit[] }>({
+    query: '',
+    hits: [],
+  });
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      backend.searchPages(q, 20).then(
+        (hits) => !cancelled && setFound({ query: q, hits }),
+        () => !cancelled && setFound({ query: q, hits: [] }),
+      );
+    }, SEARCH_DELAY);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
 
   // Astuce React : `t` (de `useT`) change d'identité quand la langue change ; comme il figure
   // dans les dépendances de `useMemo`, la liste des commandes est alors recalculée.
@@ -252,7 +300,7 @@ export function CommandPalette() {
   // score flou (lettres dans l'ordre, débuts de mot), les meilleures en tête.
   const entries = useMemo<Entry[]>(() => {
     if (query.trim()) {
-      return commands
+      const matched = commands
         .map((command) => ({
           command,
           score: fuzzyScore(query, `${command.label} ${command.hint}`),
@@ -261,6 +309,29 @@ export function CommandPalette() {
         .sort((a, b) => b.score - a.score)
         .slice(0, 60)
         .map(({ command }) => ({ command }));
+      // Dans le contenu : les passages trouvés hors des titres (déjà cherchés ci-dessus).
+      const hits = found.query === query.trim() ? found.hits : [];
+      const inContent = hits.flatMap((hit) => {
+        const page = pages.find((p) => p.id === hit.pageId);
+        if (!page || !hit.block) return [];
+        return [
+          {
+            id: `hit:${hit.pageId}:${hit.block}`,
+            label: page.title || t('common.untitled'),
+            hint: '',
+            icon: <PageIcon kind={page.kind} icon={page.icon} size={16} />,
+            snippet: hit.snippet,
+            run: () => openSearchHit(hit),
+          },
+        ];
+      });
+      return [
+        ...matched,
+        ...inContent.map((command, i) => ({
+          command,
+          section: i === 0 ? t('shell.commandPalette.inContent') : undefined,
+        })),
+      ];
     }
     const byId = new Map(commands.map((c) => [c.id, c]));
     const recents = recent.flatMap((id) => byId.get(id) ?? []);
@@ -275,7 +346,7 @@ export function CommandPalette() {
         section: i === 0 && recents.length ? t('shell.commandPalette.all') : undefined,
       })),
     ];
-  }, [commands, query, recent, t]);
+  }, [commands, query, recent, t, found, pages]);
   const results = entries.map((e) => e.command);
 
   const close = () => {
@@ -287,7 +358,8 @@ export function CommandPalette() {
   const execute = (command: Command | undefined) => {
     if (!command) return;
     close();
-    useRecentCommands.getState().use(command.id);
+    // Un passage trouvé n'est pas une commande à proposer de nouveau.
+    if (!command.snippet) useRecentCommands.getState().use(command.id);
     command.run();
   };
 
@@ -337,12 +409,19 @@ export function CommandPalette() {
                 <li key={command.id}>
                   {section && <p className="palette-section">{section}</p>}
                   <button
-                    className={index === selected ? 'selected' : ''}
+                    className={`${index === selected ? 'selected' : ''}${command.snippet ? ' palette-hit' : ''}`}
                     onMouseEnter={() => setSelected(index)}
                     onClick={() => execute(command)}
                   >
                     <span className="palette-icon">{command.icon}</span>
-                    <span className="palette-label">{command.label}</span>
+                    {command.snippet ? (
+                      <span className="palette-hit-body">
+                        <span className="palette-label">{command.label}</span>
+                        <Snippet text={command.snippet} />
+                      </span>
+                    ) : (
+                      <span className="palette-label">{command.label}</span>
+                    )}
                     <small>{command.hint}</small>
                     {command.shortcut && (
                       <kbd className="kbd">{shortcutText(command.shortcut, t)}</kbd>

@@ -1,4 +1,5 @@
 import { ChevronRight, House, LibraryBig, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { SmartFolderList } from '@/features/smartFolders/SmartFolderList';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   memo,
@@ -477,6 +478,7 @@ export function PagesPanel() {
           {t('shell.pagesPanel.dropHint')}
         </p>
       </div>
+      <SmartFolderList />
       <footer className="side-foot">
         <button
           type="button"

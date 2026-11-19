@@ -226,6 +226,7 @@ impl SqliteStore {
             for page in &payload.pages {
                 s.reindex_links(&page.id)?;
                 s.reindex_tasks(&page.id)?;
+                s.reindex_search(&page.id)?;
             }
             s.conn.execute("DELETE FROM trash WHERE page_id = ?1", [id])?;
             Ok(id.to_owned())

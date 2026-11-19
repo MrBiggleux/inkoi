@@ -1,0 +1,38 @@
+import type { Messages } from '../..';
+
+export const smartFolders: Messages['smartFolders'] = {
+  title: 'Smart folders',
+  heading: '{name} · {count}',
+  create: 'Smart folder',
+  createLabel: 'Create a smart folder',
+  edit: 'Edit “{name}”',
+  dialogNew: 'New smart folder',
+  dialogEdit: 'Smart folder',
+  name: 'Name',
+  namePlaceholder: 'E.g. this year’s trips',
+  text: 'Text',
+  textPlaceholder: 'Words searched in the title and content',
+  kinds: 'Types',
+  kindsHint: 'None chosen: every type except folders.',
+  tags: 'Tags',
+  tagsHint: 'Every chosen tag is required.',
+  noTags: 'No tags yet: add some from a page header.',
+  updated: 'Modified',
+  periods: {
+    any: 'Any time',
+    day: 'Since yesterday',
+    week: 'This week',
+    month: 'This month',
+    year: 'This year',
+  },
+  count: { one: '{count} page', other: '{count} pages' },
+  searching: 'Searching…',
+  save: 'Save',
+  cancel: 'Cancel',
+  delete: 'Delete',
+  deleteConfirm: {
+    title: 'Delete “{name}”?',
+    message: 'Only the filter goes away: the pages stay where they are.',
+  },
+  empty: 'No page matches these criteria yet.',
+};

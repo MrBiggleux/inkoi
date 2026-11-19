@@ -43,6 +43,8 @@ import { Backlinks, PageContext, pageLinkExtensions } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
 import { SlashCommands } from './slashCommands';
 import { TextColorMenu } from './TextColorMenu';
+import { useSearchTarget } from '@/store/searchTarget';
+import { flashBlock, SearchFlash } from './searchFlash';
 import './editor.css';
 import './rich.css';
 
@@ -64,6 +66,8 @@ export function DocumentEditor({ page }: { page: Page }) {
     extensions: [
       // Document avec ses décorations (#91, attribut du nœud racine).
       DecoratedDocument,
+      // Bloc ouvert depuis la recherche, mis en valeur (#5).
+      SearchFlash,
       StarterKit.configure({
         document: false,
         italic: false,
@@ -151,6 +155,34 @@ export function DocumentEditor({ page }: { page: Page }) {
       if (useActiveEditor.getState().editor === editor) useActiveEditor.setState({ editor: null });
     };
   }, [editor]);
+
+  // Résultat de recherche (#5) : le bloc trouvé est sélectionné, montré et mis en valeur, une
+  // fois la vue de l'éditeur montée (évènement `create` de Tiptap).
+  useEffect(() => {
+    if (!editor) return;
+    const index = useSearchTarget.getState().peek(page.id);
+    if (index === null) return;
+    let timer = 0;
+    const show = () => {
+      if (editor.isDestroyed) return;
+      useSearchTarget.getState().done();
+      if (index >= editor.state.doc.childCount) return;
+      let pos = 0;
+      for (let i = 0; i < index; i++) pos += editor.state.doc.child(i).nodeSize;
+      editor
+        .chain()
+        .focus(pos + 1)
+        .scrollIntoView()
+        .run();
+      timer = flashBlock(editor.view, pos, pos + editor.state.doc.child(index).nodeSize);
+    };
+    if (editor.isInitialized) show();
+    else editor.on('create', show);
+    return () => {
+      editor.off('create', show);
+      window.clearTimeout(timer);
+    };
+  }, [editor, page.id]);
 
   // Ne re-rend la barre que lorsque l'état des marques change.
   const active = useEditorState({
