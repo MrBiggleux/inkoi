@@ -6,6 +6,7 @@ import {
   Lasso,
   Hand,
   Highlighter,
+  ImagePlus,
   PanelLeft,
   PenTool,
   Plus,
@@ -14,12 +15,14 @@ import {
   ScrollText,
   Sticker,
   Trash2,
+  Type,
   Undo2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
+import { Select } from '@/bestiaire/Select';
 import { useAnchor } from '@/components/Popover';
 import {
   createDecoration,
@@ -28,7 +31,6 @@ import {
   type Decoration,
 } from '@/features/decor/model';
 import { HIGHLIGHTERS, INKS } from '@/features/theme/contentColors';
-import { isMac } from '@/lib/platform';
 import { toast } from '@/store/toasts';
 import { useT, type Translate } from '@/i18n';
 import { useShortcut } from '@/lib/hooks';
@@ -42,13 +44,31 @@ import { usePageSaver } from '@/store/workspace';
 import type { EraserMode } from './eraser';
 import { LATENCY_TARGET, useInkLatency } from './inkLatency';
 import { copyStrokes, keepInside, removeStrokes, restyleStrokes, selectionBounds } from './lasso';
-import { NotebookPageView, type Tool } from './NotebookPageView';
+import {
+  copyObjects,
+  createImage,
+  NOTEBOOK_FONTS,
+  notebookFont,
+  objectsBounds,
+  readImages,
+  readTexts,
+  removeObjects,
+  restyleTexts,
+  TEXT_SIZES,
+  unionBounds,
+  type PageImage,
+  type TextBox,
+} from './pageObjects';
+import { imageFiles, importPageImage } from './pageImages';
+import { fontMeasure } from './textMeasure';
+import { NotebookPageView, type PagePatch, type Tool } from './NotebookPageView';
 import {
   insertPage,
   movePage,
   removePage,
   savePayload,
   setPageDecorations,
+  setPageObjects,
   setPagePaper,
   setPageStrokes,
   withLoadedStrokes,
@@ -67,6 +87,7 @@ const TOOLS: [Tool, typeof PenTool][] = [
   ['highlighter', Highlighter],
   ['eraser', Eraser],
   ['lasso', Lasso],
+  ['text', Type],
 ];
 /** Décalage d'une copie collée ou dupliquée sur sa propre page. */
 const COPY_OFFSET = 20;
@@ -94,10 +115,27 @@ function inkName(color: string, defaultInk: string, t: Translate): string {
 
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
+/** Étape d'annulation : la page telle qu'elle était (tracés, images, textes). */
 interface HistoryEntry {
   pageId: string;
   strokes: InkStroke[];
+  images?: unknown[];
+  texts?: unknown[];
 }
+
+/** Presse-papiers du lasso : tracés, images et textes copiés (#3, #107). */
+interface Clip {
+  strokes: InkStroke[];
+  images: PageImage[];
+  texts: TextBox[];
+}
+
+const snapshot = (page: NotebookContent['pages'][number]): HistoryEntry => ({
+  pageId: page.id,
+  strokes: page.strokes ?? [],
+  images: page.images,
+  texts: page.texts,
+});
 
 /**
  * Carnet de plusieurs pages (#2) : pages l'une sous l'autre, seules celles proches de l'écran ont
@@ -128,7 +166,7 @@ export function NotebookEditor({ page }: { page: Page }) {
   }, [t]);
   // Sélection au lasso (#3) : une page à la fois ; presse-papiers propre au carnet (entre pages).
   const [selection, setSelection] = useState<{ pageId: string; ids: string[] } | null>(null);
-  const clipboard = useRef<InkStroke[] | null>(null);
+  const clipboard = useRef<Clip | null>(null);
   const [canPaste, setCanPaste] = useState(false);
   const selectionRef = useRef(selection);
   useEffect(() => {
@@ -151,6 +189,13 @@ export function NotebookEditor({ page }: { page: Page }) {
   const { paper: currentPaper, paperColor: currentColor } = pagePaper(notebook, current);
   const defaultInk = paletteOf(currentColor).defaultInk;
   const ink = color ?? defaultInk;
+  const defaultInkRef = useRef(defaultInk);
+  useEffect(() => {
+    defaultInkRef.current = defaultInk;
+  });
+  // Zones de texte (#107) : police du carnet, taille selon l'épaisseur choisie.
+  const font = notebookFont(notebook.font);
+  const textSize = TEXT_SIZES[Math.max(0, SIZES.indexOf(size))];
 
   const save = usePageSaver<NotebookContent>(page, 800);
   // Pages modifiées depuis l'ouverture : seules leurs tracés repartent au cœur.
@@ -337,11 +382,19 @@ export function NotebookEditor({ page }: { page: Page }) {
   /* ── Tracés, annuler, rétablir ───────────────────────────────────────── */
 
   const onCommit = useCallback(
-    (pageId: string, strokes: InkStroke[], before: InkStroke[]) => {
-      const next = setPageStrokes(latest.current, pageId, strokes);
+    (pageId: string, patch: PagePatch) => {
+      const target = latest.current.pages.find((p) => p.id === pageId);
+      if (!target) return;
+      const before = snapshot(target);
+      let next = latest.current;
+      if (patch.strokes) next = setPageStrokes(next, pageId, patch.strokes);
+      if (patch.images || patch.texts)
+        next = setPageObjects(next, pageId, { images: patch.images, texts: patch.texts });
+      latest.current = next;
       setNotebook(next);
-      setHistory((h) => ({ undo: [...h.undo.slice(-99), { pageId, strokes: before }], redo: [] }));
-      persist(next, pageId);
+      setHistory((h) => ({ undo: [...h.undo.slice(-99), before], redo: [] }));
+      // Seuls les tracés d'une page modifiée repartent ; images et textes vont avec la page.
+      persist(next, patch.strokes ? pageId : undefined);
     },
     [persist],
   );
@@ -353,12 +406,18 @@ export function NotebookEditor({ page }: { page: Page }) {
     [],
   );
 
-  /** Page et tracés de la sélection, s'ils sont lus. */
+  /** Page, tracés, images et textes de la sélection, s'ils sont lus. */
   const selected = () => {
     const sel = selectionRef.current;
     const target = sel && latest.current.pages.find((p) => p.id === sel.pageId);
     return sel && target?.strokes
-      ? { page: target, strokes: target.strokes, ids: new Set(sel.ids) }
+      ? {
+          page: target,
+          strokes: target.strokes,
+          images: readImages(target.images),
+          texts: readTexts(target.texts, defaultInkRef.current),
+          ids: new Set(sel.ids),
+        }
       : null;
   };
 
@@ -368,16 +427,34 @@ export function NotebookEditor({ page }: { page: Page }) {
       const sel = selected();
       if (!sel) return;
       if (action === 'copy') {
-        clipboard.current = sel.strokes.filter((s) => sel.ids.has(s.id));
+        clipboard.current = {
+          strokes: sel.strokes.filter((s) => sel.ids.has(s.id)),
+          images: sel.images.filter((i) => sel.ids.has(i.id)),
+          texts: sel.texts.filter((b) => sel.ids.has(b.id)),
+        };
         setCanPaste(true);
-        toast(t('ink.lasso.copied', { count: clipboard.current.length }), 'success');
+        toast(t('ink.lasso.copied', { count: sel.ids.size }), 'success');
       } else if (action === 'delete') {
-        onCommit(sel.page.id, removeStrokes(sel.strokes, sel.ids), sel.strokes);
+        onCommit(sel.page.id, {
+          strokes: removeStrokes(sel.strokes, sel.ids),
+          images: removeObjects(sel.images, sel.ids),
+          texts: removeObjects(sel.texts, sel.ids),
+        });
         setSelection(null);
       } else {
-        const copies = copyStrokes(sel.strokes, sel.ids, { x: COPY_OFFSET, y: COPY_OFFSET });
-        onCommit(sel.page.id, [...sel.strokes, ...copies], sel.strokes);
-        setSelection({ pageId: sel.page.id, ids: copies.map((c) => c.id) });
+        const offset = { x: COPY_OFFSET, y: COPY_OFFSET };
+        const strokes = copyStrokes(sel.strokes, sel.ids, offset);
+        const images = copyObjects(sel.images, sel.ids, offset);
+        const texts = copyObjects(sel.texts, sel.ids, offset);
+        onCommit(sel.page.id, {
+          strokes: [...sel.strokes, ...strokes],
+          images: [...sel.images, ...images],
+          texts: [...sel.texts, ...texts],
+        });
+        setSelection({
+          pageId: sel.page.id,
+          ids: [...strokes, ...images, ...texts].map((c) => c.id),
+        });
       }
     },
     [onCommit, t],
@@ -385,29 +462,57 @@ export function NotebookEditor({ page }: { page: Page }) {
 
   /** Colle le presse-papiers dans la page en cours : même place, ou décalé sur sa page d'origine. */
   const paste = () => {
-    const strokes = clipboard.current;
+    const clip = clipboard.current;
     const target = latest.current.pages[Math.min(currentIndex, latest.current.pages.length - 1)];
-    if (!strokes?.length || !target.strokes) return;
-    const all = new Set(strokes.map((s) => s.id));
-    const same = target.strokes.some((s) => all.has(s.id));
-    const bounds = selectionBounds(strokes, all)!;
+    if (!clip || !target.strokes) return;
+    const all = new Set([...clip.strokes, ...clip.images, ...clip.texts].map((o) => o.id));
+    if (!all.size) return;
+    const images = readImages(target.images);
+    const texts = readTexts(target.texts, defaultInk);
+    const same =
+      target.strokes.some((s) => all.has(s.id)) ||
+      images.some((i) => all.has(i.id)) ||
+      texts.some((b) => all.has(b.id));
+    const measure = fontMeasure(font);
+    const bounds = unionBounds(
+      selectionBounds(clip.strokes, all),
+      objectsBounds(clip, all, measure),
+    )!;
     const shift = same ? COPY_OFFSET : 0;
     const inside = keepInside(
       { ...bounds, x: bounds.x + shift, y: bounds.y + shift },
       PAGE_WIDTH,
       PAGE_HEIGHT,
     );
-    const copies = copyStrokes(strokes, all, { x: shift + inside.x, y: shift + inside.y });
-    onCommit(target.id, [...target.strokes, ...copies], target.strokes);
+    const offset = { x: shift + inside.x, y: shift + inside.y };
+    const copies = {
+      strokes: copyStrokes(clip.strokes, all, offset),
+      images: copyObjects(clip.images, all, offset),
+      texts: copyObjects(clip.texts, all, offset),
+    };
+    onCommit(target.id, {
+      strokes: [...target.strokes, ...copies.strokes],
+      images: [...images, ...copies.images],
+      texts: [...texts, ...copies.texts],
+    });
     setTool('lasso');
-    setSelection({ pageId: target.id, ids: copies.map((c) => c.id) });
+    setSelection({
+      pageId: target.id,
+      ids: [...copies.strokes, ...copies.images, ...copies.texts].map((c) => c.id),
+    });
   };
 
   /** Encre ou épaisseur : appliquée à la sélection s'il y en a une. */
   const restyle = (style: { color?: string; highlight?: string; size?: number }) => {
     const sel = selected();
     if (!sel) return;
-    onCommit(sel.page.id, restyleStrokes(sel.strokes, sel.ids, style), sel.strokes);
+    onCommit(sel.page.id, {
+      strokes: restyleStrokes(sel.strokes, sel.ids, style),
+      texts: restyleTexts(sel.texts, sel.ids, {
+        color: style.color,
+        size: style.size === undefined ? undefined : SIZES.indexOf(style.size),
+      }),
+    });
   };
 
   const chooseTool = (next: Tool) => {
@@ -424,13 +529,21 @@ export function NotebookEditor({ page }: { page: Page }) {
       setHistory((h) => ({ ...h, [from]: h[from].slice(0, -1) }));
       return;
     }
-    const back = { pageId: entry.pageId, strokes: target.strokes ?? [] };
+    const back = snapshot(target);
     setHistory((h) =>
       from === 'undo'
         ? { undo: h.undo.slice(0, -1), redo: [...h.redo, back] }
         : { undo: [...h.undo, back], redo: h.redo.slice(0, -1) },
     );
-    const next = setPageStrokes(latest.current, entry.pageId, entry.strokes);
+    const next = setPageObjects(
+      setPageStrokes(latest.current, entry.pageId, entry.strokes),
+      entry.pageId,
+      {
+        images: entry.images ?? [],
+        texts: entry.texts ?? [],
+      },
+    );
+    latest.current = next;
     setNotebook(next);
     persist(next, entry.pageId);
   };
@@ -446,7 +559,7 @@ export function NotebookEditor({ page }: { page: Page }) {
       confirmLabel: t('ink.clearConfirm.confirm'),
       danger: true,
     });
-    if (ok) onCommit(current.id, [], current.strokes);
+    if (ok) onCommit(current.id, { strokes: [] });
   };
 
   /* ── Pages : aller, insérer, déplacer, supprimer, papier ─────────────── */
@@ -526,6 +639,22 @@ export function NotebookEditor({ page }: { page: Page }) {
   useEffect(() => {
     currentRef.current = current.id;
   });
+  /** Milieu de la partie visible d'une page, en unités de page (hauteur seulement). */
+  const visibleMiddle = useCallback(
+    (pageId: string) => {
+      const paperEl = columnRef.current
+        ?.querySelector(`[data-page-id="${pageId}"]`)
+        ?.getBoundingClientRect();
+      const view = visibleArea();
+      return paperEl
+        ? Math.min(
+            PAGE_HEIGHT - 60,
+            Math.max(60, (view.top + view.height / 2 - paperEl.top) / scale),
+          )
+        : PAGE_HEIGHT / 3;
+    },
+    [scale],
+  );
   useEffect(() => {
     return useDecor.getState().register((choice) => {
       const pageId = currentRef.current;
@@ -533,23 +662,78 @@ export function NotebookEditor({ page }: { page: Page }) {
       if (!target) return;
       const list = readDecorations(target.decorations);
       // Au milieu de la partie visible de la page en cours.
-      const paperEl = columnRef.current
-        ?.querySelector(`[data-page-id="${pageId}"]`)
-        ?.getBoundingClientRect();
-      const view = visibleArea();
-      const y = paperEl
-        ? Math.min(
-            PAGE_HEIGHT - 60,
-            Math.max(60, (view.top + view.height / 2 - paperEl.top) / scale),
-          )
-        : PAGE_HEIGHT / 3;
+      const y = visibleMiddle(pageId);
       const x = PAGE_WIDTH / 2 + ((list.length % 5) - 2) * 40;
       onDecorations(pageId, [
         ...list,
         createDecoration(choice.type, choice.ref, choice.tone, { x, y }),
       ]);
     });
-  }, [scale, onDecorations]);
+  }, [visibleMiddle, onDecorations]);
+
+  /* ── Images (#107) : choisies, collées ou déposées ───────────────────── */
+
+  const imageInput = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+  const addImages = useCallback(
+    async (files: File[], pageId = currentRef.current) => {
+      if (!files.length) return;
+      setImporting(true);
+      try {
+        const added: PageImage[] = [];
+        for (const file of files) {
+          const { ref, ratio } = await importPageImage(file);
+          const y = visibleMiddle(pageId) + added.length * 30;
+          added.push(createImage(ref, ratio, { x: PAGE_WIDTH / 2 + added.length * 30, y }));
+        }
+        const target = latest.current.pages.find((p) => p.id === pageId);
+        if (!target) return;
+        onCommit(pageId, { images: [...readImages(target.images), ...added] });
+        // Les images posées restent sélectionnées : on les place tout de suite au lasso.
+        if (target.strokes) {
+          setTool('lasso');
+          setSelection({ pageId, ids: added.map((i) => i.id) });
+        }
+      } catch {
+        toast(t('ink.objects.importFailed'), 'error');
+      } finally {
+        setImporting(false);
+      }
+    },
+    [visibleMiddle, onCommit, t],
+  );
+
+  // Coller : une image du presse-papiers du système, sinon ce qui a été copié au lasso. Hors des
+  // champs de saisie (une zone de texte en cours d'écriture colle son texte).
+  const pasteRef = useRef(paste);
+  useEffect(() => {
+    pasteRef.current = paste;
+  });
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.('input, textarea, [contenteditable="true"]')) return;
+      // Une autre vue (dialogue, autre panneau) a le focus : le carnet ne prend rien.
+      if (target && target !== document.body && !target.closest?.('.notebook')) return;
+      const files = imageFiles(event.clipboardData?.files);
+      if (files.length) {
+        event.preventDefault();
+        void addImages(files);
+      } else if (clipboard.current) {
+        event.preventDefault();
+        pasteRef.current();
+      }
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [addImages]);
+
+  const setFont = (next: string) => {
+    const updated = { ...latest.current, font: next };
+    latest.current = updated;
+    setNotebook(updated);
+    persist(updated);
+  };
 
   const paperLabel = PAPERS.find((p) => p.id === currentPaper)?.label ?? t('ink.paper');
   const pagesBefore = range[0] * pageStep;
@@ -562,13 +746,17 @@ export function NotebookEditor({ page }: { page: Page }) {
   return (
     <div
       className="notebook"
-      onKeyDown={(e) => {
-        // Coller les tracés copiés au lasso dans la page en cours (hors des champs de saisie).
-        const mod = isMac ? e.metaKey : e.ctrlKey;
-        if (!mod || e.key.toLowerCase() !== 'v' || !clipboard.current) return;
-        if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) return;
+      onDragOver={(e) => {
+        if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const files = imageFiles(e.dataTransfer.files);
+        if (!files.length) return;
         e.preventDefault();
-        paste();
+        // Sur la page où l'image tombe, sinon la page en cours.
+        const pageId = (e.target as HTMLElement).closest<HTMLElement>('[data-page-id]')?.dataset
+          .pageId;
+        void addImages(files, pageId);
       }}
     >
       <div className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
@@ -675,6 +863,34 @@ export function NotebookEditor({ page }: { page: Page }) {
         >
           <Hand size={14} /> {t('ink.penOnly')}
         </button>
+        {tool === 'text' && (
+          <Select
+            aria-label={t('ink.objects.font')}
+            title={t('ink.objects.font')}
+            value={font}
+            options={NOTEBOOK_FONTS.map((f) => ({ value: f, label: t(`ink.fonts.${f}`) }))}
+            onChange={setFont}
+          />
+        )}
+        <button
+          className="btn small"
+          onClick={() => imageInput.current?.click()}
+          disabled={importing}
+          title={t('ink.objects.addImageHint')}
+        >
+          <ImagePlus size={14} aria-hidden /> {t('ink.objects.addImage')}
+        </button>
+        <input
+          ref={imageInput}
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
+          multiple
+          hidden
+          onChange={(e) => {
+            void addImages(imageFiles(e.currentTarget.files));
+            e.currentTarget.value = '';
+          }}
+        />
         <button
           className={`btn small${shapes ? ' primary' : ''}`}
           aria-pressed={shapes}
@@ -839,6 +1055,8 @@ export function NotebookEditor({ page }: { page: Page }) {
                   ink={ink}
                   highlight={highlight}
                   size={size}
+                  textSize={textSize}
+                  font={font}
                   eraser={eraser}
                   shapes={shapes}
                   penOnly={penOnly}

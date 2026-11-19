@@ -6,7 +6,8 @@ export const ink: Messages['ink'] = {
     pen: 'Olovka',
     highlighter: 'Marker',
     eraser: 'Gumica',
-    lasso: 'Laso: zaokružite poteze da biste ih menjali',
+    lasso: 'Laso: zaokružite poteze, slike ili tekst da biste ih menjali',
+    text: 'Tekst: kliknite na stranicu da biste kucali',
   },
   color: 'Mastilo: {name}',
   inks: {
@@ -54,9 +55,9 @@ export const ink: Messages['ink'] = {
   },
   lasso: {
     selection: {
-      one: 'Izbor: {count} potez',
-      few: 'Izbor: {count} poteza',
-      other: 'Izbor: {count} poteza',
+      one: 'Izbor: {count} element',
+      few: 'Izbor: {count} elementa',
+      other: 'Izbor: {count} elemenata',
     },
     keyboard:
       'Strelice za pomeranje (Shift: dalje), + i − za veličinu, [ i ] za rotaciju, Delete za brisanje, Escape za poništavanje izbora.',
@@ -66,10 +67,28 @@ export const ink: Messages['ink'] = {
     delete: 'Obriši izbor',
     paste: 'Nalepi u trenutnu stranicu',
     copied: {
-      one: 'Kopiran je {count} potez: nalepite ga na bilo koju stranicu.',
-      few: 'Kopirana su {count} poteza: nalepite ih na bilo koju stranicu.',
-      other: 'Kopirano je {count} poteza: nalepite ih na bilo koju stranicu.',
+      one: 'Kopiran je {count} element: nalepite ga na bilo koju stranicu.',
+      few: 'Kopirana su {count} elementa: nalepite ih na bilo koju stranicu.',
+      other: 'Kopirano je {count} elemenata: nalepite ih na bilo koju stranicu.',
     },
+  },
+  objects: {
+    image: 'Slika',
+    text: 'Okvir za tekst',
+    textEditor: 'Tekst okvira',
+    keyboard:
+      'Strelice za pomeranje (Shift: dalje), + i − za veličinu, [ i ] za rotaciju, Delete za uklanjanje; Enter za kucanje u okviru za tekst, Escape za završetak.',
+    addImage: 'Slika',
+    addImageHint: 'Postavite sliku na stranicu (i lepljenjem ili prevlačenjem)',
+    importFailed: 'Slika je nečitljiva ili prevelika.',
+    font: 'Font okvira za tekst',
+  },
+  fonts: {
+    caveat: 'Caveat (rukopisni)',
+    kalam: 'Kalam (rukopisni)',
+    patrickHand: 'Patrick Hand (rukopisni)',
+    inter: 'Inter',
+    serif: 'Serif',
   },
   pages: {
     title: 'Stranice beležnice',

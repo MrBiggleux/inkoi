@@ -338,3 +338,69 @@
   border-radius: 4px;
   cursor: nwse-resize;
 }
+
+/* Images et zones de texte des pages (issue 107) : sous l'encre, au-dessus du papier. */
+.ink-layer:not(.ink-live) {
+  pointer-events: none;
+}
+.page-objects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.page-objects.text-tool {
+  pointer-events: auto;
+  cursor: text;
+}
+.page-image,
+.page-text {
+  position: absolute;
+  border-radius: 2px;
+}
+.page-image {
+  transform-origin: center;
+}
+.page-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  user-select: none;
+}
+.page-image-missing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-elev);
+  border: 1px dashed var(--border);
+}
+.page-text {
+  margin: 0;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transform-origin: center;
+  font-family: inherit;
+}
+.text-tool .page-text {
+  cursor: text;
+}
+.text-tool .page-text:hover {
+  outline: 1px dashed var(--border-strong);
+}
+.page-image:focus-visible,
+.page-text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.page-text-editor {
+  display: block;
+  min-height: 1.3em;
+  border: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  pointer-events: auto;
+}

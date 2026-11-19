@@ -28,7 +28,7 @@ import {
   textColor,
   type PMNode,
 } from './prosemirror';
-import { notebookSvgBodies } from './svg';
+import { notebookSvgBodies, type ImageData } from './svg';
 import type { TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
 
@@ -419,8 +419,12 @@ export function tableToPdfDefinition(heading: string, table: TableData): TDocume
  * Carnet : chaque page dessinée occupe une feuille A4 (même ratio que les unités de page), une
  * page du carnet par page du PDF (#2).
  */
-export function notebookToPdfDefinition(heading: string, content: unknown): TDocumentDefinitions {
-  const pages = notebookSvgBodies(content);
+export function notebookToPdfDefinition(
+  heading: string,
+  content: unknown,
+  images?: ImageData,
+): TDocumentDefinitions {
+  const pages = notebookSvgBodies(content, images);
   return {
     pageSize: 'A4',
     pageMargins: [0, 0, 0, 0],

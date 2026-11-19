@@ -22,7 +22,7 @@ import {
   textColor,
   type PMNode,
 } from './prosemirror';
-import { notebookSvgBodies } from './svg';
+import { notebookSvgBodies, type ImageData } from './svg';
 import { databaseDocument, pageTable, type TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
 
@@ -282,8 +282,8 @@ export function tablePageToHtml(heading: string, table: TableData): string {
 }
 
 /** Carnet : chaque page dessinée occupe une feuille A4 (pas de titre, comme à l'écran). */
-export function notebookToHtml(heading: string, content: unknown): string {
-  const pages = notebookSvgBodies(content);
+export function notebookToHtml(heading: string, content: unknown, images?: ImageData): string {
+  const pages = notebookSvgBodies(content, images);
   const svg = pages
     .map(
       (body, i) =>
@@ -295,13 +295,14 @@ export function notebookToHtml(heading: string, content: unknown): string {
 }
 
 /** HTML autonome de n'importe quelle page exportable. */
-export function pageToHtml(page: Page): string {
+/** `images` : données des images d'un carnet (#107), lues par `notebookImageData`. */
+export function pageToHtml(page: Page, images?: ImageData): string {
   const heading = pageHeading(page);
   switch (page.kind) {
     case 'document':
       return docToHtml(heading, page.content);
     case 'notebook':
-      return notebookToHtml(heading, page.content);
+      return notebookToHtml(heading, page.content, images);
     case 'database': {
       // Fiches avec un contenu (#163) : le tableau puis chaque fiche.
       const document = databaseDocument(page);

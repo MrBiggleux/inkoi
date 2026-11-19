@@ -40,6 +40,24 @@ export const setPageDecorations = (notebook: NotebookContent, id: string, decora
     decorations.length ? { ...page, decorations } : page,
   );
 
+/** Images et zones de texte d'une page (#107) ; une liste vide retire son champ. */
+export function setPageObjects(
+  notebook: NotebookContent,
+  id: string,
+  objects: { images?: unknown[]; texts?: unknown[] },
+): NotebookContent {
+  return replacePage(notebook, id, (page) => {
+    const next = { ...page };
+    for (const key of ['images', 'texts'] as const) {
+      const list = objects[key];
+      if (list === undefined) continue;
+      if (list.length) next[key] = list;
+      else delete next[key];
+    }
+    return next;
+  });
+}
+
 /** Papier d'une page ; devient aussi celui des pages ajoutées ensuite. */
 export const setPagePaper = (
   notebook: NotebookContent,

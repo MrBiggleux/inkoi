@@ -6,7 +6,8 @@ export const ink: Messages['ink'] = {
     pen: 'Pen',
     highlighter: 'Highlighter',
     eraser: 'Eraser',
-    lasso: 'Lasso: circle strokes to edit them',
+    lasso: 'Lasso: circle strokes, images or text to edit them',
+    text: 'Text: click the page to type',
   },
   color: 'Ink: {name}',
   inks: {
@@ -54,8 +55,8 @@ export const ink: Messages['ink'] = {
   },
   lasso: {
     selection: {
-      one: 'Selection: {count} stroke',
-      other: 'Selection: {count} strokes',
+      one: 'Selection: {count} item',
+      other: 'Selection: {count} items',
     },
     keyboard:
       'Arrows to move (Shift: farther), + and − for size, [ and ] to rotate, Delete to erase, Escape to deselect.',
@@ -65,9 +66,27 @@ export const ink: Messages['ink'] = {
     delete: 'Delete the selection',
     paste: 'Paste into the current page',
     copied: {
-      one: '{count} stroke copied: paste it on any page.',
-      other: '{count} strokes copied: paste them on any page.',
+      one: '{count} item copied: paste it on any page.',
+      other: '{count} items copied: paste them on any page.',
     },
+  },
+  objects: {
+    image: 'Image',
+    text: 'Text box',
+    textEditor: 'Text of the box',
+    keyboard:
+      'Arrows to move (Shift: farther), + and − for size, [ and ] to rotate, Delete to remove; Enter to type in a text box, Escape to finish.',
+    addImage: 'Image',
+    addImageHint: 'Place an image on the page (also by pasting or drag and drop)',
+    importFailed: 'Unreadable or too heavy image.',
+    font: 'Font of the text boxes',
+  },
+  fonts: {
+    caveat: 'Caveat (handwritten)',
+    kalam: 'Kalam (handwritten)',
+    patrickHand: 'Patrick Hand (handwritten)',
+    inter: 'Inter',
+    serif: 'Serif',
   },
   pages: {
     title: 'Notebook pages',

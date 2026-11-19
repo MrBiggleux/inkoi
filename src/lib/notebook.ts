@@ -39,7 +39,10 @@ export function readNotebook(content: unknown): NotebookContent {
     pages = [first];
   }
   if (!pages.length) pages = [{ id: 'p1', strokes: [] }];
-  return { paper, paperColor, pages };
+  // Police des zones de texte (#107), gardée telle quelle (lue par `notebookFont`).
+  return typeof value.font === 'string'
+    ? { paper, paperColor, font: value.font, pages }
+    : { paper, paperColor, pages };
 }
 
 /** Nouveau carnet d'une page vierge. */

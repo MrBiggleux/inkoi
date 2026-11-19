@@ -116,11 +116,17 @@ export interface NotebookPage {
   strokeCount?: number;
   /** Autocollants, washi tapes, tampons et images (#91), en unités de page. */
   decorations?: unknown[];
+  /** Images posées sous l'encre (#107), lues par `readImages`. */
+  images?: unknown[];
+  /** Zones de texte (#107), lues par `readTexts`. */
+  texts?: unknown[];
 }
 
 /** Carnet (schéma 2, #2) : papier par défaut des nouvelles pages, puis les pages. */
 export interface NotebookContent {
   paper: PaperStyle;
   paperColor?: PaperColor;
+  /** Police des zones de texte (#107), une clé de `NOTEBOOK_FONTS`. */
+  font?: string;
   pages: NotebookPage[];
 }

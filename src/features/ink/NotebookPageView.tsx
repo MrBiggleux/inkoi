@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { DecorLayer } from '@/features/decor/DecorLayer';
 import { readDecorations, type Decoration } from '@/features/decor/model';
+import { FONT_STACKS } from '@/features/theme/tokens';
 import { useT } from '@/i18n';
 import type {
   InkPoint,
@@ -26,12 +27,36 @@ import {
   type Point,
   type Transform,
 } from './lasso';
-import { paperDataUri } from './paper';
+import { paletteOf, paperDataUri } from './paper';
+import {
+  createText,
+  objectAt,
+  objectsBounds,
+  objectsInLasso,
+  readImages,
+  readTexts,
+  removeObjects,
+  transformImages,
+  transformTexts,
+  unionBounds,
+  type NotebookFont,
+  type PageImage,
+  type TextBox,
+} from './pageObjects';
+import { PageObjects } from './PageObjects';
 import { SelectionBox, type SelectionAction } from './SelectionBox';
 import { recognizeShape } from './shapes';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, paintOrder, strokeHit } from './strokes';
+import { fontMeasure } from './textMeasure';
 
-export type Tool = InkTool | 'eraser' | 'lasso';
+export type Tool = InkTool | 'eraser' | 'lasso' | 'text';
+
+/** Changement d'une page : tracés, images ou zones de texte (#107). */
+export interface PagePatch {
+  strokes?: InkStroke[];
+  images?: PageImage[];
+  texts?: TextBox[];
+}
 
 const ERASER_RADIUS = 10;
 /** Bouton « gomme » à l'arrière de nombreux stylets (Surface Pen, Wacom…). */
@@ -40,6 +65,8 @@ const PEN_ERASER_BUTTON = 32;
 const HOLD_MS = 550;
 /** Bougé toléré pendant le maintien, en pixels à l'écran (la main tremble un peu). */
 const HOLD_TOLERANCE = 4;
+/** Boucle du lasso plus petite que ça (unités de page) : c'est un toucher, qui prend l'objet dessous. */
+const TAP = 8;
 
 export interface PageViewProps {
   page: NotebookPage;
@@ -55,6 +82,10 @@ export interface PageViewProps {
   /** Couleur du surligneur (#106). */
   highlight: string;
   size: number;
+  /** Taille des lettres d'une nouvelle zone de texte (#107). */
+  textSize: number;
+  /** Police des zones de texte du carnet (#107). */
+  font: NotebookFont;
   /** Gomme par tracé entier ou par zone (#106). */
   eraser: EraserMode;
   /** Formes reconnues après un maintien (#106). */
@@ -64,10 +95,11 @@ export interface PageViewProps {
   onPen: () => void;
   /** Vrai pendant un geste à deux doigts (zoom) : aucun tracé ne commence ni ne continue. */
   pinching: { current: boolean };
-  onCommit: (pageId: string, strokes: InkStroke[], before: InkStroke[]) => void;
+  /** Enregistre un changement de la page (une étape d'annulation). */
+  onCommit: (pageId: string, patch: PagePatch) => void;
   onDecorations: (pageId: string, decorations: Decoration[]) => void;
   onStrokeTime?: (timeStamp: number) => void;
-  /** Tracés sélectionnés au lasso sur cette page (#3), `null` sans sélection ici. */
+  /** Tracés, images et textes sélectionnés au lasso sur cette page (#3, #107), `null` sinon. */
   selected: readonly string[] | null;
   onSelect: (pageId: string, ids: string[]) => void;
   onSelectionAction: (action: SelectionAction) => void;
@@ -103,11 +135,14 @@ export const NotebookPageView = memo(function NotebookPageView(props: PageViewPr
 
 function PageInk({
   page,
+  paperColor,
   scale,
   tool,
   ink,
   highlight,
   size,
+  textSize,
+  font,
   eraser,
   shapes,
   penOnly,
@@ -137,14 +172,36 @@ function PageInk({
     hold?: { anchor: Point; timer: number };
     shaped?: boolean;
   } | null>(null);
+  // Images et zones de texte (#107), mesurées dans la police du carnet.
+  const measure = fontMeasure(font);
+  const defaultInk = paletteOf(paperColor).defaultInk;
+  const images = useMemo(() => readImages(page.images), [page.images]);
+  const texts = useMemo(() => readTexts(page.texts, defaultInk), [page.texts, defaultInk]);
+  const [editing, setEditing] = useState<TextBox | null>(null);
+
   // Sélection au lasso : ensemble, cadre et aperçu d'un geste (déplacer, pivoter…).
   const selection = useMemo(() => (selected?.length ? new Set(selected) : null), [selected]);
   const bounds = useMemo(
-    () => (selection && page.strokes ? selectionBounds(page.strokes, selection) : null),
-    [selection, page.strokes],
+    () =>
+      selection && page.strokes
+        ? unionBounds(
+            selectionBounds(page.strokes, selection),
+            objectsBounds({ images, texts }, selection, measure),
+          )
+        : null,
+    [selection, page.strokes, images, texts, measure],
   );
   const [preview, setPreview] = useState<Transform | null>(null);
   const moving = preview !== null;
+  // Pendant un geste, les objets choisis suivent l'aperçu.
+  const shownImages = useMemo(
+    () => (preview && selection ? transformImages(images, selection, preview) : images),
+    [preview, selection, images],
+  );
+  const shownTexts = useMemo(
+    () => (preview && selection ? transformTexts(texts, selection, preview, measure) : texts),
+    [preview, selection, texts, measure],
+  );
 
   const setupCanvas = useCallback(
     (canvas: HTMLCanvasElement | null) => {
@@ -370,12 +427,29 @@ function PageInk({
     drawing.current = null;
     liveRef.current?.getContext('2d')?.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
     if (current.lasso) {
-      onSelect(page.id, strokesInLasso(page.strokes ?? [], current.lasso));
+      const loop = current.lasso;
+      const xs = loop.map((p) => p.x);
+      const ys = loop.map((p) => p.y);
+      const tap =
+        Math.max(...xs) - Math.min(...xs) < TAP && Math.max(...ys) - Math.min(...ys) < TAP;
+      // Un toucher prend l'image ou le texte dessous ; une boucle, tout ce qu'elle entoure.
+      const hit = tap ? objectAt({ images, texts }, loop[0], measure) : null;
+      onSelect(
+        page.id,
+        tap
+          ? hit
+            ? [hit]
+            : []
+          : [
+              ...strokesInLasso(page.strokes ?? [], loop),
+              ...objectsInLasso({ images, texts }, loop, measure),
+            ],
+      );
       return;
     }
-    if (current.stroke) onCommit(page.id, [...current.before, current.stroke], current.before);
+    if (current.stroke) onCommit(page.id, { strokes: [...current.before, current.stroke] });
     else if (current.erasing && erasedRef.current)
-      onCommit(page.id, erasedRef.current, current.before);
+      onCommit(page.id, { strokes: erasedRef.current });
     erasedRef.current = null;
     setErased(null);
   };
@@ -383,13 +457,62 @@ function PageInk({
   // Décorations (#91) : en unités de page (largeur `PAGE_WIDTH`, comme l'encre).
   const decorations = useMemo(() => readDecorations(page.decorations), [page.decorations]);
 
+  /* ── Zones de texte et images (#107) ──────────────────────────────────── */
+
+  const onTextDone = (box: TextBox, text: string) => {
+    setEditing(null);
+    const exists = texts.some((b) => b.id === box.id);
+    const kept = text.replace(/\s+$/, '');
+    if (!exists) {
+      if (kept) onCommit(page.id, { texts: [...texts, { ...box, text: kept }] });
+    } else if (!kept) onCommit(page.id, { texts: removeObjects(texts, new Set([box.id])) });
+    else if (kept !== box.text)
+      onCommit(page.id, { texts: texts.map((b) => (b.id === box.id ? { ...b, text: kept } : b)) });
+  };
+
+  /** Geste au clavier sur un objet : autour de son centre exact. */
+  const onObjectTransform = (id: string, t: Transform) => {
+    const one = new Set([id]);
+    const frame = objectsBounds({ images, texts }, one, measure);
+    if (!frame) return;
+    const origin = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
+    const image = images.find((i) => i.id === id);
+    const at = { ...t, origin: image ? { x: image.x, y: image.y } : origin };
+    onCommit(page.id, {
+      images: transformImages(images, one, at),
+      texts: transformTexts(texts, one, at, measure),
+    });
+  };
+  const onObjectRemove = (id: string) => {
+    const one = new Set([id]);
+    onCommit(page.id, { images: removeObjects(images, one), texts: removeObjects(texts, one) });
+  };
+
   return (
     <>
+      <PageObjects
+        images={shownImages}
+        texts={shownTexts}
+        scale={scale}
+        fontFamily={FONT_STACKS[font]}
+        textTool={tool === 'text' && !!page.strokes}
+        // Changer d'outil retire le champ, qui enregistre son texte en partant.
+        editing={tool === 'text' ? editing : null}
+        onCreate={(at) => setEditing(createText(at, ink, textSize))}
+        onEdit={setEditing}
+        onTextDone={onTextDone}
+        onTransform={onObjectTransform}
+        onRemove={onObjectRemove}
+      />
       <canvas ref={inkRef} className="ink-layer" />
       <canvas
         ref={liveRef}
         className="ink-layer ink-live"
-        style={{ touchAction: penOnly ? 'pan-x pan-y' : 'none' }}
+        style={{
+          touchAction: penOnly ? 'pan-x pan-y' : 'none',
+          // Outil texte : les clics vont aux zones de texte, sous l'encre.
+          pointerEvents: tool === 'text' ? 'none' : undefined,
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -411,7 +534,11 @@ function PageInk({
           count={selection.size}
           onPreview={setPreview}
           onCommit={(t) =>
-            onCommit(page.id, transformStrokes(page.strokes!, selection, t), page.strokes!)
+            onCommit(page.id, {
+              strokes: transformStrokes(page.strokes!, selection, t),
+              images: transformImages(images, selection, t),
+              texts: transformTexts(texts, selection, t, measure),
+            })
           }
           onAction={onSelectionAction}
         />

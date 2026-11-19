@@ -6,6 +6,17 @@ import {
   paintOrder,
   strokeOutline,
 } from '@/features/ink/strokes';
+import {
+  LINE_HEIGHT,
+  notebookFont,
+  readImages,
+  readTexts,
+  wrapLines,
+  type Measure,
+} from '@/features/ink/pageObjects';
+import { paletteOf } from '@/features/ink/paper';
+import { fontMeasure } from '@/features/ink/textMeasure';
+import { FONT_STACKS } from '@/features/theme/tokens';
 import { pagePaper, readNotebook } from '@/lib/notebook';
 import type { NotebookContent, NotebookPage } from '@/lib/types';
 import { escapeHtml as escapeXml } from './escape';
@@ -16,8 +27,60 @@ function svgInner(svg: string): string {
   return match ? match[1] : '';
 }
 
-/** Une page : fond de papier + tracés, en unités de page (1000 × 1414). */
-export function notebookPageSvgBody(notebook: NotebookContent, page: NotebookPage): string {
+/** Images de données lues pour l'export (`notebookImageData`), par pièce jointe. */
+export type ImageData = ReadonlyMap<string, string>;
+
+const num = (n: number) => String(Math.round(n * 10) / 10);
+const rotation = (deg: number, cx: number, cy: number) =>
+  deg ? ` transform="rotate(${num(deg)} ${num(cx)} ${num(cy)})"` : '';
+
+/** Images (#107) : sous les textes et l'encre ; une image sans données est omise. */
+function imagesSvg(page: NotebookPage, data: ImageData): string {
+  return readImages(page.images)
+    .map((image) => {
+      const href = data.get(image.ref);
+      if (!href) return '';
+      const width = image.width;
+      const height = image.width * image.ratio;
+      const attrs = `x="${num(image.x - width / 2)}" y="${num(image.y - height / 2)}" width="${num(width)}" height="${num(height)}"`;
+      return (
+        `<image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="${escapeXml(href)}" href="${escapeXml(href)}" ` +
+        `${attrs} preserveAspectRatio="none"${rotation(image.rotate, image.x, image.y)}/>`
+      );
+    })
+    .join('');
+}
+
+/** Zones de texte (#107) : une ligne par `<tspan>`, aux mêmes retours à la ligne qu'à l'écran. */
+function textsSvg(page: NotebookPage, family: string, color: string, measure: Measure): string {
+  return readTexts(page.texts, color)
+    .map((box) => {
+      const lines = wrapLines(box.text, box.width, box.size, measure);
+      const step = box.size * LINE_HEIGHT;
+      const cx = box.x + box.width / 2;
+      const cy = box.y + (lines.length * step) / 2;
+      // Ligne de base : la ligne est centrée dans sa hauteur, comme en CSS.
+      const spans = lines
+        .map(
+          (line, i) =>
+            `<tspan x="${num(box.x)}" y="${num(box.y + i * step + box.size * 0.95)}">${escapeXml(line) || ' '}</tspan>`,
+        )
+        .join('');
+      return `<text font-family="${escapeXml(family)}" font-size="${num(box.size)}" fill="${escapeXml(box.color)}" xml:space="preserve"${rotation(box.rotate, cx, cy)}>${spans}</text>`;
+    })
+    .join('');
+}
+
+/**
+ * Une page : fond de papier, images et textes (#107), puis tracés, en unités de page
+ * (1000 × 1414). `images` : données des images, lues par `notebookImageData` (sans elles, les
+ * images sont omises).
+ */
+export function notebookPageSvgBody(
+  notebook: NotebookContent,
+  page: NotebookPage,
+  images: ImageData = new Map(),
+): string {
   const { paper: style, paperColor } = pagePaper(notebook, page);
   const paper = svgInner(paperSvg(style, paperColor, { width: PAGE_WIDTH, height: PAGE_HEIGHT }));
   const strokes = paintOrder(page.strokes ?? [])
@@ -29,16 +92,24 @@ export function notebookPageSvgBody(notebook: NotebookContent, page: NotebookPag
     })
     .filter(Boolean)
     .join('');
-  return `<g class="paper">${paper}</g><g class="ink">${strokes}</g>`;
+  const font = notebookFont(notebook.font);
+  const objects =
+    imagesSvg(page, images) +
+    textsSvg(page, FONT_STACKS[font], paletteOf(paperColor).defaultInk, fontMeasure(font));
+  return (
+    `<g class="paper">${paper}</g>` +
+    (objects ? `<g class="objects">${objects}</g>` : '') +
+    `<g class="ink">${strokes}</g>`
+  );
 }
 
 /**
  * Corps SVG de chaque page d'un carnet (#2), dans l'ordre. La page doit être complète
  * (`fullPage`) : une page dont les tracés n'ont pas été lus sortirait vide.
  */
-export function notebookSvgBodies(content: unknown): string[] {
+export function notebookSvgBodies(content: unknown, images?: ImageData): string[] {
   const notebook = readNotebook(content);
-  return notebook.pages.map((page) => notebookPageSvgBody(notebook, page));
+  return notebook.pages.map((page) => notebookPageSvgBody(notebook, page, images));
 }
 
 /** Espace entre deux pages d'un SVG de plusieurs pages, en unités de page. */
@@ -48,8 +119,8 @@ const PAGE_GAP = 40;
  * SVG autonome au format A4 physique (210 × 297 mm par page). Plusieurs pages : l'une sous
  * l'autre, séparées d'un petit espace.
  */
-export function notebookToSvg(title: string, content: unknown): string {
-  const bodies = notebookSvgBodies(content);
+export function notebookToSvg(title: string, content: unknown, images?: ImageData): string {
+  const bodies = notebookSvgBodies(content, images);
   const height = bodies.length * PAGE_HEIGHT + (bodies.length - 1) * PAGE_GAP;
   const pages =
     bodies.length === 1

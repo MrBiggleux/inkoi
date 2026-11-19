@@ -4,6 +4,7 @@ import { tableToCsv } from './csv';
 import { exportFilename, pageHeading } from './filename';
 import { docToHtml, tablePageToHtml } from './html';
 import { docToMarkdown, tablePageToMarkdown } from './markdown';
+import { notebookImageData } from './notebookImages';
 import { notebookToSvg } from './svg';
 import { databaseDocument, pageTable } from './table';
 
@@ -82,7 +83,7 @@ async function render(page: Page, format: ExportFormat, mime: string): Promise<B
     case 'csv':
       return text(tableToCsv(pageTable(page)));
     case 'svg':
-      return text(notebookToSvg(heading, page.content));
+      return text(notebookToSvg(heading, page.content, await notebookImageData(page.content)));
     case 'docx': {
       const { docToDocx, docxBlob, tableToDocx } = await import('./docx');
       return docxBlob(
@@ -93,7 +94,11 @@ async function render(page: Page, format: ExportFormat, mime: string): Promise<B
       const pdf = await import('./pdf');
       const definition =
         page.kind === 'notebook'
-          ? pdf.notebookToPdfDefinition(heading, page.content)
+          ? pdf.notebookToPdfDefinition(
+              heading,
+              page.content,
+              await notebookImageData(page.content),
+            )
           : tabular
             ? pdf.tableToPdfDefinition(heading, pageTable(page))
             : pdf.docToPdfDefinition(heading, page.content);

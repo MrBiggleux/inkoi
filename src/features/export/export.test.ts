@@ -305,6 +305,48 @@ describe('SVG du carnet', () => {
     expect(svg).toContain('translate(0 1454)');
     expect(svg.match(/<g class="paper">/g)).toHaveLength(2);
   });
+
+  it('images et zones de texte (#107) : sous l’encre, texte en lignes', () => {
+    const content = {
+      paper: 'blank',
+      font: 'kalam',
+      pages: [
+        {
+          id: 'a',
+          strokes: [],
+          images: [{ id: 'i', ref: 'photo', x: 500, y: 300, width: 400, ratio: 0.5, rotate: 90 }],
+          texts: [
+            {
+              id: 't',
+              text: 'Bonjour <monde>\nsuite',
+              x: 100,
+              y: 100,
+              width: 600,
+              size: 30,
+              color: '#b3402f',
+            },
+          ],
+        },
+      ],
+    };
+    const svg = notebookToSvg(
+      'Carnet',
+      content,
+      new Map([['photo', 'data:image/png;base64,AAAA']]),
+    );
+    expect(svg).toContain('href="data:image/png;base64,AAAA"');
+    expect(svg).toContain('x="300" y="200" width="400" height="200"');
+    expect(svg).toContain('rotate(90 500 300)');
+    expect(svg).toContain('font-family="Kalam');
+    expect(svg).toContain('fill="#b3402f"');
+    expect(svg).toContain('>Bonjour &lt;monde&gt;</tspan><tspan x="100" y="167.5">suite</tspan>');
+    // Ordre : papier, objets, encre.
+    expect(svg.indexOf('class="objects"')).toBeLessThan(svg.indexOf('class="ink"'));
+    // Sans données, l'image est omise ; le texte reste.
+    const bare = notebookToSvg('Carnet', content);
+    expect(bare).not.toContain('<image');
+    expect(bare).toContain('<text');
+  });
 });
 
 describe('exportPage', () => {

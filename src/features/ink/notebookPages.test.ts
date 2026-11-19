@@ -6,6 +6,7 @@ import {
   movePage,
   removePage,
   savePayload,
+  setPageObjects,
   setPagePaper,
   setPageStrokes,
   withLoadedStrokes,
@@ -94,5 +95,16 @@ describe('carnet : opérations sur les pages', () => {
       { id: 'b', paper: 'grid', strokeCount: 2 },
       { id: 'c', strokes: [stroke('4')] },
     ]);
+  });
+});
+
+describe('images et textes des pages (#107)', () => {
+  it('les pose, les retire, et garde la police du carnet', () => {
+    const withObjects = setPageObjects(book(), 'a', { images: [{ id: 'i' }], texts: [] });
+    expect(withObjects.pages[0].images).toEqual([{ id: 'i' }]);
+    expect('texts' in withObjects.pages[0]).toBe(false);
+    expect('images' in setPageObjects(withObjects, 'a', { images: [] }).pages[0]).toBe(false);
+    expect(readNotebook({ font: 'kalam', pages: [{ id: 'a' }] }).font).toBe('kalam');
+    expect('font' in readNotebook({ pages: [{ id: 'a' }] })).toBe(false);
   });
 });

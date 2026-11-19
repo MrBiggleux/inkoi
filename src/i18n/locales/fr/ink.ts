@@ -5,7 +5,8 @@ export const ink = {
     pen: 'Stylo',
     highlighter: 'Surligneur',
     eraser: 'Gomme',
-    lasso: 'Lasso : entourer des tracés pour les modifier',
+    lasso: 'Lasso : entourer des tracés, images ou textes pour les modifier',
+    text: 'Texte : cliquer sur la page pour écrire au clavier',
   },
   /** Nom d'une encre, pour les lecteurs d'écran. */
   color: 'Encre : {name}',
@@ -59,8 +60,8 @@ export const ink = {
   /** Outil lasso (#3). */
   lasso: {
     selection: {
-      one: 'Sélection : {count} tracé',
-      other: 'Sélection : {count} tracés',
+      one: 'Sélection : {count} élément',
+      other: 'Sélection : {count} éléments',
     },
     keyboard:
       'Flèches pour déplacer (Maj : plus loin), + et − pour la taille, [ et ] pour pivoter, Suppr pour effacer, Échap pour désélectionner.',
@@ -70,9 +71,29 @@ export const ink = {
     delete: 'Supprimer la sélection',
     paste: 'Coller dans la page en cours',
     copied: {
-      one: '{count} tracé copié : collez-le sur n’importe quelle page.',
-      other: '{count} tracés copiés : collez-les sur n’importe quelle page.',
+      one: '{count} élément copié : collez-le sur n’importe quelle page.',
+      other: '{count} éléments copiés : collez-les sur n’importe quelle page.',
     },
+  },
+  /** Images et zones de texte des pages (#107). */
+  objects: {
+    image: 'Image',
+    text: 'Zone de texte',
+    textEditor: 'Texte de la zone',
+    keyboard:
+      'Flèches pour déplacer (Maj : plus loin), + et − pour la taille, [ et ] pour pivoter, Suppr pour retirer ; Entrée pour écrire dans une zone de texte, Échap pour terminer.',
+    addImage: 'Image',
+    addImageHint: 'Poser une image sur la page (aussi par collage ou glisser-déposer)',
+    importFailed: 'Image illisible ou trop lourde.',
+    font: 'Police des zones de texte',
+  },
+  /** Polices de `NOTEBOOK_FONTS` (pageObjects.ts). */
+  fonts: {
+    caveat: 'Caveat (manuscrite)',
+    kalam: 'Kalam (manuscrite)',
+    patrickHand: 'Patrick Hand (manuscrite)',
+    inter: 'Inter',
+    serif: 'Serif',
   },
   /** Pages d'un carnet (#2). */
   pages: {
