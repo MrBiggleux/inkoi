@@ -19,6 +19,23 @@ export const ai: Messages['ai'] = {
     insertAfter: 'Insert after',
     ignore: 'Discard',
   },
+  review: {
+    menu: 'Proofread and correct',
+    title: 'Proofreading',
+    running: 'Proofreading… {done}/{total}',
+    count: {
+      one: '{count} suggestion',
+      other: '{count} suggestions',
+    },
+    none: 'No corrections suggested.',
+    delete: '(delete)',
+    accept: 'Accept',
+    reject: 'Reject',
+    acceptAll: 'Accept all',
+    rejectAll: 'Reject all',
+    previous: 'Previous suggestion',
+    next: 'Next suggestion',
+  },
   write: {
     placeholder:
       'What should happen to this text? For example: “more concise”, “as a bullet list”…',

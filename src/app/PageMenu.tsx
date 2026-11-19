@@ -10,6 +10,7 @@ import {
   Pin,
   Sticker,
   Printer,
+  SpellCheck2,
   Trash2,
 } from 'lucide-react';
 import { Popover } from '@/components/Popover';
@@ -21,6 +22,8 @@ import { useToasts } from '@/store/toasts';
 import { useDecor } from '@/store/decor';
 import { useLayout } from '@/store/layout';
 import { useLibrary } from '@/store/library';
+import { useAiEnabled } from '@/store/ai';
+import { useReview } from '@/store/review';
 import { useUiStore } from '@/store/ui';
 import { isKnownKind } from '@/lib/pageKinds';
 import { useWorkspace } from '@/store/workspace';
@@ -47,6 +50,8 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
   // Épinglée dans la bibliothèque (#84) ; métadonnées lues à la première ouverture du menu.
   const pinned = useLibrary((s) => !!s.metas.get(page.id)?.pinned);
   const loaded = useLibrary((s) => s.loaded);
+  // Actions de l'IA sur toute la page : seulement quand un fournisseur est choisi.
+  const ai = useAiEnabled();
   useEffect(() => {
     if (!loaded) void useLibrary.getState().load();
   }, [loaded]);
@@ -105,6 +110,20 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
           label={pinned ? t('library.unpin') : t('library.pin')}
           onClick={run(() => void useLibrary.getState().togglePin(page.id))}
         />
+      )}
+      {ai && page.kind === 'document' && (
+        <>
+          <MenuSeparator />
+          <MenuItem
+            icon={<SpellCheck2 size={15} />}
+            label={t('ai.review.menu')}
+            onClick={run(() => {
+              // Lancée par l'éditeur de la page, une fois ouvert (`ReviewPanel`).
+              useWorkspace.getState().open(page.id);
+              useReview.getState().request(page.id);
+            })}
+          />
+        </>
       )}
       {exportable && (
         <>

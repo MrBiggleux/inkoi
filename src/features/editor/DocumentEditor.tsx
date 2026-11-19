@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import { Spellcheck } from './spellcheck';
 import { useEffect, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
@@ -7,6 +8,8 @@ import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } fr
 import { NodeSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
+import { ReviewPanel } from '@/features/ai/ReviewPanel';
+import { AiReview } from '@/features/ai/reviewPlugin';
 import { useT } from '@/i18n';
 import { describeError } from '@/i18n/errors';
 import { backend } from '@/lib/backend';
@@ -118,6 +121,10 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   const editor = useEditor({
     extensions: [
       ...documentExtensions(page.id, true),
+      // Orthographe sur l'appareil (#103) ; remplace celle de la WebView, qui soulignerait en double.
+      Spellcheck,
+      // Propositions de « Relire et corriger » (#103), en décorations.
+      AiReview,
       Collaboration.configure({ document: ydoc, field: FRAGMENT }),
       DocAttrsSync.configure({ document: ydoc }),
     ],
@@ -127,7 +134,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     onContentError: () => setInvalid(true),
     editable: !doc.awaiting,
     editorProps: {
-      attributes: { class: 'prose', spellcheck: 'true' },
+      attributes: { class: 'prose', spellcheck: 'false' },
       handleClick: (_view, _pos, event) => {
         const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
         if (!anchor || !(event.ctrlKey || event.metaKey)) return false;
@@ -236,7 +243,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <button title={t('editor.format.markdown')} onClick={() => interpretMarkdown(editor)}>
           <Hash size={15} />
         </button>
-        <AiSelectionMenu editor={editor} />
+        <AiSelectionMenu editor={editor} pageId={page.id} />
       </BubbleMenu>
       <TableMenu editor={editor} />
       {(doc.awaiting || invalid) && (
@@ -250,6 +257,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <EditorContent editor={editor} />
         <DocumentDecorations editor={editor} />
       </div>
+      <ReviewPanel editor={editor} pageId={page.id} />
       <button
         className="editor-tail"
         tabIndex={-1}

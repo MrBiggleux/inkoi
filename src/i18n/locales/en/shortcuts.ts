@@ -28,6 +28,7 @@ export const shortcuts: Messages['shortcuts'] = {
     submit: 'Confirm a block or a form',
     openLink: 'Open a link',
     copyBlock: 'Copy a block by dragging it',
+    spelling: 'Next spelling mistake',
     rename: 'Rename the page',
     pageMenu: 'Page actions',
     movePage: 'Move the page up or down',

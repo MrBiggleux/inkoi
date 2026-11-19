@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai';
 import { describeError, useT } from '@/i18n';
 import { useAi } from '@/store/ai';
+import { useReview } from '@/store/review';
 import { useUiStore } from '@/store/ui';
 import { AiProviderMark } from './AiProviderMark';
 import { AiWritePanel } from './AiWritePanel';
@@ -37,7 +38,7 @@ function toParagraphs(text: string) {
  * l'IA »), réponse en flux, puis Remplacer / Insérer après / Ignorer. Absent tant que l'IA
  * n'est pas activée dans les réglages.
  */
-export function AiSelectionMenu({ editor }: { editor: Editor }) {
+export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: string }) {
   const t = useT();
   const provider = useAi((s) => s.config?.provider);
   const [open, setOpen] = useState(false);
@@ -119,6 +120,19 @@ export function AiSelectionMenu({ editor }: { editor: Editor }) {
                   }
                 />
                 <div className="menu-separator" />
+                {pageId && (
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      // Propositions une à une dans la page (#103), pas de réponse dans ce menu.
+                      const { from, to } = editor.state.selection;
+                      close();
+                      void useReview.getState().start(editor, pageId, { from, to });
+                    }}
+                  >
+                    {t('ai.review.menu')}
+                  </button>
+                )}
                 {AI_ACTIONS.map((a) => (
                   <button
                     key={a.id}

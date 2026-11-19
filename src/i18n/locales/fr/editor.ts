@@ -146,6 +146,12 @@ export const editor = {
   },
 
   /** Poignée et menu d'un bloc (« + » et « ⋮⋮ »). */
+  /** Orthographe (#103) : Hunspell sur l'appareil. */
+  spell: {
+    noSuggestions: 'Aucune suggestion',
+    ignore: 'Ignorer',
+    addToDictionary: 'Ajouter au dictionnaire',
+  },
   blockMenu: {
     addBelow: 'Ajouter un bloc en dessous',
     addAbove: 'Insérer un bloc au-dessus',

@@ -28,6 +28,7 @@ export const shortcuts: Messages['shortcuts'] = {
     submit: 'Potvrdi blok ili obrazac',
     openLink: 'Otvori vezu',
     copyBlock: 'Kopiraj blok prevlačenjem',
+    spelling: 'Sledeća pravopisna greška',
     rename: 'Preimenuj stranicu',
     pageMenu: 'Radnje stranice',
     movePage: 'Pomeri stranicu gore ili dole',

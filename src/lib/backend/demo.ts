@@ -73,9 +73,44 @@ const sentences = (text: string) =>
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Fautes connues de la démo (« Relire et corriger ») : extrait → correction et raison. */
+const DEMO_FIXES: [RegExp, string, string][] = [
+  [/\bfote\b/, 'faute', 'orthographe'],
+  [/\bfrase\b/, 'phrase', 'orthographe'],
+  [/\binconnnu\b/, 'inconnu', 'orthographe'],
+  [/\bteh\b/, 'the', 'spelling'],
+  [/\brecieve\b/, 'receive', 'spelling'],
+  [/ {2,}/, ' ', 'espace en trop'],
+  [/ ,/, ',', 'ponctuation'],
+];
+
+/**
+ * Relecture simulée (#103) : propositions JSON pour les fautes connues de la démo et une
+ * majuscule manquante en début de bloc.
+ */
+function simulateReview(prompt: string): string {
+  let blocks: { i: number; text: string }[] = [];
+  try {
+    blocks = JSON.parse(selectedText(prompt)) as typeof blocks;
+  } catch {
+    return '[]';
+  }
+  const out: { i: number; find: string; replace: string; reason: string }[] = [];
+  for (const { i, text } of blocks) {
+    for (const [pattern, replace, reason] of DEMO_FIXES) {
+      const found = pattern.exec(text);
+      if (found) out.push({ i, find: found[0], replace, reason });
+    }
+    const first = /^\p{Ll}[\p{L}’']*/u.exec(text);
+    if (first) out.push({ i, find: first[0], replace: capitalize(first[0]), reason: 'majuscule' });
+  }
+  return JSON.stringify(out);
+}
+
 /** Réponse plausible selon l'action demandée : la démo ne contacte aucun service. */
 export function simulateAnswer(request: AiRequest): string {
   const prompt = request.prompt;
+  if (/"find"/.test(prompt)) return simulateReview(prompt);
   const text = selectedText(prompt);
   const parts = sentences(text);
   if (/résume/i.test(prompt))

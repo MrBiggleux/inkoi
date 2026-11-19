@@ -24,6 +24,24 @@ export const ai = {
     ignore: 'Ignorer',
   },
   /** « Demander à l'IA » (`AiWritePanel`). */
+  /** « Relire et corriger » (#103) : propositions acceptées une à une. */
+  review: {
+    menu: 'Relire et corriger',
+    title: 'Relecture',
+    running: 'Relecture… {done}/{total}',
+    count: {
+      one: '{count} proposition',
+      other: '{count} propositions',
+    },
+    none: 'Aucune correction proposée.',
+    delete: '(supprimer)',
+    accept: 'Accepter',
+    reject: 'Refuser',
+    acceptAll: 'Tout accepter',
+    rejectAll: 'Tout refuser',
+    previous: 'Proposition précédente',
+    next: 'Proposition suivante',
+  },
   write: {
     placeholder: 'Que faire de ce texte ? Par exemple : « plus concis », « en liste à puces »…',
     label: "Demander à l'IA",

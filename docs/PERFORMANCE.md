@@ -166,3 +166,7 @@ chacune ajoutée au journal avec le compactage par défaut (64 mises à jour ou 
   `db_rows` (B2) sortira les lignes du JSON.
 - Lecture et enregistrement du grand document, recherche dans les titres et passage de synchronisation sans changement
   tiennent leurs cibles.
+- **Orthographe (#103)**, document de 2 000 blocs (30 000 mots, Node) : 45 à 51 ms pour découper tout le document à
+  l'ouverture, puis 4 ms après une frappe (mots gardés en cache par bloc, seul le bloc modifié est redécoupé). La
+  vérification elle-même tourne dans un Web Worker (Hunspell en WebAssembly) et n'envoie que les mots jamais vus :
+  rien ne bloque la saisie.

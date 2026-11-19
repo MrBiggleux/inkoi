@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ShortcutList } from '@/components/ShortcutList';
 import { Setting, Switch } from '@/components/ui';
 import { UpdateSettings } from '@/features/updates/UpdateSettings';
+import { SpellSettings } from './SpellSettings';
 import { describeError, LANGUAGES, useT, type Language } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { BackgroundSettings as Background } from '@/lib/tasks';
@@ -62,6 +63,7 @@ export function GeneralSettings() {
           onChange={(on) => useHome.getState().setStartup(on)}
         />
       </Setting>
+      <SpellSettings />
       <h3>{t('settings.general.help')}</h3>
       <p className="hint">{t('settings.general.helpHint')}</p>
       <div className="help-buttons">

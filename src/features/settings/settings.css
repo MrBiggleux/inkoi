@@ -189,3 +189,47 @@
   border-radius: 2px;
   box-shadow: 0 0 0 1px var(--border);
 }
+
+/* ── Orthographe (issue 103) ──────────────────────────────────────────────── */
+.spell-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* Zones de toucher de 44 px autour des pastilles, sans les épaissir. */
+.spell-chips .chip,
+.spell-remove {
+  position: relative;
+}
+.spell-chips button.chip::after,
+.spell-remove::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+.spell-words .chip {
+  cursor: default;
+  padding-right: 4px;
+}
+.spell-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.spell-remove::after {
+  inset: -13px;
+}
+.spell-remove:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}

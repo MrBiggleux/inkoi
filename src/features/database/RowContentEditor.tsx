@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import { Spellcheck } from '@/features/editor/spellcheck';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useState } from 'react';
 import { documentExtensions } from '@/features/editor/extensions';
@@ -76,10 +77,14 @@ function Editor({ pageId, rowId, initial, onPreview }: Props & { initial: JSONCo
     );
   }, 600);
   const editor = useEditor({
-    extensions: documentExtensions(pageId),
+    extensions: [...documentExtensions(pageId), Spellcheck],
     content: initial ?? '',
     editorProps: {
-      attributes: { class: 'prose row-content', 'aria-label': t('database.row.content') },
+      attributes: {
+        class: 'prose row-content',
+        'aria-label': t('database.row.content'),
+        spellcheck: 'false',
+      },
     },
     onUpdate: ({ editor }) => save(editor.getJSON()),
   });

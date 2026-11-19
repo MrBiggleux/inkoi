@@ -22,6 +22,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoNotion.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
   'lib/ai/index.ts': 'consignes envoyées au modèle, qui répond dans la langue du texte',
+  'features/ai/review.ts': 'consignes de « Relire et corriger » envoyées au modèle (#103)',
   'lib/naturalDate.ts': 'mots reconnus dans une saisie de date (lundi, demain…)',
   'i18n/languages.ts': 'nom de chaque langue dans sa propre langue',
 };

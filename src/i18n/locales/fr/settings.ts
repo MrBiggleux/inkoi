@@ -38,6 +38,19 @@ export const settings = {
       'Inkoi démarre sans fenêtre, dans la zone de notification, pour les rappels du jour.',
     backgroundDemo: 'Disponible dans l’application de bureau.',
   },
+  /** Orthographe (#103). */
+  spell: {
+    title: 'Orthographe',
+    enabled: 'Souligner les fautes d’orthographe',
+    enabledHint:
+      'Vérifiée sur l’appareil (dictionnaires Hunspell), sans IA ni envoi. Clic droit, touche Menu ou F7 sur un mot souligné : suggestions.',
+    languages: 'Langues vérifiées',
+    languagesHint:
+      'Par défaut : la langue de l’interface, plus l’anglais. Une langue au moins reste cochée.',
+    words: 'Dictionnaire personnel',
+    wordsEmpty: 'Les mots ajoutés depuis le menu d’un mot souligné apparaîtront ici.',
+    removeWord: 'Retirer « {word} »',
+  },
   ai: {
     /** Fournisseurs sans nom de marque (les autres gardent celui du catalogue de `@bestiaire/ai`). */
     providers: {

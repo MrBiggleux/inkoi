@@ -27,6 +27,7 @@ export const shortcuts = {
     submit: 'Valider un bloc ou un formulaire',
     openLink: 'Ouvrir un lien',
     copyBlock: 'Copier un bloc en le glissant',
+    spelling: 'Faute d’orthographe suivante',
     rename: 'Renommer la page',
     pageMenu: 'Actions de la page',
     movePage: 'Monter ou descendre la page',

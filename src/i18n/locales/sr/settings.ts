@@ -32,6 +32,18 @@ export const settings: Messages['settings'] = {
     autostartHint: 'Inkoi se pokreće bez prozora, u sistemskoj traci, zbog današnjih podsetnika.',
     backgroundDemo: 'Dostupno u aplikaciji za računar.',
   },
+  spell: {
+    title: 'Pravopis',
+    enabled: 'Podvuci pravopisne greške',
+    enabledHint:
+      'Proverava se na uređaju (Hunspell rečnici), bez veštačke inteligencije i bez slanja. Desni klik, taster Meni ili F7 na podvučenoj reči: predlozi.',
+    languages: 'Jezici za proveru',
+    languagesHint:
+      'Podrazumevano: jezik interfejsa, plus engleski. Bar jedan jezik ostaje označen.',
+    words: 'Lični rečnik',
+    wordsEmpty: 'Reči dodate iz menija podvučene reči pojaviće se ovde.',
+    removeWord: 'Ukloni „{word}”',
+  },
   ai: {
     providers: {
       local: 'Lokalni model',

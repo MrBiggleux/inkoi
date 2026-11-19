@@ -129,6 +129,11 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  spell: {
+    noSuggestions: 'No suggestions',
+    ignore: 'Ignore',
+    addToDictionary: 'Add to dictionary',
+  },
   blockMenu: {
     addBelow: 'Add a block below',
     addAbove: 'Insert a block above',

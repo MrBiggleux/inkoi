@@ -34,6 +34,18 @@ export const settings: Messages['settings'] = {
       'Inkoi starts without a window, in the notification area, for the day’s reminders.',
     backgroundDemo: 'Available in the desktop app.',
   },
+  spell: {
+    title: 'Spelling',
+    enabled: 'Underline spelling mistakes',
+    enabledHint:
+      'Checked on this device (Hunspell dictionaries), without AI or sending anything. Right-click, Menu key or F7 on an underlined word: suggestions.',
+    languages: 'Checked languages',
+    languagesHint:
+      'By default: the interface language, plus English. At least one language stays ticked.',
+    words: 'Personal dictionary',
+    wordsEmpty: 'Words added from the menu of an underlined word will appear here.',
+    removeWord: 'Remove “{word}”',
+  },
   ai: {
     providers: {
       local: 'Local model',

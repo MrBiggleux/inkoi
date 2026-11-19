@@ -105,6 +105,8 @@ const DEFS = {
   submit: { combo: { mod: true, key: 'Enter' } },
   openLink: { combo: { mod: true, key: 'Click' } },
   copyBlock: { combo: { alt: true, key: 'Click' } },
+  /** Orthographe (#103) : faute suivante et ses suggestions, comme dans les traitements de texte. */
+  spelling: { combo: { key: 'F7' } },
   // Arbre des pages
   rename: { combo: { key: 'F2' } },
   pageMenu: { combo: { shift: true, key: 'F10' } },
@@ -150,6 +152,7 @@ export const SHORTCUT_GROUPS: { id: 'app' | 'editing' | 'tree'; names: ShortcutN
       'submit',
       'openLink',
       'copyBlock',
+      'spelling',
     ],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },

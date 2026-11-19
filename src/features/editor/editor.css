@@ -1275,3 +1275,98 @@ body.block-dragging * {
   color: var(--color-text-muted);
   font-size: 0.9em;
 }
+
+/* Orthographe (issue 103) : mot inconnu des dictionnaires, souligné d'une vague (décoration). */
+.ProseMirror .spell-error {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--error);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+/* Contraste élevé : trait plein, plus épais, visible sans dépendre de la couleur. */
+[data-palette^='contraste'] .ProseMirror .spell-error,
+[data-forced='on'] .ProseMirror .spell-error {
+  text-decoration-style: solid;
+  text-decoration-thickness: 2px;
+}
+
+/* Relire et corriger (issue 103) : extrait barré et remplacement proposé, en décorations. */
+.ProseMirror .review-old {
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--error);
+  cursor: pointer;
+}
+.ProseMirror .review-new {
+  margin-left: 2px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+.ProseMirror .review-old.active,
+.ProseMirror .review-new.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.review-panel {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  width: min(380px, 100%);
+  margin: 16px 0 0 auto;
+  padding: 10px 12px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.875rem;
+}
+.review-head,
+.review-actions,
+.review-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.review-card {
+  margin-top: 6px;
+}
+.review-change {
+  margin: 4px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.review-change del {
+  color: var(--text-muted);
+  text-decoration-color: var(--error);
+}
+.review-change ins {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.review-reason {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.review-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--border-line);
+}
+.review-empty {
+  margin: 8px 0 0;
+}
+.review-panel .btn,
+.review-panel .icon-btn {
+  min-height: 44px;
+}
+.review-panel .icon-btn {
+  min-width: 44px;
+}

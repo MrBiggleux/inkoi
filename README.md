@@ -109,7 +109,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   sons discrets facultatifs (désactivés par défaut)
 - ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches, ou consigne libre
   (« Demander à l'IA ») ; réponse affichée au fil de l'eau et bouton Arrêter. Rien de l'IA n'apparaît tant
-  qu'elle n'est pas activée
+  qu'elle n'est pas activée. **Relire et corriger** (menu de la page ou de la sélection) : propositions barrées
+  dans la page, acceptées ou refusées une à une, ou toutes d'un coup (un seul « Annuler »)
+- 🔤 **Orthographe** sur l'appareil (Hunspell, sans IA ni envoi) : fautes soulignées, suggestions au clic droit,
+  touche Menu ou F7, dictionnaire personnel ; français, anglais (US, UK) et serbe (Réglages › Général)
 - 🔌 **Connecteurs** : système de permissions, connecteur Webhook (n8n, Zapier, Make…) et connecteur **Jira**
   (Cloud ou auto-hébergé Server / Data Center, plusieurs sites) : commande `/Ticket Jira` avec recherche, ou collage
   d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité,

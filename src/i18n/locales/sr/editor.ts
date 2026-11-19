@@ -132,6 +132,11 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  spell: {
+    noSuggestions: 'Nema predloga',
+    ignore: 'Zanemari',
+    addToDictionary: 'Dodaj u rečnik',
+  },
   blockMenu: {
     addBelow: 'Dodaj blok ispod',
     addAbove: 'Umetni blok iznad',

@@ -24,3 +24,13 @@ Elles sont chargées depuis l'application, **sans requête réseau** : `woff2` d
 
 Texte de la licence : https://openfontlicense.org (et le fichier `LICENSE` de chaque paquet,
 dans `node_modules/`).
+
+## Dictionnaires d'orthographe (#103)
+
+Embarqués dans l'application, utilisés par Hunspell (`hunspell-asm`, MIT) sur l'appareil.
+
+| Dictionnaire     | Paquet                 | Licence                                              | Source                                 |
+| ---------------- | ---------------------- | ---------------------------------------------------- | -------------------------------------- |
+| Français         | `dictionary-fr`        | MPL-2.0 (Grammalecte, Olivier R.)                    | https://github.com/wooorm/dictionaries |
+| Anglais (US, UK) | `dictionary-en`, `-gb` | MIT et BSD (SCOWL)                                   | https://github.com/wooorm/dictionaries |
+| Serbe (latin)    | `dictionary-sr-latn`   | GPL-2.0, LGPL-2.1, MPL-1.1 ou CC-BY-SA-3.0, au choix | https://github.com/wooorm/dictionaries |

@@ -123,6 +123,14 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 
+### Lire l'état d'un greffon ProseMirror dans un composant (`useEditorState`)
+
+Le panneau « Relire et corriger » (`features/ai/ReviewPanel.tsx`) lit les propositions rangées dans l'état d'un
+greffon de l'éditeur : `useEditorState({ editor, selector: ({ editor }) => reviewState(editor.state) })`. Le composant
+ne se redessine que quand la valeur choisie change, comme un `select` + `distinctUntilChanged` sur un store NgRx.
+Les décorations (soulignés, extraits barrés) restent dans ProseMirror : React ne dessine que le panneau, jamais le
+texte de la page.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

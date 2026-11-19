@@ -519,6 +519,32 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - Modèle Claude par défaut : `claude-opus-5-5`, avec repli automatique côté serveur en cas de refus
   (`fallbacks: "default"`).
 
+### Relire et corriger (#103)
+
+- **Envoi** : seulement au clic (menu de la page, barre de sélection). `reviewSegments` prend les blocs de texte
+  (sans le code ; code en ligne et nœuds masqués par des espaces, ils ne peuvent pas être réécrits), en demandes de
+  6 000 caractères au plus (`batchSegments`). Le modèle répond par un tableau JSON `{ i, find, replace, reason }`
+  (`reviewRequest`, `parseReview`, testés dans `features/ai/review.test.ts`).
+- **Dans la page** : extension `AiReview` (`features/ai/reviewPlugin.ts`), état d'un greffon ProseMirror : extrait
+  barré et remplacement en décorations, rien n'est écrit. Les blocs envoyés sont suivis à travers les modifications
+  (`anchors`) ; une réponse ne vise que les blocs restés identiques, une proposition dont l'extrait change
+  disparaît.
+- **Accepter** : `insertText` ; « Tout accepter » en une transaction, donc un seul « Annuler » (Yjs). Panneau :
+  `ReviewPanel.tsx`, état des demandes : `store/review.ts`. Démo : relecture simulée (`simulateReview`).
+
+## Orthographe (#103)
+
+- **Hunspell en WebAssembly** (`hunspell-asm`) dans un Web Worker (`src/lib/spell/worker.ts`, repris de Gitsune) ;
+  dictionnaires `dictionary-fr`, `-en`, `-en-gb`, `-sr-latn` copiés dans le build et chargés à la première
+  vérification d'une langue. Aucun service en ligne.
+- **Éditeur** : extension `Spellcheck` (`features/editor/spellcheck.ts`), ajoutée par l'éditeur des pages et celui
+  du contenu des lignes (pas par `documentExtensions`, partagé avec les tests). Fautes en décorations, vérifiées
+  après 300 ms de pause ; chaque bloc garde ses mots en cache tant qu'il ne change pas, le worker garde la réponse
+  de chaque mot. L'orthographe de la WebView est coupée (`spellcheck="false"`) pour ne pas souligner deux fois.
+- **Menu** : clic droit, touche Menu ou Maj+F10 sur un mot souligné ; F7 va à la faute suivante. Réglage
+  `editor.spell` (`store/spell.ts`) : activé, langues (vide : celles de l'interface), dictionnaire personnel ;
+  « Ignorer » vaut jusqu'à la fermeture.
+
 ## Connecteurs
 
 Un connecteur publie un **manifeste** (identité, permissions, actions décrites par un schéma JSON) et implémente

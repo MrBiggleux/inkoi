@@ -104,6 +104,8 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Ručka bloka**: `+` umeće blok ispod (Alt + klik: iznad); prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (umetni iznad, korisno pre prvog bloka bez teksta kao što je tiket ili konektor; pretvori, boja, dupliraj, pomeri gore, obriši).',
+            '**Pravopis** (na uređaju, bez veštačke inteligencije): greške su podvučene; desni klik, taster Meni ili {key:spelling} za predloge, Zanemari ili Dodaj u rečnik. Jezici i lični rečnik: Podešavanja › Opšte.',
+            '**Pregledaj i ispravi** (uključena veštačka inteligencija; meni stranice ili izbora): svaki predlog je precrtan na stranici sa ispravkom; Prihvati, Odbij ili Prihvati sve (jedno Poništi ih uklanja). Šalje se samo pregledani tekst, na klik.',
             '**Veze između stranica**: `/Stranica` pravi podstranicu, `[[` pominje stranicu; na dnu stranice „Pomenuto u…“ navodi povratne veze.',
             '**Veb veze**: zadrži pokazivač na vezi za karticu pregleda, {key:openLink} da je otvoriš. Adresa nalepljena sama u redu postaje bogata kartica.',
             '**Proračuni**: `12 * 3 =` pa razmak upisuje rezultat; blok **Proračun** se ažurira uživo, sa spiskom funkcija.',
