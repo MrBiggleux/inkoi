@@ -35,6 +35,9 @@ struct RawPage {
     /// Lignes d'une base rangées dans `db_rows` (#97), JSON brut ; absentes avant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     rows: Vec<String>,
+    /// Pages d'un carnet rangées dans `notebook_pages` (#2), tracés compris ; absentes avant.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    notebook_pages: Vec<serde_json::Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -89,12 +92,14 @@ impl SqliteStore {
                     cover: r.get(9)?,
                     content_schema: r.get(10)?,
                     rows: Vec::new(),
+                    notebook_pages: Vec::new(),
                 })
             })?
             .collect::<std::result::Result<_, _>>()?;
         // Lignes des bases : la cascade les efface avec la page, la corbeille les garde.
         for page in &mut pages {
             page.rows = self.stored_rows_full(&page.id)?;
+            page.notebook_pages = self.stored_notebook_pages(&page.id)?;
         }
         let Some(root) = pages.first() else {
             return Err(CoreError::PageNotFound(id.to_owned()));
@@ -221,7 +226,10 @@ impl SqliteStore {
             }
             for page in &payload.pages {
                 s.restore_rows(&page.id, &page.rows)?;
+                s.restore_notebook_pages(&page.id, &page.notebook_pages)?;
             }
+            // Carnet d'une page mis à la corbeille avant #2 : il devient un carnet de pages.
+            s.upgrade_notebooks()?;
             // Liens des pages restaurées (#96) : recalculés depuis leur contenu.
             for page in &payload.pages {
                 s.reindex_links(&page.id)?;

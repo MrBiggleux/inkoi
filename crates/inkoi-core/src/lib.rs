@@ -13,6 +13,7 @@ pub mod ink;
 pub mod links;
 pub mod meta;
 pub mod model;
+pub mod notebook_pages;
 pub mod notion;
 pub mod pool;
 pub mod search;

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { kindInfo, KIND_INFO } from '@/components/kinds';
 import { createDemoBackend } from './backend/demo';
 import { BackendError } from './backend/errors';
-import { CURRENT_SCHEMA, isKnownKind, isReadOnlyPage, PAGE_KINDS } from './pageKinds';
+import {
+  CURRENT_SCHEMA,
+  currentSchema,
+  isKnownKind,
+  isReadOnlyPage,
+  PAGE_KINDS,
+} from './pageKinds';
 import type { PageKind } from './types';
 
 describe('types de page (#94)', () => {
@@ -18,6 +24,10 @@ describe('types de page (#94)', () => {
   it('met en lecture seule un type inconnu ou un schéma plus récent', () => {
     expect(isReadOnlyPage({ kind: 'document', schema: CURRENT_SCHEMA })).toBe(false);
     expect(isReadOnlyPage({ kind: 'document', schema: CURRENT_SCHEMA + 1 })).toBe(true);
+    // Carnets de plusieurs pages (#2) : schéma 2, comme `content::current_schema`.
+    expect(currentSchema('notebook')).toBe(2);
+    expect(isReadOnlyPage({ kind: 'notebook', schema: 2 })).toBe(false);
+    expect(isReadOnlyPage({ kind: 'notebook', schema: 3 })).toBe(true);
     expect(isReadOnlyPage({ kind: 'project' as PageKind, schema: 1 })).toBe(true);
   });
 

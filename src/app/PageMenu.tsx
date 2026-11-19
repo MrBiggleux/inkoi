@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
-import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { useT } from '@/i18n';
 import { useToasts } from '@/store/toasts';
@@ -157,8 +156,8 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
             label={t('shell.pageMenu.print')}
             onClick={run(async () => {
               const { printPage } = await import('@/features/export');
-              const { withRowContents } = await import('@/features/export/rowContents');
-              await printPage(await withRowContents(await backend.getPage(page.id)));
+              const { getFullPage } = await import('@/features/export/fullPage');
+              await printPage(await getFullPage(page.id));
             })}
           />
           <MenuItem

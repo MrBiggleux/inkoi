@@ -156,3 +156,140 @@
 .ink-latency strong {
   color: var(--error);
 }
+
+/* ── Carnet de plusieurs pages (issue 2) ─────────────────────────────── */
+.notebook-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+.notebook-body .paper-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+.notebook-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: min-content;
+  width: 100%;
+  padding-bottom: 24px;
+}
+.notebook-page {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px var(--border),
+    var(--shadow);
+}
+.page-loading {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: notebook-spin 0.9s linear infinite;
+}
+@keyframes notebook-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-loading {
+    animation: none;
+  }
+}
+.notebook-add-page {
+  min-height: 44px;
+}
+.ink-toolbar .icon-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.ink-zoom button {
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
+}
+.ink-page-number {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* Miniatures : colonne collante à gauche des pages. */
+.page-strip {
+  position: sticky;
+  top: 72px;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 132px;
+  max-height: calc(100vh - 180px);
+}
+.page-strip ol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+}
+.page-thumb > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: none;
+}
+.page-thumb.active > button {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.page-thumb.dragging {
+  z-index: 1;
+  opacity: 0.85;
+}
+.page-thumb-paper {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1000 / 1414;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.page-thumb-paper img,
+.page-thumb-paper svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.page-thumb-number {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.page-strip-add {
+  min-height: 44px;
+}
+@media (max-width: 720px) {
+  .page-strip {
+    width: 92px;
+  }
+}

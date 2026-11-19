@@ -219,13 +219,18 @@ fn stroke(rng: &mut Rng, y: f64) -> Value {
     json!({ "id": rng.id(), "tool": "pen", "color": "#1f2937", "size": 2, "points": points })
 }
 
-/// Carnet : `strokes` tracés. Le modèle n'a encore qu'une page par carnet : le carnet de
-/// 200 pages (ADR 0007) porte ici tous ses tracés, soit le volume visé.
-fn notebook(rng: &mut Rng, strokes: usize) -> Value {
-    let strokes: Vec<Value> = (0..strokes)
-        .map(|i| stroke(rng, 30.0 + (i % 60) as f64 * 22.0))
+/// Carnet de `pages` pages (#2, schéma 2) qui se partagent `strokes` tracés : le carnet de
+/// 200 pages et 50 000 tracés de l'ADR 0007.
+fn notebook(rng: &mut Rng, strokes: usize, pages: usize) -> Value {
+    let per_page = strokes.div_ceil(pages);
+    let pages: Vec<Value> = (0..pages)
+        .map(|p| {
+            let count = per_page.min(strokes.saturating_sub(p * per_page));
+            let strokes: Vec<Value> = (0..count).map(|i| stroke(rng, 30.0 + (i % 60) as f64 * 22.0)).collect();
+            json!({ "id": format!("page-{p}"), "strokes": strokes })
+        })
         .collect();
-    json!({ "paper": "lined", "paperColor": "cream", "strokes": strokes })
+    json!({ "paper": "lined", "paperColor": "cream", "pages": pages })
 }
 
 /// Base de `rows` lignes et 15 propriétés, dont 2 formules ; `dated` lignes datées (tâches).
@@ -367,8 +372,10 @@ pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
                     }
                     doc(blocks)
                 }
-                PageKind::Notebook if *id == heavy_notebook => notebook(&mut rng, HEAVY_STROKES),
-                PageKind::Notebook => notebook(&mut rng, 40),
+                PageKind::Notebook if *id == heavy_notebook => {
+                    notebook(&mut rng, HEAVY_STROKES, HEAVY_NOTEBOOK_PAGES)
+                }
+                PageKind::Notebook => notebook(&mut rng, 40, 1),
                 PageKind::Database if *id == heavy_database => {
                     database(&mut rng, HEAVY_ROWS, TASKS / 2, now)
                 }
@@ -383,7 +390,7 @@ pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
                 cover: None,
                 kind: kind.clone(),
                 content,
-                schema: inkoi_core::FIRST_SCHEMA,
+                schema: inkoi_core::content::current_schema(kind).unwrap_or(inkoi_core::FIRST_SCHEMA),
                 position: i as f64,
                 created_at: now - Duration::days(400) + Duration::minutes(i as i64),
                 updated_at: now - Duration::minutes((TOTAL - i) as i64),
@@ -401,7 +408,6 @@ pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
         }
         Ok(())
     })?;
-    let _ = HEAVY_NOTEBOOK_PAGES;
     Ok(Landmarks {
         heavy_document,
         heavy_notebook,

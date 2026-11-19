@@ -1,3 +1,4 @@
+import { emptyNotebook } from '@/lib/notebook';
 /**
  * Petits constructeurs pour écrire les modèles de façon lisible :
  * propriétés et options désignées par leur nom, dates relatives à aujourd'hui.
@@ -211,8 +212,6 @@ export function sheet(
 
 // --- Carnets ------------------------------------------------------------------------------
 
-export const notebook = (paper: PaperStyle, paperColor: PaperColor = 'cream'): NotebookContent => ({
-  paper,
-  paperColor,
-  strokes: [],
-});
+/** Carnet d'une page vierge (#2), au papier choisi. */
+export const notebook = (paper: PaperStyle, paperColor: PaperColor = 'cream'): NotebookContent =>
+  emptyNotebook(paper, paperColor);

@@ -190,6 +190,8 @@ export const fr: HelpContent = {
           items: [
             'Le bouton **gomme** du stylet efface ; le mode **stylet seul** ignore le doigt et la paume.',
             '{key:undo} annule le dernier tracé, {key:redo} le rétablit.',
+            'Un carnet a **plusieurs pages**, l’une sous l’autre : « Ajouter une page » en bas ou + dans la barre (après la page en cours, au même papier). Le bouton **Miniatures** affiche les pages : un clic y va ; glissez une miniature, ou Alt+↑ / Alt+↓, pour la déplacer ; clic droit ou touche Menu pour insérer après, monter, descendre ou supprimer. Le **papier** se choisit par page.',
+            '**Zoom** : {key:notebookZoom}, pincer à deux doigts ou les boutons − et + ; le pourcentage revient à la largeur de la page.',
             'Pour un croquis au milieu d’un texte, utilisez le bloc **Dessin** d’un document.',
           ],
         },

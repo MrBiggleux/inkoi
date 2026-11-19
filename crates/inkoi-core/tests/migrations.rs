@@ -89,9 +89,14 @@ fn fixture_is_a_v0_1_database() {
 }
 
 /// Contenu attendu après migration : celui de la v0.1, sauf les notes en texte des lignes des
-/// bases, devenues leur contenu riche (#163), un paragraphe par ligne de texte.
-fn expected_content(raw: &str) -> Value {
+/// bases, devenues leur contenu riche (#163), un paragraphe par ligne de texte, et les tracés d'un
+/// carnet, devenus sa première page (#2).
+fn expected_content(kind: &str, raw: &str) -> Value {
     let mut content: Value = serde_json::from_str(raw).unwrap();
+    if kind == "notebook" {
+        inkoi_core::notebook_pages::upgrade_v1(&mut content);
+        return content;
+    }
     for row in content
         .get_mut("rows")
         .and_then(Value::as_array_mut)
@@ -159,8 +164,10 @@ fn v0_1_database_is_migrated_field_by_field() {
         assert_eq!(page.title, raw.title, "{}", raw.id);
         assert_eq!(page.icon, raw.icon, "{}", raw.id);
         assert_eq!(page.kind.as_str(), raw.kind, "{}", raw.id);
-        // Migration n°6 (#94) : tout contenu de la v0.1 est au schéma 1, type connu.
-        assert_eq!(page.schema, 1, "{}", raw.id);
+        // Migration n°6 (#94) : tout contenu de la v0.1 est au schéma 1, type connu ; les carnets
+        // passent au schéma 2 (plusieurs pages, #2).
+        let schema = if raw.kind == "notebook" { 2 } else { 1 };
+        assert_eq!(page.schema, schema, "{}", raw.id);
         assert!(page.kind.is_known(), "{}", raw.id);
         assert_eq!(page.position, raw.position, "{}", raw.id);
         assert_eq!(
@@ -175,7 +182,7 @@ fn v0_1_database_is_migrated_field_by_field() {
             "{}",
             raw.id
         );
-        assert_eq!(page.content, expected_content(&raw.content), "{}", raw.id);
+        assert_eq!(page.content, expected_content(&raw.kind, &raw.content), "{}", raw.id);
         assert_eq!(
             page.cover,
             raw.cover.as_deref().map(|c| serde_json::from_str::<Value>(c).unwrap()),
@@ -206,7 +213,7 @@ fn v0_1_database_is_migrated_field_by_field() {
     let carnet = get("carnet");
     assert_eq!(carnet.kind, PageKind::Notebook);
     assert_eq!(
-        carnet.content["strokes"][0]["points"][1],
+        carnet.content["pages"][0]["strokes"][0]["points"][1],
         json!({ "x": 30.5, "y": 42.25, "p": 0.8 })
     );
     let base = get("base");

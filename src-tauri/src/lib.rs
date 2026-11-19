@@ -166,6 +166,7 @@ pub fn run() {
             commands::rows_content_get,
             commands::rows_content_set,
             commands::rows_contents,
+            commands::notebook_pages_get,
             commands::pages_meta_get,
             commands::pages_meta_list,
             commands::pages_meta_update,

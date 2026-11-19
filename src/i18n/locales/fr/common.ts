@@ -18,6 +18,7 @@ export const common = {
     left: '←',
     right: '→',
     click: 'clic',
+    wheel: 'molette',
   },
   /** Libellé suivi d'une valeur (typographie de la langue : espace avant « : » en français). */
   labelled: '{label} : {value}',

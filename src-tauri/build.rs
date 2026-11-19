@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "rows_content_get",
     "rows_content_set",
     "rows_contents",
+    "notebook_pages_get",
     "pages_meta_get",
     "pages_meta_list",
     "pages_meta_update",

@@ -602,3 +602,65 @@ fn row_content_of_a_database_travels_with_it() {
     a.sync(folder.path());
     assert_eq!(a.store.lock().unwrap().row_content(&id, "r1").unwrap(), Some(edited));
 }
+
+#[test]
+fn pages_of_a_notebook_travel_with_it() {
+    // Carnet de plusieurs pages (#2) : pages rangées à part, mais toutes dans la version publiée.
+    let (folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let stroke = |n: u32| json!({ "id": format!("s{n}"), "tool": "pen", "color": "#000", "size": 3, "points": [] });
+    let content = json!({
+        "paper": "lined",
+        "pages": [
+            { "id": "p1", "strokes": [stroke(1)] },
+            { "id": "p2", "paper": "grid", "strokes": [stroke(2), stroke(3)] }
+        ]
+    });
+    let id = {
+        let store = a.store.lock().unwrap();
+        let page = store
+            .create_page(inkoi_core::NewPage {
+                parent_id: None,
+                title: "Carnet".into(),
+                icon: None,
+                kind: PageKind::Notebook,
+            })
+            .unwrap();
+        store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    content: Some(content.clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        page.id
+    };
+    a.sync(folder.path());
+    b.sync(folder.path());
+    let received = b.store.lock().unwrap().get_page(&id).unwrap();
+    assert_eq!(received.schema, 2);
+    assert_eq!(received.content, content);
+    // Une page changée là-bas (seule, sans renvoyer les tracés des autres) revient ici entière.
+    tick();
+    b.store
+        .lock()
+        .unwrap()
+        .update_page(
+            &id,
+            PagePatch {
+                content: Some(json!({ "paper": "lined", "pages": [
+                    { "id": "p1", "strokes": [stroke(1), stroke(4)] },
+                    { "id": "p2", "paper": "grid", "strokeCount": 2 }
+                ]})),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    b.sync(folder.path());
+    a.sync(folder.path());
+    let back = a.store.lock().unwrap().get_page(&id).unwrap().content;
+    assert_eq!(back["pages"][0]["strokes"], json!([stroke(1), stroke(4)]));
+    assert_eq!(back["pages"][1]["strokes"], json!([stroke(2), stroke(3)]));
+}

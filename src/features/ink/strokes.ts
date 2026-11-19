@@ -1,24 +1,9 @@
 import { getStroke } from 'perfect-freehand';
-import type { InkPoint, InkStroke, NotebookContent } from '@/lib/types';
+import type { InkPoint, InkStroke } from '@/lib/types';
 
 /** Dimensions logiques d'une page de carnet (ratio A4). */
 export const PAGE_WIDTH = 1000;
 export const PAGE_HEIGHT = 1414;
-
-export const EMPTY_NOTEBOOK: NotebookContent = { paper: 'lined', paperColor: 'cream', strokes: [] };
-
-export function readNotebook(content: unknown): NotebookContent {
-  const value = content as Partial<NotebookContent> | null;
-  return {
-    paper: value?.paper ?? EMPTY_NOTEBOOK.paper,
-    paperColor: value?.paperColor ?? EMPTY_NOTEBOOK.paperColor,
-    strokes: value?.strokes ?? [],
-    // Gardées telles quelles : `readDecorations` les valide à l'affichage (#91).
-    ...(Array.isArray(value?.decorations) && value.decorations.length
-      ? { decorations: value.decorations }
-      : {}),
-  };
-}
 
 /** Sans capteur de pression (souris, doigt), la pression est fixée à 0.5. */
 const hasRealPressure = (points: InkPoint[]) => points.some((p) => p.p !== 0.5);

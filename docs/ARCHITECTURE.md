@@ -482,6 +482,26 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
 
 Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons & 32`.
 
+### Carnets de plusieurs pages (#2)
+
+- **Format (schéma 2)** : `{ paper, paperColor, pages: [{ id, paper?, paperColor?, strokes, decorations? }] }` ; le
+  papier du carnet sert aux pages ajoutées. Un carnet d'une page (schéma 1, tracés à la racine) devient sa première page
+  (`notebook_pages::upgrade_v1`, `lib/notebook.ts` côté interface) : à l'ouverture de la base (migration n° 13, après
+  sauvegarde, en transaction), à l'import (synchronisation, archive) et au retour de la corbeille. Une version d'avant
+  ouvre ces carnets en lecture seule (#94).
+- **Stockage** : `notebook_pages`, une ligne par page (`stroke_count`, `meta`, puis `strokes` en dernier) ;
+  `pages.content` garde `"pages": []`. `get_page` remet tout (synchronisation, export, corbeille) ;
+  `get_page_light` (commande `pages_get`) donne les pages sans leurs tracés, sauf la première ; `notebook_pages_get`
+  lit ceux des pages affichées. Une page écrite sans `strokes` garde les siens : l'interface n'envoie que les pages
+  modifiées (`savePayload`).
+- **Interface** : `NotebookEditor` (défilement continu, seules les pages proches de l'écran ont leurs canevas : la
+  plage se calcule depuis le défilement, toutes les pages ont la même hauteur), `NotebookPageView` (une page : papier,
+  tracés, tracé en cours, décorations), `PageStrip` (miniatures, dnd-kit), opérations pures dans `notebookPages.ts`.
+  Zoom : Ctrl/⌘ + molette sous le pointeur, pincer à deux doigts (un tracé commencé est abandonné), boutons.
+- **Copier ou exporter** : toujours par la page complète (`features/export/fullPage.ts` : contenu des fiches d'une
+  base, #163, et tracés de toutes les pages) ; exports SVG (pages l'une sous l'autre), impression et PDF (une page
+  par feuille).
+
 ## IA
 
 - **Sans abonnement** : clé personnelle ou modèle local, configurable dans les réglages.

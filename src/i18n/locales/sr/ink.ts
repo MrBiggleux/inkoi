@@ -29,6 +29,35 @@ export const ink: Messages['ink'] = {
     message: 'Dugme Opozovi na traci sa alatkama ih vraća.',
     confirm: 'Obriši',
   },
+  pages: {
+    title: 'Stranice beležnice',
+    toggle: 'Prikaži ili sakrij sličice stranica',
+    label: 'Stranica {index} od {total}',
+    strokes: {
+      one: '{count} potez',
+      few: '{count} poteza',
+      other: '{count} poteza',
+    },
+    add: 'Dodaj stranicu',
+    insertAfter: 'Umetni stranicu posle',
+    moveUp: 'Pomeri stranicu gore',
+    moveDown: 'Pomeri stranicu dole',
+    remove: 'Obriši stranicu',
+    removeConfirm: {
+      title: 'Obrisati ovu stranicu?',
+      message: {
+        one: 'Sadrži {count} potez.',
+        few: 'Sadrži {count} poteza.',
+        other: 'Sadrži {count} poteza.',
+      },
+    },
+  },
+  zoom: {
+    label: 'Zumiranje',
+    in: 'Uvećaj ({keys} ili štipanje sa dva prsta)',
+    out: 'Umanji',
+    reset: 'Vrati na širinu stranice',
+  },
   categories: {
     ecriture: 'Pisanje',
     quadrillage: 'Mreže',

@@ -17,7 +17,8 @@ import {
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
-import { isKnownKind, isReadOnlyPage } from '../pageKinds';
+import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
+import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
 import { linkedPageIds } from '../pageLinks';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
@@ -635,7 +636,11 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     };
   };
   const lightPage = (page: Page): Page =>
-    page.kind === 'database' ? { ...page, content: lightRows(page.content) } : page;
+    page.kind === 'database'
+      ? { ...page, content: lightRows(page.content) }
+      : page.kind === 'notebook'
+        ? { ...page, content: lightNotebook(page.content) }
+        : page;
   const findRow = (page: Page, rowId: string) => {
     const rows =
       isRecord(page.content) && Array.isArray(page.content.rows) ? page.content.rows : [];
@@ -645,8 +650,18 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   };
 
   const getPage = async (id: string): Promise<Page> => {
-    const page = pages.get(id);
+    let page = pages.get(id);
     if (!page) throw new BackendError('pageNotFound', id);
+    // Carnet d'une page (exemples, import d'une version d'avant) : comme le cœur, il devient un
+    // carnet de pages, au schéma 2 (#2).
+    if (page.kind === 'notebook' && page.schema < 2) {
+      page = {
+        ...page,
+        schema: 2,
+        content: page.content === null ? null : readNotebook(page.content),
+      };
+      pages.set(id, page);
+    }
     return structuredClone(page);
   };
 
@@ -678,7 +693,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         icon: input.icon ?? null,
         kind: input.kind,
         content: null,
-        schema: 1,
+        schema: currentSchema(input.kind),
         cover: null,
         position: Math.max(0, ...siblings.map((p) => p.position)) + 1,
         createdAt: now,
@@ -703,9 +718,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (patch.content !== undefined && isReadOnlyPage(current))
         throw new BackendError('readOnlyContent', id);
       const content =
-        patch.content !== undefined && current.kind === 'database'
-          ? mergeRowContents(current.content, patch.content)
-          : patch.content;
+        patch.content === undefined
+          ? undefined
+          : current.kind === 'database'
+            ? mergeRowContents(current.content, patch.content)
+            : current.kind === 'notebook'
+              ? mergeNotebookPages(current.content, patch.content)
+              : patch.content;
       const page = {
         ...current,
         ...patch,
@@ -786,6 +805,16 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       else row.content = content;
       pages.set(pageId, { ...page, updatedAt: new Date().toISOString() });
       return content === null ? null : rowPreview(content);
+    },
+
+    async getNotebookPages(pageId, ids) {
+      const page = await getPage(pageId);
+      const wanted = new Set(ids);
+      return Object.fromEntries(
+        (page.kind === 'notebook' && page.content !== null ? readNotebook(page.content).pages : [])
+          .filter((p) => wanted.has(p.id))
+          .map((p) => [p.id, p.strokes ?? []]),
+      );
     },
 
     async getRowContents(pageId) {

@@ -45,18 +45,32 @@ pub async fn pages_list(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary
     db::read(&state, |s| s.list_pages()).await
 }
 
+/// Page telle que l'interface l'ouvre (`get_page_light`) : le contenu riche des lignes d'une base
+/// reste dans le cœur, un aperçu le remplace (#163) ; un carnet arrive sans les tracés de ses pages
+/// (sauf la première), lus à leur affichage (`notebook_pages_get`, #2).
 #[tauri::command]
 pub async fn pages_get(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
-    db::read(&state, move |s| s.get_page(&id).map(light)).await
+    db::read(&state, move |s| s.get_page_light(&id)).await
 }
 
-/// Page telle que l'interface l'ouvre : le contenu riche des lignes d'une base reste dans le cœur,
-/// un aperçu le remplace (#163) ; la fiche d'une ligne le charge à son ouverture.
+/// Page renvoyée après une écriture : la même forme légère que `pages_get`.
 fn light(mut page: Page) -> Page {
-    if page.kind == inkoi_core::PageKind::Database {
-        inkoi_core::db_rows::light_rows(&mut page.content);
+    match page.kind {
+        inkoi_core::PageKind::Database => inkoi_core::db_rows::light_rows(&mut page.content),
+        inkoi_core::PageKind::Notebook => inkoi_core::notebook_pages::light_notebook(&mut page.content),
+        _ => {}
     }
     page
+}
+
+/// Tracés des pages d'un carnet (#2), lus quand elles s'affichent : identifiant → tracés.
+#[tauri::command]
+pub async fn notebook_pages_get(
+    state: State<'_, AppState>,
+    page_id: String,
+    ids: Vec<String>,
+) -> CmdResult<std::collections::HashMap<String, serde_json::Value>> {
+    db::read(&state, move |s| s.notebook_pages(&page_id, &ids)).await
 }
 
 #[tauri::command]

@@ -11,6 +11,7 @@ import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
+  InkStroke,
   NewPage,
   Page,
   PageMeta,
@@ -79,6 +80,11 @@ export interface Backend {
   setRowContent(pageId: string, rowId: string, content: unknown): Promise<RowPreview | null>;
   /** Contenu de chaque ligne qui en a, par identifiant (exports). */
   getRowContents(pageId: string): Promise<Record<string, unknown>>;
+  /**
+   * Tracés des pages d'un carnet (#2), lus à leur affichage : la page ouverte (`getPage`) n'a que
+   * ceux de sa première page. Identifiant de page → tracés ; les inconnus sont omis.
+   */
+  getNotebookPages(pageId: string, ids: string[]): Promise<Record<string, InkStroke[]>>;
 
   /* Métadonnées de page (épinglée, étiquettes, apparence) */
   getPageMeta(id: string): Promise<PageMeta>;

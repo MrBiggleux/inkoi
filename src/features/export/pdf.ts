@@ -28,7 +28,7 @@ import {
   textColor,
   type PMNode,
 } from './prosemirror';
-import { notebookSvgBody } from './svg';
+import { notebookSvgBodies } from './svg';
 import type { TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
 
@@ -415,17 +415,24 @@ export function tableToPdfDefinition(heading: string, table: TableData): TDocume
   return baseDefinition(heading, [tableToPdf(table)], isWideTable(table));
 }
 
-/** Carnet : la page dessinée occupe toute la feuille A4 (même ratio que les unités de page). */
+/**
+ * Carnet : chaque page dessinée occupe une feuille A4 (même ratio que les unités de page), une
+ * page du carnet par page du PDF (#2).
+ */
 export function notebookToPdfDefinition(heading: string, content: unknown): TDocumentDefinitions {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}">` +
-    `${notebookSvgBody(content)}</svg>`;
+  const pages = notebookSvgBodies(content);
   return {
     pageSize: 'A4',
     pageMargins: [0, 0, 0, 0],
     info: { title: heading, creator: 'Inkoi', producer: 'Inkoi' },
     // Les textes SVG (ex. « TAB ») passent par une police standard : pdfmake ne sait pas y charger Roboto.
-    content: [{ svg, width: A4.width, height: A4.height, font: 'Helvetica' }],
+    content: pages.map((body, i) => ({
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}">${body}</svg>`,
+      width: A4.width,
+      height: A4.height,
+      font: 'Helvetica',
+      ...(i < pages.length - 1 && { pageBreak: 'after' as const }),
+    })),
   };
 }
 

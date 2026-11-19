@@ -17,6 +17,7 @@ export const common: Messages['common'] = {
     left: '←',
     right: '→',
     click: 'click',
+    wheel: 'wheel',
   },
   labelled: '{label}: {value}',
   kit: {

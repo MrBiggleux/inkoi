@@ -22,7 +22,7 @@ La base (`<dossier>/notylus.db`, 76 Mo) contient :
   - 3 500 documents, 500 carnets, 350 bases, 250 tableurs, 300 dossiers et 100 diagrammes ;
   - les projets et les tableaux de bord de l'ADR comptent comme bases et tableurs, en attendant leurs types de page ;
 - un **document de 2 000 blocs** : titres, paragraphes, listes, tableaux, images et 300 mentions ;
-- un **carnet de 50 000 tracés**. Le modèle n'a encore qu'une page par carnet : le carnet de 200 pages de l'ADR y porte tous ses tracés ;
+- un **carnet de 200 pages et 50 000 tracés** (#2) ;
 - une **base de 20 000 lignes** et 15 propriétés, dont 2 formules ;
 - **30 000 liens** (mentions de pages) et **2 000 tâches datées**, réparties à moitié entre la grande base et des documents ;
 - quelques pages épinglées.
@@ -53,7 +53,9 @@ Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 2000
 | Rétroliens d'une page (index `links`, #96, mesuré le 18 novembre 2026) |    2.0 à 2.7 |   1.8 à 2.2 |          5 | ✅         | table remplie à l'écriture ; avant : 79 ms en relisant tous les documents |
 | Recherche dans les titres (palette actuelle)                           |         21.4 |        21.4 |         50 | ✅         |                                                                           |
 | Recherche dans le contenu (FTS5, #5, 50 résultats avec extrait)        |  17.4 à 18.9 | 16.0 à 17.1 |         50 | ✅         | avant : 1,7 s en relisant toutes les pages                                |
-| Ouverture du carnet de 50 000 tracés (lecture)                         |        618.7 |       367.5 |        400 | ⚠️ à froid | une seule page par carnet aujourd'hui                                     |
+| Ouverture du carnet de 200 pages (page légère)                         |    3,0 à 7,0 |   2,1 à 3,9 |        400 | ✅         | tracés des pages lus à leur affichage (#2)                                |
+| Tracés de 3 pages affichées du carnet                                  |   8,9 à 13,9 |   4,9 à 8,9 |          — |            | en défilant                                                               |
+| Lecture complète du carnet (50 000 tracés)                             |  965 à 1 050 |   589 à 617 |          — |            | synchronisation, export, corbeille                                        |
 | Ouverture de la base de 20 000 lignes (lecture)                        |         93.4 |        37.7 |          — |            | lignes dans le JSON (avant #97)                                           |
 | Base de 20 000 lignes : filtre « contient » (cœur, #97)                |  38.7 à 44.5 | 36.4 à 41.9 |        100 | ✅         | lecture des seules cellules utiles                                        |
 | Base de 20 000 lignes : filtre et deux tris (cœur, #97)                | 69.3 à 106.3 | 66.4 à 70.2 |        100 | ⚠️ à froid | clés de tri calculées une fois                                            |
@@ -160,8 +162,11 @@ chacune ajoutée au journal avec le compactage par défaut (64 mises à jour ou 
   du document de 2 000 blocs reste autour de 9 à 12 ms à chaud (les liens ne sont réécrits que s'ils changent).
 - **Recherche dans le contenu** : réglée par #5 (FTS5) : 16 à 19 ms au lieu de 1,7 s ; l'index coûte environ 4 ms à
   l'enregistrement du document de 2 000 blocs (13 à 16 ms à chaud, cible 30 ms). **Agenda** : réglé par #98 (`tasks`).
-- **Carnet de 50 000 tracés** : 619 ms à froid, 368 ms à chaud, pour une cible de 400 ms. Tout le contenu est un seul
-  JSON. Les pages de carnet (à venir) permettront de ne lire que la page affichée.
+- **Carnet de 200 pages et 50 000 tracés** : réglé par #2 (table `notebook_pages`). L'interface l'ouvre en 2 à 7 ms
+  (avant : 357 à 1 055 ms pour la même lecture, une seule page) ; les tracés de 3 pages affichées se lisent en 5 à
+  14 ms en défilant. La lecture complète (synchronisation, export, corbeille), hors du chemin de l'interface, reste
+  autour d'1 s à froid comme avant ; à chaud, 590 à 620 ms dans la mesure d'ensemble, 300 ms isolée (analyse des
+  50 000 tracés en JSON).
 - **Base de 20 000 lignes** : 93 ms à froid, lecture seule ; le filtre et le tri se font dans l'interface. La table
   `db_rows` (B2) sortira les lignes du JSON.
 - Lecture et enregistrement du grand document, recherche dans les titres et passage de synchronisation sans changement

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InkStroke } from '@/lib/types';
-import { outlineToSvgPath, readNotebook, strokeHit, strokeOutline } from './strokes';
+import { outlineToSvgPath, strokeHit, strokeOutline } from './strokes';
 
 const line: InkStroke = {
   id: 's1',
@@ -28,11 +28,5 @@ describe('rendu', () => {
     const path = outlineToSvgPath(strokeOutline(line));
     expect(path.startsWith('M')).toBe(true);
     expect(path.endsWith('Z')).toBe(true);
-  });
-});
-
-describe('readNotebook', () => {
-  it('accepte un contenu vide', () => {
-    expect(readNotebook(null)).toEqual({ paper: 'lined', paperColor: 'cream', strokes: [] });
   });
 });

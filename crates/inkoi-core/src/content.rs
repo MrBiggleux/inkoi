@@ -9,7 +9,8 @@
 //!   `PageContent::Unknown`, conservé tel quel et jamais réécrit ;
 //! - un schéma plus récent que celui que cette version connaît pour son type donne aussi un
 //!   contenu en lecture seule ;
-//! - un schéma ancien se migre en mémoire à la lecture (aucun pour l'instant : tous sont en 1).
+//! - un schéma ancien se migre : carnets 1 → 2 (`notebook_pages`, #2) à l'ouverture de la base, à
+//!   l'import et au retour de la corbeille ; tous les autres types sont en 1.
 //!
 //! Les champs non typés sont gardés (`rest`) : relire puis réécrire une vue ne perd rien.
 
@@ -23,7 +24,11 @@ pub const FIRST_SCHEMA: u16 = 1;
 
 /// Dernier schéma que cette version sait lire et écrire, par type de page.
 pub fn current_schema(kind: &PageKind) -> Option<u16> {
-    kind.is_known().then_some(FIRST_SCHEMA)
+    match kind {
+        // Carnets de plusieurs pages (#2).
+        PageKind::Notebook => Some(crate::notebook_pages::NOTEBOOK_SCHEMA),
+        kind => kind.is_known().then_some(FIRST_SCHEMA),
+    }
 }
 
 /// Le contenu de cette page peut-il être réécrit par cette version ?
@@ -134,7 +139,8 @@ pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError>
         PageKind::Notebook => {
             text("paper")?;
             text("paperColor")?;
-            array("strokes")
+            array("strokes")?;
+            array("pages")
         }
         PageKind::Database => {
             array("properties")?;

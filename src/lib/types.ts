@@ -101,10 +101,26 @@ export type PaperStyle =
 
 export type PaperColor = 'white' | 'cream' | 'gray' | 'dark';
 
+/**
+ * Page d'un carnet (#2). Dans la page légère que l'interface reçoit, seule la première arrive
+ * avec ses tracés ; les autres ont `strokeCount` et leurs tracés se lisent à leur affichage
+ * (`getNotebookPages`). Une page enregistrée sans `strokes` garde les siens.
+ */
+export interface NotebookPage {
+  id: string;
+  /** Papier propre à la page ; absent : celui du carnet. */
+  paper?: PaperStyle;
+  paperColor?: PaperColor;
+  strokes?: InkStroke[];
+  /** Nombre de tracés, quand ils ne sont pas chargés. */
+  strokeCount?: number;
+  /** Autocollants, washi tapes, tampons et images (#91), en unités de page. */
+  decorations?: unknown[];
+}
+
+/** Carnet (schéma 2, #2) : papier par défaut des nouvelles pages, puis les pages. */
 export interface NotebookContent {
   paper: PaperStyle;
   paperColor?: PaperColor;
-  strokes: InkStroke[];
-  /** Autocollants, washi tapes, tampons et images (#91), en unités de page. */
-  decorations?: unknown[];
+  pages: NotebookPage[];
 }

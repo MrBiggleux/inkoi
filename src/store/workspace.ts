@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { getFullPage } from '@/features/export/fullPage';
 import { create } from 'zustand';
 import { useDebouncedCallback } from '@/lib/hooks';
 import { backend } from '@/lib/backend';
@@ -167,7 +168,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   async duplicate(id) {
-    const source = await backend.getPage(id);
+    // Page complète : contenu riche des lignes d'une base (#163), tracés de toutes les pages d'un
+    // carnet (#2), qui ne voyagent pas avec la page ouverte.
+    const source = await getFullPage(id);
     // Contenu d'une version plus récente (#94) : une copie le relabelliserait au schéma actuel.
     if (isReadOnlyPage(source)) {
       useToasts.getState().push({ message: t('pages.readOnly.duplicate'), kind: 'error' });

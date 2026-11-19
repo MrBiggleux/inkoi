@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { strokePath } from '@/features/ink/drawingSvg';
-import { readNotebook } from '@/features/ink/strokes';
+import { readNotebook } from '@/lib/notebook';
 import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
 import { documentLines } from './model';
@@ -56,7 +56,8 @@ export function Thumbnail({
     );
   }
   if (kind === 'notebook') {
-    const strokes = page ? readNotebook(page.content).strokes.slice(0, 400) : [];
+    // Première page : la seule dont les tracés arrivent avec le carnet (#2).
+    const strokes = page ? (readNotebook(page.content).pages[0]?.strokes ?? []).slice(0, 400) : [];
     return (
       <span className="thumb thumb-notebook" aria-hidden>
         <svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMin slice">

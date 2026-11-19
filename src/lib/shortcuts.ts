@@ -32,6 +32,7 @@ const NAMED: Record<string, { mac?: string; key: MessageKey }> = {
   ArrowRight: { mac: '→', key: 'common.keys.right' },
   // Pas de symbole pour un clic : le mot traduit, aussi sur macOS.
   Click: { key: 'common.keys.click' },
+  Wheel: { key: 'common.keys.wheel' },
 };
 
 /** Touches d'un raccourci, une par une (pour des `<kbd>` séparés). */
@@ -107,6 +108,8 @@ const DEFS = {
   copyBlock: { combo: { alt: true, key: 'Click' } },
   /** Orthographe (#103) : faute suivante et ses suggestions, comme dans les traitements de texte. */
   spelling: { combo: { key: 'F7' } },
+  /** Carnets (#2) : zoom sous le pointeur. */
+  notebookZoom: { combo: { mod: true, key: 'Wheel' } },
   // Arbre des pages
   rename: { combo: { key: 'F2' } },
   pageMenu: { combo: { shift: true, key: 'F10' } },
@@ -153,6 +156,7 @@ export const SHORTCUT_GROUPS: { id: 'app' | 'editing' | 'tree'; names: ShortcutN
       'openLink',
       'copyBlock',
       'spelling',
+      'notebookZoom',
     ],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },

@@ -29,6 +29,33 @@ export const ink: Messages['ink'] = {
     message: 'The Undo button in the toolbar brings them back.',
     confirm: 'Clear',
   },
+  pages: {
+    title: 'Notebook pages',
+    toggle: 'Show or hide page thumbnails',
+    label: 'Page {index} of {total}',
+    strokes: {
+      one: '{count} stroke',
+      other: '{count} strokes',
+    },
+    add: 'Add a page',
+    insertAfter: 'Insert a page after',
+    moveUp: 'Move page up',
+    moveDown: 'Move page down',
+    remove: 'Delete the page',
+    removeConfirm: {
+      title: 'Delete this page?',
+      message: {
+        one: 'It contains {count} stroke.',
+        other: 'It contains {count} strokes.',
+      },
+    },
+  },
+  zoom: {
+    label: 'Zoom',
+    in: 'Zoom in ({keys}, or pinch with two fingers)',
+    out: 'Zoom out',
+    reset: 'Back to page width',
+  },
   categories: {
     ecriture: 'Writing',
     quadrillage: 'Grids',

@@ -540,8 +540,13 @@ pub(crate) struct RowsDiff {
     pub removed: Vec<String>,
 }
 
-/// JSON à garder dans `pages.content` : sans les lignes rangées dans `db_rows` (`"rows": []`).
+/// JSON à garder dans `pages.content` : sans les lignes rangées dans `db_rows` (`"rows": []`),
+/// ni les pages d'un carnet rangées dans `notebook_pages` (`"pages": []`).
 pub(crate) fn content_to_store(kind: &PageKind, schema: u16, content: &Value) -> String {
+    // Carnets (#2) : leurs pages vont dans `notebook_pages`.
+    if let Some(notebook) = crate::notebook_pages::content_to_store(kind, schema, content) {
+        return notebook;
+    }
     if splittable(kind, schema, content).is_none() {
         return content.to_string();
     }

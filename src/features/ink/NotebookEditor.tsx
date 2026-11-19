@@ -2,53 +2,53 @@ import {
   Eraser,
   Hand,
   Highlighter,
+  PanelLeft,
   PenTool,
+  Plus,
   Redo2,
   ScrollText,
   Sticker,
   Trash2,
   Undo2,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { askConfirm } from '@/bestiaire/confirm';
 import { useAnchor } from '@/components/Popover';
-import { useT, type Translate } from '@/i18n';
-import { useShortcut } from '@/lib/hooks';
-import type {
-  InkPoint,
-  InkStroke,
-  InkTool,
-  NotebookContent,
-  Page,
-  PaperColor,
-  PaperStyle,
-} from '@/lib/types';
-import { DecorLayer } from '@/features/decor/DecorLayer';
 import {
   createDecoration,
   readDecorations,
   visibleArea,
   type Decoration,
 } from '@/features/decor/model';
+import { INKS } from '@/features/theme/contentColors';
+import { useT, type Translate } from '@/i18n';
+import { useShortcut } from '@/lib/hooks';
+import { shortcutText } from '@/lib/shortcuts';
+import { backend } from '@/lib/backend';
+import { pagePaper, readNotebook, strokeCount } from '@/lib/notebook';
+import type { InkStroke, NotebookContent, Page, PaperColor, PaperStyle } from '@/lib/types';
 import { useDecor } from '@/store/decor';
 import { useDevTools } from '@/store/devtools';
 import { usePageSaver } from '@/store/workspace';
-import { PAPERS, paletteOf, paperDataUri } from './paper';
 import { LATENCY_TARGET, useInkLatency } from './inkLatency';
+import { NotebookPageView, type Tool } from './NotebookPageView';
+import {
+  insertPage,
+  movePage,
+  removePage,
+  savePayload,
+  setPageDecorations,
+  setPagePaper,
+  setPageStrokes,
+  withLoadedStrokes,
+} from './notebookPages';
+import { PageStrip } from './PageStrip';
+import { PAPERS, paletteOf } from './paper';
 import { PaperPicker } from './PaperPicker';
-import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, readNotebook, strokeHit } from './strokes';
+import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
 import './notebook.css';
-import { HIGHLIGHTER, INKS } from '@/features/theme/contentColors';
-import { askConfirm } from '@/bestiaire/confirm';
-
-type Tool = InkTool | 'eraser';
 
 /** Couleurs d'encre ; la première suit le papier (noire sur clair, claire sur ardoise). */
 const SIZES = [3, 6, 12];
@@ -60,6 +60,15 @@ const TOOLS: [Tool, typeof PenTool][] = [
 /** Noms des encres de `INKS`, dans le même ordre (contentColors.ts : bleu nuit, rouge, vert…). */
 const INK_NAMES = ['navy', 'red', 'green', 'ochre', 'violet'] as const;
 
+/** Espace entre deux pages, en pixels. */
+const GAP = 24;
+/** Zoom permis autour de la largeur ajustée. */
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 3;
+const ZOOM_STEPS = [0.4, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3];
+/** Pages montées au-dessus et au-dessous de l'écran (canevas prêts avant d'arriver). */
+const OVERSCAN = 1;
+
 /** Nom affiché d'une encre ; une encre sans nom connu garde sa valeur. */
 function inkName(color: string, defaultInk: string, t: Translate): string {
   if (color === defaultInk) return t('ink.inks.auto');
@@ -67,222 +76,401 @@ function inkName(color: string, defaultInk: string, t: Translate): string {
   return name ? t(`ink.inks.${name}`) : color;
 }
 
-const ERASER_RADIUS = 10;
-/** Bouton « gomme » à l'arrière de nombreux stylets (Surface Pen, Wacom…). */
-const PEN_ERASER_BUTTON = 32;
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
+interface HistoryEntry {
+  pageId: string;
+  strokes: InkStroke[];
+}
+
+/**
+ * Carnet de plusieurs pages (#2) : pages l'une sous l'autre, seules celles proches de l'écran ont
+ * leurs canevas, et leurs tracés sont lus à leur arrivée (`getNotebookPages`) ; miniatures pour
+ * aller, insérer, réordonner et supprimer ; zoom (Ctrl + molette sous le pointeur, pincer à deux
+ * doigts, boutons) ; papier, décorations, annuler et effacer par page.
+ */
 export function NotebookEditor({ page }: { page: Page }) {
   const t = useT();
   const [notebook, setNotebook] = useState<NotebookContent>(() => readNotebook(page.content));
   const [tool, setTool] = useState<Tool>('pen');
-  const defaultInk = paletteOf(notebook.paperColor).defaultInk;
   const [color, setColor] = useState<string | null>(null);
-  const ink = color ?? defaultInk;
-  const paperMenu = useAnchor();
   const [size, setSize] = useState(SIZES[0]);
   // Ignore le doigt et la paume quand un stylet est utilisé (le doigt fait défiler).
   const [penOnly, setPenOnly] = useState(false);
-  const [history, setHistory] = useState<{ undo: InkStroke[][]; redo: InkStroke[][] }>({
+  const [stripOpen, setStripOpen] = useState(false);
+  const [history, setHistory] = useState<{ undo: HistoryEntry[]; redo: HistoryEntry[] }>({
     undo: [],
     redo: [],
   });
+  const paperMenu = useAnchor();
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const inkRef = useRef<HTMLCanvasElement>(null);
-  const liveRef = useRef<HTMLCanvasElement>(null);
-  const [scale, setScale] = useState(1);
-  const drawing = useRef<{
-    stroke: InkStroke | null;
-    erasing: boolean;
-    before: InkStroke[];
-  } | null>(null);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const [base, setBase] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const scale = base * zoom;
+  const [range, setRange] = useState<[number, number]>([0, 2]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const current = notebook.pages[Math.min(currentIndex, notebook.pages.length - 1)];
+  const { paper: currentPaper, paperColor: currentColor } = pagePaper(notebook, current);
+  const defaultInk = paletteOf(currentColor).defaultInk;
+  const ink = color ?? defaultInk;
 
   const save = usePageSaver<NotebookContent>(page, 800);
+  // Pages modifiées depuis l'ouverture : seules leurs tracés repartent au cœur.
+  const dirty = useRef(new Set<string>());
+  const persist = useCallback(
+    (next: NotebookContent, changed?: string) => {
+      if (changed) dirty.current.add(changed);
+      save(savePayload(next, dirty.current));
+    },
+    [save],
+  );
+  const latest = useRef(notebook);
+  useLayoutEffect(() => {
+    latest.current = notebook;
+  });
+
   // Mode développeur : latence du trait (ADR 0007).
   const latency = useInkLatency(useDevTools((s) => s.inkLatency));
+  const record = useRef(latency.record);
+  useEffect(() => {
+    record.current = latency.record;
+  });
+  const onStrokeTime = useCallback((time: number) => record.current(time), []);
 
-  const commit = (strokes: InkStroke[], before: InkStroke[]) => {
-    const next = { ...notebook, strokes };
-    setNotebook(next);
-    setHistory((h) => ({ undo: [...h.undo.slice(-99), before], redo: [] }));
-    save(next);
-  };
+  /* ── Mise à l'échelle et pages à l'écran ─────────────────────────────── */
 
-  // Ajuste l'échelle à la largeur disponible (responsive, mobile compris).
+  const scroller = () => columnRef.current?.closest<HTMLElement>('.page-scroll') ?? null;
+
+  // Largeur ajustée : la colonne des pages (responsive, mobile compris).
   useLayoutEffect(() => {
-    const container = containerRef.current!;
+    const column = columnRef.current!;
     const observer = new ResizeObserver(([entry]) =>
-      setScale(Math.min(1.4, entry.contentRect.width / PAGE_WIDTH)),
+      setBase(Math.min(1.4, Math.max(0.2, entry.contentRect.width / PAGE_WIDTH))),
     );
-    observer.observe(container);
+    observer.observe(column);
     return () => observer.disconnect();
   }, []);
 
-  const setupCanvas = useCallback(
-    (canvas: HTMLCanvasElement | null) => {
-      if (!canvas) return null;
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(PAGE_WIDTH * scale * dpr);
-      canvas.height = Math.round(PAGE_HEIGHT * scale * dpr);
-      const ctx = canvas.getContext('2d')!;
-      ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-      return ctx;
+  const pageStep = PAGE_HEIGHT * scale + GAP;
+  const pageCount = notebook.pages.length;
+  // Pages à l'écran, calculées depuis le défilement : toutes ont la même hauteur.
+  const measure = useCallback(() => {
+    const el = scroller();
+    const column = columnRef.current;
+    if (!el || !column) return;
+    const top = column.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    const viewTop = -top;
+    const viewBottom = viewTop + el.clientHeight;
+    const first = Math.max(0, Math.floor(viewTop / pageStep) - OVERSCAN);
+    const last = Math.min(pageCount - 1, Math.floor(viewBottom / pageStep) + OVERSCAN);
+    setRange((r) => (r[0] === first && r[1] === last ? r : [first, last]));
+    const middle = Math.floor((viewTop + el.clientHeight / 2) / pageStep);
+    setCurrentIndex(Math.max(0, Math.min(pageCount - 1, middle)));
+  }, [pageStep, pageCount]);
+  useEffect(() => {
+    const el = scroller();
+    if (!el) return;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    measure();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [measure]);
+
+  /* ── Tracés lus à la demande ─────────────────────────────────────────── */
+
+  const pending = useRef(new Set<string>());
+  const need = useCallback(
+    (ids: string[]) => {
+      const missing = ids.filter(
+        (id) =>
+          !pending.current.has(id) && latest.current.pages.some((p) => p.id === id && !p.strokes),
+      );
+      if (!missing.length) return;
+      missing.forEach((id) => pending.current.add(id));
+      void backend
+        .getNotebookPages(page.id, missing)
+        .then((loaded) => {
+          // Une page inconnue du cœur (pas encore enregistrée) reste vide.
+          const all = Object.fromEntries(missing.map((id) => [id, loaded[id] ?? []]));
+          setNotebook((n) => withLoadedStrokes(n, all));
+        })
+        .finally(() => missing.forEach((id) => pending.current.delete(id)));
+    },
+    [page.id],
+  );
+  useEffect(() => {
+    need(notebook.pages.slice(range[0], range[1] + 1).map((p) => p.id));
+  }, [range, notebook.pages, need]);
+
+  /* ── Zoom : Ctrl + molette, pincer, boutons ──────────────────────────── */
+
+  // Point à garder sous le pointeur après un zoom (position dans la colonne et à l'écran).
+  const anchor = useRef<{ x: number; y: number; cx: number; cy: number; scale: number } | null>(
+    null,
+  );
+  const zoomTo = useCallback(
+    (next: number, at?: { clientX: number; clientY: number }) => {
+      const el = scroller();
+      const column = columnRef.current;
+      if (el && column) {
+        const rect = column.getBoundingClientRect();
+        const cx = at?.clientX ?? rect.left + rect.width / 2;
+        const cy = at?.clientY ?? el.getBoundingClientRect().top + el.clientHeight / 2;
+        anchor.current = { x: cx - rect.left, y: cy - rect.top, cx, cy, scale };
+      }
+      setZoom(clampZoom(next));
     },
     [scale],
   );
-
-  // Redessine les tracés validés quand ils changent ou au redimensionnement.
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    const el = scroller();
+    const column = columnRef.current;
+    anchor.current = null;
+    if (!a || !el || !column || a.scale === scale) return;
+    const ratio = scale / a.scale;
+    const rect = column.getBoundingClientRect();
+    el.scrollTop += rect.top + a.y * ratio - a.cy;
+    const strip = column.parentElement;
+    if (strip) strip.scrollLeft += rect.left + a.x * ratio - a.cx;
+  }, [scale]);
   useEffect(() => {
-    const ctx = setupCanvas(inkRef.current);
-    if (!ctx) return;
-    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-    for (const stroke of notebook.strokes) drawStroke(ctx, stroke);
-    setupCanvas(liveRef.current);
-  }, [notebook.strokes, setupCanvas]);
-
-  const toPoint = (event: PointerEvent): InkPoint => {
-    const rect = liveRef.current!.getBoundingClientRect();
-    return {
-      x: (event.clientX - rect.left) / scale,
-      y: (event.clientY - rect.top) / scale,
-      p: event.pointerType === 'pen' ? event.pressure : 0.5,
+    const column = columnRef.current;
+    if (!column) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      zoomTo(zoom * Math.exp(-event.deltaY * 0.0015), event);
     };
-  };
+    column.addEventListener('wheel', onWheel, { passive: false });
+    return () => column.removeEventListener('wheel', onWheel);
+  }, [zoom, zoomTo]);
 
-  const eraseAt = (point: InkPoint) => {
-    const current = drawing.current!;
-    const remaining = notebook.strokes.filter((s) => !strokeHit(s, point, ERASER_RADIUS));
-    if (remaining.length !== notebook.strokes.length) {
-      setNotebook((n) => ({ ...n, strokes: remaining }));
-      current.erasing = true;
+  // Pincer à deux doigts : zoom ; un tracé commencé au premier doigt est abandonné.
+  const pinching = useRef(false);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const distance = () => {
+    const [a, b] = [...touches.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const onTouchDown = (event: React.PointerEvent) => {
+    if (event.pointerType !== 'touch') return;
+    touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.current.size === 2) {
+      pinching.current = true;
+      pinch.current = { distance: distance(), zoom };
     }
   };
+  const onTouchMove = (event: React.PointerEvent) => {
+    if (!touches.current.has(event.pointerId)) return;
+    touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch.current && touches.current.size === 2) {
+      const [a, b] = [...touches.current.values()];
+      zoomTo(pinch.current.zoom * (distance() / pinch.current.distance), {
+        clientX: (a.x + b.x) / 2,
+        clientY: (a.y + b.y) / 2,
+      });
+    }
+  };
+  const onTouchUp = (event: React.PointerEvent) => {
+    touches.current.delete(event.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+    if (touches.current.size === 0) pinching.current = false;
+  };
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (penOnly && event.pointerType !== 'pen') return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const point = toPoint(event.nativeEvent);
-    const erasing = tool === 'eraser' || (event.buttons & PEN_ERASER_BUTTON) !== 0;
-    drawing.current = { stroke: null, erasing: false, before: notebook.strokes };
-    if (erasing) {
-      eraseAt(point);
+  const zoomStep = (direction: 1 | -1) => {
+    const next =
+      direction > 0
+        ? (ZOOM_STEPS.find((z) => z > zoom + 0.01) ?? MAX_ZOOM)
+        : ([...ZOOM_STEPS].reverse().find((z) => z < zoom - 0.01) ?? MIN_ZOOM);
+    zoomTo(next);
+  };
+
+  /* ── Tracés, annuler, rétablir ───────────────────────────────────────── */
+
+  const onCommit = useCallback(
+    (pageId: string, strokes: InkStroke[], before: InkStroke[]) => {
+      const next = setPageStrokes(latest.current, pageId, strokes);
+      setNotebook(next);
+      setHistory((h) => ({ undo: [...h.undo.slice(-99), { pageId, strokes: before }], redo: [] }));
+      persist(next, pageId);
+    },
+    [persist],
+  );
+
+  const restore = (from: 'undo' | 'redo') => {
+    const entry = history[from].at(-1);
+    if (!entry) return;
+    const target = latest.current.pages.find((p) => p.id === entry.pageId);
+    // Page supprimée depuis : l'étape est oubliée.
+    if (!target) {
+      setHistory((h) => ({ ...h, [from]: h[from].slice(0, -1) }));
       return;
     }
-    drawing.current.stroke = {
-      id: crypto.randomUUID(),
-      tool: tool as InkTool,
-      color: tool === 'highlighter' ? HIGHLIGHTER : ink,
-      size: tool === 'highlighter' ? size * 3 : size,
-      points: [point],
-    };
-  };
-
-  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const current = drawing.current;
-    if (!current) return;
-    // Les événements regroupés donnent tous les points captés (120-240 Hz pour un stylet).
-    const events = event.nativeEvent.getCoalescedEvents?.() ?? [event.nativeEvent];
-    if (!current.stroke) {
-      events.forEach((e) => eraseAt(toPoint(e)));
-      return;
-    }
-    const points = current.stroke.points;
-    for (const e of events) {
-      const point = toPoint(e);
-      const last = points[points.length - 1];
-      if (Math.hypot(point.x - last.x, point.y - last.y) >= 0.5) points.push(point);
-    }
-    // Seul le tracé en cours est redessiné : la page entière reste intacte.
-    const ctx = liveRef.current!.getContext('2d')!;
-    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-    drawStroke(ctx, current.stroke, false);
-    latency.record(event.timeStamp);
-  };
-
-  const onPointerUp = () => {
-    const current = drawing.current;
-    drawing.current = null;
-    if (!current) return;
-    liveRef.current?.getContext('2d')?.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-    if (current.stroke) commit([...notebook.strokes, current.stroke], current.before);
-    else if (current.erasing) commit(notebook.strokes, current.before);
-  };
-
-  const undo = () => {
-    const previous = history.undo.at(-1);
-    if (!previous) return;
-    setHistory((h) => ({ undo: h.undo.slice(0, -1), redo: [...h.redo, notebook.strokes] }));
-    const next = { ...notebook, strokes: previous };
+    const back = { pageId: entry.pageId, strokes: target.strokes ?? [] };
+    setHistory((h) =>
+      from === 'undo'
+        ? { undo: h.undo.slice(0, -1), redo: [...h.redo, back] }
+        : { undo: [...h.undo, back], redo: h.redo.slice(0, -1) },
+    );
+    const next = setPageStrokes(latest.current, entry.pageId, entry.strokes);
     setNotebook(next);
-    save(next);
+    persist(next, entry.pageId);
   };
-
-  const redo = () => {
-    const following = history.redo.at(-1);
-    if (!following) return;
-    setHistory((h) => ({ undo: [...h.undo, notebook.strokes], redo: h.redo.slice(0, -1) }));
-    const next = { ...notebook, strokes: following };
-    setNotebook(next);
-    save(next);
-  };
-
   // Touches et modificateurs exacts : Ctrl+Maj+Z rétablit (avant, il annulait).
-  useShortcut('undo', undo);
-  useShortcut('redo', redo);
-
-  const setPaper = (paper: PaperStyle, paperColor: PaperColor) => {
-    const next = { ...notebook, paper, paperColor };
-    setNotebook(next);
-    save(next);
-  };
+  useShortcut('undo', () => restore('undo'));
+  useShortcut('redo', () => restore('redo'));
 
   const clearPage = async () => {
-    if (!notebook.strokes.length) return;
+    if (!current.strokes?.length) return;
     const ok = await askConfirm({
       title: t('ink.clearConfirm.title'),
       message: t('ink.clearConfirm.message'),
       confirmLabel: t('ink.clearConfirm.confirm'),
       danger: true,
     });
-    if (ok) commit([], notebook.strokes);
+    if (ok) onCommit(current.id, [], current.strokes);
   };
 
-  const paperLabel = PAPERS.find((p) => p.id === notebook.paper)?.label ?? t('ink.paper');
+  /* ── Pages : aller, insérer, déplacer, supprimer, papier ─────────────── */
 
-  // Décorations (#91) : en unités de page (largeur `PAGE_WIDTH`, comme l'encre).
-  const decorations = useMemo(() => readDecorations(notebook.decorations), [notebook.decorations]);
-  const setDecorations = (next: Decoration[]) => {
-    const updated = { ...notebook, decorations: next.length ? next : undefined };
-    setNotebook(updated);
-    save(updated);
+  const goTo = useCallback(
+    (id: string) => {
+      const index = latest.current.pages.findIndex((p) => p.id === id);
+      const el = scroller();
+      const column = columnRef.current;
+      if (index < 0 || !el || !column) return;
+      const top =
+        column.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollTo({ top: top + index * pageStep - 12, behavior: reduce ? 'auto' : 'smooth' });
+    },
+    [pageStep],
+  );
+
+  const addPage = useCallback(
+    (afterId: string) => {
+      const [next, id] = insertPage(latest.current, afterId);
+      setNotebook(next);
+      persist(next, id);
+      requestAnimationFrame(() => goTo(id));
+    },
+    [persist, goTo],
+  );
+
+  const moveTo = useCallback(
+    (id: string, to: number) => {
+      const next = movePage(latest.current, id, to);
+      if (next === latest.current) return;
+      setNotebook(next);
+      persist(next);
+    },
+    [persist],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      const target = latest.current.pages.find((p) => p.id === id);
+      if (!target || latest.current.pages.length <= 1) return;
+      if (strokeCount(target) > 0) {
+        const ok = await askConfirm({
+          title: t('ink.pages.removeConfirm.title'),
+          message: t('ink.pages.removeConfirm.message', { count: strokeCount(target) }),
+          confirmLabel: t('ink.pages.remove'),
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      const next = removePage(latest.current, id);
+      setNotebook(next);
+      dirty.current.delete(id);
+      persist(next);
+    },
+    [persist, t],
+  );
+
+  const setPaper = (paper: PaperStyle, paperColor: PaperColor) => {
+    const next = setPagePaper(notebook, current.id, paper, paperColor);
+    setNotebook(next);
+    persist(next);
   };
-  const latest = useRef({ notebook, setDecorations });
+
+  /* ── Décorations (#91), par page ─────────────────────────────────────── */
+
+  const onDecorations = useCallback(
+    (pageId: string, next: Decoration[]) => {
+      const updated = setPageDecorations(latest.current, pageId, next);
+      setNotebook(updated);
+      persist(updated);
+    },
+    [persist],
+  );
+  const currentRef = useRef(current.id);
   useEffect(() => {
-    latest.current = { notebook, setDecorations };
+    currentRef.current = current.id;
   });
   useEffect(() => {
     return useDecor.getState().register((choice) => {
-      const { notebook: current, setDecorations: write } = latest.current;
-      const list = readDecorations(current.decorations);
-      // Au milieu de la partie visible de la page.
-      const paper = containerRef.current?.querySelector('.paper')?.getBoundingClientRect();
+      const pageId = currentRef.current;
+      const target = latest.current.pages.find((p) => p.id === pageId);
+      if (!target) return;
+      const list = readDecorations(target.decorations);
+      // Au milieu de la partie visible de la page en cours.
+      const paperEl = columnRef.current
+        ?.querySelector(`[data-page-id="${pageId}"]`)
+        ?.getBoundingClientRect();
       const view = visibleArea();
-      const y = paper
-        ? Math.min(PAGE_HEIGHT - 60, Math.max(60, (view.top + view.height / 2 - paper.top) / scale))
+      const y = paperEl
+        ? Math.min(
+            PAGE_HEIGHT - 60,
+            Math.max(60, (view.top + view.height / 2 - paperEl.top) / scale),
+          )
         : PAGE_HEIGHT / 3;
       const x = PAGE_WIDTH / 2 + ((list.length % 5) - 2) * 40;
-      write([...list, createDecoration(choice.type, choice.ref, choice.tone, { x, y })]);
+      onDecorations(pageId, [
+        ...list,
+        createDecoration(choice.type, choice.ref, choice.tone, { x, y }),
+      ]);
     });
-  }, [scale]);
+  }, [scale, onDecorations]);
+
+  const paperLabel = PAPERS.find((p) => p.id === currentPaper)?.label ?? t('ink.paper');
+  const pagesBefore = range[0] * pageStep;
+  const pagesAfter = Math.max(0, (pageCount - 1 - range[1]) * pageStep);
+  const shown = useMemo(
+    () => notebook.pages.slice(range[0], range[1] + 1),
+    [notebook.pages, range],
+  );
 
   return (
     <div className="notebook">
       <div className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
+        <button
+          className={`icon-btn${stripOpen ? ' active' : ''}`}
+          title={t('ink.pages.toggle')}
+          aria-label={t('ink.pages.toggle')}
+          aria-pressed={stripOpen}
+          onClick={() => setStripOpen((o) => !o)}
+        >
+          <PanelLeft size={16} />
+        </button>
         <div className="segmented">
           {TOOLS.map(([id, Icon]) => (
             <button
               key={id}
               title={t(`ink.tools.${id}`)}
+              aria-label={t(`ink.tools.${id}`)}
               className={tool === id ? 'active' : ''}
               onClick={() => setTool(id)}
             >
@@ -317,8 +505,8 @@ export function NotebookEditor({ page }: { page: Page }) {
           <ScrollText size={14} /> {paperLabel}
         </button>
         <PaperPicker
-          paper={notebook.paper}
-          color={notebook.paperColor ?? 'cream'}
+          paper={currentPaper}
+          color={currentColor}
           anchor={paperMenu.anchor}
           onClose={paperMenu.close}
           onChange={setPaper}
@@ -338,27 +526,64 @@ export function NotebookEditor({ page }: { page: Page }) {
           <Sticker size={14} aria-hidden /> {t('decor.title')}
         </button>
         <span className="spacer" />
+        <div className="segmented ink-zoom" role="group" aria-label={t('ink.zoom.label')}>
+          <button
+            title={t('ink.zoom.out')}
+            aria-label={t('ink.zoom.out')}
+            onClick={() => zoomStep(-1)}
+          >
+            <ZoomOut size={15} />
+          </button>
+          <button
+            title={t('ink.zoom.reset')}
+            aria-label={t('ink.zoom.reset')}
+            onClick={() => zoomTo(1)}
+          >
+            {Math.round(zoom * 100)} %
+          </button>
+          <button
+            title={t('ink.zoom.in', { keys: shortcutText('notebookZoom', t) })}
+            aria-label={t('ink.zoom.in', { keys: shortcutText('notebookZoom', t) })}
+            onClick={() => zoomStep(1)}
+          >
+            <ZoomIn size={15} />
+          </button>
+        </div>
+        <span className="faint ink-page-number" aria-live="polite">
+          {t('ink.pages.label', { index: currentIndex + 1, total: pageCount })}
+        </span>
         <button
           className="icon-btn"
-          onClick={undo}
+          onClick={() => addPage(current.id)}
+          title={t('ink.pages.insertAfter')}
+          aria-label={t('ink.pages.insertAfter')}
+        >
+          <Plus size={16} />
+        </button>
+        <button
+          className="icon-btn"
+          onClick={() => restore('undo')}
           disabled={!history.undo.length}
           title={t('ink.undo')}
+          aria-label={t('ink.undo')}
         >
           <Undo2 size={16} />
         </button>
         <button
           className="icon-btn"
-          onClick={redo}
+          onClick={() => restore('redo')}
           disabled={!history.redo.length}
           title={t('ink.redo')}
+          aria-label={t('ink.redo')}
         >
           <Redo2 size={16} />
         </button>
         <button
           className="icon-btn"
           onClick={clearPage}
-          disabled={!notebook.strokes.length}
+          disabled={!current.strokes?.length}
           title={t('ink.clearPage')}
+          aria-label={t('ink.clearPage')}
         >
           <Trash2 size={16} />
         </button>
@@ -375,25 +600,61 @@ export function NotebookEditor({ page }: { page: Page }) {
           {latency.stats.p95 > LATENCY_TARGET && <strong> · {t('ink.latencySlow')}</strong>}
         </p>
       )}
-      <div ref={containerRef} className="paper-viewport">
-        <div className="paper" style={{ width: PAGE_WIDTH * scale, height: PAGE_HEIGHT * scale }}>
-          <img
-            className="paper-bg"
-            src={paperDataUri(notebook.paper, notebook.paperColor)}
-            alt=""
-            draggable={false}
+      <div className={`notebook-body${stripOpen ? ' with-strip' : ''}`}>
+        {stripOpen && (
+          <PageStrip
+            notebook={notebook}
+            current={current.id}
+            onGo={goTo}
+            onInsert={addPage}
+            onMove={moveTo}
+            onRemove={(id) => void remove(id)}
+            onNeed={need}
           />
-          <canvas ref={inkRef} className="ink-layer" />
-          <canvas
-            ref={liveRef}
-            className="ink-layer ink-live"
-            style={{ touchAction: penOnly ? 'pan-y' : 'none' }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-          />
-          <DecorLayer decorations={decorations} scale={scale} onChange={setDecorations} />
+        )}
+        <div className="paper-viewport">
+          <div
+            ref={columnRef}
+            className="notebook-pages"
+            style={{ gap: GAP }}
+            onPointerDownCapture={onTouchDown}
+            onPointerMoveCapture={onTouchMove}
+            onPointerUpCapture={onTouchUp}
+            onPointerCancelCapture={onTouchUp}
+          >
+            {pagesBefore > 0 && <div style={{ height: pagesBefore - GAP }} aria-hidden />}
+            {shown.map((p, i) => {
+              const { paper, paperColor } = pagePaper(notebook, p);
+              return (
+                <NotebookPageView
+                  key={p.id}
+                  page={p}
+                  paper={paper}
+                  paperColor={paperColor}
+                  scale={scale}
+                  visible
+                  index={range[0] + i}
+                  total={pageCount}
+                  tool={tool}
+                  ink={ink}
+                  size={size}
+                  penOnly={penOnly}
+                  pinching={pinching}
+                  onCommit={onCommit}
+                  onDecorations={onDecorations}
+                  onStrokeTime={onStrokeTime}
+                />
+              );
+            })}
+            {pagesAfter > 0 && <div style={{ height: pagesAfter - GAP }} aria-hidden />}
+            <button
+              type="button"
+              className="btn notebook-add-page"
+              onClick={() => addPage(notebook.pages[pageCount - 1].id)}
+            >
+              <Plus size={15} aria-hidden /> {t('ink.pages.add')}
+            </button>
+          </div>
         </div>
       </div>
     </div>

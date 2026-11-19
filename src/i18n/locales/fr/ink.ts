@@ -30,6 +30,34 @@ export const ink = {
     message: 'Le bouton Annuler de la barre d’outils les rétablit.',
     confirm: 'Effacer',
   },
+  /** Pages d'un carnet (#2). */
+  pages: {
+    title: 'Pages du carnet',
+    toggle: 'Afficher ou masquer les miniatures des pages',
+    label: 'Page {index} sur {total}',
+    strokes: {
+      one: '{count} tracé',
+      other: '{count} tracés',
+    },
+    add: 'Ajouter une page',
+    insertAfter: 'Insérer une page après',
+    moveUp: 'Monter la page',
+    moveDown: 'Descendre la page',
+    remove: 'Supprimer la page',
+    removeConfirm: {
+      title: 'Supprimer cette page ?',
+      message: {
+        one: 'Elle contient {count} tracé.',
+        other: 'Elle contient {count} tracés.',
+      },
+    },
+  },
+  zoom: {
+    label: 'Zoom',
+    in: 'Zoom avant ({keys}, ou pincer à deux doigts)',
+    out: 'Zoom arrière',
+    reset: 'Revenir à la largeur de la page',
+  },
   categories: {
     ecriture: 'Écriture',
     quadrillage: 'Quadrillages',

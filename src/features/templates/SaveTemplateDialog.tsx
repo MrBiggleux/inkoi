@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import { getFullPage } from '@/features/export/fullPage';
 import { Modal } from '@/bestiaire/Modal';
-import { backend } from '@/lib/backend';
 import { useT } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
@@ -16,7 +16,8 @@ export function SaveTemplateDialog({ pageId }: { pageId: string }) {
   const [description, setDescription] = useState('');
 
   useEffect(() => {
-    void backend.getPage(pageId).then((p) => {
+    // Page complète : un modèle tiré d'un carnet garde toutes ses pages (#2).
+    void getFullPage(pageId).then((p) => {
       setPage(p);
       setName(p.title || t('templates.save.defaultName'));
     });

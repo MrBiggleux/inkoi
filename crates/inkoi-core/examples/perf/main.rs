@@ -382,12 +382,39 @@ fn run(dir: &Path) {
         "pour comparaison",
     );
 
-    let (cold, warm, notebook) = twice(|| store.get_page(&marks.heavy_notebook).expect("carnet"));
+    // Carnet de 200 pages (#2) : comme l'interface l'ouvre (pages sans leurs tracés, sauf la
+    // première), puis les tracés des pages affichées, puis la lecture complète (synchronisation).
+    let (cold, warm, light) = twice(|| store.get_page_light(&marks.heavy_notebook).expect("carnet"));
     add(
-        "Ouverture du carnet de 50 000 tracés (lecture)",
+        "Ouverture du carnet de 200 pages (page légère)",
         (cold, warm),
         Some(400.0),
-        "une seule page par carnet aujourd'hui",
+        "tracés des pages lus à leur affichage",
+    );
+    let shown: Vec<String> = light.content["pages"]
+        .as_array()
+        .map(|pages| {
+            pages
+                .iter()
+                .skip(1)
+                .take(3)
+                .filter_map(|p| p["id"].as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let (cold, warm, _) = twice(|| store.notebook_pages(&marks.heavy_notebook, &shown).expect("pages"));
+    add(
+        "Tracés de 3 pages affichées du carnet",
+        (cold, warm),
+        None,
+        "en défilant",
+    );
+    let (cold, warm, notebook) = twice(|| store.get_page(&marks.heavy_notebook).expect("carnet"));
+    add(
+        "Lecture complète du carnet (50 000 tracés)",
+        (cold, warm),
+        None,
+        "synchronisation, export, corbeille",
     );
 
     // Comme l'interface l'ouvre (#163) : lignes réassemblées, contenu riche remplacé par un aperçu.
@@ -572,13 +599,16 @@ fn run(dir: &Path) {
             links += usize::from(node.get("type").and_then(Value::as_str) == Some("pageMention"));
         });
     }
-    let strokes = notebook.content["strokes"].as_array().map_or(0, Vec::len);
+    let strokes: usize = notebook.content["pages"].as_array().map_or(0, |pages| {
+        pages.iter().map(|p| p["strokes"].as_array().map_or(0, Vec::len)).sum()
+    });
+    let notebook_pages = notebook.content["pages"].as_array().map_or(0, Vec::len);
     let db_rows = database.content["rows"].as_array().map_or(0, Vec::len);
     let blocks = page.content["content"].as_array().map_or(0, Vec::len);
 
     println!("## Mesures (`cargo run --release -p inkoi-core --example perf -- --run`)\n");
     println!(
-        "Base : {count} pages, document de {blocks} blocs, carnet de {strokes} tracés, base de {db_rows} lignes, \
+        "Base : {count} pages, document de {blocks} blocs, carnet de {notebook_pages} pages et {strokes} tracés, base de {db_rows} lignes, \
          {links} liens, {tasks} tâches datées ; {sources} pages citent la page la plus liée ; {hits} pages contiennent \
          le mot cherché.\n"
     );

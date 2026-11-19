@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { lightNotebook, mergeNotebookPages, readNotebook } from '@/lib/notebook';
+import type { InkStroke, NotebookContent } from '@/lib/types';
+import {
+  insertPage,
+  movePage,
+  removePage,
+  savePayload,
+  setPagePaper,
+  setPageStrokes,
+  withLoadedStrokes,
+} from './notebookPages';
+
+const stroke = (id: string) =>
+  ({ id, tool: 'pen', color: '#000', size: 3, points: [] }) as InkStroke;
+const book = (): NotebookContent => ({
+  paper: 'lined',
+  paperColor: 'cream',
+  pages: [
+    { id: 'a', strokes: [stroke('1')] },
+    { id: 'b', paper: 'grid', strokeCount: 2 },
+    { id: 'c', strokes: [] },
+  ],
+});
+
+describe('carnet : lecture', () => {
+  it('un carnet d’une page (schéma 1) devient sa première page', () => {
+    expect(
+      readNotebook({ paper: 'dots', strokes: [stroke('1')], decorations: [{ id: 'd' }] }),
+    ).toEqual({
+      paper: 'dots',
+      paperColor: 'cream',
+      pages: [{ id: 'p1', strokes: [stroke('1')], decorations: [{ id: 'd' }] }],
+    });
+    expect(readNotebook(null).pages).toHaveLength(1);
+    expect(readNotebook({ pages: [] }).pages).toHaveLength(1);
+  });
+
+  it('page légère et écriture du moteur de démo (mêmes règles que le cœur)', () => {
+    const full = {
+      pages: [
+        { id: 'a', strokes: [stroke('1')] },
+        { id: 'b', strokes: [stroke('2')] },
+      ],
+    };
+    expect(lightNotebook(full)).toEqual({
+      pages: [
+        { id: 'a', strokes: [stroke('1')], strokeCount: 1 },
+        { id: 'b', strokeCount: 1 },
+      ],
+    });
+    expect(mergeNotebookPages(full, { pages: [{ id: 'b', strokeCount: 1 }, { id: 'n' }] })).toEqual(
+      {
+        pages: [
+          { id: 'b', strokes: [stroke('2')] },
+          { id: 'n', strokes: [] },
+        ],
+      },
+    );
+  });
+});
+
+describe('carnet : opérations sur les pages', () => {
+  it('insère après une page, au même papier', () => {
+    const [next, id] = insertPage(book(), 'b');
+    expect(next.pages.map((p) => p.id)).toEqual(['a', 'b', id, 'c']);
+    expect(next.pages[2]).toMatchObject({ paper: 'grid', paperColor: 'cream', strokes: [] });
+    expect(insertPage(book())[0].pages).toHaveLength(4);
+  });
+
+  it('déplace, retire (jamais la dernière) et change le papier', () => {
+    expect(movePage(book(), 'c', 0).pages.map((p) => p.id)).toEqual(['c', 'a', 'b']);
+    expect(movePage(book(), 'a', 99).pages.map((p) => p.id)).toEqual(['b', 'c', 'a']);
+    expect(removePage(book(), 'b').pages.map((p) => p.id)).toEqual(['a', 'c']);
+    const single: NotebookContent = { paper: 'lined', pages: [{ id: 'x', strokes: [] }] };
+    expect(removePage(single, 'x')).toBe(single);
+    const papered = setPagePaper(book(), 'c', 'music', 'white');
+    expect(papered.pages[2]).toMatchObject({ paper: 'music', paperColor: 'white' });
+    expect(papered.paper).toBe('music');
+  });
+
+  it('tracés : chargés sans écraser, modifiés, enregistrés seulement s’ils ont changé', () => {
+    const loaded = withLoadedStrokes(book(), { b: [stroke('2'), stroke('3')], a: [] });
+    expect(loaded.pages[0].strokes).toEqual([stroke('1')]);
+    expect(loaded.pages[1]).toEqual({
+      id: 'b',
+      paper: 'grid',
+      strokes: [stroke('2'), stroke('3')],
+    });
+    expect(withLoadedStrokes(loaded, {})).toBe(loaded);
+    const drawn = setPageStrokes(loaded, 'c', [stroke('4')]);
+    expect(savePayload(drawn, new Set(['c'])).pages).toEqual([
+      { id: 'a', strokeCount: 1 },
+      { id: 'b', paper: 'grid', strokeCount: 2 },
+      { id: 'c', strokes: [stroke('4')] },
+    ]);
+  });
+});

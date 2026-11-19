@@ -28,6 +28,7 @@ export const shortcuts = {
     openLink: 'Ouvrir un lien',
     copyBlock: 'Copier un bloc en le glissant',
     spelling: 'Faute d’orthographe suivante',
+    notebookZoom: 'Zoom dans un carnet',
     rename: 'Renommer la page',
     pageMenu: 'Actions de la page',
     movePage: 'Monter ou descendre la page',

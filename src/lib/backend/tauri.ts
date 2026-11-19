@@ -24,6 +24,7 @@ export const tauriBackend: Backend = {
   getRowContent: (pageId, rowId) => invoke('rows_content_get', { pageId, rowId }),
   setRowContent: (pageId, rowId, content) => invoke('rows_content_set', { pageId, rowId, content }),
   getRowContents: (pageId) => invoke('rows_contents', { pageId }),
+  getNotebookPages: (pageId, ids) => invoke('notebook_pages_get', { pageId, ids }),
 
   getPageMeta: (id) => invoke('pages_meta_get', { id }),
   listPageMeta: () => invoke('pages_meta_list'),

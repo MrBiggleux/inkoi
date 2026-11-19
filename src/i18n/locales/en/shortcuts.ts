@@ -29,6 +29,7 @@ export const shortcuts: Messages['shortcuts'] = {
     openLink: 'Open a link',
     copyBlock: 'Copy a block by dragging it',
     spelling: 'Next spelling mistake',
+    notebookZoom: 'Zoom in a notebook',
     rename: 'Rename the page',
     pageMenu: 'Page actions',
     movePage: 'Move the page up or down',

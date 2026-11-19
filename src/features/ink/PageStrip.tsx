@@ -1,0 +1,222 @@
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { memo, useEffect, useRef } from 'react';
+import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
+import { useT } from '@/i18n';
+import { pagePaper, strokeCount } from '@/lib/notebook';
+import type { NotebookContent, NotebookPage } from '@/lib/types';
+import { paperDataUri } from './paper';
+import { outlineToSvgPath, PAGE_HEIGHT, PAGE_WIDTH, strokeOutline } from './strokes';
+
+interface StripProps {
+  notebook: NotebookContent;
+  current: string | null;
+  onGo: (id: string) => void;
+  onInsert: (afterId: string) => void;
+  onMove: (id: string, to: number) => void;
+  onRemove: (id: string) => void;
+  /** Miniatures à l'écran dont les tracés ne sont pas encore lus. */
+  onNeed: (ids: string[]) => void;
+}
+
+/**
+ * Miniatures des pages (#2) : aller à une page, insérer après, monter, descendre, supprimer
+ * (menu au clic droit ou touche Menu / Maj+F10), réordonner en glissant ou au clavier
+ * (Alt+↑ / Alt+↓). Les tracés d'une miniature ne sont lus que lorsqu'elle s'affiche.
+ */
+export function PageStrip({
+  notebook,
+  current,
+  onGo,
+  onInsert,
+  onMove,
+  onRemove,
+  onNeed,
+}: StripProps) {
+  const t = useT();
+  const list = useRef<HTMLOListElement>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const ids = notebook.pages.map((p) => p.id);
+  const idsKey = ids.join('|');
+
+  // Miniatures à l'écran : leurs tracés sont demandés au carnet.
+  const need = useRef(onNeed);
+  useEffect(() => {
+    need.current = onNeed;
+  });
+  useEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const wanted = entries
+          .filter((e) => e.isIntersecting)
+          .map((e) => (e.target as HTMLElement).dataset.thumb!)
+          .filter(Boolean);
+        if (wanted.length) need.current(wanted);
+      },
+      { root, rootMargin: '200px 0px' },
+    );
+    root.querySelectorAll('[data-thumb]').forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [idsKey]);
+
+  const items = (page: NotebookPage, index: number): MenuItem[] => [
+    {
+      label: t('ink.pages.insertAfter'),
+      icon: <Plus size={14} />,
+      onClick: () => onInsert(page.id),
+    },
+    {
+      label: t('ink.pages.moveUp'),
+      icon: <ArrowUp size={14} />,
+      disabled: index === 0,
+      onClick: () => onMove(page.id, index - 1),
+    },
+    {
+      label: t('ink.pages.moveDown'),
+      icon: <ArrowDown size={14} />,
+      disabled: index === notebook.pages.length - 1,
+      onClick: () => onMove(page.id, index + 1),
+    },
+    '-',
+    {
+      label: t('ink.pages.remove'),
+      icon: <Trash2 size={14} />,
+      danger: true,
+      disabled: notebook.pages.length <= 1,
+      onClick: () => onRemove(page.id),
+    },
+  ];
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    onMove(String(active.id), ids.indexOf(String(over.id)));
+  };
+
+  return (
+    <nav className="page-strip" aria-label={t('ink.pages.title')}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          <ol ref={list}>
+            {notebook.pages.map((page, index) => (
+              <Thumb
+                key={page.id}
+                notebook={notebook}
+                page={page}
+                index={index}
+                active={page.id === current}
+                onGo={onGo}
+                onMenu={(event, keyboard) =>
+                  keyboard
+                    ? openMenuFrom(event.currentTarget as HTMLElement, items(page, index))
+                    : openMenu(event as React.MouseEvent, items(page, index))
+                }
+                onMove={onMove}
+              />
+            ))}
+          </ol>
+        </SortableContext>
+      </DndContext>
+      <button
+        type="button"
+        className="btn small page-strip-add"
+        onClick={() => onInsert(notebook.pages[notebook.pages.length - 1].id)}
+      >
+        <Plus size={14} aria-hidden /> {t('ink.pages.add')}
+      </button>
+    </nav>
+  );
+}
+
+const Thumb = memo(function Thumb({
+  notebook,
+  page,
+  index,
+  active,
+  onGo,
+  onMenu,
+  onMove,
+}: {
+  notebook: NotebookContent;
+  page: NotebookPage;
+  index: number;
+  active: boolean;
+  onGo: (id: string) => void;
+  onMenu: (event: React.MouseEvent | React.KeyboardEvent, keyboard: boolean) => void;
+  onMove: (id: string, to: number) => void;
+}) {
+  const t = useT();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: page.id,
+  });
+  const { paper, paperColor } = pagePaper(notebook, page);
+  const label = t('ink.pages.label', { index: index + 1, total: notebook.pages.length });
+  return (
+    <li
+      ref={setNodeRef}
+      className={`page-thumb${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      data-thumb={page.id}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        aria-current={active ? 'page' : undefined}
+        title={t('ink.pages.strokes', { count: strokeCount(page) })}
+        {...attributes}
+        {...listeners}
+        onClick={() => onGo(page.id)}
+        onContextMenu={(e) => onMenu(e, false)}
+        onKeyDown={(e) => {
+          if (isMenuKey(e)) {
+            e.preventDefault();
+            onMenu(e, true);
+          } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            e.preventDefault();
+            onMove(page.id, index + (e.key === 'ArrowUp' ? -1 : 1));
+          } else if (e.key === 'Enter') {
+            onGo(page.id);
+          } else listeners?.onKeyDown?.(e);
+        }}
+      >
+        <span className="page-thumb-paper">
+          <img src={paperDataUri(paper, paperColor)} alt="" draggable={false} />
+          {page.strokes && (
+            <svg viewBox={`0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}`} aria-hidden>
+              {page.strokes.slice(0, 600).map((stroke) => (
+                <path
+                  key={stroke.id}
+                  d={outlineToSvgPath(strokeOutline(stroke))}
+                  fill={stroke.color}
+                  opacity={stroke.tool === 'highlighter' ? 0.35 : 1}
+                />
+              ))}
+            </svg>
+          )}
+        </span>
+        <span className="page-thumb-number" aria-hidden>
+          {index + 1}
+        </span>
+      </button>
+    </li>
+  );
+});

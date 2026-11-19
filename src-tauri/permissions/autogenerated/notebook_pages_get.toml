@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notebook-pages-get"
+description = "Enables the notebook_pages_get command without any pre-configured scope."
+commands.allow = ["notebook_pages_get"]
+
+[[permission]]
+identifier = "deny-notebook-pages-get"
+description = "Denies the notebook_pages_get command without any pre-configured scope."
+commands.deny = ["notebook_pages_get"]

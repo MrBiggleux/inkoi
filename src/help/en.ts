@@ -186,6 +186,8 @@ export const en: HelpContent = {
           items: [
             'The pen’s **eraser** button erases; **pen only** mode ignores fingers and palm.',
             '{key:undo} undoes the last stroke, {key:redo} brings it back.',
+            'A notebook has **several pages**, one below the other: “Add a page” at the bottom or + in the toolbar (after the current page, with the same paper). The **Thumbnails** button shows the pages: click one to go there; drag a thumbnail, or Alt+↑ / Alt+↓, to move it; right-click or the Menu key to insert after, move up, move down or delete. **Paper** is chosen per page.',
+            '**Zoom**: {key:notebookZoom}, pinch with two fingers, or the − and + buttons; the percentage goes back to the page width.',
             'For a sketch in the middle of a text, use the **Drawing** block of a document.',
           ],
         },

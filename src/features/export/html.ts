@@ -22,7 +22,7 @@ import {
   textColor,
   type PMNode,
 } from './prosemirror';
-import { notebookSvgBody } from './svg';
+import { notebookSvgBodies } from './svg';
 import { databaseDocument, pageTable, type TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
 
@@ -256,8 +256,9 @@ const NOTEBOOK_STYLES = `
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; }
 svg { display: block; width: 100%; height: auto; }
+svg + svg { margin-top: 8px; }
 @page { size: A4; margin: 0; }
-@media print { svg { width: 210mm; height: 297mm; } }
+@media print { svg { width: 210mm; height: 297mm; break-after: page; } svg + svg { margin-top: 0; } }
 `;
 
 function htmlDocument(title: string, body: string, styles = STYLES): string {
@@ -280,11 +281,16 @@ export function tablePageToHtml(heading: string, table: TableData): string {
   return htmlDocument(heading, `<h1>${escapeHtml(heading)}</h1>\n${tableToHtml(table)}`);
 }
 
-/** Carnet : la page dessinée occupe toute la feuille A4 (pas de titre, comme à l'écran). */
+/** Carnet : chaque page dessinée occupe une feuille A4 (pas de titre, comme à l'écran). */
 export function notebookToHtml(heading: string, content: unknown): string {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}" role="img" ` +
-    `aria-label="${escapeHtml(heading)}">${notebookSvgBody(content)}</svg>`;
+  const pages = notebookSvgBodies(content);
+  const svg = pages
+    .map(
+      (body, i) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}" role="img" ` +
+        `aria-label="${escapeHtml(pages.length > 1 ? `${heading} (${i + 1}/${pages.length})` : heading)}">${body}</svg>`,
+    )
+    .join('\n');
   return htmlDocument(heading, svg, NOTEBOOK_STYLES);
 }
 

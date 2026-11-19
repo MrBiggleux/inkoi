@@ -100,6 +100,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::ydoc::MIGRATION,
     // Contenu riche des lignes des bases (issue 163).
     crate::db_rows::MIGRATION_CONTENT,
+    // Carnets de plusieurs pages (issue 2) : une ligne par page, carnets rangés à l'ouverture.
+    crate::notebook_pages::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -221,6 +223,8 @@ impl SqliteStore {
         let store = Self { conn, read_only: false };
         // Notes des lignes devenues un contenu riche (#163), avant les index qui le lisent.
         store.convert_row_notes_if_needed()?;
+        // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
+        store.upgrade_notebooks()?;
         // Données dérivées à recalculer après une migration (tâches, #98).
         store.reindex_tasks_if_needed()?;
         store.reindex_search_if_needed()?;
@@ -280,6 +284,11 @@ impl SqliteStore {
     }
 
     /// Ligne brute d'une page, contenu illisible compris.
+    pub(crate) fn load_stored(&self, id: &str) -> Result<StoredPage> {
+        self.load(id)
+    }
+
+    /// Ligne brute d'une page, contenu illisible compris.
     fn load(&self, id: &str) -> Result<StoredPage> {
         self.conn
             .query_row(
@@ -292,12 +301,16 @@ impl SqliteStore {
     }
 
     fn readable(&self, stored: StoredPage) -> Result<Page> {
+        let mut page = self.readable_without_assembly(stored)?;
+        self.assemble_rows(&mut page)?;
+        self.assemble_notebook(&mut page)?;
+        Ok(page)
+    }
+
+    /// Page lisible, sans ses lignes de base ni ses pages de carnet (page légère, #2).
+    pub(crate) fn readable_without_assembly(&self, stored: StoredPage) -> Result<Page> {
         match stored.content_error {
-            None => {
-                let mut page = stored.page;
-                self.assemble_rows(&mut page)?;
-                Ok(page)
-            }
+            None => Ok(stored.page),
             Some(error) => {
                 self.quarantine(&stored.page.id, &stored.content_raw, &error)?;
                 Err(CoreError::CorruptContent(stored.page.id))
@@ -492,6 +505,8 @@ impl SqliteStore {
             ],
         )?;
         if content_changed {
+            // Carnets (#2) : chaque page dans `notebook_pages`, tracés seulement s'ils sont fournis.
+            self.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
             let diff = self.store_rows(&page.id, &page.kind, page.schema, &mut page.content)?;
             self.index_links(&page.id, &page.kind, &page.content)?;
             self.index_tasks(&page.id, &page.kind, &page.content)?;
@@ -548,8 +563,20 @@ impl SqliteStore {
     ///
     /// Un parent absent, ou qui ferait de la page sa propre descendante, est remplacé par la racine.
     pub fn import_page(&self, page: &Page) -> Result<()> {
+        // Carnet d'une page reçu d'une version d'avant (#2) : il devient un carnet de pages.
+        let upgraded;
+        let page = if page.kind == PageKind::Notebook && page.schema < crate::notebook_pages::NOTEBOOK_SCHEMA {
+            let mut copy = page.clone();
+            crate::notebook_pages::upgrade_v1(&mut copy.content);
+            copy.schema = crate::notebook_pages::NOTEBOOK_SCHEMA;
+            upgraded = copy;
+            &upgraded
+        } else {
+            page
+        };
         self.transaction(|s| {
             s.import_page_inner(page)?;
+            s.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
             s.reconcile_doc(page, None)?;
             // Base : ses lignes reçoivent leur contenu riche (#163), lu ensuite par les index.
@@ -737,9 +764,9 @@ pub struct QuarantinedContent {
 
 /// Ligne de `pages` avec ses colonnes JSON brutes : une écriture garde ce qu'elle ne change pas,
 /// même illisible.
-struct StoredPage {
+pub(crate) struct StoredPage {
     /// Contenu `null` et couverture absente s'ils sont illisibles.
-    page: Page,
+    pub(crate) page: Page,
     content_raw: String,
     content_error: Option<String>,
     cover_raw: Option<String>,

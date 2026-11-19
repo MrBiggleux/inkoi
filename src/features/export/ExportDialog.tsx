@@ -12,8 +12,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
 import { describeError, useT } from '@/i18n';
-import { backend } from '@/lib/backend';
-import { withRowContents } from './rowContents';
+import { getFullPage } from './fullPage';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -34,8 +33,8 @@ export function ExportDialog({ pageId }: { pageId: string }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState<ExportFormat | 'print' | null>(null);
 
-  // Base : avec le contenu de ses fiches (#163), lu ici puisqu'il ne voyage pas avec elle.
-  useEffect(() => void backend.getPage(pageId).then(withRowContents).then(setPage), [pageId]);
+  // Page complète : contenu des fiches d'une base (#163), toutes les pages d'un carnet (#2).
+  useEffect(() => void getFullPage(pageId).then(setPage), [pageId]);
   const close = () => setDialog(null);
 
   const run = async (format: ExportFormat) => {

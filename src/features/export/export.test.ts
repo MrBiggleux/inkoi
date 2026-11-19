@@ -180,6 +180,19 @@ describe('HTML', () => {
     expect(out).toContain('<svg');
     expect(out).toContain('@page { size: A4; margin: 0; }');
   });
+
+  it('carnet de plusieurs pages : une feuille par page', () => {
+    const out = pageToHtml(
+      makePage('notebook', {
+        pages: [
+          { id: 'a', strokes: [] },
+          { id: 'b', strokes: [] },
+        ],
+      }),
+    );
+    expect(out.match(/<svg\b/g)).toHaveLength(2);
+    expect(out).toContain('break-after: page');
+  });
 });
 
 describe('CSV', () => {
@@ -278,6 +291,19 @@ describe('SVG du carnet', () => {
     expect(svg).toContain('fill="#1d3b8f"');
     expect(svg).toContain('fill="#ffd400" fill-opacity="0.35"');
     expect(svg.match(/<svg\b/g)).toHaveLength(1);
+  });
+
+  it('plusieurs pages (#2) : l’une sous l’autre, chacune avec son papier', () => {
+    const svg = notebookToSvg('Carnet', {
+      paper: 'blank',
+      pages: [
+        { id: 'a', strokes: [] },
+        { id: 'b', paper: 'grid', strokes: [] },
+      ],
+    });
+    expect(svg).toContain('viewBox="0 0 1000 2868"');
+    expect(svg).toContain('translate(0 1454)');
+    expect(svg.match(/<g class="paper">/g)).toHaveLength(2);
   });
 });
 
