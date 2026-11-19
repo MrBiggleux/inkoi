@@ -347,11 +347,15 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 déjà par ailleurs (OneDrive, Google Drive pour ordinateur, partage du NAS, Syncthing…). Aucun serveur Inkoi.
 
 ```
-Inkoi/inkoi-sync.json                   en-tête en clair : paramètres Argon2id, sel, texte de contrôle
+Inkoi/notylus-sync.json                 en-tête en clair : paramètres Argon2id, sel, texte de contrôle
 Inkoi/devices/<appareil>/device.enc       nom de l'appareil, dernière synchronisation
 Inkoi/devices/<appareil>/pages/<nom>.enc  dernière version de chaque page écrite par cet appareil
+Inkoi/devices/<appareil>/docs/<nom>/      journal Yjs d'un document : mises à jour et instantanés (coffre v2)
 Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
 ```
+
+Le format de chaque fichier (trames, étiquettes, règles de lecture) est décrit dans [SYNC-FORMAT.md](SYNC-FORMAT.md),
+tenu à jour à chaque changement de format.
 
 - **Chiffrement** : clé de 32 octets dérivée de la phrase secrète (Argon2id, 64 Mio, 3 passes), sous-clés HMAC-SHA256
   pour le chiffrement et les noms. Chaque fichier est compressé puis scellé avec XChaCha20-Poly1305 (nonce aléatoire,
@@ -381,6 +385,11 @@ Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
   format plus récent n'est ni lue ni remplacée : elle est comptée dans `SyncReport.newer` (« en attente de mise à
   jour » dans les réglages). Le type et le schéma d'une page voyagent avec elle ; le schéma n'entre dans l'empreinte
   qu'au-delà de 1 (les empreintes d'avant ne changent pas).
+- **Journal Yjs** (coffre v2, ADR 0005, #100, `journal.rs`) : par appareil et par document, des mises à jour Yjs
+  chiffrées et numérotées, compactées en instantanés au-delà de 64 mises à jour ou 256 Kio (l'instantané est écrit
+  avant toute suppression). La lecture suit des curseurs gardés par l'appelant, s'arrête au premier trou ou fichier
+  illisible et repart d'un instantané quand les mises à jour attendues ont été compactées. Stockage seul pour
+  l'instant : l'éditeur et le cœur s'y branchent avec B3.2 (#101), la migration des pages avec B3.3 (#102).
 - **Suppressions** : version « supprimée » ; une modification l'emporte sur une suppression parallèle. Les sous-pages
   encore présentes d'une page supprimée ailleurs remontent d'un niveau.
 - **État local** (migration n° 3) : `sync_pages` (vecteur et empreinte de la dernière version échangée, `updated_at`

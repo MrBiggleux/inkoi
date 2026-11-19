@@ -7,13 +7,15 @@
 pub mod crypto;
 mod engine;
 pub mod error;
+pub mod journal;
 pub mod record;
 pub mod vv;
 
 pub use crypto::{Vault, VaultHeader};
 pub use engine::{
-    create_vault, has_pages, is_attachment_id, is_device_id, read_header, sync, Conflict, SyncOptions, SyncReport,
-    CONFLICT_SUFFIX, COUNTER_KEY, HEADER_FILE,
+    create_vault, has_pages, is_attachment_id, is_device_id, is_vault, read_header, sync, Conflict, SyncOptions,
+    SyncReport, CONFLICT_SUFFIX, COUNTER_KEY, HEADER_FILE, RENAMED_HEADER_FILE,
 };
 pub use error::{Result, SyncError};
+pub use journal::{CompactPolicy, Compaction, Cursors, DocUpdate, Journal, JournalRead, JOURNAL_FORMAT};
 pub use record::DeviceInfo;

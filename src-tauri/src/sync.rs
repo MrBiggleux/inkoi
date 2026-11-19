@@ -171,11 +171,10 @@ fn default_device_name() -> String {
 /// « Notylus » s'il y en a déjà un (coffre créé avant le renommage, #75 : les autres appareils,
 /// encore sur une ancienne version, continuent d'y écrire).
 fn vault_dir(chosen: &Path) -> PathBuf {
-    let is_vault = |p: &Path| p.join(inkoi_sync::HEADER_FILE).is_file();
     let named = |name: &str| chosen.file_name().is_some_and(|n| n == name);
-    if is_vault(chosen) || named(VAULT_DIR) || named(LEGACY_VAULT_DIR) {
+    if inkoi_sync::is_vault(chosen) || named(VAULT_DIR) || named(LEGACY_VAULT_DIR) {
         chosen.to_path_buf()
-    } else if is_vault(&chosen.join(LEGACY_VAULT_DIR)) {
+    } else if inkoi_sync::is_vault(&chosen.join(LEGACY_VAULT_DIR)) {
         chosen.join(LEGACY_VAULT_DIR)
     } else {
         chosen.join(VAULT_DIR)
@@ -482,6 +481,11 @@ mod tests {
         assert_eq!(vault_dir(&dir.join("Inkoi")), dir.join("Inkoi"));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(inkoi_sync::HEADER_FILE), "{}").unwrap();
+        assert_eq!(vault_dir(&dir), dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        // En-tête sous le nom d'après le renommage : reconnu aussi.
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(inkoi_sync::RENAMED_HEADER_FILE), "{}").unwrap();
         assert_eq!(vault_dir(&dir), dir);
         std::fs::remove_dir_all(&dir).unwrap();
     }

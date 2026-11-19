@@ -528,3 +528,28 @@ fn future_pages_and_records_are_kept() {
     assert_eq!(a.page("projet").unwrap().title, "Projet renommé");
     assert_eq!(std::fs::read(&file).unwrap(), sealed);
 }
+
+#[test]
+fn vault_header_keeps_its_historical_name() {
+    use inkoi_sync::{is_vault, HEADER_FILE, RENAMED_HEADER_FILE};
+    // Un coffre neuf garde le nom que cherchent les appareils encore sur une ancienne version.
+    let folder = TempDir::new().unwrap();
+    create_vault(folder.path(), "phrase", true).unwrap();
+    assert_eq!(HEADER_FILE, "notylus-sync.json");
+    assert!(folder.path().join(HEADER_FILE).is_file());
+    assert!(!folder.path().join(RENAMED_HEADER_FILE).exists());
+
+    // Un coffre créé sous le nom d'après le renommage est retrouvé, et jamais recréé.
+    let renamed = TempDir::new().unwrap();
+    create_vault(renamed.path(), "phrase", true).unwrap();
+    std::fs::rename(
+        renamed.path().join(HEADER_FILE),
+        renamed.path().join(RENAMED_HEADER_FILE),
+    )
+    .unwrap();
+    assert!(is_vault(renamed.path()));
+    let header = read_header(renamed.path()).unwrap().unwrap();
+    assert!(Vault::unlock(&header, "phrase").is_ok());
+    assert!(create_vault(renamed.path(), "autre", true).is_err());
+    assert!(!is_vault(TempDir::new().unwrap().path()));
+}

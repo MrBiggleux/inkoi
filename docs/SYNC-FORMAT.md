@@ -1,0 +1,231 @@
+# Format du coffre de synchronisation
+
+Description de référence des fichiers qu'Inkoi écrit dans le dossier de synchronisation (`crates/inkoi-sync`). Elle
+est tenue à jour à chaque changement de format (ADR 0005). Le principe et le déroulé d'un passage sont décrits dans
+[ARCHITECTURE.md](ARCHITECTURE.md#synchronisation).
+
+Le coffre est un dossier que l'utilisateur synchronise déjà par ailleurs (OneDrive, Google Drive, partage du NAS,
+Syncthing…). Aucun serveur Inkoi n'est impliqué. Le service de stockage ne voit que des fichiers chiffrés aux noms
+opaques : ni titres, ni contenu, ni identifiants, ni types de pièces jointes.
+
+## Vue d'ensemble
+
+```text
+notylus-sync.json                                en-tête en clair (§ 1)
+devices/<appareil>/device.enc                    nom de l'appareil, dernière synchronisation (§ 3)
+devices/<appareil>/pages/<nom>.enc               dernière version de chaque page, format 1 (§ 4)
+devices/<appareil>/docs/<nom>/<seq>.enc          journal Yjs : une mise à jour (§ 5)
+devices/<appareil>/docs/<nom>/s<seq>.enc         journal Yjs : instantané des mises à jour 1..=seq (§ 5)
+attachments/<nom>.enc                            pièces jointes, écrites une fois (§ 6)
+```
+
+- **`<appareil>`** : identifiant de l'appareil, 32 caractères hexadécimaux en minuscules. Il est tiré au hasard à la
+  première connexion et n'est jamais réutilisé.
+- **Un appareil n'écrit que dans son dossier** `devices/<appareil>/`, et dans `attachments/` pour des fichiers
+  nouveaux. Le client de synchronisation ne voit donc jamais deux appareils modifier le même fichier, et ne crée pas
+  de « copie en conflit ».
+- **Écritures atomiques** : chaque fichier est d'abord écrit sous un nom temporaire (`.<nom>.<aléa>.tmp`), puis
+  renommé. Les lecteurs ignorent les noms qui commencent par un point.
+- **Fichier incomplet** : un fichier copié à moitié par le client échoue au déchiffrement. Il est compté comme
+  « illisible » et relu au passage suivant ; il n'est jamais supprimé ni remplacé pour autant.
+
+## 1. En-tête `notylus-sync.json`
+
+C'est le seul fichier en clair. Il ne contient aucun secret.
+
+```json
+{
+  "format": 1,
+  "vault": "<uuid sans tirets>",
+  "kdf": {
+    "algorithm": "argon2id",
+    "memoryKib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "salt": "<16 octets en hexadécimal>"
+  },
+  "check": "<texte de contrôle scellé, en hexadécimal>"
+}
+```
+
+- **Nom du fichier** : `notylus-sync.json`, gardé depuis le renommage (#75), car les appareils restés sur une
+  ancienne version ne cherchent que lui.
+  - Les versions publiées entre le renommage et sa correction (#100) écrivaient `inkoi-sync.json`. Ce nom est encore
+    lu : `read_header` essaie `notylus-sync.json`, puis `inkoi-sync.json`.
+  - Un coffre n'est jamais recréé par-dessus l'un ou l'autre.
+- **`format`** : format du coffre. Un appareil refuse d'ouvrir un format qu'il ne connaît pas (`UnsupportedVault`).
+  Le journal du § 5 n'a pas changé ce numéro : il s'ajoute à côté des fichiers du format 1, que les versions
+  précédentes continuent de lire. Le passage au format 2 viendra avec la migration des pages (B3.3, #102).
+- **`check`** : le texte `notylus`, scellé avec l'étiquette `coffre` (§ 2). Il permet de vérifier la phrase secrète
+  sans rien déchiffrer d'autre.
+
+## 2. Clés et scellement
+
+- **Clé maîtresse** : 32 octets dérivés de la phrase secrète par Argon2id (v0x13), avec les paramètres et le sel de
+  l'en-tête : 64 Mio et 3 passes par défaut. La phrase n'est jamais écrite. La clé peut être gardée dans le trousseau
+  du système, jamais dans le coffre.
+- **Sous-clés** : `HMAC-SHA256(clé maîtresse, "inkoi-sync/" + étiquette)`.
+  - Étiquette `chiffrement` : clé de XChaCha20-Poly1305.
+  - Étiquette `noms` : clé des noms de fichiers.
+- **Noms opaques** : `<nom>` vaut `hex(HMAC-SHA256(clé des noms, nature + ":" + identifiant)[..16])`, soit 32
+  caractères hexadécimaux.
+  - Natures : `page` pour une version de page, `doc` pour un journal Yjs, `attachment` pour une pièce jointe.
+  - Sans la clé, impossible de relier un fichier à une page.
+- **Fichier scellé** : `NTY1` (4 octets) ‖ nonce aléatoire (24 octets) ‖ texte chiffré et étiquette d'authentification
+  (XChaCha20-Poly1305).
+  - L'**étiquette de nature** est passée en données associées : elle est authentifiée mais pas chiffrée.
+  - Un fichier présenté sous une autre nature échoue donc au déchiffrement.
+
+| Fichier                 | Étiquette      | Texte clair avant scellement                     |
+| ----------------------- | -------------- | ------------------------------------------------ |
+| `device.enc`            | `device`       | JSON compressé (Deflate brut)                    |
+| `pages/<nom>.enc`       | `page`         | JSON compressé (Deflate brut)                    |
+| `docs/<nom>/<seq>.enc`  | `doc-update`   | trame du journal compressée (Deflate brut, § 5)  |
+| `docs/<nom>/s<seq>.enc` | `doc-snapshot` | trame du journal compressée (Deflate brut, § 5)  |
+| `attachments/<nom>.enc` | `attachment`   | longueur de l'identifiant ‖ identifiant ‖ octets |
+
+## 3. Appareil `device.enc`
+
+```json
+{ "id": "<appareil>", "name": "PC du bureau", "lastSync": "2026-11-19T10:00:00Z" }
+```
+
+Il sert à l'affichage (« PC du bureau, il y a 5 min »). Un fichier dont `id` ne correspond pas à son dossier est
+ignoré.
+
+## 4. Versions de pages (format 1)
+
+Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière version de la page écrite par cet appareil
+(`PageRecord`) :
+
+```json
+{
+  "format": 1,
+  "id": "<identifiant de la page>",
+  "device": "<appareil auteur>",
+  "vv": { "<appareil>": 12, "<autre appareil>": 4 },
+  "page": {
+    "id": "…",
+    "parentId": null,
+    "title": "…",
+    "kind": "document",
+    "content": {},
+    "schema": 1,
+    "…": "…"
+  },
+  "meta": { "pinned": false, "tags": [], "appearance": null }
+}
+```
+
+- **`format`** : format de la version. Il est absent des versions écrites avant #94, qui valent 1. Une version d'un
+  format plus récent n'est ni lue ni remplacée (`SyncReport.newer`).
+- **`vv`** : vecteur de versions, un compteur par appareil. Le compteur est réservé avant l'écriture.
+- **`page`** : `null` pour une page supprimée.
+- **`meta`** : absent des versions écrites avant #86 ; les métadonnées locales sont alors gardées.
+- **Contrôles** : `device` doit être le dossier du fichier, et `<nom>` le nom opaque de `id`. Sinon le fichier est
+  illisible.
+- **Conflits** : deux versions parallèles se départagent de façon déterministe. Une page existante l'emporte sur une
+  suppression, puis la modification la plus récente gagne, puis l'empreinte départage. La perdante devient une page
+  « (version en conflit) ». Le journal du § 5 fera disparaître ces copies pour les documents (B3.2, #101).
+
+## 5. Journal des mises à jour Yjs (coffre v2)
+
+ADR 0005 : l'état d'un document est un `Y.Doc` (Yjs). Chaque appareil publie ses modifications sous forme de **mises
+à jour Yjs** (encodage v1 de lib0, celui de `Y.encodeStateAsUpdate` et de `yrs`), qui fusionnent caractère par
+caractère sans conflit. Ce paragraphe décrit le stockage, dans `crates/inkoi-sync/src/journal.rs` (#100). Le
+branchement de l'éditeur et du cœur vient avec B3.2 (#101).
+
+### Fichiers
+
+- **Dossier** : `devices/<appareil>/docs/<nom>/`, où `<nom>` est le nom opaque de nature `doc` de l'identifiant du
+  document.
+- **Numéros** : `<seq>` numérote les mises à jour de **cet appareil pour ce document**, à partir de 1. Il s'écrit en 16
+  chiffres hexadécimaux en minuscules : l'ordre des noms est celui des numéros. Un numéro n'est jamais réutilisé ; le
+  suivant vaut le plus grand numéro présent (mise à jour ou instantané), plus 1.
+- **Mise à jour** `<seq>.enc` : une transaction Yjs.
+- **Instantané** `s<seq>.enc` : la fusion (`merge_updates_v1`) de toutes les mises à jour 1..=seq de cet appareil
+  pour ce document.
+- **Durée de vie** : chaque fichier est écrit une fois et jamais réécrit. Il ne disparaît qu'au compactage, une fois
+  couvert par un instantané.
+
+### Trame
+
+Texte clair, avant la compression Deflate et le scellement :
+
+| Champ             | Taille   | Valeur                                          |
+| ----------------- | -------- | ----------------------------------------------- |
+| Signature         | 4 octets | `IKJ1`                                          |
+| Format            | 2 octets | `JOURNAL_FORMAT`, gros-boutiste ; 1 aujourd'hui |
+| Nature            | 1 octet  | 0 mise à jour, 1 instantané                     |
+| Numéro            | 8 octets | `<seq>`, gros-boutiste                          |
+| Longueur appareil | 1 octet  |                                                 |
+| Appareil          | variable | identifiant de l'appareil auteur, UTF-8         |
+| Longueur document | 2 octets | gros-boutiste                                   |
+| Document          | variable | identifiant du document, UTF-8                  |
+| Mise à jour Yjs   | le reste | encodage v1                                     |
+
+Un fichier n'est retenu que s'il correspond à son emplacement :
+
+- l'appareil de la trame est celui du dossier ;
+- le nom opaque du document est celui du dossier, et tous les fichiers d'un dossier portent le même document ;
+- la nature et le numéro sont ceux du nom de fichier, et la nature est aussi celle de l'étiquette de scellement ;
+- la mise à jour se décode.
+
+Un fichier déplacé, renuméroté ou présenté comme un instantané est donc refusé (compté comme illisible). Un appareil
+refuse aussi d'ajouter une mise à jour qui ne se décode pas : elle bloquerait les autres.
+
+### Écriture
+
+`Journal::append(document, mise à jour)` écrit `<seq>.enc` de façon atomique et renvoie le numéro. Les appels d'un
+même appareil sont sérialisés par l'appelant, comme un passage de synchronisation.
+
+### Compactage
+
+`Journal::compact(document, politique)` se déclenche au-delà de **64 mises à jour** ou de **256 Kio** de fichiers
+depuis le dernier instantané (`CompactPolicy::default()`). Il suit trois étapes :
+
+1. lire le dernier instantané et toutes les mises à jour suivantes. Si un fichier de l'appareil est illisible,
+   manquant ou d'un format plus récent, rien n'est fusionné ni supprimé ;
+2. écrire l'instantané `s<n>.enc`, `n` étant le dernier numéro lu ;
+3. **seulement ensuite**, supprimer les mises à jour 1..=n et les instantanés plus anciens.
+
+Un arrêt entre les étapes 2 et 3 ne perd rien : les fichiers restants sont couverts et seront supprimés au compactage
+suivant. Un appareil ne compacte que son propre journal.
+
+### Lecture
+
+`Journal::read_remote(curseurs)` lit les journaux des autres appareils. Les curseurs (`Cursors`, sérialisables) sont
+gardés par l'appelant : un par appareil et par document (`<appareil>/<nom>`), qui retient le dernier numéro appliqué.
+Pour chaque dossier :
+
+- si aucun numéro n'est plus grand que le curseur, rien n'est déchiffré (seuls les noms sont lus) ;
+- sinon, on lit les mises à jour **consécutives** à partir de curseur + 1 ;
+- si la suivante manque ou est illisible, on repart du plus récent instantané qui la couvre. C'est le cas d'un
+  curseur antérieur à un compactage, ou d'une mise à jour incomplète déjà couverte. Appliquer deux fois une même
+  mise à jour Yjs ne change rien, et un instantané peut recouvrir ce qui était déjà lu ;
+- la lecture s'arrête au premier **trou** (fichier pas encore arrivé : `missing`), au premier fichier **illisible**
+  (`unreadable`) ou au premier fichier d'un **format plus récent** (`newer`) ;
+- le curseur n'avance que sur la suite lue en entier.
+
+Les mises à jour lues pour un même document, tous appareils confondus, sont rendues fusionnées en une seule
+(`DocUpdate`). L'appelant les applique à son `Y.Doc`. `Journal::own_state` rend la fusion de tout ce que cet appareil
+a publié pour un document (reconstruction locale, vérifications).
+
+### Évolutions prévues
+
+- **B3.2 (#101)** : documents en Yjs dans l'éditeur (`y-prosemirror`) et dans le cœur (`yrs`). Les curseurs vivent
+  dans la base, et les documents quittent les versions de pages du § 4 au profit du journal.
+- **B3.3 (#102)** : migration. Chaque page devient une mise à jour initiale et l'en-tête passe au format 2. Un
+  appareil v1 voit alors « format 2 » et demande la mise à jour, sans rien écraser.
+- Un instantané ne couvre que les mises à jour de son auteur. Le journal d'un appareil retiré du coffre reste donc
+  lisible jusqu'à ce qu'un instantané commun le remplace (non prévu pour l'instant).
+
+## 6. Pièces jointes
+
+`attachments/<nom>.enc` est nommé d'après l'identifiant de la pièce jointe (nature `attachment`). Le texte clair vaut :
+
+- la longueur de l'identifiant, sur 4 octets gros-boutistes ;
+- l'identifiant ;
+- les octets du fichier, non recompressés (images, PDF et vidéos le sont déjà).
+
+Une pièce jointe est écrite une fois et jamais modifiée. Elle n'est pas encore supprimée du coffre.

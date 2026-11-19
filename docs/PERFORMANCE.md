@@ -12,6 +12,8 @@ cargo run --release -p inkoi-core --example perf -- --generate <dossier>
 cargo run --release -p inkoi-core --example perf -- --run <dossier>
 # Passage de synchronisation sur la même base
 cargo run --release -p inkoi-sync --example perf -- <dossier>
+# Journal Yjs du coffre v2 : document de 2 000 blocs, 10 000 mises à jour (sans base)
+cargo run --release -p inkoi-sync --example journal
 ```
 
 La base (`<dossier>/notylus.db`, 76 Mo) contient :
@@ -88,6 +90,21 @@ une lecture lente ou une attente de verrou ne fige plus la fenêtre, quelle que 
 | Passage sans changement       |       49.2 | 0 pages envoyées    |
 
 Cible du passage sans changement : 300 ms → ✅
+
+### Journal Yjs du coffre v2 (#100)
+
+Document de 2 000 paragraphes (forme de `y-prosemirror`) publié d'un bloc, puis 10 000 modifications d'un caractère,
+chacune ajoutée au journal avec le compactage par défaut (64 mises à jour ou 256 Kio). Deux exécutions.
+
+| Journal                                 |  Durée (ms) | Cible | Écart | Remarque                                       |
+| --------------------------------------- | ----------: | ----: | ----- | ---------------------------------------------- |
+| Publication du document initial         |   2,6 à 2,7 |     — |       | une mise à jour                                |
+| Ajout d'une mise à jour (p99)           | 0,14 à 0,16 |    16 | ✅    | médiane 0,06                                   |
+| Compactage (médiane / max)              |  6 à 7 / 18 |     — |       | 156 compactages, au fil des ajouts             |
+| Lecture complète par un nouvel appareil |   5,3 à 5,6 | 1 000 | ✅    | 18 fichiers, 47 Ko dans le coffre              |
+| Application au document Yjs             |   3,3 à 3,7 |     — |       |                                                |
+| Lecture d'une modification              |        0,07 |     — |       | 1 fichier déchiffré                            |
+| Lecture sans changement                 |        0,02 |     — |       | aucun fichier déchiffré (numéros des fichiers) |
 
 ### Interface (mode démo, Chromium sans écran)
 

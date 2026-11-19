@@ -3,7 +3,7 @@
 //! Disposition du coffre :
 //!
 //! ```text
-//! inkoi-sync.json                     en-tête en clair (paramètres de la clé, sans secret)
+//! notylus-sync.json                   en-tête en clair (paramètres de la clé, sans secret)
 //! devices/<appareil>/device.enc         nom de l'appareil, dernière synchronisation
 //! devices/<appareil>/pages/<nom>.enc    dernière version de chaque page écrite par cet appareil
 //! attachments/<nom>.enc                 pièces jointes (écrites une fois, jamais modifiées)
@@ -41,8 +41,12 @@ use crate::record::{
 };
 use crate::vv::{compare, merge, Causality, VersionVector};
 
-pub const HEADER_FILE: &str = "inkoi-sync.json";
-const DEVICES_DIR: &str = "devices";
+/// En-tête du coffre. Le nom d'avant le renommage est gardé (#75, ARCHITECTURE.md « Renommage ») :
+/// les appareils encore sur une ancienne version ne cherchent que lui.
+pub const HEADER_FILE: &str = "notylus-sync.json";
+/// Nom écrit par les versions publiées entre le renommage et sa correction : encore lu.
+pub const RENAMED_HEADER_FILE: &str = "inkoi-sync.json";
+pub(crate) const DEVICES_DIR: &str = "devices";
 const PAGES_DIR: &str = "pages";
 const ATTACHMENTS_DIR: &str = "attachments";
 const DEVICE_FILE: &str = "device.enc";
@@ -55,13 +59,25 @@ pub const CONFLICT_SUFFIX: &str = " (version en conflit)";
 
 /// En-tête du coffre, ou `None` si le dossier n'en contient pas.
 pub fn read_header(root: &Path) -> Result<Option<VaultHeader>> {
-    match std::fs::read(root.join(HEADER_FILE)) {
-        Ok(data) => serde_json::from_slice(&data)
-            .map(Some)
-            .map_err(|_| SyncError::NotAVault),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.into()),
+    for name in [HEADER_FILE, RENAMED_HEADER_FILE] {
+        match std::fs::read(root.join(name)) {
+            Ok(data) => {
+                return serde_json::from_slice(&data)
+                    .map(Some)
+                    .map_err(|_| SyncError::NotAVault);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
     }
+    Ok(None)
+}
+
+/// Le dossier contient-il un en-tête de coffre (sous l'un ou l'autre nom) ?
+pub fn is_vault(root: &Path) -> bool {
+    [HEADER_FILE, RENAMED_HEADER_FILE]
+        .iter()
+        .any(|name| root.join(name).is_file())
 }
 
 /// Crée le coffre dans `root` (créé au besoin) ; refuse d'écraser un coffre existant.
@@ -797,7 +813,7 @@ fn write_device_info(options: &SyncOptions, report: &mut SyncReport) -> Result<(
 }
 
 /// Écrit dans un fichier temporaire puis le renomme : jamais de fichier à moitié écrit.
-fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     let dir = path
         .parent()
         .map(Path::to_path_buf)
