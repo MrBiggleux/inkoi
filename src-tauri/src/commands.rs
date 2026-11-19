@@ -334,6 +334,42 @@ pub async fn pages_search(
     db::read(&state, move |s| s.search(&query, limit)).await
 }
 
+/// État Yjs d'un document pour l'éditeur (#101), en base64. Amorcé depuis le contenu de la page
+/// la première fois (écriture : passe par l'écrivain).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocStatePayload {
+    state: String,
+    awaiting: bool,
+}
+
+#[tauri::command]
+pub async fn pages_doc_state(state: State<'_, AppState>, id: String) -> CmdResult<DocStatePayload> {
+    write(&state, move |s| {
+        let doc = s.doc_state(&id)?;
+        Ok(DocStatePayload {
+            state: inkoi_core::ydoc::to_base64(&doc.state),
+            awaiting: doc.awaiting,
+        })
+    })
+    .await
+}
+
+/// Modification de l'éditeur (#101) : mise à jour Yjs (base64) et JSON du document.
+#[tauri::command]
+pub async fn pages_save_doc(
+    state: State<'_, AppState>,
+    id: String,
+    update: String,
+    content: serde_json::Value,
+) -> CmdResult<Page> {
+    write(&state, move |s| {
+        let update = inkoi_core::ydoc::from_base64(&update)?;
+        s.save_doc(&id, &update, content)
+    })
+    .await
+}
+
 /// Pages qui citent `page_id` (mention ou bloc « page »), lues dans l'index `links` (#96).
 #[tauri::command]
 pub async fn links_backlinks(state: State<'_, AppState>, page_id: String) -> CmdResult<Vec<String>> {

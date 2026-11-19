@@ -20,6 +20,8 @@ percent-encoding = "2"
 pulldown-cmark = { version = "0.13", default-features = false }
 # Filtres des bases (#97) : comparaison sans accents, comme `normalize` côté interface.
 unicode-normalization = "0.1"
+# Documents en Yjs (#101, ADR 0005) : même format binaire que `yjs` dans l'éditeur.
+yrs = "0.28"
 
 [dev-dependencies]
 # Types TypeScript générés depuis le modèle (#94) : seulement à la compilation des tests.

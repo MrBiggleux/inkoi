@@ -179,6 +179,115 @@ fn run(dir: &Path) {
         "liens indexés à l'écriture (#96)",
     );
 
+    // Documents en Yjs (#101). Une saisie : un caractère tapé dans un paragraphe existant, chaque
+    // mesure faisant une vraie modification (une mesure sans changement ne coûte presque rien).
+    let typing = |content: &Value, letter: &str| {
+        let mut content = content.clone();
+        let block = content["content"]
+            .as_array_mut()
+            .and_then(|blocks| {
+                blocks
+                    .iter_mut()
+                    .find(|b| b["type"] == "paragraph" && b["content"][0]["text"].is_string())
+            })
+            .expect("paragraphe");
+        let text = block["content"][0]["text"].as_str().unwrap_or("").to_owned();
+        block["content"][0]["text"] = Value::String(format!("{letter}{text}"));
+        content
+    };
+    let mut letters = ["a", "b"].into_iter();
+    let (cold, warm, _) = twice(|| {
+        let next = typing(&page.content, letters.next().expect("lettre"));
+        store
+            .update_page(
+                &marks.heavy_document,
+                PagePatch {
+                    content: Some(next),
+                    ..Default::default()
+                },
+            )
+            .expect("enregistrement")
+    });
+    add(
+        "Saisie dans ce document, JSON seul (chemin d'avant #101)",
+        (cold, warm),
+        Some(30.0),
+        "référence pour les deux lignes suivantes",
+    );
+    let (seeded, read, state) = twice(|| store.doc_state(&marks.heavy_document).expect("état Yjs").state);
+    add(
+        "État Yjs de ce document : amorce, puis lecture",
+        (seeded, read),
+        Some(300.0),
+        "première ouverture dans l'éditeur, puis les suivantes",
+    );
+    // Deux saisies dans l'éditeur : la mise à jour Yjs et le JSON du document.
+    let edits = {
+        use yrs::updates::decoder::Decode;
+        use yrs::{Doc, ReadTxn, Text, Transact, Update, XmlFragment, XmlOut};
+        let doc = Doc::new();
+        doc.transact_mut()
+            .apply_update(Update::decode_v1(&state).expect("état"))
+            .expect("état");
+        let fragment = doc.get_or_insert_xml_fragment(inkoi_core::ydoc::FRAGMENT);
+        let text = {
+            let txn = doc.transact();
+            fragment
+                .children(&txn)
+                .find_map(|node| match node {
+                    XmlOut::Element(el) if el.tag().as_ref() == "paragraph" => match el.get(&txn, 0) {
+                        Some(XmlOut::Text(text)) => Some(text),
+                        _ => None,
+                    },
+                    _ => None,
+                })
+                .expect("paragraphe")
+        };
+        ["c", "d"]
+            .into_iter()
+            .map(|letter| {
+                let before = doc.transact().state_vector();
+                text.insert(&mut doc.transact_mut(), 0, letter);
+                let update = doc.transact().encode_state_as_update_v1(&before);
+                let full = doc.transact().encode_state_as_update_v1(&yrs::StateVector::default());
+                (update, inkoi_core::ydoc::to_json(&full).expect("JSON"))
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut edits_iter = edits.iter();
+    let (cold, warm, _) = twice(|| {
+        let (update, content) = edits_iter.next().expect("saisie");
+        store
+            .save_doc(&marks.heavy_document, update, content.clone())
+            .expect("enregistrement Yjs")
+    });
+    add(
+        "Saisie depuis l'éditeur (mise à jour Yjs et JSON)",
+        (cold, warm),
+        Some(30.0),
+        "état Yjs mis à jour, puis index (#101)",
+    );
+    let current = edits.last().expect("saisie").1.clone();
+    let mut letters = ["e", "f"].into_iter();
+    let (cold, warm, _) = twice(|| {
+        let next = typing(&current, letters.next().expect("lettre"));
+        store
+            .update_page(
+                &marks.heavy_document,
+                PagePatch {
+                    content: Some(next),
+                    ..Default::default()
+                },
+            )
+            .expect("enregistrement")
+    });
+    add(
+        "Écriture hors de l'éditeur d'un document en Yjs",
+        (cold, warm),
+        Some(30.0),
+        "agenda, modèles : seuls les blocs changés rejoignent l'état",
+    );
+
     let summaries = store.list_pages().expect("pages");
     let documents: Vec<&str> = summaries
         .iter()

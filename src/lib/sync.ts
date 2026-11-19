@@ -31,6 +31,10 @@ export interface SyncReport {
   postponed: number;
   /** Versions écrites par une version plus récente d'Inkoi, laissées de côté (#94). */
   newer: number;
+  /** Documents en Yjs (#101) : modifications publiées dans le journal. */
+  docsSent: number;
+  /** Documents en Yjs : documents qui ont reçu des modifications d'un autre appareil. */
+  docsReceived: number;
   devices: SyncDevice[];
 }
 

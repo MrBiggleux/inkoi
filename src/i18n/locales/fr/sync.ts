@@ -96,7 +96,7 @@ export const sync = {
     'Chiffré de bout en bout : XChaCha20-Poly1305, clé dérivée de votre phrase par Argon2id.',
   /** Le suffixe « (version en conflit) » est écrit par le cœur Rust (`CONFLICT_SUFFIX`). */
   conflictHint:
-    "Une page modifiée sur deux appareils entre deux synchronisations garde sa version la plus récente ; l'autre est conservée dans une copie « (version en conflit) ».",
+    "Un document modifié sur deux appareils réunit les deux saisies, bloc par bloc. Les autres pages gardent leur version la plus récente ; l'autre est conservée dans une copie « (version en conflit) ».",
   disconnect: 'Déconnecter cet appareil',
   disconnectConfirm: 'Confirmer la déconnexion',
   disconnectHint:

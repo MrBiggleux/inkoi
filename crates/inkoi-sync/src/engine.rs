@@ -29,15 +29,16 @@ use std::time::UNIX_EPOCH;
 
 use chrono::{DateTime, Utc};
 pub use inkoi_core::is_attachment_id;
-use inkoi_core::{Page, PageMeta, SqliteStore, SyncRow};
+use inkoi_core::{ydoc, Page, PageMeta, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::crypto::{Vault, VaultHeader};
 use crate::error::{Result, SyncError};
+use crate::journal::{CompactPolicy, Cursors, Journal};
 use crate::record::{
-    body_hash, content_hash, open_attachment, open_json, record_format, seal_attachment, seal_json, DeviceInfo,
-    PageRecord, RECORD_FORMAT,
+    body_hash_with, content_hash, content_hash_with, open_attachment, open_json, record_format, seal_attachment,
+    seal_json, DeviceInfo, PageRecord, RECORD_FORMAT,
 };
 use crate::vv::{compare, merge, Causality, VersionVector};
 
@@ -149,6 +150,10 @@ pub struct SyncReport {
     pub postponed: usize,
     /// Versions écrites par une version plus récente d'Inkoi, laissées de côté (#94).
     pub newer: usize,
+    /// Documents en Yjs (#101) : modifications publiées dans le journal.
+    pub docs_sent: usize,
+    /// Documents en Yjs : documents qui ont reçu des modifications d'un autre appareil.
+    pub docs_received: usize,
     pub devices: Vec<DeviceInfo>,
 }
 
@@ -174,6 +179,8 @@ struct Local {
     dirty: bool,
     /// Réenregistrée sans changement : seule la date de l'état est à rafraîchir.
     touched: bool,
+    /// Document tenu en Yjs ici (#101) : son contenu se fusionne par le journal.
+    yjs: bool,
 }
 
 /// Une candidate au titre de version courante d'une page.
@@ -183,13 +190,32 @@ struct Candidate<'a> {
     /// `None` : version sans métadonnées (écrite avant #86) ou page supprimée.
     meta: Option<&'a PageMeta>,
     hash: String,
+    /// Version d'un document tenu en Yjs (#101).
+    yjs: bool,
 }
 
 impl Candidate<'_> {
     /// Ordre total, identique sur tous les appareils : une page existante l'emporte sur une
-    /// suppression, puis la modification la plus récente, puis l'empreinte.
-    fn key(&self) -> (bool, Option<DateTime<Utc>>, &str) {
-        (self.page.is_some(), self.page.map(|p| p.updated_at), &self.hash)
+    /// suppression, puis une version tenue en Yjs (son contenu fusionne, il ne se perd pas), puis
+    /// la modification la plus récente, puis l'empreinte.
+    fn key(&self) -> (bool, bool, Option<DateTime<Utc>>, &str) {
+        (
+            self.page.is_some(),
+            self.yjs,
+            self.page.map(|p| p.updated_at),
+            &self.hash,
+        )
+    }
+}
+
+/// Deux corps de page qui ne justifient pas de copie : deux documents tenus en Yjs (ils
+/// fusionnent), ou le même contenu (attributs nuls et ordre des marques mis à part quand l'un
+/// des deux vient de Yjs, #101).
+fn same_body(a: &Page, a_yjs: bool, b: &Page, b_yjs: bool) -> bool {
+    match (a_yjs, b_yjs) {
+        (true, true) => a.kind == b.kind,
+        (false, false) => body_hash_with(a, false) == body_hash_with(b, false),
+        _ => a.kind == b.kind && ydoc::normalize(&a.content) == ydoc::normalize(&b.content),
     }
 }
 
@@ -204,6 +230,8 @@ struct PagePlan {
     stamps: Vec<(String, String)>,
     conflict: Option<Conflict>,
     received: bool,
+    /// La version appliquée vient d'un document tenu en Yjs : son contenu arrive par le journal.
+    yjs: bool,
 }
 
 #[derive(Default)]
@@ -217,6 +245,9 @@ struct Plan {
 pub fn sync(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncReport> {
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let mut report = SyncReport::default();
+
+    // 0. Journal des documents tenus en Yjs (#101).
+    pull_docs(store, options, &mut report)?;
 
     // 1. Fichiers distants nouveaux depuis le dernier passage.
     let stamps = lock()?.sync_file_stamps()?;
@@ -245,6 +276,7 @@ pub fn sync(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncRep
         write_atomic(&path, &seal_json(options.vault, "page", record)?)?;
     }
     report.sent = plan.writes.len();
+    push_docs(store, options, &mut report)?;
     sync_attachments(options, &mut report)?;
 
     // 5. Application.
@@ -317,7 +349,7 @@ fn scan_remote(
             match record {
                 // Le nom et l'auteur doivent correspondre à l'emplacement du fichier.
                 Ok(record) if record.device == device_id && options.vault.file_name("page", &record.id) == stem => {
-                    let hash = content_hash(record.page.as_ref(), record.meta.as_ref());
+                    let hash = content_hash_with(record.page.as_ref(), record.meta.as_ref(), record.yjs);
                     remotes.entry(record.id.clone()).or_default().push(Remote {
                         record,
                         hash,
@@ -339,6 +371,7 @@ fn snapshot(
     remotes: &HashMap<String, Vec<Remote>>,
 ) -> Result<(HashMap<String, Local>, HashSet<String>)> {
     let summaries = store.list_pages()?;
+    let yjs_ids = store.doc_state_ids()?;
     let rows: HashMap<String, SyncRow> = store.sync_rows()?.into_iter().map(|r| (r.page_id.clone(), r)).collect();
     let mut metas: HashMap<String, PageMeta> = store
         .all_page_meta()?
@@ -367,7 +400,8 @@ fn snapshot(
             Err(e) => return Err(e.into()),
         };
         let meta = metas.remove(&summary.id);
-        let hash = content_hash(Some(&page), meta.as_ref());
+        let yjs = yjs_ids.contains(&summary.id);
+        let hash = content_hash_with(Some(&page), meta.as_ref(), yjs);
         let dirty = row.is_none_or(|r| r.deleted || r.hash != hash);
         locals.insert(
             summary.id.clone(),
@@ -380,6 +414,7 @@ fn snapshot(
                 updated_at: Some(stamp),
                 dirty,
                 touched: !dirty && !unchanged,
+                yjs,
             },
         );
     }
@@ -398,6 +433,7 @@ fn snapshot(
                     updated_at: None,
                     dirty: !row.deleted,
                     touched: false,
+                    yjs: false,
                 },
             );
         }
@@ -415,6 +451,7 @@ fn snapshot(
                 updated_at: None,
                 dirty: false,
                 touched: false,
+                yjs: false,
             },
         );
     }
@@ -500,6 +537,7 @@ fn resolve(
                 vv: vv.clone(),
                 page: local.page.clone(),
                 meta: published.clone(),
+                yjs: local.yjs,
             });
             out.row = Some(row(id, &vv, local.page.as_ref(), &local.hash));
         } else if local.touched {
@@ -518,6 +556,7 @@ fn resolve(
             page: local.page.as_ref(),
             meta: published.as_ref(),
             hash: local.hash.clone(),
+            yjs: local.yjs,
         });
     } else if let Some(hash) = &local.synced {
         candidates.push(Candidate {
@@ -525,6 +564,7 @@ fn resolve(
             page: local.page.as_ref(),
             meta: published.as_ref(),
             hash: hash.clone(),
+            yjs: local.yjs,
         });
     }
     candidates.extend(fresh.iter().map(|r| Candidate {
@@ -532,6 +572,7 @@ fn resolve(
         page: r.record.page.as_ref(),
         meta: r.record.meta.as_ref(),
         hash: r.hash.clone(),
+        yjs: r.record.yjs,
     }));
     // Têtes : versions qu'aucune autre ne prolonge.
     let mut heads: Vec<&Candidate> = Vec::new();
@@ -553,7 +594,27 @@ fn resolve(
         merged = merge(&merged, head);
     }
 
-    let conflict = heads.iter().any(|h| h.hash != winner.hash);
+    // Document tenu en Yjs ici (#101) : son contenu ne vient jamais d'une version, il fusionne
+    // par le journal. Une version plus ancienne qui l'emporterait (appareil pas encore à jour)
+    // ne donne que ses métadonnées ; son contenu, s'il diffère, devient une copie.
+    let keep_local = local.yjs && local.page.is_some();
+    let kept: Option<Page> = match (winner.page, local.page.as_ref()) {
+        (Some(w), Some(l)) if keep_local => Some(Page {
+            content: l.content.clone(),
+            kind: l.kind.clone(),
+            schema: l.schema,
+            ..w.clone()
+        }),
+        (page, _) => page.cloned(),
+    };
+    let yjs = winner.yjs || keep_local;
+    let body = kept.as_ref();
+    let differs = |h: &Candidate| match (body, h.page) {
+        (Some(b), Some(p)) => !same_body(b, yjs, p, h.yjs),
+        _ => false,
+    };
+
+    let conflict = heads.iter().any(|h| h.hash != winner.hash) || (keep_local && !winner.yjs);
     if conflict {
         // Version de fusion publiée : elle prolonge toutes les têtes, le conflit est clos partout.
         plan.counter += 1;
@@ -563,14 +624,15 @@ fn resolve(
             id: id.to_owned(),
             device: me.to_owned(),
             vv: merged.clone(),
-            page: winner.page.cloned(),
+            page: kept.clone(),
             meta: winner.meta.cloned(),
+            yjs,
         });
         let mut copy_id = None;
         let mut copied = HashSet::new();
-        for loser in heads.iter().filter(|h| h.hash != winner.hash) {
+        for loser in heads.iter().filter(|h| differs(h)) {
             let Some(page) = loser.page else { continue };
-            if winner.page.is_some_and(|w| body_hash(w) == body_hash(page)) || !copied.insert(loser.hash.clone()) {
+            if !copied.insert(loser.hash.clone()) {
                 continue;
             }
             let copy = conflict_copy(page, &loser.hash);
@@ -588,28 +650,38 @@ fn resolve(
                 vv: vv.clone(),
                 page: Some(copy.clone()),
                 meta: None,
+                yjs: false,
             });
             let copy_row = row(&copy.id, &vv, Some(&copy), &hash);
             out.copies.push((copy, copy_row));
         }
-        let title = winner
-            .page
-            .or(heads.iter().find_map(|h| h.page))
-            .map(|p| p.title.clone())
-            .unwrap_or_default();
-        out.conflict = Some(Conflict {
-            page_id: id.to_owned(),
-            title,
-            copy_id,
-        });
+        if copy_id.is_some() || heads.iter().any(|h| h.hash != winner.hash) {
+            let title = kept
+                .as_ref()
+                .or(heads.iter().find_map(|h| h.page))
+                .map(|p| p.title.clone())
+                .unwrap_or_default();
+            out.conflict = Some(Conflict {
+                page_id: id.to_owned(),
+                title,
+                copy_id,
+            });
+        }
     }
 
-    if winner.hash != local.hash {
-        out.apply = Some(winner.page.cloned());
-        out.meta = winner.page.and(winner.meta).cloned();
+    // Contenu local gardé à la place de celui d'une version non Yjs : empreinte de la fusion.
+    let hash = if keep_local && !winner.yjs {
+        content_hash_with(kept.as_ref(), winner.meta, yjs)
+    } else {
+        winner.hash.clone()
+    };
+    if hash != local.hash {
+        out.apply = Some(kept.clone());
+        out.meta = kept.as_ref().and(winner.meta).cloned();
         out.received = true;
+        out.yjs = yjs;
     }
-    out.row = Some(row(id, &merged, winner.page, &winner.hash));
+    out.row = Some(row(id, &merged, kept.as_ref(), &hash));
     out
 }
 
@@ -649,6 +721,8 @@ fn apply(
         .map(|m| (m.page_id.clone(), m))
         .collect();
     let mut upserts: HashMap<&str, &Page> = HashMap::new();
+    // Versions de documents tenus en Yjs ailleurs (#101).
+    let mut yjs_pages: HashSet<&str> = HashSet::new();
     let mut metas: Vec<&PageMeta> = Vec::new();
     let mut deletions = Vec::new();
     for (id, page_plan) in &plan.pages {
@@ -665,6 +739,9 @@ fn apply(
         match &page_plan.apply {
             Some(Some(page)) => {
                 upserts.insert(id, page);
+                if page_plan.yjs {
+                    yjs_pages.insert(id);
+                }
                 report.received += usize::from(page_plan.received);
             }
             Some(None) if current.contains_key(id) => {
@@ -708,7 +785,7 @@ fn apply(
         ready.sort();
         for id in ready {
             if let Some(page) = pending.remove(id) {
-                store.import_page(page)?;
+                import_with_doc_state(store, page, yjs_pages.contains(id))?;
                 report.changed.push(id.to_owned());
             }
         }
@@ -726,6 +803,74 @@ fn apply(
     }
     report.changed.sort();
     report.changed.dedup();
+    Ok(())
+}
+
+/// Écrit une page reçue. Le contenu d'un document qui a un état Yjs ici vient de cet état (#101) :
+/// celui de la page s'il existe, sinon celui que l'état donne. Un document tenu en Yjs ailleurs,
+/// sans état ici, attend son journal (lecture seule jusque-là : l'amorcer dupliquerait son texte).
+fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_core::Result<()> {
+    match store.doc_awaiting(&page.id)? {
+        Some(false) => {
+            let content = match store.get_page(&page.id) {
+                Ok(current) => Some(current.content),
+                Err(_) => store.doc_content(&page.id)?,
+            };
+            match content {
+                Some(content) => store.import_page(&Page {
+                    content,
+                    ..page.clone()
+                }),
+                None => store.import_page(page),
+            }
+        }
+        Some(true) => store.import_page(page),
+        None => {
+            store.import_page(page)?;
+            if yjs && page.kind == inkoi_core::PageKind::Document {
+                store.await_doc_state(&page.id)?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Journal des documents (#101), avant les versions : les contenus reçus sont en place quand
+/// les versions sont comparées.
+fn pull_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<()> {
+    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+    let mut cursors: Cursors = lock()?
+        .get_setting(ydoc::CURSORS_KEY)?
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let journal = Journal::new(options.root, options.vault, options.device);
+    let read = journal.read_remote(&mut cursors)?;
+    report.unreadable += read.unreadable;
+    report.newer += read.newer;
+    let store = lock()?;
+    store.transaction(|store| {
+        for doc in &read.docs {
+            if store.apply_remote_doc(&doc.doc_id, &doc.update)? {
+                report.changed.push(doc.doc_id.clone());
+            }
+            report.docs_received += 1;
+        }
+        store.set_setting(ydoc::CURSORS_KEY, &serde_json::to_value(&cursors)?)
+    })?;
+    Ok(())
+}
+
+/// Publie les modifications locales des documents dans le journal de cet appareil.
+fn push_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut SyncReport) -> Result<()> {
+    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+    let pushes = lock()?.doc_pushes()?;
+    let journal = Journal::new(options.root, options.vault, options.device);
+    for push in pushes {
+        journal.append(&push.page_id, &push.update)?;
+        lock()?.doc_published(&push)?;
+        journal.compact(&push.page_id, CompactPolicy::default())?;
+        report.docs_sent += 1;
+    }
     Ok(())
 }
 

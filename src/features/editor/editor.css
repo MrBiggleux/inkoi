@@ -1260,3 +1260,18 @@ body.block-dragging * {
     background: transparent;
   }
 }
+
+/* Documents en Yjs (issue 101) : chargement de l'état, document en attente ou illisible. */
+.editor-loading {
+  min-height: 30vh;
+}
+
+.editor-notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--color-text-muted);
+  font-size: 0.9em;
+}

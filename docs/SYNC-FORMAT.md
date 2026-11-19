@@ -113,7 +113,8 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
     "schema": 1,
     "…": "…"
   },
-  "meta": { "pinned": false, "tags": [], "appearance": null }
+  "meta": { "pinned": false, "tags": [], "appearance": null },
+  "yjs": true
 }
 ```
 
@@ -122,18 +123,32 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
 - **`vv`** : vecteur de versions, un compteur par appareil. Le compteur est réservé avant l'écriture.
 - **`page`** : `null` pour une page supprimée.
 - **`meta`** : absent des versions écrites avant #86 ; les métadonnées locales sont alors gardées.
+- **`yjs`** (#101) : document tenu en Yjs par l'appareil auteur. Absent (faux) sinon, et des versions d'avant ; les
+  versions plus anciennes l'ignorent. Le contenu d'une telle version n'est qu'un aperçu pour ces appareils : il
+  n'entre pas dans les empreintes (remplacé par la marque `"yjs"`) et n'est jamais appliqué sur un document qui a un
+  état Yjs, dont le contenu vient du journal (§ 5).
 - **Contrôles** : `device` doit être le dossier du fichier, et `<nom>` le nom opaque de `id`. Sinon le fichier est
   illisible.
 - **Conflits** : deux versions parallèles se départagent de façon déterministe. Une page existante l'emporte sur une
   suppression, puis la modification la plus récente gagne, puis l'empreinte départage. La perdante devient une page
-  « (version en conflit) ». Le journal du § 5 fera disparaître ces copies pour les documents (B3.2, #101).
+  « (version en conflit) ».
+- **Documents en Yjs** (#101) : une version `yjs` l'emporte sur une version qui ne l'est pas, et deux versions `yjs`
+  ne font jamais de copie (leurs corps fusionnent par le journal). Une version sans `yjs` qui l'emporterait sur un
+  document tenu en Yjs ici (appareil pas encore à jour) n'apporte que ses métadonnées ; son contenu, s'il diffère
+  (attributs nuls et ordre des marques mis à part), devient une copie, et une version `yjs` qui la prolonge est publiée.
+- **Page reçue avant son journal** : un document dont la version est `yjs` et qui n'a pas encore d'état ici reste en
+  lecture seule (aperçu de la version) jusqu'à l'arrivée du journal ; l'amorcer dupliquerait son texte.
 
 ## 5. Journal des mises à jour Yjs (coffre v2)
 
 ADR 0005 : l'état d'un document est un `Y.Doc` (Yjs). Chaque appareil publie ses modifications sous forme de **mises
 à jour Yjs** (encodage v1 de lib0, celui de `Y.encodeStateAsUpdate` et de `yrs`), qui fusionnent caractère par
-caractère sans conflit. Ce paragraphe décrit le stockage, dans `crates/inkoi-sync/src/journal.rs` (#100). Le
-branchement de l'éditeur et du cœur vient avec B3.2 (#101).
+caractère sans conflit. Ce paragraphe décrit le stockage, dans `crates/inkoi-sync/src/journal.rs` (#100). Depuis #101,
+chaque passage lit d'abord les journaux des autres appareils (curseurs gardés dans le réglage local
+`sync.docCursors`, oubliés à la déconnexion), applique les mises à jour reçues à l'état de chaque document et en
+dérive son contenu, puis, après les versions de pages, publie la différence entre l'état d'ici et ce que le coffre en
+a déjà (`doc_states.shared`) et compacte son journal. Forme du `Y.Doc` : fragment XML `default` et carte `docAttrs`
+([ARCHITECTURE.md](ARCHITECTURE.md#documents-en-yjs-adr-0005-101)).
 
 ### Fichiers
 
@@ -213,8 +228,6 @@ a publié pour un document (reconstruction locale, vérifications).
 
 ### Évolutions prévues
 
-- **B3.2 (#101)** : documents en Yjs dans l'éditeur (`y-prosemirror`) et dans le cœur (`yrs`). Les curseurs vivent
-  dans la base, et les documents quittent les versions de pages du § 4 au profit du journal.
 - **B3.3 (#102)** : migration. Chaque page devient une mise à jour initiale et l'en-tête passe au format 2. Un
   appareil v1 voit alors « format 2 » et demande la mise à jour, sans rien écraser.
 - Un instantané ne couvre que les mises à jour de son auteur. Le journal d'un appareil retiré du coffre reste donc

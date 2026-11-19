@@ -31,6 +31,12 @@ export * from './errors';
  * Les échecs sont rejetés en `EngineError` (`{ code, subject?, detail? }`) : les afficher avec
  * `describeError`.
  */
+/** État Yjs d'un document (#101). */
+export interface DocState {
+  updates: string[];
+  awaiting: boolean;
+}
+
 export interface Backend {
   /* Pages */
   listPages(): Promise<PageSummary[]>;
@@ -54,6 +60,15 @@ export interface Backend {
    * dernier en début de mot), les plus pertinentes d'abord, avec le meilleur passage de chacune.
    */
   searchPages(query: string, limit?: number): Promise<SearchHit[]>;
+  /**
+   * État Yjs d'un document (#101) : mises à jour en base64, à appliquer dans l'ordre. Un document
+   * qui n'en a pas encore est amorcé par le moteur depuis son contenu (liste vide : l'éditeur
+   * l'amorce lui-même). `awaiting` : page reçue d'un appareil qui l'édite en Yjs avant son
+   * journal, en lecture seule jusqu'à son arrivée.
+   */
+  getDocState(id: string): Promise<DocState>;
+  /** Modification de l'éditeur : mise à jour Yjs (base64) et JSON du document, qui devient le contenu. */
+  saveDoc(id: string, update: string, content: unknown): Promise<Page>;
 
   /* Métadonnées de page (épinglée, étiquettes, apparence) */
   getPageMeta(id: string): Promise<PageMeta>;

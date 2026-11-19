@@ -9,6 +9,8 @@ permissions = [
   "allow-pages-move",
   "allow-pages-delete",
   "allow-pages-search",
+  "allow-pages-doc-state",
+  "allow-pages-save-doc",
   "allow-pages-meta-get",
   "allow-pages-meta-list",
   "allow-pages-meta-update",

@@ -45,6 +45,11 @@ interface WorkspaceState {
     options?: { open?: boolean },
   ) => Promise<Page>;
   update: (id: string, patch: PagePatch, base?: EditBase) => Promise<Page>;
+  /**
+   * Modification d'un document en Yjs (#101) : mise à jour (base64) et JSON du document. Jamais
+   * « périmée » : une mise à jour Yjs se fusionne avec ce qui a changé entre-temps.
+   */
+  saveDoc: (id: string, update: string, content: unknown) => Promise<Page>;
   /** Modifie le contenu d'une page depuis l'extérieur de son éditeur. */
   updateContent: (id: string, content: unknown) => Promise<void>;
   /** Range la page sous `parentId`, avant la sœur `beforeId` (à la fin si absente). */
@@ -137,6 +142,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     }
     const page = await track(backend.updatePage(id, patch));
     // Seuls les champs de la barre latérale sont recopiés dans la liste.
+    set({ pages: get().pages.map((p) => (p.id === id ? toSummary(page) : p)) });
+    return page;
+  },
+
+  async saveDoc(id, update, content) {
+    const page = await track(backend.saveDoc(id, update, content));
     set({ pages: get().pages.map((p) => (p.id === id ? toSummary(page) : p)) });
     return page;
   },

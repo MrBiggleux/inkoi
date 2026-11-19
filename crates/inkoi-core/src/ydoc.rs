@@ -1,0 +1,1222 @@
+//! Documents en Yjs (ADR 0005, B3.2, issue 101).
+//!
+//! L'état d'un document à blocs est un `Y.Doc`, partagé par l'éditeur (`y-tiptap`, extension
+//! `Collaboration` de TipTap) et le cœur (`yrs`), au même format binaire. Le cœur garde aussi le
+//! **JSON ProseMirror** de la page (`pages.content`) : c'est lui que lisent l'index, les relations,
+//! les tâches, la recherche et les exports, qui ne changent donc pas.
+//!
+//! - **Forme** (celle de `y-tiptap`) : fragment XML `default` ; un nœud est un élément XML dont le
+//!   nom est le type et les attributs ceux du nœud (sauf les valeurs nulles) ; des nœuds texte
+//!   consécutifs forment un texte XML dont chaque attribut de mise en forme est une marque (clé :
+//!   son type, valeur : ses attributs). Les attributs du nœud racine (`doc`, décorations de la
+//!   page, #91), que `y-tiptap` ne synchronise pas, sont dans la carte `docAttrs`.
+//! - **JSON dérivé** ([`to_json`]) : même règle que `yXmlFragmentToProsemirrorJSON` de `y-tiptap`
+//!   (attributs nuls absents), marques triées par type pour qu'il soit le même partout. Il ne
+//!   diffère du JSON de l'éditeur que par ces deux points ([`normalize`] les efface).
+//! - **Amorce** ([`seed`]) : un document qui n'a pas encore d'état Yjs en reçoit un, construit
+//!   depuis son JSON avec un identifiant de client dérivé de la page et du contenu. Deux appareils
+//!   qui amorcent la même page au même contenu produisent la même mise à jour : Yjs la reconnaît
+//!   et ne duplique rien.
+//! - **Stockage** (table `doc_states`) : l'état complet, ce que le coffre en a déjà (`shared`,
+//!   pour n'envoyer que la différence), un compteur de modifications à publier (`dirty`) et
+//!   l'attente de l'état d'un autre appareil (`awaiting`, page reçue avant son journal).
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use rusqlite::{params, OptionalExtension};
+use serde_json::{Map, Value};
+use yrs::types::text::YChange;
+use yrs::types::{Attrs, ToJson};
+use yrs::updates::decoder::Decode;
+use yrs::{
+    Any, Doc, GetString, Map as _, Options, Out, ReadTxn, StateVector, Text, Transact, Update, Xml, XmlElementPrelim,
+    XmlFragment, XmlOut, XmlTextPrelim, XmlTextRef,
+};
+
+use crate::error::{CoreError, Result};
+use crate::model::{Page, PageKind, PagePatch};
+use crate::store::SqliteStore;
+
+/// Nom du fragment XML (option `field` de l'extension `Collaboration`, `default` par défaut).
+pub const FRAGMENT: &str = "default";
+/// Carte des attributs du nœud racine.
+pub const DOC_ATTRS: &str = "docAttrs";
+/// Réglage local : curseurs de lecture du journal des documents (`inkoi-sync`).
+pub const CURSORS_KEY: &str = "sync.docCursors";
+
+/// Migration 11 : état Yjs des documents.
+pub(crate) const MIGRATION: &str = r#"
+    CREATE TABLE doc_states (
+        page_id   TEXT PRIMARY KEY,
+        state     BLOB NOT NULL,
+        shared    BLOB NOT NULL,
+        dirty     INTEGER NOT NULL DEFAULT 0,
+        awaiting  INTEGER NOT NULL DEFAULT 0
+    );
+    -- Mises à jour de l'éditeur ajoutées à la suite de l'état, regroupées de temps en temps :
+    -- un enregistrement n'écrit que quelques octets, pas tout l'état (ADR 0007).
+    CREATE TABLE doc_pending (
+        id       INTEGER PRIMARY KEY,
+        page_id  TEXT NOT NULL,
+        data     BLOB NOT NULL
+    );
+    CREATE INDEX doc_pending_page ON doc_pending(page_id, id);
+"#;
+
+/// Au-delà de ce nombre de mises à jour en attente, elles rejoignent l'état.
+const PENDING_MAX: i64 = 64;
+
+/// Mise à jour vide (aucune structure, aucune suppression).
+pub fn empty_update() -> Vec<u8> {
+    Doc::new().transact().encode_state_as_update_v1(&StateVector::default())
+}
+
+fn invalid(reason: impl Into<String>) -> CoreError {
+    CoreError::InvalidContent {
+        page: String::new(),
+        reason: reason.into(),
+    }
+}
+
+/// Mise à jour en base64 (échanges avec l'interface).
+pub fn to_base64(update: &[u8]) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.encode(update)
+}
+
+/// Mise à jour reçue de l'interface, en base64.
+pub fn from_base64(text: &str) -> Result<Vec<u8>> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(text)
+        .map_err(|_| invalid("mise à jour Yjs illisible"))
+}
+
+/// Vérifie qu'une mise à jour Yjs (encodage v1) se décode.
+pub fn check_update(update: &[u8]) -> Result<()> {
+    Update::decode_v1(update)
+        .map(|_| ())
+        .map_err(|_| invalid("mise à jour Yjs illisible"))
+}
+
+/// Fusionne des mises à jour en une seule.
+pub fn merge(updates: &[&[u8]]) -> Result<Vec<u8>> {
+    yrs::merge_updates_v1(updates).map_err(|_| invalid("mise à jour Yjs illisible"))
+}
+
+/// État complet après application de `updates` à `state` : lu dans un document puis réencodé.
+/// Plus rapide à relire que la fusion brute des mises à jour (`merge`), qui garde leur découpage :
+/// c'est la forme gardée en base (ADR 0007, enregistrement du document de 2 000 blocs).
+pub fn apply(state: &[u8], updates: &[&[u8]]) -> Result<Vec<u8>> {
+    let doc = load(state)?;
+    {
+        let mut txn = doc.transact_mut();
+        for update in updates {
+            let decoded = Update::decode_v1(update).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+            txn.apply_update(decoded)
+                .map_err(|e| invalid(format!("mise à jour Yjs : {e}")))?;
+        }
+    }
+    let state = doc.transact().encode_state_as_update_v1(&StateVector::default());
+    Ok(state)
+}
+
+/// Ce que `update` contient de plus que `base` (à envoyer). Les suppressions sont toujours
+/// incluses : Yjs les décrit par un ensemble, pas par des numéros.
+pub fn diff(update: &[u8], base: &[u8]) -> Result<Vec<u8>> {
+    let sv = yrs::encode_state_vector_from_update_v1(base).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+    yrs::diff_updates_v1(update, &sv).map_err(|_| invalid("mise à jour Yjs illisible"))
+}
+
+fn load(update: &[u8]) -> Result<Doc> {
+    let doc = Doc::new();
+    let decoded = Update::decode_v1(update).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+    doc.transact_mut()
+        .apply_update(decoded)
+        .map_err(|e| invalid(format!("mise à jour Yjs : {e}")))?;
+    Ok(doc)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Valeurs
+
+fn any_to_json(any: &Any) -> Value {
+    match any {
+        Any::Null | Any::Undefined | Any::Buffer(_) => Value::Null,
+        Any::Bool(b) => Value::Bool(*b),
+        Any::Number(yrs::Number::Int(i)) => Value::from(*i),
+        Any::Number(yrs::Number::Float(f)) => number(*f),
+        Any::String(s) => Value::String(s.to_string()),
+        Any::Array(items) => Value::Array(items.iter().map(any_to_json).collect()),
+        Any::Map(map) => Value::Object(map.iter().map(|(k, v)| (k.clone(), any_to_json(v))).collect()),
+    }
+}
+
+/// Un nombre entier s'écrit comme en JavaScript (`2`, pas `2.0`) : même JSON des deux côtés.
+fn number(f: f64) -> Value {
+    if f.fract() == 0.0 && f.abs() <= 9_007_199_254_740_991.0 {
+        Value::from(f as i64)
+    } else {
+        serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number)
+    }
+}
+
+fn json_to_any(value: &Value) -> Any {
+    match value {
+        Value::Null => Any::Null,
+        Value::Bool(b) => Any::Bool(*b),
+        Value::Number(n) => match n.as_i64() {
+            Some(i) => Any::Number(yrs::Number::Int(i)),
+            None => Any::Number(yrs::Number::Float(n.as_f64().unwrap_or(0.0))),
+        },
+        Value::String(s) => Any::String(Arc::from(s.as_str())),
+        Value::Array(items) => Any::Array(items.iter().map(json_to_any).collect()),
+        Value::Object(map) => Any::Map(Arc::new(
+            map.iter()
+                .map(|(k, v)| (k.clone(), json_to_any(v)))
+                .collect::<HashMap<_, _>>(),
+        )),
+    }
+}
+
+fn out_to_json<T: ReadTxn>(out: &Out, txn: &T) -> Value {
+    match out {
+        Out::Any(any) => any_to_json(any),
+        other => any_to_json(&other.to_json(txn)),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Y → JSON
+
+/// Nom d'une marque d'après sa clé : `y-tiptap` suffixe d'une empreinte (`--` et 8 caractères
+/// base64) les marques qui peuvent se superposer.
+fn mark_name(key: &str) -> &str {
+    if let Some((name, hash)) = key.rsplit_once("--") {
+        let base64 = |b: u8| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=';
+        if hash.len() == 8 && hash.bytes().all(base64) {
+            return name;
+        }
+    }
+    key
+}
+
+fn text_to_json<T: ReadTxn>(text: &XmlTextRef, txn: &T, out: &mut Vec<Value>) {
+    for chunk in text.diff(txn, YChange::identity) {
+        let Out::Any(Any::String(s)) = &chunk.insert else {
+            continue;
+        };
+        let mut node = Map::new();
+        node.insert("type".into(), "text".into());
+        node.insert("text".into(), Value::String(s.to_string()));
+        if let Some(attributes) = chunk.attributes.filter(|a| !a.is_empty()) {
+            let mut marks: Vec<(String, Value)> = attributes
+                .iter()
+                .filter(|(_, v)| !matches!(v, Any::Null | Any::Undefined))
+                .map(|(k, v)| (mark_name(k).to_owned(), any_to_json(v)))
+                .collect();
+            marks.sort_by(|a, b| a.0.cmp(&b.0));
+            let marks: Vec<Value> = marks
+                .into_iter()
+                .map(|(name, attrs)| {
+                    let mut mark = Map::new();
+                    mark.insert("type".into(), Value::String(name));
+                    if attrs.as_object().is_some_and(|o| !o.is_empty()) {
+                        mark.insert("attrs".into(), attrs);
+                    }
+                    Value::Object(mark)
+                })
+                .collect();
+            if !marks.is_empty() {
+                node.insert("marks".into(), Value::Array(marks));
+            }
+        }
+        out.push(Value::Object(node));
+    }
+}
+
+fn node_to_json<T: ReadTxn>(node: &XmlOut, txn: &T, out: &mut Vec<Value>) {
+    match node {
+        XmlOut::Element(el) => {
+            let mut json = Map::new();
+            json.insert("type".into(), Value::String(el.tag().to_string()));
+            let attrs: Map<String, Value> = el
+                .attributes(txn)
+                .map(|(k, v)| (k.to_owned(), out_to_json(&v, txn)))
+                .filter(|(_, v)| !v.is_null())
+                .collect();
+            if !attrs.is_empty() {
+                json.insert("attrs".into(), Value::Object(sorted(attrs)));
+            }
+            let mut children = Vec::new();
+            for child in el.children(txn) {
+                node_to_json(&child, txn, &mut children);
+            }
+            if !children.is_empty() {
+                json.insert("content".into(), Value::Array(children));
+            }
+            out.push(Value::Object(json));
+        }
+        XmlOut::Text(text) => text_to_json(text, txn, out),
+        XmlOut::Fragment(_) => {}
+    }
+}
+
+fn sorted(map: Map<String, Value>) -> Map<String, Value> {
+    let mut entries: Vec<_> = map.into_iter().collect();
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    entries.into_iter().collect()
+}
+
+/// JSON ProseMirror d'un document Yjs (état complet ou mise à jour).
+pub fn to_json(update: &[u8]) -> Result<Value> {
+    let doc = load(update)?;
+    let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let attrs_map = doc.get_or_insert_map(DOC_ATTRS);
+    let txn = doc.transact();
+    let mut content = Vec::new();
+    for child in fragment.children(&txn) {
+        node_to_json(&child, &txn, &mut content);
+    }
+    let mut json = Map::new();
+    json.insert("type".into(), "doc".into());
+    let attrs: Map<String, Value> = attrs_map
+        .iter(&txn)
+        .map(|(k, v)| (k.to_owned(), out_to_json(&v, &txn)))
+        .filter(|(_, v)| !v.is_null())
+        .collect();
+    if !attrs.is_empty() {
+        json.insert("attrs".into(), Value::Object(sorted(attrs)));
+    }
+    json.insert("content".into(), Value::Array(content));
+    Ok(Value::Object(json))
+}
+
+/// Forme comparable d'un JSON ProseMirror : attributs nuls et vides retirés, marques triées.
+/// Le JSON de l'éditeur et le JSON dérivé d'un même document ont la même forme normalisée.
+pub fn normalize(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let mut out = Map::new();
+            for (key, v) in map {
+                match key.as_str() {
+                    "attrs" => {
+                        let attrs: Map<String, Value> = v
+                            .as_object()
+                            .map(|o| {
+                                o.iter()
+                                    .filter(|(_, x)| !x.is_null())
+                                    .map(|(k, x)| (k.clone(), x.clone()))
+                            })
+                            .into_iter()
+                            .flatten()
+                            .collect();
+                        if !attrs.is_empty() {
+                            out.insert(key.clone(), Value::Object(attrs));
+                        }
+                    }
+                    "marks" => {
+                        let mut marks: Vec<Value> = v.as_array().into_iter().flatten().map(normalize).collect();
+                        marks.sort_by(|a, b| {
+                            let name = |m: &Value| m.get("type").and_then(Value::as_str).unwrap_or("").to_owned();
+                            name(a).cmp(&name(b))
+                        });
+                        if !marks.is_empty() {
+                            out.insert(key.clone(), Value::Array(marks));
+                        }
+                    }
+                    "content" if map.get("type").and_then(Value::as_str) != Some("doc") => {
+                        let items: Vec<Value> = v.as_array().into_iter().flatten().map(normalize).collect();
+                        if !items.is_empty() {
+                            out.insert(key.clone(), Value::Array(items));
+                        }
+                    }
+                    _ => {
+                        out.insert(key.clone(), normalize(v));
+                    }
+                }
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(normalize).collect()),
+        other => other.clone(),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// JSON → Y
+
+/// Identifiant de client de l'amorce : dérivé de la page et de son contenu normalisé, pour que
+/// deux appareils produisent la même amorce. Plus grand que 2³¹ pour ne pas croiser les
+/// identifiants que tire `yjs` (entiers non signés de 32 bits).
+pub fn seed_client(page_id: &str, content: &Value) -> u64 {
+    use std::hash::Hasher;
+    // FNV-1a 64 bits : stable d'une version et d'une machine à l'autre (pas `DefaultHasher`).
+    struct Fnv(u64);
+    impl Hasher for Fnv {
+        fn finish(&self) -> u64 {
+            self.0
+        }
+        fn write(&mut self, bytes: &[u8]) {
+            for b in bytes {
+                self.0 ^= u64::from(*b);
+                self.0 = self.0.wrapping_mul(0x100_0000_01b3);
+            }
+        }
+    }
+    let mut hasher = Fnv(0xcbf2_9ce4_8422_2325);
+    hasher.write(page_id.as_bytes());
+    hasher.write(b"\0");
+    hasher.write(normalize(content).to_string().as_bytes());
+    // Entre 2³² et 2⁵³ : entier exact en JavaScript, hors des tirages de `yjs`.
+    (1u64 << 32) | (hasher.finish() & ((1u64 << 52) - 1))
+}
+
+fn attrs_of(value: &Value) -> impl Iterator<Item = (&String, &Value)> {
+    value
+        .get("attrs")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, v)| !v.is_null())
+}
+
+/// Écrit une suite de nœuds texte dans un texte XML, toujours dans le même ordre (marques
+/// triées, une par appel) : la mise à jour ne dépend pas de l'ordre d'une table de hachage.
+fn write_text(text: &XmlTextRef, txn: &mut yrs::TransactionMut, nodes: &[&Value]) {
+    // Du dernier au premier, au début : aucune mise en forme héritée du morceau précédent.
+    for node in nodes.iter().rev() {
+        let chunk = node.get("text").and_then(Value::as_str).unwrap_or("");
+        if chunk.is_empty() {
+            continue;
+        }
+        let len = chunk.encode_utf16().count() as u32;
+        let mut marks: Vec<(&str, Value)> = node
+            .get("marks")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|m| {
+                let name = m.get("type")?.as_str()?;
+                let attrs = m.get("attrs").cloned().unwrap_or_else(|| Value::Object(Map::new()));
+                Some((name, attrs))
+            })
+            .collect();
+        marks.sort_by(|a, b| a.0.cmp(b.0));
+        match marks.split_first() {
+            None => text.insert(txn, 0, chunk),
+            Some(((name, attrs), rest)) => {
+                let first: Attrs = HashMap::from([(Arc::from(*name), json_to_any(attrs))]);
+                text.insert_with_attributes(txn, 0, chunk, first);
+                for (name, attrs) in rest {
+                    let one: Attrs = HashMap::from([(Arc::from(*name), json_to_any(attrs))]);
+                    text.format(txn, 0, len, one);
+                }
+            }
+        }
+    }
+}
+
+fn write_children<F: XmlFragment>(parent: &F, txn: &mut yrs::TransactionMut, children: &[Value]) {
+    write_children_at(parent, txn, 0, children);
+}
+
+fn write_children_at<F: XmlFragment>(parent: &F, txn: &mut yrs::TransactionMut, start: u32, children: &[Value]) {
+    let mut index = start;
+    let mut i = 0;
+    while i < children.len() {
+        let child = &children[i];
+        if child.get("type").and_then(Value::as_str) == Some("text") {
+            let mut run = Vec::new();
+            while i < children.len() && children[i].get("type").and_then(Value::as_str) == Some("text") {
+                run.push(&children[i]);
+                i += 1;
+            }
+            let text = parent.insert(txn, index, XmlTextPrelim::new(""));
+            write_text(&text, txn, &run);
+            index += 1;
+            continue;
+        }
+        let tag = child.get("type").and_then(Value::as_str).unwrap_or("paragraph");
+        let element = parent.insert(txn, index, XmlElementPrelim::empty(tag));
+        let mut attrs: Vec<_> = attrs_of(child).collect();
+        attrs.sort_by(|a, b| a.0.cmp(b.0));
+        for (key, value) in attrs {
+            element.insert_attribute(txn, key.as_str(), json_to_any(value));
+        }
+        if let Some(content) = child.get("content").and_then(Value::as_array) {
+            write_children(&element, txn, content);
+        }
+        index += 1;
+        i += 1;
+    }
+}
+
+/// Mise à jour qui crée un document Yjs depuis un JSON ProseMirror (`doc`), au nom du client
+/// `client`. Le même JSON et le même client donnent la même mise à jour.
+pub fn seed(content: &Value, client: u64) -> Vec<u8> {
+    let doc = Doc::with_options(Options {
+        client_id: yrs::block::ClientID::new(client),
+        // Positions en UTF-16, comme `yjs` dans l'éditeur.
+        offset_kind: yrs::OffsetKind::Utf16,
+        ..Options::default()
+    });
+    let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let attrs_map = doc.get_or_insert_map(DOC_ATTRS);
+    let mut txn = doc.transact_mut();
+    let mut attrs: Vec<_> = attrs_of(content).collect();
+    attrs.sort_by(|a, b| a.0.cmp(b.0));
+    for (key, value) in attrs {
+        attrs_map.insert(&mut txn, key.as_str(), json_to_any(value));
+    }
+    if let Some(children) = content.get("content").and_then(Value::as_array) {
+        write_children(&fragment, &mut txn, children);
+    }
+    txn.encode_update_v1()
+}
+
+/// Identifiant de client pour une modification faite par le cœur : tiré au hasard (comme `yjs`),
+/// hors de la plage des amorces.
+fn random_client() -> u64 {
+    let bytes = uuid::Uuid::new_v4().into_bytes();
+    u64::from(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) | 1)
+}
+
+/// Mise à jour qui amène le document `state` au contenu `content`, au nom du client `client` :
+/// les blocs identiques au début et à la fin sont gardés, ceux du milieu remplacés, et les
+/// attributs du nœud racine alignés. `None` si rien ne change.
+///
+/// `previous` : le contenu que l'état représentait (celui de la page avant l'écriture). Les blocs
+/// sont alors comparés sur ce JSON déjà en mémoire, sans dériver tout le document (chemin chaud :
+/// une tâche cochée depuis l'agenda dans le document de 2 000 blocs, ADR 0007).
+///
+/// `state` : l'état puis les mises à jour qui le suivent, lus dans un seul document. Renvoie la
+/// mise à jour et le nouvel état complet.
+pub fn replace_update(
+    state: &[&[u8]],
+    content: &Value,
+    previous: Option<&Value>,
+    client: u64,
+) -> Result<Option<(Vec<u8>, Vec<u8>)>> {
+    let doc = Doc::with_options(Options {
+        client_id: yrs::block::ClientID::new(client),
+        offset_kind: yrs::OffsetKind::Utf16,
+        ..Options::default()
+    });
+    {
+        let mut txn = doc.transact_mut();
+        for part in state {
+            let decoded = Update::decode_v1(part).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+            txn.apply_update(decoded)
+                .map_err(|e| invalid(format!("mise à jour Yjs : {e}")))?;
+        }
+    }
+    let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let attrs_map = doc.get_or_insert_map(DOC_ATTRS);
+    let empty = Vec::new();
+    let new_blocks = content.get("content").and_then(Value::as_array).unwrap_or(&empty);
+    let (old_blocks, old_attrs) = {
+        let txn = doc.transact();
+        let len = fragment.len(&txn) as usize;
+        // Le contenu d'avant décrit l'état (même nombre de blocs) : il sert de référence. Sinon
+        // (archive, corbeille, contenu illisible), les blocs sont dérivés de l'état.
+        let blocks: std::borrow::Cow<[Value]> = match previous.and_then(|p| p.get("content")).and_then(Value::as_array)
+        {
+            Some(blocks) if blocks.len() == len => std::borrow::Cow::Borrowed(blocks.as_slice()),
+            _ => fragment
+                .children(&txn)
+                .map(|child| {
+                    let mut out = Vec::new();
+                    node_to_json(&child, &txn, &mut out);
+                    out.into_iter().next().unwrap_or(Value::Null)
+                })
+                .collect::<Vec<_>>()
+                .into(),
+        };
+        let attrs: Map<String, Value> = attrs_map
+            .iter(&txn)
+            .map(|(k, v)| (k.to_owned(), out_to_json(&v, &txn)))
+            .collect();
+        (blocks, attrs)
+    };
+    // Même bloc : JSON identique (cas courant, sans copie), sinon même forme normalisée.
+    let same = |a: &Value, b: &Value| a == b || normalize(a) == normalize(b);
+    let prefix = old_blocks
+        .iter()
+        .zip(new_blocks)
+        .take_while(|(a, b)| same(a, b))
+        .count();
+    let max_suffix = old_blocks.len().min(new_blocks.len()) - prefix;
+    let suffix = old_blocks
+        .iter()
+        .rev()
+        .zip(new_blocks.iter().rev())
+        .take(max_suffix)
+        .take_while(|(a, b)| same(a, b))
+        .count();
+    let new_attrs: Map<String, Value> = attrs_of(content).map(|(k, v)| (k.clone(), v.clone())).collect();
+    let blocks_same = prefix + suffix == old_blocks.len() && prefix + suffix == new_blocks.len();
+    let attrs_same = old_attrs.iter().filter(|(_, v)| !v.is_null()).count() == new_attrs.len()
+        && new_attrs.iter().all(|(k, v)| old_attrs.get(k) == Some(v));
+    if blocks_same && attrs_same {
+        return Ok(None);
+    }
+    let mut txn = doc.transact_mut();
+    let removed = (old_blocks.len() - prefix - suffix) as u32;
+    if removed > 0 {
+        fragment.remove_range(&mut txn, prefix as u32, removed);
+    }
+    write_children_at(
+        &fragment,
+        &mut txn,
+        prefix as u32,
+        &new_blocks[prefix..new_blocks.len() - suffix],
+    );
+    let mut keys: Vec<&String> = old_attrs.keys().collect();
+    keys.sort();
+    for key in keys {
+        if !new_attrs.contains_key(key) {
+            attrs_map.remove(&mut txn, key);
+        }
+    }
+    let mut sorted_attrs: Vec<_> = new_attrs.iter().collect();
+    sorted_attrs.sort_by(|a, b| a.0.cmp(b.0));
+    for (key, value) in sorted_attrs {
+        if old_attrs.get(key) != Some(value) {
+            attrs_map.insert(&mut txn, key.as_str(), json_to_any(value));
+        }
+    }
+    let update = txn.encode_update_v1();
+    drop(txn);
+    let state = doc.transact().encode_state_as_update_v1(&StateVector::default());
+    Ok(Some((update, state)))
+}
+
+/// Texte brut d'un document Yjs (tests et vérifications).
+pub fn plain_text(update: &[u8]) -> Result<String> {
+    let doc = load(update)?;
+    let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let txn = doc.transact();
+    Ok(fragment.get_string(&txn))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stockage
+
+/// État Yjs d'un document, tel que l'éditeur le charge.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocState {
+    pub state: Vec<u8>,
+    /// Page reçue d'un appareil qui l'édite en Yjs, avant son journal : en lecture seule tant
+    /// que l'état n'est pas arrivé (l'amorcer ici dupliquerait le texte à la fusion).
+    pub awaiting: bool,
+}
+
+/// Différence à publier dans le coffre pour un document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocPush {
+    pub page_id: String,
+    pub update: Vec<u8>,
+    /// Compteur de modifications lu : la publication ne l'efface que s'il n'a pas bougé.
+    pub generation: i64,
+}
+
+impl SqliteStore {
+    /// État Yjs d'un document, amorcé depuis son contenu s'il n'en a pas encore.
+    pub fn doc_state(&self, id: &str) -> Result<DocState> {
+        self.transaction(|s| {
+            if let Some(state) = s.read_doc_state(id)? {
+                return Ok(state);
+            }
+            let page = s.get_page(id)?;
+            s.ensure_document(&page)?;
+            let state = apply(&seed(&page.content, seed_client(id, &page.content)), &[])?;
+            s.conn.execute(
+                "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?3, 1)",
+                params![id, state, empty_update()],
+            )?;
+            Ok(DocState { state, awaiting: false })
+        })
+    }
+
+    /// État complet : l'état gardé et les mises à jour ajoutées depuis.
+    fn read_doc_state(&self, id: &str) -> Result<Option<DocState>> {
+        let row: Option<(Vec<u8>, bool)> = self
+            .conn
+            .query_row("SELECT state, awaiting FROM doc_states WHERE page_id = ?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()?;
+        let Some((state, awaiting)) = row else {
+            return Ok(None);
+        };
+        let pending = self.pending_updates(id)?;
+        let state = if pending.is_empty() {
+            state
+        } else {
+            let refs: Vec<&[u8]> = pending.iter().map(Vec::as_slice).collect();
+            apply(&state, &refs)?
+        };
+        Ok(Some(DocState { state, awaiting }))
+    }
+
+    fn pending_updates(&self, id: &str) -> Result<Vec<Vec<u8>>> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT data FROM doc_pending WHERE page_id = ?1 ORDER BY id")?;
+        let rows = stmt
+            .query_map([id], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<Vec<u8>>>>()?;
+        Ok(rows)
+    }
+
+    /// Ajoute une mise à jour à la suite de l'état (à publier) : l'état n'est ni relu ni réécrit à
+    /// chaque saisie ; les mises à jour le rejoignent par paquets de [`PENDING_MAX`].
+    fn append_doc_update(&self, id: &str, update: &[u8]) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?2, 1)
+             ON CONFLICT(page_id) DO UPDATE SET dirty = dirty + 1",
+            params![id, empty_update()],
+        )?;
+        self.conn.execute(
+            "INSERT INTO doc_pending (page_id, data) VALUES (?1, ?2)",
+            params![id, update],
+        )?;
+        let pending: i64 = self
+            .conn
+            .query_row("SELECT count(*) FROM doc_pending WHERE page_id = ?1", [id], |r| {
+                r.get(0)
+            })?;
+        if pending >= PENDING_MAX {
+            if let Some(state) = self.read_doc_state(id)? {
+                self.write_doc_state(id, &state.state)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Remplace l'état gardé (mises à jour en attente comprises) et le marque à publier.
+    fn write_doc_state(&self, id: &str, state: &[u8]) -> Result<()> {
+        self.conn.execute(
+            "UPDATE doc_states SET state = ?2, dirty = dirty + 1 WHERE page_id = ?1",
+            params![id, state],
+        )?;
+        self.conn.execute("DELETE FROM doc_pending WHERE page_id = ?1", [id])?;
+        Ok(())
+    }
+
+    fn ensure_document(&self, page: &Page) -> Result<()> {
+        if page.kind != PageKind::Document || !crate::content::is_writable(&page.kind, page.schema) {
+            return Err(CoreError::ReadOnlyContent(page.id.clone()));
+        }
+        Ok(())
+    }
+
+    /// Enregistre une modification de l'éditeur : la mise à jour Yjs rejoint l'état (à publier
+    /// au prochain passage) et le JSON de l'éditeur devient le contenu de la page.
+    pub fn save_doc(&self, id: &str, update: &[u8], content: Value) -> Result<Page> {
+        check_update(update)?;
+        self.transaction(|s| {
+            if s.doc_awaiting(id)? == Some(true) {
+                return Err(CoreError::ReadOnlyContent(id.to_owned()));
+            }
+            let page = s.get_page(id)?;
+            s.ensure_document(&page)?;
+            // La mise à jour s'ajoute à la suite : l'état n'est pas relu ni réécrit à chaque saisie.
+            s.append_doc_update(id, update)?;
+            s.update_page_from_doc(
+                id,
+                PagePatch {
+                    content: Some(content),
+                    ..PagePatch::default()
+                },
+            )
+        })
+    }
+
+    /// Un contenu écrit hors de l'éditeur (agenda, modèles, IA, archive, corbeille) rejoint l'état
+    /// Yjs du document, s'il en a un : seuls les blocs qui ont changé sont remplacés, pour qu'une
+    /// modification faite ailleurs en même temps dans un autre bloc soit gardée à la fusion.
+    pub(crate) fn reconcile_doc(&self, page: &Page, previous: Option<&Value>) -> Result<()> {
+        if page.kind != PageKind::Document || previous == Some(&page.content) {
+            return Ok(());
+        }
+        let base: Option<(Vec<u8>, bool)> = self
+            .conn
+            .query_row(
+                "SELECT state, awaiting FROM doc_states WHERE page_id = ?1",
+                [&page.id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let base = match base {
+            Some((state, false)) => state,
+            _ => return Ok(()),
+        };
+        // L'état et ses mises à jour en attente, lus une seule fois ; le nouvel état les remplace.
+        let pending = self.pending_updates(&page.id)?;
+        let parts: Vec<&[u8]> = std::iter::once(base.as_slice())
+            .chain(pending.iter().map(Vec::as_slice))
+            .collect();
+        let Some((_, state)) = replace_update(&parts, &page.content, previous, random_client())? else {
+            return Ok(());
+        };
+        self.write_doc_state(&page.id, &state)
+    }
+
+    /// Pages dont le contenu est tenu par Yjs.
+    pub fn doc_state_ids(&self) -> Result<std::collections::HashSet<String>> {
+        let mut stmt = self.conn.prepare("SELECT page_id FROM doc_states")?;
+        let ids = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(ids)
+    }
+
+    /// Modifications locales pas encore publiées dans le coffre.
+    pub fn doc_pushes(&self) -> Result<Vec<DocPush>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT page_id, shared, dirty FROM doc_states WHERE dirty > 0 AND awaiting = 0")?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, i64>(2)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .map(|(page_id, shared, generation)| {
+                let state = self.read_doc_state(&page_id)?.map(|s| s.state).unwrap_or_default();
+                Ok(DocPush {
+                    update: diff(&state, &shared)?,
+                    page_id,
+                    generation,
+                })
+            })
+            .collect()
+    }
+
+    /// La différence `push` est dans le coffre.
+    pub fn doc_published(&self, push: &DocPush) -> Result<()> {
+        self.transaction(|s| {
+            let shared: Vec<u8> = s.conn.query_row(
+                "SELECT shared FROM doc_states WHERE page_id = ?1",
+                [&push.page_id],
+                |r| r.get(0),
+            )?;
+            s.conn.execute(
+                "UPDATE doc_states SET shared = ?2, dirty = CASE WHEN dirty = ?3 THEN 0 ELSE dirty END
+                 WHERE page_id = ?1",
+                params![push.page_id, apply(&shared, &[&push.update])?, push.generation],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Applique des mises à jour reçues d'autres appareils. Le contenu de la page est dérivé du
+    /// nouvel état ; renvoie vrai s'il a changé. Une page encore absente (journal arrivé avant
+    /// elle) garde son état pour plus tard.
+    pub fn apply_remote_doc(&self, id: &str, update: &[u8]) -> Result<bool> {
+        check_update(update)?;
+        self.transaction(|s| {
+            let shared: Option<Vec<u8>> = s
+                .conn
+                .query_row("SELECT shared FROM doc_states WHERE page_id = ?1", [id], |r| r.get(0))
+                .optional()?;
+            let row = match (s.read_doc_state(id)?, shared) {
+                (Some(state), Some(shared)) => Some((state.state, shared)),
+                _ => None,
+            };
+            let (state, shared) = match row {
+                Some((state, shared)) => (apply(&state, &[update])?, apply(&shared, &[update])?),
+                None => {
+                    let state = apply(&empty_update(), &[update])?;
+                    (state.clone(), state)
+                }
+            };
+            s.conn.execute(
+                "INSERT INTO doc_states (page_id, state, shared) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(page_id) DO UPDATE SET state = excluded.state, shared = excluded.shared, awaiting = 0",
+                params![id, state, shared],
+            )?;
+            s.conn.execute("DELETE FROM doc_pending WHERE page_id = ?1", [id])?;
+            s.refresh_doc_content(id, &state)
+        })
+    }
+
+    /// Réécrit le contenu d'une page d'après son état Yjs s'il en diffère.
+    fn refresh_doc_content(&self, id: &str, state: &[u8]) -> Result<bool> {
+        let page = match self.get_page(id) {
+            Ok(page) => page,
+            Err(CoreError::PageNotFound(_)) => return Ok(false),
+            // Contenu illisible : il part en quarantaine et l'état Yjs le remplace.
+            Err(CoreError::CorruptContent(_)) => {
+                self.update_page_from_doc(
+                    id,
+                    PagePatch {
+                        content: Some(to_json(state)?),
+                        ..PagePatch::default()
+                    },
+                )?;
+                return Ok(true);
+            }
+            Err(e) => return Err(e),
+        };
+        if self.ensure_document(&page).is_err() {
+            return Ok(false);
+        }
+        let derived = to_json(state)?;
+        if normalize(&derived) == normalize(&page.content) {
+            return Ok(false);
+        }
+        self.update_page_from_doc(
+            id,
+            PagePatch {
+                content: Some(derived),
+                ..PagePatch::default()
+            },
+        )?;
+        Ok(true)
+    }
+
+    /// Page reçue d'un appareil qui l'édite en Yjs, sans état ici : elle attend son journal.
+    pub fn await_doc_state(&self, id: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO doc_states (page_id, state, shared, awaiting) VALUES (?1, ?2, ?2, 1)
+             ON CONFLICT(page_id) DO NOTHING",
+            params![id, empty_update()],
+        )?;
+        Ok(())
+    }
+
+    /// `Some(attend)` si la page a un état Yjs (ou l'attend), `None` sinon.
+    pub fn doc_awaiting(&self, id: &str) -> Result<Option<bool>> {
+        Ok(self
+            .conn
+            .query_row("SELECT awaiting FROM doc_states WHERE page_id = ?1", [id], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Contenu dérivé de l'état Yjs d'une page (`None` : pas d'état, ou état attendu).
+    pub fn doc_content(&self, id: &str) -> Result<Option<Value>> {
+        match self.read_doc_state(id)? {
+            Some(state) if !state.awaiting => to_json(&state.state).map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    /// Oublie ce que le coffre a reçu des documents (appareil déconnecté de son dossier) : tout
+    /// sera publié de nouveau dans le prochain coffre.
+    pub fn clear_doc_sync_state(&self) -> Result<()> {
+        self.conn.execute(
+            "UPDATE doc_states SET shared = ?1, dirty = dirty + 1 WHERE awaiting = 0",
+            [empty_update()],
+        )?;
+        self.conn
+            .execute("DELETE FROM settings WHERE key = ?1", [CURSORS_KEY])?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn doc() -> Value {
+        json!({
+            "type": "doc",
+            "attrs": { "decorations": [{ "id": "d1", "x": 10 }] },
+            "content": [
+                { "type": "heading", "attrs": { "level": 2, "id": null }, "content": [{ "type": "text", "text": "Titre" }] },
+                { "type": "paragraph", "content": [
+                    { "type": "text", "text": "Un " },
+                    { "type": "text", "text": "mot", "marks": [{ "type": "italic" }, { "type": "bold" }] },
+                    { "type": "text", "text": " et un ", "marks": [] },
+                    { "type": "text", "text": "lien", "marks": [{ "type": "link", "attrs": { "href": "https://exemple.fr", "target": null } }] },
+                    { "type": "mention", "attrs": { "id": "p2", "label": "Page" } },
+                    { "type": "text", "text": " 😀 fin" }
+                ]},
+                { "type": "paragraph" },
+                { "type": "taskList", "content": [{ "type": "taskItem", "attrs": { "checked": true }, "content": [
+                    { "type": "paragraph", "content": [{ "type": "text", "text": "Tâche" }] }
+                ]}]}
+            ]
+        })
+    }
+
+    #[test]
+    fn seed_then_derive_gives_back_the_document() {
+        let content = doc();
+        let state = seed(&content, seed_client("p", &content));
+        let derived = to_json(&state).unwrap();
+        assert_eq!(normalize(&derived), normalize(&content));
+        assert!(plain_text(&state).unwrap().contains("Titre"));
+    }
+
+    #[test]
+    fn seeds_are_identical_for_the_same_page_and_content() {
+        let content = doc();
+        let client = seed_client("p", &content);
+        // Mêmes éléments, mêmes identifiants : seul l'ordre des clés d'un objet peut changer dans
+        // l'encodage (table de hachage de `yrs`), ce qui ne change rien pour Yjs.
+        let (a, b) = (seed(&content, client), seed(&content, client));
+        assert_eq!(a.len(), b.len());
+        assert_eq!(
+            yrs::encode_state_vector_from_update_v1(&a).unwrap(),
+            yrs::encode_state_vector_from_update_v1(&b).unwrap()
+        );
+        // Le JSON de l'éditeur et le JSON dérivé donnent la même amorce.
+        let derived = to_json(&seed(&content, client)).unwrap();
+        assert_eq!(seed_client("p", &derived), client);
+        assert_ne!(seed_client("q", &content), client);
+        assert!(client > u64::from(u32::MAX));
+        assert!(client < 1 << 53);
+    }
+
+    #[test]
+    fn identical_seeds_merge_without_duplication() {
+        let content = doc();
+        let a = seed(&content, seed_client("p", &content));
+        let b = seed(&content, seed_client("p", &content));
+        let merged = merge(&[&a, &b]).unwrap();
+        assert_eq!(normalize(&to_json(&merged).unwrap()), normalize(&content));
+    }
+
+    #[test]
+    fn hashed_overlapping_mark_names_are_read_back() {
+        assert_eq!(mark_name("comment--AbCd+/9="), "comment");
+        assert_eq!(mark_name("bold"), "bold");
+        assert_eq!(mark_name("a--b"), "a--b");
+    }
+
+    #[test]
+    fn numbers_keep_their_javascript_form() {
+        assert_eq!(number(2.0), json!(2));
+        assert_eq!(number(2.5), json!(2.5));
+        assert_eq!(
+            any_to_json(&json_to_any(&json!({ "a": [1, 2.5, "x", null, true] }))),
+            json!({ "a": [1, 2.5, "x", null, true] })
+        );
+    }
+
+    #[test]
+    fn empty_documents_round_trip() {
+        let empty = json!({ "type": "doc", "content": [] });
+        let state = seed(&empty, 1 << 40);
+        assert_eq!(to_json(&state).unwrap(), empty);
+        assert_eq!(to_json(&empty_update()).unwrap(), empty);
+        // Contenu vierge (`null`) : document vide.
+        assert_eq!(to_json(&seed(&Value::Null, 1 << 40)).unwrap(), empty);
+    }
+
+    #[test]
+    fn diff_contains_only_what_is_missing() {
+        let content = doc();
+        let state = seed(&content, seed_client("p", &content));
+        let none = diff(&state, &state).unwrap();
+        let all = diff(&state, &empty_update()).unwrap();
+        assert!(none.len() < all.len());
+        assert_eq!(normalize(&to_json(&all).unwrap()), normalize(&content));
+    }
+
+    fn store_with_doc(content: Value) -> (SqliteStore, String) {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let page = store
+            .create_page(crate::model::NewPage {
+                parent_id: None,
+                title: "Doc".into(),
+                kind: PageKind::Document,
+                icon: None,
+            })
+            .unwrap();
+        store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    content: Some(content),
+                    ..PagePatch::default()
+                },
+            )
+            .unwrap();
+        (store, page.id)
+    }
+
+    /// Modification faite par un éditeur sur un état : le paragraphe `text` ajouté à la fin.
+    fn edit(state: &[u8], client: u64, text: &str) -> Vec<u8> {
+        let doc = Doc::with_options(Options {
+            client_id: yrs::block::ClientID::new(client),
+            offset_kind: yrs::OffsetKind::Utf16,
+            ..Options::default()
+        });
+        doc.transact_mut()
+            .apply_update(Update::decode_v1(state).unwrap())
+            .unwrap();
+        let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+        let before = doc.transact().state_vector();
+        {
+            let mut txn = doc.transact_mut();
+            let len = fragment.len(&txn);
+            let p = fragment.insert(&mut txn, len, XmlElementPrelim::empty("paragraph"));
+            p.insert(&mut txn, 0, XmlTextPrelim::new(text));
+        }
+        let update = doc.transact().encode_state_as_update_v1(&before);
+        update
+    }
+
+    #[test]
+    fn documents_are_seeded_once_and_saved_with_their_updates() {
+        let (store, id) = store_with_doc(json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Bonjour" }] }
+        ]}));
+        let first = store.doc_state(&id).unwrap();
+        assert!(!first.awaiting);
+        assert_eq!(store.doc_state(&id).unwrap(), first);
+        assert!(store.doc_state_ids().unwrap().contains(&id));
+
+        let update = edit(&first.state, 7, "Suite");
+        let content = to_json(&merge(&[&first.state, &update]).unwrap()).unwrap();
+        let page = store.save_doc(&id, &update, content.clone()).unwrap();
+        assert_eq!(page.content, content);
+        assert!(plain_text(&store.doc_state(&id).unwrap().state)
+            .unwrap()
+            .contains("Suite"));
+        // La recherche suit le contenu enregistré.
+        assert_eq!(store.search("suite", 5).unwrap().len(), 1);
+        // Une mise à jour illisible est refusée.
+        assert!(store.save_doc(&id, &[1, 2, 3], content).is_err());
+        // Pas d'état Yjs pour une page qui n'est pas un document.
+        let sheet = store
+            .create_page(crate::model::NewPage {
+                parent_id: None,
+                title: "Tableur".into(),
+                kind: PageKind::Spreadsheet,
+                icon: None,
+            })
+            .unwrap();
+        assert!(matches!(store.doc_state(&sheet.id), Err(CoreError::ReadOnlyContent(_))));
+    }
+
+    #[test]
+    fn pushes_hold_only_what_the_vault_lacks() {
+        let (store, id) = store_with_doc(json!({ "type": "doc", "content": [] }));
+        let state = store.doc_state(&id).unwrap().state;
+        let pushes = store.doc_pushes().unwrap();
+        assert_eq!(pushes.len(), 1);
+        store.doc_published(&pushes[0]).unwrap();
+        assert!(store.doc_pushes().unwrap().is_empty());
+
+        let update = edit(&state, 7, "Ajout");
+        let merged = merge(&[&state, &update]).unwrap();
+        store.save_doc(&id, &update, to_json(&merged).unwrap()).unwrap();
+        let push = store.doc_pushes().unwrap().remove(0);
+        // Une modification faite pendant la publication reste à publier.
+        let again = edit(&merged, 7, "Encore");
+        store
+            .save_doc(&id, &again, to_json(&merge(&[&merged, &again]).unwrap()).unwrap())
+            .unwrap();
+        store.doc_published(&push).unwrap();
+        assert_eq!(store.doc_pushes().unwrap().len(), 1);
+        // Déconnecté du coffre : tout est à republier.
+        store.doc_published(&store.doc_pushes().unwrap()[0]).unwrap();
+        store.clear_doc_sync_state().unwrap();
+        let all = store.doc_pushes().unwrap().remove(0);
+        assert!(plain_text(&all.update).unwrap().contains("Encore"));
+    }
+
+    #[test]
+    fn remote_updates_merge_and_rewrite_the_content() {
+        let (store, id) = store_with_doc(json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Commun" }] }
+        ]}));
+        let state = store.doc_state(&id).unwrap().state;
+        // Ici et ailleurs, en parallèle.
+        let local = edit(&state, 7, "Ici");
+        let merged = merge(&[&state, &local]).unwrap();
+        store.save_doc(&id, &local, to_json(&merged).unwrap()).unwrap();
+        let remote = edit(&state, 8, "Ailleurs");
+        assert!(store.apply_remote_doc(&id, &remote).unwrap());
+        let text = serde_json::to_string(&store.get_page(&id).unwrap().content).unwrap();
+        assert!(text.contains("Ici") && text.contains("Ailleurs") && text.contains("Commun"));
+        assert_eq!(store.search("ailleurs", 5).unwrap().len(), 1);
+        // Déjà reçue : rien ne change.
+        assert!(!store.apply_remote_doc(&id, &remote).unwrap());
+        // Ce qui vient du coffre n'est pas republié.
+        let push = store.doc_pushes().unwrap().remove(0);
+        assert!(!plain_text(&push.update).unwrap().contains("Ailleurs"));
+    }
+
+    #[test]
+    fn content_written_outside_the_editor_reaches_the_yjs_state() {
+        let (store, id) = store_with_doc(json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Un" }] },
+            { "type": "taskList", "content": [{ "type": "taskItem", "attrs": { "checked": false }, "content": [
+                { "type": "paragraph", "content": [{ "type": "text", "text": "Tâche" }] }
+            ]}]},
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Trois" }] }
+        ]}));
+        let state = store.doc_state(&id).unwrap().state;
+        // Ailleurs, en parallèle, une modification du premier paragraphe… (bloc gardé ici)
+        let remote = edit(&state, 9, "Fin d'ailleurs");
+        // … et ici l'agenda coche la tâche (contenu écrit sans l'éditeur).
+        let mut content = store.get_page(&id).unwrap().content;
+        content["content"][1]["content"][0]["attrs"]["checked"] = json!(true);
+        content["attrs"] = json!({ "decorations": [{ "id": "d" }] });
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(content.clone()),
+                    ..PagePatch::default()
+                },
+            )
+            .unwrap();
+        let local = store.doc_state(&id).unwrap().state;
+        assert_eq!(normalize(&to_json(&local).unwrap()), normalize(&content));
+        // À publier, et fusionnable avec la modification d'ailleurs.
+        assert_eq!(store.doc_pushes().unwrap().len(), 1);
+        store.apply_remote_doc(&id, &remote).unwrap();
+        let text = serde_json::to_string(&store.get_page(&id).unwrap().content).unwrap();
+        assert!(
+            text.contains("Fin d'ailleurs") && text.contains("\"checked\":true"),
+            "{text}"
+        );
+        // Contenu inchangé : rien à faire.
+        let before = store.doc_pushes().unwrap()[0].generation;
+        let same = store.get_page(&id).unwrap().content;
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(same),
+                    ..PagePatch::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(store.doc_pushes().unwrap()[0].generation, before);
+    }
+
+    #[test]
+    fn pages_awaiting_their_state_are_read_only_until_it_arrives() {
+        let (store, id) = store_with_doc(json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Reçue" }] }
+        ]}));
+        store.await_doc_state(&id).unwrap();
+        assert!(store.doc_state(&id).unwrap().awaiting);
+        assert_eq!(store.doc_content(&id).unwrap(), None);
+        assert!(store
+            .save_doc(&id, &empty_update(), json!({ "type": "doc", "content": [] }))
+            .is_err());
+        assert!(store.doc_pushes().unwrap().is_empty());
+        // L'état arrive : la page devient modifiable, son contenu suit l'état.
+        let content = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Reçue puis complétée" }] }
+        ]});
+        store.apply_remote_doc(&id, &seed(&content, 1 << 40)).unwrap();
+        assert!(!store.doc_state(&id).unwrap().awaiting);
+        assert_eq!(normalize(&store.get_page(&id).unwrap().content), normalize(&content));
+        // Journal arrivé avant la page : l'état est gardé pour elle.
+        assert!(!store
+            .apply_remote_doc("pas-encore-là", &seed(&content, 1 << 41))
+            .unwrap());
+        assert!(store.doc_content("pas-encore-là").unwrap().is_some());
+    }
+}

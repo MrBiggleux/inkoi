@@ -16,6 +16,11 @@ export const tauriBackend: Backend = {
   deletePage: (id) => invoke('pages_delete', { id }),
   backlinks: (pageId) => invoke('links_backlinks', { pageId }),
   searchPages: (query, limit) => invoke('pages_search', { query, limit }),
+  async getDocState(id) {
+    const doc = await invoke<{ state: string; awaiting: boolean }>('pages_doc_state', { id });
+    return { updates: [doc.state], awaiting: doc.awaiting };
+  },
+  saveDoc: (id, update, content) => invoke('pages_save_doc', { id, update, content }),
 
   getPageMeta: (id) => invoke('pages_meta_get', { id }),
   listPageMeta: () => invoke('pages_meta_list'),

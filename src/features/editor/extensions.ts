@@ -1,0 +1,117 @@
+import type { AnyExtension } from '@tiptap/core';
+import Highlight from '@tiptap/extension-highlight';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Color, TextStyle } from '@tiptap/extension-text-style';
+import { Placeholder, TrailingNode } from '@tiptap/extensions';
+import StarterKit from '@tiptap/starter-kit';
+import { DecoratedDocument } from '@/features/decor/decoratedDocument';
+import { t as translate } from '@/i18n';
+import { BlockColor } from './BlockHandle';
+import { Callout, Column, Columns, tableExtensions, toggleExtensions } from './blocks';
+import { CalcBlock } from './CalcBlock';
+import { CodeBlock } from './codeBlock';
+import { ConfluenceListBlock, ConfluencePageBlock } from './confluenceBlocks';
+import { DatabaseInline } from './databaseView';
+import { DrawingBlock } from './drawing';
+import { EmbedBlock } from './embed';
+import { EmojiSuggest } from './emoji';
+import { InlineCalc } from './inlineCalc';
+import { Italic } from './italic';
+import { JiraIssueBlock } from './JiraIssueBlock';
+import { JiraBoardBlock, JiraListBlock } from './jiraCollections';
+import { LinkPreviewBlock } from './LinkPreviewBlock';
+import { markdownExtensions } from './markdown';
+import { mathExtensions } from './math';
+import { mediaExtensions } from './media';
+import { mentionExtensions } from './mentions';
+import { MermaidBlock } from './mermaid';
+import { PageContext, pageLinkExtensions } from './pageLinks';
+import { PortfolioEmbed } from './portfolioEmbed';
+import { SearchFlash } from './searchFlash';
+import { SlashCommands } from './slashCommands';
+import { TableOfContents } from './toc';
+
+/**
+ * Extensions de l'éditeur de documents : schéma (nœuds, marques) et comportements. Partagées par
+ * l'éditeur et les tests qui ont besoin du même schéma (documents en Yjs, #101).
+ *
+ * `collaborative` : le document est un `Y.Doc` (extension Collaboration ajoutée par l'éditeur),
+ * l'historique de ProseMirror est alors remplacé par celui de Yjs.
+ */
+export function documentExtensions(pageId: string, collaborative = false): AnyExtension[] {
+  return [
+    // Document avec ses décorations (#91, attribut du nœud racine).
+    DecoratedDocument,
+    // Bloc ouvert depuis la recherche, mis en valeur (#5).
+    SearchFlash,
+    StarterKit.configure({
+      document: false,
+      italic: false,
+      // Annuler et rétablir passent par Yjs (historique de l'extension Collaboration) quand le
+      // document est un `Y.Doc` (#101) : celui de ProseMirror ne verrait pas les fusions.
+      ...(collaborative && { undoRedo: false as const }),
+      // Les liens s'ouvrent par Ctrl/⌘ + clic ou depuis leur carte d'aperçu ; le collage d'une
+      // adresse est géré par LinkPreviewBlock (aperçu enrichi dans une ligne vide).
+      dropcursor: { class: 'drop-cursor', width: 2 },
+      // Remplacé par le bloc coloré (codeBlock.tsx).
+      codeBlock: false,
+      link: {
+        openOnClick: false,
+        linkOnPaste: false,
+        autolink: true,
+        defaultProtocol: 'https',
+        HTMLAttributes: { target: null, rel: 'noopener noreferrer' },
+      },
+    }),
+    // Surlignage multicolore et couleur du texte (menu « A » de la barre de sélection).
+    Highlight.configure({ multicolor: true }),
+    TextStyle,
+    Color,
+    TaskList,
+    TaskItem.configure({
+      nested: true,
+      // Lu à chaque rendu de la case : suit la langue de l'interface.
+      a11y: {
+        checkboxLabel: (node) =>
+          node.textContent
+            ? translate('editor.taskCheckbox', { text: node.textContent })
+            : translate('editor.taskCheckboxEmpty'),
+      },
+    }),
+    // Fonction relue à chaque rendu des décorations : le texte suit la langue courante.
+    Placeholder.configure({ placeholder: () => translate('editor.format.placeholder') }),
+    // Garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir continuer à écrire.
+    TrailingNode,
+    Italic,
+    CalcBlock,
+    InlineCalc,
+    LinkPreviewBlock,
+    JiraIssueBlock,
+    JiraListBlock,
+    JiraBoardBlock,
+    ConfluenceListBlock,
+    ConfluencePageBlock,
+    // Blocs de mise en page et médias (menu « / »).
+    ...toggleExtensions,
+    Callout,
+    Columns,
+    Column,
+    ...tableExtensions,
+    ...mediaExtensions,
+    ...pageLinkExtensions,
+    PageContext.configure({ pageId }),
+    CodeBlock,
+    TableOfContents,
+    ...mathExtensions,
+    MermaidBlock,
+    EmbedBlock,
+    DrawingBlock,
+    DatabaseInline,
+    PortfolioEmbed,
+    ...mentionExtensions,
+    EmojiSuggest,
+    BlockColor,
+    ...markdownExtensions,
+    SlashCommands,
+  ];
+}

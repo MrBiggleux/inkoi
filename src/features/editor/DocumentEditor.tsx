@@ -1,50 +1,32 @@
 import type { JSONContent } from '@tiptap/core';
-import { useEffect } from 'react';
-import Highlight from '@tiptap/extension-highlight';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { Color, TextStyle } from '@tiptap/extension-text-style';
-import { Placeholder, TrailingNode } from '@tiptap/extensions';
+import { useEffect, useRef, useState } from 'react';
+import Collaboration from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
-import StarterKit from '@tiptap/starter-kit';
 import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } from 'lucide-react';
 import { NodeSelection } from '@tiptap/pm/state';
+import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
-import { t as translate, useT } from '@/i18n';
+import { useT } from '@/i18n';
+import { describeError } from '@/i18n/errors';
+import { backend } from '@/lib/backend';
+import { useDebouncedCallback } from '@/lib/hooks';
 import { openExternal } from '@/lib/links';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
-import { usePageSaver } from '@/store/workspace';
-import { BlockColor, BlockHandle } from './BlockHandle';
-import { Callout, Column, Columns, TableMenu, tableExtensions, toggleExtensions } from './blocks';
-import { CalcBlock } from './CalcBlock';
-import { CodeBlock } from './codeBlock';
-import { DatabaseInline } from './databaseView';
-import { PortfolioEmbed } from './portfolioEmbed';
-import { DrawingBlock } from './drawing';
-import { EmbedBlock } from './embed';
-import { EmojiSuggest } from './emoji';
-import { mathExtensions } from './math';
-import { mentionExtensions } from './mentions';
-import { MermaidBlock } from './mermaid';
-import { TableOfContents } from './toc';
-import { InlineCalc } from './inlineCalc';
-import { Italic } from './italic';
-import { JiraIssueBlock } from './JiraIssueBlock';
-import { JiraBoardBlock, JiraListBlock } from './jiraCollections';
-import { ConfluenceListBlock, ConfluencePageBlock } from './confluenceBlocks';
-import { LinkPreviewBlock } from './LinkPreviewBlock';
-import { interpretMarkdown, markdownExtensions } from './markdown';
-import { mediaExtensions } from './media';
+import { useWorkspace } from '@/store/workspace';
+import { BlockHandle } from './BlockHandle';
+import { TableMenu } from './blocks';
+import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
+import { documentExtensions } from './extensions';
+import { interpretMarkdown } from './markdown';
 import { useActiveEditor } from './activeEditor';
-import { DecoratedDocument } from '@/features/decor/decoratedDocument';
 import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
-import { Backlinks, PageContext, pageLinkExtensions } from './pageLinks';
+import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
-import { SlashCommands } from './slashCommands';
 import { TextColorMenu } from './TextColorMenu';
 import { useSearchTarget } from '@/store/searchTarget';
-import { flashBlock, SearchFlash } from './searchFlash';
+import { flashBlock } from './searchFlash';
 import './editor.css';
 import './rich.css';
 
@@ -56,86 +38,94 @@ const MARKS = [
   { mark: 'highlight', icon: Highlighter },
 ] as const;
 
+/** Origine des mises à jour lues au chargement : elles sont déjà enregistrées. */
+const LOADED = Symbol('loaded');
+
+interface LoadedDoc {
+  ydoc: Y.Doc;
+  /** Page reçue avant son journal (#101) : lecture seule jusqu'à son arrivée. */
+  awaiting: boolean;
+  /** Aucun état Yjs (moteur de démo) : l'éditeur l'amorce depuis le contenu de la page. */
+  seed: boolean;
+}
+
+/**
+ * Document à blocs, tenu en Yjs (#101, ADR 0005) : l'état est un `Y.Doc` chargé depuis le moteur,
+ * chaque modification part en mise à jour Yjs (fusionnable avec celles des autres appareils) avec
+ * le JSON du document, qui reste le contenu de la page (index, exports).
+ */
 export function DocumentEditor({ page }: { page: Page }) {
+  const [loaded, setLoaded] = useState<LoadedDoc | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    // Astuce React : l'effet crée sa ressource et la détruit au nettoyage ; en mode strict il
+    // s'exécute deux fois, la première réponse est alors ignorée (`cancelled`).
+    const ydoc = new Y.Doc();
+    let cancelled = false;
+    backend.getDocState(page.id).then(
+      ({ updates, awaiting }) => {
+        if (cancelled) return;
+        Y.transact(ydoc, () => updates.forEach((u) => Y.applyUpdate(ydoc, fromBase64(u))), LOADED);
+        setLoaded({ ydoc, awaiting, seed: updates.length === 0 });
+      },
+      (e: unknown) => {
+        if (!cancelled) setError(e);
+      },
+    );
+    return () => {
+      cancelled = true;
+      ydoc.destroy();
+    };
+  }, [page.id]);
+
+  if (error) {
+    return (
+      <p className="editor-notice" role="alert">
+        {describeError(error)}
+      </p>
+    );
+  }
+  if (!loaded) return <div className="editor-loading" aria-busy="true" />;
+  return <CollaborativeEditor page={page} doc={loaded} />;
+}
+
+function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   const t = useT();
-  const save = usePageSaver<JSONContent>(page, 600, (content) =>
-    useAgenda.getState().updateDocument(page.id, content),
-  );
+  const { ydoc } = doc;
+  const [invalid, setInvalid] = useState(false);
+  // Mises à jour pas encore enregistrées et dernier JSON du document.
+  const pending = useRef<Uint8Array[]>([]);
+  const latest = useRef<JSONContent | null>(null);
+  const save = useDebouncedCallback(() => {
+    const updates = pending.current.splice(0);
+    const content = latest.current;
+    if (!updates.length || !content) return;
+    void useWorkspace.getState().saveDoc(page.id, toBase64(Y.mergeUpdates(updates)), content);
+    useAgenda.getState().updateDocument(page.id, content);
+  }, 600);
+
+  useEffect(() => {
+    const onUpdate = (update: Uint8Array, origin: unknown) => {
+      if (origin === LOADED) return;
+      pending.current.push(update);
+      save();
+    };
+    ydoc.on('update', onUpdate);
+    return () => ydoc.off('update', onUpdate);
+  }, [ydoc, save]);
 
   const editor = useEditor({
     extensions: [
-      // Document avec ses décorations (#91, attribut du nœud racine).
-      DecoratedDocument,
-      // Bloc ouvert depuis la recherche, mis en valeur (#5).
-      SearchFlash,
-      StarterKit.configure({
-        document: false,
-        italic: false,
-        // Les liens s'ouvrent par Ctrl/⌘ + clic ou depuis leur carte d'aperçu ; le collage d'une
-        // adresse est géré par LinkPreviewBlock (aperçu enrichi dans une ligne vide).
-        dropcursor: { class: 'drop-cursor', width: 2 },
-        // Remplacé par le bloc coloré (codeBlock.tsx).
-        codeBlock: false,
-        link: {
-          openOnClick: false,
-          linkOnPaste: false,
-          autolink: true,
-          defaultProtocol: 'https',
-          HTMLAttributes: { target: null, rel: 'noopener noreferrer' },
-        },
-      }),
-      // Surlignage multicolore et couleur du texte (menu « A » de la barre de sélection).
-      Highlight.configure({ multicolor: true }),
-      TextStyle,
-      Color,
-      TaskList,
-      TaskItem.configure({
-        nested: true,
-        // Lu à chaque rendu de la case : suit la langue de l'interface.
-        a11y: {
-          checkboxLabel: (node) =>
-            node.textContent
-              ? translate('editor.taskCheckbox', { text: node.textContent })
-              : translate('editor.taskCheckboxEmpty'),
-        },
-      }),
-      // Fonction relue à chaque rendu des décorations : le texte suit la langue courante.
-      Placeholder.configure({ placeholder: () => translate('editor.format.placeholder') }),
-      // Garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir continuer à écrire.
-      TrailingNode,
-      Italic,
-      CalcBlock,
-      InlineCalc,
-      LinkPreviewBlock,
-      JiraIssueBlock,
-      JiraListBlock,
-      JiraBoardBlock,
-      ConfluenceListBlock,
-      ConfluencePageBlock,
-      // Blocs de mise en page et médias (menu « / »).
-      ...toggleExtensions,
-      Callout,
-      Columns,
-      Column,
-      ...tableExtensions,
-      ...mediaExtensions,
-      ...pageLinkExtensions,
-      PageContext.configure({ pageId: page.id }),
-      CodeBlock,
-      TableOfContents,
-      ...mathExtensions,
-      MermaidBlock,
-      EmbedBlock,
-      DrawingBlock,
-      DatabaseInline,
-      PortfolioEmbed,
-      ...mentionExtensions,
-      EmojiSuggest,
-      BlockColor,
-      ...markdownExtensions,
-      SlashCommands,
+      ...documentExtensions(page.id, true),
+      Collaboration.configure({ document: ydoc, field: FRAGMENT }),
+      DocAttrsSync.configure({ document: ydoc }),
     ],
-    content: (page.content as JSONContent | null) ?? '',
+    // Un contenu que ce schéma ne sait pas afficher (version plus récente…) n'est ni supprimé
+    // ni réécrit : l'éditeur passe en lecture seule.
+    enableContentCheck: true,
+    onContentError: () => setInvalid(true),
+    editable: !doc.awaiting,
     editorProps: {
       attributes: { class: 'prose', spellcheck: 'true' },
       handleClick: (_view, _pos, event) => {
@@ -145,8 +135,32 @@ export function DocumentEditor({ page }: { page: Page }) {
         return true;
       },
     },
-    onUpdate: ({ editor }) => save(editor.getJSON()),
+    onCreate: ({ editor }) => {
+      latest.current = editor.getJSON();
+      // Moteur sans état Yjs (démo) : le document est amorcé depuis son contenu, hors historique.
+      const content = page.content as JSONContent | null;
+      if (!doc.seed || !content?.content?.length || ydoc.getXmlFragment(FRAGMENT).length) return;
+      editor
+        .chain()
+        .command(({ tr }) => {
+          tr.setMeta('addToHistory', false);
+          return true;
+        })
+        .setContent(content)
+        .command(({ tr }) => {
+          for (const [key, value] of Object.entries(content.attrs ?? {}))
+            tr.setDocAttribute(key, value ?? null);
+          return true;
+        })
+        .run();
+    },
+    onUpdate: ({ editor }) => {
+      latest.current = editor.getJSON();
+    },
   });
+  useEffect(() => {
+    if (invalid) editor.setEditable(false);
+  }, [editor, invalid]);
   // Éditeur ouvert, pour le panneau Sommaire (#82).
   useEffect(() => {
     if (!editor) return;
@@ -225,6 +239,11 @@ export function DocumentEditor({ page }: { page: Page }) {
         <AiSelectionMenu editor={editor} />
       </BubbleMenu>
       <TableMenu editor={editor} />
+      {(doc.awaiting || invalid) && (
+        <p className="editor-notice" role="status">
+          {t(invalid ? 'editor.collab.invalid' : 'editor.collab.awaiting')}
+        </p>
+      )}
       {/* La marge gauche fait partie de la zone : la poignée de bloc y reste visible au survol. */}
       <div className="editor-shell">
         <BlockHandle editor={editor} />

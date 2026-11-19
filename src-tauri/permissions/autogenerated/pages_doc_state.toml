@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-doc-state"
+description = "Enables the pages_doc_state command without any pre-configured scope."
+commands.allow = ["pages_doc_state"]
+
+[[permission]]
+identifier = "deny-pages-doc-state"
+description = "Denies the pages_doc_state command without any pre-configured scope."
+commands.deny = ["pages_doc_state"]

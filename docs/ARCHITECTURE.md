@@ -388,8 +388,15 @@ tenu à jour à chaque changement de format.
 - **Journal Yjs** (coffre v2, ADR 0005, #100, `journal.rs`) : par appareil et par document, des mises à jour Yjs
   chiffrées et numérotées, compactées en instantanés au-delà de 64 mises à jour ou 256 Kio (l'instantané est écrit
   avant toute suppression). La lecture suit des curseurs gardés par l'appelant, s'arrête au premier trou ou fichier
-  illisible et repart d'un instantané quand les mises à jour attendues ont été compactées. Stockage seul pour
-  l'instant : l'éditeur et le cœur s'y branchent avec B3.2 (#101), la migration des pages avec B3.3 (#102).
+  illisible et repart d'un instantané quand les mises à jour attendues ont été compactées. Chaque passage lit d'abord
+  les journaux des autres appareils (curseurs dans le réglage `sync.docCursors`), puis publie les modifications des
+  documents d'ici (#101, ci-dessous). La migration des pages viendra avec B3.3 (#102).
+- **Documents en Yjs** (#101) : la version d'un document tenu en Yjs porte `yjs: true`. Son contenu n'entre plus dans
+  les empreintes (il fusionne par le journal) : deux modifications parallèles ne font plus de copie, et la version
+  gagnante n'apporte que le titre, la place et les métadonnées, le contenu restant celui de l'état Yjs d'ici. Une
+  version plus ancienne (appareil pas encore à jour, sans `yjs`) n'écrase jamais un document tenu en Yjs : son contenu,
+  s'il diffère, devient une copie. Une page reçue d'un appareil qui l'édite en Yjs, avant son journal, attend celui-ci
+  en lecture seule (l'amorcer ici dupliquerait son texte à la fusion).
 - **Suppressions** : version « supprimée » ; une modification l'emporte sur une suppression parallèle. Les sous-pages
   encore présentes d'une page supprimée ailleurs remontent d'un niveau.
 - **État local** (migration n° 3) : `sync_pages` (vecteur et empreinte de la dernière version échangée, `updated_at`
@@ -402,8 +409,41 @@ tenu à jour à chaque changement de format.
   sont rechargées. Une sauvegarde faite sur une version remplacée entre-temps (`usePageSaver`) n'écrase rien : elle
   devient une page « (modifications locales) ».
 - Après un passage qui a changé des pages, les métadonnées sont relues (`useLibrary.load`).
-- Limites actuelles : fusion à l'échelle de la page (pas encore de CRDT par bloc), pièces jointes jamais supprimées
-  du coffre, réglages (thème, connecteurs) propres à chaque appareil, pas de changement de phrase secrète.
+- Limites actuelles : fusion bloc par bloc pour les documents seulement (carnets, diagrammes et bases à la page,
+  phases 4 à 7), contenu des documents modifiés en Yjs pas transmis aux appareils restés sur une version d'avant
+  #101 (le format 2 du coffre les fera mettre à jour, #102), pièces jointes jamais supprimées du coffre, réglages
+  (thème, connecteurs) propres à chaque appareil, pas de changement de phrase secrète.
+
+### Documents en Yjs (ADR 0005, #101)
+
+L'état d'un document à blocs est un `Y.Doc`, au même format binaire dans l'éditeur (`yjs`, extension `Collaboration`
+de TipTap et `@tiptap/y-tiptap`) et dans le cœur (`yrs`, `crates/inkoi-core/src/ydoc.rs`). Le JSON ProseMirror reste
+le contenu de la page : l'index, les relations, les tâches, la recherche et les exports le lisent comme avant.
+
+- **Forme** (celle de `y-tiptap`) : fragment XML `default` ; un nœud est un élément XML (nom = type, attributs non
+  nuls) ; des nœuds texte consécutifs forment un texte XML dont les attributs de mise en forme sont les marques.
+  Les attributs du nœud racine (décorations de la page, #91), que `y-tiptap` ne synchronise pas, sont dans la carte
+  `docAttrs` (`DocAttrsSync` de `src/features/editor/collab.ts`, Ctrl+Z compris).
+- **JSON dérivé** (`ydoc::to_json`, `yDocToJson`) : celui de `yXmlFragmentToProsemirrorJSON`, marques triées. Il ne
+  diffère de celui de l'éditeur que par les attributs nuls absents et l'ordre des marques (`normalize`, `normalizePm`
+  les effacent) ; index, tâches, liens et exports en donnent le même résultat (tests). Suite de cas partagée
+  `crates/inkoi-core/tests/fixtures/ydoc_cases.json` : le cœur lit les `Y.Doc` écrits par `y-tiptap`, l'éditeur
+  lit les amorces écrites par `yrs` (`INKOI_BLESS=1` dans `src/features/editor/ydoc.test.ts` puis
+  `tests/ydoc_cases.rs`).
+- **Amorce** : un document sans état en reçoit un à sa première ouverture (`pages_doc_state`), construit depuis son
+  JSON avec un identifiant de client dérivé de la page et du contenu : deux appareils qui amorcent la même page au
+  même contenu produisent les mêmes éléments, que Yjs ne duplique pas.
+- **Stockage** (migration n° 11) : `doc_states` (état, ce que le coffre en a déjà, compteur à publier, attente du
+  journal) et `doc_pending` (mises à jour de l'éditeur ajoutées à la suite, regroupées par 64 : un enregistrement
+  n'écrit que quelques octets en plus du JSON).
+- **Éditeur** (`DocumentEditor.tsx`) : l'état est chargé avant l'éditeur ; chaque mise à jour Yjs part, regroupée
+  toutes les 600 ms, avec le JSON de l'éditeur (`pages_save_doc`). Annuler et rétablir passent par Yjs. Un contenu que
+  le schéma ne sait pas afficher met l'éditeur en lecture seule (`enableContentCheck`) au lieu d'être supprimé.
+- **Écritures hors de l'éditeur** (agenda, modèles, IA, archive, corbeille) : `update_page` et `import_page` amènent
+  l'état Yjs au nouveau contenu en ne remplaçant que les blocs changés (comparés sur le JSON d'avant, sans dériver tout
+  le document) ; une modification faite ailleurs dans un autre bloc est gardée à la fusion.
+- **Moteur de démo** : il garde les mises à jour sans embarquer Yjs ; l'éditeur amorce lui-même un document sans
+  état, et un contenu écrit hors de l'éditeur efface les mises à jour gardées.
 
 ## Aperçus de liens
 

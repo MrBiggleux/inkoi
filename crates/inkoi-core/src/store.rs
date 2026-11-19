@@ -96,6 +96,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::tasks::MIGRATION,
     // Recherche plein texte (issue 5) : index FTS5 par bloc.
     crate::search::MIGRATION,
+    // État Yjs des documents (issue 101, ADR 0005).
+    crate::ydoc::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -402,10 +404,24 @@ impl SqliteStore {
     /// (`ReadOnlyContent`) ; un nouveau contenu doit avoir la forme de son type (`InvalidContent`).
     pub fn update_page(&self, id: &str, patch: PagePatch) -> Result<Page> {
         // Contenu et liens (`links`, #96) : tout est écrit, ou rien.
-        self.transaction(|s| s.update_page_inner(id, patch))
+        self.transaction(|s| {
+            let (page, previous) = s.update_page_inner(id, patch)?;
+            // Document tenu en Yjs (#101) : son état suit un contenu écrit hors de l'éditeur
+            // (agenda, modèles, IA…), sinon l'éditeur rechargerait l'ancien.
+            if let Some(previous) = previous {
+                s.reconcile_doc(&page, Some(&previous))?;
+            }
+            Ok(page)
+        })
     }
 
-    fn update_page_inner(&self, id: &str, patch: PagePatch) -> Result<Page> {
+    /// [`update_page`] sans toucher à l'état Yjs : le contenu en vient (éditeur, journal).
+    pub(crate) fn update_page_from_doc(&self, id: &str, patch: PagePatch) -> Result<Page> {
+        self.transaction(|s| s.update_page_inner(id, patch).map(|(page, _)| page))
+    }
+
+    /// Renvoie aussi l'ancien contenu quand le contenu change.
+    fn update_page_inner(&self, id: &str, patch: PagePatch) -> Result<(Page, Option<serde_json::Value>)> {
         let stored = self.load(id)?;
         if let Some(content) = &patch.content {
             let page = &stored.page;
@@ -446,9 +462,9 @@ impl SqliteStore {
         // Propriétés d'une base avant l'écriture : si elles ne changent pas, le texte cherché des
         // lignes inchangées non plus (#5).
         let previous_properties = page.content.get("properties").cloned();
-        if let Some(content) = patch.content {
-            page.content = content;
-        }
+        let previous = patch
+            .content
+            .map(|content| std::mem::replace(&mut page.content, content));
         if let Some(position) = patch.position {
             page.position = position;
         }
@@ -485,7 +501,7 @@ impl SqliteStore {
         } else {
             self.assemble_rows(&mut page)?;
         }
-        Ok(page)
+        Ok((page, previous))
     }
 
     /// Refuse de placer `id` sous `parent` si `parent` est `id` ou l'une de ses descendantes.
@@ -530,6 +546,8 @@ impl SqliteStore {
     pub fn import_page(&self, page: &Page) -> Result<()> {
         self.transaction(|s| {
             s.import_page_inner(page)?;
+            // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
+            s.reconcile_doc(page, None)?;
             let _ = s.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
             s.index_links(&page.id, &page.kind, &page.content)?;
             s.index_tasks(&page.id, &page.kind, &page.content)?;
@@ -649,7 +667,8 @@ impl SqliteStore {
     pub fn clear_sync_state(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM sync_pages; DELETE FROM sync_files;")?;
-        Ok(())
+        // Documents en Yjs (#101) : tout sera republié dans le prochain coffre.
+        self.clear_doc_sync_state()
     }
 
     pub fn get_setting(&self, key: &str) -> Result<Option<serde_json::Value>> {

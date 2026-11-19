@@ -521,6 +521,9 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     });
   }
   const copilot = { loggedIn: false, cancel: false };
+  // Documents en Yjs (#101) : mises à jour reçues de l'éditeur, gardées telles quelles (le moteur
+  // de démo n'embarque pas Yjs ; l'éditeur amorce lui-même un document sans état).
+  const docUpdates = new Map<string, string[]>();
 
   const getPage = async (id: string): Promise<Page> => {
     const page = pages.get(id);
@@ -582,6 +585,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         throw new BackendError('readOnlyContent', id);
       const page = { ...current, ...patch, updatedAt: new Date().toISOString() };
       pages.set(id, page);
+      // Contenu écrit hors de l'éditeur (agenda, modèles…) : l'éditeur repartira de lui (#101).
+      if (patch.content !== undefined) docUpdates.delete(id);
       return structuredClone(page);
     },
 
@@ -621,6 +626,23 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
       pages.set(id, page);
       return structuredClone(page);
+    },
+
+    async getDocState(id) {
+      const page = await getPage(id);
+      if (page.kind !== 'document' || isReadOnlyPage(page))
+        throw new BackendError('readOnlyContent', id);
+      return { updates: [...(docUpdates.get(id) ?? [])], awaiting: false };
+    },
+
+    async saveDoc(id, update, content) {
+      const page = await getPage(id);
+      if (page.kind !== 'document' || isReadOnlyPage(page))
+        throw new BackendError('readOnlyContent', id);
+      docUpdates.set(id, [...(docUpdates.get(id) ?? []), update]);
+      const saved = { ...page, content, updatedAt: new Date().toISOString() };
+      pages.set(id, saved);
+      return structuredClone(saved);
     },
 
     async searchPages(query, limit = 50) {

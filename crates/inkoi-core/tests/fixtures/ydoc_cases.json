@@ -1,0 +1,1047 @@
+{
+  "cases": [
+    {
+      "content": {
+        "attrs": {
+          "decorations": null
+        },
+        "content": [
+          {
+            "attrs": {
+              "background": null
+            },
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "input": {
+        "content": [
+          {
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "name": "vide",
+      "rustSeed": "AQHOw6T9vuKwAwAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgA",
+      "yjs": "AQH18p3GBQAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgA"
+    },
+    {
+      "content": {
+        "attrs": {
+          "decorations": null
+        },
+        "content": [
+          {
+            "attrs": {
+              "background": null,
+              "level": 2
+            },
+            "content": [
+              {
+                "text": "Réunion du 19 novembre",
+                "type": "text"
+              }
+            ],
+            "type": "heading"
+          },
+          {
+            "attrs": {
+              "background": null
+            },
+            "content": [
+              {
+                "text": "Texte ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "bold"
+                  },
+                  {
+                    "type": "italic"
+                  }
+                ],
+                "text": "gras et italique",
+                "type": "text"
+              },
+              {
+                "text": " puis ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "attrs": {
+                      "class": null,
+                      "href": "https://exemple.fr",
+                      "rel": "noopener noreferrer",
+                      "target": null,
+                      "title": null
+                    },
+                    "type": "link"
+                  }
+                ],
+                "text": "lien",
+                "type": "text"
+              },
+              {
+                "text": " et ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "attrs": {
+                      "color": "#ffe066"
+                    },
+                    "type": "highlight"
+                  }
+                ],
+                "text": "surligné",
+                "type": "text"
+              },
+              {
+                "text": " 😀 é ç",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "attrs": {
+              "background": "blue"
+            },
+            "content": [
+              {
+                "text": "fond coloré",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "input": {
+        "content": [
+          {
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "text": "Réunion du 19 novembre",
+                "type": "text"
+              }
+            ],
+            "type": "heading"
+          },
+          {
+            "content": [
+              {
+                "text": "Texte ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "bold"
+                  },
+                  {
+                    "type": "italic"
+                  }
+                ],
+                "text": "gras et italique",
+                "type": "text"
+              },
+              {
+                "text": " puis ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "attrs": {
+                      "href": "https://exemple.fr"
+                    },
+                    "type": "link"
+                  }
+                ],
+                "text": "lien",
+                "type": "text"
+              },
+              {
+                "text": " et ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "attrs": {
+                      "color": "#ffe066"
+                    },
+                    "type": "highlight"
+                  }
+                ],
+                "text": "surligné",
+                "type": "text"
+              },
+              {
+                "text": " 😀 é ç",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "attrs": {
+              "background": "blue"
+            },
+            "content": [
+              {
+                "text": "fond coloré",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "name": "titres et marques",
+      "rustSeed": "ARnJz7TF0/CIBQAHAQdkZWZhdWx0AwdoZWFkaW5nKADJz7TF0/CIBQAFbGV2ZWwBfQIHAMnPtMXT8IgFAAYEAMnPtMXT8IgFAhdSw6l1bmlvbiBkdSAxOSBub3ZlbWJyZYfJz7TF0/CIBQADCXBhcmFncmFwaAcAyc+0xdPwiAUZBgQAyc+0xdPwiAUaCyDwn5iAIMOpIMOnRsnPtMXT8IgFGwloaWdobGlnaHQTeyJjb2xvciI6IiNmZmUwNjYifcTJz7TF0/CIBSLJz7TF0/CIBRsJc3VybGlnbsOpxsnPtMXT8IgFKsnPtMXT8IgFGwloaWdobGlnaHQEbnVsbETJz7TF0/CIBSIEIGV0IEbJz7TF0/CIBSwEbGlua2F7ImNsYXNzIjpudWxsLCJ0aXRsZSI6bnVsbCwiaHJlZiI6Imh0dHBzOi8vZXhlbXBsZS5mciIsInJlbCI6Im5vb3BlbmVyIG5vcmVmZXJyZXIiLCJ0YXJnZXQiOm51bGx9xMnPtMXT8IgFMMnPtMXT8IgFLARsaWVuxsnPtMXT8IgFNMnPtMXT8IgFLARsaW5rBG51bGxEyc+0xdPwiAUwBiBwdWlzIEbJz7TF0/CIBTYEYm9sZAJ7fcTJz7TF0/CIBTzJz7TF0/CIBTYQZ3JhcyBldCBpdGFsaXF1ZcbJz7TF0/CIBUzJz7TF0/CIBTYEYm9sZARudWxsRsnPtMXT8IgFPAZpdGFsaWMCe33Gyc+0xdPwiAVNyc+0xdPwiAU2Bml0YWxpYwRudWxsRMnPtMXT8IgFTgZUZXh0ZSCHyc+0xdPwiAUZAwlwYXJhZ3JhcGgoAMnPtMXT8IgFVgpiYWNrZ3JvdW5kAXcEYmx1ZQcAyc+0xdPwiAVWBgQAyc+0xdPwiAVYDGZvbmQgY29sb3LDqQA=",
+      "yjs": "ARmph8feAQAHAQdkZWZhdWx0AwdoZWFkaW5nBwCph8feAQAGBACph8feAQEXUsOpdW5pb24gZHUgMTkgbm92ZW1icmUoAKmHx94BAAVsZXZlbAF9Aoeph8feAQADCXBhcmFncmFwaAcAqYfH3gEZBgQAqYfH3gEaBlRleHRlIIaph8feASAEYm9sZAJ7fYaph8feASEGaXRhbGljAnt9hKmHx94BIhBncmFzIGV0IGl0YWxpcXVlhqmHx94BMgRib2xkBG51bGyGqYfH3gEzBml0YWxpYwRudWxshKmHx94BNAYgcHVpcyCGqYfH3gE6BGxpbmtheyJocmVmIjoiaHR0cHM6Ly9leGVtcGxlLmZyIiwidGFyZ2V0IjpudWxsLCJyZWwiOiJub29wZW5lciBub3JlZmVycmVyIiwiY2xhc3MiOm51bGwsInRpdGxlIjpudWxsfYSph8feATsEbGllboaph8feAT8EbGluawRudWxshKmHx94BQAQgZXQghqmHx94BRAloaWdobGlnaHQTeyJjb2xvciI6IiNmZmUwNjYifYSph8feAUUJc3VybGlnbsOphqmHx94BTQloaWdobGlnaHQEbnVsbISph8feAU4LIPCfmIAgw6kgw6eHqYfH3gEZAwlwYXJhZ3JhcGgHAKmHx94BVgYEAKmHx94BVwxmb25kIGNvbG9yw6koAKmHx94BVgpiYWNrZ3JvdW5kAXcEYmx1ZQA="
+    },
+    {
+      "content": {
+        "attrs": {
+          "decorations": null
+        },
+        "content": [
+          {
+            "attrs": {
+              "background": null
+            },
+            "content": [
+              {
+                "text": "Voir ",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "pageId": "page-2",
+                  "title": "Projet"
+                },
+                "type": "pageMention"
+              },
+              {
+                "text": " avant ",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "date": "2026-11-20",
+                  "done": false,
+                  "id": "d1",
+                  "reminder": 15,
+                  "time": "09:30"
+                },
+                "type": "dateMention"
+              },
+              {
+                "type": "hardBreak"
+              },
+              {
+                "text": "ligne suivante",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "attrs": {
+              "background": null
+            },
+            "content": [
+              {
+                "attrs": {
+                  "checked": true
+                },
+                "content": [
+                  {
+                    "attrs": {
+                      "background": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fait",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "taskItem"
+              },
+              {
+                "attrs": {
+                  "checked": false
+                },
+                "content": [
+                  {
+                    "attrs": {
+                      "background": null
+                    },
+                    "content": [
+                      {
+                        "text": "À faire",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  },
+                  {
+                    "attrs": {
+                      "background": null
+                    },
+                    "content": [
+                      {
+                        "attrs": {
+                          "checked": false
+                        },
+                        "content": [
+                          {
+                            "attrs": {
+                              "background": null
+                            },
+                            "content": [
+                              {
+                                "text": "Sous-tâche",
+                                "type": "text"
+                              }
+                            ],
+                            "type": "paragraph"
+                          }
+                        ],
+                        "type": "taskItem"
+                      }
+                    ],
+                    "type": "taskList"
+                  }
+                ],
+                "type": "taskItem"
+              }
+            ],
+            "type": "taskList"
+          }
+        ],
+        "type": "doc"
+      },
+      "input": {
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Voir ",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "pageId": "page-2",
+                  "title": "Projet"
+                },
+                "type": "pageMention"
+              },
+              {
+                "text": " avant ",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "date": "2026-11-20",
+                  "done": false,
+                  "id": "d1",
+                  "reminder": 15,
+                  "time": "09:30"
+                },
+                "type": "dateMention"
+              },
+              {
+                "type": "hardBreak"
+              },
+              {
+                "text": "ligne suivante",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "attrs": {
+                  "checked": true
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Fait",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "taskItem"
+              },
+              {
+                "attrs": {
+                  "checked": false
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "À faire",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  },
+                  {
+                    "content": [
+                      {
+                        "attrs": {
+                          "checked": false
+                        },
+                        "content": [
+                          {
+                            "content": [
+                              {
+                                "text": "Sous-tâche",
+                                "type": "text"
+                              }
+                            ],
+                            "type": "paragraph"
+                          }
+                        ],
+                        "type": "taskItem"
+                      }
+                    ],
+                    "type": "taskList"
+                  }
+                ],
+                "type": "taskItem"
+              }
+            ],
+            "type": "taskList"
+          }
+        ],
+        "type": "doc"
+      },
+      "name": "mentions et tâches",
+      "rustSeed": "ASKVjrHw+KLDBgAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHAJWOsfD4osMGAAYEAJWOsfD4osMGAQVWb2lyIIeVjrHw+KLDBgEDC3BhZ2VNZW50aW9uKACVjrHw+KLDBgcGcGFnZUlkAXcGcGFnZS0yKACVjrHw+KLDBgcFdGl0bGUBdwZQcm9qZXSHlY6x8PiiwwYHBgQAlY6x8PiiwwYKByBhdmFudCCHlY6x8PiiwwYKAwtkYXRlTWVudGlvbigAlY6x8PiiwwYSBGRhdGUBdwoyMDI2LTExLTIwKACVjrHw+KLDBhIEZG9uZQF5KACVjrHw+KLDBhICaWQBdwJkMSgAlY6x8PiiwwYSCHJlbWluZGVyAX0PKACVjrHw+KLDBhIEdGltZQF3BTA5OjMwh5WOsfD4osMGEgMJaGFyZEJyZWFrh5WOsfD4osMGGAYEAJWOsfD4osMGGQ5saWduZSBzdWl2YW50ZYeVjrHw+KLDBgADCHRhc2tMaXN0BwCVjrHw+KLDBigDCHRhc2tJdGVtKACVjrHw+KLDBikHY2hlY2tlZAF4BwCVjrHw+KLDBikDCXBhcmFncmFwaAcAlY6x8PiiwwYrBgQAlY6x8PiiwwYsBEZhaXSHlY6x8PiiwwYpAwh0YXNrSXRlbSgAlY6x8PiiwwYxB2NoZWNrZWQBeQcAlY6x8PiiwwYxAwlwYXJhZ3JhcGgHAJWOsfD4osMGMwYEAJWOsfD4osMGNAjDgCBmYWlyZYeVjrHw+KLDBjMDCHRhc2tMaXN0BwCVjrHw+KLDBjwDCHRhc2tJdGVtKACVjrHw+KLDBj0HY2hlY2tlZAF5BwCVjrHw+KLDBj0DCXBhcmFncmFwaAcAlY6x8PiiwwY/BgQAlY6x8PiiwwZAC1NvdXMtdMOiY2hlAA==",
+      "yjs": "ASLEstayCwAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHAMSy1rILAAYEAMSy1rILAQVWb2lyIIfEstayCwEDC3BhZ2VNZW50aW9uKADEstayCwcGcGFnZUlkAXcGcGFnZS0yKADEstayCwcFdGl0bGUBdwZQcm9qZXSHxLLWsgsHBgQAxLLWsgsKByBhdmFudCCHxLLWsgsKAwtkYXRlTWVudGlvbigAxLLWsgsSAmlkAXcCZDEoAMSy1rILEgRkYXRlAXcKMjAyNi0xMS0yMCgAxLLWsgsSBHRpbWUBdwUwOTozMCgAxLLWsgsSCHJlbWluZGVyAX0PKADEstayCxIEZG9uZQF5h8Sy1rILEgMJaGFyZEJyZWFrh8Sy1rILGAYEAMSy1rILGQ5saWduZSBzdWl2YW50ZYfEstayCwADCHRhc2tMaXN0BwDEstayCygDCHRhc2tJdGVtBwDEstayCykDCXBhcmFncmFwaAcAxLLWsgsqBgQAxLLWsgsrBEZhaXQoAMSy1rILKQdjaGVja2VkAXiHxLLWsgspAwh0YXNrSXRlbQcAxLLWsgsxAwlwYXJhZ3JhcGgHAMSy1rILMgYEAMSy1rILMwjDgCBmYWlyZYfEstayCzIDCHRhc2tMaXN0BwDEstayCzsDCHRhc2tJdGVtBwDEstayCzwDCXBhcmFncmFwaAcAxLLWsgs9BgQAxLLWsgs+C1NvdXMtdMOiY2hlKADEstayCzwHY2hlY2tlZAF5KADEstayCzEHY2hlY2tlZAF5AA=="
+    },
+    {
+      "content": {
+        "attrs": {
+          "decorations": [
+            {
+              "id": "deco-1",
+              "motif": "feuille",
+              "scale": 1.5,
+              "x": 0.25,
+              "y": 0.5
+            }
+          ]
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "align": null,
+                      "colspan": 1,
+                      "colwidth": [
+                        120
+                      ],
+                      "rowspan": 1
+                    },
+                    "content": [
+                      {
+                        "attrs": {
+                          "background": null
+                        },
+                        "content": [
+                          {
+                            "text": "Colonne",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableHeader"
+                  },
+                  {
+                    "attrs": {
+                      "align": null,
+                      "colspan": 1,
+                      "colwidth": null,
+                      "rowspan": 1
+                    },
+                    "content": [
+                      {
+                        "attrs": {
+                          "background": null
+                        },
+                        "content": [
+                          {
+                            "text": "Valeur",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableHeader"
+                  }
+                ],
+                "type": "tableRow"
+              },
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "align": null,
+                      "colspan": 1,
+                      "colwidth": null,
+                      "rowspan": 1
+                    },
+                    "content": [
+                      {
+                        "attrs": {
+                          "background": null
+                        },
+                        "content": [
+                          {
+                            "text": "a",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableCell"
+                  },
+                  {
+                    "attrs": {
+                      "align": "right",
+                      "colspan": 1,
+                      "colwidth": null,
+                      "rowspan": 1
+                    },
+                    "content": [
+                      {
+                        "attrs": {
+                          "background": null
+                        },
+                        "content": [
+                          {
+                            "text": "42",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableCell"
+                  }
+                ],
+                "type": "tableRow"
+              }
+            ],
+            "type": "table"
+          },
+          {
+            "attrs": {
+              "background": null,
+              "language": "rust"
+            },
+            "content": [
+              {
+                "text": "fn main() {\n    println!(\"ok\");\n}",
+                "type": "text"
+              }
+            ],
+            "type": "codeBlock"
+          },
+          {
+            "attrs": {
+              "color": "yellow",
+              "emoji": "💡"
+            },
+            "content": [
+              {
+                "attrs": {
+                  "background": null
+                },
+                "content": [
+                  {
+                    "text": "Astuce",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "widths": [
+                1,
+                2
+              ]
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "background": null
+                    },
+                    "content": [
+                      {
+                        "text": "gauche",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "column"
+              },
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "background": null
+                    },
+                    "content": [
+                      {
+                        "text": "droite",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "column"
+              }
+            ],
+            "type": "columns"
+          },
+          {
+            "attrs": {
+              "background": null,
+              "heading": null,
+              "open": true
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Résumé",
+                    "type": "text"
+                  }
+                ],
+                "type": "detailsSummary"
+              },
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "background": null
+                    },
+                    "content": [
+                      {
+                        "text": "Détail",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "detailsContent"
+              }
+            ],
+            "type": "details"
+          },
+          {
+            "attrs": {
+              "background": null
+            },
+            "content": [
+              {
+                "text": "Formule ",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "latex": "e^{i\\pi}+1=0"
+                },
+                "type": "mathInline"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "attrs": {
+              "alt": "Schéma",
+              "caption": null,
+              "height": null,
+              "ratio": null,
+              "src": "inkoi-attachment://abc.png",
+              "title": null,
+              "width": 480
+            },
+            "type": "image"
+          },
+          {
+            "attrs": {
+              "height": 240,
+              "strokes": [
+                {
+                  "color": "ink",
+                  "points": [
+                    [
+                      0,
+                      0,
+                      0.5
+                    ],
+                    [
+                      10,
+                      12.5,
+                      0.7
+                    ]
+                  ],
+                  "size": 2
+                }
+              ]
+            },
+            "type": "drawing"
+          },
+          {
+            "type": "horizontalRule"
+          },
+          {
+            "attrs": {
+              "background": null,
+              "start": 3,
+              "type": null
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "background": null
+                    },
+                    "content": [
+                      {
+                        "text": "trois",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "listItem"
+              }
+            ],
+            "type": "orderedList"
+          }
+        ],
+        "type": "doc"
+      },
+      "input": {
+        "attrs": {
+          "decorations": [
+            {
+              "id": "deco-1",
+              "motif": "feuille",
+              "scale": 1.5,
+              "x": 0.25,
+              "y": 0.5
+            }
+          ]
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "colwidth": [
+                        120
+                      ]
+                    },
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "Colonne",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableHeader"
+                  },
+                  {
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "Valeur",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableHeader"
+                  }
+                ],
+                "type": "tableRow"
+              },
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "a",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableCell"
+                  },
+                  {
+                    "attrs": {
+                      "align": "right"
+                    },
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "42",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "tableCell"
+                  }
+                ],
+                "type": "tableRow"
+              }
+            ],
+            "type": "table"
+          },
+          {
+            "attrs": {
+              "language": "rust"
+            },
+            "content": [
+              {
+                "text": "fn main() {\n    println!(\"ok\");\n}",
+                "type": "text"
+              }
+            ],
+            "type": "codeBlock"
+          },
+          {
+            "attrs": {
+              "color": "yellow",
+              "emoji": "💡"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Astuce",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "widths": [
+                1,
+                2
+              ]
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "gauche",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "column"
+              },
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "droite",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "column"
+              }
+            ],
+            "type": "columns"
+          },
+          {
+            "attrs": {
+              "open": true
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Résumé",
+                    "type": "text"
+                  }
+                ],
+                "type": "detailsSummary"
+              },
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Détail",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "detailsContent"
+              }
+            ],
+            "type": "details"
+          },
+          {
+            "content": [
+              {
+                "text": "Formule ",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "latex": "e^{i\\pi}+1=0"
+                },
+                "type": "mathInline"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "attrs": {
+              "alt": "Schéma",
+              "src": "inkoi-attachment://abc.png",
+              "width": 480
+            },
+            "type": "image"
+          },
+          {
+            "attrs": {
+              "height": 240,
+              "strokes": [
+                {
+                  "color": "ink",
+                  "points": [
+                    [
+                      0,
+                      0,
+                      0.5
+                    ],
+                    [
+                      10,
+                      12.5,
+                      0.7
+                    ]
+                  ],
+                  "size": 2
+                }
+              ]
+            },
+            "type": "drawing"
+          },
+          {
+            "type": "horizontalRule"
+          },
+          {
+            "attrs": {
+              "start": 3
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "trois",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "listItem"
+              }
+            ],
+            "type": "orderedList"
+          }
+        ],
+        "type": "doc"
+      },
+      "name": "blocs riches",
+      "rustSeed": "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",
+      "yjs": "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"
+    }
+  ]
+}

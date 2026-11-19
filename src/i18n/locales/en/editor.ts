@@ -3,6 +3,12 @@ import type { Messages } from '../../index';
 export const editor: Messages['editor'] = {
   taskCheckbox: 'Task: {text}',
   taskCheckboxEmpty: 'Empty task',
+  collab: {
+    awaiting:
+      'This document comes from another device: you can edit it as soon as its latest changes have been received.',
+    invalid:
+      'This document contains elements this version of Inkoi cannot display: it stays read-only so that nothing is lost.',
+  },
   actions: {
     delete: 'Delete',
     open: 'Open',

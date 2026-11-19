@@ -79,6 +79,25 @@ huit fois le document de 2 000 blocs.
 | Lecture d'une page pendant un enregistrement long (lecteur du pool)   |  1.9 à 2.8 |   0.2 à 0.3 |         16 | ✅    | WAL : n'attend pas l'écrivain |
 | Même lecture sur la connexion d'écriture (fonctionnement d'avant #95) |       65.0 | 68.4 à 69.8 |          — |       | attend la fin de l'écriture   |
 
+### Documents en Yjs (#101)
+
+Document de 2 000 blocs de la base de référence ; une saisie est un caractère tapé dans un paragraphe existant, chaque
+mesure faisant une vraie modification. Valeurs relevées sur trois passages.
+
+| Opération                                            | Froid (ms) | Chaud (ms) | Cible (ms) | Écart        | Remarque                                       |
+| ---------------------------------------------------- | ---------: | ---------: | ---------: | ------------ | ---------------------------------------------- |
+| Saisie, JSON seul (chemin d'avant #101, référence)   |    15 à 24 |    13 à 22 |         30 | ✅           |                                                |
+| État Yjs : amorce (première ouverture), puis lecture |    30 à 37 |        0,2 |        300 | ✅           | état de 450 Ko                                 |
+| Saisie depuis l'éditeur (mise à jour Yjs et JSON)    |    25 à 29 |    19 à 20 |         30 | ✅           | mise à jour ajoutée à la suite (`doc_pending`) |
+| Écriture hors de l'éditeur (agenda, modèles) en Yjs  |  voir note |    21 à 30 |         30 | ✅ (à chaud) | état relu et réécrit une fois, blocs changés   |
+
+- Premier essai (mise à jour fusionnée à l'état à chaque saisie) : 31 ms par saisie et des pointes à 124 ms ;
+  la mise à jour est désormais ajoutée à la suite et l'état n'est réécrit que toutes les 64 mises à jour.
+- Note : les pointes à froid de 90 à 260 ms (écriture hors de l'éditeur, et parfois « Enregistrement de ce document »
+  sans Yjs) sont les points de contrôle du journal WAL de SQLite, déclenchés par le volume écrit ; huit écritures de
+  suite donnent 16 à 21 ms sans état Yjs (une pointe à 117–131 ms) et 21 à 35 ms avec.
+- Synchronisation, passage sans changement : 41 à 49 ms (49 ms avant), cible 300 ms.
+
 Les commandes ne s'exécutent plus sur le fil de l'interface (#95, test `commands_do_not_run_on_the_main_thread`) :
 une lecture lente ou une attente de verrou ne fige plus la fenêtre, quelle que soit sa durée.
 

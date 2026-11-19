@@ -8,6 +8,13 @@ export const editor = {
   /** Case à cocher d'une tâche (lecteurs d'écran). */
   taskCheckbox: 'Tâche : {text}',
   taskCheckboxEmpty: 'Tâche vide',
+  // Documents en Yjs (#101).
+  collab: {
+    awaiting:
+      "Ce document arrive d'un autre appareil : il sera modifiable dès que ses dernières modifications auront été reçues.",
+    invalid:
+      "Ce document contient des éléments que cette version d'Inkoi ne sait pas afficher : il reste en lecture seule pour ne rien perdre.",
+  },
   /** Actions communes à plusieurs blocs. */
   actions: {
     delete: 'Supprimer',

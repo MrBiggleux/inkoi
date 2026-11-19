@@ -3,6 +3,12 @@ import type { Messages } from '../../index';
 export const editor: Messages['editor'] = {
   taskCheckbox: 'Zadatak: {text}',
   taskCheckboxEmpty: 'Prazan zadatak',
+  collab: {
+    awaiting:
+      'Ovaj dokument dolazi sa drugog uređaja: moći ćete da ga menjate čim stignu njegove poslednje izmene.',
+    invalid:
+      'Ovaj dokument sadrži elemente koje ova verzija Inkoija ne ume da prikaže: ostaje samo za čitanje da se ništa ne bi izgubilo.',
+  },
   actions: {
     delete: 'Obriši',
     open: 'Otvori',

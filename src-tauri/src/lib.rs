@@ -161,6 +161,8 @@ pub fn run() {
             commands::pages_move,
             commands::pages_delete,
             commands::pages_search,
+            commands::pages_doc_state,
+            commands::pages_save_doc,
             commands::pages_meta_get,
             commands::pages_meta_list,
             commands::pages_meta_update,

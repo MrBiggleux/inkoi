@@ -89,7 +89,7 @@ export const sync: Messages['sync'] = {
   encryption:
     'Šifrovano s kraja na kraj: XChaCha20-Poly1305, ključ izveden iz vaše fraze pomoću Argon2id.',
   conflictHint:
-    'Stranica izmenjena na dva uređaja između dve sinhronizacije zadržava najnoviju verziju; druga se čuva u kopiji „(version en conflit)”.',
+    'Dokument izmenjen na dva uređaja spaja obe izmene, blok po blok. Ostale stranice zadržavaju najnoviju verziju; druga se čuva u kopiji „(version en conflit)”.',
   disconnect: 'Prekini vezu ovog uređaja',
   disconnectConfirm: 'Potvrdi prekid veze',
   disconnectHint:

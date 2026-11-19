@@ -64,6 +64,10 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Les dépendances de `useEffect`** : tout ce qui est lu dans l'effet doit figurer dans le tableau, sinon
   l'effet travaille avec des valeurs périmées (« stale closure »). `useDebouncedCallback` (`src/lib/hooks.ts`)
   contourne le problème en gardant la dernière fonction dans une `ref`.
+- **Ressource créée par un effet** (`DocumentEditor.tsx`, #101) : l'effet crée le `Y.Doc`, lance son chargement et
+  le détruit dans sa fonction de nettoyage ; un drapeau `cancelled` ignore la réponse d'un chargement devenu inutile.
+  En mode strict, React monte, démonte puis remonte le composant en développement : sans ce drapeau, le premier
+  chargement remplirait un document déjà détruit. C'est l'équivalent d'un `ngOnInit` / `ngOnDestroy` réunis.
 - **Sélecteurs Zustand** : `useWorkspace((s) => s.pages)` ne re-rend que si `pages` change ; `useWorkspace()`
   sans sélecteur re-rend à chaque modification du store.
 - **`key`** : changer la `key` d'un composant le recrée entièrement — pratique pour réinitialiser un éditeur

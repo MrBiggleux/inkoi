@@ -22,6 +22,7 @@ pub mod trash;
 pub mod tree;
 #[cfg(test)]
 mod ts_export;
+pub mod ydoc;
 
 pub use content::{PageContent, FIRST_SCHEMA};
 pub use error::{CoreError, Result};

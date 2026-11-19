@@ -88,7 +88,7 @@ export const sync: Messages['sync'] = {
   encryption:
     'End-to-end encrypted: XChaCha20-Poly1305, with a key derived from your passphrase by Argon2id.',
   conflictHint:
-    'A page changed on two devices between two syncs keeps its most recent version; the other one is kept in a copy named “(version en conflit)”.',
+    'A document changed on two devices combines both edits, block by block. Other pages keep their most recent version; the other one is kept in a copy named “(version en conflit)”.',
   disconnect: 'Disconnect this device',
   disconnectConfirm: 'Confirm disconnection',
   disconnectHint:

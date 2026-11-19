@@ -48,6 +48,15 @@ pub struct PageRecord {
     /// écrites avant elles : les métadonnées locales sont alors gardées.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<PageMeta>,
+    /// Document tenu en Yjs par l'appareil auteur (#101) : son contenu arrive par le journal
+    /// (`docs/`), celui de la version n'est qu'un aperçu pour les appareils plus anciens.
+    /// Absent des versions d'avant (ignoré par elles à la lecture).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub yjs: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 /// Métadonnées aux valeurs par défaut (aucune ligne dans `page_meta`).
@@ -70,6 +79,21 @@ pub struct DeviceInfo {
 /// métadonnées garde l'empreinte qu'elle avait avant leur synchronisation (#86), et n'est pas
 /// renvoyée pour rien.
 pub fn content_hash(page: Option<&Page>, meta: Option<&PageMeta>) -> String {
+    content_hash_with(page, meta, false)
+}
+
+/// Contenu d'une version dans les empreintes : celui d'un document tenu en Yjs est remplacé par
+/// une marque, car il se fusionne par le journal et non par les versions (#101).
+fn hashed_content(page: &Page, yjs: bool) -> Value {
+    if yjs {
+        Value::String("yjs".into())
+    } else {
+        page.content.clone()
+    }
+}
+
+/// [`content_hash`] d'une version qui peut être tenue en Yjs : son contenu n'y entre pas.
+pub fn content_hash_with(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool) -> String {
     match page {
         None => "supprimée".into(),
         Some(p) => {
@@ -79,7 +103,7 @@ pub fn content_hash(page: Option<&Page>, meta: Option<&PageMeta>) -> String {
                 "icon": p.icon,
                 "cover": p.cover,
                 "kind": p.kind,
-                "content": p.content,
+                "content": hashed_content(p, yjs),
                 "position": p.position,
             });
             // Le schéma n'y entre qu'au-delà de 1 : les empreintes d'avant #94 ne changent pas.
@@ -101,7 +125,12 @@ pub fn content_hash(page: Option<&Page>, meta: Option<&PageMeta>) -> String {
 /// Empreinte du seul corps de la page : deux versions qui ne diffèrent que par le titre
 /// ou la place ne justifient pas une copie de conflit.
 pub fn body_hash(page: &Page) -> String {
-    let mut value = serde_json::json!({ "kind": page.kind, "content": page.content });
+    body_hash_with(page, false)
+}
+
+/// [`body_hash`] : deux documents tenus en Yjs ne demandent jamais de copie, leurs corps fusionnent.
+pub fn body_hash_with(page: &Page, yjs: bool) -> String {
+    let mut value = serde_json::json!({ "kind": page.kind, "content": hashed_content(page, yjs) });
     if page.schema != inkoi_core::FIRST_SCHEMA {
         value["schema"] = page.schema.into();
     }
@@ -244,6 +273,7 @@ mod tests {
                 tags: vec!["Voyage".into()],
                 appearance: None,
             }),
+            yjs: false,
         };
         let sealed = seal_json(&vault, "page", &record).unwrap();
         assert_eq!(open_json::<PageRecord>(&vault, "page", &sealed).unwrap(), record);

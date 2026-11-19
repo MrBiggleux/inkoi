@@ -37,6 +37,7 @@
     "@tiptap/core": "^3.32.0",
     "@tiptap/extension-code-block": "^3.32.0",
     "@tiptap/extension-code-block-lowlight": "^3.32.0",
+    "@tiptap/extension-collaboration": "^3.32.1",
     "@tiptap/extension-details": "^3.32.0",
     "@tiptap/extension-file-handler": "^3.32.0",
     "@tiptap/extension-highlight": "^3.32.0",
@@ -51,6 +52,7 @@
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
     "@tiptap/suggestion": "^3.32.0",
+    "@tiptap/y-tiptap": "^3.3.0",
     "@xyflow/react": "^12.12.0",
     "country-flag-icons": "^1.6.20",
     "docx": "^9.13.0",
@@ -66,6 +68,8 @@
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33",
     "zustand": "^5.0.15"
   },
   "devDependencies": {

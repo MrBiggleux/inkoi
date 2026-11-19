@@ -10,6 +10,8 @@ const COMMANDS: &[&str] = &[
     "pages_move",
     "pages_delete",
     "pages_search",
+    "pages_doc_state",
+    "pages_save_doc",
     "pages_meta_get",
     "pages_meta_list",
     "pages_meta_update",

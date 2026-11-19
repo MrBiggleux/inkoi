@@ -277,7 +277,7 @@ export const sr: HelpContent = {
       title: 'Sinhronizacija',
       summary: 'Pronađi svoje stranice na više uređaja, šifrovano s kraja na kraj.',
       keywords:
-        'sinhronizacija uređaj fascikla onedrive drive nas syncthing lozinka šifrovanje sukob kopija',
+        'sinhronizacija uređaj fascikla onedrive drive nas syncthing lozinka šifrovanje sukob kopija spajanje yjs',
       blocks: [
         {
           type: 'p',
@@ -292,7 +292,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Lozinka se nikad ne upisuje u fasciklu: bez nje podaci se ne mogu pročitati. Stranica izmenjena na dva uređaja zadržava najnoviju verziju, druga ostaje u kopiji. Prikačene stranice, korice i podešavanja fascikli putuju sa svojom stranicom. Stranica koju je napravila novija verzija Inkoija čuva se nepromenjena: možete je preimenovati i premestiti, a njen sadržaj se otvara posle ažuriranja.',
+          text: 'Lozinka se nikad ne upisuje u fasciklu: bez nje podaci se ne mogu pročitati. **Dokument** izmenjen na dva uređaja spaja obe izmene, blok po blok, bez kopije; ostale stranice zadržavaju najnoviju verziju, druga ostaje u kopiji. Prikačene stranice, korice i podešavanja fascikli putuju sa svojom stranicom. Stranica koju je napravila novija verzija Inkoija čuva se nepromenjena: možete je preimenovati i premestiti, a njen sadržaj se otvara posle ažuriranja.',
         },
       ],
     },
