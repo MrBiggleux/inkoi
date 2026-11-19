@@ -86,12 +86,20 @@ impl SqliteStore {
 
     /// Range les lignes d'un contenu écrit, après l'écriture de la page (la table la référence).
     /// Seules les lignes qui changent sont réécrites. À appeler dans la transaction de l'écriture.
-    pub(crate) fn store_rows(&self, page_id: &str, kind: &PageKind, schema: u16, content: &Value) -> Result<()> {
+    /// Renvoie ce qui a changé (`None` : lignes laissées dans le contenu), pour les index.
+    pub(crate) fn store_rows(
+        &self,
+        page_id: &str,
+        kind: &PageKind,
+        schema: u16,
+        content: &Value,
+    ) -> Result<Option<RowsDiff>> {
         let Some(rows) = splittable(kind, schema, content) else {
             // Rien à ranger (autre type, lignes inhabituelles) : le contenu garde tout.
             self.conn.execute("DELETE FROM db_rows WHERE page_id = ?1", [page_id])?;
-            return Ok(());
+            return Ok(None);
         };
+        let mut diff = RowsDiff::default();
         let current = self.stored_rows(page_id)?;
         let mut update = self
             .conn
@@ -104,6 +112,7 @@ impl SqliteStore {
                 // `to_writer` écrit de l'UTF-8 valide.
                 let text = std::str::from_utf8(&data).unwrap_or_default();
                 update.execute(params![page_id, position as i64, text])?;
+                diff.changed.push((position, current.get(position).cloned()));
             }
         }
         if current.len() > rows.len() {
@@ -111,8 +120,9 @@ impl SqliteStore {
                 "DELETE FROM db_rows WHERE page_id = ?1 AND position >= ?2",
                 params![page_id, rows.len() as i64],
             )?;
+            diff.removed = current[rows.len()..].to_vec();
         }
-        Ok(())
+        Ok(Some(diff))
     }
 
     /// Lignes brutes d'une page, à remettre telles quelles (corbeille).
@@ -125,6 +135,14 @@ impl SqliteStore {
         }
         Ok(())
     }
+}
+
+/// Lignes réécrites par `store_rows` : rang et ancien JSON (`None` : ligne nouvelle), puis les
+/// lignes retirées en fin de liste. Les index dérivés (recherche) ne relisent que celles-là.
+#[derive(Debug, Default)]
+pub(crate) struct RowsDiff {
+    pub changed: Vec<(usize, Option<String>)>,
+    pub removed: Vec<String>,
 }
 
 /// JSON à garder dans `pages.content` : sans les lignes rangées dans `db_rows` (`"rows": []`).

@@ -43,7 +43,7 @@ export const en: HelpContent = {
           items: [
             'Create a page with the **New** button in the title bar: pick its type, or start from a **template** (tasks, project, budget, meeting, trip…).',
             'Organize your pages in the **tree** of the sidebar ({key:sidebar} to show or hide it): see [Pages and folders](#pages).',
-            'Search for a page or a command in the **palette** ({key:palette}): a few letters in order are enough (“bdgt” finds “Budget”). The latest commands come first.',
+            'Search for a page or a command in the **palette** ({key:palette}): a few letters in order are enough (“bdgt” finds “Budget”). The latest commands come first. The palette also searches **inside** documents and databases, ignoring accents: an excerpt shows the passage, and opening it takes you to the right block or row.',
           ],
         },
         {

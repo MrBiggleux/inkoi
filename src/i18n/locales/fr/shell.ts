@@ -114,6 +114,8 @@ export const shell = {
     noResults: 'Aucun résultat',
     recent: 'Récents',
     all: 'Toutes les commandes',
+    /** Passages trouvés dans le contenu des pages (#5). */
+    inContent: 'Dans le contenu',
     newKind: 'Nouveau : {kind}',
     hints: {
       create: 'Créer',

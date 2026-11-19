@@ -1,0 +1,626 @@
+//! Recherche plein texte (#5) : index FTS5, une ligne par bloc.
+//!
+//! `search_text` garde le texte cherché : le titre de chaque page (bloc `''`, tenu par des
+//! déclencheurs sur `pages`), chaque bloc de premier niveau d'un document (`bN`) et chaque ligne
+//! d'une base (`r:<id>`). L'index `search` (FTS5, `unicode61 remove_diacritics 2` : sans accents
+//! ni casse) en est le reflet, tenu par d'autres déclencheurs. Enregistrer une page ne réécrit que
+//! les blocs qui ont changé ; la recherche classe par bm25 et renvoie un extrait surligné.
+
+use std::collections::{HashMap, HashSet};
+
+use rusqlite::params;
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use crate::database::js_string;
+use crate::db_rows::RowsDiff;
+use crate::error::Result;
+use crate::model::PageKind;
+use crate::store::SqliteStore;
+
+/// Début et fin d'un passage trouvé dans un extrait (caractères de contrôle : jamais dans un
+/// texte saisi, et sans HTML à interpréter côté interface).
+pub const MARK_START: char = '\u{1}';
+pub const MARK_END: char = '\u{2}';
+
+/// Migration n° 10 : texte cherché, index FTS5 à contenu externe et leurs déclencheurs, titres
+/// de toutes les pages ; le texte des blocs est calculé à l'ouverture (`core.searchReindex`).
+pub(crate) const MIGRATION: &str = r#"
+    CREATE TABLE search_text (
+        id       INTEGER PRIMARY KEY,
+        page_id  TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        block    TEXT NOT NULL,
+        text     TEXT NOT NULL
+    );
+    CREATE INDEX search_text_page ON search_text(page_id, block);
+    CREATE VIRTUAL TABLE search USING fts5(
+        text, content = 'search_text', content_rowid = 'id',
+        tokenize = 'unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER search_text_insert AFTER INSERT ON search_text BEGIN
+        INSERT INTO search (rowid, text) VALUES (new.id, new.text);
+    END;
+    CREATE TRIGGER search_text_delete AFTER DELETE ON search_text BEGIN
+        INSERT INTO search (search, rowid, text) VALUES ('delete', old.id, old.text);
+    END;
+    CREATE TRIGGER search_text_update AFTER UPDATE OF text ON search_text BEGIN
+        INSERT INTO search (search, rowid, text) VALUES ('delete', old.id, old.text);
+        INSERT INTO search (rowid, text) VALUES (new.id, new.text);
+    END;
+    CREATE TRIGGER search_page_insert AFTER INSERT ON pages BEGIN
+        INSERT INTO search_text (page_id, block, text) VALUES (new.id, '', new.title);
+    END;
+    CREATE TRIGGER search_page_title AFTER UPDATE OF title ON pages BEGIN
+        UPDATE search_text SET text = new.title WHERE page_id = new.id AND block = '';
+    END;
+    INSERT INTO search_text (page_id, block, text) SELECT id, '', title FROM pages;
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.searchReindex', 'true');
+"#;
+
+const REINDEX_KEY: &str = "core.searchReindex";
+
+/// Un passage cherchable d'une page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Block {
+    pub block: String,
+    pub text: String,
+}
+
+/// Texte cherché d'une page, bloc par bloc (titre à part).
+pub fn extract(kind: &PageKind, content: &Value) -> Vec<Block> {
+    match kind {
+        PageKind::Document => document_blocks(content),
+        PageKind::Database => database_blocks(content),
+        _ => Vec::new(),
+    }
+}
+
+const INLINE: [&str; 6] = [
+    "text",
+    "pageMention",
+    "personMention",
+    "dateMention",
+    "hardBreak",
+    "mathInline",
+];
+
+fn attr<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+    node.get("attrs").and_then(|a| a.get(key)).filter(|v| !v.is_null())
+}
+
+/// Texte d'un nœud : les éléments en ligne bout à bout, les blocs séparés par une espace.
+fn plain(node: &Value, out: &mut String) {
+    match node.get("type").and_then(Value::as_str).unwrap_or_default() {
+        "text" => out.push_str(node.get("text").and_then(Value::as_str).unwrap_or_default()),
+        "pageMention" => out.push_str(&attr(node, "title").map(js_string).unwrap_or_default()),
+        "personMention" => {
+            out.push('@');
+            out.push_str(&attr(node, "name").map(js_string).unwrap_or_default());
+        }
+        "hardBreak" => out.push(' '),
+        "image" => out.push_str(&attr(node, "caption").map(js_string).unwrap_or_default()),
+        "attachment" => out.push_str(&attr(node, "name").map(js_string).unwrap_or_default()),
+        _ => {
+            for child in node.get("content").and_then(Value::as_array).into_iter().flatten() {
+                let inline = child
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .is_some_and(|t| INLINE.contains(&t));
+                if !inline {
+                    out.push(' ');
+                }
+                plain(child, out);
+                if !inline {
+                    out.push(' ');
+                }
+            }
+        }
+    }
+}
+
+fn collapse(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn document_blocks(content: &Value) -> Vec<Block> {
+    let blocks = content
+        .get("content")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    blocks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, node)| {
+            let mut text = String::new();
+            plain(node, &mut text);
+            let text = collapse(&text);
+            (!text.is_empty()).then(|| Block {
+                block: format!("b{index}"),
+                text,
+            })
+        })
+        .collect()
+}
+
+fn database_blocks(content: &Value) -> Vec<Block> {
+    let empty = Vec::new();
+    let properties = content.get("properties").and_then(Value::as_array).unwrap_or(&empty);
+    let rows = content.get("rows").and_then(Value::as_array).unwrap_or(&empty);
+    rows.iter().filter_map(|row| row_block(properties, row)).collect()
+}
+
+/// Texte d'une ligne de base : ses cellules dans l'ordre des propriétés, puis ses notes.
+fn row_block(properties: &[Value], row: &Value) -> Option<Block> {
+    let option_name = |property: &Value, id: &Value| -> String {
+        property
+            .get("options")
+            .and_then(Value::as_array)
+            .and_then(|options| options.iter().find(|o| o.get("id") == Some(id)))
+            .and_then(|o| o.get("name"))
+            .map(js_string)
+            .unwrap_or_default()
+    };
+    let cells = row
+        .get("cells")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_else(Map::new);
+    let mut parts: Vec<String> = Vec::new();
+    for property in properties {
+        let Some(value) = property
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| cells.get(id))
+            .filter(|v| !v.is_null())
+        else {
+            continue;
+        };
+        let text = match property.get("type").and_then(Value::as_str).unwrap_or_default() {
+            "select" => option_name(property, value),
+            "multiSelect" => value
+                .as_array()
+                .map(|ids| {
+                    ids.iter()
+                        .map(|id| option_name(property, id))
+                        .filter(|n| !n.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
+                .unwrap_or_default(),
+            "checkbox" | "formula" => String::new(),
+            _ => js_string(value),
+        };
+        let text = collapse(&text);
+        if !text.is_empty() {
+            parts.push(text);
+        }
+    }
+    if let Some(notes) = row.get("notes").and_then(Value::as_str).map(collapse) {
+        if !notes.is_empty() {
+            parts.push(notes);
+        }
+    }
+    let id = row.get("id").and_then(Value::as_str)?;
+    (!parts.is_empty()).then(|| Block {
+        block: format!("r:{id}"),
+        text: parts.join(" · "),
+    })
+}
+
+/// Un résultat : la page, le passage le mieux classé et son extrait.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchHit {
+    pub page_id: String,
+    /// `''` : titre ; `bN` : N-ième bloc d'un document ; `r:<id>` : ligne d'une base.
+    pub block: String,
+    /// Extrait, passages trouvés entre [`MARK_START`] et [`MARK_END`].
+    pub snippet: String,
+}
+
+/// Requête FTS5 à partir d'une saisie libre : chaque mot entre guillemets (aucun opérateur
+/// interprété), le dernier en préfixe pour chercher pendant la frappe. `None` sans mot.
+pub fn fts_query(input: &str) -> Option<String> {
+    let words: Vec<String> = input
+        .split_whitespace()
+        .map(|w| w.replace('"', ""))
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .collect();
+    let last = words.len().checked_sub(1)?;
+    Some(
+        words
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                if i == last {
+                    format!("\"{w}\"*")
+                } else {
+                    format!("\"{w}\"")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
+impl SqliteStore {
+    /// Remplace le texte cherché d'une page (hors titre) ; seuls les blocs changés sont réécrits.
+    pub(crate) fn index_search(&self, page_id: &str, kind: &PageKind, content: &Value) -> Result<()> {
+        let wanted: HashMap<String, String> = extract(kind, content).into_iter().map(|b| (b.block, b.text)).collect();
+        let current: Vec<(i64, String, String)> = {
+            let mut stmt = self
+                .conn
+                .prepare_cached("SELECT id, block, text FROM search_text WHERE page_id = ?1 AND block <> ''")?;
+            let rows = stmt.query_map([page_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        let mut seen = HashSet::new();
+        let mut delete = self.conn.prepare_cached("DELETE FROM search_text WHERE id = ?1")?;
+        let mut update = self
+            .conn
+            .prepare_cached("UPDATE search_text SET text = ?2 WHERE id = ?1")?;
+        for (id, block, text) in &current {
+            match wanted.get(block) {
+                Some(new) if seen.insert(block.clone()) => {
+                    if new != text {
+                        update.execute(params![id, new])?;
+                    }
+                }
+                _ => {
+                    delete.execute([id])?;
+                }
+            }
+        }
+        let mut insert = self
+            .conn
+            .prepare_cached("INSERT INTO search_text (page_id, block, text) VALUES (?1, ?2, ?3)")?;
+        for (block, text) in &wanted {
+            if !seen.contains(block) {
+                insert.execute(params![page_id, block, text])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Base dont seules quelques lignes ont changé (`RowsDiff`, propriétés inchangées) : seules
+    /// ces lignes sont réindexées, au lieu des 20 000.
+    pub(crate) fn index_search_rows(&self, page_id: &str, content: &Value, diff: &RowsDiff) -> Result<()> {
+        let empty = Vec::new();
+        let properties = content.get("properties").and_then(Value::as_array).unwrap_or(&empty);
+        let rows = content.get("rows").and_then(Value::as_array).unwrap_or(&empty);
+        let old_id = |data: &str| -> Option<String> {
+            serde_json::from_str::<Value>(data)
+                .ok()?
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        let new_ids: HashSet<String> = diff
+            .changed
+            .iter()
+            .filter_map(|(position, _)| rows.get(*position)?.get("id")?.as_str().map(str::to_owned))
+            .collect();
+        let gone = diff
+            .changed
+            .iter()
+            .filter_map(|(_, old)| old.as_deref())
+            .chain(diff.removed.iter().map(String::as_str))
+            .filter_map(old_id)
+            .filter(|id| !new_ids.contains(id));
+        let mut delete = self
+            .conn
+            .prepare_cached("DELETE FROM search_text WHERE page_id = ?1 AND block = ?2")?;
+        for id in gone {
+            delete.execute(params![page_id, format!("r:{id}")])?;
+        }
+        let mut update = self
+            .conn
+            .prepare_cached("UPDATE search_text SET text = ?3 WHERE page_id = ?1 AND block = ?2")?;
+        let mut insert = self
+            .conn
+            .prepare_cached("INSERT INTO search_text (page_id, block, text) VALUES (?1, ?2, ?3)")?;
+        for (position, _) in &diff.changed {
+            let Some(row) = rows.get(*position) else { continue };
+            let Some(id) = row.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            let key = format!("r:{id}");
+            match row_block(properties, row) {
+                Some(block) => {
+                    if update.execute(params![page_id, key, block.text])? == 0 {
+                        insert.execute(params![page_id, key, block.text])?;
+                    }
+                }
+                None => {
+                    delete.execute(params![page_id, key])?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Recalcule le texte cherché d'une page enregistrée (restauration). Contenu illisible : rien.
+    pub(crate) fn reindex_search(&self, page_id: &str) -> Result<()> {
+        match self.get_page(page_id) {
+            Ok(page) => self.index_search(page_id, &page.kind, &page.content),
+            Err(crate::CoreError::CorruptContent(_)) => self.index_search(page_id, &PageKind::Folder, &Value::Null),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Après la migration n° 10 : texte de toutes les pages, une fois.
+    pub(crate) fn reindex_search_if_needed(&self) -> Result<()> {
+        if self.get_setting(REINDEX_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let ids: Vec<String> = {
+                let mut stmt = s
+                    .conn
+                    .prepare("SELECT id FROM pages WHERE kind IN ('database', 'document')")?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            for id in ids {
+                s.reindex_search(&id)?;
+            }
+            s.conn.execute("DELETE FROM settings WHERE key = ?1", [REINDEX_KEY])?;
+            Ok(())
+        })
+    }
+
+    /// Pages qui contiennent tous les mots de `query` (sans accents ni casse, le dernier en
+    /// début de mot), les plus pertinentes d'abord (bm25), au plus `limit` : pour chacune, le
+    /// meilleur passage et son extrait.
+    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
+        let Some(fts) = fts_query(query) else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT t.page_id, t.block, snippet(search, 0, char(1), char(2), '…', 12)
+             FROM search JOIN search_text t ON t.id = search.rowid
+             WHERE search MATCH ?1
+             ORDER BY rank
+             LIMIT ?2",
+        )?;
+        // Plusieurs passages d'une même page : seul le premier (le mieux classé) est gardé.
+        let rows = stmt.query_map(params![fts, (limit * 8).min(2000) as i64], |r| {
+            Ok(SearchHit {
+                page_id: r.get(0)?,
+                block: r.get(1)?,
+                snippet: r.get(2)?,
+            })
+        })?;
+        let mut seen = HashSet::new();
+        let mut hits = Vec::new();
+        for hit in rows {
+            let hit = hit?;
+            if seen.insert(hit.page_id.clone()) {
+                hits.push(hit);
+                if hits.len() == limit {
+                    break;
+                }
+            }
+        }
+        Ok(hits)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{NewPage, PagePatch};
+    use serde_json::json;
+
+    fn suite() -> Value {
+        serde_json::from_str(include_str!("../tests/fixtures/search_cases.json")).unwrap()
+    }
+
+    fn blocks(case: &Value) -> Vec<Block> {
+        case["expected"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| Block {
+                block: b["block"].as_str().unwrap().into(),
+                text: b["text"].as_str().unwrap().into(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn shared_cases_match_the_demo() {
+        let suite = suite();
+        assert_eq!(
+            extract(&PageKind::Document, &suite["document"]["content"]),
+            blocks(&suite["document"])
+        );
+        assert_eq!(
+            extract(&PageKind::Database, &suite["database"]["content"]),
+            blocks(&suite["database"])
+        );
+    }
+
+    fn page(store: &SqliteStore, title: &str, kind: PageKind, content: Value) -> String {
+        let id = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: title.into(),
+                icon: None,
+                kind,
+            })
+            .unwrap()
+            .id;
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        id
+    }
+
+    fn found(store: &SqliteStore, query: &str) -> Vec<(String, String)> {
+        store
+            .search(query, 50)
+            .unwrap()
+            .into_iter()
+            .map(|h| (h.page_id, h.block))
+            .collect()
+    }
+
+    #[test]
+    fn search_follows_every_write() {
+        let suite = suite();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let doc = page(
+            &store,
+            "Compte rendu",
+            PageKind::Document,
+            suite["document"]["content"].clone(),
+        );
+        let base = page(
+            &store,
+            "Contrats",
+            PageKind::Database,
+            suite["database"]["content"].clone(),
+        );
+
+        // Sans accents ni casse, dernier mot en préfixe, tous les mots requis.
+        assert_eq!(found(&store, "reunion"), [(doc.clone(), "b0".into())]);
+        assert_eq!(found(&store, "SCHEMA res"), [(doc.clone(), "b4".into())]);
+        assert_eq!(found(&store, "fournisseur article"), [(base.clone(), "r:r1".into())]);
+        assert!(found(&store, "reunion fournisseur").is_empty());
+        // Titre, extrait surligné, saisie avec guillemets ou opérateurs : sans erreur.
+        let hit = &store.search("contra", 10).unwrap();
+        assert!(hit.iter().any(|h| h.page_id == base && h.block.is_empty()));
+        assert!(store.search("\"devis NEAR(", 10).is_ok());
+        assert!(store.search("  ", 10).unwrap().is_empty());
+        let snippet = &store.search("budget", 10).unwrap()[0].snippet;
+        assert_eq!(snippet, "\u{1}Budget\u{2} Planning");
+
+        // Renommer, modifier, supprimer : l'index suit.
+        store
+            .update_page(
+                &doc,
+                PagePatch {
+                    title: Some("Bilan annuel".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(found(&store, "bilan"), [(doc.clone(), String::new())]);
+        assert!(found(&store, "compte").is_empty());
+        let mut content = suite["document"]["content"].clone();
+        content["content"][3] = json!({ "type": "paragraph", "content": [{ "type": "text", "text": "Trésorerie" }] });
+        store
+            .update_page(
+                &doc,
+                PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(found(&store, "budget").is_empty());
+        assert_eq!(found(&store, "tresorerie"), [(doc.clone(), "b3".into())]);
+        store.trash_page(&doc).unwrap();
+        assert!(found(&store, "tresorerie").is_empty());
+        store.trash_restore(&doc).unwrap();
+        assert_eq!(found(&store, "tresorerie"), [(doc.clone(), "b3".into())]);
+        // Reçue d'un autre appareil : indexée aussi.
+        let mut copy = store.get_page(&doc).unwrap();
+        copy.id = "copie".into();
+        store.import_page(&copy).unwrap();
+        assert_eq!(found(&store, "tresorerie").len(), 2);
+        // L'index FTS5 est cohérent avec son contenu.
+        store
+            .conn
+            .execute("INSERT INTO search (search) VALUES ('integrity-check')", [])
+            .unwrap();
+    }
+
+    /// Texte indexé d'une page, hors titre, trié.
+    fn indexed(store: &SqliteStore, page: &str) -> Vec<Block> {
+        let mut stmt = store
+            .conn
+            .prepare("SELECT block, text FROM search_text WHERE page_id = ?1 AND block <> '' ORDER BY block")
+            .unwrap();
+        stmt.query_map([page], |r| {
+            Ok(Block {
+                block: r.get(0)?,
+                text: r.get(1)?,
+            })
+        })
+        .unwrap()
+        .collect::<std::result::Result<_, _>>()
+        .unwrap()
+    }
+
+    /// Lignes modifiées, ajoutées, retirées, déplacées, puis option renommée : l'index tenu ligne
+    /// à ligne reste identique à une extraction complète.
+    #[test]
+    fn database_rows_are_reindexed_one_by_one() {
+        let suite = suite();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let mut content = suite["database"]["content"].clone();
+        let base = page(&store, "Contrats", PageKind::Database, content.clone());
+        let write = |content: &Value| {
+            store
+                .update_page(
+                    &base,
+                    PagePatch {
+                        content: Some(content.clone()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            let mut expected = extract(&PageKind::Database, content);
+            expected.sort_by(|a, b| a.block.cmp(&b.block));
+            assert_eq!(indexed(&store, &base), expected);
+        };
+        content["rows"][0]["cells"]["t"] = json!("Contrat client");
+        write(&content);
+        content["rows"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "id": "r4", "cells": { "t": "Nouveau" } }));
+        write(&content);
+        content["rows"].as_array_mut().unwrap().remove(1);
+        write(&content);
+        content["rows"].as_array_mut().unwrap().swap(0, 2);
+        write(&content);
+        content["rows"].as_array_mut().unwrap().truncate(1);
+        write(&content);
+        content["properties"][1]["options"][0]["name"] = json!("Terminé");
+        content["rows"][0]["cells"]["s"] = json!("o1");
+        write(&content);
+        assert_eq!(found(&store, "termine"), [(base.clone(), "r:r4".into())]);
+    }
+
+    /// Base au schéma 9 : la migration n° 10 indexe titres et contenus existants.
+    #[test]
+    fn migration_indexes_existing_pages() {
+        use crate::store::{migrate, MIGRATIONS};
+        let suite = suite();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            migrate(&mut conn, &MIGRATIONS[..9], None).unwrap();
+            conn.execute(
+                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                 VALUES ('doc', NULL, 'Compte rendu', NULL, 'document', ?1, 1, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')",
+                [suite["document"]["content"].to_string()],
+            )
+            .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(found(&store, "compte"), [("doc".into(), String::new())]);
+        assert_eq!(found(&store, "zoe"), [("doc".into(), "b2".into())]);
+        assert!(store.get_setting(REINDEX_KEY).unwrap().is_none());
+    }
+}

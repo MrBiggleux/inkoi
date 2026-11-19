@@ -1,0 +1,116 @@
+/**
+ * Texte cherché d'une page, bloc par bloc (#5) : miroir de `inkoi_core::search::extract`, vérifié
+ * par la suite de cas partagée `crates/inkoi-core/tests/fixtures/search_cases.json`. Sert au
+ * moteur de démonstration ; l'application cherche dans l'index FTS5 du cœur.
+ *
+ * Sans dépendance : les moteurs l'importent.
+ */
+
+export interface SearchBlock {
+  /** `bN` : N-ième bloc de premier niveau d'un document ; `r:<id>` : ligne d'une base. */
+  block: string;
+  text: string;
+}
+
+/** Un résultat de recherche (`pages_search`). */
+export interface SearchHit {
+  pageId: string;
+  /** `''` : titre ; sinon le bloc trouvé. */
+  block: string;
+  /** Extrait, passages trouvés entre `MARK_START` et `MARK_END`. */
+  snippet: string;
+}
+
+export const MARK_START = '\u0001';
+export const MARK_END = '\u0002';
+
+type Json = Record<string, unknown>;
+const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const INLINE = new Set([
+  'text',
+  'pageMention',
+  'personMention',
+  'dateMention',
+  'hardBreak',
+  'mathInline',
+]);
+const collapse = (s: string) => s.split(/\s+/u).filter(Boolean).join(' ');
+const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+
+function plain(node: Json): string {
+  const attrs = obj(node.attrs);
+  switch (node.type) {
+    case 'text':
+      return typeof node.text === 'string' ? node.text : '';
+    case 'pageMention':
+      return str(attrs.title);
+    case 'personMention':
+      return `@${str(attrs.name)}`;
+    case 'hardBreak':
+      return ' ';
+    case 'image':
+      return str(attrs.caption);
+    case 'attachment':
+      return str(attrs.name);
+    default:
+      return list(node.content)
+        .map((child) => {
+          const c = obj(child);
+          const text = plain(c);
+          return INLINE.has(String(c.type)) ? text : ` ${text} `;
+        })
+        .join('');
+  }
+}
+
+function rowBlock(properties: Json[], row: Json): SearchBlock | null {
+  const cells = obj(row.cells);
+  const optionName = (p: Json, id: unknown) =>
+    str(
+      list(p.options)
+        .map(obj)
+        .find((o) => o.id === id)?.name,
+    );
+  const parts: string[] = [];
+  for (const p of properties) {
+    const value = cells[String(p.id)];
+    if (value === null || value === undefined) continue;
+    let text: string;
+    if (p.type === 'select') text = optionName(p, value);
+    else if (p.type === 'multiSelect')
+      text = list(value)
+        .map((id) => optionName(p, id))
+        .filter(Boolean)
+        .join(', ');
+    else if (p.type === 'checkbox' || p.type === 'formula') text = '';
+    else text = String(value);
+    text = collapse(text);
+    if (text) parts.push(text);
+  }
+  const notes = typeof row.notes === 'string' ? collapse(row.notes) : '';
+  if (notes) parts.push(notes);
+  if (typeof row.id !== 'string' || !parts.length) return null;
+  return { block: `r:${row.id}`, text: parts.join(' · ') };
+}
+
+/** Blocs cherchables d'une page (titre à part). */
+export function searchBlocks(kind: string, content: unknown): SearchBlock[] {
+  if (kind === 'document')
+    return list(obj(content).content).flatMap((node, index) => {
+      const text = collapse(plain(obj(node)));
+      return text ? [{ block: `b${index}`, text }] : [];
+    });
+  if (kind === 'database') {
+    const properties = list(obj(content).properties).map(obj);
+    return list(obj(content).rows).flatMap((row) => rowBlock(properties, obj(row)) ?? []);
+  }
+  return [];
+}
+
+/** Sans accents ni casse (comme `remove_diacritics` de l'index FTS5). */
+export const foldText = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();

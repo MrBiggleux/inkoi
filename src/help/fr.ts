@@ -43,7 +43,7 @@ export const fr: HelpContent = {
           items: [
             'Créez une page avec le bouton **Nouveau** de la barre de titre : choisissez son type, ou partez d’un **modèle** (tâches, projet, budget, réunion, voyage…).',
             'Rangez vos pages dans l’**arbre** de la barre latérale ({key:sidebar} pour l’afficher ou la masquer) : voir [Pages et dossiers](#pages).',
-            'Cherchez une page ou une commande dans la **palette** ({key:palette}) : quelques lettres suffisent, dans l’ordre (« bdgt » trouve « Budget »). Les dernières commandes lancées viennent en tête.',
+            'Cherchez une page ou une commande dans la **palette** ({key:palette}) : quelques lettres suffisent, dans l’ordre (« bdgt » trouve « Budget »). Les dernières commandes lancées viennent en tête. La palette cherche aussi **dans le contenu** des documents et des bases, sans tenir compte des accents : un extrait montre le passage, et l’ouvrir mène au bon bloc ou à la bonne ligne.',
           ],
         },
         {

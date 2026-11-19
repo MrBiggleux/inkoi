@@ -94,6 +94,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::db_rows::MIGRATION,
     // Tâches matérialisées et rappels envoyés (issue 98).
     crate::tasks::MIGRATION,
+    // Recherche plein texte (issue 5) : index FTS5 par bloc.
+    crate::search::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -215,6 +217,7 @@ impl SqliteStore {
         let store = Self { conn, read_only: false };
         // Données dérivées à recalculer après une migration (tâches, #98).
         store.reindex_tasks_if_needed()?;
+        store.reindex_search_if_needed()?;
         Ok(store)
     }
 
@@ -440,6 +443,9 @@ impl SqliteStore {
             page.parent_id = parent_id;
         }
         let content_changed = patch.content.is_some();
+        // Propriétés d'une base avant l'écriture : si elles ne changent pas, le texte cherché des
+        // lignes inchangées non plus (#5).
+        let previous_properties = page.content.get("properties").cloned();
         if let Some(content) = patch.content {
             page.content = content;
         }
@@ -466,9 +472,16 @@ impl SqliteStore {
             ],
         )?;
         if content_changed {
-            self.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
+            let diff = self.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
             self.index_links(&page.id, &page.kind, &page.content)?;
             self.index_tasks(&page.id, &page.kind, &page.content)?;
+            // Base aux propriétés inchangées : seules ses lignes changées sont réindexées.
+            match diff {
+                Some(diff) if previous_properties.as_ref() == page.content.get("properties") => {
+                    self.index_search_rows(&page.id, &page.content, &diff)?
+                }
+                _ => self.index_search(&page.id, &page.kind, &page.content)?,
+            }
         } else {
             self.assemble_rows(&mut page)?;
         }
@@ -517,9 +530,10 @@ impl SqliteStore {
     pub fn import_page(&self, page: &Page) -> Result<()> {
         self.transaction(|s| {
             s.import_page_inner(page)?;
-            s.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
+            let _ = s.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
             s.index_links(&page.id, &page.kind, &page.content)?;
-            s.index_tasks(&page.id, &page.kind, &page.content)
+            s.index_tasks(&page.id, &page.kind, &page.content)?;
+            s.index_search(&page.id, &page.kind, &page.content)
         })
     }
 

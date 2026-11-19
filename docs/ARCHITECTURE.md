@@ -256,6 +256,17 @@ savent écrire : encadré → citation avec emoji, dépliant → titre ou paragr
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
 
+- **Recherche plein texte** (`crates/inkoi-core/src/search.rs`, #5, migration n° 10) : `search_text (page_id, block, text)`,
+  une ligne par titre (bloc `''`, tenue par des déclencheurs sur `pages`), par bloc de premier niveau d'un document
+  (`bN`) et par ligne de base (`r:<id>`) ; l'index FTS5 `search` (`unicode61 remove_diacritics 2` : sans accents ni
+  casse) en est le reflet, à contenu externe, tenu par des déclencheurs. Une écriture ne réécrit que les blocs
+  changés ; pour une base aux propriétés inchangées, seules les lignes que `store_rows` a réécrites sont réindexées.
+  `search(query, limit)` : chaque mot entre guillemets (aucun opérateur interprété), le dernier en préfixe, classement
+  bm25, un résultat par page avec son extrait (passages entre `\u0001` et `\u0002`, rendus en `<mark>` sans HTML).
+  Commande `pages_search` ; la palette ajoute une section « Dans le contenu » (requête après 150 ms de pause), et
+  ouvrir un résultat mène au bloc (sélection + décoration `search-flash`, `searchFlash.ts`) ou à la fiche de la ligne.
+  Extraction miroir en TypeScript (`src/lib/searchText.ts`, démo), suite partagée `search_cases.json`. Pas encore
+  indexés : carnets (en attente de l'OCR), tableurs, diagrammes, portfolios (titre seulement).
 - **Pool de connexions** (`crates/inkoi-core/src/pool.rs`, #95) : `Database` ouvre un écrivain (qui migre la base) et
   quatre lecteurs en lecture seule (`SqliteStore::open_reader`, `query_only`). En WAL, une lecture n'attend pas une
   écriture : ouvrir une page pendant qu'une synchronisation applique ses pages prend 0,2 à 3 ms au lieu de ~70 ms

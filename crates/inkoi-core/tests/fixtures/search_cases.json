@@ -1,0 +1,59 @@
+{
+  "description": "Suite de cas partagée du texte indexé pour la recherche (#5). Lue par src/lib/searchText.test.ts (moteur de démonstration) et crates/inkoi-core/src/search.rs (index FTS5) : mêmes blocs, même texte. Bloc « bN » : N-ième bloc de premier niveau d'un document ; « r:id » : ligne d'une base.",
+  "document": {
+    "content": {
+      "type": "doc",
+      "content": [
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Réunion  d’équipe" }] },
+        { "type": "paragraph" },
+        { "type": "paragraph", "content": [
+          { "type": "text", "text": "Voir " },
+          { "type": "pageMention", "attrs": { "pageId": "p", "title": "Projet Atlas" } },
+          { "type": "text", "text": " avec " },
+          { "type": "personMention", "attrs": { "name": "Zoé" } },
+          { "type": "dateMention", "attrs": { "id": "d", "date": "2026-11-20" } },
+          { "type": "hardBreak" },
+          { "type": "text", "text": "puis", "marks": [{ "type": "bold" }] }
+        ] },
+        { "type": "bulletList", "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Budget" }] }] },
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Planning" }] }] }
+        ] },
+        { "type": "image", "attrs": { "src": "data:image/png;base64,AAAA", "caption": "Schéma du réseau" } },
+        { "type": "attachment", "attrs": { "id": "x.pdf", "name": "devis-2026.pdf" } },
+        { "type": "codeBlock", "content": [{ "type": "text", "text": "let x = 1;" }] }
+      ]
+    },
+    "expected": [
+      { "block": "b0", "text": "Réunion d’équipe" },
+      { "block": "b2", "text": "Voir Projet Atlas avec @Zoé puis" },
+      { "block": "b3", "text": "Budget Planning" },
+      { "block": "b4", "text": "Schéma du réseau" },
+      { "block": "b5", "text": "devis-2026.pdf" },
+      { "block": "b6", "text": "let x = 1;" }
+    ]
+  },
+  "database": {
+    "content": {
+      "properties": [
+        { "id": "t", "name": "Nom", "type": "title" },
+        { "id": "s", "name": "Statut", "type": "select", "options": [{ "id": "o1", "name": "En cours", "color": "blue" }] },
+        { "id": "m", "name": "Étiquettes", "type": "multiSelect", "options": [{ "id": "g1", "name": "Rouge", "color": "red" }, { "id": "g2", "name": "Vert", "color": "green" }] },
+        { "id": "n", "name": "Montant", "type": "number" },
+        { "id": "c", "name": "Fait", "type": "checkbox" },
+        { "id": "d", "name": "Date", "type": "date" },
+        { "id": "u", "name": "Lien", "type": "url" }
+      ],
+      "rows": [
+        { "id": "r1", "cells": { "t": "Contrat fournisseur", "s": "o1", "m": ["g1", "g2"], "n": 1250.5, "c": true, "d": "2026-11-20", "u": "https://exemple.fr" }, "notes": "Relire l’article 4", "createdAt": "", "updatedAt": "" },
+        { "id": "r2", "cells": { "t": "", "s": null }, "createdAt": "", "updatedAt": "" },
+        { "id": "r3", "cells": { "t": "Seul" }, "createdAt": "", "updatedAt": "" }
+      ],
+      "views": []
+    },
+    "expected": [
+      { "block": "r:r1", "text": "Contrat fournisseur · En cours · Rouge, Vert · 1250.5 · 2026-11-20 · https://exemple.fr · Relire l’article 4" },
+      { "block": "r:r3", "text": "Seul" }
+    ]
+  }
+}

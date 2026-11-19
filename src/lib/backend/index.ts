@@ -6,6 +6,7 @@ import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
+import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
@@ -48,6 +49,11 @@ export interface Backend {
    * l'arborescence. Lues dans l'index du cœur (#96), sans relire les documents.
    */
   backlinks(pageId: string): Promise<string[]>;
+  /**
+   * Recherche plein texte (#5) : pages qui contiennent tous les mots (sans accents ni casse, le
+   * dernier en début de mot), les plus pertinentes d'abord, avec le meilleur passage de chacune.
+   */
+  searchPages(query: string, limit?: number): Promise<SearchHit[]>;
 
   /* Métadonnées de page (épinglée, étiquettes, apparence) */
   getPageMeta(id: string): Promise<PageMeta>;

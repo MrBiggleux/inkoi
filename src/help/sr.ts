@@ -43,7 +43,7 @@ export const sr: HelpContent = {
           items: [
             'Napravi stranicu dugmetom **Nova** u naslovnoj traci: izaberi njen tip ili kreni od **šablona** (zadaci, projekat, budžet, sastanak, putovanje…).',
             'Rasporedi stranice u **stablu** bočne trake ({key:sidebar} je prikazuje ili sakriva): vidi [Stranice i fascikle](#pages).',
-            'Potraži stranicu ili komandu u **paleti** ({key:palette}): dovoljno je nekoliko slova po redu („bdžt“ nalazi „Budžet“). Poslednje komande su prve.',
+            'Potraži stranicu ili komandu u **paleti** ({key:palette}): dovoljno je nekoliko slova po redu („bdžt“ nalazi „Budžet“). Poslednje komande su prve. Paleta pretražuje i **sadržaj** dokumenata i baza, bez obzira na akcente: isečak prikazuje odlomak, a otvaranje vodi do pravog bloka ili reda.',
           ],
         },
         {

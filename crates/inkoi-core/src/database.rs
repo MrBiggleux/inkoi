@@ -147,6 +147,11 @@ pub(crate) fn js_string(value: &Value) -> String {
         Value::String(s) => s.clone(),
         Value::Array(items) => items.iter().map(js_string).collect::<Vec<_>>().join(","),
         Value::Object(_) => "[object Object]".into(),
+        // `String(12.0)` vaut « 12 » en JavaScript, « 12.0 » pour serde.
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if f.fract() == 0.0 && f.abs() < 1e21 => format!("{}", f as i128),
+            _ => n.to_string(),
+        },
         other => other.to_string(),
     }
 }
