@@ -21,6 +21,7 @@ export const home = {
     tasks: 'Aujourd’hui',
     recents: 'Récents',
     pinned: 'Épinglés',
+    jira: 'Mes tickets Jira',
   },
   today: {
     empty: 'Pas encore de page aujourd’hui.',
@@ -34,6 +35,15 @@ export const home = {
   },
   recents: { empty: 'Les pages ouvertes récemment apparaîtront ici.' },
   pinned: { empty: 'Épinglez une page (menu de la page) pour la retrouver ici.' },
+  jira: {
+    notReady: 'Configurez Jira (avec un compte) pour voir ici les tickets qui vous sont assignés.',
+    configure: 'Configurer Jira',
+    empty: 'Aucun ticket ne vous est assigné.',
+    loading: 'Chargement des tickets…',
+    overdue: 'en retard · {date}',
+    all: 'Tout voir dans Jira',
+    refresh: 'Actualiser',
+  },
   /** Citations du domaine public, une par jour. */
   quotes: {
     q1: { text: 'Écrire, c’est une façon de parler sans être interrompu.', author: 'Jules Renard' },

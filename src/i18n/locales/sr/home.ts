@@ -23,6 +23,7 @@ export const home: Messages['home'] = {
     tasks: 'Danas',
     recents: 'Nedavno',
     pinned: 'Prikačeno',
+    jira: 'Moji Jira tiketi',
   },
   today: {
     empty: 'Danas još nema stranice.',
@@ -36,6 +37,15 @@ export const home: Messages['home'] = {
   },
   recents: { empty: 'Ovde će se pojaviti stranice koje otvaraš.' },
   pinned: { empty: 'Prikači stranicu (meni stranice) da je nađeš ovde.' },
+  jira: {
+    notReady: 'Podesite Jiru (sa nalogom) da biste ovde videli tikete koji su vam dodeljeni.',
+    configure: 'Podesi Jiru',
+    empty: 'Nijedan tiket vam nije dodeljen.',
+    loading: 'Učitavanje tiketa…',
+    overdue: 'kasni · {date}',
+    all: 'Prikaži sve u Jiri',
+    refresh: 'Osveži',
+  },
   quotes: {
     q1: { text: 'Pisati znači govoriti a da te niko ne prekida.', author: 'Žil Renar' },
     q2: { text: 'Ne slikam biće, slikam prolaženje.', author: 'Montenj' },

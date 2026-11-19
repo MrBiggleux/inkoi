@@ -23,6 +23,7 @@ export const home: Messages['home'] = {
     tasks: 'Today',
     recents: 'Recent',
     pinned: 'Pinned',
+    jira: 'My Jira issues',
   },
   today: {
     empty: 'No page yet today.',
@@ -36,6 +37,15 @@ export const home: Messages['home'] = {
   },
   recents: { empty: 'Pages you open will appear here.' },
   pinned: { empty: 'Pin a page (page menu) to find it here.' },
+  jira: {
+    notReady: 'Set up Jira (with an account) to see the issues assigned to you here.',
+    configure: 'Set up Jira',
+    empty: 'No issues are assigned to you.',
+    loading: 'Loading issues…',
+    overdue: 'overdue · {date}',
+    all: 'View all in Jira',
+    refresh: 'Refresh',
+  },
   quotes: {
     q1: { text: 'Writing is a way of talking without being interrupted.', author: 'Jules Renard' },
     q2: { text: 'I do not portray being: I portray passing.', author: 'Montaigne' },

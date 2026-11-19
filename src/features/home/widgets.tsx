@@ -1,17 +1,22 @@
-import { Check, ExternalLink, Pin } from 'lucide-react';
+import { Check, ExternalLink, Pin, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { bookCover, documentLines, recentOf, type ThumbLine } from '@/features/library/model';
-import { useT } from '@/i18n';
+import { StatusPill, TypeIcon } from '@/features/jira/JiraCard';
+import { useLocale, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
+import { MY_ISSUES_JQL, useJira, type JiraIssue } from '@/lib/jira';
 import { openExternal } from '@/lib/links';
+import { relativeTime } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import { allAgendaItems, toggleAgendaItem, useAgenda } from '@/store/agenda';
 import { openDailyPage } from '@/store/home';
+import { useJiraWatch } from '@/store/jiraWatch';
 import { useLayout } from '@/store/layout';
+import { useUiStore } from '@/store/ui';
 import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
-import { dailyPage, dayKey, quoteIndex, todayTasks } from './model';
+import { assignedForHome, dailyPage, dayKey, quoteIndex, todayTasks } from './model';
 
 /** Nombre de citations (`home.quotes.q1` à `q9`). */
 const QUOTES = 9;
@@ -20,6 +25,8 @@ const RECENTS = 6;
 /** Lignes de la page du jour et tâches montrées au plus. */
 const TODAY_LINES = 6;
 const TASKS = 6;
+/** Tickets Jira montrés au plus. */
+const ISSUES = 7;
 /** Hauteurs des tranches (px en plus de la hauteur de base), pour une étagère irrégulière. */
 const HEIGHTS = [14, 26, 6, 20, 0, 24];
 
@@ -216,5 +223,123 @@ export function PinnedWidget() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Tickets Jira qui me sont assignés et pas terminés. Aucune requête en plus : la liste vient de
+ * la surveillance de Jira (`store/jiraWatch.ts`, une requête par site à l'intervalle choisi,
+ * gardée pour le démarrage et hors ligne) ; « Actualiser » lance une interrogation tout de suite.
+ */
+export function JiraWidget() {
+  const t = useT();
+  const locale = useLocale();
+  const now = useNow();
+  const enabled = useJira((s) => s.enabled);
+  const sites = useJira((s) => s.sites);
+  const assigned = useJiraWatch((s) => s.assigned);
+  const checking = useJiraWatch((s) => s.checking);
+  const lastCheck = useJiraWatch((s) => s.lastCheck);
+  const error = useJiraWatch((s) => s.error);
+  const watching = useJiraWatch((s) => s.settings.enabled);
+  const accounts = useMemo(() => sites.filter((s) => s.auth.type !== 'none'), [sites]);
+  const issues = useMemo(() => assignedForHome(assigned), [assigned]);
+  const ready = enabled && accounts.length > 0;
+  // Surveillance coupée : une interrogation à l'ouverture de l'accueil, pour ne pas rester vide.
+  useEffect(() => {
+    if (ready && !watching && useJiraWatch.getState().lastCheck === null)
+      void useJiraWatch.getState().check();
+  }, [ready, watching]);
+
+  if (!ready)
+    return (
+      <div className="widget-empty home-jira-empty">
+        <p>{t('home.jira.notReady')}</p>
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => useUiStore.getState().openSettings('connectors')}
+        >
+          {t('home.jira.configure')}
+        </button>
+      </div>
+    );
+
+  const today = dayKey(new Date(now));
+  const shown = issues.slice(0, ISSUES);
+  const site = accounts[0];
+  const all = `${site.baseUrl.replace(/\/+$/, '')}/issues/?jql=${encodeURIComponent(MY_ISSUES_JQL)}`;
+  const dueLabel = (issue: JiraIssue) => {
+    const day = issue.dueDate!.slice(0, 10);
+    const [y, m, d] = day.split('-').map(Number);
+    const date = new Date(y, m - 1, d).toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'short',
+    });
+    return { late: day < today, text: date };
+  };
+  return (
+    <div className="home-jira">
+      {shown.length === 0 ? (
+        <p className="widget-empty">{checking ? t('home.jira.loading') : t('home.jira.empty')}</p>
+      ) : (
+        <ul>
+          {shown.map((issue) => {
+            const due = issue.dueDate ? dueLabel(issue) : null;
+            return (
+              <li key={`${issue.siteId}:${issue.key}`}>
+                <button
+                  type="button"
+                  className="home-jira-issue"
+                  title={`${issue.key} · ${issue.summary}`}
+                  onClick={() => void openExternal(issue.url)}
+                >
+                  <TypeIcon name={issue.issueType?.name} size={14} />
+                  <span className="home-jira-text">
+                    <span className="home-jira-summary">
+                      {issue.summary || t('common.untitled')}
+                    </span>
+                    <span className="home-jira-meta">
+                      <span className="home-jira-key">{issue.key}</span>
+                      {due && (
+                        <span className={`home-jira-due${due.late ? ' late' : ''}`}>
+                          {due.late ? t('home.jira.overdue', { date: due.text }) : due.text}
+                        </span>
+                      )}
+                      <StatusPill status={issue.status} />
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && <p className="home-jira-error">{error}</p>}
+      <footer className="home-jira-foot">
+        <button type="button" className="btn small ghost" onClick={() => void openExternal(all)}>
+          {issues.length > ISSUES
+            ? `${t('home.jira.all')} (+${issues.length - ISSUES})`
+            : t('home.jira.all')}
+          <ExternalLink size={12} aria-hidden />
+        </button>
+        <span className="spacer" />
+        {lastCheck && (
+          <span className="faint home-jira-checked">
+            {relativeTime(new Date(lastCheck).toISOString(), now)}
+          </span>
+        )}
+        <button
+          type="button"
+          className={`icon-btn home-jira-refresh${checking ? ' spinning' : ''}`}
+          aria-label={t('home.jira.refresh')}
+          title={t('home.jira.refresh')}
+          disabled={checking}
+          onClick={() => void useJiraWatch.getState().check()}
+        >
+          <RefreshCw size={14} aria-hidden />
+        </button>
+      </footer>
+    </div>
   );
 }

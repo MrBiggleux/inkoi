@@ -25,7 +25,14 @@ import { useNow } from '@/lib/useNow';
 import { useHome, openDailyPage } from '@/store/home';
 import { useLibrary } from '@/store/library';
 import { greetingOf, missingWidgets, TALL_WIDGETS, type WidgetType } from './model';
-import { PinnedWidget, QuoteWidget, RecentsWidget, TasksWidget, TodayWidget } from './widgets';
+import {
+  JiraWidget,
+  PinnedWidget,
+  QuoteWidget,
+  RecentsWidget,
+  TasksWidget,
+  TodayWidget,
+} from './widgets';
 import './home.css';
 
 const WIDGETS: Record<WidgetType, () => ReactNode> = {
@@ -34,6 +41,7 @@ const WIDGETS: Record<WidgetType, () => ReactNode> = {
   tasks: () => <TasksWidget />,
   recents: () => <RecentsWidget />,
   pinned: () => <PinnedWidget />,
+  jira: () => <JiraWidget />,
 };
 
 /**

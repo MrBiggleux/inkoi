@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PageMeta, PageSummary } from '@/lib/types';
+import type { JiraIssue } from '@/lib/jira';
 import {
+  assignedForHome,
   dailyPage,
   dayKey,
   dayOfYear,
@@ -28,7 +30,7 @@ describe('réglages de l’accueil', () => {
   });
 
   it('propose les widgets absents et déplace d’une place', () => {
-    expect(missingWidgets(['quote', 'today'])).toEqual(['tasks', 'recents', 'pinned']);
+    expect(missingWidgets(['quote', 'today'])).toEqual(['tasks', 'recents', 'pinned', 'jira']);
     expect(moveWidget(['today', 'quote', 'tasks'], 'quote', -1)).toEqual([
       'quote',
       'today',
@@ -109,5 +111,18 @@ describe('tâches du jour', () => {
       item('matin', '2026-11-17T08:00'),
     ];
     expect(todayTasks(items, now).map((i) => i.rowId)).toEqual(['hier', 'matin', 'midi', 'cochée']);
+  });
+});
+
+describe('tickets Jira assignés', () => {
+  const issue = (key: string, dueDate: string | null) => ({ key, dueDate }) as JiraIssue;
+  it('met les échéances en tête, la plus proche d’abord, puis garde l’ordre reçu', () => {
+    const sorted = assignedForHome([
+      issue('A-1', null),
+      issue('A-2', '2026-11-30'),
+      issue('A-3', null),
+      issue('A-4', '2026-11-02T00:00:00Z'),
+    ]);
+    expect(sorted.map((i) => i.key)).toEqual(['A-4', 'A-2', 'A-1', 'A-3']);
   });
 });

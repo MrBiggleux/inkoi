@@ -1,4 +1,5 @@
 import { bucketOf, type AgendaItem } from '@/features/database/agenda';
+import type { JiraIssue } from '@/lib/jira';
 import type { PageMeta, PageSummary } from '@/lib/types';
 
 /**
@@ -11,7 +12,7 @@ import type { PageMeta, PageSummary } from '@/lib/types';
  * Widgets proposés. Les habitudes et « il y a un an » viendront avec leurs sources (suivi
  * d'habitudes, journal de la phase 4).
  */
-export const WIDGET_TYPES = ['today', 'quote', 'tasks', 'recents', 'pinned'] as const;
+export const WIDGET_TYPES = ['today', 'quote', 'tasks', 'recents', 'pinned', 'jira'] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 /** Widget haut (deux rangées de la grille), comme la page du jour de la maquette. */
@@ -124,4 +125,24 @@ export function todayTasks(items: readonly AgendaItem[], now: Date): AgendaItem[
     .filter((e) => e.rank >= 0)
     .sort((a, b) => a.rank - b.rank || a.item.date.localeCompare(b.item.date))
     .map((e) => e.item);
+}
+
+/**
+ * Tickets Jira qui me sont assignés, pour le widget : ceux qui ont une échéance d'abord (la plus
+ * proche en tête, retards compris), puis les autres dans l'ordre reçu (modifiés récemment).
+ */
+export function assignedForHome(issues: readonly JiraIssue[]): JiraIssue[] {
+  const due = (issue: JiraIssue) => issue.dueDate?.slice(0, 10) ?? null;
+  return issues
+    .map((issue, index) => ({ issue, index, due: due(issue) }))
+    .sort((a, b) =>
+      a.due && b.due
+        ? a.due.localeCompare(b.due) || a.index - b.index
+        : a.due
+          ? -1
+          : b.due
+            ? 1
+            : a.index - b.index,
+    )
+    .map((e) => e.issue);
 }
