@@ -1,0 +1,38 @@
+import type { Messages } from '../..';
+
+export const smartFolders: Messages['smartFolders'] = {
+  title: 'Pametne fascikle',
+  heading: '{name} · {count}',
+  create: 'Pametna fascikla',
+  createLabel: 'Napravi pametnu fasciklu',
+  edit: 'Izmeni „{name}“',
+  dialogNew: 'Nova pametna fascikla',
+  dialogEdit: 'Pametna fascikla',
+  name: 'Naziv',
+  namePlaceholder: 'Npr. putovanja ove godine',
+  text: 'Tekst',
+  textPlaceholder: 'Reči koje se traže u naslovu i sadržaju',
+  kinds: 'Tipovi',
+  kindsHint: 'Ništa izabrano: svi tipovi osim fascikli.',
+  tags: 'Oznake',
+  tagsHint: 'Potrebne su sve izabrane oznake.',
+  noTags: 'Još nema oznaka: dodajte ih iz zaglavlja stranice.',
+  updated: 'Izmenjena',
+  periods: {
+    any: 'Bilo kada',
+    day: 'Od juče',
+    week: 'Ove nedelje',
+    month: 'Ovog meseca',
+    year: 'Ove godine',
+  },
+  count: { one: '{count} stranica', few: '{count} stranice', other: '{count} stranica' },
+  searching: 'Pretraga…',
+  save: 'Sačuvaj',
+  cancel: 'Otkaži',
+  delete: 'Obriši',
+  deleteConfirm: {
+    title: 'Obrisati „{name}“?',
+    message: 'Nestaje samo filter: stranice ostaju gde jesu.',
+  },
+  empty: 'Nijedna stranica još ne ispunjava ove uslove.',
+};

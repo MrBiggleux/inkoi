@@ -21,6 +21,8 @@ interface LibraryState {
   mode: LibraryMode;
   sort: LibrarySort;
   filter: LibraryFilter;
+  /** Dossier intelligent montré à la place du filtre par type (#99) ; `null` : aucun. */
+  smartFolder: string | null;
   load: () => Promise<void>;
   /** Couverture choisie (#85) ; `null` : celle par défaut. Les erreurs remontent à l'appelant. */
   setCover: (pageId: string, cover: BookCover | null) => Promise<void>;
@@ -33,6 +35,7 @@ interface LibraryState {
   setMode: (mode: LibraryMode) => void;
   setSort: (sort: LibrarySort) => void;
   setFilter: (filter: LibraryFilter) => void;
+  setSmartFolder: (id: string | null) => void;
 }
 
 /**
@@ -70,6 +73,7 @@ export const useLibrary = create<LibraryState>()(
         mode: 'covers',
         sort: 'recent',
         filter: 'all',
+        smartFolder: null,
         async load() {
           const list = await backend.listPageMeta();
           set({ metas: new Map(list.map((m) => [m.pageId, m])), loaded: true });
@@ -96,12 +100,18 @@ export const useLibrary = create<LibraryState>()(
         },
         setMode: (mode) => set({ mode }),
         setSort: (sort) => set({ sort }),
-        setFilter: (filter) => set({ filter }),
+        setFilter: (filter) => set({ filter, smartFolder: null }),
+        setSmartFolder: (smartFolder) => set({ smartFolder }),
       };
     },
     {
       name: 'inkoi.library',
-      partialize: (s) => ({ mode: s.mode, sort: s.sort, filter: s.filter }),
+      partialize: (s) => ({
+        mode: s.mode,
+        sort: s.sort,
+        filter: s.filter,
+        smartFolder: s.smartFolder,
+      }),
     },
   ),
 );

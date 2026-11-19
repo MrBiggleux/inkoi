@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { LayoutGrid, List, Plus } from 'lucide-react';
+import { FolderSearch, LayoutGrid, List, Pencil, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
@@ -8,6 +8,7 @@ import { useLocale, useT } from '@/i18n';
 import { useNow } from '@/lib/useNow';
 import type { PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
+import { useSmartFolderPages, useSmartFolders } from '@/store/smartFolders';
 import { useWorkspace } from '@/store/workspace';
 import { Book, BookRow } from './Book';
 import {
@@ -18,6 +19,7 @@ import {
   recentOf,
   shelve,
   type LibrarySort,
+  sortBooks,
 } from './model';
 import { Thumbnail } from './Thumbnail';
 import { useGridKeys } from './useGridKeys';
@@ -43,17 +45,31 @@ export default function Library() {
   const pages = useWorkspace((s) => s.pages);
   const create = useWorkspace((s) => s.create);
   const { metas, mode, sort, filter, setMode, setSort, setFilter } = useLibrary();
+  // Dossier intelligent choisi (#99) : il remplace le filtre par type.
+  const smartId = useLibrary((s) => s.smartFolder);
+  const folders = useSmartFolders((s) => s.folders);
+  const foldersLoaded = useSmartFolders((s) => s.loaded);
+  const smart = folders.find((f) => f.id === smartId);
+  const smartPages = useSmartFolderPages(smart);
 
   useEffect(() => {
     void useLibrary.getState().load();
+    if (!useSmartFolders.getState().loaded) void useSmartFolders.getState().load();
     // Carnet en vol (#87) : module chargé d'avance, l'ouverture ne l'attend pas.
     void import('./BookFlight');
   }, []);
 
   const books = useMemo(
-    () => shelve(pages, filter, sort, locale, t('common.untitled')),
-    [pages, filter, sort, locale, t],
+    () =>
+      smart
+        ? sortBooks(smartPages ?? [], sort, locale, t('common.untitled'))
+        : shelve(pages, filter, sort, locale, t('common.untitled')),
+    [pages, filter, sort, locale, t, smart, smartPages],
   );
+  // Dossier enregistré disparu (supprimé sur un autre écran) : retour au filtre par type.
+  useEffect(() => {
+    if (foldersLoaded && smartId && !smart) useLibrary.getState().setSmartFolder(null);
+  }, [foldersLoaded, smartId, smart]);
   const pinned = useMemo(() => pinnedOf(books, metas), [books, metas]);
   const recents = useMemo(() => recentOf(pages, RECENTS), [pages]);
   const date = new Date(now).toLocaleDateString(locale, {
@@ -115,13 +131,42 @@ export default function Library() {
           <button
             key={id}
             type="button"
-            className={`chip${filter === id ? ' on' : ''}`}
-            aria-pressed={filter === id}
+            className={`chip${!smart && filter === id ? ' on' : ''}`}
+            aria-pressed={!smart && filter === id}
             onClick={() => setFilter(id)}
           >
             {t(`library.filters.${id}`)}
           </button>
         ))}
+        {folders.map((folder) => (
+          <span key={folder.id} className={`smart-chip${smart?.id === folder.id ? ' on' : ''}`}>
+            <button
+              type="button"
+              className={`chip${smart?.id === folder.id ? ' on' : ''}`}
+              aria-pressed={smart?.id === folder.id}
+              onClick={() => useLibrary.getState().setSmartFolder(folder.id)}
+            >
+              <FolderSearch size={13} aria-hidden /> {folder.name}
+            </button>
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('smartFolders.edit', { name: folder.name })}
+              aria-label={t('smartFolders.edit', { name: folder.name })}
+              onClick={() => useSmartFolders.getState().edit(folder)}
+            >
+              <Pencil size={12} aria-hidden />
+            </button>
+          </span>
+        ))}
+        <button
+          type="button"
+          className="chip"
+          aria-label={t('smartFolders.createLabel')}
+          onClick={() => useSmartFolders.getState().edit('new')}
+        >
+          <Plus size={13} aria-hidden /> {t('smartFolders.create')}
+        </button>
       </div>
 
       {pinned.length > 0 && (
@@ -133,7 +178,7 @@ export default function Library() {
         </section>
       )}
 
-      {filter === 'all' && recents.length > 0 && (
+      {!smart && filter === 'all' && recents.length > 0 && (
         <section aria-labelledby="library-recents">
           <h2 id="library-recents" className="library-section">
             {t('library.recents')}
@@ -157,10 +202,18 @@ export default function Library() {
 
       <section aria-labelledby="library-all">
         <h2 id="library-all" className="library-section">
-          {t('library.all', { count: books.length })}
+          {smart
+            ? t('smartFolders.heading', { name: smart.name, count: books.length })
+            : t('library.all', { count: books.length })}
         </h2>
-        {books.length === 0 ? (
-          <EmptyState kind="search" title={t('library.empty')} hint={t('library.emptyHint')} />
+        {smart && smartPages === null ? (
+          <p className="hint">{t('smartFolders.searching')}</p>
+        ) : books.length === 0 ? (
+          smart ? (
+            <EmptyState kind="search" title={t('smartFolders.empty')} />
+          ) : (
+            <EmptyState kind="search" title={t('library.empty')} hint={t('library.emptyHint')} />
+          )
         ) : mode === 'covers' ? (
           <BookGrid books={books} now={now} />
         ) : (

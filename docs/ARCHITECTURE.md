@@ -704,6 +704,15 @@ virtualisées (`@tanstack/react-virtual`, rangées de livres) ; seules les 5 pag
 miniatures (`Thumbnail.tsx`, mises en cache pour la séance). Préférences (vue, tri, filtre) : stockage local
 `inkoi.library`.
 
+**Dossiers intelligents** (#99, `features/smartFolders/`) : filtres enregistrés dans le réglage `ui.smartFolders`
+(archive comprise, propres à l'appareil comme les autres réglages) : étiquettes (toutes exigées, casse ignorée), types
+(aucun : tous sauf les dossiers), date de modification, texte. Logique pure et testée (`model.ts`) ; le texte passe
+par la recherche plein texte (#5, `searchPages`, 500 pages au plus). `useSmartFolderPages` (`store/smartFolders.ts`)
+lit pages et métadonnées dans leurs stores et relance la recherche du texte quand une page est modifiée : un dossier
+suit chaque changement sans rechargement. Affichés comme filtres de la bibliothèque (à la place du filtre par type) et
+dans la barre latérale (`SmartFolderList`, nombre de pages en direct) ; fenêtre d'édition `SmartFolderDialog` (nombre
+de pages trouvées pendant la saisie).
+
 **Éditeur de couverture** (#85, `CoverEditor.tsx`, menu de la page ou du livre) : `page_meta.appearance.cover` =
 `{ style, base, shade, label, ink, pattern, image?, drawing? }`. `style` : teinte et motif, image (pièce jointe réduite à
 480 px, jamais dans les métadonnées lues en bloc), dessin (traits bornés, `readStrokes`) ou dernière page (miniature
