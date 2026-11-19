@@ -16,6 +16,9 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  /* Dans la colonne du dock, la hauteur minimale automatique d'un élément flex vaut son contenu :
+     sans ce zéro, la page grandit au lieu de défiler dans `.page-scroll`. */
+  min-height: 0;
 }
 
 /* --- Barre de titre ------------------------------------------------------------ */
