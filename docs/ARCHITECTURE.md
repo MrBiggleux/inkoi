@@ -519,6 +519,21 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - Modèle Claude par défaut : `claude-opus-5-5`, avec repli automatique côté serveur en cas de refus
   (`fallbacks: "default"`).
 
+### Assistant : discussion et actions personnelles (#7)
+
+- **Panneau** `assistant` du dock (`features/ai/ChatPanel.tsx`), fermé par défaut ; ouvert par le menu Panneaux ou
+  la palette. Conversation de la session seulement (`store/chat.ts`), rien n'est enregistré.
+- **Contrat** : une consigne et un message (`AiRequest`), donc la conversation part en transcription
+  (`chatRequest`, historique borné à 24 000 caractères, le dernier message toujours gardé) ; cela marche avec tous
+  les fournisseurs, sans changer le cœur.
+- **Page en contexte** : seulement si l'accord est coché, lue à l'envoi (`docToMarkdown`, 40 000 caractères au
+  plus, troncature signalée au modèle). Seul un document peut être joint ; un journal verrouillé
+  (`page_meta.appearance.journal.locked`, D5) ne l'est jamais (`isLockedJournal`).
+- **Insérer** : dans l'éditeur ouvert (`useActiveEditor`), après le bloc du curseur, en blocs
+  (`insertAfterSelection`). Réponses rendues par `MarkdownText` (nœuds React seulement, aucun HTML injecté).
+- **Mes actions** : réglage `ai.actions` (`usePersonalActions`, autorisé dans `settings_access.rs`), gérées dans
+  Réglages › IA, proposées dans l'Assistant et dans le menu IA de la sélection.
+
 ### Actions d'écriture (#104)
 
 - **Sélection ou bloc** : `AiSelectionMenu` (barre de sélection) ; la poignée d'un bloc sélectionne son texte puis

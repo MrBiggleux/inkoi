@@ -25,6 +25,21 @@ export function insertMarkdown(editor: Editor, from: number, to: number, markdow
     .run();
 }
 
+/**
+ * Insère une réponse Markdown après le bloc du curseur (ou à la fin de la page sans sélection),
+ * sans couper le paragraphe en cours.
+ */
+export function insertAfterSelection(editor: Editor, markdown: string) {
+  const { $to } = editor.state.selection;
+  const at =
+    editor.isFocused || $to.pos > 1
+      ? $to.depth
+        ? $to.after(1)
+        : $to.pos
+      : editor.state.doc.content.size;
+  return insertMarkdown(editor, at, at, markdown);
+}
+
 /** Bases proposées pour les tâches extraites : celle qui s'appelle « Tâches » (ou proche) d'abord. */
 export function taskDatabases(pages: readonly PageSummary[]): PageSummary[] {
   const bases = pages.filter((p) => p.kind === 'database');

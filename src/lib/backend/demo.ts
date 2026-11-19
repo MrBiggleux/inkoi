@@ -139,9 +139,27 @@ function simulateFormat(text: string): string {
     .join('\n\n');
 }
 
+/**
+ * Discussion simulée (#7) : avec la page jointe, ses titres et ses premières lignes ; sans page,
+ * une réponse qui le rappelle. La question reste la dernière ligne envoyée.
+ */
+function simulateChat(request: AiRequest): string {
+  const question = selectedText(request.prompt);
+  const page = /a partagé la page « (.+?) »[^\n]*:\n\n([\s\S]*)$/.exec(request.system ?? '');
+  if (!page)
+    return `Je n'ai pas la page sous les yeux ; cochez « Joindre la page » pour que je la lise.\n\nVotre question : ${question}`;
+  const lines = page[2]
+    .split('\n')
+    .map((l) => l.replace(/^#+\s*|^[-*]\s+(\[[ x]\]\s+)?/, '').trim())
+    .filter(Boolean)
+    .slice(1, 4);
+  return `## D'après « ${page[1]} »\n\n${lines.map((l) => `- ${l}`).join('\n')}\n\nVotre question : ${question}`;
+}
+
 /** Réponse plausible selon l'action demandée : la démo ne contacte aucun service. */
 export function simulateAnswer(request: AiRequest): string {
   const prompt = request.prompt;
+  if (request.system?.includes('assistant de discussion')) return simulateChat(request);
   if (/"find"/.test(prompt)) return simulateReview(prompt);
   const text = selectedText(prompt);
   const parts = sentences(text);

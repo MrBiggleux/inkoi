@@ -1,0 +1,206 @@
+/* Panneau Assistant (issue 7) : couleurs par les jetons du thème seulement. */
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.chat-off {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+}
+.chat-context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: var(--border-line);
+}
+.chat-share {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.chat-share > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-context .icon-btn,
+.chat-send {
+  min-width: 44px;
+  min-height: 44px;
+}
+.chat-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 10px;
+  overflow: auto;
+}
+.chat-message {
+  max-width: 92%;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.chat-message.user {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
+}
+.chat-message.assistant {
+  align-self: flex-start;
+}
+.chat-message.error {
+  color: var(--error);
+}
+.chat-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-note {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+}
+.chat-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.chat-tools .btn {
+  min-height: 44px;
+}
+.chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px 0;
+}
+.chat-actions .chip {
+  position: relative;
+}
+/* Zone de toucher de 44 px autour des pastilles. */
+.chat-actions .chip::after {
+  content: '';
+  position: absolute;
+  inset: -9px -3px;
+}
+.chat-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 10px 10px;
+}
+.chat-compose textarea {
+  flex: 1;
+  resize: vertical;
+  min-height: 44px;
+  max-height: 40vh;
+}
+.chat-send.primary:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Mes actions (Réglages › IA). */
+.personal-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.personal-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: var(--border-line);
+}
+.personal-list li > div {
+  flex: 1;
+  min-width: 0;
+}
+.personal-list p {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.personal-list .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.personal-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.personal-form .field {
+  width: 100%;
+}
+.personal-form .btn {
+  min-height: 44px;
+}
+
+/* Réponse en Markdown (MarkdownText). */
+.md-text > :first-child {
+  margin-top: 0;
+}
+.md-text > :last-child {
+  margin-bottom: 0;
+}
+.md-text p,
+.md-text ul,
+.md-text ol,
+.md-text blockquote,
+.md-text pre {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.md-text ul,
+.md-text ol {
+  padding-left: 20px;
+}
+.md-text .md-task {
+  list-style: none;
+  margin-left: -18px;
+}
+.md-check {
+  margin-right: 6px;
+}
+.md-text .md-heading {
+  font-weight: 700;
+}
+.md-text .md-heading.level-1 {
+  font-size: 1.05rem;
+}
+.md-text blockquote {
+  padding-left: 8px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-muted);
+}
+.md-text pre {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  overflow: auto;
+  white-space: pre;
+}
+.md-text code {
+  font-size: 0.8125rem;
+}
+.md-text a {
+  color: var(--accent);
+}

@@ -23,6 +23,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
   'lib/ai/index.ts': 'consignes envoyées au modèle, qui répond dans la langue du texte',
   'features/ai/review.ts': 'consignes de « Relire et corriger » envoyées au modèle (#103)',
+  'features/ai/chat.ts': 'consignes de la discussion (#7) envoyées au modèle',
   'features/ai/pageAi.ts':
     'consignes de « Traduire la page » et « Mettre en forme » envoyées au modèle (#104)',
   'lib/naturalDate.ts': 'mots reconnus dans une saisie de date (lundi, demain…)',

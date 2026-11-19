@@ -7,6 +7,7 @@ import {
   Paintbrush,
   LibraryBig,
   ListTree,
+  MessagesSquare,
   Maximize2,
   PanelsTopLeft,
   LayoutTemplate,
@@ -177,6 +178,14 @@ export function CommandPalette() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <Paintbrush size={16} />,
         run: () => useLayout.getState().show('appearance'),
+      },
+      {
+        // Discussion avec l'IA (#7) : le panneau s'ouvre même sans IA, pour la configurer.
+        id: 'assistantPanel',
+        label: t('ai.chat.title'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <MessagesSquare size={16} />,
+        run: () => useLayout.getState().show('assistant'),
       },
       {
         id: 'outline',

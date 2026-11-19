@@ -52,6 +52,39 @@ export const ai = {
     undo: 'Annuler',
     keep: 'Garder',
   },
+  /** Discussion (#7), panneau Assistant. */
+  chat: {
+    title: 'Discussion avec l’IA',
+    off: 'Choisissez un fournisseur d’IA pour discuter avec elle ; rien n’est envoyé sans votre question.',
+    includePage: 'Joindre la page « {title} »',
+    noPage: {
+      none: 'Aucune page ouverte à joindre',
+      kind: 'Seul un document peut être joint',
+      locked: 'Journal verrouillé : jamais envoyé',
+    },
+    new: 'Nouvelle discussion',
+    empty: 'Posez une question. Cochez « Joindre la page » pour que l’IA lise la page ouverte.',
+    placeholder: 'Votre question (Entrée pour envoyer, Maj+Entrée pour passer à la ligne)',
+    send: 'Envoyer',
+    insert: 'Insérer dans la page',
+    inserted: 'Réponse insérée dans la page.',
+    noEditor: 'Ouvrez un document pour y insérer la réponse.',
+    copy: 'Copier',
+    copied: 'Réponse copiée.',
+  },
+  /** Actions personnelles (#7) : consignes enregistrées. */
+  personal: {
+    title: 'Mes actions',
+    hint: 'Consignes enregistrées, proposées dans le panneau Assistant et dans le menu IA de la sélection.',
+    name: 'Nom',
+    namePlaceholder: 'Par exemple : Compte rendu',
+    prompt: 'Consigne',
+    promptPlaceholder:
+      'Par exemple : Transforme ces notes en compte rendu avec décisions et actions.',
+    add: 'Ajouter l’action',
+    remove: 'Supprimer « {name} »',
+    empty: 'Aucune action pour l’instant.',
+  },
   menu: {
     trigger: 'IA',
     writing: 'Rédaction',

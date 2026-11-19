@@ -111,7 +111,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   traduire (8 langues), extraire les tâches (ajoutées à une base en un clic), ou consigne libre (« Demander à
   l'IA ») ; texte envoyé en Markdown, réponse au fil de l'eau (bouton Arrêter) insérée en vrais blocs. Sur toute la
   page (menu de la page) : **Traduire la page** et **Mettre en forme**, structure gardée, blocs enrichis laissés
-  tels quels, un seul « Annuler ». Rien de l'IA n'apparaît tant
+  tels quels, un seul « Annuler ».
+- 💬 **Assistant** (panneau ancrable, palette « Discussion avec l'IA ») : discussion en flux, page ouverte jointe
+  seulement sur accord (jamais un journal verrouillé), réponse insérée en blocs d'un clic ; **Mes actions** :
+  consignes enregistrées (Réglages › IA), proposées dans l'Assistant et dans le menu IA de la sélection Rien de l'IA n'apparaît tant
   qu'elle n'est pas activée. **Relire et corriger** (menu de la page ou de la sélection) : propositions barrées
   dans la page, acceptées ou refusées une à une, ou toutes d'un coup (un seul « Annuler »)
 - 🔤 **Orthographe** sur l'appareil (Hunspell, sans IA ni envoi) : fautes soulignées, suggestions au clic droit,

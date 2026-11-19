@@ -14,6 +14,7 @@ export const panels: Messages['panels'] = {
     noPage: 'Otvori stranicu da vidiš one koje je pominju.',
     loading: 'Traže se stranice koje pominju ovu…',
   },
+  assistant: { title: 'Asistent' },
   appearance: {
     title: 'Izgled',
     menu: 'Izgled…',

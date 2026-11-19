@@ -13,6 +13,8 @@ export const panels = {
     noPage: 'Ouvrez une page pour voir celles qui la citent.',
     loading: 'Recherche des pages qui citent celle-ci…',
   },
+  /** Assistant (#7) : discussion avec l'IA. */
+  assistant: { title: 'Assistant' },
   appearance: {
     title: 'Apparence',
     menu: 'Apparence…',

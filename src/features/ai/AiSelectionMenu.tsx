@@ -18,6 +18,7 @@ import {
 } from '@/lib/ai';
 import { describeError, useLocale, useT } from '@/i18n';
 import { useAi, useAiMenu } from '@/store/ai';
+import { usePersonalActions } from '@/store/chat';
 import { useReview } from '@/store/review';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -57,6 +58,12 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ status: 'idle' });
   const openSettings = useUiStore((s) => s.openSettings);
+  // Mes actions (#7) : consignes enregistrées, en plus des actions prêtes à l'emploi.
+  const personal = usePersonalActions((s) => s.actions);
+  const personalLoaded = usePersonalActions((s) => s.loaded);
+  useEffect(() => {
+    if (open && !personalLoaded) void usePersonalActions.getState().load();
+  }, [open, personalLoaded]);
   // Astuce React : une ref garde la demande en cours sans redessiner le menu ; elle sert à
   // l'arrêter (bouton, fermeture, démontage du composant).
   const current = useRef<AiRun | null>(null);
@@ -183,6 +190,19 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
                 <button className="menu-item" onClick={() => setState({ status: 'languages' })}>
                   {t('ai.actions.translateTo')}
                 </button>
+                {personal.length > 0 && <div className="menu-separator" />}
+                {personal.map((a) => (
+                  <button
+                    key={a.id}
+                    className="menu-item"
+                    title={a.prompt}
+                    onClick={() =>
+                      run(a.name, (text, onText) => runAiInstruction(a.prompt, text, onText))
+                    }
+                  >
+                    <Sparkles size={13} aria-hidden /> {a.name}
+                  </button>
+                ))}
               </>
             )}
             {state.status === 'languages' && (

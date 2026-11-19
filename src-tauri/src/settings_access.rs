@@ -34,6 +34,8 @@ const UI_KEYS: &[&str] = &[
     "templates.user",
     // Dossiers intelligents (#99) : filtres enregistrés (étiquettes, types, date, texte).
     "ui.smartFolders",
+    // Actions personnelles de l'IA (#7) : nom et consigne enregistrés par l'utilisateur.
+    "ai.actions",
     "reminders.fired",
     // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées
     // (clés et titres, aucun identifiant de compte).
@@ -80,6 +82,7 @@ mod tests {
         assert!(check_key("ui.sounds").is_ok());
         assert!(check_key(AI_PROVIDER_KEY).is_ok());
         assert!(check_key("jira.watch").is_ok());
+        assert!(check_key("ai.actions").is_ok());
         assert!(check_key("confluence.watch.state").is_ok());
         assert!(check_key("editor.spell").is_ok());
         for key in [

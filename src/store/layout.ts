@@ -12,7 +12,14 @@ import { createLayoutStore } from '@/bestiaire/dockLayout';
  * Panneaux d'Inkoi (#82, ADR 0013), dans l'ordre du menu Panneaux. Nouveau panneau : l'ajouter
  * ici, à sa place d'origine dans `DEFAULT_DOCKING`, puis dans le registre (`app/panels.tsx`).
  */
-export const PANEL_IDS = ['pages', 'tasks', 'outline', 'backlinks', 'appearance'] as const;
+export const PANEL_IDS = [
+  'pages',
+  'tasks',
+  'outline',
+  'backlinks',
+  'appearance',
+  'assistant',
+] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
 const group = (id: string, panels: PanelId[]): DockGroup<PanelId> => ({
@@ -30,11 +37,12 @@ const group = (id: string, panels: PanelId[]): DockGroup<PanelId> => ({
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [group('left', ['pages', 'tasks'])],
-    right: [group('right', ['outline', 'backlinks', 'appearance'])],
+    right: [group('right', ['outline', 'backlinks', 'appearance', 'assistant'])],
     bottom: [],
     footer: [],
   },
-  hidden: [],
+  // Assistant (#7) : fermé tant qu'on ne l'ouvre pas (menu Panneaux, palette), IA ou non.
+  hidden: ['assistant'],
   collapsed: ['right'],
 };
 
@@ -73,10 +81,10 @@ export function seedLayout(side: 'left' | 'right', width: number) {
         left: [],
         right: [
           group('right', ['pages', 'tasks']),
-          group('right-2', ['outline', 'backlinks', 'appearance']),
+          group('right-2', ['outline', 'backlinks', 'appearance', 'assistant']),
         ],
       },
-      hidden: ['outline', 'backlinks', 'appearance'],
+      hidden: ['outline', 'backlinks', 'appearance', 'assistant'],
       collapsed: [],
     },
     { right: width },

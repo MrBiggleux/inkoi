@@ -14,6 +14,7 @@ export const panels: Messages['panels'] = {
     noPage: 'Open a page to see the ones that mention it.',
     loading: 'Looking for pages that mention this one…',
   },
+  assistant: { title: 'Assistant' },
   appearance: {
     title: 'Appearance',
     menu: 'Appearance…',
