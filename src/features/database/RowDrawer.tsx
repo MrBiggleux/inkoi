@@ -1,24 +1,47 @@
-import { ChevronDown, ChevronUp, Copy, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, Maximize2, Minimize2, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { lazy, Suspense, useState } from 'react';
+import { backend } from '@/lib/backend';
 import { relativeTime } from '@/lib/time';
 import { useUiStore } from '@/store/ui';
 import { Cell } from './Cell';
 import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
-import { addRow, deleteRow, duplicateRow, setCell, updateRow } from './ops';
+import { addRow, deleteRow, duplicateRow, setCell } from './ops';
 import { titleProperty } from './values';
 import { askConfirm } from '@/bestiaire/confirm';
 import { useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
 
-/** Détail d'une ligne : toutes ses propriétés et des notes libres. */
+// L'éditeur des documents n'est chargé qu'à l'ouverture d'une fiche.
+const RowContentEditor = lazy(() =>
+  import('./RowContentEditor').then((m) => ({ default: m.RowContentEditor })),
+);
+
+/** Détail d'une ligne : toutes ses propriétés et son contenu riche (#163), en panneau ou en pleine page. */
 export function RowDrawer({ rowId }: { rowId: string | null }) {
-  const { db, view, rows, change, openRow } = useDatabase();
+  const { pageId, db, view, rows, change, openRow, stageContent, showPreview } = useDatabase();
+  // Fiche en pleine page (#163) ; Échap revient au tableau.
+  const [expanded, setExpanded] = useState(false);
   const t = useT();
   const setOpenRow = useUiStore((s) => s.setOpenRow);
   const row = db.rows.find((r) => r.id === rowId);
   const title = titleProperty(db);
-  const close = () => setOpenRow(null);
+  const close = () => {
+    setExpanded(false);
+    setOpenRow(null);
+  };
+  /** Copie la ligne juste après elle, contenu riche compris. */
+  const duplicate = async (sourceId: string) => {
+    const content = await backend.getRowContent(pageId, sourceId);
+    let copyId = '';
+    change((d) => {
+      const next = duplicateRow(d, sourceId);
+      copyId = next.rows[next.rows.findIndex((r) => r.id === sourceId) + 1]?.id ?? '';
+      return next;
+    });
+    if (copyId && content) stageContent(copyId, content);
+  };
   // Navigation dans l'ordre de la vue active (filtres et tris compris).
   const index = rows.findIndex((r) => r.id === rowId);
   const previous = index > 0 ? rows[index - 1] : undefined;
@@ -54,12 +77,17 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
           />
           <motion.aside
             key={row.id}
-            className="drawer row-drawer"
+            className={`drawer row-drawer${expanded ? ' row-drawer-full' : ''}`}
             initial={{ x: 40, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') close();
+              if (e.key === 'Escape') {
+                // Un menu de l'éditeur (commande « / »…) se ferme d'abord.
+                if (e.defaultPrevented) return;
+                if (expanded) setExpanded(false);
+                else close();
+              }
               // Ctrl/⌘ + Entrée : ligne suivante vierge, comme dans un formulaire de saisie.
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 (document.activeElement as HTMLElement | null)?.blur();
@@ -93,8 +121,16 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               </button>
               <button
                 className="icon-btn"
+                title={t(expanded ? 'database.row.collapse' : 'database.row.expand')}
+                aria-pressed={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              </button>
+              <button
+                className="icon-btn"
                 title={t('database.row.duplicate')}
-                onClick={() => change((d) => duplicateRow(d, row.id))}
+                onClick={() => void duplicate(row.id)}
               >
                 <Copy size={15} />
               </button>
@@ -144,16 +180,16 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                     </div>
                   ))}
               </div>
-              <label className="field">
-                <span>{t('database.row.notes')}</span>
-                <textarea
-                  className="input"
-                  rows={8}
-                  placeholder={t('database.row.notesPlaceholder')}
-                  defaultValue={row.notes ?? ''}
-                  onBlur={(e) => change((d) => updateRow(d, row.id, { notes: e.target.value }))}
-                />
-              </label>
+              <section className="row-content-section" aria-label={t('database.row.content')}>
+                <Suspense fallback={<div className="row-content loading" aria-busy="true" />}>
+                  <RowContentEditor
+                    key={row.id}
+                    pageId={pageId}
+                    rowId={row.id}
+                    onPreview={(preview) => showPreview(row.id, preview)}
+                  />
+                </Suspense>
+              </section>
               <p className="faint row-dates">
                 {t('database.row.dates', {
                   created: relativeTime(row.createdAt),

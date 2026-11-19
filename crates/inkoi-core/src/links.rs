@@ -17,11 +17,20 @@ use crate::store::SqliteStore;
 /// Nœuds d'un document qui citent une page : mention en ligne (`[[`) et bloc « page ».
 pub const LINK_NODES: [&str; 2] = ["pageMention", "pageLink"];
 
-/// Liens d'un contenu : (page citée, type de nœud), sans doublon. Seuls les documents en ont.
+/// Liens d'un contenu : (page citée, type de nœud), sans doublon. Les documents en ont, et les
+/// bases dans le contenu riche de leurs lignes (#163) : la base cite alors la page.
 pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static str)> {
     let mut links = BTreeSet::new();
-    if *kind == PageKind::Document {
-        visit(content, &mut links);
+    match kind {
+        PageKind::Document => visit(content, &mut links),
+        PageKind::Database => {
+            for row in content.get("rows").and_then(Value::as_array).into_iter().flatten() {
+                if let Some(row_content) = row.get("content") {
+                    visit(row_content, &mut links);
+                }
+            }
+        }
+        _ => {}
     }
     links
 }
@@ -124,8 +133,13 @@ impl SqliteStore {
                 .query_row("SELECT kind, content FROM pages WHERE id = ?1", [source], |r| {
                     Ok((r.get(0)?, r.get(1)?))
                 })?;
-        let content = serde_json::from_str(&raw).unwrap_or(Value::Null);
-        self.index_links(source, &PageKind::parse(&kind), &content)
+        let kind = PageKind::parse(&kind);
+        // Base : ses lignes (et leur contenu riche, #163) sont dans `db_rows`.
+        let content = match kind {
+            PageKind::Database => self.get_page(source).map(|p| p.content).unwrap_or(Value::Null),
+            _ => serde_json::from_str(&raw).unwrap_or(Value::Null),
+        };
+        self.index_links(source, &kind, &content)
     }
 
     /// Pages qui citent `target` (mention ou bloc « page »), elle-même exclue, dans l'ordre de

@@ -390,12 +390,42 @@ fn run(dir: &Path) {
         "une seule page par carnet aujourd'hui",
     );
 
-    let (cold, warm, database) = twice(|| store.get_page(&marks.heavy_database).expect("base"));
+    // Comme l'interface l'ouvre (#163) : lignes réassemblées, contenu riche remplacé par un aperçu.
+    let (cold, warm, database) = twice(|| {
+        let mut page = store.get_page(&marks.heavy_database).expect("base");
+        inkoi_core::db_rows::light_rows(&mut page.content);
+        page
+    });
     add(
         "Ouverture de la base de 20 000 lignes (lecture)",
         (cold, warm),
         None,
-        "lignes dans `db_rows` (#97), contenu réassemblé",
+        "lignes dans `db_rows` (#97), contenu riche des fiches à part (#163)",
+    );
+    // Fiche d'une ligne (#163) : contenu lu à l'ouverture, puis enregistré.
+    let row_id = database.content["rows"][10]["id"].as_str().expect("ligne").to_owned();
+    let mut letters = ["a", "b"].into_iter();
+    let (cold, warm, _) = twice(|| {
+        let content = serde_json::json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": format!("Compte rendu {}", letters.next().unwrap_or("c")) }] },
+            { "type": "taskList", "content": [{ "type": "taskItem", "attrs": { "checked": true }, "content": [{ "type": "paragraph" }] }] }
+        ]});
+        store
+            .set_row_content(&marks.heavy_database, &row_id, Some(content))
+            .expect("contenu de la fiche")
+    });
+    add(
+        "Fiche d'une ligne de cette base : enregistrement de son contenu",
+        (cold, warm),
+        Some(100.0),
+        "une ligne réécrite et réindexée (#163)",
+    );
+    let (cold, warm, _) = twice(|| store.row_content(&marks.heavy_database, &row_id).expect("contenu"));
+    add(
+        "Fiche d'une ligne de cette base : lecture de son contenu",
+        (cold, warm),
+        Some(16.0),
+        "à l'ouverture de la fiche (#163)",
     );
 
     // Filtres et tris côté cœur (#97) : SQLite ne sort que les cellules utiles.

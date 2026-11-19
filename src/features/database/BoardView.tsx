@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { Cell } from './Cell';
 import { useDatabase } from './context';
+import { RowPreviewBadges } from './RowPreviewBadges';
 import type { Property, Row, SelectOption } from './model';
 import { TAG_COLORS } from './model';
 import { Tag } from './OptionPicker';
@@ -73,6 +74,7 @@ function CardContent({ row, group }: { row: Row; group: Property }) {
           ))}
         </div>
       )}
+      <RowPreviewBadges preview={row.preview} />
     </>
   );
 }

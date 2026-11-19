@@ -20,6 +20,7 @@ import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { linkedPageIds } from '../pageLinks';
 import { pageTasks } from '../tasks';
+import { lightRows, notesToDoc, rowPreview } from '../rowContent';
 import { foldText, MARK_END, MARK_START, searchBlocks } from '../searchText';
 import { BackendError } from './errors';
 import type { Backend } from './index';
@@ -525,6 +526,38 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   // de démo n'embarque pas Yjs ; l'éditeur amorce lui-même un document sans état).
   const docUpdates = new Map<string, string[]>();
 
+  // Bases (#163) : le contenu riche de chaque ligne reste avec la page, comme dans le cœur ;
+  // l'interface n'en reçoit qu'un aperçu et le lit à l'ouverture de la fiche.
+  const isRecord = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === 'object' && !Array.isArray(v);
+  const mergeRowContents = (previous: unknown, next: unknown): unknown => {
+    if (!isRecord(next) || !Array.isArray(next.rows)) return next;
+    const kept = new Map<unknown, unknown>(
+      (isRecord(previous) && Array.isArray(previous.rows) ? previous.rows : [])
+        .filter((r): r is Record<string, unknown> => isRecord(r) && 'content' in r)
+        .map((r) => [r.id, r.content]),
+    );
+    return {
+      ...next,
+      rows: next.rows.map((row: unknown) => {
+        if (!isRecord(row)) return row;
+        const { preview: _preview, notes, content, ...rest } = row;
+        if (content !== undefined) return content === null ? rest : { ...rest, content };
+        if (typeof notes === 'string' && notes) return { ...rest, content: notesToDoc(notes) };
+        return kept.has(rest.id) ? { ...rest, content: kept.get(rest.id) } : rest;
+      }),
+    };
+  };
+  const lightPage = (page: Page): Page =>
+    page.kind === 'database' ? { ...page, content: lightRows(page.content) } : page;
+  const findRow = (page: Page, rowId: string) => {
+    const rows =
+      isRecord(page.content) && Array.isArray(page.content.rows) ? page.content.rows : [];
+    return (rows as unknown[]).find(
+      (r): r is Record<string, unknown> => isRecord(r) && r.id === rowId,
+    );
+  };
+
   const getPage = async (id: string): Promise<Page> => {
     const page = pages.get(id);
     if (!page) throw new BackendError('pageNotFound', id);
@@ -545,7 +578,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return [...pages.values()].sort((a, b) => a.position - b.position).map(toSummary);
     },
 
-    getPage,
+    getPage: async (id) => lightPage(await getPage(id)),
 
     async createPage(input) {
       // Même règle que le cœur (#94) : on ne crée que ce que l'on sait éditer.
@@ -583,11 +616,20 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       // Contenu d'une version plus récente : jamais réécrit (#94), comme dans le cœur.
       if (patch.content !== undefined && isReadOnlyPage(current))
         throw new BackendError('readOnlyContent', id);
-      const page = { ...current, ...patch, updatedAt: new Date().toISOString() };
+      const content =
+        patch.content !== undefined && current.kind === 'database'
+          ? mergeRowContents(current.content, patch.content)
+          : patch.content;
+      const page = {
+        ...current,
+        ...patch,
+        ...(content !== undefined && { content }),
+        updatedAt: new Date().toISOString(),
+      };
       pages.set(id, page);
       // Contenu écrit hors de l'éditeur (agenda, modèles…) : l'éditeur repartira de lui (#101).
       if (patch.content !== undefined) docUpdates.delete(id);
-      return structuredClone(page);
+      return lightPage(structuredClone(page));
     },
 
     async movePage(id, parentId, beforeId) {
@@ -643,6 +685,32 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const saved = { ...page, content, updatedAt: new Date().toISOString() };
       pages.set(id, saved);
       return structuredClone(saved);
+    },
+
+    async getRowContent(pageId, rowId) {
+      const row = findRow(await getPage(pageId), rowId);
+      return row?.content ?? null;
+    },
+
+    async setRowContent(pageId, rowId, content) {
+      const page = await getPage(pageId);
+      const row = findRow(page, rowId);
+      if (!row) throw new BackendError('pageNotFound', `${pageId}/${rowId}`);
+      if (content === null) delete row.content;
+      else row.content = content;
+      pages.set(pageId, { ...page, updatedAt: new Date().toISOString() });
+      return content === null ? null : rowPreview(content);
+    },
+
+    async getRowContents(pageId) {
+      const page = await getPage(pageId);
+      const rows =
+        isRecord(page.content) && Array.isArray(page.content.rows) ? page.content.rows : [];
+      return Object.fromEntries(
+        (rows as unknown[])
+          .filter((r): r is Record<string, unknown> => isRecord(r) && isRecord(r.content))
+          .map((r) => [String(r.id), r.content]),
+      );
     },
 
     async searchPages(query, limit = 50) {

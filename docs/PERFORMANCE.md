@@ -79,6 +79,20 @@ huit fois le document de 2 000 blocs.
 | Lecture d'une page pendant un enregistrement long (lecteur du pool)   |  1.9 à 2.8 |   0.2 à 0.3 |         16 | ✅    | WAL : n'attend pas l'écrivain |
 | Même lecture sur la connexion d'écriture (fonctionnement d'avant #95) |       65.0 | 68.4 à 69.8 |          — |       | attend la fin de l'écriture   |
 
+### Contenu riche des fiches (#163)
+
+Base de 20 000 lignes de la référence ; le contenu d'une fiche ne voyage plus avec la base (aperçu seulement).
+
+| Opération                                         | Avant (ms, froid / chaud) | Après (ms, froid / chaud) | Cible (ms) | Écart    |
+| ------------------------------------------------- | ------------------------: | ------------------------: | ---------: | -------- |
+| Ouverture de la base (lecture, comme l'interface) |         84 à 99 / 38 à 44 |         89 à 99 / 44 à 46 |          — | inchangé |
+| Enregistrement d'une cellule                      |       155 à 159 / 82 à 86 |       149 à 160 / 76 à 87 |        100 | inchangé |
+| Fiche : lecture de son contenu                    |                         — |                 0,1 / 0,0 |         16 | ✅       |
+| Fiche : enregistrement de son contenu             |                         — |                 4,7 / 4,2 |        100 | ✅       |
+
+- Premier essai (enregistrement par la réécriture de toute la base) : 170 à 230 ms ; la fiche n'écrit plus que sa ligne,
+  son bloc de recherche et les liens de la base.
+
 ### Documents en Yjs (#101)
 
 Document de 2 000 blocs de la base de référence ; une saisie est un caractère tapé dans un paragraphe existant, chaque

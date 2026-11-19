@@ -6,6 +6,7 @@ import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
+import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
@@ -69,6 +70,15 @@ export interface Backend {
   getDocState(id: string): Promise<DocState>;
   /** Modification de l'éditeur : mise à jour Yjs (base64) et JSON du document, qui devient le contenu. */
   saveDoc(id: string, update: string, content: unknown): Promise<Page>;
+  /**
+   * Contenu riche d'une ligne de base (#163) : document ProseMirror, `null` s'il n'y en a pas. Il
+   * ne voyage pas avec la base (seul un aperçu, `preview`), il se lit à l'ouverture de la fiche.
+   */
+  getRowContent(pageId: string, rowId: string): Promise<unknown>;
+  /** Enregistre le contenu d'une ligne (`null` : l'efface) ; renvoie l'aperçu de sa carte. */
+  setRowContent(pageId: string, rowId: string, content: unknown): Promise<RowPreview | null>;
+  /** Contenu de chaque ligne qui en a, par identifiant (exports). */
+  getRowContents(pageId: string): Promise<Record<string, unknown>>;
 
   /* Métadonnées de page (épinglée, étiquettes, apparence) */
   getPageMeta(id: string): Promise<PageMeta>;

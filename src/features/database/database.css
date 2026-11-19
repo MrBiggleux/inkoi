@@ -857,3 +857,74 @@ tr:hover .cell-placeholder,
 .add-row-end .kbd {
   margin-left: auto;
 }
+
+/* Contenu riche des cartes (issue 163) : aperçu sur la carte, éditeur dans la fiche. */
+.card-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.card-tasks,
+.card-ticket {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.card-tasks-bar {
+  display: inline-block;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.card-tasks-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.card-tasks.complete {
+  color: var(--ok);
+}
+.card-tasks.complete .card-tasks-bar > span {
+  background: var(--ok);
+}
+.card-ticket {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: var(--border-line);
+  background: var(--bg);
+}
+.card-ticket[data-category='done'] {
+  color: var(--ok);
+}
+.card-ticket-status {
+  color: var(--text-muted);
+}
+.row-content-section {
+  margin: 4px 0 12px;
+}
+.row-content {
+  min-height: 160px;
+}
+.row-content.loading {
+  border-radius: var(--radius);
+  background: var(--bg-hover);
+}
+.row-drawer.row-drawer-full {
+  left: 0;
+  width: 100vw;
+}
+.row-drawer-full .drawer-body,
+.row-drawer-full .drawer-foot {
+  width: min(100%, 860px);
+  margin: 0 auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-tasks-bar > span {
+    transition: none;
+  }
+}

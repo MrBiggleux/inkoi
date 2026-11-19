@@ -88,6 +88,58 @@ fn fixture_is_a_v0_1_database() {
     assert_eq!(kinds, ["database", "document", "folder", "notebook", "spreadsheet"]);
 }
 
+/// Contenu attendu après migration : celui de la v0.1, sauf les notes en texte des lignes des
+/// bases, devenues leur contenu riche (#163), un paragraphe par ligne de texte.
+fn expected_content(raw: &str) -> Value {
+    let mut content: Value = serde_json::from_str(raw).unwrap();
+    for row in content
+        .get_mut("rows")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        let Some(object) = row.as_object_mut() else { continue };
+        if let Some(Value::String(notes)) = object.remove("notes") {
+            if !notes.is_empty() {
+                let paragraphs: Vec<Value> = notes
+                    .split('\n')
+                    .map(|line| match line {
+                        "" => json!({ "type": "paragraph" }),
+                        _ => json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] }),
+                    })
+                    .collect();
+                object.insert("content".into(), json!({ "type": "doc", "content": paragraphs }));
+            }
+        }
+    }
+    content
+}
+
+#[test]
+fn v0_1_row_notes_become_row_content_identically() {
+    let (_dir, path) = copy_fixture();
+    let store = SqliteStore::open(&path).unwrap();
+    let base = store
+        .all_pages()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.kind == PageKind::Database && p.title == "Tâches")
+        .unwrap();
+    // La note de la v0.1, mot pour mot, dans le contenu de la ligne.
+    let content = store.row_content(&base.id, "ligne-1").unwrap().unwrap();
+    assert_eq!(
+        content,
+        json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Validé" }] }] })
+    );
+    let rows = base.content["rows"].as_array().unwrap();
+    assert!(rows.iter().all(|r| r.get("notes").is_none()));
+    // Toujours trouvée par la recherche, et plus de conversion à faire.
+    assert!(store.search("valide", 10).unwrap().iter().any(|h| h.page_id == base.id));
+    drop(store);
+    let reopened = SqliteStore::open(&path).unwrap();
+    assert_eq!(reopened.row_content(&base.id, "ligne-1").unwrap(), Some(content));
+}
+
 #[test]
 fn v0_1_database_is_migrated_field_by_field() {
     let (dir, path) = copy_fixture();
@@ -123,12 +175,7 @@ fn v0_1_database_is_migrated_field_by_field() {
             "{}",
             raw.id
         );
-        assert_eq!(
-            page.content,
-            serde_json::from_str::<Value>(&raw.content).unwrap(),
-            "{}",
-            raw.id
-        );
+        assert_eq!(page.content, expected_content(&raw.content), "{}", raw.id);
         assert_eq!(
             page.cover,
             raw.cover.as_deref().map(|c| serde_json::from_str::<Value>(c).unwrap()),

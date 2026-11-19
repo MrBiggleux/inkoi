@@ -677,3 +677,48 @@ describe('pages Confluence', () => {
     expect(md).toContain('Documentation · modifiée par Léa Dubois · le 2026-10-28');
   });
 });
+
+describe('contenu des fiches dans les exports (#163)', () => {
+  const base = (withContent: boolean) =>
+    makePage('database', {
+      properties: [{ id: 't', name: 'Nom', type: 'title' }],
+      rows: [
+        {
+          id: 'r1',
+          cells: { t: 'Lancement' },
+          createdAt: '2026-11-19',
+          updatedAt: '2026-11-19',
+          ...(withContent && {
+            content: {
+              type: 'doc',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'Détail de la fiche' }] },
+              ],
+            },
+          }),
+        },
+        { id: 'r2', cells: { t: 'Suivi' }, createdAt: '2026-11-19', updatedAt: '2026-11-19' },
+      ],
+      views: [{ id: 'v', type: 'table', name: 'Tableau' }],
+      activeViewId: 'v',
+    });
+
+  it('ajoute le tableau puis chaque fiche qui a un contenu', async () => {
+    const md = await blobText((await exportPage(base(true), 'markdown')).data);
+    expect(md).toContain('| Nom |');
+    expect(md).toContain('## Lancement');
+    expect(md).toContain('Détail de la fiche');
+    expect(md).not.toContain('## Suivi');
+    const html = await blobText((await exportPage(base(true), 'html')).data);
+    expect(html).toMatch(/<h3[^>]*>Lancement<\/h3>/);
+    expect(pageToHtml(base(true))).toContain('Détail de la fiche');
+    // CSV : le tableau seul.
+    const csv = await blobText((await exportPage(base(true), 'csv')).data);
+    expect(csv).not.toContain('Détail');
+  });
+
+  it('sans contenu de fiche, l’export ne change pas', async () => {
+    const before = await blobText((await exportPage(base(false), 'markdown')).data);
+    expect(before).not.toContain('##');
+  });
+});

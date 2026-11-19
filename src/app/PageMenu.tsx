@@ -119,7 +119,8 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
             label={t('shell.pageMenu.print')}
             onClick={run(async () => {
               const { printPage } = await import('@/features/export');
-              await printPage(await backend.getPage(page.id));
+              const { withRowContents } = await import('@/features/export/rowContents');
+              await printPage(await withRowContents(await backend.getPage(page.id)));
             })}
           />
           <MenuItem

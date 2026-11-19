@@ -2,7 +2,7 @@ import { t } from '@/i18n';
 import { colToLetters, evaluateSheet, formatValue, isError, parseRef } from '@/lib/formula';
 import type { Page } from '@/lib/types';
 import type { DatabaseContent, Property } from '@/features/database/model';
-import { cellText } from '@/features/database/values';
+import { cellText, titleProperty } from '@/features/database/values';
 import type { SheetCell, SheetContent } from '@/features/spreadsheet/model';
 
 export type CellAlign = 'left' | 'center' | 'right';
@@ -105,6 +105,31 @@ export function spreadsheetTable(content: unknown): TableData {
   }
   const [headers = [], ...body] = rows;
   return { headers, rows: body, bold: bold.slice(1), align: align.slice(1) };
+}
+
+/**
+ * Base dont des lignes ont un contenu riche (#163, `rows[i].content`, joint par
+ * `withRowContents`) : un document fait du tableau puis, pour chaque fiche, son titre et son
+ * contenu. `null` sans contenu de ligne (le tableau seul s'exporte comme avant).
+ */
+export function databaseDocument(page: Page): { type: 'doc'; content: unknown[] } | null {
+  if (page.kind !== 'database') return null;
+  const db = readDatabase(page.content);
+  const title = titleProperty(db);
+  const sections = db.rows.flatMap((row) => {
+    const content = row.content as { content?: unknown[] } | undefined;
+    if (!content?.content?.length) return [];
+    const name = String(row.cells[title.id] ?? '') || t('database.untitled');
+    return [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: name }] },
+      ...content.content,
+    ];
+  });
+  if (!sections.length) return null;
+  return {
+    type: 'doc',
+    content: [{ type: 'dataTable', attrs: { table: databaseTable(page.content) } }, ...sections],
+  };
 }
 
 export function pageTable(page: Page): TableData {

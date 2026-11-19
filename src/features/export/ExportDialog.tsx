@@ -13,6 +13,7 @@ import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
 import { describeError, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
+import { withRowContents } from './rowContents';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
@@ -33,7 +34,8 @@ export function ExportDialog({ pageId }: { pageId: string }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState<ExportFormat | 'print' | null>(null);
 
-  useEffect(() => void backend.getPage(pageId).then(setPage), [pageId]);
+  // Base : avec le contenu de ses fiches (#163), lu ici puisqu'il ne voyage pas avec elle.
+  useEffect(() => void backend.getPage(pageId).then(withRowContents).then(setPage), [pageId]);
   const close = () => setDialog(null);
 
   const run = async (format: ExportFormat) => {

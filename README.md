@@ -61,7 +61,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🗃️ **Bases de données** : propriétés typées (texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **formule**),
   vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris),
   **calendrier**, **chronologie** (Gantt façon Microsoft Project : barres à glisser et étirer, jalons, avancement,
-  regroupement par phase ; modèle « Planning de projet ») ; filtres, tris, recherche, fiche détaillée avec notes (navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
+  regroupement par phase ; modèle « Planning de projet ») ; filtres, tris, recherche, fiche détaillée avec un contenu riche comme un document (commande « / », cases à cocher, ticket Jira ; pleine page ; aperçu sur la carte du kanban ; navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
   (en retard, aujourd'hui, demain…) avec coche rapide

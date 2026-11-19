@@ -149,7 +149,8 @@ fn database_blocks(content: &Value) -> Vec<Block> {
     rows.iter().filter_map(|row| row_block(properties, row)).collect()
 }
 
-/// Texte d'une ligne de base : ses cellules dans l'ordre des propriétés, puis ses notes.
+/// Texte d'une ligne de base : ses cellules dans l'ordre des propriétés, puis ses notes (bases
+/// d'avant #163) ou son contenu riche.
 fn row_block(properties: &[Value], row: &Value) -> Option<Block> {
     let option_name = |property: &Value, id: &Value| -> String {
         property
@@ -198,6 +199,19 @@ fn row_block(properties: &[Value], row: &Value) -> Option<Block> {
     if let Some(notes) = row.get("notes").and_then(Value::as_str).map(collapse) {
         if !notes.is_empty() {
             parts.push(notes);
+        }
+    }
+    // Contenu riche de la ligne (#163) : son texte, bloc après bloc.
+    if let Some(content) = row.get("content").filter(|c| c.is_object()) {
+        let text = collapse(
+            &extract(&PageKind::Document, content)
+                .into_iter()
+                .map(|b| b.text)
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+        if !text.is_empty() {
+            parts.push(text);
         }
     }
     let id = row.get("id").and_then(Value::as_str)?;
@@ -334,6 +348,35 @@ impl SqliteStore {
                 None => {
                     delete.execute(params![page_id, key])?;
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// Une seule ligne de base réindexée (contenu de sa fiche enregistré, #163).
+    pub(crate) fn index_search_row(&self, page_id: &str, properties: &[Value], row: &Value) -> Result<()> {
+        let Some(id) = row.get("id").and_then(Value::as_str) else {
+            return Ok(());
+        };
+        let key = format!("r:{id}");
+        match row_block(properties, row) {
+            Some(block) => {
+                let updated = self.conn.execute(
+                    "UPDATE search_text SET text = ?3 WHERE page_id = ?1 AND block = ?2",
+                    params![page_id, key, block.text],
+                )?;
+                if updated == 0 {
+                    self.conn.execute(
+                        "INSERT INTO search_text (page_id, block, text) VALUES (?1, ?2, ?3)",
+                        params![page_id, key, block.text],
+                    )?;
+                }
+            }
+            None => {
+                self.conn.execute(
+                    "DELETE FROM search_text WHERE page_id = ?1 AND block = ?2",
+                    params![page_id, key],
+                )?;
             }
         }
         Ok(())

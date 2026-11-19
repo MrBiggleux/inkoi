@@ -101,7 +101,7 @@ export function addRow(
 export function updateRow(
   db: DatabaseContent,
   rowId: string,
-  patch: Partial<Pick<Row, 'cells' | 'notes'>>,
+  patch: Partial<Pick<Row, 'cells' | 'preview'>>,
 ): DatabaseContent {
   return {
     ...db,
@@ -121,10 +121,26 @@ export const deleteRow = (db: DatabaseContent, rowId: string): DatabaseContent =
   rows: db.rows.filter((r) => r.id !== rowId),
 });
 
+/**
+ * Copie une ligne juste après elle (cellules et aperçu). Son contenu riche (#163) est copié par
+ * l'appelant (`stageContent` de la vue).
+ */
 export function duplicateRow(db: DatabaseContent, rowId: string): DatabaseContent {
   const index = db.rows.findIndex((r) => r.id === rowId);
   if (index < 0) return db;
-  return addRow(db, structuredClone(db.rows[index].cells), index + 1)[0];
+  const [next, created] = addRow(db, structuredClone(db.rows[index].cells), index + 1);
+  const { preview } = db.rows[index];
+  if (!preview) return next;
+  return { ...next, rows: next.rows.map((r) => (r.id === created.id ? { ...r, preview } : r)) };
+}
+
+/** Aperçu d'une ligne mis à jour après l'enregistrement de son contenu (affichage seulement). */
+export function setRowPreview(
+  db: DatabaseContent,
+  rowId: string,
+  preview: Row['preview'],
+): DatabaseContent {
+  return { ...db, rows: db.rows.map((r) => (r.id === rowId ? { ...r, preview } : r)) };
 }
 
 /** Déplace une ligne avant `beforeId` (ou à la fin), en changeant éventuellement une cellule (kanban). */
@@ -504,7 +520,7 @@ export function visibleRows(db: DatabaseContent, view: View, search = ''): Row[]
     rows = rows.filter(
       (row) =>
         db.properties.some((p) => normalize(cellText(db, row, p)).includes(query)) ||
-        normalize(row.notes ?? '').includes(query),
+        normalize(row.preview?.text ?? row.notes ?? '').includes(query),
     );
   }
   const sorts = (view.sorts ?? []).flatMap((s) => {

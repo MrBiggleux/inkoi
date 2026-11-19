@@ -5,7 +5,7 @@ import { exportFilename, pageHeading } from './filename';
 import { docToHtml, tablePageToHtml } from './html';
 import { docToMarkdown, tablePageToMarkdown } from './markdown';
 import { notebookToSvg } from './svg';
-import { pageTable } from './table';
+import { databaseDocument, pageTable } from './table';
 
 export { printPage } from './print';
 
@@ -63,7 +63,10 @@ export interface ExportResult {
 async function render(page: Page, format: ExportFormat, mime: string): Promise<Blob> {
   const heading = pageHeading(page);
   const text = (value: string) => new Blob([value], { type: mime });
-  const tabular = page.kind === 'database' || page.kind === 'spreadsheet';
+  // Base dont les fiches ont un contenu (#163) : exportée comme un document (tableau, puis fiches).
+  const document = format === 'csv' ? null : databaseDocument(page);
+  if (document) page = { ...page, content: document };
+  const tabular = !document && (page.kind === 'database' || page.kind === 'spreadsheet');
 
   switch (format) {
     case 'markdown':

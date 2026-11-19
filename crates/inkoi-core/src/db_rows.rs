@@ -6,15 +6,23 @@
 //! `import_page` les séparent. Enregistrer une cellule ne réécrit plus toute la base, et les
 //! requêtes (`database.rs`) lisent les cellules utiles sans ouvrir le JSON entier.
 //!
+//! Contenu riche d'une ligne (#163) : un document ProseMirror rangé dans la colonne `content` de
+//! sa ligne, hors du JSON `data`. Il fait partie de la page lue par `get_page` (`rows[i].content` :
+//! synchronisation, corbeille, archive, index), mais pas de celle qu'ouvre l'interface
+//! ([`light_rows`] : un aperçu à la place), qui le charge à l'ouverture de la fiche. Une ligne
+//! écrite sans `content` garde le sien ; ses anciennes notes en texte (`notes`) en deviennent un.
+//!
 //! Dans `pages.content`, une base séparée garde `"rows": []` : la forme du contenu ne change pas
 //! et une base sans ligne reste identique. Une base dont une ligne n'est pas un objet (contenu
 //! importé ou abîmé) garde ses lignes dans le JSON, telles quelles : rien n'est perdu.
 
-use rusqlite::params;
-use serde_json::Value;
+use std::collections::HashMap;
+
+use rusqlite::{params, OptionalExtension};
+use serde_json::{json, Map, Value};
 
 use crate::content;
-use crate::error::Result;
+use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind};
 use crate::store::SqliteStore;
 
@@ -42,6 +50,124 @@ pub(crate) const MIGRATION: &str = r#"
     DROP TABLE db_rows_moved;
 "#;
 
+/// Migration n° 12 (#163) : contenu riche des lignes. Les notes en texte des lignes déjà rangées
+/// deviennent un contenu à l'ouverture (`core.rowNotes`, [`SqliteStore::convert_row_notes_if_needed`]).
+pub(crate) const MIGRATION_CONTENT: &str = r#"
+    ALTER TABLE db_rows ADD COLUMN content TEXT;
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.rowNotes', 'true');
+"#;
+
+const ROW_NOTES_KEY: &str = "core.rowNotes";
+
+/// Document ProseMirror tiré des notes en texte d'une ligne : un paragraphe par ligne de texte
+/// (vide pour une ligne vide), sans rien perdre ni ajouter.
+pub fn notes_to_doc(notes: &str) -> Value {
+    let paragraphs: Vec<Value> = notes
+        .split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+        .map(|line| {
+            if line.is_empty() {
+                json!({ "type": "paragraph" })
+            } else {
+                json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] })
+            }
+        })
+        .collect();
+    json!({ "type": "doc", "content": paragraphs })
+}
+
+/// Aperçu d'un contenu de ligne pour sa carte (#163) : cases cochées / total, tickets liés (Jira,
+/// puis GitHub) et début du texte. `None` pour un contenu vide.
+pub fn preview(content: &Value) -> Option<Value> {
+    let mut done = 0u32;
+    let mut total = 0u32;
+    let mut tickets = Vec::new();
+    let mut text = String::new();
+    fn walk(node: &Value, done: &mut u32, total: &mut u32, tickets: &mut Vec<Value>, text: &mut String) {
+        let Some(object) = node.as_object() else {
+            if let Some(items) = node.as_array() {
+                for item in items {
+                    walk(item, done, total, tickets, text);
+                }
+            }
+            return;
+        };
+        let attrs = object.get("attrs");
+        match object.get("type").and_then(Value::as_str) {
+            Some("taskItem") => {
+                *total += 1;
+                if attrs.and_then(|a| a.get("checked")).and_then(Value::as_bool) == Some(true) {
+                    *done += 1;
+                }
+            }
+            Some("jiraIssue") => {
+                let issue = attrs.and_then(|a| a.get("issue")).filter(|i| i.is_object());
+                let key = issue
+                    .and_then(|i| i.get("key"))
+                    .or_else(|| attrs.and_then(|a| a.get("reference")))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if !key.is_empty() {
+                    let status = issue.and_then(|i| i.get("status")).filter(|s| s.is_object());
+                    tickets.push(json!({
+                        "kind": "jira",
+                        "key": key,
+                        "status": status.and_then(|s| s.get("name")).cloned().unwrap_or(Value::Null),
+                        "category": status.and_then(|s| s.get("category")).cloned().unwrap_or(Value::Null),
+                    }));
+                }
+            }
+            Some("text") if text.chars().count() < PREVIEW_TEXT => {
+                if let Some(t) = object.get("text").and_then(Value::as_str) {
+                    if !text.is_empty() && !text.ends_with(' ') {
+                        text.push(' ');
+                    }
+                    text.push_str(t.trim());
+                }
+            }
+            _ => {}
+        }
+        if let Some(children) = object.get("content") {
+            walk(children, done, total, tickets, text);
+        }
+    }
+    walk(content, &mut done, &mut total, &mut tickets, &mut text);
+    let text: String = text.chars().take(PREVIEW_TEXT).collect();
+    if total == 0 && tickets.is_empty() && text.is_empty() {
+        return None;
+    }
+    let mut out = Map::new();
+    if total > 0 {
+        out.insert("tasks".into(), json!([done, total]));
+    }
+    if !tickets.is_empty() {
+        out.insert("tickets".into(), Value::Array(tickets));
+    }
+    if !text.is_empty() {
+        out.insert("text".into(), Value::String(text));
+    }
+    Some(Value::Object(out))
+}
+
+/// Longueur du texte d'un aperçu, en caractères.
+const PREVIEW_TEXT: usize = 200;
+
+/// Contenu d'une base pour l'interface (#163) : le contenu riche de chaque ligne est retiré et
+/// remplacé par son aperçu (`preview`) ; la fiche le charge à son ouverture.
+pub fn light_rows(content: &mut Value) {
+    let Some(rows) = content.get_mut("rows").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows {
+        let Some(object) = row.as_object_mut() else { continue };
+        if let Some(content) = object.remove("content") {
+            if let Some(preview) = preview(&content) {
+                object.insert("preview".into(), preview);
+            }
+        }
+    }
+}
+
 /// Lignes d'un contenu qu'on peut ranger dans `db_rows` : une base que cette version sait écrire,
 /// dont `rows` est une liste d'objets.
 fn splittable<'a>(kind: &PageKind, schema: u16, content: &'a Value) -> Option<&'a Vec<Value>> {
@@ -50,6 +176,11 @@ fn splittable<'a>(kind: &PageKind, schema: u16, content: &'a Value) -> Option<&'
     }
     let rows = content.get("rows")?.as_array()?;
     rows.iter().all(Value::is_object).then_some(rows)
+}
+
+fn splittable_mut<'a>(kind: &PageKind, schema: u16, content: &'a mut Value) -> Option<&'a mut Vec<Value>> {
+    splittable(kind, schema, content)?;
+    content.get_mut("rows")?.as_array_mut()
 }
 
 impl SqliteStore {
@@ -64,18 +195,206 @@ impl SqliteStore {
         if !inline.is_empty() {
             return Ok(());
         }
-        let rows = self.stored_rows(&page.id)?;
+        let rows = self.stored_rows_with_content(&page.id)?;
         if !rows.is_empty() {
             let rows: Vec<Value> = rows
                 .iter()
-                .map(|data| serde_json::from_str(data).unwrap_or(Value::Null))
+                .map(|(data, content)| {
+                    let mut row: Value = serde_json::from_str(data).unwrap_or(Value::Null);
+                    if let (Some(content), Some(object)) = (content, row.as_object_mut()) {
+                        object.insert("content".into(), serde_json::from_str(content).unwrap_or(Value::Null));
+                    }
+                    row
+                })
                 .collect();
             page.content["rows"] = Value::Array(rows);
         }
         Ok(())
     }
 
+    /// Lignes enregistrées avec leur contenu riche (JSON bruts), dans l'ordre.
+    pub(crate) fn stored_rows_with_content(&self, page_id: &str) -> Result<Vec<(String, Option<String>)>> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT data, content FROM db_rows WHERE page_id = ?1 ORDER BY position")?;
+        let rows = stmt.query_map([page_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Contenu riche d'une ligne (`None` : pas de contenu, ou ligne inconnue).
+    pub fn row_content(&self, page_id: &str, row_id: &str) -> Result<Option<Value>> {
+        let stored: Option<Option<String>> = self
+            .conn
+            .query_row(
+                "SELECT content FROM db_rows WHERE page_id = ?1 AND json_extract(data, '$.id') = ?2",
+                params![page_id, row_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(content) = stored {
+            return Ok(content.and_then(|c| serde_json::from_str(&c).ok()));
+        }
+        // Lignes gardées dans le JSON de la base (lignes inhabituelles) : lues là.
+        let page = self.get_page(page_id)?;
+        Ok(page
+            .content
+            .get("rows")
+            .and_then(Value::as_array)
+            .and_then(|rows| {
+                rows.iter()
+                    .find(|r| r.get("id").and_then(Value::as_str) == Some(row_id))
+            })
+            .and_then(|row| row.get("content").cloned()))
+    }
+
+    /// Contenu riche de chaque ligne qui en a, par identifiant (exports).
+    pub fn row_contents(&self, page_id: &str) -> Result<HashMap<String, Value>> {
+        let page = self.get_page(page_id)?;
+        Ok(page
+            .content
+            .get("rows")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|row| {
+                let id = row.get("id")?.as_str()?.to_owned();
+                let content = row.get("content").filter(|c| c.is_object())?.clone();
+                Some((id, content))
+            })
+            .collect())
+    }
+
+    /// Enregistre le contenu riche d'une ligne (`None` : l'efface) et renvoie son aperçu. Passe
+    /// par l'écriture de la base : seule cette ligne est réécrite et réindexée.
+    pub fn set_row_content(&self, page_id: &str, row_id: &str, content: Option<Value>) -> Result<Option<Value>> {
+        if let Some(content) = &content {
+            content::validate(&PageKind::Document, content).map_err(|e| CoreError::InvalidContent {
+                page: page_id.to_owned(),
+                reason: e.0,
+            })?;
+        }
+        let preview = content.as_ref().and_then(preview);
+        self.transaction(|s| {
+            // Ligne rangée dans `db_rows` : écriture ciblée, sans relire ni réécrire les autres.
+            let found: Option<(i64, String)> = s
+                .conn
+                .query_row(
+                    "SELECT position, data FROM db_rows WHERE page_id = ?1 AND json_extract(data, '$.id') = ?2",
+                    params![page_id, row_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let Some((position, data)) = found else {
+                return s.set_inline_row_content(page_id, row_id, content);
+            };
+            s.conn.execute(
+                "UPDATE db_rows SET content = ?3 WHERE page_id = ?1 AND position = ?2",
+                params![page_id, position, content.as_ref().map(Value::to_string)],
+            )?;
+            // La base a changé (synchronisation, récents).
+            s.conn.execute(
+                "UPDATE pages SET updated_at = ?2 WHERE id = ?1",
+                params![page_id, chrono::Utc::now().to_rfc3339()],
+            )?;
+            // Recherche : le bloc de cette ligne ; liens : ceux des contenus des fiches.
+            let properties: Value = s
+                .conn
+                .query_row(
+                    "SELECT json_extract(content, '$.properties') FROM pages WHERE id = ?1",
+                    [page_id],
+                    |r| r.get::<_, Option<String>>(0),
+                )?
+                .and_then(|p| serde_json::from_str(&p).ok())
+                .unwrap_or(Value::Null);
+            let mut row: Value = serde_json::from_str(&data).unwrap_or(Value::Null);
+            if let (Some(content), Some(object)) = (&content, row.as_object_mut()) {
+                object.insert("content".into(), content.clone());
+            }
+            s.index_search_row(page_id, properties.as_array().map_or(&[], Vec::as_slice), &row)?;
+            let contents: Vec<Value> = {
+                let mut stmt = s
+                    .conn
+                    .prepare_cached("SELECT content FROM db_rows WHERE page_id = ?1 AND content IS NOT NULL")?;
+                let rows = stmt.query_map([page_id], |r| r.get::<_, String>(0))?;
+                rows.filter_map(|c| c.ok())
+                    .map(|c| json!({ "content": serde_json::from_str::<Value>(&c).unwrap_or(Value::Null) }))
+                    .collect()
+            };
+            s.index_links(page_id, &PageKind::Database, &json!({ "rows": contents }))?;
+            Ok(preview)
+        })
+    }
+
+    /// Ligne gardée dans le JSON de la base (lignes inhabituelles) : la base est réécrite.
+    fn set_inline_row_content(&self, page_id: &str, row_id: &str, content: Option<Value>) -> Result<Option<Value>> {
+        let preview = content.as_ref().and_then(preview);
+        let mut page = self.get_page(page_id)?;
+        let row = page
+            .content
+            .get_mut("rows")
+            .and_then(Value::as_array_mut)
+            .and_then(|rows| {
+                rows.iter_mut()
+                    .find(|r| r.get("id").and_then(Value::as_str) == Some(row_id))
+            })
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| CoreError::PageNotFound(format!("{page_id}/{row_id}")))?;
+        row.insert("content".into(), content.unwrap_or(Value::Null));
+        self.update_page(
+            page_id,
+            crate::model::PagePatch {
+                content: Some(page.content),
+                ..Default::default()
+            },
+        )?;
+        Ok(preview)
+    }
+
+    /// Migration n° 12 : les notes en texte des lignes rangées deviennent leur contenu riche, en
+    /// une transaction, après la sauvegarde d'avant migration. La recherche des bases touchées
+    /// est recalculée (le texte cherché ne change pas, la source si).
+    pub(crate) fn convert_row_notes_if_needed(&self) -> Result<()> {
+        if self.get_setting(ROW_NOTES_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let rows: Vec<(String, i64, String)> = {
+                let mut stmt = s.conn.prepare(
+                    "SELECT page_id, position, data FROM db_rows WHERE json_extract(data, '$.notes') IS NOT NULL",
+                )?;
+                let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            let mut pages = std::collections::BTreeSet::new();
+            for (page_id, position, data) in rows {
+                let Ok(mut row) = serde_json::from_str::<Value>(&data) else {
+                    continue;
+                };
+                let Some(object) = row.as_object_mut() else { continue };
+                let notes = object.remove("notes");
+                let content = notes
+                    .as_ref()
+                    .and_then(Value::as_str)
+                    .filter(|n| !n.is_empty())
+                    .map(|n| notes_to_doc(n).to_string());
+                s.conn.execute(
+                    "UPDATE db_rows SET data = ?3, content = coalesce(content, ?4)
+                     WHERE page_id = ?1 AND position = ?2",
+                    params![page_id, position, row.to_string(), content],
+                )?;
+                pages.insert(page_id);
+            }
+            for page_id in pages {
+                s.reindex_search(&page_id)?;
+                s.reindex_links(&page_id)?;
+            }
+            s.conn.execute("DELETE FROM settings WHERE key = ?1", [ROW_NOTES_KEY])?;
+            Ok(())
+        })
+    }
+
     /// Lignes enregistrées d'une base, dans l'ordre (JSON brut).
+    #[cfg(test)]
     pub(crate) fn stored_rows(&self, page_id: &str) -> Result<Vec<String>> {
         let mut stmt = self
             .conn
@@ -87,32 +406,82 @@ impl SqliteStore {
     /// Range les lignes d'un contenu écrit, après l'écriture de la page (la table la référence).
     /// Seules les lignes qui changent sont réécrites. À appeler dans la transaction de l'écriture.
     /// Renvoie ce qui a changé (`None` : lignes laissées dans le contenu), pour les index.
+    ///
+    /// Contenu riche (#163) : une ligne qui porte `content` l'enregistre (`null` l'efface) ; une
+    /// ligne sans `content` garde le sien, retrouvé par son identifiant même si elle a changé de
+    /// place ; des notes en texte (`notes`, versions d'avant) deviennent son contenu. En retour,
+    /// les lignes du contenu portent leur contenu riche (index, page renvoyée).
     pub(crate) fn store_rows(
         &self,
         page_id: &str,
         kind: &PageKind,
         schema: u16,
-        content: &Value,
+        content: &mut Value,
     ) -> Result<Option<RowsDiff>> {
-        let Some(rows) = splittable(kind, schema, content) else {
+        let Some(rows) = splittable_mut(kind, schema, content) else {
             // Rien à ranger (autre type, lignes inhabituelles) : le contenu garde tout.
             self.conn.execute("DELETE FROM db_rows WHERE page_id = ?1", [page_id])?;
             return Ok(None);
         };
         let mut diff = RowsDiff::default();
-        let current = self.stored_rows(page_id)?;
-        let mut update = self
+        let current = self.stored_rows_with_content(page_id)?;
+        // Contenus riches gardés, par identifiant de ligne (seules les lignes qui en ont).
+        let kept: HashMap<String, &str> = current
+            .iter()
+            .filter_map(|(data, content)| {
+                let content = content.as_deref()?;
+                let id = serde_json::from_str::<Value>(data)
+                    .ok()?
+                    .get("id")?
+                    .as_str()?
+                    .to_owned();
+                Some((id, content))
+            })
+            .collect();
+        let mut write_data = self.conn.prepare_cached(
+            "INSERT INTO db_rows (page_id, position, data) VALUES (?1, ?2, ?3)
+             ON CONFLICT(page_id, position) DO UPDATE SET data = excluded.data",
+        )?;
+        let mut write_content = self
             .conn
-            .prepare_cached("INSERT OR REPLACE INTO db_rows (page_id, position, data) VALUES (?1, ?2, ?3)")?;
+            .prepare_cached("UPDATE db_rows SET content = ?3 WHERE page_id = ?1 AND position = ?2")?;
         let mut data = Vec::with_capacity(256);
-        for (position, row) in rows.iter().enumerate() {
+        for (position, row) in rows.iter_mut().enumerate() {
+            let Some(object) = row.as_object_mut() else { continue };
+            let explicit = object.remove("content");
+            let notes = object.remove("notes");
+            object.remove("preview");
+            let desired: Option<Value> = match explicit {
+                Some(Value::Null) => None,
+                Some(value) => Some(value),
+                None => match notes.as_ref().and_then(Value::as_str).filter(|n| !n.is_empty()) {
+                    Some(notes) => Some(notes_to_doc(notes)),
+                    None => object
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .and_then(|id| kept.get(id))
+                        .and_then(|c| serde_json::from_str(c).ok()),
+                },
+            };
             data.clear();
-            serde_json::to_writer(&mut data, row)?;
-            if current.get(position).map(String::as_bytes) != Some(data.as_slice()) {
+            serde_json::to_writer(&mut data, &*object)?;
+            let stored = current.get(position);
+            let data_changed = stored.map(|(d, _)| d.as_bytes()) != Some(data.as_slice());
+            if data_changed {
                 // `to_writer` écrit de l'UTF-8 valide.
                 let text = std::str::from_utf8(&data).unwrap_or_default();
-                update.execute(params![page_id, position as i64, text])?;
-                diff.changed.push((position, current.get(position).cloned()));
+                write_data.execute(params![page_id, position as i64, text])?;
+            }
+            let desired_text = desired.as_ref().map(Value::to_string);
+            let content_changed = desired_text.as_deref() != stored.and_then(|(_, c)| c.as_deref());
+            if content_changed {
+                write_content.execute(params![page_id, position as i64, desired_text])?;
+            }
+            if data_changed || content_changed {
+                diff.changed.push((position, stored.map(|(d, _)| d.clone())));
+            }
+            if let Some(desired) = desired {
+                object.insert("content".into(), desired);
             }
         }
         if current.len() > rows.len() {
@@ -120,18 +489,44 @@ impl SqliteStore {
                 "DELETE FROM db_rows WHERE page_id = ?1 AND position >= ?2",
                 params![page_id, rows.len() as i64],
             )?;
-            diff.removed = current[rows.len()..].to_vec();
+            diff.removed = current[rows.len()..].iter().map(|(d, _)| d.clone()).collect();
         }
         Ok(Some(diff))
     }
 
-    /// Lignes brutes d'une page, à remettre telles quelles (corbeille).
+    /// Lignes d'une page avec leur contenu riche dans le JSON (corbeille).
+    pub(crate) fn stored_rows_full(&self, page_id: &str) -> Result<Vec<String>> {
+        Ok(self
+            .stored_rows_with_content(page_id)?
+            .into_iter()
+            .map(|(data, content)| match content {
+                None => data,
+                Some(content) => match serde_json::from_str::<Value>(&data) {
+                    Ok(Value::Object(mut row)) => {
+                        row.insert("content".into(), serde_json::from_str(&content).unwrap_or(Value::Null));
+                        Value::Object(row).to_string()
+                    }
+                    _ => data,
+                },
+            })
+            .collect())
+    }
+
+    /// Lignes d'une page, à remettre telles quelles (corbeille) ; le contenu riche d'une ligne
+    /// (`content` dans son JSON) retourne dans sa colonne.
     pub(crate) fn restore_rows(&self, page_id: &str, rows: &[String]) -> Result<()> {
-        let mut insert = self
-            .conn
-            .prepare_cached("INSERT OR REPLACE INTO db_rows (page_id, position, data) VALUES (?1, ?2, ?3)")?;
+        let mut insert = self.conn.prepare_cached(
+            "INSERT OR REPLACE INTO db_rows (page_id, position, data, content) VALUES (?1, ?2, ?3, ?4)",
+        )?;
         for (position, data) in rows.iter().enumerate() {
-            insert.execute(params![page_id, position as i64, data])?;
+            let (data, content) = match serde_json::from_str::<Value>(data) {
+                Ok(Value::Object(mut row)) if row.contains_key("content") => {
+                    let content = row.remove("content").filter(|c| !c.is_null()).map(|c| c.to_string());
+                    (Value::Object(row).to_string(), content)
+                }
+                _ => (data.clone(), None),
+            };
+            insert.execute(params![page_id, position as i64, data, content])?;
         }
         Ok(())
     }
@@ -255,6 +650,117 @@ mod tests {
         store.import_page(&copy).unwrap();
         assert_eq!(store.get_page("copie").unwrap().content, edited);
         assert_eq!(store.stored_rows("copie").unwrap().len(), 2);
+    }
+
+    fn doc(text: &str) -> Value {
+        json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }] })
+    }
+
+    #[test]
+    fn row_content_lives_beside_the_row_and_follows_it() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let mut first = row("r1", "Un");
+        first["content"] = doc("Détail de un");
+        write(&store, &id, content(vec![first, row("r2", "Deux")]));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Détail de un")));
+        assert_eq!(store.row_content(&id, "r2").unwrap(), None);
+        // Hors du JSON de la ligne, dans sa colonne.
+        let data: String = store
+            .conn
+            .query_row(
+                "SELECT data FROM db_rows WHERE page_id = ?1 AND position = 0",
+                [&id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(!data.contains("Détail"));
+        // Une écriture sans contenu (l'interface) le garde, même si la ligne change de place.
+        write(&store, &id, content(vec![row("r2", "Deux"), row("r1", "Un modifié")]));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Détail de un")));
+        let page = store.get_page(&id).unwrap();
+        assert_eq!(page.content["rows"][1]["content"], doc("Détail de un"));
+        assert!(page.content["rows"][0].get("content").is_none());
+        // `null` l'efface ; une ligne supprimée emporte le sien.
+        let mut cleared = row("r1", "Un modifié");
+        cleared["content"] = Value::Null;
+        write(&store, &id, content(vec![row("r2", "Deux"), cleared]));
+        assert_eq!(store.row_content(&id, "r1").unwrap(), None);
+    }
+
+    #[test]
+    fn old_text_notes_become_rich_content() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let mut legacy = row("r1", "Un");
+        legacy["notes"] = json!("Première ligne\n\nTroisième");
+        write(&store, &id, content(vec![legacy]));
+        assert_eq!(
+            store.row_content(&id, "r1").unwrap(),
+            Some(json!({ "type": "doc", "content": [
+                { "type": "paragraph", "content": [{ "type": "text", "text": "Première ligne" }] },
+                { "type": "paragraph" },
+                { "type": "paragraph", "content": [{ "type": "text", "text": "Troisième" }] }
+            ]}))
+        );
+        assert!(store.get_page(&id).unwrap().content["rows"][0].get("notes").is_none());
+        assert_eq!(notes_to_doc("a\r\nb")["content"][1]["content"][0]["text"], json!("b"));
+    }
+
+    #[test]
+    fn the_interface_gets_a_preview_instead_of_the_content() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        write(&store, &id, content(vec![row("r1", "Un"), row("r2", "Deux")]));
+        let rich = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Appeler " }, { "type": "text", "text": "le client" }] },
+            { "type": "taskList", "content": [
+                { "type": "taskItem", "attrs": { "checked": true }, "content": [{ "type": "paragraph" }] },
+                { "type": "taskItem", "attrs": { "checked": false }, "content": [{ "type": "paragraph" }] }
+            ]},
+            { "type": "jiraIssue", "attrs": { "reference": "INK-7", "issue": { "key": "INK-7", "status": { "name": "En cours", "category": "indeterminate" } } } }
+        ]});
+        let preview = store.set_row_content(&id, "r2", Some(rich.clone())).unwrap().unwrap();
+        assert_eq!(
+            preview,
+            json!({ "tasks": [1, 2], "tickets": [{ "kind": "jira", "key": "INK-7", "status": "En cours", "category": "indeterminate" }], "text": "Appeler le client" })
+        );
+        let mut light = store.get_page(&id).unwrap().content;
+        light_rows(&mut light);
+        assert!(light["rows"][1].get("content").is_none());
+        assert_eq!(light["rows"][1]["preview"], preview);
+        assert!(light["rows"][0].get("preview").is_none());
+        // La page renvoyée à l'interface puis réécrite telle quelle ne perd rien.
+        write(&store, &id, light);
+        assert_eq!(store.row_content(&id, "r2").unwrap(), Some(rich));
+        // Recherche et rétroliens lisent le contenu des lignes.
+        assert!(store
+            .search("client", 5)
+            .unwrap()
+            .iter()
+            .any(|h| h.page_id == id && h.block == "r:r2"));
+        let target = base(&store);
+        let mention = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+            { "type": "pageMention", "attrs": { "pageId": target, "title": "Base" } }
+        ]}]});
+        store.set_row_content(&id, "r1", Some(mention)).unwrap();
+        assert_eq!(store.backlinks(&target).unwrap(), vec![id.clone()]);
+        // Un contenu qui n'est pas un document est refusé.
+        assert!(store
+            .set_row_content(&id, "r1", Some(json!({ "type": "paragraph" })))
+            .is_err());
+    }
+
+    #[test]
+    fn row_content_survives_the_trash() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let mut first = row("r1", "Un");
+        first["content"] = doc("Gardé");
+        write(&store, &id, content(vec![first]));
+        store.trash_page(&id).unwrap();
+        store.trash_restore(&id).unwrap();
+        assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Gardé")));
     }
 
     #[test]

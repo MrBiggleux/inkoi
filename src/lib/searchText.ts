@@ -90,6 +90,15 @@ function rowBlock(properties: Json[], row: Json): SearchBlock | null {
   }
   const notes = typeof row.notes === 'string' ? collapse(row.notes) : '';
   if (notes) parts.push(notes);
+  // Contenu riche de la ligne (#163), comme `row_block` dans le cœur.
+  if (row.content && typeof row.content === 'object') {
+    const text = collapse(
+      searchBlocks('document', row.content)
+        .map((b) => b.text)
+        .join(' '),
+    );
+    if (text) parts.push(text);
+  }
   if (typeof row.id !== 'string' || !parts.length) return null;
   return { block: `r:${row.id}`, text: parts.join(' · ') };
 }

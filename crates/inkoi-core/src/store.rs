@@ -98,6 +98,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::search::MIGRATION,
     // État Yjs des documents (issue 101, ADR 0005).
     crate::ydoc::MIGRATION,
+    // Contenu riche des lignes des bases (issue 163).
+    crate::db_rows::MIGRATION_CONTENT,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -217,6 +219,8 @@ impl SqliteStore {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
         migrate(&mut conn, MIGRATIONS, backups)?;
         let store = Self { conn, read_only: false };
+        // Notes des lignes devenues un contenu riche (#163), avant les index qui le lisent.
+        store.convert_row_notes_if_needed()?;
         // Données dérivées à recalculer après une migration (tâches, #98).
         store.reindex_tasks_if_needed()?;
         store.reindex_search_if_needed()?;
@@ -488,7 +492,7 @@ impl SqliteStore {
             ],
         )?;
         if content_changed {
-            let diff = self.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
+            let diff = self.store_rows(&page.id, &page.kind, page.schema, &mut page.content)?;
             self.index_links(&page.id, &page.kind, &page.content)?;
             self.index_tasks(&page.id, &page.kind, &page.content)?;
             // Base aux propriétés inchangées : seules ses lignes changées sont réindexées.
@@ -548,10 +552,18 @@ impl SqliteStore {
             s.import_page_inner(page)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
             s.reconcile_doc(page, None)?;
-            let _ = s.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
-            s.index_links(&page.id, &page.kind, &page.content)?;
-            s.index_tasks(&page.id, &page.kind, &page.content)?;
-            s.index_search(&page.id, &page.kind, &page.content)
+            // Base : ses lignes reçoivent leur contenu riche (#163), lu ensuite par les index.
+            let content = if page.kind == PageKind::Database {
+                let mut content = page.content.clone();
+                let _ = s.store_rows(&page.id, &page.kind, page.schema, &mut content)?;
+                std::borrow::Cow::Owned(content)
+            } else {
+                let _ = s.store_rows(&page.id, &page.kind, page.schema, &mut serde_json::Value::Null)?;
+                std::borrow::Cow::Borrowed(&page.content)
+            };
+            s.index_links(&page.id, &page.kind, &content)?;
+            s.index_tasks(&page.id, &page.kind, &content)?;
+            s.index_search(&page.id, &page.kind, &content)
         })
     }
 

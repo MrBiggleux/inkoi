@@ -94,7 +94,7 @@ impl SqliteStore {
             .collect::<std::result::Result<_, _>>()?;
         // Lignes des bases : la cascade les efface avec la page, la corbeille les garde.
         for page in &mut pages {
-            page.rows = self.stored_rows(&page.id)?;
+            page.rows = self.stored_rows_full(&page.id)?;
         }
         let Some(root) = pages.first() else {
             return Err(CoreError::PageNotFound(id.to_owned()));

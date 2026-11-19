@@ -154,6 +154,16 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     remet les lignes, `update_page` et `import_page` les rangent et ne réécrivent que celles qui changent. Le reste de
     l'application (vues, synchronisation, archive, corbeille) voit le même JSON qu'avant. Une base dont une ligne n'est
     pas un objet garde ses lignes dans le contenu, telles quelles.
+  - **Contenu riche des lignes** (#163, migration n° 12) : un document ProseMirror par ligne, dans la colonne
+    `db_rows.content`, hors du JSON de la ligne. `get_page` le remet dans `rows[i].content` (synchronisation, archive,
+    corbeille, recherche, rétroliens) ; l'interface reçoit la base sans lui, avec un aperçu par ligne
+    (`db_rows::light_rows` dans `pages_get` / `pages_update` : cases cochées, tickets Jira liés, début du texte) et le
+    lit à l'ouverture de la fiche (`rows_content_get`). Une ligne écrite sans `content` garde le sien, retrouvé par son
+    identifiant ; `rows_content_set` n'écrit que cette ligne (son bloc de recherche, les liens de la base). Les notes en
+    texte d'avant (`notes`) deviennent un paragraphe par ligne de texte : à l'ouverture d'une base migrée
+    (`core.rowNotes`, en transaction, après la sauvegarde) et à la réception d'une ligne d'une version plus ancienne.
+    Fiche : `RowDrawer` + `RowContentEditor` (l'éditeur des documents, chargé à la demande), en pleine page au besoin ;
+    exports : le tableau puis une section par fiche (`databaseDocument`), contenu lu par `withRowContents`.
   - **Filtres et tris** : mêmes règles dans les vues (`visibleRows`) et dans le cœur (`database.rs`, `query_rows` :
     SQLite ne sort que les cellules utiles), vérifiées par la suite de cas partagée
     `crates/inkoi-core/tests/fixtures/database_queries.json`. Tri par clés calculées une fois par ligne, texte comparé

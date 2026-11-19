@@ -140,7 +140,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'A row opens in its **card**, with notes; {key:submit} moves on to a new row.',
+            'A row opens in its **card**: its content is written like a document, with the whole “/” command (checkboxes, Jira issue…), and the card can open as a full page (Escape goes back to the table). The kanban card shows checkbox progress and linked issues; {key:submit} moves on to a new row.',
             '**CSV import and export** from the toolbar.',
             'An existing database can also be shown **in a document** (`/Database view`).',
           ],

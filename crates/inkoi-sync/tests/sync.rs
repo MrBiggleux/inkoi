@@ -553,3 +553,52 @@ fn vault_header_keeps_its_historical_name() {
     assert!(create_vault(renamed.path(), "autre", true).is_err());
     assert!(!is_vault(TempDir::new().unwrap().path()));
 }
+
+#[test]
+fn row_content_of_a_database_travels_with_it() {
+    // Contenu riche d'une carte (#163) : rangé à part dans la base, mais dans la version publiée.
+    let (folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let id = {
+        let store = a.store.lock().unwrap();
+        let page = store
+            .create_page(inkoi_core::NewPage {
+                parent_id: None,
+                title: "Projets".into(),
+                icon: None,
+                kind: PageKind::Database,
+            })
+            .unwrap();
+        store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    content: Some(json!({
+                        "properties": [{ "id": "t", "name": "Nom", "type": "title" }],
+                        "rows": [{ "id": "r1", "cells": { "t": "Carte" }, "createdAt": "2026-11-19", "updatedAt": "2026-11-19" }],
+                        "views": []
+                    })),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let doc = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Détail de la carte" }] }] });
+        store.set_row_content(&page.id, "r1", Some(doc)).unwrap();
+        page.id
+    };
+    a.sync(folder.path());
+    b.sync(folder.path());
+    let content = b.store.lock().unwrap().row_content(&id, "r1").unwrap().unwrap();
+    assert_eq!(content["content"][0]["content"][0]["text"], json!("Détail de la carte"));
+    // Le contenu changé là-bas revient ici.
+    let edited = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Complété" }] }] });
+    tick();
+    b.store
+        .lock()
+        .unwrap()
+        .set_row_content(&id, "r1", Some(edited.clone()))
+        .unwrap();
+    b.sync(folder.path());
+    a.sync(folder.path());
+    assert_eq!(a.store.lock().unwrap().row_content(&id, "r1").unwrap(), Some(edited));
+}

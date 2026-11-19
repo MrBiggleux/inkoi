@@ -23,7 +23,7 @@ import {
   type PMNode,
 } from './prosemirror';
 import { notebookSvgBody } from './svg';
-import { pageTable, type TableData } from './table';
+import { databaseDocument, pageTable, type TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
 
 export const ACCENT = PRINT.accent;
@@ -296,7 +296,11 @@ export function pageToHtml(page: Page): string {
       return docToHtml(heading, page.content);
     case 'notebook':
       return notebookToHtml(heading, page.content);
-    case 'database':
+    case 'database': {
+      // Fiches avec un contenu (#163) : le tableau puis chaque fiche.
+      const document = databaseDocument(page);
+      return document ? docToHtml(heading, document) : tablePageToHtml(heading, pageTable(page));
+    }
     case 'spreadsheet':
       return tablePageToHtml(heading, pageTable(page));
     default:

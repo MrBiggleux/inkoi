@@ -201,8 +201,13 @@ export const database = {
     next: 'Fiche suivante',
     duplicate: 'Dupliquer',
     deleteTitle: 'Supprimer cette ligne ?',
-    notes: 'Notes',
-    notesPlaceholder: 'Détails, liens, compte rendu…',
+    /** Contenu riche d'une ligne (#163). */
+    content: 'Contenu de la fiche',
+    loading: 'Chargement du contenu…',
+    expand: 'Ouvrir en pleine page',
+    collapse: 'Revenir au tableau',
+    tasksProgress: '{done} case(s) cochée(s) sur {total}',
+    ticketStatus: '{key} : {status}',
     dates: 'Créée {created} · modifiée {updated}',
   },
   views: {

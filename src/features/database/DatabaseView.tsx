@@ -6,8 +6,8 @@ import { usePageSaver } from '@/store/workspace';
 import { BoardView } from './BoardView';
 import { CalendarView } from './CalendarView';
 import { DatabaseContext, type DatabaseContextValue } from './context';
-import type { DatabaseContent } from './model';
-import { activeView, readDatabase, visibleRows } from './ops';
+import type { DatabaseContent, Row } from './model';
+import { activeView, readDatabase, setRowPreview, visibleRows } from './ops';
 import { RowDrawer } from './RowDrawer';
 import { TableView } from './TableView';
 import { Toolbar } from './Toolbar';
@@ -36,9 +36,22 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
   const { openRow, setOpenRow } = useUiStore();
   const t = useT();
 
-  const save = usePageSaver<DatabaseContent>(page, 500, (content) =>
-    useAgenda.getState().updateDatabase(page.id, content),
-  );
+  // Contenus riches de lignes copiées (#163), joints à la prochaine sauvegarde envoyée puis
+  // oubliés : la vue ne garde jamais le contenu des lignes (il serait vite périmé).
+  const staged = useRef(new Map<string, unknown>());
+  const save = usePageSaver<DatabaseContent>(page, 500, (content) => {
+    for (const row of content.rows) if (row.content !== undefined) staged.current.delete(row.id);
+    useAgenda.getState().updateDatabase(page.id, content);
+  });
+  const withStaged = useCallback((db: DatabaseContent): DatabaseContent => {
+    if (!staged.current.size) return db;
+    return {
+      ...db,
+      rows: db.rows.map((r) =>
+        staged.current.has(r.id) ? { ...r, content: staged.current.get(r.id) } : r,
+      ),
+    };
+  }, []);
 
   // Les modifications partent de la dernière version (ref) : plusieurs changements
   // rapprochés ne s'écrasent pas, et la sauvegarde reste hors du rendu.
@@ -59,10 +72,24 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
       }
       dbRef.current = next;
       setDb(next);
-      save(next);
+      save(withStaged(next));
     },
-    [save, onViewChange],
+    [save, onViewChange, withStaged],
   );
+  // Contenu riche d'une ligne (copie) à enregistrer avec la base.
+  const stageContent = useCallback(
+    (rowId: string, content: unknown) => {
+      staged.current.set(rowId, content);
+      save(withStaged(dbRef.current));
+    },
+    [save, withStaged],
+  );
+  // Aperçu d'une carte après l'enregistrement de son contenu : affiché, rien à enregistrer.
+  const showPreview = useCallback((rowId: string, preview: Row['preview']) => {
+    const next = setRowPreview(dbRef.current, rowId, preview);
+    dbRef.current = next;
+    setDb(next);
+  }, []);
 
   const view = (viewId && db.views.find((v) => v.id === viewId)) || activeView(db);
   const rows = useMemo(() => visibleRows(db, view, search), [db, view, search]);
@@ -73,9 +100,11 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
       view,
       rows,
       change,
+      stageContent,
+      showPreview,
       openRow: (rowId) => setOpenRow({ pageId: page.id, rowId }),
     }),
-    [page.id, db, view, rows, change, setOpenRow],
+    [page.id, db, view, rows, change, stageContent, showPreview, setOpenRow],
   );
 
   return (

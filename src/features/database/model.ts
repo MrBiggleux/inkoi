@@ -1,3 +1,4 @@
+import type { RowPreview } from '@/lib/rowContent';
 /**
  * Modèle d'une base de données (page de type `database`).
  * Tout est stocké dans le contenu JSON de la page : propriétés (colonnes),
@@ -72,8 +73,15 @@ export type CellValue = string | number | boolean | string[] | null;
 export interface Row {
   id: string;
   cells: Record<string, CellValue>;
-  /** Notes libres affichées dans le détail de la ligne. */
+  /** Notes en texte des versions d'avant #163 : le moteur en fait le contenu riche de la ligne. */
   notes?: string;
+  /**
+   * Aperçu du contenu riche de la ligne (#163), calculé par le moteur : le contenu lui-même ne
+   * voyage pas avec la base, la fiche le charge à son ouverture.
+   */
+  preview?: RowPreview | null;
+  /** Contenu riche à enregistrer avec la ligne (copie d'une ligne seulement). */
+  content?: unknown;
   createdAt: string;
   updatedAt: string;
 }

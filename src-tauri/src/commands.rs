@@ -47,7 +47,16 @@ pub async fn pages_list(state: State<'_, AppState>) -> CmdResult<Vec<PageSummary
 
 #[tauri::command]
 pub async fn pages_get(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
-    db::read(&state, move |s| s.get_page(&id)).await
+    db::read(&state, move |s| s.get_page(&id).map(light)).await
+}
+
+/// Page telle que l'interface l'ouvre : le contenu riche des lignes d'une base reste dans le cœur,
+/// un aperçu le remplace (#163) ; la fiche d'une ligne le charge à son ouverture.
+fn light(mut page: Page) -> Page {
+    if page.kind == inkoi_core::PageKind::Database {
+        inkoi_core::db_rows::light_rows(&mut page.content);
+    }
+    page
 }
 
 #[tauri::command]
@@ -57,7 +66,37 @@ pub async fn pages_create(state: State<'_, AppState>, input: NewPage) -> CmdResu
 
 #[tauri::command]
 pub async fn pages_update(state: State<'_, AppState>, id: String, patch: PagePatch) -> CmdResult<Page> {
-    write(&state, move |s| s.update_page(&id, patch)).await
+    write(&state, move |s| s.update_page(&id, patch).map(light)).await
+}
+
+/// Contenu riche d'une ligne de base (#163), lu à l'ouverture de sa fiche.
+#[tauri::command]
+pub async fn rows_content_get(
+    state: State<'_, AppState>,
+    page_id: String,
+    row_id: String,
+) -> CmdResult<Option<serde_json::Value>> {
+    db::read(&state, move |s| s.row_content(&page_id, &row_id)).await
+}
+
+/// Enregistre le contenu riche d'une ligne (`null` : l'efface) ; renvoie l'aperçu de sa carte.
+#[tauri::command]
+pub async fn rows_content_set(
+    state: State<'_, AppState>,
+    page_id: String,
+    row_id: String,
+    content: Option<serde_json::Value>,
+) -> CmdResult<Option<serde_json::Value>> {
+    write(&state, move |s| s.set_row_content(&page_id, &row_id, content)).await
+}
+
+/// Contenu riche de toutes les lignes d'une base qui en ont (exports, #163).
+#[tauri::command]
+pub async fn rows_contents(
+    state: State<'_, AppState>,
+    page_id: String,
+) -> CmdResult<std::collections::HashMap<String, serde_json::Value>> {
+    db::read(&state, move |s| s.row_contents(&page_id)).await
 }
 
 /// Range la page sous `parent_id` (racine si absent), juste avant la sœur `before_id`, ou à la

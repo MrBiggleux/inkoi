@@ -8,6 +8,10 @@ export interface DatabaseContextValue {
   /** Lignes visibles de la vue active (filtres, recherche, tris appliqués). */
   rows: Row[];
   change: (update: (db: DatabaseContent) => DatabaseContent) => void;
+  /** Contenu riche à enregistrer pour une ligne (copie d'une ligne, #163). */
+  stageContent: (rowId: string, content: unknown) => void;
+  /** Aperçu d'une carte après l'enregistrement de son contenu (affichage seulement). */
+  showPreview: (rowId: string, preview: Row['preview']) => void;
   openRow: (rowId: string) => void;
 }
 
