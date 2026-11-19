@@ -103,7 +103,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Block handle**: `+` inserts a block below; dragging ⋮⋮ moves the block ({key:copyBlock} copies it); a click opens its actions (turn into, color, duplicate, move up, delete).',
+            '**Block handle**: `+` inserts a block below (Alt + click: above); dragging ⋮⋮ moves the block ({key:copyBlock} copies it); a click opens its actions (insert above, handy before a first block without text such as a ticket or a connector; turn into, color, duplicate, move up, delete).',
             '**Links between pages**: `/Page` creates a subpage, `[[` mentions a page; at the bottom of the page, “Mentioned in…” lists the backlinks.',
             '**Web links**: hover a link for its preview card, {key:openLink} to open it. An address pasted alone on a line becomes a rich card.',
             '**Calculations**: `12 * 3 =` then space writes the result; the **Calculation** block updates live, with the list of functions.',

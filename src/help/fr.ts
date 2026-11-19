@@ -104,7 +104,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Poignée de bloc** : `+` insère un bloc dessous ; glisser ⋮⋮ déplace le bloc ({key:copyBlock} le copie) ; un clic ouvre ses actions (transformer, couleur, dupliquer, monter, supprimer).',
+            '**Poignée de bloc** : `+` insère un bloc dessous (Alt + clic : au-dessus) ; glisser ⋮⋮ déplace le bloc ({key:copyBlock} le copie) ; un clic ouvre ses actions (insérer au-dessus, utile avant un premier bloc sans texte comme un ticket ou un connecteur ; transformer, couleur, dupliquer, monter, supprimer).',
             '**Liens entre pages** : `/Page` crée une sous-page, `[[` mentionne une page ; en bas de page, « Mentionnée dans… » liste les rétroliens.',
             '**Liens web** : survolez un lien pour sa carte d’aperçu, {key:openLink} pour l’ouvrir. Une adresse collée seule sur une ligne devient une carte enrichie.',
             '**Calculs** : `12 * 3 =` puis espace écrit le résultat ; le bloc **Calcul** se met à jour en direct, avec la liste des fonctions.',

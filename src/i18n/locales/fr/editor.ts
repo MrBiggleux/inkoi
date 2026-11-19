@@ -148,6 +148,7 @@ export const editor = {
   /** Poignée et menu d'un bloc (« + » et « ⋮⋮ »). */
   blockMenu: {
     addBelow: 'Ajouter un bloc en dessous',
+    addAbove: 'Insérer un bloc au-dessus',
     grip: 'Glisser pour déplacer ({keys} : copier) · clic : actions du bloc',
     actions: 'Actions du bloc',
     transform: 'Transformer en…',

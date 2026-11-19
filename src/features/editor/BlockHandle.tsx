@@ -3,6 +3,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import {
   ArrowDown,
   ArrowUp,
+  BetweenHorizontalStart,
   Columns2,
   Copy,
   GripVertical,
@@ -225,27 +226,28 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     setPanel('main');
   };
 
-  const addBelow = () => {
+  /**
+   * Ligne vide sous le bloc, ou au-dessus (seul moyen d'écrire avant un premier bloc qui n'a pas de
+   * texte : connecteur, objet enrichi, tableau…). Nouvel élément dans une liste, avec « / » pour
+   * choisir le type de bloc.
+   */
+  const insertLine = (where: 'above' | 'below') => {
     const t = current();
     if (!t) return;
-    const after = t.pos + t.node.nodeSize;
+    const at = where === 'above' ? t.pos : t.pos + t.node.nodeSize;
     const slash = { type: 'paragraph', content: [{ type: 'text', text: '/' }] };
-    // Ligne vide sous le bloc (nouvel élément dans une liste), avec « / » pour choisir le type de bloc.
-    if (ITEM_TYPES.has(t.node.type.name)) {
-      editor
-        .chain()
-        .insertContentAt(after, { type: t.node.type.name, content: [slash] })
-        .setTextSelection(after + 3)
-        .focus()
-        .run();
-    } else {
-      editor
-        .chain()
-        .insertContentAt(after, slash)
-        .setTextSelection(after + 2)
-        .focus()
-        .run();
-    }
+    const item = ITEM_TYPES.has(t.node.type.name);
+    editor
+      .chain()
+      .insertContentAt(at, item ? { type: t.node.type.name, content: [slash] } : slash)
+      .setTextSelection(at + (item ? 3 : 2))
+      .focus()
+      .run();
+  };
+  const addBelow = () => insertLine('below');
+  const addAbove = () => {
+    close();
+    insertLine('above');
   };
 
   // Un appui suivi d'un déplacement glisse le bloc ; un simple clic ouvre ses actions.
@@ -327,7 +329,8 @@ export function BlockHandle({ editor }: { editor: Editor }) {
           className="block-handle-btn"
           title={t('editor.blockMenu.addBelow')}
           aria-label={t('editor.blockMenu.addBelow')}
-          onClick={addBelow}
+          // Alt + clic : au-dessus, comme dans Notion.
+          onClick={(e) => (e.altKey ? insertLine('above') : addBelow())}
         >
           <Plus size={15} />
         </button>
@@ -379,6 +382,9 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                 <Hash size={15} /> {t('editor.blockMenu.markdown')}
               </button>
             )}
+            <button className="menu-item" onClick={addAbove}>
+              <BetweenHorizontalStart size={15} /> {t('editor.blockMenu.addAbove')}
+            </button>
             <button className="menu-item" onClick={duplicate}>
               <Copy size={15} /> {t('editor.blockMenu.duplicate')}
             </button>

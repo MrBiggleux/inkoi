@@ -103,7 +103,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Ručka bloka**: `+` umeće blok ispod; prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (pretvori, boja, dupliraj, pomeri gore, obriši).',
+            '**Ručka bloka**: `+` umeće blok ispod (Alt + klik: iznad); prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (umetni iznad, korisno pre prvog bloka bez teksta kao što je tiket ili konektor; pretvori, boja, dupliraj, pomeri gore, obriši).',
             '**Veze između stranica**: `/Stranica` pravi podstranicu, `[[` pominje stranicu; na dnu stranice „Pomenuto u…“ navodi povratne veze.',
             '**Veb veze**: zadrži pokazivač na vezi za karticu pregleda, {key:openLink} da je otvoriš. Adresa nalepljena sama u redu postaje bogata kartica.',
             '**Proračuni**: `12 * 3 =` pa razmak upisuje rezultat; blok **Proračun** se ažurira uživo, sa spiskom funkcija.',
