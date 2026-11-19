@@ -137,6 +137,7 @@ export const editor: Messages['editor'] = {
   blockMenu: {
     addBelow: 'Add a block below',
     addAbove: 'Insert a block above',
+    askAi: 'Ask AI',
     grip: 'Drag to move ({keys}: copy) · click: block actions',
     actions: 'Block actions',
     transform: 'Turn into…',

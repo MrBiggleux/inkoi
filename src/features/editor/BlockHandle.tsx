@@ -11,6 +11,7 @@ import {
   Palette,
   Plus,
   Repeat2,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import {
@@ -29,6 +30,7 @@ import { interpretMarkdown, looksLikeMarkdown } from './markdown';
 import { slashTitle, type SlashId } from './slashCommands';
 import { TEXT_COLORS } from '@/features/theme/contentColors';
 import { shortcutText } from '@/lib/shortcuts';
+import { useAiEnabled, useAiMenu } from '@/store/ai';
 
 // --- Couleur de fond d'un bloc ------------------------------------------------------------------
 
@@ -156,6 +158,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
   const [place, setPlace] = useState<{ top: number; left: number | null }>({ top: 0, left: null });
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [panel, setPanel] = useState<'main' | 'transform' | 'color'>('main');
+  const aiEnabled = useAiEnabled();
   const root = useRef<HTMLDivElement>(null);
   const targetRef = useRef<Target | null>(null);
   // Copie pour les écouteurs de l'éditeur, faite après le rendu (jamais pendant).
@@ -315,6 +318,22 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     );
   };
 
+  /** Sélectionne le texte du bloc et ouvre le menu IA de la barre de sélection (#104). */
+  const askAi = () => {
+    const t = current();
+    close();
+    if (!t) return;
+    const { doc } = editor.state;
+    const selection = TextSelection.between(
+      doc.resolve(Math.min(t.pos + 1, doc.content.size)),
+      doc.resolve(Math.max(t.pos + t.node.nodeSize - 1, t.pos + 1)),
+    );
+    editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
+    editor.view.focus();
+    // La barre de sélection s'affiche d'abord, puis son menu IA s'ouvre.
+    setTimeout(() => useAiMenu.getState().open(), 60);
+  };
+
   const node = current()?.node ?? target.node;
   const transformable = TRANSFORMABLE.has(node.type.name);
 
@@ -380,6 +399,11 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                 }}
               >
                 <Hash size={15} /> {t('editor.blockMenu.markdown')}
+              </button>
+            )}
+            {aiEnabled && node.textContent.trim() && (
+              <button className="menu-item" onClick={askAi}>
+                <Sparkles size={15} /> {t('editor.blockMenu.askAi')}
               </button>
             )}
             <button className="menu-item" onClick={addAbove}>

@@ -107,8 +107,11 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (enregistrer, renommer, dupliquer) et **packs** `.inkoi-pack` (thèmes, styles de page, images de décoration) ; états vides
   illustrés (dessins aux couleurs du thème), transitions et petites animations coupées par « réduire les animations »,
   sons discrets facultatifs (désactivés par défaut)
-- ✦ **IA** sur la sélection : améliorer, résumer, continuer, traduire, extraire les tâches, ou consigne libre
-  (« Demander à l'IA ») ; réponse affichée au fil de l'eau et bouton Arrêter. Rien de l'IA n'apparaît tant
+- ✦ **IA** sur la sélection ou un bloc (poignée › Demander à l'IA) : améliorer, reformuler, résumer, continuer,
+  traduire (8 langues), extraire les tâches (ajoutées à une base en un clic), ou consigne libre (« Demander à
+  l'IA ») ; texte envoyé en Markdown, réponse au fil de l'eau (bouton Arrêter) insérée en vrais blocs. Sur toute la
+  page (menu de la page) : **Traduire la page** et **Mettre en forme**, structure gardée, blocs enrichis laissés
+  tels quels, un seul « Annuler ». Rien de l'IA n'apparaît tant
   qu'elle n'est pas activée. **Relire et corriger** (menu de la page ou de la sélection) : propositions barrées
   dans la page, acceptées ou refusées une à une, ou toutes d'un coup (un seul « Annuler »)
 - 🔤 **Orthographe** sur l'appareil (Hunspell, sans IA ni envoi) : fautes soulignées, suggestions au clic droit,

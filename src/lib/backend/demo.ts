@@ -107,22 +107,55 @@ function simulateReview(prompt: string): string {
   return JSON.stringify(out);
 }
 
+/** Début de ligne Markdown (titre, puce, case, numéro, citation) gardé par les simulations. */
+const LINE = /^(\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,3}[.)]\s+|>\s?)?)(.*\S.*)$/;
+
+/** Traduction simulée (#104) : structure gardée, chaque ligne marquée de la langue demandée. */
+function simulateTranslation(prompt: string, text: string): string {
+  const language = /^Traduis en (.+?) le texte/.exec(prompt)?.[1] ?? '?';
+  return text
+    .split('\n')
+    .map((line) =>
+      line.replace(LINE, (_, start: string, rest: string) => `${start}${rest} [${language}]`),
+    )
+    .join('\n');
+}
+
+/**
+ * Mise en forme simulée (#104) : le premier paragraphe devient un titre, un paragraphe de
+ * plusieurs phrases une liste, et le mot avant « : » passe en gras.
+ */
+function simulateFormat(text: string): string {
+  const blocks = text.split(/\n{2,}/);
+  return blocks
+    .map((block, i) => {
+      if (LINE.exec(block)?.[1]?.trim()) return block;
+      const bold = block.replace(/^([^:\n*]{2,40}) :/, '**$1** :');
+      if (i === 0 && blocks.length > 1 && block.length < 80)
+        return `## ${block.replace(/[.:]$/, '')}`;
+      const parts = sentences(bold);
+      return parts.length > 1 ? parts.map((s) => `- ${s}`).join('\n') : bold;
+    })
+    .join('\n\n');
+}
+
 /** Réponse plausible selon l'action demandée : la démo ne contacte aucun service. */
 export function simulateAnswer(request: AiRequest): string {
   const prompt = request.prompt;
   if (/"find"/.test(prompt)) return simulateReview(prompt);
   const text = selectedText(prompt);
   const parts = sentences(text);
+  if (/^Traduis en /.test(prompt)) return simulateTranslation(prompt, text);
+  if (/^Mets en forme/.test(prompt)) return simulateFormat(text);
   if (/résume/i.test(prompt))
     return parts
       .slice(0, 3)
-      .map((s) => `• ${capitalize(s.replace(/[.!?]$/, ''))}`)
+      .map((s) => `- ${capitalize(s.replace(/[.!?]$/, ''))}`)
       .join('\n');
   if (/actions à faire|tâches/i.test(prompt))
     return (parts.length ? parts : [text])
-      .map((s) => `- ${capitalize(s.replace(/[.!?]$/, ''))}`)
+      .map((s) => `- [ ] ${capitalize(s.replace(/^[-*+]\s+|[.!?]$/g, ''))}`)
       .join('\n');
-  if (/anglais/i.test(prompt)) return `(Traduction simulée en anglais) ${text}`;
   if (/poursuis|continuer/i.test(prompt))
     return 'Pour la suite, nous fixerons les prochaines étapes et nous ferons un point la semaine prochaine.';
   // Améliorer, reformuler, consigne libre : phrases nettoyées, majuscule et point final.

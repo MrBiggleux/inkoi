@@ -11,6 +11,8 @@ import {
   Sticker,
   Printer,
   SpellCheck2,
+  Languages,
+  WandSparkles,
   Trash2,
 } from 'lucide-react';
 import { Popover } from '@/components/Popover';
@@ -23,6 +25,7 @@ import { useDecor } from '@/store/decor';
 import { useLayout } from '@/store/layout';
 import { useLibrary } from '@/store/library';
 import { useAiEnabled } from '@/store/ai';
+import { usePageAi } from '@/store/pageAi';
 import { useReview } from '@/store/review';
 import { useUiStore } from '@/store/ui';
 import { isKnownKind } from '@/lib/pageKinds';
@@ -121,6 +124,22 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
               // Lancée par l'éditeur de la page, une fois ouvert (`ReviewPanel`).
               useWorkspace.getState().open(page.id);
               useReview.getState().request(page.id);
+            })}
+          />
+          <MenuItem
+            icon={<Languages size={15} />}
+            label={t('ai.page.translateMenu')}
+            onClick={run(() => {
+              useWorkspace.getState().open(page.id);
+              usePageAi.getState().request(page.id, 'translate');
+            })}
+          />
+          <MenuItem
+            icon={<WandSparkles size={15} />}
+            label={t('ai.page.format')}
+            onClick={run(() => {
+              useWorkspace.getState().open(page.id);
+              usePageAi.getState().request(page.id, 'format');
             })}
           />
         </>

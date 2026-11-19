@@ -3,10 +3,52 @@ import type { Messages } from '../../index';
 export const ai: Messages['ai'] = {
   actions: {
     improve: 'Poboljšaj stil pisanja',
+    rephrase: 'Preformuliši',
     summarize: 'Sažmi',
     continue: 'Nastavi',
-    translateEn: 'Prevedi na engleski',
+    translateTo: 'Prevedi na…',
+    translating: 'Prevod na {language}',
     todo: 'Izdvoj zadatke',
+  },
+  tasks: {
+    count: {
+      one: 'Pronađen je {count} zadatak',
+      few: 'Pronađena su {count} zadatka',
+      other: 'Pronađeno je {count} zadataka',
+    },
+    database: 'Odredišna baza',
+    add: 'Dodaj u bazu',
+    added: {
+      one: '{count} zadatak dodat u „{title}”',
+      few: '{count} zadatka dodata u „{title}”',
+      other: '{count} zadataka dodato u „{title}”',
+    },
+    noDatabase: 'Napravite bazu podataka da biste u nju dodali ove zadatke.',
+  },
+  page: {
+    title: 'Veštačka inteligencija na stranici',
+    translate: 'Prevedi stranicu',
+    translateMenu: 'Prevedi stranicu…',
+    format: 'Formatiraj',
+    language: 'Jezik prevoda',
+    go: 'Prevedi',
+    translating: 'Prevod na {language}',
+    formatting: 'Formatiranje',
+    progress: 'Deo {done} od {total}… Stranica je samo za čitanje.',
+    applied: {
+      one: 'Gotovo: zamenjen je {count} deo.',
+      few: 'Gotovo: zamenjena su {count} dela.',
+      other: 'Gotovo: zamenjeno je {count} delova.',
+    },
+    nothing: 'Ništa nije promenjeno.',
+    kept: {
+      one: '{count} blok je zadržan kakav jeste (bogat sadržaj: boja, pominjanje, formula…).',
+      few: '{count} bloka su zadržana kakva jesu (bogat sadržaj: boja, pominjanje, formula…).',
+      other: '{count} blokova je zadržano kakvi jesu (bogat sadržaj: boja, pominjanje, formula…).',
+    },
+    changed: 'Stranica se promenila tokom zahteva: ništa nije primenjeno.',
+    undo: 'Poništi',
+    keep: 'Zadrži',
   },
   menu: {
     trigger: 'AI',

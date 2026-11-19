@@ -7,10 +7,50 @@ export const ai = {
   /** Actions IA sur la sélection (`AI_ACTIONS`). */
   actions: {
     improve: "Améliorer l'écriture",
+    rephrase: 'Reformuler',
     summarize: 'Résumer',
     continue: 'Continuer',
-    translateEn: 'Traduire en anglais',
+    translateTo: 'Traduire en…',
+    translating: 'Traduction en {language}',
     todo: 'Extraire les tâches',
+  },
+  /** Tâches extraites ajoutées à une base (#104). */
+  tasks: {
+    count: {
+      one: '{count} tâche trouvée',
+      other: '{count} tâches trouvées',
+    },
+    database: 'Base de destination',
+    add: 'Ajouter à la base',
+    added: {
+      one: '{count} tâche ajoutée à « {title} »',
+      other: '{count} tâches ajoutées à « {title} »',
+    },
+    noDatabase: 'Créez une base de données pour y ajouter ces tâches.',
+  },
+  /** IA sur toute la page (#104) : traduire, mettre en forme. */
+  page: {
+    title: 'IA sur la page',
+    translate: 'Traduire la page',
+    translateMenu: 'Traduire la page…',
+    format: 'Mettre en forme',
+    language: 'Langue de la traduction',
+    go: 'Traduire',
+    translating: 'Traduction en {language}',
+    formatting: 'Mise en forme',
+    progress: 'Morceau {done} sur {total}… La page est en lecture seule.',
+    applied: {
+      one: 'Terminé : {count} morceau remplacé.',
+      other: 'Terminé : {count} morceaux remplacés.',
+    },
+    nothing: 'Rien n’a été modifié.',
+    kept: {
+      one: '{count} bloc gardé tel quel (contenu enrichi : couleur, mention, formule…).',
+      other: '{count} blocs gardés tels quels (contenu enrichi : couleur, mention, formule…).',
+    },
+    changed: 'La page a changé pendant la demande : rien n’a été appliqué.',
+    undo: 'Annuler',
+    keep: 'Garder',
   },
   menu: {
     trigger: 'IA',
@@ -23,7 +63,6 @@ export const ai = {
     insertAfter: 'Insérer après',
     ignore: 'Ignorer',
   },
-  /** « Demander à l'IA » (`AiWritePanel`). */
   /** « Relire et corriger » (#103) : propositions acceptées une à une. */
   review: {
     menu: 'Relire et corriger',
@@ -42,6 +81,7 @@ export const ai = {
     previous: 'Proposition précédente',
     next: 'Proposition suivante',
   },
+  /** « Demander à l'IA » (`AiWritePanel`). */
   write: {
     placeholder: 'Que faire de ce texte ? Par exemple : « plus concis », « en liste à puces »…',
     label: "Demander à l'IA",

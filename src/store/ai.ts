@@ -26,3 +26,12 @@ export const useAi = create<AiStore>((set) => ({
  * composants ne se redessinent que lorsqu'il change (pas à chaque modification du réglage).
  */
 export const useAiEnabled = () => useAi((s) => !!s.config);
+
+/**
+ * Ouverture du menu IA depuis la poignée d'un bloc (#104) : le bloc est sélectionné, puis le menu
+ * de la barre de sélection s'ouvre (il suit `nonce`).
+ */
+export const useAiMenu = create<{ nonce: number; open: () => void }>((set, get) => ({
+  nonce: 0,
+  open: () => set({ nonce: get().nonce + 1 }),
+}));

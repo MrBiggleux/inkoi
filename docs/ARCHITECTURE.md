@@ -519,6 +519,22 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - Modèle Claude par défaut : `claude-opus-5-5`, avec repli automatique côté serveur en cas de refus
   (`fallbacks: "default"`).
 
+### Actions d'écriture (#104)
+
+- **Sélection ou bloc** : `AiSelectionMenu` (barre de sélection) ; la poignée d'un bloc sélectionne son texte puis
+  ouvre ce menu (`useAiMenu`). Le texte part en Markdown (`selectionMarkdown`, `editor.markdown.serialize`) et la
+  réponse revient en blocs (`insertMarkdown`, `contentType: 'markdown'`). Actions : `AI_ACTIONS` (améliorer,
+  reformuler, résumer, continuer, extraire les tâches) et `runAiTranslation` (langues `TRANSLATION_LANGUAGES`,
+  noms par `Intl.DisplayNames`). Tâches extraites (`tasksFromAnswer`) ajoutées à une base par `getPage` +
+  `addRow` + `updatePage` (`features/ai/aiText.ts`).
+- **Toute la page** (menu de la page) : « Traduire la page » et « Mettre en forme » (`features/ai/pageAi.ts`,
+  `store/pageAi.ts`, `PageAiPanel.tsx`). Seuls partent les blocs que le Markdown rend à l'identique
+  (`roundTrips` : paragraphes, titres, listes, cases, citations, gras, liens…) ; couleur, mention, formule,
+  code, ticket ou image restent tels quels et coupent la suite en morceaux d'au plus 6 000 caractères. La page est
+  en lecture seule pendant la demande ; les réponses sont appliquées en une transaction (`applyRuns`), donc un seul
+  « Annuler ». Arrêter garde les morceaux finis ; si la page a changé entre-temps (synchronisation), rien n'est
+  appliqué.
+
 ### Relire et corriger (#103)
 
 - **Envoi** : seulement au clic (menu de la page, barre de sélection). `reviewSegments` prend les blocs de texte

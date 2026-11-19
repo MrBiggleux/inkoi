@@ -89,7 +89,7 @@ describe('moteur de démonstration', () => {
       { opId: 'a', prompt: 'Résume le texte suivant.\n\n---\nUn. Deux. Trois. Quatre.' },
       (chunk) => (streamed += chunk),
     );
-    expect(done).toEqual({ text: '• Un\n• Deux\n• Trois', cancelled: false });
+    expect(done).toEqual({ text: '- Un\n- Deux\n- Trois', cancelled: false });
     expect(streamed).toBe(done.text);
 
     const running = demo.aiComplete(
@@ -111,10 +111,19 @@ describe('moteur de démonstration', () => {
   });
 
   it('réponses simulées selon l’action', () => {
-    expect(simulateAnswer({ prompt: 'Traduis en anglais.\n\n---\nBonjour' })).toContain('Bonjour');
+    expect(
+      simulateAnswer({
+        prompt: 'Traduis en anglais le texte Markdown suivant.\n\n---\n## Bonjour\n- [ ] Lire',
+      }),
+    ).toBe('## Bonjour [anglais]\n- [ ] Lire [anglais]');
+    expect(
+      simulateAnswer({
+        prompt: 'Mets en forme le texte.\n\n---\nRéunion\n\nBudget : validé. Date fixée.',
+      }),
+    ).toBe('## Réunion\n\n- **Budget** : validé.\n- Date fixée.');
     expect(
       simulateAnswer({ prompt: 'Extrais les tâches.\n\n---\nAppeler Léa. Envoyer le devis.' }),
-    ).toBe('- Appeler Léa\n- Envoyer le devis');
+    ).toBe('- [ ] Appeler Léa\n- [ ] Envoyer le devis');
     expect(simulateAnswer({ prompt: 'Améliore.\n\n---\nil pleut' })).toBe('Il pleut.');
   });
 

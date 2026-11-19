@@ -3,10 +3,48 @@ import type { Messages } from '../../index';
 export const ai: Messages['ai'] = {
   actions: {
     improve: 'Improve writing',
+    rephrase: 'Rephrase',
     summarize: 'Summarize',
     continue: 'Continue',
-    translateEn: 'Translate to English',
+    translateTo: 'Translate into…',
+    translating: 'Translation into {language}',
     todo: 'Extract tasks',
+  },
+  tasks: {
+    count: {
+      one: '{count} task found',
+      other: '{count} tasks found',
+    },
+    database: 'Target database',
+    add: 'Add to database',
+    added: {
+      one: '{count} task added to “{title}”',
+      other: '{count} tasks added to “{title}”',
+    },
+    noDatabase: 'Create a database to add these tasks to it.',
+  },
+  page: {
+    title: 'AI on the page',
+    translate: 'Translate the page',
+    translateMenu: 'Translate the page…',
+    format: 'Format',
+    language: 'Translation language',
+    go: 'Translate',
+    translating: 'Translation into {language}',
+    formatting: 'Formatting',
+    progress: 'Part {done} of {total}… The page is read-only.',
+    applied: {
+      one: 'Done: {count} part replaced.',
+      other: 'Done: {count} parts replaced.',
+    },
+    nothing: 'Nothing was changed.',
+    kept: {
+      one: '{count} block kept as is (rich content: color, mention, formula…).',
+      other: '{count} blocks kept as is (rich content: color, mention, formula…).',
+    },
+    changed: 'The page changed during the request: nothing was applied.',
+    undo: 'Undo',
+    keep: 'Keep',
   },
   menu: {
     trigger: 'AI',

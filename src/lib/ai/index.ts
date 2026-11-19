@@ -1,3 +1,4 @@
+import { withoutThinking as withoutThinkingText } from '@bestiaire/ai';
 import { t } from '@/i18n';
 import { backend } from '../backend';
 import type { AiRequest, AiText } from './types';
@@ -43,10 +44,15 @@ export function startCompletion(request: AiRequest, onText: (chunk: string) => v
   };
 }
 
+/** Consigne commune : le texte choisi arrive en Markdown, la réponse aussi (blocs insérables). */
+const WRITER =
+  "Tu es l'assistant d'écriture intégré à Inkoi, une application de prise de notes. Le texte fourni est en Markdown ; réponds en Markdown (titres, listes, cases à cocher, gras) quand la structure s'y prête, sans bloc de code autour ni commentaire.";
+
 /**
- * Actions IA prêtes à l'emploi, appliquées à une sélection de texte. Le libellé est lu dans la
- * langue courante à chaque accès (accesseur) ; les consignes envoyées au modèle restent en
- * français (elles demandent de répondre dans la langue du texte).
+ * Actions IA prêtes à l'emploi, appliquées à une sélection ou à un bloc. Le libellé est lu dans
+ * la langue courante à chaque accès (accesseur) ; les consignes envoyées au modèle restent en
+ * français (elles demandent de répondre dans la langue du texte). La traduction a sa propre
+ * entrée (`runAiTranslation`), avec la langue choisie.
  */
 export const AI_ACTIONS = [
   {
@@ -55,14 +61,23 @@ export const AI_ACTIONS = [
       return t('ai.actions.improve');
     },
     prompt:
-      'Améliore le style et la clarté du texte suivant, en conservant sa langue et son sens. Réponds uniquement avec le texte réécrit.',
+      'Améliore le style et la clarté du texte suivant, en conservant sa langue, son sens et sa structure. Réponds uniquement avec le texte réécrit.',
+  },
+  {
+    id: 'rephrase',
+    get label() {
+      return t('ai.actions.rephrase');
+    },
+    prompt:
+      'Reformule le texte suivant avec d’autres mots, dans la même langue et le même ton, sans changer le sens. Réponds uniquement avec la reformulation.',
   },
   {
     id: 'summarize',
     get label() {
       return t('ai.actions.summarize');
     },
-    prompt: "Résume le texte suivant en quelques points clés, dans sa langue d'origine.",
+    prompt:
+      "Résume le texte suivant en quelques points clés (liste à puces), dans sa langue d'origine.",
   },
   {
     id: 'continue',
@@ -73,25 +88,18 @@ export const AI_ACTIONS = [
       'Poursuis le texte suivant de façon naturelle, dans le même ton et la même langue. Réponds uniquement avec la suite.',
   },
   {
-    id: 'translate-en',
-    get label() {
-      return t('ai.actions.translateEn');
-    },
-    prompt: 'Traduis le texte suivant en anglais. Réponds uniquement avec la traduction.',
-  },
-  {
     id: 'todo',
     get label() {
       return t('ai.actions.todo');
     },
     prompt:
-      'Extrais du texte suivant la liste des actions à faire, une par ligne, sans commentaire.',
+      'Extrais du texte suivant la liste des actions à faire, sous forme de cases à cocher Markdown (« - [ ] action »), une par ligne, dans la langue du texte, sans commentaire.',
   },
 ] as const;
 
 export type AiActionId = (typeof AI_ACTIONS)[number]['id'];
 
-/** Lance une action sur le texte choisi ; le résultat arrive en flux (`onText`). */
+/** Lance une action sur le texte choisi (Markdown) ; le résultat arrive en flux (`onText`). */
 export function runAiAction(
   actionId: AiActionId,
   text: string,
@@ -100,11 +108,46 @@ export function runAiAction(
   const action = AI_ACTIONS.find((a) => a.id === actionId)!;
   return startCompletion(
     {
-      system: "Tu es l'assistant d'écriture intégré à Inkoi, une application de prise de notes.",
+      system: WRITER,
       prompt: `${action.prompt}\n\n---\n${text}`,
       maxTokens: 4096,
       effort: actionId === 'summarize' || actionId === 'todo' ? 'low' : 'medium',
     },
+    onText,
+  );
+}
+
+/**
+ * Langues proposées pour la traduction (codes BCP 47). Leurs noms viennent de
+ * `Intl.DisplayNames`, dans la langue de l'interface pour l'affichage et en français pour la
+ * consigne : aucun nom écrit en dur.
+ */
+export const TRANSLATION_LANGUAGES = ['fr', 'en', 'sr-Latn', 'de', 'es', 'it', 'pt', 'nl'] as const;
+export type TranslationLanguage = (typeof TRANSLATION_LANGUAGES)[number];
+
+/** Nom d'une langue dans `locale` (« anglais », « English »…), ou son code faute de mieux. */
+export function languageName(code: string, locale: string): string {
+  try {
+    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code;
+    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+  } catch {
+    return code;
+  }
+}
+
+/** Consigne de traduction d'un texte Markdown, structure et liens gardés. */
+export function translationPrompt(language: string, text: string): string {
+  return `Traduis en ${languageName(language, 'fr').toLowerCase()} le texte Markdown suivant. Garde exactement sa structure (titres, listes, cases à cocher, liens, gras, italique) ; ne traduis ni les adresses ni le code. Réponds uniquement par le texte traduit.\n\n---\n${text}`;
+}
+
+/** Traduit le texte choisi dans `language` (code de `TRANSLATION_LANGUAGES`). */
+export function runAiTranslation(
+  language: string,
+  text: string,
+  onText: (chunk: string) => void,
+): AiRun {
+  return startCompletion(
+    { system: WRITER, prompt: translationPrompt(language, text), maxTokens: 4096, effort: 'low' },
     onText,
   );
 }
@@ -117,11 +160,35 @@ export function runAiInstruction(
 ): AiRun {
   return startCompletion(
     {
-      system:
-        "Tu es l'assistant d'écriture intégré à Inkoi, une application de prise de notes. Réponds uniquement avec le texte demandé, dans la langue du texte d'origine, sans commentaire.",
+      system: `${WRITER} Réponds uniquement avec le texte demandé, dans la langue du texte d'origine.`,
       prompt: `${instruction}\n\n---\n${text}`,
       maxTokens: 4096,
     },
     onText,
   );
+}
+
+/**
+ * Réponse prête à insérer : raisonnement retiré, et bloc de code Markdown autour du texte enlevé
+ * (certains modèles l'ajoutent malgré la consigne).
+ */
+export function cleanAnswer(text: string): string {
+  const answer = withoutThinkingText(text).trim();
+  const fenced = /^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i.exec(answer);
+  return (fenced ? fenced[1] : answer).trim();
+}
+
+/** Tâches d'une réponse : cases à cocher, puces ou lignes simples, sans doublon. */
+export function tasksFromAnswer(text: string): string[] {
+  const tasks = cleanAnswer(text)
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^(?:[-*+]|\d{1,3}[.)])\s+/, '')
+        .replace(/^\[[ xX]\]\s+/, '')
+        .trim(),
+    )
+    .filter((line) => line && !/^#{1,6}\s/.test(line));
+  return [...new Set(tasks)];
 }

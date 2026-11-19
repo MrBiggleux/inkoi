@@ -8,6 +8,7 @@ import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } fr
 import { NodeSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
+import { PageAiPanel } from '@/features/ai/PageAiPanel';
 import { ReviewPanel } from '@/features/ai/ReviewPanel';
 import { AiReview } from '@/features/ai/reviewPlugin';
 import { useT } from '@/i18n';
@@ -258,6 +259,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <DocumentDecorations editor={editor} />
       </div>
       <ReviewPanel editor={editor} pageId={page.id} />
+      <PageAiPanel editor={editor} pageId={page.id} />
       <button
         className="editor-tail"
         tabIndex={-1}
