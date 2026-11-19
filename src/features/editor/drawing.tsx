@@ -3,7 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from 
 import { Eraser, Highlighter, Pencil, PenLine, Trash2, Undo2 } from 'lucide-react';
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { AUTO_COLOR, DRAWING_WIDTH, strokePath } from '@/features/ink/drawingSvg';
-import { strokeHit } from '@/features/ink/strokes';
+import { paintOrder, strokeHit } from '@/features/ink/strokes';
 import { uid } from '@/lib/id';
 import type { InkPoint, InkStroke } from '@/lib/types';
 import { DRAWING_INKS } from '@/features/theme/contentColors';
@@ -232,7 +232,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
         onPointerCancel={onUp}
         onDoubleClick={() => editor.isEditable && setActive(true)}
       >
-        {strokes.map(render)}
+        {paintOrder(strokes).map(render)}
         {live && render(live)}
       </svg>
       {!strokes.length && !live && (

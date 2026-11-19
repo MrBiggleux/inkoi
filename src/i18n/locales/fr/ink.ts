@@ -22,7 +22,32 @@ export const ink = {
   paper: 'Papier',
   choosePaper: 'Choisir le papier',
   penOnly: 'Stylet seul',
-  penOnlyHint: 'Ignore le doigt et la paume : seul le stylet écrit, le doigt fait défiler',
+  penOnlyHint:
+    'Ignore le doigt et la paume : seul le stylet écrit, le doigt fait défiler. S’active de lui-même au premier stylet.',
+  /** Surligneurs de `HIGHLIGHTERS` (contentColors.ts), dans le même ordre (#106). */
+  highlightColor: 'Surligneur : {name}',
+  highlights: {
+    yellow: 'Jaune',
+    green: 'Vert',
+    pink: 'Rose',
+    blue: 'Bleu',
+  },
+  /** Gomme par tracé ou par zone (#106). */
+  eraser: {
+    mode: 'Mode de la gomme',
+    stroke: 'Tracé',
+    area: 'Zone',
+    strokeHint: 'Efface chaque tracé touché en entier',
+    areaHint: 'N’efface que la partie touchée : le tracé est coupé',
+  },
+  /** Formes reconnues après un maintien (#106). */
+  shapes: {
+    label: 'Formes',
+    hint: 'Tenez le stylet immobile en fin de tracé : un trait, un rectangle, un cercle ou une flèche devient net',
+  },
+  palm: {
+    detected: 'Stylet détecté : le doigt et la paume n’écrivent plus, le doigt fait défiler.',
+  },
   undo: 'Annuler',
   redo: 'Rétablir',
   clearPage: 'Effacer la page',

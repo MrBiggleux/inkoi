@@ -184,7 +184,8 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'The pen’s **eraser** button erases; **pen only** mode ignores fingers and palm.',
+            'The pen’s **eraser** button erases. The eraser removes a whole **stroke** or only the **area** it touches (the stroke is split). **Pen only** mode ignores fingers and palm; it turns on by itself when a pen is first used (palm rejection).',
+            'The **highlighter** (yellow, green, pink or blue) goes under the ink. **Shapes**: hold the pen still at the end of a stroke, and a line, rectangle, circle, ellipse or arrow snaps clean.',
             '{key:undo} undoes the last stroke, {key:redo} brings it back.',
             'A notebook has **several pages**, one below the other: “Add a page” at the bottom or + in the toolbar (after the current page, with the same paper). The **Thumbnails** button shows the pages: click one to go there; drag a thumbnail, or Alt+↑ / Alt+↓, to move it; right-click or the Menu key to insert after, move up, move down or delete. **Paper** is chosen per page.',
             '**Zoom**: {key:notebookZoom}, pinch with two fingers, or the − and + buttons; the percentage goes back to the page width.',

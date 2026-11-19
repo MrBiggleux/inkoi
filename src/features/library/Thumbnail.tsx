@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { strokePath } from '@/features/ink/drawingSvg';
+import { paintOrder } from '@/features/ink/strokes';
 import { readNotebook } from '@/lib/notebook';
 import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
@@ -61,7 +62,7 @@ export function Thumbnail({
     return (
       <span className="thumb thumb-notebook" aria-hidden>
         <svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMin slice">
-          {strokes.map((stroke) => (
+          {paintOrder(strokes).map((stroke) => (
             <path
               key={stroke.id}
               d={strokePath(stroke)}

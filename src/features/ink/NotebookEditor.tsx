@@ -10,6 +10,7 @@ import {
   PenTool,
   Plus,
   Redo2,
+  Shapes,
   ScrollText,
   Sticker,
   Trash2,
@@ -26,7 +27,7 @@ import {
   visibleArea,
   type Decoration,
 } from '@/features/decor/model';
-import { INKS } from '@/features/theme/contentColors';
+import { HIGHLIGHTERS, INKS } from '@/features/theme/contentColors';
 import { isMac } from '@/lib/platform';
 import { toast } from '@/store/toasts';
 import { useT, type Translate } from '@/i18n';
@@ -38,6 +39,7 @@ import type { InkStroke, NotebookContent, Page, PaperColor, PaperStyle } from '@
 import { useDecor } from '@/store/decor';
 import { useDevTools } from '@/store/devtools';
 import { usePageSaver } from '@/store/workspace';
+import type { EraserMode } from './eraser';
 import { LATENCY_TARGET, useInkLatency } from './inkLatency';
 import { copyStrokes, keepInside, removeStrokes, restyleStrokes, selectionBounds } from './lasso';
 import { NotebookPageView, type Tool } from './NotebookPageView';
@@ -70,6 +72,9 @@ const TOOLS: [Tool, typeof PenTool][] = [
 const COPY_OFFSET = 20;
 /** Noms des encres de `INKS`, dans le même ordre (contentColors.ts : bleu nuit, rouge, vert…). */
 const INK_NAMES = ['navy', 'red', 'green', 'ochre', 'violet'] as const;
+/** Noms des surligneurs de `HIGHLIGHTERS`, dans le même ordre (jaune, vert, rose, bleu). */
+const HIGHLIGHTER_NAMES = ['yellow', 'green', 'pink', 'blue'] as const;
+const ERASER_MODES: EraserMode[] = ['stroke', 'area'];
 
 /** Espace entre deux pages, en pixels. */
 const GAP = 24;
@@ -108,6 +113,19 @@ export function NotebookEditor({ page }: { page: Page }) {
   const [size, setSize] = useState(SIZES[0]);
   // Ignore le doigt et la paume quand un stylet est utilisé (le doigt fait défiler).
   const [penOnly, setPenOnly] = useState(false);
+  // Surligneur, mode de gomme et formes reconnues (#106).
+  const [highlight, setHighlight] = useState(HIGHLIGHTERS[0]);
+  const [eraser, setEraser] = useState<EraserMode>('stroke');
+  const [shapes, setShapes] = useState(true);
+  // Rejet de la paume (#106) : au premier stylet, « stylet seul » s'active, une seule fois (le
+  // remettre à l'arrêt est respecté pour la suite de la session).
+  const penSeen = useRef(false);
+  const onPen = useCallback(() => {
+    if (penSeen.current) return;
+    penSeen.current = true;
+    setPenOnly(true);
+    toast(t('ink.palm.detected'), 'info');
+  }, [t]);
   // Sélection au lasso (#3) : une page à la fois ; presse-papiers propre au carnet (entre pages).
   const [selection, setSelection] = useState<{ pageId: string; ids: string[] } | null>(null);
   const clipboard = useRef<InkStroke[] | null>(null);
@@ -386,7 +404,7 @@ export function NotebookEditor({ page }: { page: Page }) {
   };
 
   /** Encre ou épaisseur : appliquée à la sélection s'il y en a une. */
-  const restyle = (style: { color?: string; size?: number }) => {
+  const restyle = (style: { color?: string; highlight?: string; size?: number }) => {
     const sel = selected();
     if (!sel) return;
     onCommit(sel.page.id, restyleStrokes(sel.strokes, sel.ids, style), sel.strokes);
@@ -576,20 +594,54 @@ export function NotebookEditor({ page }: { page: Page }) {
             </button>
           ))}
         </div>
-        <div className="swatches">
-          {[defaultInk, ...INKS].map((c) => (
-            <button
-              key={c}
-              className={`swatch${ink === c ? ' active' : ''}`}
-              style={{ background: c }}
-              aria-label={t('ink.color', { name: inkName(c, defaultInk, t) })}
-              onClick={() => {
-                setColor(c === defaultInk ? null : c);
-                restyle({ color: c });
-              }}
-            />
-          ))}
-        </div>
+        {tool === 'eraser' ? (
+          <div className="segmented" role="group" aria-label={t('ink.eraser.mode')}>
+            {ERASER_MODES.map((mode) => (
+              <button
+                key={mode}
+                className={eraser === mode ? 'active' : ''}
+                aria-pressed={eraser === mode}
+                title={t(`ink.eraser.${mode}Hint`)}
+                onClick={() => setEraser(mode)}
+              >
+                {t(`ink.eraser.${mode}`)}
+              </button>
+            ))}
+          </div>
+        ) : tool === 'highlighter' ? (
+          <div className="swatches">
+            {HIGHLIGHTERS.map((c, i) => (
+              <button
+                key={c}
+                className={`swatch highlight${highlight === c ? ' active' : ''}`}
+                style={{ background: c }}
+                aria-pressed={highlight === c}
+                aria-label={t('ink.highlightColor', {
+                  name: t(`ink.highlights.${HIGHLIGHTER_NAMES[i]}`),
+                })}
+                onClick={() => {
+                  setHighlight(c);
+                  restyle({ highlight: c });
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="swatches">
+            {[defaultInk, ...INKS].map((c) => (
+              <button
+                key={c}
+                className={`swatch${ink === c ? ' active' : ''}`}
+                style={{ background: c }}
+                aria-label={t('ink.color', { name: inkName(c, defaultInk, t) })}
+                onClick={() => {
+                  setColor(c === defaultInk ? null : c);
+                  restyle({ color: c });
+                }}
+              />
+            ))}
+          </div>
+        )}
         <div className="segmented">
           {SIZES.map((s) => (
             <button
@@ -618,9 +670,18 @@ export function NotebookEditor({ page }: { page: Page }) {
         <button
           className={`btn small${penOnly ? ' primary' : ''}`}
           title={t('ink.penOnlyHint')}
+          aria-pressed={penOnly}
           onClick={() => setPenOnly((v) => !v)}
         >
           <Hand size={14} /> {t('ink.penOnly')}
+        </button>
+        <button
+          className={`btn small${shapes ? ' primary' : ''}`}
+          aria-pressed={shapes}
+          title={t('ink.shapes.hint')}
+          onClick={() => setShapes((v) => !v)}
+        >
+          <Shapes size={14} aria-hidden /> {t('ink.shapes.label')}
         </button>
         <button
           className="btn small"
@@ -776,8 +837,12 @@ export function NotebookEditor({ page }: { page: Page }) {
                   total={pageCount}
                   tool={tool}
                   ink={ink}
+                  highlight={highlight}
                   size={size}
+                  eraser={eraser}
+                  shapes={shapes}
                   penOnly={penOnly}
+                  onPen={onPen}
                   pinching={pinching}
                   onCommit={onCommit}
                   onDecorations={onDecorations}

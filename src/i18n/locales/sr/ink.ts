@@ -21,7 +21,29 @@ export const ink: Messages['ink'] = {
   paper: 'Papir',
   choosePaper: 'Izaberite papir',
   penOnly: 'Samo olovka',
-  penOnlyHint: 'Zanemaruje prst i dlan: piše samo olovka, a prstom se pomera stranica',
+  penOnlyHint:
+    'Zanemaruje prst i dlan: piše samo olovka, a prstom se pomera stranica. Uključuje se samo pri prvoj upotrebi olovke.',
+  highlightColor: 'Marker: {name}',
+  highlights: {
+    yellow: 'Žuti',
+    green: 'Zeleni',
+    pink: 'Ružičasti',
+    blue: 'Plavi',
+  },
+  eraser: {
+    mode: 'Način rada gumice',
+    stroke: 'Potez',
+    area: 'Oblast',
+    strokeHint: 'Briše ceo svaki potez koji dodirne',
+    areaHint: 'Briše samo dodirnuti deo: potez se deli',
+  },
+  shapes: {
+    label: 'Oblici',
+    hint: 'Zadržite olovku mirno na kraju poteza: linija, pravougaonik, krug ili strelica postaju precizni',
+  },
+  palm: {
+    detected: 'Olovka je prepoznata: prst i dlan više ne pišu, a prstom se pomera stranica.',
+  },
   undo: 'Opozovi',
   redo: 'Ponovi',
   clearPage: 'Obriši stranicu',

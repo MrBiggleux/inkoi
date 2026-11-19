@@ -21,7 +21,29 @@ export const ink: Messages['ink'] = {
   paper: 'Paper',
   choosePaper: 'Choose the paper',
   penOnly: 'Pen only',
-  penOnlyHint: 'Ignores fingers and palm: only the pen writes, a finger scrolls',
+  penOnlyHint:
+    'Ignores fingers and palm: only the pen writes, a finger scrolls. Turns on by itself when a pen is first used.',
+  highlightColor: 'Highlighter: {name}',
+  highlights: {
+    yellow: 'Yellow',
+    green: 'Green',
+    pink: 'Pink',
+    blue: 'Blue',
+  },
+  eraser: {
+    mode: 'Eraser mode',
+    stroke: 'Stroke',
+    area: 'Area',
+    strokeHint: 'Erases every stroke it touches, whole',
+    areaHint: 'Only erases the part it touches: the stroke is split',
+  },
+  shapes: {
+    label: 'Shapes',
+    hint: 'Hold the pen still at the end of a stroke: a line, rectangle, circle or arrow snaps clean',
+  },
+  palm: {
+    detected: 'Pen detected: fingers and palm no longer write, a finger scrolls.',
+  },
   undo: 'Undo',
   redo: 'Redo',
   clearPage: 'Clear the page',

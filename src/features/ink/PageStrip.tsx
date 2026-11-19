@@ -21,7 +21,7 @@ import { useT } from '@/i18n';
 import { pagePaper, strokeCount } from '@/lib/notebook';
 import type { NotebookContent, NotebookPage } from '@/lib/types';
 import { paperDataUri } from './paper';
-import { outlineToSvgPath, PAGE_HEIGHT, PAGE_WIDTH, strokeOutline } from './strokes';
+import { outlineToSvgPath, PAGE_HEIGHT, PAGE_WIDTH, paintOrder, strokeOutline } from './strokes';
 
 interface StripProps {
   notebook: NotebookContent;
@@ -202,7 +202,7 @@ const Thumb = memo(function Thumb({
           <img src={paperDataUri(paper, paperColor)} alt="" draggable={false} />
           {page.strokes && (
             <svg viewBox={`0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}`} aria-hidden>
-              {page.strokes.slice(0, 600).map((stroke) => (
+              {paintOrder(page.strokes.slice(0, 600)).map((stroke) => (
                 <path
                   key={stroke.id}
                   d={outlineToSvgPath(strokeOutline(stroke))}

@@ -66,8 +66,11 @@ export const DEFAULT_SWATCHES = [
 /** Encres des carnets : bleu nuit (encre de Chine), rouge, vert, ocre, violet. */
 export const INKS = ['#23324d', '#b3402f', '#2e7d55', '#c9831f', '#6e4f9e'];
 
-/** Surligneur des carnets et des dessins. */
+/** Surligneur des carnets et des dessins (le jaune, premier des surligneurs). */
 export const HIGHLIGHTER = '#f2c94c';
+
+/** Surligneurs des carnets (issue 106) : jaune, vert, rose, bleu, posés sous l'encre. */
+export const HIGHLIGHTERS = [HIGHLIGHTER, '#7fd48a', '#f29bc4', '#7cc2f0'];
 
 /** Encres des dessins dans un document, après la couleur automatique (celle du texte). */
 export const DRAWING_INKS = ['#cf5548', '#c9831f', '#2e7d55', '#4f7cba', '#6e4f9e'];

@@ -1,5 +1,5 @@
 import type { InkStroke } from '@/lib/types';
-import { outlineToSvgPath, strokeOutline } from './strokes';
+import { outlineToSvgPath, paintOrder, strokeOutline } from './strokes';
 import { PRINT_INK } from '@/features/theme/contentColors';
 
 /** Largeur logique d'un dessin de document : les tracés suivent la largeur de la page. */
@@ -12,7 +12,7 @@ export const strokePath = (stroke: InkStroke) => outlineToSvgPath(strokeOutline(
 
 /** Dessin en SVG autonome ; `color` remplace la couleur automatique (exports sur fond blanc). */
 export function drawingSvg(strokes: InkStroke[], height: number, color = PRINT_INK): string {
-  const paths = strokes
+  const paths = paintOrder(strokes)
     .map((s) => {
       const fill = s.color === AUTO_COLOR ? color : s.color;
       const opacity = s.tool === 'highlighter' ? ' fill-opacity="0.35"' : '';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InkStroke } from '@/lib/types';
-import { outlineToSvgPath, strokeHit, strokeOutline } from './strokes';
+import { outlineToSvgPath, paintOrder, strokeHit, strokeOutline } from './strokes';
 
 const line: InkStroke = {
   id: 's1',
@@ -28,5 +28,15 @@ describe('rendu', () => {
     const path = outlineToSvgPath(strokeOutline(line));
     expect(path.startsWith('M')).toBe(true);
     expect(path.endsWith('Z')).toBe(true);
+  });
+});
+
+describe('ordre de peinture', () => {
+  it('passe le surligneur sous l’encre, sans copier une liste sans surligneur', () => {
+    const pen = { id: 'p', tool: 'pen' as const };
+    const marker = { id: 'h', tool: 'highlighter' as const };
+    expect(paintOrder([pen, marker, pen]).map((s) => s.id)).toEqual(['h', 'p', 'p']);
+    const plain = [pen, pen];
+    expect(paintOrder(plain)).toBe(plain);
   });
 });

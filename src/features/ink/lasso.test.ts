@@ -134,6 +134,8 @@ describe('lasso : transformations', () => {
       ['#c00', 6],
       ['#111', 18],
     ]);
+    const marked = restyleStrokes(mixed, new Set(['a', 'h']), { highlight: '#ff0' });
+    expect(marked.map((s) => s.color)).toEqual(['#111', '#ff0']);
   });
 
   it('copie avec de nouveaux identifiants, retire, et ramène dans la page', () => {

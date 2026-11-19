@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { DecorLayer } from '@/features/decor/DecorLayer';
 import { readDecorations, type Decoration } from '@/features/decor/model';
-import { HIGHLIGHTER } from '@/features/theme/contentColors';
 import { useT } from '@/i18n';
 import type {
   InkPoint,
@@ -19,6 +18,7 @@ import type {
   PaperStyle,
   NotebookPage,
 } from '@/lib/types';
+import { eraseArea, type EraserMode } from './eraser';
 import {
   selectionBounds,
   strokesInLasso,
@@ -28,13 +28,18 @@ import {
 } from './lasso';
 import { paperDataUri } from './paper';
 import { SelectionBox, type SelectionAction } from './SelectionBox';
-import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, strokeHit } from './strokes';
+import { recognizeShape } from './shapes';
+import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, paintOrder, strokeHit } from './strokes';
 
 export type Tool = InkTool | 'eraser' | 'lasso';
 
 const ERASER_RADIUS = 10;
 /** Bouton « gomme » à l'arrière de nombreux stylets (Surface Pen, Wacom…). */
 const PEN_ERASER_BUTTON = 32;
+/** Maintien immobile qui transforme le tracé en forme nette (#106). */
+const HOLD_MS = 550;
+/** Bougé toléré pendant le maintien, en pixels à l'écran (la main tremble un peu). */
+const HOLD_TOLERANCE = 4;
 
 export interface PageViewProps {
   page: NotebookPage;
@@ -47,8 +52,16 @@ export interface PageViewProps {
   total: number;
   tool: Tool;
   ink: string;
+  /** Couleur du surligneur (#106). */
+  highlight: string;
   size: number;
+  /** Gomme par tracé entier ou par zone (#106). */
+  eraser: EraserMode;
+  /** Formes reconnues après un maintien (#106). */
+  shapes: boolean;
   penOnly: boolean;
+  /** Premier stylet vu : le carnet active le rejet de la paume (#106). */
+  onPen: () => void;
   /** Vrai pendant un geste à deux doigts (zoom) : aucun tracé ne commence ni ne continue. */
   pinching: { current: boolean };
   onCommit: (pageId: string, strokes: InkStroke[], before: InkStroke[]) => void;
@@ -93,8 +106,12 @@ function PageInk({
   scale,
   tool,
   ink,
+  highlight,
   size,
+  eraser,
+  shapes,
   penOnly,
+  onPen,
   pinching,
   onCommit,
   onDecorations,
@@ -109,11 +126,16 @@ function PageInk({
   const [erased, setErased] = useState<InkStroke[] | null>(null);
   const strokes = erased ?? page.strokes;
   const drawing = useRef<{
+    pointerId: number;
+    pointerType: string;
     stroke: InkStroke | null;
     erasing: boolean;
     before: InkStroke[];
     /** Boucle du lasso en cours (#3). */
     lasso?: Point[];
+    /** Maintien (#106) : point de départ, minuterie, et forme déjà posée. */
+    hold?: { anchor: Point; timer: number };
+    shaped?: boolean;
   } | null>(null);
   // Sélection au lasso : ensemble, cadre et aperçu d'un geste (déplacer, pivoter…).
   const selection = useMemo(() => (selected?.length ? new Set(selected) : null), [selected]);
@@ -143,7 +165,8 @@ function PageInk({
     const ctx = setupCanvas(inkRef.current);
     if (!ctx) return;
     ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-    for (const stroke of strokes ?? [])
+    // Le surligneur d'abord : il passe sous l'encre (#106).
+    for (const stroke of paintOrder(strokes ?? []))
       if (!(moving && selection?.has(stroke.id))) drawStroke(ctx, stroke);
     setupCanvas(liveRef.current);
   }, [strokes, setupCanvas, moving, selection]);
@@ -152,7 +175,8 @@ function PageInk({
     if (!ctx || !preview || !selection || !page.strokes) return;
     ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
     const chosen = page.strokes.filter((s) => selection.has(s.id));
-    for (const stroke of transformStrokes(chosen, selection, preview)) drawStroke(ctx, stroke);
+    for (const stroke of paintOrder(transformStrokes(chosen, selection, preview)))
+      drawStroke(ctx, stroke);
     return () => ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
   }, [preview, selection, page.strokes]);
 
@@ -181,11 +205,30 @@ function PageInk({
     };
   };
 
+  /** Cercle de la gomme, pour voir ce qu'elle va prendre. */
+  const drawEraser = (point: InkPoint) => {
+    const canvas = liveRef.current!;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    ctx.save();
+    ctx.lineWidth = 1.5 / scale;
+    ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue('--text-muted').trim();
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, ERASER_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  };
+
   const eraseAt = (point: InkPoint) => {
     const current = drawing.current!;
     const base = current.erasing ? (erasedRef.current ?? []) : (page.strokes ?? []);
-    const remaining = base.filter((s) => !strokeHit(s, point, ERASER_RADIUS));
-    if (remaining.length !== base.length || !current.erasing) {
+    // Par zone, seule la partie touchée part ; par tracé, tout le tracé touché.
+    const remaining =
+      eraser === 'area'
+        ? eraseArea(base, point, ERASER_RADIUS)
+        : base.filter((s) => !strokeHit(s, point, ERASER_RADIUS));
+    const changed = remaining.length !== base.length || remaining.some((s, i) => s !== base[i]);
+    if (changed || !current.erasing) {
       current.erasing = true;
       erasedRef.current = remaining;
       setErased(remaining);
@@ -193,7 +236,43 @@ function PageInk({
   };
   const erasedRef = useRef<InkStroke[] | null>(null);
 
+  const stopHold = () => {
+    const hold = drawing.current?.hold;
+    if (hold) window.clearTimeout(hold.timer);
+    if (drawing.current) drawing.current.hold = undefined;
+  };
+
+  /** Tracé tenu immobile : s'il ressemble à une forme, il devient cette forme, nette. */
+  const armHold = (point: Point) => {
+    const current = drawing.current!;
+    stopHold();
+    current.hold = {
+      anchor: point,
+      timer: window.setTimeout(() => {
+        const stroke = drawing.current?.stroke;
+        if (!stroke || drawing.current !== current) return;
+        const shape = recognizeShape(stroke.points);
+        if (!shape) return;
+        stroke.points = shape.points;
+        current.shaped = true;
+        const ctx = liveRef.current!.getContext('2d')!;
+        ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+        drawStroke(ctx, stroke);
+      }, HOLD_MS),
+    };
+  };
+
+  // Une page qui se démonte en plein maintien ne laisse pas de minuterie derrière elle.
+  useEffect(() => {
+    const current = drawing;
+    return () => {
+      const hold = current.current?.hold;
+      if (hold) window.clearTimeout(hold.timer);
+    };
+  }, []);
+
   const cancel = () => {
+    stopHold();
     drawing.current = null;
     erasedRef.current = null;
     setErased(null);
@@ -201,25 +280,40 @@ function PageInk({
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const pen = event.pointerType === 'pen';
+    if (pen) onPen();
     // Page pas encore lue : rien ne s'écrit par-dessus des tracés absents.
     if (!page.strokes || pinching.current) return;
-    if (penOnly && event.pointerType !== 'pen') return;
+    if (penOnly && !pen) return;
+    // Rejet de la paume (#106) : la paume posée avant le stylet a commencé un tracé, le stylet
+    // le remplace ; sinon, un second contact pendant un tracé est ignoré.
+    if (drawing.current) {
+      if (!(pen && drawing.current.pointerType !== 'pen')) return;
+      cancel();
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = toPoint(event.nativeEvent);
     const erasing = tool === 'eraser' || (event.buttons & PEN_ERASER_BUTTON) !== 0;
-    drawing.current = { stroke: null, erasing: false, before: page.strokes };
+    drawing.current = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      stroke: null,
+      erasing: false,
+      before: page.strokes,
+    };
     if (tool === 'lasso' && !erasing) {
       drawing.current.lasso = [point];
       return;
     }
     if (erasing) {
       eraseAt(point);
+      drawEraser(point);
       return;
     }
     drawing.current.stroke = {
       id: crypto.randomUUID(),
       tool: tool as InkTool,
-      color: tool === 'highlighter' ? HIGHLIGHTER : ink,
+      color: tool === 'highlighter' ? highlight : ink,
       size: tool === 'highlighter' ? size * 3 : size,
       points: [point],
     };
@@ -227,7 +321,9 @@ function PageInk({
 
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const current = drawing.current;
-    if (!current) return;
+    // Un stylet qui survole la page suffit à le détecter.
+    if (!current && event.pointerType === 'pen') onPen();
+    if (!current || current.pointerId !== event.pointerId) return;
     // Deux doigts : c'est un zoom, le tracé commencé est abandonné.
     if (pinching.current) return cancel();
     // Les événements regroupés donnent tous les points captés (120-240 Hz pour un stylet).
@@ -239,8 +335,11 @@ function PageInk({
     }
     if (!current.stroke) {
       events.forEach((e) => eraseAt(toPoint(e)));
+      drawEraser(toPoint(event.nativeEvent));
       return;
     }
+    // Forme posée : elle ne bouge plus jusqu'au relâchement.
+    if (current.shaped) return;
     const points = current.stroke.points;
     for (const e of events) {
       const point = toPoint(e);
@@ -252,12 +351,23 @@ function PageInk({
     ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
     drawStroke(ctx, current.stroke, false);
     onStrokeTime?.(event.timeStamp);
+    // Le maintien repart dès que le stylet bouge vraiment.
+    if (shapes) {
+      const last = points[points.length - 1];
+      const hold = current.hold;
+      if (
+        !hold ||
+        Math.hypot(last.x - hold.anchor.x, last.y - hold.anchor.y) * scale > HOLD_TOLERANCE
+      )
+        armHold(last);
+    }
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const current = drawing.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    stopHold();
     drawing.current = null;
-    if (!current) return;
     liveRef.current?.getContext('2d')?.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
     if (current.lasso) {
       onSelect(page.id, strokesInLasso(page.strokes ?? [], current.lasso));
@@ -283,7 +393,9 @@ function PageInk({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={cancel}
+        onPointerCancel={(e) => {
+          if (drawing.current?.pointerId === e.pointerId) cancel();
+        }}
       />
       <DecorLayer
         decorations={decorations}

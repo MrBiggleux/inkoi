@@ -1,5 +1,11 @@
 import { paperSvg } from '@/features/ink/paper';
-import { outlineToSvgPath, PAGE_HEIGHT, PAGE_WIDTH, strokeOutline } from '@/features/ink/strokes';
+import {
+  outlineToSvgPath,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  paintOrder,
+  strokeOutline,
+} from '@/features/ink/strokes';
 import { pagePaper, readNotebook } from '@/lib/notebook';
 import type { NotebookContent, NotebookPage } from '@/lib/types';
 import { escapeHtml as escapeXml } from './escape';
@@ -14,7 +20,7 @@ function svgInner(svg: string): string {
 export function notebookPageSvgBody(notebook: NotebookContent, page: NotebookPage): string {
   const { paper: style, paperColor } = pagePaper(notebook, page);
   const paper = svgInner(paperSvg(style, paperColor, { width: PAGE_WIDTH, height: PAGE_HEIGHT }));
-  const strokes = (page.strokes ?? [])
+  const strokes = paintOrder(page.strokes ?? [])
     .map((stroke) => {
       const d = outlineToSvgPath(strokeOutline(stroke));
       if (!d) return '';

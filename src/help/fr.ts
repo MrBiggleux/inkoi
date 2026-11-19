@@ -188,7 +188,8 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            'Le bouton **gomme** du stylet efface ; le mode **stylet seul** ignore le doigt et la paume.',
+            'Le bouton **gomme** du stylet efface. La gomme efface un **tracé** entier ou seulement la **zone** touchée (le tracé est coupé). Le mode **stylet seul** ignore le doigt et la paume ; il s’active de lui-même au premier stylet (rejet de la paume).',
+            'Le **surligneur** (jaune, vert, rose ou bleu) passe sous l’encre. **Formes** : tenez le stylet immobile en fin de tracé, un trait, un rectangle, un cercle, une ellipse ou une flèche devient net.',
             '{key:undo} annule le dernier tracé, {key:redo} le rétablit.',
             'Un carnet a **plusieurs pages**, l’une sous l’autre : « Ajouter une page » en bas ou + dans la barre (après la page en cours, au même papier). Le bouton **Miniatures** affiche les pages : un clic y va ; glissez une miniature, ou Alt+↑ / Alt+↓, pour la déplacer ; clic droit ou touche Menu pour insérer après, monter, descendre ou supprimer. Le **papier** se choisit par page.',
             '**Zoom** : {key:notebookZoom}, pincer à deux doigts ou les boutons − et + ; le pourcentage revient à la largeur de la page.',

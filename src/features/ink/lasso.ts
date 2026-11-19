@@ -114,15 +114,21 @@ export function transformStrokes(
   });
 }
 
-/** Encre ou épaisseur des tracés choisis (le surligneur garde son encre translucide). */
+/**
+ * Encre ou épaisseur des tracés choisis : `color` pour l'encre, `highlight` pour le surligneur
+ * (chacun garde sa famille de couleurs).
+ */
 export function restyleStrokes(
   strokes: readonly InkStroke[],
   ids: ReadonlySet<string>,
-  style: { color?: string; size?: number },
+  style: { color?: string; highlight?: string; size?: number },
 ): InkStroke[] {
   return strokes.map((stroke) => {
     if (!ids.has(stroke.id)) return stroke;
-    const color = stroke.tool === 'highlighter' ? stroke.color : (style.color ?? stroke.color);
+    const color =
+      stroke.tool === 'highlighter'
+        ? (style.highlight ?? stroke.color)
+        : (style.color ?? stroke.color);
     const size =
       style.size === undefined
         ? stroke.size

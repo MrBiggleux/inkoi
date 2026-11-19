@@ -69,3 +69,16 @@ export function strokeHit(stroke: InkStroke, point: InkPoint, radius: number): b
   }
   return false;
 }
+
+/**
+ * Ordre de peinture (#106) : le surligneur passe sous l'encre, comme un vrai feutre fluo posé
+ * avant l'écriture. L'ordre d'écriture est gardé dans chaque groupe ; sans surligneur, la même
+ * liste est rendue (aucune copie).
+ */
+export function paintOrder<T extends Pick<InkStroke, 'tool'>>(strokes: readonly T[]): readonly T[] {
+  if (!strokes.some((s) => s.tool === 'highlighter')) return strokes;
+  return [
+    ...strokes.filter((s) => s.tool === 'highlighter'),
+    ...strokes.filter((s) => s.tool !== 'highlighter'),
+  ];
+}
