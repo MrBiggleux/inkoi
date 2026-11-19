@@ -33,7 +33,7 @@ use inkoi_core::{ydoc, Page, PageMeta, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::crypto::{Vault, VaultHeader};
+use crate::crypto::{Vault, VaultHeader, VAULT_FORMAT};
 use crate::error::{Result, SyncError};
 use crate::journal::{CompactPolicy, Cursors, Journal};
 use crate::record::{
@@ -72,6 +72,29 @@ pub fn read_header(root: &Path) -> Result<Option<VaultHeader>> {
         }
     }
     Ok(None)
+}
+
+/// Passe le coffre au format courant (#102) : chaque en-tête présent est réécrit avec le format 2
+/// et un texte de contrôle que les versions d'avant ne savent pas vérifier. Renvoie vrai si le
+/// coffre était à un format plus ancien.
+pub fn upgrade_vault(root: &Path, vault: &Vault) -> Result<bool> {
+    let mut upgraded = false;
+    for name in [HEADER_FILE, RENAMED_HEADER_FILE] {
+        let path = root.join(name);
+        let data = match std::fs::read(&path) {
+            Ok(data) => data,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.into()),
+        };
+        let header: VaultHeader = serde_json::from_slice(&data).map_err(|_| SyncError::NotAVault)?;
+        if header.format >= VAULT_FORMAT {
+            continue;
+        }
+        let header = vault.upgraded_header(&header)?;
+        write_atomic(&path, &serde_json::to_vec_pretty(&header)?)?;
+        upgraded = true;
+    }
+    Ok(upgraded)
 }
 
 /// Le dossier contient-il un en-tête de coffre (sous l'un ou l'autre nom) ?
@@ -154,6 +177,9 @@ pub struct SyncReport {
     pub docs_sent: usize,
     /// Documents en Yjs : documents qui ont reçu des modifications d'un autre appareil.
     pub docs_received: usize,
+    /// Coffre passé du format 1 au format 2 pendant ce passage (#102) : nombre de documents
+    /// devenus une mise à jour initiale (`None` : pas de migration).
+    pub migrated: Option<usize>,
     pub devices: Vec<DeviceInfo>,
 }
 
@@ -241,8 +267,55 @@ struct Plan {
     counter: u64,
 }
 
+impl SyncReport {
+    /// Ajoute un second passage au compte rendu (migration du coffre).
+    fn absorb(&mut self, next: SyncReport) {
+        self.sent += next.sent;
+        self.received += next.received;
+        self.deleted += next.deleted;
+        self.conflicts.extend(next.conflicts);
+        self.changed.extend(next.changed);
+        self.changed.sort();
+        self.changed.dedup();
+        self.attachments_sent += next.attachments_sent;
+        self.attachments_received += next.attachments_received;
+        self.unreadable = next.unreadable;
+        self.postponed = next.postponed;
+        self.newer = next.newer;
+        self.docs_sent += next.docs_sent;
+        self.docs_received += next.docs_received;
+        self.devices = next.devices;
+    }
+}
+
 /// Synchronise la base avec le coffre, dans les deux sens.
+///
+/// Coffre au format 1 (#102) : après un passage ordinaire (les pages sont alors à jour), chaque
+/// document reçoit son état Yjs (mise à jour initiale, la même sur deux appareils au même
+/// contenu), l'en-tête passe au format 2, puis un second passage publie ces documents. Un arrêt
+/// en cours de route est repris au passage suivant.
 pub fn sync(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncReport> {
+    let header = read_header(options.root)?.ok_or(SyncError::NotAVault)?;
+    if header.format > VAULT_FORMAT {
+        return Err(SyncError::UnsupportedVault);
+    }
+    let mut report = pass(store, options)?;
+    if header.format < VAULT_FORMAT {
+        // Un document à la fois : la base n'est jamais bloquée longtemps pour l'interface.
+        let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+        let ids = lock()?.unseeded_documents()?;
+        let mut seeded = 0;
+        for id in ids {
+            seeded += usize::from(lock()?.seed_document(&id)?);
+        }
+        upgrade_vault(options.root, options.vault)?;
+        report.absorb(pass(store, options)?);
+        report.migrated = Some(seeded);
+    }
+    Ok(report)
+}
+
+fn pass(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncReport> {
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let mut report = SyncReport::default();
 

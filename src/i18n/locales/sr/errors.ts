@@ -81,7 +81,7 @@ export const errors: Messages['errors'] = {
   syncPassphraseChanged: 'Tajna fraza sefa je promenjena: ponovo ga otključajte',
   wrongPassphrase: 'Pogrešna tajna fraza',
   notAVault: 'Ova fascikla ne sadrži ispravan Inkoi sef',
-  unsupportedVault: 'Ovaj sef je napravila novija verzija programa Inkoi',
+  unsupportedVault: 'Ovaj sef koristi noviji format: ažurirajte Inkoi da biste ga sinhronizovali',
   vaultExists: 'Sef već postoji u ovoj fascikli',
   vaultCorrupt: 'Datoteka sefa je nečitljiva (nepotpuna ili izmenjena)',
   updateFailed: 'Ažuriranje nije uspelo',

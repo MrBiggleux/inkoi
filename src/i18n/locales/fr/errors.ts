@@ -88,7 +88,8 @@ export const errors = {
   syncPassphraseChanged: 'La phrase secrète du coffre a changé : déverrouillez-le à nouveau',
   wrongPassphrase: 'Phrase secrète incorrecte',
   notAVault: 'Ce dossier ne contient pas de coffre Inkoi valide',
-  unsupportedVault: 'Ce coffre a été créé par une version plus récente d’Inkoi',
+  unsupportedVault:
+    'Ce coffre utilise un format plus récent : mettez Inkoi à jour pour le synchroniser',
   vaultExists: 'Un coffre existe déjà dans ce dossier',
   vaultCorrupt: 'Fichier du coffre illisible (incomplet ou modifié)',
   updateFailed: 'Mise à jour impossible',

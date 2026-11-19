@@ -35,6 +35,8 @@ export interface SyncReport {
   docsSent: number;
   /** Documents en Yjs : documents qui ont reçu des modifications d'un autre appareil. */
   docsReceived: number;
+  /** Coffre passé du format 1 au format 2 pendant ce passage (#102) : documents amorcés. */
+  migrated: number | null;
   devices: SyncDevice[];
 }
 

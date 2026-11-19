@@ -82,7 +82,7 @@ export const errors: Messages['errors'] = {
   syncPassphraseChanged: 'The vault passphrase changed: unlock it again',
   wrongPassphrase: 'Wrong passphrase',
   notAVault: 'This folder does not contain a valid Inkoi vault',
-  unsupportedVault: 'This vault was created by a newer version of Inkoi',
+  unsupportedVault: 'This vault uses a newer format: update Inkoi to sync it',
   vaultExists: 'A vault already exists in this folder',
   vaultCorrupt: 'Unreadable vault file (incomplete or modified)',
   updateFailed: 'Update failed',

@@ -44,6 +44,20 @@ fn main() {
     println!("| --- | ---: | --- |");
     pass("Premier passage (coffre neuf)");
     let idle = pass("Passage sans changement");
+    // Migration d'un coffre au format 1 (#102) : chaque document reçoit son état Yjs, puis un
+    // passage publie ces états dans le journal.
+    let start = Instant::now();
+    let ids = store.lock().expect("base").unseeded_documents().expect("documents");
+    let seeded = ids
+        .iter()
+        .filter(|id| store.lock().expect("base").seed_document(id).expect("amorce"))
+        .count();
+    println!(
+        "| Migration : amorce des {seeded} documents | {:.1} | une fois par appareil |",
+        start.elapsed().as_secs_f64() * 1e3
+    );
+    pass("Passage qui publie les documents amorcés");
+    pass("Passage sans changement, documents en Yjs");
     println!(
         "\nCible du passage sans changement : 300 ms → {}",
         if idle <= 300.0 { "✅" } else { "❌" }

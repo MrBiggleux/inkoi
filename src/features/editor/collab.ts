@@ -15,6 +15,27 @@ export const DOC_ATTRS = 'docAttrs';
 
 type Json = JSONContent & Record<string, unknown>;
 
+/** Nœuds texte voisins aux mêmes marques réunis, comme ProseMirror (même règle que le cœur). */
+function mergeTexts(items: unknown[]): unknown[] {
+  const out: Record<string, unknown>[] = [];
+  for (const item of items as Record<string, unknown>[]) {
+    const last = out.at(-1);
+    if (
+      last?.type === 'text' &&
+      item?.type === 'text' &&
+      JSON.stringify(last.marks) === JSON.stringify(item.marks)
+    ) {
+      out[out.length - 1] = {
+        ...last,
+        text: `${String(last.text ?? '')}${String(item.text ?? '')}`,
+      };
+      continue;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
 /**
  * Forme comparable d'un JSON ProseMirror : attributs nuls et vides retirés, marques triées. Le
  * JSON de l'éditeur et celui que le cœur dérive d'un même `Y.Doc` ont la même forme normalisée
@@ -35,9 +56,9 @@ export function normalizePm(value: unknown): unknown {
       const marks = ((v as unknown[]) ?? []).map(normalizePm) as { type?: string }[];
       marks.sort((a, b) => (a.type ?? '').localeCompare(b.type ?? ''));
       if (marks.length) out[key] = marks;
-    } else if (key === 'content' && source.type !== 'doc') {
-      const items = ((v as unknown[]) ?? []).map(normalizePm);
-      if (items.length) out[key] = items;
+    } else if (key === 'content') {
+      const items = mergeTexts(((v as unknown[]) ?? []).map(normalizePm));
+      if (items.length || source.type === 'doc') out[key] = items;
     } else {
       out[key] = normalizePm(v);
     }

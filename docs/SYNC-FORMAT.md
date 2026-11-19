@@ -35,7 +35,7 @@ C'est le seul fichier en clair. Il ne contient aucun secret.
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "vault": "<uuid sans tirets>",
   "kdf": {
     "algorithm": "argon2id",
@@ -53,11 +53,35 @@ C'est le seul fichier en clair. Il ne contient aucun secret.
   - Les versions publiées entre le renommage et sa correction (#100) écrivaient `inkoi-sync.json`. Ce nom est encore
     lu : `read_header` essaie `notylus-sync.json`, puis `inkoi-sync.json`.
   - Un coffre n'est jamais recréé par-dessus l'un ou l'autre.
-- **`format`** : format du coffre. Un appareil refuse d'ouvrir un format qu'il ne connaît pas (`UnsupportedVault`).
-  Le journal du § 5 n'a pas changé ce numéro : il s'ajoute à côté des fichiers du format 1, que les versions
-  précédentes continuent de lire. Le passage au format 2 viendra avec la migration des pages (B3.3, #102).
-- **`check`** : le texte `notylus`, scellé avec l'étiquette `coffre` (§ 2). Il permet de vérifier la phrase secrète
-  sans rien déchiffrer d'autre.
+- **`format`** : format du coffre, 2 depuis les documents en Yjs (`VAULT_FORMAT`, #102). Un appareil refuse
+  d'ouvrir un format qu'il ne connaît pas (`UnsupportedVault`, « mettez Inkoi à jour »), avec la phrase comme avec la
+  clé gardée dans le trousseau, et n'écrit alors rien dans le coffre. Un coffre neuf est créé au format 2.
+- **`check`** : le texte `notylus`, scellé avec l'étiquette `coffre-v2` au format 2 (`coffre` au format 1, § 2). Il
+  permet de vérifier la phrase secrète sans rien déchiffrer d'autre.
+
+### Migration du format 1 au format 2 (#102)
+
+Le premier appareil à jour qui synchronise un coffre au format 1 le migre, au cours d'un même passage :
+
+1. un passage ordinaire, pour que les pages soient à jour avant tout ;
+2. chaque document qui n'a pas encore d'état Yjs devient une **mise à jour initiale** (amorce de
+   [ARCHITECTURE.md](ARCHITECTURE.md#documents-en-yjs-adr-0005-101)). L'amorce est la même sur deux appareils
+   au même contenu : deux migrations parallèles ne dupliquent rien. Un document illisible ou d'une version plus
+   récente est laissé tel quel ;
+3. l'en-tête est réécrit au format 2 (même identifiant, même dérivation de clé, texte de contrôle scellé sous
+   `coffre-v2`), sous chacun des noms où il existe ;
+4. un second passage publie les versions `yjs` (§ 4) et les journaux (§ 5).
+
+Un arrêt en cours de route est repris au passage suivant (l'en-tête n'est réécrit qu'après les amorces). Les autres
+appareils à jour trouvent un coffre au format 2 : ils ne migrent rien et reprennent les documents par le journal.
+`SyncReport.migrated` donne le nombre de documents amorcés ; l'interface invite à mettre à jour les autres appareils.
+
+**Appareils restés sur une version d'avant** : elles vérifient le texte de contrôle sous `coffre` et échouent. Elles
+affichent « la phrase secrète du coffre a changé », puis, à la nouvelle saisie, refusent le format 2 (« ce coffre a
+été créé par une version plus récente d'Inkoi ») et n'écrivent plus rien. Leurs modifications restent sur l'appareil
+et partent après la mise à jour : une version sans `yjs` n'écrase jamais un document en Yjs, son contenu devient une
+copie s'il diffère (§ 4). Test sur un coffre réel écrit par la version d'avant :
+`crates/inkoi-sync/tests/migration_v2.rs` (générateur dans `tests/fixtures/generer_coffre_v1.rs`).
 
 ## 2. Clés et scellement
 
@@ -228,8 +252,6 @@ a publié pour un document (reconstruction locale, vérifications).
 
 ### Évolutions prévues
 
-- **B3.3 (#102)** : migration. Chaque page devient une mise à jour initiale et l'en-tête passe au format 2. Un
-  appareil v1 voit alors « format 2 » et demande la mise à jour, sans rien écraser.
 - Un instantané ne couvre que les mises à jour de son auteur. Le journal d'un appareil retiré du coffre reste donc
   lisible jusqu'à ce qu'un instantané commun le remplace (non prévu pour l'instant).
 

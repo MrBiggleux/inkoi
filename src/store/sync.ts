@@ -117,6 +117,10 @@ function announce(report: SyncReport, manual: boolean) {
       10000,
     );
   }
+  // Coffre passé au format 2 (#102) : les autres appareils doivent être mis à jour.
+  if (report.migrated !== null && report.migrated !== undefined) {
+    push({ kind: 'info', message: t('sync.toast.migrated') }, 15000);
+  }
   if (!manual) return;
   const attachments = report.attachmentsSent + report.attachmentsReceived;
   const parts = [

@@ -12,3 +12,5 @@ docs/design/maquettes
 crates/inkoi-core/tests/fixtures
 # Types générés depuis Rust (ts-rs, #94) : relus par `cargo test`, pas mis en forme.
 src/lib/generated
+# Coffre réel écrit par une version d'avant (#102) : gardé tel quel, octet pour octet.
+crates/inkoi-sync/tests/fixtures/coffre-v1

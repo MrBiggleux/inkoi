@@ -60,7 +60,11 @@ impl Session {
         if self.vault.is_none() {
             let key = self.key.as_ref().ok_or(err!(SyncLocked))?;
             let header = read_header(Path::new(&self.config.folder))?.ok_or(err!(SyncFolderMissing))?;
-            let vault = Vault::from_key(&header, key).map_err(|_| err!(SyncPassphraseChanged))?;
+            // Coffre d'un format plus récent (#102) : mettre Inkoi à jour, pas ressaisir la phrase.
+            let vault = Vault::from_key(&header, key).map_err(|e| match e {
+                SyncError::UnsupportedVault => err!(UnsupportedVault),
+                _ => err!(SyncPassphraseChanged),
+            })?;
             self.vault = Some(Arc::new(vault));
         }
         Ok(self.vault.clone().expect("coffre ouvert"))

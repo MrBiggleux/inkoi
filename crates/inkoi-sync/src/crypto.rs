@@ -17,7 +17,24 @@ use crate::error::{Result, SyncError};
 /// En-tête des fichiers scellés (format 1).
 const MAGIC: &[u8; 4] = b"NTY1";
 const NONCE_LEN: usize = 24;
+/// Nature du texte de contrôle d'un coffre au format 1.
 const CHECK_LABEL: &str = "coffre";
+/// Nature du texte de contrôle à partir du format 2 (#102). Une version d'avant ne sait pas le
+/// vérifier : elle croit la phrase changée, puis, à la nouvelle saisie, voit un coffre « créé par
+/// une version plus récente d'Inkoi » (`unlock` refuse tout format autre que 1) et n'écrit plus rien.
+const CHECK_LABEL_V2: &str = "coffre-v2";
+
+/// Format des coffres que cette version crée et sait synchroniser : 2 depuis les documents en Yjs
+/// (ADR 0005, #102). Un coffre au format 1 est migré au premier passage.
+pub const VAULT_FORMAT: u32 = 2;
+
+fn check_label(format: u32) -> &'static str {
+    if format >= 2 {
+        CHECK_LABEL_V2
+    } else {
+        CHECK_LABEL
+    }
+}
 const CHECK_TEXT: &[u8] = b"notylus";
 
 /// Paramètres de dérivation, enregistrés en clair dans l'en-tête du coffre pour pouvoir évoluer.
@@ -84,9 +101,9 @@ impl Vault {
         let master = derive(passphrase, &kdf)?;
         let vault = uuid::Uuid::new_v4().simple().to_string();
         let keys = Self::from_master(master, vault.clone());
-        let check = hex::encode(keys.seal(CHECK_LABEL, CHECK_TEXT)?);
+        let check = hex::encode(keys.seal(check_label(VAULT_FORMAT), CHECK_TEXT)?);
         let header = VaultHeader {
-            format: 1,
+            format: VAULT_FORMAT,
             vault,
             kdf,
             check,
@@ -96,17 +113,24 @@ impl Vault {
 
     /// Ouvre un coffre existant ; une mauvaise phrase est refusée.
     pub fn unlock(header: &VaultHeader, passphrase: &str) -> Result<Self> {
-        if header.format != 1 || header.kdf.algorithm != "argon2id" {
+        Self::supported(header)?;
+        Self::from_key(header, &*derive(passphrase, &header.kdf)?)
+    }
+
+    /// Format et dérivation que cette version sait lire.
+    fn supported(header: &VaultHeader) -> Result<()> {
+        if header.format == 0 || header.format > VAULT_FORMAT || header.kdf.algorithm != "argon2id" {
             return Err(SyncError::UnsupportedVault);
         }
-        Self::from_key(header, &*derive(passphrase, &header.kdf)?)
+        Ok(())
     }
 
     /// Ouvre un coffre avec une clé déjà dérivée (gardée dans le trousseau du système).
     pub fn from_key(header: &VaultHeader, key: &[u8; 32]) -> Result<Self> {
+        Self::supported(header)?;
         let keys = Self::from_master(Zeroizing::new(*key), header.vault.clone());
         let check = hex::decode(&header.check).map_err(|_| SyncError::NotAVault)?;
-        match keys.open(CHECK_LABEL, &check) {
+        match keys.open(check_label(header.format), &check) {
             Ok(text) if text == CHECK_TEXT => Ok(keys),
             _ => Err(SyncError::WrongPassphrase),
         }
@@ -121,6 +145,16 @@ impl Vault {
             master,
             id,
         }
+    }
+
+    /// En-tête au format courant pour ce coffre (même clé, même identifiant) : texte de contrôle
+    /// scellé de nouveau sous la nature du format 2.
+    pub fn upgraded_header(&self, header: &VaultHeader) -> Result<VaultHeader> {
+        Ok(VaultHeader {
+            format: VAULT_FORMAT,
+            check: hex::encode(self.seal(check_label(VAULT_FORMAT), CHECK_TEXT)?),
+            ..header.clone()
+        })
     }
 
     /// Clé maîtresse, à confier au trousseau du système (jamais écrite dans le dossier).

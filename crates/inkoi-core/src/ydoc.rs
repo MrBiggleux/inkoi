@@ -293,6 +293,28 @@ pub fn to_json(update: &[u8]) -> Result<Value> {
     Ok(Value::Object(json))
 }
 
+/// Nœuds texte voisins aux mêmes marques réunis, comme ProseMirror le fait toujours (un JSON écrit
+/// à la main ou par une ancienne version peut les avoir séparés ; Yjs les réunit).
+fn merge_texts(items: impl Iterator<Item = Value>) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for item in items {
+        let is_text = |v: &Value| v.get("type").and_then(Value::as_str) == Some("text");
+        if let Some(last) = out.last_mut() {
+            if is_text(last) && is_text(&item) && last.get("marks") == item.get("marks") {
+                let joined = format!(
+                    "{}{}",
+                    last.get("text").and_then(Value::as_str).unwrap_or(""),
+                    item.get("text").and_then(Value::as_str).unwrap_or("")
+                );
+                last["text"] = Value::String(joined);
+                continue;
+            }
+        }
+        out.push(item);
+    }
+    out
+}
+
 /// Forme comparable d'un JSON ProseMirror : attributs nuls et vides retirés, marques triées.
 /// Le JSON de l'éditeur et le JSON dérivé d'un même document ont la même forme normalisée.
 pub fn normalize(value: &Value) -> Value {
@@ -326,9 +348,9 @@ pub fn normalize(value: &Value) -> Value {
                             out.insert(key.clone(), Value::Array(marks));
                         }
                     }
-                    "content" if map.get("type").and_then(Value::as_str) != Some("doc") => {
-                        let items: Vec<Value> = v.as_array().into_iter().flatten().map(normalize).collect();
-                        if !items.is_empty() {
+                    "content" => {
+                        let items = merge_texts(v.as_array().into_iter().flatten().map(normalize));
+                        if !items.is_empty() || map.get("type").and_then(Value::as_str) == Some("doc") {
                             out.insert(key.clone(), Value::Array(items));
                         }
                     }
@@ -636,6 +658,7 @@ impl SqliteStore {
                 "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?3, 1)",
                 params![id, state, empty_update()],
             )?;
+            s.resync_page(id)?;
             Ok(DocState { state, awaiting: false })
         })
     }
@@ -706,6 +729,14 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// La page devient tenue en Yjs : son empreinte de synchronisation change (le contenu n'y
+    /// entre plus), le passage suivant la réexamine et publie sa version `yjs`.
+    fn resync_page(&self, id: &str) -> Result<()> {
+        self.conn
+            .execute("UPDATE sync_pages SET updated_at = '' WHERE page_id = ?1", [id])?;
+        Ok(())
+    }
+
     fn ensure_document(&self, page: &Page) -> Result<()> {
         if page.kind != PageKind::Document || !crate::content::is_writable(&page.kind, page.schema) {
             return Err(CoreError::ReadOnlyContent(page.id.clone()));
@@ -763,6 +794,27 @@ impl SqliteStore {
             return Ok(());
         };
         self.write_doc_state(&page.id, &state)
+    }
+
+    /// Documents qui n'ont pas encore d'état Yjs (migration du coffre au format 2, #102).
+    pub fn unseeded_documents(&self) -> Result<Vec<String>> {
+        let known = self.doc_state_ids()?;
+        Ok(self
+            .list_pages()?
+            .into_iter()
+            .filter(|p| p.kind == PageKind::Document && !known.contains(&p.id))
+            .map(|p| p.id)
+            .collect())
+    }
+
+    /// Amorce l'état Yjs d'un document pour la migration du coffre : vrai s'il en a reçu un. Un
+    /// document illisible ou d'une version plus récente est laissé tel quel.
+    pub fn seed_document(&self, id: &str) -> Result<bool> {
+        match self.doc_state(id) {
+            Ok(_) => Ok(true),
+            Err(CoreError::CorruptContent(_) | CoreError::ReadOnlyContent(_) | CoreError::PageNotFound(_)) => Ok(false),
+            Err(e) => Err(e),
+        }
     }
 
     /// Pages dont le contenu est tenu par Yjs.
@@ -828,6 +880,7 @@ impl SqliteStore {
             let (state, shared) = match row {
                 Some((state, shared)) => (apply(&state, &[update])?, apply(&shared, &[update])?),
                 None => {
+                    s.resync_page(id)?;
                     let state = apply(&empty_update(), &[update])?;
                     (state.clone(), state)
                 }
@@ -986,6 +1039,21 @@ mod tests {
         assert_eq!(mark_name("comment--AbCd+/9="), "comment");
         assert_eq!(mark_name("bold"), "bold");
         assert_eq!(mark_name("a--b"), "a--b");
+    }
+
+    #[test]
+    fn neighbouring_texts_with_the_same_marks_are_one() {
+        let split = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+            { "type": "text", "text": "Deux" }, { "type": "text", "text": " mots" },
+            { "type": "text", "text": "!", "marks": [{ "type": "bold" }] }
+        ]}]});
+        let joined = json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+            { "type": "text", "text": "Deux mots" },
+            { "type": "text", "text": "!", "marks": [{ "type": "bold" }] }
+        ]}]});
+        assert_eq!(normalize(&split), normalize(&joined));
+        // Yjs les réunit aussi : le JSON dérivé de l'amorce a la même forme.
+        assert_eq!(normalize(&to_json(&seed(&split, 1 << 40)).unwrap()), normalize(&joined));
     }
 
     #[test]

@@ -121,5 +121,8 @@ export const sync = {
     deleted: { one: '{count} page supprimée', other: '{count} pages supprimées' },
     done: 'Synchronisé : {parts}.',
     upToDate: 'Déjà à jour.',
+    /** Coffre passé au format 2 (#102). */
+    migrated:
+      'Coffre mis à jour : les documents modifiés sur plusieurs appareils se fusionnent désormais bloc par bloc. Mettez Inkoi à jour sur vos autres appareils pour continuer à les synchroniser.',
   },
 };

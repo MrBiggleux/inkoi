@@ -110,5 +110,7 @@ export const sync: Messages['sync'] = {
     deleted: { one: '{count} page deleted', other: '{count} pages deleted' },
     done: 'Synced: {parts}.',
     upToDate: 'Already up to date.',
+    migrated:
+      'Vault updated: documents edited on several devices are now merged block by block. Update Inkoi on your other devices to keep syncing them.',
   },
 };

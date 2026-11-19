@@ -11,10 +11,10 @@ pub mod journal;
 pub mod record;
 pub mod vv;
 
-pub use crypto::{Vault, VaultHeader};
+pub use crypto::{Vault, VaultHeader, VAULT_FORMAT};
 pub use engine::{
-    create_vault, has_pages, is_attachment_id, is_device_id, is_vault, read_header, sync, Conflict, SyncOptions,
-    SyncReport, CONFLICT_SUFFIX, COUNTER_KEY, HEADER_FILE, RENAMED_HEADER_FILE,
+    create_vault, has_pages, is_attachment_id, is_device_id, is_vault, read_header, sync, upgrade_vault, Conflict,
+    SyncOptions, SyncReport, CONFLICT_SUFFIX, COUNTER_KEY, HEADER_FILE, RENAMED_HEADER_FILE,
 };
 pub use error::{Result, SyncError};
 pub use journal::{CompactPolicy, Compaction, Cursors, DocUpdate, Journal, JournalRead, JOURNAL_FORMAT};

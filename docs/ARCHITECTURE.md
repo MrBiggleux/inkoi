@@ -390,7 +390,11 @@ tenu à jour à chaque changement de format.
   avant toute suppression). La lecture suit des curseurs gardés par l'appelant, s'arrête au premier trou ou fichier
   illisible et repart d'un instantané quand les mises à jour attendues ont été compactées. Chaque passage lit d'abord
   les journaux des autres appareils (curseurs dans le réglage `sync.docCursors`), puis publie les modifications des
-  documents d'ici (#101, ci-dessous). La migration des pages viendra avec B3.3 (#102).
+  documents d'ici (#101, ci-dessous).
+- **Format du coffre** (#102) : 2 depuis les documents en Yjs. Le premier appareil à jour qui synchronise un coffre au
+  format 1 le migre : passage ordinaire, amorce de chaque document (un à la fois, la base n'est pas bloquée), en-tête
+  réécrit au format 2, second passage qui publie. Les versions d'avant ne savent plus vérifier le texte de contrôle :
+  elles s'arrêtent et demandent la mise à jour (détail dans [SYNC-FORMAT.md](SYNC-FORMAT.md)).
 - **Documents en Yjs** (#101) : la version d'un document tenu en Yjs porte `yjs: true`. Son contenu n'entre plus dans
   les empreintes (il fusionne par le journal) : deux modifications parallèles ne font plus de copie, et la version
   gagnante n'apporte que le titre, la place et les métadonnées, le contenu restant celui de l'état Yjs d'ici. Une
@@ -410,9 +414,8 @@ tenu à jour à chaque changement de format.
   devient une page « (modifications locales) ».
 - Après un passage qui a changé des pages, les métadonnées sont relues (`useLibrary.load`).
 - Limites actuelles : fusion bloc par bloc pour les documents seulement (carnets, diagrammes et bases à la page,
-  phases 4 à 7), contenu des documents modifiés en Yjs pas transmis aux appareils restés sur une version d'avant
-  #101 (le format 2 du coffre les fera mettre à jour, #102), pièces jointes jamais supprimées du coffre, réglages
-  (thème, connecteurs) propres à chaque appareil, pas de changement de phrase secrète.
+  phases 4 à 7), pièces jointes jamais supprimées du coffre, réglages (thème, connecteurs) propres à chaque appareil,
+  pas de changement de phrase secrète.
 
 ### Documents en Yjs (ADR 0005, #101)
 

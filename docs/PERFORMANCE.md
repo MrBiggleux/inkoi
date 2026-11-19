@@ -110,6 +110,14 @@ une lecture lente ou une attente de verrou ne fige plus la fenêtre, quelle que 
 
 Cible du passage sans changement : 300 ms → ✅
 
+Migration d'un coffre au format 1 (#102), une fois par appareil, en tâche de fond (deux exécutions) :
+
+| Synchronisation                           |    Durée (ms) | Remarque                                        |
+| ----------------------------------------- | ------------: | ----------------------------------------------- |
+| Amorce des 3 500 documents                | 1 513 à 1 800 | un document à la fois, la base reste disponible |
+| Passage qui publie les documents amorcés  | 4 211 à 5 223 | 3 500 versions `yjs` et 3 500 journaux          |
+| Passage sans changement, documents en Yjs |       50 à 62 | cible 300 ms                                    |
+
 ### Journal Yjs du coffre v2 (#100)
 
 Document de 2 000 paragraphes (forme de `y-prosemirror`) publié d'un bloc, puis 10 000 modifications d'un caractère,

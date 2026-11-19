@@ -123,5 +123,7 @@ export const sync: Messages['sync'] = {
     },
     done: 'Sinhronizovano: {parts}.',
     upToDate: 'Već je ažurno.',
+    migrated:
+      'Sef je ažuriran: dokumenti menjani na više uređaja sada se spajaju blok po blok. Ažurirajte Inkoi na ostalim uređajima da biste nastavili sa sinhronizacijom.',
   },
 };

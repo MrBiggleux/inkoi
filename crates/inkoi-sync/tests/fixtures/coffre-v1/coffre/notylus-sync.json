@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "vault": "29716e654bf741c38418aeecab0615ae",
+  "kdf": {
+    "algorithm": "argon2id",
+    "memoryKib": 64,
+    "iterations": 1,
+    "parallelism": 1,
+    "salt": "d9bd76fc919cfdf79d78287225c1c595"
+  },
+  "check": "4e54593172f590cdcf9f83859a8229f9e247a65895efa7ddcab34d86888e84846cebb4c206f3e32b94952e143b860675d4be1b"
+}
