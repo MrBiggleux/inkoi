@@ -47,6 +47,8 @@ const UI_KEYS: &[&str] = &[
     "googleCalendar.watch",
     // Corbeille : délai de conservation en jours (0 : jamais vidée automatiquement).
     "trash.retentionDays",
+    // Orthographe (#103) : activée, langues vérifiées et dictionnaire personnel (mots seuls).
+    "editor.spell",
 ];
 
 /// Réglages de l'interface et de l'IA (sans clé : elle est au trousseau), pour l'archive
@@ -79,6 +81,7 @@ mod tests {
         assert!(check_key(AI_PROVIDER_KEY).is_ok());
         assert!(check_key("jira.watch").is_ok());
         assert!(check_key("confluence.watch.state").is_ok());
+        assert!(check_key("editor.spell").is_ok());
         for key in [
             "connectors.config.jira",
             "connectors.config.confluence",
