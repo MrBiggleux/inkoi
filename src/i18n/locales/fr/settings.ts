@@ -28,6 +28,15 @@ export const settings = {
     inkLatency: 'Mesurer la latence du trait',
     inkLatencyHint:
       'Affiche, au-dessus d’un carnet, le délai entre le pointeur et l’écran (cible : moins de 16 ms).',
+    /** Arrière-plan (#98) : rappels fenêtre fermée. */
+    background: 'Arrière-plan',
+    tray: 'Garder Inkoi dans la zone de notification',
+    trayHint:
+      'Fermer la fenêtre la cache : les rappels continuent de sonner. L’icône rouvre Inkoi ; son menu le quitte.',
+    autostart: 'Lancer Inkoi à l’ouverture de session',
+    autostartHint:
+      'Inkoi démarre sans fenêtre, dans la zone de notification, pour les rappels du jour.',
+    backgroundDemo: 'Disponible dans l’application de bureau.',
   },
   ai: {
     /** Fournisseurs sans nom de marque (les autres gardent celui du catalogue de `@bestiaire/ai`). */

@@ -11,6 +11,11 @@ export const notices: Messages['notices'] = {
     overdue: 'overdue',
     on: 'due {date}',
   },
+  tray: {
+    open: 'Open Inkoi',
+    quit: 'Quit Inkoi',
+    tooltip: 'Inkoi: reminders on',
+  },
   jira: {
     due: 'Jira due date: {title}',
     assigned: 'Jira issue assigned: {key}',

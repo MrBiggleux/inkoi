@@ -243,7 +243,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Les rappels déclenchent une **notification du système** et restent dans la cloche. Ils ne sonnent que lorsque l’application est ouverte.',
+          text: 'Les rappels déclenchent une **notification du système** et restent dans la cloche. Fenêtre fermée, Inkoi reste dans la **zone de notification** et les rappels sonnent toujours ; Réglages › Général › Arrière-plan règle cette icône et le lancement avec la session.',
         },
       ],
     },

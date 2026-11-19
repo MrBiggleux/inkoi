@@ -1,10 +1,13 @@
 import { Select } from '@/bestiaire/Select';
 import { BookOpen, CircleHelp } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ShortcutList } from '@/components/ShortcutList';
 import { Setting, Switch } from '@/components/ui';
 import { UpdateSettings } from '@/features/updates/UpdateSettings';
-import { LANGUAGES, useT, type Language } from '@/i18n';
+import { describeError, LANGUAGES, useT, type Language } from '@/i18n';
+import { backend } from '@/lib/backend';
+import type { BackgroundSettings as Background } from '@/lib/tasks';
+import { toast } from '@/store/toasts';
 import { useDevTools } from '@/store/devtools';
 import { useHelp } from '@/store/help';
 import { useHome } from '@/store/home';
@@ -77,6 +80,7 @@ export function GeneralSettings() {
         />
       </Setting>
       <UpdateSettings />
+      <BackgroundSettings />
       <h3>{t('settings.general.developer')}</h3>
       <Setting title={t('settings.general.inkLatency')} desc={t('settings.general.inkLatencyHint')}>
         <Switch
@@ -89,5 +93,55 @@ export function GeneralSettings() {
       <p className="hint">{t('shortcuts.hint')}</p>
       <ShortcutList />
     </div>
+  );
+}
+
+/**
+ * Arrière-plan (#98) : zone de notification (rappels fenêtre fermée) et lancement avec la session.
+ * Réglages tenus par le cœur ; absents du moteur de démonstration.
+ */
+function BackgroundSettings() {
+  const t = useT();
+  // `undefined` : en lecture ; `null` : indisponible (démonstration).
+  const [settings, setSettings] = useState<Background | null | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    backend.backgroundSettings().then(
+      (s) => !cancelled && setSettings(s),
+      () => !cancelled && setSettings(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const change = (patch: Partial<Background>) => {
+    if (settings) setSettings({ ...settings, ...patch });
+    backend.setBackgroundSettings(patch).then(setSettings, (error: unknown) => {
+      toast(describeError(error), 'error');
+      void backend.backgroundSettings().then(setSettings);
+    });
+  };
+  if (settings === undefined) return null;
+  return (
+    <>
+      <h3>{t('settings.general.background')}</h3>
+      {settings === null && <p className="hint">{t('settings.general.backgroundDemo')}</p>}
+      <Setting title={t('settings.general.tray')} desc={t('settings.general.trayHint')}>
+        <Switch
+          on={settings?.tray ?? false}
+          disabled={!settings}
+          label={t('settings.general.tray')}
+          onChange={(tray) => change({ tray })}
+        />
+      </Setting>
+      <Setting title={t('settings.general.autostart')} desc={t('settings.general.autostartHint')}>
+        <Switch
+          on={settings?.autostart ?? false}
+          disabled={!settings}
+          label={t('settings.general.autostart')}
+          onChange={(autostart) => change({ autostart })}
+        />
+      </Setting>
+    </>
   );
 }

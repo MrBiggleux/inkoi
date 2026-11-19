@@ -212,23 +212,36 @@ de calcul des documents.
 
 ## Rappels
 
-Les échéances viennent des propriétés « Date » des bases de données (`features/database/agenda.ts`). Toutes les
-30 secondes, `store/agenda.ts` déclenche les rappels échus : notification système (`tauri-plugin-notification`
-ou API Notification du navigateur) et toast dans l'application. Une ligne est « terminée » si une case est cochée
-ou si son statut est une option marquée « terminé ». Limite actuelle : les rappels ne sonnent que si l'application
-est ouverte.
+Les **tâches** (#98, `crates/inkoi-core/src/tasks.rs`, migration n° 9) sont matérialisées dans la table `tasks` :
+dates des lignes de bases, et dates des documents (avec un rappel, ou dans une case à cocher). Chaque écriture d'une
+base ou d'un document les remplace dans la même transaction (comme les liens), la corbeille les retire et les rend ;
+après la migration, un recalcul unique (`core.tasksReindex`) remplit la table. L'extraction est la même qu'en
+TypeScript (`src/lib/tasks.ts`, utilisé par la démo et par l'interface pour une mise à jour immédiate), vérifiée par
+la suite de cas partagée `crates/inkoi-core/tests/fixtures/tasks_cases.json`. Une ligne est « terminée » si une case
+est cochée ou si son statut est une option marquée « terminé ». L'agenda lit `tasks_list` au lieu d'ouvrir toutes les
+pages ; un titre vide reçoit un titre par défaut traduit (`withFallbackTitle`).
+
+Les **rappels des pages** sont calculés par le cœur (`due_reminders` : échus depuis moins d'un jour, tâche non faite,
+pas encore envoyés, table `reminders_fired` reprise de l'ancienne liste `reminders.fired`) et notifiés par
+`src-tauri/src/background.rs`, toutes les 30 secondes, même fenêtre fermée : la notification du système part du
+cœur, puis l'évènement `inkoi://reminder` donne le toast. Le cœur n'a pas de traductions : l'interface lui envoie ses
+textes (`reminders_configure`), gardés pour le lancement suivant. **Zone de notification** (réglage `system.tray`,
+actif par défaut) : fermer la fenêtre la cache, l'icône la rouvre, son menu quitte Inkoi. **Lancement avec la
+session** : `tauri-plugin-autostart`, fenêtre cachée (`--hidden`) ; `tauri-plugin-single-instance` montre la fenêtre
+déjà ouverte au lieu d'en lancer une seconde. Réglages › Général › Arrière-plan. Le moteur de démonstration n'a pas
+de cœur : `store/agenda.ts` y calcule encore les rappels des pages.
 
 Les évènements **Google Agenda** (#199) rejoignent ce mécanisme sans le réécrire : `store/googleCalendarWatch.ts` garde
 les évènements d'hier à dans 4 semaines (portée des rappels de Google), lus dans le cache du connecteur, donc
 disponibles hors ligne ; la même boucle déclenche leurs rappels (`dueGoogleReminders`,
 `features/googleCalendar/agenda.ts`). La clé d'un rappel (`google:<évènement>:<début>:<minutes>`) ne dépend que de
 l'évènement, de son heure et du délai : une synchronisation qui relit l'évènement ne le fait pas ressonner, un
-évènement déplacé sonne à sa nouvelle heure. Elle rejoint `reminders.fired` (500 dernières clés), avec celles des
-bases. Un rappel ne sonne pas pour un évènement terminé ni plus d'un jour après son heure ; un réglage les coupe. Le
+évènement déplacé sonne à sa nouvelle heure. Elle rejoint `reminders.fired` (500 dernières clés), avec celles des tickets
+Jira (dans la démo, aussi celles des pages). Un rappel ne sonne pas pour un évènement terminé ni plus d'un jour après son heure ; un réglage les coupe. Le
 panneau « Tâches et rappels » montre les évènements du jour (pas encore terminés) et des 7 prochains jours, et la vue
 calendrier des bases les superpose (bascule « Afficher Google Agenda », propre à la vue : `View.googleCalendar`),
-en lecture seule, ouverts dans Google Agenda. Les tâches matérialisées côté Rust (#98) pourront reprendre ces rappels
-sans changer leur clé.
+en lecture seule, ouverts dans Google Agenda. Ces rappels (et ceux des tickets Jira) restent dans l'interface, qui
+détient leurs données : ils sonnent tant que la fenêtre existe, cachée comprise.
 
 ## Export
 

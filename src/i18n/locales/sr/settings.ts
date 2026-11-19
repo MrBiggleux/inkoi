@@ -24,6 +24,13 @@ export const settings: Messages['settings'] = {
     inkLatency: 'Meri kašnjenje poteza',
     inkLatencyHint:
       'Prikazuje, iznad sveske, kašnjenje između pokazivača i ekrana (cilj: manje od 16 ms).',
+    background: 'U pozadini',
+    tray: 'Zadrži Inkoi u sistemskoj traci',
+    trayHint:
+      'Zatvaranje prozora ga sakriva: podsetnici nastavljaju da zvone. Ikona ponovo otvara Inkoi, a njen meni ga zatvara.',
+    autostart: 'Pokreni Inkoi pri prijavljivanju',
+    autostartHint: 'Inkoi se pokreće bez prozora, u sistemskoj traci, zbog današnjih podsetnika.',
+    backgroundDemo: 'Dostupno u aplikaciji za računar.',
   },
   ai: {
     providers: {

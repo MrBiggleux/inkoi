@@ -1,0 +1,9 @@
+[[set]]
+identifier = "system"
+description = "Tâches datées, textes des rappels, zone de notification et lancement avec la session."
+permissions = [
+  "allow-tasks-list",
+  "allow-reminders-configure",
+  "allow-system-background-get",
+  "allow-system-background-set",
+]

@@ -19,6 +19,7 @@ import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { linkedPageIds } from '../pageLinks';
+import { pageTasks } from '../tasks';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -620,6 +621,19 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       pages.set(id, page);
       return structuredClone(page);
     },
+
+    async listTasks() {
+      // Même extraction que le cœur (#98) ; ici, les pages simulées sont relues.
+      return [...pages.values()]
+        .flatMap((page) => pageTasks(page))
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    },
+    async configureReminders() {
+      // Démo : les rappels sont calculés par l'interface (`startReminderLoop`).
+    },
+    onReminder: () => () => undefined,
+    backgroundSettings: () => Promise.resolve(null),
+    setBackgroundSettings: () => Promise.reject(new BackendError('unavailableInBrowser')),
 
     async backlinks(pageId) {
       // Même résultat que l'index du cœur (#96) ; ici, les pages simulées sont relues.

@@ -1,0 +1,549 @@
+//! Tâches matérialisées (#98) : table `tasks`, remplie à l'écriture des bases et des documents.
+//!
+//! Une tâche est une date d'une ligne de base, ou une date écrite dans un document (avec un
+//! rappel, ou dans une case à cocher). Même extraction que l'interface (`agendaItems`,
+//! `documentAgendaItems`), vérifiée par la suite de cas partagée `tests/fixtures/tasks_cases.json`.
+//! L'agenda lit la table au lieu d'ouvrir toutes les pages, et les rappels se calculent ici, pour
+//! sonner même fenêtre fermée (`src-tauri/src/reminders.rs`).
+
+use chrono::{Duration, NaiveDate, NaiveDateTime};
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::database::js_string;
+use crate::error::Result;
+use crate::model::PageKind;
+use crate::store::SqliteStore;
+
+/// Une échéance (`AgendaItem` de l'interface, sans les tâches Jira). Titre vide : l'interface
+/// affiche un titre par défaut traduit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub page_id: String,
+    /// Ligne de la base, ou identifiant de la date dans le document.
+    pub row_id: String,
+    /// Propriété date de la base, ou `mention` pour un document.
+    pub property_id: String,
+    pub title: String,
+    /// `YYYY-MM-DD` ou `YYYY-MM-DDTHH:mm`, heure locale.
+    pub date: String,
+    /// `none`, ou minutes avant l'échéance (`0`, `5`, `15`, `60`, `1440`).
+    pub reminder: String,
+    pub done: bool,
+}
+
+impl Task {
+    /// Clé d'un rappel envoyé : change si la date ou le délai change (il sonne de nouveau).
+    pub fn reminder_key(&self) -> String {
+        format!(
+            "{}:{}:{}:{}:{}",
+            self.page_id, self.row_id, self.property_id, self.date, self.reminder
+        )
+    }
+
+    /// Moment local du rappel, `None` sans rappel.
+    pub fn reminder_at(&self) -> Option<NaiveDateTime> {
+        reminder_at(&self.date, &self.reminder)
+    }
+}
+
+/// Heure du rappel d'une date sans heure.
+const DEFAULT_HOUR: u32 = 9;
+
+/// Moment local d'un rappel : date sans heure → 9 h, puis le délai en minutes avant.
+pub fn reminder_at(date: &str, reminder: &str) -> Option<NaiveDateTime> {
+    if reminder == "none" {
+        return None;
+    }
+    let minutes: i64 = reminder.parse().ok()?;
+    let at = if date.len() == 10 {
+        NaiveDate::parse_from_str(date, "%Y-%m-%d")
+            .ok()?
+            .and_hms_opt(DEFAULT_HOUR, 0, 0)?
+    } else {
+        NaiveDateTime::parse_from_str(date, "%Y-%m-%dT%H:%M")
+            .or_else(|_| NaiveDateTime::parse_from_str(date, "%Y-%m-%dT%H:%M:%S"))
+            .ok()?
+    };
+    Some(at - Duration::minutes(minutes))
+}
+
+/// Tâches d'une page, dans l'ordre de l'interface.
+pub fn extract(page_id: &str, kind: &PageKind, content: &Value) -> Vec<Task> {
+    match kind {
+        PageKind::Database => database_tasks(page_id, content),
+        PageKind::Document => document_tasks(page_id, content),
+        _ => Vec::new(),
+    }
+}
+
+fn str_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+    value.get(key).and_then(Value::as_str)
+}
+
+/// `agendaItems` : une tâche par date renseignée de chaque ligne.
+fn database_tasks(page_id: &str, content: &Value) -> Vec<Task> {
+    let empty = Vec::new();
+    let properties = content.get("properties").and_then(Value::as_array).unwrap_or(&empty);
+    let rows = content.get("rows").and_then(Value::as_array).unwrap_or(&empty);
+    let title = properties
+        .iter()
+        .find(|p| str_of(p, "type") == Some("title"))
+        .or_else(|| properties.first())
+        .and_then(|p| str_of(p, "id"));
+    let dates: Vec<&Value> = properties
+        .iter()
+        .filter(|p| str_of(p, "type") == Some("date"))
+        .collect();
+    let mut tasks = Vec::new();
+    for row in rows {
+        let cells = row.get("cells");
+        let cell = |id: &str| cells.and_then(|c| c.get(id)).filter(|v| !v.is_null());
+        for property in &dates {
+            let Some(id) = str_of(property, "id") else { continue };
+            let Some(date) = cell(id).and_then(Value::as_str).filter(|d| !d.is_empty()) else {
+                continue;
+            };
+            tasks.push(Task {
+                page_id: page_id.to_owned(),
+                row_id: str_of(row, "id").unwrap_or_default().to_owned(),
+                property_id: id.to_owned(),
+                title: title.and_then(cell).map(js_string).unwrap_or_default(),
+                date: date.to_owned(),
+                reminder: str_of(property, "reminder").unwrap_or("none").to_owned(),
+                done: row_done(properties, cells),
+            });
+        }
+    }
+    tasks
+}
+
+/// `isRowDone` : une case cochée, ou une option « terminé » choisie.
+fn row_done(properties: &[Value], cells: Option<&Value>) -> bool {
+    properties.iter().any(|p| {
+        let Some(value) = str_of(p, "id").and_then(|id| cells.and_then(|c| c.get(id))) else {
+            return false;
+        };
+        match str_of(p, "type") {
+            Some("checkbox") => *value == Value::Bool(true),
+            Some("select") => p
+                .get("options")
+                .and_then(Value::as_array)
+                .and_then(|options| options.iter().find(|o| o.get("id") == Some(value)))
+                .is_some_and(|o| o.get("done") == Some(&Value::Bool(true))),
+            _ => false,
+        }
+    })
+}
+
+/// `blockText` : texte d'un bloc sans ses dates.
+fn block_text(node: &Value) -> String {
+    match str_of(node, "type") {
+        Some("text") => str_of(node, "text").unwrap_or_default().to_owned(),
+        Some("dateMention") => String::new(),
+        Some("pageMention") => node
+            .get("attrs")
+            .and_then(|a| a.get("title"))
+            .filter(|v| !v.is_null())
+            .map(js_string)
+            .unwrap_or_default(),
+        Some("personMention") => format!(
+            "@{}",
+            node.get("attrs")
+                .and_then(|a| a.get("name"))
+                .filter(|v| !v.is_null())
+                .map(js_string)
+                .unwrap_or_default()
+        ),
+        _ => children(node).iter().map(block_text).collect(),
+    }
+}
+
+fn children(node: &Value) -> &[Value] {
+    node.get("content").and_then(Value::as_array).map_or(&[], Vec::as_slice)
+}
+
+/// `.replace(/\s+/g, ' ').trim()`.
+fn collapse_spaces(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `documentAgendaItems` : dates avec rappel, et dates écrites dans une tâche (cochée = faite).
+fn document_tasks(page_id: &str, content: &Value) -> Vec<Task> {
+    fn visit(node: &Value, task: Option<&Value>, block: Option<&Value>, page_id: &str, out: &mut Vec<Task>) {
+        if !node.is_object() {
+            return;
+        }
+        let in_task = if str_of(node, "type") == Some("taskItem") {
+            Some(node)
+        } else {
+            task
+        };
+        let text_block = if children(node)
+            .iter()
+            .any(|c| matches!(str_of(c, "type"), Some("text" | "dateMention")))
+        {
+            Some(node)
+        } else {
+            block
+        };
+        if str_of(node, "type") == Some("dateMention") {
+            let attrs = node.get("attrs").cloned().unwrap_or(Value::Null);
+            if let Some(date) = str_of(&attrs, "date").filter(|d| !d.is_empty()) {
+                let reminder = str_of(&attrs, "reminder").unwrap_or("none");
+                if reminder != "none" || in_task.is_some() {
+                    let time = str_of(&attrs, "time")
+                        .filter(|t| !t.is_empty())
+                        .map(|t| format!("T{t}"))
+                        .unwrap_or_default();
+                    let done = match in_task {
+                        Some(task) => task.get("attrs").and_then(|a| a.get("checked")) == Some(&Value::Bool(true)),
+                        None => attrs.get("done") == Some(&Value::Bool(true)),
+                    };
+                    out.push(Task {
+                        page_id: page_id.to_owned(),
+                        row_id: attrs
+                            .get("id")
+                            .filter(|v| !v.is_null())
+                            .map(js_string)
+                            .unwrap_or_default(),
+                        property_id: "mention".into(),
+                        title: collapse_spaces(&block.map(block_text).unwrap_or_default()),
+                        date: format!("{date}{time}"),
+                        reminder: reminder.to_owned(),
+                        done,
+                    });
+                }
+            }
+        }
+        for child in children(node) {
+            visit(child, in_task, text_block, page_id, out);
+        }
+    }
+    let mut out = Vec::new();
+    visit(content, None, None, page_id, &mut out);
+    out.retain(|t| !t.row_id.is_empty());
+    out
+}
+
+/// Migration n° 9 : tâches, rappels envoyés (repris de la liste de l'interface, pour ne pas
+/// sonner deux fois), et le recalcul des tâches des pages existantes à l'ouverture.
+pub(crate) const MIGRATION: &str = r#"
+    CREATE TABLE tasks (
+        page_id      TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        seq          INTEGER NOT NULL,
+        row_id       TEXT NOT NULL,
+        property_id  TEXT NOT NULL,
+        title        TEXT NOT NULL,
+        date         TEXT NOT NULL,
+        reminder     TEXT NOT NULL,
+        done         INTEGER NOT NULL,
+        PRIMARY KEY (page_id, seq)
+    ) WITHOUT ROWID;
+    CREATE INDEX tasks_date ON tasks(date);
+    CREATE TABLE reminders_fired (
+        key       TEXT PRIMARY KEY,
+        fired_at  TEXT NOT NULL
+    ) WITHOUT ROWID;
+    INSERT OR IGNORE INTO reminders_fired (key, fired_at)
+        SELECT j.value, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        FROM settings s, json_each(s.value) j
+        WHERE s.key = 'reminders.fired' AND json_valid(s.value) AND j.type = 'text';
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.tasksReindex', 'true');
+"#;
+
+const REINDEX_KEY: &str = "core.tasksReindex";
+
+/// Un rappel à envoyer, avec sa clé à marquer ensuite (`mark_reminders_fired`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DueReminder {
+    #[serde(flatten)]
+    pub task: Task,
+    pub key: String,
+    /// Titre de la page (corps de la notification).
+    pub page_title: String,
+}
+
+impl SqliteStore {
+    /// Remplace les tâches d'une page par celles de son contenu (dans la transaction qui l'écrit).
+    pub(crate) fn index_tasks(&self, page_id: &str, kind: &PageKind, content: &Value) -> Result<()> {
+        self.conn.execute("DELETE FROM tasks WHERE page_id = ?1", [page_id])?;
+        let mut insert = self.conn.prepare_cached(
+            "INSERT INTO tasks (page_id, seq, row_id, property_id, title, date, reminder, done)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        )?;
+        for (seq, task) in extract(page_id, kind, content).iter().enumerate() {
+            insert.execute(params![
+                page_id,
+                seq as i64,
+                task.row_id,
+                task.property_id,
+                task.title,
+                task.date,
+                task.reminder,
+                task.done
+            ])?;
+        }
+        Ok(())
+    }
+
+    /// Recalcule les tâches d'une page depuis son contenu enregistré (restauration). Un contenu
+    /// illisible n'a pas de tâches.
+    pub(crate) fn reindex_tasks(&self, page_id: &str) -> Result<()> {
+        match self.get_page(page_id) {
+            Ok(page) => self.index_tasks(page_id, &page.kind, &page.content),
+            Err(crate::CoreError::CorruptContent(_)) => {
+                self.conn.execute("DELETE FROM tasks WHERE page_id = ?1", [page_id])?;
+                Ok(())
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Après la migration n° 9 : tâches de toutes les bases et de tous les documents, une fois.
+    pub(crate) fn reindex_tasks_if_needed(&self) -> Result<()> {
+        if self.get_setting(REINDEX_KEY)?.is_none() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            let ids: Vec<String> = {
+                let mut stmt = s
+                    .conn
+                    .prepare("SELECT id FROM pages WHERE kind IN ('database', 'document')")?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            for id in ids {
+                s.reindex_tasks(&id)?;
+            }
+            s.conn.execute("DELETE FROM settings WHERE key = ?1", [REINDEX_KEY])?;
+            Ok(())
+        })
+    }
+
+    /// Toutes les tâches, par date (agenda, accueil, panneau Tâches).
+    pub fn list_tasks(&self) -> Result<Vec<Task>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT page_id, row_id, property_id, title, date, reminder, done FROM tasks
+             ORDER BY date, page_id, seq",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(Task {
+                page_id: r.get(0)?,
+                row_id: r.get(1)?,
+                property_id: r.get(2)?,
+                title: r.get(3)?,
+                date: r.get(4)?,
+                reminder: r.get(5)?,
+                done: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Rappels à envoyer à l'heure locale `now` : échus depuis moins d'un jour, tâche non
+    /// terminée, pas encore envoyés. Lus par l'index des dates, sur trois jours autour de `now`.
+    pub fn due_reminders(&self, now: NaiveDateTime) -> Result<Vec<DueReminder>> {
+        let from = (now - Duration::days(1)).format("%Y-%m-%d").to_string();
+        let to = (now + Duration::days(2)).format("%Y-%m-%dT99").to_string();
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title
+             FROM tasks t JOIN pages p ON p.id = t.page_id
+             WHERE t.date >= ?1 AND t.date <= ?2 AND t.done = 0 AND t.reminder <> 'none'
+             ORDER BY t.date, t.page_id, t.seq",
+        )?;
+        let tasks = stmt.query_map(params![from, to], |r| {
+            Ok((
+                Task {
+                    page_id: r.get(0)?,
+                    row_id: r.get(1)?,
+                    property_id: r.get(2)?,
+                    title: r.get(3)?,
+                    date: r.get(4)?,
+                    reminder: r.get(5)?,
+                    done: false,
+                },
+                r.get::<_, String>(6)?,
+            ))
+        })?;
+        let mut fired = self
+            .conn
+            .prepare_cached("SELECT 1 FROM reminders_fired WHERE key = ?1")?;
+        let mut due = Vec::new();
+        for row in tasks {
+            let (task, page_title) = row?;
+            let Some(at) = task.reminder_at() else { continue };
+            if at > now || now - at >= Duration::hours(24) {
+                continue;
+            }
+            let key = task.reminder_key();
+            if fired.exists([&key])? {
+                continue;
+            }
+            due.push(DueReminder { task, key, page_title });
+        }
+        Ok(due)
+    }
+
+    /// Note les rappels envoyés ; ceux de plus de 30 jours sont oubliés.
+    pub fn mark_reminders_fired(&self, keys: &[String], now: chrono::DateTime<chrono::Utc>) -> Result<()> {
+        self.transaction(|s| {
+            let stamp = now.to_rfc3339();
+            let mut insert = s
+                .conn
+                .prepare_cached("INSERT OR REPLACE INTO reminders_fired (key, fired_at) VALUES (?1, ?2)")?;
+            for key in keys {
+                insert.execute(params![key, stamp])?;
+            }
+            let limit = (now - Duration::days(30)).to_rfc3339();
+            s.conn
+                .execute("DELETE FROM reminders_fired WHERE fired_at < ?1", [limit])?;
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{NewPage, PagePatch};
+
+    fn suite() -> Value {
+        serde_json::from_str(include_str!("../tests/fixtures/tasks_cases.json")).unwrap()
+    }
+
+    fn expected(case: &Value) -> Vec<Task> {
+        serde_json::from_value(case["expected"].clone()).unwrap()
+    }
+
+    #[test]
+    fn shared_cases_match_the_interface() {
+        let suite = suite();
+        for (name, kind) in [("database", PageKind::Database), ("document", PageKind::Document)] {
+            let case = &suite[name];
+            let page = case["pageId"].as_str().unwrap();
+            assert_eq!(extract(page, &kind, &case["content"]), expected(case), "{name}");
+        }
+        for case in suite["reminders"]["cases"].as_array().unwrap() {
+            let at = reminder_at(case["date"].as_str().unwrap(), case["reminder"].as_str().unwrap());
+            let expected = case["at"]
+                .as_str()
+                .map(|s| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M").unwrap());
+            assert_eq!(at, expected, "{case}");
+        }
+    }
+
+    fn page(store: &SqliteStore, kind: PageKind, content: &Value) -> String {
+        let id = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Page".into(),
+                icon: None,
+                kind,
+            })
+            .unwrap()
+            .id;
+        store
+            .update_page(
+                &id,
+                PagePatch {
+                    content: Some(content.clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        id
+    }
+
+    fn at(s: &str) -> NaiveDateTime {
+        NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M").unwrap()
+    }
+
+    #[test]
+    fn tasks_follow_writes_and_reminders_fire_once() {
+        let suite = suite();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let base = page(&store, PageKind::Database, &suite["database"]["content"]);
+        let doc = page(&store, PageKind::Document, &suite["document"]["content"]);
+        let tasks = store.list_tasks().unwrap();
+        assert_eq!(tasks.len(), 4 + 5);
+        assert!(tasks.windows(2).all(|w| w[0].date <= w[1].date), "triées par date");
+
+        // 20 novembre 2026, 9 h : rappel de la ligne « a » (8 h 45) et de « Appeler Lou »
+        // (9 h 15 − 60 min = 8 h 15). Les tâches faites ne sonnent pas.
+        let now = at("2026-11-20T09:00");
+        let due = store.due_reminders(now).unwrap();
+        let titles: Vec<_> = due.iter().map(|d| d.task.title.as_str()).collect();
+        assert_eq!(titles, ["Rendre le devis", "Appeler Lou"]);
+        store
+            .mark_reminders_fired(
+                &due.iter().map(|d| d.key.clone()).collect::<Vec<_>>(),
+                chrono::Utc::now(),
+            )
+            .unwrap();
+        assert!(store.due_reminders(now).unwrap().is_empty(), "déjà envoyés");
+        // Plus d'un jour après : trop tard pour sonner.
+        assert!(store
+            .due_reminders(at("2026-11-21T09:00"))
+            .unwrap()
+            .iter()
+            .all(|d| d.task.date != "2026-11-20"));
+
+        // Corbeille : les tâches partent avec la page et reviennent avec elle.
+        store.trash_page(&doc).unwrap();
+        assert_eq!(store.list_tasks().unwrap().len(), 4);
+        store.trash_restore(&doc).unwrap();
+        assert_eq!(store.list_tasks().unwrap().len(), 9);
+        // Une ligne cochée n'est plus à rappeler.
+        let mut content = store.get_page(&base).unwrap().content;
+        content["rows"][0]["cells"]["c"] = Value::Bool(true);
+        store
+            .update_page(
+                &base,
+                PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(store
+            .list_tasks()
+            .unwrap()
+            .iter()
+            .filter(|t| t.row_id == "a")
+            .all(|t| t.done));
+    }
+
+    /// Base au schéma 8 : la migration n° 9 reprend les rappels déjà envoyés par l'interface
+    /// et calcule les tâches existantes à l'ouverture.
+    #[test]
+    fn migration_indexes_existing_pages_and_keeps_fired_reminders() {
+        use crate::store::{migrate, MIGRATIONS};
+        let suite = suite();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notylus.db");
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            migrate(&mut conn, &MIGRATIONS[..8], None).unwrap();
+            conn.execute(
+                "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at)
+                 VALUES ('doc', NULL, 'Doc', NULL, 'document', ?1, 1, '2026-11-01T00:00:00+00:00', '2026-11-01T00:00:00+00:00')",
+                [suite["document"]["content"].to_string()],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO settings (key, value) VALUES ('reminders.fired', ?1)",
+                [r#"["doc:m1:mention:2026-11-20T09:15:60"]"#],
+            )
+            .unwrap();
+        }
+        let store = SqliteStore::open(&path).unwrap();
+        assert_eq!(store.list_tasks().unwrap(), expected(&suite["document"]));
+        assert!(store.get_setting(REINDEX_KEY).unwrap().is_none());
+        // « Appeler Lou » avait déjà sonné dans l'interface : il ne sonne pas une seconde fois.
+        assert!(store.due_reminders(at("2026-11-20T09:00")).unwrap().is_empty());
+    }
+}

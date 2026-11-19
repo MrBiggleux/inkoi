@@ -1,0 +1,296 @@
+//! Inkoi en arrière-plan (#98) : rappels calculés par le cœur, icône dans la zone de
+//! notification et lancement avec la session.
+//!
+//! - **Rappels** : toutes les 30 s, le cœur donne les rappels échus (`due_reminders`, table
+//!   `tasks`) ; chacun part en notification du système, puis en évènement `inkoi://reminder` pour
+//!   le toast de l'interface. La fenêtre peut être fermée : le processus reste dans la zone de
+//!   notification et continue de sonner.
+//! - **Textes** : le cœur n'a pas de traductions. L'interface envoie les textes dans sa langue
+//!   (`reminders_configure`), gardés en mémoire et dans la base pour le lancement suivant.
+//! - **Zone de notification** (réglage `system.tray`, actif par défaut) : fermer la fenêtre la
+//!   cache ; l'icône la rouvre, son menu quitte Inkoi.
+//! - **Lancement avec la session** : greffon `autostart`, fenêtre cachée (`--hidden`).
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_autostart::ManagerExt as _;
+use tauri_plugin_notification::NotificationExt;
+
+use crate::error::Result as CmdResult;
+use crate::{db, AppState};
+
+/// Réglage : garder Inkoi dans la zone de notification quand la fenêtre se ferme.
+const TRAY_KEY: &str = "system.tray";
+/// Textes traduits envoyés par l'interface (rappels, menu de l'icône).
+const TEXTS_KEY: &str = "system.texts";
+/// Argument du lancement avec la session : fenêtre cachée.
+pub const HIDDEN_ARG: &str = "--hidden";
+const TRAY_ID: &str = "main";
+const CHECK_EVERY: Duration = Duration::from_secs(30);
+
+/// Textes dans la langue de l'interface : `{title}` et `{time}` sont remplacés.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Texts {
+    /// « Rappel : {title} ».
+    pub reminder: String,
+    /// Page inconnue : « Tâches ».
+    pub tasks: String,
+    /// « à {time} » (avec son espace initiale).
+    pub at_time: String,
+    /// Ligne de base sans titre.
+    pub untitled_row: String,
+    /// Rappel d'un document sans texte.
+    pub untitled_reminder: String,
+    /// Menu de l'icône : « Ouvrir Inkoi », « Quitter Inkoi », et son infobulle.
+    pub tray_open: String,
+    pub tray_quit: String,
+    pub tray_tooltip: String,
+}
+
+/// État de l'arrière-plan, dans `AppState`.
+#[derive(Default)]
+pub struct Background {
+    tray: AtomicBool,
+    texts: Mutex<Option<Texts>>,
+}
+
+/// Réglages exposés à l'interface.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackgroundSettings {
+    pub tray: bool,
+    pub autostart: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackgroundPatch {
+    pub tray: Option<bool>,
+    pub autostart: Option<bool>,
+}
+
+/// Au démarrage : réglages et textes enregistrés, icône, boucle des rappels.
+pub fn start(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let (tray, texts) = state
+        .db
+        .read(|s| Ok((s.get_setting(TRAY_KEY)?, s.get_setting(TEXTS_KEY)?)))
+        .unwrap_or((None, None));
+    state
+        .background
+        .tray
+        .store(tray.and_then(|v| v.as_bool()).unwrap_or(true), Ordering::Relaxed);
+    *state.background.texts.lock().unwrap_or_else(|e| e.into_inner()) =
+        texts.and_then(|v| serde_json::from_value(v).ok());
+    refresh_tray(app);
+    // Lancé avec la session : rien à l'écran, sauf sans icône pour rouvrir la fenêtre.
+    if std::env::args().any(|a| a == HIDDEN_ARG) && app.tray_by_id(TRAY_ID).is_some() {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.hide();
+        }
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let handle = app.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || check_reminders(&handle)).await;
+            tokio::time::sleep(CHECK_EVERY).await;
+        }
+    });
+}
+
+/// La fenêtre se ferme : cachée si l'icône est là pour la rouvrir.
+pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
+    let app = window.app_handle();
+    let keep = app.state::<AppState>().background.tray.load(Ordering::Relaxed);
+    if keep && app.tray_by_id(TRAY_ID).is_some() {
+        api.prevent_close();
+        let _ = window.hide();
+    }
+}
+
+/// Affiche la fenêtre principale (icône, menu, second lancement).
+pub fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+/// Crée, met à jour ou retire l'icône selon le réglage et les textes connus.
+fn refresh_tray(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let texts = state.background.texts.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let wanted = state.background.tray.load(Ordering::Relaxed);
+    let (true, Some(texts)) = (wanted, texts) else {
+        let _ = app.remove_tray_by_id(TRAY_ID);
+        return;
+    };
+    let menu = (|| -> tauri::Result<Menu<tauri::Wry>> {
+        let open = MenuItem::with_id(app, "open", &texts.tray_open, true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "quit", &texts.tray_quit, true, None::<&str>)?;
+        Menu::with_items(app, &[&open, &quit])
+    })();
+    let Ok(menu) = menu else { return };
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_menu(Some(menu));
+        let _ = tray.set_tooltip(Some(&texts.tray_tooltip));
+        return;
+    }
+    let Some(icon) = app.default_window_icon().cloned() else {
+        return;
+    };
+    let built = TrayIconBuilder::with_id(TRAY_ID)
+        .icon(icon)
+        .tooltip(&texts.tray_tooltip)
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "open" => show_main(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main(tray.app_handle());
+            }
+        })
+        .build(app);
+    if let Err(e) = built {
+        eprintln!("icône de la zone de notification indisponible : {e}");
+    }
+}
+
+/// Rappel envoyé à l'interface (toast « Ouvrir »).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReminderEvent {
+    page_id: String,
+    title: String,
+    body: String,
+}
+
+fn check_reminders(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let now = chrono::Local::now().naive_local();
+    let due = match state.db.read(move |s| s.due_reminders(now)) {
+        Ok(due) if !due.is_empty() => due,
+        Ok(_) => return,
+        Err(e) => {
+            eprintln!("rappels : {e}");
+            return;
+        }
+    };
+    let Some(texts) = state.background.texts.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
+        // Textes pas encore reçus (toute première ouverture) : au passage suivant.
+        return;
+    };
+    let keys: Vec<String> = due.iter().map(|d| d.key.clone()).collect();
+    for reminder in &due {
+        let task = &reminder.task;
+        let fallback = if task.property_id == "mention" {
+            &texts.untitled_reminder
+        } else {
+            &texts.untitled_row
+        };
+        let title = if task.title.is_empty() { fallback } else { &task.title };
+        let page = if reminder.page_title.is_empty() {
+            &texts.tasks
+        } else {
+            &reminder.page_title
+        };
+        let when = task
+            .date
+            .get(11..16)
+            .map(|time| texts.at_time.replace("{time}", time))
+            .unwrap_or_default();
+        let heading = texts.reminder.replace("{title}", title);
+        let body = format!("{page}{when}");
+        let _ = app.notification().builder().title(&heading).body(&body).show();
+        let _ = app.emit(
+            "inkoi://reminder",
+            ReminderEvent {
+                page_id: task.page_id.clone(),
+                title: format!("{title}{when}"),
+                body,
+            },
+        );
+    }
+    let now = chrono::Utc::now();
+    let marked = db::writer(&state).and_then(|store| Ok(store.mark_reminders_fired(&keys, now)?));
+    if let Err(e) = marked {
+        eprintln!("rappels envoyés non notés : {e:?}");
+    }
+}
+
+/// Toutes les tâches datées (agenda, accueil), lues dans la table `tasks` (#98).
+#[tauri::command]
+pub async fn tasks_list(state: State<'_, AppState>) -> CmdResult<Vec<inkoi_core::tasks::Task>> {
+    db::read(&state, |s| s.list_tasks()).await
+}
+
+/// Textes des rappels et du menu de l'icône, dans la langue de l'interface.
+#[tauri::command]
+pub async fn reminders_configure(app: AppHandle, texts: Texts) -> CmdResult<()> {
+    db::blocking(app.clone(), move |state| {
+        let value = serde_json::to_value(&texts)?;
+        *state.background.texts.lock().unwrap_or_else(|e| e.into_inner()) = Some(texts);
+        db::writer(state)?.set_setting(TEXTS_KEY, &value)?;
+        Ok(())
+    })
+    .await?;
+    refresh_tray(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn system_background_get(app: AppHandle) -> CmdResult<BackgroundSettings> {
+    db::blocking(app.clone(), move |state| {
+        Ok(BackgroundSettings {
+            tray: state.background.tray.load(Ordering::Relaxed),
+            autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn system_background_set(app: AppHandle, patch: BackgroundPatch) -> CmdResult<BackgroundSettings> {
+    let handle = app.clone();
+    let settings = db::blocking(app.clone(), move |state| {
+        if let Some(tray) = patch.tray {
+            state.background.tray.store(tray, Ordering::Relaxed);
+            db::writer(state)?.set_setting(TRAY_KEY, &Value::Bool(tray))?;
+        }
+        if let Some(autostart) = patch.autostart {
+            let launcher = handle.autolaunch();
+            let result = if autostart {
+                launcher.enable()
+            } else {
+                launcher.disable()
+            };
+            result.map_err(|e| err!(Io).detail(e))?;
+        }
+        Ok(BackgroundSettings {
+            tray: state.background.tray.load(Ordering::Relaxed),
+            autostart: handle.autolaunch().is_enabled().unwrap_or(false),
+        })
+    })
+    .await?;
+    refresh_tray(&app);
+    Ok(settings)
+}

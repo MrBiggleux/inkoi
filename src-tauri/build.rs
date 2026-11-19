@@ -49,6 +49,11 @@ const COMMANDS: &[&str] = &[
     // Liens
     "links_preview",
     "links_backlinks",
+    // Tâches, rappels et arrière-plan (#98)
+    "tasks_list",
+    "reminders_configure",
+    "system_background_get",
+    "system_background_set",
     // Synchronisation
     "sync_status",
     "sync_choose_folder",

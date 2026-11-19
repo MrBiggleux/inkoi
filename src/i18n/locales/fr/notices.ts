@@ -16,6 +16,12 @@ export const notices = {
     overdue: 'échéance dépassée',
     on: 'échéance le {date}',
   },
+  /** Icône de la zone de notification (#98). */
+  tray: {
+    open: 'Ouvrir Inkoi',
+    quit: 'Quitter Inkoi',
+    tooltip: 'Inkoi : rappels actifs',
+  },
   jira: {
     due: 'Échéance Jira : {title}',
     assigned: 'Ticket Jira assigné : {key}',

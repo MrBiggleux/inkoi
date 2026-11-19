@@ -265,6 +265,10 @@ input[type='range'] {
 .switch.on::after {
   transform: translateX(14px);
 }
+.switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 
 .segmented {
   display: inline-flex;

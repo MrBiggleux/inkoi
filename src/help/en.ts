@@ -238,7 +238,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Reminders trigger a **system notification** and stay in the bell. They only ring while the application is open.',
+          text: 'Reminders trigger a **system notification** and stay in the bell. When the window is closed, Inkoi stays in the **notification area** and reminders still ring; Settings › General › Background controls this icon and starting with your session.',
         },
       ],
     },

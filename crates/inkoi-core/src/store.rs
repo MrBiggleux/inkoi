@@ -92,6 +92,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::links::MIGRATION,
     // Lignes des bases dans une table dédiée (issue 97).
     crate::db_rows::MIGRATION,
+    // Tâches matérialisées et rappels envoyés (issue 98).
+    crate::tasks::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -210,7 +212,10 @@ impl SqliteStore {
     fn init(mut conn: Connection, backups: Option<&Path>) -> Result<Self> {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
         migrate(&mut conn, MIGRATIONS, backups)?;
-        Ok(Self { conn, read_only: false })
+        let store = Self { conn, read_only: false };
+        // Données dérivées à recalculer après une migration (tâches, #98).
+        store.reindex_tasks_if_needed()?;
+        Ok(store)
     }
 
     /// Version du schéma de la base ouverte (`PRAGMA user_version`).
@@ -463,6 +468,7 @@ impl SqliteStore {
         if content_changed {
             self.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
             self.index_links(&page.id, &page.kind, &page.content)?;
+            self.index_tasks(&page.id, &page.kind, &page.content)?;
         } else {
             self.assemble_rows(&mut page)?;
         }
@@ -512,7 +518,8 @@ impl SqliteStore {
         self.transaction(|s| {
             s.import_page_inner(page)?;
             s.store_rows(&page.id, &page.kind, page.schema, &page.content)?;
-            s.index_links(&page.id, &page.kind, &page.content)
+            s.index_links(&page.id, &page.kind, &page.content)?;
+            s.index_tasks(&page.id, &page.kind, &page.content)
         })
     }
 

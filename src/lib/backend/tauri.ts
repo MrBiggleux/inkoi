@@ -1,4 +1,5 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import type { ReminderNotice } from '../tasks';
 import type { Backend } from './index';
 
 /**
@@ -68,6 +69,26 @@ export const tauriBackend: Backend = {
     }
   },
   aiCancel: (opId) => invoke('ai_cancel', { opId }),
+
+  listTasks: () => invoke('tasks_list'),
+  configureReminders: (texts) => invoke('reminders_configure', { texts }),
+  onReminder(handler) {
+    // Rappels sonnés par le cœur (`src-tauri/src/background.rs`), même fenêtre cachée.
+    let stop: (() => void) | null = null;
+    let stopped = false;
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<ReminderNotice>('inkoi://reminder', (event) => handler(event.payload)).then((un) => {
+        if (stopped) un();
+        else stop = un;
+      }),
+    );
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  },
+  backgroundSettings: () => invoke('system_background_get'),
+  setBackgroundSettings: (patch) => invoke('system_background_set', { patch }),
   aiStatus: () => invoke('ai_status'),
   aiCheck: (provider, key) => invoke('ai_check', { provider, key }),
   aiLocalModels: (endpoint, provider, key) =>

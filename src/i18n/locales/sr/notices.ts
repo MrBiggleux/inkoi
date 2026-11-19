@@ -11,6 +11,11 @@ export const notices: Messages['notices'] = {
     overdue: 'rok je prošao',
     on: 'rok {date}',
   },
+  tray: {
+    open: 'Otvori Inkoi',
+    quit: 'Zatvori Inkoi',
+    tooltip: 'Inkoi: podsetnici uključeni',
+  },
   jira: {
     due: 'Rok u Jiri: {title}',
     assigned: 'Dodeljen Jira tiket: {key}',

@@ -25,6 +25,14 @@ export const settings: Messages['settings'] = {
     inkLatency: 'Measure stroke latency',
     inkLatencyHint:
       'Shows, above a notebook, the delay between the pointer and the screen (target: under 16 ms).',
+    background: 'Background',
+    tray: 'Keep Inkoi in the notification area',
+    trayHint:
+      'Closing the window hides it: reminders keep ringing. The icon reopens Inkoi; its menu quits it.',
+    autostart: 'Start Inkoi when you sign in',
+    autostartHint:
+      'Inkoi starts without a window, in the notification area, for the day’s reminders.',
+    backgroundDemo: 'Available in the desktop app.',
   },
   ai: {
     providers: {

@@ -1,8 +1,8 @@
+import { databaseTasks, type TaskItem } from '@/lib/tasks';
 import { parseLocalDate } from '@/lib/time';
-import type { DatabaseContent, Property, ReminderOffset, Row } from './model';
+import type { DatabaseContent, ReminderOffset, Row } from './model';
 import { t, type MessageKey } from '@/i18n';
 import { translatedLabels } from './labels';
-import { titleProperty } from './values';
 
 /** Une échéance : une ligne datée d'une base de données. */
 export interface AgendaItem {
@@ -53,26 +53,19 @@ export function setRowDone(db: DatabaseContent, rowId: string, done: boolean): D
   return { ...db, rows };
 }
 
+/** Échéances d'une base (titre par défaut traduit pour une ligne sans nom). */
 export function agendaItems(pageId: string, db: DatabaseContent): AgendaItem[] {
-  const title = titleProperty(db);
-  const dateProps = db.properties.filter((p): p is Property => p.type === 'date');
-  return db.rows.flatMap((row) =>
-    dateProps.flatMap((prop) => {
-      const date = row.cells[prop.id];
-      if (typeof date !== 'string' || !date) return [];
-      return [
-        {
-          pageId,
-          rowId: row.id,
-          propertyId: prop.id,
-          title: String(row.cells[title?.id] ?? '') || t('database.untitled'),
-          date,
-          reminder: prop.reminder ?? 'none',
-          done: isRowDone(db, row),
-        },
-      ];
-    }),
-  );
+  return databaseTasks(pageId, db).map(withFallbackTitle);
+}
+
+/**
+ * Titre affiché d'une tâche : celui de la ligne ou du bloc, sinon un titre par défaut traduit
+ * (le cœur et `src/lib/tasks.ts` gardent un titre vide).
+ */
+export function withFallbackTitle(task: TaskItem): AgendaItem {
+  const fallback =
+    task.propertyId === 'mention' ? t('editor.mentions.reminder') : t('database.untitled');
+  return { ...task, title: task.title || fallback, reminder: task.reminder as ReminderOffset };
 }
 
 /** Moment où le rappel doit sonner, ou `null` sans rappel. */

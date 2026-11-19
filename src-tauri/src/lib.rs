@@ -4,6 +4,7 @@
 mod error;
 
 mod ai;
+mod background;
 mod commands;
 mod data;
 mod db;
@@ -56,11 +57,21 @@ pub struct AppState {
     pub sync_folders: save_targets::SaveTargets,
     /// Mises à jour depuis le site du Bestiaire (#72, `updates.rs`).
     pub updates: updates::Updates,
+    /// Rappels, icône de la zone de notification (#98, `background.rs`).
+    pub background: background::Background,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Un second lancement (raccourci, session) montre la fenêtre déjà ouverte (#98).
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            background::show_main(app)
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![background::HIDDEN_ARG]),
+        ))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -132,8 +143,15 @@ pub fn run() {
                 save_targets: save_targets::SaveTargets::default(),
                 sync_folders: save_targets::SaveTargets::default(),
                 updates,
+                background: background::Background::default(),
             });
+            background::start(app.handle());
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                background::on_close_requested(window, api);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::pages_list,
@@ -170,6 +188,10 @@ pub fn run() {
             commands::attachments_path,
             commands::links_preview,
             commands::links_backlinks,
+            background::tasks_list,
+            background::reminders_configure,
+            background::system_background_get,
+            background::system_background_set,
             data::data_export,
             data::data_import,
             data::data_import_notion,

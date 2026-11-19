@@ -1,0 +1,91 @@
+{
+  "description": "Suite de cas partagée de l'extraction des tâches (#98). Lue par src/store/tasks.test.ts (agendaItems, documentAgendaItems) et crates/inkoi-core/src/tasks.rs (extract) : mêmes tâches, même ordre. Titre vide : l'interface affiche un titre par défaut traduit.",
+  "database": {
+    "pageId": "base",
+    "content": {
+      "properties": [
+        { "id": "t", "name": "Nom", "type": "title" },
+        { "id": "c", "name": "Fait", "type": "checkbox" },
+        { "id": "s", "name": "Statut", "type": "select", "options": [
+          { "id": "o1", "name": "À faire", "color": "gray" },
+          { "id": "o3", "name": "Terminé", "color": "green", "done": true }
+        ] },
+        { "id": "d", "name": "Échéance", "type": "date", "reminder": "15" },
+        { "id": "e", "name": "Revue", "type": "date" }
+      ],
+      "rows": [
+        { "id": "a", "cells": { "t": "Rendre le devis", "c": false, "d": "2026-11-20" }, "createdAt": "", "updatedAt": "" },
+        { "id": "b", "cells": { "t": "", "s": "o3", "d": "2026-11-21T14:30", "e": "2026-11-25" }, "createdAt": "", "updatedAt": "" },
+        { "id": "c", "cells": { "t": "Sans date" }, "createdAt": "", "updatedAt": "" },
+        { "id": "n", "cells": { "t": 42, "c": true, "d": "", "e": "2026-12-01" }, "createdAt": "", "updatedAt": "" }
+      ],
+      "views": []
+    },
+    "expected": [
+      { "pageId": "base", "rowId": "a", "propertyId": "d", "title": "Rendre le devis", "date": "2026-11-20", "reminder": "15", "done": false },
+      { "pageId": "base", "rowId": "b", "propertyId": "d", "title": "", "date": "2026-11-21T14:30", "reminder": "15", "done": true },
+      { "pageId": "base", "rowId": "b", "propertyId": "e", "title": "", "date": "2026-11-25", "reminder": "none", "done": true },
+      { "pageId": "base", "rowId": "n", "propertyId": "e", "title": "42", "date": "2026-12-01", "reminder": "none", "done": true }
+    ]
+  },
+  "document": {
+    "pageId": "doc",
+    "content": {
+      "type": "doc",
+      "content": [
+        { "type": "paragraph", "content": [
+          { "type": "text", "text": "Appeler Lou " },
+          { "type": "dateMention", "attrs": { "id": "m1", "date": "2026-11-20", "time": "09:15", "reminder": "60" } }
+        ] },
+        { "type": "paragraph", "content": [
+          { "type": "text", "text": "Sans rappel " },
+          { "type": "dateMention", "attrs": { "id": "m2", "date": "2026-11-22", "reminder": null } }
+        ] },
+        { "type": "taskList", "content": [
+          { "type": "taskItem", "attrs": { "checked": true }, "content": [
+            { "type": "paragraph", "content": [
+              { "type": "text", "text": "Payer " },
+              { "type": "dateMention", "attrs": { "id": "m3", "date": "2026-11-23", "reminder": null } },
+              { "type": "text", "text": "  le loyer" }
+            ] }
+          ] },
+          { "type": "taskItem", "attrs": { "checked": false }, "content": [
+            { "type": "paragraph", "content": [
+              { "type": "dateMention", "attrs": { "id": "m4", "date": "2026-11-24", "time": "", "reminder": "0" } }
+            ] }
+          ] }
+        ] },
+        { "type": "paragraph", "content": [
+          { "type": "dateMention", "attrs": { "id": "", "date": "2026-11-25", "reminder": "5" } }
+        ] },
+        { "type": "paragraph", "content": [
+          { "type": "text", "text": "fait" },
+          { "type": "dateMention", "attrs": { "id": "m5", "date": "2026-11-26", "reminder": "5", "done": true } }
+        ] },
+        { "type": "paragraph", "content": [
+          { "type": "pageMention", "attrs": { "pageId": "p", "title": "Projet" } },
+          { "type": "text", "text": " revue " },
+          { "type": "dateMention", "attrs": { "id": "m6", "date": "2026-11-27", "reminder": "15" } },
+          { "type": "personMention", "attrs": { "name": "Ana" } }
+        ] }
+      ]
+    },
+    "expected": [
+      { "pageId": "doc", "rowId": "m1", "propertyId": "mention", "title": "Appeler Lou", "date": "2026-11-20T09:15", "reminder": "60", "done": false },
+      { "pageId": "doc", "rowId": "m3", "propertyId": "mention", "title": "Payer le loyer", "date": "2026-11-23", "reminder": "none", "done": true },
+      { "pageId": "doc", "rowId": "m4", "propertyId": "mention", "title": "", "date": "2026-11-24", "reminder": "0", "done": false },
+      { "pageId": "doc", "rowId": "m5", "propertyId": "mention", "title": "fait", "date": "2026-11-26", "reminder": "5", "done": true },
+      { "pageId": "doc", "rowId": "m6", "propertyId": "mention", "title": "Projet revue @Ana", "date": "2026-11-27", "reminder": "15", "done": false }
+    ]
+  },
+  "reminders": {
+    "description": "Heure locale du rappel : date sans heure → 9 h ; puis le délai en minutes avant. Un rappel sonne s'il est échu depuis moins de 24 h, non terminé, pas déjà envoyé.",
+    "cases": [
+      { "date": "2026-11-20", "reminder": "15", "at": "2026-11-20T08:45" },
+      { "date": "2026-11-21T14:30", "reminder": "0", "at": "2026-11-21T14:30" },
+      { "date": "2026-11-21T00:10", "reminder": "60", "at": "2026-11-20T23:10" },
+      { "date": "2026-11-22", "reminder": "1440", "at": "2026-11-21T09:00" },
+      { "date": "2026-11-22", "reminder": "none", "at": null }
+    ]
+  }
+}

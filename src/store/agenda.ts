@@ -5,6 +5,7 @@ import {
   dueReminders,
   reminderKey,
   setRowDone,
+  withFallbackTitle,
   type AgendaItem,
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
@@ -14,6 +15,8 @@ import { currentLocale, t } from '@/i18n';
 import { notify } from '@/lib/notify';
 import { backend } from '@/lib/backend';
 import { openExternal } from '@/lib/links';
+import { isDemo } from '@/lib/platform';
+import { useLanguageStore } from './language';
 import { useGoogleCalendarWatch } from './googleCalendarWatch';
 import { playSound } from './sounds';
 import { useToasts } from './toasts';
@@ -53,16 +56,8 @@ export const useAgenda = create<AgendaState>((set, get) => ({
   urgentCount: 0,
 
   async loadAll() {
-    const sources = (await backend.listPages()).filter(
-      (p) => p.kind === 'database' || p.kind === 'document',
-    );
-    const pages = await Promise.all(sources.map((p) => backend.getPage(p.id)));
-    const items = pages.flatMap((p) => {
-      if (!p.content) return [];
-      return p.kind === 'database'
-        ? agendaItems(p.id, p.content as DatabaseContent)
-        : documentAgendaItems(p.id, p.content);
-    });
+    // Index des tâches du cœur (#98) : une requête au lieu d'ouvrir toutes les pages.
+    const items = (await backend.listTasks()).map(withFallbackTitle);
     set({ items, urgentCount: countUrgent([...items, ...get().jira]) });
   },
 
@@ -136,19 +131,55 @@ function formatDue(date: string): string {
   return t('notices.due.on', { date: day });
 }
 
+/** Textes des rappels du cœur et du menu de l'icône, dans la langue de l'interface. */
+function sendReminderTexts() {
+  void backend
+    .configureReminders({
+      reminder: t('notices.reminder', { title: '{title}' }),
+      tasks: t('notices.tasks'),
+      atTime: t('notices.atTime', { time: '{time}' }),
+      untitledRow: t('database.untitled'),
+      untitledReminder: t('editor.mentions.reminder'),
+      trayOpen: t('notices.tray.open'),
+      trayQuit: t('notices.tray.quit'),
+      trayTooltip: t('notices.tray.tooltip'),
+    })
+    .catch(() => undefined);
+}
+
+/** Toast d'un rappel de page : ouvre la page. */
+function reminderToast(pageId: string, message: string) {
+  useToasts.getState().push(
+    {
+      kind: 'reminder',
+      message,
+      action: { label: t('notices.open'), run: () => useWorkspace.getState().open(pageId) },
+    },
+    12_000,
+  );
+}
+
 /**
- * Vérifie régulièrement les rappels échus (bases, documents, évènements Google Agenda) :
- * notification système + toast. Les rappels déjà envoyés sont mémorisés pour ne pas sonner
- * deux fois.
- * Limite connue : les rappels ne sonnent que lorsque l'application est ouverte.
+ * Rappels échus : notification système + toast.
+ * - Pages (bases, documents) : calculés et notifiés par le cœur (#98), même fenêtre fermée ;
+ *   l'interface ajoute le toast. Le moteur de démonstration n'a pas de cœur : ils sont calculés
+ *   ici, comme avant.
+ * - Évènements Google Agenda et tickets Jira : vérifiés ici (leurs données vivent dans
+ *   l'interface). Les rappels déjà envoyés sont mémorisés pour ne pas sonner deux fois.
  */
 export function startReminderLoop(): () => void {
   let fired: Set<string> | null = null;
+  sendReminderTexts();
+  const stopLanguage = useLanguageStore.subscribe((s, previous) => {
+    if (s.language !== previous.language) sendReminderTexts();
+  });
+  const stopCore = backend.onReminder((notice) => reminderToast(notice.pageId, notice.title));
 
   const check = async () => {
     fired ??= new Set((await backend.getSetting<string[]>(FIRED_KEY)) ?? []);
     const now = new Date();
-    const due = dueReminders(allAgendaItems(useAgenda.getState()), now, fired);
+    const tasks = allAgendaItems(useAgenda.getState()).filter((i) => isDemo || i.jira);
+    const due = dueReminders(tasks, now, fired);
     // Rappels des évènements Google Agenda (cache du connecteur), coupés par leur réglage. Leur
     // clé ne dépend que de l'évènement, de son heure et du délai : une synchronisation qui
     // relit le même évènement ne le fait pas sonner une seconde fois.
@@ -183,17 +214,7 @@ export function startReminderLoop(): () => void {
         t('notices.reminder', { title: item.title }),
         `${page?.title || t('notices.tasks')}${when}`,
       );
-      useToasts.getState().push(
-        {
-          kind: 'reminder',
-          message: `${item.title}${when}`,
-          action: {
-            label: t('notices.open'),
-            run: () => useWorkspace.getState().open(item.pageId),
-          },
-        },
-        12_000,
-      );
+      reminderToast(item.pageId, `${item.title}${when}`);
     }
     await backend.setSetting(FIRED_KEY, [...fired].slice(-500));
     // Le passage d'un jour à l'autre change aussi le nombre d'échéances urgentes.
@@ -202,5 +223,9 @@ export function startReminderLoop(): () => void {
 
   void check();
   const timer = setInterval(() => void check(), CHECK_INTERVAL);
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    stopLanguage();
+    stopCore();
+  };
 }

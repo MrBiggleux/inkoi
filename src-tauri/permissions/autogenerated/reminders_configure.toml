@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reminders-configure"
+description = "Enables the reminders_configure command without any pre-configured scope."
+commands.allow = ["reminders_configure"]
+
+[[permission]]
+identifier = "deny-reminders-configure"
+description = "Denies the reminders_configure command without any pre-configured scope."
+commands.deny = ["reminders_configure"]

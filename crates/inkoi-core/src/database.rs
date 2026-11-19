@@ -141,7 +141,7 @@ fn compare_units(a: &[u16], b: &[u16]) -> Ordering {
 }
 
 /// `String(value)` de JavaScript, pour les valeurs d'une cellule texte.
-fn js_string(value: &Value) -> String {
+pub(crate) fn js_string(value: &Value) -> String {
     match value {
         Value::Null => "null".into(),
         Value::String(s) => s.clone(),

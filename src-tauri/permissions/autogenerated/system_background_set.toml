@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-system-background-set"
+description = "Enables the system_background_set command without any pre-configured scope."
+commands.allow = ["system_background_set"]
+
+[[permission]]
+identifier = "deny-system-background-set"
+description = "Denies the system_background_set command without any pre-configured scope."
+commands.deny = ["system_background_set"]

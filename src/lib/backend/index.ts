@@ -6,6 +6,7 @@ import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
+import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
   NewPage,
@@ -144,6 +145,21 @@ export interface Backend {
   ): Promise<NotionReport>;
   /** Interrompt l'import `opId` : rien n'est écrit. */
   notionCancel(opId: string): Promise<void>;
+
+  /* Tâches et rappels (#98) */
+  /** Toutes les tâches datées (bases et documents), lues dans l'index du cœur. */
+  listTasks(): Promise<TaskItem[]>;
+  /** Textes des rappels envoyés par le cœur et du menu de l'icône, dans la langue choisie. */
+  configureReminders(texts: ReminderTexts): Promise<void>;
+  /**
+   * Rappels envoyés par le cœur (application) : la notification du système est déjà partie,
+   * l'interface ajoute un toast. Renvoie de quoi arrêter d'écouter. Démo : aucun (les rappels
+   * y sont calculés par l'interface).
+   */
+  onReminder(handler: (notice: ReminderNotice) => void): () => void;
+  /** Zone de notification et lancement avec la session ; `null` hors de l'application. */
+  backgroundSettings(): Promise<BackgroundSettings | null>;
+  setBackgroundSettings(patch: Partial<BackgroundSettings>): Promise<BackgroundSettings>;
 
   /* Liens et système */
   linkPreview(url: string): Promise<LinkPreview>;

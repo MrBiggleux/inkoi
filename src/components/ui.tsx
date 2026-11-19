@@ -4,10 +4,13 @@ export function Switch({
   on,
   onChange,
   label,
+  disabled,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   label?: string;
+  /** Réglage indisponible (démonstration…) : visible, mais sans effet. */
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -15,6 +18,7 @@ export function Switch({
       role="switch"
       aria-checked={on}
       aria-label={label}
+      disabled={disabled}
       className={`switch${on ? ' on' : ''}`}
       onClick={() => onChange(!on)}
     />

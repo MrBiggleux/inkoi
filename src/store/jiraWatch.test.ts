@@ -9,6 +9,9 @@ vi.mock('@/lib/backend', () => ({
   backend: {
     getSetting: (key: string) => Promise.resolve(settings.get(key) ?? null),
     setSetting: (key: string, value: unknown) => Promise.resolve(void settings.set(key, value)),
+    // Rappels des pages : envoyés par le cœur (#98), absents de ces tests.
+    configureReminders: () => Promise.resolve(),
+    onReminder: () => () => undefined,
   },
   describeError: (e: unknown) => String(e),
 }));

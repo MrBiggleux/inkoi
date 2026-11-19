@@ -16,6 +16,7 @@ pub mod model;
 pub mod notion;
 pub mod pool;
 pub mod store;
+pub mod tasks;
 pub mod trash;
 pub mod tree;
 #[cfg(test)]

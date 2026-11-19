@@ -243,7 +243,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Podsetnici pokreću **sistemsko obaveštenje** i ostaju u zvonu. Oglašavaju se samo dok je aplikacija otvorena.',
+          text: 'Podsetnici pokreću **sistemsko obaveštenje** i ostaju u zvonu. Kada je prozor zatvoren, Inkoi ostaje u **sistemskoj traci** i podsetnici i dalje zvone; Podešavanja › Opšte › U pozadini uređuje ovu ikonu i pokretanje pri prijavljivanju.',
         },
       ],
     },

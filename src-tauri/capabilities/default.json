@@ -23,6 +23,7 @@
     "connectors",
     "links",
     "sync",
-    "updates"
+    "updates",
+    "system"
   ]
 }
