@@ -5,6 +5,7 @@ export const ink = {
     pen: 'Stylo',
     highlighter: 'Surligneur',
     eraser: 'Gomme',
+    lasso: 'Lasso : entourer des tracés pour les modifier',
   },
   /** Nom d'une encre, pour les lecteurs d'écran. */
   color: 'Encre : {name}',
@@ -29,6 +30,24 @@ export const ink = {
     title: 'Effacer tous les tracés de la page ?',
     message: 'Le bouton Annuler de la barre d’outils les rétablit.',
     confirm: 'Effacer',
+  },
+  /** Outil lasso (#3). */
+  lasso: {
+    selection: {
+      one: 'Sélection : {count} tracé',
+      other: 'Sélection : {count} tracés',
+    },
+    keyboard:
+      'Flèches pour déplacer (Maj : plus loin), + et − pour la taille, [ et ] pour pivoter, Suppr pour effacer, Échap pour désélectionner.',
+    actions: 'Sélection',
+    copy: 'Copier la sélection',
+    duplicate: 'Dupliquer la sélection',
+    delete: 'Supprimer la sélection',
+    paste: 'Coller dans la page en cours',
+    copied: {
+      one: '{count} tracé copié : collez-le sur n’importe quelle page.',
+      other: '{count} tracés copiés : collez-les sur n’importe quelle page.',
+    },
   },
   /** Pages d'un carnet (#2). */
   pages: {

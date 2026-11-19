@@ -188,6 +188,7 @@ export const en: HelpContent = {
             '{key:undo} undoes the last stroke, {key:redo} brings it back.',
             'A notebook has **several pages**, one below the other: “Add a page” at the bottom or + in the toolbar (after the current page, with the same paper). The **Thumbnails** button shows the pages: click one to go there; drag a thumbnail, or Alt+↑ / Alt+↓, to move it; right-click or the Menu key to insert after, move up, move down or delete. **Paper** is chosen per page.',
             '**Zoom**: {key:notebookZoom}, pinch with two fingers, or the − and + buttons; the percentage goes back to the page width.',
+            'The **lasso** circles strokes to edit them: drag to move, corner handle for size, top handle to rotate; the toolbar inks and thicknesses apply to the selection; Copy, Duplicate, Delete, then Paste on any page ({key:paste}). With the keyboard, once selected: arrows, + and −, [ and ], Delete, Escape. Everything can be undone.',
             'For a sketch in the middle of a text, use the **Drawing** block of a document.',
           ],
         },

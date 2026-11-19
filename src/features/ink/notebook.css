@@ -293,3 +293,48 @@
     width: 92px;
   }
 }
+
+/* ── Lasso (issue 3) : cadre de la sélection et ses poignées ─────────── */
+.lasso-box {
+  position: absolute;
+  z-index: 3;
+  border: 1.5px dashed var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  cursor: move;
+  touch-action: none;
+  transform-origin: center;
+}
+.lasso-box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lasso-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg-elev);
+  color: var(--accent);
+  touch-action: none;
+}
+/* Zone de toucher de 44 px autour de chaque poignée. */
+.lasso-handle::after {
+  content: '';
+  position: absolute;
+  inset: -13px;
+}
+.lasso-rotate {
+  top: -30px;
+  left: calc(50% - 9px);
+  cursor: grab;
+}
+.lasso-scale {
+  right: -10px;
+  bottom: -10px;
+  border-radius: 4px;
+  cursor: nwse-resize;
+}

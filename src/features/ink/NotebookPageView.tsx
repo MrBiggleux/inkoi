@@ -19,10 +19,18 @@ import type {
   PaperStyle,
   NotebookPage,
 } from '@/lib/types';
+import {
+  selectionBounds,
+  strokesInLasso,
+  transformStrokes,
+  type Point,
+  type Transform,
+} from './lasso';
 import { paperDataUri } from './paper';
+import { SelectionBox, type SelectionAction } from './SelectionBox';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, strokeHit } from './strokes';
 
-export type Tool = InkTool | 'eraser';
+export type Tool = InkTool | 'eraser' | 'lasso';
 
 const ERASER_RADIUS = 10;
 /** Bouton « gomme » à l'arrière de nombreux stylets (Surface Pen, Wacom…). */
@@ -46,6 +54,10 @@ export interface PageViewProps {
   onCommit: (pageId: string, strokes: InkStroke[], before: InkStroke[]) => void;
   onDecorations: (pageId: string, decorations: Decoration[]) => void;
   onStrokeTime?: (timeStamp: number) => void;
+  /** Tracés sélectionnés au lasso sur cette page (#3), `null` sans sélection ici. */
+  selected: readonly string[] | null;
+  onSelect: (pageId: string, ids: string[]) => void;
+  onSelectionAction: (action: SelectionAction) => void;
 }
 
 /**
@@ -87,6 +99,9 @@ function PageInk({
   onCommit,
   onDecorations,
   onStrokeTime,
+  selected,
+  onSelect,
+  onSelectionAction,
 }: PageViewProps) {
   const inkRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
@@ -97,7 +112,17 @@ function PageInk({
     stroke: InkStroke | null;
     erasing: boolean;
     before: InkStroke[];
+    /** Boucle du lasso en cours (#3). */
+    lasso?: Point[];
   } | null>(null);
+  // Sélection au lasso : ensemble, cadre et aperçu d'un geste (déplacer, pivoter…).
+  const selection = useMemo(() => (selected?.length ? new Set(selected) : null), [selected]);
+  const bounds = useMemo(
+    () => (selection && page.strokes ? selectionBounds(page.strokes, selection) : null),
+    [selection, page.strokes],
+  );
+  const [preview, setPreview] = useState<Transform | null>(null);
+  const moving = preview !== null;
 
   const setupCanvas = useCallback(
     (canvas: HTMLCanvasElement | null) => {
@@ -112,14 +137,40 @@ function PageInk({
     [scale],
   );
 
-  // Redessine les tracés validés quand ils changent ou au zoom.
+  // Redessine les tracés validés quand ils changent ou au zoom. Pendant un geste sur une
+  // sélection, elle quitte ce canevas : seul son aperçu est redessiné, sur le canevas du dessus.
   useEffect(() => {
     const ctx = setupCanvas(inkRef.current);
     if (!ctx) return;
     ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-    for (const stroke of strokes ?? []) drawStroke(ctx, stroke);
+    for (const stroke of strokes ?? [])
+      if (!(moving && selection?.has(stroke.id))) drawStroke(ctx, stroke);
     setupCanvas(liveRef.current);
-  }, [strokes, setupCanvas]);
+  }, [strokes, setupCanvas, moving, selection]);
+  useEffect(() => {
+    const ctx = liveRef.current?.getContext('2d');
+    if (!ctx || !preview || !selection || !page.strokes) return;
+    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    const chosen = page.strokes.filter((s) => selection.has(s.id));
+    for (const stroke of transformStrokes(chosen, selection, preview)) drawStroke(ctx, stroke);
+    return () => ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+  }, [preview, selection, page.strokes]);
+
+  /** Boucle du lasso, en pointillés à l'accent du thème. */
+  const drawLasso = (points: Point[]) => {
+    const canvas = liveRef.current!;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 1.5 / scale;
+    ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue('--accent').trim();
+    ctx.beginPath();
+    points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  };
 
   const toPoint = (event: PointerEvent): InkPoint => {
     const rect = liveRef.current!.getBoundingClientRect();
@@ -157,6 +208,10 @@ function PageInk({
     const point = toPoint(event.nativeEvent);
     const erasing = tool === 'eraser' || (event.buttons & PEN_ERASER_BUTTON) !== 0;
     drawing.current = { stroke: null, erasing: false, before: page.strokes };
+    if (tool === 'lasso' && !erasing) {
+      drawing.current.lasso = [point];
+      return;
+    }
     if (erasing) {
       eraseAt(point);
       return;
@@ -177,6 +232,11 @@ function PageInk({
     if (pinching.current) return cancel();
     // Les événements regroupés donnent tous les points captés (120-240 Hz pour un stylet).
     const events = event.nativeEvent.getCoalescedEvents?.() ?? [event.nativeEvent];
+    if (current.lasso) {
+      for (const e of events) current.lasso.push(toPoint(e));
+      drawLasso(current.lasso);
+      return;
+    }
     if (!current.stroke) {
       events.forEach((e) => eraseAt(toPoint(e)));
       return;
@@ -199,6 +259,10 @@ function PageInk({
     drawing.current = null;
     if (!current) return;
     liveRef.current?.getContext('2d')?.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+    if (current.lasso) {
+      onSelect(page.id, strokesInLasso(page.strokes ?? [], current.lasso));
+      return;
+    }
     if (current.stroke) onCommit(page.id, [...current.before, current.stroke], current.before);
     else if (current.erasing && erasedRef.current)
       onCommit(page.id, erasedRef.current, current.before);
@@ -226,6 +290,20 @@ function PageInk({
         scale={scale}
         onChange={(next) => onDecorations(page.id, next)}
       />
+      {selection && bounds && page.strokes && (
+        <SelectionBox
+          // Nouvelle sélection : nouveau cadre (et le focus le suit).
+          key={selected!.join('|')}
+          bounds={bounds}
+          scale={scale}
+          count={selection.size}
+          onPreview={setPreview}
+          onCommit={(t) =>
+            onCommit(page.id, transformStrokes(page.strokes!, selection, t), page.strokes!)
+          }
+          onAction={onSelectionAction}
+        />
+      )}
     </>
   );
 }

@@ -6,6 +6,7 @@ export const ink: Messages['ink'] = {
     pen: 'Pen',
     highlighter: 'Highlighter',
     eraser: 'Eraser',
+    lasso: 'Lasso: circle strokes to edit them',
   },
   color: 'Ink: {name}',
   inks: {
@@ -28,6 +29,23 @@ export const ink: Messages['ink'] = {
     title: 'Clear all the strokes on this page?',
     message: 'The Undo button in the toolbar brings them back.',
     confirm: 'Clear',
+  },
+  lasso: {
+    selection: {
+      one: 'Selection: {count} stroke',
+      other: 'Selection: {count} strokes',
+    },
+    keyboard:
+      'Arrows to move (Shift: farther), + and − for size, [ and ] to rotate, Delete to erase, Escape to deselect.',
+    actions: 'Selection',
+    copy: 'Copy the selection',
+    duplicate: 'Duplicate the selection',
+    delete: 'Delete the selection',
+    paste: 'Paste into the current page',
+    copied: {
+      one: '{count} stroke copied: paste it on any page.',
+      other: '{count} strokes copied: paste them on any page.',
+    },
   },
   pages: {
     title: 'Notebook pages',

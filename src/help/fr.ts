@@ -192,6 +192,7 @@ export const fr: HelpContent = {
             '{key:undo} annule le dernier tracé, {key:redo} le rétablit.',
             'Un carnet a **plusieurs pages**, l’une sous l’autre : « Ajouter une page » en bas ou + dans la barre (après la page en cours, au même papier). Le bouton **Miniatures** affiche les pages : un clic y va ; glissez une miniature, ou Alt+↑ / Alt+↓, pour la déplacer ; clic droit ou touche Menu pour insérer après, monter, descendre ou supprimer. Le **papier** se choisit par page.',
             '**Zoom** : {key:notebookZoom}, pincer à deux doigts ou les boutons − et + ; le pourcentage revient à la largeur de la page.',
+            'Le **lasso** entoure des tracés pour les modifier : glisser pour déplacer, poignée d’angle pour la taille, poignée du haut pour pivoter ; les encres et épaisseurs de la barre s’appliquent à la sélection ; Copier, Dupliquer, Supprimer, puis Coller sur n’importe quelle page ({key:paste}). Au clavier, une fois la sélection faite : flèches, + et −, [ et ], Suppr, Échap. Tout s’annule.',
             'Pour un croquis au milieu d’un texte, utilisez le bloc **Dessin** d’un document.',
           ],
         },

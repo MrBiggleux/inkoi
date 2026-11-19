@@ -6,6 +6,7 @@ export const ink: Messages['ink'] = {
     pen: 'Olovka',
     highlighter: 'Marker',
     eraser: 'Gumica',
+    lasso: 'Laso: zaokružite poteze da biste ih menjali',
   },
   color: 'Mastilo: {name}',
   inks: {
@@ -28,6 +29,25 @@ export const ink: Messages['ink'] = {
     title: 'Obrisati sve poteze na stranici?',
     message: 'Dugme Opozovi na traci sa alatkama ih vraća.',
     confirm: 'Obriši',
+  },
+  lasso: {
+    selection: {
+      one: 'Izbor: {count} potez',
+      few: 'Izbor: {count} poteza',
+      other: 'Izbor: {count} poteza',
+    },
+    keyboard:
+      'Strelice za pomeranje (Shift: dalje), + i − za veličinu, [ i ] za rotaciju, Delete za brisanje, Escape za poništavanje izbora.',
+    actions: 'Izbor',
+    copy: 'Kopiraj izbor',
+    duplicate: 'Dupliraj izbor',
+    delete: 'Obriši izbor',
+    paste: 'Nalepi u trenutnu stranicu',
+    copied: {
+      one: 'Kopiran je {count} potez: nalepite ga na bilo koju stranicu.',
+      few: 'Kopirana su {count} poteza: nalepite ih na bilo koju stranicu.',
+      other: 'Kopirano je {count} poteza: nalepite ih na bilo koju stranicu.',
+    },
   },
   pages: {
     title: 'Stranice beležnice',

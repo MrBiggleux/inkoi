@@ -193,6 +193,7 @@ export const sr: HelpContent = {
             '{key:undo} poništava poslednji potez, {key:redo} ga vraća.',
             'Sveska ima **više stranica**, jednu ispod druge: „Dodaj stranicu” na dnu ili + na traci (posle trenutne stranice, sa istim papirom). Dugme **Sličice** prikazuje stranice: klik vodi na stranicu; prevucite sličicu, ili Alt+↑ / Alt+↓, da je pomerite; desni klik ili taster Meni za umetanje posle, pomeranje gore ili dole ili brisanje. **Papir** se bira za svaku stranicu.',
             '**Zumiranje**: {key:notebookZoom}, štipanje sa dva prsta ili dugmad − i +; procenat vraća na širinu stranice.',
+            '**Laso** zaokružuje poteze da biste ih menjali: prevucite za pomeranje, ugaona ručka za veličinu, gornja ručka za rotaciju; mastila i debljine sa trake primenjuju se na izbor; Kopiraj, Dupliraj, Obriši, pa Nalepi na bilo koju stranicu ({key:paste}). Tastaturom, posle izbora: strelice, + i −, [ i ], Delete, Escape. Sve se može poništiti.',
             'Za skicu usred teksta koristi blok **Crtež** u dokumentu.',
           ],
         },

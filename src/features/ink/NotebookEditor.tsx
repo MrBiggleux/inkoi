@@ -1,5 +1,9 @@
 import {
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
   Eraser,
+  Lasso,
   Hand,
   Highlighter,
   PanelLeft,
@@ -23,6 +27,8 @@ import {
   type Decoration,
 } from '@/features/decor/model';
 import { INKS } from '@/features/theme/contentColors';
+import { isMac } from '@/lib/platform';
+import { toast } from '@/store/toasts';
 import { useT, type Translate } from '@/i18n';
 import { useShortcut } from '@/lib/hooks';
 import { shortcutText } from '@/lib/shortcuts';
@@ -33,6 +39,7 @@ import { useDecor } from '@/store/decor';
 import { useDevTools } from '@/store/devtools';
 import { usePageSaver } from '@/store/workspace';
 import { LATENCY_TARGET, useInkLatency } from './inkLatency';
+import { copyStrokes, keepInside, removeStrokes, restyleStrokes, selectionBounds } from './lasso';
 import { NotebookPageView, type Tool } from './NotebookPageView';
 import {
   insertPage,
@@ -45,6 +52,7 @@ import {
   withLoadedStrokes,
 } from './notebookPages';
 import { PageStrip } from './PageStrip';
+import type { SelectionAction } from './SelectionBox';
 import { PAPERS, paletteOf } from './paper';
 import { PaperPicker } from './PaperPicker';
 import { PAGE_HEIGHT, PAGE_WIDTH } from './strokes';
@@ -56,7 +64,10 @@ const TOOLS: [Tool, typeof PenTool][] = [
   ['pen', PenTool],
   ['highlighter', Highlighter],
   ['eraser', Eraser],
+  ['lasso', Lasso],
 ];
+/** Décalage d'une copie collée ou dupliquée sur sa propre page. */
+const COPY_OFFSET = 20;
 /** Noms des encres de `INKS`, dans le même ordre (contentColors.ts : bleu nuit, rouge, vert…). */
 const INK_NAMES = ['navy', 'red', 'green', 'ochre', 'violet'] as const;
 
@@ -97,6 +108,14 @@ export function NotebookEditor({ page }: { page: Page }) {
   const [size, setSize] = useState(SIZES[0]);
   // Ignore le doigt et la paume quand un stylet est utilisé (le doigt fait défiler).
   const [penOnly, setPenOnly] = useState(false);
+  // Sélection au lasso (#3) : une page à la fois ; presse-papiers propre au carnet (entre pages).
+  const [selection, setSelection] = useState<{ pageId: string; ids: string[] } | null>(null);
+  const clipboard = useRef<InkStroke[] | null>(null);
+  const [canPaste, setCanPaste] = useState(false);
+  const selectionRef = useRef(selection);
+  useEffect(() => {
+    selectionRef.current = selection;
+  });
   const [stripOpen, setStripOpen] = useState(false);
   const [history, setHistory] = useState<{ undo: HistoryEntry[]; redo: HistoryEntry[] }>({
     undo: [],
@@ -309,6 +328,75 @@ export function NotebookEditor({ page }: { page: Page }) {
     [persist],
   );
 
+  /* ── Lasso (#3) : sélection, actions, presse-papiers ─────────────────── */
+
+  const onSelect = useCallback(
+    (pageId: string, ids: string[]) => setSelection(ids.length ? { pageId, ids } : null),
+    [],
+  );
+
+  /** Page et tracés de la sélection, s'ils sont lus. */
+  const selected = () => {
+    const sel = selectionRef.current;
+    const target = sel && latest.current.pages.find((p) => p.id === sel.pageId);
+    return sel && target?.strokes
+      ? { page: target, strokes: target.strokes, ids: new Set(sel.ids) }
+      : null;
+  };
+
+  const onSelectionAction = useCallback(
+    (action: SelectionAction) => {
+      if (action === 'clear') return setSelection(null);
+      const sel = selected();
+      if (!sel) return;
+      if (action === 'copy') {
+        clipboard.current = sel.strokes.filter((s) => sel.ids.has(s.id));
+        setCanPaste(true);
+        toast(t('ink.lasso.copied', { count: clipboard.current.length }), 'success');
+      } else if (action === 'delete') {
+        onCommit(sel.page.id, removeStrokes(sel.strokes, sel.ids), sel.strokes);
+        setSelection(null);
+      } else {
+        const copies = copyStrokes(sel.strokes, sel.ids, { x: COPY_OFFSET, y: COPY_OFFSET });
+        onCommit(sel.page.id, [...sel.strokes, ...copies], sel.strokes);
+        setSelection({ pageId: sel.page.id, ids: copies.map((c) => c.id) });
+      }
+    },
+    [onCommit, t],
+  );
+
+  /** Colle le presse-papiers dans la page en cours : même place, ou décalé sur sa page d'origine. */
+  const paste = () => {
+    const strokes = clipboard.current;
+    const target = latest.current.pages[Math.min(currentIndex, latest.current.pages.length - 1)];
+    if (!strokes?.length || !target.strokes) return;
+    const all = new Set(strokes.map((s) => s.id));
+    const same = target.strokes.some((s) => all.has(s.id));
+    const bounds = selectionBounds(strokes, all)!;
+    const shift = same ? COPY_OFFSET : 0;
+    const inside = keepInside(
+      { ...bounds, x: bounds.x + shift, y: bounds.y + shift },
+      PAGE_WIDTH,
+      PAGE_HEIGHT,
+    );
+    const copies = copyStrokes(strokes, all, { x: shift + inside.x, y: shift + inside.y });
+    onCommit(target.id, [...target.strokes, ...copies], target.strokes);
+    setTool('lasso');
+    setSelection({ pageId: target.id, ids: copies.map((c) => c.id) });
+  };
+
+  /** Encre ou épaisseur : appliquée à la sélection s'il y en a une. */
+  const restyle = (style: { color?: string; size?: number }) => {
+    const sel = selected();
+    if (!sel) return;
+    onCommit(sel.page.id, restyleStrokes(sel.strokes, sel.ids, style), sel.strokes);
+  };
+
+  const chooseTool = (next: Tool) => {
+    setTool(next);
+    if (next !== 'lasso') setSelection(null);
+  };
+
   const restore = (from: 'undo' | 'redo') => {
     const entry = history[from].at(-1);
     if (!entry) return;
@@ -454,7 +542,17 @@ export function NotebookEditor({ page }: { page: Page }) {
   );
 
   return (
-    <div className="notebook">
+    <div
+      className="notebook"
+      onKeyDown={(e) => {
+        // Coller les tracés copiés au lasso dans la page en cours (hors des champs de saisie).
+        const mod = isMac ? e.metaKey : e.ctrlKey;
+        if (!mod || e.key.toLowerCase() !== 'v' || !clipboard.current) return;
+        if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) return;
+        e.preventDefault();
+        paste();
+      }}
+    >
       <div className="ink-toolbar" role="toolbar" aria-label={t('ink.toolbar')}>
         <button
           className={`icon-btn${stripOpen ? ' active' : ''}`}
@@ -472,7 +570,7 @@ export function NotebookEditor({ page }: { page: Page }) {
               title={t(`ink.tools.${id}`)}
               aria-label={t(`ink.tools.${id}`)}
               className={tool === id ? 'active' : ''}
-              onClick={() => setTool(id)}
+              onClick={() => chooseTool(id)}
             >
               <Icon size={16} />
             </button>
@@ -485,7 +583,10 @@ export function NotebookEditor({ page }: { page: Page }) {
               className={`swatch${ink === c ? ' active' : ''}`}
               style={{ background: c }}
               aria-label={t('ink.color', { name: inkName(c, defaultInk, t) })}
-              onClick={() => setColor(c === defaultInk ? null : c)}
+              onClick={() => {
+                setColor(c === defaultInk ? null : c);
+                restyle({ color: c });
+              }}
             />
           ))}
         </div>
@@ -494,7 +595,10 @@ export function NotebookEditor({ page }: { page: Page }) {
             <button
               key={s}
               className={size === s ? 'active' : ''}
-              onClick={() => setSize(s)}
+              onClick={() => {
+                setSize(s);
+                restyle({ size: s });
+              }}
               aria-label={t('ink.size', { size: s })}
             >
               <span className="size-dot" style={{ width: s + 2, height: s + 2 }} />
@@ -525,6 +629,41 @@ export function NotebookEditor({ page }: { page: Page }) {
         >
           <Sticker size={14} aria-hidden /> {t('decor.title')}
         </button>
+        {selection && (
+          <div className="segmented" role="group" aria-label={t('ink.lasso.actions')}>
+            <button
+              title={t('ink.lasso.copy')}
+              aria-label={t('ink.lasso.copy')}
+              onClick={() => onSelectionAction('copy')}
+            >
+              <Copy size={15} />
+            </button>
+            <button
+              title={t('ink.lasso.duplicate')}
+              aria-label={t('ink.lasso.duplicate')}
+              onClick={() => onSelectionAction('duplicate')}
+            >
+              <CopyPlus size={15} />
+            </button>
+            <button
+              title={t('ink.lasso.delete')}
+              aria-label={t('ink.lasso.delete')}
+              onClick={() => onSelectionAction('delete')}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        )}
+        {canPaste && (
+          <button
+            className="icon-btn"
+            title={t('ink.lasso.paste')}
+            aria-label={t('ink.lasso.paste')}
+            onClick={paste}
+          >
+            <ClipboardPaste size={16} />
+          </button>
+        )}
         <span className="spacer" />
         <div className="segmented ink-zoom" role="group" aria-label={t('ink.zoom.label')}>
           <button
@@ -643,6 +782,9 @@ export function NotebookEditor({ page }: { page: Page }) {
                   onCommit={onCommit}
                   onDecorations={onDecorations}
                   onStrokeTime={onStrokeTime}
+                  selected={selection?.pageId === p.id ? selection.ids : null}
+                  onSelect={onSelect}
+                  onSelectionAction={onSelectionAction}
                 />
               );
             })}
