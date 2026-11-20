@@ -1,0 +1,5 @@
+# Transcription (#322) : whisper-rs-sys utilise les liaisons C de whisper.cpp fournies avec le
+# crate, au lieu de les générer avec bindgen. Ainsi la compilation ne demande pas libclang (LLVM),
+# absent par défaut sous Windows ; seuls cmake et un compilateur C++ restent nécessaires.
+[env]
+WHISPER_DONT_GENERATE_BINDINGS = "1"

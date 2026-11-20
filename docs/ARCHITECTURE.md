@@ -615,7 +615,10 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   multilingues `tiny`, `base`, `small` (`MODELS` : taille et SHA-256 des fichiers de
   `ggerganov/whisper.cpp` sur Hugging Face), téléchargés à la demande par `transcribe_download` dans
   `models/whisper/` sous un nom `.partiel`, puis vérifiés et renommés (`install`) : un fichier altéré
-  est effacé, jamais lu. Compilation : cmake et libclang (installés dans les jobs Linux).
+  est effacé, jamais lu. Compilation : cmake et un compilateur C++ ; les liaisons C sont celles fournies
+  par `whisper-rs-sys` (`WHISPER_DONT_GENERATE_BINDINGS`, `.cargo/config.toml`), donc ni bindgen ni libclang
+  à la compilation (absent par défaut sous Windows). Elles n'utilisent aucun type dont la taille change
+  entre plateformes (`long`), vérifié pour Windows et macOS.
 - **Son** : décodé par la WebView (`decodeAudioData`, tous les formats qu'elle lit, Opus/WebM compris)
   puis rééchantillonné en 16 kHz mono par un `OfflineAudioContext` ; le PCM part en binaire brut vers
   `transcribe_run`, qui transcrit dans `spawn_blocking` (progression `inkoi://transcribe`, annulation
