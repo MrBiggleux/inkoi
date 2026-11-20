@@ -646,6 +646,11 @@
   font-size: 0.75rem;
   font-weight: 700;
 }
+/* Logo d'un connecteur (issue 296) : sa pastille remplace la case. */
+.slash-icon:has(.connector-mark) {
+  border: 0;
+  background: none;
+}
 .slash-empty {
   padding: 10px;
   color: var(--text-faint);

@@ -4,6 +4,7 @@ import { useDecor } from '@/store/decor';
 import { t, type Messages } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
+import { ConnectorMark } from '@/features/connectors/ConnectorMark';
 import { insertColumns, insertTable, insertToggle } from './blocks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { dateMentionContent } from './mentions';
@@ -435,7 +436,7 @@ const GROUPS: [SlashGroup, Spec[]][] = [
     [
       {
         id: 'jiraIssue',
-        icon: 'J',
+        icon: <ConnectorMark id="jira" size={34} />,
         keywords: ['jira', 'ticket', 'issue', 'atlassian', 'bug', 'story', 'tache'],
         run: (e, r) =>
           e
@@ -448,14 +449,14 @@ const GROUPS: [SlashGroup, Spec[]][] = [
       },
       {
         id: 'jiraList',
-        icon: 'J',
+        icon: <ConnectorMark id="jira" size={34} />,
         keywords: ['jira', 'liste', 'filtre', 'jql', 'requete', 'tickets', 'list', 'filter'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'jiraList' }).run(),
         available: () => useJira.getState().enabled,
       },
       {
         id: 'jiraMine',
-        icon: 'J',
+        icon: <ConnectorMark id="jira" size={34} />,
         keywords: ['jira', 'mes', 'assignes', 'tickets', 'moi', 'mine', 'assigned'],
         run: (e, r) =>
           e
@@ -468,14 +469,14 @@ const GROUPS: [SlashGroup, Spec[]][] = [
       },
       {
         id: 'jiraBoard',
-        icon: 'J',
+        icon: <ConnectorMark id="jira" size={34} />,
         keywords: ['jira', 'tableau', 'board', 'scrum', 'kanban', 'sprint'],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'jiraBoard' }).run(),
         available: () => useJira.getState().enabled,
       },
       {
         id: 'confluenceFavourites',
-        icon: 'C',
+        icon: <ConnectorMark id="confluence" size={34} />,
         keywords: ['confluence', 'pages', 'favorites', 'favoris', 'starred', 'etoile', 'wiki'],
         run: (e, r) =>
           e
@@ -488,7 +489,7 @@ const GROUPS: [SlashGroup, Spec[]][] = [
       },
       {
         id: 'confluenceWatched',
-        icon: 'C',
+        icon: <ConnectorMark id="confluence" size={34} />,
         keywords: ['confluence', 'pages', 'suivies', 'watched', 'observer', 'wiki'],
         run: (e, r) =>
           e
