@@ -78,5 +78,6 @@ export const notion = {
     orphanFile: 'Fichier cité par aucune page, ajouté en pièce jointe',
     tooLarge: 'Fichier texte trop gros, gardé en pièce jointe',
     unsupportedBlock: 'Bloc Notion sans équivalent : texte gardé',
+    viewPartial: 'Vue de base reprise en partie (filtre « ou », date relative) ou sans équivalent',
   },
 };

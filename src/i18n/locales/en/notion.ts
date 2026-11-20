@@ -74,5 +74,6 @@ export const notion: Messages['notion'] = {
     orphanFile: 'File cited by no page, added as an attachment',
     tooLarge: 'Text file too large, kept as an attachment',
     unsupportedBlock: 'Notion block with no equivalent: text kept',
+    viewPartial: 'Database view partly imported (“or” filter, relative date) or with no equivalent',
   },
 };

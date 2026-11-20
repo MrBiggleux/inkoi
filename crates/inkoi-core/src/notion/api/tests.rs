@@ -120,7 +120,7 @@ fn blocs_courants() {
             "horizontalRule",
             "image",
             "image",
-            "paragraph",
+            "linkPreview",
             "table",
             "pageLink",
             "databaseView"
@@ -135,10 +135,7 @@ fn blocs_courants() {
     assert_eq!(out[10]["attrs"]["src"], "data:image/png;base64,AA==");
     assert_eq!(out[10]["attrs"]["caption"], "Schéma");
     assert_eq!(out[11]["attrs"]["src"], "https://exemple.org/photo.jpg");
-    assert_eq!(
-        out[12]["content"][0]["marks"][0]["attrs"]["href"],
-        "https://exemple.org"
-    );
+    assert_eq!(out[12]["attrs"]["url"], "https://exemple.org");
     assert_eq!(out[13]["content"][0]["content"][0]["type"], "tableHeader");
     assert_eq!(a.issues, vec![(IssueCode::UnsupportedBlock, "meeting_notes".into())]);
 }
@@ -238,7 +235,26 @@ fn couverture_et_surlignage() {
         Some(json!({ "type": "image", "value": "https://exemple.org/c.jpg", "y": 50 }))
     );
     let hosted = json!({ "type": "file", "file": { "url": "https://prod-files-secure.s3.amazonaws.com/c.jpg" } });
-    assert_eq!(cover(&hosted), None);
+    // Hébergée par Notion : gardée, le connecteur la télécharge avant qu'elle expire.
+    assert_eq!(
+        cover(&hosted).unwrap()["value"],
+        "https://prod-files-secure.s3.amazonaws.com/c.jpg"
+    );
+    let gallery = json!({ "type": "external", "external": { "url": "/images/page-cover/gradients_8.png" } });
+    assert_eq!(
+        cover(&gallery).unwrap()["value"],
+        "https://www.notion.so/images/page-cover/gradients_8.png"
+    );
+    assert_eq!(icon(&json!({ "type": "emoji", "emoji": "📘" })).as_deref(), Some("📘"));
+    assert_eq!(
+        icon(&json!({ "type": "custom_emoji", "custom_emoji": { "url": "https://s3.us-west-2.amazonaws.com/e.png" } }))
+            .as_deref(),
+        Some("https://s3.us-west-2.amazonaws.com/e.png")
+    );
+    assert_eq!(
+        emoji_icon(&json!({ "type": "external", "external": { "url": "https://a.fr/i.png" } })),
+        None
+    );
     let rich = json!([{ "type": "text", "plain_text": "fluo", "text": { "content": "fluo" }, "annotations": { "color": "yellow_background" } }]);
     let out = rich_text(&rich, &mut KnownAssets::default());
     assert_eq!(

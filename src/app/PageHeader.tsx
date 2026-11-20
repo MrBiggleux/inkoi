@@ -1,6 +1,7 @@
 import { ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
+import { isImageIcon } from '@/lib/pageIcon';
 import { kindInfo } from '@/components/kinds';
 import { CoverPicker } from '@/features/cover/PageCover';
 import { Popover, useAnchor } from '@/components/Popover';
@@ -105,7 +106,13 @@ export function PageHeader({
           onClick={picker.toggle}
           aria-label={t('shell.pageHeader.changeIcon')}
         >
-          {icon ? icon : <PageIcon kind={page.kind} size={30} />}
+          {isImageIcon(icon) ? (
+            <PageIcon kind={page.kind} icon={icon} size={40} />
+          ) : icon ? (
+            icon
+          ) : (
+            <PageIcon kind={page.kind} size={30} />
+          )}
         </button>
         <div className="page-meta">
           <span className={`kind-pill kind-${page.kind}`}>

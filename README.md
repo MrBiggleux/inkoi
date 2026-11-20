@@ -95,7 +95,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   second import, et un rapport liste ce qui n'a pas pu être converti tel quel ; ou directement depuis l'API avec le
   **connecteur Notion** (Réglages › Connecteurs) : jeton d'intégration au trousseau, choix des pages et bases dans un
   arbre, lecture seule, débit de Notion respecté, import annulable, mise à jour d'une page déjà importée seulement
-  après confirmation
+  après confirmation ; arborescence et ordre des pages gardés (même en cochant une page et ses sous-pages), icônes et
+  couvertures (images de Notion téléchargées), lignes des bases avec leur contenu et leur couverture, propriétés
+  Fichiers, formats monétaires, vues des bases (tableau, kanban, calendrier, chronologie, galerie, liste : filtres,
+  tris, regroupements, image des cartes), signets en aperçus de liens
 - 🌍 **Langues** : français, anglais et serbe (latin), au choix dans Réglages › Général (celle du système au
   premier lancement) ; dates et nombres suivent la langue, tous les écrans sont traduits
 - ❓ **Aide intégrée** (F1, bouton ? de la barre de titre, palette) : un guide par fonction, recherche sans accents,

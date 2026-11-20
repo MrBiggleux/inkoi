@@ -43,20 +43,47 @@ pub fn plain(rich: &Value) -> String {
         .unwrap_or_default()
 }
 
-/// Emoji d'une icône Notion (`{ type: "emoji", emoji }`) ; une icône image n'est pas reprise.
-pub fn icon(value: &Value) -> Option<String> {
+/// Emoji d'une icône Notion (`{ type: "emoji", emoji }`), pour un affichage en texte (arbre du choix).
+pub fn emoji_icon(value: &Value) -> Option<String> {
     (value["type"] == "emoji")
         .then(|| value["emoji"].as_str().map(str::to_owned))
         .flatten()
 }
 
-/// Couverture d'une page Notion. Seule une image externe en `https:` est reprise (comme une
-/// couverture « lien » de l'éditeur) ; une image hébergée par Notion expire au bout d'une heure.
+/// Icône d'une page Notion : son emoji, ou l'adresse de son image (externe, hébergée par Notion
+/// ou emoji personnalisé de l'espace). Une image hébergée par Notion expire : le connecteur la
+/// télécharge et la remplace par une image `data:` avant l'écriture.
+pub fn icon(value: &Value) -> Option<String> {
+    let url = match value["type"].as_str()? {
+        "emoji" => return value["emoji"].as_str().map(str::to_owned),
+        "external" => value["external"]["url"].as_str(),
+        "file" => value["file"]["url"].as_str(),
+        "custom_emoji" => value["custom_emoji"]["url"].as_str(),
+        _ => None,
+    }?;
+    absolute_url(url)
+}
+
+/// Adresse `https:` d'une image Notion ; les images de la galerie de Notion sont relatives.
+fn absolute_url(url: &str) -> Option<String> {
+    if url.starts_with("https://") {
+        Some(url.to_owned())
+    } else if url.starts_with('/') {
+        Some(format!("https://www.notion.so{url}"))
+    } else {
+        None
+    }
+}
+
+/// Couverture d'une page Notion : `{ type: "image", value, y: 50 }`. Une image hébergée par
+/// Notion expire au bout d'une heure : le connecteur la télécharge et en fait une image `data:`.
 pub fn cover(value: &Value) -> Option<Value> {
-    let url = value["external"]["url"]
-        .as_str()
-        .filter(|u| u.starts_with("https://"))?;
-    (value["type"] == "external").then(|| json!({ "type": "image", "value": url, "y": 50 }))
+    let url = match value["type"].as_str()? {
+        "external" => value["external"]["url"].as_str(),
+        "file" => value["file"]["url"].as_str(),
+        _ => None,
+    }?;
+    absolute_url(url).map(|url| json!({ "type": "image", "value": url, "y": 50 }))
 }
 
 /// Titre d'une page : sa propriété de type `title`.
@@ -302,10 +329,16 @@ fn convert_block(kind: &str, data: &Value, block: &Value, assets: &mut dyn Asset
         }
         "bookmark" | "embed" | "link_preview" => {
             let url = data["url"].as_str().unwrap_or_default();
-            if url.is_empty() {
+            if !url.starts_with("https://") && !url.starts_with("http://") {
                 return vec![];
             }
-            vec![link_paragraph(&plain(&data["caption"]), url)]
+            // Aperçu de lien de l'éditeur : chargé (titre, image) à l'ouverture de la page.
+            let mut out = vec![json!({ "type": "linkPreview", "attrs": { "url": url, "status": "loading" } })];
+            let caption = plain(&data["caption"]);
+            if !caption.is_empty() {
+                out.push(b::paragraph(vec![b::text(&caption, &[])]));
+            }
+            out
         }
         "table" => {
             let rows: Vec<Vec<Vec<Value>>> = block["children"]
@@ -453,9 +486,33 @@ fn typed(kind: &str, value: &Value) -> Value {
     Value::Object(map)
 }
 
+/// Téléchargement d'un fichier de Notion : adresse et nom → `{ ref, name, mime }`.
+pub type FileFetch<'a> = &'a dyn Fn(&str, &str) -> Option<Value>;
+
+/// Ce que la base reprend de Notion en plus du schéma et des lignes.
+#[derive(Default)]
+pub struct DatabaseExtras<'a> {
+    /// Vues de la base (`/v1/views/{id}`), dans leur ordre.
+    pub views: &'a [Value],
+    /// Fichier hébergé par Notion d'une propriété Fichiers, téléchargé : adresse et nom →
+    /// `{ ref, name, mime }` (pièce jointe), `None` s'il n'a pas pu l'être.
+    pub file: Option<FileFetch<'a>>,
+}
+
 /// Schéma d'une source de données (`properties`) et ses lignes (pages) → contenu d'une base.
 /// Les types sans équivalent (personnes, relations, formules…) deviennent du texte, intact.
 pub fn database_content(schema: &Value, rows: &[Value], now: &str) -> Value {
+    database_content_with(schema, rows, &DatabaseExtras::default(), now).0
+}
+
+/// [`database_content`] avec les vues et les fichiers ; rend aussi ce que les vues n'ont pas pu
+/// reprendre (filtres « ou », types de vues sans équivalent…), pour le rapport.
+pub fn database_content_with(
+    schema: &Value,
+    rows: &[Value],
+    extras: &DatabaseExtras<'_>,
+    now: &str,
+) -> (Value, Vec<String>) {
     let empty = Map::new();
     let schema = schema.as_object().unwrap_or(&empty);
     // Titre d'abord, puis l'ordre du schéma.
@@ -518,6 +575,7 @@ pub fn database_content(schema: &Value, rows: &[Value], now: &str) -> Value {
                 "date"
             }
             "checkbox" => "checkbox",
+            "files" => "files",
             "url" => "url",
             "email" => "email",
             "phone_number" => "phone",
@@ -553,6 +611,7 @@ pub fn database_content(schema: &Value, rows: &[Value], now: &str) -> Value {
                             .into(),
                     ),
                     "date" => value["start"].as_str().map(local_date).map(Value::from),
+                    "files" => Some(files_cell(value, extras)),
                     _ => Some(property_text(property)).filter(|t| !t.is_empty()).map(Value::from),
                 };
                 if let Some(cell) = cell {
@@ -561,9 +620,19 @@ pub fn database_content(schema: &Value, rows: &[Value], now: &str) -> Value {
             }
             let created = row["created_time"].as_str().unwrap_or(now);
             let updated = row["last_edited_time"].as_str().unwrap_or(now);
-            json!({ "id": uid(), "cells": cells, "createdAt": created, "updatedAt": updated })
+            // Identifiant de la page Notion de la ligne : stable d'un import à l'autre.
+            let id = row["id"].as_str().and_then(super::page_id).unwrap_or_else(uid);
+            json!({ "id": id, "cells": cells, "createdAt": created, "updatedAt": updated })
         })
         .collect();
+    let (views, issues) = notion_views(extras.views, schema, &columns);
+    if !views.is_empty() {
+        let active = views[0]["id"].clone();
+        return (
+            json!({ "properties": properties, "rows": rows, "views": views, "activeViewId": active }),
+            issues,
+        );
+    }
     let mut views = vec![json!({ "id": uid(), "name": "Tableau", "type": "table" })];
     let board = columns
         .iter()
@@ -576,7 +645,252 @@ pub fn database_content(schema: &Value, rows: &[Value], now: &str) -> Value {
         views.push(json!({ "id": uid(), "name": "Calendrier", "type": "calendar", "dateProperty": id }));
     }
     let active = views[0]["id"].clone();
-    json!({ "properties": properties, "rows": rows, "views": views, "activeViewId": active })
+    (
+        json!({ "properties": properties, "rows": rows, "views": views, "activeViewId": active }),
+        issues,
+    )
+}
+
+/// Fichiers d'une propriété Fichiers : adresses externes gardées, fichiers de Notion téléchargés.
+fn files_cell(value: &Value, extras: &DatabaseExtras<'_>) -> Value {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|f| {
+            let name = f["name"].as_str().unwrap_or_default();
+            match f["type"].as_str() {
+                Some("external") => {
+                    let url = absolute_url(f["external"]["url"].as_str()?)?;
+                    let name = if name.is_empty() { url.as_str() } else { name };
+                    Some(json!({ "ref": url, "name": name }))
+                }
+                Some("file") => (extras.file?)(f["file"]["url"].as_str()?, name),
+                _ => None,
+            }
+        })
+        .collect::<Vec<_>>()
+        .into()
+}
+
+/// Colonne d'Inkoi : nom Notion, identifiant, type, options (nom → identifiant).
+type Column<'a> = (&'a str, String, &'static str, BTreeMap<String, String>);
+
+/// Vues Notion (`/v1/views/{id}`) → vues d'Inkoi : type, filtres « et », tris, propriétés
+/// masquées, regroupement, dates, image et taille des cartes.
+fn notion_views(views: &[Value], schema: &Map<String, Value>, columns: &[Column<'_>]) -> (Vec<Value>, Vec<String>) {
+    let mut issues = Vec::new();
+    // Une propriété se désigne par son nom ou par son identifiant Notion.
+    let column = |key: &str| {
+        columns.iter().find(|c| {
+            c.0 == key
+                || schema
+                    .get(c.0)
+                    .and_then(|d| d["id"].as_str())
+                    .is_some_and(|id| id == key || decode(id) == key)
+        })
+    };
+    let mut out = Vec::new();
+    for view in views {
+        let name = view["name"].as_str().unwrap_or_default();
+        let kind = match view["type"].as_str().unwrap_or_default() {
+            kind @ ("table" | "board" | "calendar" | "timeline" | "gallery" | "list") => kind,
+            other => {
+                issues.push(format!("{name} ({other})"));
+                continue;
+            }
+        };
+        let mut v = json!({ "id": uid(), "name": if name.is_empty() { "Vue" } else { name }, "type": kind });
+        let config = &view["configuration"];
+        // Propriétés masquées.
+        let hidden: Vec<Value> = config["properties"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|p| p["visible"] == false)
+            .filter_map(|p| column(p["property_id"].as_str().or(p["property_name"].as_str())?))
+            .filter(|c| c.2 != "title")
+            .map(|c| c.1.clone().into())
+            .collect();
+        if !hidden.is_empty() {
+            v["hidden"] = hidden.into();
+        }
+        // Regroupement (colonnes du kanban, groupes de la galerie et de la liste).
+        let group = config["group_by"]["property_id"].as_str().and_then(column);
+        if let Some(c) = group.filter(|c| c.2 == "select") {
+            v["groupBy"] = c.1.clone().into();
+        } else if kind == "board" {
+            if let Some(c) = columns.iter().find(|c| c.2 == "select") {
+                v["groupBy"] = c.1.clone().into();
+            }
+        }
+        // Dates du calendrier et de la chronologie.
+        if let Some(c) = config["date_property_id"]
+            .as_str()
+            .and_then(column)
+            .filter(|c| c.2 == "date")
+        {
+            v["dateProperty"] = c.1.clone().into();
+        }
+        if let Some(c) = config["end_date_property_id"]
+            .as_str()
+            .and_then(column)
+            .filter(|c| c.2 == "date")
+        {
+            v["endProperty"] = c.1.clone().into();
+        }
+        if kind == "timeline" {
+            v["scale"] = "week".into();
+        }
+        // Image et taille des cartes.
+        if matches!(kind, "gallery" | "board") {
+            let mut card = Map::new();
+            match config["cover"]["type"].as_str() {
+                Some("page_cover") => {
+                    card.insert("image".into(), "auto".into());
+                }
+                Some("page_content" | "page_content_first") => {
+                    card.insert("image".into(), "content".into());
+                }
+                Some("property") => {
+                    let property = config["cover"]["property_id"].as_str().and_then(column);
+                    if let Some(c) = property.filter(|c| c.2 == "files") {
+                        card.insert("image".into(), "property".into());
+                        card.insert("imageProperty".into(), c.1.clone().into());
+                    }
+                }
+                _ => {
+                    card.insert("image".into(), "none".into());
+                }
+            }
+            if let Some(size @ ("small" | "medium" | "large")) = config["cover_size"].as_str() {
+                card.insert("size".into(), size.into());
+            }
+            if config["cover_aspect"] == "contain" {
+                card.insert("fit".into(), "contain".into());
+            }
+            v["card"] = card.into();
+        }
+        // Tris.
+        let sorts: Vec<Value> = view["sorts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|s| {
+                let c = column(s["property"].as_str()?)?;
+                let direction = if s["direction"] == "descending" { "desc" } else { "asc" };
+                Some(json!({ "propertyId": c.1, "direction": direction }))
+            })
+            .collect();
+        if !sorts.is_empty() {
+            v["sorts"] = sorts.into();
+        }
+        // Filtres : ceux qui se combinent par « et ».
+        if !view["filter"].is_null() {
+            let mut filters = Vec::new();
+            if !view_filters(&view["filter"], &column, &mut filters) {
+                issues.push(format!("{name} (filtre)"));
+            }
+            if !filters.is_empty() {
+                v["filters"] = filters.into();
+            }
+        }
+        out.push(v);
+    }
+    (out, issues)
+}
+
+/// Identifiant de propriété Notion décodé (`%3DkYl` → `=kYl`).
+fn decode(id: &str) -> String {
+    let bytes = id.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or_default();
+            if let Ok(b) = u8::from_str_radix(hex, 16) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8(out).unwrap_or_else(|_| id.to_owned())
+}
+
+/// Filtre Notion → filtres d'Inkoi (tous combinés par « et ») ; `false` si une partie n'a pas
+/// d'équivalent (« ou », plusieurs valeurs, filtres de dates relatives…).
+fn view_filters<'a>(filter: &Value, column: &dyn Fn(&str) -> Option<&'a Column<'a>>, out: &mut Vec<Value>) -> bool {
+    if let Some(all) = filter["and"].as_array() {
+        let mut complete = true;
+        for f in all {
+            complete &= view_filters(f, column, out);
+        }
+        return complete;
+    }
+    if let Some(any) = filter["or"].as_array() {
+        // Un « ou » d'un seul filtre est un filtre simple.
+        return match any.as_slice() {
+            [single] => view_filters(single, column, out),
+            _ => false,
+        };
+    }
+    let Some(c) = filter["property"].as_str().and_then(column) else {
+        return false;
+    };
+    let Some(condition) = filter
+        .as_object()
+        .and_then(|o| {
+            o.iter()
+                .find(|(k, v)| k.as_str() != "property" && k.as_str() != "type" && v.is_object())
+        })
+        .map(|(_, v)| v)
+    else {
+        return false;
+    };
+    let (op, value) = match condition.as_object().and_then(|o| o.iter().next()) {
+        Some((op, value)) => (op.as_str(), value),
+        None => return false,
+    };
+    let text = |v: &Value| -> Option<String> {
+        match v {
+            Value::String(s) => Some(s.clone()),
+            Value::Number(n) => Some(n.to_string()),
+            Value::Array(items) if items.len() == 1 => items[0].as_str().map(str::to_owned),
+            _ => None,
+        }
+    };
+    let filter = |operator: &str, value: Option<String>| {
+        let mut f = json!({ "id": uid(), "propertyId": c.1, "operator": operator });
+        if let Some(value) = value {
+            f["value"] = value.into();
+        }
+        f
+    };
+    let converted = match (op, c.2) {
+        ("is_empty", _) => Some(filter("isEmpty", None)),
+        ("is_not_empty", _) => Some(filter("isNotEmpty", None)),
+        ("equals", "checkbox") => Some(filter(if value == true { "isChecked" } else { "isNotChecked" }, None)),
+        ("does_not_equal", "checkbox") => Some(filter(if value == true { "isNotChecked" } else { "isChecked" }, None)),
+        ("equals", "date") | ("on_or_after", "date") | ("on_or_before", "date") => None,
+        ("before", "date") => text(value).map(|v| filter("less", Some(v))),
+        ("after", "date") => text(value).map(|v| filter("greater", Some(v))),
+        ("equals", _) => text(value).map(|v| filter("equals", Some(v))),
+        ("does_not_equal", _) => text(value).map(|v| filter("notEquals", Some(v))),
+        ("contains", _) => text(value).map(|v| filter("contains", Some(v))),
+        ("greater_than", "number") => text(value).map(|v| filter("greater", Some(v.replace('.', ",")))),
+        ("less_than", "number") => text(value).map(|v| filter("less", Some(v.replace('.', ",")))),
+        _ => None,
+    };
+    match converted {
+        Some(f) => {
+            out.push(f);
+            true
+        }
+        None => false,
+    }
 }
 
 /// Option d'un statut rangée dans le groupe « Complete » (terminé).

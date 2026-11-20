@@ -87,5 +87,7 @@ export const notion: Messages['notion'] = {
     orphanFile: 'Fajl koji ne pominje nijedna stranica, dodat kao prilog',
     tooLarge: 'Tekstualni fajl je prevelik, zadržan kao prilog',
     unsupportedBlock: 'Notion blok bez ekvivalenta: tekst zadržan',
+    viewPartial:
+      'Prikaz baze delimično preuzet (filter „ili“, relativni datum) ili bez ekvivalenta',
   },
 };

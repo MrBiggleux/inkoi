@@ -30,6 +30,8 @@ use crate::{invalid_input, Error, ErrorCode, Result};
 
 /// Images incorporées aux pages jusqu'à cette taille ; au-delà, pièces jointes (comme le ZIP).
 const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
+/// Icône image (hébergée par Notion) incorporée jusqu'à cette taille.
+const MAX_INLINE_ICON: u64 = 256 * 1024;
 
 /// Page ou base choisie dans l'arbre.
 #[derive(Debug, Clone, Deserialize)]
@@ -84,13 +86,29 @@ enum Item {
 }
 
 enum Kind {
-    Document { blocks: Vec<Value> },
-    Database { schema: Value, rows: Vec<Value> },
+    Document {
+        blocks: Vec<Value>,
+    },
+    Database {
+        schema: Value,
+        rows: Vec<Value>,
+        views: Vec<Value>,
+    },
+}
+
+/// Fichier hébergé par Notion, téléchargé en pièce jointe.
+struct Downloaded {
+    id: String,
+    path: PathBuf,
+    size: u64,
+    mime: &'static str,
 }
 
 struct Raw {
     id: String,
     parent: Option<String>,
+    /// Parent d'après Notion (page ou base), pour une page choisie avec son parent.
+    notion_parent: Option<String>,
     title: String,
     icon: Option<String>,
     cover: Option<Value>,
@@ -107,6 +125,11 @@ fn date(value: &Value) -> Option<DateTime<Utc>> {
         .as_str()
         .and_then(|d| DateTime::parse_from_rfc3339(d).ok())
         .map(|d| d.with_timezone(&Utc))
+}
+
+/// Deux identifiants Notion identiques, avec ou sans tirets.
+fn same_id(a: &str, b: &str) -> bool {
+    a.replace('-', "").eq_ignore_ascii_case(&b.replace('-', ""))
 }
 
 fn notion_page_id(id: &str) -> Result<String> {
@@ -135,6 +158,14 @@ struct Fetcher<'a> {
     queue: VecDeque<Item>,
     /// Fichiers téléchargés : adresse → bloc.
     files: HashMap<String, FileBlock>,
+    /// Fichiers des propriétés Fichiers téléchargés : adresse → `{ ref, name, mime }`.
+    property_files: HashMap<String, Value>,
+    /// Images d'icônes et de couvertures téléchargées : adresse → image `data:` ou pièce jointe.
+    images: HashMap<String, String>,
+    /// Place de chaque sous-page ou base dans les blocs de sa page : page → (parent, rang).
+    ranks: HashMap<String, (String, usize)>,
+    /// Rang suivant des sous-pages de chaque page.
+    counters: HashMap<String, usize>,
     written: Vec<PathBuf>,
     report: NotionReport,
 }
@@ -155,6 +186,10 @@ pub async fn fetch(
         seen: HashSet::new(),
         queue: VecDeque::new(),
         files: HashMap::new(),
+        property_files: HashMap::new(),
+        images: HashMap::new(),
+        ranks: HashMap::new(),
+        counters: HashMap::new(),
         written: Vec::new(),
         report: NotionReport::default(),
     };
@@ -245,15 +280,24 @@ impl Fetcher<'_> {
         let title = Some(api::page_title(&page)).filter(|t| !t.trim().is_empty());
         let skip = self.skip(&page_id);
         let blocks = self.children(id, &page_id).await?;
+        let mut icon = api::icon(&page["icon"]);
+        let mut cover = api::cover(&page["cover"]);
         if !skip {
             self.download_files(&blocks).await?;
+            icon = self.hosted_icon(icon).await?;
+            // Couverture d'une ligne : pièce jointe (la carte la lit) ; d'une page : image `data:`.
+            cover = self.hosted_cover(cover, row).await?;
+            if row {
+                self.download_property_files(&page).await?;
+            }
         }
         self.raws.push(Raw {
             id: page_id,
             parent,
+            notion_parent: parent_of(&page),
             title: title.clone().unwrap_or_else(|| "Sans titre".into()),
-            icon: api::icon(&page["icon"]),
-            cover: api::cover(&page["cover"]),
+            icon,
+            cover,
             kind: Kind::Document { blocks },
             row,
             skip,
@@ -274,7 +318,14 @@ impl Fetcher<'_> {
         }
         let parent = parent.or_else(|| self.root_parent(&database));
         let title = Some(api::plain(&database["title"])).filter(|t| !t.trim().is_empty());
-        let icon = api::icon(&database["icon"]);
+        let skip = self.skip(&page_id);
+        let mut icon = api::icon(&database["icon"]);
+        let mut cover = api::cover(&database["cover"]);
+        if !skip {
+            icon = self.hosted_icon(icon).await?;
+            cover = self.hosted_cover(cover, false).await?;
+        }
+        let views = if skip { Vec::new() } else { self.views(id).await? };
         let sources: Vec<(String, String)> = database["data_sources"]
             .as_array()
             .into_iter()
@@ -299,6 +350,12 @@ impl Fetcher<'_> {
             };
             let schema = self.api.get(&format!("/v1/data_sources/{source}")).await?;
             let rows = self.query(source).await?;
+            // Vues de cette source (une base à plusieurs sources a des vues pour chacune).
+            let source_views: Vec<Value> = views
+                .iter()
+                .filter(|v| sources.len() == 1 || v["data_source_id"].as_str().is_none_or(|s| same_id(s, source)))
+                .cloned()
+                .collect();
             for row in &rows {
                 if let Some(row_id) = row["id"].as_str() {
                     self.queue.push_back(Item::Page {
@@ -313,12 +370,14 @@ impl Fetcher<'_> {
                 skip: self.skip(&target),
                 id: target,
                 parent: target_parent,
+                notion_parent: parent_of(&database),
                 title: target_title,
                 icon: icon.clone(),
-                cover: api::cover(&database["cover"]),
+                cover: cover.clone(),
                 kind: Kind::Database {
                     schema: schema["properties"].clone(),
                     rows,
+                    views: source_views,
                 },
                 row: false,
                 created: date(&database["created_time"]),
@@ -372,6 +431,14 @@ impl Fetcher<'_> {
         }
         for block in &mut blocks {
             let block_id = block["id"].as_str().unwrap_or_default().to_owned();
+            if matches!(block["type"].as_str(), Some("child_page" | "child_database")) {
+                // Place dans la page, même pour une page déjà lue (choisie avec son parent).
+                if let Some(child) = page_id(&block_id) {
+                    let rank = self.counters.entry(parent.to_owned()).or_default();
+                    self.ranks.entry(child).or_insert((parent.to_owned(), *rank));
+                    *rank += 1;
+                }
+            }
             match block["type"].as_str() {
                 Some("child_page") => self.queue.push_back(Item::Page {
                     id: block_id,
@@ -419,38 +486,19 @@ impl Fetcher<'_> {
             if self.files.contains_key(&url) || !is_notion_file(&url) {
                 continue;
             }
-            let id = import::new_attachment_id(&name);
-            if !inkoi_core::is_attachment_id(&id) {
+            let Some(file) = self.download(&url, &name).await? else {
                 continue;
-            }
-            std::fs::create_dir_all(self.dir).map_err(|e| Error::failed(e.to_string()))?;
-            let path = self.dir.join(&id);
-            self.written.push(path.clone());
-            let size = match self.api.download(&url, &path).await {
-                Ok(size) => size,
-                Err(e) if e.is(ErrorCode::Cancelled) => return Err(e),
-                // Fichier illisible : signalé à la conversion (`missingFile`), l'import continue.
-                Err(_) => {
-                    let _ = std::fs::remove_file(&path);
-                    continue;
-                }
             };
-            let mime = mime(&name);
-            let block = if mime.starts_with("image/") && size <= MAX_INLINE_IMAGE {
-                let data = std::fs::read(&path).map_err(|e| Error::failed(e.to_string()))?;
-                let _ = std::fs::remove_file(&path);
+            let block = if file.mime.starts_with("image/") && file.size <= MAX_INLINE_IMAGE {
                 FileBlock::Image {
-                    src: format!(
-                        "data:{mime};base64,{}",
-                        base64::engine::general_purpose::STANDARD.encode(data)
-                    ),
+                    src: self.inline(&file)?,
                 }
             } else {
                 FileBlock::Attachment {
-                    id,
+                    id: file.id,
                     name: name.clone(),
-                    mime: mime.into(),
-                    size,
+                    mime: file.mime.into(),
+                    size: file.size,
                 }
             };
             self.files.insert(url, block);
@@ -458,44 +506,268 @@ impl Fetcher<'_> {
         Ok(())
     }
 
+    /// Télécharge un fichier hébergé par Notion en pièce jointe ; `None` s'il est illisible
+    /// (signalé à la conversion), l'import continue.
+    async fn download(&mut self, url: &str, name: &str) -> Result<Option<Downloaded>> {
+        let id = import::new_attachment_id(name);
+        if !inkoi_core::is_attachment_id(&id) {
+            return Ok(None);
+        }
+        std::fs::create_dir_all(self.dir).map_err(|e| Error::failed(e.to_string()))?;
+        let path = self.dir.join(&id);
+        self.written.push(path.clone());
+        match self.api.download(url, &path).await {
+            Ok(size) => Ok(Some(Downloaded {
+                id,
+                path,
+                size,
+                mime: mime(name),
+            })),
+            Err(e) if e.is(ErrorCode::Cancelled) => Err(e),
+            Err(_) => {
+                let _ = std::fs::remove_file(&path);
+                Ok(None)
+            }
+        }
+    }
+
+    /// Image `data:` d'un fichier téléchargé, effacé ensuite.
+    fn inline(&self, file: &Downloaded) -> Result<String> {
+        let data = std::fs::read(&file.path).map_err(|e| Error::failed(e.to_string()))?;
+        let _ = std::fs::remove_file(&file.path);
+        Ok(format!(
+            "data:{};base64,{}",
+            file.mime,
+            base64::engine::general_purpose::STANDARD.encode(data)
+        ))
+    }
+
+    /// Nom de fichier d'une image d'après son adresse.
+    fn image_name(url: &str) -> String {
+        let name = file_name(url.split('?').next().unwrap_or(url));
+        if mime(&name).starts_with("image/") {
+            name
+        } else {
+            format!("{name}.png")
+        }
+    }
+
+    /// Icône image hébergée par Notion (elle expire) : téléchargée et incorporée ; une icône trop
+    /// lourde ou illisible est abandonnée (l'icône du type de page la remplace).
+    async fn hosted_icon(&mut self, icon: Option<String>) -> Result<Option<String>> {
+        let Some(url) = icon.clone().filter(|i| is_notion_file(i)) else {
+            return Ok(icon);
+        };
+        if let Some(found) = self.images.get(&url) {
+            return Ok(Some(found.clone()));
+        }
+        let name = Self::image_name(&url);
+        let image = match self.download(&url, &name).await? {
+            Some(file) if file.mime.starts_with("image/") && file.size <= MAX_INLINE_ICON => Some(self.inline(&file)?),
+            _ => None,
+        };
+        if let Some(image) = &image {
+            self.images.insert(url, image.clone());
+        }
+        Ok(image)
+    }
+
+    /// Couverture hébergée par Notion : image `data:` pour une page, pièce jointe pour une ligne
+    /// de base (la carte la lit). Trop lourde ou illisible : abandonnée.
+    async fn hosted_cover(&mut self, cover: Option<Value>, row: bool) -> Result<Option<Value>> {
+        let Some(url) = cover
+            .as_ref()
+            .and_then(|c| c["value"].as_str())
+            .filter(|u| is_notion_file(u))
+        else {
+            return Ok(cover);
+        };
+        let url = url.to_owned();
+        let key = format!("{}{url}", if row { "row:" } else { "" });
+        let image = match self.images.get(&key) {
+            Some(found) => Some(found.clone()),
+            None => {
+                let name = Self::image_name(&url);
+                let image = match self.download(&url, &name).await? {
+                    Some(file) if row && file.mime.starts_with("image/") => Some(file.id),
+                    Some(file) if file.mime.starts_with("image/") && file.size <= MAX_INLINE_IMAGE => {
+                        Some(self.inline(&file)?)
+                    }
+                    _ => None,
+                };
+                if let Some(image) = &image {
+                    self.images.insert(key, image.clone());
+                }
+                image
+            }
+        };
+        Ok(image.map(|value| json!({ "type": "image", "value": value, "y": 50 })))
+    }
+
+    /// Fichiers hébergés par Notion des propriétés Fichiers d'une ligne : pièces jointes.
+    async fn download_property_files(&mut self, row: &Value) -> Result<()> {
+        let mut wanted = Vec::new();
+        for property in row["properties"].as_object().into_iter().flat_map(|p| p.values()) {
+            if property["type"] != "files" {
+                continue;
+            }
+            for f in property["files"].as_array().into_iter().flatten() {
+                if let Some(url) = f["file"]["url"].as_str() {
+                    let name = f["name"]
+                        .as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| Self::image_name(url));
+                    wanted.push((url.to_owned(), name));
+                }
+            }
+        }
+        for (url, name) in wanted {
+            if self.property_files.contains_key(&url) || !is_notion_file(&url) {
+                continue;
+            }
+            if let Some(file) = self.download(&url, &name).await? {
+                self.property_files
+                    .insert(url, json!({ "ref": file.id, "name": name, "mime": file.mime }));
+            }
+        }
+        Ok(())
+    }
+
+    /// Vues d'une base (`/v1/views`, puis chacune pour sa configuration). Une API qui ne les donne
+    /// pas (droits, version) laisse les vues par défaut.
+    async fn views(&mut self, database: &str) -> Result<Vec<Value>> {
+        let mut ids = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let path = match &cursor {
+                Some(cursor) => format!("/v1/views?database_id={database}&page_size=100&start_cursor={cursor}"),
+                None => format!("/v1/views?database_id={database}&page_size=100"),
+            };
+            let page = match self.api.get(&path).await {
+                Ok(page) => page,
+                Err(e) if e.is(ErrorCode::Cancelled) => return Err(e),
+                Err(_) => return Ok(Vec::new()),
+            };
+            ids.extend(
+                page["results"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v["id"].as_str().map(str::to_owned)),
+            );
+            cursor = page["next_cursor"].as_str().map(str::to_owned);
+            if page["has_more"] != true || cursor.is_none() {
+                break;
+            }
+        }
+        let mut views = Vec::new();
+        for id in ids {
+            match self.api.get(&format!("/v1/views/{id}")).await {
+                Ok(view) => views.push(view),
+                Err(e) if e.is(ErrorCode::Cancelled) => return Err(e),
+                Err(_) => {}
+            }
+        }
+        Ok(views)
+    }
+
     /// Conversion de tout ce qui a été lu.
     fn convert(mut self) -> Fetched {
         let now = Utc::now().to_rfc3339();
-        // Lignes sans contenu : pas de page, leurs liens mènent à leur base.
-        let empty = |raw: &Raw| matches!(&raw.kind, Kind::Document { blocks } if blocks.is_empty());
-        let mut known: BTreeMap<String, PageRef> = BTreeMap::new();
-        let database_titles: HashMap<String, String> = self
-            .raws
+        let raws = std::mem::take(&mut self.raws);
+        // Lignes de base : leur contenu devient celui de la ligne (pas de page à part) ; un lien
+        // vers une ligne mène à sa base.
+        let row_base: HashMap<String, String> = raws
+            .iter()
+            .filter(|r| r.row)
+            .filter_map(|r| Some((r.id.clone(), r.parent.clone()?)))
+            .collect();
+        let database_titles: HashMap<String, String> = raws
             .iter()
             .filter(|r| matches!(r.kind, Kind::Database { .. }))
             .map(|r| (r.id.clone(), r.title.clone()))
             .collect();
-        for raw in &self.raws {
-            let reference = if raw.row && empty(raw) {
-                let base = raw.parent.clone().unwrap_or_default();
-                PageRef {
-                    title: database_titles.get(&base).cloned().unwrap_or_default(),
-                    id: base,
+        let mut known: BTreeMap<String, PageRef> = BTreeMap::new();
+        for raw in &raws {
+            let reference = match row_base.get(&raw.id) {
+                Some(base) => PageRef {
+                    title: database_titles.get(base).cloned().unwrap_or_default(),
+                    id: base.clone(),
                     database: true,
-                }
-            } else {
-                PageRef {
+                },
+                None => PageRef {
                     id: raw.id.clone(),
                     title: raw.title.clone(),
                     database: matches!(raw.kind, Kind::Database { .. }),
-                }
+                },
             };
             known.insert(raw.id.clone(), reference);
         }
-        let mut fetched = Fetched::default();
+
+        // Arborescence : la page qui la contient d'après ses blocs, sinon le parent donné à la
+        // lecture, sinon son parent Notion s'il est importé (pages choisies avec leur parent).
+        let pages: HashSet<&str> = raws.iter().filter(|r| !r.row).map(|r| r.id.as_str()).collect();
+        let existing = &self.request.existing;
+        let known_page = |id: &str| pages.contains(id) || existing.contains(id);
+        let parent_of = |raw: &Raw| -> Option<String> {
+            let found = self
+                .ranks
+                .get(&raw.id)
+                .map(|(p, _)| p.clone())
+                .filter(|p| known_page(p) || row_base.contains_key(p))
+                .or_else(|| raw.parent.clone())
+                .or_else(|| {
+                    raw.notion_parent
+                        .clone()
+                        .filter(|p| p != &raw.id && (known_page(p) || row_base.contains_key(p)))
+                })?;
+            // Sous-page d'une ligne de base : rangée sous la base.
+            Some(row_base.get(&found).cloned().unwrap_or(found))
+        };
+        let parents: Vec<Option<String>> = raws
+            .iter()
+            .map(|r| if r.row { r.parent.clone() } else { parent_of(r) })
+            .collect();
+
+        // Ordre : celui des blocs du parent, puis celui de la lecture.
+        let mut order: Vec<usize> = (0..raws.len()).filter(|&i| !raws[i].row).collect();
+        order.sort_by_key(|&i| {
+            let rank = self
+                .ranks
+                .get(&raws[i].id)
+                .filter(|(p, _)| Some(p) == parents[i].as_ref())
+                .map_or(usize::MAX, |(_, r)| *r);
+            (rank, i)
+        });
         let mut positions: HashMap<Option<String>, f64> = HashMap::new();
-        let raws = std::mem::take(&mut self.raws);
-        for raw in raws {
-            if raw.row && empty(&raw) {
+        let mut position_of: HashMap<usize, f64> = HashMap::new();
+        for &i in &order {
+            let position = positions.entry(parents[i].clone()).or_insert(0.0);
+            *position += 1.0;
+            position_of.insert(i, *position);
+        }
+
+        // Contenu et couverture des lignes.
+        let mut row_extras: HashMap<String, (Option<Value>, Option<String>)> = HashMap::new();
+        for raw in raws.iter().filter(|r| r.row && !r.skip) {
+            let Kind::Document { blocks } = &raw.kind else { continue };
+            let mut assets = FetchAssets {
+                known: &known,
+                existing: &self.request.existing,
+                files: &self.files,
+                report: &mut self.report,
+                title: &raw.title,
+            };
+            let content = (!blocks.is_empty()).then(|| doc(api::convert_blocks(blocks, &mut assets)));
+            let cover = raw.cover.as_ref().and_then(|c| c["value"].as_str()).map(str::to_owned);
+            row_extras.insert(raw.id.clone(), (content, cover));
+        }
+
+        let mut fetched = Fetched::default();
+        for (i, raw) in raws.into_iter().enumerate() {
+            if raw.row {
                 continue;
             }
-            let position = positions.entry(raw.parent.clone()).or_insert(0.0);
-            *position += 1.0;
             if raw.skip {
                 self.report.skipped += 1;
                 continue;
@@ -509,22 +781,43 @@ impl Fetcher<'_> {
             };
             let (kind, content) = match &raw.kind {
                 Kind::Document { blocks } => (PageKind::Document, doc(api::convert_blocks(blocks, &mut assets))),
-                Kind::Database { schema, rows } => {
+                Kind::Database { schema, rows, views } => {
                     assets.report.databases += 1;
                     assets.report.rows += rows.len();
-                    (PageKind::Database, api::database_content(schema, rows, &now))
+                    let files = &self.property_files;
+                    let file = |url: &str, _name: &str| files.get(url).cloned();
+                    let extras = api::DatabaseExtras {
+                        views,
+                        file: Some(&file),
+                    };
+                    let (mut content, issues) = api::database_content_with(schema, rows, &extras, &now);
+                    for issue in issues {
+                        assets.report.issue(&raw.title, IssueCode::ViewPartial, issue);
+                    }
+                    for row in content["rows"].as_array_mut().into_iter().flatten() {
+                        let Some((body, cover)) = row["id"].as_str().and_then(|id| row_extras.get(id)) else {
+                            continue;
+                        };
+                        if let Some(body) = body {
+                            row["content"] = body.clone();
+                        }
+                        if let Some(cover) = cover {
+                            row["cover"] = cover.clone().into();
+                        }
+                    }
+                    (PageKind::Database, content)
                 }
             };
             let page = ImportedPage {
                 id: raw.id.clone(),
-                parent_id: raw.parent.clone(),
+                parent_id: parents[i].clone(),
                 title: raw.title,
                 icon: raw.icon,
                 cover: raw.cover,
                 kind,
                 content,
                 schema: inkoi_core::FIRST_SCHEMA,
-                position: *position,
+                position: position_of.get(&i).copied().unwrap_or(1.0),
                 created_at: raw.created,
                 updated_at: raw.updated,
             };
@@ -560,9 +853,24 @@ impl Fetcher<'_> {
     }
 }
 
+/// Pièces jointes citées : blocs des documents, et dans une base, contenu, couverture et
+/// fichiers de chaque ligne.
 fn attachment_ids(content: &Value) -> Vec<String> {
     let mut ids = Vec::new();
     let mut stack = vec![content];
+    for row in content["rows"].as_array().into_iter().flatten() {
+        stack.push(&row["content"]);
+        if let Some(cover) = row["cover"].as_str() {
+            ids.push(cover.to_owned());
+        }
+        for cell in row["cells"].as_object().into_iter().flat_map(|c| c.values()) {
+            for file in cell.as_array().into_iter().flatten() {
+                if let Some(reference) = file["ref"].as_str() {
+                    ids.push(reference.to_owned());
+                }
+            }
+        }
+    }
     while let Some(node) = stack.pop() {
         if node["type"] == "attachment" {
             if let Some(id) = node["attrs"]["id"].as_str() {
