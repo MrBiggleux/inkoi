@@ -26,6 +26,9 @@ export const settings: Messages['settings'] = {
     inkLatencyHint:
       'Shows, above a notebook, the delay between the pointer and the screen (target: under 16 ms).',
     background: 'Background',
+    quickNoteShortcut: 'Global quick note shortcut',
+    quickNoteShortcutHint:
+      '{shortcut} opens a quick note from any application, even with Inkoi hidden. Off by default.',
     tray: 'Keep Inkoi in the notification area',
     trayHint:
       'Closing the window hides it: reminders keep ringing. The icon reopens Inkoi; its menu quits it.',

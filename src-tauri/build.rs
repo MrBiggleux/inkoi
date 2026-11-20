@@ -61,6 +61,10 @@ const COMMANDS: &[&str] = &[
     "reminders_configure",
     "system_background_get",
     "system_background_set",
+    // Note rapide (#298)
+    "quick_note_hide",
+    "quick_note_saved",
+    "quick_note_show",
     // Synchronisation
     "sync_status",
     "sync_choose_folder",

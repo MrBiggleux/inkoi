@@ -19,6 +19,7 @@ import {
   Settings,
   Sparkles,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -147,6 +148,14 @@ export function CommandPalette() {
         hint: t('shell.commandPalette.hints.create'),
         icon: <LayoutTemplate size={16} />,
         run: () => setTemplatesOpen(true),
+      },
+      {
+        id: 'quickNote',
+        label: t('shell.commandPalette.commands.quickNote'),
+        hint: t('shell.commandPalette.hints.create'),
+        icon: <Zap size={16} />,
+        shortcut: 'quickNote',
+        run: () => void backend.quickNoteShow(),
       },
       {
         id: 'agenda',

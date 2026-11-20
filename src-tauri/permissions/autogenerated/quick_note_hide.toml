@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quick-note-hide"
+description = "Enables the quick_note_hide command without any pre-configured scope."
+commands.allow = ["quick_note_hide"]
+
+[[permission]]
+identifier = "deny-quick-note-hide"
+description = "Denies the quick_note_hide command without any pre-configured scope."
+commands.deny = ["quick_note_hide"]

@@ -18,6 +18,7 @@ export const notices = {
   },
   /** Icône de la zone de notification (#98). */
   tray: {
+    quickNote: 'Note rapide',
     open: 'Ouvrir Inkoi',
     quit: 'Quitter Inkoi',
     tooltip: 'Inkoi : rappels actifs',

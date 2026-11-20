@@ -32,6 +32,7 @@ uuid.workspace = true
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 # Lancement avec la session et instance unique (#98).
 tauri-plugin-autostart = "2"
+tauri-plugin-global-shortcut = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-notification = "2"

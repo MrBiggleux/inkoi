@@ -9,6 +9,7 @@ mod commands;
 mod data;
 mod db;
 mod notion;
+mod quick_note;
 mod save_targets;
 mod secrets;
 mod settings_access;
@@ -72,6 +73,8 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![background::HIDDEN_ARG]),
         ))
+        // Raccourci global de la note rapide (#298), enregistré seulement s'il est activé.
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -199,6 +202,9 @@ pub fn run() {
             background::reminders_configure,
             background::system_background_get,
             background::system_background_set,
+            quick_note::quick_note_hide,
+            quick_note::quick_note_saved,
+            quick_note::quick_note_show,
             data::data_export,
             data::data_import,
             data::data_import_notion,

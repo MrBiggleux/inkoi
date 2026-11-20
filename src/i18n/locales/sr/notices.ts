@@ -12,6 +12,7 @@ export const notices: Messages['notices'] = {
     on: 'rok {date}',
   },
   tray: {
+    quickNote: 'Brza beleška',
     open: 'Otvori Inkoi',
     quit: 'Zatvori Inkoi',
     tooltip: 'Inkoi: podsetnici uključeni',

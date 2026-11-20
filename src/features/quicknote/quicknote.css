@@ -1,0 +1,114 @@
+/* Note rapide (issue 298) : dans sa fenêtre sans décor, et en fenêtre simulée (démo). */
+
+.quick-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  padding: 0 14px 12px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+.quick-note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  user-select: none;
+  cursor: default;
+}
+.quick-note-head svg {
+  color: var(--accent);
+}
+.quick-note-title {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  outline: none;
+}
+.quick-note-title::placeholder,
+.quick-note-text::placeholder {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.quick-note-text {
+  flex: 1;
+  min-height: 90px;
+  padding: 8px 10px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  transition: border-color var(--motion-duration);
+}
+.quick-note-text:focus {
+  border-color: var(--accent);
+}
+.quick-note-hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  text-align: right;
+}
+.quick-note-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 0.8125rem;
+}
+.quick-note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.quick-note-target {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.quick-note-target > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.quick-note-foot .btn {
+  min-height: 36px;
+}
+@media (pointer: coarse) {
+  .quick-note-foot .btn,
+  .quick-note-head .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Fenêtre à part : toute la vue, un liseré pour la détacher du bureau. */
+.quick-note-window {
+  height: 100vh;
+  overflow: hidden;
+  border: var(--border-line);
+  background: var(--bg-elev);
+}
+/* Démo : fenêtre simulée dans une fenêtre modale. */
+.quick-note-modal .quick-note {
+  height: min(420px, 70vh);
+  padding: 0 16px 14px;
+  background: transparent;
+}

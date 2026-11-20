@@ -35,6 +35,7 @@ import { isNarrowScreen, toggleSidebar, useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
+import { QuickNoteHost } from './QuickNoteHost';
 import { TrashDialog } from './TrashDialog';
 import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { useDockValue } from './panels';
@@ -267,6 +268,7 @@ export function App() {
         <CommandPalette />
         <SettingsDialog />
         <MoveDialog />
+        <QuickNoteHost />
         <TrashDialog />
         <SmartFolderDialog />
         <Suspense fallback={null}>

@@ -6,4 +6,13 @@ permissions = [
   "allow-reminders-configure",
   "allow-system-background-get",
   "allow-system-background-set",
+  "allow-quick-note-show",
+]
+
+[[set]]
+identifier = "quick-note-window"
+description = "Fenêtre de la note rapide (#298) : se cacher et prévenir la fenêtre principale d'une note enregistrée."
+permissions = [
+  "allow-quick-note-hide",
+  "allow-quick-note-saved",
 ]

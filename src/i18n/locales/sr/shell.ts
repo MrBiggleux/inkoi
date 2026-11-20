@@ -83,6 +83,22 @@ export const shell: Messages['shell'] = {
     openInNewTab: 'Otvori u novoj kartici',
     pinned: '{title} (zakačeno)',
   },
+  quickNote: {
+    title: 'Brza beleška',
+    titlePlaceholder: 'Naslov (neobavezno)',
+    placeholder:
+      'Tvoja beleška… Lak Markdown: **podebljano**, *kurziv*, - lista, - [ ] zadatak, # naslov',
+    destination: 'Sačuvaj u',
+    defaultFolder: 'Brze beleške',
+    save: 'Sačuvaj',
+    saveHint: '{shortcut} čuva · Esc zatvara (nacrt ostaje)',
+    saved: 'Beleška sačuvana u „{place}“',
+    open: 'Otvori',
+    empty: 'Beleška je prazna.',
+    close: 'Zatvori',
+    defaultTitle: 'Beleška od {date}',
+    failed: 'Beleška nije sačuvana: {error}',
+  },
   pageMenu: {
     rename: 'Preimenuj',
     move: 'Premesti u…',
@@ -175,6 +191,7 @@ export const shell: Messages['shell'] = {
       help: 'Pomoć',
     },
     commands: {
+      quickNote: 'Brza beleška',
       outline: 'Prikaži sadržaj',
       backlinks: 'Prikaži povratne veze',
       focus: 'Režim fokusa: samo stranica',

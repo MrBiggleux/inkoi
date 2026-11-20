@@ -198,6 +198,16 @@ export interface Backend {
   backgroundSettings(): Promise<BackgroundSettings | null>;
   setBackgroundSettings(patch: Partial<BackgroundSettings>): Promise<BackgroundSettings>;
 
+  /* Note rapide (#298) : fenêtre à part dans l'application, fenêtre simulée dans la démo */
+  /** Ouvre la note rapide (fenêtre principale : palette, raccourci). */
+  quickNoteShow(): Promise<void>;
+  /** Cache la note rapide, son brouillon gardé (depuis la note elle-même). */
+  quickNoteHide(): Promise<void>;
+  /** Prévient la fenêtre principale qu'une note vient d'être enregistrée. */
+  quickNoteSaved(pageId: string): Promise<void>;
+  /** Notes enregistrées depuis la note rapide (fenêtre principale). */
+  onQuickNoteSaved(handler: (pageId: string) => void): () => void;
+
   /* Liens et système */
   linkPreview(url: string): Promise<LinkPreview>;
   /** Ouvre un lien dans le navigateur du système (app) ou un nouvel onglet (web). */

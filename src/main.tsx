@@ -5,8 +5,21 @@ import './styles/themes.css';
 import './styles/base.css';
 import './styles/shell.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+
+// Fenêtre de la note rapide (#298) : la même page, sans la coque, chargée à part.
+if (window.location.hash === '#quick-note') {
+  void import('./features/quicknote/QuickNoteWindow').then(({ default: QuickNoteWindow }) =>
+    root.render(
+      <StrictMode>
+        <QuickNoteWindow />
+      </StrictMode>,
+    ),
+  );
+} else {
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}

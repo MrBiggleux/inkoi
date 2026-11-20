@@ -39,5 +39,6 @@ export const shortcuts: Messages['shortcuts'] = {
     prevTab: 'Prethodna kartica',
     closeTab: 'Zatvori karticu',
     reopenTab: 'Ponovo otvori zatvorenu karticu',
+    quickNote: 'Brza beleška',
   },
 };

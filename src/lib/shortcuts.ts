@@ -135,6 +135,8 @@ const DEFS = {
   },
   closeTab: { combo: { mod: true, key: 'W' }, mac: { mod: true, alt: true, key: 'W' } },
   reopenTab: { combo: { mod: true, shift: true, key: 'T' } },
+  /** Note rapide (#298) : aussi raccourci global si le réglage l'active (`quick_note.rs`). */
+  quickNote: { combo: { mod: true, alt: true, key: 'N' } },
 } satisfies Record<string, ShortcutDef>;
 
 export type ShortcutName = keyof typeof DEFS;
@@ -149,6 +151,7 @@ export const SHORTCUT_GROUPS: {
     id: 'app',
     names: [
       'palette',
+      'quickNote',
       'help',
       'sidebar',
       'focus',

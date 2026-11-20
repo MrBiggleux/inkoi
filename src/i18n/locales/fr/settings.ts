@@ -30,6 +30,9 @@ export const settings = {
       'Affiche, au-dessus d’un carnet, le délai entre le pointeur et l’écran (cible : moins de 16 ms).',
     /** Arrière-plan (#98) : rappels fenêtre fermée. */
     background: 'Arrière-plan',
+    quickNoteShortcut: 'Raccourci global de la note rapide',
+    quickNoteShortcutHint:
+      '{shortcut} ouvre une note rapide depuis n’importe quelle application, même Inkoi caché. Désactivé par défaut.',
     tray: 'Garder Inkoi dans la zone de notification',
     trayHint:
       'Fermer la fenêtre la cache : les rappels continuent de sonner. L’icône rouvre Inkoi ; son menu le quitte.',

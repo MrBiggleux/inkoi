@@ -142,6 +142,7 @@ function sendReminderTexts() {
       untitledReminder: t('editor.mentions.reminder'),
       trayOpen: t('notices.tray.open'),
       trayQuit: t('notices.tray.quit'),
+      trayQuickNote: t('notices.tray.quickNote'),
       trayTooltip: t('notices.tray.tooltip'),
     })
     .catch(() => undefined);

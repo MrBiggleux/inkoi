@@ -10,10 +10,13 @@
 //! - **Zone de notification** (réglage `system.tray`, actif par défaut) : fermer la fenêtre la
 //!   cache ; l'icône la rouvre, son menu quitte Inkoi.
 //! - **Lancement avec la session** : greffon `autostart`, fenêtre cachée (`--hidden`).
+//! - **Note rapide** (#298, `quick_note.rs`) : double-clic sur l'icône (deux clics rapprochés,
+//!   Windows et macOS), entrée du menu (tous systèmes, Linux n'envoyant pas les clics de l'icône)
+//!   ou raccourci global (réglage `system.quickNoteShortcut`, désactivé par défaut).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -24,12 +27,16 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_notification::NotificationExt;
 
 use crate::error::Result as CmdResult;
-use crate::{db, AppState};
+use crate::{db, quick_note, AppState};
 
 /// Réglage : garder Inkoi dans la zone de notification quand la fenêtre se ferme.
 const TRAY_KEY: &str = "system.tray";
 /// Textes traduits envoyés par l'interface (rappels, menu de l'icône).
 const TEXTS_KEY: &str = "system.texts";
+/// Réglage : raccourci global de la note rapide.
+const SHORTCUT_KEY: &str = "system.quickNoteShortcut";
+/// Deux clics sur l'icône plus rapprochés : un double-clic.
+const DOUBLE_CLICK: Duration = Duration::from_millis(450);
 /// Argument du lancement avec la session : fenêtre cachée.
 pub const HIDDEN_ARG: &str = "--hidden";
 const TRAY_ID: &str = "main";
@@ -53,13 +60,19 @@ pub struct Texts {
     pub tray_open: String,
     pub tray_quit: String,
     pub tray_tooltip: String,
+    /// Menu de l'icône : « Note rapide » (#298 ; absent des textes enregistrés avant elle).
+    #[serde(default)]
+    pub tray_quick_note: String,
 }
 
 /// État de l'arrière-plan, dans `AppState`.
 #[derive(Default)]
 pub struct Background {
     tray: AtomicBool,
+    quick_note_shortcut: AtomicBool,
     texts: Mutex<Option<Texts>>,
+    /// Dernier clic sur l'icône, et la fenêtre principale était-elle visible avant lui.
+    last_click: Mutex<Option<(Instant, bool)>>,
 }
 
 /// Réglages exposés à l'interface.
@@ -68,6 +81,7 @@ pub struct Background {
 pub struct BackgroundSettings {
     pub tray: bool,
     pub autostart: bool,
+    pub quick_note_shortcut: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -75,15 +89,31 @@ pub struct BackgroundSettings {
 pub struct BackgroundPatch {
     pub tray: Option<bool>,
     pub autostart: Option<bool>,
+    pub quick_note_shortcut: Option<bool>,
 }
 
 /// Au démarrage : réglages et textes enregistrés, icône, boucle des rappels.
 pub fn start(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let (tray, texts) = state
+    let (tray, texts, shortcut) = state
         .db
-        .read(|s| Ok((s.get_setting(TRAY_KEY)?, s.get_setting(TEXTS_KEY)?)))
-        .unwrap_or((None, None));
+        .read(|s| {
+            Ok((
+                s.get_setting(TRAY_KEY)?,
+                s.get_setting(TEXTS_KEY)?,
+                s.get_setting(SHORTCUT_KEY)?,
+            ))
+        })
+        .unwrap_or((None, None, None));
+    let shortcut = shortcut.and_then(|v| v.as_bool()).unwrap_or(false);
+    state.background.quick_note_shortcut.store(shortcut, Ordering::Relaxed);
+    if shortcut {
+        if let Err(e) = quick_note::set_shortcut(app, true) {
+            eprintln!("raccourci de la note rapide indisponible : {e}");
+        }
+    }
+    // Note rapide prête à s'afficher sans attente (#298).
+    quick_note::preload(app);
     state
         .background
         .tray
@@ -109,6 +139,12 @@ pub fn start(app: &AppHandle) {
 
 /// La fenêtre se ferme : cachée si l'icône est là pour la rouvrir.
 pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
+    // Note rapide : toujours cachée, son brouillon reste prêt.
+    if window.label() == quick_note::LABEL {
+        api.prevent_close();
+        let _ = window.hide();
+        return;
+    }
     let app = window.app_handle();
     let keep = app.state::<AppState>().background.tray.load(Ordering::Relaxed);
     if keep && app.tray_by_id(TRAY_ID).is_some() {
@@ -138,7 +174,11 @@ fn refresh_tray(app: &AppHandle) {
     let menu = (|| -> tauri::Result<Menu<tauri::Wry>> {
         let open = MenuItem::with_id(app, "open", &texts.tray_open, true, None::<&str>)?;
         let quit = MenuItem::with_id(app, "quit", &texts.tray_quit, true, None::<&str>)?;
-        Menu::with_items(app, &[&open, &quit])
+        if texts.tray_quick_note.is_empty() {
+            return Menu::with_items(app, &[&open, &quit]);
+        }
+        let note = MenuItem::with_id(app, "quick-note", &texts.tray_quick_note, true, None::<&str>)?;
+        Menu::with_items(app, &[&note, &open, &quit])
     })();
     let Ok(menu) = menu else { return };
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
@@ -156,6 +196,7 @@ fn refresh_tray(app: &AppHandle) {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_main(app),
+            "quick-note" => quick_note::show(app, None),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -163,15 +204,43 @@ fn refresh_tray(app: &AppHandle) {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                rect,
                 ..
             } = event
             {
-                show_main(tray.app_handle());
+                on_icon_click(tray.app_handle(), rect);
             }
         })
         .build(app);
     if let Err(e) = built {
         eprintln!("icône de la zone de notification indisponible : {e}");
+    }
+}
+
+/// Un clic ouvre la fenêtre principale ; un second clic rapproché (double-clic) ouvre la note
+/// rapide près de l'icône et recache la fenêtre principale si elle l'était avant.
+fn on_icon_click(app: &AppHandle, rect: tauri::Rect) {
+    let background = &app.state::<AppState>().background;
+    let mut last = background.last_click.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    match last.take() {
+        Some((at, main_was_visible)) if now.duration_since(at) < DOUBLE_CLICK => {
+            drop(last);
+            if !main_was_visible {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+            }
+            quick_note::show(app, Some(rect));
+        }
+        _ => {
+            let visible = app
+                .get_webview_window("main")
+                .is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));
+            *last = Some((now, visible));
+            drop(last);
+            show_main(app);
+        }
     }
 }
 
@@ -263,6 +332,7 @@ pub async fn system_background_get(app: AppHandle) -> CmdResult<BackgroundSettin
         Ok(BackgroundSettings {
             tray: state.background.tray.load(Ordering::Relaxed),
             autostart: app.autolaunch().is_enabled().unwrap_or(false),
+            quick_note_shortcut: state.background.quick_note_shortcut.load(Ordering::Relaxed),
         })
     })
     .await
@@ -285,9 +355,16 @@ pub async fn system_background_set(app: AppHandle, patch: BackgroundPatch) -> Cm
             };
             result.map_err(|e| err!(Io).detail(e))?;
         }
+        if let Some(enabled) = patch.quick_note_shortcut {
+            // Raccourci déjà pris par une autre application : refusé par le système.
+            quick_note::set_shortcut(&handle, enabled).map_err(|e| err!(Io).detail(e))?;
+            state.background.quick_note_shortcut.store(enabled, Ordering::Relaxed);
+            db::writer(state)?.set_setting(SHORTCUT_KEY, &Value::Bool(enabled))?;
+        }
         Ok(BackgroundSettings {
             tray: state.background.tray.load(Ordering::Relaxed),
             autostart: handle.autolaunch().is_enabled().unwrap_or(false),
+            quick_note_shortcut: state.background.quick_note_shortcut.load(Ordering::Relaxed),
         })
     })
     .await?;

@@ -12,6 +12,7 @@ export const notices: Messages['notices'] = {
     on: 'due {date}',
   },
   tray: {
+    quickNote: 'Quick note',
     open: 'Open Inkoi',
     quit: 'Quit Inkoi',
     tooltip: 'Inkoi: reminders on',

@@ -39,5 +39,6 @@ export const shortcuts: Messages['shortcuts'] = {
     prevTab: 'Previous tab',
     closeTab: 'Close tab',
     reopenTab: 'Reopen closed tab',
+    quickNote: 'Quick note',
   },
 };

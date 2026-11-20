@@ -57,6 +57,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 😀 **Icônes de page** : tous les emojis (catégories, recherche, récents, teinte de peau) ou vos propres images
 - 📝 **Description de page** sous le titre, en Markdown léger, affichée ou masquée, synchronisée avec la page
 - 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
+- ⚡ **Note rapide** : double-clic sur l'icône de la zone de notification (ou son menu, la palette, un raccourci
+  global facultatif) ; petite fenêtre toujours au premier plan, Markdown léger, rangée dans « Notes rapides »
 - 🗂️ **Onglets** : plusieurs pages ouvertes (Ctrl + clic, clic du milieu, menu), épinglables, réordonnables,
   gardés au redémarrage avec le défilement de chaque page
 - 🗂️ **Encart de fichiers** (`/Fichiers`) : zone de dépôt toujours visible, sélection multiple, fichiers rattachés à

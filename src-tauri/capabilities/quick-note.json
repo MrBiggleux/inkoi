@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick-note",
+  "description": "Fenêtre de la note rapide (#298) : lire l'arbre, créer une page, lire et écrire les réglages de l'interface (thème, langue, destination), se déplacer, se cacher et prévenir la fenêtre principale. Rien d'autre.",
+  "windows": ["quick-note"],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "allow-pages-list",
+    "allow-pages-create",
+    "allow-pages-update",
+    "settings",
+    "quick-note-window"
+  ]
+}

@@ -1,3 +1,4 @@
+import { shortcutText } from '@/lib/shortcuts';
 import { Select } from '@/bestiaire/Select';
 import { BookOpen, CircleHelp } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -142,6 +143,20 @@ function BackgroundSettings() {
           disabled={!settings}
           label={t('settings.general.autostart')}
           onChange={(autostart) => change({ autostart })}
+        />
+      </Setting>
+      {/* Note rapide (#298) : raccourci global, désactivé par défaut. */}
+      <Setting
+        title={t('settings.general.quickNoteShortcut')}
+        desc={t('settings.general.quickNoteShortcutHint', {
+          shortcut: shortcutText('quickNote', t),
+        })}
+      >
+        <Switch
+          on={settings?.quickNoteShortcut ?? false}
+          disabled={!settings}
+          label={t('settings.general.quickNoteShortcut')}
+          onChange={(quickNoteShortcut) => change({ quickNoteShortcut })}
         />
       </Setting>
     </>

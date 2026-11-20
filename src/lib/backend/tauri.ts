@@ -97,6 +97,24 @@ export const tauriBackend: Backend = {
       stop?.();
     };
   },
+  quickNoteShow: () => invoke('quick_note_show'),
+  quickNoteHide: () => invoke('quick_note_hide'),
+  quickNoteSaved: (pageId) => invoke('quick_note_saved', { pageId }),
+  onQuickNoteSaved(handler) {
+    // Note enregistrée dans sa propre fenêtre (`src-tauri/src/quick_note.rs`).
+    let stop: (() => void) | null = null;
+    let stopped = false;
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<string>('inkoi://quick-note', (event) => handler(event.payload)).then((un) => {
+        if (stopped) un();
+        else stop = un;
+      }),
+    );
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  },
   backgroundSettings: () => invoke('system_background_get'),
   setBackgroundSettings: (patch) => invoke('system_background_set', { patch }),
   aiStatus: () => invoke('ai_status'),

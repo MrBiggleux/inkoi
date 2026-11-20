@@ -38,5 +38,6 @@ export const shortcuts = {
     prevTab: 'Onglet précédent',
     closeTab: 'Fermer l’onglet',
     reopenTab: 'Rouvrir l’onglet fermé',
+    quickNote: 'Note rapide',
   },
 };

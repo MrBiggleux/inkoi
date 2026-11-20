@@ -122,6 +122,8 @@ export interface ReminderTexts {
   trayOpen: string;
   trayQuit: string;
   trayTooltip: string;
+  /** Menu de l'icône : « Note rapide » (#298). */
+  trayQuickNote: string;
 }
 
 /** Rappel envoyé par le cœur (notification déjà affichée par le système). */
@@ -136,6 +138,8 @@ export interface ReminderNotice {
 export interface BackgroundSettings {
   tray: boolean;
   autostart: boolean;
+  /** Raccourci global de la note rapide (#298), désactivé par défaut. */
+  quickNoteShortcut: boolean;
 }
 
 /** Tâches d'une page selon son type. */

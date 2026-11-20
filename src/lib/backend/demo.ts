@@ -579,6 +579,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const metas = new Map<string, PageMeta>();
   const trash = new Map<string, { entry: TrashEntry; pages: Page[]; metas: PageMeta[] }>();
   const settings = new Map<string, unknown>();
+  const quickNoteHandlers = new Set<(pageId: string) => void>();
   const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
   // Clés « enregistrées » dans le trousseau simulé : seule leur présence compte.
   const keys = new Set<string>();
@@ -868,6 +869,17 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       // Démo : les rappels sont calculés par l'interface (`startReminderLoop`).
     },
     onReminder: () => () => undefined,
+    // Note rapide (#298) : pas de seconde fenêtre dans un navigateur ; l'interface l'affiche
+    // en fenêtre simulée (évènements du document, écoutés par App).
+    quickNoteShow: async () => void window.dispatchEvent(new Event('inkoi:quick-note-show')),
+    quickNoteHide: async () => void window.dispatchEvent(new Event('inkoi:quick-note-hide')),
+    quickNoteSaved: async (pageId) => {
+      for (const handler of quickNoteHandlers) handler(pageId);
+    },
+    onQuickNoteSaved(handler) {
+      quickNoteHandlers.add(handler);
+      return () => void quickNoteHandlers.delete(handler);
+    },
     backgroundSettings: () => Promise.resolve(null),
     setBackgroundSettings: () => Promise.reject(new BackendError('unavailableInBrowser')),
 

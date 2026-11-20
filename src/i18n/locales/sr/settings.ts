@@ -25,6 +25,9 @@ export const settings: Messages['settings'] = {
     inkLatencyHint:
       'Prikazuje, iznad sveske, kašnjenje između pokazivača i ekrana (cilj: manje od 16 ms).',
     background: 'U pozadini',
+    quickNoteShortcut: 'Globalna prečica za brzu belešku',
+    quickNoteShortcutHint:
+      '{shortcut} otvara brzu belešku iz bilo koje aplikacije, čak i kad je Inkoi sakriven. Podrazumevano isključeno.',
     tray: 'Zadrži Inkoi u sistemskoj traci',
     trayHint:
       'Zatvaranje prozora ga sakriva: podsetnici nastavljaju da zvone. Ikona ponovo otvara Inkoi, a njen meni ga zatvara.',
