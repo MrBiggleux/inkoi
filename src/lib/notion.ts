@@ -110,6 +110,23 @@ export interface NotionNode {
 }
 
 /**
+ * Éléments cochés à envoyer au moteur : seulement ceux dont aucun ancêtre n'est coché, puisque
+ * les sous-pages, bases et lignes d'une page suivent d'elles-mêmes. Avec « Tout sélectionner »,
+ * cela évite de demander des centaines de lignes en double.
+ */
+export function topSelected(tree: NotionNode[], selected: Set<string>): NotionItem[] {
+  const out: NotionItem[] = [];
+  const visit = (nodes: NotionNode[]) => {
+    for (const node of nodes) {
+      if (selected.has(node.item.id)) out.push(node.item);
+      else visit(node.children);
+    }
+  };
+  visit(tree);
+  return out;
+}
+
+/**
  * Arbre des pages partagées : chaque élément sous son parent s'il est partagé aussi (une page
  * de base peut désigner sa source ou sa base), sinon à la racine. Tri par titre.
  */

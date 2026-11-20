@@ -156,6 +156,10 @@ struct Fetcher<'a> {
     raws: Vec<Raw>,
     seen: HashSet<String>,
     queue: VecDeque<Item>,
+    /// Éléments en file (identifiant de page Inkoi), lignes à part : une page cochée et
+    /// atteinte aussi par sa page ou sa base n'est mise en file qu'une fois (#327).
+    queued: HashSet<String>,
+    queued_rows: HashSet<String>,
     /// Fichiers téléchargés : adresse → bloc.
     files: HashMap<String, FileBlock>,
     /// Fichiers des propriétés Fichiers téléchargés : adresse → `{ ref, name, mime }`.
@@ -185,6 +189,8 @@ pub async fn fetch(
         raws: Vec::new(),
         seen: HashSet::new(),
         queue: VecDeque::new(),
+        queued: HashSet::new(),
+        queued_rows: HashSet::new(),
         files: HashMap::new(),
         property_files: HashMap::new(),
         images: HashMap::new(),
@@ -206,8 +212,33 @@ pub async fn fetch(
 }
 
 impl Fetcher<'_> {
+    /// Met un élément en file, sauf s'il y est déjà ou a déjà été lu. Une ligne de base passe
+    /// toujours une fois : cochée seule, elle a pu être lue comme une page ordinaire avant sa base.
+    fn enqueue(&mut self, item: Item) {
+        let (id, row) = match &item {
+            Item::Page { id, row, .. } => (id, *row),
+            Item::Database { id, .. } => (id, false),
+        };
+        let Some(key) = page_id(id) else {
+            // Identifiant invalide : refusé à la lecture, avec son message.
+            self.queue.push_back(item);
+            return;
+        };
+        let fresh = if row {
+            self.queued_rows.insert(key.clone())
+        } else {
+            !self.seen.contains(&key) && self.queued.insert(key.clone())
+        };
+        if fresh {
+            self.queue.push_back(item);
+        }
+    }
+
     async fn run(&mut self) -> Result<()> {
-        for root in &self.request.roots {
+        // Bases d'abord : leurs lignes cochées aussi arrivent alors en lignes, pas en pages.
+        let mut roots: Vec<&Root> = self.request.roots.iter().collect();
+        roots.sort_by_key(|r| r.object == "page");
+        for root in roots {
             let item = match root.object.as_str() {
                 "page" => Item::Page {
                     id: root.id.clone(),
@@ -231,19 +262,31 @@ impl Fetcher<'_> {
                 }
                 other => return Err(invalid_input(format!("type Notion inconnu : {other}"))),
             };
-            self.queue.push_back(item);
+            self.enqueue(item);
         }
         let mut done = 0;
+        let mut last_pending = 0;
         while let Some(item) = self.queue.pop_front() {
-            let title = match item {
+            let read = match item {
                 Item::Page { id, parent, page, row } => self.page(&id, parent, page, row).await?,
                 Item::Database { id, parent } => self.database(&id, parent).await?,
             };
+            // Déjà lue par un autre chemin : ni comptée, ni annoncée.
+            let Some(title) = read else { continue };
             done += 1;
+            last_pending = self.queue.len();
             (self.progress)(Progress {
                 done,
-                pending: self.queue.len(),
+                pending: last_pending,
                 title: title.unwrap_or_default(),
+            });
+        }
+        // File vidée par des doublons ignorés : l'avancement retombe à zéro en attente.
+        if last_pending > 0 {
+            (self.progress)(Progress {
+                done,
+                pending: 0,
+                title: String::new(),
             });
         }
         Ok(())
@@ -264,9 +307,21 @@ impl Fetcher<'_> {
         parent: Option<String>,
         page: Option<Value>,
         row: bool,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<Option<String>>> {
         let page_id = notion_page_id(id)?;
         if !self.seen.insert(page_id.clone()) {
+            // Ligne déjà lue comme une page ordinaire (cochée seule, avant sa base) : elle
+            // redevient une ligne de sa base, sans être relue.
+            if row {
+                if let Some(raw) = self.raws.iter_mut().find(|r| r.id == page_id && !r.row) {
+                    raw.row = true;
+                    raw.parent = parent;
+                    let skip = raw.skip;
+                    if let (false, Some(page)) = (skip, &page) {
+                        self.download_property_files(page).await?;
+                    }
+                }
+            }
             return Ok(None);
         }
         let page = match page {
@@ -274,7 +329,7 @@ impl Fetcher<'_> {
             None => self.api.get(&format!("/v1/pages/{id}")).await?,
         };
         if page["in_trash"] == true || page["archived"] == true {
-            return Ok(None);
+            return Ok(Some(None));
         }
         let parent = parent.or_else(|| self.root_parent(&page));
         let title = Some(api::page_title(&page)).filter(|t| !t.trim().is_empty());
@@ -304,17 +359,17 @@ impl Fetcher<'_> {
             created: date(&page["created_time"]),
             updated: date(&page["last_edited_time"]),
         });
-        Ok(title)
+        Ok(Some(title))
     }
 
-    async fn database(&mut self, id: &str, parent: Option<String>) -> Result<Option<String>> {
+    async fn database(&mut self, id: &str, parent: Option<String>) -> Result<Option<Option<String>>> {
         let page_id = notion_page_id(id)?;
         if !self.seen.insert(page_id.clone()) {
             return Ok(None);
         }
         let database = self.api.get(&format!("/v1/databases/{id}")).await?;
         if database["in_trash"] == true {
-            return Ok(None);
+            return Ok(Some(None));
         }
         let parent = parent.or_else(|| self.root_parent(&database));
         let title = Some(api::plain(&database["title"])).filter(|t| !t.trim().is_empty());
@@ -358,7 +413,7 @@ impl Fetcher<'_> {
                 .collect();
             for row in &rows {
                 if let Some(row_id) = row["id"].as_str() {
-                    self.queue.push_back(Item::Page {
+                    self.enqueue(Item::Page {
                         id: row_id.to_owned(),
                         parent: Some(target.clone()),
                         page: Some(row.clone()),
@@ -384,7 +439,7 @@ impl Fetcher<'_> {
                 updated: date(&database["last_edited_time"]),
             });
         }
-        Ok(title)
+        Ok(Some(title))
     }
 
     /// Lignes d'une source de données, toutes les pages de résultats.
@@ -440,13 +495,13 @@ impl Fetcher<'_> {
                 }
             }
             match block["type"].as_str() {
-                Some("child_page") => self.queue.push_back(Item::Page {
+                Some("child_page") => self.enqueue(Item::Page {
                     id: block_id,
                     parent: Some(parent.to_owned()),
                     page: None,
                     row: false,
                 }),
-                Some("child_database") => self.queue.push_back(Item::Database {
+                Some("child_database") => self.enqueue(Item::Database {
                     id: block_id,
                     parent: Some(parent.to_owned()),
                 }),

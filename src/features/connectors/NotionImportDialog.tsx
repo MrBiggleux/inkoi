@@ -9,6 +9,7 @@ import {
   importFromNotion,
   notionTree,
   searchNotion,
+  topSelected,
   type NotionItem,
   type NotionNode,
   type NotionProgress,
@@ -131,7 +132,7 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
       const report = await importFromNotion(
         {
           opId,
-          roots: chosen.map((i) => ({ id: i.id, object: i.object })),
+          roots: topSelected(tree, selected).map((i) => ({ id: i.id, object: i.object })),
           update,
           folderTitle: notionFolderTitle(),
         },

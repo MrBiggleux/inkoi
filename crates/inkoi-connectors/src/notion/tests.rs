@@ -67,6 +67,8 @@ impl FakeNotion {
             p if p == format!("/v1/pages/{PAGE}") => {
                 page(PAGE, "Projet Lune", json!({ "type": "workspace", "workspace": true }))
             }
+            p if p == format!("/v1/pages/{ROW_WITH_CONTENT}") => Self::row(ROW_WITH_CONTENT, "Écrire", false),
+            p if p == format!("/v1/pages/{ROW_EMPTY}") => Self::row(ROW_EMPTY, "Relire", true),
             p if p == format!("/v1/pages/{CHILD}") => {
                 page(CHILD, "Réunion", json!({ "type": "page_id", "page_id": PAGE }))
             }
@@ -365,6 +367,46 @@ async fn page_choisie_avec_son_parent_rangee_sous_lui() {
     assert_eq!(parent(PAGE), None);
     let position = |id: &str| fetched.pages.iter().find(|p| p.id == id).unwrap().position;
     assert!(position(CHILD) < position(DATABASE));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn tout_coche_sans_doublon_ni_ligne_perdue() {
+    let dir = temp_dir();
+    // « Tout sélectionner » : les lignes, la base, la sous-page et la page, lignes en tête.
+    let root = |id: &str, object: &str| Root {
+        id: id.into(),
+        object: object.into(),
+    };
+    let request = ImportRequest {
+        roots: vec![
+            root(ROW_WITH_CONTENT, "page"),
+            root(ROW_EMPTY, "page"),
+            root(CHILD, "page"),
+            root(SOURCE, "data_source"),
+            root(PAGE, "page"),
+        ],
+        ..Default::default()
+    };
+    let progress = Mutex::new(Vec::new());
+    let fetched = fetch(&FakeNotion::new(), &request, &dir, &|p: Progress| {
+        progress.lock().unwrap().push((p.done, p.pending))
+    })
+    .await
+    .unwrap();
+    // Trois pages, chacune une fois ; les lignes restent des lignes de la base.
+    let mut ids: Vec<_> = fetched.pages.iter().map(|p| p.id.as_str()).collect();
+    ids.sort();
+    assert_eq!(ids, [PAGE, CHILD, DATABASE]);
+    let base = fetched.pages.iter().find(|p| p.id == DATABASE).unwrap();
+    let rows = base.content["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(find(&rows[0]["content"], "text")[0]["text"], "Notes de la tâche");
+    // Avancement : chaque élément compté une fois, la file se vide.
+    let progress = progress.lock().unwrap();
+    let done: Vec<usize> = progress.iter().map(|p| p.0).collect();
+    assert_eq!(done, [1, 2, 3, 4, 5, 5], "{progress:?}");
+    assert_eq!(progress.last(), Some(&(5, 0)));
     std::fs::remove_dir_all(dir).unwrap();
 }
 
