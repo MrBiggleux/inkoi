@@ -116,6 +116,19 @@ export const ai: Messages['ai'] = {
     submit: 'Napiši',
   },
   settings: {
+    enable: 'Uključi AI funkcije',
+    enabledHint: 'AI je uključen: samo tekst koji izabereš šalje se dobavljaču ispod.',
+    disabledHint:
+      'Isključeno: ništa od AI-ja se ne prikazuje niti šalje. Uključi ga da izabereš dobavljača (GitHub Copilot ako je instaliran).',
+    where: {
+      title: 'Gde ga naći',
+      selection:
+        'Izaberi tekst: dugme „AI” na traci za formatiranje (poboljšaj, sažmi, prevedi, slobodna uputstva…).',
+      block: 'Ručica bloka (⋮⋮): „AI” na tom bloku.',
+      page: 'Meni ··· stranice: prevedi ili formatiraj celu stranicu.',
+      assistant:
+        'Dugme Asistent (iskrice) na naslovnoj traci: razgovor, uz otvorenu stranicu kao kontekst ako se složiš.',
+    },
     title: 'Veštačka inteligencija',
     intro:
       'Podrazumevano je isključena. Šalje se samo tekst koji izaberete, dobavljaču izabranom ovde, uz vaš ključ ili pretplatu; lokalni model sve zadržava na računaru.',
@@ -176,5 +189,10 @@ export const ai: Messages['ai'] = {
     serverNoModel: 'Server je dostupan, ali nijedan model nije učitan',
     keyAccepted: 'Ključ je prihvaćen',
     active: 'Aktivni dobavljač: {provider}',
+  },
+  invite: {
+    copilot:
+      'GitHub Copilot je instaliran i prijavljen na ovom računaru. AI u Inkoi je isključen: možete ga uključiti sa Copilotom u podešavanjima.',
+    configure: 'Podesi AI',
   },
 };

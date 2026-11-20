@@ -319,7 +319,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'VI je podrazumevano **isključena**: ništa se ne prikazuje dok je ne izabereš u Podešavanja › Veštačka inteligencija. Radi sa tvojim ključem (Claude, OpenAI, Gemini), tvojom GitHub Copilot pretplatom ili lokalnim modelom (LM Studio, Ollama…).',
+          text: 'VI je podrazumevano **isključena**: ništa se ne prikazuje dok je ne izabereš u Podešavanja › Veštačka inteligencija. Radi sa tvojim ključem (Claude, OpenAI, Gemini), tvojom GitHub Copilot pretplatom ili lokalnim modelom (LM Studio, Ollama…). Ako je **GitHub Copilot CLI** instaliran i prijavljen na računaru, izaberi „GitHub Copilot”: ključ nije potreban. Dugme **Asistent** (iskrice) na naslovnoj traci otvara razgovor.',
         },
         {
           type: 'list',

@@ -7,6 +7,7 @@ export const shell = {
     exit: 'Quitter le mode focus ({shortcut})',
   },
   titleBar: {
+    assistant: 'Assistant IA',
     sidebar: 'Barre latérale ({shortcut})',
     demo: 'Démo',
     demoHint: 'Version de démonstration : tout est simulé et se perd au rechargement',

@@ -18,6 +18,7 @@ import { showHomeAtStartup, useHome } from '@/store/home';
 import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
 import { startInterfaceSounds, useSounds } from '@/store/sounds';
 import { greetAfterUpdate, useHelp } from '@/store/help';
+import { inviteToAi } from '@/features/ai/aiInvite';
 import { startUpdateChecks, useUpdates } from '@/store/updates';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
@@ -171,7 +172,11 @@ export function App() {
   useShortcut('help', () => useHelp.getState().show());
   // Après une mise à jour : les nouveautés, une fois l'espace de travail chargé.
   useEffect(() => {
-    if (loaded) void greetAfterUpdate();
+    if (!loaded) return;
+    void greetAfterUpdate();
+    // L'invitation à l'IA attend un peu : elle ne doit pas recouvrir les nouveautés.
+    const timer = window.setTimeout(() => void inviteToAi(), 4000);
+    return () => window.clearTimeout(timer);
   }, [loaded]);
   const helpMounted = useHelp((s) => s.mounted);
   const updateDialog = useUpdates((s) => s.dialogOpen);

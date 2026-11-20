@@ -111,6 +111,19 @@ export const ai: Messages['ai'] = {
     submit: 'Write',
   },
   settings: {
+    enable: 'Turn on AI features',
+    enabledHint: 'AI is on: only the text you choose is sent to the provider below.',
+    disabledHint:
+      'Off: nothing from AI is shown or sent. Turn it on to choose a provider (GitHub Copilot if it is installed).',
+    where: {
+      title: 'Where to find it',
+      selection:
+        'Select some text: “AI” button of the formatting bar (improve, summarise, translate, free instruction…).',
+      block: 'Block handle (⋮⋮): “AI” on this block.',
+      page: 'Page ··· menu: translate or format the whole page.',
+      assistant:
+        'Assistant button (sparkles) in the title bar: chat, with the open page as context if you agree.',
+    },
     title: 'Artificial intelligence',
     intro:
       'Off by default. Only the text you choose is sent, to the provider chosen here, with your key or your subscription; a local model keeps everything on the machine.',
@@ -170,5 +183,10 @@ export const ai: Messages['ai'] = {
     serverNoModel: 'Server reachable, but no model loaded',
     keyAccepted: 'Key accepted',
     active: 'Active provider: {provider}',
+  },
+  invite: {
+    copilot:
+      "GitHub Copilot is installed and signed in on this computer. Inkoi's AI is turned off: you can turn it on with Copilot in the settings.",
+    configure: 'Set up AI',
   },
 };

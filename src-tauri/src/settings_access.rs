@@ -36,6 +36,8 @@ const UI_KEYS: &[&str] = &[
     "ui.smartFolders",
     // Actions personnelles de l'IA (#7) : nom et consigne enregistrés par l'utilisateur.
     "ai.actions",
+    // Invitation à l'IA (#303) : déjà montrée une fois.
+    "ui.aiInvite",
     "reminders.fired",
     // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées
     // (clés et titres, aucun identifiant de compte).

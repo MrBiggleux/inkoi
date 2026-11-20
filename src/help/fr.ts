@@ -319,7 +319,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'L’IA est **désactivée** par défaut : rien n’apparaît tant que vous ne l’avez pas choisie dans Réglages › Intelligence artificielle. Elle fonctionne avec votre clé (Claude, OpenAI, Gemini), votre abonnement GitHub Copilot ou un modèle local (LM Studio, Ollama…).',
+          text: 'L’IA est **désactivée** par défaut : rien n’apparaît tant que vous ne l’avez pas choisie dans Réglages › Intelligence artificielle. Elle fonctionne avec votre clé (Claude, OpenAI, Gemini), votre abonnement GitHub Copilot ou un modèle local (LM Studio, Ollama…). Avec **GitHub Copilot CLI** installée et connectée sur le poste, choisissez « GitHub Copilot » : aucune clé n’est demandée. Le bouton **Assistant** (étincelles) de la barre de titre ouvre la discussion.',
         },
         {
           type: 'list',

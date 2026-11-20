@@ -121,6 +121,20 @@ export const ai = {
     submit: 'Rédiger',
   },
   settings: {
+    enable: 'Activer les fonctions d’IA',
+    enabledHint:
+      'L’IA est active : seul le texte que vous choisissez part vers le fournisseur ci-dessous.',
+    disabledHint:
+      'Désactivée : rien de l’IA n’est affiché ni envoyé. Allumez-la pour choisir un fournisseur (GitHub Copilot s’il est installé).',
+    where: {
+      title: 'Où la trouver',
+      selection:
+        'Sélectionnez du texte : bouton « IA » de la barre de mise en forme (améliorer, résumer, traduire, consigne libre…).',
+      block: 'Poignée d’un bloc (⋮⋮) : « IA » sur ce bloc.',
+      page: 'Menu ··· de la page : traduire ou mettre en forme toute la page.',
+      assistant:
+        'Bouton Assistant (étincelles) de la barre de titre : discussion, avec la page ouverte en contexte sur accord.',
+    },
     title: 'Intelligence artificielle',
     intro:
       'Désactivée par défaut. Seul le texte que vous choisissez est envoyé, au fournisseur choisi ici, avec votre clé ou votre abonnement ; un modèle local garde tout sur la machine.',
@@ -182,5 +196,10 @@ export const ai = {
     serverNoModel: 'Serveur joignable, mais aucun modèle chargé',
     keyAccepted: 'Clé acceptée',
     active: 'Fournisseur actif : {provider}',
+  },
+  invite: {
+    copilot:
+      "GitHub Copilot est installé et connecté sur ce poste. L'IA d'Inkoi est désactivée : vous pouvez l'activer avec Copilot dans les réglages.",
+    configure: "Configurer l'IA",
   },
 };

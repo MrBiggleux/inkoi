@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import { AI_PROVIDER_KEY, type AiConfig } from '@/lib/ai';
 import { backend } from '@/lib/backend';
 
+/** Attentes avant chaque nouvelle lecture du réglage. */
+const LOAD_RETRIES = [500, 1500, 4000];
+
 interface AiStore {
   /** `undefined` : pas encore lu ; `null` : IA désactivée (par défaut). */
   config: AiConfig | null | undefined;
@@ -16,8 +19,18 @@ interface AiStore {
 export const useAi = create<AiStore>((set) => ({
   config: undefined,
   async load() {
-    const config = await backend.getSetting<AiConfig>(AI_PROVIDER_KEY).catch(() => null);
-    set({ config: config ?? null });
+    // Une lecture qui échoue (moteur encore occupé au démarrage) ne vaut pas « désactivée » :
+    // elle est refaite, et le réglage connu jusque-là est gardé.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const config = await backend.getSetting<AiConfig>(AI_PROVIDER_KEY);
+        set({ config: config ?? null });
+        return;
+      } catch {
+        if (attempt >= LOAD_RETRIES.length) return;
+        await new Promise((resolve) => setTimeout(resolve, LOAD_RETRIES[attempt]));
+      }
+    }
   },
 }));
 

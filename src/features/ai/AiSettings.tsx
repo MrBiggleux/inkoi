@@ -1,5 +1,6 @@
 import { Check, ExternalLink, LogIn, PowerOff, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Setting, Switch } from '@/components/ui';
 import { Combobox, Select } from '@/bestiaire/Select';
 import {
   AI_PROVIDERS,
@@ -101,6 +102,27 @@ export function AiSettings() {
     }
   };
 
+  // Dernier fournisseur choisi : rallumer l'IA le reprend.
+  const lastProvider = useRef<AiService | null>(null);
+  /**
+   * Interrupteur « Activer les fonctions d'IA » (#303) : éteint, rien de l'IA n'est affiché ni
+   * envoyé ; allumé, le dernier fournisseur choisi, sinon GitHub Copilot s'il est installé.
+   */
+  const enable = async (on: boolean) => {
+    setCheck(null);
+    if (!on) {
+      if (config) lastProvider.current = config.provider;
+      await save(null);
+      return;
+    }
+    let provider = lastProvider.current;
+    if (!provider) {
+      const status = await backend.aiCopilotStatus().catch(() => null);
+      provider = status?.installed ? 'copilot' : AI_PROVIDERS[0];
+    }
+    await save(configFor(provider));
+  };
+
   const choose = (choice: Choice) => {
     setKeyDraft('');
     setCheck(null);
@@ -186,16 +208,25 @@ export function AiSettings() {
         {t('ai.settings.intro')} {isTauri ? t('ai.settings.introApp') : t('ai.settings.introDemo')}
       </p>
 
-      <label className="field">
-        <span>{t('ai.settings.provider')}</span>
-        <Select
-          className="setting-select wide"
-          aria-label={t('ai.settings.providerLabel')}
-          value={config?.provider ?? 'off'}
-          options={providerChoices(t)}
-          onChange={choose}
-        />
-      </label>
+      <Setting
+        title={t('ai.settings.enable')}
+        desc={config ? t('ai.settings.enabledHint') : t('ai.settings.disabledHint')}
+      >
+        <Switch on={!!config} onChange={(on) => void enable(on)} label={t('ai.settings.enable')} />
+      </Setting>
+
+      {config && (
+        <label className="field">
+          <span>{t('ai.settings.provider')}</span>
+          <Select
+            className="setting-select wide"
+            aria-label={t('ai.settings.providerLabel')}
+            value={config.provider}
+            options={providerChoices(t).filter((c) => c.value !== 'off')}
+            onChange={choose}
+          />
+        </label>
+      )}
 
       {keyed && config && (
         <label className="field">
@@ -408,9 +439,20 @@ export function AiSettings() {
         </div>
       )}
       {config && (
-        <p className="faint">
-          {t('ai.settings.active', { provider: providerName(config.provider, t) })}
-        </p>
+        <>
+          <p className="faint">
+            {t('ai.settings.active', { provider: providerName(config.provider, t) })}
+          </p>
+          <div className="ai-where">
+            <strong>{t('ai.settings.where.title')}</strong>
+            <ul>
+              <li>{t('ai.settings.where.selection')}</li>
+              <li>{t('ai.settings.where.block')}</li>
+              <li>{t('ai.settings.where.page')}</li>
+              <li>{t('ai.settings.where.assistant')}</li>
+            </ul>
+          </div>
+        </>
       )}
     </div>
   );

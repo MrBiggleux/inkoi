@@ -5,6 +5,7 @@ export const shell: Messages['shell'] = {
     exit: 'Izađi iz režima fokusa ({shortcut})',
   },
   titleBar: {
+    assistant: 'AI asistent',
     sidebar: 'Bočna traka ({shortcut})',
     demo: 'Demo',
     demoHint: 'Demo verzija: sve je simulirano i gubi se pri ponovnom učitavanju',

@@ -204,3 +204,20 @@
 .md-text a {
   color: var(--accent);
 }
+
+/* Réglages : où trouver l'IA une fois activée (issue 303). */
+.ai-where {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  font-size: 0.8125rem;
+}
+.ai-where ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.ai-where li + li {
+  margin-top: 4px;
+}

@@ -6,10 +6,12 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { Fragment } from 'react';
 import { PanelsMenu } from '@/bestiaire/Dock';
+import { panelShown } from '@/bestiaire/docking';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { SyncIndicator } from '@/features/sync/SyncIndicator';
 import { UpdateBadge } from '@/features/updates/UpdateBadge';
@@ -20,7 +22,7 @@ import { isDemo } from '@/lib/platform';
 import { useHelp } from '@/store/help';
 import { useThemeStore } from '@/store/theme';
 import { toggleSidebar, useUiStore } from '@/store/ui';
-import { PANEL_IDS } from '@/store/layout';
+import { PANEL_IDS, useLayout } from '@/store/layout';
 import { ancestorsOf, useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
 import { shortcutText } from '@/lib/shortcuts';
@@ -30,6 +32,8 @@ export function TitleBar() {
   const { pages, currentId, open } = useWorkspace();
   const { setPaletteOpen, openSettings } = useUiStore();
   const { theme, toggleDark } = useThemeStore();
+  // Astuce React : un sélecteur qui rend un booléen ne redessine la barre que s'il change.
+  const assistantShown = useLayout((s) => panelShown(s.docking, 'assistant'));
   const newMenu = useAnchor();
   const path = currentId ? ancestorsOf(pages, currentId) : [];
 
@@ -82,6 +86,20 @@ export function TitleBar() {
       <SyncIndicator />
       <NotificationCenter />
       <PanelsMenu order={PANEL_IDS} />
+      <button
+        type="button"
+        className={`icon-btn${assistantShown ? ' active' : ''}`}
+        onClick={() => {
+          const layout = useLayout.getState();
+          if (assistantShown) layout.hide('assistant');
+          else layout.show('assistant');
+        }}
+        title={t('shell.titleBar.assistant')}
+        aria-label={t('shell.titleBar.assistant')}
+        aria-pressed={assistantShown}
+      >
+        <Sparkles size={16} />
+      </button>
       <button
         type="button"
         className="icon-btn"

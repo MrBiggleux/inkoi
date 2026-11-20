@@ -313,7 +313,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'AI is **disabled** by default: nothing shows until you choose it in Settings › Artificial intelligence. It works with your key (Claude, OpenAI, Gemini), your GitHub Copilot subscription or a local model (LM Studio, Ollama…).',
+          text: 'AI is **disabled** by default: nothing shows until you choose it in Settings › Artificial intelligence. It works with your key (Claude, OpenAI, Gemini), your GitHub Copilot subscription or a local model (LM Studio, Ollama…). With **GitHub Copilot CLI** installed and signed in on the computer, choose “GitHub Copilot”: no key is needed. The **Assistant** button (sparkles) in the title bar opens the chat.',
         },
         {
           type: 'list',

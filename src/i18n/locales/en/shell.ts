@@ -5,6 +5,7 @@ export const shell: Messages['shell'] = {
     exit: 'Leave focus mode ({shortcut})',
   },
   titleBar: {
+    assistant: 'AI assistant',
     sidebar: 'Sidebar ({shortcut})',
     demo: 'Demo',
     demoHint: 'Demo version: everything is simulated and lost on reload',
