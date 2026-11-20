@@ -3,6 +3,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import {
   ArrowDown,
   ArrowUp,
+  BetweenHorizontalEnd,
   BetweenHorizontalStart,
   Columns2,
   Copy,
@@ -252,6 +253,11 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     close();
     insertLine('above');
   };
+  // Depuis le menu (#319) : le pendant d'« Insérer au-dessus ».
+  const addBelowFromMenu = () => {
+    close();
+    insertLine('below');
+  };
 
   // Un appui suivi d'un déplacement glisse le bloc ; un simple clic ouvre ses actions.
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -408,6 +414,9 @@ export function BlockHandle({ editor }: { editor: Editor }) {
             )}
             <button className="menu-item" onClick={addAbove}>
               <BetweenHorizontalStart size={15} /> {t('editor.blockMenu.addAbove')}
+            </button>
+            <button className="menu-item" onClick={addBelowFromMenu}>
+              <BetweenHorizontalEnd size={15} /> {t('editor.blockMenu.insertBelow')}
             </button>
             <button className="menu-item" onClick={duplicate}>
               <Copy size={15} /> {t('editor.blockMenu.duplicate')}

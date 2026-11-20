@@ -108,7 +108,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Poignée de bloc** : `+` insère un bloc dessous (Alt + clic : au-dessus) ; glisser ⋮⋮ déplace le bloc ({key:copyBlock} le copie) ; un clic ouvre ses actions (insérer au-dessus, utile avant un premier bloc sans texte comme un ticket ou un connecteur ; transformer, couleur, dupliquer, monter, supprimer).',
+            '**Poignée de bloc** : `+` insère un bloc dessous (Alt + clic : au-dessus) ; glisser ⋮⋮ déplace le bloc ({key:copyBlock} le copie) ; un clic ouvre ses actions (insérer au-dessus ou en dessous, utile autour d’un bloc sans texte comme un ticket ou un connecteur ; transformer, couleur, dupliquer, monter, supprimer).',
             '**Orthographe** (sur l’appareil, sans IA) : les fautes sont soulignées ; clic droit, touche Menu ou {key:spelling} pour les suggestions, Ignorer ou Ajouter au dictionnaire. Langues et dictionnaire personnel : Réglages › Général.',
             '**Relire et corriger** (IA activée ; menu de la page ou de la sélection) : chaque proposition est barrée dans la page avec sa correction ; Accepter, Refuser, ou Tout accepter (un seul Annuler les retire). Seul le texte relu est envoyé, au clic.',
             '**Écrire avec l’IA** (IA activée) : sélectionnez du texte ou, depuis la poignée d’un bloc, « Demander à l’IA » : améliorer, reformuler, résumer, continuer, traduire, extraire les tâches (ajoutées à une base d’un clic) ou consigne libre. La réponse arrive au fil de l’eau (Arrêter) ; Remplacer ou Insérer après la pose en vrais blocs.',

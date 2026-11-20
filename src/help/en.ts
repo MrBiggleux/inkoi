@@ -107,7 +107,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Block handle**: `+` inserts a block below (Alt + click: above); dragging ⋮⋮ moves the block ({key:copyBlock} copies it); a click opens its actions (insert above, handy before a first block without text such as a ticket or a connector; turn into, color, duplicate, move up, delete).',
+            '**Block handle**: `+` inserts a block below (Alt + click: above); dragging ⋮⋮ moves the block ({key:copyBlock} copies it); a click opens its actions (insert above or below, handy around a block without text such as a ticket or a connector; turn into, color, duplicate, move up, delete).',
             '**Spelling** (on the device, no AI): mistakes are underlined; right-click, the Menu key or {key:spelling} for suggestions, Ignore or Add to dictionary. Languages and personal dictionary: Settings › General.',
             '**Proofread and correct** (AI enabled; page or selection menu): each suggestion is struck through in the page with its correction; Accept, Reject, or Accept all (a single Undo removes them). Only the proofread text is sent, when you click.',
             '**Write with AI** (AI enabled): select text or, from a block handle, “Ask AI”: improve, rephrase, summarize, continue, translate, extract tasks (added to a database in one click) or a free instruction. The answer streams in (Stop); Replace or Insert after puts it in as real blocks.',

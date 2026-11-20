@@ -107,7 +107,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Ručka bloka**: `+` umeće blok ispod (Alt + klik: iznad); prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (umetni iznad, korisno pre prvog bloka bez teksta kao što je tiket ili konektor; pretvori, boja, dupliraj, pomeri gore, obriši).',
+            '**Ručka bloka**: `+` umeće blok ispod (Alt + klik: iznad); prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (umetni iznad ili ispod, korisno oko bloka bez teksta kao što je tiket ili konektor; pretvori, boja, dupliraj, pomeri gore, obriši).',
             '**Pravopis** (na uređaju, bez veštačke inteligencije): greške su podvučene; desni klik, taster Meni ili {key:spelling} za predloge, Zanemari ili Dodaj u rečnik. Jezici i lični rečnik: Podešavanja › Opšte.',
             '**Pregledaj i ispravi** (uključena veštačka inteligencija; meni stranice ili izbora): svaki predlog je precrtan na stranici sa ispravkom; Prihvati, Odbij ili Prihvati sve (jedno Poništi ih uklanja). Šalje se samo pregledani tekst, na klik.',
             '**Pisanje uz veštačku inteligenciju** (uključena): izaberite tekst ili, iz ručke bloka, „Pitaj veštačku inteligenciju”: poboljšaj, preformuliši, sažmi, nastavi, prevedi, izdvoj zadatke (dodaju se u bazu jednim klikom) ili slobodno uputstvo. Odgovor stiže postepeno (Zaustavi); Zameni ili Umetni posle ga postavlja kao prave blokove.',

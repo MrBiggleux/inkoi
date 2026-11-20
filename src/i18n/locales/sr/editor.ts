@@ -141,6 +141,7 @@ export const editor: Messages['editor'] = {
   blockMenu: {
     addBelow: 'Dodaj blok ispod',
     addAbove: 'Umetni blok iznad',
+    insertBelow: 'Umetni blok ispod',
     askAi: 'Pitaj veštačku inteligenciju',
     grip: 'Prevucite za pomeranje ({keys}: kopiranje) · klik: radnje bloka',
     actions: 'Radnje bloka',

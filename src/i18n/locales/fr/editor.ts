@@ -156,6 +156,7 @@ export const editor = {
   blockMenu: {
     addBelow: 'Ajouter un bloc en dessous',
     addAbove: 'Insérer un bloc au-dessus',
+    insertBelow: 'Insérer un bloc en dessous',
     askAi: "Demander à l'IA",
     grip: 'Glisser pour déplacer ({keys} : copier) · clic : actions du bloc',
     actions: 'Actions du bloc',
