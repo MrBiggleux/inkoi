@@ -43,7 +43,7 @@ import {
   type PageImage,
   type TextBox,
 } from './pageObjects';
-import { PageObjects } from './PageObjects';
+import { PageObjects } from './PageObjectsLayer';
 import { SelectionBox, type SelectionAction } from './SelectionBox';
 import { recognizeShape } from './shapes';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, paintOrder, strokeHit } from './strokes';
