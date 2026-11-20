@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import {
+  AlignLeft,
   Copy,
+  Eye,
   Download,
   FolderInput,
   LayoutTemplate,
@@ -22,6 +24,7 @@ import { useT } from '@/i18n';
 import { useToasts } from '@/store/toasts';
 import { useDecor } from '@/store/decor';
 import { useLayout } from '@/store/layout';
+import { editDescription } from '@/store/descriptionEditor';
 import { useLibrary } from '@/store/library';
 import { useAiEnabled } from '@/store/ai';
 import { usePageAi } from '@/store/pageAi';
@@ -51,6 +54,7 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
   const exportable = known && page.kind !== 'folder';
   // Épinglée dans la bibliothèque (#84) ; métadonnées lues à la première ouverture du menu.
   const pinned = useLibrary((s) => !!s.metas.get(page.id)?.pinned);
+  const description = useLibrary((s) => s.metas.get(page.id)?.description);
   const loaded = useLibrary((s) => s.loaded);
   // Actions de l'IA sur toute la page : seulement quand un fournisseur est choisi.
   const ai = useAiEnabled();
@@ -104,6 +108,26 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
           // Le panneau règle la page ouverte : celle du menu le devient.
           useWorkspace.getState().open(page.id);
           useLayout.getState().show('appearance');
+        })}
+      />
+      <MenuItem
+        icon={description?.hidden ? <Eye size={15} /> : <AlignLeft size={15} />}
+        label={
+          !description
+            ? t('shell.description.add')
+            : description.hidden
+              ? t('shell.description.show')
+              : t('shell.description.hide')
+        }
+        onClick={run(() => {
+          if (description)
+            void useLibrary
+              .getState()
+              .setDescription(page.id, { ...description, hidden: !description.hidden });
+          else {
+            useWorkspace.getState().open(page.id);
+            editDescription(page.id);
+          }
         })}
       />
       {page.kind !== 'folder' && (

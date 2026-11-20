@@ -147,6 +147,8 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
 - **`vv`** : vecteur de versions, un compteur par appareil. Le compteur est réservé avant l'écriture.
 - **`page`** : `null` pour une page supprimée.
 - **`meta`** : absent des versions écrites avant #86 ; les métadonnées locales sont alors gardées.
+  Sa clé `description` (`{ "text", "hidden" }`, #287) n'est écrite que si la page en a une : les
+  versions d'avant l'ignorent, et l'empreinte d'une page sans description ne change pas.
 - **`yjs`** (#101) : document tenu en Yjs par l'appareil auteur. Absent (faux) sinon, et des versions d'avant ; les
   versions plus anciennes l'ignorent. Le contenu d'une telle version n'est qu'un aperçu pour ces appareils : il
   n'entre pas dans les empreintes (remplacé par la marque `"yjs"`) et n'est jamais appliqué sur un document qui a un

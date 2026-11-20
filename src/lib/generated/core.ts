@@ -36,6 +36,8 @@ content?: unknown, position?: number,
  */
 cover?: unknown, };
 
+export type PageDescription = { text: string, hidden: boolean, };
+
 export type PageMeta = { pageId: string, pinned: boolean, 
 /**
  * Étiquettes sans doublon (casse ignorée), dans l'ordre choisi.
@@ -44,13 +46,22 @@ tags: Array<string>,
 /**
  * Apparence propre à la page (papier, police, accent…), JSON opaque pour le cœur.
  */
-appearance: unknown, };
+appearance: unknown, 
+/**
+ * Description entre le titre et le contenu (#287). Absente des enregistrements qui n'en ont
+ * pas : les versions d'avant la lisent sans erreur.
+ */
+description?: PageDescription, };
 
 export type PageMetaPatch = { pinned?: boolean, tags?: Array<string>, 
 /**
  * `Some(None)` retire l'apparence propre.
  */
-appearance?: unknown, };
+appearance?: unknown, 
+/**
+ * `Some(None)` retire la description.
+ */
+description?: PageDescription | null, };
 
 export type TrashEntry = { pageId: string, 
 /**

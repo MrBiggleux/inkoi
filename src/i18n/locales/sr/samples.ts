@@ -314,6 +314,8 @@ export const samples: Messages['samples'] = {
 
   welcome: {
     title: 'Dobro došli u Inkoi',
+    description:
+      'Tvoja beležnica za beleške, zadatke i crteže, **na tvom uređaju**. Klikni na ovaj tekst da ga izmeniš: to je *opis* stranice, u Markdownu (`kod`, [veze](https://www.markdownguide.org)).',
     intro: 'Vaše beleške ostaju na vašem uređaju. ',
     introBold: 'Bez naloga, bez pretplate.',
     start: 'Za početak',

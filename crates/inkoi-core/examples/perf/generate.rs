@@ -403,6 +403,7 @@ pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
                     pinned: true,
                     tags: vec![],
                     appearance: None,
+                    description: None,
                 })?;
             }
         }

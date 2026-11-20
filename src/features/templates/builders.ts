@@ -26,6 +26,8 @@ export interface TemplatePage {
   icon?: string;
   cover?: PageCover;
   content?: unknown;
+  /** Description sous le titre (#287), en Markdown léger. */
+  description?: string;
   children?: TemplatePage[];
 }
 

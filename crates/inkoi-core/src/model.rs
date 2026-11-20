@@ -202,6 +202,22 @@ pub struct PageMeta {
     /// Apparence propre à la page (papier, police, accent…), JSON opaque pour le cœur.
     #[cfg_attr(test, ts(type = "unknown"))]
     pub appearance: Option<serde_json::Value>,
+    /// Description entre le titre et le contenu (#287). Absente des enregistrements qui n'en ont
+    /// pas : les versions d'avant la lisent sans erreur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub description: Option<PageDescription>,
+}
+
+/// Description d'une page (#287) : texte Markdown léger (gras, italique, code, liens), affiché
+/// sous le titre ou masqué.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageDescription {
+    pub text: String,
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// Mise à jour partielle des métadonnées : seuls les champs présents changent.
@@ -217,6 +233,10 @@ pub struct PageMetaPatch {
     #[serde(default, with = "double_option")]
     #[cfg_attr(test, ts(optional, type = "unknown"))]
     pub appearance: Option<Option<serde_json::Value>>,
+    /// `Some(None)` retire la description.
+    #[serde(default, with = "double_option")]
+    #[cfg_attr(test, ts(optional, type = "PageDescription | null"))]
+    pub description: Option<Option<PageDescription>>,
 }
 
 /// Page mise à la corbeille, avec ses sous-pages (`pages` les compte toutes).

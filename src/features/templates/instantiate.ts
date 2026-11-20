@@ -15,6 +15,7 @@ export async function instantiate(
     content: template.content,
     cover: template.cover,
   });
+  await describe(page.id, template);
   for (const child of template.children ?? []) await createTree(child, page.id);
   if (template.children?.length) {
     // Les sous-pages ont été créées sans passer par le store : on recharge l'arborescence.
@@ -37,5 +38,14 @@ export async function createTree(template: TemplatePage, parentId: string | null
       ...(template.cover && { cover: template.cover }),
     });
   }
+  await describe(page.id, template);
   for (const child of template.children ?? []) await createTree(child, page.id);
+}
+
+/** Description d'une page de modèle (#287), rangée dans ses métadonnées. */
+async function describe(pageId: string, template: TemplatePage) {
+  if (template.description)
+    await backend.updatePageMeta(pageId, {
+      description: { text: template.description, hidden: false },
+    });
 }

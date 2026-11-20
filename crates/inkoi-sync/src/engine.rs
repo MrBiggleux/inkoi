@@ -571,6 +571,7 @@ fn local_meta(id: &str, local: &Local) -> Option<PageMeta> {
         pinned: false,
         tags: Vec::new(),
         appearance: None,
+        description: None,
     }))
 }
 

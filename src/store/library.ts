@@ -10,7 +10,7 @@ import {
   type LibrarySort,
 } from '@/features/library/model';
 import { backend } from '@/lib/backend';
-import type { PageMeta } from '@/lib/types';
+import type { PageDescription, PageMeta } from '@/lib/types';
 import { toast } from './toasts';
 import { describeError } from '@/i18n';
 
@@ -32,6 +32,8 @@ interface LibraryState {
   setLook: (pageId: string, patch: { [K in keyof PageLook]?: PageLook[K] | null }) => Promise<void>;
   /** Épingle ou désépingle une page (étagère du haut de la bibliothèque). */
   togglePin: (pageId: string) => Promise<void>;
+  /** Description d'une page (#287) ; `null` la retire. Appliquée tout de suite. */
+  setDescription: (pageId: string, description: PageDescription | null) => Promise<void>;
   setMode: (mode: LibraryMode) => void;
   setSort: (sort: LibrarySort) => void;
   setFilter: (filter: LibraryFilter) => void;
@@ -67,6 +69,32 @@ export const useLibrary = create<LibraryState>()(
           toast(describeError(e), 'error');
         }
       };
+      /** Description écrite tout de suite dans le store, puis dans la base ; rétablie si échec. */
+      const writeDescription = async (pageId: string, description: PageDescription | null) => {
+        const previous = get().metas.get(pageId);
+        const optimistic: PageMeta = {
+          pageId,
+          pinned: false,
+          tags: [],
+          appearance: null,
+          ...previous,
+        };
+        delete optimistic.description;
+        if (description?.text.trim()) optimistic.description = description;
+        set((s) => ({ metas: new Map(s.metas).set(pageId, optimistic) }));
+        try {
+          const meta = await backend.updatePageMeta(pageId, { description });
+          set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
+        } catch (e) {
+          set((s) => {
+            const metas = new Map(s.metas);
+            if (previous) metas.set(pageId, previous);
+            else metas.delete(pageId);
+            return { metas };
+          });
+          toast(describeError(e), 'error');
+        }
+      };
       return {
         metas: new Map(),
         loaded: false,
@@ -89,6 +117,7 @@ export const useLibrary = create<LibraryState>()(
         setFolder(pageId, patch) {
           return writeAppearance(pageId, (a) => withFolderSettings(a, patch));
         },
+        setDescription: writeDescription,
         async togglePin(pageId) {
           const pinned = !get().metas.get(pageId)?.pinned;
           try {

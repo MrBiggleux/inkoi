@@ -61,7 +61,7 @@ fn is_false(value: &bool) -> bool {
 
 /// Métadonnées aux valeurs par défaut (aucune ligne dans `page_meta`).
 pub fn is_default_meta(meta: &PageMeta) -> bool {
-    !meta.pinned && meta.tags.is_empty() && meta.appearance.is_none()
+    !meta.pinned && meta.tags.is_empty() && meta.appearance.is_none() && meta.description.is_none()
 }
 
 /// Un appareil relié au coffre, pour l'affichage (« PC du bureau, il y a 5 min »).
@@ -116,6 +116,10 @@ pub fn content_hash_with(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool
                     "tags": meta.tags,
                     "appearance": meta.appearance,
                 });
+                // Description (#287) : seulement présente, les empreintes d'avant ne changent pas.
+                if let Some(description) = &meta.description {
+                    value["meta"]["description"] = serde_json::to_value(description).unwrap_or_default();
+                }
             }
             digest(&value)
         }
@@ -248,6 +252,7 @@ mod tests {
             pinned: false,
             tags: vec![],
             appearance: None,
+            description: None,
         };
         let plain = content_hash(Some(&a), None);
         assert_eq!(content_hash(Some(&a), Some(&meta)), plain);
@@ -255,7 +260,13 @@ mod tests {
         let pinned = content_hash(Some(&a), Some(&meta));
         assert_ne!(pinned, plain);
         meta.appearance = Some(json!({"folder": {"view": "list"}}));
-        assert_ne!(content_hash(Some(&a), Some(&meta)), pinned);
+        let styled = content_hash(Some(&a), Some(&meta));
+        assert_ne!(styled, pinned);
+        meta.description = Some(inkoi_core::PageDescription {
+            text: "Résumé".into(),
+            hidden: false,
+        });
+        assert_ne!(content_hash(Some(&a), Some(&meta)), styled);
     }
 
     #[test]
@@ -272,6 +283,10 @@ mod tests {
                 pinned: true,
                 tags: vec!["Voyage".into()],
                 appearance: None,
+                description: Some(inkoi_core::PageDescription {
+                    text: "Carnet de **voyage**".into(),
+                    hidden: true,
+                }),
             }),
             yjs: false,
         };

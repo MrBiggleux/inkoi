@@ -1585,3 +1585,57 @@
 .shortcut-keys {
   gap: 8px;
 }
+
+/* Description de page (issue 287) : sous le titre, ou en tête de page quand le titre est sur la
+   couverture. Même alignement que le titre, texte un peu plus discret que le contenu. */
+.page-description,
+.page-description-editor {
+  display: block;
+  width: 100%;
+  margin: 6px 0 4px;
+  padding: 4px 6px;
+  margin-inline: -6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.page-description {
+  cursor: text;
+  transition:
+    background var(--motion-duration),
+    border-color var(--motion-duration);
+}
+.page-description:hover,
+.page-description:focus-visible {
+  background: var(--bg-hover);
+}
+.page-description code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-elev-2);
+  color: var(--accent);
+  font-size: 0.85em;
+}
+.page-description a {
+  color: var(--accent);
+}
+.page-description-editor {
+  min-height: 2.6em;
+  resize: none;
+  overflow: hidden;
+  border-color: var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--text);
+  outline: none;
+}
+.page-description-editor:focus-visible {
+  border-color: var(--accent);
+}
+.page-description.below-cover,
+.page-description-editor.below-cover {
+  margin-top: 0;
+  margin-bottom: 12px;
+}

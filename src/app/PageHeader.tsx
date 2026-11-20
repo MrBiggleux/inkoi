@@ -1,4 +1,4 @@
-import { ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
+import { AlignLeft, ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { isImageIcon } from '@/lib/pageIcon';
@@ -12,6 +12,8 @@ import { relativeTime } from '@/lib/time';
 import type { Page, PageCover } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
+import { editDescription } from '@/store/descriptionEditor';
+import { PageDescription } from './PageDescription';
 import { PageMenu } from './PageMenu';
 
 const ICONS = [
@@ -76,6 +78,7 @@ export function PageHeader({
   );
   const tint =
     page.kind === 'folder' ? folderPalette(page.id, folderSettings(folderAppearance)) : undefined;
+  const hasDescription = useLibrary((s) => !!s.metas.get(page.id)?.description);
   const picker = useAnchor();
   const menu = useAnchor();
   const coverPicker = useAnchor();
@@ -126,6 +129,11 @@ export function PageHeader({
           )}
         </div>
         <div className="spacer" />
+        {!hasDescription && (
+          <button className="add-cover" onClick={() => editDescription(page.id)}>
+            <AlignLeft size={14} /> {t('shell.description.add')}
+          </button>
+        )}
         {!page.cover && (
           <button className="add-cover" onClick={coverPicker.toggle}>
             <ImagePlus size={14} /> {t('cover.add')}
@@ -151,6 +159,8 @@ export function PageHeader({
           saveTitle(e.target.value);
         }}
       />
+      {/* Titre sur la couverture : la description passe sous la couverture (PageView). */}
+      {!onCover && <PageDescription pageId={page.id} />}
       <Popover anchor={picker.anchor} onClose={picker.close} className="icon-grid">
         <div className="icon-grid-head">
           <SmilePlus size={14} /> {t('shell.pageHeader.iconTitle')}

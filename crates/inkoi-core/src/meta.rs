@@ -6,11 +6,26 @@
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::error::{CoreError, Result};
-use crate::model::{PageMeta, PageMetaPatch};
+use crate::model::{PageDescription, PageMeta, PageMetaPatch};
 use crate::store::SqliteStore;
 
 /// Longueur maximale d'une étiquette, en caractères.
 pub const TAG_MAX_CHARS: usize = 60;
+/// Longueur maximale d'une description, en caractères.
+pub const DESCRIPTION_MAX_CHARS: usize = 4000;
+
+/// Description de page (#287) : colonne ajoutée à `page_meta`.
+pub(crate) const MIGRATION_DESCRIPTION: &str = "ALTER TABLE page_meta ADD COLUMN description TEXT;";
+
+/// Description nettoyée : bornée ; vide, elle disparaît.
+pub fn normalize_description(description: Option<PageDescription>) -> Option<PageDescription> {
+    description
+        .map(|d| PageDescription {
+            text: d.text.trim_end().chars().take(DESCRIPTION_MAX_CHARS).collect(),
+            hidden: d.hidden,
+        })
+        .filter(|d| !d.text.trim().is_empty())
+}
 
 /// Étiquettes nettoyées : espaces rognés, vides retirées, longueur bornée, doublons (casse
 /// ignorée) retirés en gardant la première écriture.
@@ -30,18 +45,21 @@ pub fn default_meta(page_id: &str) -> PageMeta {
         pinned: false,
         tags: Vec::new(),
         appearance: None,
+        description: None,
     }
 }
 
 fn meta_from_row(row: &Row<'_>) -> rusqlite::Result<PageMeta> {
     let tags: String = row.get(2)?;
     let appearance: Option<String> = row.get(3)?;
+    let description: Option<String> = row.get(4)?;
     Ok(PageMeta {
         page_id: row.get(0)?,
         pinned: row.get(1)?,
         // Colonnes écrites par le cœur seulement ; illisibles, elles valent leur défaut.
         tags: serde_json::from_str(&tags).unwrap_or_default(),
         appearance: appearance.and_then(|a| serde_json::from_str(&a).ok()),
+        description: description.and_then(|d| serde_json::from_str(&d).ok()),
     })
 }
 
@@ -54,7 +72,7 @@ impl SqliteStore {
         Ok(self
             .conn
             .query_row(
-                "SELECT page_id, pinned, tags, appearance FROM page_meta WHERE page_id = ?1",
+                "SELECT page_id, pinned, tags, appearance, description FROM page_meta WHERE page_id = ?1",
                 [page_id],
                 meta_from_row,
             )
@@ -67,7 +85,7 @@ impl SqliteStore {
     pub fn all_page_meta(&self) -> Result<Vec<PageMeta>> {
         let mut stmt = self
             .conn
-            .prepare("SELECT page_id, pinned, tags, appearance FROM page_meta ORDER BY page_id")?;
+            .prepare("SELECT page_id, pinned, tags, appearance, description FROM page_meta ORDER BY page_id")?;
         let rows = stmt.query_map([], meta_from_row)?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -82,6 +100,9 @@ impl SqliteStore {
         }
         if let Some(appearance) = patch.appearance {
             meta.appearance = appearance;
+        }
+        if let Some(description) = patch.description {
+            meta.description = normalize_description(description);
         }
         self.put_page_meta(&meta)?;
         // Les métadonnées voyagent avec la page (#86) : la date de la page ne bouge pas, la
@@ -99,25 +120,29 @@ impl SqliteStore {
         }
         self.put_page_meta(&PageMeta {
             tags: normalize_tags(meta.tags.iter().cloned()),
+            description: normalize_description(meta.description.clone()),
             ..meta.clone()
         })
     }
 
     /// Écrit les métadonnées telles quelles ; une ligne aux valeurs par défaut est supprimée.
     pub(crate) fn put_page_meta(&self, meta: &PageMeta) -> Result<()> {
-        if !meta.pinned && meta.tags.is_empty() && meta.appearance.is_none() {
+        if !meta.pinned && meta.tags.is_empty() && meta.appearance.is_none() && meta.description.is_none() {
             self.conn
                 .execute("DELETE FROM page_meta WHERE page_id = ?1", [&meta.page_id])?;
         } else {
             self.conn.execute(
-                "INSERT INTO page_meta (page_id, pinned, tags, appearance) VALUES (?1, ?2, ?3, ?4)
+                "INSERT INTO page_meta (page_id, pinned, tags, appearance, description)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(page_id) DO UPDATE SET
-                    pinned = excluded.pinned, tags = excluded.tags, appearance = excluded.appearance",
+                    pinned = excluded.pinned, tags = excluded.tags, appearance = excluded.appearance,
+                    description = excluded.description",
                 params![
                     meta.page_id,
                     meta.pinned,
                     serde_json::to_string(&meta.tags)?,
                     meta.appearance.as_ref().map(|a| a.to_string()),
+                    meta.description.as_ref().map(serde_json::to_string).transpose()?,
                 ],
             )?;
         }
@@ -165,10 +190,22 @@ mod tests {
                     pinned: Some(true),
                     tags: Some(vec!["Idées".into(), "idées".into()]),
                     appearance: Some(Some(json!({ "paper": "grid" }))),
+                    description: Some(Some(PageDescription {
+                        text: "  Une *page*  ".into(),
+                        hidden: true,
+                    })),
                 },
             )
             .unwrap();
         assert_eq!(meta.tags, ["Idées"]);
+        // Description rognée et gardée masquée.
+        assert_eq!(
+            meta.description,
+            Some(PageDescription {
+                text: "  Une *page*".into(),
+                hidden: true
+            })
+        );
         assert_eq!(store.page_meta(&id).unwrap(), meta);
         assert_eq!(store.all_page_meta().unwrap(), [meta]);
 
@@ -191,6 +228,11 @@ mod tests {
                 PageMetaPatch {
                     pinned: Some(false),
                     appearance: Some(None),
+                    // Une description vide disparaît.
+                    description: Some(Some(PageDescription {
+                        text: "   ".into(),
+                        hidden: false,
+                    })),
                     ..Default::default()
                 },
             )
@@ -220,6 +262,7 @@ mod tests {
                 pinned: true,
                 tags: vec!["A".into(), "a".into()],
                 appearance: None,
+                description: None,
             })
             .unwrap();
         assert_eq!(store.page_meta(&id).unwrap().tags, ["A"]);

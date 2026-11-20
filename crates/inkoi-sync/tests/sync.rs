@@ -405,6 +405,10 @@ fn page_meta_travels_with_the_page() {
             pinned: Some(true),
             tags: Some(vec!["Japon".into()]),
             appearance: Some(Some(json!({ "folder": { "color": "teal", "view": "list" } }))),
+            description: Some(Some(inkoi_core::PageDescription {
+                text: "Itinéraire et **réservations**".into(),
+                hidden: false,
+            })),
         },
     );
     assert_eq!(a.sync(folder.path()).sent, 1);
@@ -424,6 +428,7 @@ fn page_meta_travels_with_the_page() {
             pinned: Some(false),
             tags: Some(vec![]),
             appearance: Some(None),
+            description: Some(None),
         },
     );
     assert_eq!(b.sync(folder.path()).sent, 1);

@@ -89,6 +89,7 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
     title: t('samples.welcome.title'),
     icon: '👋',
     cover: { type: 'gradient', value: 'aurore' },
+    description: t('samples.welcome.description'),
     content: doc(
       p(t('samples.welcome.intro'), b(t('samples.welcome.introBold'))),
       h(2, t('samples.welcome.start')),

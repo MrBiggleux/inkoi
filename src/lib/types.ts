@@ -53,6 +53,7 @@ export interface PagePatch extends Omit<Core.PagePatch, 'cover'> {
 
 /** Métadonnées d'une page (`page_meta`) : lues sans ouvrir la page (accueil, filtres). */
 export type PageMeta = Core.PageMeta;
+export type PageDescription = Core.PageDescription;
 
 /** `appearance: null` retire l'apparence propre. */
 export type PageMetaPatch = Core.PageMetaPatch;

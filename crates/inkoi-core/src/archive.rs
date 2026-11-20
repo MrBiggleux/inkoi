@@ -438,6 +438,10 @@ mod tests {
                     pinned: Some(true),
                     tags: Some(vec!["réunion".into()]),
                     appearance: Some(Some(json!({ "font": "serif" }))),
+                    description: Some(Some(crate::PageDescription {
+                        text: "Compte rendu **hebdomadaire**".into(),
+                        hidden: false,
+                    })),
                 },
             )
             .unwrap();

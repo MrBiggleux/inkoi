@@ -314,6 +314,8 @@ export const samples: Messages['samples'] = {
 
   welcome: {
     title: 'Welcome to Inkoi',
+    description:
+      "Your notebook for notes, tasks and drawings, **on your device**. Click this text to edit it: it is the page's *description*, in Markdown (`code`, [links](https://www.markdownguide.org)).",
     intro: 'Your notes stay on your device. ',
     introBold: 'No account, no subscription.',
     start: 'Getting started',

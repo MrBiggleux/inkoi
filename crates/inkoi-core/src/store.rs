@@ -102,6 +102,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::db_rows::MIGRATION_CONTENT,
     // Carnets de plusieurs pages (issue 2) : une ligne par page, carnets rangés à l'ouverture.
     crate::notebook_pages::MIGRATION,
+    // Description des pages (issue 287).
+    crate::meta::MIGRATION_DESCRIPTION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.

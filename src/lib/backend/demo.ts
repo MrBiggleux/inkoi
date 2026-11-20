@@ -923,9 +923,19 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         .map((tag) => tag.split(/\s+/).filter(Boolean).join(' ').slice(0, 60))
         .filter((tag) => tag && !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()));
       meta.appearance ??= null;
-      if (!meta.pinned && !meta.tags.length && meta.appearance === null) metas.delete(id);
-      else metas.set(id, meta);
-      return structuredClone(meta);
+      // Même nettoyage que `normalize_description` (Rust) : bornée, vide elle disparaît.
+      const description = meta.description?.text.trim()
+        ? {
+            text: meta.description.text.trimEnd().slice(0, 4000),
+            hidden: !!meta.description.hidden,
+          }
+        : undefined;
+      delete meta.description;
+      if (description) meta.description = description;
+      if (!meta.pinned && !meta.tags.length && meta.appearance === null && !description)
+        metas.delete(id);
+      else metas.set(id, meta as PageMeta);
+      return structuredClone(meta as PageMeta);
     },
 
     async listTrash() {

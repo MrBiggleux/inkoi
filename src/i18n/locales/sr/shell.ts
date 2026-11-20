@@ -4,6 +4,14 @@ export const shell: Messages['shell'] = {
   focus: {
     exit: 'Izađi iz režima fokusa ({shortcut})',
   },
+  description: {
+    add: 'Dodaj opis',
+    show: 'Prikaži opis',
+    hide: 'Sakrij opis',
+    edit: 'Izmeni opis',
+    label: 'Opis stranice',
+    placeholder: 'Opis u Markdownu: **podebljano**, *kurziv*, `kod`, [veza](https://…)',
+  },
   titleBar: {
     assistant: 'AI asistent',
     sidebar: 'Bočna traka ({shortcut})',

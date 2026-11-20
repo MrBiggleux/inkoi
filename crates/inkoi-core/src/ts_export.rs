@@ -8,7 +8,9 @@ use std::path::PathBuf;
 
 use ts_rs::{Config, TS};
 
-use crate::model::{NewPage, Page, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary, TrashEntry};
+use crate::model::{
+    NewPage, Page, PageDescription, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary, TrashEntry,
+};
 
 fn generated() -> String {
     let cfg = Config::new();
@@ -22,6 +24,7 @@ fn generated() -> String {
         Page::decl(&cfg),
         NewPage::decl(&cfg),
         PagePatch::decl(&cfg),
+        PageDescription::decl(&cfg),
         PageMeta::decl(&cfg),
         PageMetaPatch::decl(&cfg),
         TrashEntry::decl(&cfg),

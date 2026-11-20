@@ -47,6 +47,9 @@ struct RawMeta {
     pinned: bool,
     tags: String,
     appearance: Option<String>,
+    /// Description (#287) ; absente des entrées mises à la corbeille avant.
+    #[serde(default)]
+    description: Option<String>,
 }
 
 /// Contenu d'une ligne de la corbeille : pages de la branche, parents d'abord.
@@ -108,7 +111,7 @@ impl SqliteStore {
         {
             let mut stmt = self
                 .conn
-                .prepare("SELECT page_id, pinned, tags, appearance FROM page_meta WHERE page_id = ?1")?;
+                .prepare("SELECT page_id, pinned, tags, appearance, description FROM page_meta WHERE page_id = ?1")?;
             for page in &pages {
                 if let Some(m) = stmt
                     .query_row([&page.id], |r| {
@@ -117,6 +120,7 @@ impl SqliteStore {
                             pinned: r.get(1)?,
                             tags: r.get(2)?,
                             appearance: r.get(3)?,
+                            description: r.get(4)?,
                         })
                     })
                     .optional()?
@@ -219,9 +223,9 @@ impl SqliteStore {
             }
             for meta in &payload.meta {
                 s.conn.execute(
-                    "INSERT INTO page_meta (page_id, pinned, tags, appearance) VALUES (?1, ?2, ?3, ?4)
+                    "INSERT INTO page_meta (page_id, pinned, tags, appearance, description) VALUES (?1, ?2, ?3, ?4, ?5)
                      ON CONFLICT(page_id) DO NOTHING",
-                    params![meta.page_id, meta.pinned, meta.tags, meta.appearance],
+                    params![meta.page_id, meta.pinned, meta.tags, meta.appearance, meta.description],
                 )?;
             }
             for page in &payload.pages {

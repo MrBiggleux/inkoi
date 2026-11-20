@@ -33,6 +33,24 @@ describe('moteur de démonstration', () => {
     await expect(demo.getPage(child.id)).rejects.toMatchObject({ code: 'pageNotFound' });
   });
 
+  it('description de page : gardée, masquable, effacée quand elle est vide (#287)', async () => {
+    const demo = createDemoBackend();
+    const page = await demo.createPage({ parentId: null, title: 'Page', kind: 'document' });
+    const meta = await demo.updatePageMeta(page.id, {
+      description: { text: 'Une **note**  ', hidden: true },
+    });
+    expect(meta.description).toEqual({ text: 'Une **note**', hidden: true });
+    expect(await demo.listPageMeta()).toHaveLength(1);
+    await demo.deletePage(page.id);
+    await demo.restoreFromTrash(page.id);
+    expect((await demo.getPageMeta(page.id)).description).toEqual(meta.description);
+    const cleared = await demo.updatePageMeta(page.id, {
+      description: { text: '  ', hidden: false },
+    });
+    expect(cleared.description).toBeUndefined();
+    expect(await demo.listPageMeta()).toEqual([]);
+  });
+
   it('corbeille : une page supprimée revient avec ses sous-pages et leurs métadonnées', async () => {
     const demo = createDemoBackend();
     const root = await demo.createPage({ parentId: null, title: 'Racine', kind: 'folder' });

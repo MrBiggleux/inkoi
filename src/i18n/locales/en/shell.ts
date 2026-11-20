@@ -4,6 +4,14 @@ export const shell: Messages['shell'] = {
   focus: {
     exit: 'Leave focus mode ({shortcut})',
   },
+  description: {
+    add: 'Add a description',
+    show: 'Show description',
+    hide: 'Hide description',
+    edit: 'Edit description',
+    label: 'Page description',
+    placeholder: 'A Markdown description: **bold**, *italic*, `code`, [link](https://…)',
+  },
   titleBar: {
     assistant: 'AI assistant',
     sidebar: 'Sidebar ({shortcut})',

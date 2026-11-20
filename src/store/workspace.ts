@@ -102,6 +102,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         const { seedWorkspace } = await import('@/features/templates/seed');
         await seedWorkspace({ demo: isDemo });
         pages = await backend.listPages();
+        // Métadonnées des pages d'exemple (description, épingles) : relues si la bibliothèque les a
+        // déjà lues pendant la création.
+        const { useLibrary } = await import('./library');
+        if (useLibrary.getState().loaded) void useLibrary.getState().load();
       }
       const last = await backend.getSetting<string>(LAST_PAGE_KEY);
       // Sans page mémorisée : la première page racine (les positions sont propres à chaque niveau).

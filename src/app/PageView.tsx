@@ -13,6 +13,7 @@ import { useLibrary } from '@/store/library';
 import { useUpdates } from '@/store/updates';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { PageDescription } from './PageDescription';
 import { PageHeader } from './PageHeader';
 import { Illustration } from '@/components/Illustration';
 
@@ -200,6 +201,8 @@ export function PageView() {
             exit={{ opacity: 0, y: -4 }}
           >
             {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
+            {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}
+            {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
             <Suspense fallback={<div className="loading-bar" />}>
               <Editor page={page} />
             </Suspense>

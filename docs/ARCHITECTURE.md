@@ -908,6 +908,11 @@ chaque fond, accent ≥ 4,5:1 sur le fond du thème et sur chaque fond. Réglage
 (`AppearancePanel.tsx`, page ouverte), ouvert par « Apparence… » du menu de la page ou la palette ; écriture
 immédiate, rétablie si elle échoue (`useLibrary.setLook`, même chemin que les réglages des dossiers).
 
+**Description de page** (#287) : colonne `page_meta.description` = `{ text, hidden }` (Markdown léger, 4 000 caractères
+au plus ; vide, elle disparaît), migration `meta::MIGRATION_DESCRIPTION`, gardée par la corbeille et synchronisée avec
+la page. Affichée par `app/PageDescription.tsx` (rendu `MarkdownText`, écriture au clic), sous le titre, ou en tête
+de page quand le titre est sur la couverture.
+
 ### Décorations (#91)
 
 `features/decor/` : autocollants, washi tapes, tampons et images importées, posés librement sur une page. Modèle

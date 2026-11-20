@@ -6,6 +6,14 @@ export const shell = {
   focus: {
     exit: 'Quitter le mode focus ({shortcut})',
   },
+  description: {
+    add: 'Ajouter une description',
+    show: 'Afficher la description',
+    hide: 'Masquer la description',
+    edit: 'Modifier la description',
+    label: 'Description de la page',
+    placeholder: 'Une description en Markdown : **gras**, *italique*, `code`, [lien](https://…)',
+  },
   titleBar: {
     assistant: 'Assistant IA',
     sidebar: 'Barre latérale ({shortcut})',

@@ -28,7 +28,8 @@ pub mod ydoc;
 pub use content::{PageContent, FIRST_SCHEMA};
 pub use error::{CoreError, Result};
 pub use model::{
-    is_attachment_id, NewPage, Page, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary, SyncRow, TrashEntry,
+    is_attachment_id, NewPage, Page, PageDescription, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary,
+    SyncRow, TrashEntry,
 };
 pub use pool::Database;
 pub use store::{QuarantinedContent, SqliteStore};

@@ -316,6 +316,8 @@ export const samples = {
   /** Page d'accueil du premier lancement. */
   welcome: {
     title: 'Bienvenue dans Inkoi',
+    description:
+      "Votre carnet de notes, de tâches et de dessins, **sur votre appareil**. Cliquez sur ce texte pour le modifier : c'est la *description* de la page, en Markdown (`code`, [liens](https://www.markdownguide.org)).",
     intro: 'Vos notes restent sur votre appareil. ',
     introBold: 'Aucun compte, aucun abonnement.',
     start: 'Pour commencer',
