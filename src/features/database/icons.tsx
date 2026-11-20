@@ -5,6 +5,7 @@ import {
   CircleDot,
   Hash,
   Link,
+  Paperclip,
   Phone,
   Sigma,
   Tags,
@@ -26,6 +27,7 @@ export const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
   email: AtSign,
   phone: Phone,
   formula: Sigma,
+  files: Paperclip,
 };
 
 export function PropertyIcon({ type, size = 13 }: { type: PropertyType; size?: number }) {

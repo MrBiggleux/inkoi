@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { cardImageInRow, cardImageSource, firstImage } from './cardImage';
+import { fileNames, fileRefs, isImageFile } from './files';
+import type { DatabaseContent, Row, View } from './model';
+import { urlFiles } from './ops';
+
+const row = (cells: Row['cells'], cover?: string): Row => ({
+  id: 'r',
+  cells,
+  ...(cover && { cover }),
+  createdAt: '2026-11-20T08:00:00Z',
+  updatedAt: '2026-11-20T08:00:00Z',
+});
+const db: DatabaseContent = {
+  properties: [
+    { id: 't', name: 'Nom', type: 'title' },
+    { id: 'f', name: 'Photos', type: 'files' },
+    { id: 'g', name: 'Devis', type: 'files' },
+  ],
+  rows: [],
+  views: [],
+};
+const view = (patch: Partial<View> = {}): View => ({
+  id: 'v',
+  name: 'G',
+  type: 'gallery',
+  ...patch,
+});
+
+describe('fichiers d’une cellule', () => {
+  it('garde les fichiers valables et leurs noms', () => {
+    const value = [{ ref: 'a.png', name: 'Plan.png' }, { ref: '', name: 'vide' }, 'b.pdf'];
+    expect(fileRefs(value as never)).toEqual([
+      { ref: 'a.png', name: 'Plan.png' },
+      { ref: 'b.pdf', name: 'b.pdf' },
+    ]);
+    expect(fileNames(value as never)).toEqual(['Plan.png', 'b.pdf']);
+    expect(fileRefs('texte')).toEqual([]);
+  });
+
+  it('reconnaît une image', () => {
+    expect(isImageFile({ ref: 'x', name: 'photo.JPG' })).toBe(true);
+    expect(isImageFile({ ref: 'x', name: 'note', mime: 'image/webp' })).toBe(true);
+    expect(isImageFile({ ref: 'data:image/png;base64,AA', name: '' })).toBe(true);
+    expect(isImageFile({ ref: 'x', name: 'devis.pdf' })).toBe(false);
+  });
+
+  it('tire les adresses d’un texte', () => {
+    expect(urlFiles('https://a.fr/img/photo%201.png, http://non.fr ici')).toEqual([
+      { ref: 'https://a.fr/img/photo%201.png', name: 'photo 1.png' },
+    ]);
+  });
+});
+
+describe('image d’une carte', () => {
+  it('galerie et blog en montrent une par défaut, pas le kanban', () => {
+    expect(cardImageSource(view())).toBe('auto');
+    expect(cardImageSource(view({ type: 'board' }))).toBe('none');
+    expect(cardImageSource(view({ type: 'board', card: { image: 'content' } }))).toBe('content');
+  });
+
+  it('automatique : couverture, puis première image des fichiers, puis le contenu', () => {
+    const photo = { ref: 'p.jpg', name: 'p.jpg' };
+    expect(cardImageInRow(db, view(), row({ f: [photo] }, 'https://c.fr/c.png'))).toBe(
+      'https://c.fr/c.png',
+    );
+    expect(
+      cardImageInRow(db, view(), row({ g: [{ ref: 'd.pdf', name: 'd.pdf' }], f: [photo] })),
+    ).toBe('p.jpg');
+    expect(cardImageInRow(db, view(), row({}))).toBeUndefined();
+  });
+
+  it('propriété choisie, aucune, contenu', () => {
+    const r = row({ f: [{ ref: 'p.jpg', name: 'p.jpg' }] }, 'c.png');
+    expect(
+      cardImageInRow(db, view({ card: { image: 'property', imageProperty: 'g' } }), r),
+    ).toBeNull();
+    expect(cardImageInRow(db, view({ card: { image: 'property', imageProperty: 'f' } }), r)).toBe(
+      'p.jpg',
+    );
+    expect(cardImageInRow(db, view({ card: { image: 'none' } }), r)).toBeNull();
+    expect(cardImageInRow(db, view({ card: { image: 'content' } }), r)).toBeUndefined();
+  });
+
+  it('première image du contenu', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'avant' }] },
+        {
+          type: 'bulletList',
+          content: [{ type: 'attachment', attrs: { id: 'i.png', mime: 'image/png' } }],
+        },
+        { type: 'image', attrs: { src: 'data:image/png;base64,BB' } },
+      ],
+    };
+    expect(firstImage(doc)).toBe('i.png');
+    expect(firstImage({ type: 'doc', content: [] })).toBeNull();
+    expect(firstImage(null)).toBeNull();
+  });
+});

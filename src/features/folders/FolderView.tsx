@@ -12,6 +12,7 @@ import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/co
 import { Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
 import { PageIcon } from '@/components/PageIcon';
+import { isImageIcon } from '@/lib/pageIcon';
 import { Popover, useAnchor } from '@/components/Popover';
 import { Segmented } from '@/components/ui';
 import { Book, BookRow } from '@/features/library/Book';
@@ -369,7 +370,11 @@ const Sleeve = memo(function Sleeve({
         <span className="sleeve-paper" />
         <span className="sleeve-front">
           <span className="sleeve-icon">
-            {page.icon ? page.icon : <PageIcon kind="folder" size={18} />}
+            {isImageIcon(page.icon) ? (
+              <PageIcon kind="folder" icon={page.icon} size={28} />
+            ) : (
+              page.icon || <PageIcon kind="folder" size={18} />
+            )}
           </span>
           {pinned && (
             <span className="book-pin">

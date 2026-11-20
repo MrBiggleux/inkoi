@@ -25,7 +25,8 @@ export type ImportIssueCode =
   | 'invalidCsv'
   | 'orphanFile'
   | 'tooLarge'
-  | 'unsupportedBlock';
+  | 'unsupportedBlock'
+  | 'viewPartial';
 
 export interface ImportIssue {
   /** Titre de la page concernée. */
@@ -59,6 +60,7 @@ const ISSUE_CODES: ImportIssueCode[] = [
   'orphanFile',
   'tooLarge',
   'unsupportedBlock',
+  'viewPartial',
 ];
 
 /**

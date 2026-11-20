@@ -58,10 +58,11 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
   carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir
-- 🗃️ **Bases de données** : propriétés typées (texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **formule**),
+- 🗃️ **Bases de données** : propriétés typées (texte, nombre, **monnaie**, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias**, **formule**),
   vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris),
   **calendrier**, **chronologie** (Gantt façon Microsoft Project : barres à glisser et étirer, jalons, avancement,
-  regroupement par phase ; modèle « Planning de projet ») ; filtres, tris, recherche, fiche détaillée avec un contenu riche comme un document (commande « / », cases à cocher, ticket Jira ; pleine page ; aperçu sur la carte du kanban ; navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
+  regroupement par phase ; modèle « Planning de projet »), **galerie**, **liste** et **blog** (image de carte tirée de la
+  couverture, d'une propriété Fichiers ou du contenu ; groupes repliables) ; filtres, tris, recherche, fiche détaillée avec un contenu riche comme un document (commande « / », cases à cocher, ticket Jira ; pleine page ; aperçu sur la carte du kanban ; navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances
   (en retard, aujourd'hui, demain…) avec coche rapide
@@ -94,7 +95,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   second import, et un rapport liste ce qui n'a pas pu être converti tel quel ; ou directement depuis l'API avec le
   **connecteur Notion** (Réglages › Connecteurs) : jeton d'intégration au trousseau, choix des pages et bases dans un
   arbre, lecture seule, débit de Notion respecté, import annulable, mise à jour d'une page déjà importée seulement
-  après confirmation
+  après confirmation ; arborescence et ordre des pages gardés (même en cochant une page et ses sous-pages), icônes et
+  couvertures (images de Notion téléchargées), lignes des bases avec leur contenu et leur couverture, propriétés
+  Fichiers, formats monétaires, vues des bases (tableau, kanban, calendrier, chronologie, galerie, liste : filtres,
+  tris, regroupements, image des cartes), signets en aperçus de liens
 - 🌍 **Langues** : français, anglais et serbe (latin), au choix dans Réglages › Général (celle du système au
   premier lancement) ; dates et nombres suivent la langue, tous les écrans sont traduits
 - ❓ **Aide intégrée** (F1, bouton ? de la barre de titre, palette) : un guide par fonction, recherche sans accents,

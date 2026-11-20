@@ -243,6 +243,23 @@ impl Property {
                 _ => String::new(),
             },
             "checkbox" => if value.as_bool().unwrap_or(true) { "✓" } else { "" }.to_owned(),
+            // Fichiers et médias (#288) : leurs noms (`fileNames` de l'interface).
+            "files" => match value {
+                Value::Array(files) => files
+                    .iter()
+                    .filter_map(|f| match f {
+                        Value::String(r) if !r.is_empty() => Some(r.clone()),
+                        Value::Object(o) => {
+                            let reference = o.get("ref").and_then(Value::as_str).filter(|r| !r.is_empty())?;
+                            let name = o.get("name").map(js_string).unwrap_or_default();
+                            Some(if name.is_empty() { reference.to_owned() } else { name })
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                _ => String::new(),
+            },
             _ => js_string(value),
         }
     }
@@ -451,7 +468,7 @@ fn check_filter(property: &Property, filter: &Filter) -> Result<()> {
     }
     match filter.operator {
         Contains | Equals | NotEquals
-            if !(TEXT_TYPES.contains(&kind) || matches!(kind, "select" | "multiSelect" | "checkbox")) =>
+            if !(TEXT_TYPES.contains(&kind) || matches!(kind, "select" | "multiSelect" | "checkbox" | "files")) =>
         {
             Err(unsupported(format!("texte affiché d'une propriété « {kind} »")))
         }

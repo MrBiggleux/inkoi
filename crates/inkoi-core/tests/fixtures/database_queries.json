@@ -26,12 +26,13 @@
       { "id": "d", "name": "Échéance", "type": "date" },
       { "id": "c", "name": "Fait ?", "type": "checkbox" },
       { "id": "u", "name": "Lien", "type": "url" },
-      { "id": "f", "name": "Double", "type": "formula", "formula": "prop(\"Montant\") * 2" }
+      { "id": "f", "name": "Double", "type": "formula", "formula": "prop(\"Montant\") * 2" },
+      { "id": "p", "name": "Pièces", "type": "files" }
     ],
     "rows": [
-      { "id": "r1", "cells": { "t": "Écrire le rapport 10", "s": "o2", "m": ["g1"], "n": 12, "d": "2026-03-05", "c": true, "u": "https://a.fr" }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
-      { "id": "r2", "cells": { "t": "ecrire la note 2", "s": "o1", "m": [], "n": 3.5, "d": "2026-01-20", "c": false }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
-      { "id": "r3", "cells": { "t": "Appeler Zoé", "s": "o3", "m": ["g1", "g2"], "n": -1, "d": "2026-03-05T09:30", "c": true }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r1", "cells": { "t": "Écrire le rapport 10", "s": "o2", "m": ["g1"], "n": 12, "d": "2026-03-05", "c": true, "u": "https://a.fr", "p": [{ "ref": "0b1c.png", "name": "Plan.png", "mime": "image/png" }] }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r2", "cells": { "t": "ecrire la note 2", "s": "o1", "m": [], "n": 3.5, "d": "2026-01-20", "c": false, "p": [] }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
+      { "id": "r3", "cells": { "t": "Appeler Zoé", "s": "o3", "m": ["g1", "g2"], "n": -1, "d": "2026-03-05T09:30", "c": true, "p": [{ "ref": "https://exemple.org/devis.pdf", "name": "Devis signé.pdf" }] }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
       { "id": "r4", "cells": { "t": "", "s": null, "n": null, "d": null }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
       { "id": "r5", "cells": { "t": "Réunion 9", "s": "disparue", "m": ["g2"], "n": 100, "d": "2025-12-31" }, "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" },
       { "id": "r6", "cells": { "t": "réunion 10", "s": "o2", "n": 0, "d": "2026-02-01" }, "notes": "Salle B", "createdAt": "2026-11-01T08:00:00Z", "updatedAt": "2026-11-01T08:00:00Z" }
@@ -40,6 +41,9 @@
     "activeViewId": "v"
   },
   "cases": [
+    { "name": "fichiers : contient (nom du fichier)", "filters": [{ "propertyId": "p", "operator": "contains", "value": "devis" }], "expected": ["r3"] },
+    { "name": "fichiers : non vide", "filters": [{ "propertyId": "p", "operator": "isNotEmpty" }], "expected": ["r1", "r3"] },
+    { "name": "fichiers : vide", "filters": [{ "propertyId": "p", "operator": "isEmpty" }], "expected": ["r2", "r4", "r5", "r6"] },
     { "name": "aucun filtre ni tri : ordre des lignes", "expected": ["r1", "r2", "r3", "r4", "r5", "r6"] },
     { "name": "contient, sans accents ni casse", "filters": [{ "propertyId": "t", "operator": "contains", "value": "ECRIRE" }], "expected": ["r1", "r2"] },
     { "name": "contient un texte vide : tout", "filters": [{ "propertyId": "t", "operator": "contains", "value": "" }], "expected": ["r1", "r2", "r3", "r4", "r5", "r6"] },

@@ -6,6 +6,7 @@ import {
   type FormulaValue,
 } from '@/lib/formula';
 import type { CellValue, DatabaseContent, Property, Row } from './model';
+import { fileNames } from './files';
 import { currentLocale } from '@/i18n';
 
 /** Valeur brute d'une ligne pour une propriété (les formules sont calculées). */
@@ -27,7 +28,9 @@ export function cellValue(
 /** Convertit une valeur de cellule pour le moteur de formules. */
 function toFormulaValue(value: CellValue | FormulaValue, property: Property): FormulaValue {
   if (value === null || value === undefined) return null;
-  if (Array.isArray(value)) return value.map((id) => optionName(property, id)).join(', ');
+  if (property.type === 'files') return fileNames(value as CellValue).join(', ');
+  if (Array.isArray(value))
+    return (value as string[]).map((id) => optionName(property, id)).join(', ');
   if (property.type === 'select' && typeof value === 'string') return optionName(property, value);
   if (property.type === 'text' && typeof value === 'string') return parseLiteral(value);
   return value as FormulaValue;
@@ -116,6 +119,8 @@ export function cellText(db: DatabaseContent, row: Row, property: Property): str
       return typeof value === 'number'
         ? formatValue(value, property.numberFormat === 'number' ? 'auto' : property.numberFormat)
         : '';
+    case 'files':
+      return fileNames(value as CellValue).join(', ');
     case 'formula':
       return isError(value) ? value.code : formatValue(value as FormulaValue);
     default:

@@ -29,6 +29,34 @@ export const database = {
     column: 'Colonne',
     columnNumber: 'Colonne {n}',
   },
+  newPage: 'Nouvelle page',
+  cards: {
+    image: 'Image des cartes',
+    images: {
+      auto: 'Automatique',
+      none: 'Aucune',
+      content: 'Première image du contenu',
+      property: 'Propriété « {name} »',
+    },
+    size: 'Taille des cartes',
+    sizes: {
+      small: 'Petite',
+      medium: 'Moyenne',
+      large: 'Grande',
+    },
+    fit: 'Image entière, sans recadrage',
+    groupBy: 'Regrouper par',
+    noGroup: 'Sans regroupement',
+    date: 'Date des billets',
+    createdAt: 'Date de création',
+    description: 'Résumé',
+    autoDescription: 'Automatique (« Description »)',
+  },
+  files: {
+    add: 'Ajouter des fichiers',
+    remove: 'Retirer',
+    dropHint: 'ou déposez-les ici',
+  },
   propertyTypes: {
     title: 'Titre',
     text: 'Texte',
@@ -41,6 +69,7 @@ export const database = {
     email: 'E-mail',
     phone: 'Téléphone',
     formula: 'Formule',
+    files: 'Fichiers et médias',
   },
   colors: {
     gray: 'Gris',
@@ -215,6 +244,9 @@ export const database = {
     board: 'Kanban',
     calendar: 'Calendrier',
     timeline: 'Chronologie',
+    gallery: 'Galerie',
+    list: 'Liste',
+    blog: 'Blog',
   },
   /** Vue en ligne d'un document : « Afficher une base de données en … ». */
   viewsIn: {
@@ -222,6 +254,9 @@ export const database = {
     board: 'kanban',
     calendar: 'calendrier',
     timeline: 'chronologie',
+    gallery: 'galerie',
+    list: 'liste',
+    blog: 'blog',
   },
   timeline: {
     start: 'Début',

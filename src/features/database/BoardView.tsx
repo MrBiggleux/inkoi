@@ -21,6 +21,8 @@ import { CheckCircle2, MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { Cell } from './Cell';
+import { CardCover } from './CardCover';
+import { cardImageSource } from './cardImage';
 import { useDatabase } from './context';
 import { RowPreviewBadges } from './RowPreviewBadges';
 import type { Property, Row, SelectOption } from './model';
@@ -62,6 +64,7 @@ function CardContent({ row, group }: { row: Row; group: Property }) {
   );
   return (
     <>
+      {cardImageSource(view) !== 'none' && <CardCover row={row} view={view} />}
       <div className="card-title">
         {String(row.cells[title.id] ?? '') || (
           <span className="faint">{t('database.untitled')}</span>

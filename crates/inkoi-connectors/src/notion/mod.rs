@@ -173,7 +173,7 @@ fn item(result: &Value) -> Option<Value> {
         "pageId": page_id,
         "databaseId": database_id,
         "title": title,
-        "icon": api::icon(&result["icon"]),
+        "icon": api::emoji_icon(&result["icon"]),
         "parentId": parent_id,
         "url": result["url"],
         "lastEdited": result["last_edited_time"],

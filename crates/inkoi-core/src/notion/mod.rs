@@ -41,6 +41,9 @@ pub enum IssueCode {
     TooLarge,
     /// Bloc de l'API sans équivalent : son texte est gardé, avec son type.
     UnsupportedBlock,
+    /// Vue d'une base reprise en partie (filtre « ou », date relative) ou pas du tout (formulaire,
+    /// graphique, carte) : la base garde ses autres vues.
+    ViewPartial,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

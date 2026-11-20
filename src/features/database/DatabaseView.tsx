@@ -18,6 +18,11 @@ import { useT } from '@/i18n';
 const TimelineView = lazy(() =>
   import('./TimelineView').then((m) => ({ default: m.TimelineView })),
 );
+// Vues en cartes (#288) : chargées ensemble à la première ouverture de l'une d'elles.
+const GalleryView = lazy(() => import('./CardViews').then((m) => ({ default: m.GalleryView })));
+const ListView = lazy(() => import('./CardViews').then((m) => ({ default: m.ListView })));
+const BlogView = lazy(() => import('./CardViews').then((m) => ({ default: m.BlogView })));
+const KNOWN_VIEWS = new Set(['table', 'board', 'calendar', 'timeline', 'gallery', 'list', 'blog']);
 
 interface DatabaseViewProps {
   page: Page;
@@ -111,7 +116,7 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
     <DatabaseContext.Provider value={context}>
       <div className="database">
         <Toolbar search={search} onSearch={setSearch} />
-        {view.type === 'table' && <TableView />}
+        {(view.type === 'table' || !KNOWN_VIEWS.has(view.type)) && <TableView />}
         {view.type === 'board' && <BoardView />}
         {view.type === 'calendar' && <CalendarView />}
         {view.type === 'timeline' && (
@@ -119,11 +124,23 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
             <TimelineView />
           </Suspense>
         )}
-        {view.type !== 'calendar' && view.type !== 'timeline' && rows.length === 0 && (
-          <p className="faint db-empty">
-            {t(search || view.filters?.length ? 'database.noMatch' : 'database.noRows')}
-          </p>
+        {(view.type === 'gallery' || view.type === 'list' || view.type === 'blog') && (
+          <Suspense fallback={<div className="loading-bar" />}>
+            {view.type === 'gallery' && <GalleryView />}
+            {view.type === 'list' && <ListView />}
+            {view.type === 'blog' && <BlogView />}
+          </Suspense>
         )}
+        {view.type !== 'calendar' &&
+          view.type !== 'timeline' &&
+          view.type !== 'gallery' &&
+          view.type !== 'list' &&
+          view.type !== 'blog' &&
+          rows.length === 0 && (
+            <p className="faint db-empty">
+              {t(search || view.filters?.length ? 'database.noMatch' : 'database.noRows')}
+            </p>
+          )}
       </div>
       <RowDrawer rowId={openRow?.pageId === page.id ? openRow.rowId : null} />
     </DatabaseContext.Provider>

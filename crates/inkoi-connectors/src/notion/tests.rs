@@ -12,6 +12,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::*;
+use inkoi_core::notion::IssueCode;
 
 const PAGE: &str = "11111111-1111-1111-1111-111111111111";
 const CHILD: &str = "22222222-2222-2222-2222-222222222222";
@@ -127,8 +128,8 @@ impl FakeNotion {
             p if p == format!("/v1/data_sources/{SOURCE}") => json!({
                 "object": "data_source", "id": SOURCE, "parent": { "type": "database_id", "database_id": DATABASE },
                 "properties": {
-                    "Nom": { "type": "title", "title": {} },
-                    "Fait": { "type": "checkbox", "checkbox": {} }
+                    "Nom": { "id": "title", "type": "title", "title": {} },
+                    "Fait": { "id": "f", "type": "checkbox", "checkbox": {} }
                 }
             }),
             p if p == format!("/v1/blocks/{ROW_WITH_CONTENT}/children?page_size=100") => list(vec![block(
@@ -138,6 +139,25 @@ impl FakeNotion {
                 false,
             )]),
             p if p == format!("/v1/blocks/{ROW_EMPTY}/children?page_size=100") => list(vec![]),
+            // Vues de la base : une galerie filtrée et triée, un formulaire (sans équivalent).
+            p if p == format!("/v1/views?database_id={DATABASE}&page_size=100") => list(vec![
+                json!({ "object": "view", "id": "v-gallery" }),
+                json!({ "object": "view", "id": "v-form" }),
+            ]),
+            "/v1/views/v-gallery" => json!({
+                "object": "view", "id": "v-gallery", "name": "À faire", "type": "gallery", "data_source_id": SOURCE,
+                "filter": { "and": [
+                    { "property": "Fait", "checkbox": { "equals": false } },
+                    { "or": [
+                        { "property": "Nom", "title": { "contains": "a" } },
+                        { "property": "Nom", "title": { "contains": "b" } }
+                    ] }
+                ] },
+                "sorts": [{ "property": "Nom", "direction": "descending" }],
+                "configuration": { "type": "gallery", "cover": { "type": "page_content" }, "cover_size": "large",
+                    "properties": [{ "property_id": "f", "visible": false }] }
+            }),
+            "/v1/views/v-form" => json!({ "object": "view", "id": "v-form", "name": "Saisie", "type": "form" }),
             other => panic!("requête inattendue : {other}"),
         }
     }
@@ -244,13 +264,21 @@ async fn import_recursif_pagine_avec_fichiers() {
     .await
     .unwrap();
 
-    // Page, sous-page, base, ligne avec contenu ; la ligne vide n'a pas de page.
+    // Page, sous-page, base : les lignes sont dans la base, avec leur contenu.
     let ids: Vec<&str> = fetched.pages.iter().map(|p| p.id.as_str()).collect();
-    assert_eq!(ids, [PAGE, CHILD, DATABASE, ROW_WITH_CONTENT]);
+    assert_eq!(ids, [PAGE, CHILD, DATABASE]);
     assert!(fetched.updates.is_empty());
     let report = &fetched.report;
     assert_eq!((report.databases, report.rows, report.attachments), (1, 2, 1));
-    assert!(report.issues.is_empty(), "{:?}", report.issues);
+    // Le formulaire et le filtre « ou » de la galerie n'ont pas d'équivalent.
+    let codes: Vec<_> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
+    assert_eq!(
+        codes,
+        [
+            (IssueCode::ViewPartial, "À faire (filtre)"),
+            (IssueCode::ViewPartial, "Saisie (form)")
+        ]
+    );
     assert_eq!(
         progress.lock().unwrap().first().map(String::as_str),
         Some("Projet Lune")
@@ -284,14 +312,59 @@ async fn import_recursif_pagine_avec_fichiers() {
     assert_eq!(find(&child.content, "pageMention")[0]["attrs"]["pageId"], DATABASE);
     let base = &fetched.pages[2];
     assert_eq!(base.parent_id.as_deref(), Some(PAGE));
-    assert_eq!(base.content["rows"].as_array().unwrap().len(), 2);
-    assert_eq!(fetched.pages[3].parent_id.as_deref(), Some(DATABASE));
+    let rows = base.content["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    // Identifiant de la page Notion de la ligne ; son contenu devient celui de la ligne.
+    assert_eq!(rows[0]["id"], ROW_WITH_CONTENT);
+    assert_eq!(find(&rows[0]["content"], "text")[0]["text"], "Notes de la tâche");
+    assert!(rows[1].get("content").is_none());
+    // Vue galerie reprise : filtre « et » gardé, tri, image du contenu, grande taille.
+    let views = base.content["views"].as_array().unwrap();
+    assert_eq!(views.len(), 1);
+    let gallery = &views[0];
+    assert_eq!(
+        (gallery["name"].as_str(), gallery["type"].as_str()),
+        (Some("À faire"), Some("gallery"))
+    );
+    assert_eq!(gallery["filters"][0]["operator"], "isNotChecked");
+    assert_eq!(gallery["sorts"][0]["direction"], "desc");
+    assert_eq!(gallery["card"], json!({ "image": "content", "size": "large" }));
+    assert_eq!(gallery["hidden"].as_array().unwrap().len(), 1);
+    // Positions : la sous-page avant la base, comme dans les blocs de la page.
+    assert!(fetched.pages[1].position < base.position);
 
     // Lecture seule : uniquement des lectures (la recherche dans une base est un POST de lecture).
     assert!(api
         .calls()
         .iter()
         .all(|c| c.starts_with("GET ") || c.ends_with("/query")));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn page_choisie_avec_son_parent_rangee_sous_lui() {
+    let dir = temp_dir();
+    // La sous-page est cochée avant sa page : elle reste rangée sous elle, à sa place.
+    let request = ImportRequest {
+        roots: vec![
+            Root {
+                id: CHILD.into(),
+                object: "page".into(),
+            },
+            Root {
+                id: PAGE.into(),
+                object: "page".into(),
+            },
+        ],
+        ..Default::default()
+    };
+    let fetched = fetch(&FakeNotion::new(), &request, &dir, &|_| {}).await.unwrap();
+    let parent = |id: &str| fetched.pages.iter().find(|p| p.id == id).unwrap().parent_id.clone();
+    assert_eq!(parent(CHILD).as_deref(), Some(PAGE));
+    assert_eq!(parent(DATABASE).as_deref(), Some(PAGE));
+    assert_eq!(parent(PAGE), None);
+    let position = |id: &str| fetched.pages.iter().find(|p| p.id == id).unwrap().position;
+    assert!(position(CHILD) < position(DATABASE));
     std::fs::remove_dir_all(dir).unwrap();
 }
 
