@@ -395,6 +395,7 @@ export const editor = {
       gallery: 'Afficher une base de données en galerie',
       list: 'Afficher une base de données en liste',
       blog: 'Afficher une base de données en blog',
+      form: 'Afficher une base de données en formulaire',
     },
     newDatabase: 'Nouvelle base',
     open: 'Ouvrir la base',

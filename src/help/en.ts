@@ -137,11 +137,11 @@ export const en: HelpContent = {
       title: 'Databases',
       summary: 'Typed rows, shown as a table, board, calendar, timeline, gallery, list or blog.',
       keywords:
-        'database property column view table board kanban calendar timeline gallery list blog file image card group gantt milestone filter sort formula csv row card',
+        'database property column view table board kanban calendar timeline gallery list blog form group or relative file image card group gantt milestone filter sort formula csv row card',
       blocks: [
         {
           type: 'p',
-          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone, **files & media** or **formula**. A database can be shown in several ways, each with its own filters and sorts.',
+          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone, **files & media** or **formula**. A database can be shown in several ways, each with its own filters and sorts. **Filters** combine with “and” or “or”, can be put in **groups**, and a date can be relative (“today”, “one week ago”) or a period (“this week”, “the past month”). The **Form** view shows the properties to fill in: “Submit” adds a row.',
         },
         {
           type: 'table',

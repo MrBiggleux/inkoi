@@ -139,11 +139,11 @@ export const fr: HelpContent = {
       summary:
         'Des lignes typées, vues en tableau, kanban, calendrier, chronologie, galerie, liste ou blog.',
       keywords:
-        'base propriété colonne vue tableau kanban calendrier chronologie galerie liste blog fichier image carte groupe gantt jalon filtre tri formule csv fiche ligne',
+        'base propriété colonne vue tableau kanban calendrier chronologie galerie liste blog formulaire groupe ou relative fichier image carte groupe gantt jalon filtre tri formule csv fiche ligne',
       blocks: [
         {
           type: 'p',
-          text: 'Chaque colonne a un **type** : texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias** ou **formule**. Une base se montre de plusieurs façons, chacune avec ses filtres et ses tris.',
+          text: 'Chaque colonne a un **type** : texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias** ou **formule**. Une base se montre de plusieurs façons, chacune avec ses filtres et ses tris. Les **filtres** se combinent par « et » ou par « ou », se rangent en **groupes**, et une date peut être relative (« aujourd’hui », « il y a une semaine ») ou une période (« cette semaine », « le mois écoulé »). La vue **Formulaire** présente les propriétés à remplir : « Envoyer » ajoute une ligne.',
         },
         {
           type: 'table',

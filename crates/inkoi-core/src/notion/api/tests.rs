@@ -325,3 +325,85 @@ fn kanban_avec_sous_groupes() {
     // Le même regroupement deux fois : pas de sections.
     assert!(views[1].get("subGroupBy").is_none());
 }
+
+#[test]
+fn filtres_ou_groupes_et_dates_relatives() {
+    let schema = json!({
+        "Médias": { "id": "m%3D", "type": "multi_select" },
+        "Vu le": { "id": "d%3D", "type": "date" },
+        "Note": { "id": "n%3D", "type": "number" }
+    });
+    let columns: Vec<Column<'_>> = vec![
+        ("Médias", "medias".into(), "multiSelect", BTreeMap::new()),
+        ("Vu le", "vu".into(), "date", BTreeMap::new()),
+        ("Note", "note".into(), "number", BTreeMap::new()),
+    ];
+    let schema = schema.as_object().unwrap();
+    // « Film + Série TV » : un « ou » de premier niveau.
+    let film_serie = json!({ "name": "Film + Série TV", "type": "table", "filter": { "or": [
+        { "property": "Médias", "multi_select": { "contains": "Film" } },
+        { "property": "Médias", "multi_select": { "contains": "Série TV" } }
+    ] } });
+    // Un « et » avec un groupe « ou », une date relative et une période.
+    let recent = json!({ "name": "Récents", "type": "table", "filter": { "and": [
+        { "property": "Vu le", "date": { "on_or_after": "one_month_ago" } },
+        { "or": [
+            { "property": "Médias", "multi_select": { "does_not_contain": "Livre" } },
+            { "property": "Vu le", "date": { "this_week": {} } }
+        ] }
+    ] } });
+    let (views, issues) = notion_views(&[film_serie, recent], schema, &columns);
+    assert!(issues.is_empty(), "{issues:?}");
+    assert_eq!(views[0]["filterMode"], "or");
+    let ops = |v: &Value| -> Vec<(String, String)> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                (
+                    f["operator"].as_str().unwrap_or("groupe").to_owned(),
+                    f["value"].as_str().or(f["mode"].as_str()).unwrap_or("").to_owned(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        ops(&views[0]["filters"]),
+        [
+            ("contains".into(), "Film".into()),
+            ("contains".into(), "Série TV".into())
+        ]
+    );
+    assert!(views[1].get("filterMode").is_none());
+    assert_eq!(
+        ops(&views[1]["filters"]),
+        [
+            ("onOrAfter".into(), "oneMonthAgo".into()),
+            ("groupe".into(), "or".into())
+        ]
+    );
+    assert_eq!(
+        ops(&views[1]["filters"][1]["filters"]),
+        [
+            ("notContains".into(), "Livre".into()),
+            ("within".into(), "thisWeek".into())
+        ]
+    );
+
+    // Une condition sans équivalent dans un « ou » : le groupe est laissé de côté et signalé
+    // (l'élargir montrerait des lignes que Notion cache) ; dans un « et », seule la condition.
+    let partial = json!({ "name": "Partiel", "type": "table", "filter": { "and": [
+        { "property": "Note", "number": { "greater_than": 3 } },
+        { "property": "Note", "number": { "greater_than_or_equal_to": 5 } },
+        { "or": [
+            { "property": "Note", "number": { "equals": 4.5 } },
+            { "timestamp": "created_time", "created_time": { "past_week": {} } }
+        ] }
+    ] } });
+    let (views, issues) = notion_views(&[partial], schema, &columns);
+    assert_eq!(issues, ["Partiel (filtre)"]);
+    assert_eq!(
+        ops(&views[0]["filters"]),
+        [("greater".into(), "3".into()), ("atLeast".into(), "5".into())]
+    );
+}

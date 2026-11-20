@@ -367,6 +367,7 @@ export const editor: Messages['editor'] = {
       gallery: 'Show a database as a gallery',
       list: 'Show a database as a list',
       blog: 'Show a database as a blog',
+      form: 'Show a database as a form',
     },
     newDatabase: 'New database',
     open: 'Open database',

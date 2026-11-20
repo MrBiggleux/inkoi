@@ -23,14 +23,24 @@ use crate::store::SqliteStore;
 #[serde(rename_all = "camelCase")]
 pub enum FilterOperator {
     Contains,
+    NotContains,
     Equals,
     NotEquals,
     Greater,
     Less,
+    /// Nombres : au moins, au plus (bornes comprises).
+    AtLeast,
+    AtMost,
     IsEmpty,
     IsNotEmpty,
     IsChecked,
     IsNotChecked,
+    /// Dates (jour) : à partir de, jusqu'à, le même jour que la valeur (date ou date relative).
+    OnOrAfter,
+    OnOrBefore,
+    SameDay,
+    /// Dates : dans une période autour d'aujourd'hui (`pastWeek`, `nextMonth`, `thisWeek`…).
+    Within,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -40,6 +50,32 @@ pub struct Filter {
     pub operator: FilterOperator,
     #[serde(default)]
     pub value: Option<String>,
+}
+
+/// Combinaison des filtres d'une vue ou d'un groupe : tous (« et ») ou au moins un (« ou »).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FilterMode {
+    #[default]
+    And,
+    Or,
+}
+
+/// Groupe de filtres (imbriqué comme dans Notion), combinés selon `mode`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterGroup {
+    pub mode: FilterMode,
+    #[serde(default)]
+    pub filters: Vec<FilterItem>,
+}
+
+/// Filtre simple ou groupe.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FilterItem {
+    Group(FilterGroup),
+    Filter(Filter),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,14 +92,40 @@ pub struct Sort {
     pub direction: Direction,
 }
 
-/// Filtres (tous doivent passer) et tris (dans l'ordre) d'une vue.
+/// Filtres (combinés selon `filter_mode`, « et » par défaut) et tris (dans l'ordre) d'une vue.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RowQuery {
     #[serde(default)]
-    pub filters: Vec<Filter>,
+    pub filters: Vec<FilterItem>,
+    #[serde(default)]
+    pub filter_mode: FilterMode,
     #[serde(default)]
     pub sorts: Vec<Sort>,
+    /// Jour de référence des dates relatives (`AAAA-MM-JJ`) ; sans lui, le jour local.
+    #[serde(default)]
+    pub today: Option<String>,
+}
+
+/// Filtres prêts à appliquer : propriété disparue = toujours vrai (comme l'interface).
+enum Compiled<'q> {
+    Always,
+    Filter(usize, &'q Filter),
+    Group(FilterMode, Vec<Compiled<'q>>),
+}
+
+impl Compiled<'_> {
+    fn test(&self, used: &[&Property], cells: &[Value], today: &Day) -> bool {
+        match self {
+            Compiled::Always => true,
+            Compiled::Filter(i, f) => matches(used[*i], &cells[*i], f, today),
+            Compiled::Group(FilterMode::And, items) => items.iter().all(|c| c.test(used, cells, today)),
+            // Un « ou » vide ne retient rien de moins : vrai, comme un groupe vide de l'interface.
+            Compiled::Group(FilterMode::Or, items) => {
+                items.is_empty() || items.iter().any(|c| c.test(used, cells, today))
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -309,15 +371,30 @@ impl SqliteStore {
 
         // Propriétés utiles, chacune lue une fois par ligne.
         let mut used: Vec<&Property> = Vec::new();
-        let mut filters = Vec::new();
-        for filter in &query.filters {
-            let Some(property) = find(&filter.property_id) else {
-                continue;
-            };
-            check_filter(property, filter)?;
-            let index = slot(property, &mut used);
-            filters.push((index, filter));
+        fn compile<'q, 'p>(
+            items: &'q [FilterItem],
+            find: &dyn Fn(&str) -> Option<&'p Property>,
+            used: &mut Vec<&'p Property>,
+        ) -> Result<Vec<Compiled<'q>>> {
+            items
+                .iter()
+                .map(|item| match item {
+                    FilterItem::Group(g) => Ok(Compiled::Group(g.mode, compile(&g.filters, find, used)?)),
+                    FilterItem::Filter(f) => match find(&f.property_id) {
+                        None => Ok(Compiled::Always),
+                        Some(property) => {
+                            check_filter(property, f)?;
+                            Ok(Compiled::Filter(slot(property, used), f))
+                        }
+                    },
+                })
+                .collect()
         }
+        let filter = Compiled::Group(query.filter_mode, compile(&query.filters, &find, &mut used)?);
+        let today = match query.today.as_deref() {
+            Some(day) => Day::parse(day).ok_or_else(|| unsupported(format!("jour de référence « {day} »")))?,
+            None => Day::today(),
+        };
         let mut sorts = Vec::new();
         for sort in &query.sorts {
             let Some(property) = find(&sort.property_id) else {
@@ -333,7 +410,7 @@ impl SqliteStore {
         let candidates = self.candidates(page_id, &used)?;
         let mut kept: Vec<Candidate> = candidates
             .into_iter()
-            .filter(|row| filters.iter().all(|(i, f)| matches(used[*i], &row.cells[*i], f)))
+            .filter(|row| filter.test(&used, &row.cells, &today))
             .collect();
         if !sorts.is_empty() {
             let keys: Vec<Vec<Key>> = kept
@@ -467,35 +544,78 @@ fn check_filter(property: &Property, filter: &Filter) -> Result<()> {
         return Err(unsupported("filtre sur une formule"));
     }
     match filter.operator {
-        Contains | Equals | NotEquals
+        Contains | NotContains | Equals | NotEquals
             if !(TEXT_TYPES.contains(&kind) || matches!(kind, "select" | "multiSelect" | "checkbox" | "files")) =>
         {
             Err(unsupported(format!("texte affiché d'une propriété « {kind} »")))
         }
+        AtLeast | AtMost if kind != "number" => {
+            Err(unsupported(format!("comparaison numérique d'une propriété « {kind} »")))
+        }
         Greater | Less if !matches!(kind, "number" | "date") => {
             Err(unsupported(format!("comparaison numérique d'une propriété « {kind} »")))
         }
+        OnOrAfter | OnOrBefore | SameDay | Within if kind != "date" => {
+            Err(unsupported(format!("filtre de date sur une propriété « {kind} »")))
+        }
+        Within if period(filter.value.as_deref().unwrap_or(""), &Day::EPOCH).is_none() => Err(unsupported(format!(
+            "période « {} »",
+            filter.value.as_deref().unwrap_or("")
+        ))),
         _ => Ok(()),
     }
 }
 
 /// `matchesFilter` de l'interface.
-fn matches(property: &Property, raw: &Value, filter: &Filter) -> bool {
+fn matches(property: &Property, raw: &Value, filter: &Filter, today: &Day) -> bool {
     use FilterOperator::*;
     let expected = || normalize(filter.value.as_deref().unwrap_or(""));
     let text = || normalize(&property.text(raw));
     let empty = is_empty_for_filter(raw);
+    // Jour d'une date (sans l'heure) et borne résolue (date ISO ou date relative).
+    let day = || js_string(raw).chars().take(10).collect::<String>();
+    let bound = || resolve_date(filter.value.as_deref().unwrap_or(""), today);
     match filter.operator {
+        OnOrAfter | OnOrBefore | SameDay => {
+            if empty {
+                return false;
+            }
+            let (value, bound) = (day(), bound());
+            match filter.operator {
+                OnOrAfter => value >= bound,
+                OnOrBefore => value <= bound,
+                _ => value == bound,
+            }
+        }
+        Within => {
+            if empty {
+                return false;
+            }
+            let value = day();
+            period(filter.value.as_deref().unwrap_or(""), today)
+                .is_some_and(|(from, to)| value >= from.iso() && value <= to.iso())
+        }
         Contains => text().contains(&expected()),
+        NotContains => !text().contains(&expected()),
         Equals => text() == expected(),
         NotEquals => text() != expected(),
+        AtLeast | AtMost => match (cell_number(raw), literal_number(filter.value.as_deref().unwrap_or(""))) {
+            (Some(a), Some(b)) if !empty => {
+                if filter.operator == AtLeast {
+                    a >= b
+                } else {
+                    a <= b
+                }
+            }
+            _ => false,
+        },
         Greater | Less => {
             if empty {
                 return false;
             }
             let greater = filter.operator == Greater;
             if property.kind == "date" {
-                let (value, bound) = (js_string(raw), filter.value.clone().unwrap_or_default());
+                let (value, bound) = (js_string(raw), bound());
                 return if greater { value > bound } else { value < bound };
             }
             match (cell_number(raw), literal_number(filter.value.as_deref().unwrap_or(""))) {
@@ -514,6 +634,104 @@ fn matches(property: &Property, raw: &Value, filter: &Filter) -> bool {
         IsChecked => *raw == Value::Bool(true),
         IsNotChecked => *raw != Value::Bool(true),
     }
+}
+
+/// Jour civil (calendrier grégorien), pour les dates relatives : même calcul que
+/// `relativeDates.ts` de l'interface (suite de cas partagée).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Day {
+    year: i32,
+    month: u32,
+    day: u32,
+}
+
+impl Day {
+    const EPOCH: Day = Day {
+        year: 1970,
+        month: 1,
+        day: 1,
+    };
+
+    fn parse(iso: &str) -> Option<Day> {
+        let date = chrono::NaiveDate::parse_from_str(iso.get(..10)?, "%Y-%m-%d").ok()?;
+        Some(Day::from(date))
+    }
+
+    fn today() -> Day {
+        Day::from(chrono::Local::now().date_naive())
+    }
+
+    fn date(self) -> chrono::NaiveDate {
+        chrono::NaiveDate::from_ymd_opt(self.year, self.month, self.day).unwrap_or_default()
+    }
+
+    fn iso(self) -> String {
+        format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+
+    fn add_days(self, days: i64) -> Day {
+        Day::from(self.date() + chrono::Duration::days(days))
+    }
+
+    /// Mois ajoutés, jour ramené au dernier du mois au besoin (31 janvier + 1 mois = 28 février).
+    fn add_months(self, months: i32) -> Day {
+        let index = self.year * 12 + self.month as i32 - 1 + months;
+        let (year, month) = (index.div_euclid(12), index.rem_euclid(12) as u32 + 1);
+        let last = (28..=31)
+            .rev()
+            .find(|d| chrono::NaiveDate::from_ymd_opt(year, month, *d).is_some())
+            .unwrap_or(28);
+        Day {
+            year,
+            month,
+            day: self.day.min(last),
+        }
+    }
+}
+
+impl From<chrono::NaiveDate> for Day {
+    fn from(date: chrono::NaiveDate) -> Self {
+        use chrono::Datelike;
+        Day {
+            year: date.year(),
+            month: date.month(),
+            day: date.day(),
+        }
+    }
+}
+
+/// Valeur d'un filtre de date → jour ISO : date (`2026-03-05`) ou date relative (`today`,
+/// `tomorrow`, `yesterday`, `oneWeekAgo`, `oneWeekFromNow`, `oneMonthAgo`, `oneMonthFromNow`).
+fn resolve_date(value: &str, today: &Day) -> String {
+    let day = match value {
+        "today" => *today,
+        "tomorrow" => today.add_days(1),
+        "yesterday" => today.add_days(-1),
+        "oneWeekAgo" => today.add_days(-7),
+        "oneWeekFromNow" => today.add_days(7),
+        "oneMonthAgo" => today.add_months(-1),
+        "oneMonthFromNow" => today.add_months(1),
+        other => return other.to_owned(),
+    };
+    day.iso()
+}
+
+/// Période d'un filtre `within`, bornes comprises (semaine du lundi au dimanche).
+fn period(value: &str, today: &Day) -> Option<(Day, Day)> {
+    use chrono::Datelike;
+    Some(match value {
+        "pastWeek" => (today.add_days(-7), *today),
+        "pastMonth" => (today.add_months(-1), *today),
+        "pastYear" => (today.add_months(-12), *today),
+        "nextWeek" => (*today, today.add_days(7)),
+        "nextMonth" => (*today, today.add_months(1)),
+        "nextYear" => (*today, today.add_months(12)),
+        "thisWeek" => {
+            let monday = today.add_days(-(today.date().weekday().num_days_from_monday() as i64));
+            (monday, monday.add_days(6))
+        }
+        _ => return None,
+    })
 }
 
 fn is_empty_for_filter(raw: &Value) -> bool {

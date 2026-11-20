@@ -4,6 +4,7 @@ import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
 import { usePageSaver } from '@/store/workspace';
 import { BoardView } from './BoardView';
+import { FormView } from './FormView';
 import { CalendarView } from './CalendarView';
 import { DatabaseContext, type DatabaseContextValue } from './context';
 import type { DatabaseContent, Row } from './model';
@@ -22,7 +23,16 @@ const TimelineView = lazy(() =>
 const GalleryView = lazy(() => import('./CardViews').then((m) => ({ default: m.GalleryView })));
 const ListView = lazy(() => import('./CardViews').then((m) => ({ default: m.ListView })));
 const BlogView = lazy(() => import('./CardViews').then((m) => ({ default: m.BlogView })));
-const KNOWN_VIEWS = new Set(['table', 'board', 'calendar', 'timeline', 'gallery', 'list', 'blog']);
+const KNOWN_VIEWS = new Set([
+  'table',
+  'board',
+  'calendar',
+  'timeline',
+  'gallery',
+  'list',
+  'blog',
+  'form',
+]);
 
 interface DatabaseViewProps {
   page: Page;
@@ -119,6 +129,7 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
         {(view.type === 'table' || !KNOWN_VIEWS.has(view.type)) && <TableView />}
         {view.type === 'board' && <BoardView />}
         {view.type === 'calendar' && <CalendarView />}
+        {view.type === 'form' && <FormView />}
         {view.type === 'timeline' && (
           <Suspense fallback={<div className="loading-bar" />}>
             <TimelineView />
@@ -136,6 +147,7 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
           view.type !== 'gallery' &&
           view.type !== 'list' &&
           view.type !== 'blog' &&
+          view.type !== 'form' &&
           rows.length === 0 && (
             <p className="faint db-empty">
               {t(search || view.filters?.length ? 'database.noMatch' : 'database.noRows')}

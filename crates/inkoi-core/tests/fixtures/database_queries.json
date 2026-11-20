@@ -71,13 +71,29 @@
     { "name": "tri des dates : chronologique", "sorts": [{ "propertyId": "d", "direction": "asc" }], "expected": ["r5", "r2", "r6", "r1", "r3", "r4"] },
     { "name": "tri des cases décroissant", "sorts": [{ "propertyId": "c", "direction": "desc" }], "expected": ["r1", "r3", "r2", "r4", "r5", "r6"] },
     { "name": "deux tris : statut puis montant", "sorts": [{ "propertyId": "s", "direction": "asc" }, { "propertyId": "n", "direction": "asc" }], "expected": ["r5", "r2", "r6", "r1", "r3", "r4"] },
-    { "name": "filtre puis tri", "filters": [{ "propertyId": "d", "operator": "isNotEmpty" }], "sorts": [{ "propertyId": "n", "direction": "asc" }], "expected": ["r3", "r6", "r2", "r1", "r5"] }
+    { "name": "filtre puis tri", "filters": [{ "propertyId": "d", "operator": "isNotEmpty" }], "sorts": [{ "propertyId": "n", "direction": "asc" }], "expected": ["r3", "r6", "r2", "r1", "r5"] },
+    {"name": "« ou » : À faire ou Fait", "filterMode": "or", "filters": [{"propertyId": "s", "operator": "equals", "value": "À faire"}, {"propertyId": "s", "operator": "equals", "value": "Fait"}], "expected": ["r2", "r3"]},
+    {"name": "groupe « ou » dans un « et »", "filters": [{"propertyId": "c", "operator": "isChecked"}, {"mode": "or", "filters": [{"propertyId": "t", "operator": "contains", "value": "rapport"}, {"propertyId": "t", "operator": "contains", "value": "zoe"}]}], "expected": ["r1", "r3"]},
+    {"name": "groupe « ou » avec une propriété disparue (toujours vrai)", "filters": [{"mode": "or", "filters": [{"propertyId": "disparue", "operator": "isEmpty"}, {"propertyId": "n", "operator": "greater", "value": "1000"}]}], "expected": ["r1", "r2", "r3", "r4", "r5", "r6"]},
+    {"name": "date relative : à partir d'aujourd'hui", "today": "2026-02-03", "filters": [{"propertyId": "d", "operator": "onOrAfter", "value": "today"}], "expected": ["r1", "r3"]},
+    {"name": "date relative : depuis une semaine", "today": "2026-02-03", "filters": [{"propertyId": "d", "operator": "onOrAfter", "value": "oneWeekAgo"}], "expected": ["r1", "r3", "r6"]},
+    {"name": "période : mois écoulé", "today": "2026-02-03", "filters": [{"propertyId": "d", "operator": "within", "value": "pastMonth"}], "expected": ["r2", "r6"]},
+    {"name": "période : cette semaine (lundi au dimanche, heure ignorée)", "today": "2026-03-04", "filters": [{"propertyId": "d", "operator": "within", "value": "thisWeek"}], "expected": ["r1", "r3"]},
+    {"name": "même jour (heure ignorée)", "filters": [{"propertyId": "d", "operator": "sameDay", "value": "2026-03-05"}], "expected": ["r1", "r3"]},
+    {"name": "dans un mois, ramené au dernier jour de février", "today": "2026-01-31", "filters": [{"propertyId": "d", "operator": "onOrBefore", "value": "oneMonthFromNow"}], "expected": ["r2", "r5", "r6"]},
+    {"name": "avant aujourd'hui (date relative)", "today": "2026-02-03", "filters": [{"propertyId": "d", "operator": "less", "value": "today"}], "expected": ["r2", "r5", "r6"]},
+    {"name": "ne contient pas (étiquettes)", "filters": [{"propertyId": "m", "operator": "notContains", "value": "rouge"}], "expected": ["r2", "r4", "r5", "r6"]},
+    {"name": "au moins 3,5 (bornes comprises)", "filters": [{"propertyId": "n", "operator": "atLeast", "value": "3,5"}], "expected": ["r1", "r2", "r5"]},
+    {"name": "nombre égal par « au moins » et « au plus »", "filters": [{"mode": "and", "filters": [{"propertyId": "n", "operator": "atLeast", "value": "12"}, {"propertyId": "n", "operator": "atMost", "value": "12"}]}], "expected": ["r1"]}
   ],
   "unsupported": [
     { "name": "filtre sur une formule", "filters": [{ "propertyId": "f", "operator": "greater", "value": "10" }] },
     { "name": "tri sur une formule", "sorts": [{ "propertyId": "f", "direction": "asc" }] },
     { "name": "texte d'un nombre (formaté selon la langue)", "filters": [{ "propertyId": "n", "operator": "contains", "value": "12" }] },
     { "name": "texte d'une date (formatée selon la langue)", "filters": [{ "propertyId": "d", "operator": "contains", "value": "mars" }] },
-    { "name": "comparaison numérique d'un texte", "filters": [{ "propertyId": "t", "operator": "greater", "value": "3" }] }
+    { "name": "comparaison numérique d'un texte", "filters": [{ "propertyId": "t", "operator": "greater", "value": "3" }] },
+    {"name": "filtre de date sur un nombre", "filters": [{"propertyId": "n", "operator": "onOrAfter", "value": "today"}]},
+    {"name": "période inconnue", "filters": [{"propertyId": "d", "operator": "within", "value": "unJour"}]},
+    {"name": "« au moins » sur une date", "filters": [{"propertyId": "d", "operator": "atLeast", "value": "2026-01-01"}]}
   ]
 }

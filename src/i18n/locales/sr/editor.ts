@@ -371,6 +371,7 @@ export const editor: Messages['editor'] = {
       gallery: 'Prikaži bazu podataka kao galeriju',
       list: 'Prikaži bazu podataka kao listu',
       blog: 'Prikaži bazu podataka kao blog',
+      form: 'Prikaži bazu podataka kao obrazac',
     },
     newDatabase: 'Nova baza',
     open: 'Otvori bazu',

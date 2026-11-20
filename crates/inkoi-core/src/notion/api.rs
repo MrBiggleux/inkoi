@@ -714,7 +714,7 @@ fn notion_views(views: &[Value], schema: &Map<String, Value>, columns: &[Column<
     for view in views {
         let name = view["name"].as_str().unwrap_or_default();
         let kind = match view["type"].as_str().unwrap_or_default() {
-            kind @ ("table" | "board" | "calendar" | "timeline" | "gallery" | "list") => kind,
+            kind @ ("table" | "board" | "calendar" | "timeline" | "gallery" | "list" | "form") => kind,
             other => {
                 issues.push(format!("{name} ({other})"));
                 continue;
@@ -812,14 +812,22 @@ fn notion_views(views: &[Value], schema: &Map<String, Value>, columns: &[Column<
         if !sorts.is_empty() {
             v["sorts"] = sorts.into();
         }
-        // Filtres : ceux qui se combinent par « et ».
+        // Filtres : conditions et groupes « et » / « ou » imbriqués, comme dans Notion.
         if !view["filter"].is_null() {
-            let mut filters = Vec::new();
-            if !view_filters(&view["filter"], &column, &mut filters) {
+            let mut complete = true;
+            let (mode, filters) = match view_filter(&view["filter"], &column, &mut complete) {
+                Some(Converted::Group(mode, items)) => (mode, items),
+                Some(Converted::Filter(f)) => ("and", vec![f]),
+                None => ("and", Vec::new()),
+            };
+            if !complete {
                 issues.push(format!("{name} (filtre)"));
             }
             if !filters.is_empty() {
                 v["filters"] = filters.into();
+                if mode == "or" {
+                    v["filterMode"] = "or".into();
+                }
             }
         }
         out.push(v);
@@ -847,40 +855,74 @@ fn decode(id: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| id.to_owned())
 }
 
-/// Filtre Notion → filtres d'Inkoi (tous combinés par « et ») ; `false` si une partie n'a pas
-/// d'équivalent (« ou », plusieurs valeurs, filtres de dates relatives…).
-fn view_filters<'a>(filter: &Value, column: &dyn Fn(&str) -> Option<&'a Column<'a>>, out: &mut Vec<Value>) -> bool {
-    if let Some(all) = filter["and"].as_array() {
-        let mut complete = true;
-        for f in all {
-            complete &= view_filters(f, column, out);
+/// Filtre Notion converti : condition, ou groupe (`and` / `or`) de conditions et de groupes.
+enum Converted {
+    Filter(Value),
+    Group(&'static str, Vec<Value>),
+}
+
+/// Date d'un filtre Notion : ISO (`2026-03-05`) ou relative (`one_week_ago` → `oneWeekAgo`).
+fn filter_date(value: &Value) -> Option<String> {
+    let text = value.as_str()?;
+    Some(
+        match text {
+            "today" => "today",
+            "tomorrow" => "tomorrow",
+            "yesterday" => "yesterday",
+            "one_week_ago" => "oneWeekAgo",
+            "one_week_from_now" => "oneWeekFromNow",
+            "one_month_ago" => "oneMonthAgo",
+            "one_month_from_now" => "oneMonthFromNow",
+            iso if iso.len() >= 10 && iso.as_bytes()[4] == b'-' => &iso[..10],
+            _ => return None,
         }
-        return complete;
+        .to_owned(),
+    )
+}
+
+/// Filtre Notion → filtre ou groupe d'Inkoi. `complete` passe à `false` si une condition n'a pas
+/// d'équivalent (elle est alors laissée de côté, le reste est gardé).
+fn view_filter<'a>(
+    filter: &Value,
+    column: &dyn Fn(&str) -> Option<&'a Column<'a>>,
+    complete: &mut bool,
+) -> Option<Converted> {
+    for (key, mode) in [("and", "and"), ("or", "or")] {
+        if let Some(items) = filter[key].as_array() {
+            let converted: Vec<Value> = items
+                .iter()
+                .filter_map(|f| view_filter(f, column, complete))
+                .map(|c| match c {
+                    Converted::Filter(f) => f,
+                    Converted::Group(mode, filters) => json!({ "id": uid(), "mode": mode, "filters": filters }),
+                })
+                .collect();
+            // Une partie manquante d'un « ou » l'élargirait : le groupe entier est laissé de côté.
+            if mode == "or" && converted.len() < items.len() {
+                *complete = false;
+                return None;
+            }
+            return Some(Converted::Group(mode, converted));
+        }
     }
-    if let Some(any) = filter["or"].as_array() {
-        // Un « ou » d'un seul filtre est un filtre simple.
-        return match any.as_slice() {
-            [single] => view_filters(single, column, out),
-            _ => false,
-        };
+    match condition(filter, column) {
+        Some(f) => Some(Converted::Filter(f)),
+        None => {
+            *complete = false;
+            None
+        }
     }
-    let Some(c) = filter["property"].as_str().and_then(column) else {
-        return false;
-    };
-    let Some(condition) = filter
-        .as_object()
-        .and_then(|o| {
-            o.iter()
-                .find(|(k, v)| k.as_str() != "property" && k.as_str() != "type" && v.is_object())
-        })
-        .map(|(_, v)| v)
-    else {
-        return false;
-    };
-    let (op, value) = match condition.as_object().and_then(|o| o.iter().next()) {
-        Some((op, value)) => (op.as_str(), value),
-        None => return false,
-    };
+}
+
+/// Condition Notion simple → filtre d'Inkoi, ou `None` sans équivalent.
+fn condition<'a>(filter: &Value, column: &dyn Fn(&str) -> Option<&'a Column<'a>>) -> Option<Value> {
+    let c = filter["property"].as_str().and_then(column)?;
+    let condition = filter
+        .as_object()?
+        .iter()
+        .find(|(k, v)| k.as_str() != "property" && k.as_str() != "type" && v.is_object())
+        .map(|(_, v)| v)?;
+    let (op, value) = condition.as_object().and_then(|o| o.iter().next())?;
     let text = |v: &Value| -> Option<String> {
         match v {
             Value::String(s) => Some(s.clone()),
@@ -896,27 +938,46 @@ fn view_filters<'a>(filter: &Value, column: &dyn Fn(&str) -> Option<&'a Column<'
         }
         f
     };
-    let converted = match (op, c.2) {
+    let period = |p: &str| Some(filter("within", Some(p.to_owned())));
+    match (op.as_str(), c.2) {
         ("is_empty", _) => Some(filter("isEmpty", None)),
         ("is_not_empty", _) => Some(filter("isNotEmpty", None)),
-        ("equals", "checkbox") => Some(filter(if value == true { "isChecked" } else { "isNotChecked" }, None)),
-        ("does_not_equal", "checkbox") => Some(filter(if value == true { "isNotChecked" } else { "isChecked" }, None)),
-        ("equals", "date") | ("on_or_after", "date") | ("on_or_before", "date") => None,
-        ("before", "date") => text(value).map(|v| filter("less", Some(v))),
-        ("after", "date") => text(value).map(|v| filter("greater", Some(v))),
+        ("equals", "checkbox") => Some(filter(if *value == true { "isChecked" } else { "isNotChecked" }, None)),
+        ("does_not_equal", "checkbox") => Some(filter(if *value == true { "isNotChecked" } else { "isChecked" }, None)),
+        ("equals", "date") => filter_date(value).map(|v| filter("sameDay", Some(v))),
+        ("before", "date") => filter_date(value).map(|v| filter("less", Some(v))),
+        ("after", "date") => filter_date(value).map(|v| filter("greater", Some(v))),
+        ("on_or_after", "date") => filter_date(value).map(|v| filter("onOrAfter", Some(v))),
+        ("on_or_before", "date") => filter_date(value).map(|v| filter("onOrBefore", Some(v))),
+        ("this_week", "date") => period("thisWeek"),
+        ("past_week", "date") => period("pastWeek"),
+        ("past_month", "date") => period("pastMonth"),
+        ("past_year", "date") => period("pastYear"),
+        ("next_week", "date") => period("nextWeek"),
+        ("next_month", "date") => period("nextMonth"),
+        ("next_year", "date") => period("nextYear"),
+        // Égalité d'un nombre : sa valeur, pas son texte affiché (« 3,5 » contre « 3.5 »).
+        ("equals", "number") => text(value).map(|v| {
+            let v = v.replace('.', ",");
+            json!({ "id": uid(), "mode": "and", "filters": [
+                filter("atLeast", Some(v.clone())), filter("atMost", Some(v))
+            ] })
+        }),
+        ("does_not_equal", "number") => text(value).map(|v| {
+            let v = v.replace('.', ",");
+            json!({ "id": uid(), "mode": "or", "filters": [
+                filter("less", Some(v.clone())), filter("greater", Some(v))
+            ] })
+        }),
         ("equals", _) => text(value).map(|v| filter("equals", Some(v))),
         ("does_not_equal", _) => text(value).map(|v| filter("notEquals", Some(v))),
         ("contains", _) => text(value).map(|v| filter("contains", Some(v))),
+        ("does_not_contain", _) => text(value).map(|v| filter("notContains", Some(v))),
         ("greater_than", "number") => text(value).map(|v| filter("greater", Some(v.replace('.', ",")))),
         ("less_than", "number") => text(value).map(|v| filter("less", Some(v.replace('.', ",")))),
+        ("greater_than_or_equal_to", "number") => text(value).map(|v| filter("atLeast", Some(v.replace('.', ",")))),
+        ("less_than_or_equal_to", "number") => text(value).map(|v| filter("atMost", Some(v.replace('.', ",")))),
         _ => None,
-    };
-    match converted {
-        Some(f) => {
-            out.push(f);
-            true
-        }
-        None => false,
     }
 }
 

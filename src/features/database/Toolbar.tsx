@@ -1,6 +1,7 @@
 import {
   ArrowDownUp,
   CalendarDays,
+  ClipboardList,
   Columns3,
   Eye,
   EyeOff,
@@ -22,22 +23,23 @@ import { useState } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { pickTextFile } from '@/lib/files';
-import { uid } from '@/lib/id';
 import { toast } from '@/store/toasts';
 import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
 import { cardImageSource } from './cardImage';
-import type {
-  CardImageSource,
-  CardOptions,
-  Filter as FilterType,
-  FilterOperator,
-  View,
-  ViewType,
-} from './model';
-import { addRow, addView, deleteView, importCsvInto, updateView, VIEW_KEYS } from './ops';
+import type { CardImageSource, CardOptions, View, ViewType } from './model';
+import { FiltersPopover } from './FiltersPopover';
+import {
+  addRow,
+  addView,
+  countFilters,
+  deleteView,
+  importCsvInto,
+  updateView,
+  VIEW_KEYS,
+} from './ops';
 import { Select } from '@/bestiaire/Select';
-import { t as translate, useT, type MessageKey, type Translate } from '@/i18n';
+import { t as translate, useT, type Translate } from '@/i18n';
 
 const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   table: Table2,
@@ -47,31 +49,12 @@ const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   gallery: LayoutGrid,
   list: List,
   blog: Newspaper,
+  form: ClipboardList,
 };
-const OPERATORS: Record<FilterOperator, MessageKey> = {
-  contains: 'database.operators.contains',
-  equals: 'database.operators.equals',
-  notEquals: 'database.operators.notEquals',
-  greater: 'database.operators.greater',
-  less: 'database.operators.less',
-  isEmpty: 'database.operators.isEmpty',
-  isNotEmpty: 'database.operators.isNotEmpty',
-  isChecked: 'database.operators.isChecked',
-  isNotChecked: 'database.operators.isNotChecked',
-};
-/** Conditions des filtres, dans l'ordre de `OPERATORS` et dans la langue de `t`. */
-const operatorOptions = (t: Translate) =>
-  (Object.keys(OPERATORS) as FilterOperator[]).map((value) => ({
-    value,
-    label: t(OPERATORS[value]),
-  }));
-
 const directions = (t: Translate) => [
   { value: 'asc' as const, label: t('database.toolbar.ascending') },
   { value: 'desc' as const, label: t('database.toolbar.descending') },
 ];
-
-const NO_VALUE: FilterOperator[] = ['isEmpty', 'isNotEmpty', 'isChecked', 'isNotChecked'];
 
 function ViewTab({ view, active }: { view: View; active: boolean }) {
   const { db, change } = useDatabase();
@@ -119,72 +102,6 @@ function ViewTab({ view, active }: { view: View; active: boolean }) {
         />
       </Popover>
     </div>
-  );
-}
-
-function FiltersPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
-  const { db, view, change } = useDatabase();
-  const t = useT();
-  const filters = view.filters ?? [];
-  const set = (next: FilterType[]) => change((d) => updateView(d, view.id, { filters: next }));
-  return (
-    <Popover
-      anchor={anchor}
-      onClose={onClose}
-      className="padded filters-popover"
-      placement="bottom-end"
-    >
-      <h4>{t('database.toolbar.filters')}</h4>
-      {filters.map((f) => (
-        <div key={f.id} className="filter-row">
-          <Select
-            value={f.propertyId}
-            aria-label={t('database.toolbar.filteredProperty')}
-            onChange={(propertyId) =>
-              set(filters.map((x) => (x.id === f.id ? { ...x, propertyId } : x)))
-            }
-            options={db.properties.map((p) => ({ value: p.id, label: p.name }))}
-          />
-          <Select
-            value={f.operator}
-            aria-label={t('database.toolbar.condition')}
-            onChange={(operator) =>
-              set(filters.map((x) => (x.id === f.id ? { ...x, operator } : x)))
-            }
-            options={operatorOptions(t)}
-          />
-          {!NO_VALUE.includes(f.operator) && (
-            <input
-              className="input"
-              placeholder={t('database.toolbar.value')}
-              value={f.value ?? ''}
-              onChange={(e) =>
-                set(filters.map((x) => (x.id === f.id ? { ...x, value: e.target.value } : x)))
-              }
-            />
-          )}
-          <button
-            className="icon-btn small"
-            onClick={() => set(filters.filter((x) => x.id !== f.id))}
-            aria-label={t('database.remove')}
-          >
-            <X size={13} />
-          </button>
-        </div>
-      ))}
-      {!filters.length && <p className="faint">{t('database.toolbar.noFilters')}</p>}
-      <button
-        className="btn small"
-        onClick={() =>
-          set([
-            ...filters,
-            { id: uid(), propertyId: db.properties[0].id, operator: 'contains', value: '' },
-          ])
-        }
-      >
-        <Plus size={13} /> {t('database.toolbar.addFilter')}
-      </button>
-    </Popover>
   );
 }
 
@@ -539,11 +456,11 @@ export function Toolbar({
           </button>
         )}
         <button
-          className={`btn small ghost${view.filters?.length ? ' on' : ''}`}
+          className={`btn small ghost${countFilters(view.filters) ? ' on' : ''}`}
           onClick={filters.toggle}
         >
           <Filter size={14} /> {t('database.toolbar.filter')}
-          {view.filters?.length ? ` · ${view.filters.length}` : ''}
+          {countFilters(view.filters) ? ` · ${countFilters(view.filters)}` : ''}
         </button>
         <button
           className={`btn small ghost${view.sorts?.length ? ' on' : ''}`}

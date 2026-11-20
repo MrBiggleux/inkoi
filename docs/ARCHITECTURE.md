@@ -171,7 +171,15 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     chronologique, vides toujours en dernier. Le cœur refuse (`UnsupportedQuery`) ce qu'il ne reproduirait pas à
     l'identique : formules, texte affiché (localisé) des nombres et des dates. `query_rows` servira aux tâches
     matérialisées et aux tableaux de bord ; les vues interactives filtrent toujours dans l'interface, qui a les
-    modifications pas encore enregistrées.
+    modifications pas encore enregistrées. Filtres « et » / « ou » imbriqués (`FilterGroup`, `filterMode` de la vue,
+    `FilterItem` du cœur, `Compiled`), comme ceux de Notion : une propriété disparue vaut « vrai », un « ou » vide aussi.
+    Dates relatives (`today`, `oneWeekAgo`…) et périodes (`thisWeek`, `pastMonth`…, semaine du lundi au dimanche)
+    résolues par `relativeDates.ts` et `resolve_date` / `period`, à partir du jour donné à la requête (`today`, sinon
+    celui de l'appareil) ; mois ajoutés ramenés au dernier jour du mois. `atLeast` / `atMost` comparent la valeur d'un
+    nombre (égalité d'un nombre Notion : les deux à la fois).
+- **Formulaire** (`FormView.tsx`, vue `form`) : les propriétés visibles de la vue (sans les formules) à remplir dans un
+  brouillon hors de la base, prêté aux cellules par un contexte imbriqué ; « Envoyer » ajoute la ligne (`addRow`).
+  Import Notion : les vues `form` deviennent des formulaires, leurs propriétés masquées comprises.
 - **Chronologie** (`TimelineView.tsx`, `timeline.ts`, #127) : Gantt façon Microsoft Project. La vue
   garde `dateProperty` (début), `endProperty` (fin incluse ; sans elle, des jalons),
   `progressProperty` (nombre, pourcentage ou sur 100 ; sinon terminé = 100 %), `groupBy` (sélection,

@@ -10,6 +10,8 @@ import type {
   DatabaseContent,
   FileRef,
   Filter,
+  FilterItem,
+  FilterMode,
   Property,
   PropertyType,
   Row,
@@ -17,7 +19,8 @@ import type {
   TagColor,
   View,
 } from './model';
-import { TAG_COLORS } from './model';
+import { isFilterGroup, TAG_COLORS } from './model';
+import { localToday, period, resolveDate } from './relativeDates';
 import { cellText, cellValue, compareNatural, titleProperty } from './values';
 import { t, type MessageKey } from '@/i18n';
 import { translatedLabels } from './labels';
@@ -315,10 +318,29 @@ export function deleteProperty(db: DatabaseContent, propertyId: string): Databas
       ...v,
       groupBy: v.groupBy === propertyId ? undefined : v.groupBy,
       dateProperty: v.dateProperty === propertyId ? undefined : v.dateProperty,
-      filters: v.filters?.filter((f) => f.propertyId !== propertyId),
+      filters: v.filters && filtersWithout(v.filters, propertyId),
       sorts: v.sorts?.filter((s) => s.propertyId !== propertyId),
     })),
   };
+}
+
+/** Filtres sans ceux d'une propriété supprimée (dans les groupes aussi). */
+export function filtersWithout(items: FilterItem[], propertyId: string): FilterItem[] {
+  return items.flatMap<FilterItem>((item) =>
+    isFilterGroup(item)
+      ? [{ ...item, filters: filtersWithout(item.filters, propertyId) }]
+      : item.propertyId === propertyId
+        ? []
+        : [item],
+  );
+}
+
+/** Nombre de filtres simples (groupes compris), pour le compteur de la barre d'outils. */
+export function countFilters(items: FilterItem[] | undefined): number {
+  return (items ?? []).reduce(
+    (n, item) => n + (isFilterGroup(item) ? countFilters(item.filters) : 1),
+    0,
+  );
 }
 
 export function moveProperty(
@@ -417,6 +439,7 @@ export const VIEW_KEYS: Record<View['type'], MessageKey> = {
   gallery: 'database.views.gallery',
   list: 'database.views.list',
   blog: 'database.views.blog',
+  form: 'database.views.form',
 };
 
 export function addView(db: DatabaseContent, type: View['type']): DatabaseContent {
@@ -468,28 +491,49 @@ const normalize = (s: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-function matchesFilter(db: DatabaseContent, row: Row, filter: Filter): boolean {
+function matchesFilter(db: DatabaseContent, row: Row, filter: Filter, today: string): boolean {
   const property = db.properties.find((p) => p.id === filter.propertyId);
   if (!property) return true;
   const raw = cellValue(db, row, property);
   const text = normalize(cellText(db, row, property));
   const expected = normalize(filter.value ?? '');
   const empty = raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0);
+  // Jour d'une date (sans l'heure) et borne résolue (date ISO ou date relative).
+  const day = () => String(raw).slice(0, 10);
+  const bound = () => resolveDate(filter.value ?? '', today);
   switch (filter.operator) {
+    case 'onOrAfter':
+      return !empty && day() >= bound();
+    case 'onOrBefore':
+      return !empty && day() <= bound();
+    case 'sameDay':
+      return !empty && day() === bound();
+    case 'within': {
+      const range = period(filter.value ?? '', today);
+      return !empty && !!range && day() >= range[0] && day() <= range[1];
+    }
     case 'contains':
       return text.includes(expected);
+    case 'notContains':
+      return !text.includes(expected);
     case 'equals':
       return text === expected;
     case 'notEquals':
       return text !== expected;
+    case 'atLeast':
+    case 'atMost': {
+      if (empty) return false;
+      const a = toNumber(raw as FormulaValue);
+      const b = toNumber(parseLiteral(filter.value ?? ''));
+      if (isError(a) || isError(b)) return false;
+      return filter.operator === 'atLeast' ? a >= b : a <= b;
+    }
     case 'greater':
     case 'less': {
       if (empty) return false;
       if (property.type === 'date') {
         const value = String(raw);
-        return filter.operator === 'greater'
-          ? value > (filter.value ?? '')
-          : value < (filter.value ?? '');
+        return filter.operator === 'greater' ? value > bound() : value < bound();
       }
       const a = toNumber(raw as FormulaValue);
       const b = toNumber(parseLiteral(filter.value ?? ''));
@@ -538,10 +582,36 @@ function compareKeys(a: SortKey, b: SortKey): number {
   return 0;
 }
 
-/** Lignes visibles d'une vue : filtres, recherche plein texte et tris appliqués. */
-export function visibleRows(db: DatabaseContent, view: View, search = ''): Row[] {
+/** Filtre ou groupe (« et » / « ou », imbriqués) ; miroir de `Compiled::test` du cœur. */
+function matchesItems(
+  db: DatabaseContent,
+  row: Row,
+  items: FilterItem[],
+  mode: FilterMode,
+  today: string,
+): boolean {
+  const test = (item: FilterItem) =>
+    isFilterGroup(item)
+      ? matchesItems(db, row, item.filters, item.mode, today)
+      : matchesFilter(db, row, item, today);
+  return mode === 'or' ? items.length === 0 || items.some(test) : items.every(test);
+}
+
+/**
+ * Lignes visibles d'une vue : filtres, recherche plein texte et tris appliqués. `today` : jour de
+ * référence des dates relatives (par défaut, celui de l'appareil).
+ */
+export function visibleRows(
+  db: DatabaseContent,
+  view: View,
+  search = '',
+  today = localToday(),
+): Row[] {
   const query = normalize(search.trim());
-  let rows = db.rows.filter((row) => (view.filters ?? []).every((f) => matchesFilter(db, row, f)));
+  const filters = view.filters ?? [];
+  let rows = filters.length
+    ? db.rows.filter((row) => matchesItems(db, row, filters, view.filterMode ?? 'and', today))
+    : db.rows;
   if (query) {
     rows = rows.filter(
       (row) =>

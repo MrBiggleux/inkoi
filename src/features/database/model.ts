@@ -102,7 +102,16 @@ export interface Row {
   updatedAt: string;
 }
 
-export type ViewType = 'table' | 'board' | 'calendar' | 'timeline' | 'gallery' | 'list' | 'blog';
+export type ViewType =
+  | 'table'
+  | 'board'
+  | 'calendar'
+  | 'timeline'
+  | 'gallery'
+  | 'list'
+  | 'blog'
+  /** Formulaire de saisie d'une nouvelle ligne (repris de Notion). */
+  | 'form';
 
 /**
  * Image d'une carte (galerie, kanban, blog) : automatique (couverture de la ligne, puis première
@@ -124,14 +133,24 @@ export type TimelineScale = 'day' | 'week' | 'month';
 
 export type FilterOperator =
   | 'contains'
+  | 'notContains'
   | 'equals'
   | 'notEquals'
   | 'greater'
   | 'less'
+  /** Nombres : au moins, au plus (bornes comprises). */
+  | 'atLeast'
+  | 'atMost'
   | 'isEmpty'
   | 'isNotEmpty'
   | 'isChecked'
-  | 'isNotChecked';
+  | 'isNotChecked'
+  /** Dates (jour, heure ignorée) : valeur ISO ou relative (`relativeDates.ts`). */
+  | 'onOrAfter'
+  | 'onOrBefore'
+  | 'sameDay'
+  /** Dates : dans une période autour d'aujourd'hui (`pastWeek`, `thisWeek`…). */
+  | 'within';
 
 export interface Filter {
   id: string;
@@ -139,6 +158,20 @@ export interface Filter {
   operator: FilterOperator;
   value?: string;
 }
+
+/** Tous les filtres (« et ») ou au moins un (« ou »). */
+export type FilterMode = 'and' | 'or';
+
+/** Groupe de filtres, imbriqué comme dans Notion. */
+export interface FilterGroup {
+  id: string;
+  mode: FilterMode;
+  filters: FilterItem[];
+}
+
+export type FilterItem = Filter | FilterGroup;
+
+export const isFilterGroup = (item: FilterItem): item is FilterGroup => 'filters' in item;
 
 export interface Sort {
   propertyId: string;
@@ -168,7 +201,9 @@ export interface View {
   googleCalendar?: boolean;
   /** Propriétés masquées dans cette vue. */
   hidden?: string[];
-  filters?: Filter[];
+  filters?: FilterItem[];
+  /** Combinaison des filtres de premier niveau ; absent : « et ». */
+  filterMode?: FilterMode;
   sorts?: Sort[];
   /** Calcul affiché au pied de chaque colonne du tableau. */
   aggregates?: Record<string, AggregateKind>;

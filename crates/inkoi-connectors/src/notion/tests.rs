@@ -12,7 +12,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::*;
-use inkoi_core::notion::IssueCode;
 
 const PAGE: &str = "11111111-1111-1111-1111-111111111111";
 const CHILD: &str = "22222222-2222-2222-2222-222222222222";
@@ -272,15 +271,8 @@ async fn import_recursif_pagine_avec_fichiers() {
     assert!(fetched.updates.is_empty());
     let report = &fetched.report;
     assert_eq!((report.databases, report.rows, report.attachments), (1, 2, 1));
-    // Le formulaire et le filtre « ou » de la galerie n'ont pas d'équivalent.
-    let codes: Vec<_> = report.issues.iter().map(|i| (i.code, i.detail.as_str())).collect();
-    assert_eq!(
-        codes,
-        [
-            (IssueCode::ViewPartial, "À faire (filtre)"),
-            (IssueCode::ViewPartial, "Saisie (form)")
-        ]
-    );
+    // Le filtre « et » / « ou » de la galerie et le formulaire sont repris sans perte.
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
     assert_eq!(
         progress.lock().unwrap().first().map(String::as_str),
         Some("Projet Lune")
@@ -320,15 +312,19 @@ async fn import_recursif_pagine_avec_fichiers() {
     assert_eq!(rows[0]["id"], ROW_WITH_CONTENT);
     assert_eq!(find(&rows[0]["content"], "text")[0]["text"], "Notes de la tâche");
     assert!(rows[1].get("content").is_none());
-    // Vue galerie reprise : filtre « et » gardé, tri, image du contenu, grande taille.
+    // Vue galerie reprise : filtre « et » avec son groupe « ou », tri, image du contenu, grande
+    // taille ; puis le formulaire.
     let views = base.content["views"].as_array().unwrap();
-    assert_eq!(views.len(), 1);
+    assert_eq!(views.len(), 2);
+    assert_eq!(views[1]["type"], "form");
     let gallery = &views[0];
     assert_eq!(
         (gallery["name"].as_str(), gallery["type"].as_str()),
         (Some("À faire"), Some("gallery"))
     );
     assert_eq!(gallery["filters"][0]["operator"], "isNotChecked");
+    assert_eq!(gallery["filters"][1]["mode"], "or");
+    assert_eq!(gallery["filters"][1]["filters"].as_array().unwrap().len(), 2);
     assert_eq!(gallery["sorts"][0]["direction"], "desc");
     assert_eq!(gallery["card"], json!({ "image": "content", "size": "large" }));
     assert_eq!(gallery["hidden"].as_array().unwrap().len(), 1);

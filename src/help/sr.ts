@@ -138,11 +138,11 @@ export const sr: HelpContent = {
       summary:
         'Tipizovani redovi, prikazani kao tabela, tabla, kalendar, vremenska linija, galerija, lista ili blog.',
       keywords:
-        'baza svojstvo kolona prikaz tabela tabla kanban kalendar vremenska linija galerija lista blog fajl slika kartica grupa gantogram prekretnica filter sortiranje formula csv red kartica',
+        'baza svojstvo kolona prikaz tabela tabla kanban kalendar vremenska linija galerija lista blog obrazac grupa ili relativan fajl slika kartica grupa gantogram prekretnica filter sortiranje formula csv red kartica',
       blocks: [
         {
           type: 'p',
-          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon, **fajlovi i mediji** ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem.',
+          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon, **fajlovi i mediji** ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem. **Filteri** se kombinuju sa „i“ ili „ili“, mogu se složiti u **grupe**, a datum može biti relativan („danas“, „pre nedelju dana“) ili period („ove nedelje“, „protekli mesec“). Prikaz **Obrazac** pokazuje svojstva za popunjavanje: „Pošalji“ dodaje red.',
         },
         {
           type: 'table',

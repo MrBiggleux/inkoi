@@ -481,6 +481,33 @@ tr:hover .cell-placeholder,
 .filters-popover p {
   margin: 4px 0 10px;
 }
+/* Groupes de filtres et combinaison « et » / « ou » (repris de Notion). */
+.filter-list {
+  display: flex;
+  flex-direction: column;
+}
+.filter-mode {
+  margin-bottom: 8px;
+}
+.filter-group {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.filter-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+}
+.filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .fields-popover {
   width: 270px;
 }
@@ -1268,4 +1295,61 @@ tr:hover .cell-placeholder,
   border: 1px dashed var(--border);
   border-radius: var(--radius);
   font-size: 0.75rem;
+}
+
+/* --- Formulaire (repris de Notion) --------------------------------------------------- */
+
+.db-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 620px;
+  margin: 12px auto;
+  padding: 20px 22px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+}
+.db-form-title {
+  margin: 0 0 4px;
+}
+.db-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.db-form-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.db-form-value {
+  min-height: 36px;
+  padding: 4px 6px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.db-form-field .input {
+  min-height: 36px;
+}
+.db-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.db-form-actions .btn {
+  min-height: 44px;
+}
+.db-form-sent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ok);
+  font-size: 0.875rem;
 }
