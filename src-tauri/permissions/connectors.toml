@@ -9,4 +9,6 @@ permissions = [
   "allow-connectors-invoke",
   "allow-notion-import",
   "allow-notion-cancel",
+  "allow-onenote-import",
+  "allow-onenote-cancel",
 ]

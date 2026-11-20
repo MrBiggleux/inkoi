@@ -23,6 +23,7 @@ export const connectors: Messages['connectors'] = {
     googleCalendar: 'Network access: only Google (Google Calendar API, sign-in, iCal addresses)',
     confluence: 'Network access: only your Confluence sites',
     notion: 'Network access: api.notion.com and files hosted by Notion, read-only',
+    onenote: 'Network access: Microsoft sign-in and Microsoft Graph (OneNote), read-only',
   },
   site: {
     address: 'Site address',

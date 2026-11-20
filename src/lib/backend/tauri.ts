@@ -156,6 +156,22 @@ export const tauriBackend: Backend = {
     }
   },
   notionCancel: (opId) => invoke('notion_cancel', { opId }),
+  async onenoteImport(request, onProgress) {
+    // Avancement par l'évènement `inkoi://onenote-progress` (src-tauri/src/onenote.rs).
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string; done: number; pending: number; title: string }>(
+      'inkoi://onenote-progress',
+      ({ payload: { opId, ...progress } }) => {
+        if (opId === request.opId) onProgress(progress);
+      },
+    );
+    try {
+      return await invoke('onenote_import', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  onenoteCancel: (opId) => invoke('onenote_cancel', { opId }),
 
   linkPreview: (url) => invoke('links_preview', { url }),
   async openUrl(url) {

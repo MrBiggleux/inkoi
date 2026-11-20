@@ -21,4 +21,5 @@ tokio = { workspace = true, features = ["fs", "io-util", "net", "time"] }
 uuid.workspace = true
 
 [dev-dependencies]
+tempfile = "3"
 tokio = { workspace = true, features = ["net", "io-util"] }

@@ -12,11 +12,14 @@ export function NotionReportDialog({
   report,
   onClose,
   onOpen,
+  title,
 }: {
   report: NotionReport;
   onClose: () => void;
   /** Ouvre le dossier des pages importées. */
   onOpen?: () => void;
+  /** Titre de la fenêtre (même rapport pour l'import OneNote, #299). */
+  title?: string;
 }) {
   const t = useT();
   // Astuce React : `useMemo` recalcule le regroupement seulement si le rapport change (comme un
@@ -46,7 +49,7 @@ export function NotionReportDialog({
     <Modal
       open
       onClose={onClose}
-      title={t('settings.notionReport.title')}
+      title={title ?? t('settings.notionReport.title')}
       className="notion-report"
       footer={
         <>

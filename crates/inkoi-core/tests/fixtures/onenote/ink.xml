@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<inkml:ink xmlns:emma="http://www.w3.org/2003/04/emma" xmlns:msink="http://schemas.microsoft.com/ink/2010/main" xmlns:inkml="http://www.w3.org/2003/InkML">
+  <inkml:definitions>
+    <inkml:context xml:id="ctxCoordinatesWithPressure">
+      <inkml:inkSource xml:id="inkSrcCoordinatesWithPressure">
+        <inkml:traceFormat>
+          <inkml:channel name="X" type="integer" max="32767" units="himetric" />
+          <inkml:channel name="Y" type="integer" max="32767" units="himetric" />
+          <inkml:channel name="F" type="integer" max="32767" units="dev" />
+        </inkml:traceFormat>
+      </inkml:inkSource>
+    </inkml:context>
+    <inkml:brush xml:id="br0">
+      <inkml:brushProperty name="width" value="0.05291" units="cm" />
+      <inkml:brushProperty name="height" value="0.05291" units="cm" />
+      <inkml:brushProperty name="color" value="#000000" />
+      <inkml:brushProperty name="transparency" value="0" />
+      <inkml:brushProperty name="tip" value="ellipse" />
+    </inkml:brush>
+    <inkml:brush xml:id="br1">
+      <inkml:brushProperty name="width" value="0.3" units="cm" />
+      <inkml:brushProperty name="color" value="#FFFF00" />
+      <inkml:brushProperty name="transparency" value="127" />
+      <inkml:brushProperty name="tip" value="rectangle" />
+    </inkml:brush>
+  </inkml:definitions>
+  <inkml:traceGroup>
+    <inkml:trace xml:id="st0" contextRef="#ctxCoordinatesWithPressure" brushRef="#br0">10000 5000 16384, 12540 5000 32767, 12540 7540 8192</inkml:trace>
+    <inkml:trace xml:id="st1" contextRef="#ctxCoordinatesWithPressure" brushRef="#br1">10000 9000 0, 15080 9000 0</inkml:trace>
+  </inkml:traceGroup>
+</inkml:ink>

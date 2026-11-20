@@ -20,6 +20,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demo.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoGoogleCalendar.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoNotion.ts': 'données simulées du moteur de démonstration',
+  'lib/backend/demoOneNote.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
   'lib/ai/index.ts': 'consignes envoyées au modèle, qui répond dans la langue du texte',
   'features/ai/review.ts': 'consignes de « Relire et corriger » envoyées au modèle (#103)',

@@ -271,9 +271,10 @@ export const fr: HelpContent = {
     },
     connectors: {
       title: 'Connecteurs',
-      summary: 'Jira, Confluence, Google Agenda, Notion et webhooks, désactivés par défaut.',
+      summary:
+        'Jira, Confluence, Google Agenda, Notion, OneNote et webhooks, désactivés par défaut.',
       keywords:
-        'connecteur jira ticket confluence page google agenda notion webhook jeton cloud data center réseau local zscaler suivi',
+        'connecteur jira ticket confluence page google agenda notion onenote microsoft webhook jeton cloud data center réseau local zscaler suivi',
       blocks: [
         {
           type: 'p',
@@ -286,6 +287,7 @@ export const fr: HelpContent = {
             '**Confluence** : pages favorites et suivies, carte d’une page collée, notification quand quelqu’un d’autre la modifie.',
             '**Google Agenda** (lecture seule) : évènements dans le calendrier des bases et le panneau Tâches, avec leurs rappels.',
             '**Notion** : import des pages et des bases partagées avec votre intégration.',
+            '**OneNote** : import de sections de vos carnets (carnet → dossier, sections et pages dans leur ordre, sous-pages, cases « À faire », tableaux, images, pièces jointes, encre en dessin). Inscrivez une application dans Microsoft Entra (guide dans le connecteur), collez son identifiant, connectez-vous dans le navigateur puis cochez les sections. Lecture seule ; une page déjà importée est laissée telle quelle.',
             '**Webhook** : envoie une requête vers n8n, Zapier, Make…',
           ],
         },

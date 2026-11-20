@@ -3,11 +3,14 @@
 //! Le contrat (`Connector`, manifeste, registre, erreurs codées) et les connecteurs communs à
 //! la suite (Jira, Confluence, webhooks) viennent du kit du Bestiaire (`bestiaire-connectors`,
 //! sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md). Restent ici ceux qui ne servent qu'à
-//! Inkoi : l'import depuis **Notion** (il écrit des pages, donc dépend de `inkoi-core`) et
+//! Inkoi : l'import depuis **Notion** et **OneNote** (ils écrivent des pages, donc dépendent de
+//! `inkoi-core`) et
 //! **Google Agenda** (connexion OAuth, cache des évènements pour l'agenda d'Inkoi).
 
 pub mod google_calendar;
 pub mod notion;
+pub mod oauth;
+pub mod onenote;
 
 use std::fmt;
 use std::sync::Arc;
@@ -17,6 +20,7 @@ use bestiaire_net::ClientConfig;
 
 pub use google_calendar::GoogleCalendarConnector;
 pub use notion::NotionConnector;
+pub use onenote::OneNoteConnector;
 
 /// Paramètre invalide, avec un message destiné au journal (Notion, Google Agenda).
 pub(crate) fn invalid_input(detail: impl fmt::Display) -> Error {

@@ -4,6 +4,7 @@ import type { ConnectorInfo } from '../connectors';
 import type { LinkPreview } from '../links';
 import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
+import type { OneNoteImportRequest, OneNoteProgress } from '../onenote';
 import { isTauri } from '../platform';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
 import type { RowPreview } from '../rowContent';
@@ -182,6 +183,16 @@ export interface Backend {
   ): Promise<NotionReport>;
   /** Interrompt l'import `opId` : rien n'est écrit. */
   notionCancel(opId: string): Promise<void>;
+  /**
+   * Importe des sections OneNote (connecteur `onenote`, #299) : lecture par Microsoft Graph,
+   * `onProgress` après chaque page, puis écriture en une transaction (rien n'est écrasé).
+   */
+  onenoteImport(
+    request: OneNoteImportRequest,
+    onProgress: (progress: OneNoteProgress) => void,
+  ): Promise<NotionReport>;
+  /** Interrompt l'import OneNote `opId` : rien n'est écrit. */
+  onenoteCancel(opId: string): Promise<void>;
 
   /* Tâches et rappels (#98) */
   /** Toutes les tâches datées (bases et documents), lues dans l'index du cœur. */

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-onenote-import"
+description = "Enables the onenote_import command without any pre-configured scope."
+commands.allow = ["onenote_import"]
+
+[[permission]]
+identifier = "deny-onenote-import"
+description = "Denies the onenote_import command without any pre-configured scope."
+commands.deny = ["onenote_import"]

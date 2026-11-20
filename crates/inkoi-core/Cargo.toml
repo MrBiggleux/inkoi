@@ -18,6 +18,9 @@ base64 = "0.22"
 csv = "1"
 percent-encoding = "2"
 pulldown-cmark = { version = "0.13", default-features = false }
+# Import OneNote (#299) : HTML de Microsoft Graph et encre InkML.
+quick-xml = "0.42"
+scraper = "0.27"
 # Filtres des bases (#97) : comparaison sans accents, comme `normalize` côté interface.
 unicode-normalization = "0.1"
 # Documents en Yjs (#101, ADR 0005) : même format binaire que `yjs` dans l'éditeur.

@@ -28,6 +28,7 @@ export const connectors = {
       'Accès réseau : uniquement Google (API Google Agenda, connexion, adresses iCal)',
     confluence: 'Accès réseau : uniquement vos sites Confluence',
     notion: 'Accès réseau : api.notion.com et les fichiers hébergés par Notion, en lecture seule',
+    onenote: 'Accès réseau : connexion Microsoft et Microsoft Graph (OneNote), en lecture seule',
   },
   /** Formulaire et liste des sites Atlassian (Jira, Confluence). */
   site: {

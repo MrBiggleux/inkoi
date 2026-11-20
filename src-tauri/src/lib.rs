@@ -9,6 +9,7 @@ mod commands;
 mod data;
 mod db;
 mod notion;
+mod onenote;
 mod quick_note;
 mod save_targets;
 mod secrets;
@@ -20,7 +21,7 @@ use std::sync::Arc;
 
 use bestiaire_net::{AppIdentity, ClientConfig};
 use bestiaire_secrets::{KeyringStore, SecretStore};
-use inkoi_connectors::{ConnectorRegistry, Host, NotionConnector};
+use inkoi_connectors::{ConnectorRegistry, Host, NotionConnector, OneNoteConnector};
 use inkoi_core::Database;
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
@@ -46,6 +47,8 @@ pub struct AppState {
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
     /// Le connecteur Notion, aussi inscrit au registre : ses imports passent par `notion.rs`.
     pub notion: Arc<NotionConnector>,
+    /// Le connecteur OneNote (#299), aussi inscrit au registre : ses imports passent par `onenote.rs`.
+    pub onenote: Arc<OneNoteConnector>,
     pub sync: sync::SyncHandle,
     /// Clés d'IA et jetons des connecteurs : trousseau du système (`secrets.rs`).
     pub secrets: Arc<dyn SecretStore>,
@@ -109,6 +112,8 @@ pub fn run() {
             let mut connectors = inkoi_connectors::registry(&connector_client());
             let notion = Arc::new(NotionConnector::new());
             connectors.register(notion.clone());
+            let onenote = Arc::new(OneNoteConnector::new());
+            connectors.register(onenote.clone());
             for info in connectors.list() {
                 if let (Ok(connector), Some(saved)) = (
                     connectors.get(&info.manifest.id),
@@ -117,6 +122,11 @@ pub fn run() {
                     let mut saved = saved;
                     inkoi_connectors::migrate_config(&info.manifest.id, &mut saved);
                     // Des réglages devenus invalides (nouvelle version) sont ignorés plutôt que bloquants.
+                    // OneNote : le compte (jeton relu du trousseau) n'est repris qu'ici, jamais
+                    // depuis l'interface.
+                    if info.manifest.id == "onenote" {
+                        onenote.restore(saved.clone());
+                    }
                     let _ = connector.configure(saved);
                 }
                 let cache_key = format!("{}{}", commands::CONNECTOR_CACHE_PREFIX, info.manifest.id);
@@ -143,6 +153,7 @@ pub fn run() {
                 db,
                 connectors: tokio::sync::RwLock::new(connectors),
                 notion,
+                onenote,
                 save_targets: save_targets::SaveTargets::default(),
                 sync_folders: save_targets::SaveTargets::default(),
                 updates,
@@ -210,6 +221,8 @@ pub fn run() {
             data::data_import_notion,
             notion::notion_import,
             notion::notion_cancel,
+            onenote::onenote_import,
+            onenote::onenote_cancel,
             sync::sync_status,
             sync::sync_choose_folder,
             sync::sync_connect,

@@ -4,10 +4,12 @@ import { useConfluence } from '@/lib/confluence';
 import { GOOGLE_CALENDAR, useGoogleCalendar } from '@/lib/googleCalendar';
 import { useJira } from '@/lib/jira';
 import { useNotion } from '@/lib/notion';
+import { ONENOTE, useOneNote } from '@/lib/onenote';
 import { ConfluenceSettings } from './ConfluenceSettings';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { JiraSettings } from './JiraSettings';
 import { NotionSettings } from './NotionSettings';
+import { OneNoteSettings } from './OneNoteSettings';
 
 /**
  * Ce que les réglages savent de chaque connecteur, au-delà de sa description par le cœur : son
@@ -58,6 +60,13 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
       return t('connectors.network.notion');
     },
   },
+  [ONENOTE]: {
+    Settings: OneNoteSettings,
+    load: () => useOneNote.getState().load(),
+    get network() {
+      return t('connectors.network.onenote');
+    },
+  },
 };
 
 /**
@@ -76,5 +85,6 @@ export function useConfiguredConnectors(): Record<string, boolean> {
   );
   const confluence = useConfluence((s) => !s.loaded || s.sites.length > 0);
   const notion = useNotion((s) => !s.loaded || s.hasToken);
-  return { jira, confluence, [GOOGLE_CALENDAR]: googleCalendar, notion };
+  const onenote = useOneNote((s) => !s.loaded || s.config.connected);
+  return { jira, confluence, [GOOGLE_CALENDAR]: googleCalendar, notion, [ONENOTE]: onenote };
 }

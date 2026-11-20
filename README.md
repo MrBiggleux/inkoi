@@ -108,6 +108,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   couvertures (images de Notion téléchargées), lignes des bases avec leur contenu et leur couverture, propriétés
   Fichiers, formats monétaires, vues des bases (tableau, kanban, calendrier, chronologie, galerie, liste : filtres,
   tris, regroupements, image des cartes), signets en aperçus de liens
+- 📓 **Import depuis OneNote** (connecteur OneNote, Réglages › Connecteurs) : connexion Microsoft dans le navigateur
+  (application à inscrire dans Microsoft Entra, [guide](docs/ONENOTE.md)), choix des sections dans l'arbre des
+  carnets, lecture seule ; carnet → dossier, sections et pages dans leur ordre avec leurs sous-pages, mise en page
+  libre ramenée au flux, cases « À faire », tableaux, images, pièces jointes, encre en bloc dessin ; rien n'est écrasé
 - 🌍 **Langues** : français, anglais et serbe (latin), au choix dans Réglages › Général (celle du système au
   premier lancement) ; dates et nombres suivent la langue, tous les écrans sont traduits
 - ❓ **Aide intégrée** (F1, bouton ? de la barre de titre, palette) : un guide par fonction, recherche sans accents,
@@ -241,7 +245,7 @@ src/lib/formula/     Moteur de formules (tableur, bases de données, blocs de ca
 src/                 Interface React + TypeScript (partagée desktop / mobile / démo)
 src-tauri/           Application Tauri 2 : commandes IPC vers le cœur Rust
 crates/inkoi-core  Modèle (pages, encre) + stockage SQLite
-crates/inkoi-connectors  Connecteurs propres à Inkoi (Notion, Google Agenda) et registre
+crates/inkoi-connectors  Connecteurs propres à Inkoi (Notion, OneNote, Google Agenda) et registre
 crates/inkoi-links Aperçus de liens (Open Graph, oEmbed)
 vendor/bestiaire     Kit du Bestiaire (sous-module) : connecteurs Jira, Confluence et webhooks,
                      fournisseurs IA (Claude, OpenAI, Gemini, Copilot, local, compatible),

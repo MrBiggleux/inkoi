@@ -15,6 +15,7 @@ pub mod meta;
 pub mod model;
 pub mod notebook_pages;
 pub mod notion;
+pub mod onenote;
 pub mod pool;
 pub mod search;
 pub mod store;

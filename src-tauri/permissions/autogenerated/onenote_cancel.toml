@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-onenote-cancel"
+description = "Enables the onenote_cancel command without any pre-configured scope."
+commands.allow = ["onenote_cancel"]
+
+[[permission]]
+identifier = "deny-onenote-cancel"
+description = "Denies the onenote_cancel command without any pre-configured scope."
+commands.deny = ["onenote_cancel"]

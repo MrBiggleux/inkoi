@@ -265,7 +265,8 @@ export const en: HelpContent = {
     },
     connectors: {
       title: 'Connectors',
-      summary: 'Jira, Confluence, Google Calendar, Notion and webhooks, disabled by default.',
+      summary:
+        'Jira, Confluence, Google Calendar, Notion, OneNote and webhooks, disabled by default.',
       keywords:
         'connector jira issue confluence page google calendar notion webhook token cloud data center local network zscaler watch',
       blocks: [
@@ -280,6 +281,7 @@ export const en: HelpContent = {
             '**Confluence**: favorite and followed pages, card of a pasted page, notification when someone else edits it.',
             '**Google Calendar** (read only): events in the database calendar and the Tasks panel, with their reminders.',
             '**Notion**: import of the pages and databases shared with your integration.',
+            '**OneNote**: import of sections of your notebooks (notebook → folder, sections and pages in their order, subpages, “To Do” boxes, tables, images, attachments, ink as a drawing). Register an application in Microsoft Entra (guide in the connector), paste its ID, sign in in the browser then check the sections. Read-only; a page already imported is left as it is.',
             '**Webhook**: sends a request to n8n, Zapier, Make…',
           ],
         },

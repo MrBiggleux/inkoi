@@ -1,4 +1,4 @@
-import { Plug, type LucideIcon } from 'lucide-react';
+import { NotebookTabs, Plug, type LucideIcon } from 'lucide-react';
 import confluenceLogo from '@/assets/connectors/confluence.svg';
 import googleCalendarLogo from '@/assets/connectors/google-calendar.svg';
 import jiraLogo from '@/assets/connectors/jira.svg';
@@ -28,10 +28,12 @@ export const HUES = [
 export type Hue = (typeof HUES)[number];
 
 /**
- * Connecteurs sans logo libre : une icône Lucide sur une pastille teintée (aucun aujourd'hui ;
- * un connecteur absent d'ici et de `LOGOS` reçoit une prise à une teinte stable).
+ * Connecteurs sans logo libre : une icône Lucide sur une pastille teintée (un connecteur absent
+ * d'ici et de `LOGOS` reçoit une prise à une teinte stable).
  */
-const ICONS: Record<string, { icon: LucideIcon; hue: Hue }> = {};
+const ICONS: Record<string, { icon: LucideIcon; hue: Hue }> = {
+  onenote: { icon: NotebookTabs, hue: 'purple' },
+};
 
 /** Teinte stable d'un connecteur inconnu : la même à chaque affichage. */
 export function hueOf(id: string): Hue {

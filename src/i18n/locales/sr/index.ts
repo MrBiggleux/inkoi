@@ -20,6 +20,7 @@ import { library } from './library';
 import { notices } from './notices';
 import { smartFolders } from './smartFolders';
 import { notion } from './notion';
+import { onenote } from './onenote';
 import { pages } from './pages';
 import { panels } from './panels';
 import { portfolio } from './portfolio';
@@ -53,6 +54,7 @@ export const sr: Messages = {
   ink,
   jira,
   notion,
+  onenote,
   notices,
   smartFolders,
   samples,

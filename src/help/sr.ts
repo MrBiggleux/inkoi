@@ -271,7 +271,8 @@ export const sr: HelpContent = {
     },
     connectors: {
       title: 'Konektori',
-      summary: 'Jira, Confluence, Google kalendar, Notion i webhookovi, podrazumevano isključeni.',
+      summary:
+        'Jira, Confluence, Google kalendar, Notion, OneNote i webhookovi, podrazumevano isključeni.',
       keywords:
         'konektor jira tiket confluence stranica google kalendar notion webhook token cloud data center lokalna mreža zscaler praćenje',
       blocks: [
@@ -286,6 +287,7 @@ export const sr: HelpContent = {
             '**Confluence**: omiljene i praćene stranice, kartica nalepljene stranice, obaveštenje kad je neko drugi izmeni.',
             '**Google kalendar** (samo čitanje): događaji u kalendaru baza i panelu zadataka, sa svojim podsetnicima.',
             '**Notion**: uvoz stranica i baza podeljenih sa tvojom integracijom.',
+            '**OneNote**: uvoz odeljaka tvojih beležnica (beležnica → fascikla, odeljci i stranice po redu, podstranice, polja „Za uraditi“, tabele, slike, prilozi, mastilo kao crtež). Registruj aplikaciju u Microsoft Entra (uputstvo je u konektoru), nalepi njen ID, prijavi se u pregledaču pa označi odeljke. Samo čitanje; već uvezena stranica ostaje kakva jeste.',
             '**Webhook**: šalje zahtev ka n8n, Zapier, Make…',
           ],
         },

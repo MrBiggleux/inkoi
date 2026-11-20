@@ -16,6 +16,7 @@ import {
   type TrashEntry,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
+import { DEMO_ONENOTE_NODES, DEMO_ONENOTE_PAGES, demoOneNoteId } from './demoOneNote';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
@@ -537,6 +538,15 @@ const CONNECTORS: ConnectorInfo[] = [
     enabled: true,
   },
   {
+    id: 'onenote',
+    name: 'OneNote',
+    version: '1.0.0',
+    description: 'Importe des sections de vos carnets OneNote par Microsoft Graph (lecture seule)',
+    permissions: [{ kind: 'network', hosts: ['login.microsoftonline.com', 'graph.microsoft.com'] }],
+    actions: [],
+    enabled: true,
+  },
+  {
     id: 'webhook',
     name: 'Webhook',
     version: '1.0.0',
@@ -589,6 +599,15 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const confluence: ConfluenceDemo = { pages: structuredClone(DEMO_PAGES), checks: 0 };
   // Jeton Notion « au trousseau » simulé : seule sa présence compte.
   const notion = { hasToken: false, runs: new Map<string, { cancelled: boolean }>() };
+  // OneNote (#299) : identifiant d'application et compte simulés.
+  const onenote = {
+    config: {
+      clientId: '',
+      account: null as { name: string | null; hasToken: boolean } | null,
+      connected: false,
+    },
+    runs: new Map<string, { cancelled: boolean }>(),
+  };
   // Google Agenda simulé : compte connecté, agendas et évènements autour d'aujourd'hui.
   const googleCalendar = createDemoGoogleCalendar();
   const aiRuns = new Map<string, { cancelled: boolean }>();
@@ -1239,11 +1258,21 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (id === 'google-calendar') return googleCalendar.config() as T;
       if (id === 'confluence') return structuredClone(confluenceConfig) as T;
       if (id === 'notion') return { hasToken: notion.hasToken } as T;
+      if (id === 'onenote') return structuredClone(onenote.config) as T;
       return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
     },
     async setConnectorConfig<T>(id: string, config: T) {
       if (id === 'google-calendar')
         return googleCalendar.setConfig(config as GoogleCalendarConfig) as T;
+      if (id === 'onenote') {
+        // Comme le cœur : changer d'identifiant d'application déconnecte.
+        const clientId = String((config as { clientId?: string }).clientId ?? '').trim();
+        if (clientId && !/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(clientId))
+          throw new BackendError('invalidInput', undefined, 'GUID attendu');
+        if (clientId.toLowerCase() !== onenote.config.clientId)
+          onenote.config = { clientId: clientId.toLowerCase(), account: null, connected: false };
+        return structuredClone(onenote.config) as T;
+      }
       if (id === 'notion') {
         const { token, forget } = config as { token?: string; forget?: boolean };
         if (forget) notion.hasToken = false;
@@ -1287,6 +1316,31 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         return structuredClone(
           confluenceAction(action, (input ?? {}) as Record<string, unknown>, confluence),
         ) as T;
+      if (id === 'onenote') {
+        if (action === 'connect') {
+          if (!onenote.config.clientId)
+            throw new BackendError(
+              'connectorFailed',
+              undefined,
+              'identifiant d’application manquant',
+            );
+          await wait(600); // Le temps de « se connecter » dans le navigateur.
+          onenote.config = {
+            ...onenote.config,
+            account: { name: 'zoe@exemple.fr (démo)', hasToken: true },
+            connected: true,
+          };
+          return structuredClone(onenote.config) as T;
+        }
+        if (action === 'disconnect') {
+          onenote.config = { ...onenote.config, account: null, connected: false };
+          return structuredClone(onenote.config) as T;
+        }
+        if (action === 'cancel_connect') return null as T;
+        if (!onenote.config.connected)
+          throw new BackendError('connectorFailed', undefined, 'OneNote n’est pas connecté');
+        return structuredClone({ nodes: DEMO_ONENOTE_NODES }) as T;
+      }
       if (id === 'notion') {
         if (!notion.hasToken)
           throw new BackendError('connectorFailed', undefined, 'aucun jeton Notion');
@@ -1374,6 +1428,146 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     async notionCancel(opId) {
       const run = notion.runs.get(opId);
+      if (run) run.cancelled = true;
+    },
+
+    /* OneNote simulé : même règle que `src-tauri/src/onenote.rs` (rien n'est écrasé). */
+    async onenoteImport(request, onProgress) {
+      if (!connectors.find((c) => c.id === 'onenote')?.enabled)
+        throw new BackendError('connectorDisabled', 'onenote');
+      if (!onenote.config.connected)
+        throw new BackendError('connectorFailed', undefined, 'OneNote n’est pas connecté');
+      const run = { cancelled: false };
+      onenote.runs.set(request.opId, run);
+      try {
+        const nodes = new Map(request.nodes.map((n) => [n.id, n]));
+        const report: NotionReport = {
+          pages: 0,
+          databases: 0,
+          rows: 0,
+          attachments: 0,
+          skipped: 0,
+          updated: 0,
+          folderId: null,
+          issues: [],
+          issuesOmitted: 0,
+        };
+        const now = new Date().toISOString();
+        const handled = new Set<string>();
+        const add = async (
+          id: string,
+          parent: string | null,
+          title: string,
+          kind: 'folder' | 'document',
+          icon: string | null,
+          content: unknown,
+        ) => {
+          // Carnet ou groupe partagé par deux sections : écrit une fois.
+          if (handled.has(id)) return;
+          handled.add(id);
+          if (pages.has(id)) {
+            report.skipped++;
+            return;
+          }
+          let parentId = parent && pages.has(parent) ? parent : null;
+          if (!parentId) {
+            report.folderId ??= (
+              await this.createPage({
+                parentId: null,
+                title: request.folderTitle,
+                icon: '📓',
+                kind: 'folder',
+              })
+            ).id;
+            parentId = report.folderId;
+          }
+          const siblings = [...pages.values()].filter((p) => p.parentId === parentId);
+          pages.set(id, {
+            id,
+            schema: 1,
+            parentId,
+            title,
+            icon,
+            kind,
+            content,
+            cover: null,
+            position: siblings.length + 1,
+            createdAt: now,
+            updatedAt: now,
+          });
+          report.pages++;
+        };
+        const link = (node: { id: string; title: string }) => ({
+          type: 'pageLink',
+          attrs: { pageId: demoOneNoteId(node.id), title: node.title },
+        });
+        const sections = request.sections
+          .map((id) => nodes.get(id))
+          .filter((n) => n?.kind === 'section');
+        const total = sections.reduce(
+          (sum, s) => sum + (DEMO_ONENOTE_PAGES[s!.id]?.length ?? 0),
+          0,
+        );
+        let done = 0;
+        for (const section of sections) {
+          if (!section) continue;
+          // Carnet et groupes d'abord : dossiers et pages parentes.
+          const chain = [];
+          for (
+            let n = section.parentId ? nodes.get(section.parentId) : undefined;
+            n;
+            n = n.parentId ? nodes.get(n.parentId) : undefined
+          )
+            chain.unshift(n);
+          for (const node of chain) {
+            const children = request.nodes.filter(
+              (c) =>
+                c.parentId === node.id && (c.kind !== 'section' || request.sections.includes(c.id)),
+            );
+            await add(
+              demoOneNoteId(node.id),
+              node.parentId ? demoOneNoteId(node.parentId) : null,
+              node.title,
+              node.kind === 'notebook' ? 'folder' : 'document',
+              node.kind === 'notebook' ? '📓' : '🗂️',
+              node.kind === 'notebook' ? null : { type: 'doc', content: children.map(link) },
+            );
+          }
+          const list = DEMO_ONENOTE_PAGES[section.id] ?? [];
+          await add(
+            demoOneNoteId(section.id),
+            section.parentId ? demoOneNoteId(section.parentId) : null,
+            section.title,
+            'document',
+            '📑',
+            { type: 'doc', content: list.filter((p) => p.level === 0).map(link) },
+          );
+          const stack: { level: number; id: string }[] = [];
+          for (const page of list) {
+            await wait(250); // Débit de Graph.
+            if (run.cancelled) throw new BackendError('cancelled');
+            while (stack.length && stack[stack.length - 1].level >= page.level) stack.pop();
+            const parent = stack.length ? stack[stack.length - 1].id : demoOneNoteId(section.id);
+            stack.push({ level: page.level, id: demoOneNoteId(page.id) });
+            await add(
+              demoOneNoteId(page.id),
+              parent,
+              page.title,
+              'document',
+              null,
+              structuredClone(page.content),
+            );
+            done++;
+            onProgress({ done, pending: total - done, title: page.title });
+          }
+        }
+        return report;
+      } finally {
+        onenote.runs.delete(request.opId);
+      }
+    },
+    async onenoteCancel(opId) {
+      const run = onenote.runs.get(opId);
       if (run) run.cancelled = true;
     },
 

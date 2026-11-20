@@ -23,6 +23,7 @@ export const connectors: Messages['connectors'] = {
     googleCalendar: 'Pristup mreži: samo Google (Google Kalendar API, prijava, iCal adrese)',
     confluence: 'Pristup mreži: samo vaši Confluence sajtovi',
     notion: 'Pristup mreži: api.notion.com i fajlovi koje hostuje Notion, samo za čitanje',
+    onenote: 'Pristup mreži: Microsoft prijava i Microsoft Graph (OneNote), samo čitanje',
   },
   site: {
     address: 'Adresa sajta',

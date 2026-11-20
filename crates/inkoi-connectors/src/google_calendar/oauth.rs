@@ -1,19 +1,13 @@
-//! OAuth 2.0 pour les applications de bureau (« installed app ») : navigateur du système,
-//! retour sur `http://127.0.0.1:<port>` (port éphémère choisi par le système) et PKCE (S256).
+//! OAuth 2.0 de Google pour les applications de bureau (« installed app ») : PKCE et retour sur
+//! la boucle locale viennent de `crate::oauth`, communs aux connecteurs.
 //!
 //! Référence : <https://developers.google.com/identity/protocols/oauth2/native-app>.
 
-use std::time::Duration;
-
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
 use reqwest::Url;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
 
 use super::config::OAuthClient;
+use crate::oauth::Service;
 use crate::{Error, Result};
 
 /// Lecture seule des agendas : rien ne peut partir vers Google.
@@ -47,27 +41,12 @@ fn failed(message: impl Into<String>) -> Error {
     Error::failed(message.into())
 }
 
-/// Aléa de 244 bits (deux UUID v4), en hexadécimal : admis tel quel comme `code_verifier`.
-fn random() -> String {
-    format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
-}
+pub use crate::oauth::Pkce;
 
-/// Paire PKCE : le vérificateur reste ici, seule son empreinte part dans le navigateur.
-pub struct Pkce {
-    pub verifier: String,
-    pub challenge: String,
-}
-
-impl Pkce {
-    pub fn new() -> Self {
-        Self::from_verifier(random())
-    }
-
-    pub fn from_verifier(verifier: String) -> Self {
-        let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-        Self { verifier, challenge }
-    }
-}
+const GOOGLE: Service = Service {
+    provider: "Google",
+    name: "Google Agenda",
+};
 
 /// Adresse de la page de consentement, ouverte dans le navigateur du système.
 pub fn authorization_url(endpoints: &Endpoints, client_id: &str, redirect: &str, pkce: &Pkce, state: &str) -> String {
@@ -86,89 +65,12 @@ pub fn authorization_url(endpoints: &Endpoints, client_id: &str, redirect: &str,
     url.into()
 }
 
-/// Écoute du retour de Google sur la boucle locale.
-pub struct Loopback {
-    listener: TcpListener,
-    pub state: String,
-}
+/// Écoute du retour de Google sur la boucle locale (`crate::oauth::Loopback`).
+pub struct Loopback;
 
 impl Loopback {
-    pub async fn bind() -> Result<Self> {
-        // 127.0.0.1 plutôt que `localhost`, comme le recommande Google (pare-feux).
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .map_err(|e| failed(format!("écoute locale impossible : {e}")))?;
-        Ok(Self {
-            listener,
-            state: random(),
-        })
-    }
-
-    pub fn redirect_uri(&self) -> Result<String> {
-        let port = self.listener.local_addr().map_err(|e| failed(e.to_string()))?.port();
-        Ok(format!("http://127.0.0.1:{port}"))
-    }
-
-    /// Attend le retour du navigateur et renvoie le code d'autorisation. Les autres requêtes
-    /// (icône de l'onglet…) reçoivent une 404 ; un `state` différent est refusé.
-    pub async fn code(&self, timeout: Duration) -> Result<String> {
-        tokio::time::timeout(timeout, async {
-            loop {
-                let (socket, _) = self.listener.accept().await.map_err(|e| failed(e.to_string()))?;
-                if let Some(result) = self.answer(socket).await {
-                    return result;
-                }
-            }
-        })
-        .await
-        .map_err(|_| failed("connexion à Google expirée : recommencez"))?
-    }
-
-    async fn answer(&self, mut socket: TcpStream) -> Option<Result<String>> {
-        let mut buffer = vec![0; 8 * 1024];
-        let read = socket.read(&mut buffer).await.ok()?;
-        let request = String::from_utf8_lossy(&buffer[..read]);
-        let target = request.split_whitespace().nth(1).unwrap_or_default();
-        let url = Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
-        if url.path() != "/" {
-            let _ = socket
-                .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                .await;
-            return None;
-        }
-        let param = |name: &str| url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned());
-        let result = if param("state").as_deref() != Some(self.state.as_str()) {
-            Err(failed("réponse de Google inattendue (state) : recommencez"))
-        } else if let Some(code) = param("code") {
-            Ok(code)
-        } else {
-            Err(failed(match param("error").as_deref() {
-                Some("access_denied") => "accès refusé dans Google".to_owned(),
-                Some(other) => format!("Google refuse la connexion ({other})"),
-                None => "réponse de Google sans code".to_owned(),
-            }))
-        };
-        let (title, text) = match &result {
-            Ok(_) => (
-                "Inkoi est connecté à Google Agenda",
-                "Vous pouvez fermer cet onglet et revenir à Inkoi.",
-            ),
-            Err(_) => (
-                "Connexion à Google Agenda interrompue",
-                "Revenez à Inkoi pour recommencer.",
-            ),
-        };
-        let body = format!(
-            "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>{title}</title>\
-             <body style=\"font-family:system-ui,sans-serif;margin:15vh auto;max-width:32em;text-align:center\">\
-             <h1>{title}</h1><p>{text}</p></body></html>"
-        );
-        let response = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        );
-        let _ = socket.write_all(response.as_bytes()).await;
-        Some(result)
+    pub async fn bind() -> Result<crate::oauth::Loopback> {
+        crate::oauth::Loopback::bind(GOOGLE).await
     }
 }
 
@@ -307,15 +209,6 @@ pub async fn revoke(http: &reqwest::Client, endpoints: &Endpoints, token: &str) 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn pkce_s256() {
-        // Exemple de la RFC 7636, annexe B.
-        let pkce = Pkce::from_verifier("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into());
-        assert_eq!(pkce.challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
-        let random = Pkce::new();
-        assert!(random.verifier.len() >= 43 && random.verifier.len() <= 128);
-    }
 
     #[test]
     fn adresse_de_consentement() {

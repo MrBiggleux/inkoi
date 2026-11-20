@@ -53,6 +53,9 @@ const COMMANDS: &[&str] = &[
     // Import depuis Notion (connecteur `notion`)
     "notion_import",
     "notion_cancel",
+    // Import depuis OneNote (connecteur `onenote`, #299)
+    "onenote_import",
+    "onenote_cancel",
     // Liens
     "links_preview",
     "links_backlinks",
