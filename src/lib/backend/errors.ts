@@ -94,6 +94,9 @@ export type ErrorCode =
   | 'unsupportedArchive'
   | 'notANotionExport'
   | 'notACraftExport'
+  | 'transcribeModelMissing'
+  | 'transcribeModelCorrupt'
+  | 'transcribeFailed'
   | 'commandBlocksDisabled'
   | 'commandNoFolder'
   /* Secrets */

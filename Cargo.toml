@@ -13,6 +13,7 @@ rust-version = "1.80"
 
 [workspace.dependencies]
 inkoi-core = { path = "crates/inkoi-core" }
+inkoi-transcribe = { path = "crates/inkoi-transcribe" }
 inkoi-connectors = { path = "crates/inkoi-connectors" }
 inkoi-links = { path = "crates/inkoi-links" }
 inkoi-sync = { path = "crates/inkoi-sync" }

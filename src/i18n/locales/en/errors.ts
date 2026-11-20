@@ -92,6 +92,10 @@ export const errors: Messages['errors'] = {
   unsupportedArchive: 'Archive created by a newer version of Inkoi: update the application',
   notANotionExport:
     'This file is not a Notion export: in Notion, choose “Export”, format “Markdown & CSV”',
+  transcribeModelMissing: 'Transcription model missing: download it first',
+  transcribeModelCorrupt:
+    'Transcription model incomplete or altered: it was deleted, download it again',
+  transcribeFailed: 'Transcription failed',
   commandBlocksDisabled:
     'Command blocks are turned off: turn them on in Settings › General › Command blocks',
   commandNoFolder: 'First choose the working folder of this block',

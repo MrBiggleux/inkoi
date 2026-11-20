@@ -98,7 +98,7 @@ export const sr: HelpContent = {
       summary:
         'Piši u blokovima: naslovi, liste, zadaci, tabele, kolone, mediji, proračuni i veze.',
       keywords:
-        'blok kosa crta naslov lista zadatak citat kod tabela kolona napomena preklopnik slika fajl pdf veza pregled pomen povratna veza proračun formula jednačina latex mermaid komanda terminal shell glas audio diktafon mikrofon ugradnja youtube markdown ručka boja',
+        'blok kosa crta naslov lista zadatak citat kod tabela kolona napomena preklopnik slika fajl pdf veza pregled pomen povratna veza proračun formula jednačina latex mermaid komanda terminal shell glas audio diktafon mikrofon transkripcija whisper ugradnja youtube markdown ručka boja',
       blocks: [
         {
           type: 'p',
@@ -120,6 +120,7 @@ export const sr: HelpContent = {
             '**Okvir za fajlove** („/Fajlovi“): neobavezan naslov i uvek vidljiva zona u koju se prevlači više fajlova, ili „Izaberi fajlove“ (višestruki izbor). Svaki fajl se otvara, čuva pod drugim imenom, pomera gore ili dole ili uklanja.',
             '**Blokovi koda**: izaberite jezik, dodajte naslov (ime datoteke) gore levo i opis ispod bloka; naslov i opis ostaju u izvozu.',
             '**Glasovne beleške** (`/Glasovna beleška`, ili mikrofon brze beleške): snimanje, pauza, završetak, sa trajanjem i nivoom mikrofona; izbor mikrofona. Zvuk se upisuje usput: posle zatvaranja ili pada, nudi se pri sledećem pokretanju. Reprodukcija 1×, 1,5× ili 2×, nastavak tamo gde ste stali. **Diktafon**: Podešavanja › Podaci › Uvoz snimaka, jedna beleška po datoteci. Nijedan zvuk ne napušta uređaj.',
+            '**Transkribuj** (dugme plejera glasovne beleške): na uređaju, pomoću Whispera; model (Brz, Uravnotežen ili Precizan) preuzima se jednom, zatim se ništa ne šalje. Jezik se prepoznaje ili bira (francuski, engleski, srpski). Rečenice sa vremenskim oznakama dodaju se ispod zvuka: klik na rečenicu pušta zvuk od tog mesta, a tekuća rečenica je istaknuta.',
             '**Blokovi komandi** (`/Komanda`, ili „Komanda“ na bloku koda): komanda kao `npm run build`, pokreće se samo kada pritisnete **Pokreni**, nikad sama. Uključite ih u Podešavanja › Opšte. Izaberite radnu fasciklu (čuva se na ovom uređaju); prvi put se prikazuju tačna komanda i njena fascikla radi potvrde. Izlaz se prikazuje u boji ispod bloka, sa izlaznim kodom i dugmetom **Zaustavi**; ne čuva se u stranici.',
             '**Napredni blokovi**: sadržaj, LaTeX jednačine, Mermaid dijagrami, crtež olovkom, prikaz baze, portfolio.',
           ],

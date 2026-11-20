@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type { ReminderNotice } from '../tasks';
+import type { TranscribeProgress } from '../transcribe';
 import type { Backend } from './index';
 
 /**
@@ -7,6 +8,18 @@ import type { Backend } from './index';
  * convertit les noms d'arguments camelCase en snake_case côté Rust. Seul module autorisé à
  * importer `@tauri-apps/api/core` et les greffons (règle ESLint).
  */
+/** Progression d'un téléchargement ou d'une transcription (`inkoi://transcribe`). */
+async function transcribeEvents(
+  opId: string,
+  onProgress: (progress: TranscribeProgress) => void,
+): Promise<() => void> {
+  const { listen } = await import('@tauri-apps/api/event');
+  return listen<TranscribeProgress & { opId: string }>('inkoi://transcribe', ({ payload }) => {
+    if (payload.opId === opId)
+      onProgress({ phase: payload.phase, done: payload.done, total: payload.total });
+  });
+}
+
 export const tauriBackend: Backend = {
   listPages: () => invoke('pages_list'),
   getPage: (id) => invoke('pages_get', { id }),
@@ -62,6 +75,30 @@ export const tauriBackend: Backend = {
   recordingFinish: (id, name) => invoke('recordings_finish', { id, name }),
   recordingsPending: () => invoke('recordings_pending'),
   recordingDiscard: (id) => invoke('recordings_discard', { id }),
+
+  transcribeModels: () => invoke('transcribe_models'),
+  async transcribeDownload(opId, model, onProgress) {
+    const stop = await transcribeEvents(opId, onProgress);
+    try {
+      await invoke('transcribe_download', { opId, model });
+    } finally {
+      stop();
+    }
+  },
+  transcribeRemove: (model) => invoke('transcribe_remove', { model }),
+  async transcribeRun({ opId, model, language, pcm }, onProgress) {
+    const stop = await transcribeEvents(opId, onProgress);
+    try {
+      // PCM en binaire brut (petit-boutiste, comme sur toutes les plateformes visées).
+      const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+      return await invoke('transcribe_run', bytes, {
+        headers: { 'x-op': opId, 'x-model': model, 'x-language': language },
+      });
+    } finally {
+      stop();
+    }
+  },
+  transcribeCancel: (opId) => invoke('transcribe_cancel', { opId }),
   // Protocole `asset:` : le webview lit le fichier en continu (vidéos longues comprises).
   attachmentUrl: async (id) => convertFileSrc(await invoke<string>('attachments_path', { id })),
   async openAttachment(id) {

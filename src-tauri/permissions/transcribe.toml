@@ -1,0 +1,10 @@
+[[set]]
+identifier = "transcribe"
+description = "Transcription des notes vocales sur l'appareil (#322) : télécharger, vérifier et effacer un modèle Whisper, transcrire un son déjà décodé, annuler."
+permissions = [
+  "allow-transcribe-models",
+  "allow-transcribe-download",
+  "allow-transcribe-remove",
+  "allow-transcribe-run",
+  "allow-transcribe-cancel",
+]

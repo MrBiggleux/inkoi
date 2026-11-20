@@ -22,7 +22,8 @@ garde ses textes.
 ## Organisation du code
 
 - **Cœur** : `crates/inkoi-core` (modèle, SQLite, migrations `PRAGMA user_version`),
-  `inkoi-connectors` (Notion, Google Agenda, registre), `inkoi-links`, `inkoi-sync` (coffre chiffré). Ils sont
+  `inkoi-connectors` (Notion, Google Agenda, registre), `inkoi-links`, `inkoi-sync` (coffre chiffré),
+  `inkoi-transcribe` (transcription des notes vocales par whisper.cpp ; compilation : cmake et libclang). Ils sont
   sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
 - **Kit du Bestiaire** : sous-module `vendor/bestiaire` (`git submodule update --init`) ; crates
   `bestiaire-connectors` (Jira, Confluence, webhooks), `bestiaire-ai` (fournisseurs d'IA, flux, Copilot CLI : service

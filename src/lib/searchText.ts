@@ -53,6 +53,11 @@ function plain(node: Json): string {
       return str(attrs.caption);
     case 'attachment':
       return str(attrs.name);
+    // Transcription d'une note vocale (#322) : ses phrases, bout à bout.
+    case 'transcript':
+      return list(attrs.segments)
+        .map((s) => `${str(obj(s).text)} `)
+        .join('');
     // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
     case 'fileBox':
       return str(attrs.title) + children(node);

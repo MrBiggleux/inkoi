@@ -4,6 +4,7 @@ import { safeColor } from '@/lib/color';
 import { evaluateExpression, formatValue, isError, normalizeInline } from '@/lib/formula';
 import { formatAbsoluteDate } from '@/lib/naturalDate';
 import { toEmbed } from '@/lib/embed';
+import { formatTimestamp } from '@/lib/transcribe';
 import { drawingSvg } from '@/features/ink/drawingSvg';
 import type { InkStroke } from '@/lib/types';
 import type { TableData } from './table';
@@ -285,6 +286,21 @@ function simplify(node: PMNode): PMNode[] {
         ? [{ type: 'paragraph', content: [textNode(title, [{ type: 'bold' }])] }]
         : [];
       return [...head, ...inner()];
+    }
+    case 'transcript': {
+      // Transcription (#322) : une phrase par paragraphe, précédée de son horodatage.
+      const segments = Array.isArray(node.attrs?.segments)
+        ? (node.attrs.segments as { start?: number; text?: string }[])
+        : [];
+      return segments
+        .filter((s) => String(s.text ?? '').trim())
+        .map((s) => ({
+          type: 'paragraph',
+          content: [
+            textNode(`[${formatTimestamp(Number(s.start) || 0)}] `, [{ type: 'bold' }]),
+            textNode(String(s.text).trim()),
+          ],
+        }));
     }
     case 'attachment': {
       const name = String(node.attrs?.name || t('exporting.file'));

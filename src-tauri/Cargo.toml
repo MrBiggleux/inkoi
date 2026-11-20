@@ -26,6 +26,7 @@ inkoi-links.workspace = true
 inkoi-sync.workspace = true
 percent-encoding = "2.3.2"
 reqwest.workspace = true
+inkoi-transcribe.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

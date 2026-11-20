@@ -99,7 +99,7 @@ export const fr: HelpContent = {
       summary:
         'Écrire avec des blocs : titres, listes, tâches, tableaux, colonnes, médias, calculs et liens.',
       keywords:
-        'bloc slash titre liste tâche citation code tableau colonne encadré dépliant image fichier pdf lien aperçu mention rétrolien calcul formule équation latex mermaid commande terminal shell vocal voix audio dictaphone micro intégration youtube markdown poignée couleur',
+        'bloc slash titre liste tâche citation code tableau colonne encadré dépliant image fichier pdf lien aperçu mention rétrolien calcul formule équation latex mermaid commande terminal shell vocal voix audio dictaphone micro transcription transcrire whisper intégration youtube markdown poignée couleur',
       blocks: [
         {
           type: 'p',
@@ -121,6 +121,7 @@ export const fr: HelpContent = {
             '**Encart de fichiers** (« /Fichiers ») : un titre facultatif et une zone toujours visible où glisser plusieurs fichiers, ou « Choisir des fichiers » (sélection multiple). Chaque fichier s’ouvre, s’enregistre sous un autre nom, monte, descend ou se retire.',
             '**Blocs de code** : choisissez le langage, donnez un titre (nom du fichier) en haut à gauche et ajoutez une légende sous le bloc ; titre et légende suivent dans les exports.',
             '**Notes vocales** (`/Note vocale`, ou le micro de la note rapide) : enregistrer, mettre en pause, terminer, avec la durée et le niveau du micro ; choix du micro. Le son est écrit au fil de l’eau : après une fermeture ou un plantage, il est proposé au lancement suivant. Lecture à 1×, 1,5× ou 2×, reprise là où vous vous étiez arrêté. **Dictaphone** : Réglages › Données › Importer des enregistrements, une note par fichier. Aucun son ne quitte l’appareil.',
+            '**Transcrire** (bouton du lecteur d’une note vocale) : sur l’appareil, par Whisper ; le modèle (Rapide, Équilibré ou Précis) est téléchargé une seule fois, puis rien n’est envoyé. Langue détectée ou choisie (français, anglais, serbe). Les phrases horodatées s’ajoutent sous le son : un clic sur une phrase lit le son à cet endroit, et la phrase en cours est surlignée.',
             '**Blocs de commande** (`/Commande`, ou « Commande » sur un bloc de code) : une commande comme `npm run build`, lancée seulement quand vous appuyez sur **Exécuter**, jamais d’elle-même. À activer dans Réglages › Général. Choisissez le dossier de travail (gardé sur cet appareil) ; la première fois, la commande exacte et son dossier sont montrés pour confirmation. La sortie s’affiche en couleurs sous le bloc, avec le code de retour et un bouton **Arrêter** ; elle n’est pas enregistrée dans la page.',
             '**Blocs avancés** : table des matières, équations LaTeX, diagrammes Mermaid, dessin au stylet, vue d’une base de données, portfolio.',
           ],

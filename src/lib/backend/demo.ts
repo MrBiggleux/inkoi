@@ -36,6 +36,7 @@ import {
   type ShellResult,
 } from '../shell';
 import type { Recording } from '../recordings';
+import type { TranscribeLanguage, Transcript } from '../transcribe';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -171,6 +172,30 @@ function simulateChat(request: AiRequest): string {
 }
 
 /** Réponse plausible selon l'action demandée : la démo ne contacte aucun service. */
+const DEMO_MODELS = [
+  { id: 'tiny' as const, file: 'ggml-tiny.bin', size: 77_691_713 },
+  { id: 'base' as const, file: 'ggml-base.bin', size: 147_951_465 },
+  { id: 'small' as const, file: 'ggml-small.bin', size: 487_601_967 },
+];
+
+/** Transcription simulée : des phrases d'exemple réparties sur la durée du son (ms). */
+export function simulateTranscript(durationMs: number, language: TranscribeLanguage): Transcript {
+  const sentences = [
+    'Bonjour, voici une note vocale enregistrée dans la démo.',
+    'Il faut préparer la réunion de lundi et envoyer le devis à Camille.',
+    'Penser aussi à relire le compte rendu avant vendredi.',
+  ];
+  const step = Math.max(durationMs, 3000) / sentences.length;
+  return {
+    language: language === 'auto' ? 'fr' : language,
+    segments: sentences.map((text, i) => ({
+      start: Math.round(i * step),
+      end: Math.round((i + 1) * step),
+      text,
+    })),
+  };
+}
+
 /**
  * Sortie simulée d'une commande (moteur démo) : quelques lignes colorées comme celles d'un outil
  * de build, avec leur délai, pour voir le flux, les couleurs ANSI et le bouton « Arrêter ».
@@ -636,6 +661,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const settings = new Map<string, unknown>();
   const shellDirs = new Map<string, string>();
   const recordings = new Map<string, { recording: Recording; chunks: Blob[] }>();
+  const installedModels = new Set<string>();
+  const transcribeRuns = new Map<string, { cancelled: boolean }>();
   const shellRuns = new Map<string, { cancelled: boolean }>();
   const quickNoteHandlers = new Set<(pageId: string) => void>();
   const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
@@ -1267,6 +1294,48 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     async recordingDiscard(id) {
       recordings.delete(id);
+    },
+
+    /* Transcription simulée : modèles « téléchargés » en mémoire, phrases d'exemple. */
+    async transcribeModels() {
+      return DEMO_MODELS.map((m) => ({ ...m, installed: installedModels.has(m.id) }));
+    },
+    async transcribeDownload(opId, model, onProgress) {
+      const size = DEMO_MODELS.find((m) => m.id === model)?.size ?? 0;
+      const run = { cancelled: false };
+      transcribeRuns.set(opId, run);
+      try {
+        for (let step = 1; step <= 10; step++) {
+          await wait(120);
+          if (run.cancelled) throw new BackendError('cancelled');
+          onProgress({ phase: 'download', done: (size * step) / 10, total: size });
+        }
+        installedModels.add(model);
+      } finally {
+        transcribeRuns.delete(opId);
+      }
+    },
+    async transcribeRemove(model) {
+      installedModels.delete(model);
+    },
+    async transcribeRun({ opId, model, language, pcm }, onProgress) {
+      if (!installedModels.has(model)) throw new BackendError('transcribeModelMissing');
+      const run = { cancelled: false };
+      transcribeRuns.set(opId, run);
+      try {
+        for (let percent = 0; percent <= 100; percent += 20) {
+          await wait(150);
+          if (run.cancelled) throw new BackendError('cancelled');
+          onProgress({ phase: 'transcribe', done: percent, total: 100 });
+        }
+        return simulateTranscript(pcm.length / 16, language);
+      } finally {
+        transcribeRuns.delete(opId);
+      }
+    },
+    async transcribeCancel(opId) {
+      const run = transcribeRuns.get(opId);
+      if (run) run.cancelled = true;
     },
 
     async attachmentUrl(id) {

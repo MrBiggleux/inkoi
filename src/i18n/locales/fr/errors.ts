@@ -102,6 +102,10 @@ export const errors = {
     'Archive créée par une version plus récente d’Inkoi : mettez l’application à jour',
   notANotionExport:
     'Ce fichier n’est pas un export Notion : dans Notion, choisissez « Exporter », format « Markdown & CSV »',
+  transcribeModelMissing: 'Modèle de transcription absent : téléchargez-le d’abord',
+  transcribeModelCorrupt:
+    'Modèle de transcription incomplet ou altéré : il a été effacé, retéléchargez-le',
+  transcribeFailed: 'La transcription a échoué',
   commandBlocksDisabled:
     'Les blocs de commande sont désactivés : activez-les dans Réglages › Général › Blocs de commande',
   commandNoFolder: 'Choisissez d’abord le dossier de travail de ce bloc',

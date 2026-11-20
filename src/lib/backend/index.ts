@@ -7,6 +7,12 @@ import type { NotionReport } from '../notionImport';
 import type { OneNoteImportRequest, OneNoteProgress } from '../onenote';
 import { isTauri } from '../platform';
 import type { FinishedRecording, Recording } from '../recordings';
+import type {
+  TranscribeLanguage,
+  TranscribeModel,
+  TranscribeProgress,
+  Transcript,
+} from '../transcribe';
 import type { ShellChunk, ShellResult, ShellRunRequest } from '../shell';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
 import type { RowPreview } from '../rowContent';
@@ -129,6 +135,27 @@ export interface Backend {
   /** Enregistrements interrompus (fermeture, plantage). */
   recordingsPending(): Promise<Recording[]>;
   recordingDiscard(id: string): Promise<void>;
+
+  /* Transcription sur l'appareil (#322) : rien n'est envoyé, seul le modèle est téléchargé. */
+  transcribeModels(): Promise<TranscribeModel[]>;
+  /** Télécharge puis vérifie un modèle ; annulable par `transcribeCancel(opId)`. */
+  transcribeDownload(
+    opId: string,
+    model: TranscribeModel['id'],
+    onProgress: (progress: TranscribeProgress) => void,
+  ): Promise<void>;
+  transcribeRemove(model: TranscribeModel['id']): Promise<void>;
+  /** Transcrit un son déjà décodé (PCM 16 kHz mono) ; annulable par `transcribeCancel(opId)`. */
+  transcribeRun(
+    request: {
+      opId: string;
+      model: TranscribeModel['id'];
+      language: TranscribeLanguage;
+      pcm: Float32Array;
+    },
+    onProgress: (progress: TranscribeProgress) => void,
+  ): Promise<Transcript>;
+  transcribeCancel(opId: string): Promise<void>;
   /** Adresse lisible par `<video>`, `<audio>`, `<iframe>`… */
   attachmentUrl(id: string): Promise<string>;
   /** Ouvre la pièce jointe avec l'application du système (app) ou dans un onglet (web). */

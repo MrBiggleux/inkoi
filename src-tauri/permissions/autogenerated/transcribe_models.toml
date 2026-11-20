@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transcribe-models"
+description = "Enables the transcribe_models command without any pre-configured scope."
+commands.allow = ["transcribe_models"]
+
+[[permission]]
+identifier = "deny-transcribe-models"
+description = "Denies the transcribe_models command without any pre-configured scope."
+commands.deny = ["transcribe_models"]

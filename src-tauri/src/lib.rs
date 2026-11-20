@@ -17,6 +17,7 @@ mod secrets;
 mod settings_access;
 mod shell;
 mod sync;
+mod transcribe;
 mod updates;
 
 use std::sync::Arc;
@@ -227,6 +228,11 @@ pub fn run() {
             recordings::recordings_finish,
             recordings::recordings_pending,
             recordings::recordings_discard,
+            transcribe::transcribe_models,
+            transcribe::transcribe_download,
+            transcribe::transcribe_remove,
+            transcribe::transcribe_run,
+            transcribe::transcribe_cancel,
             shell::shell_dir,
             shell::shell_pick_dir,
             shell::shell_run,

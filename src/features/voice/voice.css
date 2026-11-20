@@ -131,3 +131,85 @@
   border-color: var(--accent);
   background: var(--accent-soft, var(--bg-hover));
 }
+
+/* Transcription (issue 322). */
+.transcribe-local {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--ok);
+  font-size: 0.875rem;
+}
+.transcribe-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+.transcribe-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.transcript-block {
+  margin: calc(var(--space) * 0.6) 0;
+  padding: 8px 10px;
+  border: var(--border-line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  font-family: var(--font-ui);
+}
+.transcript-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.transcript-head strong {
+  color: var(--text);
+}
+.transcript-head .code-copy {
+  margin-left: auto;
+}
+.prose .transcript-lines {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.transcript-lines li {
+  margin: 0;
+}
+.transcript-lines button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+.transcript-lines button:hover,
+.transcript-lines button:focus-visible {
+  background: var(--bg-hover);
+}
+.transcript-lines button.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.transcript-lines time {
+  flex-shrink: 0;
+  min-width: 3.6em;
+  padding-top: 1px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}

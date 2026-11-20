@@ -609,6 +609,24 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - **Micro** : `NSMicrophoneUsageDescription` dans `src-tauri/Info.plist` (macOS) ; refus expliqué
   (`micError`). Aucun son ne quitte l'appareil.
 
+### Transcription sur l'appareil (#322)
+
+- **Moteur** : crate `inkoi-transcribe` (whisper.cpp par `whisper-rs`, sans Tauri ni réseau). Modèles
+  multilingues `tiny`, `base`, `small` (`MODELS` : taille et SHA-256 des fichiers de
+  `ggerganov/whisper.cpp` sur Hugging Face), téléchargés à la demande par `transcribe_download` dans
+  `models/whisper/` sous un nom `.partiel`, puis vérifiés et renommés (`install`) : un fichier altéré
+  est effacé, jamais lu. Compilation : cmake et libclang (installés dans les jobs Linux).
+- **Son** : décodé par la WebView (`decodeAudioData`, tous les formats qu'elle lit, Opus/WebM compris)
+  puis rééchantillonné en 16 kHz mono par un `OfflineAudioContext` ; le PCM part en binaire brut vers
+  `transcribe_run`, qui transcrit dans `spawn_blocking` (progression `inkoi://transcribe`, annulation
+  par le rappel d'abandon de whisper.cpp). Rien ne quitte l'appareil. 13 s de parole : ~2 s avec `tiny`.
+- **Bloc** `transcript` (`features/voice/transcript.tsx`) : `{ attachmentId, language, segments }`,
+  inséré sous le son en un pas d'historique. Un clic sur une phrase lit le son à cet endroit, la phrase
+  en cours est surlignée. Indexé par la recherche (cas partagés `search_cases.json`), exporté en
+  paragraphes horodatés.
+- À venir (#322, partie 2) : « Mettre en forme » par l'IA et transcription par le fournisseur d'IA
+  (entrée audio à ajouter à `bestiaire-ai`).
+
 ## Blocs de commande (#318)
 
 Un bloc de code avec l'attribut `command` (et `commandId`, identifiant donné au premier geste)

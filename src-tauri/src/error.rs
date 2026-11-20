@@ -204,6 +204,13 @@ pub enum ErrorCode {
     NotANotionExport,
     /// Le fichier choisi n'est pas un export Craft en Markdown (ZIP ou `.md`).
     NotACraftExport,
+    /* Transcription (#322) */
+    /// Modèle Whisper pas encore téléchargé.
+    TranscribeModelMissing,
+    /// Modèle téléchargé incomplet ou altéré (empreinte différente) : effacé.
+    TranscribeModelCorrupt,
+    /// whisper.cpp a échoué ; `detail`.
+    TranscribeFailed,
     /* Blocs de commande (#318) */
     /// Réglage « Autoriser les blocs de commande » désactivé sur cet appareil.
     CommandBlocksDisabled,

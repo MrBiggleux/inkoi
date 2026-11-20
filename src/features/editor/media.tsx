@@ -19,10 +19,12 @@ import {
   ImagePlus,
   Link2,
   Paperclip,
+  ScrollText,
   Upload,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   attachmentKind,
   attachmentUrl,
@@ -36,6 +38,8 @@ import { pickImageFile, prepareImage } from '@/lib/files';
 import { toast } from '@/store/toasts';
 import { AudioPlayer } from '@/features/voice/AudioPlayer';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
+import { TranscriptBlock } from '@/features/voice/transcript';
+import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
 import './media.css';
 import { describeError, t as translate, useT } from '@/i18n';
@@ -300,6 +304,7 @@ function AttachmentView(props: NodeViewProps) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const kind = ref.id ? attachmentKind(ref.mime, ref.name) : 'file';
   const Icon = KIND_ICON[kind];
 
@@ -358,6 +363,7 @@ function AttachmentView(props: NodeViewProps) {
     <NodeViewWrapper
       className={`media-block attachment kind-${kind}${selected ? ' selected' : ''}`}
       data-drag-handle
+      data-attachment-id={ref.id}
     >
       <div className="attachment-head" contentEditable={false}>
         <span className="attachment-icon">
@@ -367,6 +373,11 @@ function AttachmentView(props: NodeViewProps) {
           {ref.name}
         </span>
         <span className="attachment-size">{formatSize(ref.size)}</span>
+        {kind === 'audio' && props.editor.isEditable && (
+          <button className="btn small ghost" onClick={() => setTranscribing(true)}>
+            <ScrollText size={13} /> {t('voice.transcribe.action')}
+          </button>
+        )}
         <button
           className="btn small ghost"
           onClick={() => void openAttachment(ref).catch((e) => toast(describeError(e), 'error'))}
@@ -377,6 +388,28 @@ function AttachmentView(props: NodeViewProps) {
       {error && <p className="attachment-error">{t('editor.media.fileMissing')}</p>}
       {url && kind === 'pdf' && <iframe className="attachment-pdf" src={url} title={ref.name} />}
       {url && kind === 'audio' && <AudioPlayer id={ref.id} url={url} name={ref.name} />}
+      {/* Hors de la page : la fenêtre garde la typographie de l'application. */}
+      {transcribing &&
+        createPortal(
+          <TranscribeDialog
+            attachmentId={ref.id}
+            name={ref.name}
+            onClose={() => setTranscribing(false)}
+            onDone={(transcript) => {
+              // Sous le son, en un seul pas d'historique (un Annuler le retire).
+              const at = props.getPos();
+              if (typeof at !== 'number') return;
+              props.editor
+                .chain()
+                .insertContentAt(at + node.nodeSize, {
+                  type: 'transcript',
+                  attrs: { attachmentId: ref.id, ...transcript },
+                })
+                .run();
+            }}
+          />,
+          document.body,
+        )}
       {url && kind === 'video' && (
         <video className="attachment-video" src={url} controls preload="metadata" />
       )}
@@ -704,4 +737,10 @@ export const FileDrop = FileHandler.configure({
   onDrop: (editor, files, pos) => void insertFiles(editor, files, pos),
 });
 
-export const mediaExtensions = [ImageBlock, AttachmentBlock, FileBoxBlock, FileDrop];
+export const mediaExtensions = [
+  ImageBlock,
+  AttachmentBlock,
+  FileBoxBlock,
+  FileDrop,
+  TranscriptBlock,
+];

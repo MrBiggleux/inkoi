@@ -25,7 +25,11 @@
         { "type": "fileBox", "attrs": { "title": "Contrats" }, "content": [
           { "type": "attachment", "attrs": { "id": "y.pdf", "name": "bail.pdf" } },
           { "type": "attachment", "attrs": { "id": "z.pdf", "name": "assurance.pdf" } }
-        ] }
+        ] },
+        { "type": "transcript", "attrs": { "attachmentId": "a.webm", "language": "fr", "segments": [
+          { "start": 0, "end": 2000, "text": "Préparer la réunion" },
+          { "start": 2000, "end": 4000, "text": "envoyer le devis" }
+        ] } }
       ]
     },
     "expected": [
@@ -35,7 +39,8 @@
       { "block": "b4", "text": "Schéma du réseau" },
       { "block": "b5", "text": "devis-2026.pdf" },
       { "block": "b6", "text": "let x = 1;" },
-      { "block": "b7", "text": "Contrats bail.pdf assurance.pdf" }
+      { "block": "b7", "text": "Contrats bail.pdf assurance.pdf" },
+      { "block": "b8", "text": "Préparer la réunion envoyer le devis" }
     ]
   },
   "database": {

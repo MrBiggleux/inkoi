@@ -87,6 +87,7 @@ mod tests {
             include_str!("recordings.rs"),
             include_str!("shell.rs"),
             include_str!("sync.rs"),
+            include_str!("transcribe.rs"),
             include_str!("updates.rs"),
         ];
         let mut sync = Vec::new();

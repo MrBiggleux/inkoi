@@ -100,6 +100,13 @@ fn plain(node: &Value, out: &mut String) {
         "hardBreak" => out.push(' '),
         "image" => out.push_str(&attr(node, "caption").map(js_string).unwrap_or_default()),
         "attachment" => out.push_str(&attr(node, "name").map(js_string).unwrap_or_default()),
+        // Transcription d'une note vocale (#322) : ses phrases, bout à bout.
+        "transcript" => {
+            for segment in attr(node, "segments").and_then(Value::as_array).into_iter().flatten() {
+                out.push_str(segment.get("text").and_then(Value::as_str).unwrap_or_default());
+                out.push(' ');
+            }
+        }
         // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
         "fileBox" => {
             out.push_str(&attr(node, "title").map(js_string).unwrap_or_default());

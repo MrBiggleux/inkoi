@@ -92,6 +92,10 @@ export const errors: Messages['errors'] = {
   unsupportedArchive: 'Arhivu je napravila novija verzija programa Inkoi: ažurirajte aplikaciju',
   notANotionExport:
     'Ova datoteka nije Notion izvoz: u programu Notion izaberite „Export”, format „Markdown & CSV”',
+  transcribeModelMissing: 'Model za transkripciju nedostaje: prvo ga preuzmite',
+  transcribeModelCorrupt:
+    'Model za transkripciju je nepotpun ili izmenjen: obrisan je, preuzmite ga ponovo',
+  transcribeFailed: 'Transkripcija nije uspela',
   commandBlocksDisabled:
     'Blokovi komandi su isključeni: uključite ih u Podešavanja › Opšte › Blokovi komandi',
   commandNoFolder: 'Prvo izaberite radnu fasciklu ovog bloka',
