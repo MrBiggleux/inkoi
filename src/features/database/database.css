@@ -216,13 +216,16 @@ tr:hover .open-row {
   color: var(--text);
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
-.aggregate.empty button {
+.aggregate.aggregate-none button {
   color: transparent;
 }
-.aggregate.empty button:hover,
-.db-table tfoot:hover .aggregate.empty button {
+.aggregate.aggregate-none button:hover,
+.db-table tfoot:hover .aggregate.aggregate-none button {
   color: var(--text-faint);
 }
 .add-row {

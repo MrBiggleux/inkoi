@@ -51,7 +51,7 @@ function AggregateCell({ property }: { property: Property }) {
   };
 
   return (
-    <td className={`aggregate${kind === 'none' ? ' empty' : ''}`}>
+    <td className={`aggregate${kind === 'none' ? ' aggregate-none' : ''}`}>
       <button onClick={menu.toggle}>
         {kind === 'none' ? (
           t('database.aggregates.compute')

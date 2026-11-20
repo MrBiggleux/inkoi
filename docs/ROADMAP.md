@@ -296,6 +296,8 @@ parallèle, sur le modèle de Jira)
   ni réseau ; arborescence, blocs, bases, pièces jointes, rapport de conversion (#200).
 - `feat(notion): connecteur Notion, import de pages et de dossiers par l'API` (L). Jeton
   d'intégration au trousseau, choix des pages, 3 requêtes par seconde au plus (#201).
+- `fix(notion): arborescence, ordre, icônes, fichiers et vues à l'import` (L). Retour de l'auteur
+  après un import réel, le 20 novembre 2026 (#286).
 
 ### Phase 2 — Refonte visuelle
 
@@ -315,6 +317,10 @@ parallèle, sur le modèle de Jira)
   leurs premiers usages (reportés de F4.5).
 - `feat(ui): transitions de page, états vides illustrés et micro-animations` (M). Sons
   facultatifs, désactivés par défaut.
+- Retours de l'auteur du 20 novembre 2026 :
+  - `fix(editor): coller sur une sélection quand la barre de mise en forme est affichée` (S, #285) ;
+  - `feat(editor): titre et légende d'un bloc de code` (S, #291) ;
+  - `feat(ui): plusieurs pages ouvertes en onglets` (M, #292).
 
 **D2. Bibliothèque et dossiers**
 
@@ -343,6 +349,10 @@ parallèle, sur le modèle de Jira)
   recoloration par les jetons.
 - `feat(ui): packs de thèmes et de papiers importables et exportables` (M). **Reprend #8**
   (bibliothèque de thèmes personnels).
+- Demandes de l'auteur du 20 novembre 2026 :
+  - `feat(page): description de page entre le titre et le contenu` (M, #287), en Markdown,
+    affichée ou masquée ;
+  - `feat(page): catalogue complet d'emojis et icônes personnelles` (M, #290).
 
 ### Phase 3 — Cœur
 
@@ -462,6 +472,10 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 - `feat(database): relations entre bases et cumuls` (M). **Reprend #15** (relations et rollup).
   Reçoit les dépendances entre tâches de la chronologie.
 - `feat(templates): modèle « Projet logiciel »` (S). Carte mentale, roadmap et tableau de tâches.
+- Retours et demandes de l'auteur du 20 novembre 2026, avancés avant la phase 6 :
+  - `fix(database): pied de tableau des calculs empilé dans la première colonne` (S, #284) ;
+  - `feat(database): vues Galerie, Liste et Blog, image des cartes` (L, #288) ;
+  - `feat(database): format Monnaie avec devise et deux décimales` (S, #289).
 
 **C3. Connecteur GitHub**
 
