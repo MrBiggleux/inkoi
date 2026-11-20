@@ -2,7 +2,9 @@ import { t } from '@/i18n';
 import type { Page, PageKind } from '@/lib/types';
 import { tableToCsv } from './csv';
 import { exportFilename, pageHeading } from './filename';
+import type { PageLook } from '@/features/appearance/model';
 import { docToHtml, tablePageToHtml } from './html';
+import { printLook, type PrintLook } from './printLook';
 import { docToMarkdown, tablePageToMarkdown } from './markdown';
 import { notebookImageData } from './notebookImages';
 import { notebookToSvg } from './svg';
@@ -61,7 +63,12 @@ export interface ExportResult {
   data: Blob;
 }
 
-async function render(page: Page, format: ExportFormat, mime: string): Promise<Blob> {
+async function render(
+  page: Page,
+  format: ExportFormat,
+  mime: string,
+  look?: PrintLook,
+): Promise<Blob> {
   const heading = pageHeading(page);
   const text = (value: string) => new Blob([value], { type: mime });
   // Base dont les fiches ont un contenu (#163) : exportée comme un document (tableau, puis fiches).
@@ -78,7 +85,9 @@ async function render(page: Page, format: ExportFormat, mime: string): Promise<B
       );
     case 'html':
       return text(
-        tabular ? tablePageToHtml(heading, pageTable(page)) : docToHtml(heading, page.content),
+        tabular
+          ? tablePageToHtml(heading, pageTable(page))
+          : docToHtml(heading, page.content, look),
       );
     case 'csv':
       return text(tableToCsv(pageTable(page)));
@@ -101,18 +110,28 @@ async function render(page: Page, format: ExportFormat, mime: string): Promise<B
             )
           : tabular
             ? pdf.tableToPdfDefinition(heading, pageTable(page))
-            : pdf.docToPdfDefinition(heading, page.content);
+            : pdf.docToPdfDefinition(heading, page.content, look);
       return pdf.pdfBlob(definition);
     }
   }
 }
 
 /** Exporte une page dans un format compatible avec son type (voir `exportFormatsFor`). */
-export async function exportPage(page: Page, format: ExportFormat): Promise<ExportResult> {
+export async function exportPage(
+  page: Page,
+  format: ExportFormat,
+  /** Apparence de la page (#315), reprise par les exports HTML et PDF d'un document. */
+  look?: PageLook,
+): Promise<ExportResult> {
   if (!exportFormatsFor(page.kind).includes(format)) {
     throw new Error(t('exporting.unavailable', { format: FORMAT_LABELS[format]?.label ?? format }));
   }
   const { extension, mime } = FORMAT_LABELS[format];
-  const data = await render(page, format, mime);
+  const data = await render(
+    page,
+    format,
+    mime,
+    page.kind === 'document' ? printLook(look) : undefined,
+  );
   return { filename: exportFilename(page.title, extension), mime, data };
 }

@@ -7,6 +7,7 @@ import {
   PAGE_ACCENTS,
   PAGE_BACKGROUNDS,
   PAGE_ON_ACCENT,
+  PAGE_TEXTS,
   PAPER_PALETTES,
   TEXT_COLORS,
 } from './contentColors';
@@ -126,6 +127,17 @@ describe('apparence par objet (#89)', () => {
           contrast(palette.text, bg[side]),
           `${palette.name} / ${bg.id}`,
         ).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it('chaque couleur de texte de page se lit sur le fond du thème et sur chaque fond (#315)', () => {
+    for (const palette of palettes) {
+      const side = kind(palette.bg);
+      for (const text of PAGE_TEXTS)
+        for (const bg of [palette.bg, ...PAGE_BACKGROUNDS.map((b) => b[side])])
+          expect(contrast(text[side], bg), `${palette.name} / ${text.id}`).toBeGreaterThanOrEqual(
+            7,
+          );
     }
   });
 

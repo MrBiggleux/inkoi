@@ -183,6 +183,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   manuscrites : Caveat, Kalam, Patrick Hand, embarquées hors ligne, licence OFL), papier (lignes, points, quadrillage),
   accent, largeur et fond propres à une page, un carnet ou un dossier, synchronisés avec elle ; couleurs ignorées en
   contraste élevé
+- 📄 **Page en feuille** (panneau Apparence, document) : galerie « Tous les styles », page délimitée posée sur un
+  arrière-plan (teinte, dégradé ou image), couleurs du document et du texte, séparateurs (trait, motif, tracé à la
+  main), couverture et page large ; reprise par les exports HTML et PDF, effacée en contraste élevé
 - 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
   document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier

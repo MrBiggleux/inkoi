@@ -30,6 +30,7 @@ import {
 } from './prosemirror';
 import { notebookSvgBodies, type ImageData } from './svg';
 import type { TableData } from './table';
+import { solidOf, type PrintLook } from './printLook';
 import { PRINT } from '@/features/theme/contentColors';
 
 const ACCENT = PRINT.accent;
@@ -383,13 +384,89 @@ export function tableToPdf(table: TableData): Content {
   };
 }
 
+/**
+ * Feuille posée sur son arrière-plan (#315) : fond de page (teinte, première teinte d'un dégradé,
+ * ou image intégrée) et feuille arrondie, dessinés sous le contenu de chaque page.
+ */
+function sheetBackground(look: PrintLook | undefined, landscape: boolean) {
+  if (!look?.sheet && !look?.paper) return undefined;
+  const w = landscape ? A4.height : A4.width;
+  const h = landscape ? A4.width : A4.height;
+  const paper = look.paper ?? PRINT.paper;
+  if (!look.sheet) return () => ({ canvas: [{ type: 'rect', x: 0, y: 0, w, h, color: paper }] });
+  const image = look.sheet.image;
+  const inset = MARGIN / 2;
+  const sheet = {
+    type: 'rect',
+    x: inset,
+    y: inset,
+    w: w - 2 * inset,
+    h: h - 2 * inset,
+    r: 12,
+    color: paper,
+    lineColor: PRINT.sheetBorder,
+    lineWidth: 0.75,
+  };
+  // pdfmake n'accepte que des images JPEG ou PNG intégrées.
+  if (image && /^data:image\/(jpeg|png);/i.test(image))
+    return () => ({
+      stack: [
+        { image, width: w, height: h, absolutePosition: { x: 0, y: 0 } },
+        { canvas: [sheet], absolutePosition: { x: 0, y: 0 } },
+      ],
+    });
+  return () => ({
+    canvas: [{ type: 'rect', x: 0, y: 0, w, h, color: solidOf(look.sheet!.backdrop) }, sheet],
+  });
+}
+
+/** Séparateur (#315) : trait, pointillés ou vague tracée à la main, à la couleur de l'accent. */
+function dividerToPdf(look: PrintLook | undefined): Content | null {
+  if (!look?.divider) return null;
+  const width = A4.width - 2 * MARGIN;
+  const color = look.accent ?? ACCENT;
+  if (look.divider === 'line')
+    return {
+      canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 1.5, lineColor: color }],
+      margin: [0, 8, 0, 14],
+    };
+  if (look.divider === 'pattern')
+    return {
+      canvas: [
+        {
+          type: 'line',
+          x1: 0,
+          y1: 0,
+          x2: width,
+          y2: 0,
+          lineWidth: 2.4,
+          lineColor: color,
+          lineCap: 'round',
+          dash: { length: 0.01, space: 9 },
+        },
+      ],
+      margin: [0, 8, 0, 14],
+    };
+  const points = Array.from({ length: Math.round(width / 4) + 1 }, (_, i) => {
+    const x = Math.min(width, i * 4);
+    return { x, y: 3 + Math.sin(x / 9) * 1.6 + Math.sin(x / 23) * 0.8 };
+  });
+  return {
+    canvas: [{ type: 'polyline', points, lineWidth: 1.2, lineColor: color, lineCap: 'round' }],
+    margin: [0, 6, 0, 12],
+  };
+}
+
 function baseDefinition(
   heading: string,
   content: Content[],
   landscape = false,
+  look?: PrintLook,
 ): TDocumentDefinitions {
   const width = (landscape ? A4.height : A4.width) - 2 * MARGIN;
+  const background = sheetBackground(look, landscape);
   return {
+    ...(background ? { background: background as TDocumentDefinitions['background'] } : {}),
     pageSize: 'A4',
     pageOrientation: landscape ? 'landscape' : 'portrait',
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN + 6],
@@ -405,17 +482,37 @@ function baseDefinition(
       { text: pdfText(heading).trim() || t('exporting.untitled'), style: 'title' },
       {
         canvas: [
-          { type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 1.5, lineColor: ACCENT },
+          {
+            type: 'line',
+            x1: 0,
+            y1: 0,
+            x2: width,
+            y2: 0,
+            lineWidth: 1.5,
+            lineColor: look?.accent ?? ACCENT,
+          },
         ],
         margin: [0, 2, 0, 16],
       },
       ...content,
     ],
-    defaultStyle: { font: 'Roboto', fontSize: 11, lineHeight: 1.3, color: TEXT },
+    defaultStyle: { font: 'Roboto', fontSize: 11, lineHeight: 1.3, color: look?.text ?? TEXT },
     styles: {
-      title: { fontSize: 24, bold: true, color: PRINT.title, lineHeight: 1.15 },
-      h1: { fontSize: 20, bold: true, color: PRINT.title, lineHeight: 1.15, margin: [0, 14, 0, 6] },
-      h2: { fontSize: 16, bold: true, color: PRINT.title, lineHeight: 1.15, margin: [0, 12, 0, 5] },
+      title: { fontSize: 24, bold: true, color: look?.text ?? PRINT.title, lineHeight: 1.15 },
+      h1: {
+        fontSize: 20,
+        bold: true,
+        color: look?.text ?? PRINT.title,
+        lineHeight: 1.15,
+        margin: [0, 14, 0, 6],
+      },
+      h2: {
+        fontSize: 16,
+        bold: true,
+        color: look?.text ?? PRINT.title,
+        lineHeight: 1.15,
+        margin: [0, 12, 0, 5],
+      },
       h3: { fontSize: 13, bold: true, color: HEADER_TEXT, lineHeight: 1.15, margin: [0, 10, 0, 4] },
       paragraph: { margin: [0, 0, 0, 7] },
       listItem: { margin: [0, 0, 0, 3] },
@@ -427,10 +524,19 @@ function baseDefinition(
   };
 }
 
-export function docToPdfDefinition(heading: string, content: unknown): TDocumentDefinitions {
+export function docToPdfDefinition(
+  heading: string,
+  content: unknown,
+  look?: PrintLook,
+): TDocumentDefinitions {
+  const divider = dividerToPdf(look);
   return baseDefinition(
     heading,
-    docBlocks(content).map((node) => blockToPdf(node)),
+    docBlocks(content).map((node) =>
+      divider && node.type === 'horizontalRule' ? divider : blockToPdf(node),
+    ),
+    false,
+    look,
   );
 }
 

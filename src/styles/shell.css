@@ -589,13 +589,73 @@
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --selection: color-mix(in srgb, var(--accent) 20%, transparent);
 }
+:root[data-kind='light']:not([data-palette^='contraste']):not([data-forced='on']) .page-look {
+  --look-bg-now: var(--look-bg-light);
+  --look-backdrop-now: var(--look-backdrop-image, var(--look-backdrop-light));
+}
+:root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on']) .page-look {
+  --look-bg-now: var(--look-bg-dark);
+  --look-backdrop-now: var(--look-backdrop-image, var(--look-backdrop-dark));
+}
+.page-look[data-look-bg]:not([data-look-sheet]) {
+  background-color: var(--look-bg-now, transparent);
+}
+/* Couleur du texte de la page (issue 315) : comme l'accent, effacée par le contraste élevé. */
 :root[data-kind='light']:not([data-palette^='contraste']):not([data-forced='on'])
-  .page-look[data-look-bg] {
-  background-color: var(--look-bg-light);
+  .page-look[data-look-text] {
+  --text: var(--look-text-light);
 }
 :root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
-  .page-look[data-look-bg] {
-  background-color: var(--look-bg-dark);
+  .page-look[data-look-text] {
+  --text: var(--look-text-dark);
+}
+.page-look[data-look-text] {
+  color: var(--text);
+}
+/*
+ * Page en feuille (issue 315) : une feuille délimitée (bords arrondis, ombre légère) posée au centre
+ * d'un arrière-plan (teinte, dégradé ou image, `--look-backdrop-now`), en défilement continu.
+ * Le contraste élevé l'efface : la page redevient pleine, sans fond ni ombre.
+ */
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-scroll.page-look[data-look-sheet] {
+  --sheet-pad: calc(var(--space) * 7);
+  padding-top: calc(var(--space) * 4);
+  background: var(--look-backdrop-now, var(--bg-elev-2));
+  background-position: center;
+  background-size: cover;
+  /* L'image reste en place pendant que la feuille défile. */
+  background-attachment: fixed;
+}
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-look-sheet]
+  .page-sheet {
+  max-width: calc(var(--content-width) + var(--sheet-pad) * 2);
+  margin: 0 auto;
+  padding: calc(var(--space) * 6) var(--sheet-pad) calc(var(--space) * 8);
+  border: var(--border-line);
+  border-radius: calc(var(--radius) * 2);
+  background-color: var(--look-bg-now, var(--bg));
+  box-shadow: var(--shadow-md);
+  overflow: clip;
+}
+/* La couverture occupe le haut de la feuille, dans ses bords arrondis. */
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-look-sheet]
+  .page-sheet
+  .page-cover {
+  margin: calc(var(--space) * -6) calc(var(--sheet-pad) * -1) calc(var(--space) * 2.5);
+}
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-look-sheet]
+  .page.wide {
+  max-width: none;
+}
+@media (max-width: 720px) {
+  .page-scroll.page-look[data-look-sheet] {
+    --sheet-pad: calc(var(--space) * 3);
+    padding-inline: calc(var(--space) * 1.5);
+  }
 }
 /* Papier : le motif défile avec la page (`local`). */
 .page-look[data-look-paper] {

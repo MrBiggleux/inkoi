@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
@@ -9,6 +9,7 @@ import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
 import { lookAttributes, readLook } from '@/features/appearance/model';
 import { isReadOnlyPage } from '@/lib/pageKinds';
+import { useCoverRequest } from '@/store/coverRequest';
 import { useLibrary } from '@/store/library';
 import { useUpdates } from '@/store/updates';
 import { useUiStore } from '@/store/ui';
@@ -140,7 +141,8 @@ export function PageView() {
   const appearance = useLibrary((s) =>
     currentId ? s.metas.get(currentId)?.appearance : undefined,
   );
-  const look = useMemo(() => lookAttributes(readLook(appearance)), [appearance]);
+  const pageLook = useMemo(() => readLook(appearance), [appearance]);
+  const look = useMemo(() => lookAttributes(pageLook), [pageLook]);
   // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page.
 
   useEffect(() => {
@@ -170,6 +172,20 @@ export function PageView() {
     void update(page.id, { cover });
   };
 
+  // Couverture choisie depuis le panneau Apparence (#315) : appliquée à la page ouverte.
+  const coverNonce = useCoverRequest((s) => s.nonce);
+  const [seenCoverNonce, setSeenCoverNonce] = useState(coverNonce);
+  if (coverNonce !== seenCoverNonce) {
+    // Astuce React : réagir à un changement pendant le rendu (et non dans un effet) évite un rendu
+    // de plus ; l'écriture, elle, part en microtâche, hors du rendu.
+    setSeenCoverNonce(coverNonce);
+    const { pageId, cover } = useCoverRequest.getState();
+    if (page && pageId === page.id) {
+      setPage({ ...page, cover });
+      queueMicrotask(() => void update(page.id, { cover }));
+    }
+  }
+
   // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page.
   const { scroller, restore } = usePageViewMemory(currentId, page?.id ?? null);
 
@@ -181,70 +197,87 @@ export function PageView() {
     page?.kind === 'diagram' ||
     page?.kind === 'portfolio';
 
+  // Feuille (#315) : seulement pour un document ; ailleurs, la page reste pleine.
+  const sheet = !!pageLook.sheet && page?.kind === 'document';
+  const data = sheet
+    ? look.data
+    : Object.fromEntries(
+        Object.entries(look.data).filter(
+          ([k]) => k !== 'data-look-sheet' && k !== 'data-look-backdrop',
+        ),
+      );
+
   return (
     <div
       ref={scroller}
       className="page-scroll page-look"
       style={look.style}
-      {...look.data}
+      {...data}
       // Papier d'un document : traits portés par les blocs de texte (editor.css, #89).
       data-look-kind={page?.kind}
     >
-      {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
-      {page?.cover && (
-        <PageCover key={page.id} cover={page.cover} onChange={changeCover} wide={wide}>
-          {/* Titre sur la couverture : l'en-tête quitte l'article pour se poser sur le bandeau. */}
-          {titleOnCover && <PageHeader page={page} onCoverChange={changeCover} onCover />}
-        </PageCover>
-      )}
-      <AnimatePresence mode="wait">
-        {page ? (
-          <motion.article
-            key={`${page.id}:${revision}`}
-            ref={restore}
-            className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-          >
-            {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
-            {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}
-            {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
-            <Suspense fallback={<div className="loading-bar" />}>
-              <Editor page={page} />
-            </Suspense>
-          </motion.article>
-        ) : failure && failure.id === currentId ? (
-          <motion.div
-            key={`failure:${failure.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-          >
-            <PageFailure id={failure.id} error={failure.error} />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="empty"
-            className="empty-state"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-          >
-            <Illustration kind="start" size={180} />
-            <h1>{t('shell.pageView.emptyTitle')}</h1>
-            <p className="muted">{t('shell.pageView.emptyHint')}</p>
-            <div className="row">
-              {(['document', 'notebook', 'database', 'spreadsheet'] as const).map((kind) => (
-                <button key={kind} className="btn" onClick={() => create(kind)}>
-                  <PageIcon kind={kind} size={15} /> {t(`shell.pageView.quick.${kind}`)}
-                </button>
-              ))}
-              <button className="btn primary" onClick={() => setTemplatesOpen(true)}>
-                {t('shell.pageView.templates')}
-              </button>
-            </div>
-          </motion.div>
+      <SheetFrame on={sheet}>
+        {/* Hors de l'article : la couverture prend toute la largeur, quelle que soit celle du texte. */}
+        {page?.cover && (
+          <PageCover key={page.id} cover={page.cover} onChange={changeCover} wide={wide}>
+            {/* Titre sur la couverture : l'en-tête quitte l'article pour se poser sur le bandeau. */}
+            {titleOnCover && <PageHeader page={page} onCoverChange={changeCover} onCover />}
+          </PageCover>
         )}
-      </AnimatePresence>
+        <AnimatePresence mode="wait">
+          {page ? (
+            <motion.article
+              key={`${page.id}:${revision}`}
+              ref={restore}
+              className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+            >
+              {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
+              {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}
+              {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
+              <Suspense fallback={<div className="loading-bar" />}>
+                <Editor page={page} />
+              </Suspense>
+            </motion.article>
+          ) : failure && failure.id === currentId ? (
+            <motion.div
+              key={`failure:${failure.id}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+            >
+              <PageFailure id={failure.id} error={failure.error} />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="empty"
+              className="empty-state"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+            >
+              <Illustration kind="start" size={180} />
+              <h1>{t('shell.pageView.emptyTitle')}</h1>
+              <p className="muted">{t('shell.pageView.emptyHint')}</p>
+              <div className="row">
+                {(['document', 'notebook', 'database', 'spreadsheet'] as const).map((kind) => (
+                  <button key={kind} className="btn" onClick={() => create(kind)}>
+                    <PageIcon kind={kind} size={15} /> {t(`shell.pageView.quick.${kind}`)}
+                  </button>
+                ))}
+                <button className="btn primary" onClick={() => setTemplatesOpen(true)}>
+                  {t('shell.pageView.templates')}
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </SheetFrame>
     </div>
   );
+}
+
+/** Feuille posée sur l'arrière-plan (#315) ; sans feuille, le contenu reste tel quel. */
+function SheetFrame({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <div className="page-sheet">{children}</div> : children;
 }

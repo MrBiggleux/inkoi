@@ -14,6 +14,8 @@ import { saveFile } from '@/lib/files';
 import { describeError, useT } from '@/i18n';
 import { getFullPage } from './fullPage';
 import type { Page } from '@/lib/types';
+import { readLook } from '@/features/appearance/model';
+import { useLibrary } from '@/store/library';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { exportFormatsFor, exportPage, printPage, type ExportFormat } from './index';
@@ -41,7 +43,8 @@ export function ExportDialog({ pageId }: { pageId: string }) {
     if (!page) return;
     setBusy(format);
     try {
-      const result = await exportPage(page, format);
+      const appearance = useLibrary.getState().metas.get(page.id)?.appearance;
+      const result = await exportPage(page, format, readLook(appearance));
       if (await saveFile(result.filename, result.data)) {
         toast(t('exporting.exported', { file: result.filename }), 'success');
         close();

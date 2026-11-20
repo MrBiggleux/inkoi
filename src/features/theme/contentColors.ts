@@ -218,6 +218,10 @@ export const PRINT = {
   quoteText: '#4f4a42',
   highlight: HIGHLIGHT,
   paper: '#ffffff',
+  /** Page en feuille exportée (#315) : arrière-plan par défaut, ombre et bord de la feuille. */
+  backdrop: '#ede5d6',
+  sheetShadow: 'rgba(40, 32, 20, 0.14)',
+  sheetBorder: '#e2dccf',
 };
 
 /**
@@ -257,4 +261,58 @@ export const PAGE_BACKGROUNDS: { id: PageBackgroundId; light: string; dark: stri
   { id: 'sky', light: '#eaf1f7', dark: '#1b212a' },
   { id: 'rose', light: '#f7ebeb', dark: '#2a1f22' },
   { id: 'lavender', light: '#f0ecf6', dark: '#221f2a' },
+];
+
+/**
+ * Arrière-plans d'une page en feuille (#315) : teinte unie ou dégradé, claire et sombre, posés
+ * derrière la feuille (le texte est sur la feuille, jamais dessus). Valeurs CSS complètes.
+ */
+export type PageBackdropId =
+  | 'linen'
+  | 'stone'
+  | 'moss'
+  | 'mist'
+  | 'clay'
+  | 'dusk'
+  | 'sunrise'
+  | 'lagoon'
+  | 'orchard'
+  | 'twilight';
+export const PAGE_BACKDROPS: { id: PageBackdropId; light: string; dark: string }[] = [
+  { id: 'linen', light: '#ede5d6', dark: '#1d1a16' },
+  { id: 'stone', light: '#e2e1dc', dark: '#1b1b1d' },
+  { id: 'moss', light: '#dbe4d3', dark: '#18201a' },
+  { id: 'mist', light: '#d9e4ee', dark: '#161c24' },
+  { id: 'clay', light: '#efd9cc', dark: '#241a16' },
+  { id: 'dusk', light: '#e2dbec', dark: '#1d1925' },
+  {
+    id: 'sunrise',
+    light: 'linear-gradient(160deg, #f7d9c4 0%, #f3c6cf 55%, #dccdf0 100%)',
+    dark: 'linear-gradient(160deg, #3a2622 0%, #352230 55%, #272539 100%)',
+  },
+  {
+    id: 'lagoon',
+    light: 'linear-gradient(160deg, #cfe9e4 0%, #cddff2 100%)',
+    dark: 'linear-gradient(160deg, #15302d 0%, #172437 100%)',
+  },
+  {
+    id: 'orchard',
+    light: 'linear-gradient(160deg, #e4ecc8 0%, #f4e2bf 100%)',
+    dark: 'linear-gradient(160deg, #262d17 0%, #33291a 100%)',
+  },
+  {
+    id: 'twilight',
+    light: 'linear-gradient(160deg, #d6d9f2 0%, #ecd3e6 100%)',
+    dark: 'linear-gradient(160deg, #1d2140 0%, #33203a 100%)',
+  },
+];
+
+/** Couleurs du texte d'une page (#315), claire et sombre : lisibles sur les fonds de page. */
+export type PageTextId = 'graphite' | 'ink' | 'walnut' | 'forest' | 'plum';
+export const PAGE_TEXTS: { id: PageTextId; light: string; dark: string }[] = [
+  { id: 'graphite', light: '#33312d', dark: '#e4e1da' },
+  { id: 'ink', light: '#24324f', dark: '#d3dcef' },
+  { id: 'walnut', light: '#4a3426', dark: '#ecdccd' },
+  { id: 'forest', light: '#25402c', dark: '#d2e5d4' },
+  { id: 'plum', light: '#43294f', dark: '#e6d5ee' },
 ];

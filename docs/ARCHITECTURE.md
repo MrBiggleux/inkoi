@@ -987,6 +987,18 @@ chaque fond, accent ≥ 4,5:1 sur le fond du thème et sur chaque fond. Réglage
 (`AppearancePanel.tsx`, page ouverte), ouvert par « Apparence… » du menu de la page ou la palette ; écriture
 immédiate, rétablie si elle échoue (`useLibrary.setLook`, même chemin que les réglages des dossiers).
 
+**Page en feuille** (#315) : l'apparence d'un document s'enrichit de `sheet`, `backdrop` (teinte ou dégradé de
+`PAGE_BACKDROPS`), `backdropImage` (image réduite à 1 600 px en `data:`, ou `https:` ; lue seulement si sûre,
+`isBackdropImage`), `text` (`PAGE_TEXTS`, ≥ 7:1 sur chaque fond, testé) et `divider` (`line`, `pattern`, `hand`).
+`PageView` enveloppe alors couverture et article dans `.page-sheet` (seulement pour un document) : l'arrière-plan reste
+sur `.page-scroll` (`--look-backdrop-now`, image fixe pendant le défilement), la feuille prend la couleur du document,
+des bords arrondis et une ombre ; le contraste élevé efface feuille, arrière-plan et couleur du texte. Les séparateurs
+sont dessinés en CSS (`editor.css`, masque SVG pour le tracé à la main). Galerie « Tous les styles » : `LOOK_PRESETS`,
+appliqués par `replaceLook` (qui remplace toute l'apparence, comme un style enregistré). Couverture choisie depuis le
+panneau : `store/coverRequest.ts`, appliquée par `PageView` qui tient la page ouverte. Exports : `export/printLook.ts`
+prend les variantes claires ; le HTML ajoute fond, feuille, police et séparateurs, le PDF dessine fond et feuille sous
+chaque page (`background` de pdfmake, première teinte d'un dégradé, image JPEG ou PNG intégrée) et ses séparateurs.
+
 **Description de page** (#287) : colonne `page_meta.description` = `{ text, hidden }` (Markdown léger, 4 000 caractères
 au plus ; vide, elle disparaît), migration `meta::MIGRATION_DESCRIPTION`, gardée par la corbeille et synchronisée avec
 la page. Affichée par `app/PageDescription.tsx` (rendu `MarkdownText`, écriture au clic), sous le titre, ou en tête

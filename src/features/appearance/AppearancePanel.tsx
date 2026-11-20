@@ -1,16 +1,36 @@
-import { Check, Plus, RotateCcw, X } from 'lucide-react';
+import { Check, ImagePlus, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Select } from '@/bestiaire/Select';
+import { useAnchor } from '@/components/Popover';
 import { EmptyState } from '@/components/Illustration';
-import { PAGE_ACCENTS, PAGE_BACKGROUNDS } from '@/features/theme/contentColors';
+import { CoverPicker } from '@/features/cover/PageCover';
+import {
+  PAGE_ACCENTS,
+  PAGE_BACKDROPS,
+  PAGE_BACKGROUNDS,
+  PAGE_TEXTS,
+} from '@/features/theme/contentColors';
 import { FONT_STACKS, type ContentWidth, type FontStack } from '@/features/theme/tokens';
 import { useT } from '@/i18n';
+import { imageToDataUrl, pickImageFile } from '@/lib/files';
+import { useCoverRequest } from '@/store/coverRequest';
 import { useLibrary } from '@/store/library';
 import { useLooks } from '@/store/looks';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { FONTS, PAPERS, readLook, WIDTHS, type PageLook, type Paper } from './model';
+import {
+  DIVIDERS,
+  FONTS,
+  LOOK_PRESETS,
+  PAPERS,
+  readLook,
+  replaceLook,
+  WIDTHS,
+  type Divider,
+  type PageLook,
+  type Paper,
+} from './model';
 import './appearance.css';
 
 const THEME = 'theme';
@@ -19,6 +39,9 @@ const THEME = 'theme';
  * Panneau Apparence (#89, ADR 0010 couche 3) : police, papier, accent, largeur et fond de la page
  * ouverte (document, carnet, dossier…). Chaque réglage s'applique aussitôt à cette page seule ;
  * « Thème » le rend au thème de l'application. Gardé dans `page_meta`, donc synchronisé.
+ *
+ * Style d'un document (#315) : galerie « Tous les styles », page en feuille sur un arrière-plan
+ * (teinte, dégradé ou image), couleur du texte, séparateurs et couverture.
  */
 export function AppearancePanel() {
   const t = useT();
@@ -43,6 +66,7 @@ export function AppearancePanel() {
   const id = page.id;
   const root = document.documentElement.dataset;
   const contrast = root.palette?.startsWith('contraste') || root.forced === 'on';
+  const isDocument = page.kind === 'document';
 
   const fontOptions = [
     { value: THEME, label: t('panels.appearance.theme') },
@@ -66,6 +90,63 @@ export function AppearancePanel() {
       <p className="hint">
         {t('panels.appearance.intro', { title: page.title || t('common.untitled') })}
       </p>
+
+      {isDocument && <PresetGallery onApply={(preset) => void set(id, replaceLook(preset))} />}
+
+      {isDocument && (
+        <fieldset className="look-field">
+          <legend>{t('panels.appearance.layout')}</legend>
+          <div
+            className="look-swatches"
+            role="radiogroup"
+            aria-label={t('panels.appearance.layout')}
+          >
+            {(['full', 'sheet'] as const).map((mode) => {
+              const on = (look.sheet ? 'sheet' : 'full') === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={`chip${on ? ' on' : ''}`}
+                  onClick={() => void set(id, { sheet: mode === 'sheet' ? true : null })}
+                >
+                  {t(`panels.appearance.layouts.${mode}`)}
+                </button>
+              );
+            })}
+          </div>
+          <label className="look-check">
+            <input
+              type="checkbox"
+              checked={look.width === 'wide' || look.width === 'full'}
+              onChange={(e) => void set(id, { width: e.target.checked ? 'wide' : null })}
+            />
+            <span>{t('panels.appearance.widePage')}</span>
+          </label>
+        </fieldset>
+      )}
+
+      {isDocument && look.sheet && (
+        <fieldset className="look-field">
+          <legend>{t('panels.appearance.backdrop')}</legend>
+          <Swatches
+            label={t('panels.appearance.backdrop')}
+            value={look.backdropImage ? null : (look.backdrop ?? null)}
+            options={PAGE_BACKDROPS.map((b) => ({
+              id: b.id,
+              label: t(`panels.appearance.backdrops.${b.id}`),
+              style: { '--swatch-light': b.light, '--swatch-dark': b.dark } as CSSProperties,
+            }))}
+            onChange={(backdrop) => void set(id, { backdrop, backdropImage: null })}
+          />
+          <BackdropImage
+            image={look.backdropImage}
+            onChange={(backdropImage) => void set(id, { backdropImage })}
+          />
+        </fieldset>
+      )}
 
       <label className="look-field">
         <span>{t('panels.appearance.font')}</span>
@@ -131,7 +212,11 @@ export function AppearancePanel() {
       </fieldset>
 
       <fieldset className="look-field">
-        <legend>{t('panels.appearance.background')}</legend>
+        <legend>
+          {look.sheet && isDocument
+            ? t('panels.appearance.sheetColor')
+            : t('panels.appearance.background')}
+        </legend>
         <Swatches
           label={t('panels.appearance.background')}
           value={look.background ?? null}
@@ -144,6 +229,56 @@ export function AppearancePanel() {
         />
       </fieldset>
 
+      <fieldset className="look-field">
+        <legend>{t('panels.appearance.text')}</legend>
+        <Swatches
+          label={t('panels.appearance.text')}
+          value={look.text ?? null}
+          options={PAGE_TEXTS.map((c) => ({
+            id: c.id,
+            label: t(`panels.appearance.texts.${c.id}`),
+            style: { '--swatch-light': c.light, '--swatch-dark': c.dark } as CSSProperties,
+          }))}
+          onChange={(text) => void set(id, { text })}
+        />
+      </fieldset>
+
+      {isDocument && (
+        <fieldset className="look-field">
+          <legend>{t('panels.appearance.divider')}</legend>
+          <div
+            className="look-papers"
+            role="radiogroup"
+            aria-label={t('panels.appearance.divider')}
+          >
+            {([null, ...DIVIDERS] as (Divider | null)[]).map((divider) => {
+              const on = (look.divider ?? null) === divider;
+              return (
+                <button
+                  key={divider ?? 'theme'}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={`look-paper${on ? ' on' : ''}`}
+                  onClick={() => void set(id, { divider })}
+                >
+                  <span
+                    className="look-divider-sample"
+                    data-divider={divider ?? 'theme'}
+                    aria-hidden
+                  />
+                  {divider
+                    ? t(`panels.appearance.dividers.${divider}`)
+                    : t('panels.appearance.theme')}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+
+      {isDocument && <CoverButton pageId={id} />}
+
       {contrast && <p className="hint look-contrast">{t('panels.appearance.contrast')}</p>}
 
       <SavedStyles pageId={id} look={look} />
@@ -152,9 +287,7 @@ export function AppearancePanel() {
         type="button"
         className="btn small"
         disabled={Object.keys(look).length === 0}
-        onClick={() =>
-          void set(id, { font: null, paper: null, accent: null, width: null, background: null })
-        }
+        onClick={() => void set(id, replaceLook({}))}
       >
         <RotateCcw size={13} aria-hidden /> {t('panels.appearance.reset')}
       </button>
@@ -224,14 +357,7 @@ function SavedStyles({ pageId, look }: { pageId: string; look: PageLook }) {
     setName('');
   };
   // Un style remplace toute l'apparence : un réglage absent revient au thème.
-  const apply = (saved: PageLook) =>
-    void useLibrary.getState().setLook(pageId, {
-      font: saved.font ?? null,
-      paper: saved.paper ?? null,
-      accent: saved.accent ?? null,
-      width: saved.width ?? null,
-      background: saved.background ?? null,
-    });
+  const apply = (saved: PageLook) => void useLibrary.getState().setLook(pageId, replaceLook(saved));
   return (
     <fieldset className="look-field">
       <legend>{t('panels.appearance.styles.title')}</legend>
@@ -275,6 +401,109 @@ function SavedStyles({ pageId, look }: { pageId: string; look: PageLook }) {
           <Plus size={13} aria-hidden /> {t('panels.appearance.styles.save')}
         </button>
       </form>
+    </fieldset>
+  );
+}
+
+/**
+ * Galerie « Tous les styles » (#315) : préréglages complets, chacun montré en miniature (arrière-plan,
+ * feuille, accent et police), appliqués en un clic.
+ */
+function PresetGallery({ onApply }: { onApply: (look: PageLook) => void }) {
+  const t = useT();
+  return (
+    <fieldset className="look-field">
+      <legend>{t('panels.appearance.presets.title')}</legend>
+      <div className="look-presets">
+        {LOOK_PRESETS.map((preset) => {
+          const look: PageLook = preset.look;
+          const backdrop = PAGE_BACKDROPS.find((b) => b.id === look.backdrop);
+          const sheet = PAGE_BACKGROUNDS.find((b) => b.id === look.background);
+          const accent = PAGE_ACCENTS.find((a) => a.id === look.accent);
+          const text = PAGE_TEXTS.find((c) => c.id === look.text);
+          const vars: Record<string, string> = {};
+          const both = (name: string, value?: { light: string; dark: string }) => {
+            if (!value) return;
+            vars[`--${name}-light`] = value.light;
+            vars[`--${name}-dark`] = value.dark;
+          };
+          both('p-backdrop', backdrop);
+          both('p-sheet', sheet);
+          both('p-accent', accent);
+          both('p-text', text);
+          if (look.font) vars['--p-font'] = FONT_STACKS[look.font];
+          const name = t(`panels.appearance.presets.${preset.id}`);
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className="look-preset"
+              data-sheet={look.sheet ? 'on' : undefined}
+              style={vars as CSSProperties}
+              aria-label={t('panels.appearance.presets.apply', { name })}
+              onClick={() => onApply(look)}
+            >
+              <span className="look-preset-sample" aria-hidden>
+                <span className="look-preset-sheet">
+                  <span className="look-preset-title">Aa</span>
+                  <span className="look-preset-rule" />
+                </span>
+              </span>
+              <span className="look-preset-name">{name}</span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Image d'arrière-plan (#315) : choisie sur l'appareil, réduite et gardée avec la page. */
+function BackdropImage({
+  image,
+  onChange,
+}: {
+  image: string | undefined;
+  onChange: (image: string | null) => void;
+}) {
+  const t = useT();
+  const choose = async () => {
+    const file = await pickImageFile();
+    if (file) onChange(await imageToDataUrl(file, 1600, 0.8));
+  };
+  return (
+    <div className="look-row">
+      <button type="button" className="btn small" onClick={() => void choose()}>
+        <ImagePlus size={13} aria-hidden />{' '}
+        {image ? t('panels.appearance.backdropImageChange') : t('panels.appearance.backdropImage')}
+      </button>
+      {image && (
+        <button type="button" className="btn small" onClick={() => onChange(null)}>
+          <Trash2 size={13} aria-hidden /> {t('panels.appearance.backdropImageRemove')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Couverture de la page (#315) : même choix que dans l'en-tête, appliqué à la page ouverte. */
+function CoverButton({ pageId }: { pageId: string }) {
+  const t = useT();
+  const picker = useAnchor();
+  return (
+    <fieldset className="look-field">
+      <legend>{t('panels.appearance.cover')}</legend>
+      <div className="look-row">
+        <button type="button" className="btn small" onClick={picker.toggle}>
+          <ImagePlus size={13} aria-hidden /> {t('panels.appearance.coverChoose')}
+        </button>
+      </div>
+      <CoverPicker
+        anchor={picker.anchor}
+        onClose={picker.close}
+        onPick={(cover) => useCoverRequest.getState().request(pageId, cover)}
+        current={null}
+      />
     </fieldset>
   );
 }

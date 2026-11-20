@@ -2,10 +2,14 @@ import type { CSSProperties } from 'react';
 import { withAppearance } from '@/features/library/model';
 import {
   PAGE_ACCENTS,
+  PAGE_BACKDROPS,
   PAGE_BACKGROUNDS,
   PAGE_ON_ACCENT,
+  PAGE_TEXTS,
   type PageAccentId,
+  type PageBackdropId,
   type PageBackgroundId,
+  type PageTextId,
 } from '@/features/theme/contentColors';
 import {
   CONTENT_WIDTH,
@@ -27,16 +31,61 @@ export type Paper = (typeof PAPERS)[number];
 export const WIDTHS: ContentWidth[] = ['narrow', 'medium', 'wide', 'full'];
 export const FONTS = Object.keys(FONT_STACKS) as FontStack[];
 
+/** Style des séparateurs (`horizontalRule`, #315) : trait, motif de points, trait à la main. */
+export const DIVIDERS = ['line', 'pattern', 'hand'] as const;
+export type Divider = (typeof DIVIDERS)[number];
+
 export interface PageLook {
   font?: FontStack;
   paper?: Paper;
   accent?: PageAccentId;
   width?: ContentWidth;
+  /** Couleur du document (de la feuille, en mode feuille). */
   background?: PageBackgroundId;
+  /** Mode « feuille » (#315) : la page est une feuille délimitée posée sur un arrière-plan. */
+  sheet?: boolean;
+  /** Arrière-plan de la feuille : teinte ou dégradé… */
+  backdrop?: PageBackdropId;
+  /** …ou image (`data:image/…` réduite, ou `https:`), qui l'emporte. */
+  backdropImage?: string;
+  text?: PageTextId;
+  divider?: Divider;
+}
+
+/** Clés de l'apparence, pour tout remettre au thème ou appliquer un style complet. */
+export const LOOK_KEYS = [
+  'font',
+  'paper',
+  'accent',
+  'width',
+  'background',
+  'sheet',
+  'backdrop',
+  'backdropImage',
+  'text',
+  'divider',
+] as const satisfies readonly (keyof PageLook)[];
+
+/** Patch qui remplace toute l'apparence par `look` (un réglage absent revient au thème). */
+export function replaceLook(look: PageLook): { [K in keyof PageLook]: PageLook[K] | null } {
+  return Object.fromEntries(LOOK_KEYS.map((k) => [k, look[k] ?? null])) as {
+    [K in keyof PageLook]: PageLook[K] | null;
+  };
+}
+
+/** Image d'arrière-plan acceptée : intégrée (image réduite) ou en `https:`, sans guillemet. */
+export function isBackdropImage(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^(data:image\/(png|jpeg|webp|gif);base64,|https:\/\/)/i.test(value) &&
+    !/["'\\()\s]/.test(value.replace(/^data:[^,]*,/, ''))
+  );
 }
 
 const ACCENT_IDS = PAGE_ACCENTS.map((a) => a.id);
 const BACKGROUND_IDS = PAGE_BACKGROUNDS.map((b) => b.id);
+const BACKDROP_IDS = PAGE_BACKDROPS.map((b) => b.id);
+const TEXT_IDS = PAGE_TEXTS.map((c) => c.id);
 
 /** Apparence lue ; une valeur inconnue (version plus récente, fichier modifié) est ignorée. */
 export function readLook(appearance: unknown): PageLook {
@@ -50,6 +99,11 @@ export function readLook(appearance: unknown): PageLook {
     accent: pick(raw.accent, ACCENT_IDS),
     width: pick(raw.width, WIDTHS),
     background: pick(raw.background, BACKGROUND_IDS),
+    sheet: raw.sheet === true ? true : undefined,
+    backdrop: pick(raw.backdrop, BACKDROP_IDS),
+    backdropImage: isBackdropImage(raw.backdropImage) ? raw.backdropImage : undefined,
+    text: pick(raw.text, TEXT_IDS),
+    divider: pick(raw.divider, DIVIDERS),
   };
   return Object.fromEntries(Object.entries(look).filter(([, v]) => v !== undefined));
 }
@@ -92,6 +146,25 @@ export function lookAttributes(look: PageLook): {
     style['--look-bg-dark'] = background.dark;
     data['data-look-bg'] = background.id;
   }
+  const text = PAGE_TEXTS.find((c) => c.id === look.text);
+  if (text) {
+    style['--look-text-light'] = text.light;
+    style['--look-text-dark'] = text.dark;
+    data['data-look-text'] = text.id;
+  }
+  if (look.divider) data['data-look-divider'] = look.divider;
+  if (look.sheet) {
+    data['data-look-sheet'] = 'on';
+    const backdrop = PAGE_BACKDROPS.find((b) => b.id === look.backdrop);
+    if (look.backdropImage) {
+      style['--look-backdrop-image'] = `url("${look.backdropImage}")`;
+      data['data-look-backdrop'] = 'image';
+    } else if (backdrop) {
+      style['--look-backdrop-light'] = backdrop.light;
+      style['--look-backdrop-dark'] = backdrop.dark;
+      data['data-look-backdrop'] = backdrop.id;
+    }
+  }
   return { style: style as CSSProperties, data };
 }
 
@@ -121,3 +194,77 @@ export function readSavedLooks(value: unknown): SavedLook[] {
     .filter((s) => s.name && Object.keys(s.look).length > 0)
     .slice(0, MAX_SAVED_LOOKS);
 }
+
+/**
+ * Galerie « Tous les styles » (#315) : préréglages complets, appliqués en un clic (ils remplacent
+ * toute l'apparence). Noms traduits : `panels.appearance.presets.<id>`.
+ */
+export const LOOK_PRESETS = [
+  {
+    id: 'paper',
+    look: {
+      sheet: true,
+      backdrop: 'linen',
+      background: 'cream',
+      text: 'walnut',
+      font: 'literata',
+      divider: 'hand',
+    },
+  },
+  {
+    id: 'studio',
+    look: { sheet: true, backdrop: 'stone', accent: 'ink', text: 'graphite', divider: 'line' },
+  },
+  {
+    id: 'garden',
+    look: {
+      sheet: true,
+      backdrop: 'moss',
+      background: 'sage',
+      accent: 'sage',
+      text: 'forest',
+      font: 'humanist',
+      divider: 'pattern',
+    },
+  },
+  {
+    id: 'lagoon',
+    look: {
+      sheet: true,
+      backdrop: 'lagoon',
+      background: 'sky',
+      accent: 'teal',
+      text: 'ink',
+      font: 'geometric',
+      divider: 'line',
+    },
+  },
+  {
+    id: 'sunrise',
+    look: {
+      sheet: true,
+      backdrop: 'sunrise',
+      background: 'rose',
+      accent: 'berry',
+      font: 'fraunces',
+      divider: 'hand',
+    },
+  },
+  {
+    id: 'twilight',
+    look: {
+      sheet: true,
+      backdrop: 'twilight',
+      background: 'lavender',
+      accent: 'plum',
+      text: 'plum',
+      font: 'serif',
+      divider: 'pattern',
+    },
+  },
+  {
+    id: 'journal',
+    look: { paper: 'lined', background: 'cream', font: 'caveat', accent: 'terracotta' },
+  },
+] as const satisfies readonly { id: string; look: PageLook }[];
+export type LookPresetId = (typeof LOOK_PRESETS)[number]['id'];

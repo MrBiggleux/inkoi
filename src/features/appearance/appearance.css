@@ -134,3 +134,126 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Page en feuille (issue 315) : galerie « Tous les styles », séparateurs, rangées de boutons. */
+.look-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.look-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+.look-preset:hover {
+  border-color: var(--accent);
+}
+.look-preset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.look-preset-sample {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 58px;
+  padding: 8px 10px 0;
+  border-radius: calc(var(--radius) * 0.75);
+  background: var(--p-backdrop-light, var(--bg-elev-2));
+}
+.look-preset:not([data-sheet]) .look-preset-sample {
+  padding: 0;
+}
+.look-preset-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 6px 8px;
+  border-radius: 4px 4px 0 0;
+  background: var(--p-sheet-light, var(--bg));
+  box-shadow: var(--shadow-sm);
+}
+.look-preset:not([data-sheet]) .look-preset-sheet {
+  border-radius: inherit;
+  box-shadow: none;
+}
+.look-preset-title {
+  color: var(--p-text-light, var(--text));
+  font-family: var(--p-font, inherit);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1;
+}
+.look-preset-rule {
+  width: 60%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--p-accent-light, var(--accent));
+}
+[data-kind='dark'] .look-preset-sample {
+  background: var(--p-backdrop-dark, var(--bg-elev-2));
+}
+[data-kind='dark'] .look-preset-sheet {
+  background: var(--p-sheet-dark, var(--bg));
+}
+[data-kind='dark'] .look-preset-title {
+  color: var(--p-text-dark, var(--text));
+}
+[data-kind='dark'] .look-preset-rule {
+  background: var(--p-accent-dark, var(--accent));
+}
+.look-preset-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.look-divider-sample {
+  flex: none;
+  width: 26px;
+  height: 10px;
+  border-top: var(--border-line);
+  margin-top: 6px;
+}
+.look-divider-sample[data-divider='line'] {
+  border-top: 2px solid var(--accent);
+}
+.look-divider-sample[data-divider='pattern'] {
+  border: none;
+  background: radial-gradient(circle, var(--accent) 1.4px, transparent 1.9px) center / 7px 6px
+    repeat-x;
+}
+.look-divider-sample[data-divider='hand'] {
+  border: none;
+  background: var(--accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='10' viewBox='0 0 26 10'%3E%3Cpath d='M1 5.5c4-2.6 7-2.8 11-.6s7 2.2 13-1' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 26px 10px no-repeat;
+}
+.look-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.look-row .btn {
+  min-height: 44px;
+}
+.look-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}

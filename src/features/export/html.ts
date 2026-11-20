@@ -22,6 +22,7 @@ import {
   textColor,
   type PMNode,
 } from './prosemirror';
+import { lookCss, type PrintLook } from './printLook';
 import { notebookSvgBodies, type ImageData } from './svg';
 import { databaseDocument, pageTable, type TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
@@ -278,10 +279,11 @@ function htmlDocument(title: string, body: string, styles = STYLES): string {
   );
 }
 
-export function docToHtml(heading: string, content: unknown): string {
+export function docToHtml(heading: string, content: unknown, look?: PrintLook): string {
   return htmlDocument(
     heading,
     `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(docBlocks(content))}`,
+    STYLES + lookCss(look),
   );
 }
 
