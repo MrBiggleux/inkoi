@@ -5,4 +5,5 @@ permissions = [
   "allow-data-export",
   "allow-data-import",
   "allow-data-import-notion",
+  "allow-data-import-craft",
 ]

@@ -366,6 +366,7 @@ export const en: HelpContent = {
           items: [
             '**All my data** (Settings › Data): a ZIP archive readable without Inkoi, and its import, which overwrites nothing.',
             '**Notion import**: a “Markdown & CSV” export (ZIP), with no account and no network; a report lists what could not be converted as is.',
+            '**Craft import**: a Markdown export of a folder or a document (ZIP or `.md`), with the same rules; folders, subpages, images, highlights and callouts are kept.',
             '**Export a page**: PDF, Word, Markdown, HTML, CSV or SVG depending on its type, from its menu.',
             '**Automatic backup** before each update of the database format (`backups` folder, 5 kept).',
             '**Unreadable content** is set aside as is, never erased: the page says so and offers to start again from an empty page.',

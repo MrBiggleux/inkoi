@@ -348,6 +348,15 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     dossier.
   - Lecture et conversion (`plan`) hors du fil de l'interface et sans verrou ; seule l'écriture (`Plan::commit`)
     verrouille la base. 1 000 pages : environ 0,2 s en version optimisée (test `mille_pages`).
+- **Export Craft en Markdown** (#300, `inkoi_core::craft`, commande `data_import_craft`) : réutilise la lecture
+  du ZIP, le convertisseur Markdown et `Plan` de Notion. Un `.md` devient un document (titré par son premier titre
+  de niveau 1, sinon le nom du fichier), un dossier devient un dossier, sauf `X/` ou `X.assets/` voisin de `X.md`,
+  qui range les sous-pages et les fichiers de `X` (sous-pages dans l'ordre des liens de `X`, puis l'alphabet).
+  Identifiants UUID v5 tirés du chemin : un second import ne duplique rien. `==texte==` devient un surlignage hors
+  du code, `<callout>` un encadré ; un lien `craftdocs://` (document hors de l'export) garde son texte et figure au
+  rapport. Un `.md` seul est enveloppé dans un ZIP en mémoire (`plan_markdown`). Moteur démo :
+  `readNotionExport(…, 'craft')`. La disposition de l'export de Craft n'est pas documentée : le lecteur s'en tient
+  aux chemins et aux liens relatifs.
   - Le moteur démo convertit en TypeScript (`lib/notionImport.ts`, mêmes règles, Markdown simplifié), testé sur le
     même export fictif (`crates/inkoi-core/tests/fixtures/notion-export/`).
 

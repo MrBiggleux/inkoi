@@ -64,6 +64,7 @@ export const tauriBackend: Backend = {
   dataExport: (fileName) => invoke('data_export', { fileName }),
   dataImport: (folderTitle) => invoke('data_import', { folderTitle }),
   dataImportNotion: (folderTitle) => invoke('data_import_notion', { folderTitle }),
+  dataImportCraft: (folderTitle) => invoke('data_import_craft', { folderTitle }),
 
   async aiComplete(request, onText) {
     // Le texte arrive par l'événement `inkoi://ai` (src-tauri/src/ai.rs) : on écoute avant

@@ -93,6 +93,7 @@ export type ErrorCode =
   | 'notAnArchive'
   | 'unsupportedArchive'
   | 'notANotionExport'
+  | 'notACraftExport'
   /* Secrets */
   | 'keyringUnavailable'
   /* Génériques */

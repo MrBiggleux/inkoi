@@ -219,6 +219,7 @@ pub fn run() {
             data::data_export,
             data::data_import,
             data::data_import_notion,
+            data::data_import_craft,
             notion::notion_import,
             notion::notion_cancel,
             onenote::onenote_import,

@@ -372,6 +372,7 @@ export const fr: HelpContent = {
           items: [
             '**Toutes mes données** (Réglages › Données) : une archive ZIP lisible sans Inkoi, et son import, qui n’écrase rien.',
             '**Import Notion** : un export « Markdown & CSV » (ZIP), sans compte ni réseau ; un rapport liste ce qui n’a pas pu être converti tel quel.',
+            '**Import Craft** : un export Markdown d’un dossier ou d’un document (ZIP ou `.md`), avec les mêmes règles ; dossiers, sous-pages, images, surlignage et encadrés sont repris.',
             '**Export d’une page** : PDF, Word, Markdown, HTML, CSV ou SVG selon son type, depuis son menu.',
             '**Sauvegarde automatique** avant chaque mise à jour du format de la base (dossier `backups`, 5 gardées).',
             'Un **contenu illisible** est mis de côté tel quel, jamais effacé : la page l’indique et propose de repartir d’une page vide.',

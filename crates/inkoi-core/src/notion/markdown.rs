@@ -99,7 +99,8 @@ fn segments(source: &str) -> Vec<Segment> {
             index += 1;
             continue;
         }
-        let tag = ["aside", "details"]
+        // `<callout>` : encadré du Markdown de Craft, traité comme l'`<aside>` de Notion.
+        let tag = ["aside", "details", "callout"]
             .into_iter()
             .find(|tag| trimmed.starts_with(&format!("<{tag}")));
         if let Some((tag, (inner, rest, next))) = tag.and_then(|tag| Some((tag, html_block(&lines, index, tag)?))) {
@@ -108,7 +109,7 @@ fn segments(source: &str) -> Vec<Segment> {
             }
             markdown.clear();
             out.push(match tag {
-                "aside" => Segment::Aside(inner),
+                "aside" | "callout" => Segment::Aside(inner),
                 _ => {
                     let (summary, inner) = split_summary(&inner);
                     Segment::Details { summary, inner }
@@ -498,6 +499,15 @@ impl<'a> Converter<'a> {
             self.marks.push(Mark::Underline);
         } else if tag == "</u>" {
             if let Some(index) = self.marks.iter().rposition(|m| *m == Mark::Underline) {
+                self.marks.remove(index);
+            }
+        } else if tag == "<mark>" {
+            // Surlignage (`==texte==` de Craft, réécrit en `<mark>`) : le jaune de l'éditeur.
+            if let Some(color) = b::highlight_color("yellow") {
+                self.marks.push(Mark::Highlight(color));
+            }
+        } else if tag == "</mark>" {
+            if let Some(index) = self.marks.iter().rposition(|m| matches!(m, Mark::Highlight(_))) {
                 self.marks.remove(index);
             }
         } else {

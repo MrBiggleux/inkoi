@@ -86,6 +86,14 @@ export const settings: Messages['settings'] = {
     notionImport: 'Import a Notion export',
     notionRule:
       'Same rule: nothing is overwritten, pages arrive in an “Imported from Notion” folder and a second import creates no duplicates. Anything that cannot be converted as is is kept as text and listed in the report.',
+    craftTitle: 'Import from Craft',
+    craftHint:
+      'In the Craft app, export a folder (folder ⋯ menu › Export, on Mac) or a document (Share › Export) as Markdown, then choose the ZIP or .md file here. No account and no network: everything happens on this device.',
+    craftImport: 'Import a Craft export',
+    craftRule:
+      'Same rule: nothing is overwritten, pages arrive in an “Imported from Craft” folder and a second import creates no duplicates. Folders and subpages keep their place, highlights and callouts are kept; a link to a document left out of the export keeps its text and is listed in the report.',
+    craftFolder: 'Imported from Craft — {date}',
+    craftReport: 'Import from Craft',
     legacyTitle: 'Data from the old web version',
     legacyHint:
       'This browser holds pages from the web version of Inkoi, which is no longer maintained. Recover them in an archive, then import it into the desktop app. Nothing is erased from the browser.',

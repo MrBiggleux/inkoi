@@ -92,6 +92,8 @@ export const errors: Messages['errors'] = {
   unsupportedArchive: 'Archive created by a newer version of Inkoi: update the application',
   notANotionExport:
     'This file is not a Notion export: in Notion, choose “Export”, format “Markdown & CSV”',
+  notACraftExport:
+    'This file is not a Craft export: in Craft, export a folder or a document as Markdown',
   keyringUnavailable:
     'System keychain unavailable: the key was not saved (unlock it, or install GNOME Keyring or KWallet on Linux)',
   interrupted: 'Dialog interrupted',

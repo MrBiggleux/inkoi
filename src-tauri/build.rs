@@ -35,6 +35,7 @@ const COMMANDS: &[&str] = &[
     "data_export",
     "data_import",
     "data_import_notion",
+    "data_import_craft",
     // IA
     "ai_complete",
     "ai_cancel",

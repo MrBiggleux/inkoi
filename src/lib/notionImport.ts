@@ -1,4 +1,5 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, unzipSync, zipSync } from 'fflate';
+import { TEXT_COLORS, translucent } from '@/features/theme/contentColors';
 import { currentLocale, t } from '@/i18n';
 import { BackendError } from './backend/errors';
 import type { PageKind } from './types';
@@ -73,6 +74,16 @@ export const ISSUE_LABELS = Object.defineProperties(
     ISSUE_CODES.map((code) => [code, { enumerable: true, get: () => t(`notion.issues.${code}`) }]),
   ),
 ) as Readonly<Record<ImportIssueCode, string>>;
+
+/** Dossier qui reçoit les pages d'un export Craft (#300). */
+export const craftFolderTitle = (date = new Date()) =>
+  t('settings.data.craftFolder', {
+    date: date.toLocaleDateString(currentLocale(), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  });
 
 /** Dossier qui reçoit les pages importées (son titre, dans la langue de l'interface). */
 export const notionFolderTitle = (date = new Date()) =>
@@ -177,12 +188,17 @@ function utf8Name(name: string): string {
 }
 
 /** Fichiers de l'export, parties imbriquées mises à plat. */
-function flatten(bytes: Uint8Array, prefix = '', depth = 0): Map<string, Uint8Array> {
+function flatten(
+  bytes: Uint8Array,
+  prefix = '',
+  depth = 0,
+  notAnExport: ExportFormat = 'notion',
+): Map<string, Uint8Array> {
   let entries: Record<string, Uint8Array>;
   try {
     entries = unzipSync(bytes);
   } catch {
-    throw new BackendError('notANotionExport');
+    throw new BackendError(NOT_AN_EXPORT[notAnExport]);
   }
   const files = new Map<string, Uint8Array>();
   for (const [raw, data] of Object.entries(entries)) {
@@ -381,14 +397,63 @@ const toBase64 = (data: Uint8Array) => {
   return btoa(binary);
 };
 
+/** Format d'export lu : Notion (Markdown & CSV) ou Craft (Markdown, #300). */
+export type ExportFormat = 'notion' | 'craft';
+
+const NOT_AN_EXPORT = { notion: 'notANotionExport', craft: 'notACraftExport' } as const;
+
+/** Identifiant stable d'un chemin (Craft n'en écrit pas) : un second import ne duplique rien. */
+function stableId(path: string): string {
+  let hex = '';
+  for (let seed = 0; hex.length < 32; seed++) {
+    // FNV-1a 32 bits, quatre graines : de quoi remplir un UUID.
+    let h = 0x811c9dc5 ^ seed;
+    for (const c of path) h = Math.imul(h ^ c.codePointAt(0)!, 0x01000193);
+    hex += (h >>> 0).toString(16).padStart(8, '0');
+  }
+  return pageId(hex)!;
+}
+
+/** Surlignage de Craft (`==texte==`) en `<mark>`, hors du code (blocs et code en ligne). */
+export function craftHighlights(source: string): string {
+  let fenced = false;
+  return source
+    .split('\n')
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        return line;
+      }
+      if (fenced) return line;
+      return line
+        .split('`')
+        .map((part, i) => (i % 2 ? part : part.replace(/==([^=\n]+?)==/g, '<mark>$1</mark>')))
+        .join('`');
+    })
+    .join('\n');
+}
+
+/** Un document Markdown seul (export Craft d'un document) : enveloppé dans un ZIP. */
+export function zipMarkdown(name: string, text: Uint8Array): Uint8Array {
+  return zipSync({ [name.split(/[/\\]/).pop() || 'Document.md']: text });
+}
+
 /**
  * Convertit un export Notion (ZIP) : pages à créer, pièces jointes, rapport. `existing` : pages
- * déjà présentes (même identifiant), ni converties ni réécrites.
+ * déjà présentes (même identifiant), ni converties ni réécrites. `format: 'craft'` lit un export
+ * Craft (pas de base, fichiers dans `X.assets/`, surlignage), comme `inkoi_core::craft`.
  */
-export function readNotionExport(bytes: Uint8Array, existing: Set<string>): ConvertedExport {
-  const files = flatten(bytes);
-  if (![...files.keys()].some((p) => /\.(md|csv)$/i.test(p)))
-    throw new BackendError('notANotionExport');
+export function readNotionExport(
+  bytes: Uint8Array,
+  existing: Set<string>,
+  format: ExportFormat = 'notion',
+): ConvertedExport {
+  const craft = format === 'craft';
+  const files = flatten(bytes, '', 0, format);
+  if (![...files.keys()].some((p) => (craft ? /\.(md|markdown)$/i : /\.(md|csv)$/i).test(p)))
+    throw new BackendError(NOT_AN_EXPORT[format]);
+  /** Dossier rangé par le document `X.md` : `X/`, ou `X.assets/` chez Craft. */
+  const dirKey = (dir: string) => (craft && dir.endsWith('.assets') ? dir.slice(0, -7) : dir);
   const report: ConvertedExport['report'] = {
     databases: 0,
     rows: 0,
@@ -413,7 +478,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
   };
   for (const path of [...files.keys()].sort()) {
     const ext = extension(path);
-    if (ext !== 'md' && ext !== 'csv') continue;
+    if (ext !== 'md' && (craft || ext !== 'csv')) continue;
     let dir = path.slice(0, -(ext.length + 1));
     if (ext === 'csv') {
       if (dir.endsWith('_all')) dir = dir.slice(0, -4);
@@ -424,7 +489,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
       {
         kind: ext === 'md' ? 'document' : 'database',
         path,
-        id: id ?? crypto.randomUUID(),
+        id: id ?? (craft ? stableId(path) : crypto.randomUUID()),
         title: title || t('common.untitled'),
         icon: null,
         parent: null,
@@ -438,7 +503,8 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
     byPath.set(path, index);
     if (ext === 'csv') byPath.set(`${dir}.csv`, index);
   }
-  const owner = (dir: string): number | null => {
+  const owner = (folder: string): number | null => {
+    const dir = dirKey(folder);
     if (!dir) return null;
     const known = byDir.get(dir);
     if (known !== undefined) return known;
@@ -448,7 +514,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
       {
         kind: 'folder',
         path: '',
-        id: id ?? crypto.randomUUID(),
+        id: id ?? (craft ? stableId(`${dir}/`) : crypto.randomUUID()),
         title: title || t('common.untitled'),
         icon: null,
         parent,
@@ -505,6 +571,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
   nodes.forEach((node) => {
     if (node.kind !== 'document' || existing.has(node.id)) return;
     let source = strFromU8(files.get(node.path)!);
+    if (craft) source = craftHighlights(source);
     if (node.row) {
       const names = headers.get(node.parent!) ?? [];
       source = source
@@ -565,7 +632,7 @@ export function readNotionExport(bytes: Uint8Array, existing: Set<string>): Conv
   const loose: Json[] = [];
   for (const path of files.keys()) {
     if (referenced.has(path) || byPath.has(path)) continue;
-    let ownerIndex = byDir.get(parentDir(path)) ?? null;
+    let ownerIndex = byDir.get(dirKey(parentDir(path))) ?? null;
     let skip = false;
     while (ownerIndex !== null) {
       const n = nodes[ownerIndex];
@@ -671,12 +738,18 @@ interface MarkdownContext {
   issue: (code: ImportIssueCode, detail: string) => void;
 }
 
+/** Surlignage (`<mark>`, `==…==` de Craft) : jaune translucide, comme `highlight_color("yellow")`. */
+const HIGHLIGHT_MARK: Json = {
+  type: 'highlight',
+  attrs: { color: translucent(TEXT_COLORS.find((c) => c.id === 'yellow')!.color) },
+};
+
 /** Texte en ligne : gras, italique, code, liens, images ; renvoie aussi les blocs à sortir. */
 function inline(source: string, ctx: MarkdownContext): { content: Json[]; blocks: Json[] } {
   const content: Json[] = [];
   const blocks: Json[] = [];
   const pattern =
-    /(!?)\[([^\]]*)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|`([^`]+)`|\$([^$]+)\$|<br\s*\/?>/g;
+    /(!?)\[([^\]]*)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|`([^`]+)`|\$([^$]+)\$|<mark>([^<]*)<\/mark>|<br\s*\/?>/g;
   let last = 0;
   for (const m of source.matchAll(pattern)) {
     if (m.index > last) content.push(text(source.slice(last, m.index)));
@@ -716,6 +789,7 @@ function inline(source: string, ctx: MarkdownContext): { content: Json[]; blocks
     else if (m[5] !== undefined) content.push(text(m[5], [{ type: 'italic' }]));
     else if (m[6] !== undefined) content.push(text(m[6], [{ type: 'code' }]));
     else if (m[7] !== undefined) content.push({ type: 'mathInline', attrs: { latex: m[7] } });
+    else if (m[8] !== undefined) content.push(text(m[8], [HIGHLIGHT_MARK]));
     else content.push({ type: 'hardBreak' });
   }
   if (last < source.length) content.push(text(source.slice(last)));
@@ -810,7 +884,7 @@ export function markdownToBlocks(source: string, ctx: MarkdownContext): Json[] {
       out.push({ type: 'mathBlock', attrs: { latex: latex.join('\n').trim() } });
       continue;
     }
-    const html = /^<(aside|details)>/.exec(trimmed);
+    const html = /^<(aside|callout|details)>/.exec(trimmed);
     if (html) {
       const close = `</${html[1]}>`;
       const inner: string[] = [];
@@ -824,9 +898,9 @@ export function markdownToBlocks(source: string, ctx: MarkdownContext): Json[] {
       i++;
       const body = inner
         .join('\n')
-        .replace(/^\s*<(aside|details)>/, '')
-        .replace(/<\/(aside|details)>\s*$/, '');
-      if (html[1] === 'aside') {
+        .replace(/^\s*<(aside|callout|details)>/, '')
+        .replace(/<\/(aside|callout|details)>\s*$/, '');
+      if (html[1] !== 'details') {
         const content = markdownToBlocks(body.replace(/^\s*<img[^>]*>/, ''), ctx);
         let emoji = '💡';
         const firstText = ((content[0]?.content as Json[] | undefined)?.[0] ?? {}) as Json;

@@ -102,6 +102,8 @@ export const errors = {
     'Archive créée par une version plus récente d’Inkoi : mettez l’application à jour',
   notANotionExport:
     'Ce fichier n’est pas un export Notion : dans Notion, choisissez « Exporter », format « Markdown & CSV »',
+  notACraftExport:
+    'Ce fichier n’est pas un export Craft : dans Craft, exportez un dossier ou un document au format Markdown',
   keyringUnavailable:
     'Trousseau du système indisponible : la clé n’a pas été enregistrée (déverrouillez-le, ou installez GNOME Keyring ou KWallet sous Linux)',
   interrupted: 'Boîte de dialogue interrompue',

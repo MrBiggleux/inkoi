@@ -202,6 +202,8 @@ pub enum ErrorCode {
     UnsupportedArchive,
     /// Le fichier choisi n'est pas un export Notion « Markdown & CSV ».
     NotANotionExport,
+    /// Le fichier choisi n'est pas un export Craft en Markdown (ZIP ou `.md`).
+    NotACraftExport,
     /* Secrets */
     /// Trousseau du système absent, verrouillé ou refusé ; `detail`. Rien n'est écrit ailleurs.
     KeyringUnavailable,

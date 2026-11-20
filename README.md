@@ -108,6 +108,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   couvertures (images de Notion téléchargées), lignes des bases avec leur contenu et leur couverture, propriétés
   Fichiers, formats monétaires, vues des bases (tableau, kanban, calendrier, chronologie, galerie, liste : filtres,
   tris, regroupements, image des cartes), signets en aperçus de liens
+- ✏️ **Import depuis Craft** (Réglages › Données) : un export Markdown d'un dossier ou d'un document (ZIP ou `.md`),
+  sans compte ni réseau : dossiers et sous-pages à leur place (ordre des liens du document parent), images et
+  fichiers, surlignage `==…==`, encadrés, liens entre documents réécrits ; mêmes règles que Notion (rien n'est
+  écrasé, pas de doublon au second import, rapport)
 - 📓 **Import depuis OneNote** (connecteur OneNote, Réglages › Connecteurs) : connexion Microsoft dans le navigateur
   (application à inscrire dans Microsoft Entra, [guide](docs/ONENOTE.md)), choix des sections dans l'arbre des
   carnets, lecture seule ; carnet → dossier, sections et pages dans leur ordre avec leurs sous-pages, mise en page

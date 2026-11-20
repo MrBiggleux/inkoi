@@ -92,6 +92,14 @@ export const settings: Messages['settings'] = {
     notionImport: 'Uvezi izvoz iz Notiona',
     notionRule:
       'Isto pravilo: ništa se ne prepisuje, stranice stižu u fasciklu „Uvezeno iz Notiona“, a drugi uvoz ne pravi duplikate. Ono što se ne može pretvoriti takvo kakvo jeste čuva se kao tekst i navodi u izveštaju.',
+    craftTitle: 'Uvoz iz Crafta',
+    craftHint:
+      'U aplikaciji Craft izvezite fasciklu (meni ⋯ fascikle › Export, na Macu) ili dokument (Share › Export) u formatu Markdown, a zatim ovde izaberite ZIP ili .md datoteku. Bez naloga i bez mreže: sve se dešava na ovom uređaju.',
+    craftImport: 'Uvezi izvoz iz Crafta',
+    craftRule:
+      'Isto pravilo: ništa se ne prepisuje, stranice stižu u fasciklu „Uvezeno iz Crafta“, a drugi uvoz ne pravi duplikate. Fascikle i podstranice zadržavaju svoje mesto, isticanje i okviri se čuvaju; veza ka dokumentu koji nije u izvozu zadržava svoj tekst i navodi se u izveštaju.',
+    craftFolder: 'Uvezeno iz Crafta — {date}',
+    craftReport: 'Uvoz iz Crafta',
     legacyTitle: 'Podaci iz stare veb verzije',
     legacyHint:
       'Ovaj pregledač čuva stranice iz veb verzije Inkoija, koja se više ne održava. Sačuvajte ih u arhivu, a zatim je uvezite u aplikaciju za računar. Ništa se ne briše iz pregledača.',

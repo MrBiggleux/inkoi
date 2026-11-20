@@ -92,6 +92,8 @@ export const errors: Messages['errors'] = {
   unsupportedArchive: 'Arhivu je napravila novija verzija programa Inkoi: ažurirajte aplikaciju',
   notANotionExport:
     'Ova datoteka nije Notion izvoz: u programu Notion izaberite „Export”, format „Markdown & CSV”',
+  notACraftExport:
+    'Ova datoteka nije Craft izvoz: u programu Craft izvezite fasciklu ili dokument u formatu Markdown',
   keyringUnavailable:
     'Sistemski privezak za ključeve nije dostupan: ključ nije sačuvan (otključajte ga ili instalirajte GNOME Keyring ili KWallet na Linuxu)',
   interrupted: 'Dijalog je prekinut',

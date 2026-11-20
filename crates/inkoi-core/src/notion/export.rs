@@ -33,27 +33,27 @@ use crate::import::{self, ImportFolder, ImportedPage};
 use crate::{PageKind, SqliteStore};
 
 /// Images incorporées aux pages jusqu'à cette taille ; au-delà, pièces jointes.
-const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
+pub(crate) const MAX_INLINE_IMAGE: u64 = 2 * 1024 * 1024;
 /// Fichiers texte (`.md`, `.csv`) convertis jusqu'à cette taille ; au-delà, pièces jointes.
 const MAX_TEXT: u64 = 32 * 1024 * 1024;
 /// Profondeur des ZIP imbriqués (export découpé en parties, parfois rangées dans un dossier).
 const MAX_NESTING: usize = 2;
 
-trait ReadSeek: Read + Seek {}
+pub(crate) trait ReadSeek: Read + Seek {}
 impl<T: Read + Seek> ReadSeek for T {}
 
 #[derive(Debug, Clone, Copy)]
-struct Entry {
+pub(crate) struct Entry {
     archive: usize,
     index: usize,
-    size: u64,
+    pub(crate) size: u64,
 }
 
 /// Fichiers de l'export, ZIP imbriqués mis à plat (une partie est copiée dans un fichier
 /// temporaire, effacé à la fin).
-struct Source {
+pub(crate) struct Source {
     archives: Vec<ZipArchive<Box<dyn ReadSeek>>>,
-    files: BTreeMap<String, Entry>,
+    pub(crate) files: BTreeMap<String, Entry>,
     temporary: Vec<PathBuf>,
 }
 
@@ -66,7 +66,7 @@ impl Drop for Source {
 }
 
 /// Chemin sans `.`, `..` ni séparateur Windows.
-fn normalize(path: &str) -> String {
+pub(crate) fn normalize(path: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     for segment in path.split(['/', '\\']) {
         match segment {
@@ -80,11 +80,11 @@ fn normalize(path: &str) -> String {
     parts.join("/")
 }
 
-fn parent_dir(path: &str) -> &str {
+pub(crate) fn parent_dir(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(dir, _)| dir)
 }
 
-fn extension(path: &str) -> String {
+pub(crate) fn extension(path: &str) -> String {
     path.rsplit_once('.')
         .filter(|(stem, _)| !stem.ends_with('/'))
         .map(|(_, ext)| ext.to_ascii_lowercase())
@@ -96,7 +96,7 @@ fn is_text_page(path: &str) -> bool {
 }
 
 impl Source {
-    fn open(reader: Box<dyn ReadSeek>) -> Result<Self> {
+    pub(crate) fn open(reader: Box<dyn ReadSeek>) -> Result<Self> {
         let zip = ZipArchive::new(reader).map_err(|_| NotionError::NotAnExport)?;
         let mut source = Source {
             archives: Vec::new(),
@@ -163,7 +163,7 @@ impl Source {
         Ok(())
     }
 
-    fn read(&mut self, path: &str) -> std::io::Result<Vec<u8>> {
+    pub(crate) fn read(&mut self, path: &str) -> std::io::Result<Vec<u8>> {
         let entry = self.files[path];
         let mut file = self.archives[entry.archive]
             .by_index(entry.index)
@@ -458,7 +458,12 @@ impl Assets for PageAssets<'_> {
     }
 }
 
-fn read_text(source: &mut Source, path: &str, title: &str, report: &mut NotionReport) -> std::io::Result<String> {
+pub(crate) fn read_text(
+    source: &mut Source,
+    path: &str,
+    title: &str,
+    report: &mut NotionReport,
+) -> std::io::Result<String> {
     let data = source.read(path)?;
     Ok(match String::from_utf8(data) {
         Ok(text) => text,
@@ -502,7 +507,7 @@ fn strip_properties(text: &str, headers: &[String]) -> String {
 }
 
 /// Retire le titre `# …` en tête (déjà le titre de la page) ; renvoie son texte.
-fn take_title(blocks: &mut Vec<Value>) -> Option<String> {
+pub(crate) fn take_title(blocks: &mut Vec<Value>) -> Option<String> {
     let first = blocks.first()?;
     if first["type"] == "heading" && first["attrs"]["level"] == 1 {
         let title = b::plain_text(first).trim().to_owned();
@@ -518,6 +523,27 @@ pub struct Plan {
     pages: Vec<ImportedPage>,
     attachments: BTreeMap<String, String>,
     report: NotionReport,
+    /// Icône du dossier qui reçoit les pages racines.
+    folder_icon: &'static str,
+}
+
+impl Plan {
+    /// Plan d'un autre import d'archive (Craft) : mêmes règles d'écriture.
+    pub(crate) fn new(
+        source: Source,
+        pages: Vec<ImportedPage>,
+        attachments: BTreeMap<String, String>,
+        report: NotionReport,
+        folder_icon: &'static str,
+    ) -> Self {
+        Self {
+            source,
+            pages,
+            attachments,
+            report,
+            folder_icon,
+        }
+    }
 }
 
 /// Lit et convertit un export. `existing` : identifiants des pages déjà présentes, qui ne sont
@@ -755,12 +781,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     // Pièces jointes des pages écrites seulement.
     let used: HashSet<String> = pages.iter().flat_map(|p| attachment_ids(&p.content)).collect();
     attachments.retain(|_, id| used.contains(id));
-    Ok(Plan {
-        source,
-        pages,
-        attachments,
-        report,
-    })
+    Ok(Plan::new(source, pages, attachments, report, "📥"))
 }
 
 /// Remplace les liens vers des pages qui ne seront pas écrites.
@@ -825,7 +846,7 @@ impl Plan {
                 pages,
                 ImportFolder {
                     title: folder_title,
-                    icon: "📥",
+                    icon: self.folder_icon,
                 },
             )
         })?;

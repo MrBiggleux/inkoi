@@ -372,6 +372,7 @@ export const sr: HelpContent = {
           items: [
             '**Svi moji podaci** (Podešavanja › Podaci): ZIP arhiva čitljiva bez Inkoija, i njen uvoz, koji ništa ne prepisuje.',
             '**Uvoz iz Notiona**: izvoz „Markdown & CSV“ (ZIP), bez naloga i bez mreže; izveštaj navodi šta nije moglo da se prenese kakvo jeste.',
+            '**Uvoz iz Crafta**: Markdown izvoz fascikle ili dokumenta (ZIP ili `.md`), sa istim pravilima; fascikle, podstranice, slike, isticanje i okviri se čuvaju.',
             '**Izvoz stranice**: PDF, Word, Markdown, HTML, CSV ili SVG, zavisno od tipa, iz njenog menija.',
             '**Automatska rezervna kopija** pre svake promene formata baze (fascikla `backups`, čuva se 5).',
             '**Nečitljiv sadržaj** se sklanja netaknut, nikad se ne briše: stranica to kaže i nudi da se krene od prazne stranice.',

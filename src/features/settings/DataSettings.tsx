@@ -4,7 +4,7 @@ import { archiveFileName } from '@/lib/archive';
 import { currentLocale, describeError, t as translate, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { exportLegacyWebData, hasLegacyWebData } from '@/lib/legacyWeb';
-import { notionFolderTitle, type NotionReport } from '@/lib/notionImport';
+import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/notionImport';
 import { isDemo } from '@/lib/platform';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
@@ -27,9 +27,13 @@ const importFolderTitle = (date = new Date()) =>
 
 export function DataSettings() {
   const t = useT();
-  const [busy, setBusy] = useState<'export' | 'import' | 'notion' | 'legacy' | null>(null);
+  const [busy, setBusy] = useState<'export' | 'import' | 'notion' | 'craft' | 'legacy' | null>(
+    null,
+  );
   const [legacy, setLegacy] = useState(false);
+  // Rapport du dernier import Notion ou Craft (même forme), avec le titre de sa fenêtre.
   const [notionReport, setNotionReport] = useState<NotionReport | null>(null);
+  const [reportTitle, setReportTitle] = useState<string | undefined>();
 
   useEffect(() => {
     if (isDemo) void hasLegacyWebData().then(setLegacy);
@@ -81,6 +85,16 @@ export function DataSettings() {
       const report = await backend.dataImportNotion(notionFolderTitle());
       if (!report) return;
       await useWorkspace.getState().refresh([]);
+      setReportTitle(undefined);
+      setNotionReport(report);
+    });
+
+  const importCraft = () =>
+    run('craft', async () => {
+      const report = await backend.dataImportCraft(craftFolderTitle());
+      if (!report) return;
+      await useWorkspace.getState().refresh([]);
+      setReportTitle(t('settings.data.craftReport'));
       setNotionReport(report);
     });
 
@@ -122,8 +136,19 @@ export function DataSettings() {
         </button>
       </div>
       <p className="hint">{t('settings.data.notionRule')}</p>
+
+      <h3>{t('settings.data.craftTitle')}</h3>
+      <p className="hint">{t('settings.data.craftHint')}</p>
+      <div className="data-actions">
+        <button className="btn" onClick={importCraft} disabled={busy !== null}>
+          <FileInput size={15} />{' '}
+          {busy === 'craft' ? t('settings.data.importing') : t('settings.data.craftImport')}
+        </button>
+      </div>
+      <p className="hint">{t('settings.data.craftRule')}</p>
       {notionReport && (
         <NotionReportDialog
+          title={reportTitle}
           report={notionReport}
           onClose={() => setNotionReport(null)}
           onOpen={() =>

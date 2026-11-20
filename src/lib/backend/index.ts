@@ -139,6 +139,11 @@ export interface Backend {
    * dit ce qui n'a pas pu être converti tel quel. `null` si l'utilisateur annule.
    */
   dataImportNotion(folderTitle: string): Promise<NotionReport | null>;
+  /**
+   * Importe un export Craft en Markdown (ZIP d'un dossier ou d'un document, ou `.md` seul), avec
+   * la même règle et le même rapport que Notion (#300). `null` si l'utilisateur annule.
+   */
+  dataImportCraft(folderTitle: string): Promise<NotionReport | null>;
 
   /* IA (désactivée tant qu'aucun fournisseur n'est choisi) */
   /**

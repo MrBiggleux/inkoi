@@ -4,7 +4,12 @@ import type { ConfluenceConfig, ConfluencePage, ConfluenceSite } from '../conflu
 import type { ConnectorInfo } from '../connectors';
 import type { GoogleCalendarConfig } from '../googleCalendar';
 import type { JiraConfig, JiraIssue } from '../jira';
-import { readNotionExport, type NotionReport } from '../notionImport';
+import {
+  readNotionExport,
+  zipMarkdown,
+  type ConvertedExport,
+  type NotionReport,
+} from '../notionImport';
 import type { SyncStatus } from '../sync';
 import {
   DEFAULT_TRASH_RETENTION_DAYS,
@@ -694,6 +699,52 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
   const aiConfig = () => (settings.get(AI_PROVIDER_KEY) as AiConfig | null | undefined) ?? null;
 
+  /** Écrit un export converti (Notion, Craft) sans rien écraser ; racines dans `folderTitle`. */
+  async function writeConverted(
+    backend: Backend,
+    converted: ConvertedExport,
+    folderTitle: string,
+    icon: string,
+  ): Promise<NotionReport> {
+    const report: NotionReport = { ...converted.report, pages: 0, folderId: null };
+    for (const a of converted.attachments)
+      if (!attachments.has(a.id)) {
+        attachments.set(a.id, {
+          name: a.name,
+          data: new Blob([a.data as Uint8Array<ArrayBuffer>]),
+        });
+        report.attachments++;
+      }
+    const ids = new Set(converted.pages.map((p) => p.id));
+    const now = new Date().toISOString();
+    for (const page of converted.pages) {
+      if (pages.has(page.id)) {
+        report.skipped++;
+        continue;
+      }
+      let parentId =
+        page.parentId && (ids.has(page.parentId) || pages.has(page.parentId))
+          ? page.parentId
+          : null;
+      if (!parentId) {
+        report.folderId ??= (
+          await backend.createPage({ parentId: null, title: folderTitle, icon, kind: 'folder' })
+        ).id;
+        parentId = report.folderId;
+      }
+      pages.set(page.id, {
+        schema: 1,
+        ...page,
+        parentId,
+        cover: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      report.pages++;
+    }
+    return report;
+  }
+
   return {
     async listPages() {
       return [...pages.values()].sort((a, b) => a.position - b.position).map(toSummary);
@@ -1111,52 +1162,25 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async dataImportNotion(folderTitle) {
       const file = await pick('.zip,application/zip');
       if (!file) return null;
-      const converted = readNotionExport(
-        new Uint8Array(await file.arrayBuffer()),
-        new Set(pages.keys()),
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      return writeConverted(
+        this,
+        readNotionExport(bytes, new Set(pages.keys())),
+        folderTitle,
+        '📥',
       );
-      const report: NotionReport = { ...converted.report, pages: 0, folderId: null };
-      for (const a of converted.attachments)
-        if (!attachments.has(a.id)) {
-          attachments.set(a.id, {
-            name: a.name,
-            data: new Blob([a.data as Uint8Array<ArrayBuffer>]),
-          });
-          report.attachments++;
-        }
-      const ids = new Set(converted.pages.map((p) => p.id));
-      const now = new Date().toISOString();
-      for (const page of converted.pages) {
-        if (pages.has(page.id)) {
-          report.skipped++;
-          continue;
-        }
-        let parentId =
-          page.parentId && (ids.has(page.parentId) || pages.has(page.parentId))
-            ? page.parentId
-            : null;
-        if (!parentId) {
-          report.folderId ??= (
-            await this.createPage({
-              parentId: null,
-              title: folderTitle,
-              icon: '📥',
-              kind: 'folder',
-            })
-          ).id;
-          parentId = report.folderId;
-        }
-        pages.set(page.id, {
-          schema: 1,
-          ...page,
-          parentId,
-          cover: null,
-          createdAt: now,
-          updatedAt: now,
-        });
-        report.pages++;
-      }
-      return report;
+    },
+
+    /* Export Craft : même convertisseur, format « craft » (#300). */
+    async dataImportCraft(folderTitle) {
+      const file = await pick('.zip,.md,.markdown,application/zip,text/markdown');
+      if (!file) return null;
+      let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
+      // Pas un ZIP (« PK ») : un document Markdown seul.
+      if (bytes[0] !== 0x50 || bytes[1] !== 0x4b)
+        bytes = zipMarkdown(file instanceof File ? file.name : 'Document.md', bytes);
+      const converted = readNotionExport(bytes, new Set(pages.keys()), 'craft');
+      return writeConverted(this, converted, folderTitle, '✏️');
     },
 
     async saveAttachment(data, name) {

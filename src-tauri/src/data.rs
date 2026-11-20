@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 
 use inkoi_core::archive::{self, ImportReport, Manifest};
+use inkoi_core::craft;
 use inkoi_core::notion::{self, NotionReport};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -140,6 +141,54 @@ pub async fn data_import_notion(
         let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
         let file = std::io::BufReader::new(std::fs::File::open(path)?);
         let plan = notion::plan(file, &existing)?;
+        let store = db::writer(&state)?;
+        Ok(Some(plan.commit(&store, &files, &folder_title)?))
+    })
+    .await
+    .map_err(|e| err!(Internal).detail(e))?
+}
+
+/// Importe un export Craft (#300) : ZIP d'un dossier ou d'un document en Markdown, ou document
+/// `.md` seul. Mêmes règles que l'import Notion (rien n'est écrasé, une transaction).
+#[tauri::command]
+pub async fn data_import_craft(
+    app: AppHandle,
+    window: WebviewWindow,
+    folder_title: String,
+) -> CmdResult<Option<NotionReport>> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("Export Craft (Markdown)", &["zip", "md", "markdown"])
+        .pick_file(move |path| {
+            let _ = sender.send(path);
+        });
+    let Some(path) = receiver.await.map_err(|_| err!(Interrupted))? else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| err!(Io).detail(e))?;
+    let files = attachments_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<NotionReport>> {
+        let state = app.state::<AppState>();
+        let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
+        let markdown = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"));
+        let plan = if markdown {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            craft::plan_markdown(&name, &std::fs::read(&path)?, &existing)
+        } else {
+            craft::plan(std::io::BufReader::new(std::fs::File::open(&path)?), &existing)
+        }
+        .map_err(|e| match e {
+            notion::NotionError::NotAnExport => err!(NotACraftExport),
+            other => other.into(),
+        })?;
         let store = db::writer(&state)?;
         Ok(Some(plan.commit(&store, &files, &folder_title)?))
     })
