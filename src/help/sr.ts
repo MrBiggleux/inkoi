@@ -124,13 +124,14 @@ export const sr: HelpContent = {
     },
     databases: {
       title: 'Baze podataka',
-      summary: 'Tipizovani redovi, prikazani kao tabela, tabla, kalendar ili vremenska linija.',
+      summary:
+        'Tipizovani redovi, prikazani kao tabela, tabla, kalendar, vremenska linija, galerija, lista ili blog.',
       keywords:
-        'baza svojstvo kolona prikaz tabela tabla kanban kalendar vremenska linija gantogram prekretnica filter sortiranje formula csv red kartica',
+        'baza svojstvo kolona prikaz tabela tabla kanban kalendar vremenska linija galerija lista blog fajl slika kartica grupa gantogram prekretnica filter sortiranje formula csv red kartica',
       blocks: [
         {
           type: 'p',
-          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem.',
+          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon, **fajlovi i mediji** ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem.',
         },
         {
           type: 'table',
@@ -143,12 +144,16 @@ export const sr: HelpContent = {
               'Vremenska linija',
               'planiranje: trake za prevlačenje i razvlačenje, prekretnice, napredak, faze',
             ],
+            ['Galerija', 'ilustrovane kartice u mreži, grupisane i sklopive'],
+            ['Lista', 'jedan red po stranici, izabrana svojstva desno'],
+            ['Blog', 'objave: slika, naslov, datum, sažetak i prvi redovi'],
           ],
         },
         {
           type: 'list',
           items: [
             'Red se otvara u svojoj **kartici**: njen sadržaj se piše kao dokument, sa celom komandom „/” (polja za potvrdu, Jira zadatak…), a kartica može da se otvori preko cele strane (Escape vraća na tabelu). Kartica na kanbanu prikazuje napredak polja i povezane zadatke; {key:submit} prelazi na novi red.',
+            'Galerija, lista, blog i tabla prikazuju **sliku** na svakoj kartici (meni Polja): naslovnu sliku reda, prvu sliku svojstva Fajlovi ili sadržaja. Galerija, lista i blog se **grupišu** po izboru, u sklopive grupe.',
             '**Uvoz i izvoz CSV-a** iz trake s alatkama.',
             'Postojeća baza može se prikazati i **u dokumentu** (`/Prikaz baze`).',
           ],

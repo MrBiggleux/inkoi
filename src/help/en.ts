@@ -124,13 +124,13 @@ export const en: HelpContent = {
     },
     databases: {
       title: 'Databases',
-      summary: 'Typed rows, shown as a table, board, calendar or timeline.',
+      summary: 'Typed rows, shown as a table, board, calendar, timeline, gallery, list or blog.',
       keywords:
-        'database property column view table board kanban calendar timeline gantt milestone filter sort formula csv row card',
+        'database property column view table board kanban calendar timeline gallery list blog file image card group gantt milestone filter sort formula csv row card',
       blocks: [
         {
           type: 'p',
-          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone or **formula**. A database can be shown in several ways, each with its own filters and sorts.',
+          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone, **files & media** or **formula**. A database can be shown in several ways, each with its own filters and sorts.',
         },
         {
           type: 'table',
@@ -140,12 +140,16 @@ export const en: HelpContent = {
             ['Board', 'following a status: drag cards from one column to another'],
             ['Calendar', 'seeing dates; also Google Calendar events'],
             ['Timeline', 'planning: bars to drag and stretch, milestones, progress, phases'],
+            ['Gallery', 'illustrated cards in a grid, grouped and collapsible'],
+            ['List', 'one line per page, chosen properties on the right'],
+            ['Blog', 'posts: image, title, date, summary and first lines'],
           ],
         },
         {
           type: 'list',
           items: [
             'A row opens in its **card**: its content is written like a document, with the whole “/” command (checkboxes, Jira issue…), and the card can open as a full page (Escape goes back to the table). The kanban card shows checkbox progress and linked issues; {key:submit} moves on to a new row.',
+            'Gallery, list, blog and board show an **image** per card (Fields menu): the row cover, the first image of a Files property or of the content. Gallery, list and blog can be **grouped** by a select, in collapsible groups.',
             '**CSV import and export** from the toolbar.',
             'An existing database can also be shown **in a document** (`/Database view`).',
           ],

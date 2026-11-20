@@ -125,13 +125,14 @@ export const fr: HelpContent = {
     },
     databases: {
       title: 'Bases de données',
-      summary: 'Des lignes typées, vues en tableau, kanban, calendrier ou chronologie.',
+      summary:
+        'Des lignes typées, vues en tableau, kanban, calendrier, chronologie, galerie, liste ou blog.',
       keywords:
-        'base propriété colonne vue tableau kanban calendrier chronologie gantt jalon filtre tri formule csv fiche ligne',
+        'base propriété colonne vue tableau kanban calendrier chronologie galerie liste blog fichier image carte groupe gantt jalon filtre tri formule csv fiche ligne',
       blocks: [
         {
           type: 'p',
-          text: 'Chaque colonne a un **type** : texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone ou **formule**. Une base se montre de plusieurs façons, chacune avec ses filtres et ses tris.',
+          text: 'Chaque colonne a un **type** : texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias** ou **formule**. Une base se montre de plusieurs façons, chacune avec ses filtres et ses tris.',
         },
         {
           type: 'table',
@@ -141,12 +142,16 @@ export const fr: HelpContent = {
             ['Kanban', 'suivre un état : glissez les cartes d’une colonne à l’autre'],
             ['Calendrier', 'voir les dates ; aussi les évènements Google Agenda'],
             ['Chronologie', 'planifier : barres à glisser et étirer, jalons, avancement, phases'],
+            ['Galerie', 'des cartes illustrées en grille, regroupées et repliables'],
+            ['Liste', 'une ligne par page, propriétés choisies à droite'],
+            ['Blog', 'des billets : image, titre, date, résumé et premières lignes'],
           ],
         },
         {
           type: 'list',
           items: [
             'Une ligne s’ouvre dans sa **fiche** : son contenu s’écrit comme un document, avec toute la commande « / » (cases à cocher, ticket Jira…), et la fiche peut s’ouvrir en pleine page (Échap revient au tableau). La carte du kanban montre l’avancement des cases et les tickets liés ; {key:submit} enchaîne sur une nouvelle ligne.',
+            'Galerie, liste, blog et kanban montrent une **image** par carte (menu Champs) : couverture de la ligne, première image d’une propriété Fichiers ou du contenu. Galerie, liste et blog se **regroupent** par une sélection, en groupes repliables.',
             '**Import et export CSV** depuis la barre d’outils.',
             'Une base existante peut aussi s’afficher **dans un document** (`/Vue de base`).',
           ],

@@ -2,7 +2,7 @@ import type { RowPreview } from '@/lib/rowContent';
 /**
  * Modèle d'une base de données (page de type `database`).
  * Tout est stocké dans le contenu JSON de la page : propriétés (colonnes),
- * lignes et vues (tableau, kanban, calendrier).
+ * lignes et vues (tableau, kanban, calendrier, chronologie, galerie, liste, blog).
  */
 
 export type TagColor =
@@ -31,7 +31,8 @@ export type PropertyType =
   | 'url'
   | 'email'
   | 'phone'
-  | 'formula';
+  | 'formula'
+  | 'files';
 
 export interface SelectOption {
   id: string;
@@ -66,9 +67,20 @@ export interface Property {
  * - multiSelect : ids d'options (string[])
  * - date : ISO local `YYYY-MM-DD` ou `YYYY-MM-DDTHH:mm`
  * - checkbox : boolean
+ * - files : fichiers (`FileRef[]`)
  * - formula : non stockée (calculée)
  */
-export type CellValue = string | number | boolean | string[] | null;
+export type CellValue = string | number | boolean | string[] | FileRef[] | null;
+
+/**
+ * Fichier d'une propriété « Fichiers et médias » (#288) : pièce jointe d'Inkoi (identifiant) ou
+ * adresse (`https:`, image `data:`), avec le nom affiché.
+ */
+export interface FileRef {
+  ref: string;
+  name: string;
+  mime?: string;
+}
 
 export interface Row {
   id: string;
@@ -80,13 +92,30 @@ export interface Row {
    * voyage pas avec la base, la fiche le charge à son ouverture.
    */
   preview?: RowPreview | null;
+  /** Image de couverture de la ligne (pièce jointe ou adresse), reprise de Notion (#288). */
+  cover?: string | null;
   /** Contenu riche à enregistrer avec la ligne (copie d'une ligne seulement). */
   content?: unknown;
   createdAt: string;
   updatedAt: string;
 }
 
-export type ViewType = 'table' | 'board' | 'calendar' | 'timeline';
+export type ViewType = 'table' | 'board' | 'calendar' | 'timeline' | 'gallery' | 'list' | 'blog';
+
+/**
+ * Image d'une carte (galerie, kanban, blog) : automatique (couverture de la ligne, puis première
+ * image d'une propriété Fichiers, puis du contenu), aucune, contenu seul, ou une propriété.
+ */
+export type CardImageSource = 'auto' | 'none' | 'content' | 'property';
+
+export interface CardOptions {
+  image?: CardImageSource;
+  /** Propriété `files` de l'image, pour la source `property`. */
+  imageProperty?: string;
+  /** Image recadrée (remplit le cadre) ou entière. */
+  fit?: 'cover' | 'contain';
+  size?: 'small' | 'medium' | 'large';
+}
 
 /** Échelle de la chronologie : un jour, une semaine ou un mois par graduation. */
 export type TimelineScale = 'day' | 'week' | 'month';
@@ -139,6 +168,12 @@ export interface View {
   sorts?: Sort[];
   /** Calcul affiché au pied de chaque colonne du tableau. */
   aggregates?: Record<string, AggregateKind>;
+  /** Galerie, kanban et blog : image et taille des cartes. */
+  card?: CardOptions;
+  /** Blog : propriété de texte du résumé. */
+  descriptionProperty?: string;
+  /** Galerie et liste regroupées : groupes repliés (identifiant d'option, `none` sans valeur). */
+  collapsed?: string[];
 }
 
 export interface DatabaseContent {

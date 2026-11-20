@@ -7,7 +7,10 @@ import {
   Filter,
   GanttChart,
   KanbanSquare,
+  LayoutGrid,
+  List,
   MoreHorizontal,
+  Newspaper,
   Plus,
   Search,
   Table2,
@@ -23,7 +26,15 @@ import { uid } from '@/lib/id';
 import { toast } from '@/store/toasts';
 import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
-import type { Filter as FilterType, FilterOperator, View, ViewType } from './model';
+import { cardImageSource } from './cardImage';
+import type {
+  CardImageSource,
+  CardOptions,
+  Filter as FilterType,
+  FilterOperator,
+  View,
+  ViewType,
+} from './model';
 import { addRow, addView, deleteView, importCsvInto, updateView, VIEW_KEYS } from './ops';
 import { Select } from '@/bestiaire/Select';
 import { t as translate, useT, type MessageKey, type Translate } from '@/i18n';
@@ -33,6 +44,9 @@ const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   board: KanbanSquare,
   calendar: CalendarDays,
   timeline: GanttChart,
+  gallery: LayoutGrid,
+  list: List,
+  blog: Newspaper,
 };
 const OPERATORS: Record<FilterOperator, MessageKey> = {
   contains: 'database.operators.contains',
@@ -223,6 +237,130 @@ function SortsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose
   );
 }
 
+const IMAGE_SOURCES: Exclude<CardImageSource, 'property'>[] = ['auto', 'none', 'content'];
+const CARD_SIZES: NonNullable<CardOptions['size']>[] = ['small', 'medium', 'large'];
+
+/** Réglages des vues en cartes (#288) : image, taille, regroupement, date et résumé du blog. */
+function CardSettings() {
+  const { db, view, change } = useDatabase();
+  const t = useT();
+  const card = view.card ?? {};
+  const setCard = (patch: Partial<CardOptions>) =>
+    change((d) => updateView(d, view.id, { card: { ...card, ...patch } }));
+  const files = db.properties.filter((p) => p.type === 'files');
+  const source = cardImageSource(view);
+  const imageValue = source === 'property' ? `property:${card.imageProperty ?? ''}` : source;
+  const selects = db.properties.filter((p) => p.type === 'select');
+  const dates = db.properties.filter((p) => p.type === 'date');
+  const texts = db.properties.filter((p) => p.type === 'text');
+  return (
+    <div className="card-settings">
+      <label className="field padded-field">
+        <span>{t('database.cards.image')}</span>
+        <Select
+          value={imageValue}
+          aria-label={t('database.cards.image')}
+          onChange={(value) =>
+            value.startsWith('property:')
+              ? setCard({ image: 'property', imageProperty: value.slice('property:'.length) })
+              : setCard({ image: value as CardImageSource })
+          }
+          options={[
+            ...IMAGE_SOURCES.map((value) => ({
+              value: value as string,
+              label: t(`database.cards.images.${value}`),
+            })),
+            ...files.map((p) => ({
+              value: `property:${p.id}`,
+              label: t('database.cards.images.property', { name: p.name }),
+            })),
+          ]}
+        />
+      </label>
+      {view.type === 'gallery' && (
+        <label className="field padded-field">
+          <span>{t('database.cards.size')}</span>
+          <Select
+            value={card.size ?? 'medium'}
+            aria-label={t('database.cards.size')}
+            onChange={(size) => setCard({ size })}
+            options={CARD_SIZES.map((value) => ({
+              value,
+              label: t(`database.cards.sizes.${value}`),
+            }))}
+          />
+        </label>
+      )}
+      {source !== 'none' && (
+        <div className="padded-field">
+          <label className="date-option">
+            <input
+              type="checkbox"
+              checked={card.fit === 'contain'}
+              onChange={(e) => setCard({ fit: e.target.checked ? 'contain' : 'cover' })}
+            />
+            <span>{t('database.cards.fit')}</span>
+          </label>
+        </div>
+      )}
+      {view.type !== 'board' && selects.length > 0 && (
+        <label className="field padded-field">
+          <span>{t('database.cards.groupBy')}</span>
+          <Select
+            value={view.groupBy ?? ''}
+            aria-label={t('database.cards.groupBy')}
+            onChange={(groupBy) =>
+              change((d) => updateView(d, view.id, { groupBy: groupBy || undefined }))
+            }
+            options={[
+              { value: '', label: t('database.cards.noGroup') },
+              ...selects.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+          />
+        </label>
+      )}
+      {view.type === 'blog' && (
+        <>
+          <label className="field padded-field">
+            <span>{t('database.cards.date')}</span>
+            <Select
+              value={view.dateProperty ?? ''}
+              aria-label={t('database.cards.date')}
+              onChange={(dateProperty) =>
+                change((d) => updateView(d, view.id, { dateProperty: dateProperty || undefined }))
+              }
+              options={[
+                { value: '', label: t('database.cards.createdAt') },
+                ...dates.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+          </label>
+          {texts.length > 0 && (
+            <label className="field padded-field">
+              <span>{t('database.cards.description')}</span>
+              <Select
+                value={view.descriptionProperty ?? ''}
+                aria-label={t('database.cards.description')}
+                onChange={(descriptionProperty) =>
+                  change((d) =>
+                    updateView(d, view.id, {
+                      descriptionProperty: descriptionProperty || undefined,
+                    }),
+                  )
+                }
+                options={[
+                  { value: '', label: t('database.cards.autoDescription') },
+                  ...texts.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
+            </label>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const { db, view, change } = useDatabase();
   const t = useT();
@@ -244,6 +382,15 @@ function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClos
               }))}
             />
           </div>
+          <MenuSeparator />
+        </>
+      )}
+      {(view.type === 'gallery' ||
+        view.type === 'list' ||
+        view.type === 'blog' ||
+        view.type === 'board') && (
+        <>
+          <CardSettings />
           <MenuSeparator />
         </>
       )}

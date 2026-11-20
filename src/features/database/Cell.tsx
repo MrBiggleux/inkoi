@@ -9,6 +9,7 @@ import { isRowDone } from './agenda';
 import { DatePicker } from './DatePicker';
 import type { CellValue, Property, Row } from './model';
 import { OptionPicker, Tag } from './OptionPicker';
+import { FilesCell } from './FilesCell';
 import { setCell } from './ops';
 import { useDatabase } from './context';
 import { cellText, cellValue, formatDate } from './values';
@@ -125,6 +126,17 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
             />
           )}
         </>
+      );
+
+    case 'files':
+      return (
+        <FilesCell
+          value={value}
+          readOnly={readOnly}
+          compact={variant === 'compact'}
+          label={property.name}
+          onChange={(next) => set(next)}
+        />
       );
 
     case 'formula': {

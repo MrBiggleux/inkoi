@@ -8,6 +8,7 @@ import type {
   AggregateKind,
   CellValue,
   DatabaseContent,
+  FileRef,
   Filter,
   Property,
   PropertyType,
@@ -175,6 +176,7 @@ export const PROPERTY_KEYS: Record<PropertyType, MessageKey> = {
   email: 'database.propertyTypes.email',
   phone: 'database.propertyTypes.phone',
   formula: 'database.propertyTypes.formula',
+  files: 'database.propertyTypes.files',
 };
 
 /** Noms des types de propriétés, dans la langue courante à chaque lecture. */
@@ -269,6 +271,10 @@ function convertValues(
       case 'formula':
         value = null;
         break;
+      case 'files':
+        // Les adresses d'un texte deviennent des fichiers ; le reste est abandonné.
+        value = before.type === 'files' ? (row.cells[before.id] ?? []) : urlFiles(text);
+        break;
       default:
         value = text || null;
     }
@@ -353,8 +359,9 @@ export function deleteOption(
     rows: updated.rows.map((r) => {
       const value = r.cells[propertyId];
       if (value === optionId) return { ...r, cells: { ...r.cells, [propertyId]: null } };
-      if (Array.isArray(value) && value.includes(optionId)) {
-        return { ...r, cells: { ...r.cells, [propertyId]: value.filter((v) => v !== optionId) } };
+      if (Array.isArray(value) && (value as string[]).includes(optionId)) {
+        const kept = (value as string[]).filter((v) => v !== optionId);
+        return { ...r, cells: { ...r.cells, [propertyId]: kept } };
       }
       return r;
     }),
@@ -392,6 +399,9 @@ export const VIEW_KEYS: Record<View['type'], MessageKey> = {
   board: 'database.views.board',
   calendar: 'database.views.calendar',
   timeline: 'database.views.timeline',
+  gallery: 'database.views.gallery',
+  list: 'database.views.list',
+  blog: 'database.views.blog',
 };
 
 export function addView(db: DatabaseContent, type: View['type']): DatabaseContent {
@@ -404,6 +414,7 @@ export function addView(db: DatabaseContent, type: View['type']): DatabaseConten
     ...(type === 'board' && { groupBy: db.properties.find((p) => p.type === 'select')?.id }),
     ...(type === 'calendar' && { dateProperty: dates[0]?.id }),
     ...(type === 'timeline' && timelineDefaults(db)),
+    ...(type === 'blog' && { dateProperty: dates[0]?.id }),
   };
   return { ...db, views: [...db.views, view], activeViewId: view.id };
 }
@@ -743,7 +754,26 @@ function csvValue(
         .map((t) => t.trim())
         .filter(Boolean)
         .map(optionId);
+    case 'files':
+      return urlFiles(raw);
     default:
       return raw;
+  }
+}
+
+/** Adresses `https:` d'un texte (séparées par des virgules ou des espaces) → fichiers. */
+export function urlFiles(text: string): FileRef[] {
+  return text
+    .split(/[\s,]+/)
+    .filter((part) => /^https:\/\/\S+$/i.test(part))
+    .map((ref) => ({ ref, name: urlName(ref) }));
+}
+
+function urlName(url: string): string {
+  const last = url.split(/[?#]/)[0].split('/').pop() || url;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
   }
 }
