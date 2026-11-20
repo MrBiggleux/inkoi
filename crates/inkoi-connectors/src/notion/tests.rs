@@ -558,3 +558,64 @@ async fn recherche_pour_l_arbre() {
     assert_eq!(items[1]["pageId"], DATABASE);
     assert_eq!(items[1]["title"], "Tâches");
 }
+
+#[tokio::test]
+async fn arbre_bases_a_leur_place() {
+    const COLUMN: &str = "77777777-7777-7777-7777-777777777777";
+    const COLUMN_LIST: &str = "88888888-8888-8888-8888-888888888888";
+    const OTHER: &str = "99999999-9999-9999-9999-999999999999";
+    let source = |id: &str, title: &str, database: &str, placed: Value| {
+        json!({ "object": "data_source", "id": id, "title": rt(title), "icon": null,
+                "parent": { "type": "database_id", "database_id": database },
+                "database_parent": placed, "url": null })
+    };
+    let (base, seen) = serve(vec![
+        (
+            200,
+            "",
+            list(vec![
+                page(PAGE, "Projet Lune", json!({ "type": "workspace", "workspace": true })),
+                // Base posée dans la page : sa place est `database_parent`, pas sa base.
+                source(
+                    SOURCE,
+                    "Tâches",
+                    DATABASE,
+                    json!({ "type": "page_id", "page_id": PAGE }),
+                ),
+                // Deux bases dans une colonne : remontée colonne → liste de colonnes → page, une fois.
+                source(OTHER, "Idées", CHILD, json!({ "type": "block_id", "block_id": COLUMN })),
+                source(
+                    ROW_EMPTY,
+                    "Notes",
+                    ROW_WITH_CONTENT,
+                    json!({ "type": "block_id", "block_id": COLUMN }),
+                ),
+            ]),
+        ),
+        (
+            200,
+            "",
+            json!({ "object": "block", "id": COLUMN, "parent": { "type": "block_id", "block_id": COLUMN_LIST } }),
+        ),
+        (
+            200,
+            "",
+            json!({ "object": "block", "id": COLUMN_LIST, "parent": { "type": "page_id", "page_id": PAGE } }),
+        ),
+    ])
+    .await;
+    let mut notion = NotionConnector::new();
+    notion.http = reqwest::Client::builder().no_proxy().build().unwrap();
+    notion.base = base;
+    notion.configure(json!({ "token": "ntn_fictif" })).unwrap();
+    let result = notion.invoke("search", json!({ "query": "" })).await.unwrap();
+    let items = result["items"].as_array().unwrap();
+    let parent = |id: &str| items.iter().find(|i| i["id"] == id).unwrap()["parentId"].clone();
+    assert_eq!(parent(PAGE), Value::Null);
+    assert_eq!(parent(SOURCE), PAGE);
+    assert_eq!(parent(OTHER), PAGE);
+    assert_eq!(parent(ROW_EMPTY), PAGE);
+    // Le type du parent ne part pas vers l'interface ; les blocs ne sont lus qu'une fois.
+    assert!(items.iter().all(|i| i.get("parentType").is_none()));
+    assert_eq!(seen.lock().unwrap().len(), 3);
+}

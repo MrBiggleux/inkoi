@@ -1,6 +1,8 @@
 /** Textes communs à plusieurs écrans. */
 export const common = {
   close: 'Fermer',
+  selectAll: 'Tout sélectionner',
+  unselectAll: 'Tout décocher',
   /** Libellé suivi de son raccourci : « Dupliquer (Ctrl+D) ». */
   withShortcut: '{label} ({keys})',
   /** Noms des touches, pour les raccourcis (`src/lib/shortcuts.ts`) sous Windows et Linux. */

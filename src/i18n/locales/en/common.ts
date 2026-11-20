@@ -2,6 +2,8 @@ import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
   close: 'Close',
+  selectAll: 'Select all',
+  unselectAll: 'Clear selection',
   withShortcut: '{label} ({keys})',
   keys: {
     ctrl: 'Ctrl',

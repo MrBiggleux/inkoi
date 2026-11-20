@@ -15,6 +15,7 @@ import {
 } from '@/lib/notion';
 import { notionFolderTitle, type NotionReport } from '@/lib/notionImport';
 import { toast } from '@/store/toasts';
+import { SelectionButtons } from './SelectionButtons';
 import { useWorkspace } from '@/store/workspace';
 
 type Phase =
@@ -80,6 +81,18 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
       }),
     [],
   );
+  // Tout cocher : les éléments affichés (ceux du filtre s'il y en a un) ; tout décocher : tout.
+  const selectAll = () =>
+    setSelected((current) => {
+      const next = new Set(current);
+      const visit = (list: NotionNode[]) =>
+        list.forEach((n) => {
+          next.add(n.item.id);
+          visit(n.children);
+        });
+      visit(shown);
+      return next;
+    });
   const expand = useCallback(
     (id: string) =>
       setExpanded((current) => {
@@ -216,17 +229,25 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
         {phase.kind === 'choose' && (
           <>
             <p className="hint">{t('notion.import.chooseHint')}</p>
-            <label className="notion-import-filter">
-              <Search size={15} aria-hidden />
-              <input
-                className="input"
-                type="search"
-                placeholder={t('notion.import.filter')}
-                aria-label={t('notion.import.filter')}
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+            <div className="notion-import-toolbar">
+              <label className="notion-import-filter">
+                <Search size={15} aria-hidden />
+                <input
+                  className="input"
+                  type="search"
+                  placeholder={t('notion.import.filter')}
+                  aria-label={t('notion.import.filter')}
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+              </label>
+              <SelectionButtons
+                onSelectAll={selectAll}
+                onClear={() => setSelected(new Set())}
+                disabled={items.length === 0}
+                canClear={selected.size > 0}
               />
-            </label>
+            </div>
             {items.length === 0 ? (
               <p className="muted">{t('notion.import.empty')}</p>
             ) : (

@@ -23,6 +23,10 @@ use inkoi_core::notion::api;
 
 /// Résultats de recherche au plus (20 requêtes de 100).
 const MAX_SEARCH: usize = 2000;
+/// Blocs lus au plus pour retrouver la page d'un élément rangé dans un bloc (colonne, bascule…).
+const MAX_BLOCK_LOOKUPS: usize = 300;
+/// Profondeur au plus d'une remontée de blocs (colonnes dans des bascules…).
+const MAX_BLOCK_DEPTH: usize = 8;
 
 pub struct NotionConnector {
     manifest: ConnectorManifest,
@@ -136,8 +140,62 @@ impl NotionConnector {
                 break;
             }
         }
+        resolve_block_parents(&client, &mut items).await;
         Ok(json!({ "items": items, "truncated": cursor.is_some() }))
     }
+}
+
+/// Élément rangé dans un bloc (base incorporée dans une colonne ou une bascule, page créée sous
+/// une liste) : son parent devient la page (ou la base) qui contient ce bloc, pour que l'arbre le
+/// montre à sa place. Une lecture par bloc distinct, mise en cache et plafonnée ; un bloc illisible
+/// laisse l'élément à la racine, comme avant.
+async fn resolve_block_parents(client: &dyn NotionApi, items: &mut [Value]) {
+    let mut cache: HashMap<String, Option<String>> = HashMap::new();
+    let mut lookups = 0;
+    for item in items.iter_mut() {
+        let Some(map) = item.as_object_mut() else { continue };
+        let block = map
+            .remove("parentType")
+            .filter(|t| t == "block_id")
+            .and_then(|_| map.get("parentId").and_then(Value::as_str).map(str::to_owned));
+        let Some(block) = block else { continue };
+        let mut visited = Vec::new();
+        let mut current = block;
+        let found = loop {
+            if let Some(known) = cache.get(&current) {
+                break known.clone();
+            }
+            if visited.len() >= MAX_BLOCK_DEPTH || lookups >= MAX_BLOCK_LOOKUPS {
+                break None;
+            }
+            lookups += 1;
+            visited.push(current.clone());
+            let Ok(object) = client.get(&format!("/v1/blocks/{current}")).await else {
+                break None;
+            };
+            match parent_ref(&object["parent"]) {
+                Some(("block_id", id)) => current = id.to_owned(),
+                Some((_, id)) => break Some(id.to_owned()),
+                None => break None,
+            }
+        };
+        for block in visited {
+            cache.insert(block, found.clone());
+        }
+        if let Some(found) = found {
+            map.insert("parentId".into(), found.into());
+        }
+    }
+}
+
+/// Type et identifiant d'un objet `parent` de Notion (`None` à la racine de l'espace).
+fn parent_ref(parent: &Value) -> Option<(&str, &str)> {
+    let kind = parent["type"].as_str()?;
+    let id = match kind {
+        "page_id" | "data_source_id" | "database_id" | "block_id" => parent[kind].as_str()?,
+        _ => return None,
+    };
+    Some((kind, id))
 }
 
 /// Résultat de recherche pour l'arbre de l'interface.
@@ -148,13 +206,14 @@ fn item(result: &Value) -> Option<Value> {
     }
     let id = result["id"].as_str()?;
     let parent = &result["parent"];
-    let parent_id = match parent["type"].as_str() {
-        Some("page_id") => parent["page_id"].as_str(),
-        Some("data_source_id") => parent["data_source_id"].as_str(),
-        Some("database_id") => parent["database_id"].as_str(),
-        Some("block_id") => parent["block_id"].as_str(),
-        _ => None,
+    // Une source de données a pour parent sa base ; la page qui contient la base est dans
+    // `database_parent` (API 2025-09-03) : c'est elle qui range la base dans l'arbre.
+    let placed = if object == "data_source" {
+        &result["database_parent"]
+    } else {
+        parent
     };
+    let (parent_type, parent_id) = parent_ref(placed).unzip();
     let (title, page_id, database_id) = match object {
         "page" => (api::page_title(result), inkoi_core::notion::page_id(id), None),
         "data_source" => {
@@ -175,6 +234,8 @@ fn item(result: &Value) -> Option<Value> {
         "title": title,
         "icon": api::emoji_icon(&result["icon"]),
         "parentId": parent_id,
+        // Retiré par `resolve_block_parents`, qui remonte un bloc jusqu'à sa page.
+        "parentType": parent_type,
         "url": result["url"],
         "lastEdited": result["last_edited_time"],
     }))

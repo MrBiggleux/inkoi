@@ -16,6 +16,7 @@ import {
   type OneNoteTreeNode,
 } from '@/lib/onenote';
 import { toast } from '@/store/toasts';
+import { SelectionButtons } from './SelectionButtons';
 import { useWorkspace } from '@/store/workspace';
 
 type Phase =
@@ -190,6 +191,14 @@ export default function OneNoteImportDialog({ onClose }: { onClose: () => void }
         {phase.kind === 'choose' && (
           <>
             <p className="hint">{t('onenote.import.chooseHint')}</p>
+            <div className="notion-import-toolbar">
+              <SelectionButtons
+                onSelectAll={() => setSelected(new Set(tree.flatMap(sectionsUnder)))}
+                onClear={() => setSelected(new Set())}
+                disabled={nodes.length === 0}
+                canClear={selected.size > 0}
+              />
+            </div>
             {nodes.length === 0 ? (
               <p className="muted">{t('onenote.import.empty')}</p>
             ) : (

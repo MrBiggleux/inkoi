@@ -25,18 +25,40 @@
 
 .notion-import .modal-body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 10px;
+  /* L'arbre défile seul : le corps remplit la fenêtre et le pied reste ancré en bas, même
+     agrandie ou redimensionnée. */
   min-height: 280px;
+  overflow: hidden;
+}
+.notion-import-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+.notion-import-selection {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.notion-import-selection .btn {
+  min-height: 44px;
 }
 .notion-import-filter {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
+  min-width: 220px;
   color: var(--text-muted);
 }
 .notion-import-filter .input {
   flex: 1;
+  /* Même hauteur que les boutons « Tout sélectionner » / « Tout décocher » (cible de 44 px). */
+  min-height: 44px;
 }
 .notion-import-status p {
   display: flex;
@@ -58,7 +80,8 @@
   padding: 0;
 }
 .notion-tree {
-  max-height: 46vh;
+  flex: 1;
+  min-height: 120px;
   overflow: auto;
   border: 1px solid var(--border-line);
   border-radius: var(--radius);
