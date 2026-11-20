@@ -72,6 +72,16 @@ export const shell: Messages['shell'] = {
     iconTitle: 'Page icon',
     useKindIcon: "Use the page type's icon",
   },
+  tabs: {
+    label: 'Open pages',
+    close: 'Close tab',
+    pin: 'Pin tab',
+    unpin: 'Unpin tab',
+    closeOthers: 'Close other tabs',
+    closeRight: 'Close tabs to the right',
+    openInNewTab: 'Open in new tab',
+    pinned: '{title} (pinned)',
+  },
   pageMenu: {
     rename: 'Rename',
     move: 'Move to…',

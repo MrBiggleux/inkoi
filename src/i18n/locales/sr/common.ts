@@ -18,6 +18,8 @@ export const common: Messages['common'] = {
     right: '→',
     click: 'klik',
     wheel: 'točkić',
+    pageUp: 'Page Up',
+    pageDown: 'Page Down',
   },
   labelled: '{label}: {value}',
   kit: {

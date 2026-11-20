@@ -7,6 +7,7 @@ export const shortcuts: Messages['shortcuts'] = {
     app: 'Aplikacija',
     editing: 'Uređivanje',
     tree: 'Stablo stranica',
+    tabs: 'Kartice',
   },
   names: {
     palette: 'Paleta komandi',
@@ -34,5 +35,9 @@ export const shortcuts: Messages['shortcuts'] = {
     pageMenu: 'Radnje stranice',
     movePage: 'Pomeri stranicu gore ili dole',
     nestPage: 'Smesti u prethodnu stranicu ili izvadi',
+    nextTab: 'Sledeća kartica',
+    prevTab: 'Prethodna kartica',
+    closeTab: 'Zatvori karticu',
+    reopenTab: 'Ponovo otvori zatvorenu karticu',
   },
 };

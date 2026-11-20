@@ -19,6 +19,8 @@ export const common = {
     right: '→',
     click: 'clic',
     wheel: 'molette',
+    pageUp: 'Page préc.',
+    pageDown: 'Page suiv.',
   },
   /** Libellé suivi d'une valeur (typographie de la langue : espace avant « : » en français). */
   labelled: '{label} : {value}',

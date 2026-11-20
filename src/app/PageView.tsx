@@ -15,6 +15,7 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { PageDescription } from './PageDescription';
 import { PageHeader } from './PageHeader';
+import { usePageViewMemory } from './pageViewMemory';
 import { Illustration } from '@/components/Illustration';
 
 // Chargés à la demande : chaque éditeur n'est téléchargé qu'à sa première utilisation.
@@ -140,6 +141,7 @@ export function PageView() {
     currentId ? s.metas.get(currentId)?.appearance : undefined,
   );
   const look = useMemo(() => lookAttributes(readLook(appearance)), [appearance]);
+  // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page.
 
   useEffect(() => {
     if (!currentId) return;
@@ -168,6 +170,9 @@ export function PageView() {
     void update(page.id, { cover });
   };
 
+  // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page.
+  const { scroller, restore } = usePageViewMemory(currentId, page?.id ?? null);
+
   const titleOnCover = !!page?.cover?.title;
   const wide =
     page?.kind === 'database' ||
@@ -178,6 +183,7 @@ export function PageView() {
 
   return (
     <div
+      ref={scroller}
       className="page-scroll page-look"
       style={look.style}
       {...look.data}
@@ -195,6 +201,7 @@ export function PageView() {
         {page ? (
           <motion.article
             key={`${page.id}:${revision}`}
+            ref={restore}
             className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}

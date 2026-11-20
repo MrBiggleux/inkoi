@@ -39,6 +39,8 @@ import { TrashDialog } from './TrashDialog';
 import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { useDockValue } from './panels';
 import { PageView } from './PageView';
+import { TabBar } from './TabBar';
+import { useTabs } from '@/store/tabs';
 import { TitleBar } from './TitleBar';
 
 const TemplateBrowser = lazy(() =>
@@ -102,7 +104,11 @@ export function App() {
         useLayout.getState().collapse('right');
       }
     });
-    void loadWorkspace().then(() => useAgenda.getState().loadAll());
+    void loadWorkspace().then(() => {
+      void useAgenda.getState().loadAll();
+      // Onglets enregistrés (#292), une fois les pages connues.
+      void useTabs.getState().load();
+    });
     // Accueil (#88) : affiché au démarrage si le réglage le demande, avant le premier rendu.
     void showHomeAtStartup();
     // Connecteur Jira : l'éditeur reconnaît alors les références collées.
@@ -170,6 +176,14 @@ export function App() {
   });
   useShortcut('settings', () => openSettings());
   useShortcut('help', () => useHelp.getState().show());
+  // Onglets (#292).
+  useShortcut('nextTab', () => useTabs.getState().cycle(1));
+  useShortcut('prevTab', () => useTabs.getState().cycle(-1));
+  useShortcut('closeTab', () => {
+    const id = useWorkspace.getState().currentId;
+    if (id) useTabs.getState().close(id);
+  });
+  useShortcut('reopenTab', () => useTabs.getState().reopen());
   // Après une mise à jour : les nouveautés, une fois l'espace de travail chargé.
   useEffect(() => {
     if (!loaded) return;
@@ -239,7 +253,12 @@ export function App() {
                     <Home />
                   </Suspense>
                 ) : (
-                  loaded && <PageView />
+                  loaded && (
+                    <div className="page-area">
+                      <TabBar />
+                      <PageView />
+                    </div>
+                  )
                 )}
               </main>
             </DockLayout>

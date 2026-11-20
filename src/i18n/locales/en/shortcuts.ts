@@ -7,6 +7,7 @@ export const shortcuts: Messages['shortcuts'] = {
     app: 'Application',
     editing: 'Editing',
     tree: 'Page tree',
+    tabs: 'Tabs',
   },
   names: {
     palette: 'Command palette',
@@ -34,5 +35,9 @@ export const shortcuts: Messages['shortcuts'] = {
     pageMenu: 'Page actions',
     movePage: 'Move the page up or down',
     nestPage: 'Put inside the previous page, or take out',
+    nextTab: 'Next tab',
+    prevTab: 'Previous tab',
+    closeTab: 'Close tab',
+    reopenTab: 'Reopen closed tab',
   },
 };

@@ -75,6 +75,16 @@ export const shell = {
     iconTitle: 'Icône de la page',
     useKindIcon: "Utiliser l'icône du type",
   },
+  tabs: {
+    label: 'Pages ouvertes',
+    close: 'Fermer l’onglet',
+    pin: 'Épingler l’onglet',
+    unpin: 'Détacher l’onglet',
+    closeOthers: 'Fermer les autres onglets',
+    closeRight: 'Fermer les onglets à droite',
+    openInNewTab: 'Ouvrir dans un nouvel onglet',
+    pinned: '{title} (épinglé)',
+  },
   pageMenu: {
     rename: 'Renommer',
     move: 'Déplacer vers…',

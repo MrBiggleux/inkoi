@@ -432,6 +432,137 @@
 
 /* --- Page ---------------------------------------------------------------------- */
 
+/* --- Onglets des pages ouvertes (issue 292) ------------------------------------- */
+
+.page-area {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.page-area > .page-scroll {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.tab-bar {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 38px;
+  padding: 4px 8px 0;
+  overflow-x: auto;
+  border-bottom: var(--border-line);
+  background: var(--bg-elev);
+  scrollbar-width: thin;
+}
+.tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 200px;
+  align-items: center;
+  min-width: 96px;
+  max-width: 220px;
+  height: 34px;
+  border: var(--border-line);
+  border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+  transition:
+    background var(--motion-duration),
+    color var(--motion-duration);
+}
+.tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.tab.active {
+  background: var(--bg);
+  color: var(--text);
+  /* Recouvre le trait du bas : l'onglet actif se fond dans la page. */
+  margin-bottom: -1px;
+  height: 35px;
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.tab.pinned {
+  flex: none;
+  min-width: 0;
+}
+.tab.dragging {
+  z-index: 1;
+  opacity: 0.7;
+}
+.tab-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.tab.pinned .tab-main {
+  padding: 0 12px;
+}
+.tab-main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+.tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: 0;
+}
+.tab:hover .tab-close,
+.tab.active .tab-close,
+.tab:focus-within .tab-close {
+  opacity: 1;
+}
+.tab-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+/* Au doigt : onglets et bouton de fermeture de 44 px, toujours visible. */
+@media (pointer: coarse) {
+  .tab-bar {
+    min-height: 48px;
+  }
+  .tab,
+  .tab.active {
+    height: 44px;
+  }
+  .tab-close {
+    width: 44px;
+    height: 44px;
+    margin-right: 0;
+    opacity: 1;
+  }
+}
+
 .page-scroll {
   height: 100%;
   overflow-y: auto;

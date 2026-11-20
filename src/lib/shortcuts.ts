@@ -30,6 +30,8 @@ const NAMED: Record<string, { mac?: string; key: MessageKey }> = {
   ArrowDown: { mac: '↓', key: 'common.keys.down' },
   ArrowLeft: { mac: '←', key: 'common.keys.left' },
   ArrowRight: { mac: '→', key: 'common.keys.right' },
+  PageUp: { mac: '⇞', key: 'common.keys.pageUp' },
+  PageDown: { mac: '⇟', key: 'common.keys.pageDown' },
   // Pas de symbole pour un clic : le mot traduit, aussi sur macOS.
   Click: { key: 'common.keys.click' },
   Wheel: { key: 'common.keys.wheel' },
@@ -121,13 +123,28 @@ const DEFS = {
     combo: { alt: true, key: 'ArrowRight' },
     also: { alt: true, key: 'ArrowLeft' },
   },
+  // Onglets (#292) : Ctrl+Page suivante / précédente comme les navigateurs ; sur macOS, ⌘⌥→ / ⌘⌥←
+  // et ⌘⌥W (⌘W ferme la fenêtre dans le menu du système).
+  nextTab: {
+    combo: { mod: true, key: 'PageDown' },
+    mac: { mod: true, alt: true, key: 'ArrowRight' },
+  },
+  prevTab: {
+    combo: { mod: true, key: 'PageUp' },
+    mac: { mod: true, alt: true, key: 'ArrowLeft' },
+  },
+  closeTab: { combo: { mod: true, key: 'W' }, mac: { mod: true, alt: true, key: 'W' } },
+  reopenTab: { combo: { mod: true, shift: true, key: 'T' } },
 } satisfies Record<string, ShortcutDef>;
 
 export type ShortcutName = keyof typeof DEFS;
 export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
 
 /** Groupes de la liste des raccourcis (réglages, aide), dans l'ordre d'affichage. */
-export const SHORTCUT_GROUPS: { id: 'app' | 'editing' | 'tree'; names: ShortcutName[] }[] = [
+export const SHORTCUT_GROUPS: {
+  id: 'app' | 'editing' | 'tree' | 'tabs';
+  names: ShortcutName[];
+}[] = [
   {
     id: 'app',
     names: [
@@ -160,6 +177,7 @@ export const SHORTCUT_GROUPS: { id: 'app' | 'editing' | 'tree'; names: ShortcutN
     ],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },
+  { id: 'tabs', names: ['nextTab', 'prevTab', 'closeTab', 'reopenTab'] },
 ];
 
 /** Touches d'un raccourci nommé sur ce système (variante macOS comprise). */

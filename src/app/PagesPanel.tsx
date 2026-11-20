@@ -35,10 +35,13 @@ import {
   type TreeRow,
 } from './tree';
 import { useTreeDrag } from './useTreeDrag';
+import { useTabs } from '@/store/tabs';
 
 /** Actions d'une ligne : un seul objet stable, partagé par toutes les lignes (`memo`). */
 interface RowActions {
   open: (id: string) => void;
+  /** Ouvre la page dans un nouvel onglet (#292). */
+  openInNewTab: (id: string) => void;
   focus: (id: string) => void;
   toggle: (id: string) => void;
   rename: (id: string | null) => void;
@@ -116,7 +119,15 @@ const TreeRowView = memo(function TreeRowView({
       exit={{ opacity: 0 }}
       onFocus={(e) => e.target === e.currentTarget && actions.focus(page.id)}
       onPointerDown={(e) => actions.pointerDown(e, row)}
-      onClick={() => actions.open(page.id)}
+      // Ctrl / ⌘ + clic ou clic du milieu : nouvel onglet (#292), comme dans un navigateur.
+      onClick={(e) =>
+        e.ctrlKey || e.metaKey ? actions.openInNewTab(page.id) : actions.open(page.id)
+      }
+      onAuxClick={(e) => {
+        if (e.button !== 1) return;
+        e.preventDefault();
+        actions.openInNewTab(page.id);
+      }}
       onDoubleClick={() => actions.rename(page.id)}
       onContextMenu={(e: MouseEvent<HTMLDivElement>) => {
         e.preventDefault();
@@ -307,6 +318,11 @@ export function PagesPanel() {
       open: (id) => {
         setFocusedId(id);
         useWorkspace.getState().open(id);
+        closeSidebarOnMobile();
+      },
+      openInNewTab: (id) => {
+        setFocusedId(id);
+        useTabs.getState().openInNewTab(id);
         closeSidebarOnMobile();
       },
       focus: setFocusedId,

@@ -73,6 +73,16 @@ export const shell: Messages['shell'] = {
     iconTitle: 'Ikona stranice',
     useKindIcon: 'Koristi ikonu tipa',
   },
+  tabs: {
+    label: 'Otvorene stranice',
+    close: 'Zatvori karticu',
+    pin: 'Zakači karticu',
+    unpin: 'Otkači karticu',
+    closeOthers: 'Zatvori ostale kartice',
+    closeRight: 'Zatvori kartice desno',
+    openInNewTab: 'Otvori u novoj kartici',
+    pinned: '{title} (zakačeno)',
+  },
   pageMenu: {
     rename: 'Preimenuj',
     move: 'Premesti u…',

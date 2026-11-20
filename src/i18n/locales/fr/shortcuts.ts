@@ -6,6 +6,7 @@ export const shortcuts = {
     app: 'Application',
     editing: 'Édition',
     tree: 'Arbre des pages',
+    tabs: 'Onglets',
   },
   names: {
     palette: 'Palette de commandes',
@@ -33,5 +34,9 @@ export const shortcuts = {
     pageMenu: 'Actions de la page',
     movePage: 'Monter ou descendre la page',
     nestPage: 'Ranger dans la page précédente ou en sortir',
+    nextTab: 'Onglet suivant',
+    prevTab: 'Onglet précédent',
+    closeTab: 'Fermer l’onglet',
+    reopenTab: 'Rouvrir l’onglet fermé',
   },
 };

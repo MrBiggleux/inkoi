@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   AlignLeft,
+  AppWindow,
   Copy,
   Eye,
   Download,
@@ -27,6 +28,7 @@ import { useLayout } from '@/store/layout';
 import { editDescription } from '@/store/descriptionEditor';
 import { useLibrary } from '@/store/library';
 import { useAiEnabled } from '@/store/ai';
+import { useTabs } from '@/store/tabs';
 import { usePageAi } from '@/store/pageAi';
 import { useReview } from '@/store/review';
 import { useUiStore } from '@/store/ui';
@@ -44,6 +46,7 @@ interface PageMenuProps {
 export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
   const t = useT();
   const { duplicate, remove, restore } = useWorkspace();
+  const currentId = useWorkspace((s) => s.currentId);
   const setDialog = useUiStore((s) => s.setDialog);
   const run = (action: () => void) => () => {
     onClose();
@@ -64,6 +67,17 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
 
   return (
     <Popover anchor={anchor} onClose={onClose} placement="bottom-end">
+      {/* Onglets (#292) : la page courante a déjà le sien. */}
+      {page.id !== currentId && (
+        <>
+          <MenuItem
+            icon={<AppWindow size={15} />}
+            label={t('shell.tabs.openInNewTab')}
+            onClick={run(() => useTabs.getState().openInNewTab(page.id))}
+          />
+          <MenuSeparator />
+        </>
+      )}
       {onRename && (
         <MenuItem
           icon={<Pencil size={15} />}

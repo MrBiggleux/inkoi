@@ -38,6 +38,7 @@ const UI_KEYS: &[&str] = &[
     "ai.actions",
     // Icônes de page importées par l'utilisateur (#290) : images `data:` réduites.
     "ui.icons",
+    "ui.tabs",
     // Invitation à l'IA (#303) : déjà montrée une fois.
     "ui.aiInvite",
     "reminders.fired",
