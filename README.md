@@ -222,6 +222,12 @@ La transcription locale (whisper.cpp) demande aussi [CMake](https://cmake.org/do
 
 - **Linux** : `cmake` et `libclang-dev` ; **macOS** : `cmake` (libclang vient des outils Xcode).
 
+Erreur « attempt to compute `12_usize - 16_usize` » sur `_G_fpos_t` ou `_IO_FILE` : des liaisons générées sous
+Linux, gardées en cache par une compilation d'avant #335 (le script de `whisper-rs-sys` ne se relance pas tout seul).
+Les effacer une fois, puis recompiler : `cargo clean -p whisper-rs-sys --release` (et sans `--release` pour
+`npm run app`). Si elle revient, la sortie de la compilation porte l'avertissement « Unable to generate bindings »
+suivi de sa cause : bindgen a échoué et `whisper-rs-sys` a repris ses liaisons fournies.
+
 ```bash
 npm install
 npm run dev      # interface avec le moteur de démonstration (données simulées) sur http://localhost:1420
