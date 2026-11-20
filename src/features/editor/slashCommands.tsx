@@ -367,6 +367,19 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run(),
       },
       {
+        id: 'command',
+        icon: '▶',
+        keywords: ['commande', 'command', 'terminal', 'shell', 'npm', 'script', 'executer', 'run'],
+        // Insère le bloc seulement : rien n'est lancé avant un appui sur « Exécuter ».
+        run: (e, r) =>
+          e
+            .chain()
+            .focus()
+            .deleteRange(r)
+            .setNode('codeBlock', { command: true, language: 'shell' })
+            .run(),
+      },
+      {
         id: 'equation',
         icon: '∑',
         keywords: ['equation', 'math', 'latex', 'katex', 'formule', 'tex'],

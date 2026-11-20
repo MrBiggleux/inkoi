@@ -98,7 +98,7 @@ export const en: HelpContent = {
       summary:
         'Write with blocks: headings, lists, tasks, tables, columns, media, calculations and links.',
       keywords:
-        'block slash heading list task quote code table column callout toggle image file pdf link preview mention backlink calculation formula equation latex mermaid embed youtube markdown handle color',
+        'block slash heading list task quote code table column callout toggle image file pdf link preview mention backlink calculation formula equation latex mermaid command terminal shell embed youtube markdown handle color',
       blocks: [
         {
           type: 'p',
@@ -119,6 +119,7 @@ export const en: HelpContent = {
             '**Media**: images imported, pasted ({key:paste}) or dropped, attached files with a player for PDF, audio and video, embeds (YouTube, Figma, Google Maps…).',
             '**File box** (“/Files”): an optional title and an always visible area to drop several files into, or “Choose files” (multiple selection). Each file can be opened, saved under another name, moved up or down, or removed.',
             '**Code blocks**: pick the language, give a title (file name) at the top left and add a caption below the block; title and caption are kept in exports.',
+            '**Command blocks** (`/Command`, or “Command” on a code block): a command such as `npm run build`, run only when you press **Run**, never on its own. Turn them on in Settings › General. Choose the working folder (kept on this device); the first time, the exact command and its folder are shown for confirmation. The output appears in colour below the block, with the exit code and a **Stop** button; it is not saved in the page.',
             '**Advanced blocks**: table of contents, LaTeX equations, Mermaid diagrams, pen drawing, database view, portfolio.',
           ],
         },

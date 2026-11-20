@@ -29,6 +29,12 @@ import { linkedPageIds } from '../pageLinks';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
 import { foldText, MARK_END, MARK_START, searchBlocks } from '../searchText';
+import {
+  COMMAND_SETTINGS_KEY,
+  type CommandSettings,
+  type ShellChunk,
+  type ShellResult,
+} from '../shell';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -164,6 +170,39 @@ function simulateChat(request: AiRequest): string {
 }
 
 /** Réponse plausible selon l'action demandée : la démo ne contacte aucun service. */
+/**
+ * Sortie simulée d'une commande (moteur démo) : quelques lignes colorées comme celles d'un outil
+ * de build, avec leur délai, pour voir le flux, les couleurs ANSI et le bouton « Arrêter ».
+ */
+export function simulateShell(command: string): (ShellChunk & { delay: number })[] {
+  const esc = '\u001b';
+  const lines: (ShellChunk & { delay: number })[] = [
+    { stream: 'out', text: `$ ${command.trim()}\n`, delay: 150 },
+  ];
+  if (/build/.test(command))
+    lines.push(
+      {
+        stream: 'out',
+        text: `${esc}[36mvite v7.1.0${esc}[0m building for production...\n`,
+        delay: 400,
+      },
+      { stream: 'out', text: `${esc}[32m✓${esc}[0m 1342 modules transformed.\n`, delay: 900 },
+      {
+        stream: 'err',
+        text: `${esc}[33m(!) Some chunks are larger than 500 kB${esc}[0m\n`,
+        delay: 300,
+      },
+      { stream: 'out', text: `dist/index.html   ${esc}[2m0.62 kB${esc}[0m\n`, delay: 200 },
+      { stream: 'out', text: `${esc}[32m✓ built in 2.41s${esc}[0m\n`, delay: 250 },
+    );
+  else
+    lines.push(
+      { stream: 'out', text: 'README.md\npackage.json\nsrc\n', delay: 300 },
+      { stream: 'out', text: `${esc}[32mdone${esc}[0m\n`, delay: 200 },
+    );
+  return lines;
+}
+
 export function simulateAnswer(request: AiRequest): string {
   const prompt = request.prompt;
   if (request.system?.includes('assistant de discussion')) return simulateChat(request);
@@ -594,6 +633,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const metas = new Map<string, PageMeta>();
   const trash = new Map<string, { entry: TrashEntry; pages: Page[]; metas: PageMeta[] }>();
   const settings = new Map<string, unknown>();
+  const shellDirs = new Map<string, string>();
+  const shellRuns = new Map<string, { cancelled: boolean }>();
   const quickNoteHandlers = new Set<(pageId: string) => void>();
   const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
   // Clés « enregistrées » dans le trousseau simulé : seule leur présence compte.
@@ -1231,6 +1272,44 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const run = aiRuns.get(opId);
       if (run) run.cancelled = true;
     },
+    /* Blocs de commande : exécution simulée, mêmes refus que le moteur (réglage, dossier). */
+    async shellDir(blockId) {
+      return shellDirs.get(blockId) ?? null;
+    },
+    async shellPickDir(blockId) {
+      const dir = '/home/demo/projets/atlas';
+      shellDirs.set(blockId, dir);
+      return dir;
+    },
+    async shellRun(request, onOutput): Promise<ShellResult> {
+      const config = settings.get(COMMAND_SETTINGS_KEY) as Partial<CommandSettings> | undefined;
+      if (!config?.enabled) throw new BackendError('commandBlocksDisabled');
+      if (!shellDirs.has(request.blockId)) throw new BackendError('commandNoFolder');
+      const run = { cancelled: false };
+      shellRuns.set(request.runId, run);
+      const started = Date.now();
+      try {
+        for (const chunk of simulateShell(request.command)) {
+          await wait(chunk.delay);
+          if (run.cancelled)
+            return {
+              code: null,
+              durationMs: Date.now() - started,
+              stopped: true,
+              truncated: false,
+            };
+          onOutput({ stream: chunk.stream, text: chunk.text });
+        }
+        return { code: 0, durationMs: Date.now() - started, stopped: false, truncated: false };
+      } finally {
+        shellRuns.delete(request.runId);
+      }
+    },
+    async shellStop(runId) {
+      const run = shellRuns.get(runId);
+      if (run) run.cancelled = true;
+    },
+
     async aiStatus() {
       return {
         anthropicKey: keys.has('anthropic'),

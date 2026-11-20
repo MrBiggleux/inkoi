@@ -57,6 +57,10 @@ const UI_KEYS: &[&str] = &[
     "trash.retentionDays",
     // Orthographe (#103) : activée, langues vérifiées et dictionnaire personnel (mots seuls).
     "editor.spell",
+    // Blocs de commande (#318) : activés, shell, empreintes des commandes déjà confirmées.
+    // Jamais repris d'une archive (`data::importable`). Les dossiers de travail
+    // (`commands.dirs`) ne sont pas ici : seul le sélecteur du système les fixe.
+    "commands.blocks",
 ];
 
 /// Réglages de l'interface et de l'IA (sans clé : elle est au trousseau), pour l'archive

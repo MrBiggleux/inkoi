@@ -92,6 +92,9 @@ export const errors: Messages['errors'] = {
   unsupportedArchive: 'Arhivu je napravila novija verzija programa Inkoi: ažurirajte aplikaciju',
   notANotionExport:
     'Ova datoteka nije Notion izvoz: u programu Notion izaberite „Export”, format „Markdown & CSV”',
+  commandBlocksDisabled:
+    'Blokovi komandi su isključeni: uključite ih u Podešavanja › Opšte › Blokovi komandi',
+  commandNoFolder: 'Prvo izaberite radnu fasciklu ovog bloka',
   notACraftExport:
     'Ova datoteka nije Craft izvoz: u programu Craft izvezite fasciklu ili dokument u formatu Markdown',
   keyringUnavailable:

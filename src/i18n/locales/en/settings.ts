@@ -37,6 +37,20 @@ export const settings: Messages['settings'] = {
       'Inkoi starts without a window, in the notification area, for the day’s reminders.',
     backgroundDemo: 'Available in the desktop app.',
   },
+  commands: {
+    title: 'Command blocks',
+    enabled: 'Allow command blocks',
+    enabledHint:
+      'Off by default, on this device only. A command never runs on its own: only when you press its “Run” button, after confirmation the first time.',
+    shell: 'Shell',
+    shellAuto: 'Automatic (your shell on Linux and macOS, PowerShell on Windows)',
+    approved: {
+      one: '{count} confirmed command',
+      other: '{count} confirmed commands',
+    },
+    approvedHint: 'Commands for which you ticked “Don’t ask again”.',
+    forget: 'Ask again for all',
+  },
   spell: {
     title: 'Spelling',
     enabled: 'Underline spelling mistakes',

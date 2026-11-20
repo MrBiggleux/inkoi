@@ -84,6 +84,7 @@ mod tests {
             include_str!("commands.rs"),
             include_str!("data.rs"),
             include_str!("notion.rs"),
+            include_str!("shell.rs"),
             include_str!("sync.rs"),
             include_str!("updates.rs"),
         ];

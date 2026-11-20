@@ -81,6 +81,26 @@ export const tauriBackend: Backend = {
   },
   aiCancel: (opId) => invoke('ai_cancel', { opId }),
 
+  shellDir: (blockId) => invoke('shell_dir', { blockId }),
+  shellPickDir: (blockId) => invoke('shell_pick_dir', { blockId }),
+  async shellRun(request, onOutput) {
+    // Sortie par l'évènement `inkoi://shell` (src-tauri/src/shell.rs), écouté avant le lancement.
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ runId: string; stream: 'out' | 'err'; text: string }>(
+      'inkoi://shell',
+      ({ payload }) => {
+        if (payload.runId === request.runId)
+          onOutput({ stream: payload.stream, text: payload.text });
+      },
+    );
+    try {
+      return await invoke('shell_run', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  shellStop: (runId) => invoke('shell_stop', { runId }),
+
   listTasks: () => invoke('tasks_list'),
   configureReminders: (texts) => invoke('reminders_configure', { texts }),
   onReminder(handler) {

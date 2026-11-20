@@ -592,6 +592,29 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - **Accepter** : `insertText` ; « Tout accepter » en une transaction, donc un seul « Annuler » (Yjs). Panneau :
   `ReviewPanel.tsx`, état des demandes : `store/review.ts`. Démo : relecture simulée (`simulateReview`).
 
+## Blocs de commande (#318)
+
+Un bloc de code avec l'attribut `command` (et `commandId`, identifiant donné au premier geste)
+devient un **bloc de commande** : du texte avec un bouton « Exécuter », comme un livre interactif
+qui ne fait rien de lui-même. Les exports le rendent comme un bloc de code `shell`.
+
+- **Un seul chemin vers une exécution** : `execute` de `features/commands/CommandBlock.tsx`,
+  appelé par le clic (ou Entrée, Espace) sur le bouton. Aucun effet, chargement, collage,
+  synchronisation, import ni outil d'IA n'y mène (garde-fou testé dans `commands.test.ts`).
+- **Confirmation** : la commande exacte et son dossier, la première fois ; « Ne plus demander »
+  garde l'empreinte SHA-256 (commande + dossier) dans `commands.blocks.approved`. Un seul
+  caractère changé, ou un autre dossier, redemande.
+- **Moteur** (`src-tauri/src/shell.rs`) : refuse tant que `commands.blocks.enabled` est faux
+  (désactivé par défaut, jamais repris d'une archive : `data::importable`). Le dossier de
+  travail d'un bloc n'est fixé que par le sélecteur du système (`shell_pick_dir`) et rangé dans
+  `commands.dirs`, hors de `settings_access` : ni l'interface ni une page ne peuvent désigner un
+  dossier. Shell : `$SHELL -l -c` sous Unix (le `PATH` de l'utilisateur), PowerShell sous
+  Windows, ou celui choisi. Sorties ligne à ligne par `inkoi://shell` (2 Mo au plus), arrêt
+  du groupe de processus (`kill -TERM -pid` puis `-KILL`, `taskkill /T` sous Windows).
+- La sortie n'est jamais enregistrée dans la page ; couleurs ANSI lues par `@bestiaire/log-render`,
+  jetons `--ansi-*` de `themes.css` tirés de chaque palette.
+- Un bloc copié garde son `commandId` : sur le même appareil, il retrouve le même dossier.
+
 ## Orthographe (#103)
 
 - **Hunspell en WebAssembly** (`hunspell-asm`) dans un Web Worker (`src/lib/spell/worker.ts`, repris de Gitsune) ;

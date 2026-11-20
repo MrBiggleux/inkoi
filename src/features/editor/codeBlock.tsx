@@ -5,11 +5,12 @@ import {
   ReactNodeViewRenderer,
   type ReactNodeViewProps,
 } from '@tiptap/react';
-import { Captions, Check, Copy } from 'lucide-react';
+import { Captions, Check, Copy, TerminalSquare } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { LANGUAGES, lowlight, resolveLanguage } from '@/lib/highlight';
 import { Select } from '@/bestiaire/Select';
 import { useT } from '@/i18n';
+import { CommandBlockView } from '@/features/commands/CommandBlock';
 
 /** Langages du bloc de code ; « détection automatique » est ajoutée en tête, dans la langue courante. */
 const LANGUAGE_OPTIONS = LANGUAGES.map(([value, label]) => ({ value, label }));
@@ -22,6 +23,11 @@ const keepKeys = (e: KeyboardEvent<HTMLInputElement>) => {
     e.currentTarget.blur();
   }
 };
+
+/** Bloc de code, ou bloc de commande (#318) quand son attribut `command` est vrai. */
+function CodeOrCommandView(props: ReactNodeViewProps) {
+  return props.node.attrs.command ? <CommandBlockView {...props} /> : <CodeBlockView {...props} />;
+}
 
 /**
  * Bloc de code coloré : titre (nom de fichier) et légende facultatifs (#291), langage au choix
@@ -85,6 +91,16 @@ function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
             <Captions size={13} /> {t('editor.code.caption')}
           </button>
         )}
+        {editable && (
+          <button
+            type="button"
+            className="code-copy"
+            title={t('editor.command.fromCodeHint')}
+            onClick={() => updateAttributes({ command: true, language: 'shell' })}
+          >
+            <TerminalSquare size={13} /> {t('editor.command.fromCode')}
+          </button>
+        )}
         <button
           type="button"
           className="code-copy"
@@ -134,9 +150,23 @@ export const CodeBlock = CodeBlockLowlight.extend({
         parseHTML: (el) => el.getAttribute('data-caption'),
         renderHTML: (attrs) => (attrs.caption ? { 'data-caption': attrs.caption } : {}),
       },
+      // Bloc de commande (#318) : du texte avec un bouton « Exécuter ». Collé depuis une autre
+      // page ou une autre application, il reste un bloc de commande, jamais lancé tout seul.
+      command: {
+        default: false,
+        parseHTML: (el) => el.getAttribute('data-command') === 'true',
+        renderHTML: (attrs) => (attrs.command ? { 'data-command': 'true' } : {}),
+      },
+      // Identifiant du bloc, donné au premier geste : le moteur y range le dossier de travail
+      // choisi sur cet appareil (jamais dans la page).
+      commandId: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('data-command-id'),
+        renderHTML: (attrs) => (attrs.commandId ? { 'data-command-id': attrs.commandId } : {}),
+      },
     };
   },
   addNodeView() {
-    return ReactNodeViewRenderer(CodeBlockView);
+    return ReactNodeViewRenderer(CodeOrCommandView);
   },
 }).configure({ lowlight, defaultLanguage: null, enableTabIndentation: true });

@@ -334,6 +334,30 @@
 }
 
 /*
+ * Couleurs ANSI de la sortie des blocs de commande (#318, rendu de `@bestiaire/log-render`) :
+ * tirées des jetons de chaque palette (texte, états, coloration du code), donc lisibles sur
+ * tous les thèmes ; les variantes « vives » reprennent les mêmes tons.
+ */
+:root {
+  --ansi-black: var(--text-faint);
+  --ansi-red: var(--error);
+  --ansi-green: var(--ok);
+  --ansi-yellow: var(--warn);
+  --ansi-blue: var(--syn-function);
+  --ansi-magenta: var(--syn-property);
+  --ansi-cyan: var(--syn-link);
+  --ansi-white: var(--text-muted);
+  --ansi-bright-black: var(--text-muted);
+  --ansi-bright-red: var(--syn-constant);
+  --ansi-bright-green: var(--syn-string);
+  --ansi-bright-yellow: var(--syn-type);
+  --ansi-bright-blue: var(--syn-keyword);
+  --ansi-bright-magenta: var(--syn-property);
+  --ansi-bright-cyan: var(--syn-link);
+  --ansi-bright-white: var(--text);
+}
+
+/*
  * Jetons fixes, indépendants du thème : texte et voiles posés sur une image ou une couverture,
  * fond des vidéos, sélecteur de couleur (spectre, damier de la transparence, poignées).
  */

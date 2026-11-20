@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-pick-dir"
+description = "Enables the shell_pick_dir command without any pre-configured scope."
+commands.allow = ["shell_pick_dir"]
+
+[[permission]]
+identifier = "deny-shell-pick-dir"
+description = "Denies the shell_pick_dir command without any pre-configured scope."
+commands.deny = ["shell_pick_dir"]

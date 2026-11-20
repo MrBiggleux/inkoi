@@ -99,7 +99,7 @@ export const fr: HelpContent = {
       summary:
         'Écrire avec des blocs : titres, listes, tâches, tableaux, colonnes, médias, calculs et liens.',
       keywords:
-        'bloc slash titre liste tâche citation code tableau colonne encadré dépliant image fichier pdf lien aperçu mention rétrolien calcul formule équation latex mermaid intégration youtube markdown poignée couleur',
+        'bloc slash titre liste tâche citation code tableau colonne encadré dépliant image fichier pdf lien aperçu mention rétrolien calcul formule équation latex mermaid commande terminal shell intégration youtube markdown poignée couleur',
       blocks: [
         {
           type: 'p',
@@ -120,6 +120,7 @@ export const fr: HelpContent = {
             '**Médias** : images importées, collées ({key:paste}) ou glissées, fichiers joints avec lecteur pour les PDF, l’audio et la vidéo, intégrations (YouTube, Figma, Google Maps…).',
             '**Encart de fichiers** (« /Fichiers ») : un titre facultatif et une zone toujours visible où glisser plusieurs fichiers, ou « Choisir des fichiers » (sélection multiple). Chaque fichier s’ouvre, s’enregistre sous un autre nom, monte, descend ou se retire.',
             '**Blocs de code** : choisissez le langage, donnez un titre (nom du fichier) en haut à gauche et ajoutez une légende sous le bloc ; titre et légende suivent dans les exports.',
+            '**Blocs de commande** (`/Commande`, ou « Commande » sur un bloc de code) : une commande comme `npm run build`, lancée seulement quand vous appuyez sur **Exécuter**, jamais d’elle-même. À activer dans Réglages › Général. Choisissez le dossier de travail (gardé sur cet appareil) ; la première fois, la commande exacte et son dossier sont montrés pour confirmation. La sortie s’affiche en couleurs sous le bloc, avec le code de retour et un bouton **Arrêter** ; elle n’est pas enregistrée dans la page.',
             '**Blocs avancés** : table des matières, équations LaTeX, diagrammes Mermaid, dessin au stylet, vue d’une base de données, portfolio.',
           ],
         },

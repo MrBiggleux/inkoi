@@ -36,6 +36,10 @@ const COMMANDS: &[&str] = &[
     "data_import",
     "data_import_notion",
     "data_import_craft",
+    "shell_dir",
+    "shell_pick_dir",
+    "shell_run",
+    "shell_stop",
     // IA
     "ai_complete",
     "ai_cancel",

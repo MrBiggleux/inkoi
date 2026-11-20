@@ -94,6 +94,8 @@ export type ErrorCode =
   | 'unsupportedArchive'
   | 'notANotionExport'
   | 'notACraftExport'
+  | 'commandBlocksDisabled'
+  | 'commandNoFolder'
   /* Secrets */
   | 'keyringUnavailable'
   /* Génériques */

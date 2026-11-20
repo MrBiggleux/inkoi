@@ -14,6 +14,7 @@ mod quick_note;
 mod save_targets;
 mod secrets;
 mod settings_access;
+mod shell;
 mod sync;
 mod updates;
 
@@ -220,6 +221,10 @@ pub fn run() {
             data::data_import,
             data::data_import_notion,
             data::data_import_craft,
+            shell::shell_dir,
+            shell::shell_pick_dir,
+            shell::shell_run,
+            shell::shell_stop,
             notion::notion_import,
             notion::notion_cancel,
             onenote::onenote_import,

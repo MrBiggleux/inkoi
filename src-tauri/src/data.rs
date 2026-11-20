@@ -197,9 +197,12 @@ pub async fn data_import_craft(
 }
 
 /// Réglages repris d'une archive : ceux de l'interface. Le choix du fournisseur d'IA n'en fait pas
-/// partie : l'IA reste désactivée tant que l'utilisateur ne l'a pas choisie sur cet appareil.
+/// partie : l'IA reste désactivée tant que l'utilisateur ne l'a pas choisie sur cet appareil. Les
+/// blocs de commande non plus (#318) : une archive ne peut ni les activer ni confirmer une commande.
 fn importable(key: &str) -> bool {
-    key != settings_access::AI_PROVIDER_KEY && settings_access::check_key(key).is_ok()
+    key != settings_access::AI_PROVIDER_KEY
+        && key != crate::shell::SETTINGS_KEY
+        && settings_access::check_key(key).is_ok()
 }
 
 #[cfg(test)]
@@ -232,5 +235,7 @@ mod tests {
         assert!(importable("ui.theme"));
         assert!(!importable(settings_access::AI_PROVIDER_KEY));
         assert!(!importable("connectors.config.jira"));
+        assert!(!importable(crate::shell::SETTINGS_KEY));
+        assert!(!importable("commands.dirs"));
     }
 }

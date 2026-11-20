@@ -102,6 +102,9 @@ export const errors = {
     'Archive créée par une version plus récente d’Inkoi : mettez l’application à jour',
   notANotionExport:
     'Ce fichier n’est pas un export Notion : dans Notion, choisissez « Exporter », format « Markdown & CSV »',
+  commandBlocksDisabled:
+    'Les blocs de commande sont désactivés : activez-les dans Réglages › Général › Blocs de commande',
+  commandNoFolder: 'Choisissez d’abord le dossier de travail de ce bloc',
   notACraftExport:
     'Ce fichier n’est pas un export Craft : dans Craft, exportez un dossier ou un document au format Markdown',
   keyringUnavailable:

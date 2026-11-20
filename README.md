@@ -47,6 +47,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   CodePen, Spotify, Google Docs…), **dessin** au stylet au milieu d'un document, **vue d'une base de données**
   (tableau, kanban, calendrier) dans une page
 - 💻 **Code** : coloration syntaxique (30 langages, détection automatique), choix du langage, bouton Copier
+- ▶️ **Blocs de commande** (`/Commande`, ou « Commande » sur un bloc de code) : une commande (`npm run build`…) à
+  lancer d'un clic dans un dossier choisi sur l'appareil, sortie colorée en direct, code de retour, durée, bouton
+  Arrêter ; **jamais d'exécution automatique** (ni à l'ouverture, ni à la synchronisation, ni à l'import, ni par
+  l'IA), confirmation de la commande exacte la première fois, réglage désactivé par défaut
 - 📅 **Dates, rappels et mentions** : `@` propose dates (« demain 9h » crée un rappel), pages et personnes ;
   `/Rappel` ; les rappels et les dates écrites dans une tâche apparaissent dans le panneau Tâches ; emojis avec `:`
   (`:fusée:` donne 🚀, noms français et anglais)

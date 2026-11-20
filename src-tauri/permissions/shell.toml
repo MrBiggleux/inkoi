@@ -1,0 +1,9 @@
+[[set]]
+identifier = "shell"
+description = "Blocs de commande (#318) : choisir le dossier de travail d'un bloc dans le dialogue, lancer sa commande sur un appui de l'utilisateur (réglage désactivé par défaut), l'arrêter."
+permissions = [
+  "allow-shell-dir",
+  "allow-shell-pick-dir",
+  "allow-shell-run",
+  "allow-shell-stop",
+]

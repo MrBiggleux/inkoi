@@ -35,6 +35,21 @@ export const settings: Messages['settings'] = {
     autostartHint: 'Inkoi se pokreće bez prozora, u sistemskoj traci, zbog današnjih podsetnika.',
     backgroundDemo: 'Dostupno u aplikaciji za računar.',
   },
+  commands: {
+    title: 'Blokovi komandi',
+    enabled: 'Dozvoli blokove komandi',
+    enabledHint:
+      'Podrazumevano isključeno, samo na ovom uređaju. Komanda se nikad ne izvršava sama: samo kada pritisnete njeno dugme „Pokreni“, uz potvrdu prvi put.',
+    shell: 'Školjka (shell)',
+    shellAuto: 'Automatski (vaš shell na Linuxu i macOS-u, PowerShell na Windowsu)',
+    approved: {
+      one: '{count} potvrđena komanda',
+      few: '{count} potvrđene komande',
+      other: '{count} potvrđenih komandi',
+    },
+    approvedHint: 'Komande za koje ste označili „Ne pitaj ponovo“.',
+    forget: 'Ponovo pitaj za sve',
+  },
   spell: {
     title: 'Pravopis',
     enabled: 'Podvuci pravopisne greške',

@@ -79,6 +79,10 @@ export const editor = {
       columns4: { title: '4 colonnes', hint: 'Quatre blocs côte à côte' },
       toc: { title: 'Table des matières', hint: 'Titres du document, à jour en direct' },
       code: { title: 'Code', hint: 'Coloration syntaxique, 30 langages' },
+      command: {
+        title: 'Commande',
+        hint: 'Une commande à lancer d’un clic (npm run build…), jamais toute seule',
+      },
       equation: { title: 'Équation', hint: 'Formule LaTeX centrée (ou $$ puis espace)' },
       inlineEquation: { title: 'Équation en ligne', hint: 'Dans le texte (ou $x^2$)' },
       mermaid: { title: 'Diagramme Mermaid', hint: 'Organigramme, séquence, Gantt… en direct' },
@@ -189,6 +193,30 @@ export const editor = {
     },
   },
 
+  command: {
+    title: 'Titre du bloc de commande',
+    titlePlaceholder: 'Titre (facultatif)',
+    run: 'Exécuter',
+    stop: 'Arrêter',
+    cancel: 'Annuler',
+    chooseDir: 'Choisir le dossier de travail',
+    toCode: 'Bloc de code',
+    toCodeHint: 'Revenir à un bloc de code ordinaire, sans bouton',
+    fromCode: 'Commande',
+    fromCodeHint: 'Faire de ce code un bloc de commande, à lancer d’un clic',
+    disabled:
+      'Les blocs de commande sont désactivés sur cet appareil. Activez-les dans Réglages › Général.',
+    openSettings: 'Ouvrir les réglages',
+    running: 'En cours…',
+    exited: 'Terminé : code {code}, {seconds} s',
+    stopped: 'Arrêté après {seconds} s',
+    truncated: '(sortie trop longue : la fin n’est pas affichée)',
+    clear: 'Effacer la sortie',
+    confirmTitle: 'Exécuter cette commande ?',
+    confirmHint:
+      'Vérifiez la commande et son dossier : elle s’exécute avec vos droits sur cet appareil. Une commande venue d’une page importée ou synchronisée peut ne pas être la vôtre.',
+    remember: 'Ne plus demander pour cette commande dans ce dossier',
+  },
   code: {
     title: 'Titre du bloc de code',
     titlePlaceholder: 'Titre ou nom de fichier',

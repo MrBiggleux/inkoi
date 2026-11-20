@@ -98,8 +98,8 @@ pub enum ErrorCode {
     CopilotMissing,
     /// Connexion de GitHub Copilot CLI échouée ; `detail`.
     CopilotLogin,
-    /// Programme externe impossible à lancer ou en échec (Copilot CLI) ; `subject` : la
-    /// commande, `detail` : sa sortie d'erreur.
+    /// Programme externe impossible à lancer ou en échec (Copilot CLI, shell d'un bloc de
+    /// commande) ; `subject` : la commande, `detail` : sa sortie d'erreur.
     CommandFailed,
     /* Connecteurs */
     /// `subject` : l'identifiant du connecteur.
@@ -204,6 +204,11 @@ pub enum ErrorCode {
     NotANotionExport,
     /// Le fichier choisi n'est pas un export Craft en Markdown (ZIP ou `.md`).
     NotACraftExport,
+    /* Blocs de commande (#318) */
+    /// Réglage « Autoriser les blocs de commande » désactivé sur cet appareil.
+    CommandBlocksDisabled,
+    /// Aucun dossier de travail choisi pour ce bloc, ou dossier disparu ; `subject` : le chemin.
+    CommandNoFolder,
     /* Secrets */
     /// Trousseau du système absent, verrouillé ou refusé ; `detail`. Rien n'est écrit ailleurs.
     KeyringUnavailable,

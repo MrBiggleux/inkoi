@@ -1,0 +1,201 @@
+/* Blocs de commande (issue 318) : titre et barre au-dessus du code, sortie dessous. */
+
+.command-block {
+  margin: calc(var(--space) * 1.2) 0;
+  padding: 8px 10px 10px;
+  border: var(--border-line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.command-block .code-title {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 1;
+}
+.command-block .command-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.command-block pre {
+  margin: 8px 0 0;
+  /* Pas de barre flottante ici : la barre est au-dessus, dans le flux. */
+  padding-top: calc(var(--space) * 1.2);
+}
+.command-bar,
+.command-status,
+.command-notice {
+  font-family: var(--font-ui);
+}
+.command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.command-run,
+.command-dir {
+  display: inline-flex;
+  font-size: 0.875rem;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.command-dir {
+  max-width: min(420px, 100%);
+}
+.command-dir-path {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-to-code {
+  margin-left: auto;
+}
+.command-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.command-output-box {
+  margin-top: 8px;
+}
+.prose .command-output {
+  max-height: 320px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--text);
+  font: 0.8125rem / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.command-output:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.command-err {
+  color: var(--error);
+}
+.command-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.command-ok {
+  color: var(--ok);
+}
+.command-failed {
+  color: var(--error);
+}
+
+/* Couleurs ANSI (classes de `@bestiaire/log-render`), jetons de themes.css. */
+.command-output .ansi-fg-0 {
+  color: var(--ansi-black);
+}
+.command-output .ansi-fg-1 {
+  color: var(--ansi-red);
+}
+.command-output .ansi-fg-2 {
+  color: var(--ansi-green);
+}
+.command-output .ansi-fg-3 {
+  color: var(--ansi-yellow);
+}
+.command-output .ansi-fg-4 {
+  color: var(--ansi-blue);
+}
+.command-output .ansi-fg-5 {
+  color: var(--ansi-magenta);
+}
+.command-output .ansi-fg-6 {
+  color: var(--ansi-cyan);
+}
+.command-output .ansi-fg-7 {
+  color: var(--ansi-white);
+}
+.command-output .ansi-fg-8 {
+  color: var(--ansi-bright-black);
+}
+.command-output .ansi-fg-9 {
+  color: var(--ansi-bright-red);
+}
+.command-output .ansi-fg-10 {
+  color: var(--ansi-bright-green);
+}
+.command-output .ansi-fg-11 {
+  color: var(--ansi-bright-yellow);
+}
+.command-output .ansi-fg-12 {
+  color: var(--ansi-bright-blue);
+}
+.command-output .ansi-fg-13 {
+  color: var(--ansi-bright-magenta);
+}
+.command-output .ansi-fg-14 {
+  color: var(--ansi-bright-cyan);
+}
+.command-output .ansi-fg-15 {
+  color: var(--ansi-bright-white);
+}
+.command-output [class*='ansi-bg-'] {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.command-output .ansi-bold {
+  font-weight: 700;
+}
+.command-output .ansi-dim {
+  opacity: 0.7;
+}
+.command-output .ansi-italic {
+  font-style: italic;
+}
+.command-output .ansi-underline {
+  text-decoration: underline;
+}
+
+/* Fenêtre de confirmation. */
+.command-confirm-code {
+  max-height: 220px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font: 0.875rem / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.command-confirm-dir {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  word-break: break-all;
+}
+.command-confirm-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}

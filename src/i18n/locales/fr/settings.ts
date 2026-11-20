@@ -42,6 +42,20 @@ export const settings = {
     backgroundDemo: 'Disponible dans l’application de bureau.',
   },
   /** Orthographe (#103). */
+  commands: {
+    title: 'Blocs de commande',
+    enabled: 'Autoriser les blocs de commande',
+    enabledHint:
+      'Désactivé par défaut, sur cet appareil seulement. Une commande ne s’exécute jamais d’elle-même : seulement quand vous appuyez sur son bouton « Exécuter », après confirmation la première fois.',
+    shell: 'Shell',
+    shellAuto: 'Automatique (votre shell sous Linux et macOS, PowerShell sous Windows)',
+    approved: {
+      one: '{count} commande confirmée',
+      other: '{count} commandes confirmées',
+    },
+    approvedHint: 'Commandes pour lesquelles vous avez coché « Ne plus demander ».',
+    forget: 'Tout redemander',
+  },
   spell: {
     title: 'Orthographe',
     enabled: 'Souligner les fautes d’orthographe',

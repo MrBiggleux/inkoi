@@ -6,6 +6,7 @@ import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import type { OneNoteImportRequest, OneNoteProgress } from '../onenote';
 import { isTauri } from '../platform';
+import type { ShellChunk, ShellResult, ShellRunRequest } from '../shell';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
 import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
@@ -155,6 +156,19 @@ export interface Backend {
     onText: (chunk: string) => void,
   ): Promise<AiText>;
   aiCancel(opId: string): Promise<void>;
+
+  /* Blocs de commande (#318) : rien ne part sans un appui de l'utilisateur sur le bouton du bloc. */
+  /** Dossier de travail du bloc sur cet appareil (`null` s'il n'a pas été choisi). */
+  shellDir(blockId: string): Promise<string | null>;
+  /** Choix du dossier de travail par le sélecteur du système ; `null` si l'utilisateur annule. */
+  shellPickDir(blockId: string): Promise<string | null>;
+  /**
+   * Lance la commande du bloc dans son dossier et attend sa fin ; la sortie arrive au fil de
+   * l'eau par `onOutput`. Refusé si le réglage est désactivé ou le dossier absent.
+   */
+  shellRun(request: ShellRunRequest, onOutput: (chunk: ShellChunk) => void): Promise<ShellResult>;
+  /** Arrête l'exécution `runId` (et les processus qu'elle a lancés). */
+  shellStop(runId: string): Promise<void>;
   /** Clés présentes au trousseau, par fournisseur. */
   aiStatus(): Promise<AiStatus>;
   /** Vérifie une clé (celle saisie, sinon celle du trousseau). */
