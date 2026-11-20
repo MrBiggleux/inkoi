@@ -60,6 +60,23 @@ export const voice = {
     running: 'Transcription : {percent} %',
     cancel: 'Annuler',
     empty: 'Aucune parole reconnue dans ce son.',
+    engine: 'Moteur',
+    engines: {
+      local: 'Sur cet appareil',
+      localHint: 'Recommandé : le son ne quitte pas l’appareil.',
+      ai: 'Fournisseur d’IA : {provider}',
+      aiHint: 'Le son est envoyé au fournisseur, au clic sur « Envoyer ». 25 Mo au plus.',
+      aiNone: 'Fournisseur d’IA',
+      aiOff:
+        'IA désactivée : choisissez un fournisseur dans Réglages › IA pour transcrire par lui.',
+      aiUnsupported:
+        '{provider} ne transcrit pas les sons : OpenAI, un modèle local ou un point d’accès compatible le font.',
+    },
+    sent: 'Envoyé à {provider} : le son de « {name} » seulement, rien d’autre de la page.',
+    aiModel: 'Modèle de transcription',
+    aiModelHint: 'Nom du modèle sur le serveur ; vide : « whisper-1 ».',
+    send: 'Envoyer à {provider}',
+    sending: 'Transcription par {provider}…',
   },
   transcript: {
     title: 'Transcription',

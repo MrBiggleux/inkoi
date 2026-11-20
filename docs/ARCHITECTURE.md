@@ -632,7 +632,12 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   part au fournisseur affiché avant l'envoi, par morceaux de 12 000 caractères coupés entre deux phrases
   (titre et résumé au premier). Les dates reviennent `@AAAA-MM-JJ` et deviennent des mentions
   (`datesToMentions`) ; le tout s'insère sous la transcription ou la remplace, en une commande (un Annuler).
-- À venir (#322) : transcription par le fournisseur d'IA (entrée audio à ajouter à `bestiaire-ai`).
+- **Par le fournisseur d'IA** (second choix de `TranscribeDialog`, après l'appareil) : `ai_transcribe` lit la pièce
+  jointe et l'envoie telle quelle à `Ai::transcribe` du kit (API `audio/transcriptions` d'OpenAI, d'un modèle local
+  ou d'un point d'accès compatible ; `Provider::transcribes`), annulable par `ai_cancel`. Le nom du fournisseur est
+  affiché avant l'envoi, rien ne part sans le clic sur « Envoyer ». Plus de 25 Mo : `audioTooLarge` avant tout envoi
+  (le message conseille l'appareil) ; fournisseur sans transcription : `aiTranscribeUnsupported`. Les phrases
+  reviennent dans le même format (`Transcript`), donc le même bloc.
 
 ## Blocs de commande (#318)
 

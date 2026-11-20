@@ -241,6 +241,10 @@
   padding: 6px 0;
   cursor: pointer;
 }
+.format-modes label.disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 .format-modes label > span {
   display: flex;
   flex-direction: column;

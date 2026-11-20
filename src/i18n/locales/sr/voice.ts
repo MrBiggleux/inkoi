@@ -67,6 +67,23 @@ export const voice: Messages['voice'] = {
     running: 'Transkripcija: {percent} %',
     cancel: 'Otkaži',
     empty: 'U ovom zvuku nije prepoznat govor.',
+    engine: 'Mehanizam',
+    engines: {
+      local: 'Na ovom uređaju',
+      localHint: 'Preporučeno: zvuk ne napušta uređaj.',
+      ai: 'AI dobavljač: {provider}',
+      aiHint: 'Zvuk se šalje dobavljaču kada kliknete „Pošalji”. Najviše 25 MB.',
+      aiNone: 'AI dobavljač',
+      aiOff:
+        'AI je isključen: izaberite dobavljača u Podešavanja › AI da biste transkribovali preko njega.',
+      aiUnsupported:
+        '{provider} ne transkribuje zvuk: to rade OpenAI, lokalni model ili kompatibilna pristupna tačka.',
+    },
+    sent: 'Poslato dobavljaču {provider}: samo zvuk „{name}”, ništa drugo sa stranice.',
+    aiModel: 'Model za transkripciju',
+    aiModelHint: 'Naziv modela na serveru; prazno: „whisper-1”.',
+    send: 'Pošalji: {provider}',
+    sending: 'Transkripcija preko dobavljača {provider}…',
   },
   transcript: {
     title: 'Transkript',

@@ -61,6 +61,22 @@ export const voice: Messages['voice'] = {
     running: 'Transcribing: {percent}%',
     cancel: 'Cancel',
     empty: 'No speech recognised in this sound.',
+    engine: 'Engine',
+    engines: {
+      local: 'On this device',
+      localHint: 'Recommended: the sound never leaves the device.',
+      ai: 'AI provider: {provider}',
+      aiHint: 'The sound is sent to the provider when you click “Send”. 25 MB at most.',
+      aiNone: 'AI provider',
+      aiOff: 'AI is off: choose a provider in Settings › AI to transcribe with it.',
+      aiUnsupported:
+        '{provider} does not transcribe sounds: OpenAI, a local model or a compatible endpoint do.',
+    },
+    sent: 'Sent to {provider}: the sound of “{name}” only, nothing else from the page.',
+    aiModel: 'Transcription model',
+    aiModelHint: 'Model name on the server; empty: “whisper-1”.',
+    send: 'Send to {provider}',
+    sending: 'Transcribing with {provider}…',
   },
   transcript: {
     title: 'Transcript',

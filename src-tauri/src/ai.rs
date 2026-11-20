@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use bestiaire_ai::{Ai, AiClient, AiText, AppIdentity, Effort, Prompt, Provider, Target};
+use bestiaire_ai::{Ai, AiClient, AiText, AppIdentity, Audio, Effort, Prompt, Provider, Target, MAX_AUDIO};
 use bestiaire_secrets::SecretStore;
 use inkoi_core::SqliteStore;
 use serde::{Deserialize, Serialize};
@@ -150,6 +150,116 @@ pub async fn ai_complete(app: AppHandle, state: State<'_, AppState>, request: Ai
     Ok(text)
 }
 
+/// Transcription d'une note vocale par le fournisseur choisi (#322).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiTranscribeRequest {
+    pub op_id: String,
+    /// Pièce jointe audio (identifiant du dossier `attachments`).
+    pub attachment: String,
+    /// `auto` (ou absente) : langue détectée par le service.
+    #[serde(default)]
+    pub language: Option<String>,
+    /// Modèle de transcription (serveur local ou compatible) ; par défaut `whisper-1`.
+    #[serde(default)]
+    pub model: Option<String>,
+}
+
+/// Type du son d'après l'extension de la pièce jointe (formats acceptés par l'API d'OpenAI).
+fn audio_mime(extension: &str) -> &'static str {
+    match extension {
+        "webm" => "audio/webm",
+        "ogg" | "oga" | "opus" => "audio/ogg",
+        "m4a" | "mp4" => "audio/mp4",
+        "mp3" | "mpga" | "mpeg" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "flac" => "audio/flac",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Phrases du fournisseur dans le format de la transcription locale (même bloc, même affichage).
+fn to_transcript(t: bestiaire_ai::Transcription) -> inkoi_transcribe::Transcript {
+    inkoi_transcribe::Transcript {
+        language: t.language,
+        segments: t
+            .segments
+            .into_iter()
+            .map(|s| inkoi_transcribe::Segment {
+                start: s.start,
+                end: s.end,
+                text: s.text,
+            })
+            .collect(),
+    }
+}
+
+/// Envoie une note vocale, et elle seule, au fournisseur des réglages pour la transcrire (après
+/// un clic de l'utilisateur, qui voit le nom du fournisseur avant l'envoi). Plus de 25 Mo :
+/// `audioTooLarge` sans rien envoyer. Annulation par `ai_cancel`.
+#[tauri::command]
+pub async fn ai_transcribe(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: AiTranscribeRequest,
+) -> CmdResult<inkoi_transcribe::Transcript> {
+    let (config, raw) = stored_config(&state)?;
+    let legacy = legacy_key(config.provider, &raw);
+    let target = config.target();
+    if !target.provider.transcribes() {
+        bail!(AiTranscribeUnsupported, target.provider.label());
+    }
+    if !inkoi_core::model::is_attachment_id(&request.attachment) {
+        bail!(InvalidAttachment, request.attachment);
+    }
+    let path = crate::commands::attachments_dir(&app)?.join(&request.attachment);
+    let size = tokio::fs::metadata(&path).await?.len();
+    if size > MAX_AUDIO as u64 {
+        bail!(AudioTooLarge);
+    }
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let audio = Audio {
+        bytes: tokio::fs::read(&path).await?,
+        file_name: format!("note.{extension}"),
+        mime: audio_mime(&extension).to_owned(),
+    };
+    let language = request.language.filter(|l| !l.is_empty() && l != "auto");
+    let model = request.model.filter(|m| !m.trim().is_empty());
+    let ai = &state.ai;
+    let result = match legacy {
+        // Même chemin que `Ai::transcribe`, avec la clé lue en base.
+        Some(key) => {
+            ai.policy().check(target.provider)?;
+            let (target, audio) = (&target, &audio);
+            let (model, language) = (model.as_deref(), language.as_deref());
+            ai.jobs()
+                .run(&request.op_id, |cancel| async move {
+                    ai.client()
+                        .transcribe(target, Some(&key), audio, model, language, &cancel)
+                        .await
+                })
+                .await
+        }
+        None => {
+            ai.transcribe(&request.op_id, &target, &audio, model.as_deref(), language.as_deref())
+                .await
+        }
+    };
+    match result {
+        Ok(Some(transcription)) => Ok(to_transcript(transcription)),
+        Ok(None) => bail!(Cancelled),
+        // Contrôle du kit (son vide ou trop lourd) : le message d'Inkoi conseille l'appareil.
+        Err(e) if e.code == bestiaire_ai::ErrorCode::InvalidInput && e.subject.as_deref() == Some("audioSize") => {
+            bail!(AudioTooLarge)
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Interrompt une demande en cours (le texte déjà reçu est gardé).
 #[tauri::command]
 pub fn ai_cancel(state: State<'_, AppState>, op_id: String) {
@@ -273,6 +383,24 @@ pub fn migrate_config(store: &SqliteStore, secrets: &dyn SecretStore) -> CmdResu
 mod tests {
     use super::*;
     use bestiaire_secrets::MemoryStore;
+
+    #[test]
+    fn type_du_son_et_phrases_reprises() {
+        assert_eq!(audio_mime("webm"), "audio/webm");
+        assert_eq!(audio_mime("m4a"), "audio/mp4");
+        assert_eq!(audio_mime("xyz"), "application/octet-stream");
+        let transcript = to_transcript(bestiaire_ai::Transcription {
+            language: "fr".into(),
+            text: "Bonjour".into(),
+            segments: vec![bestiaire_ai::Segment {
+                start: 0,
+                end: 1200,
+                text: "Bonjour".into(),
+            }],
+        });
+        assert_eq!(transcript.language, "fr");
+        assert_eq!(transcript.segments[0].end, 1200);
+    }
 
     #[test]
     fn adresses_locales() {

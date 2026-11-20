@@ -97,6 +97,8 @@ export type ErrorCode =
   | 'transcribeModelMissing'
   | 'transcribeModelCorrupt'
   | 'transcribeFailed'
+  | 'aiTranscribeUnsupported'
+  | 'audioTooLarge'
   | 'commandBlocksDisabled'
   | 'commandNoFolder'
   /* Secrets */

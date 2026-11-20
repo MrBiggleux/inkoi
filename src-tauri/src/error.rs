@@ -211,6 +211,10 @@ pub enum ErrorCode {
     TranscribeModelCorrupt,
     /// whisper.cpp a échoué ; `detail`.
     TranscribeFailed,
+    /// Le fournisseur d'IA choisi ne transcrit pas les sons ; `subject` : son nom.
+    AiTranscribeUnsupported,
+    /// Son trop lourd pour être envoyé au fournisseur (25 Mo au plus).
+    AudioTooLarge,
     /* Blocs de commande (#318) */
     /// Réglage « Autoriser les blocs de commande » désactivé sur cet appareil.
     CommandBlocksDisabled,

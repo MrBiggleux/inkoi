@@ -125,6 +125,7 @@ export const tauriBackend: Backend = {
     }
   },
   aiCancel: (opId) => invoke('ai_cancel', { opId }),
+  aiTranscribe: (request) => invoke('ai_transcribe', { request }),
 
   shellDir: (blockId) => invoke('shell_dir', { blockId }),
   shellPickDir: (blockId) => invoke('shell_pick_dir', { blockId }),

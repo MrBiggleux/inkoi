@@ -106,6 +106,9 @@ export const errors = {
   transcribeModelCorrupt:
     'Modèle de transcription incomplet ou altéré : il a été effacé, retéléchargez-le',
   transcribeFailed: 'La transcription a échoué',
+  aiTranscribeUnsupported: '{subject} ne transcrit pas les sons',
+  audioTooLarge:
+    'Son trop lourd pour être envoyé (25 Mo au plus) : transcrivez-le sur cet appareil',
   commandBlocksDisabled:
     'Les blocs de commande sont désactivés : activez-les dans Réglages › Général › Blocs de commande',
   commandNoFolder: 'Choisissez d’abord le dossier de travail de ce bloc',

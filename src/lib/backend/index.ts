@@ -194,6 +194,17 @@ export interface Backend {
     onText: (chunk: string) => void,
   ): Promise<AiText>;
   aiCancel(opId: string): Promise<void>;
+  /**
+   * Transcrit une note vocale (pièce jointe) chez le fournisseur des réglages (#322) : le son, et
+   * lui seul, est envoyé. Annulable par `aiCancel(opId)` (erreur `cancelled`).
+   */
+  aiTranscribe(request: {
+    opId: string;
+    attachment: string;
+    language: TranscribeLanguage;
+    /** Modèle de transcription (serveur local ou compatible) ; vide : `whisper-1`. */
+    model?: string;
+  }): Promise<Transcript>;
 
   /* Blocs de commande (#318) : rien ne part sans un appui de l'utilisateur sur le bouton du bloc. */
   /** Dossier de travail du bloc sur cet appareil (`null` s'il n'a pas été choisi). */

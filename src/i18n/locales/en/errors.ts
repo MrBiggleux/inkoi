@@ -96,6 +96,8 @@ export const errors: Messages['errors'] = {
   transcribeModelCorrupt:
     'Transcription model incomplete or altered: it was deleted, download it again',
   transcribeFailed: 'Transcription failed',
+  aiTranscribeUnsupported: '{subject} does not transcribe sounds',
+  audioTooLarge: 'Sound too large to send (25 MB at most): transcribe it on this device',
   commandBlocksDisabled:
     'Command blocks are turned off: turn them on in Settings › General › Command blocks',
   commandNoFolder: 'First choose the working folder of this block',

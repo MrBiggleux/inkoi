@@ -96,6 +96,8 @@ export const errors: Messages['errors'] = {
   transcribeModelCorrupt:
     'Model za transkripciju je nepotpun ili izmenjen: obrisan je, preuzmite ga ponovo',
   transcribeFailed: 'Transkripcija nije uspela',
+  aiTranscribeUnsupported: '{subject} ne transkribuje zvuk',
+  audioTooLarge: 'Zvuk je prevelik za slanje (najviše 25 MB): transkribujte ga na ovom uređaju',
   commandBlocksDisabled:
     'Blokovi komandi su isključeni: uključite ih u Podešavanja › Opšte › Blokovi komandi',
   commandNoFolder: 'Prvo izaberite radnu fasciklu ovog bloka',

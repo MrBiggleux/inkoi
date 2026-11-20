@@ -205,6 +205,7 @@ pub fn run() {
             commands::settings_set,
             ai::ai_complete,
             ai::ai_cancel,
+            ai::ai_transcribe,
             ai::ai_status,
             ai::ai_check,
             ai::ai_local_models,

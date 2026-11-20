@@ -50,9 +50,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🎙️ **Notes vocales** (`/Note vocale`, micro de la note rapide) : enregistrer, pause, terminer, durée et niveau du
   micro, choix du micro ; son écrit au fil de l'eau et retrouvé après une fermeture ou un plantage ; lecture à 1×,
   1,5× ou 2× avec la position gardée ; **import de dictaphone** (MP3, M4A, WAV, OGG, FLAC…, une note datée par
-  fichier) ; **transcription sur l'appareil** (Whisper, modèle téléchargé une fois et vérifié) en phrases
+  fichier) ; **transcription sur l'appareil** (Whisper, modèle téléchargé une fois et vérifié) ou, au choix, par le
+  fournisseur d'IA s'il transcrit (OpenAI, modèle local, compatible : seul ce son part, au clic) en phrases
   horodatées : un clic lit le son à cet endroit ; **mise en forme par l'IA** (texte seul : titre, résumé, sections,
-  tâches, dates en mentions). Aucun son ne quitte l'appareil
+  tâches, dates en mentions). Sans ce choix, aucun son ne quitte l'appareil
 - ▶️ **Blocs de commande** (`/Commande`, ou « Commande » sur un bloc de code) : une commande (`npm run build`…) à
   lancer d'un clic dans un dossier choisi sur l'appareil, sortie colorée en direct, code de retour, durée, bouton
   Arrêter ; **jamais d'exécution automatique** (ni à l'ouverture, ni à la synchronisation, ni à l'import, ni par

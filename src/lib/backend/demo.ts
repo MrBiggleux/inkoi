@@ -1399,6 +1399,30 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         aiRuns.delete(request.opId);
       }
     },
+    /* Transcription par le fournisseur simulée : mêmes refus que le moteur, annulable. */
+    async aiTranscribe({ opId, attachment, language }) {
+      const config = aiConfig();
+      if (!config) throw new BackendError('aiNotConfigured');
+      if (!['openai', 'local', 'compatible'].includes(config.provider))
+        throw new BackendError(
+          'aiTranscribeUnsupported',
+          PROVIDER_LABELS[config.provider] ?? config.provider,
+        );
+      if (config.provider === 'openai' && !keys.has('openai'))
+        throw new BackendError('aiKeyMissing', 'OpenAI');
+      const found = attachments.get(attachment);
+      if (!found) throw new BackendError('invalidAttachment', attachment);
+      if (found.data.size > 25 * 1024 * 1024) throw new BackendError('audioTooLarge');
+      const run = { cancelled: false };
+      aiRuns.set(opId, run);
+      try {
+        await wait(1200);
+        if (run.cancelled) throw new BackendError('cancelled');
+        return simulateTranscript(12_000, language);
+      } finally {
+        aiRuns.delete(opId);
+      }
+    },
     async aiCancel(opId) {
       const run = aiRuns.get(opId);
       if (run) run.cancelled = true;

@@ -49,4 +49,25 @@ describe('transcription (#322)', () => {
     );
     await expect(cancelled).rejects.toMatchObject({ code: 'cancelled' });
   });
+
+  it('moteur démo : transcription par le fournisseur, refus et annulation', async () => {
+    const demo = createDemoBackend();
+    const id = await demo.saveAttachment(new Blob(['son']), 'note.webm');
+    const request = { opId: 'a1', attachment: id, language: 'auto' as const };
+    await expect(demo.aiTranscribe(request)).rejects.toMatchObject({ code: 'aiNotConfigured' });
+    await demo.setSetting('ai.provider', { provider: 'anthropic', apiKey: 'k' });
+    await expect(demo.aiTranscribe(request)).rejects.toMatchObject({
+      code: 'aiTranscribeUnsupported',
+      subject: 'Claude',
+    });
+    await demo.setSetting('ai.provider', { provider: 'openai', apiKey: 'k' });
+    expect((await demo.aiTranscribe(request)).segments.length).toBeGreaterThan(0);
+    const big = await demo.saveAttachment(new Blob([new Uint8Array(26 * 1024 * 1024)]), 'long.m4a');
+    await expect(demo.aiTranscribe({ ...request, attachment: big })).rejects.toMatchObject({
+      code: 'audioTooLarge',
+    });
+    const running = demo.aiTranscribe({ ...request, opId: 'a2' });
+    await demo.aiCancel('a2');
+    await expect(running).rejects.toMatchObject({ code: 'cancelled' });
+  });
 });
