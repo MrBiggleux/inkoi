@@ -145,16 +145,31 @@ export function setRowPreview(
 }
 
 /** Déplace une ligne avant `beforeId` (ou à la fin), en changeant éventuellement une cellule (kanban). */
+/** Valeur d'une cellule à écrire en déplaçant une ligne. */
+export interface CellChange {
+  propertyId: string;
+  value: CellValue;
+}
+
 export function moveRow(
   db: DatabaseContent,
   rowId: string,
   beforeId: string | null,
-  change?: { propertyId: string; value: CellValue },
+  change?: CellChange | CellChange[],
 ): DatabaseContent {
   const row = db.rows.find((r) => r.id === rowId);
   if (!row) return db;
-  const moved = change
-    ? { ...row, cells: { ...row.cells, [change.propertyId]: change.value }, updatedAt: now() }
+  // Kanban groupé (#301) : une carte déposée change à la fois de colonne et de section.
+  const changes = change ? (Array.isArray(change) ? change : [change]) : [];
+  const moved = changes.length
+    ? {
+        ...row,
+        cells: {
+          ...row.cells,
+          ...Object.fromEntries(changes.map((c) => [c.propertyId, c.value])),
+        },
+        updatedAt: now(),
+      }
     : row;
   const rows = db.rows.filter((r) => r.id !== rowId);
   const index = beforeId ? rows.findIndex((r) => r.id === beforeId) : -1;

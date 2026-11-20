@@ -744,6 +744,13 @@ fn notion_views(views: &[Value], schema: &Map<String, Value>, columns: &[Column<
                 v["groupBy"] = c.1.clone().into();
             }
         }
+        // Sections du kanban (« sous-groupe » de Notion, #301) : une seconde sélection.
+        if kind == "board" {
+            let sub = config["sub_group_by"]["property_id"].as_str().and_then(column);
+            if let Some(c) = sub.filter(|c| c.2 == "select" && v["groupBy"] != c.1.as_str()) {
+                v["subGroupBy"] = c.1.clone().into();
+            }
+        }
         // Dates du calendrier et de la chronologie.
         if let Some(c) = config["date_property_id"]
             .as_str()

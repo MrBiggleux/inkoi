@@ -182,6 +182,8 @@ export const database = {
     manualOrder: 'Ordre manuel (glisser-déposer dans le kanban).',
     addSort: 'Ajouter un tri',
     boardColumns: 'Colonnes du kanban',
+    boardGroups: 'Groupes (sections repliables)',
+    noBoardGroups: 'Aucun groupe',
     grouping: 'Regroupement',
     groupBy: 'Grouper par « {name} »',
     shownProperties: 'Propriétés affichées',

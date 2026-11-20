@@ -154,6 +154,7 @@ export const en: HelpContent = {
           items: [
             'A row opens in its **card**: its content is written like a document, with the whole “/” command (checkboxes, Jira issue…), and the card can open as a full page (Escape goes back to the table). The kanban card shows checkbox progress and linked issues; {key:submit} moves on to a new row.',
             'Gallery, list, blog and board show an **image** per card (Fields menu): the row cover, the first image of a Files property or of the content. Gallery, list and blog can be **grouped** by a select, in collapsible groups.',
+            'The **board** can also be split into **groups** (Fields menu › Groups): a collapsible section for each option of a second select, across all columns. “New card” in a cell gets its column and its group; a card dragged from one cell to another changes both.',
             '**CSV import and export** from the toolbar.',
             'An existing database can also be shown **in a document** (`/Database view`).',
           ],

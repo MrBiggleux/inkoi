@@ -177,6 +177,8 @@ export const database: Messages['database'] = {
     manualOrder: 'Ručni redosled (prevlačenje u kanbanu).',
     addSort: 'Dodaj sortiranje',
     boardColumns: 'Kolone kanbana',
+    boardGroups: 'Grupe (sekcije koje se skupljaju)',
+    noBoardGroups: 'Bez grupa',
     grouping: 'Grupisanje',
     groupBy: 'Grupiši po „{name}”',
     shownProperties: 'Prikazana svojstva',

@@ -40,6 +40,7 @@ export const samples = {
       start: 'Début',
       milestone: 'Jalon',
       approved: 'Validé',
+      priority: 'Priorité',
     },
     stages: {
       backlog: 'Backlog',
@@ -49,6 +50,7 @@ export const samples = {
       shipped: 'Livré',
     },
     types: { feature: 'Fonctionnalité', bug: 'Bug', design: 'Design', tech: 'Technique' },
+    priorities: { high: 'Haute', medium: 'Moyenne', low: 'Basse' },
     rows: {
       mockups: "Maquettes de l'écran d'accueil",
       auth: "API d'authentification",

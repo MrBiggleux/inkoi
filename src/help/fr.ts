@@ -156,6 +156,7 @@ export const fr: HelpContent = {
           items: [
             'Une ligne s’ouvre dans sa **fiche** : son contenu s’écrit comme un document, avec toute la commande « / » (cases à cocher, ticket Jira…), et la fiche peut s’ouvrir en pleine page (Échap revient au tableau). La carte du kanban montre l’avancement des cases et les tickets liés ; {key:submit} enchaîne sur une nouvelle ligne.',
             'Galerie, liste, blog et kanban montrent une **image** par carte (menu Champs) : couverture de la ligne, première image d’une propriété Fichiers ou du contenu. Galerie, liste et blog se **regroupent** par une sélection, en groupes repliables.',
+            'Le **kanban** se divise aussi en **groupes** (menu Champs › Groupes) : une section repliable par option d’une seconde sélection, qui traverse toutes les colonnes. « Nouvelle carte » dans une case reçoit sa colonne et son groupe ; une carte glissée d’une case à l’autre change les deux.',
             '**Import et export CSV** depuis la barre d’outils.',
             'Une base existante peut aussi s’afficher **dans un document** (`/Vue de base`).',
           ],

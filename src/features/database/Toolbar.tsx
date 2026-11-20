@@ -382,6 +382,23 @@ function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClos
               }))}
             />
           </div>
+          {/* Sections repliables qui traversent les colonnes (#301). */}
+          <div className="menu-label">{t('database.toolbar.boardGroups')}</div>
+          <div className="padded-field">
+            <Select
+              value={view.subGroupBy && view.subGroupBy !== view.groupBy ? view.subGroupBy : ''}
+              aria-label={t('database.toolbar.boardGroups')}
+              onChange={(subGroupBy) =>
+                change((d) => updateView(d, view.id, { subGroupBy: subGroupBy || undefined }))
+              }
+              options={[
+                { value: '', label: t('database.toolbar.noBoardGroups') },
+                ...selects
+                  .filter((p) => p.id !== view.groupBy)
+                  .map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+          </div>
           <MenuSeparator />
         </>
       )}

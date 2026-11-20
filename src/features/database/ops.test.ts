@@ -92,6 +92,19 @@ describe('modifications', () => {
     expect(moved.rows[0].cells[status.id]).toBe(status.options![0].id);
   });
 
+  it('déplace une carte dans une autre case du kanban groupé (#301)', () => {
+    const { db, status, price } = sample();
+    const [first, , third] = db.rows;
+    const moved = moveRow(db, first.id, null, [
+      { propertyId: status.id, value: status.options![2].id },
+      { propertyId: price.id, value: 42 },
+    ]);
+    expect(moved.rows.at(-1)!.id).toBe(first.id);
+    expect(moved.rows.at(-1)!.cells[status.id]).toBe(status.options![2].id);
+    expect(moved.rows.at(-1)!.cells[price.id]).toBe(42);
+    expect(moved.rows.at(-2)!.id).toBe(third.id);
+  });
+
   it('supprime une option et nettoie les cellules', () => {
     let { db, tags } = sample();
     let urgent;

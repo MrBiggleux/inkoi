@@ -35,6 +35,7 @@ export const samples: Messages['samples'] = {
       start: 'Početak',
       milestone: 'Prekretnica',
       approved: 'Odobreno',
+      priority: 'Prioritet',
     },
     stages: {
       backlog: 'Zaostalo',
@@ -44,6 +45,7 @@ export const samples: Messages['samples'] = {
       shipped: 'Isporučeno',
     },
     types: { feature: 'Funkcionalnost', bug: 'Greška', design: 'Dizajn', tech: 'Tehničko' },
+    priorities: { high: 'Visok', medium: 'Srednji', low: 'Nizak' },
     rows: {
       mockups: 'Makete početnog ekrana',
       auth: 'API za prijavu',

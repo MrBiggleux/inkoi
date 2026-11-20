@@ -17,15 +17,16 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckCircle2, MoreHorizontal, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { Cell } from './Cell';
 import { CardCover } from './CardCover';
 import { cardImageSource } from './cardImage';
 import { useDatabase } from './context';
+import { boardSections, type BoardColumns } from './board';
 import { RowPreviewBadges } from './RowPreviewBadges';
-import type { Property, Row, SelectOption } from './model';
+import type { CellValue, Property, Row, SelectOption } from './model';
 import { TAG_COLORS } from './model';
 import { Tag } from './OptionPicker';
 import {
@@ -52,15 +53,22 @@ const noValueLabel = (property: Property) =>
 
 const NONE = 'none';
 const columnId = (option: SelectOption | null) => `col:${option?.id ?? NONE}`;
+/** Case du kanban groupé : une colonne dans une section (#301). */
+const cellId = (column: SelectOption | null, section: SelectOption | null) =>
+  `cell:${column?.id ?? NONE}:${section?.id ?? NONE}`;
 
 /** Contenu d'une carte : titre puis propriétés visibles et renseignées. */
-function CardContent({ row, group }: { row: Row; group: Property }) {
+function CardContent({ row, group, sub }: { row: Row; group: Property; sub?: Property }) {
   const { db, view } = useDatabase();
   const t = useT();
   const title = titleProperty(db);
   const shown = db.properties.filter(
     (p) =>
-      p.id !== title.id && p.id !== group.id && !view.hidden?.includes(p.id) && hasValue(row, p),
+      p.id !== title.id &&
+      p.id !== group.id &&
+      p.id !== sub?.id &&
+      !view.hidden?.includes(p.id) &&
+      hasValue(row, p),
   );
   return (
     <>
@@ -90,7 +98,7 @@ function hasValue(row: Row, property: Property) {
   );
 }
 
-function Card({ row, group }: { row: Row; group: Property }) {
+function Card({ row, group, sub }: { row: Row; group: Property; sub?: Property }) {
   const { openRow } = useDatabase();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: row.id,
@@ -104,7 +112,7 @@ function Card({ row, group }: { row: Row; group: Property }) {
       {...listeners}
       onClick={() => openRow(row.id)}
     >
-      <CardContent row={row} group={group} />
+      <CardContent row={row} group={group} sub={sub} />
     </div>
   );
 }
@@ -193,39 +201,40 @@ function ColumnMenu({
   );
 }
 
-function Column({
-  property,
-  option,
-  rows,
-}: {
-  property: Property;
-  option: SelectOption | null;
-  rows: Row[];
-}) {
+/** Crée une carte avec les valeurs de sa colonne (et de sa section) puis ouvre sa fiche. */
+function useAddCard(cells: Record<string, CellValue>) {
   const { change, openRow } = useDatabase();
-  const t = useT();
-  const { setNodeRef, isOver } = useDroppable({ id: columnId(option) });
-  const menu = useAnchor();
-
-  const add = () => {
+  return () => {
     let id = '';
     change((d) => {
-      const [next, row] = addRow(d, { [property.id]: option?.id ?? null });
+      const [next, row] = addRow(d, cells);
       id = row.id;
       return next;
     });
     openRow(id);
   };
+}
 
+/** En-tête d'une colonne : option, nombre de cartes, réglages et ajout. */
+function ColumnHeader({
+  property,
+  option,
+  count,
+  onAdd,
+}: {
+  property: Property;
+  option: SelectOption | null;
+  count: number;
+  onAdd: () => void;
+}) {
+  const t = useT();
+  const menu = useAnchor();
   return (
-    <section
-      className={`board-column${isOver ? ' over' : ''}`}
-      data-color={option?.color ?? 'gray'}
-    >
+    <>
       <header>
         {option ? <Tag option={option} /> : <span className="tag">{noValueLabel(property)}</span>}
         {option?.done && <CheckCircle2 size={13} className="faint" />}
-        <span className="column-count">{rows.length}</span>
+        <span className="column-count">{count}</span>
         <span className="spacer" />
         {option && (
           <button
@@ -236,13 +245,36 @@ function Column({
             <MoreHorizontal size={14} />
           </button>
         )}
-        <button className="icon-btn small" title={t('database.board.addCard')} onClick={add}>
+        <button className="icon-btn small" title={t('database.board.addCard')} onClick={onAdd}>
           <Plus size={14} />
         </button>
       </header>
       {option && menu.anchor && (
         <ColumnMenu property={property} option={option} anchor={menu.anchor} onClose={menu.close} />
       )}
+    </>
+  );
+}
+
+function Column({
+  property,
+  option,
+  rows,
+}: {
+  property: Property;
+  option: SelectOption | null;
+  rows: Row[];
+}) {
+  const t = useT();
+  const { setNodeRef, isOver } = useDroppable({ id: columnId(option) });
+  const add = useAddCard({ [property.id]: option?.id ?? null });
+
+  return (
+    <section
+      className={`board-column${isOver ? ' over' : ''}`}
+      data-color={option?.color ?? 'gray'}
+    >
+      <ColumnHeader property={property} option={option} count={rows.length} onAdd={add} />
       <SortableContext items={rows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
         <div ref={setNodeRef} className="board-cards">
           {rows.map((row) => (
@@ -257,6 +289,154 @@ function Column({
   );
 }
 
+// --- Kanban groupé (#301) ----------------------------------------------------------------
+
+/** Case d'une colonne dans une section : cartes déplaçables et « Nouvelle page ». */
+function BoardCell({
+  group,
+  sub,
+  column,
+  section,
+  rows,
+}: {
+  group: Property;
+  sub: Property;
+  column: SelectOption | null;
+  section: SelectOption | null;
+  rows: Row[];
+}) {
+  const t = useT();
+  const { setNodeRef, isOver } = useDroppable({ id: cellId(column, section) });
+  const add = useAddCard({ [group.id]: column?.id ?? null, [sub.id]: section?.id ?? null });
+  return (
+    <div
+      className={`board-column board-cell${isOver ? ' over' : ''}`}
+      data-color={column?.color ?? 'gray'}
+    >
+      <SortableContext items={rows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
+        <div ref={setNodeRef} className="board-cards">
+          {rows.map((row) => (
+            <Card key={row.id} row={row} group={group} sub={sub} />
+          ))}
+          <button className="add-card" onClick={add}>
+            <Plus size={13} /> {t('database.board.newCard')}
+          </button>
+        </div>
+      </SortableContext>
+    </div>
+  );
+}
+
+/** Titre repliable d'une section : option du groupe et nombre de cartes. */
+function SectionHeader({
+  sub,
+  section,
+  count,
+  open,
+}: {
+  sub: Property;
+  section: SelectOption | null;
+  count: number;
+  open: boolean;
+}) {
+  const { view, change } = useDatabase();
+  const key = section?.id ?? NONE;
+  const toggle = () =>
+    change((d) => {
+      const current = new Set(view.collapsed ?? []);
+      if (current.has(key)) current.delete(key);
+      else current.add(key);
+      return updateView(d, view.id, { collapsed: [...current] });
+    });
+  return (
+    <button className="card-group board-section-head" aria-expanded={open} onClick={toggle}>
+      <ChevronRight size={14} className={open ? 'open' : ''} aria-hidden />
+      {section ? <Tag option={section} /> : <span className="faint">{noValueLabel(sub)}</span>}
+      <span className="faint">{count}</span>
+    </button>
+  );
+}
+
+function GroupedBoard({
+  group,
+  sub,
+  columns,
+  onAddColumn,
+}: {
+  group: Property;
+  sub: Property;
+  columns: BoardColumns;
+  onAddColumn: () => void;
+}) {
+  const { view } = useDatabase();
+  const sections = useMemo(() => boardSections(columns, sub), [columns, sub]);
+  const collapsed = new Set(view.collapsed ?? []);
+  return (
+    <div className="board grouped">
+      <div className="board-row board-heads">
+        {columns.map((c) => (
+          <HeadColumn
+            key={columnId(c.option)}
+            property={group}
+            option={c.option}
+            count={c.rows.length}
+          />
+        ))}
+        <AddColumnButton onClick={onAddColumn} />
+      </div>
+      {sections.map((section) => {
+        const open = !collapsed.has(section.option?.id ?? NONE);
+        return (
+          <section key={section.option?.id ?? NONE} className="board-section">
+            <SectionHeader sub={sub} section={section.option} count={section.count} open={open} />
+            {open && (
+              <div className="board-row">
+                {columns.map((c, i) => (
+                  <BoardCell
+                    key={columnId(c.option)}
+                    group={group}
+                    sub={sub}
+                    column={c.option}
+                    section={section.option}
+                    rows={section.cells[i]}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** En-tête d'une colonne du kanban groupé, au-dessus des sections. */
+function HeadColumn({
+  property,
+  option,
+  count,
+}: {
+  property: Property;
+  option: SelectOption | null;
+  count: number;
+}) {
+  const add = useAddCard({ [property.id]: option?.id ?? null });
+  return (
+    <section className="board-column board-head" data-color={option?.color ?? 'gray'}>
+      <ColumnHeader property={property} option={option} count={count} onAdd={add} />
+    </section>
+  );
+}
+
+function AddColumnButton({ onClick }: { onClick: () => void }) {
+  const t = useT();
+  return (
+    <button className="add-column" onClick={onClick}>
+      <Plus size={14} /> {t('database.board.addColumn')}
+    </button>
+  );
+}
+
 export function BoardView() {
   const { db, view, rows, change } = useDatabase();
   const t = useT();
@@ -268,6 +448,9 @@ export function BoardView() {
   );
   const selects = db.properties.filter((p) => p.type === 'select');
   const group = db.properties.find((p) => p.id === view.groupBy && p.type === 'select');
+  const sub = db.properties.find(
+    (p) => p.id === view.subGroupBy && p.id !== group?.id && p.type === 'select',
+  );
 
   if (!group) {
     return (
@@ -306,29 +489,56 @@ export function BoardView() {
 
   const columns = groupRows(rows, group).filter((c, i) => i > 0 || c.rows.length > 0);
   const activeRow = rows.find((r) => r.id === activeId);
+  const value = (option: SelectOption | null | undefined) => option?.id ?? null;
+  /** Section (option de `sub`) d'une carte, `null` sans valeur connue. */
+  const sectionOf = (row: Row) => sub?.options?.find((o) => o.id === row.cells[sub.id]) ?? null;
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
     if (!over || active.id === over.id) return;
     const overId = String(over.id);
-    const target = overId.startsWith('col:')
-      ? columns.find((c) => columnId(c.option) === overId)
-      : columns.find((c) => c.rows.some((r) => r.id === overId));
-    if (!target) return;
-    let beforeId: string | null = null;
-    if (!overId.startsWith('col:')) {
-      const index = target.rows.findIndex((r) => r.id === overId);
-      const from = target.rows.findIndex((r) => r.id === active.id);
-      // Dans la même colonne, descendre une carte la place après la carte survolée.
-      beforeId = from >= 0 && from < index ? (target.rows[index + 1]?.id ?? null) : overId;
+    const overRow = rows.find((r) => r.id === overId);
+    // Cible : une colonne, une case (colonne × section) ou la carte survolée.
+    let column: (typeof columns)[number] | undefined;
+    let section: SelectOption | null | undefined;
+    if (overId.startsWith('col:')) column = columns.find((c) => columnId(c.option) === overId);
+    else if (overId.startsWith('cell:')) {
+      const [, col, sec] = overId.split(':');
+      column = columns.find((c) => (c.option?.id ?? NONE) === col);
+      section = sec === NONE ? null : (sub?.options?.find((o) => o.id === sec) ?? null);
+    } else if (overRow) {
+      column = columns.find((c) => c.rows.some((r) => r.id === overId));
+      section = sub ? sectionOf(overRow) : undefined;
     }
-    change((d) =>
-      moveRow(d, String(active.id), beforeId, {
-        propertyId: group.id,
-        value: target.option?.id ?? null,
-      }),
-    );
+    if (!column) return;
+    const target = sub ? column.rows.filter((r) => sectionOf(r)?.id === section?.id) : column.rows;
+    let beforeId: string | null = null;
+    if (overRow) {
+      const index = target.findIndex((r) => r.id === overId);
+      const from = target.findIndex((r) => r.id === active.id);
+      // Dans la même case, descendre une carte la place après la carte survolée.
+      beforeId = from >= 0 && from < index ? (target[index + 1]?.id ?? null) : overId;
+    } else if (target.length) {
+      // Déposée sur la case : après sa dernière carte.
+      const last = rows.indexOf(target[target.length - 1]);
+      beforeId = rows[last + 1]?.id ?? null;
+    }
+    const cells = [{ propertyId: group.id, value: value(column.option) }];
+    if (sub && section !== undefined) cells.push({ propertyId: sub.id, value: value(section) });
+    change((d) => moveRow(d, String(active.id), beforeId, cells));
   };
+
+  const addColumn = () =>
+    change(
+      (d) =>
+        addOption(
+          d,
+          group.id,
+          t('database.defaults.columnNumber', {
+            n: String((group.options?.length ?? 0) + 1),
+          }),
+        )[0],
+    );
 
   return (
     <DndContext
@@ -338,32 +548,20 @@ export function BoardView() {
       onDragCancel={() => setActiveId(null)}
       onDragEnd={onDragEnd}
     >
-      <div className="board">
-        {columns.map((c) => (
-          <Column key={columnId(c.option)} property={group} option={c.option} rows={c.rows} />
-        ))}
-        <button
-          className="add-column"
-          onClick={() =>
-            change(
-              (d) =>
-                addOption(
-                  d,
-                  group.id,
-                  t('database.defaults.columnNumber', {
-                    n: String((group.options?.length ?? 0) + 1),
-                  }),
-                )[0],
-            )
-          }
-        >
-          <Plus size={14} /> {t('database.board.addColumn')}
-        </button>
-      </div>
+      {sub ? (
+        <GroupedBoard group={group} sub={sub} columns={columns} onAddColumn={addColumn} />
+      ) : (
+        <div className="board">
+          {columns.map((c) => (
+            <Column key={columnId(c.option)} property={group} option={c.option} rows={c.rows} />
+          ))}
+          <AddColumnButton onClick={addColumn} />
+        </div>
+      )}
       <DragOverlay>
         {activeRow && (
           <div className="board-card overlay-card">
-            <CardContent row={activeRow} group={group} />
+            <CardContent row={activeRow} group={group} sub={sub} />
           </div>
         )}
       </DragOverlay>

@@ -110,6 +110,8 @@ export interface ViewSpec {
   end?: string;
   progress?: string;
   group?: string;
+  /** Kanban : sections repliables (nom d'une propriété `select`, #301). */
+  sub?: string;
   scale?: View['scale'];
   hidden?: string[];
   sort?: [string, 'asc' | 'desc'];
@@ -168,6 +170,7 @@ export function database(
     ...(spec.end && { endProperty: byName(spec.end).id }),
     ...(spec.progress && { progressProperty: byName(spec.progress).id }),
     ...(spec.group && { groupBy: byName(spec.group).id }),
+    ...(spec.sub && { subGroupBy: byName(spec.sub).id }),
     ...(spec.scale && { scale: spec.scale }),
     ...(spec.hidden && { hidden: spec.hidden.map((n) => byName(n).id) }),
     ...(spec.sort && { sorts: [{ propertyId: byName(spec.sort[0]).id, direction: spec.sort[1] }] }),

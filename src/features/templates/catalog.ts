@@ -239,6 +239,12 @@ const projectTemplate = template({
       start: t('samples.project.props.start'),
       milestone: t('samples.project.props.milestone'),
       approved: t('samples.project.props.approved'),
+      priority: t('samples.project.props.priority'),
+    };
+    const priority = {
+      high: t('samples.project.priorities.high'),
+      medium: t('samples.project.priorities.medium'),
+      low: t('samples.project.priorities.low'),
     };
     const stage = {
       backlog: t('samples.project.stages.backlog'),
@@ -287,10 +293,16 @@ const projectTemplate = template({
           { name: P.start, type: 'date' },
           { name: P.milestone, type: 'date' },
           { name: P.approved, type: 'checkbox' },
+          {
+            name: P.priority,
+            type: 'select',
+            options: [`${priority.high}:red`, `${priority.medium}:orange`, `${priority.low}:gray`],
+          },
         ],
         [
           {
             [P.ticket]: t('samples.project.rows.mockups'),
+            [P.priority]: priority.high,
             [P.stage]: stage.review,
             [P.owner]: 'Camille',
             [P.estimate]: 3,
@@ -300,6 +312,7 @@ const projectTemplate = template({
           },
           {
             [P.ticket]: t('samples.project.rows.auth'),
+            [P.priority]: priority.high,
             [P.stage]: stage.doing,
             [P.owner]: 'Lucas',
             [P.estimate]: 5,
@@ -309,6 +322,7 @@ const projectTemplate = template({
           },
           {
             [P.ticket]: t('samples.project.rows.pdfCrash'),
+            [P.priority]: priority.medium,
             [P.stage]: stage.todo,
             [P.owner]: OWNER,
             [P.estimate]: 1,
@@ -318,12 +332,14 @@ const projectTemplate = template({
           },
           {
             [P.ticket]: t('samples.project.rows.loadTests'),
+            [P.priority]: priority.low,
             [P.stage]: stage.backlog,
             [P.estimate]: 2,
             [P.type]: [type.tech],
           },
           {
             [P.ticket]: t('samples.project.rows.pricing'),
+            [P.priority]: priority.high,
             [P.stage]: stage.shipped,
             [P.owner]: 'Camille',
             [P.estimate]: 2,
@@ -334,7 +350,12 @@ const projectTemplate = template({
           },
         ],
         [
-          { name: t('samples.project.views.board'), type: 'board', by: P.stage },
+          {
+            name: t('samples.project.views.board'),
+            type: 'board',
+            by: P.stage,
+            sub: P.priority,
+          },
           { name: t('samples.project.views.all'), type: 'table' },
           { name: t('samples.project.views.milestones'), type: 'calendar', by: P.milestone },
           {

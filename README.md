@@ -63,7 +63,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
   carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir
 - 🗃️ **Bases de données** : propriétés typées (texte, nombre, **monnaie**, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias**, **formule**),
-  vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris),
+  vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris, groupes repliables qui traversent les
+  colonnes),
   **calendrier**, **chronologie** (Gantt façon Microsoft Project : barres à glisser et étirer, jalons, avancement,
   regroupement par phase ; modèle « Planning de projet »), **galerie**, **liste** et **blog** (image de carte tirée de la
   couverture, d'une propriété Fichiers ou du contenu ; groupes repliables) ; filtres, tris, recherche, fiche détaillée avec un contenu riche comme un document (commande « / », cases à cocher, ticket Jira ; pleine page ; aperçu sur la carte du kanban ; navigation, « Nouvelle ligne » / `Ctrl + Entrée`),

@@ -6,6 +6,7 @@ import { relativeTime } from '@/lib/time';
 import { useUiStore } from '@/store/ui';
 import { Cell } from './Cell';
 import { useDatabase } from './context';
+import type { CellValue } from './model';
 import { PropertyIcon } from './icons';
 import { addRow, deleteRow, duplicateRow, setCell } from './ops';
 import { titleProperty } from './values';
@@ -50,14 +51,16 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
   /** Ajoute une ligne à la fin de la base et ouvre sa fiche, pour saisir plusieurs lignes d'affilée. */
   const addAtEnd = () => {
     // Dans le kanban, la nouvelle carte rejoint la colonne de la fiche en cours plutôt que « Sans statut ».
-    const group =
-      view.type === 'board' && view.groupBy && row ? row.cells[view.groupBy] : undefined;
+    // Kanban groupé : elle rejoint aussi sa section (#301).
+    const cells: Record<string, CellValue> = {};
+    if (view.type === 'board' && row) {
+      for (const key of [view.groupBy, view.subGroupBy]) {
+        if (key && row.cells[key] !== undefined) cells[key] = row.cells[key];
+      }
+    }
     let id = '';
     change((d) => {
-      const [updated, created] = addRow(
-        d,
-        group !== undefined && view.groupBy ? { [view.groupBy]: group } : {},
-      );
+      const [updated, created] = addRow(d, cells);
       id = created.id;
       return updated;
     });

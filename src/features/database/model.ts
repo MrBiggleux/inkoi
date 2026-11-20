@@ -154,6 +154,8 @@ export interface View {
   type: ViewType;
   /** Propriété `select` qui définit les colonnes du kanban (ou les groupes de la chronologie). */
   groupBy?: string;
+  /** Kanban : seconde propriété `select` qui répartit les cartes en sections repliables (#301). */
+  subGroupBy?: string;
   /** Propriété `date` utilisée par le calendrier (début des tâches de la chronologie). */
   dateProperty?: string;
   /** Chronologie : propriété `date` de fin (incluse) ; sans elle, chaque tâche est un jalon. */
@@ -174,7 +176,7 @@ export interface View {
   card?: CardOptions;
   /** Blog : propriété de texte du résumé. */
   descriptionProperty?: string;
-  /** Galerie et liste regroupées : groupes repliés (identifiant d'option, `none` sans valeur). */
+  /** Galerie et liste regroupées, sections du kanban : groupes repliés (identifiant d'option, `none` sans valeur). */
   collapsed?: string[];
 }
 

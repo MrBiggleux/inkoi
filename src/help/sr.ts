@@ -158,6 +158,7 @@ export const sr: HelpContent = {
           items: [
             'Red se otvara u svojoj **kartici**: njen sadržaj se piše kao dokument, sa celom komandom „/” (polja za potvrdu, Jira zadatak…), a kartica može da se otvori preko cele strane (Escape vraća na tabelu). Kartica na kanbanu prikazuje napredak polja i povezane zadatke; {key:submit} prelazi na novi red.',
             'Galerija, lista, blog i tabla prikazuju **sliku** na svakoj kartici (meni Polja): naslovnu sliku reda, prvu sliku svojstva Fajlovi ili sadržaja. Galerija, lista i blog se **grupišu** po izboru, u sklopive grupe.',
+            '**Kanban** se može podeliti i na **grupe** (meni Polja › Grupe): sekcija koja se skuplja za svaku opciju drugog izbora, preko svih kolona. „Nova kartica“ u ćeliji dobija njenu kolonu i grupu; kartica prevučena iz jedne ćelije u drugu menja oboje.',
             '**Uvoz i izvoz CSV-a** iz trake s alatkama.',
             'Postojeća baza može se prikazati i **u dokumentu** (`/Prikaz baze`).',
           ],

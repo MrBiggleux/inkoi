@@ -300,3 +300,28 @@ fn encarts_vides_gardes() {
     // Un encart vide n'est pas un fichier manquant.
     assert!(a.issues.is_empty());
 }
+
+#[test]
+fn kanban_avec_sous_groupes() {
+    let schema = json!({
+        "Note": { "id": "n%3D", "type": "select" },
+        "Type": { "id": "t%3D", "type": "select" }
+    });
+    let columns: Vec<Column<'_>> = vec![
+        ("Note", "note".into(), "select", BTreeMap::new()),
+        ("Type", "type".into(), "select", BTreeMap::new()),
+    ];
+    let view = |sub: &str| {
+        json!({ "name": "Envies", "type": "board", "configuration": {
+            "type": "board",
+            "group_by": { "type": "select", "property_id": "n%3D" },
+            "sub_group_by": { "type": "select", "property_id": sub }
+        } })
+    };
+    let (views, issues) = notion_views(&[view("t%3D"), view("n%3D")], schema.as_object().unwrap(), &columns);
+    assert!(issues.is_empty());
+    assert_eq!(views[0]["groupBy"], "note");
+    assert_eq!(views[0]["subGroupBy"], "type");
+    // Le même regroupement deux fois : pas de sections.
+    assert!(views[1].get("subGroupBy").is_none());
+}

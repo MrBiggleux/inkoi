@@ -177,6 +177,8 @@ export const database: Messages['database'] = {
     manualOrder: 'Manual order (drag and drop in the board).',
     addSort: 'Add a sort',
     boardColumns: 'Board columns',
+    boardGroups: 'Groups (collapsible sections)',
+    noBoardGroups: 'No groups',
     grouping: 'Grouping',
     groupBy: 'Group by “{name}”',
     shownProperties: 'Shown properties',

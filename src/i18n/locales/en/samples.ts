@@ -35,6 +35,7 @@ export const samples: Messages['samples'] = {
       start: 'Start',
       milestone: 'Milestone',
       approved: 'Approved',
+      priority: 'Priority',
     },
     stages: {
       backlog: 'Backlog',
@@ -44,6 +45,7 @@ export const samples: Messages['samples'] = {
       shipped: 'Shipped',
     },
     types: { feature: 'Feature', bug: 'Bug', design: 'Design', tech: 'Technical' },
+    priorities: { high: 'High', medium: 'Medium', low: 'Low' },
     rows: {
       mockups: 'Home screen mockups',
       auth: 'Authentication API',
