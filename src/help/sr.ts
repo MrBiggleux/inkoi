@@ -143,7 +143,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon, **fajlovi i mediji** ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem. **Filteri** se kombinuju sa „i“ ili „ili“, mogu se složiti u **grupe**, a datum može biti relativan („danas“, „pre nedelju dana“) ili period („ove nedelje“, „protekli mesec“). Prikaz **Obrazac** pokazuje svojstva za popunjavanje: „Pošalji“ dodaje red.',
+          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon, **fajlovi i mediji** ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem. **Filteri** se kombinuju sa „i“ ili „ili“, mogu se složiti u **grupe**, a datum može biti relativan („danas“, „pre nedelju dana“) ili period („ove nedelje“, „protekli mesec“). Prikaz **Obrazac** pokazuje svojstva za popunjavanje: „Pošalji“ dodaje red. Kanban, galerija i lista se **grupišu** po bilo kom svojstvu: izbor, oznake (kartica u svakoj svojoj grupi), polje za potvrdu, tekst, veza, broj; „Sakrij prazne grupe“ u **Poljima**. **Kartice prikaza** se prevlače radi promene redosleda; desni klik (ili „…“) za preimenovanje, dupliranje, pomeranje ili brisanje prikaza.',
         },
         {
           type: 'table',

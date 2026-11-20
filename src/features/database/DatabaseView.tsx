@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
@@ -70,12 +70,19 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
 
   // Les modifications partent de la dernière version (ref) : plusieurs changements
   // rapprochés ne s'écrasent pas, et la sauvegarde reste hors du rendu.
+  // Vue affichée par ce bloc (vue en ligne) : comparée au choix de l'onglet, et non à la vue
+  // active de la base. Sans cela, revenir sur la vue active de la base ne changeait rien.
+  const shownRef = useRef<string | null>(null);
   const change = useCallback(
     (fn: (current: DatabaseContent) => DatabaseContent) => {
       let next = fn(dbRef.current);
       if (next === dbRef.current) return;
-      if (onViewChange && next.activeViewId !== dbRef.current.activeViewId) {
-        if (next.activeViewId) onViewChange(next.activeViewId);
+      const shown = shownRef.current ?? dbRef.current.activeViewId;
+      if (
+        onViewChange &&
+        (next.activeViewId !== dbRef.current.activeViewId || next.activeViewId !== shown)
+      ) {
+        if (next.activeViewId && next.activeViewId !== shown) onViewChange(next.activeViewId);
         next = { ...next, activeViewId: dbRef.current.activeViewId };
         // Seule la vue a changé : rien à enregistrer dans la base.
         if (
@@ -107,6 +114,9 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
   }, []);
 
   const view = (viewId && db.views.find((v) => v.id === viewId)) || activeView(db);
+  useEffect(() => {
+    shownRef.current = view.id;
+  }, [view.id]);
   const rows = useMemo(() => visibleRows(db, view, search), [db, view, search]);
   const context = useMemo<DatabaseContextValue>(
     () => ({

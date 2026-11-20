@@ -16,7 +16,8 @@ import { CardCover } from './CardCover';
 import { useDatabase } from './context';
 import type { DatabaseContent, Property, Row, SelectOption, View } from './model';
 import { Tag } from './OptionPicker';
-import { addRow, groupRows, updateView } from './ops';
+import { groupsOf, groupValue, isGroupable } from './groups';
+import { addRow, updateView } from './ops';
 import { RowPreviewBadges } from './RowPreviewBadges';
 import { cellText, formatDate, titleProperty } from './values';
 
@@ -94,10 +95,15 @@ function useScrollVirtualizer(
 /** Lignes regroupées par la sélection de la vue (ou un seul groupe sans titre). */
 function useGroups(db: DatabaseContent, view: View, rows: Row[]) {
   return useMemo(() => {
-    const property = db.properties.find((p) => p.id === view.groupBy && p.type === 'select');
+    const property = db.properties.find((p) => p.id === view.groupBy && isGroupable(p));
     if (!property) return { property: null, groups: [{ option: null, rows }] };
-    return { property, groups: groupRows(rows, property).filter((g) => g.option || g.rows.length) };
-  }, [db.properties, view.groupBy, rows]);
+    // « Sans … » seulement s'il a des lignes ; les autres aussi si les groupes vides sont masqués.
+    const hide = !!view.hideEmptyGroups;
+    return {
+      property,
+      groups: groupsOf(db, rows, property).filter((g) => g.rows.length || (g.option && !hide)),
+    };
+  }, [db, view.groupBy, view.hideEmptyGroups, rows]);
 }
 
 type Item =
@@ -197,12 +203,16 @@ const GalleryCard = memo(function GalleryCard({
 });
 
 function NewCard({ option, className }: { option: SelectOption | null; className: string }) {
-  const { view, change, openRow } = useDatabase();
+  const { db, view, change, openRow } = useDatabase();
   const t = useT();
   const create = () => {
     let id = '';
+    const property = db.properties.find((p) => p.id === view.groupBy && isGroupable(p));
     change((d) => {
-      const [next, row] = addRow(d, view.groupBy && option ? { [view.groupBy]: option.id } : {});
+      const [next, row] = addRow(
+        d,
+        property && option ? { [property.id]: groupValue(property, option.id) } : {},
+      );
       id = row.id;
       return next;
     });

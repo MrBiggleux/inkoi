@@ -123,6 +123,11 @@ export const database: Messages['database'] = {
     sent: 'Response added to the database.',
     open: 'Open the row',
   },
+  groups: {
+    checked: 'Checked',
+    unchecked: 'Unchecked',
+    hideEmpty: 'Hide empty groups',
+  },
   filters: {
     mode: 'Filter combination',
     and: 'All conditions (and)',
@@ -202,6 +207,11 @@ export const database: Messages['database'] = {
     newProperty: 'New property',
   },
   toolbar: {
+    viewCopy: '{name} (copy)',
+    duplicateView: 'Duplicate view',
+    moveViewLeft: 'Move left',
+    moveViewRight: 'Move right',
+    viewName: 'View name',
     viewSettings: 'View settings',
     deleteView: 'Delete view',
     addView: 'Add a view',

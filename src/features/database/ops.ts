@@ -479,6 +479,32 @@ export function timelineDefaults(db: DatabaseContent): Partial<View> {
   };
 }
 
+/** Déplace une vue à la position `index` (onglets glissés, « Déplacer à gauche / droite »). */
+export function moveView(db: DatabaseContent, viewId: string, index: number): DatabaseContent {
+  const from = db.views.findIndex((v) => v.id === viewId);
+  const to = Math.max(0, Math.min(db.views.length - 1, index));
+  if (from < 0 || from === to) return db;
+  const views = [...db.views];
+  const [view] = views.splice(from, 1);
+  views.splice(to, 0, view);
+  return { ...db, views };
+}
+
+/** Copie d'une vue (filtres, tris, groupes, réglages), juste après elle, et ouverte. */
+export function duplicateView(db: DatabaseContent, viewId: string): DatabaseContent {
+  const index = db.views.findIndex((v) => v.id === viewId);
+  if (index < 0) return db;
+  const source = db.views[index];
+  const copy: View = {
+    ...structuredClone(source),
+    id: uid(),
+    name: t('database.toolbar.viewCopy', { name: source.name }),
+  };
+  const views = [...db.views];
+  views.splice(index + 1, 0, copy);
+  return { ...db, views, activeViewId: copy.id };
+}
+
 export function deleteView(db: DatabaseContent, viewId: string): DatabaseContent {
   if (db.views.length <= 1) return db;
   const views = db.views.filter((v) => v.id !== viewId);

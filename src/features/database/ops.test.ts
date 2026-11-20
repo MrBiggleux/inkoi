@@ -5,6 +5,8 @@ import {
   addRow,
   aggregate,
   createDatabase,
+  duplicateView,
+  moveView,
   databaseFromCsv,
   deleteOption,
   deleteProperty,
@@ -160,5 +162,37 @@ describe('CSV', () => {
     const db = databaseFromCsv('Produit;Prix;Note\nPomme;3,5;bon\nPoire;2;\n');
     expect(db.properties.map((p) => p.type)).toEqual(['title', 'number', 'text']);
     expect(db.rows[0].cells[db.properties[1].id]).toBe(3.5);
+  });
+});
+
+describe('onglets des vues', () => {
+  const base = () => {
+    const db = createDatabase();
+    return { ...db, views: db.views.map((v, i) => ({ ...v, name: `V${i}` })) };
+  };
+  it('déplacer une vue (bornes respectées)', () => {
+    const db = base();
+    const [a, b, c] = db.views.map((v) => v.id);
+    expect(moveView(db, c, 0).views.map((v) => v.id)).toEqual([c, a, b]);
+    expect(moveView(db, a, 9).views.map((v) => v.id)).toEqual([b, c, a]);
+    expect(moveView(db, a, 0)).toBe(db);
+  });
+  it('dupliquer une vue : copie juste après, ouverte', () => {
+    const db = base();
+    const next = duplicateView(
+      {
+        ...db,
+        views: [
+          { ...db.views[0], filters: [{ id: 'f', propertyId: 'x', operator: 'isEmpty' }] },
+          ...db.views.slice(1),
+        ],
+      },
+      db.views[0].id,
+    );
+    expect(next.views).toHaveLength(4);
+    expect(next.views[1].name).toContain('V0');
+    expect(next.views[1].filters).toHaveLength(1);
+    expect(next.views[1].id).not.toBe(db.views[0].id);
+    expect(next.activeViewId).toBe(next.views[1].id);
   });
 });

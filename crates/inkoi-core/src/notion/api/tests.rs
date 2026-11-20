@@ -407,3 +407,24 @@ fn filtres_ou_groupes_et_dates_relatives() {
         [("greater".into(), "3".into()), ("atLeast".into(), "5".into())]
     );
 }
+
+#[test]
+fn groupes_sur_etiquettes_et_cases() {
+    let schema = json!({
+        "Plateformes": { "id": "p%3D", "type": "multi_select" },
+        "Possédé": { "id": "o%3D", "type": "checkbox" }
+    });
+    let columns: Vec<Column<'_>> = vec![
+        ("Plateformes", "plateformes".into(), "multiSelect", BTreeMap::new()),
+        ("Possédé", "possede".into(), "checkbox", BTreeMap::new()),
+    ];
+    let view = json!({ "name": "Jeux", "type": "board", "configuration": {
+        "type": "board",
+        "group_by": { "type": "multi_select", "property_id": "p%3D" },
+        "sub_group_by": { "type": "checkbox", "property_id": "o%3D" }
+    } });
+    let (views, issues) = notion_views(&[view], schema.as_object().unwrap(), &columns);
+    assert!(issues.is_empty());
+    assert_eq!(views[0]["groupBy"], "plateformes");
+    assert_eq!(views[0]["subGroupBy"], "possede");
+}

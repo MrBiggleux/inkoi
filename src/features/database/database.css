@@ -45,6 +45,10 @@
   background: var(--bg-hover);
   color: var(--text);
 }
+.view-tab.dragging {
+  z-index: 2;
+  opacity: 0.85;
+}
 .view-tab.active > button:first-child {
   color: var(--text);
   font-weight: 600;

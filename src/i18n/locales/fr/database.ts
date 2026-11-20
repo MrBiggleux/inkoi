@@ -128,6 +128,11 @@ export const database = {
     sent: 'Réponse ajoutée à la base.',
     open: 'Ouvrir la ligne',
   },
+  groups: {
+    checked: 'Coché',
+    unchecked: 'Non coché',
+    hideEmpty: 'Masquer les groupes vides',
+  },
   filters: {
     mode: 'Combinaison des filtres',
     and: 'Toutes les conditions (et)',
@@ -207,6 +212,11 @@ export const database = {
     newProperty: 'Nouvelle propriété',
   },
   toolbar: {
+    viewCopy: '{name} (copie)',
+    duplicateView: 'Dupliquer la vue',
+    moveViewLeft: 'Déplacer à gauche',
+    moveViewRight: 'Déplacer à droite',
+    viewName: 'Nom de la vue',
     viewSettings: 'Réglages de la vue',
     deleteView: 'Supprimer la vue',
     addView: 'Ajouter une vue',

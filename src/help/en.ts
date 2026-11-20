@@ -142,7 +142,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone, **files & media** or **formula**. A database can be shown in several ways, each with its own filters and sorts. **Filters** combine with “and” or “or”, can be put in **groups**, and a date can be relative (“today”, “one week ago”) or a period (“this week”, “the past month”). The **Form** view shows the properties to fill in: “Submit” adds a row.',
+          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone, **files & media** or **formula**. A database can be shown in several ways, each with its own filters and sorts. **Filters** combine with “and” or “or”, can be put in **groups**, and a date can be relative (“today”, “one week ago”) or a period (“this week”, “the past month”). The **Form** view shows the properties to fill in: “Submit” adds a row. Board, gallery and list can be **grouped** by any property: select, tags (a card in each of its groups), checkbox, text, link, number; “Hide empty groups” in **Fields**. **View tabs** can be dragged to reorder them; right-click (or “…”) to rename, duplicate, move or delete a view.',
         },
         {
           type: 'table',

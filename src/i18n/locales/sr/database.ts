@@ -123,6 +123,11 @@ export const database: Messages['database'] = {
     sent: 'Odgovor je dodat u bazu.',
     open: 'Otvori red',
   },
+  groups: {
+    checked: 'Označeno',
+    unchecked: 'Nije označeno',
+    hideEmpty: 'Sakrij prazne grupe',
+  },
   filters: {
     mode: 'Kombinovanje filtera',
     and: 'Svi uslovi (i)',
@@ -202,6 +207,11 @@ export const database: Messages['database'] = {
     newProperty: 'Novo svojstvo',
   },
   toolbar: {
+    viewCopy: '{name} (kopija)',
+    duplicateView: 'Dupliraj prikaz',
+    moveViewLeft: 'Pomeri levo',
+    moveViewRight: 'Pomeri desno',
+    viewName: 'Naziv prikaza',
     viewSettings: 'Podešavanja prikaza',
     deleteView: 'Obriši prikaz',
     addView: 'Dodaj prikaz',

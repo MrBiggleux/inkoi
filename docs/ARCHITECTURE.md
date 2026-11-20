@@ -177,6 +177,14 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     résolues par `relativeDates.ts` et `resolve_date` / `period`, à partir du jour donné à la requête (`today`, sinon
     celui de l'appareil) ; mois ajoutés ramenés au dernier jour du mois. `atLeast` / `atMost` comparent la valeur d'un
     nombre (égalité d'un nombre Notion : les deux à la fois).
+- **Groupes** (`groups.ts`) : kanban (colonnes et sections), galerie et liste se groupent sur toute propriété de
+  `GROUPABLE_TYPES` (sélection, étiquettes, case, texte, lien, e-mail, téléphone, nombre). `groupsOf` rend des groupes en
+  forme d'options : les vraies pour une sélection ou des étiquettes (renommables, colorables, « Ajouter une colonne »),
+  calculées sinon, leur identifiant portant la valeur (`groupValue`). Une ligne à plusieurs étiquettes est dans chacun de
+  leurs groupes ; la déposer ailleurs remplace l'étiquette du groupe quitté (`movedValue`), d'où les identifiants
+  glissables « colonne|section|ligne » du kanban. `hideEmptyGroups` masque les groupes sans ligne. Onglets des vues :
+  glissés (dnd-kit, `moveView`), menu contextuel (renommer, `duplicateView`, déplacer, supprimer). Vue en ligne : le
+  changement d'onglet se compare à la vue affichée par le bloc, et non à la vue active de la base.
 - **Formulaire** (`FormView.tsx`, vue `form`) : les propriétés visibles de la vue (sans les formules) à remplir dans un
   brouillon hors de la base, prêté aux cellules par un contexte imbriqué ; « Envoyer » ajoute la ligne (`addRow`).
   Import Notion : les vues `form` deviennent des formulaires, leurs propriétés masquées comprises.

@@ -1,5 +1,25 @@
 import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  horizontalListSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
   ArrowDownUp,
+  ArrowLeft,
+  ArrowRight,
+  Copy,
   CalendarDays,
   ClipboardList,
   Columns3,
@@ -19,7 +39,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { pickTextFile } from '@/lib/files';
@@ -27,14 +47,17 @@ import { toast } from '@/store/toasts';
 import { useDatabase } from './context';
 import { PropertyIcon } from './icons';
 import { cardImageSource } from './cardImage';
-import type { CardImageSource, CardOptions, View, ViewType } from './model';
+import type { CardImageSource, CardOptions, DatabaseContent, View, ViewType } from './model';
 import { FiltersPopover } from './FiltersPopover';
+import { isGroupable } from './groups';
 import {
   addRow,
   addView,
   countFilters,
   deleteView,
+  duplicateView,
   importCsvInto,
+  moveView,
   updateView,
   VIEW_KEYS,
 } from './ops';
@@ -56,16 +79,40 @@ const directions = (t: Translate) => [
   { value: 'desc' as const, label: t('database.toolbar.descending') },
 ];
 
-function ViewTab({ view, active }: { view: View; active: boolean }) {
+/**
+ * Onglet d'une vue : un clic l'ouvre ; glissé, il change de place (comme Notion) ; clic droit, la
+ * touche Menu ou « … » ouvrent son menu (renommer, dupliquer, déplacer, supprimer).
+ */
+function ViewTab({ view, active, index }: { view: View; active: boolean; index: number }) {
   const { db, change } = useDatabase();
   const t = useT();
   const menu = useAnchor();
   const Icon = VIEW_ICONS[view.type];
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: view.id,
+  });
+  const run = (fn: (d: DatabaseContent) => DatabaseContent) => {
+    change(fn);
+    menu.close();
+  };
   return (
-    <div className={`view-tab${active ? ' active' : ''}`}>
+    <div
+      ref={setNodeRef}
+      className={`view-tab${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+    >
       <button
+        {...attributes}
+        {...listeners}
+        // Le bouton reste un bouton (et non un « bouton glissable ») pour les lecteurs d'écran.
+        role="tab"
+        aria-selected={active}
         onClick={() => change((d) => ({ ...d, activeViewId: view.id }))}
         onDoubleClick={menu.open}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          menu.open(e);
+        }}
       >
         <Icon size={14} /> {view.name}
       </button>
@@ -74,14 +121,16 @@ function ViewTab({ view, active }: { view: View; active: boolean }) {
           className="icon-btn small"
           onClick={menu.toggle}
           title={t('database.toolbar.viewSettings')}
+          aria-label={t('database.toolbar.viewSettings')}
         >
           <MoreHorizontal size={13} />
         </button>
       )}
-      <Popover anchor={menu.anchor} onClose={menu.close} className="padded">
+      <Popover anchor={menu.anchor} onClose={menu.close} className="padded view-menu">
         <input
           className="input"
           autoFocus
+          aria-label={t('database.toolbar.viewName')}
           defaultValue={view.name}
           onBlur={(e) =>
             e.target.value.trim() &&
@@ -91,17 +140,54 @@ function ViewTab({ view, active }: { view: View; active: boolean }) {
         />
         <div style={{ height: 6 }} />
         <MenuItem
+          icon={<Copy size={14} />}
+          label={t('database.toolbar.duplicateView')}
+          onClick={() => run((d) => duplicateView(d, view.id))}
+        />
+        <MenuItem
+          icon={<ArrowLeft size={14} />}
+          label={t('database.toolbar.moveViewLeft')}
+          disabled={index === 0}
+          onClick={() => run((d) => moveView(d, view.id, index - 1))}
+        />
+        <MenuItem
+          icon={<ArrowRight size={14} />}
+          label={t('database.toolbar.moveViewRight')}
+          disabled={index === db.views.length - 1}
+          onClick={() => run((d) => moveView(d, view.id, index + 1))}
+        />
+        <MenuSeparator />
+        <MenuItem
           icon={<Trash2 size={14} />}
           label={t('database.toolbar.deleteView')}
           danger
           disabled={db.views.length <= 1}
-          onClick={() => {
-            change((d) => deleteView(d, view.id));
-            menu.close();
-          }}
+          onClick={() => run((d) => deleteView(d, view.id))}
         />
       </Popover>
     </div>
+  );
+}
+
+/** Onglets des vues, à réordonner par glisser-déposer (souris, toucher ou clavier). */
+function ViewTabs({ children }: { children: ReactNode }) {
+  const { db, change } = useDatabase();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const index = db.views.findIndex((v) => v.id === over.id);
+    change((d) => moveView(d, String(active.id), index));
+  };
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={db.views.map((v) => v.id)} strategy={horizontalListSortingStrategy}>
+        {children}
+      </SortableContext>
+    </DndContext>
   );
 }
 
@@ -167,7 +253,7 @@ function CardSettings() {
   const files = db.properties.filter((p) => p.type === 'files');
   const source = cardImageSource(view);
   const imageValue = source === 'property' ? `property:${card.imageProperty ?? ''}` : source;
-  const selects = db.properties.filter((p) => p.type === 'select');
+  const groupables = db.properties.filter(isGroupable);
   const dates = db.properties.filter((p) => p.type === 'date');
   const texts = db.properties.filter((p) => p.type === 'text');
   return (
@@ -220,7 +306,7 @@ function CardSettings() {
           </label>
         </div>
       )}
-      {view.type !== 'board' && selects.length > 0 && (
+      {view.type !== 'board' && groupables.length > 0 && (
         <label className="field padded-field">
           <span>{t('database.cards.groupBy')}</span>
           <Select
@@ -231,11 +317,12 @@ function CardSettings() {
             }
             options={[
               { value: '', label: t('database.cards.noGroup') },
-              ...selects.map((p) => ({ value: p.id, label: p.name })),
+              ...groupables.map((p) => ({ value: p.id, label: p.name })),
             ]}
           />
         </label>
       )}
+      {view.type !== 'board' && view.groupBy && <HideEmptyGroups />}
       {view.type === 'blog' && (
         <>
           <label className="field padded-field">
@@ -278,11 +365,34 @@ function CardSettings() {
   );
 }
 
+/** Réglage « Masquer les groupes vides » de la vue (kanban, galerie, liste). */
+function HideEmptyGroups() {
+  const { view, change } = useDatabase();
+  const t = useT();
+  return (
+    <div className="padded-field">
+      <label className="date-option">
+        <input
+          type="checkbox"
+          checked={!!view.hideEmptyGroups}
+          onChange={(e) =>
+            change((d) =>
+              updateView(d, view.id, { hideEmptyGroups: e.target.checked || undefined }),
+            )
+          }
+        />
+        <span>{t('database.groups.hideEmpty')}</span>
+      </label>
+    </div>
+  );
+}
+
 function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const { db, view, change } = useDatabase();
   const t = useT();
   const hidden = new Set(view.hidden ?? []);
-  const selects = db.properties.filter((p) => p.type === 'select');
+  // Groupes sur toute propriété qui s'y prête (sélection, étiquettes, case, texte, lien…).
+  const selects = db.properties.filter(isGroupable);
   return (
     <Popover anchor={anchor} onClose={onClose} className="fields-popover" placement="bottom-end">
       {view.type === 'board' && selects.length > 0 && (
@@ -316,6 +426,7 @@ function FieldsPopover({ anchor, onClose }: { anchor: HTMLElement | null; onClos
               ]}
             />
           </div>
+          <HideEmptyGroups />
           <MenuSeparator />
         </>
       )}
@@ -406,9 +517,11 @@ export function Toolbar({
   return (
     <div className="db-toolbar">
       <div className="view-tabs">
-        {db.views.map((v) => (
-          <ViewTab key={v.id} view={v} active={v.id === view.id} />
-        ))}
+        <ViewTabs>
+          {db.views.map((v, i) => (
+            <ViewTab key={v.id} view={v} index={i} active={v.id === view.id} />
+          ))}
+        </ViewTabs>
         <button
           className="icon-btn small"
           title={t('database.toolbar.addView')}

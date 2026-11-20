@@ -144,7 +144,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Chaque colonne a un **type** : texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias** ou **formule**. Une base se montre de plusieurs façons, chacune avec ses filtres et ses tris. Les **filtres** se combinent par « et » ou par « ou », se rangent en **groupes**, et une date peut être relative (« aujourd’hui », « il y a une semaine ») ou une période (« cette semaine », « le mois écoulé »). La vue **Formulaire** présente les propriétés à remplir : « Envoyer » ajoute une ligne.',
+          text: 'Chaque colonne a un **type** : texte, nombre, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias** ou **formule**. Une base se montre de plusieurs façons, chacune avec ses filtres et ses tris. Les **filtres** se combinent par « et » ou par « ou », se rangent en **groupes**, et une date peut être relative (« aujourd’hui », « il y a une semaine ») ou une période (« cette semaine », « le mois écoulé »). La vue **Formulaire** présente les propriétés à remplir : « Envoyer » ajoute une ligne. Le kanban, la galerie et la liste se **groupent** sur toute propriété : sélection, étiquettes (une carte dans chacun de ses groupes), case à cocher, texte, lien, nombre ; « Masquer les groupes vides » dans **Champs**. Les **onglets des vues** se glissent pour changer d’ordre ; clic droit (ou « … ») pour renommer, dupliquer, déplacer ou supprimer une vue.',
         },
         {
           type: 'table',

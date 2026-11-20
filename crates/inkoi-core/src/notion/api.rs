@@ -737,7 +737,14 @@ fn notion_views(views: &[Value], schema: &Map<String, Value>, columns: &[Column<
         }
         // Regroupement (colonnes du kanban, groupes de la galerie et de la liste).
         let group = config["group_by"]["property_id"].as_str().and_then(column);
-        if let Some(c) = group.filter(|c| c.2 == "select") {
+        // Groupes sur toute propriété que les vues d'Inkoi savent grouper (`groups.ts`).
+        let groupable = |kind: &str| {
+            matches!(
+                kind,
+                "select" | "multiSelect" | "checkbox" | "title" | "text" | "url" | "email" | "phone" | "number"
+            )
+        };
+        if let Some(c) = group.filter(|c| groupable(c.2)) {
             v["groupBy"] = c.1.clone().into();
         } else if kind == "board" {
             if let Some(c) = columns.iter().find(|c| c.2 == "select") {
@@ -747,7 +754,7 @@ fn notion_views(views: &[Value], schema: &Map<String, Value>, columns: &[Column<
         // Sections du kanban (« sous-groupe » de Notion, #301) : une seconde sélection.
         if kind == "board" {
             let sub = config["sub_group_by"]["property_id"].as_str().and_then(column);
-            if let Some(c) = sub.filter(|c| c.2 == "select" && v["groupBy"] != c.1.as_str()) {
+            if let Some(c) = sub.filter(|c| groupable(c.2) && v["groupBy"] != c.1.as_str()) {
                 v["subGroupBy"] = c.1.clone().into();
             }
         }

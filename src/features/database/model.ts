@@ -211,6 +211,8 @@ export interface View {
   card?: CardOptions;
   /** Blog : propriété de texte du résumé. */
   descriptionProperty?: string;
+  /** Groupes sans aucune ligne masqués (colonnes et sections du kanban, galerie, liste). */
+  hideEmptyGroups?: boolean;
   /** Galerie et liste regroupées, sections du kanban : groupes repliés (identifiant d'option, `none` sans valeur). */
   collapsed?: string[];
 }
