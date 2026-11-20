@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "quick-note",
-  "description": "Fenêtre de la note rapide (#298) : lire l'arbre, créer une page, lire et écrire les réglages de l'interface (thème, langue, destination), se déplacer, se cacher et prévenir la fenêtre principale. Rien d'autre.",
+  "description": "Fenêtre de la note rapide (#298) : lire l'arbre, créer une page, lire et écrire les réglages de l'interface (thème, langue, destination), se déplacer, se cacher et prévenir la fenêtre principale ; enregistrer une note vocale au fil de l'eau (#321). Rien d'autre.",
   "windows": ["quick-note"],
   "permissions": [
     "core:window:allow-start-dragging",
@@ -9,6 +9,10 @@
     "allow-pages-create",
     "allow-pages-update",
     "settings",
+    "allow-recordings-start",
+    "allow-recordings-append",
+    "allow-recordings-finish",
+    "allow-recordings-discard",
     "quick-note-window"
   ]
 }

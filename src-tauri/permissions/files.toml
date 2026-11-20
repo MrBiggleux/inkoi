@@ -1,9 +1,14 @@
 [[set]]
 identifier = "files"
-description = "Enregistrer un export à l'emplacement choisi dans le dialogue, gérer les pièces jointes."
+description = "Enregistrer un export à l'emplacement choisi dans le dialogue, gérer les pièces jointes et les notes vocales enregistrées au fil de l'eau (#321)."
 permissions = [
   "allow-files-choose-save-path",
   "allow-files-write",
   "allow-attachments-save",
   "allow-attachments-path",
+  "allow-recordings-start",
+  "allow-recordings-append",
+  "allow-recordings-finish",
+  "allow-recordings-pending",
+  "allow-recordings-discard",
 ]

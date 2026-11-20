@@ -71,6 +71,7 @@ export const editor: Messages['editor'] = {
       columns4: { title: '4 kolone', hint: 'Četiri bloka jedan pored drugog' },
       toc: { title: 'Sadržaj', hint: 'Naslovi dokumenta, uvek ažurni' },
       code: { title: 'Kod', hint: 'Isticanje sintakse, 30 jezika' },
+      voiceNote: { title: 'Glasovna beleška', hint: 'Snimanje mikrofonom, na uređaju' },
       command: {
         title: 'Komanda',
         hint: 'Komanda koja se pokreće klikom (npm run build…), nikad sama',

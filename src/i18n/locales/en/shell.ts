@@ -89,6 +89,8 @@ export const shell: Messages['shell'] = {
     destination: 'Save in',
     defaultFolder: 'Quick notes',
     save: 'Save',
+    record: 'Add a voice note',
+    removeAudio: 'Remove “{name}”',
     saveHint: '{shortcut} saves · Esc closes (the draft is kept)',
     saved: 'Note saved in “{place}”',
     open: 'Open',

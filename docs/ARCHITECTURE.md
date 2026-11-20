@@ -592,6 +592,23 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - **Accepter** : `insertText` ; « Tout accepter » en une transaction, donc un seul « Annuler » (Yjs). Panneau :
   `ReviewPanel.tsx`, état des demandes : `store/review.ts`. Démo : relecture simulée (`simulateReview`).
 
+## Notes vocales (#321)
+
+- **Enregistrement** (`features/voice/recorder.ts`) : micro → `MediaRecorder` (Opus en WebM, sinon M4A ou
+  Ogg selon la WebView) → un morceau par seconde, écrit par `recordings_append` (`src-tauri/src/recordings.rs`,
+  `sync_data` à chaque morceau) dans `recordings/<id>.part`, décrit par `<id>.json` (type, début, page).
+  `recordings_finish` en fait une pièce jointe ; un enregistrement interrompu reste là et `RecoveryHost` le
+  propose au lancement (ou quand un bloc qui enregistrait disparaît), sans rien jeter seul.
+- **Bloc** : le bloc fichier (`attachment`) avec `record: true` montre l'enregistreur, puis devient la pièce
+  jointe du son (exports, recherche et synchronisation inchangés). Lecteur `AudioPlayer` : vitesse 1×, 1,5×,
+  2×, position gardée sur l'appareil (`localStorage`), durée des WebM retrouvée par un saut à la fin.
+- **Note rapide** : bouton micro, sons joints sous le texte (`QuickNoteDraft.audio`). La fenêtre a les seules
+  permissions d'enregistrement en plus.
+- **Dictaphone** (`DictaphoneImport`, Réglages › Données) : une note par fichier audio, datée d'après sa date
+  de modification, dans le dossier choisi.
+- **Micro** : `NSMicrophoneUsageDescription` dans `src-tauri/Info.plist` (macOS) ; refus expliqué
+  (`micError`). Aucun son ne quitte l'appareil.
+
 ## Blocs de commande (#318)
 
 Un bloc de code avec l'attribut `command` (et `commandId`, identifiant donné au premier geste)

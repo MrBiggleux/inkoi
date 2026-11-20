@@ -98,7 +98,7 @@ export const en: HelpContent = {
       summary:
         'Write with blocks: headings, lists, tasks, tables, columns, media, calculations and links.',
       keywords:
-        'block slash heading list task quote code table column callout toggle image file pdf link preview mention backlink calculation formula equation latex mermaid command terminal shell embed youtube markdown handle color',
+        'block slash heading list task quote code table column callout toggle image file pdf link preview mention backlink calculation formula equation latex mermaid command terminal shell voice audio recorder microphone embed youtube markdown handle color',
       blocks: [
         {
           type: 'p',
@@ -119,6 +119,7 @@ export const en: HelpContent = {
             '**Media**: images imported, pasted ({key:paste}) or dropped, attached files with a player for PDF, audio and video, embeds (YouTube, Figma, Google Maps…).',
             '**File box** (“/Files”): an optional title and an always visible area to drop several files into, or “Choose files” (multiple selection). Each file can be opened, saved under another name, moved up or down, or removed.',
             '**Code blocks**: pick the language, give a title (file name) at the top left and add a caption below the block; title and caption are kept in exports.',
+            '**Voice notes** (`/Voice note`, or the quick note microphone): record, pause, finish, with the time and microphone level; choice of microphone. The sound is written as it goes: after a closing or a crash, it is offered at the next launch. Playback at 1×, 1.5× or 2×, resuming where you stopped. **Voice recorder**: Settings › Data › Import recordings, one note per file. No sound leaves the device.',
             '**Command blocks** (`/Command`, or “Command” on a code block): a command such as `npm run build`, run only when you press **Run**, never on its own. Turn them on in Settings › General. Choose the working folder (kept on this device); the first time, the exact command and its folder are shown for confirmation. The output appears in colour below the block, with the exit code and a **Stop** button; it is not saved in the page.',
             '**Advanced blocks**: table of contents, LaTeX equations, Mermaid diagrams, pen drawing, database view, portfolio.',
           ],

@@ -1,4 +1,4 @@
-import { Send, X, Zap } from 'lucide-react';
+import { FileAudio, Mic, Send, X, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { describeError, useT } from '@/i18n';
@@ -6,6 +6,7 @@ import { backend } from '@/lib/backend';
 import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 import type { PageSummary } from '@/lib/types';
 import { destinations, EMPTY_DRAFT, readPrefs, saveQuickNote, type QuickNoteDraft } from './note';
+import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import './quicknote.css';
 
 /** Brouillon gardé dans la fenêtre (et d'un lancement à l'autre). */
@@ -45,7 +46,9 @@ export function QuickNote({
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
   const text = useRef<HTMLTextAreaElement>(null);
+  const audio = draft.audio ?? [];
 
   // Brouillon gardé à chaque frappe : une fermeture inattendue ne perd rien.
   useEffect(() => {
@@ -80,7 +83,7 @@ export function QuickNote({
 
   const save = async () => {
     if (busy) return;
-    if (!draft.text.trim() && !draft.title.trim()) {
+    if (!draft.text.trim() && !draft.title.trim() && !audio.length) {
       setError(t('shell.quickNote.empty'));
       return;
     }
@@ -149,6 +152,35 @@ export function QuickNote({
         aria-label={t('shell.quickNote.title')}
         onChange={(e) => set({ text: e.target.value })}
       />
+      {audio.length > 0 && (
+        <ul className="quick-note-audio">
+          {audio.map((file) => (
+            <li key={file.id}>
+              <FileAudio size={14} aria-hidden /> <span>{file.name}</span>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('shell.quickNote.removeAudio', { name: file.name })}
+                onClick={() => set({ audio: audio.filter((a) => a.id !== file.id) })}
+              >
+                <X size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {recording && (
+        <VoiceRecorder
+          pageId={null}
+          autoFocus
+          onDone={(file) => {
+            setRecording(false);
+            set({ audio: [...audio, file] });
+            text.current?.focus();
+          }}
+          onCancel={() => setRecording(false)}
+        />
+      )}
       <p className="quick-note-hint">
         {t('shell.quickNote.saveHint', { shortcut: shortcutText('submit', t) })}
       </p>
@@ -167,6 +199,16 @@ export function QuickNote({
             onChange={(target) => set({ target: target || null })}
           />
         </label>
+        <button
+          type="button"
+          className="btn quick-note-mic"
+          aria-label={t('shell.quickNote.record')}
+          data-tip={t('shell.quickNote.record')}
+          disabled={recording}
+          onClick={() => setRecording(true)}
+        >
+          <Mic size={15} />
+        </button>
         <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
           <Send size={14} /> {t('shell.quickNote.save')}
         </button>

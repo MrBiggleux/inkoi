@@ -33,6 +33,7 @@ import { sync } from './sync';
 import { templates } from './templates';
 import { trash } from './trash';
 import { updates } from './updates';
+import { voice } from './voice';
 
 export const sr: Messages = {
   common,
@@ -64,6 +65,7 @@ export const sr: Messages = {
   sync,
   templates,
   updates,
+  voice,
   dock,
   panels,
   home,

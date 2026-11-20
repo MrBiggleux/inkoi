@@ -54,6 +54,14 @@ export const tauriBackend: Backend = {
     invoke('attachments_save', new Uint8Array(await data.arrayBuffer()), {
       headers: { 'x-name': encodeURIComponent(name) },
     }),
+  recordingStart: (request) => invoke('recordings_start', { request }),
+  recordingAppend: async (id, chunk) =>
+    invoke('recordings_append', new Uint8Array(await chunk.arrayBuffer()), {
+      headers: { 'x-recording': id },
+    }),
+  recordingFinish: (id, name) => invoke('recordings_finish', { id, name }),
+  recordingsPending: () => invoke('recordings_pending'),
+  recordingDiscard: (id) => invoke('recordings_discard', { id }),
   // Protocole `asset:` : le webview lit le fichier en continu (vidéos longues comprises).
   attachmentUrl: async (id) => convertFileSrc(await invoke<string>('attachments_path', { id })),
   async openAttachment(id) {

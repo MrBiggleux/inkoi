@@ -6,6 +6,7 @@ import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import type { OneNoteImportRequest, OneNoteProgress } from '../onenote';
 import { isTauri } from '../platform';
+import type { FinishedRecording, Recording } from '../recordings';
 import type { ShellChunk, ShellResult, ShellRunRequest } from '../shell';
 import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
 import type { RowPreview } from '../rowContent';
@@ -118,6 +119,16 @@ export interface Backend {
    * Renvoie l'identifiant à enregistrer dans le document.
    */
   saveAttachment(data: Blob, name: string): Promise<string>;
+
+  /* Notes vocales (#321) : écrites au fil de l'eau, retrouvées après une interruption. */
+  recordingStart(request: { mime: string; pageId: string | null }): Promise<Recording>;
+  /** Ajoute un morceau ; renvoie la taille déjà écrite. */
+  recordingAppend(id: string, chunk: Blob): Promise<number>;
+  /** Termine : le son devient une pièce jointe nommée `name` (extension ajoutée). */
+  recordingFinish(id: string, name: string): Promise<FinishedRecording>;
+  /** Enregistrements interrompus (fermeture, plantage). */
+  recordingsPending(): Promise<Recording[]>;
+  recordingDiscard(id: string): Promise<void>;
   /** Adresse lisible par `<video>`, `<audio>`, `<iframe>`… */
   attachmentUrl(id: string): Promise<string>;
   /** Ouvre la pièce jointe avec l'application du système (app) ou dans un onglet (web). */

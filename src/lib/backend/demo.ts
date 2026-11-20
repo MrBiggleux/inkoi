@@ -35,6 +35,7 @@ import {
   type ShellChunk,
   type ShellResult,
 } from '../shell';
+import type { Recording } from '../recordings';
 import { BackendError } from './errors';
 import type { Backend } from './index';
 
@@ -634,6 +635,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const trash = new Map<string, { entry: TrashEntry; pages: Page[]; metas: PageMeta[] }>();
   const settings = new Map<string, unknown>();
   const shellDirs = new Map<string, string>();
+  const recordings = new Map<string, { recording: Recording; chunks: Blob[] }>();
   const shellRuns = new Map<string, { cancelled: boolean }>();
   const quickNoteHandlers = new Set<(pageId: string) => void>();
   const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
@@ -1228,6 +1230,43 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const id = crypto.randomUUID();
       attachments.set(id, { name, data });
       return id;
+    },
+
+    /* Notes vocales : morceaux gardés en mémoire (perdus au rechargement de la démo). */
+    async recordingStart({ mime, pageId }) {
+      const recording = {
+        id: crypto.randomUUID(),
+        mime,
+        startedAt: new Date().toISOString(),
+        pageId,
+        size: 0,
+      };
+      recordings.set(recording.id, { recording, chunks: [] });
+      return recording;
+    },
+    async recordingAppend(id, chunk) {
+      const found = recordings.get(id);
+      if (!found) throw new BackendError('invalidInput', 'recording');
+      found.chunks.push(chunk);
+      found.recording.size += chunk.size;
+      return found.recording.size;
+    },
+    async recordingFinish(id, name) {
+      const found = recordings.get(id);
+      if (!found) throw new BackendError('invalidInput', 'recording');
+      recordings.delete(id);
+      const mime = found.recording.mime.split(';')[0];
+      const ext = mime === 'audio/mp4' ? 'm4a' : (mime.split('/')[1] ?? 'audio');
+      const file = `${name.trim() || 'Note'}.${ext}`;
+      const attachment = `${crypto.randomUUID()}.${ext}`;
+      attachments.set(attachment, { name: file, data: new Blob(found.chunks, { type: mime }) });
+      return { id: attachment, name: file, mime, size: found.recording.size };
+    },
+    async recordingsPending() {
+      return [...recordings.values()].map((r) => ({ ...r.recording }));
+    },
+    async recordingDiscard(id) {
+      recordings.delete(id);
     },
 
     async attachmentUrl(id) {

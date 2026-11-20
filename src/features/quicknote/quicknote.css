@@ -112,3 +112,29 @@
   padding: 0 16px 14px;
   background: transparent;
 }
+
+/* Notes vocales de la note rapide (issue 321). */
+.quick-note-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.quick-note-audio li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.quick-note-audio li span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-note-mic {
+  min-width: 44px;
+  min-height: 36px;
+}

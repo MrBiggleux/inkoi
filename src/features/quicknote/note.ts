@@ -7,6 +7,7 @@
 import { currentLocale, t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { markdownToBlocks } from '@/lib/notionImport';
+import type { FinishedRecording } from '@/lib/recordings';
 import type { Page, PageSummary } from '@/lib/types';
 
 /** Brouillon de la note : gardé entre deux ouvertures. */
@@ -15,9 +16,11 @@ export interface QuickNoteDraft {
   text: string;
   /** Page ou dossier de destination ; `null` : le dossier « Notes rapides ». */
   target: string | null;
+  /** Notes vocales déjà enregistrées (#321), jointes sous le texte. */
+  audio?: FinishedRecording[];
 }
 
-export const EMPTY_DRAFT: QuickNoteDraft = { title: '', text: '', target: null };
+export const EMPTY_DRAFT: QuickNoteDraft = { title: '', text: '', target: null, audio: [] };
 
 /** Réglage `ui.quickNote` : dossier par défaut (créé à la première note) et dernière destination. */
 interface QuickNotePrefs {
@@ -103,7 +106,14 @@ export async function saveQuickNote(draft: QuickNoteDraft): Promise<{ page: Page
     title: noteTitle(draft),
     icon: null,
   });
-  page = await backend.updatePage(page.id, { content: noteContent(draft.text) });
+  const content = noteContent(draft.text);
+  // Sons enregistrés depuis la note rapide, sous le texte (un texte vide n'en laisse pas).
+  const audio = (draft.audio ?? []).map((file) => ({
+    type: 'attachment',
+    attrs: { id: file.id, name: file.name, mime: file.mime, size: file.size },
+  }));
+  if (audio.length) content.content = [...(draft.text.trim() ? content.content : []), ...audio];
+  page = await backend.updatePage(page.id, { content });
   await backend.setSetting(PREFS_KEY, { ...prefs, target: draft.target });
   return { page, place: parent.title || t('common.untitled') };
 }

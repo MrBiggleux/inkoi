@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Notes vocales (#321) : macOS demande l'accès au micro avec ce texte. Le son reste sur l'appareil. -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Inkoi enregistre vos notes vocales avec le micro. Le son reste sur cet appareil.</string>
+</dict>
+</plist>

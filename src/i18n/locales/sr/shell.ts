@@ -91,6 +91,8 @@ export const shell: Messages['shell'] = {
     destination: 'Sačuvaj u',
     defaultFolder: 'Brze beleške',
     save: 'Sačuvaj',
+    record: 'Dodaj glasovnu belešku',
+    removeAudio: 'Ukloni „{name}”',
     saveHint: '{shortcut} čuva · Esc zatvara (nacrt ostaje)',
     saved: 'Beleška sačuvana u „{place}“',
     open: 'Otvori',

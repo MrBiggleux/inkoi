@@ -1,0 +1,133 @@
+/* Notes vocales (issue 321) : enregistreur, lecteur, reprise, import. */
+
+.voice-recorder {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  font-family: var(--font-ui);
+}
+.voice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.voice-record,
+.voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+}
+.voice-dot {
+  display: inline-flex;
+  color: var(--error);
+}
+.voice-dot svg {
+  fill: currentColor;
+}
+.state-recording .voice-dot {
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+.state-paused .voice-dot {
+  color: var(--text-faint);
+}
+@keyframes voice-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.voice-time {
+  min-width: 4.5ch;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.voice-meter {
+  position: relative;
+  width: 120px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--bg-hover);
+}
+.voice-meter > span {
+  position: absolute;
+  inset: 0;
+  background: var(--ok);
+  transform-origin: left;
+}
+.voice-device {
+  margin-left: auto;
+}
+.voice-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.voice-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 0.8125rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .state-recording .voice-dot {
+    animation: none;
+  }
+}
+
+.audio-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.audio-player .attachment-audio {
+  flex: 1;
+  min-width: 220px;
+}
+.audio-speeds {
+  display: flex;
+  gap: 4px;
+}
+.audio-speeds .chip {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.voice-recovery-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-recovery-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: var(--border-line);
+}
+.voice-recovery-list li span {
+  flex: 1;
+}
+.voice-import-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+.voice-import-drop.over {
+  border-color: var(--accent);
+  background: var(--accent-soft, var(--bg-hover));
+}

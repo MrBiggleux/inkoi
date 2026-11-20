@@ -32,6 +32,7 @@ import { sync } from './sync';
 import { templates } from './templates';
 import { trash } from './trash';
 import { updates } from './updates';
+import { voice } from './voice';
 
 /**
  * Référence des traductions : son type définit les clés (voir `src/i18n/index.ts`). Les textes
@@ -67,6 +68,7 @@ export const fr = {
   sync,
   templates,
   updates,
+  voice,
   dock,
   panels,
   home,

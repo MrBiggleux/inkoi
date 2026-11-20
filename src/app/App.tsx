@@ -36,6 +36,7 @@ import { useWorkspace } from '@/store/workspace';
 import { CommandPalette } from './CommandPalette';
 import { MoveDialog } from './MoveDialog';
 import { QuickNoteHost } from './QuickNoteHost';
+import { RecoveryHost } from '@/features/voice/RecoveryHost';
 import { TrashDialog } from './TrashDialog';
 import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { useDockValue } from './panels';
@@ -269,6 +270,7 @@ export function App() {
         <SettingsDialog />
         <MoveDialog />
         <QuickNoteHost />
+        <RecoveryHost />
         <TrashDialog />
         <SmartFolderDialog />
         <Suspense fallback={null}>

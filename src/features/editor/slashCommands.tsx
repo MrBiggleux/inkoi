@@ -367,6 +367,12 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run(),
       },
       {
+        id: 'voiceNote',
+        icon: '🎙',
+        keywords: ['vocal', 'voix', 'voice', 'audio', 'dictaphone', 'micro', 'enregistrer', 'son'],
+        run: (e, r) => insertBlock(e, r, { type: 'attachment', attrs: { record: true } }),
+      },
+      {
         id: 'command',
         icon: '▶',
         keywords: ['commande', 'command', 'terminal', 'shell', 'npm', 'script', 'executer', 'run'],

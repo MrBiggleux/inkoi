@@ -47,6 +47,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   CodePen, Spotify, Google Docs…), **dessin** au stylet au milieu d'un document, **vue d'une base de données**
   (tableau, kanban, calendrier) dans une page
 - 💻 **Code** : coloration syntaxique (30 langages, détection automatique), choix du langage, bouton Copier
+- 🎙️ **Notes vocales** (`/Note vocale`, micro de la note rapide) : enregistrer, pause, terminer, durée et niveau du
+  micro, choix du micro ; son écrit au fil de l'eau et retrouvé après une fermeture ou un plantage ; lecture à 1×,
+  1,5× ou 2× avec la position gardée ; **import de dictaphone** (MP3, M4A, WAV, OGG, FLAC…, une note datée par
+  fichier). Aucun son ne quitte l'appareil
 - ▶️ **Blocs de commande** (`/Commande`, ou « Commande » sur un bloc de code) : une commande (`npm run build`…) à
   lancer d'un clic dans un dossier choisi sur l'appareil, sortie colorée en direct, code de retour, durée, bouton
   Arrêter ; **jamais d'exécution automatique** (ni à l'ouverture, ni à la synchronisation, ni à l'import, ni par

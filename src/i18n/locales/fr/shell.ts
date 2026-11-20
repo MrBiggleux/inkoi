@@ -92,6 +92,8 @@ export const shell = {
     destination: 'Ranger dans',
     defaultFolder: 'Notes rapides',
     save: 'Enregistrer',
+    record: 'Ajouter une note vocale',
+    removeAudio: 'Retirer « {name} »',
     saveHint: '{shortcut} enregistre · Échap ferme (le brouillon est gardé)',
     saved: 'Note enregistrée dans « {place} »',
     open: 'Ouvrir',

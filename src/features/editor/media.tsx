@@ -34,6 +34,9 @@ import {
 import { backend } from '@/lib/backend';
 import { pickImageFile, prepareImage } from '@/lib/files';
 import { toast } from '@/store/toasts';
+import { AudioPlayer } from '@/features/voice/AudioPlayer';
+import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
+import { useWorkspace } from '@/store/workspace';
 import './media.css';
 import { describeError, t as translate, useT } from '@/i18n';
 
@@ -313,6 +316,20 @@ function AttachmentView(props: NodeViewProps) {
 
   if (box && ref.id) return <BoxedFile {...props} place={box} />;
 
+  // Note vocale (#321) : le bloc enregistre, puis devient la pièce jointe du son.
+  if (!ref.id && node.attrs.record) {
+    return (
+      <NodeViewWrapper className="media-block voice-block">
+        <VoiceRecorder
+          pageId={useWorkspace.getState().currentId}
+          autoFocus
+          onDone={(file) => updateAttributes({ ...file, record: false })}
+          onCancel={() => props.deleteNode()}
+        />
+      </NodeViewWrapper>
+    );
+  }
+
   if (!ref.id) {
     return (
       <NodeViewWrapper className="media-block">
@@ -359,9 +376,7 @@ function AttachmentView(props: NodeViewProps) {
       </div>
       {error && <p className="attachment-error">{t('editor.media.fileMissing')}</p>}
       {url && kind === 'pdf' && <iframe className="attachment-pdf" src={url} title={ref.name} />}
-      {url && kind === 'audio' && (
-        <audio className="attachment-audio" src={url} controls preload="metadata" />
-      )}
+      {url && kind === 'audio' && <AudioPlayer id={ref.id} url={url} name={ref.name} />}
       {url && kind === 'video' && (
         <video className="attachment-video" src={url} controls preload="metadata" />
       )}
@@ -382,6 +397,8 @@ export const AttachmentBlock = Node.create({
       name: { default: '' },
       mime: { default: '' },
       size: { default: 0 },
+      // Bloc « Note vocale » encore vide : il montre l'enregistreur (#321).
+      record: { default: false, rendered: false },
     };
   },
 

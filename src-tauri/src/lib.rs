@@ -11,6 +11,7 @@ mod db;
 mod notion;
 mod onenote;
 mod quick_note;
+mod recordings;
 mod save_targets;
 mod secrets;
 mod settings_access;
@@ -221,6 +222,11 @@ pub fn run() {
             data::data_import,
             data::data_import_notion,
             data::data_import_craft,
+            recordings::recordings_start,
+            recordings::recordings_append,
+            recordings::recordings_finish,
+            recordings::recordings_pending,
+            recordings::recordings_discard,
             shell::shell_dir,
             shell::shell_pick_dir,
             shell::shell_run,

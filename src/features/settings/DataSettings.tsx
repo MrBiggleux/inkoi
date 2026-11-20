@@ -8,6 +8,7 @@ import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/no
 import { isDemo } from '@/lib/platform';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
+import { DictaphoneImport } from '@/features/voice/DictaphoneImport';
 import { NotionReportDialog } from './NotionReportDialog';
 
 /**
@@ -146,6 +147,8 @@ export function DataSettings() {
         </button>
       </div>
       <p className="hint">{t('settings.data.craftRule')}</p>
+
+      <DictaphoneImport />
       {notionReport && (
         <NotionReportDialog
           title={reportTitle}

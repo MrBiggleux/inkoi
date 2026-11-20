@@ -68,6 +68,7 @@ export const editor: Messages['editor'] = {
       columns4: { title: '4 columns', hint: 'Four blocks side by side' },
       toc: { title: 'Table of contents', hint: 'Document headings, always up to date' },
       code: { title: 'Code', hint: 'Syntax highlighting, 30 languages' },
+      voiceNote: { title: 'Voice note', hint: 'Record with the microphone, on the device' },
       command: {
         title: 'Command',
         hint: 'A command to run with a click (npm run build…), never on its own',

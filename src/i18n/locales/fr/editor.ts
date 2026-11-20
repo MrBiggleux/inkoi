@@ -79,6 +79,7 @@ export const editor = {
       columns4: { title: '4 colonnes', hint: 'Quatre blocs côte à côte' },
       toc: { title: 'Table des matières', hint: 'Titres du document, à jour en direct' },
       code: { title: 'Code', hint: 'Coloration syntaxique, 30 langages' },
+      voiceNote: { title: 'Note vocale', hint: 'Enregistrer avec le micro, sur l’appareil' },
       command: {
         title: 'Commande',
         hint: 'Une commande à lancer d’un clic (npm run build…), jamais toute seule',

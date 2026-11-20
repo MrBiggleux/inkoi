@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-recordings-start"
+description = "Enables the recordings_start command without any pre-configured scope."
+commands.allow = ["recordings_start"]
+
+[[permission]]
+identifier = "deny-recordings-start"
+description = "Denies the recordings_start command without any pre-configured scope."
+commands.deny = ["recordings_start"]
