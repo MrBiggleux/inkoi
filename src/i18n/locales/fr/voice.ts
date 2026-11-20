@@ -67,6 +67,29 @@ export const voice = {
     copied: 'Copié',
     playFrom: 'Écouter à partir de {time}',
   },
+  format: {
+    action: 'Mettre en forme',
+    title: 'Mettre en forme la transcription',
+    sent: {
+      one: 'Envoyé à {provider} : le texte de la transcription seulement, jamais le son.',
+      other:
+        'Envoyé à {provider} en {count} parties : le texte de la transcription seulement, jamais le son.',
+    },
+    hint: 'Titre, résumé, sections, actions en cases à cocher et dates en mentions. Rien n’est inventé ni retiré.',
+    mode: 'Résultat',
+    modes: {
+      insert: 'Insérer sous la transcription',
+      insertHint: 'La transcription reste, avec ses phrases à écouter.',
+      replace: 'Remplacer la transcription',
+      replaceHint: 'Seul le texte mis en forme reste ; le son, lui, reste au-dessus.',
+    },
+    run: 'Mettre en forme',
+    running: 'Mise en forme…',
+    part: 'Mise en forme : partie {part} sur {count}…',
+    cancel: 'Arrêter',
+    done: 'Transcription mise en forme. Annuler la rétablit telle quelle.',
+    unreadable: 'Réponse de l’IA illisible : rien n’a été modifié.',
+  },
   import: {
     title: 'Importer des enregistrements (dictaphone)',
     hint: 'Choisissez ou déposez des fichiers audio (MP3, M4A, WAV, OGG, FLAC…) : une note par fichier, datée d’après le fichier, rangée dans le dossier choisi.',

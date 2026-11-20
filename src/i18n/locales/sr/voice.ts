@@ -74,6 +74,28 @@ export const voice: Messages['voice'] = {
     copied: 'Kopirano',
     playFrom: 'Slušaj od {time}',
   },
+  format: {
+    action: 'Uredi',
+    title: 'Uredi transkript',
+    sent: {
+      one: 'Šalje se usluzi {provider}: samo tekst transkripta, nikad zvuk.',
+      other: 'Šalje se usluzi {provider} u {count} dela: samo tekst transkripta, nikad zvuk.',
+    },
+    hint: 'Naslov, sažetak, odeljci, radnje kao polja za potvrdu i datumi kao pominjanja. Ništa se ne izmišlja niti uklanja.',
+    mode: 'Rezultat',
+    modes: {
+      insert: 'Umetni ispod transkripta',
+      insertHint: 'Transkript ostaje, sa rečenicama za slušanje.',
+      replace: 'Zameni transkript',
+      replaceHint: 'Ostaje samo uređeni tekst; zvuk ostaje iznad.',
+    },
+    run: 'Uredi',
+    running: 'Uređivanje…',
+    part: 'Uređivanje: deo {part} od {count}…',
+    cancel: 'Zaustavi',
+    done: 'Transkript je uređen. Opoziv ga vraća kakav je bio.',
+    unreadable: 'Odgovor AI nije čitljiv: ništa nije izmenjeno.',
+  },
   import: {
     title: 'Uvoz snimaka (diktafon)',
     hint: 'Izaberite ili prevucite audio datoteke (MP3, M4A, WAV, OGG, FLAC…): jedna beleška po datoteci, datirana prema datoteci, u izabranoj fascikli.',

@@ -627,8 +627,11 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   inséré sous le son en un pas d'historique. Un clic sur une phrase lit le son à cet endroit, la phrase
   en cours est surlignée. Indexé par la recherche (cas partagés `search_cases.json`), exporté en
   paragraphes horodatés.
-- À venir (#322, partie 2) : « Mettre en forme » par l'IA et transcription par le fournisseur d'IA
-  (entrée audio à ajouter à `bestiaire-ai`).
+- **Mettre en forme** (`FormatTranscriptDialog`, `formatTranscript.ts`) : le texte horodaté (jamais le son)
+  part au fournisseur affiché avant l'envoi, par morceaux de 12 000 caractères coupés entre deux phrases
+  (titre et résumé au premier). Les dates reviennent `@AAAA-MM-JJ` et deviennent des mentions
+  (`datesToMentions`) ; le tout s'insère sous la transcription ou la remplace, en une commande (un Annuler).
+- À venir (#322) : transcription par le fournisseur d'IA (entrée audio à ajouter à `bestiaire-ai`).
 
 ## Blocs de commande (#318)
 

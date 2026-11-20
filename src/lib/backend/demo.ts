@@ -229,6 +229,28 @@ export function simulateShell(command: string): (ShellChunk & { delay: number })
   return lines;
 }
 
+/**
+ * Mise en forme simulée d'une transcription (#322) : titre et résumé au premier morceau, puis
+ * les phrases en section et les « il faut… » en tâches, une date en mention.
+ */
+export function simulateTranscriptFormat(prompt: string): string {
+  const today = /aujourd'hui : (\d{4}-\d{2}-\d{2})/.exec(prompt)?.[1] ?? '2026-11-20';
+  const lines = (prompt.split('\n---\n')[1] ?? '')
+    .split('\n')
+    .map((l) => l.replace(/^\[[\d:]+\]\s*/, '').trim())
+    .filter(Boolean);
+  const tasks = lines.filter((l) => /il faut|penser à|envoyer|préparer/i.test(l));
+  const notes = lines.filter((l) => !tasks.includes(l));
+  const first = !/partie [2-9]/.test(prompt);
+  return [
+    ...(first ? ['# Note vocale', '', '## Résumé', '', lines.slice(0, 2).join(' '), ''] : []),
+    ...(notes.length ? ['## Notes', '', ...notes.map((l) => `- ${l}`), ''] : []),
+    ...(tasks.length
+      ? ['## À faire', '', ...tasks.map((l, i) => `- [ ] ${l}${i === 0 ? ` (@${today})` : ''}`)]
+      : []),
+  ].join('\n');
+}
+
 export function simulateAnswer(request: AiRequest): string {
   const prompt = request.prompt;
   if (request.system?.includes('assistant de discussion')) return simulateChat(request);
@@ -237,6 +259,7 @@ export function simulateAnswer(request: AiRequest): string {
   const parts = sentences(text);
   if (/^Traduis en /.test(prompt)) return simulateTranslation(prompt, text);
   if (/^Mets en forme/.test(prompt)) return simulateFormat(text);
+  if (request.system?.includes('transcription horodatée')) return simulateTranscriptFormat(prompt);
   if (/résume/i.test(prompt))
     return parts
       .slice(0, 3)

@@ -68,6 +68,28 @@ export const voice: Messages['voice'] = {
     copied: 'Copied',
     playFrom: 'Listen from {time}',
   },
+  format: {
+    action: 'Format',
+    title: 'Format the transcript',
+    sent: {
+      one: 'Sent to {provider}: the transcript text only, never the sound.',
+      other: 'Sent to {provider} in {count} parts: the transcript text only, never the sound.',
+    },
+    hint: 'Title, summary, sections, actions as checkboxes and dates as mentions. Nothing is invented or removed.',
+    mode: 'Result',
+    modes: {
+      insert: 'Insert below the transcript',
+      insertHint: 'The transcript stays, with its sentences to listen to.',
+      replace: 'Replace the transcript',
+      replaceHint: 'Only the formatted text stays; the sound stays above.',
+    },
+    run: 'Format',
+    running: 'Formatting…',
+    part: 'Formatting: part {part} of {count}…',
+    cancel: 'Stop',
+    done: 'Transcript formatted. Undo restores it as it was.',
+    unreadable: 'Unreadable AI answer: nothing was changed.',
+  },
   import: {
     title: 'Import recordings (voice recorder)',
     hint: 'Choose or drop audio files (MP3, M4A, WAV, OGG, FLAC…): one note per file, dated from the file, stored in the chosen folder.',

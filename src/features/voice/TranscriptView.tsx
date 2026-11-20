@@ -1,8 +1,11 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
-import { Check, Copy, ScrollText } from 'lucide-react';
+import { Check, Copy, ScrollText, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useT } from '@/i18n';
 import { formatTimestamp, segmentAt, type TranscriptSegment } from '@/lib/transcribe';
+import { useAiEnabled } from '@/store/ai';
+import { FormatTranscriptDialog } from './FormatTranscriptDialog';
 import { segmentsOf } from './segments';
 import './voice.css';
 
@@ -19,13 +22,15 @@ function playerOf(root: HTMLElement, attachmentId: string | null): HTMLAudioElem
  * Transcription d'une note vocale (#322) : une phrase horodatée par ligne. Un clic (ou Entrée)
  * sur une phrase lit le son à cet endroit ; la phrase en cours de lecture est surlignée.
  */
-export function TranscriptView({ node, editor }: NodeViewProps) {
+export function TranscriptView({ node, editor, getPos }: NodeViewProps) {
   const t = useT();
   const segments = segmentsOf(node.attrs.segments);
   const attachmentId = typeof node.attrs.attachmentId === 'string' ? node.attrs.attachmentId : null;
   const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
   const [active, setActive] = useState(-1);
   const [copied, setCopied] = useState(false);
+  const [formatting, setFormatting] = useState(false);
+  const aiEnabled = useAiEnabled();
 
   // Suit la lecture du son pour surligner la phrase en cours.
   useEffect(() => {
@@ -58,6 +63,11 @@ export function TranscriptView({ node, editor }: NodeViewProps) {
         <ScrollText size={15} aria-hidden />
         <strong>{t('voice.transcript.title')}</strong>
         {languageName && <span className="muted">{languageName}</span>}
+        {aiEnabled && editor.isEditable && (
+          <button type="button" className="code-copy" onClick={() => setFormatting(true)}>
+            <Sparkles size={13} aria-hidden /> {t('voice.format.action')}
+          </button>
+        )}
         <button type="button" className="code-copy" onClick={() => void copy()}>
           {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}{' '}
           {copied ? t('voice.transcript.copied') : t('voice.transcript.copy')}
@@ -79,6 +89,17 @@ export function TranscriptView({ node, editor }: NodeViewProps) {
           </li>
         ))}
       </ol>
+      {/* Hors de la page : la fenêtre garde la typographie de l'application. */}
+      {formatting &&
+        createPortal(
+          <FormatTranscriptDialog
+            editor={editor}
+            getPos={getPos}
+            segments={segments}
+            onClose={() => setFormatting(false)}
+          />,
+          document.body,
+        )}
     </NodeViewWrapper>
   );
 }
