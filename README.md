@@ -54,6 +54,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   `Ctrl` / `⌥` pour copier), menu Transformer en, Couleur (texte ou fond), Dupliquer, Monter / Descendre, Supprimer
 - Ⓜ️ **Markdown interprété** : coller `# Titre`, des listes, un tableau… donne la mise en forme correspondante ;
   commande « Interpréter le Markdown » pour un texte déjà saisi
+- 😀 **Icônes de page** : tous les emojis (catégories, recherche, récents, teinte de peau) ou vos propres images
 - 📝 **Description de page** sous le titre, en Markdown léger, affichée ou masquée, synchronisée avec la page
 - 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,

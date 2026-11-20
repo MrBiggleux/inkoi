@@ -590,42 +590,6 @@
 .page-title::placeholder {
   color: var(--text-faint);
 }
-.icon-grid {
-  width: 300px;
-}
-.icon-grid-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px 8px;
-  color: var(--text-faint);
-  font-size: 0.75rem;
-}
-.icon-grid-items {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 2px;
-}
-.icon-grid-items button {
-  aspect-ratio: 1;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font-size: 1.1875rem;
-  cursor: pointer;
-  transition:
-    background var(--motion-duration),
-    transform 0.1s;
-}
-.icon-grid-items button:hover {
-  background: var(--bg-hover);
-  transform: scale(1.12);
-}
-.icon-remove {
-  width: 100%;
-  margin-top: 6px;
-}
-
 .empty-state {
   display: flex;
   flex-direction: column;

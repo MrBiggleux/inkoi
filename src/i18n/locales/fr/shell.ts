@@ -6,6 +6,36 @@ export const shell = {
   focus: {
     exit: 'Quitter le mode focus ({shortcut})',
   },
+  icons: {
+    emojis: 'Emojis',
+    custom: 'Mes icônes',
+    search: 'Rechercher un emoji',
+    skinTone: 'Teinte de peau',
+    categories: 'Catégories',
+    recent: 'Récents',
+    results: {
+      one: '{count} résultat',
+      other: '{count} résultats',
+    },
+    loading: 'Chargement…',
+    customHint:
+      'Vos propres icônes : une image (PNG, JPEG, SVG…) réduite et gardée pour toutes vos pages.',
+    customIcon: 'Icône personnelle {index}',
+    removeCustom: 'Retirer de mes icônes',
+    import: 'Importer une image',
+    tooLarge: 'Image trop lourde (5 Mo au plus)',
+    groups: {
+      smileys: 'Smileys et émotions',
+      people: 'Personnes',
+      animals: 'Animaux et nature',
+      food: 'Nourriture et boissons',
+      travel: 'Voyages et lieux',
+      activities: 'Activités',
+      objects: 'Objets',
+      symbols: 'Symboles',
+      flags: 'Drapeaux',
+    },
+  },
   description: {
     add: 'Ajouter une description',
     show: 'Afficher la description',

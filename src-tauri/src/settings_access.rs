@@ -36,6 +36,8 @@ const UI_KEYS: &[&str] = &[
     "ui.smartFolders",
     // Actions personnelles de l'IA (#7) : nom et consigne enregistrés par l'utilisateur.
     "ai.actions",
+    // Icônes de page importées par l'utilisateur (#290) : images `data:` réduites.
+    "ui.icons",
     // Invitation à l'IA (#303) : déjà montrée une fois.
     "ui.aiInvite",
     "reminders.fired",

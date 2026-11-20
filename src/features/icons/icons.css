@@ -1,0 +1,127 @@
+/* Sélecteur d'icône de page (issue 290). */
+.icon-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(372px, calc(100vw - 24px));
+  padding: 10px;
+}
+.icon-picker-tabs,
+.icon-picker-search,
+.icon-groups {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.icon-picker-tabs .spacer {
+  flex: 1;
+}
+.icon-picker-tabs [role='tab'],
+.icon-groups button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.icon-picker-tabs [role='tab'].active {
+  background: var(--bg-hover);
+  color: var(--text);
+  font-weight: 600;
+}
+.icon-picker-search .search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+}
+.icon-picker-search .search .input {
+  flex: 1;
+}
+.icon-tone {
+  width: 72px;
+}
+.icon-groups {
+  justify-content: space-between;
+  border-bottom: var(--border-line);
+}
+.icon-groups button {
+  padding: 0 6px;
+  font-size: 1.1rem;
+  opacity: 0.55;
+  transition: opacity var(--motion-duration);
+}
+.icon-groups button.active,
+.icon-groups button:hover,
+.icon-groups button:focus-visible {
+  opacity: 1;
+}
+.icon-groups button.active {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.icon-section {
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.icon-cells {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 2px;
+}
+.icon-cells.scroll {
+  max-height: 252px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  align-content: start;
+}
+.icon-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+.icon-cell:hover,
+.icon-cell:focus-visible {
+  background: var(--bg-hover);
+}
+.icon-cell img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.icon-custom {
+  position: relative;
+}
+.icon-remove-custom {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: var(--border-line);
+  border-radius: 50%;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.icon-custom:hover .icon-remove-custom,
+.icon-remove-custom:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .icon-remove-custom {
+    opacity: 1;
+  }
+}

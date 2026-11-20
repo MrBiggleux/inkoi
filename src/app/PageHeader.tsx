@@ -1,4 +1,4 @@
-import { AlignLeft, ImagePlus, MoreHorizontal, SmilePlus } from 'lucide-react';
+import { AlignLeft, ImagePlus, MoreHorizontal } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { isImageIcon } from '@/lib/pageIcon';
@@ -12,48 +12,10 @@ import { relativeTime } from '@/lib/time';
 import type { Page, PageCover } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
+import { IconPicker } from '@/features/icons/IconPicker';
 import { editDescription } from '@/store/descriptionEditor';
 import { PageDescription } from './PageDescription';
 import { PageMenu } from './PageMenu';
-
-const ICONS = [
-  '📄',
-  '📝',
-  '📓',
-  '✏️',
-  '💡',
-  '📌',
-  '✅',
-  '📅',
-  '🎯',
-  '🚀',
-  '📚',
-  '🧠',
-  '🎨',
-  '🎵',
-  '🌱',
-  '🏠',
-  '💼',
-  '🔬',
-  '🧪',
-  '⭐',
-  '❤️',
-  '🔥',
-  '🌍',
-  '☕',
-  '📊',
-  '💰',
-  '🗂️',
-  '📁',
-  '🧾',
-  '🛒',
-  '✈️',
-  '🏋️',
-  '🎓',
-  '🧩',
-  '🗓️',
-  '📈',
-];
 
 export function PageHeader({
   page,
@@ -161,22 +123,8 @@ export function PageHeader({
       />
       {/* Titre sur la couverture : la description passe sous la couverture (PageView). */}
       {!onCover && <PageDescription pageId={page.id} />}
-      <Popover anchor={picker.anchor} onClose={picker.close} className="icon-grid">
-        <div className="icon-grid-head">
-          <SmilePlus size={14} /> {t('shell.pageHeader.iconTitle')}
-        </div>
-        <div className="icon-grid-items">
-          {ICONS.map((i) => (
-            <button key={i} onClick={() => chooseIcon(i)}>
-              {i}
-            </button>
-          ))}
-        </div>
-        {icon && (
-          <button className="btn small ghost icon-remove" onClick={() => chooseIcon(null)}>
-            {t('shell.pageHeader.useKindIcon')}
-          </button>
-        )}
+      <Popover anchor={picker.anchor} onClose={picker.close} className="icon-picker-popover">
+        <IconPicker current={icon} onPick={chooseIcon} />
       </Popover>
     </header>
   );
