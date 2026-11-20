@@ -206,11 +206,20 @@ Cycle de vie d'une évolution et réglages du tableau : [docs/GITHUB.md](docs/GI
 
 Prérequis : [Rust](https://rustup.rs), Node 22+ (npm), et les [dépendances système de Tauri](https://v2.tauri.app/start/prerequisites/).
 
-La transcription locale (whisper.cpp) demande aussi [CMake](https://cmake.org/download/) et un compilateur C++ (libclang
-inutile). Sous Windows avec **Visual Studio 2026**, il faut **CMake 4.2 ou plus récent**, le premier à connaître le
-générateur « Visual Studio 18 2026 » (`winget install Kitware.CMake`, puis vérifier `cmake --version` dans un nouveau
-terminal) ; une version plus ancienne échoue avec « Could not create named generator Visual Studio 18 2026 ». À
-défaut, `CMAKE_GENERATOR=Ninja` dans un « Developer PowerShell for VS » contourne le problème.
+La transcription locale (whisper.cpp) demande aussi [CMake](https://cmake.org/download/), un compilateur C++ et
+**libclang** (LLVM), qui génère les liaisons C au moment de la compilation :
+
+- **Windows** : composant « Outils Clang C++ pour Windows » de Visual Studio Installer (trouvé tout seul), ou
+  `winget install LLVM.LLVM`. Avec **Visual Studio 2026**, il faut aussi **CMake 4.2 ou plus récent**, le premier à
+  connaître le générateur « Visual Studio 18 2026 » (sinon : « Could not create named generator Visual Studio 18
+  2026 »). Le CMake fourni avec Visual Studio 2026 convient ; si un ancien CMake reste prioritaire dans le `PATH`, le
+  désigner par la variable `CMAKE` (`Professional` : l'édition installée) :
+
+  ```powershell
+  $env:CMAKE = "C:\Program Files\Microsoft Visual Studio\18\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+  ```
+
+- **Linux** : `cmake` et `libclang-dev` ; **macOS** : `cmake` (libclang vient des outils Xcode).
 
 ```bash
 npm install

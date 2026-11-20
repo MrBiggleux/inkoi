@@ -23,8 +23,8 @@ garde ses textes.
 
 - **Cœur** : `crates/inkoi-core` (modèle, SQLite, migrations `PRAGMA user_version`),
   `inkoi-connectors` (Notion, Google Agenda, registre), `inkoi-links`, `inkoi-sync` (coffre chiffré),
-  `inkoi-transcribe` (transcription des notes vocales par whisper.cpp ; compilation : cmake et un compilateur
-  C++, liaisons fournies par `whisper-rs-sys` via `.cargo/config.toml`, sans libclang). Ils sont
+  `inkoi-transcribe` (transcription des notes vocales par whisper.cpp ; compilation : cmake, un compilateur
+  C++ et libclang ; jamais les liaisons fournies de `whisper-rs-sys`, fausses sous Windows). Ils sont
   sans Tauri et testables seuls. Les commandes Tauri sont dans `src-tauri/src/`.
 - **Kit du Bestiaire** : sous-module `vendor/bestiaire` (`git submodule update --init`) ; crates
   `bestiaire-connectors` (Jira, Confluence, webhooks), `bestiaire-ai` (fournisseurs d'IA, flux, Copilot CLI : service
