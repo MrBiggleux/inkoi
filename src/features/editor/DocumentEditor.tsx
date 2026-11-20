@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import { Spellcheck } from './spellcheck';
 import { useEffect, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } from 'lucide-react';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -43,6 +43,32 @@ const MARKS = [
 ] as const;
 
 /** Origine des mises à jour lues au chargement : elles sont déjà enregistrées. */
+/** Champ de saisie de la barre (adresse d'un lien, consigne de l'IA) : il garde son focus. */
+const isField = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]');
+
+/**
+ * Barre de mise en forme : un clic sur un bouton ne prend pas le focus à l'éditeur. Sinon la
+ * barre reste affichée, focus sur le bouton, et ⌘/Ctrl + V ne remplace plus la sélection.
+ */
+function keepEditorFocus(event: { target: EventTarget | null; preventDefault(): void }) {
+  if (!isField(event.target)) event.preventDefault();
+}
+
+/** Collage arrivé sur la barre malgré tout : remis à l'éditeur, à la place de la sélection. */
+function pasteIntoEditor(
+  editor: Editor,
+  event: { target: EventTarget | null; clipboardData: DataTransfer | null; preventDefault(): void },
+) {
+  if (isField(event.target) || !event.clipboardData) return;
+  event.preventDefault();
+  const html = event.clipboardData.getData('text/html');
+  const text = event.clipboardData.getData('text/plain');
+  editor.commands.focus();
+  if (html) editor.view.pasteHTML(html);
+  else if (text) editor.view.pasteText(text);
+}
+
 const LOADED = Symbol('loaded');
 
 interface LoadedDoc {
@@ -218,6 +244,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       <BubbleMenu
         editor={editor}
         className="bubble-menu"
+        onMouseDown={keepEditorFocus}
+        onPaste={(event) => pasteIntoEditor(editor, event)}
         shouldShow={({ editor, state, from, to }) => {
           const { selection } = state;
           if (!editor.isEditable || selection.empty || selection instanceof NodeSelection)
