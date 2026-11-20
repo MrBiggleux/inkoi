@@ -618,7 +618,8 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   est effacé, jamais lu. Compilation : cmake et un compilateur C++ ; les liaisons C sont celles fournies
   par `whisper-rs-sys` (`WHISPER_DONT_GENERATE_BINDINGS`, `.cargo/config.toml`), donc ni bindgen ni libclang
   à la compilation (absent par défaut sous Windows). Elles n'utilisent aucun type dont la taille change
-  entre plateformes (`long`), vérifié pour Windows et macOS.
+  entre plateformes (`long`), vérifié pour Windows et macOS. Le crate `cmake` choisit le générateur Visual Studio
+  installé : avec Visual Studio 2026, il faut CMake 4.2 ou plus (générateur « Visual Studio 18 2026 », README).
 - **Son** : décodé par la WebView (`decodeAudioData`, tous les formats qu'elle lit, Opus/WebM compris)
   puis rééchantillonné en 16 kHz mono par un `OfflineAudioContext` ; le PCM part en binaire brut vers
   `transcribe_run`, qui transcrit dans `spawn_blocking` (progression `inkoi://transcribe`, annulation

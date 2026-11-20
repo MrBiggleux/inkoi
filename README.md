@@ -206,6 +206,12 @@ Cycle de vie d'une évolution et réglages du tableau : [docs/GITHUB.md](docs/GI
 
 Prérequis : [Rust](https://rustup.rs), Node 22+ (npm), et les [dépendances système de Tauri](https://v2.tauri.app/start/prerequisites/).
 
+La transcription locale (whisper.cpp) demande aussi [CMake](https://cmake.org/download/) et un compilateur C++ (libclang
+inutile). Sous Windows avec **Visual Studio 2026**, il faut **CMake 4.2 ou plus récent**, le premier à connaître le
+générateur « Visual Studio 18 2026 » (`winget install Kitware.CMake`, puis vérifier `cmake --version` dans un nouveau
+terminal) ; une version plus ancienne échoue avec « Could not create named generator Visual Studio 18 2026 ». À
+défaut, `CMAKE_GENERATOR=Ninja` dans un « Developer PowerShell for VS » contourne le problème.
+
 ```bash
 npm install
 npm run dev      # interface avec le moteur de démonstration (données simulées) sur http://localhost:1420
