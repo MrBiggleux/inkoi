@@ -100,20 +100,27 @@ fn plain(node: &Value, out: &mut String) {
         "hardBreak" => out.push(' '),
         "image" => out.push_str(&attr(node, "caption").map(js_string).unwrap_or_default()),
         "attachment" => out.push_str(&attr(node, "name").map(js_string).unwrap_or_default()),
-        _ => {
-            for child in node.get("content").and_then(Value::as_array).into_iter().flatten() {
-                let inline = child
-                    .get("type")
-                    .and_then(Value::as_str)
-                    .is_some_and(|t| INLINE.contains(&t));
-                if !inline {
-                    out.push(' ');
-                }
-                plain(child, out);
-                if !inline {
-                    out.push(' ');
-                }
-            }
+        // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
+        "fileBox" => {
+            out.push_str(&attr(node, "title").map(js_string).unwrap_or_default());
+            children(node, out);
+        }
+        _ => children(node, out),
+    }
+}
+
+fn children(node: &Value, out: &mut String) {
+    for child in node.get("content").and_then(Value::as_array).into_iter().flatten() {
+        let inline = child
+            .get("type")
+            .and_then(Value::as_str)
+            .is_some_and(|t| INLINE.contains(&t));
+        if !inline {
+            out.push(' ');
+        }
+        plain(child, out);
+        if !inline {
+            out.push(' ');
         }
     }
 }

@@ -117,6 +117,26 @@ describe('Markdown', () => {
     expect(html).toContain('<figcaption>Point d’entrée</figcaption>');
   });
 
+  it('encart de fichiers : titre puis liste des fichiers (#295)', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'fileBox',
+          attrs: { title: 'Contrats' },
+          content: [
+            { type: 'attachment', attrs: { id: 'a', name: 'bail.pdf', size: 0 } },
+            { type: 'attachment', attrs: { id: 'b', name: 'assurance.pdf', size: 0 } },
+          ],
+        },
+        { type: 'fileBox', attrs: { title: null } },
+      ],
+    };
+    const md = docToMarkdown('T', doc);
+    expect(md).toContain('**Contrats**\n\n📎 bail.pdf\n\n📎 assurance.pdf');
+    expect(docToHtml('T', doc)).toContain('<strong>Contrats</strong>');
+  });
+
   it('protège les débuts de ligne ambigus', () => {
     const doc = {
       type: 'doc',

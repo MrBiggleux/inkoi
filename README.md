@@ -57,6 +57,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 😀 **Icônes de page** : tous les emojis (catégories, recherche, récents, teinte de peau) ou vos propres images
 - 📝 **Description de page** sous le titre, en Markdown léger, affichée ou masquée, synchronisée avec la page
 - 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
+- 🗂️ **Encart de fichiers** (`/Fichiers`) : zone de dépôt toujours visible, sélection multiple, fichiers rattachés à
+  ouvrir, enregistrer sous, réordonner ou retirer ; les encarts vides de Notion sont gardés à l'import
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
   carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir

@@ -278,3 +278,25 @@ fn identifiants_d_adresses() {
     );
     assert_eq!(notion_id_of("https://exemple.org"), None);
 }
+
+#[test]
+fn encarts_vides_gardes() {
+    let mut a = assets();
+    let blocks = [
+        block(
+            "file",
+            json!({ "caption": [], "type": "external", "external": { "url": "" } }),
+        ),
+        block("pdf", json!({ "caption": [] })),
+        block("image", json!({ "caption": [] })),
+        block("bookmark", json!({ "url": "", "caption": [] })),
+        block("embed", json!({ "url": "", "caption": [] })),
+    ];
+    let out = convert_blocks(&blocks, &mut a);
+    assert_eq!(types(&out), ["fileBox", "fileBox", "image", "linkPreview", "embed"]);
+    assert_eq!(out[0]["attrs"]["title"], Value::Null);
+    assert_eq!(out[2]["attrs"]["src"], Value::Null);
+    assert_eq!(out[3]["attrs"]["url"], "");
+    // Un encart vide n'est pas un fichier manquant.
+    assert!(a.issues.is_empty());
+}

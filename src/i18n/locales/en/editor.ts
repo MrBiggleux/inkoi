@@ -58,6 +58,7 @@ export const editor: Messages['editor'] = {
       image: { title: 'Image', hint: 'Upload, paste or drop an image' },
       decoration: { title: 'Decoration', hint: 'Sticker, washi tape, stamp or image' },
       file: { title: 'File, PDF, audio or video', hint: 'Built-in player for each type' },
+      fileBox: { title: 'Files', hint: 'A box to drop several files into' },
       linkPreview: { title: 'Link preview', hint: 'Card with title, image and site' },
       embed: { title: 'Embed', hint: 'YouTube, Vimeo, Figma, Google Maps, CodePen, Spotify…' },
       drawing: { title: 'Drawing', hint: 'Sketch with a pen or the mouse' },
@@ -262,6 +263,18 @@ export const editor: Messages['editor'] = {
     saveFailed: 'Unable to save the file: {error}',
     fileMissing: 'File not found on this device.',
     insertFailed: '“{name}” could not be added: {error}',
+    fileBox: {
+      label: 'File box',
+      titlePlaceholder: 'Box title (optional)',
+      drop: 'Drag files here, or',
+      dropMore: 'Add more files: drag them here, or',
+      choose: 'Choose files',
+      saving: 'Saving files…',
+      saveAs: 'Save as…',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      remove: 'Remove from the box',
+    },
   },
 
   embed: {

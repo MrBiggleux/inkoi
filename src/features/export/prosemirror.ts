@@ -278,6 +278,14 @@ function simplify(node: PMNode): PMNode[] {
       ];
     case 'pageMention':
       return [textNode(String(node.attrs?.title || t('exporting.page')), node.marks)];
+    case 'fileBox': {
+      // Encart de fichiers (#295) : son titre en gras, puis la liste des fichiers.
+      const title = String(node.attrs?.title ?? '').trim();
+      const head: PMNode[] = title
+        ? [{ type: 'paragraph', content: [textNode(title, [{ type: 'bold' }])] }]
+        : [];
+      return [...head, ...inner()];
+    }
     case 'attachment': {
       const name = String(node.attrs?.name || t('exporting.file'));
       const size = Number(node.attrs?.size) || 0;

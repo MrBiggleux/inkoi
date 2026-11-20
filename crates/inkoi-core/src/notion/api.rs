@@ -294,9 +294,14 @@ fn convert_block(kind: &str, data: &Value, block: &Value, assets: &mut dyn Asset
         "image" | "file" | "pdf" | "video" | "audio" => {
             let caption = plain(&data["caption"]);
             let (url, hosted) = file_of(data);
-            let Some(url) = url else {
-                assets.issue(IssueCode::MissingFile, kind.into());
-                return vec![];
+            let Some(url) = url.filter(|url| !url.trim().is_empty()) else {
+                // Encart vide (« Charger ou intégrer un fichier ») : gardé vide, prêt à recevoir
+                // une image ou des fichiers (#295).
+                return vec![if kind == "image" {
+                    json!({ "type": "image", "attrs": { "src": null, "alt": "", "title": null, "caption": null, "width": null } })
+                } else {
+                    json!({ "type": "fileBox", "attrs": { "title": null } })
+                }];
             };
             let name = data["name"]
                 .as_str()
@@ -328,7 +333,15 @@ fn convert_block(kind: &str, data: &Value, block: &Value, assets: &mut dyn Asset
             }
         }
         "bookmark" | "embed" | "link_preview" => {
-            let url = data["url"].as_str().unwrap_or_default();
+            let url = data["url"].as_str().unwrap_or_default().trim();
+            if url.is_empty() {
+                // Encart de lien vide : la saisie d'une adresse reste proposée (#295).
+                return vec![if kind == "embed" {
+                    json!({ "type": "embed", "attrs": { "url": "", "height": null } })
+                } else {
+                    json!({ "type": "linkPreview", "attrs": { "url": "" } })
+                }];
+            }
             if !url.starts_with("https://") && !url.starts_with("http://") {
                 return vec![];
             }

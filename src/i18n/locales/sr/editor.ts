@@ -58,6 +58,7 @@ export const editor: Messages['editor'] = {
       image: { title: 'Slika', hint: 'Uvezite, nalepite ili prevucite sliku' },
       decoration: { title: 'Ukras', hint: 'Nalepnica, washi traka, pečat ili slika' },
       file: { title: 'Fajl, PDF, audio ili video', hint: 'Ugrađeni plejer prema vrsti' },
+      fileBox: { title: 'Fajlovi', hint: 'Okvir u koji se spušta više fajlova' },
       linkPreview: { title: 'Pregled veze', hint: 'Kartica sa naslovom, slikom i sajtom' },
       embed: {
         title: 'Ugrađivanje',
@@ -266,6 +267,18 @@ export const editor: Messages['editor'] = {
     saveFailed: 'Fajl nije mogao da se sačuva: {error}',
     fileMissing: 'Fajl nije pronađen na ovom uređaju.',
     insertFailed: '„{name}“ nije mogao da se doda: {error}',
+    fileBox: {
+      label: 'Okvir za fajlove',
+      titlePlaceholder: 'Naslov okvira (neobavezno)',
+      drop: 'Prevuci fajlove ovde, ili',
+      dropMore: 'Dodaj još fajlova: prevuci ih ovde, ili',
+      choose: 'Izaberi fajlove',
+      saving: 'Čuvanje fajlova…',
+      saveAs: 'Sačuvaj kao…',
+      moveUp: 'Pomeri gore',
+      moveDown: 'Pomeri dole',
+      remove: 'Ukloni iz okvira',
+    },
   },
 
   embed: {

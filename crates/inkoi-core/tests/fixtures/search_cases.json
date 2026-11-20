@@ -21,7 +21,11 @@
         ] },
         { "type": "image", "attrs": { "src": "data:image/png;base64,AAAA", "caption": "Schéma du réseau" } },
         { "type": "attachment", "attrs": { "id": "x.pdf", "name": "devis-2026.pdf" } },
-        { "type": "codeBlock", "content": [{ "type": "text", "text": "let x = 1;" }] }
+        { "type": "codeBlock", "content": [{ "type": "text", "text": "let x = 1;" }] },
+        { "type": "fileBox", "attrs": { "title": "Contrats" }, "content": [
+          { "type": "attachment", "attrs": { "id": "y.pdf", "name": "bail.pdf" } },
+          { "type": "attachment", "attrs": { "id": "z.pdf", "name": "assurance.pdf" } }
+        ] }
       ]
     },
     "expected": [
@@ -30,7 +34,8 @@
       { "block": "b3", "text": "Budget Planning" },
       { "block": "b4", "text": "Schéma du réseau" },
       { "block": "b5", "text": "devis-2026.pdf" },
-      { "block": "b6", "text": "let x = 1;" }
+      { "block": "b6", "text": "let x = 1;" },
+      { "block": "b7", "text": "Contrats bail.pdf assurance.pdf" }
     ]
   },
   "database": {

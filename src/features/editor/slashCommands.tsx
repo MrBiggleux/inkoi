@@ -243,6 +243,23 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: 'attachment' }).run(),
       },
       {
+        id: 'fileBox',
+        icon: '🗂',
+        keywords: [
+          'fichiers',
+          'files',
+          'encart',
+          'depot',
+          'upload',
+          'charger',
+          'documents',
+          'pieces jointes',
+          'attachments',
+          'fajlovi',
+        ],
+        run: (e, r) => insertBlock(e, r, { type: 'fileBox' }),
+      },
+      {
         id: 'linkPreview',
         icon: '🔗',
         keywords: ['lien', 'link', 'signet', 'bookmark', 'url', 'web'],

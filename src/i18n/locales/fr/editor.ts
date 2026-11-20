@@ -66,6 +66,7 @@ export const editor = {
       image: { title: 'Image', hint: 'Importer, coller ou glisser une image' },
       decoration: { title: 'Décoration', hint: 'Autocollant, washi tape, tampon ou image' },
       file: { title: 'Fichier, PDF, audio ou vidéo', hint: 'Lecteur intégré selon le type' },
+      fileBox: { title: 'Fichiers', hint: 'Encart où déposer plusieurs fichiers' },
       linkPreview: { title: 'Aperçu de lien', hint: 'Carte avec titre, image et site' },
       embed: {
         title: 'Intégration',
@@ -285,6 +286,18 @@ export const editor = {
     saveFailed: "Impossible d'enregistrer le fichier : {error}",
     fileMissing: 'Fichier introuvable sur cet appareil.',
     insertFailed: "« {name} » n'a pas pu être ajouté : {error}",
+    fileBox: {
+      label: 'Encart de fichiers',
+      titlePlaceholder: 'Titre de l’encart (facultatif)',
+      drop: 'Glissez des fichiers ici, ou',
+      dropMore: 'Ajoutez d’autres fichiers : glissez-les ici, ou',
+      choose: 'Choisir des fichiers',
+      saving: 'Enregistrement des fichiers…',
+      saveAs: 'Enregistrer sous…',
+      moveUp: 'Monter',
+      moveDown: 'Descendre',
+      remove: 'Retirer de l’encart',
+    },
   },
 
   /** Intégrations (YouTube, Figma…). */

@@ -144,6 +144,17 @@ const INPUTS: Case[] = [
         p(text('Formule '), { type: 'mathInline', attrs: { latex: 'e^{i\\pi}+1=0' } }),
         { type: 'image', attrs: { src: 'inkoi-attachment://abc.png', alt: 'Schéma', width: 480 } },
         {
+          type: 'fileBox',
+          attrs: { title: 'Contrats' },
+          content: [
+            {
+              type: 'attachment',
+              attrs: { id: 'bail.pdf', name: 'bail.pdf', mime: 'application/pdf', size: 1200 },
+            },
+          ],
+        },
+        { type: 'fileBox' },
+        {
           type: 'drawing',
           attrs: {
             strokes: [

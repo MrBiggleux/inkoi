@@ -115,6 +115,7 @@ export const sr: HelpContent = {
             '**Veb veze**: zadrži pokazivač na vezi za karticu pregleda, {key:openLink} da je otvoriš. Adresa nalepljena sama u redu postaje bogata kartica.',
             '**Proračuni**: `12 * 3 =` pa razmak upisuje rezultat; blok **Proračun** se ažurira uživo, sa spiskom funkcija.',
             '**Mediji**: slike uvezene, nalepljene ({key:paste}) ili prevučene, priloženi fajlovi sa plejerom za PDF, zvuk i video, ugradnje (YouTube, Figma, Google Maps…).',
+            '**Okvir za fajlove** („/Fajlovi“): neobavezan naslov i uvek vidljiva zona u koju se prevlači više fajlova, ili „Izaberi fajlove“ (višestruki izbor). Svaki fajl se otvara, čuva pod drugim imenom, pomera gore ili dole ili uklanja.',
             '**Blokovi koda**: izaberite jezik, dodajte naslov (ime datoteke) gore levo i opis ispod bloka; naslov i opis ostaju u izvozu.',
             '**Napredni blokovi**: sadržaj, LaTeX jednačine, Mermaid dijagrami, crtež olovkom, prikaz baze, portfolio.',
           ],

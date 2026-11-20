@@ -1,16 +1,26 @@
 import { mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { FileHandler } from '@tiptap/extension-file-handler';
 import Image from '@tiptap/extension-image';
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import {
+  NodeViewContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type NodeViewProps,
+} from '@tiptap/react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Download,
   ExternalLink,
   FileAudio,
+  Files,
   FileText,
   FileVideo,
   ImagePlus,
   Link2,
   Paperclip,
   Upload,
+  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import {
@@ -21,6 +31,7 @@ import {
   saveAttachment,
   type AttachmentRef,
 } from '@/lib/attachments';
+import { backend } from '@/lib/backend';
 import { pickImageFile, prepareImage } from '@/lib/files';
 import { toast } from '@/store/toasts';
 import './media.css';
@@ -33,6 +44,10 @@ import { describeError, t as translate, useT } from '@/i18n';
 const stopDropZoneEvents = ({ event }: { event: Event }) =>
   /^(drag|drop)/.test(event.type) &&
   !!(event.target as HTMLElement | null)?.closest?.('.media-drop');
+
+/** Fichiers venus du système (et non un bloc déplacé dans la page) ? */
+const carriesFiles = (event: Event) =>
+  !!(event as globalThis.DragEvent).dataTransfer?.types.includes('Files');
 
 const IMAGE_URL = /^https:\/\/\S+\.(png|jpe?g|gif|webp|avif|svg)(\?\S*)?$/i;
 
@@ -47,6 +62,18 @@ function pickFile(accept: string): Promise<File | null> {
     input.accept = accept;
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+/** Sélecteur du système, plusieurs fichiers à la fois (encart de fichiers, #295). */
+function pickFiles(): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.onchange = () => resolve([...(input.files ?? [])]);
+    input.oncancel = () => resolve([]);
     input.click();
   });
 }
@@ -262,8 +289,10 @@ export const ImageBlock = Image.extend({
 
 const KIND_ICON = { pdf: FileText, audio: FileAudio, video: FileVideo, file: Paperclip };
 
-function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
+function AttachmentView(props: NodeViewProps) {
+  const { node, updateAttributes, selected } = props;
   const t = useT();
+  const box = boxPlace(props);
   const ref = node.attrs as AttachmentRef & { id: string | null };
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -272,7 +301,7 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
   const Icon = KIND_ICON[kind];
 
   useEffect(() => {
-    if (!ref.id || kind === 'file') return;
+    if (!ref.id || kind === 'file' || box) return;
     let cancelled = false;
     attachmentUrl(ref.id)
       .then((u) => !cancelled && setUrl(u))
@@ -280,7 +309,9 @@ function AttachmentView({ node, updateAttributes, selected }: NodeViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [ref.id, kind]);
+  }, [ref.id, kind, box]);
+
+  if (box && ref.id) return <BoxedFile {...props} place={box} />;
 
   if (!ref.id) {
     return (
@@ -374,6 +405,259 @@ export const AttachmentBlock = Node.create({
   },
 });
 
+// --- Encart de fichiers (#295) ------------------------------------------------------------------
+
+interface BoxPlace {
+  index: number;
+  count: number;
+}
+
+/** Place d'une pièce jointe dans son encart de fichiers, ou `null` si elle est seule dans la page. */
+function boxPlace({ editor, getPos }: NodeViewProps): BoxPlace | null {
+  const pos = getPos();
+  if (typeof pos !== 'number') return null;
+  const $pos = editor.state.doc.resolve(pos);
+  if ($pos.parent.type.name !== 'fileBox') return null;
+  return { index: $pos.index(), count: $pos.parent.childCount };
+}
+
+/** Enregistre une pièce jointe sous le nom choisi (boîte de dialogue du système). */
+async function saveAttachmentAs(ref: AttachmentRef) {
+  const blob = await (await fetch(await attachmentUrl(ref.id))).blob();
+  await backend.saveFile(ref.name, blob);
+}
+
+/** Ligne d'un fichier dans un encart : ouvrir, enregistrer sous, monter, descendre, retirer. */
+function BoxedFile({ node, editor, getPos, selected, place }: NodeViewProps & { place: BoxPlace }) {
+  const t = useT();
+  const ref = node.attrs as AttachmentRef;
+  const Icon = KIND_ICON[attachmentKind(ref.mime, ref.name)];
+
+  /** Échange le fichier avec son voisin (`-1` : au-dessus, `1` : au-dessous). */
+  const move = (step: -1 | 1) => {
+    const pos = getPos();
+    if (typeof pos !== 'number') return;
+    const { state } = editor;
+    const $pos = state.doc.resolve(pos);
+    const neighbour = $pos.parent.maybeChild($pos.index() + step);
+    if (!neighbour) return;
+    const tr = state.tr.delete(pos, pos + node.nodeSize);
+    const target = step < 0 ? pos - neighbour.nodeSize : pos + neighbour.nodeSize;
+    editor.view.dispatch(tr.insert(target, node));
+  };
+  const remove = () => {
+    const pos = getPos();
+    if (typeof pos === 'number')
+      editor
+        .chain()
+        .deleteRange({ from: pos, to: pos + node.nodeSize })
+        .run();
+  };
+  const fail = (e: unknown) => toast(describeError(e), 'error');
+
+  return (
+    <NodeViewWrapper className={`file-box-item${selected ? ' selected' : ''}`} data-drag-handle>
+      <div className="file-box-row" contentEditable={false}>
+        <span className="attachment-icon">
+          <Icon size={16} />
+        </span>
+        <button
+          className="file-box-name"
+          title={t('editor.actions.open')}
+          onClick={() => void openAttachment(ref).catch(fail)}
+        >
+          {ref.name}
+        </button>
+        <span className="attachment-size">{formatSize(ref.size)}</span>
+        <span className="file-box-actions">
+          <button
+            className="icon-btn"
+            aria-label={t('editor.actions.open')}
+            data-tip={t('editor.actions.open')}
+            onClick={() => void openAttachment(ref).catch(fail)}
+          >
+            <ExternalLink size={15} />
+          </button>
+          <button
+            className="icon-btn"
+            aria-label={t('editor.media.fileBox.saveAs')}
+            data-tip={t('editor.media.fileBox.saveAs')}
+            onClick={() => void saveAttachmentAs(ref).catch(fail)}
+          >
+            <Download size={15} />
+          </button>
+          <button
+            className="icon-btn"
+            aria-label={t('editor.media.fileBox.moveUp')}
+            data-tip={t('editor.media.fileBox.moveUp')}
+            disabled={place.index === 0 || !editor.isEditable}
+            onClick={() => move(-1)}
+          >
+            <ArrowUp size={15} />
+          </button>
+          <button
+            className="icon-btn"
+            aria-label={t('editor.media.fileBox.moveDown')}
+            data-tip={t('editor.media.fileBox.moveDown')}
+            disabled={place.index === place.count - 1 || !editor.isEditable}
+            onClick={() => move(1)}
+          >
+            <ArrowDown size={15} />
+          </button>
+          <button
+            className="icon-btn"
+            aria-label={t('editor.media.fileBox.remove')}
+            data-tip={t('editor.media.fileBox.remove')}
+            disabled={!editor.isEditable}
+            onClick={remove}
+          >
+            <X size={15} />
+          </button>
+        </span>
+      </div>
+    </NodeViewWrapper>
+  );
+}
+
+/**
+ * Encart de fichiers : un titre facultatif, les fichiers rattachés (des nœuds `attachment`, que
+ * la recherche, la synchronisation et les exports connaissent déjà) et une zone de dépôt qui
+ * reste visible, même vide (#295).
+ *
+ * Astuce React : `NodeViewContent` est l'endroit où ProseMirror dessine les enfants du nœud (ici
+ * les fichiers) ; le reste du composant est de l'interface « autour », comme un `<ng-content>`.
+ */
+function FileBoxView({ node, editor, getPos, updateAttributes, selected }: NodeViewProps) {
+  const t = useT();
+  const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const title = (node.attrs.title as string | null) ?? '';
+  const editable = editor.isEditable;
+
+  const add = async (files: File[]) => {
+    if (!files.length) return;
+    setBusy(true);
+    const refs: AttachmentRef[] = [];
+    for (const file of files) {
+      try {
+        refs.push(await saveAttachment(file));
+      } catch (e) {
+        toast(
+          translate('editor.media.insertFailed', { name: file.name, error: describeError(e) }),
+          'error',
+        );
+      }
+    }
+    setBusy(false);
+    // Position relue après l'attente : la page a pu changer entre-temps.
+    const pos = getPos();
+    const box = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
+    if (!refs.length || typeof pos !== 'number' || box?.type.name !== 'fileBox') return;
+    editor
+      .chain()
+      .insertContentAt(
+        pos + box.nodeSize - 1,
+        refs.map((attrs) => ({ type: 'attachment', attrs })),
+      )
+      .run();
+  };
+
+  return (
+    <NodeViewWrapper
+      className={`file-box${selected ? ' selected' : ''}${dragging ? ' dragging' : ''}`}
+      role="group"
+      aria-label={title || t('editor.media.fileBox.label')}
+      onDragOver={(e: DragEvent) => {
+        if (!editable || !e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e: DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null))
+          setDragging(false);
+      }}
+      onDrop={(e: DragEvent) => {
+        if (!editable || !e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDragging(false);
+        void add([...e.dataTransfer.files]);
+      }}
+    >
+      <div className="file-box-head" contentEditable={false}>
+        <Files size={16} aria-hidden />
+        <input
+          className="file-box-title"
+          value={title}
+          placeholder={t('editor.media.fileBox.titlePlaceholder')}
+          aria-label={t('editor.media.fileBox.titlePlaceholder')}
+          readOnly={!editable}
+          onChange={(e) => updateAttributes({ title: e.target.value || null })}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter' || e.key === 'Escape') {
+              e.preventDefault();
+              editor.commands.focus();
+            }
+          }}
+        />
+      </div>
+      <NodeViewContent className="file-box-list" />
+      {editable &&
+        (busy ? (
+          <div className="file-box-drop loading" contentEditable={false}>
+            {t('editor.media.fileBox.saving')}
+          </div>
+        ) : (
+          <div className="file-box-drop" contentEditable={false}>
+            <Paperclip size={16} aria-hidden />
+            <span className="media-drop-text">
+              {node.childCount
+                ? t('editor.media.fileBox.dropMore')
+                : t('editor.media.fileBox.drop')}
+            </span>
+            <button className="btn small primary" onClick={() => void pickFiles().then(add)}>
+              <Upload size={13} /> {t('editor.media.fileBox.choose')}
+            </button>
+          </div>
+        ))}
+    </NodeViewWrapper>
+  );
+}
+
+export const FileBoxBlock = Node.create({
+  name: 'fileBox',
+  group: 'block',
+  content: 'attachment*',
+  isolating: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      title: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('data-title') || null,
+        renderHTML: (attrs) => (attrs.title ? { 'data-title': attrs.title } : {}),
+      },
+    };
+  },
+
+  parseHTML: () => [{ tag: 'div[data-file-box]' }],
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-file-box': '' }), 0];
+  },
+
+  addNodeView() {
+    // Les fichiers du système déposés sur l'encart sont pour lui seul ; un fichier déplacé dans
+    // la page (réordonner) reste à ProseMirror.
+    return ReactNodeViewRenderer(FileBoxView, {
+      stopEvent: ({ event }) =>
+        stopDropZoneEvents({ event }) || (/^(drag|drop)/.test(event.type) && carriesFiles(event)),
+    });
+  },
+});
+
 // --- Collage et glisser-déposer de fichiers -----------------------------------------------------
 
 /** Insère des fichiers : images dans le document, le reste en pièces jointes. */
@@ -403,4 +687,4 @@ export const FileDrop = FileHandler.configure({
   onDrop: (editor, files, pos) => void insertFiles(editor, files, pos),
 });
 
-export const mediaExtensions = [ImageBlock, AttachmentBlock, FileDrop];
+export const mediaExtensions = [ImageBlock, AttachmentBlock, FileBoxBlock, FileDrop];

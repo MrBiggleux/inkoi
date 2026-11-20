@@ -53,15 +53,22 @@ function plain(node: Json): string {
       return str(attrs.caption);
     case 'attachment':
       return str(attrs.name);
+    // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
+    case 'fileBox':
+      return str(attrs.title) + children(node);
     default:
-      return list(node.content)
-        .map((child) => {
-          const c = obj(child);
-          const text = plain(c);
-          return INLINE.has(String(c.type)) ? text : ` ${text} `;
-        })
-        .join('');
+      return children(node);
   }
+}
+
+function children(node: Json): string {
+  return list(node.content)
+    .map((child) => {
+      const c = obj(child);
+      const text = plain(c);
+      return INLINE.has(String(c.type)) ? text : ` ${text} `;
+    })
+    .join('');
 }
 
 function rowBlock(properties: Json[], row: Json): SearchBlock | null {

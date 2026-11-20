@@ -115,6 +115,7 @@ export const en: HelpContent = {
             '**Web links**: hover a link for its preview card, {key:openLink} to open it. An address pasted alone on a line becomes a rich card.',
             '**Calculations**: `12 * 3 =` then space writes the result; the **Calculation** block updates live, with the list of functions.',
             '**Media**: images imported, pasted ({key:paste}) or dropped, attached files with a player for PDF, audio and video, embeds (YouTube, Figma, Google Maps…).',
+            '**File box** (“/Files”): an optional title and an always visible area to drop several files into, or “Choose files” (multiple selection). Each file can be opened, saved under another name, moved up or down, or removed.',
             '**Code blocks**: pick the language, give a title (file name) at the top left and add a caption below the block; title and caption are kept in exports.',
             '**Advanced blocks**: table of contents, LaTeX equations, Mermaid diagrams, pen drawing, database view, portfolio.',
           ],
