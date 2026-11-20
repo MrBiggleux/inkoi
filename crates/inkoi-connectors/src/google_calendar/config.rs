@@ -186,6 +186,18 @@ impl GoogleCalendarConfig {
             feeds,
         })
     }
+
+    /// Relit des réglages **enregistrés par l'application** (`take_updates` ou `configure`,
+    /// secrets remis depuis le trousseau), au lancement seulement : contrairement à
+    /// [`Self::from_input`], le compte connecté et la liste des agendas sont repris. Les mêmes
+    /// contrôles s'appliquent ensuite (identifiant client, adresses iCal).
+    pub fn restore(saved: Value) -> Result<GoogleCalendarConfig> {
+        let stored: GoogleCalendarConfig = serde_json::from_value(saved.clone())
+            .map_err(|e| invalid_input(format!("configuration Google Agenda : {e}")))?;
+        // Rejouée comme une saisie dont la configuration précédente serait celle enregistrée :
+        // même client, donc le compte et ses agendas restent.
+        Self::from_input(saved, &stored)
+    }
 }
 
 /// Identifiant libre pour une nouvelle adresse iCal (`feed-1`, `feed-2`…).
@@ -288,6 +300,27 @@ mod tests {
         let config = GoogleCalendarConfig::from_input(input, &GoogleCalendarConfig::default()).unwrap();
         assert!(config.account.is_none());
         assert!(config.calendars.is_empty());
+    }
+
+    #[test]
+    fn la_relecture_au_lancement_garde_le_compte_et_ses_agendas() {
+        let config = connected();
+        let saved = serde_json::to_value(&config).unwrap();
+        assert_eq!(GoogleCalendarConfig::restore(saved.clone()).unwrap(), config);
+        // `from_input` n'en fait pas autant : l'interface ne peut pas inventer un compte.
+        let typed = GoogleCalendarConfig::from_input(saved.clone(), &GoogleCalendarConfig::default()).unwrap();
+        assert!(!typed.connected());
+        assert!(typed.calendars.is_empty());
+
+        // Trousseau indisponible : le compte revient sans jeton, donc déconnecté.
+        let mut no_token = saved.clone();
+        no_token["account"]["token"] = json!("");
+        assert!(!GoogleCalendarConfig::restore(no_token).unwrap().connected());
+        // Les contrôles de la saisie s'appliquent toujours.
+        let mut bad = saved;
+        bad["client"]["id"] = json!("pas-google");
+        assert!(GoogleCalendarConfig::restore(bad).is_err());
+        assert!(GoogleCalendarConfig::restore(json!("illisible")).is_err());
     }
 
     #[test]

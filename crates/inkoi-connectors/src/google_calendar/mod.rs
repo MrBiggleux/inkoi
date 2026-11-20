@@ -305,6 +305,19 @@ impl GoogleCalendarConnector {
         Ok(calendars)
     }
 
+    /// Relit les réglages enregistrés, au lancement de l'application : le compte connecté et ses
+    /// agendas sont repris (voir [`GoogleCalendarConfig::restore`]). Les saisies de l'interface
+    /// passent par `configure`, qui ne les accepte pas. Rien n'est marqué à réenregistrer.
+    pub fn restore(&self, saved: Value) -> Result<Value> {
+        let next = GoogleCalendarConfig::restore(saved)?;
+        let mut current = self
+            .config
+            .write()
+            .map_err(|_| failed("configuration Google Agenda indisponible"))?;
+        *current = next;
+        Ok(current.redacted())
+    }
+
     /// Relit la liste des agendas en gardant les choix de l'utilisateur.
     pub async fn refresh_calendars(&self) -> Result<Value> {
         let fetched = self.fetch_calendars().await?;

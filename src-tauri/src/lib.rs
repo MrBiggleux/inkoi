@@ -24,7 +24,9 @@ use std::sync::Arc;
 
 use bestiaire_net::{AppIdentity, ClientConfig};
 use bestiaire_secrets::{KeyringStore, SecretStore};
-use inkoi_connectors::{ConnectorRegistry, Host, NotionConnector, OneNoteConnector};
+use inkoi_connectors::{
+    google_calendar, ConnectorRegistry, GoogleCalendarConnector, Host, NotionConnector, OneNoteConnector,
+};
 use inkoi_core::Database;
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
@@ -117,6 +119,9 @@ pub fn run() {
             connectors.register(notion.clone());
             let onenote = Arc::new(OneNoteConnector::new());
             connectors.register(onenote.clone());
+            // Gardé à part pour `restore` : `configure` ne reprend pas le compte connecté.
+            let google_calendar_connector = Arc::new(GoogleCalendarConnector::new());
+            connectors.register(google_calendar_connector.clone());
             for info in connectors.list() {
                 if let (Ok(connector), Some(saved)) = (
                     connectors.get(&info.manifest.id),
@@ -130,7 +135,12 @@ pub fn run() {
                     if info.manifest.id == "onenote" {
                         onenote.restore(saved.clone());
                     }
-                    let _ = connector.configure(saved);
+                    let _ = if info.manifest.id == google_calendar::ID {
+                        // Google Agenda : compte et agendas repris par `restore` seulement.
+                        google_calendar_connector.restore(saved)
+                    } else {
+                        connector.configure(saved)
+                    };
                 }
                 let cache_key = format!("{}{}", commands::CONNECTOR_CACHE_PREFIX, info.manifest.id);
                 if let (Ok(connector), Ok(Some(cache))) =

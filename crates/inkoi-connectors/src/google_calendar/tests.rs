@@ -122,6 +122,28 @@ fn connected(base: &str) -> GoogleCalendarConnector {
     google
 }
 
+/// Au lancement, l'application relit ce qu'elle a enregistré (`take_updates`, jetons remis
+/// depuis le trousseau) dans un connecteur neuf : le compte et ses agendas doivent revenir.
+#[test]
+fn le_compte_connecte_survit_au_redemarrage() {
+    let before = connected("http://127.0.0.1:9");
+    let saved = serde_json::to_value(before.config_snapshot()).unwrap();
+
+    // `configure` traite ce qu'il reçoit comme une saisie de l'interface : pas de compte.
+    let typed = GoogleCalendarConnector::new();
+    typed.configure(saved.clone()).unwrap();
+    assert_eq!(typed.config().unwrap()["connected"], false);
+
+    let relaunched = GoogleCalendarConnector::new();
+    let config = relaunched.restore(saved).unwrap();
+    assert_eq!(config["connected"], true);
+    assert_eq!(config["account"]["email"], "camille@gmail.com");
+    assert_eq!(config["calendars"][0]["selected"], true);
+    assert_eq!(relaunched.config_snapshot(), before.config_snapshot());
+    // Rien de neuf à réenregistrer.
+    assert!(relaunched.take_updates().config.is_none());
+}
+
 /// « Navigateur » des tests : suit la redirection de Google avec le code demandé.
 struct Browser {
     code: Option<&'static str>,
