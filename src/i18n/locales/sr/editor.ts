@@ -172,6 +172,11 @@ export const editor: Messages['editor'] = {
   },
 
   code: {
+    title: 'Naslov bloka koda',
+    titlePlaceholder: 'Naslov ili ime fajla',
+    caption: 'Opis',
+    addCaption: 'Dodaj opis',
+    captionPlaceholder: 'Opis koda',
     language: 'Jezik',
     autoDetect: 'Automatsko prepoznavanje',
     copyCode: 'Kopiraj kod',

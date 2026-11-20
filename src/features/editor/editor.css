@@ -75,6 +75,47 @@
 
 /* --- Blocs de code colorés ------------------------------------------------------ */
 
+/* Titre (nom de fichier) dans la bande du haut, légende sous le code (issue 291). */
+.code-title {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  right: 230px;
+  z-index: 1;
+}
+.code-title input,
+.code-caption input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 0.75rem var(--font-ui);
+}
+.code-title input {
+  height: 22px;
+}
+.code-block:not(.has-title) .code-title {
+  opacity: 0;
+  transition: opacity var(--motion-duration) var(--ease);
+}
+.code-block:hover .code-title,
+.code-block:focus-within .code-title {
+  opacity: 1;
+}
+.code-title input:focus-visible,
+.code-caption input:focus-visible {
+  box-shadow: 0 1px 0 var(--accent);
+}
+.code-caption {
+  padding: 6px 4px 0;
+}
+.code-caption input {
+  font-weight: 400;
+  font-size: 0.8125rem;
+  color: var(--text-faint);
+}
+
 .code-block {
   position: relative;
   margin: 0.9em 0;
@@ -92,7 +133,7 @@
   position: absolute;
   top: 6px;
   right: 8px;
-  left: 10px;
+  left: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;

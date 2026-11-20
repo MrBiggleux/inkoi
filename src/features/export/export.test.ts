@@ -98,6 +98,25 @@ describe('Markdown', () => {
     expect(docToMarkdown('T', doc)).toContain('````\n```\nx\n```\n````');
   });
 
+  it('titre et légende d’un bloc de code (#291)', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'codeBlock',
+          attrs: { language: 'ts', title: 'main.ts', caption: 'Point d’entrée' },
+          content: [{ type: 'text', text: 'start();' }],
+        },
+      ],
+    };
+    expect(docToMarkdown('T', doc)).toContain(
+      '**main.ts**\n\n```ts\nstart();\n```\n\n*Point d’entrée*',
+    );
+    const html = docToHtml('T', doc);
+    expect(html).toContain('<div class="code-title">main.ts</div>');
+    expect(html).toContain('<figcaption>Point d’entrée</figcaption>');
+  });
+
   it('protège les débuts de ligne ambigus', () => {
     const doc = {
       type: 'doc',

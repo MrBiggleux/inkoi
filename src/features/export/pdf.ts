@@ -207,11 +207,34 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
       const code = children(node)
         .map((c) => c.text ?? '')
         .join('');
-      return singleCellBox(
+      const box = singleCellBox(
         [{ text: code || ' ', style: 'code', font: monoFont(code), preserveLeadingSpaces: true }],
         CODE_LAYOUT,
         [0, 2, 0, 10],
       );
+      // Titre (nom de fichier) au-dessus, légende au-dessous (#291).
+      const title = typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : '';
+      const caption = typeof node.attrs?.caption === 'string' ? node.attrs.caption.trim() : '';
+      if (!title && !caption) return box;
+      const stack: Content[] = [];
+      if (title)
+        stack.push({
+          text: pdfText(title),
+          bold: true,
+          color: MUTED,
+          fontSize: 9,
+          margin: [0, 4, 0, 0],
+        });
+      stack.push(box);
+      if (caption)
+        stack.push({
+          text: pdfText(caption),
+          italics: true,
+          color: MUTED,
+          fontSize: 9,
+          margin: [0, -6, 0, 10],
+        });
+      return { stack };
     }
     case 'horizontalRule':
       return {

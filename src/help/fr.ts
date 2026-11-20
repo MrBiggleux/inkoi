@@ -115,6 +115,7 @@ export const fr: HelpContent = {
             '**Liens web** : survolez un lien pour sa carte d’aperçu, {key:openLink} pour l’ouvrir. Une adresse collée seule sur une ligne devient une carte enrichie.',
             '**Calculs** : `12 * 3 =` puis espace écrit le résultat ; le bloc **Calcul** se met à jour en direct, avec la liste des fonctions.',
             '**Médias** : images importées, collées ({key:paste}) ou glissées, fichiers joints avec lecteur pour les PDF, l’audio et la vidéo, intégrations (YouTube, Figma, Google Maps…).',
+            '**Blocs de code** : choisissez le langage, donnez un titre (nom du fichier) en haut à gauche et ajoutez une légende sous le bloc ; titre et légende suivent dans les exports.',
             '**Blocs avancés** : table des matières, équations LaTeX, diagrammes Mermaid, dessin au stylet, vue d’une base de données, portfolio.',
           ],
         },

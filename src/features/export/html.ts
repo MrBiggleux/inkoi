@@ -122,7 +122,12 @@ export function blockToHtml(node: PMNode): string {
         ? ` class="language-${escapeHtml(language)}" data-language="${escapeHtml(language)}"`
         : '';
       // Couleurs de highlight.js (palette claire, comme à l'impression).
-      return `<pre><code${attr}>${highlightHtml(code, language)}</code></pre>`;
+      const pre = `<pre><code${attr}>${highlightHtml(code, language)}</code></pre>`;
+      // Titre (nom de fichier) et légende du bloc (#291).
+      const title = typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : '';
+      const caption = typeof node.attrs?.caption === 'string' ? node.attrs.caption.trim() : '';
+      if (!title && !caption) return pre;
+      return `<figure class="code">${title ? `<div class="code-title">${escapeHtml(title)}</div>` : ''}${pre}${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}</figure>`;
     }
     case 'horizontalRule':
       return '<hr>';
@@ -233,6 +238,9 @@ hr { border: 0; border-top: 1px solid #dcdbe6; margin: 1.5em 0; }
 .calc code { font-size: 0.95em; }
 figure { margin: 1.2em auto; max-width: 100%; }
 figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
+figure.code { margin: 1em 0; }
+figure.code figcaption { text-align: left; }
+.code-title { margin-bottom: 4px; color: #6b7080; font-size: 0.85em; font-weight: 600; }
 figcaption { margin-top: 6px; color: #6b7080; font-size: 0.9em; text-align: center; }
 .link-preview { display: flex; flex-direction: column; gap: 2px; margin: 0.8em 0; padding: 10px 14px; border: 1px solid #d9dce5; border-radius: 8px; }
 .link-preview .description { color: #555b6e; font-size: 0.92em; }

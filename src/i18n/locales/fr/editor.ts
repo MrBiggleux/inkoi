@@ -188,6 +188,11 @@ export const editor = {
   },
 
   code: {
+    title: 'Titre du bloc de code',
+    titlePlaceholder: 'Titre ou nom de fichier',
+    caption: 'Légende',
+    addCaption: 'Ajouter une légende',
+    captionPlaceholder: 'Légende du code',
     language: 'Langage',
     autoDetect: 'Détection automatique',
     copyCode: 'Copier le code',

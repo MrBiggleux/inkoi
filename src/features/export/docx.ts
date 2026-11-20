@@ -243,13 +243,34 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
         .map((c) => c.text ?? '')
         .join('')
         .split('\n');
+      // Titre (nom de fichier) au-dessus, légende au-dessous (#291).
+      const title = typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : '';
+      const caption = typeof node.attrs?.caption === 'string' ? node.attrs.caption.trim() : '';
       return [
+        ...(title
+          ? [
+              new Paragraph({
+                spacing: { after: 40 },
+                children: [new TextRun({ text: title, bold: true, color: MUTED, size: SIZE.code })],
+              }),
+            ]
+          : []),
         new Paragraph({
           style: 'Code',
           children: lines.map(
             (line, i) => new TextRun({ text: line, break: i > 0 ? 1 : undefined }),
           ),
         }),
+        ...(caption
+          ? [
+              new Paragraph({
+                spacing: { after: 200 },
+                children: [
+                  new TextRun({ text: caption, italics: true, color: MUTED, size: SIZE.code }),
+                ],
+              }),
+            ]
+          : []),
       ];
     }
     case 'horizontalRule':

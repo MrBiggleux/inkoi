@@ -169,6 +169,11 @@ export const editor: Messages['editor'] = {
   },
 
   code: {
+    title: 'Code block title',
+    titlePlaceholder: 'Title or file name',
+    caption: 'Caption',
+    addCaption: 'Add a caption',
+    captionPlaceholder: 'Code caption',
     language: 'Language',
     autoDetect: 'Auto-detect',
     copyCode: 'Copy code',

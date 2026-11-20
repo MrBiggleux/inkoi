@@ -16,6 +16,9 @@ import {
 } from './prosemirror';
 
 /** Échappe les caractères qui seraient interprétés comme de la syntaxe Markdown. */
+/** Titre ou légende d'un bloc de code (#291), rogné ; vide si absent. */
+const codeText = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
 export function escapeMarkdown(text: string): string {
   return text.replace(/[\\`*_[\]<>~|]/g, '\\$&');
 }
@@ -126,7 +129,16 @@ export function blockToMarkdown(node: PMNode): string {
       if (node.attrs?.math) return `$$\n${code}\n$$`;
       const marks = fence(code);
       const language = typeof node.attrs?.language === 'string' ? node.attrs.language : '';
-      return `${marks}${language}\n${code}\n${marks}`;
+      // Titre (nom de fichier) en gras au-dessus, légende en italique au-dessous (#291).
+      const title = codeText(node.attrs?.title);
+      const caption = codeText(node.attrs?.caption);
+      return [
+        title && `**${escapeMarkdown(title)}**`,
+        `${marks}${language}\n${code}\n${marks}`,
+        caption && `*${escapeMarkdown(caption)}*`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
     }
     case 'horizontalRule':
       return '---';
