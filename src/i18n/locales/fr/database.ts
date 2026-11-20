@@ -84,7 +84,7 @@ export const database = {
   },
   numberFormats: {
     number: 'Nombre',
-    currency: 'Monétaire (€)',
+    currency: 'Monnaie',
     percent: 'Pourcentage',
   },
   reminders: {
@@ -144,6 +144,7 @@ export const database = {
     options: 'Options',
     tags: 'Étiquettes',
     format: 'Format',
+    currency: 'Devise',
     formula: 'Formule',
     formulaPlaceholder: 'prop("Prix") * prop("Quantité")',
     formulaHelp: 'Référencez une colonne avec prop("Nom"). Fonctions : {functions}…',

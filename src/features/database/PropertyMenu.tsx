@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { CURRENCIES, currencyLabel, currencyOf } from './currency';
 import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { FUNCTIONS_HELP } from '@/lib/formula';
@@ -193,6 +194,18 @@ export function PropertyMenu({
               change((d) => updateProperty(d, property.id, { numberFormat }))
             }
             options={numberFormatOptions(t)}
+          />
+        </label>
+      )}
+
+      {property.type === 'number' && property.numberFormat === 'currency' && (
+        <label className="field padded-field">
+          <span>{t('database.propertyMenu.currency')}</span>
+          <Select
+            value={currencyOf(property)}
+            aria-label={t('database.propertyMenu.currency')}
+            onChange={(currency) => change((d) => updateProperty(d, property.id, { currency }))}
+            options={CURRENCIES.map((value) => ({ value, label: currencyLabel(value) }))}
           />
         </label>
       )}

@@ -80,7 +80,7 @@ export const database: Messages['database'] = {
   },
   numberFormats: {
     number: 'Number',
-    currency: 'Currency (€)',
+    currency: 'Currency',
     percent: 'Percentage',
   },
   reminders: {
@@ -139,6 +139,7 @@ export const database: Messages['database'] = {
     options: 'Options',
     tags: 'Tags',
     format: 'Format',
+    currency: 'Currency',
     formula: 'Formula',
     formulaPlaceholder: 'prop("Price") * prop("Quantity")',
     formulaHelp: 'Refer to a column with prop("Name"). Functions: {functions}…',

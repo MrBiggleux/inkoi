@@ -5,6 +5,7 @@ import {
   parseLiteral,
   type FormulaValue,
 } from '@/lib/formula';
+import { formatNumberProperty } from './currency';
 import type { CellValue, DatabaseContent, Property, Row } from './model';
 import { fileNames } from './files';
 import { currentLocale } from '@/i18n';
@@ -116,9 +117,7 @@ export function cellText(db: DatabaseContent, row: Row, property: Property): str
     case 'date':
       return formatDate(String(value), property.withTime);
     case 'number':
-      return typeof value === 'number'
-        ? formatValue(value, property.numberFormat === 'number' ? 'auto' : property.numberFormat)
-        : '';
+      return typeof value === 'number' ? formatNumberProperty(value, property) : '';
     case 'files':
       return fileNames(value as CellValue).join(', ');
     case 'formula':

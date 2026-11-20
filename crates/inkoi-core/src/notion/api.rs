@@ -531,8 +531,15 @@ pub fn database_content_with(
         let kind = match notion {
             "title" => "title",
             "number" => {
-                let percent = definition["number"]["format"] == "percent";
-                property["numberFormat"] = if percent { "percent" } else { "number" }.into();
+                let format = definition["number"]["format"].as_str().unwrap_or_default();
+                if format == "percent" {
+                    property["numberFormat"] = "percent".into();
+                } else if let Some(code) = currency_code(format) {
+                    property["numberFormat"] = "currency".into();
+                    property["currency"] = code.into();
+                } else {
+                    property["numberFormat"] = "number".into();
+                }
                 "number"
             }
             "select" | "status" | "multi_select" => {
@@ -891,6 +898,52 @@ fn view_filters<'a>(filter: &Value, column: &dyn Fn(&str) -> Option<&'a Column<'
         }
         None => false,
     }
+}
+
+/// Format monétaire d'un nombre Notion (`euro`, `dollar`…) → code ISO 4217 de la devise.
+fn currency_code(format: &str) -> Option<&'static str> {
+    Some(match format {
+        "dollar" => "USD",
+        "canadian_dollar" => "CAD",
+        "singapore_dollar" => "SGD",
+        "hong_kong_dollar" => "HKD",
+        "new_zealand_dollar" => "NZD",
+        "australian_dollar" => "AUD",
+        "new_taiwan_dollar" => "TWD",
+        "euro" => "EUR",
+        "pound" => "GBP",
+        "yen" => "JPY",
+        "ruble" => "RUB",
+        "rupee" => "INR",
+        "won" => "KRW",
+        "yuan" => "CNY",
+        "real" => "BRL",
+        "lira" => "TRY",
+        "rupiah" => "IDR",
+        "franc" => "CHF",
+        "krona" => "SEK",
+        "norwegian_krone" => "NOK",
+        "danish_krone" => "DKK",
+        "mexican_peso" => "MXN",
+        "chilean_peso" => "CLP",
+        "philippine_peso" => "PHP",
+        "colombian_peso" => "COP",
+        "argentine_peso" => "ARS",
+        "uruguayan_peso" => "UYU",
+        "peruvian_sol" => "PEN",
+        "rand" => "ZAR",
+        "zloty" => "PLN",
+        "baht" => "THB",
+        "forint" => "HUF",
+        "koruna" => "CZK",
+        "shekel" => "ILS",
+        "dirham" => "AED",
+        "riyal" => "SAR",
+        "ringgit" => "MYR",
+        "leu" => "RON",
+        "serbian_dinar" => "RSD",
+        _ => return None,
+    })
 }
 
 /// Option d'un statut rangée dans le groupe « Complete » (terminé).

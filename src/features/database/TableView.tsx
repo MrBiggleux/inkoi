@@ -1,4 +1,5 @@
 import { Maximize2, Plus } from 'lucide-react';
+import { formatNumberProperty } from './currency';
 import { useState } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem } from '@/components/ui';
@@ -32,16 +33,14 @@ function AggregateCell({ property }: { property: Property }) {
   const menu = useAnchor();
   const kind = view.aggregates?.[property.id] ?? 'none';
   const result = aggregate(db, rows, property, kind);
-  const format =
-    property.type === 'number' && property.numberFormat !== 'number'
-      ? property.numberFormat
-      : 'auto';
   const shown =
     result === null
       ? ''
       : kind === 'count' || kind === 'filled' || kind === 'checked'
         ? String(result)
-        : formatValue(result, format);
+        : property.type === 'number' && typeof result === 'number'
+          ? formatNumberProperty(result, property)
+          : formatValue(result, 'auto');
 
   const choose = (next: AggregateKind) => {
     change((d) =>

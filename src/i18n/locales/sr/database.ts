@@ -80,7 +80,7 @@ export const database: Messages['database'] = {
   },
   numberFormats: {
     number: 'Broj',
-    currency: 'Valuta (€)',
+    currency: 'Novac',
     percent: 'Procenat',
   },
   reminders: {
@@ -139,6 +139,7 @@ export const database: Messages['database'] = {
     options: 'Opcije',
     tags: 'Oznake',
     format: 'Format',
+    currency: 'Valuta',
     formula: 'Formula',
     formulaPlaceholder: 'prop("Cena") * prop("Količina")',
     formulaHelp: 'Kolonu navedite sa prop("Naziv"). Funkcije: {functions}…',

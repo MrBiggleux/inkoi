@@ -209,6 +209,9 @@ fn base_de_l_api() {
     assert_eq!(kind("Échéance"), "date");
     assert_eq!(kind("Période"), "text");
     assert_eq!(kind("Prix"), "number");
+    let prix = props.iter().find(|p| p["name"] == "Prix").unwrap();
+    assert_eq!(prix["numberFormat"], "currency");
+    assert_eq!(prix["currency"], "EUR");
     assert_eq!(kind("Responsable"), "text");
     let id = |name: &str| {
         props.iter().find(|p| p["name"] == name).unwrap()["id"]

@@ -52,6 +52,8 @@ export interface Property {
   /** Options des propriétés `select` et `multiSelect` (étiquettes, colonnes du kanban). */
   options?: SelectOption[];
   numberFormat?: 'number' | 'currency' | 'percent';
+  /** Devise du format `currency` (code ISO 4217, euro par défaut). */
+  currency?: string;
   /** Expression des propriétés `formula`, ex. `prop("Prix") * prop("Quantité")`. */
   formula?: string;
   /** Les dates incluent l'heure. */
