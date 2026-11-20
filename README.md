@@ -231,6 +231,28 @@ Les effacer une fois, puis recompiler : `cargo clean -p whisper-rs-sys --release
 `npm run app`). Si elle revient, la sortie de la compilation porte l'avertissement « Unable to generate bindings »
 suivi de sa cause : bindgen a échoué et `whisper-rs-sys` a repris ses liaisons fournies.
 
+Avertissement « fatal error: 'stdbool.h' file not found » (Windows) : libclang ne trouve pas ses propres en-têtes
+(copie isolée de `libclang.dll` dans le `PATH`, ou `LIBCLANG_PATH` invisible de la compilation). Le plus sûr : installer
+LLVM en entier (`winget install LLVM.LLVM`) et donner ces en-têtes à bindgen par `BINDGEN_EXTRA_CLANG_ARGS`, que le script
+de `whisper-rs-sys` relit à chaque changement. clang doit aussi trouver les en-têtes de Visual Studio et du SDK Windows
+(`stdio.h`…) : compiler depuis le **Developer PowerShell for VS 2026** (menu Démarrer), qui les déclare (`INCLUDE`) et
+met le CMake de Visual Studio en tête du `PATH`. Dans ce terminal :
+
+```powershell
+$env:CMAKE = "C:\Program Files\Microsoft Visual Studio\18\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+$env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+$inc = (Get-ChildItem "C:\Program Files\LLVM\lib\clang\*\include" | Select-Object -Last 1).FullName -replace '\\', '/'
+$env:BINDGEN_EXTRA_CLANG_ARGS = "-I`"$inc`""
+cargo clean -p whisper-rs-sys --release
+npm run app:build
+```
+
+Une fois la compilation réussie, garder ces trois variables pour les prochains terminaux : `setx CMAKE "$env:CMAKE"`,
+`setx LIBCLANG_PATH "$env:LIBCLANG_PATH"`, `setx BINDGEN_EXTRA_CLANG_ARGS "$env:BINDGEN_EXTRA_CLANG_ARGS"`. Une
+variable posée par `setx` n'est vue que des programmes lancés ensuite : un terminal intégré (VS Code, Rider…) ne la
+voit qu'après le redémarrage de l'éditeur. La sortie de la compilation affiche `CMAKE = …` : `None` signale une variable
+absente.
+
 ```bash
 npm install
 npm run dev      # interface avec le moteur de démonstration (données simulées) sur http://localhost:1420
