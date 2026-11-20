@@ -237,7 +237,13 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
         });
       return { stack };
     }
-    case 'horizontalRule':
+    case 'pageBreak':
+      return { text: '', pageBreak: 'after' };
+    case 'horizontalRule': {
+      // Séparateur dans un bloc (colonnes, encadré…) : son propre style seulement.
+      const variant = typeof node.attrs?.variant === 'string' ? node.attrs.variant : undefined;
+      const styled = dividerToPdf(variant, ACCENT);
+      if (styled) return styled;
       return {
         canvas: [
           {
@@ -252,6 +258,7 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
         ],
         margin: [0, 8, 0, 14],
       };
+    }
     case 'jiraIssue':
     case 'linkPreview': {
       const parts = linkPreviewParts(node);
@@ -420,41 +427,44 @@ function sheetBackground(look: PrintLook | undefined, landscape: boolean) {
   });
 }
 
-/** Séparateur (#315) : trait, pointillés ou vague tracée à la main, à la couleur de l'accent. */
-function dividerToPdf(look: PrintLook | undefined): Content | null {
-  if (!look?.divider) return null;
+/**
+ * Séparateur d'un style donné (#315, #316) : trait fin, trait, trait épais, tirets, points, motif ou
+ * vague tracée à la main, à la couleur de l'accent ; `null` : le trait fin par défaut.
+ */
+function dividerToPdf(variant: string | undefined, color: string): Content | null {
   const width = A4.width - 2 * MARGIN;
-  const color = look.accent ?? ACCENT;
-  if (look.divider === 'line')
-    return {
-      canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 1.5, lineColor: color }],
-      margin: [0, 8, 0, 14],
-    };
-  if (look.divider === 'pattern')
-    return {
-      canvas: [
-        {
-          type: 'line',
-          x1: 0,
-          y1: 0,
-          x2: width,
-          y2: 0,
-          lineWidth: 2.4,
-          lineColor: color,
-          lineCap: 'round',
-          dash: { length: 0.01, space: 9 },
-        },
-      ],
-      margin: [0, 8, 0, 14],
-    };
-  const points = Array.from({ length: Math.round(width / 4) + 1 }, (_, i) => {
-    const x = Math.min(width, i * 4);
-    return { x, y: 3 + Math.sin(x / 9) * 1.6 + Math.sin(x / 23) * 0.8 };
+  const line = (extra: Record<string, unknown>) => ({
+    canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineColor: color, ...extra }],
+    margin: [0, 8, 0, 14],
   });
-  return {
-    canvas: [{ type: 'polyline', points, lineWidth: 1.2, lineColor: color, lineCap: 'round' }],
-    margin: [0, 6, 0, 12],
-  };
+  switch (variant) {
+    case 'line':
+      return line({ lineWidth: 1.5 }) as Content;
+    case 'thick':
+      return line({ lineWidth: 3.5, lineCap: 'round' }) as Content;
+    case 'dashed':
+      return line({ lineWidth: 1.5, dash: { length: 5, space: 3 } }) as Content;
+    case 'dots':
+      return line({ lineWidth: 3, lineCap: 'round', dash: { length: 0.01, space: 16 } }) as Content;
+    case 'pattern':
+      return line({
+        lineWidth: 2.4,
+        lineCap: 'round',
+        dash: { length: 0.01, space: 9 },
+      }) as Content;
+    case 'hand': {
+      const points = Array.from({ length: Math.round(width / 4) + 1 }, (_, i) => {
+        const x = Math.min(width, i * 4);
+        return { x, y: 3 + Math.sin(x / 9) * 1.6 + Math.sin(x / 23) * 0.8 };
+      });
+      return {
+        canvas: [{ type: 'polyline', points, lineWidth: 1.2, lineColor: color, lineCap: 'round' }],
+        margin: [0, 6, 0, 12],
+      };
+    }
+    default:
+      return null;
+  }
 }
 
 function baseDefinition(
@@ -529,12 +539,15 @@ export function docToPdfDefinition(
   content: unknown,
   look?: PrintLook,
 ): TDocumentDefinitions {
-  const divider = dividerToPdf(look);
+  // Séparateurs : leur style, sinon celui de la page ; couleur de l'accent de la page.
+  const color = look?.accent ?? ACCENT;
   return baseDefinition(
     heading,
-    docBlocks(content).map((node) =>
-      divider && node.type === 'horizontalRule' ? divider : blockToPdf(node),
-    ),
+    docBlocks(content).map((node) => {
+      if (node.type !== 'horizontalRule') return blockToPdf(node);
+      const variant = typeof node.attrs?.variant === 'string' ? node.attrs.variant : look?.divider;
+      return dividerToPdf(variant, color) ?? blockToPdf(node);
+    }),
     false,
     look,
   );

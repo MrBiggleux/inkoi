@@ -3,6 +3,7 @@ import { solidHex } from '@/lib/color';
 import {
   AlignmentType,
   BorderStyle,
+  PageBreak,
   Document,
   ExternalHyperlink,
   Footer,
@@ -273,14 +274,29 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
           : []),
       ];
     }
-    case 'horizontalRule':
+    case 'pageBreak':
+      return [new Paragraph({ children: [new PageBreak()] })];
+    case 'horizontalRule': {
+      // Style du séparateur (#316) : trait de bas de paragraphe, plus ou moins marqué.
+      const variant = node.attrs?.variant;
+      const border =
+        variant === 'thick'
+          ? { style: BorderStyle.SINGLE, size: 18, color: ACCENT }
+          : variant === 'dashed'
+            ? { style: BorderStyle.DASHED, size: 8, color: ACCENT }
+            : variant === 'dots' || variant === 'pattern'
+              ? { style: BorderStyle.DOTTED, size: 12, color: ACCENT }
+              : variant === 'line' || variant === 'hand'
+                ? { style: BorderStyle.SINGLE, size: 10, color: ACCENT }
+                : { style: BorderStyle.SINGLE, size: 6, color: BORDER };
       return [
         new Paragraph({
-          border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: BORDER, space: 1 } },
+          border: { bottom: { ...border, space: 1 } },
           spacing: { before: 120, after: 240 },
           children: [],
         }),
       ];
+    }
     case 'jiraIssue':
     case 'linkPreview': {
       const parts = linkPreviewParts(node);

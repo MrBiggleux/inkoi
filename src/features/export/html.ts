@@ -22,7 +22,8 @@ import {
   textColor,
   type PMNode,
 } from './prosemirror';
-import { lookCss, type PrintLook } from './printLook';
+import { isDividerVariant } from '@/features/editor/pageLayout';
+import { dividerCss, lookCss, type PrintLook } from './printLook';
 import { notebookSvgBodies, type ImageData } from './svg';
 import { databaseDocument, pageTable, type TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
@@ -130,8 +131,12 @@ export function blockToHtml(node: PMNode): string {
       if (!title && !caption) return pre;
       return `<figure class="code">${title ? `<div class="code-title">${escapeHtml(title)}</div>` : ''}${pre}${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}</figure>`;
     }
-    case 'horizontalRule':
-      return '<hr>';
+    case 'horizontalRule': {
+      const variant = node.attrs?.variant;
+      return isDividerVariant(variant) ? `<hr class="divider-${variant}">` : '<hr>';
+    }
+    case 'pageBreak':
+      return '<div class="page-break"></div>';
     case 'calc': {
       const { expr, result } = calcParts(node);
       if (!expr) return '';
@@ -236,6 +241,7 @@ ul.tasks li { display: flex; gap: 0.5em; align-items: baseline; }
 ul.tasks .box { flex: none; color: ${ACCENT}; }
 ul.tasks li.done > div { color: #8a8f99; text-decoration: line-through; }
 hr { border: 0; border-top: 1px solid #dcdbe6; margin: 1.5em 0; }
+.page-break { height: 0; margin: 2em 0; border-top: 1px dashed #c9c6d6; }
 .calc code { font-size: 0.95em; }
 figure { margin: 1.2em auto; max-width: 100%; }
 figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
@@ -257,9 +263,13 @@ tbody tr:nth-child(even) td { background: #fafaff; }
   h1, h2, h3, h4 { break-after: avoid; }
   pre, blockquote, tr, img, li { break-inside: avoid; }
   thead { display: table-header-group; }
+  .page-break { margin: 0; border: 0; break-after: page; }
   a { color: inherit; }
 }
 `;
+
+/** Styles des séparateurs (#316), à la couleur de l'accent (`--accent`, celui de la page). */
+const DIVIDER_STYLES = `:root { --accent: ${ACCENT}; }\n${dividerCss((v) => `hr.divider-${v}`)}`;
 
 const NOTEBOOK_STYLES = `
 * { box-sizing: border-box; }
@@ -283,7 +293,7 @@ export function docToHtml(heading: string, content: unknown, look?: PrintLook): 
   return htmlDocument(
     heading,
     `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(docBlocks(content))}`,
-    STYLES + lookCss(look),
+    STYLES + DIVIDER_STYLES + lookCss(look),
   );
 }
 

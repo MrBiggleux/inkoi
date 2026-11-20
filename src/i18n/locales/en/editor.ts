@@ -19,6 +19,11 @@ export const editor: Messages['editor'] = {
     refresh: 'Refresh',
     insert: 'Insert',
   },
+  pageBreak: 'Page break',
+  tableGrid: {
+    label: 'Table size',
+    size: '{rows} rows × {cols} columns',
+  },
   untitled: 'Untitled',
 
   slash: {
@@ -49,6 +54,10 @@ export const editor: Messages['editor'] = {
       quote: { title: 'Quote', hint: 'Make it stand out' },
       callout: { title: 'Callout', hint: 'Note, tip or warning with an icon' },
       divider: { title: 'Divider', hint: 'Horizontal line' },
+      dividerThin: { title: 'Thin line', hint: 'Subtle divider' },
+      dividerThick: { title: 'Thick line', hint: 'Bold divider' },
+      dividerDashed: { title: 'Dashed line', hint: 'Dashed divider' },
+      dividerDots: { title: 'Spaced dots', hint: 'Decorative divider' },
       page: { title: 'Page', hint: 'New subpage, opened right away' },
       pageLink: { title: 'Link to a page', hint: 'Mention a page (or type [[)' },
       date: { title: 'Date', hint: 'Type “25/12”, “demain” (tomorrow), “lundi 14h”…' },
@@ -67,6 +76,7 @@ export const editor: Messages['editor'] = {
       columns3: { title: '3 columns', hint: 'Three blocks side by side' },
       columns4: { title: '4 columns', hint: 'Four blocks side by side' },
       toc: { title: 'Table of contents', hint: 'Document headings, always up to date' },
+      pageBreak: { title: 'Page break', hint: 'New page when printing and in the PDF' },
       code: { title: 'Code', hint: 'Syntax highlighting, 30 languages' },
       voiceNote: { title: 'Voice note', hint: 'Record with the microphone, on the device' },
       command: {

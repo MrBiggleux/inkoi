@@ -15,6 +15,13 @@ export const panels = {
   },
   /** Assistant (#7) : discussion avec l'IA. */
   assistant: { title: 'Assistant' },
+  insert: {
+    title: 'Insérer',
+    search: 'Chercher un bloc',
+    hint: 'Cliquez (ou Entrée) pour insérer au curseur, ou glissez un élément entre deux blocs.',
+    empty: 'Aucun bloc ne correspond.',
+    noDocument: 'Ouvrez un document pour y insérer des blocs.',
+  },
   appearance: {
     title: 'Apparence',
     menu: 'Apparence…',
@@ -82,7 +89,14 @@ export const panels = {
       plum: 'Prune',
     },
     divider: 'Séparateurs',
-    dividers: { line: 'Trait', pattern: 'Motif', hand: 'À la main' },
+    dividers: {
+      line: 'Trait',
+      thick: 'Trait épais',
+      dashed: 'Tirets',
+      dots: 'Points espacés',
+      pattern: 'Motif',
+      hand: 'À la main',
+    },
     cover: 'Couverture',
     coverChoose: 'Choisir une couverture…',
     presets: {

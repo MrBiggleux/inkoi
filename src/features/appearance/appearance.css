@@ -230,6 +230,21 @@
 .look-divider-sample[data-divider='line'] {
   border-top: 2px solid var(--accent);
 }
+.look-divider-sample[data-divider='thick'] {
+  height: 3px;
+  margin-top: 4px;
+  border: none;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.look-divider-sample[data-divider='dashed'] {
+  border-top: 2px dashed var(--accent);
+}
+.look-divider-sample[data-divider='dots'] {
+  border: none;
+  background: radial-gradient(circle, var(--accent) 1.6px, transparent 2.1px) center / 9px 6px
+    repeat-x;
+}
 .look-divider-sample[data-divider='pattern'] {
   border: none;
   background: radial-gradient(circle, var(--accent) 1.4px, transparent 1.9px) center / 7px 6px

@@ -31,8 +31,11 @@ export type Paper = (typeof PAPERS)[number];
 export const WIDTHS: ContentWidth[] = ['narrow', 'medium', 'wide', 'full'];
 export const FONTS = Object.keys(FONT_STACKS) as FontStack[];
 
-/** Style des séparateurs (`horizontalRule`, #315) : trait, motif de points, trait à la main. */
-export const DIVIDERS = ['line', 'pattern', 'hand'] as const;
+/**
+ * Style par défaut des séparateurs de la page (#315, #316) : trait, trait épais, tirets, points
+ * espacés, motif de points, trait à la main (sans réglage : le trait fin du thème).
+ */
+export const DIVIDERS = ['line', 'thick', 'dashed', 'dots', 'pattern', 'hand'] as const;
 export type Divider = (typeof DIVIDERS)[number];
 
 export interface PageLook {

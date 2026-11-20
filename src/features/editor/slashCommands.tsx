@@ -5,9 +5,11 @@ import { t, type Messages } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
 import { useJira } from '@/lib/jira';
 import { ConnectorMark } from '@/features/connectors/ConnectorMark';
-import { insertColumns, insertTable, insertToggle } from './blocks';
+import { insertColumns, insertToggle } from './blocks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
 import { dateMentionContent } from './mentions';
+import type { DividerVariant } from './pageLayout';
+import { useTableGrid } from './tableGridStore';
 import { createSubpage } from './pageLinks';
 
 /** Identifiant d'une commande : ses textes sont sous `editor.slash.items.<id>`. */
@@ -42,6 +44,15 @@ function insertBlock(editor: Editor, range: Range, node: Record<string, unknown>
     .chain()
     .focus()
     .insertContentAt(range, [node, { type: 'paragraph' }])
+    .run();
+}
+
+/** Séparateur d'un style donné (#316), suivi d'une ligne vide comme le séparateur ordinaire. */
+function insertDivider(editor: Editor, range: Range, variant: DividerVariant) {
+  editor
+    .chain()
+    .focus()
+    .insertContentAt(range, [{ type: 'horizontalRule', attrs: { variant } }, { type: 'paragraph' }])
     .run();
 }
 
@@ -134,6 +145,19 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         keywords: ['hr', 'divider', 'ligne'],
         run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run(),
       },
+      ...(
+        [
+          ['dividerThin', 'thin', '─', ['fine', 'thin', 'tanka']],
+          ['dividerThick', 'thick', '━', ['epaisse', 'thick', 'debela']],
+          ['dividerDashed', 'dashed', '┄', ['pointilles', 'dashed', 'isprekidana']],
+          ['dividerDots', 'dots', '⋯', ['points', 'dots', 'tacke']],
+        ] as const
+      ).map(([id, variant, icon, words]): Spec => ({
+        id,
+        icon,
+        keywords: ['hr', 'divider', 'ligne', 'separateur', ...words],
+        run: (e, r) => insertDivider(e, r, variant),
+      })),
     ],
   ],
   [
@@ -321,7 +345,12 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         id: 'table',
         icon: '▦',
         keywords: ['table', 'tableau', 'grille', 'grid'],
-        run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertTable(e)),
+        // Grille au curseur pour choisir la taille (#316) ; le tableau vient de `TableGridHost`.
+        run: (e, r) => {
+          e.chain().focus().deleteRange(r).run();
+          const at = e.view.coordsAtPos(r.from);
+          useTableGrid.getState().open({ left: at.left, top: at.bottom + 6 });
+        },
       },
       {
         id: 'columns2',
@@ -354,6 +383,12 @@ const GROUPS: [SlashGroup, Spec[]][] = [
           'outline',
         ],
         run: (e, r) => insertBlock(e, r, { type: 'tableOfContents' }),
+      },
+      {
+        id: 'pageBreak',
+        icon: '⤓',
+        keywords: ['saut', 'page', 'break', 'impression', 'print', 'prelom'],
+        run: (e, r) => e.chain().focus().deleteRange(r).setPageBreak().run(),
       },
     ],
   ],

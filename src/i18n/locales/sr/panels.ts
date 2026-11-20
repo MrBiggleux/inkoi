@@ -15,6 +15,13 @@ export const panels: Messages['panels'] = {
     loading: 'Traže se stranice koje pominju ovu…',
   },
   assistant: { title: 'Asistent' },
+  insert: {
+    title: 'Umetni',
+    search: 'Potraži blok',
+    hint: 'Kliknite (ili Enter) da umetnete kod kursora, ili prevucite stavku između dva bloka.',
+    empty: 'Nijedan blok ne odgovara.',
+    noDocument: 'Otvorite dokument da biste u njega umetnuli blokove.',
+  },
   appearance: {
     title: 'Izgled',
     menu: 'Izgled…',
@@ -81,7 +88,14 @@ export const panels: Messages['panels'] = {
       plum: 'Šljiva',
     },
     divider: 'Razdelnici',
-    dividers: { line: 'Linija', pattern: 'Šara', hand: 'Rukom' },
+    dividers: {
+      line: 'Linija',
+      thick: 'Debela linija',
+      dashed: 'Crtice',
+      dots: 'Razmaknute tačke',
+      pattern: 'Šara',
+      hand: 'Rukom',
+    },
     cover: 'Naslovna slika',
     coverChoose: 'Izaberi naslovnu sliku…',
     presets: {

@@ -19,6 +19,11 @@ export const editor: Messages['editor'] = {
     refresh: 'Osveži',
     insert: 'Umetni',
   },
+  pageBreak: 'Prelom stranice',
+  tableGrid: {
+    label: 'Veličina tabele',
+    size: '{rows} redova × {cols} kolona',
+  },
   untitled: 'Bez naslova',
 
   slash: {
@@ -49,6 +54,10 @@ export const editor: Messages['editor'] = {
       quote: { title: 'Citat', hint: 'Istakni tekst' },
       callout: { title: 'Okvir', hint: 'Beleška, savet ili upozorenje sa ikonom' },
       divider: { title: 'Razdelnik', hint: 'Horizontalna linija' },
+      dividerThin: { title: 'Tanka linija', hint: 'Diskretan razdelnik' },
+      dividerThick: { title: 'Debela linija', hint: 'Naglašen razdelnik' },
+      dividerDashed: { title: 'Isprekidana linija', hint: 'Razdelnik od crtica' },
+      dividerDots: { title: 'Razmaknute tačke', hint: 'Ukrasni razdelnik' },
       page: { title: 'Stranica', hint: 'Nova podstranica, odmah otvorena' },
       pageLink: { title: 'Veza ka stranici', hint: 'Pomeni stranicu (ili otkucajte [[)' },
       date: { title: 'Datum', hint: 'Otkucajte „25/12“, „demain“ (sutra), „lundi 14h“…' },
@@ -70,6 +79,7 @@ export const editor: Messages['editor'] = {
       columns3: { title: '3 kolone', hint: 'Tri bloka jedan pored drugog' },
       columns4: { title: '4 kolone', hint: 'Četiri bloka jedan pored drugog' },
       toc: { title: 'Sadržaj', hint: 'Naslovi dokumenta, uvek ažurni' },
+      pageBreak: { title: 'Prelom stranice', hint: 'Nova stranica pri štampi i u PDF-u' },
       code: { title: 'Kod', hint: 'Isticanje sintakse, 30 jezika' },
       voiceNote: { title: 'Glasovna beleška', hint: 'Snimanje mikrofonom, na uređaju' },
       command: {

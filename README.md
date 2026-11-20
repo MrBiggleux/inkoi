@@ -186,6 +186,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 📄 **Page en feuille** (panneau Apparence, document) : galerie « Tous les styles », page délimitée posée sur un
   arrière-plan (teinte, dégradé ou image), couleurs du document et du texte, séparateurs (trait, motif, tracé à la
   main), couverture et page large ; reprise par les exports HTML et PDF, effacée en contraste élevé
+- ➕ **Panneau Insérer** (menu Panneaux, palette) : les blocs de la commande « / » par groupes, insérés d'un clic, avec
+  Entrée ou glissés entre deux blocs ; **séparateurs décoratifs** (ligne fine, épaisse, pointillée, points espacés,
+  style par défaut de la page), **saut de page** (vrai saut en PDF, Word et à l'impression), tableau choisi dans une
+  grille
 - 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
   document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier

@@ -26,6 +26,11 @@ export const editor = {
     refresh: 'Actualiser',
     insert: 'Insérer',
   },
+  pageBreak: 'Saut de page',
+  tableGrid: {
+    label: 'Taille du tableau',
+    size: '{rows} lignes × {cols} colonnes',
+  },
   untitled: 'Sans titre',
 
   /** Menu « / » : groupes, puis titre et indication de chaque commande. */
@@ -57,6 +62,10 @@ export const editor = {
       quote: { title: 'Citation', hint: 'Mettre en exergue' },
       callout: { title: 'Encadré', hint: 'Note, conseil, alerte avec icône' },
       divider: { title: 'Séparateur', hint: 'Ligne horizontale' },
+      dividerThin: { title: 'Ligne fine', hint: 'Séparateur discret' },
+      dividerThick: { title: 'Ligne épaisse', hint: 'Séparateur marqué' },
+      dividerDashed: { title: 'Ligne pointillée', hint: 'Séparateur en tirets' },
+      dividerDots: { title: 'Points espacés', hint: 'Séparateur décoratif' },
       page: { title: 'Page', hint: 'Nouvelle sous-page, ouverte aussitôt' },
       pageLink: { title: 'Lien vers une page', hint: 'Mentionner une page (ou tapez [[)' },
       date: { title: 'Date', hint: 'Tapez « demain », « lundi 14h », « 25/12 »…' },
@@ -78,6 +87,7 @@ export const editor = {
       columns3: { title: '3 colonnes', hint: 'Trois blocs côte à côte' },
       columns4: { title: '4 colonnes', hint: 'Quatre blocs côte à côte' },
       toc: { title: 'Table des matières', hint: 'Titres du document, à jour en direct' },
+      pageBreak: { title: 'Saut de page', hint: 'Nouvelle page à l’impression et dans le PDF' },
       code: { title: 'Code', hint: 'Coloration syntaxique, 30 langages' },
       voiceNote: { title: 'Note vocale', hint: 'Enregistrer avec le micro, sur l’appareil' },
       command: {

@@ -4,6 +4,8 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { Placeholder, TrailingNode } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
+import { InsertDrop } from './insertBlocks';
+import { DividerVariant, PageBreak } from './pageLayout';
 import { DecoratedDocument } from '@/features/decor/decoratedDocument';
 import { t as translate } from '@/i18n';
 import { BlockColor } from './BlockHandle';
@@ -112,6 +114,9 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     EmojiSuggest,
     BlockColor,
     ...markdownExtensions,
+    DividerVariant,
+    PageBreak,
+    InsertDrop,
     SlashCommands,
   ];
 }

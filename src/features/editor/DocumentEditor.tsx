@@ -25,6 +25,7 @@ import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
 import { documentExtensions } from './extensions';
 import { interpretMarkdown } from './markdown';
 import { useActiveEditor } from './activeEditor';
+import { TableGridHost } from './tableGrid';
 import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
 import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
@@ -275,6 +276,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <AiSelectionMenu editor={editor} pageId={page.id} />
       </BubbleMenu>
       <TableMenu editor={editor} />
+      <TableGridHost editor={editor} />
       {(doc.awaiting || invalid) && (
         <p className="editor-notice" role="status">
           {t(invalid ? 'editor.collab.invalid' : 'editor.collab.awaiting')}

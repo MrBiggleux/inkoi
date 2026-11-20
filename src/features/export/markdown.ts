@@ -142,6 +142,9 @@ export function blockToMarkdown(node: PMNode): string {
     }
     case 'horizontalRule':
       return '---';
+    case 'pageBreak':
+      // Saut de page (#316) : du HTML, compris par les convertisseurs vers PDF et Word.
+      return '<div style="break-after: page"></div>';
     case 'calc': {
       const text = calcText(node);
       return text ? inlineCode(text) : '';

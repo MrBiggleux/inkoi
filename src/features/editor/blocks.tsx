@@ -387,8 +387,9 @@ export const tableExtensions = [
 ];
 
 /** Insère un tableau 3 × 3 avec une ligne d'en-tête. */
-export const insertTable = (editor: Editor) =>
-  editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+/** Tableau de `rows` × `cols` (3 × 3 par défaut), avec une ligne d'en-tête. */
+export const insertTable = (editor: Editor, rows = 3, cols = 3) =>
+  editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
 
 /** Barre d'outils du tableau, au-dessus de celui-ci quand le curseur y est. */
 export function TableMenu({ editor }: { editor: Editor }) {

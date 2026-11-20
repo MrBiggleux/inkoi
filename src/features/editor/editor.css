@@ -242,23 +242,100 @@
   border: none;
   border-top: var(--border-line);
 }
-/* Style des séparateurs de la page (issue 315, panneau Apparence) : trait, motif, trait à la main. */
-.page-look[data-look-divider='line'] .prose hr {
-  border-top: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+/*
+ * Style des séparateurs (issues 315 et 316) : celui du séparateur (`data-variant`), sinon celui de
+ * la page (panneau Apparence), sinon le trait fin du thème. Couleurs de l'accent.
+ */
+.prose hr[data-variant='thin'] {
+  height: auto;
+  border: none;
+  border-top: var(--border-line);
+  background: none;
+  mask: none;
 }
-.page-look[data-look-divider='pattern'] .prose hr {
+.page-look[data-look-divider='line'] .prose hr:not([data-variant]),
+.prose hr[data-variant='line'] {
+  height: auto;
+  border: none;
+  border-top: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: none;
+  mask: none;
+}
+.page-look[data-look-divider='thick'] .prose hr:not([data-variant]),
+.prose hr[data-variant='thick'] {
+  height: 4px;
+  border: none;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 70%, var(--border));
+  mask: none;
+}
+.page-look[data-look-divider='dashed'] .prose hr:not([data-variant]),
+.prose hr[data-variant='dashed'] {
+  height: auto;
+  border: none;
+  border-top: 2px dashed color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: none;
+  mask: none;
+}
+.page-look[data-look-divider='dots'] .prose hr:not([data-variant]),
+.prose hr[data-variant='dots'] {
+  height: 8px;
+  border: none;
+  background: radial-gradient(circle, var(--accent) 2px, transparent 2.6px) center / 28px 8px
+    repeat-x;
+  mask: none;
+}
+.page-look[data-look-divider='pattern'] .prose hr:not([data-variant]),
+.prose hr[data-variant='pattern'] {
   height: 8px;
   border: none;
   background: radial-gradient(circle, var(--accent) 1.6px, transparent 2.2px) center / 16px 8px
     repeat-x;
+  mask: none;
 }
-.page-look[data-look-divider='hand'] .prose hr {
+.page-look[data-look-divider='hand'] .prose hr:not([data-variant]),
+.prose hr[data-variant='hand'] {
   height: 12px;
   border: none;
   background: color-mix(in srgb, var(--accent) 80%, var(--text));
   /* Tracé à la main : une vague irrégulière, répétée ; sa couleur vient de l'accent. */
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='12' viewBox='0 0 120 12'%3E%3Cpath d='M0 6.5c8-3.6 14-4 22-1.2s13 3.4 21 .6 15-3.8 23-1 13 3.2 21 .4 16-3.4 24-.9 6 1.6 9 1.4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
     center / 120px 12px repeat-x;
+}
+/* Saut de page (issue 316) : un espace marqué à l'écran, un vrai saut à l'impression. */
+.prose div[data-type='page-break'] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  margin: calc(var(--space) * 3) 0;
+  border-top: 1px dashed var(--border-strong);
+  border-bottom: 1px dashed var(--border-strong);
+  color: var(--text-faint);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  user-select: none;
+}
+.prose div[data-type='page-break']::after {
+  content: attr(data-label);
+  padding: 0 8px;
+}
+.prose div[data-type='page-break'].ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media print {
+  .prose div[data-type='page-break'] {
+    height: 0;
+    margin: 0;
+    border: none;
+    break-after: page;
+  }
+  .prose div[data-type='page-break']::after {
+    content: none;
+  }
 }
 .prose ul[data-type='taskList'] {
   padding-left: 0.1em;
@@ -1433,4 +1510,48 @@ body.block-dragging * {
 }
 .review-panel .icon-btn {
   min-width: 44px;
+}
+
+/* Grille « Insérer un tableau » (issue 316) : la taille se choisit au survol ou aux flèches. */
+.table-grid-popover {
+  position: fixed;
+  z-index: 40;
+  padding: 10px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-md);
+}
+.table-grid-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+.table-grid {
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+}
+.table-grid:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.table-grid-cell {
+  width: 18px;
+  height: 18px;
+  border: var(--border-line);
+  border-radius: 3px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.table-grid-cell.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.table-grid-size {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
 }

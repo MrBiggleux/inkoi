@@ -61,3 +61,38 @@ describe('apparence reprise dans les exports (#315)', () => {
     expect(JSON.stringify(def.content)).toContain('"polyline"');
   });
 });
+
+describe('séparateurs décoratifs et saut de page (#316)', () => {
+  const styled = {
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Un' }] },
+      { type: 'horizontalRule', attrs: { variant: 'dots' } },
+      { type: 'pageBreak' },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Deux' }] },
+    ],
+  };
+
+  it('HTML : classe du séparateur et vrai saut à l’impression', () => {
+    const html = docToHtml('Note', styled);
+    expect(html).toContain('<hr class="divider-dots">');
+    expect(html).toContain('<div class="page-break"></div>');
+    expect(html).toMatch(/hr\.divider-dots \{[^}]*radial-gradient/);
+    expect(html).toContain('break-after: page');
+  });
+
+  it('PDF : style du séparateur, puis saut de page', () => {
+    const content = docToPdfDefinition('Note', styled).content as unknown as Record<
+      string,
+      unknown
+    >[];
+    const json = JSON.stringify(content);
+    expect(json).toContain('"dash":{"length":0.01,"space":16}');
+    expect(content.some((c) => c.pageBreak === 'after')).toBe(true);
+  });
+
+  it('le style du séparateur l’emporte sur celui de la page', () => {
+    const def = docToPdfDefinition('Note', styled, printLook({ divider: 'hand' }));
+    expect(JSON.stringify(def.content)).not.toContain('"polyline"');
+  });
+});

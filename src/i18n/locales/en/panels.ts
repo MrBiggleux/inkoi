@@ -15,6 +15,13 @@ export const panels: Messages['panels'] = {
     loading: 'Looking for pages that mention this one…',
   },
   assistant: { title: 'Assistant' },
+  insert: {
+    title: 'Insert',
+    search: 'Search for a block',
+    hint: 'Click (or Enter) to insert at the cursor, or drag an item between two blocks.',
+    empty: 'No block matches.',
+    noDocument: 'Open a document to insert blocks into it.',
+  },
   appearance: {
     title: 'Appearance',
     menu: 'Appearance…',
@@ -81,7 +88,14 @@ export const panels: Messages['panels'] = {
       plum: 'Plum',
     },
     divider: 'Dividers',
-    dividers: { line: 'Line', pattern: 'Pattern', hand: 'Hand-drawn' },
+    dividers: {
+      line: 'Line',
+      thick: 'Thick line',
+      dashed: 'Dashes',
+      dots: 'Spaced dots',
+      pattern: 'Pattern',
+      hand: 'Hand-drawn',
+    },
     cover: 'Cover',
     coverChoose: 'Choose a cover…',
     presets: {

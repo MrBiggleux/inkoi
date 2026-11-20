@@ -18,6 +18,7 @@ export const PANEL_IDS = [
   'outline',
   'backlinks',
   'appearance',
+  'insert',
   'assistant',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
@@ -37,12 +38,12 @@ const group = (id: string, panels: PanelId[]): DockGroup<PanelId> => ({
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [group('left', ['pages', 'tasks'])],
-    right: [group('right', ['outline', 'backlinks', 'appearance', 'assistant'])],
+    right: [group('right', ['outline', 'backlinks', 'appearance', 'insert', 'assistant'])],
     bottom: [],
     footer: [],
   },
   // Assistant (#7) : fermé tant qu'on ne l'ouvre pas (menu Panneaux, palette), IA ou non.
-  hidden: ['assistant'],
+  hidden: ['assistant', 'insert'],
   collapsed: ['right'],
 };
 
@@ -81,10 +82,10 @@ export function seedLayout(side: 'left' | 'right', width: number) {
         left: [],
         right: [
           group('right', ['pages', 'tasks']),
-          group('right-2', ['outline', 'backlinks', 'appearance', 'assistant']),
+          group('right-2', ['outline', 'backlinks', 'appearance', 'insert', 'assistant']),
         ],
       },
-      hidden: ['outline', 'backlinks', 'appearance', 'assistant'],
+      hidden: ['outline', 'backlinks', 'appearance', 'insert', 'assistant'],
       collapsed: [],
     },
     { right: width },

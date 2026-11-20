@@ -1007,6 +1007,18 @@ panneau : `store/coverRequest.ts`, appliquée par `PageView` qui tient la page o
 prend les variantes claires ; le HTML ajoute fond, feuille, police et séparateurs, le PDF dessine fond et feuille sous
 chaque page (`background` de pdfmake, première teinte d'un dégradé, image JPEG ou PNG intégrée) et ses séparateurs.
 
+**Panneau Insérer** (#316, `features/panels/InsertPanel.tsx`) : les commandes du menu « / » (`filterItems`), par
+groupes ; un clic ou Entrée lance la commande dans une ligne vide préparée par `prepareSlot` (`insertBlocks.ts` : la
+ligne vide du curseur, sinon une nouvelle ligne après son bloc) ; le bloc courant n'est jamais transformé. Glisser un
+élément pose `application/x-inkoi-insert` ; l'extension `InsertDrop` (`handleDrop`) choisit la frontière entre deux
+blocs de premier niveau (moitié haute ou basse du bloc survolé) et y insère. Grille de tableau (`tableGrid.tsx`) :
+dans le panneau, et au curseur pour « / Tableau » (`TableGridHost`), 8 × 8 au plus, au survol ou aux flèches.
+Séparateurs : attribut global `variant` de `horizontalRule` (`pageLayout.ts`, `data-variant`), sinon le style de la
+page (`divider`, panneau Apparence), sinon le trait fin ; règles CSS une fois par style (`editor.css`), et
+`dividerCss` pour l'export HTML. Saut de page : nœud `pageBreak` (atome), espace marqué à l'écran, `break-after: page`
+à l'impression et en HTML, `pageBreak: 'after'` en PDF, `PageBreak` en Word, `<div style="break-after: page">` en
+Markdown.
+
 **Description de page** (#287) : colonne `page_meta.description` = `{ text, hidden }` (Markdown léger, 4 000 caractères
 au plus ; vide, elle disparaît), migration `meta::MIGRATION_DESCRIPTION`, gardée par la corbeille et synchronisée avec
 la page. Affichée par `app/PageDescription.tsx` (rendu `MarkdownText`, écriture au clic), sous le titre, ou en tête

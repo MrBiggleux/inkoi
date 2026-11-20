@@ -5,6 +5,7 @@ import {
   CornerDownRight,
   House,
   Paintbrush,
+  SquarePlus,
   LibraryBig,
   ListTree,
   MessagesSquare,
@@ -187,6 +188,14 @@ export function CommandPalette() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <Paintbrush size={16} />,
         run: () => useLayout.getState().show('appearance'),
+      },
+      {
+        // Panneau « Insérer » (#316) : blocs à insérer d'un clic ou à glisser dans la page.
+        id: 'insertPanel',
+        label: t('panels.insert.title'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <SquarePlus size={16} />,
+        run: () => useLayout.getState().show('insert'),
       },
       {
         // Discussion avec l'IA (#7) : le panneau s'ouvre même sans IA, pour la configurer.
