@@ -1,5 +1,12 @@
 import { useId, type ReactNode } from 'react';
-import { stampText, WASHI, type StickerId, type WashiId } from './motifs';
+import {
+  STAMP_TEXT_WIDTH,
+  stampFit,
+  stampText,
+  WASHI,
+  type StickerId,
+  type WashiId,
+} from './motifs';
 
 /**
  * Bibliothèque de base (#91) : autocollants, washi tapes et tampons dessinés en SVG. Aucune
@@ -137,20 +144,24 @@ function Washi({ pattern }: { pattern: WashiId }) {
 
 /** Tampon encreur : double cadre et texte en capitales, un peu usé. */
 function Stamp({ text }: { text: string }) {
+  const { size, squeeze } = stampFit(text);
   return (
     <g fill="none" stroke="currentColor" opacity="0.88">
       <rect x="4" y="4" width="192" height="76" rx="10" strokeWidth="5" />
       <rect x="12" y="12" width="176" height="60" rx="6" strokeWidth="2" />
       <text
         x="100"
-        y="51"
+        y="43"
+        dominantBaseline="central"
         textAnchor="middle"
         fill="currentColor"
         stroke="none"
         fontFamily="var(--font-ui)"
-        fontSize={text.length > 12 ? 20 : 26}
+        fontSize={size}
         fontWeight="800"
         letterSpacing="2"
+        // Toujours dans le cadre : au besoin, le texte est resserré à sa largeur.
+        {...(squeeze && { textLength: STAMP_TEXT_WIDTH, lengthAdjust: 'spacingAndGlyphs' })}
       >
         {text.toUpperCase()}
       </text>
