@@ -596,7 +596,7 @@ impl SqliteStore {
             self.index_tasks(&page.id, &page.kind, &page.content)?;
             // Base aux propriétés inchangées : seules ses lignes changées sont réindexées.
             match diff {
-                Some(diff) if previous_properties.as_ref() == page.content.get("properties") => {
+                Some(diff) if !diff.full && previous_properties.as_ref() == page.content.get("properties") => {
                     self.index_search_rows(&page.id, &page.content, &diff)?
                 }
                 _ => self.index_search(&page.id, &page.kind, &page.content)?,

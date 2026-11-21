@@ -274,6 +274,7 @@ pub fn fts_query(input: &str) -> Option<String> {
 impl SqliteStore {
     /// Remplace le texte cherché d'une page (hors titre) ; seuls les blocs changés sont réécrits.
     pub(crate) fn index_search(&self, page_id: &str, kind: &PageKind, content: &Value) -> Result<()> {
+        // Dernier bloc d'un même nom gardé, comme avant (une ligne en double dans une base).
         let wanted: HashMap<String, String> = extract(kind, content).into_iter().map(|b| (b.block, b.text)).collect();
         let current: Vec<(i64, String, String)> = {
             let mut stmt = self
@@ -282,30 +283,57 @@ impl SqliteStore {
             let rows = stmt.query_map([page_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
             rows.collect::<std::result::Result<_, _>>()?
         };
-        let mut seen = HashSet::new();
-        let mut delete = self.conn.prepare_cached("DELETE FROM search_text WHERE id = ?1")?;
-        let mut update = self
+        // 1. Blocs inchangés (même nom, même texte) : rien à écrire.
+        let mut placed: HashSet<&str> = HashSet::new();
+        let mut free: Vec<&(i64, String, String)> = Vec::new();
+        for row in &current {
+            let (_, block, text) = row;
+            if wanted.get(block) == Some(text) && placed.insert(block.as_str()) {
+                continue;
+            }
+            free.push(row);
+        }
+        // 2. Blocs au même texte sous un autre nom (#5, audit lot 4) : un paragraphe ajouté en
+        //    tête décale le rang de tous les suivants. Seul leur nom change, et le déclencheur
+        //    de l'index plein texte ne suit que le texte : rien n'est réindexé.
+        let mut by_text: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (i, (_, _, text)) in free.iter().enumerate() {
+            by_text.entry(text.as_str()).or_default().push(i);
+        }
+        let mut used = vec![false; free.len()];
+        let mut rename = self
             .conn
-            .prepare_cached("UPDATE search_text SET text = ?2 WHERE id = ?1")?;
-        for (id, block, text) in &current {
-            match wanted.get(block) {
-                Some(new) if seen.insert(block.clone()) => {
-                    if new != text {
-                        update.execute(params![id, new])?;
-                    }
+            .prepare_cached("UPDATE search_text SET block = ?2 WHERE id = ?1")?;
+        let mut missing: Vec<(&str, &str)> = Vec::new();
+        for (block, text) in &wanted {
+            if placed.contains(block.as_str()) {
+                continue;
+            }
+            match by_text.get_mut(text.as_str()).and_then(Vec::pop) {
+                Some(i) => {
+                    used[i] = true;
+                    rename.execute(params![free[i].0, block])?;
                 }
-                _ => {
-                    delete.execute([id])?;
-                }
+                None => missing.push((block, text)),
             }
         }
+        // 3. Le reste : textes changés réécrits sur les lignes libres, puis ajouts ou retraits.
+        let mut spare = free.iter().zip(&used).filter(|(_, used)| !**used).map(|(row, _)| row.0);
+        let mut update = self
+            .conn
+            .prepare_cached("UPDATE search_text SET block = ?2, text = ?3 WHERE id = ?1")?;
         let mut insert = self
             .conn
             .prepare_cached("INSERT INTO search_text (page_id, block, text) VALUES (?1, ?2, ?3)")?;
-        for (block, text) in &wanted {
-            if !seen.contains(block) {
-                insert.execute(params![page_id, block, text])?;
-            }
+        for (block, text) in missing {
+            match spare.next() {
+                Some(id) => update.execute(params![id, block, text])?,
+                None => insert.execute(params![page_id, block, text])?,
+            };
+        }
+        let mut delete = self.conn.prepare_cached("DELETE FROM search_text WHERE id = ?1")?;
+        for id in spare {
+            delete.execute([id])?;
         }
         Ok(())
     }
@@ -679,5 +707,78 @@ mod tests {
         assert_eq!(found(&store, "compte"), [("doc".into(), String::new())]);
         assert_eq!(found(&store, "zoe"), [("doc".into(), "b2".into())]);
         assert!(store.get_setting(REINDEX_KEY).unwrap().is_none());
+    }
+
+    /// Blocs déplacés (audit lot 4) : appariés par texte, l'index reste celui d'une page écrite
+    /// d'un coup, et l'index plein texte reste cohérent.
+    #[test]
+    fn moved_blocks_keep_the_same_index() {
+        let paragraph = |text: &str| json!({ "type": "paragraph", "content": [{ "type": "text", "text": text }] });
+        let indexed = |store: &SqliteStore, id: &str| -> Vec<(String, String)> {
+            let mut stmt = store
+                .conn
+                .prepare("SELECT block, text FROM search_text WHERE page_id = ?1 AND block <> '' ORDER BY block")
+                .unwrap();
+            stmt.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+        let new_doc = |store: &SqliteStore| {
+            store
+                .create_page(NewPage {
+                    parent_id: None,
+                    title: "Document".into(),
+                    icon: None,
+                    kind: PageKind::Document,
+                })
+                .unwrap()
+                .id
+        };
+        let write = |store: &SqliteStore, id: &str, blocks: &[Value]| {
+            store
+                .update_page(
+                    id,
+                    PagePatch {
+                        content: Some(json!({ "type": "doc", "content": blocks })),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        };
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = new_doc(&store);
+        let mut blocks: Vec<Value> = (0..20).map(|i| paragraph(&format!("Paragraphe numéro {i}"))).collect();
+        // Deux paragraphes identiques : appariés l'un ou l'autre, sans perte.
+        blocks.push(paragraph("Paragraphe numéro 3"));
+        write(&store, &id, &blocks);
+        type Step<'a> = &'a dyn Fn(&mut Vec<Value>);
+        let steps: [Step; 5] = [
+            &|b| b.insert(0, paragraph("Ajouté en tête")),
+            &|b| {
+                b.remove(5);
+            },
+            &|b| {
+                let moved = b.remove(2);
+                b.push(moved);
+            },
+            &|b| b[7] = paragraph("Texte modifié girafe"),
+            &|b| b.truncate(4),
+        ];
+        for (n, step) in steps.iter().enumerate() {
+            step(&mut blocks);
+            write(&store, &id, &blocks);
+            let fresh = SqliteStore::open_in_memory().unwrap();
+            let other = new_doc(&fresh);
+            write(&fresh, &other, &blocks);
+            assert_eq!(indexed(&store, &id), indexed(&fresh, &other), "étape {n}");
+            store
+                .conn
+                .execute("INSERT INTO search (search) VALUES ('integrity-check')", [])
+                .unwrap();
+        }
+        let hits = store.search("tête", 10).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].block, "b0");
     }
 }

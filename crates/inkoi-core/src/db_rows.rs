@@ -16,6 +16,7 @@
 //! et une base sans ligne reste identique. Une base dont une ligne n'est pas un objet (contenu
 //! importé ou abîmé) garde ses lignes dans le JSON, telles quelles : rien n'est perdu.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use rusqlite::{params, OptionalExtension};
@@ -425,17 +426,17 @@ impl SqliteStore {
         };
         let mut diff = RowsDiff::default();
         let current = self.stored_rows_with_content(page_id)?;
+        // Lignes rangées appariées par identifiant (#97, audit lot 4) : une ligne insérée ou
+        // retirée au milieu ne réécrit plus toutes les suivantes, elles changent seulement de
+        // position. `matched[p]` : ancienne position de la ligne qui est désormais en `p`.
+        let (matched, duplicates) = self.realign_rows(page_id, &current, rows)?;
+        diff.full = duplicates;
         // Contenus riches gardés, par identifiant de ligne (seules les lignes qui en ont).
         let kept: HashMap<String, &str> = current
             .iter()
             .filter_map(|(data, content)| {
                 let content = content.as_deref()?;
-                let id = serde_json::from_str::<Value>(data)
-                    .ok()?
-                    .get("id")?
-                    .as_str()?
-                    .to_owned();
-                Some((id, content))
+                Some((row_id(data)?.into_owned(), content))
             })
             .collect();
         let mut write_data = self.conn.prepare_cached(
@@ -465,7 +466,7 @@ impl SqliteStore {
             };
             data.clear();
             serde_json::to_writer(&mut data, &*object)?;
-            let stored = current.get(position);
+            let stored = matched[position].map(|old| &current[old]);
             let data_changed = stored.map(|(d, _)| d.as_bytes()) != Some(data.as_slice());
             if data_changed {
                 // `to_writer` écrit de l'UTF-8 valide.
@@ -484,13 +485,16 @@ impl SqliteStore {
                 object.insert("content".into(), desired);
             }
         }
-        if current.len() > rows.len() {
-            self.conn.execute(
-                "DELETE FROM db_rows WHERE page_id = ?1 AND position >= ?2",
-                params![page_id, rows.len() as i64],
-            )?;
-            diff.removed = current[rows.len()..].iter().map(|(d, _)| d.clone()).collect();
+        let mut claimed = vec![false; current.len()];
+        for old in matched.iter().flatten() {
+            claimed[*old] = true;
         }
+        diff.removed = current
+            .iter()
+            .zip(&claimed)
+            .filter(|(_, claimed)| !**claimed)
+            .map(|((d, _), _)| d.clone())
+            .collect();
         Ok(Some(diff))
     }
 
@@ -510,6 +514,110 @@ impl SqliteStore {
                 },
             })
             .collect())
+    }
+
+    /// Apparie les lignes rangées (`current`, par position) et les lignes à ranger par leur
+    /// identifiant, retire les lignes disparues et déplace les autres à leur nouvelle position.
+    /// Les déplacements se font par plages (une insertion décale toutes les suivantes d'un
+    /// seul `UPDATE`), en deux temps par des positions négatives pour ne jamais heurter la clé
+    /// `(page_id, position)`. Rend, pour chaque nouvelle position, l'ancienne (ou `None` pour
+    /// une ligne nouvelle) ; une ligne sans identifiant ou en double est traitée en nouvelle.
+    fn realign_rows(
+        &self,
+        page_id: &str,
+        current: &[(String, Option<String>)],
+        rows: &[Value],
+    ) -> Result<(Vec<Option<usize>>, bool)> {
+        // Rangement par position : toujours juste (une ligne déplacée est réécrite à sa nouvelle
+        // place), et sans surcoût quand le nombre de lignes ne change pas (cellule modifiée, et
+        // même un déplacement, rare). Ligne ajoutée ou retirée : apparier par identifiant, sauf
+        // si chaque ligne est restée à sa place (ajout ou retrait à la fin).
+        let in_place = rows.len() == current.len()
+            || rows.iter().zip(current).all(|(row, (data, _))| {
+                row.get("id")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| last_id_is(data, id))
+            });
+        if in_place {
+            if current.len() > rows.len() {
+                self.conn.execute(
+                    "DELETE FROM db_rows WHERE page_id = ?1 AND position >= ?2",
+                    params![page_id, rows.len() as i64],
+                )?;
+            }
+            let matched = (0..rows.len()).map(|p| (p < current.len()).then_some(p)).collect();
+            return Ok((matched, false));
+        }
+        let mut by_id: HashMap<Cow<str>, usize> = HashMap::with_capacity(current.len());
+        let mut duplicates = false;
+        for (old, (data, _)) in current.iter().enumerate() {
+            if let Some(id) = row_id(data) {
+                duplicates |= by_id.insert(id, old).is_some();
+            }
+        }
+        let mut ids = std::collections::HashSet::with_capacity(rows.len());
+        let matched: Vec<Option<usize>> = rows
+            .iter()
+            .map(|row| {
+                let id = row.get("id").and_then(Value::as_str)?;
+                duplicates |= !ids.insert(id);
+                by_id.remove(id)
+            })
+            .collect();
+        // Cas courant (cellule modifiée, ligne ajoutée à la fin) : rien ne bouge.
+        let stays = |(new, old): (usize, &Option<usize>)| old.is_none_or(|old| old == new);
+        if matched.iter().enumerate().all(stays) && by_id.values().all(|old| *old >= rows.len()) {
+            if current.len() > rows.len() {
+                self.conn.execute(
+                    "DELETE FROM db_rows WHERE page_id = ?1 AND position >= ?2",
+                    params![page_id, rows.len() as i64],
+                )?;
+            }
+            return Ok((matched, duplicates));
+        }
+        // Lignes disparues : retirées (et leurs positions libérées).
+        let mut delete = self
+            .conn
+            .prepare_cached("DELETE FROM db_rows WHERE page_id = ?1 AND position = ?2")?;
+        let mut claimed = vec![false; current.len()];
+        for old in matched.iter().flatten() {
+            claimed[*old] = true;
+        }
+        for (old, _) in claimed.iter().enumerate().filter(|(_, c)| !**c) {
+            delete.execute(params![page_id, old as i64])?;
+        }
+        // Déplacements groupés en plages d'anciennes positions consécutives au même décalage.
+        let mut moves: Vec<(usize, usize)> = matched
+            .iter()
+            .enumerate()
+            .filter_map(|(new, old)| old.filter(|old| *old != new).map(|old| (old, new)))
+            .collect();
+        moves.sort_unstable();
+        let mut park = self.conn.prepare_cached(
+            "UPDATE db_rows SET position = -(position + ?4) - 1
+             WHERE page_id = ?1 AND position BETWEEN ?2 AND ?3",
+        )?;
+        let mut start = 0;
+        while start < moves.len() {
+            let (first_old, first_new) = moves[start];
+            let offset = first_new as i64 - first_old as i64;
+            let mut end = start;
+            while end + 1 < moves.len()
+                && moves[end + 1].0 == moves[end].0 + 1
+                && moves[end + 1].1 as i64 - moves[end + 1].0 as i64 == offset
+            {
+                end += 1;
+            }
+            park.execute(params![page_id, first_old as i64, moves[end].0 as i64, offset])?;
+            start = end + 1;
+        }
+        if !moves.is_empty() {
+            self.conn.execute(
+                "UPDATE db_rows SET position = -position - 1 WHERE page_id = ?1 AND position < 0",
+                [page_id],
+            )?;
+        }
+        Ok((matched, duplicates))
     }
 
     /// Lignes d'une page, à remettre telles quelles (corbeille) ; le contenu riche d'une ligne
@@ -532,12 +640,45 @@ impl SqliteStore {
     }
 }
 
+/// La dernière clé `"id"` du JSON rangé (celle de la ligne : clés dans l'ordre, `cells` avant
+/// `id`) vaut-elle `id` ? Lu à rebours sur quelques dizaines d'octets, sans analyser le JSON.
+fn last_id_is(data: &str, id: &str) -> bool {
+    const KEY: &[u8] = b"\"id\":\"";
+    let bytes = data.as_bytes();
+    let Some(mut at) = bytes.len().checked_sub(KEY.len()) else {
+        return false;
+    };
+    loop {
+        if bytes[at..].starts_with(KEY) {
+            let rest = &bytes[at + KEY.len()..];
+            return rest.starts_with(id.as_bytes()) && rest.get(id.len()) == Some(&b'"');
+        }
+        if at == 0 {
+            return false;
+        }
+        at -= 1;
+    }
+}
+
+/// Identifiant d'une ligne rangée, lu sans analyser le reste de son JSON (emprunté au texte,
+/// sauf s'il contient un échappement).
+fn row_id(data: &str) -> Option<Cow<'_, str>> {
+    #[derive(serde::Deserialize)]
+    struct Id<'a> {
+        #[serde(borrow)]
+        id: Option<Cow<'a, str>>,
+    }
+    serde_json::from_str::<Id>(data).ok()?.id
+}
+
 /// Lignes réécrites par `store_rows` : rang et ancien JSON (`None` : ligne nouvelle), puis les
-/// lignes retirées en fin de liste. Les index dérivés (recherche) ne relisent que celles-là.
+/// lignes retirées. Les index dérivés (recherche) ne relisent que celles-là.
 #[derive(Debug, Default)]
 pub(crate) struct RowsDiff {
     pub changed: Vec<(usize, Option<String>)>,
     pub removed: Vec<String>,
+    /// Identifiants en double (avant ou après) : l'index de la base est refait en entier.
+    pub full: bool,
 }
 
 /// JSON à garder dans `pages.content` : sans les lignes rangées dans `db_rows` (`"rows": []`),
@@ -655,6 +796,87 @@ mod tests {
         store.import_page(&copy).unwrap();
         assert_eq!(store.get_page("copie").unwrap().content, edited);
         assert_eq!(store.stored_rows("copie").unwrap().len(), 2);
+    }
+
+    /// Lignes de la recherche d'une page (bloc, texte), triées.
+    fn indexed_rows(store: &SqliteStore, id: &str) -> Vec<(String, String)> {
+        let mut stmt = store
+            .conn
+            .prepare("SELECT block, text FROM search_text WHERE page_id = ?1 AND block LIKE 'r:%' ORDER BY block")
+            .unwrap();
+        stmt.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect()
+    }
+
+    /// Insertions, suppressions et déplacements au milieu (audit, lot 4) : les lignes sont
+    /// appariées par identifiant ; après chaque écriture, la base relue, les contenus riches et
+    /// l'index de recherche sont ceux d'une base écrite d'un coup.
+    #[test]
+    fn rows_moved_inserted_or_removed_in_the_middle_keep_everything() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let with_content = |id: &str, name: &str| {
+            let mut r = row(id, name);
+            r["content"] = doc(&format!("Détail {name}"));
+            r
+        };
+        let mut rows: Vec<Value> = (0..12)
+            .map(|i| with_content(&format!("r{i}"), &format!("Ligne {i}")))
+            .collect();
+        write(&store, &id, content(rows.clone()));
+        let mut seed: u64 = 7;
+        let mut next = |n: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as usize) % n.max(1)
+        };
+        for step in 0..80 {
+            match step % 5 {
+                0 => {
+                    let at = next(rows.len() + 1);
+                    rows.insert(at, with_content(&format!("n{step}"), &format!("Nouvelle {step}")));
+                }
+                1 if rows.len() > 2 => {
+                    rows.remove(next(rows.len()));
+                }
+                2 => {
+                    let from = next(rows.len());
+                    let moved = rows.remove(from);
+                    rows.insert(next(rows.len() + 1), moved);
+                }
+                3 => {
+                    let at = next(rows.len());
+                    rows[at]["cells"]["t"] = json!(format!("Modifiée {step}"));
+                }
+                _ => {
+                    // Une ligne sans identifiant ; après 40 étapes, des identifiants en double
+                    // aussi (lignes et contenus toujours justes).
+                    rows.insert(0, json!({ "cells": { "t": format!("Sans id {step}") } }));
+                    if step >= 40 {
+                        let at = next(rows.len() + 1);
+                        let mut copy = rows[next(rows.len())].clone();
+                        copy["cells"]["t"] = json!(format!("Double {step}"));
+                        rows.insert(at, copy);
+                    }
+                }
+            }
+            write(&store, &id, content(rows.clone()));
+            let read = store.get_page(&id).unwrap().content;
+            assert_eq!(read["rows"], json!(rows), "étape {step}");
+            assert_eq!(store.stored_rows(&id).unwrap().len(), rows.len());
+
+            // Index de recherche : comparé tant que les identifiants sont uniques (des doublons,
+            // que l'interface ne crée jamais, gardent le comportement d'avant).
+            let mut ids = std::collections::HashSet::new();
+            if !rows.iter().filter_map(|r| r["id"].as_str()).all(|id| ids.insert(id)) {
+                continue;
+            }
+            let fresh = SqliteStore::open_in_memory().unwrap();
+            let other = base(&fresh);
+            write(&fresh, &other, content(rows.clone()));
+            assert_eq!(indexed_rows(&store, &id), indexed_rows(&fresh, &other), "étape {step}");
+        }
     }
 
     fn doc(text: &str) -> Value {

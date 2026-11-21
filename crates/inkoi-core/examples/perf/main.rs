@@ -107,6 +107,16 @@ fn twice<T>(mut f: impl FnMut() -> T) -> (f64, f64, T) {
     (cold, start.elapsed().as_secs_f64() * 1e3, value)
 }
 
+/// Deux opérations différentes à la suite (par exemple insérer puis retirer) : leurs durées.
+fn twice_steps(mut first: impl FnMut(), mut second: impl FnMut()) -> (f64, f64, ()) {
+    let start = Instant::now();
+    first();
+    let a = start.elapsed().as_secs_f64() * 1e3;
+    let start = Instant::now();
+    second();
+    (a, start.elapsed().as_secs_f64() * 1e3, ())
+}
+
 /// Parcourt un contenu JSON : appelle `f` sur chaque objet.
 fn walk(value: &Value, f: &mut impl FnMut(&serde_json::Map<String, Value>)) {
     match value {
@@ -286,6 +296,45 @@ fn run(dir: &Path) {
         (cold, warm),
         Some(30.0),
         "agenda, modèles : seuls les blocs changés rejoignent l'état",
+    );
+
+    // Paragraphe ajouté puis retiré en tête : tous les blocs suivants changent de rang.
+    let paragraph =
+        serde_json::json!({"type": "paragraph", "content": [{"type": "text", "text": "Nouveau paragraphe en tête"}]});
+    let (added, removed, _) = twice_steps(
+        || {
+            let mut with_block = current.clone();
+            with_block["content"]
+                .as_array_mut()
+                .expect("blocs")
+                .insert(0, paragraph.clone());
+            store
+                .update_page(
+                    &marks.heavy_document,
+                    PagePatch {
+                        content: Some(with_block),
+                        ..Default::default()
+                    },
+                )
+                .expect("ajout");
+        },
+        || {
+            store
+                .update_page(
+                    &marks.heavy_document,
+                    PagePatch {
+                        content: Some(current.clone()),
+                        ..Default::default()
+                    },
+                )
+                .expect("retrait");
+        },
+    );
+    add(
+        "Paragraphe ajouté puis retiré en tête de ce document",
+        (added, removed),
+        Some(100.0),
+        "ajout / retrait (et non froid / chaud) ; index de recherche par bloc",
     );
 
     let summaries = store.list_pages().expect("pages");
@@ -504,6 +553,43 @@ fn run(dir: &Path) {
         (cold, warm),
         Some(100.0),
         "une ligne réécrite dans `db_rows` (#97)",
+    );
+
+    // Ligne ajoutée puis retirée au milieu de la base : les suivantes changent de position.
+    let middle = edited["rows"][10_000].clone();
+    let (inserted, removed, _) = twice_steps(
+        || {
+            let mut with_row = edited.clone();
+            let mut row = middle.clone();
+            row["id"] = Value::String("perf-inserted".into());
+            with_row["rows"].as_array_mut().expect("lignes").insert(10_000, row);
+            store
+                .update_page(
+                    &marks.heavy_database,
+                    PagePatch {
+                        content: Some(with_row),
+                        ..Default::default()
+                    },
+                )
+                .expect("insertion");
+        },
+        || {
+            store
+                .update_page(
+                    &marks.heavy_database,
+                    PagePatch {
+                        content: Some(edited.clone()),
+                        ..Default::default()
+                    },
+                )
+                .expect("suppression");
+        },
+    );
+    add(
+        "Insertion puis suppression d'une ligne au milieu de cette base",
+        (inserted, removed),
+        Some(100.0),
+        "insertion / suppression (et non froid / chaud)",
     );
 
     // Renommer, déplacer (lot 3 de l'audit) : avant, la base entière était relue et réassemblée

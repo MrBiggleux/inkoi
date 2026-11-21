@@ -1,4 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
@@ -119,7 +128,10 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
   useEffect(() => {
     shownRef.current = view.id;
   }, [view.id]);
-  const rows = useMemo(() => visibleRows(db, view, search), [db, view, search]);
+  // Astuce React : `useDeferredValue` laisse le champ de recherche se mettre à jour d'abord ; le
+  // filtrage des lignes (20 000 dans la base de référence) suit dans un rendu de moindre priorité.
+  const query = useDeferredValue(search);
+  const rows = useMemo(() => visibleRows(db, view, query), [db, view, query]);
   const context = useMemo<DatabaseContextValue>(
     () => ({
       pageId: page.id,

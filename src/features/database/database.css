@@ -95,6 +95,9 @@
 
 .table-wrap {
   overflow-x: auto;
+  /* Sans cela, `overflow-y` vaudrait `auto` : le tableau deviendrait le défilement des lignes
+     virtualisées au lieu de la page. */
+  overflow-y: hidden;
   border: var(--border-line);
   border-radius: var(--radius);
   background: var(--bg-elev);
@@ -115,6 +118,12 @@
   border-right: var(--border-line);
   text-align: left;
   vertical-align: middle;
+}
+.db-table tr.db-spacer td {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
 }
 .db-table th:last-child,
 .db-table td:last-child {

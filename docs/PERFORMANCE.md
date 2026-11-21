@@ -167,6 +167,36 @@ chacune ajoutée au journal avec le compactage par défaut (64 mises à jour ou 
 | Lecture d'une modification              |        0,07 |     — |       | 1 fichier déchiffré                            |
 | Lecture sans changement                 |        0,02 |     — |       | aucun fichier déchiffré (numéros des fichiers) |
 
+### Lignes de base et blocs de recherche déplacés (audit, lot 4)
+
+Même base de référence, exemple `perf`, plusieurs passages en alternance avec `main` (machine partagée, bruit de
+±20 ms). Les deux premières lignes mesurent une insertion puis une suppression, et non froid puis chaud.
+
+| Opération                                                 | Avant (ms) | Après (ms) | Cible (ms) | Remarque                                          |
+| --------------------------------------------------------- | ---------- | ---------- | ---------: | ------------------------------------------------- |
+| Ligne insérée puis retirée au milieu de la base (20 000)  | 730 à 955  | 307 à 420  |        100 | lignes appariées par identifiant, décalage groupé |
+| Paragraphe ajouté puis retiré en tête du document (2 000) | 104 à 130  | 32 à 48    |        100 | blocs de recherche appariés par texte             |
+| Enregistrement d'une cellule, chaud                       | 83 à 111   | 81 à 89    |        100 | inchangé (rangement par position gardé)           |
+
+- `db_rows` reste rangé par position (aucune migration). Quand le nombre de lignes change, les lignes sont appariées par
+  leur identifiant : les suivantes changent seulement de position, par plages, en deux `UPDATE` (positions négatives
+  intermédiaires, pour ne jamais heurter la clé). Elles ne sont plus réécrites ni réindexées. Le reste de l'insertion
+  (≈ 230 ms) est ce décalage de 10 000 clés dans une table `WITHOUT ROWID`.
+- Recherche (#5) : un bloc dont seul le rang change garde sa ligne de `search_text`, renommée ; le déclencheur de
+  l'index plein texte ne suit que le texte (`AFTER UPDATE OF text`), rien n'est réindexé.
+
+Interface, base de 20 000 lignes en vue tableau, build de production (moteur de démonstration, Chromium sans écran) :
+
+| Opération                           | Avant                            | Après                      |
+| ----------------------------------- | -------------------------------- | -------------------------- |
+| Ouverture de la vue                 | 12,4 s                           | 0,9 s                      |
+| Frappe dans la recherche de la base | tâches de 2,3 à 4,7 s par touche | une tâche de 78 ms en tout |
+| Défilement (crans de 300 px)        | tâches de 1,0 à 1,8 s par cran   | aucune tâche longue        |
+
+Tableau virtualisé dans le défilement de la page (virtualiseur commun avec les vues en cartes), lignes, en-têtes et
+pieds en `memo`, recherche différée (`useDeferredValue`). À suivre : la vue Kanban n'est pas virtualisée (20 s pour
+20 000 cartes en mode développement), ni l'arbre des pages tout déplié.
+
 ### Interface (mode démo, Chromium sans écran)
 
 | Mesure                                                                                               |                                    Résultat |  Cible | Écart     |

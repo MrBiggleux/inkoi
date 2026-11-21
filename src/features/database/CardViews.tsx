@@ -1,11 +1,8 @@
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { keepsColumns } from './columns';
 import { ChevronRight, Plus } from 'lucide-react';
 import {
   memo,
-  useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -20,6 +17,7 @@ import { Tag } from './OptionPicker';
 import { groupsOf, groupValue, isGroupable } from './groups';
 import { addRow, updateView } from './ops';
 import { RowPreviewBadges } from './RowPreviewBadges';
+import { useScrollVirtualizer } from './scrollVirtualizer';
 import { cellText, formatDate, titleProperty } from './values';
 
 /**
@@ -38,60 +36,6 @@ const CARD_SIZES = {
   large: { width: 320, image: 200 },
 } as const;
 const GAP = 16;
-
-/** Défilement de la page qui contient la vue (ou du document, à défaut). */
-function scrollParent(el: HTMLElement | null): HTMLElement | null {
-  let node = el?.parentElement ?? null;
-  while (node) {
-    const { overflowY } = getComputedStyle(node);
-    if (overflowY === 'auto' || overflowY === 'scroll') return node;
-    node = node.parentElement;
-  }
-  return (document.scrollingElement as HTMLElement | null) ?? null;
-}
-
-/**
- * Liste virtualisée dans le défilement de la page : la position de la liste dans ce défilement
- * (`scrollMargin`) est mesurée à l'affichage et quand la page change de taille.
- */
-function useScrollVirtualizer(
-  count: number,
-  estimate: (index: number) => number,
-  key: (index: number) => string,
-) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const [scroller, setScroller] = useState<HTMLElement | null>(null);
-  const [margin, setMargin] = useState(0);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    const parent = scrollParent(list);
-    setScroller(parent);
-    if (!list || !parent) return;
-    const measure = () => {
-      const top =
-        list.getBoundingClientRect().top - parent.getBoundingClientRect().top + parent.scrollTop;
-      setMargin(Math.round(top));
-      setWidth(list.clientWidth);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    observer.observe(parent);
-    return () => observer.disconnect();
-  }, []);
-  // Astuce React : `useVirtualizer` se recalcule à chaque rendu ; ses options sont lues à jour.
-  const virtualizer = useVirtualizer({
-    count,
-    getScrollElement: () => scroller,
-    estimateSize: estimate,
-    // Mesures rangées par élément (et non par position) : replier un groupe ne les décale pas.
-    getItemKey: key,
-    overscan: 4,
-    scrollMargin: margin,
-  });
-  return { listRef, virtualizer, width, margin };
-}
 
 /** Lignes regroupées par la sélection de la vue (ou un seul groupe sans titre). */
 function useGroups(db: DatabaseContent, view: View, rows: Row[]) {
