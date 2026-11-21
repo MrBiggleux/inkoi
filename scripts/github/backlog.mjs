@@ -621,6 +621,23 @@ export const epiques = [
     ],
     dependances: ['F2'],
   },
+  {
+    cle: 'L1',
+    titre: 'Projets Livre',
+    phase: 0,
+    domaines: ['editor', 'core'],
+    priorite: 'medium',
+    adr: ['0016'],
+    objectif:
+      "Écrire un livre dans Inkoi et le publier : un projet Livre dont les parties (couverture, introduction, table des matières, chapitres, index…) sont des documents de l'arbre, des notes de bas de page, un compteur de mots avec objectifs, et l'assemblage en PDF mis en page et en EPUB.",
+    criteres: [
+      "Un livre se crée depuis un modèle, ses parties s'ajoutent et se réordonnent dans l'arbre, au clavier comme à la souris",
+      "Export PDF : table des matières paginée, notes en bas de page, en-têtes et pieds, format, marges et polices choisis ; 300 pages en moins de 10 s, hors du fil de l'interface",
+      'Export EPUB 3 validé par EPUBCheck',
+      "Rien n'est perdu si l'on retire le rôle d'une partie ou si l'on ouvre le livre dans une version antérieure",
+    ],
+    dependances: ['D0', 'B2', 'B3'],
+  },
 ];
 
 /**
@@ -2976,6 +2993,161 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Lecture seule : rien ne part vers Notion',
       "Débit de l'API respecté, import interrompu proprement",
     ],
+  },
+  {
+    cle: 'L1.1',
+    epique: 'L1',
+    titre: 'feat(editor): notes de bas de page',
+    taille: 'L',
+    dependances: [],
+    contexte:
+      "Les notes de bas de page manquent aux documents comme aux livres (ADR 0016 §2). Elles se livrent seules, avant le reste de l'épique.",
+    aFaire: [
+      'Nœud TipTap `footnote` en ligne et atomique : texte de la note en attribut (texte, marques, liens, mentions), édité dans une petite fenêtre au clic ou au clavier ; numéro calculé, jamais enregistré',
+      'Insertion par la commande `/`, le panneau Insérer et un raccourci nommé ; liste des notes en bas du document, avec liens aller et retour',
+      'Cœur Rust : conversion Yjs, texte de la note indexé par la recherche, cas partagés TS / Rust',
+      'Exports : PDF en bas de page, HTML, DOCX et Markdown (`[^1]`) en fin de document ; imports Markdown et Notion',
+      'Textes en trois langues, aide, moteur de démonstration',
+    ],
+    criteres: [
+      'Ajouter, modifier, déplacer ou supprimer une note renumérote les suivantes',
+      'Aller-retour Markdown sans perte ; un document à 200 notes reste fluide à la saisie',
+    ],
+  },
+  {
+    cle: 'L1.2',
+    epique: 'L1',
+    titre: 'feat(core): page Livre, rôles des parties et réglages de mise en page',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'Base du projet Livre (ADR 0016 §1) : un type de page dont le contenu est la mise en page, et des enfants qui restent des documents avec un rôle.',
+    aFaire: [
+      '`PageKind::Book` ; contenu versionné et validé par le cœur (`docs/formats/book.md`) : auteur, langue, format, marges, polices, numérotation des notes, chapitres sur page impaire, en-têtes et pieds',
+      '`page_meta.bookRole` synchronisé (cover, titlePage, dedication, introduction, toc, part, chapter, appendix, index, acknowledgements, backCover) ; page sans rôle = chapitre',
+      "Commande de lecture du plan du livre (parties dans l'ordre de l'arbre, rôles, mots) sans relire les contenus",
+      "Contrat TS, moteur de démonstration (un livre d'exemple), types générés",
+    ],
+    criteres: [
+      'Une version antérieure garde le livre tel quel (type inconnu conservé)',
+      'Retirer un rôle ou sortir une page du livre ne perd rien',
+    ],
+  },
+  {
+    cle: 'L1.3',
+    epique: 'L1',
+    titre: "feat(ui): arborescence du livre, panneau de mise en page et couverture à l'accueil",
+    taille: 'M',
+    dependances: ['L1.2'],
+    contexte: "Construire le livre depuis l'arbre et le voir comme un livre (ADR 0016 §1 et §6).",
+    aFaire: [
+      "Menu du livre dans l'arbre : ajouter la couverture, la page de titre, l'introduction, la table des matières, l'index, une partie, « Ajouter un chapitre » ; icônes par rôle",
+      'Page du livre : plan des parties (réordonnables), mots par partie, panneau de mise en page (format, marges, polices) avec aperçu',
+      "Carte de l'accueil et de la bibliothèque avec la couverture en image, ou une couverture dessinée (titre, auteur) aux couleurs de contenu",
+      "Clavier, lecteurs d'écran, « réduire les animations », trois langues, aide",
+    ],
+    criteres: [
+      'Tout se fait au clavier',
+      "Réordonner un chapitre dans l'arbre change l'ordre du livre",
+    ],
+  },
+  {
+    cle: 'L1.4',
+    epique: 'L1',
+    titre: 'spike(export): moteur de composition du livre en PDF',
+    taille: 'S',
+    dependances: [],
+    contexte:
+      'Choisir le moteur PDF du livre (ADR 0016 §3) : Typst (crate Rust), pdfmake (déjà là) ou Paged.js (WebView).',
+    aFaire: [
+      'Prototype de chaque candidat sur un livre de 300 pages : notes de bas de page, table des matières paginée, en-têtes courants, polices de la suite et polices choisies, césure française',
+      "Mesures : durée hors du fil de l'interface, poids ajouté à l'installateur, mémoire",
+      "Conclusion dans l'ADR 0016 (moteur retenu, raisons, chiffres)",
+    ],
+    criteres: ["Choix argumenté et chiffré, accepté par l'auteur avant {{L1.5}}"],
+    etiquettes: ['type: spike'],
+  },
+  {
+    cle: 'L1.5',
+    epique: 'L1',
+    titre: 'feat(export): export PDF du livre mis en page',
+    taille: 'L',
+    dependances: ['L1.1', 'L1.2', 'L1.4'],
+    contexte:
+      'Assembler le livre et le composer en PDF avec le moteur retenu par {{L1.4}} (ADR 0016 §3).',
+    aFaire: [
+      "Modèle de livre neutre construit en Rust (parties, blocs, notes rattachées, termes d'index), testé ; partagé avec l'EPUB",
+      'Table des matières paginée, notes en bas de page (par chapitre ou sur tout le livre), en-têtes et pieds courants, chapitres sur page impaire, couverture et 4e de couverture',
+      'Fenêtre « Exporter le livre » : format, marges, polices, interligne, aperçu des premières pages ; progression et annulation',
+      'Images des parties reprises des pièces jointes, aucune ressource réseau',
+    ],
+    criteres: [
+      "300 pages en moins de 10 s, hors du fil de l'interface",
+      'Polices embarquées ; texte sélectionnable et liens de la table des matières',
+    ],
+  },
+  {
+    cle: 'L1.6',
+    epique: 'L1',
+    titre: 'feat(export): export EPUB 3 du livre',
+    taille: 'M',
+    dependances: ['L1.5'],
+    contexte: 'Les auteurs auto-édités publient surtout en EPUB (ADR 0016 §3).',
+    aFaire: [
+      'XHTML par chapitre depuis le modèle de livre, `content.opf`, `nav.xhtml`, `toc.ncx`, couverture, métadonnées (auteur, langue, ISBN facultatif)',
+      'Notes `epub:type="footnote"` en fin de chapitre avec lien retour ; index en liens',
+      'Archive construite avec fflate, sans nouvelle dépendance ; feuille de style sobre, polices facultatives',
+    ],
+    criteres: [
+      'EPUBCheck ne signale aucune erreur (test lancé en local)',
+      'Lisible dans Apple Livres, Calibre et une liseuse Kobo',
+    ],
+  },
+  {
+    cle: 'L1.7',
+    epique: 'L1',
+    titre: 'feat(editor): index manuel du livre',
+    taille: 'M',
+    dependances: ['L1.5'],
+    contexte: "Index généré depuis des termes marqués par l'auteur (ADR 0016 §4).",
+    aFaire: [
+      'Marque TipTap `indexTerm` (entrée, sous-entrée facultative) posée sur une sélection, listée dans un panneau',
+      "Page Index générée à l'export : tri selon la langue du livre, numéros de page en PDF, liens en EPUB",
+    ],
+    criteres: ['Un terme marqué dans trois chapitres liste ses trois pages'],
+  },
+  {
+    cle: 'L1.8',
+    epique: 'L1',
+    titre: "feat(editor): compteur de mots et objectifs d'écriture",
+    taille: 'M',
+    dependances: ['L1.2'],
+    contexte:
+      'Les écrivains suivent leur avancement : mots du document et du livre, objectif total et objectif du jour (ADR 0016 §5).',
+    aFaire: [
+      "Nombre de mots calculé par le cœur à l'écriture, depuis le texte extrait pour la recherche (aucun document relu)",
+      "Barre d'état du document : mots, signes, temps de lecture ; total et détail par partie pour un livre",
+      'Objectifs facultatifs (livre, jour) ; table `writing_days(page_id, day, words)` par migration en transaction avec sauvegarde, non synchronisée ; graphique et série de jours',
+      "Widget d'accueil « Écriture du jour »",
+    ],
+    criteres: [
+      "Le compte suit la saisie sans ralentir l'éditeur (cible de l'ADR 0007)",
+      "Le journal verrouillé n'entre dans aucun compte partagé",
+    ],
+  },
+  {
+    cle: 'L1.9',
+    epique: 'L1',
+    titre: 'feat(templates): modèles Roman et Essai',
+    taille: 'S',
+    dependances: ['L1.3'],
+    contexte: 'Démarrer un livre prêt à écrire (ADR 0016 §6).',
+    aFaire: [
+      'Roman : couverture, page de titre, table des matières, trois chapitres',
+      "Essai : en plus, introduction, notes de bas de page d'exemple et index",
+      'Dans « Nouveau » et la galerie de modèles, en trois langues',
+    ],
+    criteres: ["Un livre créé depuis un modèle s'exporte en PDF et en EPUB sans retouche"],
   },
 ];
 

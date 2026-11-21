@@ -83,6 +83,8 @@ flowchart LR
   C2 --> C6[C6 Tableaux de bord]
   C3 --> C6
   C7 --> C6
+  B2 --> L1[L1 Projets Livre]
+  B3 --> L1
 ```
 
 ## 3. Règles de découpage
@@ -139,6 +141,7 @@ flowchart LR
 | C8   | Connecteur Confluence                                            | 1     | connectors      | 0006, 0007       |
 | C9   | Connecteur Google Agenda                                         | 1     | connectors      | 0006, 0007       |
 | C10  | Import depuis Notion                                             | 1     | connectors      | 0006             |
+| L1   | Projets Livre (ADR proposé)                                      | —     | editor, core    | 0016             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -513,6 +516,27 @@ résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
 - `feat(dashboard): widgets GitHub` (M). Dépôts, PR, statistiques, vue d'un projet.
 - `feat(dashboard): widgets Jira` (S). Filtre, tableau, mes tickets, compteurs.
 - `feat(ai): tableau de bord proposé par l'IA` (M).
+
+### Projets Livre (ADR 0016, proposé)
+
+**L1. Projets Livre** : écrire un livre et le publier en PDF et en EPUB. Pas encore de phase :
+elle se choisit à l'acceptation de l'ADR 0016.
+
+- `feat(editor): notes de bas de page` (L). Nœud en ligne, numéro calculé, Yjs, recherche,
+  tous les exports ; utile à tous les documents, livré seul en premier.
+- `feat(core): page Livre, rôles des parties et réglages de mise en page` (M). `PageKind::Book`,
+  `page_meta.bookRole` ; les parties restent des documents.
+- `feat(ui): arborescence du livre, panneau de mise en page et couverture à l'accueil` (M,
+  L1.2). « Ajouter un chapitre », la couverture, l'introduction, la table des matières, l'index.
+- `spike(export): moteur de composition du livre en PDF` (S). Typst, pdfmake ou Paged.js,
+  mesurés sur 300 pages.
+- `feat(export): export PDF du livre mis en page` (L, L1.1, L1.2, L1.4). Table des matières
+  paginée, notes en bas de page, en-têtes, format, marges et polices.
+- `feat(export): export EPUB 3 du livre` (M, L1.5). Validé par EPUBCheck.
+- `feat(editor): index manuel du livre` (M, L1.5). Termes marqués, page Index générée.
+- `feat(editor): compteur de mots et objectifs d'écriture` (M, L1.2). Mots par document et par
+  livre, objectif total et du jour, historique local.
+- `feat(templates): modèles Roman et Essai` (S, L1.3).
 
 ### Plus tard
 
