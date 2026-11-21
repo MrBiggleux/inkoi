@@ -1,4 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { keepsColumns } from './columns';
 import { ChevronRight, Plus } from 'lucide-react';
 import {
   memo,
@@ -281,8 +282,10 @@ function VirtualCards({
     (i) => (items[i]?.kind === 'group' ? 44 : estimate),
     (i) => items[i]?.key ?? String(i),
   );
-  const wanted = Math.max(1, columns(width));
-  if (width && wanted !== count) setCount(wanted);
+  // Le nombre de colonnes ne change que si la largeur l'impose vraiment : la largeur d'une barre
+  // de défilement près, le nombre actuel est gardé. Sans cette marge, une barre qui apparaît puis
+  // disparaît ferait alterner les colonnes sans fin.
+  if (width && !keepsColumns(count, columns, width)) setCount(Math.max(1, columns(width)));
   return (
     <div ref={listRef} className={className} style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map((virtual) => {

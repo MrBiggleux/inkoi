@@ -370,7 +370,12 @@
   color: var(--text-faint);
 }
 .db-inline .database {
+  /* Défilement horizontal seulement (tableau large). Sans `overflow-y`, il vaudrait `auto` et
+     deviendrait le conteneur de défilement des vues virtualisées : une barre verticale
+     passagère y changeait la largeur de la galerie, qui changeait son nombre de colonnes, en
+     boucle. La page défile, la vue intégrée suit. */
   overflow-x: auto;
+  overflow-y: hidden;
 }
 .db-inline-picker p {
   display: flex;
