@@ -2348,9 +2348,9 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     epique: 'D7',
     titre: 'feat(export): livre de recettes en PDF',
     taille: 'M',
-    dependances: ['D7.5'],
+    dependances: ['D7.5', 'L1.5'],
     contexte:
-      "Imprimer ou offrir son livre de recettes. Reprend l'assemblage des projets Livre (ADR 0016, épique L1) une fois l'export PDF du livre en place.",
+      "Imprimer ou offrir son livre de recettes. Reprend l'assemblage des projets Livre (ADR 0016) et l'export PDF du livre ({{L1.5}}).",
     aFaire: [
       'Couverture (photo ou couverture dessinée), sommaire par catégorie, une recette par page (ou deux par page en A4 paysage)',
       'Choix des recettes (toutes, une vue, une sélection) ; mise en page de la fiche reprise',

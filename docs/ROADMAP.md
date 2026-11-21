@@ -445,7 +445,7 @@ parallèle, sur le modèle de Jira)
 - `feat(recipes): mode « en cuisine » et liste de courses` (M).
 - `feat(recipes): import d'une recette depuis une page web` (S). JSON-LD schema.org/Recipe, à la
   demande seulement.
-- `feat(export): livre de recettes en PDF` (M). Reprend l'assemblage des projets Livre
+- `feat(export): livre de recettes en PDF` (M, L1.5). Reprend l'assemblage des projets Livre
   (ADR 0016).
 - `feat(portfolio): page Portfolio de médias et bloc d'intégration` (L, #232). Images, vidéos,
   liens, fichiers et notes ; mosaïque, filtres, visionneuse ; bloc `/Portfolio`. Ajoutée le
