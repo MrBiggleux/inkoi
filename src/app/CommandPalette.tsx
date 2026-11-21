@@ -6,6 +6,7 @@ import {
   House,
   Paintbrush,
   SquarePlus,
+  Type,
   LibraryBig,
   ListTree,
   MessagesSquare,
@@ -196,6 +197,14 @@ export function CommandPalette() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <SquarePlus size={16} />,
         run: () => useLayout.getState().show('insert'),
+      },
+      {
+        // Panneau « Format » (#317) : style, alignement, décorations et cartes des blocs.
+        id: 'formatPanel',
+        label: t('panels.format.title'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <Type size={16} />,
+        run: () => useLayout.getState().show('format'),
       },
       {
         // Discussion avec l'IA (#7) : le panneau s'ouvre même sans IA, pour la configurer.

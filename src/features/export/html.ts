@@ -6,7 +6,12 @@ import type { Page } from '@/lib/types';
 import { escapeHtml } from './escape';
 import { pageHeading } from './filename';
 import {
+  blockAlign,
+  blockFont,
+  blockIndent,
+  blockRuns,
   calcParts,
+  cardTitle,
   linkPreviewParts,
   children,
   docBlocks,
@@ -18,6 +23,7 @@ import {
   isInlineContainer,
   linkHref,
   orderedStart,
+  paragraphVariant,
   safeHref,
   textColor,
   type PMNode,
@@ -27,6 +33,7 @@ import { dividerCss, lookCss, type PrintLook } from './printLook';
 import { notebookSvgBodies, type ImageData } from './svg';
 import { databaseDocument, pageTable, type TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
+import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
 
 export const ACCENT = PRINT.accent;
 
@@ -81,12 +88,14 @@ export function blockToHtml(node: PMNode): string {
   switch (node.type) {
     case 'paragraph': {
       const inner = inlineToHtml(children(node));
-      return inner ? `<p>${inner}</p>` : `<p class="empty"></p>`;
+      const variant = paragraphVariant(node);
+      const classes = [inner ? '' : 'empty', variant ?? ''].filter(Boolean).join(' ');
+      return `<p${classes ? ` class="${classes}"` : ''}${formatStyle(node)}>${inner}</p>`;
     }
     case 'heading': {
       // Le titre de la page est le seul <h1> : les titres du document descendent d'un niveau.
       const tag = `h${headingLevel(node) + 1}`;
-      return `<${tag}>${inlineToHtml(children(node))}</${tag}>`;
+      return `<${tag}${formatStyle(node)}>${inlineToHtml(children(node))}</${tag}>`;
     }
     case 'bulletList':
       return `<ul>${children(node)
@@ -137,6 +146,8 @@ export function blockToHtml(node: PMNode): string {
     }
     case 'pageBreak':
       return '<div class="page-break"></div>';
+    case 'pageCard':
+      return blocksToHtml([node]);
     case 'calc': {
       const { expr, result } = calcParts(node);
       if (!expr) return '';
@@ -169,8 +180,31 @@ export function blockToHtml(node: PMNode): string {
   }
 }
 
+/** Alignement, retrait et police d'un paragraphe ou d'un titre (#317), en style en ligne. */
+function formatStyle(node: PMNode): string {
+  const rules: string[] = [];
+  const align = blockAlign(node);
+  if (align !== 'left') rules.push(`text-align:${align}`);
+  const indent = blockIndent(node);
+  if (indent) rules.push(`margin-left:${indent * 1.5}em`);
+  const font = blockFont(node);
+  if (font && font in FONT_STACKS) rules.push(`font-family:${FONT_STACKS[font as FontStack]}`);
+  return rules.length ? ` style="${escapeHtml(rules.join(';'))}"` : '';
+}
+
+/** Blocs, avec les décorations Focus et Bloc et les grilles de cartes de pages (#317). */
 export function blocksToHtml(nodes: PMNode[]): string {
-  return nodes.map(blockToHtml).join('\n');
+  return blockRuns(nodes)
+    .map((run) => {
+      if (run.kind === 'block') return blockToHtml(run.node);
+      if (run.kind === 'decoration')
+        return `<div class="deco-${run.decoration}">\n${blocksToHtml(run.nodes)}\n</div>`;
+      const cards = run.nodes
+        .map((n) => `<div class="page-card">${escapeHtml(cardTitle(n))}</div>`)
+        .join('');
+      return `<div class="page-cards" style="grid-template-columns:repeat(${run.columns},1fr)">${cards}</div>`;
+    })
+    .join('\n');
 }
 
 export function tableToHtml(table: TableData): string {
@@ -241,6 +275,13 @@ ul.tasks li { display: flex; gap: 0.5em; align-items: baseline; }
 ul.tasks .box { flex: none; color: ${ACCENT}; }
 ul.tasks li.done > div { color: #8a8f99; text-decoration: line-through; }
 hr { border: 0; border-top: 1px solid #dcdbe6; margin: 1.5em 0; }
+p.strong { font-weight: 650; }
+p.caption { color: ${PRINT.muted}; font-size: 0.85em; }
+.deco-focus { margin: 0 0 1em; padding: 0.1em 0 0.1em 14px; border-left: 3px solid ${PRINT.focusBar}; }
+.deco-block { margin: 0 0 1em; padding: 10px 14px; border-radius: 10px; background: ${PRINT.blockFill}; }
+.deco-focus > :last-child, .deco-block > :last-child { margin-bottom: 0; }
+.page-cards { display: grid; gap: 10px; margin: 0 0 1em; }
+.page-card { padding: 10px 14px; border: 1px solid ${PRINT.cardBorder}; border-radius: 8px; font-weight: 600; }
 .page-break { height: 0; margin: 2em 0; border-top: 1px dashed #c9c6d6; }
 .calc code { font-size: 0.95em; }
 figure { margin: 1.2em auto; max-width: 100%; }

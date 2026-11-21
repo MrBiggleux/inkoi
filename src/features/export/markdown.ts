@@ -13,6 +13,7 @@ import {
   orderedStart,
   textColor,
   type PMNode,
+  cardTitle,
 } from './prosemirror';
 
 /** Échappe les caractères qui seraient interprétés comme de la syntaxe Markdown. */
@@ -95,6 +96,12 @@ export function blockToMarkdown(node: PMNode): string {
   switch (node.type) {
     case 'paragraph':
       return escapeLineStart(inlineToMarkdown(children(node)));
+    case 'pageCard':
+      // Carte de page (#317) : Markdown n'a ni grille ni carte, la page reste un lien en gras.
+      return blockToMarkdown({
+        type: 'paragraph',
+        content: [{ type: 'text', text: cardTitle(node), marks: [{ type: 'bold' }] }],
+      });
     case 'heading':
       // Le titre de la page occupe le niveau 1 : les titres du document descendent d'un cran.
       return `${'#'.repeat(headingLevel(node) + 1)} ${inlineToMarkdown(children(node)).replace(/\\\n/g, ' ')}`;

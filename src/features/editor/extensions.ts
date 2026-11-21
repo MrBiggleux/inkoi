@@ -9,6 +9,7 @@ import { DividerVariant, PageBreak } from './pageLayout';
 import { DecoratedDocument } from '@/features/decor/decoratedDocument';
 import { t as translate } from '@/i18n';
 import { BlockColor } from './BlockHandle';
+import { BlockFormat } from './blockFormat';
 import { Callout, Column, Columns, tableExtensions, toggleExtensions } from './blocks';
 import { CalcBlock } from './CalcBlock';
 import { CodeBlock } from './codeBlock';
@@ -113,6 +114,7 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     ...mentionExtensions,
     EmojiSuggest,
     BlockColor,
+    BlockFormat,
     ...markdownExtensions,
     DividerVariant,
     PageBreak,

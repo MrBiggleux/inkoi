@@ -1,6 +1,7 @@
 import { t } from '@/i18n';
 import { solidHex } from '@/lib/color';
 import type {
+  Alignment,
   Content,
   ContentTable,
   ContentText,
@@ -11,7 +12,11 @@ import type {
 } from 'pdfmake/interfaces';
 import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
 import {
+  blockAlign,
+  blockIndent,
+  blockRuns,
   calcParts,
+  cardTitle,
   linkPreviewParts,
   children,
   docBlocks,
@@ -24,6 +29,7 @@ import {
   isInlineContainer,
   linkHref,
   orderedStart,
+  paragraphVariant,
   safeHref,
   textColor,
   type PMNode,
@@ -130,6 +136,73 @@ const QUOTE_LAYOUT: CustomTableLayout = {
   paddingBottom: () => 2,
 };
 
+/** Décorations des blocs (#317) : barre Focus à gauche, fond Bloc. */
+const FOCUS_LAYOUT: CustomTableLayout = {
+  ...QUOTE_LAYOUT,
+  vLineWidth: (i) => (i === 0 ? 3 : 0),
+  vLineColor: () => PRINT.focusBar,
+  paddingLeft: () => 12,
+};
+const BLOCK_LAYOUT: CustomTableLayout = {
+  hLineWidth: () => 0,
+  vLineWidth: () => 0,
+  fillColor: () => PRINT.blockFill,
+  paddingLeft: () => 12,
+  paddingRight: () => 12,
+  paddingTop: () => 8,
+  paddingBottom: () => 4,
+};
+const CARD_LAYOUT: CustomTableLayout = {
+  hLineWidth: () => 0.75,
+  vLineWidth: () => 0.75,
+  hLineColor: () => PRINT.cardBorder,
+  vLineColor: () => PRINT.cardBorder,
+  paddingLeft: () => 10,
+  paddingRight: () => 10,
+  paddingTop: () => 8,
+  paddingBottom: () => 8,
+};
+
+/** Alignement et retrait d'un paragraphe ou d'un titre (#317). */
+function formatOf(node: PMNode): {
+  alignment?: Alignment;
+  margin?: [number, number, number, number];
+} {
+  const align = blockAlign(node);
+  const indent = blockIndent(node);
+  return {
+    ...(align !== 'left' ? { alignment: align } : {}),
+    ...(indent ? { margin: [indent * 18, 0, 0, 6] as [number, number, number, number] } : {}),
+  };
+}
+
+/** Blocs avec leurs décorations et les grilles de cartes de pages (#317). */
+export function blocksToPdf(
+  nodes: PMNode[],
+  render = (node: PMNode) => blockToPdf(node),
+): Content[] {
+  return blockRuns(nodes).map((run): Content => {
+    if (run.kind === 'block') return render(run.node);
+    if (run.kind === 'decoration')
+      return singleCellBox(
+        blocksToPdf(run.nodes, render),
+        run.decoration === 'focus' ? FOCUS_LAYOUT : BLOCK_LAYOUT,
+        [0, 2, 0, 10],
+      );
+    // Cartes : lignes de `columns` cellules encadrées, séparées par une gouttière.
+    const rows: Content[] = [];
+    for (let i = 0; i < run.nodes.length; i += run.columns) {
+      const cells: Content[] = run.nodes.slice(i, i + run.columns).map((n) => ({
+        table: { widths: ['*'], body: [[{ text: pdfText(cardTitle(n)).trim(), bold: true }]] },
+        layout: CARD_LAYOUT,
+      }));
+      while (cells.length < run.columns) cells.push({ text: '' });
+      rows.push({ columns: cells, columnGap: 8, margin: [0, 0, 0, 8] });
+    }
+    return { stack: rows, margin: [0, 2, 0, 4] };
+  });
+}
+
 const CODE_LAYOUT: CustomTableLayout = {
   hLineWidth: () => 0.75,
   vLineWidth: () => 0.75,
@@ -180,10 +253,24 @@ function listToPdf(node: PMNode, depth: number): Content {
 
 export function blockToPdf(node: PMNode, depth = 0): Content {
   switch (node.type) {
-    case 'paragraph':
-      return paragraph(children(node));
+    case 'paragraph': {
+      const variant = paragraphVariant(node);
+      const style =
+        variant === 'strong'
+          ? { bold: true }
+          : variant === 'caption'
+            ? { fontSize: 9, color: MUTED }
+            : {};
+      return { ...(paragraph(children(node)) as object), ...style, ...formatOf(node) } as Content;
+    }
     case 'heading':
-      return { text: inlineToPdf(children(node)), style: `h${headingLevel(node)}` };
+      return {
+        text: inlineToPdf(children(node)),
+        style: `h${headingLevel(node)}`,
+        ...formatOf(node),
+      };
+    case 'pageCard':
+      return blocksToPdf([node])[0];
     case 'bulletList':
     case 'orderedList':
     case 'taskList':
@@ -543,7 +630,7 @@ export function docToPdfDefinition(
   const color = look?.accent ?? ACCENT;
   return baseDefinition(
     heading,
-    docBlocks(content).map((node) => {
+    blocksToPdf(docBlocks(content), (node) => {
       if (node.type !== 'horizontalRule') return blockToPdf(node);
       const variant = typeof node.attrs?.variant === 'string' ? node.attrs.variant : look?.divider;
       return dividerToPdf(variant, color) ?? blockToPdf(node);

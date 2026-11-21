@@ -6,6 +6,7 @@ import {
   MessagesSquare,
   Palette,
   SquarePlus,
+  Type,
 } from 'lucide-react';
 import { useMemo } from 'react';
 import type { DockContextValue, DockPanel } from '@/bestiaire/dockContext';
@@ -14,6 +15,7 @@ import { AppearancePanel } from '@/features/appearance/AppearancePanel';
 import { ChatPanel } from '@/features/ai/ChatPanel';
 import { BacklinksPanel } from '@/features/panels/BacklinksPanel';
 import { InsertPanel } from '@/features/panels/InsertPanel';
+import { FormatPanel } from '@/features/panels/FormatPanel';
 import { OutlinePanel } from '@/features/panels/OutlinePanel';
 import { useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
@@ -54,6 +56,11 @@ export function useDockValue(): DockContextValue {
         title: t('panels.insert.title'),
         icon: SquarePlus,
         render: () => <InsertPanel />,
+      },
+      format: {
+        title: t('panels.format.title'),
+        icon: Type,
+        render: () => <FormatPanel />,
       },
       assistant: {
         title: t('panels.assistant.title'),

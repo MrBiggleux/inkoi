@@ -234,3 +234,10 @@ texte de la page.
   chaque ligne une seule fois (`rows.map(...)`), puis trie ces clés. Un comparateur qui formate une date ou appelle
   `localeCompare` est appelé n log n fois : 20 000 lignes passaient de 21 s à 30 ms. C'est le `OrderBy(x => clé)` de
   LINQ, qui calcule aussi la clé une fois par élément, contrairement à un `Comparison<T>` écrit à la main.
+- **S'abonner à un objet extérieur sans tout redessiner** : le panneau Format (#317) lit l'éditeur par
+  `useEditorState({ selector, equalityFn })`. Le sélecteur calcule un petit objet d'état (style, alignement…) à chaque
+  transaction, et `equalityFn` le compare champ par champ : taper du texte ne redessine pas le panneau. C'est un
+  `store.select(...)` de NgRx suivi d'un `distinctUntilChanged`.
+- **Réponse tardive ignorée** : l'aperçu d'une carte de page (`pagePreview.ts`) lit la page dans un `useEffect` ; la
+  fonction de nettoyage passe `live` à faux, et une réponse arrivée après un changement de page est jetée. C'est le
+  `takeUntil(destroy$)` d'un composant Angular, ou un `CancellationToken` en C#.

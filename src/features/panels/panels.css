@@ -163,3 +163,124 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Panneau Format (issue 317). Couleurs : jetons du thème ; nuances du texte en variable locale. */
+.format-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 16px;
+  overflow-y: auto;
+}
+.format-section h4 {
+  margin: 8px 0 6px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.format-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.format-tools .hint {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+}
+.format-tool,
+.format-style {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration),
+    border-color var(--motion-duration);
+}
+.format-tool:hover:not(:disabled),
+.format-style:hover {
+  background: var(--bg-hover);
+}
+.format-tool:focus-visible,
+.format-style:focus-visible,
+.format-panel .block-color-grid button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.format-tool[aria-pressed='true'],
+.format-style[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.format-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.format-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.format-styles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: 100%;
+}
+.format-style.style-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.format-style.style-subtitle {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.format-style.style-heading,
+.format-style.style-strong {
+  font-weight: 650;
+}
+.format-style.style-caption {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.format-columns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-basis: 100%;
+  margin-top: 4px;
+}
+.format-columns > span {
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.format-panel .block-color-grid button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.format-panel .block-color-grid button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.format-text-color {
+  color: var(--swatch) !important;
+}
+.format-panel .select-button,
+.format-panel .select {
+  width: 100%;
+}

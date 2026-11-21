@@ -222,6 +222,10 @@ export const PRINT = {
   backdrop: '#ede5d6',
   sheetShadow: 'rgba(40, 32, 20, 0.14)',
   sheetBorder: '#e2dccf',
+  /** Décorations des blocs exportées (#317) : barre Focus, fond Bloc, bord des cartes de pages. */
+  focusBar: '#3f5170',
+  blockFill: '#f1eee7',
+  cardBorder: '#dcd6ca',
 };
 
 /**

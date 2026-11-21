@@ -5,12 +5,15 @@ import Suggestion from '@tiptap/suggestion';
 import { ArrowUpRight, CornerDownRight, FilePlus2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { PageIcon } from '@/components/PageIcon';
+import { coverStyle } from '@/features/cover/covers';
 import { describeError, t, useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { useBacklinkSources } from './backlinks';
 import { floatingMenu, normalize, type MenuChoice } from './floatingMenu';
+import { columnsOf } from './pageDisplay';
+import { usePagePreview } from './pagePreview';
 
 // --- Page en cours ------------------------------------------------------------------------------
 
@@ -74,26 +77,78 @@ function useSyncedTitle(
   }, [title, node.attrs.title, updateAttributes]);
 }
 
+/** Carte d'une page (#317) : couverture, icône, titre et début du texte. */
+function PageCard({ pageId }: { pageId: string }) {
+  const t = useT();
+  const page = useWorkspace((s) => s.pages.find((p) => p.id === pageId));
+  const open = useWorkspace((s) => s.open);
+  const preview = usePagePreview(pageId, page?.updatedAt, !!page);
+  return (
+    <div
+      className={`page-card${page ? '' : ' missing'}`}
+      role="link"
+      tabIndex={0}
+      title={
+        page ? t('editor.pages.open', { title: titleOf(page) }) : t('editor.pages.deletedTitle')
+      }
+      onClick={() => page && open(page.id)}
+      onKeyDown={(e) => e.key === 'Enter' && page && open(page.id)}
+    >
+      {preview?.cover && <div className="page-card-cover" style={coverStyle(preview.cover)} />}
+      <div className="page-card-body">
+        <div className="page-card-title">
+          {page ? (
+            <PageIcon kind={page.kind} icon={page.icon} size={18} />
+          ) : (
+            <ArrowUpRight size={16} />
+          )}
+          <span>{titleOf(page)}</span>
+        </div>
+        {preview?.excerpt && <p className="page-card-excerpt">{preview.excerpt}</p>}
+      </div>
+    </div>
+  );
+}
+
 function PageLinkView({ node, updateAttributes, selected }: NodeViewProps) {
   useSyncedTitle(node, updateAttributes);
+  const card = node.attrs.display === 'card';
   return (
     <NodeViewWrapper
-      className={`page-link-block${selected ? ' selected' : ''}`}
+      className={`page-link-block${card ? ' as-card' : ''}${selected ? ' selected' : ''}`}
       data-drag-handle
       contentEditable={false}
     >
-      <PageChip pageId={node.attrs.pageId} block />
+      {card ? (
+        <PageCard pageId={node.attrs.pageId} />
+      ) : (
+        <PageChip pageId={node.attrs.pageId} block />
+      )}
     </NodeViewWrapper>
   );
 }
 
-/** Bloc « page » : une sous-page (ou toute autre page) affichée comme une ligne cliquable. */
+/** Bloc « page » : une sous-page (ou toute autre page) affichée comme une ligne ou une carte. */
 export const PageLinkBlock = Node.create({
   name: 'pageLink',
   group: 'block',
   atom: true,
   draggable: true,
-  addAttributes: () => ({ pageId: { default: null }, title: { default: '' } }),
+  addAttributes: () => ({
+    pageId: { default: null },
+    title: { default: '' },
+    display: {
+      default: 'link',
+      parseHTML: (el) => (el.getAttribute('data-display') === 'card' ? 'card' : 'link'),
+      renderHTML: (a) => (a.display === 'card' ? { 'data-display': 'card' } : {}),
+    },
+    columns: {
+      default: 1,
+      parseHTML: (el) => columnsOf(el.getAttribute('data-card-columns')),
+      renderHTML: (a) =>
+        columnsOf(a.columns) > 1 ? { 'data-card-columns': columnsOf(a.columns) } : {},
+    },
+  }),
   parseHTML: () => [
     {
       tag: 'div[data-page-link]',
@@ -106,7 +161,13 @@ export const PageLinkBlock = Node.create({
     node.attrs.title || t('editor.pages.fallback'),
   ],
   addNodeView() {
-    return ReactNodeViewRenderer(PageLinkView);
+    // Les attributs posés sur l'enveloppe extérieure placent les cartes en grille (editor.css).
+    return ReactNodeViewRenderer(PageLinkView, {
+      attrs: ({ node }) => ({
+        'data-display': node.attrs.display === 'card' ? 'card' : 'link',
+        'data-card-columns': String(columnsOf(node.attrs.columns)),
+      }),
+    });
   },
 });
 

@@ -29,7 +29,7 @@ export function docBlocks(content: unknown): PMNode[] {
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return [];
   const blocks = doc.content
     .filter((node): node is PMNode => !!node && typeof node.type === 'string')
-    .flatMap(simplify);
+    .flatMap((node) => keepDecoration(node, simplify(node)));
   // Table des matières : la liste des titres du document.
   const headings = blocks.filter((b) => b.type === 'heading' && plainText(b).trim());
   return blocks.flatMap((b) =>
@@ -269,6 +269,17 @@ function simplify(node: PMNode): PMNode[] {
     case 'confluencePage':
       return confluenceCard(node);
     case 'pageLink':
+      // Carte de page (#317) : gardée telle quelle, les exports la dessinent en grille.
+      if (node.attrs?.display === 'card')
+        return [
+          {
+            type: 'pageCard',
+            attrs: {
+              title: String(node.attrs?.title || t('exporting.page')),
+              columns: Math.max(1, Math.min(3, Number(node.attrs?.columns) || 1)),
+            },
+          },
+        ];
       return [
         {
           type: 'paragraph',
@@ -548,3 +559,71 @@ export function linkPreviewParts(
     site: text('siteName') || host,
   };
 }
+
+// --- Format des blocs (#317) --------------------------------------------------------------------
+
+export type ExportAlign = 'left' | 'center' | 'right' | 'justify';
+export type ExportDecoration = 'focus' | 'block';
+
+/** Alignement d'un paragraphe ou d'un titre (`left` par défaut). */
+export function blockAlign(node: PMNode): ExportAlign {
+  const align = node.attrs?.align;
+  return align === 'center' || align === 'right' || align === 'justify' ? align : 'left';
+}
+
+/** Retrait d'un paragraphe ou d'un titre, en crans de 0 à 4. */
+export const blockIndent = (node: PMNode): number =>
+  Math.max(0, Math.min(4, Math.round(Number(node.attrs?.indent) || 0)));
+
+/** Style d'un paragraphe : « Fort », « Légende » ou corps (`null`). */
+export function paragraphVariant(node: PMNode): 'strong' | 'caption' | null {
+  const variant = node.attrs?.variant;
+  return variant === 'strong' || variant === 'caption' ? variant : null;
+}
+
+/** Police propre d'un bloc (identifiant de `FONT_STACKS`), ou `null`. */
+export const blockFont = (node: PMNode): string | null =>
+  typeof node.attrs?.font === 'string' ? node.attrs.font : null;
+
+export function decorationOf(node: PMNode): ExportDecoration | null {
+  const decoration = node.attrs?.decoration;
+  return decoration === 'focus' || decoration === 'block' ? decoration : null;
+}
+
+/** Un bloc simplifié en plusieurs (encadré, dépliant…) garde la décoration de l'original. */
+function keepDecoration(source: PMNode, blocks: PMNode[]): PMNode[] {
+  const decoration = decorationOf(source);
+  if (!decoration) return blocks;
+  return blocks.map((b) => (decorationOf(b) ? b : { ...b, attrs: { ...b.attrs, decoration } }));
+}
+
+/** Suite de blocs voisins rendus ensemble : décorés pareil, ou cartes de pages en grille. */
+export type BlockRun =
+  | { kind: 'block'; node: PMNode }
+  | { kind: 'decoration'; decoration: ExportDecoration; nodes: PMNode[] }
+  | { kind: 'cards'; columns: number; nodes: PMNode[] };
+
+/**
+ * Regroupe les blocs : des voisins de même décoration forment un ensemble (une barre, un fond),
+ * des cartes de pages voisines une grille (colonnes de la première).
+ */
+export function blockRuns(nodes: PMNode[]): BlockRun[] {
+  const runs: BlockRun[] = [];
+  for (const node of nodes) {
+    const last = runs[runs.length - 1];
+    const decoration = decorationOf(node);
+    if (decoration) {
+      // Sans sa décoration à l'intérieur de l'ensemble, qui la dessine une seule fois.
+      const bare = { ...node, attrs: { ...node.attrs, decoration: null } };
+      if (last?.kind === 'decoration' && last.decoration === decoration) last.nodes.push(bare);
+      else runs.push({ kind: 'decoration', decoration, nodes: [bare] });
+    } else if (node.type === 'pageCard') {
+      if (last?.kind === 'cards') last.nodes.push(node);
+      else runs.push({ kind: 'cards', columns: Number(node.attrs?.columns) || 1, nodes: [node] });
+    } else runs.push({ kind: 'block', node });
+  }
+  return runs;
+}
+
+/** Titre d'une carte de page exportée. */
+export const cardTitle = (node: PMNode) => `📄 ${String(node.attrs?.title ?? '')}`;

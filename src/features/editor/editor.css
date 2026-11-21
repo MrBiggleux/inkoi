@@ -1222,6 +1222,83 @@ body.block-dragging * {
   background: var(--accent-soft);
 }
 
+/* Cartes de pages (issue 317) : des blocs page voisins en carte forment une grille de 1 à 3
+   colonnes (l'enveloppe du bloc porte data-display et data-card-columns). */
+.prose .node-pageLink[data-display='card'] {
+  display: inline-block;
+  width: 100%;
+  padding: 6px;
+  vertical-align: top;
+}
+.prose .node-pageLink[data-display='card'][data-card-columns='2'] {
+  width: 50%;
+}
+.prose .node-pageLink[data-display='card'][data-card-columns='3'] {
+  width: 33.333%;
+}
+.page-link-block.as-card {
+  margin: 0;
+}
+.page-card {
+  overflow: hidden;
+  min-height: 44px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.page-card:hover,
+.page-card:focus-visible {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.page-link-block.selected .page-card {
+  outline: 2px solid var(--accent);
+}
+.page-card.missing {
+  opacity: 0.6;
+}
+.page-card-cover {
+  height: 72px;
+}
+.page-card-body {
+  padding: 10px 12px;
+}
+.page-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.page-card-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-card-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 0.85em;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-card {
+    transition: none;
+  }
+  .page-card:hover {
+    transform: none;
+  }
+}
+
 .backlinks {
   margin-top: calc(var(--space) * 3);
   padding-top: calc(var(--space) * 1.5);
@@ -1554,4 +1631,67 @@ body.block-dragging * {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.75rem;
+}
+
+/* --- Format des blocs (issue 317) -------------------------------------------------------- */
+
+.prose [data-align='center'] {
+  text-align: center;
+}
+.prose [data-align='right'] {
+  text-align: right;
+}
+.prose [data-align='justify'] {
+  text-align: justify;
+}
+.prose [data-indent='1'] {
+  margin-inline-start: 1.5em;
+}
+.prose [data-indent='2'] {
+  margin-inline-start: 3em;
+}
+.prose [data-indent='3'] {
+  margin-inline-start: 4.5em;
+}
+.prose [data-indent='4'] {
+  margin-inline-start: 6em;
+}
+.prose p[data-style='strong'] {
+  font-weight: 650;
+}
+.prose p[data-style='caption'] {
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+/* Focus : barre verticale à gauche ; Bloc : fond teinté arrondi. Des blocs voisins décorés pareil
+   forment un seul ensemble (coins et marges fusionnés). */
+.prose [data-decoration] {
+  padding-inline: 14px;
+}
+.prose [data-decoration='focus'] {
+  border-inline-start: 3px solid var(--accent);
+}
+.prose [data-decoration='block'] {
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  padding-block: 8px;
+}
+.prose [data-decoration='focus'] + [data-decoration='focus'],
+.prose [data-decoration='block'] + [data-decoration='block'] {
+  margin-top: 0;
+}
+.prose [data-decoration='focus']:has(+ [data-decoration='focus']),
+.prose [data-decoration='block']:has(+ [data-decoration='block']) {
+  margin-bottom: 0;
+  padding-bottom: 6px;
+}
+.prose [data-decoration='block'] + [data-decoration='block'] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  padding-top: 6px;
+}
+.prose [data-decoration='block']:has(+ [data-decoration='block']) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }

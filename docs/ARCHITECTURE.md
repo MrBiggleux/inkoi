@@ -1027,6 +1027,22 @@ page (`divider`, panneau Apparence), sinon le trait fin ; règles CSS une fois p
 à l'impression et en HTML, `pageBreak: 'after'` en PDF, `PageBreak` en Word, `<div style="break-after: page">` en
 Markdown.
 
+**Format des blocs** (#317, `features/editor/blockFormat.ts`) : attributs globaux `align` et `indent` (0 à 4) et
+`font` (identifiant de `FONT_STACKS`, rendu en `font-family` en ligne) sur `paragraph` et `heading`, `variant`
+(`strong` / `caption`) sur `paragraph`, `decoration` (`focus` / `block`) sur les blocs de premier niveau ; rendus en
+`data-align`, `data-indent`, `data-font`, `data-style`, `data-decoration`. Des voisins décorés pareil sont fusionnés
+en CSS (`+` et `:has(+ …)`). Commandes : `setTextStyle` (Titre, Sous-titre, En-tête = titres 1 à 3), `setAlign`,
+`changeIndent` (dans une liste : `sinkListItem` / `liftListItem`), `setDecoration`, `setFont`, `setBlockBackground`
+(attribut `background` de `BlockColor`), `setBlockTextColor`. Raccourcis nommés `alignCenter`, `alignRight`,
+`alignJustify` (Ctrl+Maj+L est déjà la bibliothèque : la même touche revient à gauche). Panneau
+`features/panels/FormatPanel.tsx` (`useEditorState`, état comparé champ par champ). Cartes : attributs `display`
+(`link` / `card`) et `columns` (1 à 3) du bloc `pageLink`, posés sur l'enveloppe du `NodeView` (option `attrs` de
+`ReactNodeViewRenderer`) pour une grille en `inline-block` ; `pageDisplay.ts` règle les blocs page voisins ensemble ;
+aperçu lu par `backend.getPage` (`pagePreview.ts`, mis en cache par page et date de modification). Exports :
+`blockRuns` (`prosemirror.ts`) regroupe les voisins décorés pareil (bordure ou fond une seule fois) et les cartes
+voisines (grille en HTML, colonnes en PDF, une ligne encadrée par carte en Word, lien en gras en Markdown) ; un bloc
+simplifié (encadré, dépliant) garde sa décoration. Couleurs d'export : `PRINT.focusBar`, `blockFill`, `cardBorder`.
+
 **Description de page** (#287) : colonne `page_meta.description` = `{ text, hidden }` (Markdown léger, 4 000 caractères
 au plus ; vide, elle disparaît), migration `meta::MIGRATION_DESCRIPTION`, gardée par la corbeille et synchronisée avec
 la page. Affichée par `app/PageDescription.tsx` (rendu `MarkdownText`, écriture au clic), sous le titre, ou en tête

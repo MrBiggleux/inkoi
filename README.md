@@ -190,6 +190,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   Entrée ou glissés entre deux blocs ; **séparateurs décoratifs** (ligne fine, épaisse, pointillée, points espacés,
   style par défaut de la page), **saut de page** (vrai saut en PDF, Word et à l'impression), tableau choisi dans une
   grille
+- 🅰️ **Panneau Format** (menu Panneaux, palette), façon Craft : styles Titre, Sous-titre, En-tête, Fort, Corps et
+  Légende, marques, listes et case à cocher, retrait, alignement (raccourcis nommés), décorations **Focus** et
+  **Bloc** sur un ou plusieurs blocs voisins, fond, couleur et police par bloc ; sous-pages en **lien** ou en
+  **carte** (couverture, icône, extrait) en grille de 1 à 3 colonnes ; repris par les exports HTML, PDF et Word
 - 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
   document ou un carnet, déplacés, pivotés et redimensionnés à la souris, au doigt ou au clavier

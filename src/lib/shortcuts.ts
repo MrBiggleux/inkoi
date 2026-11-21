@@ -108,6 +108,10 @@ const DEFS = {
   submit: { combo: { mod: true, key: 'Enter' } },
   openLink: { combo: { mod: true, key: 'Click' } },
   copyBlock: { combo: { alt: true, key: 'Click' } },
+  /** Format des blocs (#317) : la même touche une seconde fois revient à gauche. */
+  alignCenter: { combo: { mod: true, shift: true, key: 'E' } },
+  alignRight: { combo: { mod: true, shift: true, key: 'R' } },
+  alignJustify: { combo: { mod: true, shift: true, key: 'J' } },
   /** Orthographe (#103) : faute suivante et ses suggestions, comme dans les traitements de texte. */
   spelling: { combo: { key: 'F7' } },
   /** Carnets (#2) : zoom sous le pointeur. */
@@ -175,6 +179,9 @@ export const SHORTCUT_GROUPS: {
       'submit',
       'openLink',
       'copyBlock',
+      'alignCenter',
+      'alignRight',
+      'alignJustify',
       'spelling',
       'notebookZoom',
     ],

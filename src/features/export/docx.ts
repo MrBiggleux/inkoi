@@ -43,6 +43,13 @@ import {
   safeHref,
   textColor,
   type PMNode,
+  blockAlign,
+  blockIndent,
+  blockRuns,
+  cardTitle,
+  paragraphVariant,
+  type ExportAlign,
+  type ExportDecoration,
 } from './prosemirror';
 import type { TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
@@ -78,6 +85,8 @@ type Block = Paragraph | Table;
 interface Context {
   depth: number;
   quote: boolean;
+  /** Décoration Focus ou Bloc de l'ensemble en cours (#317). */
+  decoration?: ExportDecoration;
 }
 
 /** Collecte des définitions de numérotation (une par liste numérotée pour relancer la numérotation). */
@@ -160,6 +169,50 @@ function inlineRuns(nodes: PMNode[], extra: IRunOptions = {}): ParagraphChild[] 
 
 const quoteStyle = (ctx: Context) => (ctx.quote ? 'Quote' : undefined);
 
+const ALIGNMENTS: Record<ExportAlign, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
+  left: AlignmentType.LEFT,
+  center: AlignmentType.CENTER,
+  right: AlignmentType.RIGHT,
+  justify: AlignmentType.JUSTIFIED,
+};
+
+/** Alignement, retrait (#317) et décoration d'un paragraphe ou d'un titre. */
+function formatOptions(node: PMNode, ctx: Context) {
+  const indent = blockIndent(node);
+  const decoration = ctx.decoration;
+  return {
+    alignment: ALIGNMENTS[blockAlign(node)],
+    ...(indent ? { indent: { left: indent * LIST_INDENT } } : {}),
+    ...(decoration === 'focus'
+      ? {
+          border: {
+            left: { style: BorderStyle.SINGLE, size: 18, color: word(PRINT.focusBar), space: 10 },
+          },
+        }
+      : decoration === 'block'
+        ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill: word(PRINT.blockFill) } }
+        : {}),
+  };
+}
+
+/** Blocs avec leurs décorations et les cartes de pages (une ligne encadrée par carte). */
+function blocksToDocx(nodes: PMNode[], ctx: Context, numbering: Numbering): Block[] {
+  return blockRuns(nodes).flatMap((run) => {
+    if (run.kind === 'block') return blockToDocx(run.node, ctx, numbering);
+    if (run.kind === 'decoration')
+      return blocksToDocx(run.nodes, { ...ctx, decoration: run.decoration }, numbering);
+    const border = { style: BorderStyle.SINGLE, size: 6, color: word(PRINT.cardBorder), space: 6 };
+    return run.nodes.map(
+      (n) =>
+        new Paragraph({
+          border: { top: border, bottom: border, left: border, right: border },
+          spacing: { after: 120 },
+          children: [new TextRun({ text: cardTitle(n), bold: true })],
+        }),
+    );
+  });
+}
+
 /** `trailing` : le dernier paragraphe de la liste prend l'espacement normal d'un paragraphe. */
 function listBlocks(list: PMNode, ctx: Context, numbering: Numbering, trailing = true): Block[] {
   const blocks: Block[] = [];
@@ -219,15 +272,32 @@ const HEADINGS = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.H
 
 function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] {
   switch (node.type) {
-    case 'paragraph':
-      return [new Paragraph({ style: quoteStyle(ctx), children: inlineRuns(children(node)) })];
+    case 'paragraph': {
+      const variant = paragraphVariant(node);
+      const extra =
+        variant === 'strong'
+          ? { bold: true }
+          : variant === 'caption'
+            ? { size: SIZE.small, color: MUTED }
+            : {};
+      return [
+        new Paragraph({
+          style: quoteStyle(ctx),
+          ...formatOptions(node, ctx),
+          children: inlineRuns(children(node), extra),
+        }),
+      ];
+    }
     case 'heading':
       return [
         new Paragraph({
           heading: HEADINGS[headingLevel(node) - 1],
+          ...formatOptions(node, ctx),
           children: inlineRuns(children(node)),
         }),
       ];
+    case 'pageCard':
+      return blocksToDocx([node], ctx, numbering);
     case 'bulletList':
     case 'orderedList':
     case 'taskList':
@@ -587,9 +657,7 @@ function buildDocument(
 
 export function docToDocx(heading: string, content: unknown): Document {
   const numbering = new Numbering();
-  const body = docBlocks(content).flatMap((node) =>
-    blockToDocx(node, { depth: 0, quote: false }, numbering),
-  );
+  const body = blocksToDocx(docBlocks(content), { depth: 0, quote: false }, numbering);
   return buildDocument(heading, body, numbering);
 }
 
