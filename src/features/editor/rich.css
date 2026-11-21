@@ -332,6 +332,7 @@
 .drawing-surface {
   display: block;
   width: 100%;
+  max-width: 100%;
   height: auto;
   color: var(--text);
   touch-action: none;

@@ -561,6 +561,11 @@ function DrawingView({ node, updateAttributes, deleteNode, selected, editor }: R
         ref={svg}
         className={`drawing-surface tool-${tool}`}
         viewBox={`0 0 ${DRAWING_WIDTH} ${height}`}
+        // Taille propre en plus du viewBox : la zone garde sa hauteur même si le navigateur ne
+        // la déduit pas du viewBox (dessin déposé depuis le panneau Insérer sous WebView2).
+        width={DRAWING_WIDTH}
+        height={height}
+        style={{ aspectRatio: `${DRAWING_WIDTH} / ${height}` }}
         role="img"
         aria-label={
           selection.size
