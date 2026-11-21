@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentKind, formatSize } from './attachments';
+import { attachmentKind, formatSize, openRisk } from './attachments';
 
 describe('pièces jointes', () => {
   it("type d'affichage selon le type MIME ou l'extension", () => {
@@ -16,5 +16,20 @@ describe('pièces jointes', () => {
     expect(formatSize(830)).toBe('830 o');
     expect(formatSize(2.4 * 1024 * 1024)).toBe('2,4 Mo');
     expect(formatSize(150 * 1024)).toBe('150 Ko');
+  });
+
+  it('un fichier qui n’est pas un PDF ne s’affiche jamais dans le cadre PDF', () => {
+    expect(attachmentKind('application/pdf', 'Facture.pdf', '3f2a.pdf')).toBe('pdf');
+    expect(attachmentKind('application/pdf', 'Facture.pdf', '3f2a.html')).toBe('file');
+    expect(attachmentKind('audio/webm', 'Note vocale', '3f2a')).toBe('audio');
+  });
+
+  it('confirmation avant d’ouvrir un programme ou un fichier au nom trompeur', () => {
+    expect(openRisk({ id: '3f2a.pdf', name: 'Facture.pdf' })).toBeNull();
+    expect(openRisk({ id: '3f2a.jpg', name: 'Photo.jpeg' })).toBeNull();
+    expect(openRisk({ id: '3f2a.exe', name: 'Setup.exe' })).toBe('executable');
+    expect(openRisk({ id: '3f2a.command', name: 'Facture.pdf' })).toBe('executable');
+    expect(openRisk({ id: '3f2a.docx', name: 'Facture.pdf' })).toBe('mismatch');
+    expect(openRisk({ id: '3f2a.txt', name: 'Notes' })).toBeNull();
   });
 });

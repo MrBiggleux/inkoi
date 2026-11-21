@@ -75,3 +75,40 @@ export const useCommandSettings = create<CommandStore>((set, get) => ({
 export async function isApproved(command: string, dir: string): Promise<boolean> {
   return useCommandSettings.getState().approved.includes(await fingerprint(command, dir));
 }
+
+/**
+ * Caractères invisibles ou qui réordonnent l'affichage (bidi, largeur nulle, contrôles) : une
+ * commande peut sembler anodine à l'écran et en exécuter une autre (« Trojan Source »).
+ * Saut de ligne et tabulation restent permis.
+ */
+const HIDDEN_RANGES: [number, number][] = [
+  [0x00, 0x08],
+  [0x0b, 0x0c],
+  [0x0e, 0x1f],
+  [0x7f, 0x9f],
+  [0xad, 0xad],
+  [0x61c, 0x61c],
+  [0x115f, 0x1160],
+  [0x180e, 0x180e],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2060, 0x206f],
+  [0x3164, 0x3164],
+  [0xfe00, 0xfe0f],
+  [0xfeff, 0xfeff],
+];
+const isHidden = (code: number) => HIDDEN_RANGES.some(([from, to]) => code >= from && code <= to);
+
+/** Commande montrée pour confirmation : chaque caractère caché devient visible (⟨U+202E⟩). */
+export function revealHidden(command: string): { text: string; hidden: number } {
+  let hidden = 0;
+  let text = '';
+  for (const char of command) {
+    const code = char.codePointAt(0)!;
+    if (isHidden(code)) {
+      hidden++;
+      text += `⟨U+${code.toString(16).toUpperCase().padStart(4, '0')}⟩`;
+    } else text += char;
+  }
+  return { text, hidden };
+}

@@ -207,6 +207,12 @@ export const editor: Messages['editor'] = {
     truncated: '(izlaz je predug: kraj nije prikazan)',
     clear: 'Obriši izlaz',
     confirmTitle: 'Pokrenuti ovu komandu?',
+    hiddenCharacters: {
+      one: 'Pažnja: {count} nevidljiv znak ili znak koji obrće tekst, prikazan kao ⟨U+…⟩. Komanda možda nije ono što izgleda.',
+      few: 'Pažnja: {count} nevidljiva znaka ili znaka koji obrću tekst, prikazana kao ⟨U+…⟩. Komanda možda nije ono što izgleda.',
+      other:
+        'Pažnja: {count} nevidljivih znakova ili znakova koji obrću tekst, prikazanih kao ⟨U+…⟩. Komanda možda nije ono što izgleda.',
+    },
     confirmHint:
       'Proverite komandu i njenu fasciklu: izvršava se sa vašim pravima na ovom uređaju. Komanda iz uvezene ili sinhronizovane stranice možda nije vaša.',
     remember: 'Ne pitaj ponovo za ovu komandu u ovoj fascikli',
@@ -305,6 +311,14 @@ export const editor: Messages['editor'] = {
     saving: 'Čuvanje fajla…',
     saveFailed: 'Fajl nije mogao da se sačuva: {error}',
     fileMissing: 'Fajl nije pronađen na ovom uređaju.',
+    openRiskTitle: 'Otvoriti ovu datoteku?',
+    openRisk: {
+      executable:
+        '„{name}” je program ili skripta ({extension}): otvaranje može da je pokrene na vašem računaru. Otvorite je samo ako znate odakle potiče.',
+      mismatch:
+        '„{name}” je zapravo datoteka {extension}: njeno ime ne odgovara sadržaju. Otvorite je samo ako znate odakle potiče.',
+    },
+    openAnyway: 'Ipak otvori',
     insertFailed: '„{name}“ nije mogao da se doda: {error}',
     fileBox: {
       label: 'Okvir za fajlove',

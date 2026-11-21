@@ -9,7 +9,7 @@ import { backend } from '@/lib/backend';
 import type { ShellChunk, ShellResult } from '@/lib/shell';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
-import { fingerprint, useCommandSettings } from './model';
+import { fingerprint, revealHidden, useCommandSettings } from './model';
 import './commands.css';
 
 /** Lignes de sortie gardées à l'écran au plus (les plus récentes). */
@@ -313,6 +313,8 @@ function ConfirmCommand({
 }) {
   const t = useT();
   const [remember, setRemember] = useState(false);
+  // Caractères cachés rendus visibles : on confirme ce qui sera vraiment exécuté.
+  const shown = revealHidden(asking.command);
   return (
     <Modal
       open
@@ -333,7 +335,12 @@ function ConfirmCommand({
     >
       <div className="modal-body">
         <p className="hint">{t('editor.command.confirmHint')}</p>
-        <pre className="command-confirm-code">{asking.command}</pre>
+        {shown.hidden > 0 && (
+          <p className="command-confirm-hidden" role="alert">
+            {t('editor.command.hiddenCharacters', { count: shown.hidden })}
+          </p>
+        )}
+        <pre className="command-confirm-code">{shown.text}</pre>
         <p className="command-confirm-dir">
           <FolderOpen size={14} aria-hidden /> {asking.dir}
         </p>

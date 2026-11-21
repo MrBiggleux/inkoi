@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoBackend } from '@/lib/backend/demo';
 import { COMMAND_SETTINGS_KEY } from '@/lib/shell';
-import { fingerprint, normalizeSettings } from './model';
+import { fingerprint, normalizeSettings, revealHidden } from './model';
 
 vi.useFakeTimers({ shouldAdvanceTime: true });
 
@@ -80,5 +80,15 @@ describe('blocs de commande (#318)', () => {
       demo.shellStop('r2'),
     );
     expect(await running).toMatchObject({ stopped: true, code: null });
+  });
+});
+
+describe('caractères cachés dans une commande', () => {
+  it('rend visibles les caractères bidi et de largeur nulle', () => {
+    expect(revealHidden('ls -la')).toEqual({ text: 'ls -la', hidden: 0 });
+    expect(revealHidden('ls \u202E-la')).toEqual({ text: 'ls ⟨U+202E⟩-la', hidden: 1 });
+    expect(revealHidden('a\u200Bb\uFEFF').hidden).toBe(2);
+    // Saut de ligne et tabulation restent tels quels.
+    expect(revealHidden('a\n\tb').hidden).toBe(0);
   });
 });

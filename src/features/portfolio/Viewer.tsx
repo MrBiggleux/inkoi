@@ -51,7 +51,7 @@ function Media({ item }: { item: PortfolioItem }) {
   }
   if (kind === 'link' && item.url) return <LinkPreviewLarge url={item.url} />;
   if (kind === 'file' && item.attachment && local) {
-    const fileKind = attachmentKind(item.attachment.mime, item.attachment.name);
+    const fileKind = attachmentKind(item.attachment.mime, item.attachment.name, item.attachment.id);
     if (fileKind === 'pdf')
       return <iframe className="pf-viewer-frame pdf" src={local} title={item.attachment.name} />;
     if (fileKind === 'audio') return <audio className="pf-viewer-audio" src={local} controls />;

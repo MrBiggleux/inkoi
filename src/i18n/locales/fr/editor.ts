@@ -224,6 +224,11 @@ export const editor = {
     truncated: '(sortie trop longue : la fin n’est pas affichée)',
     clear: 'Effacer la sortie',
     confirmTitle: 'Exécuter cette commande ?',
+    hiddenCharacters: {
+      one: 'Attention : {count} caractère invisible ou qui inverse le texte, montré ⟨U+…⟩. La commande peut ne pas être celle qu’elle paraît.',
+      other:
+        'Attention : {count} caractères invisibles ou qui inversent le texte, montrés ⟨U+…⟩. La commande peut ne pas être celle qu’elle paraît.',
+    },
     confirmHint:
       'Vérifiez la commande et son dossier : elle s’exécute avec vos droits sur cet appareil. Une commande venue d’une page importée ou synchronisée peut ne pas être la vôtre.',
     remember: 'Ne plus demander pour cette commande dans ce dossier',
@@ -325,6 +330,14 @@ export const editor = {
     saving: 'Enregistrement du fichier…',
     saveFailed: "Impossible d'enregistrer le fichier : {error}",
     fileMissing: 'Fichier introuvable sur cet appareil.',
+    openRiskTitle: 'Ouvrir ce fichier ?',
+    openRisk: {
+      executable:
+        '« {name} » est un programme ou un script ({extension}) : l’ouvrir peut l’exécuter sur votre ordinateur. Ne l’ouvrez que si vous savez d’où il vient.',
+      mismatch:
+        '« {name} » est en réalité un fichier {extension} : son nom ne correspond pas à son contenu. Ne l’ouvrez que si vous savez d’où il vient.',
+    },
+    openAnyway: 'Ouvrir quand même',
     insertFailed: "« {name} » n'a pas pu être ajouté : {error}",
     fileBox: {
       label: 'Encart de fichiers',

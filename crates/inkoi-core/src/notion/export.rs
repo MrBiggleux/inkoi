@@ -145,7 +145,11 @@ impl Source {
             {
                 let mut part = self.archives[entry.archive].by_index(entry.index)?;
                 let mut out = File::create(&path)?;
-                std::io::copy(&mut part, &mut out)?;
+                // Une partie imbriquée suit la limite d'une pièce jointe.
+                let limit = import::MAX_IMPORTED_FILE;
+                if std::io::copy(&mut (&mut part).take(limit + 1), &mut out)? > limit {
+                    return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "partie trop volumineuse").into());
+                }
             }
             self.temporary.push(path.clone());
             let inner = File::open(&path)
@@ -168,9 +172,8 @@ impl Source {
         let mut file = self.archives[entry.archive]
             .by_index(entry.index)
             .map_err(std::io::Error::other)?;
-        let mut data = Vec::with_capacity(entry.size.min(MAX_TEXT) as usize);
-        file.read_to_end(&mut data)?;
-        Ok(data)
+        // Taille réelle bornée : celle annoncée par l'archive n'est pas crue.
+        import::read_limited(&mut file, MAX_TEXT)
     }
 
     fn copy_to(&mut self, path: &str, dir: &Path, id: &str) -> std::io::Result<bool> {

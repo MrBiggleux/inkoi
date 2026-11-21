@@ -230,9 +230,8 @@ fn read_json<R: Read + Seek, T: serde::de::DeserializeOwned>(
 ) -> Result<Option<T>> {
     match zip.by_name(name) {
         Ok(mut file) => {
-            let mut text = String::new();
-            file.read_to_string(&mut text)?;
-            Ok(Some(serde_json::from_str(&text)?))
+            let data = import::read_limited(&mut file, import::MAX_IMPORTED_TEXT)?;
+            Ok(Some(serde_json::from_slice(&data)?))
         }
         Err(zip::result::ZipError::FileNotFound) => Ok(None),
         Err(e) => Err(e.into()),

@@ -305,7 +305,7 @@ function AttachmentView(props: NodeViewProps) {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
-  const kind = ref.id ? attachmentKind(ref.mime, ref.name) : 'file';
+  const kind = ref.id ? attachmentKind(ref.mime, ref.name, ref.id) : 'file';
   const Icon = KIND_ICON[kind];
 
   useEffect(() => {
@@ -481,7 +481,7 @@ async function saveAttachmentAs(ref: AttachmentRef) {
 function BoxedFile({ node, editor, getPos, selected, place }: NodeViewProps & { place: BoxPlace }) {
   const t = useT();
   const ref = node.attrs as AttachmentRef;
-  const Icon = KIND_ICON[attachmentKind(ref.mime, ref.name)];
+  const Icon = KIND_ICON[attachmentKind(ref.mime, ref.name, ref.id)];
 
   /** Échange le fichier avec son voisin (`-1` : au-dessus, `1` : au-dessous). */
   const move = (step: -1 | 1) => {

@@ -199,3 +199,11 @@
   min-height: 44px;
   cursor: pointer;
 }
+.command-confirm-hidden {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--error);
+  font-size: 0.85rem;
+}

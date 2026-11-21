@@ -204,6 +204,11 @@ export const editor: Messages['editor'] = {
     truncated: '(output too long: the end is not shown)',
     clear: 'Clear output',
     confirmTitle: 'Run this command?',
+    hiddenCharacters: {
+      one: 'Warning: {count} invisible or text-reversing character, shown as ⟨U+…⟩. The command may not be what it looks like.',
+      other:
+        'Warning: {count} invisible or text-reversing characters, shown as ⟨U+…⟩. The command may not be what it looks like.',
+    },
     confirmHint:
       'Check the command and its folder: it runs with your rights on this device. A command from an imported or synced page may not be yours.',
     remember: 'Don’t ask again for this command in this folder',
@@ -301,6 +306,14 @@ export const editor: Messages['editor'] = {
     saving: 'Saving the file…',
     saveFailed: 'Unable to save the file: {error}',
     fileMissing: 'File not found on this device.',
+    openRiskTitle: 'Open this file?',
+    openRisk: {
+      executable:
+        '“{name}” is a program or a script ({extension}): opening it may run it on your computer. Only open it if you know where it comes from.',
+      mismatch:
+        '“{name}” is actually a {extension} file: its name does not match its content. Only open it if you know where it comes from.',
+    },
+    openAnyway: 'Open anyway',
     insertFailed: '“{name}” could not be added: {error}',
     fileBox: {
       label: 'File box',

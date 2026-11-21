@@ -1,3 +1,4 @@
+import { askConfirm } from '@/bestiaire/confirm';
 import { currentLocale, t } from '@/i18n';
 // Moteur chargé à la demande : les fonctions pures (type, taille) restent utilisables partout, exports compris.
 const engine = () => import('./backend').then((m) => m.backend);
@@ -12,9 +13,24 @@ export interface AttachmentRef {
   size: number;
 }
 
-/** Type d'affichage : lecteur PDF, audio ou vidéo intégré, ou simple carte de fichier. */
-export function attachmentKind(mime: string, name: string): AttachmentKind {
-  const extension = name.split('.').pop()?.toLowerCase() ?? '';
+/** Extension d'un nom ou d'un identifiant de pièce jointe, en minuscules (`''` sans point). */
+export const extensionOf = (name: string) =>
+  name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : '';
+
+/**
+ * Type d'affichage : lecteur PDF, audio ou vidéo intégré, ou simple carte de fichier.
+ * `id` : identifiant du fichier enregistré, dont l'extension est celle du vrai fichier (le nom et
+ * le type viennent du document, donc d'une archive importée). Un fichier qui n'est pas un PDF
+ * n'est jamais affiché dans le cadre d'un PDF (le contenu HTML y serait exécuté).
+ */
+export function attachmentKind(mime: string, name: string, id?: string): AttachmentKind {
+  const kind = claimedKind(mime, name);
+  // Les lecteurs audio et vidéo n'exécutent rien : seul le cadre PDF demande le vrai type.
+  return kind === 'pdf' && id !== undefined && extensionOf(id) !== 'pdf' ? 'file' : kind;
+}
+
+function claimedKind(mime: string, name: string): AttachmentKind {
+  const extension = extensionOf(name);
   if (mime === 'application/pdf' || extension === 'pdf') return 'pdf';
   if (
     mime.startsWith('audio/') ||
@@ -49,5 +65,88 @@ export async function saveAttachment(file: File): Promise<AttachmentRef> {
 }
 
 export const attachmentUrl = async (id: string) => (await engine()).attachmentUrl(id);
-export const openAttachment = async (ref: AttachmentRef) =>
-  (await engine()).openAttachment(ref.id, ref.name);
+/**
+ * Extensions qu'un système lance comme programme ou script à l'ouverture (Windows, macOS, Linux).
+ * Un fichier écrit par Inkoi ne porte pas la marque « venu d'Internet » : le système ne prévient pas.
+ */
+const EXECUTABLE = new Set([
+  'exe',
+  'msi',
+  'msix',
+  'appx',
+  'bat',
+  'cmd',
+  'com',
+  'scr',
+  'pif',
+  'cpl',
+  'ps1',
+  'psm1',
+  'vbs',
+  'vbe',
+  'js',
+  'jse',
+  'wsf',
+  'wsh',
+  'hta',
+  'lnk',
+  'url',
+  'appref-ms',
+  'reg',
+  'jar',
+  'msc',
+  'command',
+  'app',
+  'pkg',
+  'dmg',
+  'workflow',
+  'scpt',
+  'sh',
+  'bash',
+  'zsh',
+  'run',
+  'bin',
+  'desktop',
+  'appimage',
+  'deb',
+  'rpm',
+  'py',
+  'pl',
+  'rb',
+  'html',
+  'htm',
+  'svg',
+  'xhtml',
+  'mht',
+]);
+
+/**
+ * Raison de demander confirmation avant d'ouvrir une pièce jointe avec l'application du système :
+ * un programme ou un script, ou un fichier dont l'extension réelle n'est pas celle du nom
+ * affiché (« Facture.pdf » qui serait un `.exe`). `null` : rien à signaler.
+ */
+export function openRisk(
+  ref: Pick<AttachmentRef, 'id' | 'name'>,
+): 'executable' | 'mismatch' | null {
+  const real = extensionOf(ref.id);
+  if (EXECUTABLE.has(real)) return 'executable';
+  const shown = extensionOf(ref.name);
+  if (shown && real && shown !== real && !(shown === 'jpeg' && real === 'jpg')) return 'mismatch';
+  return null;
+}
+
+/** Ouvre une pièce jointe avec l'application du système, après confirmation si elle est risquée. */
+export async function openAttachment(ref: AttachmentRef) {
+  const risk = openRisk(ref);
+  if (risk) {
+    const real = extensionOf(ref.id) || '?';
+    const ok = await askConfirm({
+      title: t('editor.media.openRiskTitle'),
+      message: t(`editor.media.openRisk.${risk}`, { name: ref.name, extension: `.${real}` }),
+      confirmLabel: t('editor.media.openAnyway'),
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  return (await engine()).openAttachment(ref.id, ref.name);
+}

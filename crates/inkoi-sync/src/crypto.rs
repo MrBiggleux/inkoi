@@ -215,7 +215,19 @@ impl Vault {
     }
 }
 
+/// Paramètres de dérivation acceptés, au plus : l'en-tête du coffre est lu en clair, et une
+/// valeur démesurée (mémoire de plusieurs Go) ferait échouer l'allocation au déverrouillage.
+const MAX_KDF_MEMORY_KIB: u32 = 1024 * 1024;
+const MAX_KDF_ITERATIONS: u32 = 10;
+const MAX_KDF_PARALLELISM: u32 = 16;
+
 fn derive(passphrase: &str, kdf: &KdfParams) -> Result<Zeroizing<[u8; 32]>> {
+    if kdf.memory_kib > MAX_KDF_MEMORY_KIB
+        || kdf.iterations > MAX_KDF_ITERATIONS
+        || kdf.parallelism > MAX_KDF_PARALLELISM
+    {
+        return Err(SyncError::UnsupportedVault);
+    }
     let params = Params::new(kdf.memory_kib, kdf.iterations, kdf.parallelism, Some(32))
         .map_err(|_| SyncError::UnsupportedVault)?;
     let salt = hex::decode(&kdf.salt).map_err(|_| SyncError::NotAVault)?;
@@ -249,6 +261,16 @@ mod tests {
 
     fn quick(passphrase: &str) -> (Vault, VaultHeader) {
         Vault::create_light(passphrase).unwrap()
+    }
+
+    #[test]
+    fn oversized_kdf_header_is_refused() {
+        let (_, mut header) = quick("cheval correct agrafe");
+        header.kdf.memory_kib = 4_000_000_000;
+        assert!(matches!(
+            Vault::unlock(&header, "cheval correct agrafe"),
+            Err(SyncError::UnsupportedVault)
+        ));
     }
 
     #[test]

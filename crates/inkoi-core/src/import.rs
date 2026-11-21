@@ -145,6 +145,28 @@ pub fn update_pages(store: &SqliteStore, pages: Vec<ImportedPage>) -> Result<usi
     Ok(updated)
 }
 
+/// Pièce jointe importée d'une archive, au plus (une vidéo peut être lourde, mais une archive
+/// piégée de quelques Mo ne doit pas remplir le disque en se décompressant).
+pub const MAX_IMPORTED_FILE: u64 = 4 * 1024 * 1024 * 1024;
+/// Fichier JSON ou texte lu d'une archive, au plus (gardé en mémoire).
+pub const MAX_IMPORTED_TEXT: u64 = 1024 * 1024 * 1024;
+
+/// Erreur d'un fichier d'archive qui dépasse sa limite une fois décompressé.
+fn too_large() -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::InvalidData, "fichier d'archive trop volumineux")
+}
+
+/// Lit au plus `limit` octets : au-delà, erreur. La taille annoncée par l'archive n'est pas
+/// crue, c'est la décompression réelle qui est bornée.
+pub fn read_limited(reader: &mut dyn Read, limit: u64) -> std::io::Result<Vec<u8>> {
+    let mut data = Vec::new();
+    reader.take(limit + 1).read_to_end(&mut data)?;
+    if data.len() as u64 > limit {
+        return Err(too_large());
+    }
+    Ok(data)
+}
+
 /// Copie une pièce jointe dans le dossier, sans rien écraser. `false` si l'identifiant ferait
 /// sortir du dossier ou si le fichier est déjà là.
 pub fn copy_attachment(dir: &Path, id: &str, reader: &mut dyn Read) -> std::io::Result<bool> {
@@ -160,7 +182,9 @@ pub fn copy_attachment(dir: &Path, id: &str, reader: &mut dyn Read) -> std::io::
     let partial = dir.join(format!(".{id}.partiel"));
     let result = (|| {
         let mut out = std::fs::File::create(&partial)?;
-        std::io::copy(reader, &mut out)?;
+        if std::io::copy(&mut reader.take(MAX_IMPORTED_FILE + 1), &mut out)? > MAX_IMPORTED_FILE {
+            return Err(too_large());
+        }
         out.sync_all()?;
         std::fs::rename(&partial, &target)
     })();
@@ -300,5 +324,13 @@ mod tests {
         assert!(new_attachment_id("Mon fichier.PDF").ends_with(".pdf"));
         assert!(is_attachment_id(&new_attachment_id("sans extension")));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn archive_reads_are_bounded() {
+        assert_eq!(read_limited(&mut &b"abc"[..], 3).unwrap(), b"abc");
+        assert!(read_limited(&mut &b"abcd"[..], 3).is_err());
+        // Une source sans fin (bombe de décompression) s'arrête à la limite.
+        assert!(read_limited(&mut std::io::repeat(0), 1024).is_err());
     }
 }
