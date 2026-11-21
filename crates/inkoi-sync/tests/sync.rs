@@ -669,3 +669,37 @@ fn pages_of_a_notebook_travel_with_it() {
     assert_eq!(back["pages"][0]["strokes"], json!([stroke(1), stroke(4)]));
     assert_eq!(back["pages"][1]["strokes"], json!([stroke(2), stroke(3)]));
 }
+
+/// Passage par le pool (#95) : l'état local se lit sur un lecteur, l'écrivain reste libre.
+#[test]
+fn sync_through_the_pool_matches_the_writer() {
+    let (folder, devices) = setup(&["portable"]);
+    let [b] = &devices[..] else { unreachable!() };
+    let data = TempDir::new().unwrap();
+    let db = inkoi_core::Database::open(data.path().join("notylus.db"), 2).unwrap();
+    let id = {
+        let store = db.writer().lock().unwrap();
+        store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Pool".into(),
+                icon: None,
+                kind: PageKind::Spreadsheet,
+            })
+            .unwrap()
+            .id
+    };
+    let attachments = TempDir::new().unwrap();
+    let options = SyncOptions {
+        root: folder.path(),
+        vault: &b.vault,
+        device: &format!("{:0>32}", hex("pc")),
+        device_name: "Pool",
+        attachments: Some(attachments.path()),
+    };
+    assert_eq!(inkoi_sync::sync_db(&db, &options).unwrap().sent, 1);
+    // Rien de neuf au second passage : l'état relu sur un lecteur voit l'écriture du premier.
+    assert_eq!(inkoi_sync::sync_db(&db, &options).unwrap().sent, 0);
+    assert_eq!(b.sync(folder.path()).received, 1);
+    assert_eq!(b.page(&id).unwrap().title, "Pool");
+}

@@ -29,7 +29,7 @@ use std::time::UNIX_EPOCH;
 
 use chrono::{DateTime, Utc};
 pub use inkoi_core::is_attachment_id;
-use inkoi_core::{ydoc, Page, PageMeta, SqliteStore, SyncRow};
+use inkoi_core::{ydoc, Database, Page, PageMeta, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -295,11 +295,22 @@ impl SyncReport {
 /// contenu), l'en-tête passe au format 2, puis un second passage publie ces documents. Un arrêt
 /// en cours de route est repris au passage suivant.
 pub fn sync(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncReport> {
+    sync_inner(store, None, options)
+}
+
+/// [`sync`] sur la base de l'application : l'état local est lu par un lecteur du pool, et
+/// l'écrivain n'est pris que pour écrire. Lire un gros carnet ou une grosse base ne bloque donc
+/// plus les enregistrements de l'interface pendant le passage.
+pub fn sync_db(db: &Database, options: &SyncOptions) -> Result<SyncReport> {
+    sync_inner(db.writer(), Some(db), options)
+}
+
+fn sync_inner(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions) -> Result<SyncReport> {
     let header = read_header(options.root)?.ok_or(SyncError::NotAVault)?;
     if header.format > VAULT_FORMAT {
         return Err(SyncError::UnsupportedVault);
     }
-    let mut report = pass(store, options)?;
+    let mut report = pass(store, db, options)?;
     if header.format < VAULT_FORMAT {
         // Un document à la fois : la base n'est jamais bloquée longtemps pour l'interface.
         let lock = || store.lock().map_err(|_| SyncError::Poisoned);
@@ -309,13 +320,13 @@ pub fn sync(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncRep
             seeded += usize::from(lock()?.seed_document(&id)?);
         }
         upgrade_vault(options.root, options.vault)?;
-        report.absorb(pass(store, options)?);
+        report.absorb(pass(store, db, options)?);
         report.migrated = Some(seeded);
     }
     Ok(report)
 }
 
-fn pass(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncReport> {
+fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions) -> Result<SyncReport> {
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let mut report = SyncReport::default();
 
@@ -327,11 +338,16 @@ fn pass(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<SyncReport>
     let remotes = scan_remote(options, &stamps, &mut report)?;
 
     // 2. État local.
-    let (locals, known, counter) = {
-        let store = lock()?;
+    let local_state = |store: &SqliteStore| -> Result<_> {
         let counter = store.get_setting(COUNTER_KEY)?.and_then(|v| v.as_u64()).unwrap_or(0);
-        let (locals, known) = snapshot(&store, &remotes)?;
-        (locals, known, counter)
+        let (locals, known) = snapshot(store, &remotes)?;
+        Ok((locals, known, counter))
+    };
+    // Sur un lecteur quand il y en a un ; refait sur l'écrivain en cas d'échec (un contenu
+    // illisible se met en quarantaine, ce qu'un lecteur ne peut pas écrire).
+    let (locals, known, counter) = match db {
+        Some(db) => db.read_or_retry(local_state, |_| true)?,
+        None => local_state(&*lock()?)?,
     };
 
     // 3. Plan.

@@ -744,6 +744,15 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Comme [`ensure_document`], sans lire le contenu (type et schéma seulement).
+    fn ensure_document_id(&self, id: &str) -> Result<()> {
+        let (kind, schema) = self.kind_and_schema(id)?;
+        if kind != PageKind::Document || !crate::content::is_writable(&kind, schema) {
+            return Err(CoreError::ReadOnlyContent(id.to_owned()));
+        }
+        Ok(())
+    }
+
     /// Enregistre une modification de l'éditeur : la mise à jour Yjs rejoint l'état (à publier
     /// au prochain passage) et le JSON de l'éditeur devient le contenu de la page.
     pub fn save_doc(&self, id: &str, update: &[u8], content: Value) -> Result<Page> {
@@ -752,8 +761,8 @@ impl SqliteStore {
             if s.doc_awaiting(id)? == Some(true) {
                 return Err(CoreError::ReadOnlyContent(id.to_owned()));
             }
-            let page = s.get_page(id)?;
-            s.ensure_document(&page)?;
+            // Type vérifié sans lire le contenu : `update_page_from_doc` le lit une fois (#audit).
+            s.ensure_document_id(id)?;
             // La mise à jour s'ajoute à la suite : l'état n'est pas relu ni réécrit à chaque saisie.
             s.append_doc_update(id, update)?;
             s.update_page_from_doc(

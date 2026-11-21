@@ -58,7 +58,12 @@ export interface Backend {
    * Range la page sous `parentId` (`null` : racine), juste avant la sœur `beforeId`, ou à la
    * fin si `beforeId` est `null`. Le moteur calcule la position et refuse un cycle.
    */
-  movePage(id: string, parentId: string | null, beforeId: string | null): Promise<Page>;
+  /**
+   * Titre, icône, couverture, parent ou position, sans contenu (`patch.content` refusé) : rend
+   * le résumé, sans relire ni renvoyer le contenu.
+   */
+  updatePageFields(id: string, patch: Omit<PagePatch, 'content'>): Promise<PageSummary>;
+  movePage(id: string, parentId: string | null, beforeId: string | null): Promise<PageSummary>;
   /** Met la page et ses sous-pages à la corbeille (restaurables). */
   deletePage(id: string): Promise<void>;
   /**
@@ -79,7 +84,8 @@ export interface Backend {
    */
   getDocState(id: string): Promise<DocState>;
   /** Modification de l'éditeur : mise à jour Yjs (base64) et JSON du document, qui devient le contenu. */
-  saveDoc(id: string, update: string, content: unknown): Promise<Page>;
+  /** Rend le résumé : l'éditeur a déjà le contenu. */
+  saveDoc(id: string, update: string, content: unknown): Promise<PageSummary>;
   /**
    * Contenu riche d'une ligne de base (#163) : document ProseMirror, `null` s'il n'y en a pas. Il
    * ne voyage pas avec la base (seul un aperçu, `preview`), il se lit à l'ouverture de la fiche.

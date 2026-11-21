@@ -45,12 +45,13 @@ interface WorkspaceState {
     init?: PageInit,
     options?: { open?: boolean },
   ) => Promise<Page>;
-  update: (id: string, patch: PagePatch, base?: EditBase) => Promise<Page>;
+  /** Sans contenu dans `patch` : seuls les champs sont écrits (ni lus ni renvoyés). */
+  update: (id: string, patch: PagePatch, base?: EditBase) => Promise<PageSummary>;
   /**
    * Modification d'un document en Yjs (#101) : mise à jour (base64) et JSON du document. Jamais
    * « périmée » : une mise à jour Yjs se fusionne avec ce qui a changé entre-temps.
    */
-  saveDoc: (id: string, update: string, content: unknown) => Promise<Page>;
+  saveDoc: (id: string, update: string, content: unknown) => Promise<void>;
   /** Modifie le contenu d'une page depuis l'extérieur de son éditeur. */
   updateContent: (id: string, content: unknown) => Promise<void>;
   /** Range la page sous `parentId`, avant la sœur `beforeId` (à la fin si absente). */
@@ -145,16 +146,20 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     if (base && patch.content !== undefined && base.revision !== (get().revisions[id] ?? 0)) {
       return keepStaleEdit(patch.content, base);
     }
-    const page = await track(backend.updatePage(id, patch));
+    // Sans contenu (renommer, icône, couverture) : écriture des seuls champs, sans relire le
+    // contenu (une base de 20 000 lignes, un carnet de 200 pages).
+    const summary =
+      patch.content === undefined
+        ? await track(backend.updatePageFields(id, patch))
+        : toSummary(await track(backend.updatePage(id, patch)));
     // Seuls les champs de la barre latérale sont recopiés dans la liste.
-    set({ pages: get().pages.map((p) => (p.id === id ? toSummary(page) : p)) });
-    return page;
+    set({ pages: get().pages.map((p) => (p.id === id ? summary : p)) });
+    return summary;
   },
 
   async saveDoc(id, update, content) {
-    const page = await track(backend.saveDoc(id, update, content));
-    set({ pages: get().pages.map((p) => (p.id === id ? toSummary(page) : p)) });
-    return page;
+    const summary = await track(backend.saveDoc(id, update, content));
+    set({ pages: get().pages.map((p) => (p.id === id ? summary : p)) });
   },
 
   async updateContent(id, content) {
@@ -165,7 +170,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   async move(id, parentId, beforeId = null) {
     // Le cœur calcule la position (ADR 0006).
     const page = await track(backend.movePage(id, parentId, beforeId));
-    const pages = get().pages.map((p) => (p.id === id ? toSummary(page) : p));
+    const pages = get().pages.map((p) => (p.id === id ? page : p));
     // Sœurs renumérotées par le cœur (positions trop proches) : la liste locale est relue.
     const before = beforeId ? pages.find((p) => p.id === beforeId) : undefined;
     set({ pages: before && before.position <= page.position ? await backend.listPages() : pages });

@@ -327,8 +327,8 @@ pub async fn sync_now(app: AppHandle) -> CmdResult<SyncReport> {
             session.ensure_vault().map(|vault| (vault, session.config.clone()))
         };
         let result = opened.and_then(|(vault, config)| {
-            inkoi_sync::sync(
-                state.db.writer(),
+            inkoi_sync::sync_db(
+                &state.db,
                 &SyncOptions {
                     root: Path::new(&config.folder),
                     vault: &vault,

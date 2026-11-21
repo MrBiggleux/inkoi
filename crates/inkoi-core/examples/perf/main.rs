@@ -506,6 +506,53 @@ fn run(dir: &Path) {
         "une ligne réécrite dans `db_rows` (#97)",
     );
 
+    // Renommer, déplacer (lot 3 de l'audit) : avant, la base entière était relue et réassemblée
+    // pour renvoyer la page à l'interface, qui n'en gardait que le résumé.
+    let mut flip = false;
+    let (cold, warm, _) = twice(|| {
+        flip = !flip;
+        store
+            .update_page(
+                &marks.heavy_database,
+                PagePatch {
+                    title: Some(format!("Base renommée {flip}")),
+                    ..Default::default()
+                },
+            )
+            .expect("renommage")
+    });
+    add(
+        "Renommer la base de 20 000 lignes (chemin d'avant : page entière)",
+        (cold, warm),
+        None,
+        "référence pour la ligne suivante",
+    );
+    let (cold, warm, _) = twice(|| {
+        flip = !flip;
+        store
+            .update_page_fields(
+                &marks.heavy_database,
+                PagePatch {
+                    title: Some(format!("Base renommée {flip}")),
+                    ..Default::default()
+                },
+            )
+            .expect("renommage")
+    });
+    add(
+        "Renommer la base de 20 000 lignes (champs seuls)",
+        (cold, warm),
+        Some(16.0),
+        "résumé seul, contenu ni lu ni renvoyé",
+    );
+    let (cold, warm, _) = twice(|| store.move_page(&marks.heavy_database, None, None).expect("déplacement"));
+    add(
+        "Déplacer la base de 20 000 lignes",
+        (cold, warm),
+        Some(16.0),
+        "résumé seul",
+    );
+
     let sources_ids: Vec<&str> = summaries
         .iter()
         .filter(|p| matches!(p.kind, PageKind::Document | PageKind::Database))

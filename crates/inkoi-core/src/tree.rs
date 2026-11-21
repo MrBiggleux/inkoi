@@ -9,7 +9,7 @@
 use rusqlite::params;
 
 use crate::error::{CoreError, Result};
-use crate::model::{Page, PagePatch};
+use crate::model::{PagePatch, PageSummary};
 use crate::store::SqliteStore;
 
 /// Écart sous lequel les sœurs sont renumérotées avant d'insérer entre deux d'entre elles.
@@ -19,14 +19,15 @@ impl SqliteStore {
     /// Range `id` sous `parent_id` (`None` : à la racine), juste avant la sœur `before`, ou à la
     /// fin si `before` est absent. Refuse un parent qui est la page ou l'une de ses descendantes,
     /// et une sœur `before` qui n'est pas sous ce parent. Tout se fait en une transaction.
-    pub fn move_page(&self, id: &str, parent_id: Option<&str>, before: Option<&str>) -> Result<Page> {
+    pub fn move_page(&self, id: &str, parent_id: Option<&str>, before: Option<&str>) -> Result<PageSummary> {
         self.transaction(|s| {
             let position = match before {
-                Some(before) if before == id => return s.get_page(id),
+                Some(before) if before == id => return s.page_summary(id),
                 Some(before) => s.position_before(id, parent_id, before)?,
                 None => s.position_after_last(id, parent_id)?,
             };
-            s.update_page(
+            // Seuls le parent et la position changent : le contenu n'est ni lu ni réécrit.
+            s.update_page_fields(
                 id,
                 PagePatch {
                     parent_id: Some(parent_id.map(Into::into)),
@@ -177,5 +178,37 @@ mod tests {
         assert_eq!(order(&store, None), titles);
         store.move_page(&first, None, None).unwrap();
         assert_eq!(order(&store, None).last().unwrap(), "Premier");
+    }
+
+    #[test]
+    fn moving_a_database_keeps_its_rows() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let folder = create(&store, None, "Dossier");
+        let base = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Base".into(),
+                icon: None,
+                kind: PageKind::Database,
+            })
+            .unwrap()
+            .id;
+        let rows: Vec<_> = (0..3)
+            .map(|i| serde_json::json!({"id": format!("r{i}"), "cells": {}}))
+            .collect();
+        store
+            .update_page(
+                &base,
+                PagePatch {
+                    content: Some(serde_json::json!({"properties": [], "rows": rows, "views": []})),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let before = store.stored_rows(&base).unwrap();
+        assert_eq!(before.len(), 3);
+        let moved = store.move_page(&base, Some(&folder), None).unwrap();
+        assert_eq!(moved.parent_id.as_deref(), Some(folder.as_str()));
+        assert_eq!(store.stored_rows(&base).unwrap(), before);
     }
 }

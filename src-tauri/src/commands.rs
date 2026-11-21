@@ -83,6 +83,13 @@ pub async fn pages_update(state: State<'_, AppState>, id: String, patch: PagePat
     write(&state, move |s| s.update_page(&id, patch).map(light)).await
 }
 
+/// Titre, icône, couverture, parent ou position, sans le contenu : ni lu, ni renvoyé (une base
+/// de 20 000 lignes se renomme sans relire ses lignes).
+#[tauri::command]
+pub async fn pages_update_fields(state: State<'_, AppState>, id: String, patch: PagePatch) -> CmdResult<PageSummary> {
+    write(&state, move |s| s.update_page_fields(&id, patch)).await
+}
+
 /// Contenu riche d'une ligne de base (#163), lu à l'ouverture de sa fiche.
 #[tauri::command]
 pub async fn rows_content_get(
@@ -121,7 +128,7 @@ pub async fn pages_move(
     id: String,
     parent_id: Option<String>,
     before_id: Option<String>,
-) -> CmdResult<Page> {
+) -> CmdResult<PageSummary> {
     write(&state, move |s| {
         s.move_page(&id, parent_id.as_deref(), before_id.as_deref())
     })
@@ -415,10 +422,11 @@ pub async fn pages_save_doc(
     id: String,
     update: String,
     content: serde_json::Value,
-) -> CmdResult<Page> {
+) -> CmdResult<PageSummary> {
+    // Seul le résumé repart : l'éditeur a déjà le contenu (un document de 2 000 blocs pèse ~0,5 Mo).
     write(&state, move |s| {
         let update = inkoi_core::ydoc::from_base64(&update)?;
-        s.save_doc(&id, &update, content)
+        s.save_doc(&id, &update, content).map(|page| PageSummary::from(&page))
     })
     .await
 }

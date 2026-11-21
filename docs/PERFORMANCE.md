@@ -117,6 +117,24 @@ mesure faisant une vraie modification. Valeurs relevées sur trois passages.
 Les commandes ne s'exécutent plus sur le fil de l'interface (#95, test `commands_do_not_run_on_the_main_thread`) :
 une lecture lente ou une attente de verrou ne fige plus la fenêtre, quelle que soit sa durée.
 
+### Renommer, déplacer, enregistrer sans renvoyer la page (audit, lot 3)
+
+Avant, `pages_update` (titre, icône, couverture), `pages_move` et `pages_save_doc` relisaient la page entière (une base
+réassemblée avec ses 20 000 lignes, un document de 2 000 blocs) pour la renvoyer à l'interface, qui n'en gardait que
+le résumé de la barre latérale. Ils ne renvoient plus que ce résumé (`PageSummary`) ; `pages_update_fields` écrit les
+champs sans lire le contenu. Même base de référence, deux passages :
+
+| Opération (base de 20 000 lignes)             | Froid (ms) | Chaud (ms) | Cible (ms) | Écart | Remarque                                       |
+| --------------------------------------------- | ---------: | ---------: | ---------: | ----- | ---------------------------------------------- |
+| Renommer, chemin d'avant (page entière relue) |        116 |         48 |          — |       | référence, IPC non comprise                    |
+| Renommer (`update_page_fields`)               |  1,3 à 1,7 |  0,8 à 1,0 |         16 | ✅    | contenu ni lu ni renvoyé                       |
+| Déplacer (`move_page`)                        |  0,7 à 1,0 |  0,4 à 0,8 |         16 | ✅    | idem                                           |
+| Saisie depuis l'éditeur (`save_doc`), avant   |    29 à 40 |    22 à 33 |         30 |       | même machine, `main`                           |
+| Saisie depuis l'éditeur (`save_doc`), après   |    23 à 30 |    19 à 26 |         30 | ✅    | gain surtout dans l'IPC (document non renvoyé) |
+
+La synchronisation (`sync_db`) prend son instantané de l'état local sur un lecteur du pool : l'écrivain n'est plus tenu
+pendant cette lecture, une saisie n'attend plus le début d'un passage. Durée du passage inchangée.
+
 ### Synchronisation
 
 | Synchronisation               | Durée (ms) | Remarque            |

@@ -257,6 +257,88 @@ impl SqliteStore {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// Résumé d'une page (barre latérale), sans lire son contenu.
+    pub fn page_summary(&self, id: &str) -> Result<PageSummary> {
+        self.conn
+            .query_row(
+                "SELECT id, parent_id, title, icon, kind, position, updated_at FROM pages WHERE id = ?1",
+                [id],
+                |row| {
+                    Ok(PageSummary {
+                        id: row.get(0)?,
+                        parent_id: row.get(1)?,
+                        title: row.get(2)?,
+                        icon: row.get(3)?,
+                        kind: PageKind::parse(&row.get::<_, String>(4)?),
+                        position: row.get(5)?,
+                        updated_at: parse_date(row, 6)?,
+                    })
+                },
+            )
+            .optional()?
+            .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))
+    }
+
+    /// Type et schéma du contenu d'une page, sans lire le contenu.
+    pub(crate) fn kind_and_schema(&self, id: &str) -> Result<(PageKind, u16)> {
+        self.conn
+            .query_row("SELECT kind, content_schema FROM pages WHERE id = ?1", [id], |row| {
+                Ok((PageKind::parse(&row.get::<_, String>(0)?), row.get(1)?))
+            })
+            .optional()?
+            .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))
+    }
+
+    /// Change les champs d'une page sans toucher à son contenu (titre, icône, couverture, parent,
+    /// position) : ni lecture ni réassemblage du contenu (une base de 20 000 lignes, un carnet
+    /// de 200 pages restent où ils sont). Un `patch.content` est refusé (`update_page`).
+    pub fn update_page_fields(&self, id: &str, patch: PagePatch) -> Result<PageSummary> {
+        if patch.content.is_some() {
+            return Err(CoreError::InvalidContent {
+                page: id.to_owned(),
+                reason: "le contenu s'écrit par update_page".into(),
+            });
+        }
+        self.transaction(|s| {
+            let mut page = s.page_summary(id)?;
+            if let Some(title) = patch.title {
+                page.title = title;
+            }
+            if let Some(icon) = patch.icon {
+                page.icon = icon;
+            }
+            if let Some(parent_id) = patch.parent_id {
+                if let Some(parent) = &parent_id {
+                    s.ensure_not_descendant(id, parent)?;
+                }
+                page.parent_id = parent_id;
+            }
+            if let Some(position) = patch.position {
+                page.position = position;
+            }
+            page.updated_at = Utc::now();
+            s.conn.execute(
+                "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, position = ?5, updated_at = ?6
+                 WHERE id = ?1",
+                params![
+                    page.id,
+                    page.parent_id,
+                    page.title,
+                    page.icon,
+                    page.position,
+                    page.updated_at.to_rfc3339()
+                ],
+            )?;
+            if let Some(cover) = patch.cover {
+                s.conn.execute(
+                    "UPDATE pages SET cover = ?2 WHERE id = ?1",
+                    params![page.id, cover.map(|c| c.to_string())],
+                )?;
+            }
+            Ok(page)
+        })
+    }
+
     /// Une page et son contenu. Un contenu illisible n'est jamais remplacé : il est copié dans
     /// `pages_quarantine` et la lecture échoue (`CorruptContent`), pour qu'aucun éditeur ne
     /// l'ouvre ni ne l'écrase.
@@ -1354,5 +1436,59 @@ mod tests {
                 },
             )
             .unwrap();
+    }
+
+    #[test]
+    fn update_page_fields_leaves_content_alone() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let page = store.create_page(new_page(None, "Page")).unwrap();
+        let content = json!({"type": "doc", "content": [{"type": "paragraph"}]});
+        store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    content: Some(content.clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let child = store.create_page(new_page(Some(page.id.clone()), "Enfant")).unwrap();
+
+        let summary = store
+            .update_page_fields(
+                &page.id,
+                PagePatch {
+                    title: Some("Renommée".into()),
+                    icon: Some(Some("📘".into())),
+                    position: Some(4.0),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(summary.title, "Renommée");
+        assert_eq!(summary.icon.as_deref(), Some("📘"));
+        assert_eq!(summary.position, 4.0);
+        let stored = store.get_page(&page.id).unwrap();
+        assert_eq!(stored.title, "Renommée");
+        assert_eq!(stored.content, content);
+
+        // Le contenu passe par update_page ; un cycle est refusé comme ailleurs.
+        let refused = store.update_page_fields(
+            &page.id,
+            PagePatch {
+                content: Some(json!({"type": "doc"})),
+                ..Default::default()
+            },
+        );
+        assert!(matches!(refused, Err(CoreError::InvalidContent { .. })));
+        let cycle = store.update_page_fields(
+            &page.id,
+            PagePatch {
+                parent_id: Some(Some(child.id.clone())),
+                ..Default::default()
+            },
+        );
+        assert!(cycle.is_err());
+        assert_eq!(store.get_page(&page.id).unwrap().content, content);
     }
 }

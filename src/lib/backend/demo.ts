@@ -901,9 +901,15 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return lightPage(structuredClone(page));
     },
 
+    async updatePageFields(id, patch) {
+      // Comme le cœur : le contenu ne s'écrit pas par ici.
+      if ('content' in patch) throw new BackendError('invalidContent', id);
+      return toSummary(await this.updatePage(id, patch));
+    },
+
     async movePage(id, parentId, beforeId) {
       // Même règle que `move_page` (Rust) : moyenne des voisines, renumérotation si trop proches.
-      if (beforeId === id) return getPage(id);
+      if (beforeId === id) return toSummary(await getPage(id));
       const siblings = () =>
         [...pages.values()]
           .filter((p) => p.parentId === parentId && p.id !== id)
@@ -936,7 +942,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         updatedAt: new Date().toISOString(),
       };
       pages.set(id, page);
-      return structuredClone(page);
+      return toSummary(page);
     },
 
     async getDocState(id) {
@@ -953,7 +959,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       docUpdates.set(id, [...(docUpdates.get(id) ?? []), update]);
       const saved = { ...page, content, updatedAt: new Date().toISOString() };
       pages.set(id, saved);
-      return structuredClone(saved);
+      return toSummary(saved);
     },
 
     async getRowContent(pageId, rowId) {

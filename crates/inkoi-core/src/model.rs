@@ -135,6 +135,20 @@ pub struct Page {
     pub updated_at: DateTime<Utc>,
 }
 
+impl From<&Page> for PageSummary {
+    fn from(page: &Page) -> Self {
+        Self {
+            id: page.id.clone(),
+            parent_id: page.parent_id.clone(),
+            title: page.title.clone(),
+            icon: page.icon.clone(),
+            kind: page.kind.clone(),
+            position: page.position,
+            updated_at: page.updated_at,
+        }
+    }
+}
+
 /// Version légère d'une page pour l'arborescence de la barre latérale.
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
