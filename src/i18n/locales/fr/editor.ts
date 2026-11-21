@@ -366,7 +366,13 @@ export const editor = {
   drawing: {
     pen: 'Stylo',
     highlighter: 'Surligneur',
-    eraser: 'Gomme (efface un tracé entier)',
+    eraser: 'Gomme',
+    toolbar: 'Outils du dessin',
+    paper: 'Papier du dessin',
+    surface: 'Zone de dessin',
+    selectionKeys:
+      'Flèches pour déplacer (Maj : plus loin), Suppr pour effacer, Échap pour désélectionner.',
+    recolor: 'Encre de la sélection',
     textColor: 'Couleur du texte',
     colorNamed: 'Couleur {color}',
     thickness: 'Épaisseur {size}',

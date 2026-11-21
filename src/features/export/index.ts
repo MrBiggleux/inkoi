@@ -101,9 +101,10 @@ async function render(
     }
     case 'docx': {
       const { docToDocx, docxBlob, tableToDocx } = await import('./docx');
-      return docxBlob(
-        tabular ? tableToDocx(heading, pageTable(page)) : docToDocx(heading, page.content),
-      );
+      if (tabular) return docxBlob(tableToDocx(heading, pageTable(page)));
+      // Dessins (#10) : rendus en PNG, que Word sait afficher.
+      const { rasterizeDrawings } = await import('./rasterize');
+      return docxBlob(docToDocx(heading, await rasterizeDrawings(page.content)));
     }
     case 'pdf': {
       const pdf = await import('./pdf');

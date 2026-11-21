@@ -346,7 +346,13 @@ export const editor: Messages['editor'] = {
   drawing: {
     pen: 'Olovka',
     highlighter: 'Marker',
-    eraser: 'Gumica (briše ceo potez)',
+    eraser: 'Gumica',
+    toolbar: 'Alati crteža',
+    paper: 'Papir crteža',
+    surface: 'Površina za crtanje',
+    selectionKeys:
+      'Strelice za pomeranje (Shift: dalje), Delete za brisanje, Escape za poništavanje izbora.',
+    recolor: 'Mastilo izbora',
     textColor: 'Boja teksta',
     colorNamed: 'Boja {color}',
     thickness: 'Debljina {size}',

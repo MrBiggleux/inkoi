@@ -5,8 +5,7 @@ import { evaluateExpression, formatValue, isError, normalizeInline } from '@/lib
 import { formatAbsoluteDate } from '@/lib/naturalDate';
 import { toEmbed } from '@/lib/embed';
 import { formatTimestamp } from '@/lib/transcribe';
-import { drawingSvg } from '@/features/ink/drawingSvg';
-import type { InkStroke } from '@/lib/types';
+import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import type { TableData } from './table';
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
@@ -379,12 +378,15 @@ function simplify(node: PMNode): PMNode[] {
         },
       ];
     case 'drawing': {
-      const strokes = (node.attrs?.strokes ?? []) as InkStroke[];
-      if (!strokes.length) return [];
+      const svg = drawingNodeSvg(node.attrs);
+      if (!svg) return [];
       const height = Number(node.attrs?.height) || 360;
-      const svg = drawingSvg(strokes, height);
+      // DOCX : rendu en PNG avant l'export (`rasterizeDrawings`), Word ne lit pas le SVG seul.
+      const raster = typeof node.attrs?.raster === 'string' ? node.attrs.raster : '';
       // Le SVG produit n'est fait que de caractères ASCII : btoa suffit.
-      const src = `data:image/svg+xml;base64,${btoa(svg)}`;
+      const src = raster.startsWith('data:image/png;base64,')
+        ? raster
+        : `data:image/svg+xml;base64,${btoa(svg)}`;
       return [
         {
           type: 'image',

@@ -341,7 +341,12 @@ export const editor: Messages['editor'] = {
   drawing: {
     pen: 'Pen',
     highlighter: 'Highlighter',
-    eraser: 'Eraser (erases a whole stroke)',
+    eraser: 'Eraser',
+    toolbar: 'Drawing tools',
+    paper: 'Drawing paper',
+    surface: 'Drawing area',
+    selectionKeys: 'Arrows to move (Shift: further), Delete to erase, Escape to deselect.',
+    recolor: 'Selection ink',
     textColor: 'Text color',
     colorNamed: 'Color {color}',
     thickness: 'Thickness {size}',

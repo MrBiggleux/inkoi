@@ -18,6 +18,7 @@ export const ink = {
     green: 'Vert',
     ochre: 'Ocre',
     violet: 'Violet',
+    blue: 'Bleu',
   },
   size: 'Épaisseur {size}',
   paper: 'Papier',

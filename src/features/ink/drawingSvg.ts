@@ -10,8 +10,16 @@ export const AUTO_COLOR = 'currentColor';
 /** Chemin SVG d'un tracé (partagé par l'éditeur et les exports). */
 export const strokePath = (stroke: InkStroke) => outlineToSvgPath(strokeOutline(stroke));
 
-/** Dessin en SVG autonome ; `color` remplace la couleur automatique (exports sur fond blanc). */
-export function drawingSvg(strokes: InkStroke[], height: number, color = PRINT_INK): string {
+/**
+ * Dessin en SVG autonome ; `color` remplace la couleur automatique (exports sur fond blanc),
+ * `background` est posé sous les tracés (motif du papier, #10).
+ */
+export function drawingSvg(
+  strokes: InkStroke[],
+  height: number,
+  color = PRINT_INK,
+  background = '',
+): string {
   const paths = paintOrder(strokes)
     .map((s) => {
       const fill = s.color === AUTO_COLOR ? color : s.color;
@@ -19,5 +27,5 @@ export function drawingSvg(strokes: InkStroke[], height: number, color = PRINT_I
       return `<path d="${strokePath(s)}" fill="${fill}"${opacity}/>`;
     })
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DRAWING_WIDTH} ${height}" width="${DRAWING_WIDTH}" height="${height}">${paths}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DRAWING_WIDTH} ${height}" width="${DRAWING_WIDTH}" height="${height}">${background}${paths}</svg>`;
 }

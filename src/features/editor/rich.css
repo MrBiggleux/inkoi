@@ -278,6 +278,16 @@
 .drawing-block.active .drawing-bar {
   opacity: 1;
 }
+/* En dessin (#10) : la barre, plus longue, passe au-dessus de la zone au lieu de la couvrir. */
+.drawing-block.active .drawing-bar {
+  position: static;
+  justify-content: flex-start;
+  margin: 6px 6px 4px;
+  box-shadow: none;
+}
+.drawing-bar {
+  font-family: var(--font-ui);
+}
 .drawing-bar .icon-btn.on {
   background: var(--accent-soft);
   color: var(--accent);
@@ -328,6 +338,46 @@
 }
 .drawing-block.active .drawing-surface {
   cursor: crosshair;
+}
+.drawing-block.active .drawing-surface.tool-lasso {
+  cursor: default;
+}
+.drawing-surface:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Papier du dessin (#10) : motif aux couleurs du thème à l'écran, du papier blanc à l'export. */
+.drawing-paper path {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.2;
+}
+.drawing-paper circle {
+  fill: var(--border);
+}
+.drawing-selection,
+.drawing-lasso {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+}
+.drawing-selection {
+  fill: var(--accent-soft);
+  fill-opacity: 0.25;
+}
+.drawing-count {
+  padding: 0 6px;
+  color: var(--text-muted);
+  font: 0.75rem var(--font-ui);
+}
+.drawing-bar .segmented button {
+  min-height: 24px;
+}
+.drawing-bar .select.small {
+  min-height: 26px;
+  font: 0.8125rem var(--font-ui);
 }
 .drawing-empty {
   position: absolute;

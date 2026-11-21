@@ -17,6 +17,7 @@ export const ink: Messages['ink'] = {
     green: 'Zeleno',
     ochre: 'Oker',
     violet: 'Ljubičasto',
+    blue: 'Plavo',
   },
   size: 'Debljina {size}',
   paper: 'Papir',

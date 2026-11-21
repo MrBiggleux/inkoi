@@ -44,7 +44,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   **rétroliens** (« Mentionnée dans… ») en bas de page
 - 🧮 **Blocs avancés** : **table des matières** à jour en direct, **équations** LaTeX (KaTeX) en bloc ou en ligne
   (`$E = mc^2$`), **diagrammes Mermaid** avec aperçu en direct, **intégrations** (YouTube, Vimeo, Figma, Google Maps,
-  CodePen, Spotify, Google Docs…), **dessin** au stylet au milieu d'un document, **vue d'une base de données**
+  CodePen, Spotify, Google Docs…), **dessin** au stylet au milieu d'un document (outils des carnets : gommes, formes, lasso, papier ; le stylet posé
+  sur un paragraphe vide crée le dessin), **vue d'une base de données**
   (tableau, kanban, calendrier) dans une page
 - 💻 **Code** : coloration syntaxique (30 langages, détection automatique), choix du langage, bouton Copier
 - 🎙️ **Notes vocales** (`/Note vocale`, micro de la note rapide) : enregistrer, pause, terminer, durée et niveau du
