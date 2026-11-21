@@ -68,6 +68,27 @@ interface RowProps {
  * actions forment un seul objet stable, et seule la ligne survolée reçoit `drop`, si bien qu'un
  * glisser ne redessine que les lignes concernées.
  */
+/**
+ * Lignes égales : `visibleRows` recrée chaque objet `row` à chaque changement des pages, mais une
+ * page inchangée garde son `PageSummary` (même objet) ; on compare donc les champs de la ligne.
+ * Sans ce comparateur, enregistrer une page redessinait toutes les lignes de l'arbre.
+ */
+const sameRow = (a: RowProps, b: RowProps) =>
+  a.row.page === b.row.page &&
+  a.row.depth === b.row.depth &&
+  a.row.index === b.row.index &&
+  a.row.count === b.row.count &&
+  a.row.hasChildren === b.row.hasChildren &&
+  a.row.childCount === b.row.childCount &&
+  a.row.expanded === b.row.expanded &&
+  a.active === b.active &&
+  a.focused === b.focused &&
+  a.renaming === b.renaming &&
+  a.dragged === b.dragged &&
+  a.drop === b.drop &&
+  a.settled === b.settled &&
+  a.actions === b.actions;
+
 const TreeRowView = memo(function TreeRowView({
   row,
   active,
@@ -198,7 +219,7 @@ const TreeRowView = memo(function TreeRowView({
       </span>
     </motion.div>
   );
-});
+}, sameRow);
 
 /** Touches de déplacement : Alt + flèches. */
 const KEY_MOVES: Record<string, KeyMove> = {

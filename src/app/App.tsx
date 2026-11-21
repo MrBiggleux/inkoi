@@ -1,13 +1,12 @@
 import { Minimize2 } from 'lucide-react';
 import { MotionConfig, MotionGlobalConfig, useReducedMotion } from 'motion/react';
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { ConfirmHost } from '@/bestiaire/ConfirmHost';
 import { KitLabels } from '@/bestiaire/kitLabels';
 import { ContextMenu } from '@/bestiaire/Menu';
 import { Toasts } from '@/components/Toasts';
 import { DockLayout } from '@/bestiaire/Dock';
 import { DockProvider } from '@/bestiaire/dockContext';
-import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
@@ -60,6 +59,10 @@ const Library = lazy(() => import('@/features/library/Library'));
 const Home = lazy(() => import('@/features/home/Home'));
 const BookFlight = lazy(() => import('@/features/library/BookFlight'));
 const DecorPicker = lazy(() => import('@/features/decor/DecorPicker'));
+// Réglages : chargés à leur première ouverture (connecteurs, IA, synchronisation… pèsent lourd).
+const SettingsDialog = lazy(() =>
+  import('@/features/settings/SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
+);
 // Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
 const UpdateDialog = lazy(() => import('@/features/updates/UpdateDialog'));
 const SaveTemplateDialog = lazy(() =>
@@ -198,6 +201,10 @@ export function App() {
   const updateDialog = useUpdates((s) => s.dialogOpen);
   const flight = useFlight((s) => s.flight);
   const decorPicker = useDecor((s) => s.pickerOpen);
+  // Monté à la première ouverture, puis gardé : la fenêtre garde son animation de fermeture.
+  const settingsOpen = useUiStore((s) => s.settingsOpen);
+  const [settingsMounted, setSettingsMounted] = useState(false);
+  if (settingsOpen && !settingsMounted) setSettingsMounted(true);
   // Animations coupées (#68), par le thème ou par le système : Motion saute alors chaque
   // animation à son état final, fondus compris (`reducedMotion` de `MotionConfig` ne coupe que
   // les déplacements). Le CSS suit `data-motion` et `prefers-reduced-motion` (base.css).
@@ -267,7 +274,7 @@ export function App() {
           </div>
         </DockProvider>
         <CommandPalette />
-        <SettingsDialog />
+        <Suspense fallback={null}>{settingsMounted && <SettingsDialog />}</Suspense>
         <MoveDialog />
         <QuickNoteHost />
         <RecoveryHost />

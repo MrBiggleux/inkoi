@@ -41,7 +41,8 @@ import { openSearchHit } from '@/store/searchTarget';
 import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { toggleSidebar, useUiStore } from '@/store/ui';
-import { ancestorsOf, useWorkspace } from '@/store/workspace';
+import { useWorkspace } from '@/store/workspace';
+import type { PageSummary } from '@/lib/types';
 
 interface Command {
   id: string;
@@ -92,12 +93,45 @@ const KINDS: PageKind[] = [
   'folder',
 ];
 
+/**
+ * Palette de commandes : seul l'état d'ouverture est suivi ici. Le contenu (liste des commandes,
+ * chemins des pages) n'est monté qu'à l'ouverture : fermée, la palette ne recalcule rien quand
+ * une page est enregistrée.
+ *
+ * Astuce React : `AnimatePresence` garde le contenu monté le temps de son animation de sortie,
+ * même rendu par un composant enfant (comme `*ngIf` avec une animation `:leave` en Angular).
+ */
 export function CommandPalette() {
-  const { paletteOpen, setPaletteOpen, openSettings, setTemplatesOpen, setTrashOpen } =
-    useUiStore();
+  const paletteOpen = useUiStore((s) => s.paletteOpen);
+  return <AnimatePresence>{paletteOpen && <PaletteContent key="palette" />}</AnimatePresence>;
+}
+
+/** Chemin de chaque page (« Dossier / Sous-dossier »), calculé en une passe avec un cache. */
+function pathHints(pages: PageSummary[], untitled: string): Map<string, string> {
+  const byId = new Map(pages.map((p) => [p.id, p]));
+  const paths = new Map<string, string>();
+  const pathOf = (id: string | null, depth = 0): string => {
+    if (!id || depth > 64) return '';
+    const known = paths.get(id);
+    if (known !== undefined) return known;
+    const page = byId.get(id);
+    if (!page) return '';
+    const parent = pathOf(page.parentId, depth + 1);
+    const path = parent ? `${parent} / ${page.title || untitled}` : page.title || untitled;
+    paths.set(id, path);
+    return path;
+  };
+  const hints = new Map<string, string>();
+  for (const page of pages) hints.set(page.id, pathOf(page.parentId));
+  return hints;
+}
+
+function PaletteContent() {
   const t = useT();
-  const { pages, open, create } = useWorkspace();
-  const { applyPreset, toggleDark } = useThemeStore();
+  const pages = useWorkspace((s) => s.pages);
+  const { open, create } = useWorkspace.getState();
+  const { setPaletteOpen, openSettings, setTemplatesOpen, setTrashOpen } = useUiStore.getState();
+  const { applyPreset, toggleDark } = useThemeStore.getState();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   // Résultats dans le contenu (#5), pour la requête `query` (une réponse arrivée trop tard pour
@@ -124,16 +158,13 @@ export function CommandPalette() {
 
   // Astuce React : `t` (de `useT`) change d'identité quand la langue change ; comme il figure
   // dans les dépendances de `useMemo`, la liste des commandes est alors recalculée.
+  const hints = useMemo(() => pathHints(pages, t('common.untitled')), [pages, t]);
   const commands = useMemo<Command[]>(
     () => [
       ...pages.map((p) => ({
         id: `page:${p.id}`,
         label: p.title || t('common.untitled'),
-        hint:
-          ancestorsOf(pages, p.id)
-            .slice(0, -1)
-            .map((a) => a.title || t('common.untitled'))
-            .join(' / ') || kindInfo(p.kind).label,
+        hint: hints.get(p.id) || kindInfo(p.kind).label,
         icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
         run: () => open(p.id),
       })),
@@ -324,13 +355,24 @@ export function CommandPalette() {
         run: () => applyPreset(preset),
       })),
     ],
-    [pages, open, create, openSettings, applyPreset, toggleDark, setTemplatesOpen, setTrashOpen, t],
+    [
+      pages,
+      hints,
+      open,
+      create,
+      openSettings,
+      applyPreset,
+      toggleDark,
+      setTemplatesOpen,
+      setTrashOpen,
+      t,
+    ],
   );
 
   const recent = useRecentCommands((s) => s.ids);
   useEffect(() => {
-    if (paletteOpen) void useRecentCommands.getState().load();
-  }, [paletteOpen]);
+    void useRecentCommands.getState().load();
+  }, []);
 
   // Sans requête : les commandes récentes d'abord, puis toutes les autres. Avec une requête :
   // score flou (lettres dans l'ordre, débuts de mot), les meilleures en tête.
@@ -400,78 +442,72 @@ export function CommandPalette() {
   };
 
   return (
-    <AnimatePresence>
-      {paletteOpen && (
-        <motion.div
-          className="overlay top"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onMouseDown={close}
-        >
-          <motion.div
-            className="palette"
-            role="dialog"
-            aria-label={t('shell.commandPalette.label')}
-            initial={{ opacity: 0, y: -12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.98 }}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className="palette-search">
-              <Search size={17} />
-              <input
-                autoFocus
-                value={query}
-                placeholder={t('shell.commandPalette.placeholder')}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setSelected(0);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') close();
-                  else if (e.key === 'ArrowDown')
-                    setSelected((i) => Math.min(i + 1, results.length - 1));
-                  else if (e.key === 'ArrowUp') setSelected((i) => Math.max(i - 1, 0));
-                  else if (e.key === 'Enter') execute(results[selected]);
-                  else return;
-                  e.preventDefault();
-                }}
-              />
-              <kbd className="kbd">{t('shell.commandPalette.escape')}</kbd>
-            </div>
-            <ul>
-              {entries.map(({ command, section }, index) => (
-                <li key={command.id}>
-                  {section && <p className="palette-section">{section}</p>}
-                  <button
-                    className={`${index === selected ? 'selected' : ''}${command.snippet ? ' palette-hit' : ''}`}
-                    onMouseEnter={() => setSelected(index)}
-                    onClick={() => execute(command)}
-                  >
-                    <span className="palette-icon">{command.icon}</span>
-                    {command.snippet ? (
-                      <span className="palette-hit-body">
-                        <span className="palette-label">{command.label}</span>
-                        <Snippet text={command.snippet} />
-                      </span>
-                    ) : (
-                      <span className="palette-label">{command.label}</span>
-                    )}
-                    <small>{command.hint}</small>
-                    {command.shortcut && (
-                      <kbd className="kbd">{shortcutText(command.shortcut, t)}</kbd>
-                    )}
-                  </button>
-                </li>
-              ))}
-              {results.length === 0 && (
-                <li className="palette-empty">{t('shell.commandPalette.noResults')}</li>
-              )}
-            </ul>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <motion.div
+      className="overlay top"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onMouseDown={close}
+    >
+      <motion.div
+        className="palette"
+        role="dialog"
+        aria-label={t('shell.commandPalette.label')}
+        initial={{ opacity: 0, y: -12, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: -12, scale: 0.98 }}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="palette-search">
+          <Search size={17} />
+          <input
+            autoFocus
+            value={query}
+            placeholder={t('shell.commandPalette.placeholder')}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelected(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') close();
+              else if (e.key === 'ArrowDown')
+                setSelected((i) => Math.min(i + 1, results.length - 1));
+              else if (e.key === 'ArrowUp') setSelected((i) => Math.max(i - 1, 0));
+              else if (e.key === 'Enter') execute(results[selected]);
+              else return;
+              e.preventDefault();
+            }}
+          />
+          <kbd className="kbd">{t('shell.commandPalette.escape')}</kbd>
+        </div>
+        <ul>
+          {entries.map(({ command, section }, index) => (
+            <li key={command.id}>
+              {section && <p className="palette-section">{section}</p>}
+              <button
+                className={`${index === selected ? 'selected' : ''}${command.snippet ? ' palette-hit' : ''}`}
+                onMouseEnter={() => setSelected(index)}
+                onClick={() => execute(command)}
+              >
+                <span className="palette-icon">{command.icon}</span>
+                {command.snippet ? (
+                  <span className="palette-hit-body">
+                    <span className="palette-label">{command.label}</span>
+                    <Snippet text={command.snippet} />
+                  </span>
+                ) : (
+                  <span className="palette-label">{command.label}</span>
+                )}
+                <small>{command.hint}</small>
+                {command.shortcut && <kbd className="kbd">{shortcutText(command.shortcut, t)}</kbd>}
+              </button>
+            </li>
+          ))}
+          {results.length === 0 && (
+            <li className="palette-empty">{t('shell.commandPalette.noResults')}</li>
+          )}
+        </ul>
+      </motion.div>
+    </motion.div>
   );
 }

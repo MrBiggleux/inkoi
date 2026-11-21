@@ -29,8 +29,6 @@ import { editDescription } from '@/store/descriptionEditor';
 import { useLibrary } from '@/store/library';
 import { useAiEnabled } from '@/store/ai';
 import { useTabs } from '@/store/tabs';
-import { usePageAi } from '@/store/pageAi';
-import { useReview } from '@/store/review';
 import { useUiStore } from '@/store/ui';
 import { isKnownKind } from '@/lib/pageKinds';
 import { useWorkspace } from '@/store/workspace';
@@ -45,7 +43,7 @@ interface PageMenuProps {
 /** Actions sur une page : partagé entre l'arborescence et l'en-tête de page. */
 export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
   const t = useT();
-  const { duplicate, remove, restore } = useWorkspace();
+  const { duplicate, remove, restore } = useWorkspace.getState();
   const currentId = useWorkspace((s) => s.currentId);
   const setDialog = useUiStore((s) => s.setDialog);
   const run = (action: () => void) => () => {
@@ -159,8 +157,11 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
             label={t('ai.review.menu')}
             onClick={run(() => {
               // Lancée par l'éditeur de la page, une fois ouvert (`ReviewPanel`).
+              // Chargé ici : la relecture tire ProseMirror, inutile au démarrage de la coque.
               useWorkspace.getState().open(page.id);
-              useReview.getState().request(page.id);
+              void import('@/store/review').then(({ useReview }) =>
+                useReview.getState().request(page.id),
+              );
             })}
           />
           <MenuItem
@@ -168,7 +169,9 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
             label={t('ai.page.translateMenu')}
             onClick={run(() => {
               useWorkspace.getState().open(page.id);
-              usePageAi.getState().request(page.id, 'translate');
+              void import('@/store/pageAi').then(({ usePageAi }) =>
+                usePageAi.getState().request(page.id, 'translate'),
+              );
             })}
           />
           <MenuItem
@@ -176,7 +179,9 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
             label={t('ai.page.format')}
             onClick={run(() => {
               useWorkspace.getState().open(page.id);
-              usePageAi.getState().request(page.id, 'format');
+              void import('@/store/pageAi').then(({ usePageAi }) =>
+                usePageAi.getState().request(page.id, 'format'),
+              );
             })}
           />
         </>

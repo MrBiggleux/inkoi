@@ -48,7 +48,9 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
   const [db, setDb] = useState<DatabaseContent>(() => readDatabase(page.content));
   const dbRef = useRef(db);
   const [search, setSearch] = useState('');
-  const { openRow, setOpenRow } = useUiStore();
+  // Sélecteur étroit : ouvrir la palette ou les réglages ne redessine pas toute la base.
+  const openRow = useUiStore((s) => s.openRow);
+  const { setOpenRow } = useUiStore.getState();
   const t = useT();
 
   // Contenus riches de lignes copiées (#163), joints à la prochaine sauvegarde envoyée puis

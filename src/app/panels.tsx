@@ -8,21 +8,19 @@ import {
   SquarePlus,
   Type,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import type { DockContextValue, DockPanel } from '@/bestiaire/dockContext';
 import type { LayoutStore } from '@/bestiaire/dockLayout';
 import { AppearancePanel } from '@/features/appearance/AppearancePanel';
 import { ChatPanel } from '@/features/ai/ChatPanel';
 import { BacklinksPanel } from '@/features/panels/BacklinksPanel';
-import { InsertPanel } from '@/features/panels/InsertPanel';
-import { FormatPanel } from '@/features/panels/FormatPanel';
-import { OutlinePanel } from '@/features/panels/OutlinePanel';
 import { useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
 import { useAgenda } from '@/store/agenda';
 import { DEFAULT_SIZES, useLayout, type PanelId } from '@/store/layout';
 import { AgendaPanel } from './AgendaPanel';
 import { PagesPanel } from './PagesPanel';
+import { FormatPanel, InsertPanel, OutlinePanel } from './lazyPanels';
 
 /**
  * Registre des panneaux d'Inkoi et textes du dock (#82). Astuce React : `useMemo` garde le même
@@ -41,7 +39,15 @@ export function useDockValue(): DockContextValue {
         render: () => <AgendaPanel />,
         badge: urgent,
       },
-      outline: { title: t('panels.outline.title'), icon: ListTree, render: () => <OutlinePanel /> },
+      outline: {
+        title: t('panels.outline.title'),
+        icon: ListTree,
+        render: () => (
+          <Suspense fallback={null}>
+            <OutlinePanel />
+          </Suspense>
+        ),
+      },
       backlinks: {
         title: t('panels.backlinks.title'),
         icon: CornerDownRight,
@@ -55,12 +61,20 @@ export function useDockValue(): DockContextValue {
       insert: {
         title: t('panels.insert.title'),
         icon: SquarePlus,
-        render: () => <InsertPanel />,
+        render: () => (
+          <Suspense fallback={null}>
+            <InsertPanel />
+          </Suspense>
+        ),
       },
       format: {
         title: t('panels.format.title'),
         icon: Type,
-        render: () => <FormatPanel />,
+        render: () => (
+          <Suspense fallback={null}>
+            <FormatPanel />
+          </Suspense>
+        ),
       },
       assistant: {
         title: t('panels.assistant.title'),

@@ -6,7 +6,8 @@ import { useT } from '@/i18n';
 import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
-import { childrenOf, isSelfOrDescendant, useWorkspace } from '@/store/workspace';
+import { useWorkspace } from '@/store/workspace';
+import { childrenMap } from './tree';
 
 const normalize = (s: string) =>
   s
@@ -15,46 +16,57 @@ const normalize = (s: string) =>
     .toLowerCase();
 
 /** « Déplacer vers… » : alternative au glisser-déposer, utilisable au doigt. */
+const NO_PAGES: PageSummary[] = [];
+
 export function MoveDialog() {
   const t = useT();
-  const { dialog, setDialog } = useUiStore();
-  const { pages, move } = useWorkspace();
+  const pageId = useUiStore((s) => (s.dialog?.type === 'move' ? s.dialog.pageId : null));
+  // Fermée, la fenêtre ne suit pas les pages : un enregistrement ne la redessine pas.
+  const pages = useWorkspace((s) => (pageId ? s.pages : NO_PAGES));
   const [query, setQuery] = useState('');
-  const pageId = dialog?.type === 'move' ? dialog.pageId : null;
   const page = pages.find((p) => p.id === pageId);
 
-  // Destinations à plat, dans l'ordre de l'arborescence, avec leur profondeur.
-  const destinations = useMemo(() => {
+  // Destinations à plat, dans l'ordre de l'arborescence, avec leur profondeur : un seul parcours
+  // (la page déplacée et ses descendants sont sautés en bloc).
+  const all = useMemo(() => {
     const result: { page: PageSummary; depth: number }[] = [];
+    if (!pageId) return result;
+    const children = childrenMap(pages);
     const walk = (parentId: string | null, depth: number) => {
-      for (const p of childrenOf(pages, parentId)) {
-        if (pageId && isSelfOrDescendant(pages, pageId, p.id)) continue;
+      for (const p of children.get(parentId) ?? []) {
+        if (p.id === pageId) continue;
         result.push({ page: p, depth });
         walk(p.id, depth + 1);
       }
     };
     walk(null, 0);
+    return result;
+  }, [pages, pageId]);
+  const destinations = useMemo(() => {
     const q = normalize(query.trim());
     return q
-      ? result.filter((d) => normalize(d.page.title).includes(q)).map((d) => ({ ...d, depth: 0 }))
-      : result;
-  }, [pages, pageId, query]);
+      ? all.filter((d) => normalize(d.page.title).includes(q)).map((d) => ({ ...d, depth: 0 }))
+      : all;
+  }, [all, query]);
 
   const close = () => {
-    setDialog(null);
+    useUiStore.getState().setDialog(null);
     setQuery('');
   };
 
   const moveTo = (target: PageSummary | null) => {
     if (!page) return;
-    void move(page.id, target?.id ?? null).then(() =>
-      toast(
-        target
-          ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
-          : t('shell.move.movedToRoot'),
-        'success',
-      ),
-    );
+    void useWorkspace
+      .getState()
+      .move(page.id, target?.id ?? null)
+      .then(() =>
+        toast(
+          target
+            ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
+            : t('shell.move.movedToRoot'),
+          'success',
+        ),
+      );
     close();
   };
 

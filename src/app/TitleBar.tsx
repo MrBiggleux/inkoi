@@ -20,6 +20,8 @@ import { PageIcon } from '@/components/PageIcon';
 import { useT } from '@/i18n';
 import { isDemo } from '@/lib/platform';
 import { useHelp } from '@/store/help';
+import { useShallow } from 'zustand/react/shallow';
+import type { PageSummary } from '@/lib/types';
 import { useThemeStore } from '@/store/theme';
 import { toggleSidebar, useUiStore } from '@/store/ui';
 import { PANEL_IDS, useLayout } from '@/store/layout';
@@ -27,15 +29,23 @@ import { ancestorsOf, useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
 import { shortcutText } from '@/lib/shortcuts';
 
+const NO_PATH: PageSummary[] = [];
+
 export function TitleBar() {
   const t = useT();
-  const { pages, currentId, open } = useWorkspace();
-  const { setPaletteOpen, openSettings } = useUiStore();
-  const { theme, toggleDark } = useThemeStore();
+  // Sélecteurs étroits : la barre ne se redessine que si le chemin de la page ouverte ou le mode
+  // sombre change, pas à chaque enregistrement d'une page.
+  const currentId = useWorkspace((s) => s.currentId);
+  const path = useWorkspace(
+    useShallow((s) => (currentId ? ancestorsOf(s.pages, currentId) : NO_PATH)),
+  );
+  const dark = useThemeStore((s) => s.theme.dark);
+  const { open } = useWorkspace.getState();
+  const { setPaletteOpen, openSettings } = useUiStore.getState();
+  const { toggleDark } = useThemeStore.getState();
   // Astuce React : un sélecteur qui rend un booléen ne redessine la barre que s'il change.
   const assistantShown = useLayout((s) => panelShown(s.docking, 'assistant'));
   const newMenu = useAnchor();
-  const path = currentId ? ancestorsOf(pages, currentId) : [];
 
   return (
     <header className="titlebar">
@@ -112,9 +122,9 @@ export function TitleBar() {
       <button
         className="icon-btn"
         onClick={toggleDark}
-        title={theme.dark ? t('shell.titleBar.lightTheme') : t('shell.titleBar.darkTheme')}
+        title={dark ? t('shell.titleBar.lightTheme') : t('shell.titleBar.darkTheme')}
       >
-        {theme.dark ? <Sun size={16} /> : <Moon size={16} />}
+        {dark ? <Sun size={16} /> : <Moon size={16} />}
       </button>
       <button
         className="icon-btn hide-mobile"

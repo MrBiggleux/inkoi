@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { Spellcheck } from './spellcheck';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -125,12 +125,17 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   const t = useT();
   const { ydoc } = doc;
   const [invalid, setInvalid] = useState(false);
-  // Mises à jour pas encore enregistrées et dernier JSON du document.
+  // Mises à jour pas encore enregistrées ; le JSON du document est lu à l'enregistrement (au plus
+  // toutes les 600 ms), plus à chaque frappe : sur 2 000 blocs, `getJSON` coûte plusieurs ms.
   const pending = useRef<Uint8Array[]>([]);
+  const editorRef = useRef<Editor | null>(null);
+  // Dernier JSON connu, pris à la destruction de l'éditeur : un enregistrement fait ensuite
+  // (fermeture de la page) ne perd rien.
   const latest = useRef<JSONContent | null>(null);
   const save = useDebouncedCallback(() => {
     const updates = pending.current.splice(0);
-    const content = latest.current;
+    const live = editorRef.current;
+    const content = live && !live.isDestroyed ? live.getJSON() : latest.current;
     if (!updates.length || !content) return;
     void useWorkspace.getState().saveDoc(page.id, toBase64(Y.mergeUpdates(updates)), content);
     useAgenda.getState().updateDocument(page.id, content);
@@ -189,9 +194,14 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         })
         .run();
     },
-    onUpdate: ({ editor }) => {
-      latest.current = editor.getJSON();
+    onDestroy: () => {
+      const live = editorRef.current;
+      if (live) latest.current = live.getJSON();
     },
+  });
+  // L'instance courante (TipTap peut en recréer une au montage) : lue par l'enregistrement.
+  useLayoutEffect(() => {
+    editorRef.current = editor;
   });
   useEffect(() => {
     if (invalid) editor.setEditable(false);

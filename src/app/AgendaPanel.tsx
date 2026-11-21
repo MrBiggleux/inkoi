@@ -82,8 +82,9 @@ export function AgendaPanel() {
   const t = useT();
   const { items: pageItems, jira: jiraItems, loadAll } = useAgenda();
   const items = useMemo(() => [...pageItems, ...jiraItems], [pageItems, jiraItems]);
-  const { pages, open } = useWorkspace();
-  const { setOpenRow, setTemplatesOpen, closeSidebarOnMobile } = useUiStore();
+  const pages = useWorkspace((s) => s.pages);
+  const { open } = useWorkspace.getState();
+  const { setOpenRow, setTemplatesOpen, closeSidebarOnMobile } = useUiStore.getState();
   const [showDone, setShowDone] = useState(false);
   const mentions = useJiraWatch((s) => s.mentions);
   const assigned = useJiraWatch((s) => s.assigned);
