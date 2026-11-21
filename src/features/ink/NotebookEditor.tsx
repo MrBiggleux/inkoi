@@ -39,7 +39,7 @@ import { shortcutText } from '@/lib/shortcuts';
 import { backend } from '@/lib/backend';
 import { pagePaper, readNotebook, strokeCount } from '@/lib/notebook';
 import type { InkStroke, NotebookContent, Page, PaperColor, PaperStyle } from '@/lib/types';
-import { useDecor } from '@/store/decor';
+import { useDecor, type DecorChoice } from '@/store/decor';
 import { useDevTools } from '@/store/devtools';
 import { usePageSaver } from '@/store/workspace';
 import type { EraserMode } from './eraser';
@@ -658,8 +658,11 @@ export function NotebookEditor({ page }: { page: Page }) {
     },
     [scale],
   );
+  // Enregistré une fois : le sélecteur de décorations reste ouvert quand le carnet se redessine
+  // (un nouvel enregistrement à chaque rendu le refermait aussitôt).
+  const placeDecoration = useRef<(choice: DecorChoice) => void>(() => undefined);
   useEffect(() => {
-    return useDecor.getState().register((choice) => {
+    placeDecoration.current = (choice) => {
       const pageId = currentRef.current;
       const target = latest.current.pages.find((p) => p.id === pageId);
       if (!target) return;
@@ -671,8 +674,11 @@ export function NotebookEditor({ page }: { page: Page }) {
         ...list,
         createDecoration(choice.type, choice.ref, choice.tone, { x, y }),
       ]);
-    });
-  }, [visibleMiddle, onDecorations]);
+    };
+  });
+  useEffect(() => {
+    return useDecor.getState().register((choice) => placeDecoration.current(choice));
+  }, []);
 
   /* ── Images (#107) : choisies, collées ou déposées ───────────────────── */
 

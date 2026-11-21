@@ -32,7 +32,13 @@ export const useDecor = create<DecorState>((set, get) => ({
   register(adder) {
     set({ adder, pickerOpen: get().wanted || get().pickerOpen, wanted: false });
     return () => {
-      if (get().adder === adder) set({ adder: null, pickerOpen: false });
+      if (get().adder !== adder) return;
+      set({ adder: null });
+      // Un éditeur qui se réinscrit (nouvelles fonctions après un rendu) le fait dans le même
+      // passage de React : le sélecteur ne se ferme que si aucun éditeur n'a repris la place.
+      queueMicrotask(() => {
+        if (!get().adder) set({ pickerOpen: false });
+      });
     };
   },
   openPicker: () => (get().adder ? set({ pickerOpen: true }) : set({ wanted: true })),
