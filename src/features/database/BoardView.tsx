@@ -5,10 +5,13 @@ import {
   KeyboardSensor,
   PointerSensor,
   TouchSensor,
+  useDndContext,
   useDroppable,
   useSensor,
   useSensors,
+  type DragCancelEvent,
   type DragEndEvent,
+  type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -17,12 +20,22 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import { CheckCircle2, ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+} from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { Cell } from './Cell';
 import { CardCover } from './CardCover';
-import { cardImageSource } from './cardImage';
+import { cardImageInRow, cardImageSource } from './cardImage';
 import { useDatabase } from './context';
 import { boardSections, type BoardColumns, type BoardSection } from './board';
 import { groupsOf, groupValue, hasOptions, isGroupable, movedValue } from './groups';
@@ -43,6 +56,7 @@ import {
   updateView,
 } from './ops';
 import { titleProperty } from './values';
+import { scrollBehavior } from '@/lib/motion';
 import { askConfirm } from '@/bestiaire/confirm';
 import { t as translate, useT } from '@/i18n';
 import { Illustration } from '@/components/Illustration';
@@ -74,6 +88,7 @@ function CardContent({ row, group, sub }: { row: Row; group: Property; sub?: Pro
   const { db, view } = useDatabase();
   const t = useT();
   const title = titleProperty(db);
+  const source = cardImageSource(view);
   const shown = db.properties.filter(
     (p) =>
       p.id !== title.id &&
@@ -84,7 +99,8 @@ function CardContent({ row, group, sub }: { row: Row; group: Property; sub?: Pro
   );
   return (
     <>
-      {cardImageSource(view) !== 'none' && <CardCover row={row} view={view} />}
+      {/* Automatique : sans image (couverture, fichier, contenu), pas de zone vide. */}
+      {source !== 'none' && <CardCover row={row} view={view} hideEmpty={source === 'auto'} />}
       <div className="card-title">
         {String(row.cells[title.id] ?? '') || (
           <span className="faint">{t('database.untitled')}</span>
@@ -110,7 +126,17 @@ function hasValue(row: Row, property: Property) {
   );
 }
 
-function Card({ row, group, sub, id }: { row: Row; group: Property; sub?: Property; id: string }) {
+const Card = memo(function Card({
+  row,
+  group,
+  sub,
+  id,
+}: {
+  row: Row;
+  group: Property;
+  sub?: Property;
+  id: string;
+}) {
   const { openRow } = useDatabase();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -119,6 +145,7 @@ function Card({ row, group, sub, id }: { row: Row; group: Property; sub?: Proper
     <div
       ref={setNodeRef}
       className={`board-card${isDragging ? ' dragging' : ''}`}
+      data-drag-id={id}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
@@ -126,6 +153,155 @@ function Card({ row, group, sub, id }: { row: Row; group: Property; sub?: Proper
     >
       <CardContent row={row} group={group} sub={sub} />
     </div>
+  );
+});
+
+/**
+ * Hauteur estimée d'une carte : titre, une ligne par propriété renseignée, image ; chaque carte
+ * est ensuite mesurée. Une bonne estimation garde la barre de défilement stable.
+ */
+const CARD_TITLE_HEIGHT = 42;
+const CARD_PROPERTY_HEIGHT = 28;
+const CARD_COVER_HEIGHT = 118;
+/** Écart entre deux cartes (`gap` de `.board-cards`). */
+const CARD_GAP = 8;
+
+/**
+ * Cartes d'une colonne (ou d'une case du kanban groupé), virtualisées dans la colonne qui défile
+ * (ADR 0007 : base de 20 000 lignes) : seules les cartes visibles sont montées.
+ *
+ * - Glisser-déposer : le `SortableContext` connaît toutes les cartes, mais seules les cartes
+ *   montées sont des cibles ; la colonne entière reste une cible (`useDroppable`). La carte saisie
+ *   reste montée pendant le glisser, même hors de la vue (`rangeExtractor`).
+ * - Clavier : flèches haut et bas, Début et Fin passent d'une carte à l'autre ; la colonne défile
+ *   d'abord jusqu'à la carte (`scrollToIndex`), puis elle reçoit le focus.
+ */
+function CardList({
+  dropRef,
+  rows,
+  ids,
+  group,
+  sub,
+  children,
+  footer,
+}: {
+  /** Cible de dépôt de la colonne (`useDroppable` du parent, qui affiche son survol). */
+  dropRef: (el: HTMLElement | null) => void;
+  rows: Row[];
+  /** Identifiants glissables, dans l'ordre des lignes. */
+  ids: string[];
+  group: Property;
+  sub?: Property;
+  children: (row: Row, id: string) => ReactNode;
+  footer: ReactNode;
+}) {
+  const { db, view } = useDatabase();
+  const { active } = useDndContext();
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const setRefs = useCallback(
+    (el: HTMLDivElement | null) => {
+      scroller.current = el;
+      dropRef(el);
+    },
+    [dropRef],
+  );
+  const source = cardImageSource(view);
+  // Image estimée : toujours en mode choisi ; en automatique, seulement si la ligne en porte une
+  // (couverture, fichier). Une image trouvée dans le contenu agrandit ensuite la carte mesurée.
+  const cover = (row: Row) =>
+    source === 'none' || (source === 'auto' && !cardImageInRow(db, view, row))
+      ? 0
+      : CARD_COVER_HEIGHT;
+  // Propriétés que `CardContent` peut afficher ; une carte n'en montre que les valeurs renseignées.
+  const shown = useMemo(() => {
+    const title = titleProperty(db);
+    return db.properties.filter(
+      (p) =>
+        p.id !== title.id && p.id !== group.id && p.id !== sub?.id && !view.hidden?.includes(p.id),
+    );
+  }, [db, group.id, sub?.id, view.hidden]);
+  const activeIndex = active ? ids.indexOf(String(active.id)) : -1;
+  // Astuce React : `useVirtualizer` relit ses options à chaque rendu ; les fonctions passées
+  // peuvent donc changer sans effet de bord (pas besoin de `useCallback`).
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: (index) =>
+      CARD_TITLE_HEIGHT +
+      cover(rows[index]) +
+      CARD_PROPERTY_HEIGHT * shown.filter((p) => hasValue(rows[index], p)).length,
+    // Mesures rangées par carte : un tri, un filtre ou un dépôt ne les mélange pas.
+    getItemKey: (index) => ids[index] ?? index,
+    gap: CARD_GAP,
+    overscan: 6,
+    rangeExtractor: (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (activeIndex >= 0 && !indexes.includes(activeIndex)) {
+        indexes.push(activeIndex);
+        indexes.sort((a, b) => a - b);
+      }
+      return indexes;
+    },
+  });
+
+  const focusCard = (index: number) => {
+    virtualizer.scrollToIndex(index, { align: 'auto' });
+    // La carte n'est peut-être pas encore montée : on attend le rendu qui suit le défilement.
+    const tryFocus = (attempt: number) => {
+      const slot = scroller.current?.querySelector(`.board-card-slot[data-index="${index}"]`);
+      const card = slot?.firstElementChild;
+      if (card instanceof HTMLElement) card.focus({ preventScroll: true });
+      else if (attempt < 5) requestAnimationFrame(() => tryFocus(attempt + 1));
+    };
+    requestAnimationFrame(() => tryFocus(0));
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Pendant un glisser au clavier, les flèches déplacent la carte (dnd-kit).
+    if (active || event.altKey || event.ctrlKey || event.metaKey) return;
+    const card = event.target as HTMLElement;
+    const slot = card.parentElement;
+    if (!card.classList.contains('board-card') || !slot?.classList.contains('board-card-slot'))
+      return;
+    const index = Number(slot.dataset.index);
+    const last = rows.length - 1;
+    const target =
+      event.key === 'ArrowDown'
+        ? Math.min(index + 1, last)
+        : event.key === 'ArrowUp'
+          ? Math.max(index - 1, 0)
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : -1;
+    if (target < 0) return;
+    event.preventDefault();
+    if (target !== index) focusCard(target);
+  };
+
+  const items = virtualizer.getVirtualItems();
+  return (
+    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      <div ref={setRefs} className="board-cards" onKeyDown={onKeyDown}>
+        {rows.length > 0 && (
+          <div className="board-cards-virtual" style={{ height: virtualizer.getTotalSize() }}>
+            {items.map((item) => (
+              <div
+                key={item.key}
+                ref={virtualizer.measureElement}
+                data-index={item.index}
+                className="board-card-slot"
+                style={{ transform: `translateY(${item.start}px)` }}
+              >
+                {children(rows[item.index], ids[item.index])}
+              </div>
+            ))}
+          </div>
+        )}
+        {footer}
+      </div>
+    </SortableContext>
   );
 }
 
@@ -280,6 +456,7 @@ function Column({
   const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id: columnId(option) });
   const add = useAddCard({ [property.id]: groupValue(property, option?.id ?? null) });
+  const ids = useMemo(() => rows.map((r) => dragId(option, null, r.id)), [rows, option]);
 
   return (
     <section
@@ -287,19 +464,19 @@ function Column({
       data-color={option?.color ?? 'gray'}
     >
       <ColumnHeader property={property} option={option} count={rows.length} onAdd={add} />
-      <SortableContext
-        items={rows.map((r) => dragId(option, null, r.id))}
-        strategy={verticalListSortingStrategy}
-      >
-        <div ref={setNodeRef} className="board-cards">
-          {rows.map((row) => (
-            <Card key={row.id} id={dragId(option, null, row.id)} row={row} group={property} />
-          ))}
+      <CardList
+        dropRef={setNodeRef}
+        rows={rows}
+        ids={ids}
+        group={property}
+        footer={
           <button className="add-card" onClick={add}>
             <Plus size={13} /> {t('database.board.newCard')}
           </button>
-        </div>
-      </SortableContext>
+        }
+      >
+        {(row, id) => <Card id={id} row={row} group={property} />}
+      </CardList>
     </section>
   );
 }
@@ -326,30 +503,29 @@ function BoardCell({
     [group.id]: groupValue(group, column?.id ?? null),
     [sub.id]: groupValue(sub, section?.id ?? null),
   });
+  const ids = useMemo(
+    () => rows.map((r) => dragId(column, section, r.id)),
+    [rows, column, section],
+  );
   return (
     <div
       className={`board-column board-cell${isOver ? ' over' : ''}`}
       data-color={column?.color ?? 'gray'}
     >
-      <SortableContext
-        items={rows.map((r) => dragId(column, section, r.id))}
-        strategy={verticalListSortingStrategy}
-      >
-        <div ref={setNodeRef} className="board-cards">
-          {rows.map((row) => (
-            <Card
-              key={row.id}
-              id={dragId(column, section, row.id)}
-              row={row}
-              group={group}
-              sub={sub}
-            />
-          ))}
+      <CardList
+        dropRef={setNodeRef}
+        rows={rows}
+        ids={ids}
+        group={group}
+        sub={sub}
+        footer={
           <button className="add-card" onClick={add}>
             <Plus size={13} /> {t('database.board.newCard')}
           </button>
-        </div>
-      </SortableContext>
+        }
+      >
+        {(row, id) => <Card id={id} row={row} group={group} sub={sub} />}
+      </CardList>
     </div>
   );
 }
@@ -465,6 +641,47 @@ function AddColumnButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Colonne (et section) d'une cible de dépôt : carte, colonne ou case du kanban groupé. */
+function placeOf(id: string): { column: string; section: string } {
+  if (id.startsWith('col:')) return { column: id.slice(4), section: NONE };
+  if (id.startsWith('cell:')) {
+    const [, column, section] = id.split(':');
+    return { column, section };
+  }
+  const { column, section } = parseDragId(id);
+  return { column, section };
+}
+
+/**
+ * Glisser au clavier : gauche et droite visent la colonne voisine (la case voisine dans le kanban
+ * groupé), à la même hauteur ; haut et bas gardent le comportement de dnd-kit dans la colonne.
+ * `sortableKeyboardCoordinates` visait la carte la plus proche parmi toutes les autres colonnes :
+ * passé le milieu du tableau, le capteur faisait défiler au lieu de déplacer, et la carte sautait
+ * deux colonnes ou restait sur place. Les colonnes sont lues dans les cibles de dnd-kit, rangées
+ * de gauche à droite.
+ */
+const boardKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  const step = event.code === 'ArrowRight' ? 1 : event.code === 'ArrowLeft' ? -1 : 0;
+  if (!step) return sortableKeyboardCoordinates(event, args);
+  event.preventDefault();
+  const { active, over, collisionRect, droppableRects, droppableContainers } = args.context;
+  if (!active || !collisionRect) return undefined;
+  const here = placeOf(String(over?.id ?? active.id));
+  const ids = droppableContainers.getEnabled().map((c) => String(c.id));
+  // Kanban groupé : les cases de la même section ; sinon, les colonnes.
+  const cells = ids.filter((id) => id.startsWith('cell:') && placeOf(id).section === here.section);
+  const targets = (cells.length ? cells : ids.filter((id) => id.startsWith('col:')))
+    .map((id) => ({ id, rect: droppableRects.get(id) }))
+    .filter((t): t is { id: string; rect: NonNullable<typeof t.rect> } => !!t.rect)
+    .sort((a, b) => a.rect.left - b.rect.left);
+  const index = targets.findIndex((t) => placeOf(t.id).column === here.column);
+  const rect = targets[index + step]?.rect;
+  if (index < 0 || !rect) return undefined;
+  // Même hauteur, sans sortir de la colonne visée.
+  const bottom = Math.max(rect.top, rect.top + rect.height - collisionRect.height);
+  return { x: rect.left, y: Math.min(Math.max(collisionRect.top, rect.top), bottom) };
+};
+
 export function BoardView() {
   const { db, view, rows, change } = useDatabase();
   const t = useT();
@@ -472,8 +689,32 @@ export function BoardView() {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Défilement du tableau pendant le glisser : immédiat avec « réduire les animations ».
+    useSensor(KeyboardSensor, {
+      coordinateGetter: boardKeyboardCoordinates,
+      scrollBehavior: scrollBehavior(),
+    }),
   );
+  // Carte à refocaliser après un glisser au clavier : déposée ailleurs, elle change de
+  // colonne (et d'identifiant), et dnd-kit rendait le focus à la mauvaise carte.
+  const [refocus, setRefocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!refocus) return;
+    let frame = 0;
+    let attempts = 0;
+    const tryFocus = () => {
+      const card = document.querySelector<HTMLElement>(
+        `.board-card[data-drag-id="${window.CSS.escape(refocus)}"]`,
+      );
+      if (card) {
+        card.focus();
+        setRefocus(null);
+      } else if (attempts++ < 10) frame = requestAnimationFrame(tryFocus);
+      else setRefocus(null);
+    };
+    frame = requestAnimationFrame(tryFocus);
+    return () => cancelAnimationFrame(frame);
+  }, [refocus]);
   // Propriétés proposées pour les colonnes : sélections d'abord, puis tout ce qui se groupe.
   const selects = [
     ...db.properties.filter((p) => p.type === 'select'),
@@ -535,8 +776,13 @@ export function BoardView() {
 
   const activeRow = activeId ? rows.find((r) => r.id === parseDragId(activeId).rowId) : undefined;
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
+  const fromKeyboard = (event: DragEndEvent | DragCancelEvent) =>
+    event.activatorEvent instanceof KeyboardEvent;
+
+  const onDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
     setActiveId(null);
+    if (fromKeyboard(event)) setRefocus(String(active.id));
     if (!over || active.id === over.id) return;
     const from = parseDragId(String(active.id));
     const row = rows.find((r) => r.id === from.rowId);
@@ -582,6 +828,7 @@ export function BoardView() {
         value: movedValue(sub, row.cells[sub.id], optionIdOf(from.section), optionIdOf(sec)),
       });
     change((d) => moveRow(d, row.id, beforeId, cells));
+    if (fromKeyboard(event)) setRefocus(`${col}|${sub ? (sec ?? from.section) : NONE}|${row.id}`);
   };
 
   // Une colonne de plus : seulement pour une sélection ou des étiquettes (vraies options).
@@ -602,7 +849,12 @@ export function BoardView() {
       sensors={sensors}
       collisionDetection={closestCorners}
       onDragStart={({ active }) => setActiveId(String(active.id))}
-      onDragCancel={() => setActiveId(null)}
+      onDragCancel={(event) => {
+        setActiveId(null);
+        if (fromKeyboard(event)) setRefocus(String(event.active.id));
+      }}
+      // Le focus est rendu par `refocus` : la carte déposée a changé d'identifiant.
+      accessibility={{ restoreFocus: false }}
       onDragEnd={onDragEnd}
     >
       {sub ? (

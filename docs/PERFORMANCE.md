@@ -194,8 +194,52 @@ Interface, base de 20 000 lignes en vue tableau, build de production (moteur de 
 | Défilement (crans de 300 px)        | tâches de 1,0 à 1,8 s par cran   | aucune tâche longue        |
 
 Tableau virtualisé dans le défilement de la page (virtualiseur commun avec les vues en cartes), lignes, en-têtes et
-pieds en `memo`, recherche différée (`useDeferredValue`). À suivre : la vue Kanban n'est pas virtualisée (20 s pour
-20 000 cartes en mode développement), ni l'arbre des pages tout déplié.
+pieds en `memo`, recherche différée (`useDeferredValue`). Kanban et arbre des pages : voir le lot 5 ci-dessous.
+
+### Kanban et arbre des pages virtualisés (audit, lot 5)
+
+Moteur de démonstration, Chromium sans écran (Playwright, fenêtre de 1 400 × 900), même machine, 21 novembre 2026.
+Données créées dans la page par le moteur (`backend`, importé de `/src/lib/backend/index.ts` en développement, du
+morceau `demo-*.js` trouvé par `performance.getEntriesByType('resource')` en production) : une base de 20 000 lignes
+en kanban (4 colonnes de 5 000 cartes, 3 propriétés), puis 50 dossiers de 99 pages (5 016 pages, toutes dépliées).
+Tâches longues comptées par un `PerformanceObserver` (`longtask`) jusqu'à 1,5 s de calme.
+
+Build de production (`vite build`, `vite preview`) :
+
+| Opération                                                    | Avant                                         | Après                                             |
+| ------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------- |
+| Ouverture du kanban de 20 000 cartes                         | 17,0 s ; 4 tâches longues, dont une de 13,3 s | 0,49 s ; une tâche de 71 ms                       |
+| Cartes montées                                               | 20 000                                        | 60                                                |
+| Arbre de 5 016 pages dépliées : chargement                   | 2 tâches longues (1,1 s au plus)              | une tâche de 67 ms                                |
+| Renommer depuis l'arbre, jusqu'à l'image suivante (3 essais) | 575 à 662 ms ; une tâche de 544 à 755 ms      | 47 à 55 ms ; aucune tâche longue (une fois 52 ms) |
+| `updatePage` puis relecture de toute la liste (3 essais)     | tâches de 483 à 585 ms                        | aucune tâche longue (une fois 56 ms)              |
+| Défilement de l'arbre (10 crans de 900 px)                   | 13 tâches longues (120 ms au plus)            | aucune tâche longue                               |
+| Lignes de l'arbre montées                                    | 5 016                                         | 33                                                |
+
+Mode développement (`npm run dev`, React non optimisé) :
+
+| Opération                            | Avant                              | Après                              |
+| ------------------------------------ | ---------------------------------- | ---------------------------------- |
+| Ouverture du kanban de 20 000 cartes | 88,6 s ; une tâche longue de 78 s  | 0,98 s ; 3 tâches (114 ms au plus) |
+| Renommer depuis l'arbre              | 2,5 s ; une tâche de 2,4 s         | 156 ms ; une tâche de 123 ms       |
+| Défilement de l'arbre                | 11 tâches longues (757 ms en tout) | 6 tâches longues (472 ms en tout)  |
+
+- **Kanban** (`BoardView.tsx`, `CardList`) : chaque colonne, et chaque case du kanban groupé, défile et ne monte que
+  ses cartes visibles (`useVirtualizer`, hauteur estimée d'après les propriétés renseignées et l'image, puis
+  mesurée). Le `SortableContext` connaît toutes les cartes ; seules les cartes montées sont des cibles, la colonne
+  entière reste une cible de dépôt. La carte saisie reste montée pendant le glisser (`rangeExtractor`). Au clavier,
+  flèches haut et bas, Début et Fin passent d'une carte à l'autre (la colonne défile jusqu'à la carte). Pendant un
+  glisser au clavier, gauche et droite visent la colonne voisine à la même hauteur (avant : saut de deux colonnes ou
+  aucun, selon le défilement du tableau), et le focus suit la carte déposée. Les cases du
+  kanban groupé défilent au-delà de 70 % de la hauteur de l'écran.
+- **Arbre des pages** (`PagesPanel.tsx`) : lignes virtualisées dans `.tree-scroll`, posées à leur place. La ligne qui
+  a le focus (tabulation itinérante) et celle que l'on renomme restent montées hors de la vue ; le focus clavier
+  (flèches, Début, Fin, recherche à la frappe, Alt + flèches) fait d'abord défiler jusqu'à la ligne (`scrollToIndex`).
+  Le glisser (`useTreeDrag`) lit les lignes montées sous le pointeur : rien n'a changé, le défilement automatique
+  monte les suivantes. Chaque ligne garde `aria-level`, `aria-posinset` et `aria-setsize`.
+- `AnimatePresence` retiré de l'arbre : en défilant, chaque ligne montée aurait joué son fondu et chaque ligne sortie
+  serait restée le temps du sien. Seules les lignes vraiment nouvelles (page créée, dossier déplié) entrent en fondu
+  CSS, coupé par « réduire les animations » ; replier un dossier n'a plus de fondu de sortie.
 
 ### Interface (mode démo, Chromium sans écran)
 

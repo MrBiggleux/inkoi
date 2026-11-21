@@ -607,8 +607,9 @@ tr:hover .cell-placeholder,
   max-height: none;
   border-radius: var(--radius);
 }
+/* Case du kanban groupé : elle défile au-delà d'une hauteur d'écran, ses cartes sont virtualisées. */
 .board-cell .board-cards {
-  overflow: visible;
+  max-height: 70vh;
 }
 .board-column > header {
   display: flex;
@@ -626,6 +627,18 @@ tr:hover .cell-placeholder,
   gap: 8px;
   min-height: 40px;
   overflow-y: auto;
+}
+/* Cartes virtualisées (ADR 0007) : le conteneur garde la hauteur de toutes les cartes, seules les
+   cartes visibles y sont posées. */
+.board-cards-virtual {
+  position: relative;
+  flex: none;
+}
+.board-card-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
 }
 .board-card {
   display: flex;

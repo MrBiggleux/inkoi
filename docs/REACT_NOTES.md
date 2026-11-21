@@ -241,3 +241,11 @@ texte de la page.
 - **Réponse tardive ignorée** : l'aperçu d'une carte de page (`pagePreview.ts`) lit la page dans un `useEffect` ; la
   fonction de nettoyage passe `live` à faux, et une réponse arrivée après un changement de page est jetée. C'est le
   `takeUntil(destroy$)` d'un composant Angular, ou un `CancellationToken` en C#.
+- **Virtualiser une liste qui a le focus** : l'arbre des pages (`app/PagesPanel.tsx`) et les colonnes du kanban
+  (`features/database/BoardView.tsx`) ne montent que les lignes visibles (`useVirtualizer` de TanStack, l'équivalent
+  du `cdk-virtual-scroll-viewport` d'Angular). Deux règles en plus : garder montée la ligne qui a le focus ou une
+  saisie en cours (`rangeExtractor`), sinon Tab ne retrouve plus la liste et le champ disparaît en défilant ; et faire
+  défiler (`scrollToIndex`) avant de chercher l'élément dans le DOM pour lui donner le focus.
+- **Comparer avec le rendu précédent sans effet** : pour savoir quelles lignes viennent d'apparaître, `PagesPanel`
+  garde la liste précédente dans un état et la compare pendant le rendu (`if (prev !== rows) setPrev(rows)`). React
+  relance aussitôt le rendu, avant d'afficher quoi que ce soit ; un `useEffect` aurait affiché une image de trop.

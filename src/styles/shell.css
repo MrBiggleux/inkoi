@@ -173,8 +173,20 @@
   background: var(--accent-soft);
 }
 .tree {
+  /* Lignes virtualisées (ADR 0007) : l'arbre garde la hauteur de toutes, chaque ligne montée est
+     posée à sa place. */
+  position: relative;
   margin: 0;
   padding: 0;
+}
+.tree > .tree-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+/* Ligne apparue (page créée, dossier déplié) : fondu, coupé avec « réduire les animations ». */
+.tree-row.entering {
+  animation: fade-in var(--motion-duration, 0.2s) var(--ease);
 }
 .tree-row.settled {
   animation: settle calc(var(--motion-duration, 0.2s) * 4) var(--ease);

@@ -1,6 +1,6 @@
 import { ChevronRight, House, LibraryBig, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { SmartFolderList } from '@/features/smartFolders/SmartFolderList';
-import { AnimatePresence, motion } from 'motion/react';
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import {
   memo,
   useCallback,
@@ -45,7 +45,8 @@ interface RowActions {
   focus: (id: string) => void;
   toggle: (id: string) => void;
   rename: (id: string | null) => void;
-  commitRename: (id: string, title: string) => void;
+  /** `refocus` : la saisie s'est fermée sur place (Entrée, Échap), le focus revient à la ligne. */
+  commitRename: (id: string, title: string, refocus: boolean) => void;
   openMenu: (id: string, anchor: HTMLElement) => void;
   openAdd: (id: string, anchor: HTMLElement) => void;
   pointerDown: (event: PointerEvent, row: TreeRow) => void;
@@ -60,6 +61,13 @@ interface RowProps {
   drop: DropZone | null;
   /** Vient d'être déplacée : sa ligne se pose (#83). */
   settled: boolean;
+  /** Vient d'apparaître (page créée, dossier déplié) : fondu d'entrée. */
+  entering: boolean;
+  /** Position de la ligne dans la liste virtualisée (px depuis le haut de l'arbre). */
+  top: number;
+  /** Rang dans `rows`, lu par le virtualiseur pour mesurer la ligne. */
+  index: number;
+  measure: (el: HTMLElement | null) => void;
   actions: RowActions;
 }
 
@@ -87,6 +95,10 @@ const sameRow = (a: RowProps, b: RowProps) =>
   a.dragged === b.dragged &&
   a.drop === b.drop &&
   a.settled === b.settled &&
+  a.entering === b.entering &&
+  a.top === b.top &&
+  a.index === b.index &&
+  a.measure === b.measure &&
   a.actions === b.actions;
 
 const TreeRowView = memo(function TreeRowView({
@@ -97,6 +109,10 @@ const TreeRowView = memo(function TreeRowView({
   dragged,
   drop,
   settled,
+  entering,
+  top,
+  index,
+  measure,
   actions,
 }: RowProps) {
   const t = useT();
@@ -114,10 +130,13 @@ const TreeRowView = memo(function TreeRowView({
     dragged && 'dragged',
     drop && `drop-${drop}`,
     settled && 'settled',
+    entering && 'entering',
   ].filter(Boolean);
 
   return (
-    <motion.div
+    <div
+      ref={measure}
+      data-index={index}
       role="treeitem"
       aria-level={depth + 1}
       aria-setsize={row.count}
@@ -129,15 +148,11 @@ const TreeRowView = memo(function TreeRowView({
       data-tree-id={page.id}
       className={classes.join(' ')}
       style={{
+        top,
         paddingLeft: 6 + depth * 14,
         ['--tree-depth' as string]: depth,
         ...(tint && { ['--folder-tint' as string]: tint }),
       }}
-      // Fondu seulement : la hauteur reste au CSS (30 px, 44 px au doigt). Animer `height`
-      // jusqu'à « auto » laissait `height: auto` en ligne, qui écrasait le CSS et tassait l'arbre.
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
       onFocus={(e) => e.target === e.currentTarget && actions.focus(page.id)}
       onPointerDown={(e) => actions.pointerDown(e, row)}
       // Ctrl / ⌘ + clic ou clic du milieu : nouvel onglet (#292), comme dans un navigateur.
@@ -178,7 +193,8 @@ const TreeRowView = memo(function TreeRowView({
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           onFocus={(e) => e.currentTarget.select()}
-          onBlur={(e) => actions.commitRename(page.id, e.target.value)}
+          // Focus parti ailleurs (clic dans l'éditeur) : il y reste.
+          onBlur={(e) => actions.commitRename(page.id, e.target.value, !e.relatedTarget)}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === 'Enter') e.currentTarget.blur();
@@ -217,9 +233,15 @@ const TreeRowView = memo(function TreeRowView({
           <MoreHorizontal size={14} />
         </button>
       </span>
-    </motion.div>
+    </div>
   );
 }, sameRow);
+
+/** Hauteur d'une ligne (CSS `.tree-row` : 30 px, 44 px au doigt) ; chaque ligne est mesurée. */
+const rowHeight = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 44 : 30;
+
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /** Touches de déplacement : Alt + flèches. */
 const KEY_MOVES: Record<string, KeyMove> = {
@@ -268,16 +290,55 @@ export function PagesPanel() {
     ? focusedId
     : (rows.find((r) => r.page.id === currentId)?.page.id ?? rows[0]?.page.id ?? null);
 
+  // Lignes apparues depuis le rendu précédent (page créée, dossier déplié) : elles entrent en
+  // fondu. Astuce React : comparer avec l'état du rendu précédent se fait pendant le rendu
+  // (`setState` immédiat), sans effet ni ref ; une ligne qui revient en défilant n'est pas nouvelle.
+  const [shownRows, setShownRows] = useState(rows);
+  const [entering, setEntering] = useState<ReadonlySet<string>>(NO_IDS);
+  if (shownRows !== rows) {
+    const before = new Set(shownRows.map((r) => r.page.id));
+    const fresh = new Set<string>();
+    for (const r of rows) if (!before.has(r.page.id)) fresh.add(r.page.id);
+    setShownRows(rows);
+    setEntering(fresh.size ? fresh : NO_IDS);
+  }
+
+  // Lignes virtualisées (ADR 0007 : 5 000 pages dépliées) : seules les lignes visibles sont
+  // montées. La ligne qui a le focus (tabulation itinérante) et celle que l'on renomme restent
+  // montées hors de la vue : Tab retrouve l'arbre, la saisie n'est pas perdue en défilant.
+  const focusIndex = focusId ? rows.findIndex((r) => r.page.id === focusId) : -1;
+  const renamingIndex = renamingId ? rows.findIndex((r) => r.page.id === renamingId) : -1;
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: rowHeight,
+    // Mesures rangées par page : déplier ou déplacer ne les mélange pas.
+    getItemKey: (index) => rows[index]?.page.id ?? index,
+    overscan: 8,
+    rangeExtractor: (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      for (const kept of [focusIndex, renamingIndex])
+        if (kept >= 0 && !indexes.includes(kept)) indexes.push(kept);
+      return indexes.sort((a, b) => a - b);
+    },
+  });
+
   const latest = useRef({ pages, rows, focusId });
   useEffect(() => {
     latest.current = { pages, rows, focusId };
   });
 
+  // Le focus suit la page visée : l'arbre défile d'abord jusqu'à sa ligne (toujours montée).
+  // `renamingId` en dépendance : à la fin d'un renommage, la page visée n'a pas changé.
   useEffect(() => {
     if (!refocus.current || !focusId) return;
     refocus.current = false;
-    tree.current?.querySelector<HTMLElement>(`[data-tree-id="${CSS.escape(focusId)}"]`)?.focus();
-  }, [focusId, rows]);
+    const index = rows.findIndex((r) => r.page.id === focusId);
+    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' });
+    tree.current
+      ?.querySelector<HTMLElement>(`[data-tree-id="${CSS.escape(focusId)}"]`)
+      ?.focus({ preventScroll: true });
+  }, [focusId, rows, renamingId, virtualizer]);
 
   const setOpen = useCallback((id: string, open: boolean) => {
     setExpanded((map) => new Map(map).set(id, open));
@@ -352,9 +413,9 @@ export function PagesPanel() {
         if (row?.hasChildren) setOpen(id, !row.expanded);
       },
       rename: setRenamingId,
-      commitRename: (id, title) => {
+      commitRename: (id, title, back) => {
         setRenamingId(null);
-        refocus.current = true;
+        refocus.current = back;
         setFocusedId(id);
         const page = latest.current.pages.find((p) => p.id === id);
         if (page && title !== page.title) void useWorkspace.getState().update(id, { title });
@@ -492,23 +553,32 @@ export function PagesPanel() {
           aria-labelledby="pages-panel-title"
           aria-describedby="pages-panel-hint"
           className="tree"
+          style={{ height: virtualizer.getTotalSize() }}
           onKeyDown={onKeyDown}
         >
-          <AnimatePresence initial={false}>
-            {rows.map((row) => (
+          {/* Chaque ligne porte `aria-level`, `aria-posinset` et `aria-setsize` : les lecteurs
+              d'écran annoncent sa place même si les autres lignes ne sont pas montées. */}
+          {virtualizer.getVirtualItems().map((item) => {
+            const row = rows[item.index];
+            const id = row.page.id;
+            return (
               <TreeRowView
-                key={row.page.id}
+                key={id}
                 row={row}
-                active={row.page.id === currentId}
-                focused={row.page.id === focusId}
-                renaming={row.page.id === renamingId}
-                dragged={row.page.id === drag.draggedId}
-                settled={row.page.id === settledId}
-                drop={target?.kind === 'row' && target.id === row.page.id ? target.zone : null}
+                index={item.index}
+                top={item.start}
+                measure={virtualizer.measureElement}
+                active={id === currentId}
+                focused={id === focusId}
+                renaming={id === renamingId}
+                dragged={id === drag.draggedId}
+                settled={id === settledId}
+                entering={entering.has(id)}
+                drop={target?.kind === 'row' && target.id === id ? target.zone : null}
                 actions={actions}
               />
-            ))}
-          </AnimatePresence>
+            );
+          })}
         </div>
         {/* Mode d'emploi pour les lecteurs d'écran ; à l'écran, l'aide le donne (DESIGN §1). */}
         <p id="pages-panel-hint" className="sr-only">
