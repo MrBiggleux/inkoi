@@ -121,6 +121,8 @@ export interface NotebookPage {
   images?: unknown[];
   /** Zones de texte (#107), lues par `readTexts`. */
   texts?: unknown[];
+  /** Page d'un PDF importé posée en fond (#108), lue par `readPdfBackground`. */
+  pdf?: unknown;
 }
 
 /** Carnet (schéma 2, #2) : papier par défaut des nouvelles pages, puis les pages. */

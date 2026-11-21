@@ -6,7 +6,7 @@ import type { PageLook } from '@/features/appearance/model';
 import { docToHtml, tablePageToHtml } from './html';
 import { printLook, type PrintLook } from './printLook';
 import { docToMarkdown, tablePageToMarkdown } from './markdown';
-import { notebookImageData } from './notebookImages';
+import { notebookImageData, notebookPdfImageData, notebookPdfPages } from './notebookImages';
 import { notebookToSvg } from './svg';
 import { databaseDocument, pageTable } from './table';
 
@@ -91,8 +91,14 @@ async function render(
       );
     case 'csv':
       return text(tableToCsv(pageTable(page)));
-    case 'svg':
-      return text(notebookToSvg(heading, page.content, await notebookImageData(page.content)));
+    case 'svg': {
+      // Pages PDF (#108) : en images dans le SVG.
+      const [images, pdfImages] = await Promise.all([
+        notebookImageData(page.content),
+        notebookPdfImageData(page.content),
+      ]);
+      return text(notebookToSvg(heading, page.content, new Map([...images, ...pdfImages])));
+    }
     case 'docx': {
       const { docToDocx, docxBlob, tableToDocx } = await import('./docx');
       return docxBlob(
@@ -101,6 +107,8 @@ async function render(
     }
     case 'pdf': {
       const pdf = await import('./pdf');
+      if (page.kind === 'notebook' && notebookPdfPages(page.content).length)
+        return annotatedNotebookPdf(heading, page, pdf);
       const definition =
         page.kind === 'notebook'
           ? pdf.notebookToPdfDefinition(
@@ -114,6 +122,38 @@ async function render(
       return pdf.pdfBlob(definition);
     }
   }
+}
+
+/**
+ * Carnet portant des pages PDF (#108) : l'export habituel (zone du PDF laissée vide), puis les
+ * pages d'origine glissées dessous par pdf-lib.
+ */
+async function annotatedNotebookPdf(
+  heading: string,
+  page: Page,
+  pdf: typeof import('./pdf'),
+): Promise<Blob> {
+  const definition = pdf.notebookToPdfDefinition(
+    heading,
+    page.content,
+    await notebookImageData(page.content),
+    { pdfUnder: true },
+  );
+  const overlay = new Uint8Array(await (await pdf.pdfBlob(definition)).arrayBuffer());
+  const [{ annotatedPdf }, { attachmentBytes }] = await Promise.all([
+    import('./annotatedPdf'),
+    import('@/features/ink/pdfDocument'),
+  ]);
+  const sources = new Map<string, Uint8Array>();
+  for (const ref of new Set(notebookPdfPages(page.content).map((bg) => bg.ref))) {
+    try {
+      sources.set(ref, await attachmentBytes(ref));
+    } catch {
+      // PDF d'origine absent : sa zone reste blanche, les annotations sont gardées.
+    }
+  }
+  const bytes = await annotatedPdf(page.content, overlay, sources, heading);
+  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
 }
 
 /** Exporte une page dans un format compatible avec son type (voir `exportFormatsFor`). */

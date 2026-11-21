@@ -102,7 +102,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   et copier des tracés d'une page à l'autre : pression du stylet, événements regroupés, bouton gomme, gomme par tracé ou par zone, surligneur sous l'encre (4 couleurs),
   formes reconnues après un maintien (trait, rectangle, cercle, flèche), rejet de la paume dès qu'un stylet est détecté,
   images (import, collage, glisser-déposer) et zones de texte dans la police du carnet, sous l'encre, prises au lasso et
-  exportées en PDF et SVG, 16 papiers
+  exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, rendu à la demande par pdf.js ; export
+  du PDF annoté avec les pages d'origine vectorielles sous l'encre), 16 papiers
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
 - 🧩 **Modèles** : 18 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page

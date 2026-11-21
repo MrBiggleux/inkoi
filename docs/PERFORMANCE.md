@@ -175,3 +175,13 @@ chacune ajoutée au journal avec le compactage par défaut (64 mises à jour ou 
   l'ouverture, puis 4 ms après une frappe (mots gardés en cache par bloc, seul le bloc modifié est redécoupé). La
   vérification elle-même tourne dans un Web Worker (Hunspell en WebAssembly) et n'envoie que les mots jamais vus :
   rien ne bloque la saisie.
+
+## PDF à annoter (#108)
+
+Mesuré le 21 novembre 2026 sur le build de production (`vite preview`, Chromium sans écran), avec un PDF de 101 pages
+(100 diapositives 960 × 540 et une page A4) :
+
+- import : 0,8 s, **aucune tâche longue** sur le fil de l'interface (analyse et décodage dans le worker de pdf.js) ;
+- défilement rapide de tout le carnet : deux tâches de 57 et 79 ms (seules les pages à l'écran sont dessinées, les
+  autres libèrent leur image) ;
+- export PDF annoté des 101 pages : 262 Ko, pages d'origine vectorielles.

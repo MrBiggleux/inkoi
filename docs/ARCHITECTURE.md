@@ -564,6 +564,26 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
 - Modèle Claude par défaut : `claude-opus-5-5`, avec repli automatique côté serveur en cas de refus
   (`fallbacks: "default"`).
 
+### PDF à annoter (#108)
+
+- **Modèle** (`features/ink/pdfBackground.ts`, testé) : une page de carnet porte `pdf = { ref, page, width, height }`
+  (pièce jointe du PDF, numéro de page, taille affichée en points). Le cœur garde ce champ tel quel (méta de
+  `notebook_pages`, opaque) ; aucune migration. Les pages gardent leur taille (A4, 1000 × 1414 unités) : la page PDF y
+  est contenue, centrée en portrait, en haut en paysage (`pdfFrame`). `insertPdfPages` ajoute une page par page du PDF,
+  sur papier blanc uni, et remplace la page vierge d'un carnet neuf.
+- **Import et rendu** (`pdfDocument.ts`) : pdf.js, version « legacy » (WebView plus anciennes, WebKitGTK), chargé à
+  la demande (`import()`) avec son worker ; l'analyse et le décodage n'ont jamais lieu sur le fil de l'interface. Le
+  PDF est gardé en pièce jointe (synchronisée comme les autres), ses pages lues une à une pour leur taille. `PdfLayer`
+  dessine la page entre le papier et l'encre, seulement à l'écran (pages virtualisées, miniatures par
+  `IntersectionObserver`), dans un canevas hors écran recopié d'un coup, annulé quand la page sort ; trois documents
+  au plus restent ouverts. Données de pdf.js (décodeurs wasm et leur repli JavaScript, CMaps, polices standard) :
+  servies sous `/pdfjs/` par le greffon `pdfjsData` de `vite.config.ts` (copiées dans `dist/` au build, rien d'Internet). CSP :
+  `script-src 'self' 'wasm-unsafe-eval'` pour ces décodeurs.
+- **Export** : PDF (`export/annotatedPdf.ts`, pdf-lib chargé à la demande) : l'export habituel du carnet par pdfmake,
+  zone du PDF laissée vide (`pdfUnder` : papier découpé autour, `outsideFrame`), puis chaque page d'origine glissée
+  dessous, vectorielle (`embedPage`, boîte de recadrage, rotation `/Rotate` par `pdfPlacement`). SVG : la page PDF
+  en image JPEG (`pdfPageImage`, environ 150 points par pouce).
+
 ### Assistant : discussion et actions personnelles (#7)
 
 - **Panneau** `assistant` du dock (`features/ai/ChatPanel.tsx`), fermé par défaut ; ouvert par le menu Panneaux ou

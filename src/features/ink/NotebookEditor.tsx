@@ -3,6 +3,7 @@ import {
   Copy,
   CopyPlus,
   Eraser,
+  FileText,
   Lasso,
   Hand,
   Highlighter,
@@ -60,10 +61,12 @@ import {
   type TextBox,
 } from './pageObjects';
 import { imageFiles, importPageImage } from './pageImages';
+import { pdfFiles } from './pdfFiles';
 import { fontMeasure } from './textMeasure';
 import { NotebookPageView, type PagePatch, type Tool } from './NotebookPageView';
 import {
   insertPage,
+  insertPdfPages,
   movePage,
   removePage,
   savePayload,
@@ -703,6 +706,33 @@ export function NotebookEditor({ page }: { page: Page }) {
     [visibleMiddle, onCommit, t],
   );
 
+  /* ── PDF à annoter (#108) : une page du carnet par page du PDF ─────────── */
+
+  const pdfInput = useRef<HTMLInputElement>(null);
+  const [pdfProgress, setPdfProgress] = useState<{ done: number; total: number } | null>(null);
+  const addPdf = useCallback(
+    async (file: File, afterId = currentRef.current) => {
+      setPdfProgress({ done: 0, total: 0 });
+      try {
+        // pdf.js n'est chargé qu'ici, au premier PDF.
+        const { importPdf } = await import('./pdfDocument');
+        const pages = await importPdf(file, (done, total) => setPdfProgress({ done, total }));
+        const [next, first] = insertPdfPages(latest.current, pages, afterId);
+        setNotebook(next);
+        for (const page of next.pages) if (page.pdf) dirty.current.add(page.id);
+        persist(next);
+        toast(t('ink.pdf.imported', { count: pages.length }), 'success');
+        if (first) requestAnimationFrame(() => goTo(first));
+      } catch (e) {
+        const { PdfTooLarge } = await import('./pdfDocument');
+        toast(t(e instanceof PdfTooLarge ? 'ink.pdf.tooLarge' : 'ink.pdf.unreadable'), 'error');
+      } finally {
+        setPdfProgress(null);
+      }
+    },
+    [persist, goTo, t],
+  );
+
   // Coller : une image du presse-papiers du système, sinon ce qui a été copié au lasso. Hors des
   // champs de saisie (une zone de texte en cours d'écriture colle son texte).
   const pasteRef = useRef(paste);
@@ -750,12 +780,18 @@ export function NotebookEditor({ page }: { page: Page }) {
         if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) e.preventDefault();
       }}
       onDrop={(e) => {
+        // Sur la page où le fichier tombe, sinon la page en cours.
+        const pageId = (e.target as HTMLElement).closest<HTMLElement>('[data-page-id]')?.dataset
+          .pageId;
+        const [pdf] = pdfFiles(e.dataTransfer.files);
+        if (pdf) {
+          e.preventDefault();
+          if (!pdfProgress) void addPdf(pdf, pageId);
+          return;
+        }
         const files = imageFiles(e.dataTransfer.files);
         if (!files.length) return;
         e.preventDefault();
-        // Sur la page où l'image tombe, sinon la page en cours.
-        const pageId = (e.target as HTMLElement).closest<HTMLElement>('[data-page-id]')?.dataset
-          .pageId;
         void addImages(files, pageId);
       }}
     >
@@ -880,6 +916,30 @@ export function NotebookEditor({ page }: { page: Page }) {
         >
           <ImagePlus size={14} aria-hidden /> {t('ink.objects.addImage')}
         </button>
+        <button
+          className="btn small"
+          onClick={() => pdfInput.current?.click()}
+          disabled={!!pdfProgress}
+          title={t('ink.pdf.importHint')}
+        >
+          <FileText size={14} aria-hidden /> {t('ink.pdf.import')}
+        </button>
+        <input
+          ref={pdfInput}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          onChange={(e) => {
+            const [file] = pdfFiles(e.currentTarget.files);
+            if (file) void addPdf(file);
+            e.currentTarget.value = '';
+          }}
+        />
+        {pdfProgress && (
+          <span className="ink-progress" role="status">
+            {t('ink.pdf.importing', { done: pdfProgress.done, total: pdfProgress.total || '…' })}
+          </span>
+        )}
         <input
           ref={imageInput}
           type="file"

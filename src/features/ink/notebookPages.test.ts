@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { lightNotebook, mergeNotebookPages, readNotebook } from '@/lib/notebook';
+import { emptyNotebook, lightNotebook, mergeNotebookPages, readNotebook } from '@/lib/notebook';
 import type { InkStroke, NotebookContent } from '@/lib/types';
 import {
   insertPage,
+  insertPdfPages,
   movePage,
   removePage,
   savePayload,
@@ -106,5 +107,22 @@ describe('images et textes des pages (#107)', () => {
     expect('images' in setPageObjects(withObjects, 'a', { images: [] }).pages[0]).toBe(false);
     expect(readNotebook({ font: 'kalam', pages: [{ id: 'a' }] }).font).toBe('kalam');
     expect('font' in readNotebook({ pages: [{ id: 'a' }] })).toBe(false);
+  });
+});
+
+describe("pages d'un PDF importé (#108)", () => {
+  const bg = (page: number) => ({ ref: 'cours.pdf', page, width: 595, height: 842 });
+
+  it("remplace la page vierge d'un carnet neuf", () => {
+    const [next, first] = insertPdfPages(emptyNotebook(), [bg(1), bg(2)]);
+    expect(next.pages.map((p) => (p.pdf as { page: number }).page)).toEqual([1, 2]);
+    expect(next.pages[0]).toMatchObject({ id: first, paper: 'blank', paperColor: 'white' });
+  });
+
+  it('insère après la page donnée sans rien retirer', () => {
+    const [start] = insertPdfPages(emptyNotebook(), [bg(1)]);
+    const [next] = insertPdfPages(start, [bg(1), bg(2)], start.pages[0].id);
+    expect(next.pages).toHaveLength(3);
+    expect(next.pages[0]).toBe(start.pages[0]);
   });
 });

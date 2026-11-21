@@ -69,6 +69,8 @@
     "lucide-react": "^1.59.0",
     "mermaid": "^12.2.0",
     "motion": "^14.4.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "pdfmake": "^0.3.12",
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",

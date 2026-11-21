@@ -20,6 +20,13 @@ import { FONT_STACKS } from '@/features/theme/tokens';
 import { pagePaper, readNotebook } from '@/lib/notebook';
 import type { NotebookContent, NotebookPage } from '@/lib/types';
 import { escapeHtml as escapeXml } from './escape';
+import {
+  outsideFrame,
+  pdfFrame,
+  readPdfBackground,
+  type PdfBackground,
+} from '@/features/ink/pdfBackground';
+import { PAPER_PALETTES } from '@/features/theme/contentColors';
 
 /** Contenu (sans la balise racine) d'un `<svg>` complet. */
 function svgInner(svg: string): string {
@@ -29,6 +36,17 @@ function svgInner(svg: string): string {
 
 /** Images de données lues pour l'export (`notebookImageData`), par pièce jointe. */
 export type ImageData = ReadonlyMap<string, string>;
+
+/** Clé de l'image d'une page PDF dans `ImageData` (exports SVG et HTML, #108). */
+export const pdfImageKey = (bg: Pick<PdfBackground, 'ref' | 'page'>) => `pdf:${bg.ref}#${bg.page}`;
+
+export interface NotebookSvgOptions {
+  /**
+   * Export PDF annoté (#108) : la zone du PDF reste vide, la page d'origine y sera glissée en
+   * dessous (`annotatedPdf`) ; le papier n'est dessiné qu'autour.
+   */
+  pdfUnder?: boolean;
+}
 
 const num = (n: number) => String(Math.round(n * 10) / 10);
 const rotation = (deg: number, cx: number, cy: number) =>
@@ -80,9 +98,11 @@ export function notebookPageSvgBody(
   notebook: NotebookContent,
   page: NotebookPage,
   images: ImageData = new Map(),
+  options: NotebookSvgOptions = {},
 ): string {
   const { paper: style, paperColor } = pagePaper(notebook, page);
   const paper = svgInner(paperSvg(style, paperColor, { width: PAGE_WIDTH, height: PAGE_HEIGHT }));
+  const background = pdfBackgroundSvg(page, paper, images, options);
   const strokes = paintOrder(page.strokes ?? [])
     .map((stroke) => {
       const d = outlineToSvgPath(strokeOutline(stroke));
@@ -97,9 +117,44 @@ export function notebookPageSvgBody(
     imagesSvg(page, images) +
     textsSvg(page, FONT_STACKS[font], paletteOf(paperColor).defaultInk, fontMeasure(font));
   return (
-    `<g class="paper">${paper}</g>` +
+    background +
     (objects ? `<g class="objects">${objects}</g>` : '') +
     `<g class="ink">${strokes}</g>`
+  );
+}
+
+/**
+ * Papier et page PDF (#108). Sans PDF : le papier. Export SVG : le papier, puis l'image de la
+ * page PDF (une feuille blanche si elle manque). Export PDF annoté : le papier autour de la zone
+ * du PDF seulement, la page d'origine venant dessous.
+ */
+function pdfBackgroundSvg(
+  page: NotebookPage,
+  paper: string,
+  images: ImageData,
+  { pdfUnder }: NotebookSvgOptions,
+): string {
+  const bg = readPdfBackground(page.pdf);
+  if (!bg) return `<g class="paper">${paper}</g>`;
+  const f = pdfFrame(bg);
+  if (pdfUnder) {
+    const bands = outsideFrame(f);
+    if (!bands.length) return '';
+    const id = `outside-${escapeXml(page.id)}`;
+    const rects = bands
+      .map(
+        (b) =>
+          `<rect x="${num(b.x)}" y="${num(b.y)}" width="${num(b.width)}" height="${num(b.height)}"/>`,
+      )
+      .join('');
+    return `<clipPath id="${id}">${rects}</clipPath><g class="paper" clip-path="url(#${id})">${paper}</g>`;
+  }
+  const at = `x="${num(f.x)}" y="${num(f.y)}" width="${num(f.width)}" height="${num(f.height)}"`;
+  const data = images.get(pdfImageKey(bg));
+  const sheet = `<rect ${at} fill="${PAPER_PALETTES.white.background}"/>`;
+  return (
+    `<g class="paper">${paper}</g>` +
+    `<g class="pdf">${sheet}${data ? `<image xmlns:xlink="http://www.w3.org/1999/xlink" ${at} preserveAspectRatio="none" xlink:href="${escapeXml(data)}" href="${escapeXml(data)}"/>` : ''}</g>`
   );
 }
 
@@ -107,9 +162,13 @@ export function notebookPageSvgBody(
  * Corps SVG de chaque page d'un carnet (#2), dans l'ordre. La page doit être complète
  * (`fullPage`) : une page dont les tracés n'ont pas été lus sortirait vide.
  */
-export function notebookSvgBodies(content: unknown, images?: ImageData): string[] {
+export function notebookSvgBodies(
+  content: unknown,
+  images?: ImageData,
+  options?: NotebookSvgOptions,
+): string[] {
   const notebook = readNotebook(content);
-  return notebook.pages.map((page) => notebookPageSvgBody(notebook, page, images));
+  return notebook.pages.map((page) => notebookPageSvgBody(notebook, page, images, options));
 }
 
 /** Espace entre deux pages d'un SVG de plusieurs pages, en unités de page. */

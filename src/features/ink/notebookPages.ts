@@ -1,5 +1,6 @@
 import { newPageId, pagePaper } from '@/lib/notebook';
 import type { InkStroke, NotebookContent, NotebookPage } from '@/lib/types';
+import type { PdfBackground } from './pdfBackground';
 
 /**
  * Opérations sur les pages d'un carnet (#2) : logique pure, testée (`notebookPages.test.ts`).
@@ -85,6 +86,41 @@ export function insertPage(notebook: NotebookContent, afterId?: string): [Notebo
   const pages = [...notebook.pages];
   pages.splice(at, 0, page);
   return [{ ...notebook, pages }, page.id];
+}
+
+/** Page sans rien dessus (ni tracé, ni objet, ni fond PDF). */
+const isBlank = (page: NotebookPage) =>
+  !page.pdf &&
+  !page.decorations?.length &&
+  !page.images?.length &&
+  !page.texts?.length &&
+  (page.strokes ? page.strokes.length === 0 : !page.strokeCount);
+
+/**
+ * Pages d'un PDF importé (#108), une page de carnet par page du PDF, après `afterId` (à la fin
+ * sans lui), sur papier blanc uni. Un carnet d'une seule page vierge est remplacé : on vient de le
+ * créer pour annoter ce PDF. Rend le carnet et l'identifiant de la première page ajoutée.
+ */
+export function insertPdfPages(
+  notebook: NotebookContent,
+  backgrounds: readonly PdfBackground[],
+  afterId?: string,
+): [NotebookContent, string | null] {
+  if (!backgrounds.length) return [notebook, null];
+  const added: NotebookPage[] = backgrounds.map((pdf) => ({
+    id: newPageId(),
+    paper: 'blank',
+    paperColor: 'white',
+    strokes: [],
+    pdf,
+  }));
+  if (notebook.pages.length === 1 && isBlank(notebook.pages[0]))
+    return [{ ...notebook, pages: added }, added[0].id];
+  const index = afterId ? notebook.pages.findIndex((p) => p.id === afterId) : -1;
+  const at = index < 0 ? notebook.pages.length : index + 1;
+  const pages = [...notebook.pages];
+  pages.splice(at, 0, ...added);
+  return [{ ...notebook, pages }, added[0].id];
 }
 
 /** Retire une page ; la dernière reste toujours. */

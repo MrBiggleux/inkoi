@@ -76,6 +76,17 @@ export const ink = {
     },
   },
   /** Images et zones de texte des pages (#107). */
+  /** PDF à annoter (#108). */
+  pdf: {
+    import: 'PDF',
+    importHint:
+      'Importer un PDF à annoter : une page du carnet par page du PDF (aussi par glisser-déposer)',
+    importing: 'Lecture du PDF… {done} / {total} pages',
+    imported: { one: '{count} page importée.', other: '{count} pages importées.' },
+    tooLarge: 'PDF trop lourd (200 Mo ou 1 000 pages au plus).',
+    unreadable: 'PDF illisible ou protégé par un mot de passe.',
+    missing: 'PDF introuvable',
+  },
   objects: {
     image: 'Image',
     text: 'Zone de texte',

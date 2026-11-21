@@ -34,7 +34,7 @@ import {
   textColor,
   type PMNode,
 } from './prosemirror';
-import { notebookSvgBodies, type ImageData } from './svg';
+import { notebookSvgBodies, type ImageData, type NotebookSvgOptions } from './svg';
 import type { TableData } from './table';
 import { solidOf, type PrintLook } from './printLook';
 import { PRINT } from '@/features/theme/contentColors';
@@ -652,8 +652,9 @@ export function notebookToPdfDefinition(
   heading: string,
   content: unknown,
   images?: ImageData,
+  options?: NotebookSvgOptions,
 ): TDocumentDefinitions {
-  const pages = notebookSvgBodies(content, images);
+  const pages = notebookSvgBodies(content, images, options);
   return {
     pageSize: 'A4',
     pageMargins: [0, 0, 0, 0],

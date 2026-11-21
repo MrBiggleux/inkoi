@@ -70,6 +70,16 @@ export const ink: Messages['ink'] = {
       other: '{count} items copied: paste them on any page.',
     },
   },
+  /** PDF to annotate (#108). */
+  pdf: {
+    import: 'PDF',
+    importHint: 'Import a PDF to annotate: one notebook page per PDF page (also by drag and drop)',
+    importing: 'Reading the PDF… {done} / {total} pages',
+    imported: { one: '{count} page imported.', other: '{count} pages imported.' },
+    tooLarge: 'PDF too large (200 MB or 1,000 pages at most).',
+    unreadable: 'Unreadable or password-protected PDF.',
+    missing: 'PDF not found',
+  },
   objects: {
     image: 'Image',
     text: 'Text box',

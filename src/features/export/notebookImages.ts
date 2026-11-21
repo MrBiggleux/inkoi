@@ -1,6 +1,8 @@
 import { readImages } from '@/features/ink/pageObjects';
+import { readPdfBackground, type PdfBackground } from '@/features/ink/pdfBackground';
 import { attachmentUrl } from '@/lib/attachments';
 import { readNotebook } from '@/lib/notebook';
+import { pdfImageKey } from './svg';
 
 /** Données d'une image (`data:`), lisible par pdfmake : PNG ou JPEG, sinon redessinée en PNG. */
 async function dataUri(blob: Blob): Promise<string> {
@@ -46,5 +48,38 @@ export async function notebookImageData(content: unknown): Promise<Map<string, s
       }
     }),
   );
+  return data;
+}
+
+/** Pages PDF des pages d'un carnet (#108), dans l'ordre et sans doublon. */
+export function notebookPdfPages(content: unknown): PdfBackground[] {
+  const seen = new Set<string>();
+  const found: PdfBackground[] = [];
+  for (const page of readNotebook(content).pages) {
+    const bg = readPdfBackground(page.pdf);
+    if (bg && !seen.has(pdfImageKey(bg))) {
+      seen.add(pdfImageKey(bg));
+      found.push(bg);
+    }
+  }
+  return found;
+}
+
+/**
+ * Images des pages PDF d'un carnet (#108), pour l'export SVG : une à la fois (une page nette
+ * pèse plusieurs Mo en mémoire). Une page illisible reste une feuille blanche.
+ */
+export async function notebookPdfImageData(content: unknown): Promise<Map<string, string>> {
+  const data = new Map<string, string>();
+  const pages = notebookPdfPages(content);
+  if (!pages.length) return data;
+  const { pdfPageImage } = await import('@/features/ink/pdfDocument');
+  for (const bg of pages) {
+    try {
+      data.set(pdfImageKey(bg), await pdfPageImage(bg));
+    } catch {
+      // PDF absent ou page illisible : la page s'exporte sur une feuille blanche.
+    }
+  }
   return data;
 }

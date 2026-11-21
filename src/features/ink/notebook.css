@@ -404,3 +404,34 @@
   outline-offset: 2px;
   pointer-events: auto;
 }
+
+/* Page PDF en fond (issue 108) : entre le papier et l'encre, blanche tant qu'elle se dessine. */
+.pdf-layer {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.pdf-layer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pdf-layer.failed {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--border-strong);
+}
+.pdf-layer.failed canvas {
+  display: none;
+}
+.pdf-missing {
+  padding: 8px 12px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.ink-progress {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}

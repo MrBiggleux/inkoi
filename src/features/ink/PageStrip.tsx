@@ -15,13 +15,15 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '@/bestiaire/contextMenu';
 import { useT } from '@/i18n';
 import { pagePaper, strokeCount } from '@/lib/notebook';
 import type { NotebookContent, NotebookPage } from '@/lib/types';
 import { paperDataUri } from './paper';
 import { outlineToSvgPath, PAGE_HEIGHT, PAGE_WIDTH, paintOrder, strokeOutline } from './strokes';
+import { readPdfBackground } from './pdfBackground';
+import { PdfLayer } from './PdfLayer';
 
 interface StripProps {
   notebook: NotebookContent;
@@ -169,6 +171,7 @@ const Thumb = memo(function Thumb({
     id: page.id,
   });
   const { paper, paperColor } = pagePaper(notebook, page);
+  const pdf = useMemo(() => readPdfBackground(page.pdf), [page.pdf]);
   const label = t('ink.pages.label', { index: index + 1, total: notebook.pages.length });
   return (
     <li
@@ -200,6 +203,7 @@ const Thumb = memo(function Thumb({
       >
         <span className="page-thumb-paper">
           <img src={paperDataUri(paper, paperColor)} alt="" draggable={false} />
+          {pdf && <PdfLayer bg={pdf} />}
           {page.strokes && (
             <svg viewBox={`0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}`} aria-hidden>
               {paintOrder(page.strokes.slice(0, 600)).map((stroke) => (

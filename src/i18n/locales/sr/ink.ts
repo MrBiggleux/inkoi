@@ -72,6 +72,20 @@ export const ink: Messages['ink'] = {
       other: 'Kopirano je {count} elemenata: nalepite ih na bilo koju stranicu.',
     },
   },
+  /** PDF za beleške (#108). */
+  pdf: {
+    import: 'PDF',
+    importHint: 'Uvezi PDF za beleške: jedna stranica sveske po stranici PDF-a (i prevlačenjem)',
+    importing: 'Čitanje PDF-a… {done} / {total} stranica',
+    imported: {
+      one: 'Uvezena je {count} stranica.',
+      few: 'Uvezene su {count} stranice.',
+      other: 'Uvezeno je {count} stranica.',
+    },
+    tooLarge: 'PDF je prevelik (najviše 200 MB ili 1.000 stranica).',
+    unreadable: 'PDF je nečitljiv ili zaštićen lozinkom.',
+    missing: 'PDF nije pronađen',
+  },
   objects: {
     image: 'Slika',
     text: 'Okvir za tekst',

@@ -47,6 +47,8 @@ import { PageObjects } from './PageObjectsLayer';
 import { SelectionBox, type SelectionAction } from './SelectionBox';
 import { recognizeShape } from './shapes';
 import { PAGE_HEIGHT, PAGE_WIDTH, drawStroke, paintOrder, strokeHit } from './strokes';
+import { readPdfBackground } from './pdfBackground';
+import { PdfLayer } from './PdfLayer';
 import { fontMeasure } from './textMeasure';
 
 export type Tool = InkTool | 'eraser' | 'lasso' | 'text';
@@ -119,6 +121,8 @@ export const NotebookPageView = memo(function NotebookPageView(props: PageViewPr
   const t = useT();
   const width = PAGE_WIDTH * scale;
   const height = PAGE_HEIGHT * scale;
+  // Page d'un PDF importé (#108), dessinée sous l'encre.
+  const pdf = useMemo(() => readPdfBackground(page.pdf), [page.pdf]);
   return (
     <section
       className="notebook-page"
@@ -127,6 +131,7 @@ export const NotebookPageView = memo(function NotebookPageView(props: PageViewPr
       style={{ width, height }}
     >
       <img className="paper-bg" src={paperDataUri(paper, paperColor)} alt="" draggable={false} />
+      {pdf && <PdfLayer bg={pdf} active={visible} zoom={scale} />}
       {visible && <PageInk {...props} />}
       {!page.strokes && visible && <span className="page-loading" aria-hidden />}
     </section>
