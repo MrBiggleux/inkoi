@@ -98,7 +98,10 @@ export default function DecorPicker() {
 
   return (
     <Modal open onClose={closePicker} title={t('decor.title')} width={620}>
-      <div className="decor-picker" style={{ '--decor-tone': TONE_VAR[tone] } as CSSProperties}>
+      <div
+        className="decor-picker modal-body"
+        style={{ '--decor-tone': TONE_VAR[tone] } as CSSProperties}
+      >
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
