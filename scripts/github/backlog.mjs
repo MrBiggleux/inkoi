@@ -2252,19 +2252,112 @@ Le kit du Bestiaire a désormais sa couche IA, \`bestiaire-ai\` et \`@bestiaire/
     numero: 118,
     epique: 'D7',
     titre:
-      'feat(templates): carnets de lecture, de voyage et de recettes, notes de réunion, Cornell avec résumé',
+      'feat(templates): carnets de lecture et de voyage, notes de réunion, Cornell avec résumé',
     taille: 'L',
     dependances: ['D7.1'],
-    contexte: 'Chaque usage a sa mise en page et ses outils (à découper si besoin).',
+    contexte:
+      'Chaque usage a sa mise en page et ses outils (à découper si besoin). Le livre de recettes a ses propres issues ({{D7.4}} à {{D7.8}}).',
     aFaire: [
       'Lecture (fiche livre, citations, avancement)',
       'Voyage (itinéraire, photos, carte hors ligne simplifiée)',
-      'Recettes (ingrédients, étapes, portions)',
       'Réunion (participants, décisions, actions vers les tâches)',
       'Cornell avec zone de résumé',
     ],
     criteres: ['Actions de réunion visibles dans le panneau Tâches'],
     domaines: ['ui'],
+  },
+  {
+    cle: 'D7.4',
+    epique: 'D7',
+    titre: 'feat(templates): livre de recettes, galerie et fiche mise en page',
+    taille: 'M',
+    dependances: ['D7.1'],
+    contexte:
+      "Demande de l'auteur (21 novembre 2026) : ouvrir un carnet « Livre de recettes » où chaque fiche a sa propre mise en page (photo, ingrédients, nombre de personnes…). Une base pré-réglée : filtres, tris, recherche et synchronisation viennent avec.",
+    aFaire: [
+      'Modèle « Livre de recettes » : base avec photo, catégorie (entrée, plat, dessert…), personnes, temps de préparation et de cuisson, difficulté, régime, étiquettes, note',
+      'Vue Galerie par défaut avec la photo en couverture ; vues « Rapides (moins de 30 min) » et « Par catégorie »',
+      'Fiche mise en page (pleine page et volet) : photo en tête, titre, pastilles (personnes, temps, difficulté), ingrédients et étapes en deux colonnes (une seule sur écran étroit), notes et variantes',
+      "Impression d'une fiche (A5 ou A4), couleurs de contenu seulement",
+      "Trois recettes d'exemple dans le moteur de démonstration ; textes en trois langues, aide",
+    ],
+    criteres: [
+      "Une recette se crée, se filtre et s'imprime sans réglage",
+      "Fiche utilisable au clavier et au lecteur d'écran",
+    ],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'D7.5',
+    epique: 'D7',
+    titre: 'feat(editor): blocs Ingrédients (recalcul des portions) et Étapes (minuteurs)',
+    taille: 'M',
+    dependances: ['D7.4'],
+    contexte:
+      "Ce qui distingue une recette d'un document : des quantités qui suivent le nombre de personnes et des étapes minutées. Sans conversion d'unités ni valeurs nutritionnelles (choix de l'auteur).",
+    aFaire: [
+      "Bloc Ingrédients : lignes structurées (quantité, unité, ingrédient, précision), saisie libre analysée (« 200 g de farine », « 1/2 citron ») ; seules les quantités d'origine et le nombre de personnes de base sont enregistrés",
+      'Choix du nombre de personnes dans la fiche : quantités affichées recalculées et arrondies, fractions lisibles (½, ¾) ; un ingrédient sans quantité (« sel ») reste tel quel',
+      'Cases à cocher en cuisinant (état local, non enregistré)',
+      'Bloc Étapes : numérotées, minuteur facultatif par étape (« Cuire 12 min »), notification à la fin, plusieurs minuteurs à la fois',
+      'Cœur Rust : conversion Yjs, texte indexé par la recherche ; exports HTML, PDF, DOCX et Markdown',
+    ],
+    criteres: [
+      'Recalcul juste pour les quantités entières, décimales et fractionnaires (tests)',
+      "Minuteurs annoncés aux lecteurs d'écran, « réduire les animations » respecté",
+    ],
+  },
+  {
+    cle: 'D7.6',
+    epique: 'D7',
+    titre: 'feat(recipes): mode « en cuisine » et liste de courses',
+    taille: 'M',
+    dependances: ['D7.5'],
+    contexte:
+      'Cuisiner avec la recette sous les yeux, et préparer les courses de plusieurs recettes.',
+    aFaire: [
+      'Mode « en cuisine » : plein écran, gros caractères, une étape à la fois avec ses ingrédients et son minuteur, écran maintenu allumé, navigation au clavier, au toucher et par balayage',
+      "Liste de courses : choix de recettes et de leurs personnes, ingrédients regroupés et additionnés quand l'unité est la même, classés par rayon (étiquette facultative)",
+      'Envoi vers une page de liste à cocher (ou une liste existante) ; aucun service extérieur',
+    ],
+    criteres: [
+      '« 3 œufs » et « 2 œufs » donnent « 5 œufs » ; des unités différentes restent sur deux lignes',
+      'Mode « en cuisine » utilisable sans souris',
+    ],
+  },
+  {
+    cle: 'D7.7',
+    epique: 'D7',
+    titre: "feat(recipes): import d'une recette depuis une page web",
+    taille: 'S',
+    dependances: ['D7.5'],
+    contexte:
+      'La plupart des sites de cuisine publient leur recette au format schema.org/Recipe (JSON-LD) : elle se lit sans extraire le texte de la page.',
+    aFaire: [
+      '« Importer depuis une adresse » : page lue seulement à la demande, par le client HTTP commun (refus des adresses locales et privées), désactivé par défaut',
+      'Lecture du JSON-LD `Recipe` : titre, photo (téléchargée en pièce jointe), personnes, temps (durées ISO 8601), ingrédients, étapes, catégorie',
+      "Aperçu avant l'ajout ; ce qui n'a pas pu être lu est signalé ; lien vers la source gardé dans la fiche",
+    ],
+    criteres: [
+      'Pages fictives de test dans le dépôt (aucune page réelle)',
+      "Une page sans recette structurée est signalée, rien n'est inventé",
+    ],
+  },
+  {
+    cle: 'D7.8',
+    epique: 'D7',
+    titre: 'feat(export): livre de recettes en PDF',
+    taille: 'M',
+    dependances: ['D7.5'],
+    contexte:
+      "Imprimer ou offrir son livre de recettes. Reprend l'assemblage des projets Livre (ADR 0016, épique L1) une fois l'export PDF du livre en place.",
+    aFaire: [
+      'Couverture (photo ou couverture dessinée), sommaire par catégorie, une recette par page (ou deux par page en A4 paysage)',
+      'Choix des recettes (toutes, une vue, une sélection) ; mise en page de la fiche reprise',
+    ],
+    criteres: [
+      "Un livre de 100 recettes avec photos sort en moins de 10 s, hors du fil de l'interface",
+    ],
   },
   {
     cle: 'C1.1',

@@ -435,8 +435,18 @@ parallèle, sur le modèle de Jira)
 **D7. Autres usages**
 
 - `feat(templates): refonte visuelle des 18 modèles` (M).
-- `feat(templates): carnets de lecture, de voyage et de recettes, notes de réunion, Cornell avec
-résumé` (L, à découper). Actions de réunion envoyées vers les tâches.
+- `feat(templates): carnets de lecture et de voyage, notes de réunion, Cornell avec résumé` (L,
+  à découper). Actions de réunion envoyées vers les tâches.
+- `feat(templates): livre de recettes, galerie et fiche mise en page` (M). Base pré-réglée
+  (photo, personnes, temps, difficulté…), fiche en deux colonnes, impression. Ajoutée le
+  21 novembre 2026 à la demande de l'auteur, comme les quatre suivantes.
+- `feat(editor): blocs Ingrédients (recalcul des portions) et Étapes (minuteurs)` (M).
+  Sans conversion d'unités ni valeurs nutritionnelles.
+- `feat(recipes): mode « en cuisine » et liste de courses` (M).
+- `feat(recipes): import d'une recette depuis une page web` (S). JSON-LD schema.org/Recipe, à la
+  demande seulement.
+- `feat(export): livre de recettes en PDF` (M). Reprend l'assemblage des projets Livre
+  (ADR 0016).
 - `feat(portfolio): page Portfolio de médias et bloc d'intégration` (L, #232). Images, vidéos,
   liens, fichiers et notes ; mosaïque, filtres, visionneuse ; bloc `/Portfolio`. Ajoutée le
   15 novembre 2026 à la demande de l'auteur.
