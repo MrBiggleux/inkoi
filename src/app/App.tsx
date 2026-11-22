@@ -15,6 +15,9 @@ import { useDecor } from '@/store/decor';
 import { startBookFlights, useFlight } from '@/store/flight';
 import { showHomeAtStartup, useHome } from '@/store/home';
 import { openToday } from '@/store/journal';
+import { useJournalLock } from '@/store/journalLock';
+import { installJournalAiGuard } from '@/features/journal/aiGuard';
+import { useJournalAutoLock } from '@/features/journal/useAutoLock';
 import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
 import { startInterfaceSounds, useSounds } from '@/store/sounds';
 import { greetAfterUpdate, useHelp } from '@/store/help';
@@ -90,6 +93,10 @@ export function App() {
   const { setPaletteOpen, openSettings } = useUiStore.getState();
   const dock = useDockValue();
   const focus = useLayout((s) => s.focus);
+  // Journal verrouillable (#111) : au verrouillage, toute l'application est remontée (nouvelle
+  // `key`) pour que rien d'une entrée ne reste dans l'état React (ADR 0012).
+  const journalGeneration = useJournalLock((s) => s.generation);
+  useJournalAutoLock();
 
   // Langue de l'interface (réglage `ui.language`, sinon celle du système) ; `lang` de la page
   // pour les lecteurs d'écran, la césure et le correcteur orthographique.
@@ -99,6 +106,8 @@ export function App() {
   }, [language]);
 
   useEffect(() => {
+    void useJournalLock.getState().load();
+    installJournalAiGuard();
     void useLanguageStore.getState().load();
     // Première disposition des panneaux d'après la barre latérale du thème (avant #82).
     void loadTheme().then(() => {
@@ -241,7 +250,7 @@ export function App() {
         {/* Panneaux ancrables (#82, ADR 0013) autour de la page ; le menu Panneaux est dans la
             barre de titre, d'où le contexte au-dessus d'elle. */}
         <DockProvider value={dock}>
-          <div className="app">
+          <div className="app" key={journalGeneration}>
             <TitleBar />
             <DockLayout>
               <main className="main">

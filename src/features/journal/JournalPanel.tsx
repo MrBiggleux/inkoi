@@ -16,6 +16,7 @@ import {
   readJournal,
   shiftMonth,
 } from './model';
+import { JournalLockBar } from './JournalLock';
 import './journal.css';
 
 /** Pas des touches du calendrier : flèches (un jour, une semaine), Page préc./suiv. (un mois). */
@@ -126,6 +127,8 @@ export function JournalPanel() {
 
   return (
     <div className="side-panel journal-panel">
+      {/* Verrou du journal (#111) : activer, ouvrir, refermer. */}
+      <JournalLockBar />
       <header className="journal-month">
         <button
           type="button"

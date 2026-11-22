@@ -60,6 +60,8 @@ export type PageMetaPatch = Core.PageMetaPatch;
 
 /** Page à la corbeille, avec ses sous-pages (`pages` les compte toutes). */
 export type TrashEntry = Core.TrashEntry;
+/** État du journal verrouillable (#111) : jamais la clé. */
+export type JournalStatus = Core.JournalStatus;
 
 /** Réglage du délai de conservation de la corbeille, en jours (0 : jamais vidée). */
 export const TRASH_RETENTION_KEY = 'trash.retentionDays';

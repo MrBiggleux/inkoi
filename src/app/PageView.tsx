@@ -4,6 +4,7 @@ import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
 import { JournalHeader } from '@/features/journal/JournalHeader';
+import { JournalUnlockForm } from '@/features/journal/JournalLock';
 import { describeError, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
@@ -96,6 +97,15 @@ function PageFailure({ id, error }: { id: string; error: unknown }) {
   const summary = useWorkspace((s) => s.pages.find((p) => p.id === id));
   const updateContent = useWorkspace((s) => s.updateContent);
   const corrupt = isEngineError(error) && error.code === 'corruptContent';
+  // Entrée du journal fermée (#111) : on l'ouvre sur place.
+  if (isEngineError(error) && error.code === 'journalLocked')
+    return (
+      <div className="page page-failure" role="alert">
+        <div className="page-failure-box">
+          <JournalUnlockForm />
+        </div>
+      </div>
+    );
 
   const reset = async () => {
     const ok = await askConfirm({

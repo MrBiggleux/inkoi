@@ -21,6 +21,7 @@ import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
   InkStroke,
+  JournalStatus,
   NewPage,
   Page,
   PageMeta,
@@ -106,6 +107,17 @@ export interface Backend {
   /** Métadonnées de toutes les pages qui en ont. */
   listPageMeta(): Promise<PageMeta[]>;
   updatePageMeta(id: string, patch: PageMetaPatch): Promise<PageMeta>;
+
+  /* Journal verrouillable (#111, ADR 0012) : la clé reste dans le moteur. */
+  journalStatus(): Promise<JournalStatus>;
+  /** Active le verrouillage ; renvoie la clé de secours (24 mots), à montrer une seule fois. */
+  journalEnable(passphrase: string, language: string): Promise<string>;
+  journalUnlock(passphrase: string): Promise<JournalStatus>;
+  journalUnlockRecovery(words: string): Promise<JournalStatus>;
+  journalLock(): Promise<JournalStatus>;
+  journalChangePassphrase(passphrase: string): Promise<void>;
+  /** Retire le verrouillage : les entrées redeviennent lisibles en clair. */
+  journalDisable(): Promise<JournalStatus>;
 
   /* Corbeille */
   /** Du plus récent au plus ancien ; les entrées plus vieilles que le délai choisi partent d'abord. */

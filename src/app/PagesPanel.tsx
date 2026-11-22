@@ -15,7 +15,8 @@ import {
 import { PageIcon } from '@/components/PageIcon';
 import { useAnchor } from '@/components/Popover';
 import { folderPalette, folderSettings } from '@/features/folders/model';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
+import { dayDate, lockedEntryDate } from '@/features/journal/model';
 import type { PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { toast } from '@/store/toasts';
@@ -117,7 +118,14 @@ const TreeRowView = memo(function TreeRowView({
 }: RowProps) {
   const t = useT();
   const { page, depth } = row;
-  const title = page.title || t('common.untitled');
+  // Entrée du journal fermée (#111) : son titre est scellé, la ligne montre sa date.
+  const lockedDate = useLibrary((s) => lockedEntryDate(s.metas.get(page.id)?.appearance));
+  const locale = useLocale();
+  const title = lockedDate
+    ? t('journal.lock.entry', {
+        date: dayDate(lockedDate).toLocaleDateString(locale, { dateStyle: 'long' }),
+      })
+    : page.title || t('common.untitled');
   // Couleur du dossier (#86) : sélecteur étroit, seule la ligne du dossier changé se redessine.
   const appearance = useLibrary((s) =>
     page.kind === 'folder' ? s.metas.get(page.id)?.appearance : undefined,

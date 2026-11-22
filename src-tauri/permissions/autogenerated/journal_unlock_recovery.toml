@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-journal-unlock-recovery"
+description = "Enables the journal_unlock_recovery command without any pre-configured scope."
+commands.allow = ["journal_unlock_recovery"]
+
+[[permission]]
+identifier = "deny-journal-unlock-recovery"
+description = "Denies the journal_unlock_recovery command without any pre-configured scope."
+commands.deny = ["journal_unlock_recovery"]

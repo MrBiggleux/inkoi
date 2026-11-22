@@ -69,6 +69,12 @@ export function withJournal(
   return { ...base, journal: next };
 }
 
+/** Date d'une entrée du journal fermée (#111 : titre scellé), sinon `null`. */
+export function lockedEntryDate(appearance: unknown): string | null {
+  const raw = (appearance as { journal?: { locked?: unknown } } | null | undefined)?.journal;
+  return raw?.locked === true ? (readJournal(appearance)?.date ?? null) : null;
+}
+
 /** Entrées du journal par jour (la plus récemment modifiée si deux pages portent la même date). */
 export function journalEntries(
   pages: readonly PageSummary[],

@@ -23,4 +23,52 @@ export const journal = {
   photo: 'Photo',
   drawing: 'Dessin',
   entry: 'Entrée du journal',
+  /** Verrouillage du journal (#111, ADR 0012). */
+  lock: {
+    enable: 'Verrouiller le journal…',
+    enableTitle: 'Verrouiller le journal',
+    enableIntro:
+      'Le journal sera chiffré sur cet appareil et dans la synchronisation. Il ne s’ouvrira qu’avec votre phrase secrète, ou avec une clé de secours de 24 mots que vous allez noter.',
+    passphrase: 'Phrase secrète',
+    newPassphrase: 'Nouvelle phrase secrète',
+    again: 'Phrase secrète, une seconde fois',
+    minLength: { one: 'Au moins {count} caractère.', other: 'Au moins {count} caractères.' },
+    mismatch: 'Les deux phrases ne sont pas identiques.',
+    warning:
+      'Une phrase oubliée sans clé de secours fait perdre le journal : personne, Inkoi compris, ne pourra le rouvrir.',
+    understood: 'J’ai compris',
+    create: 'Verrouiller',
+    creating: 'Chiffrement…',
+    cancel: 'Annuler',
+    recoveryTitle: 'Votre clé de secours',
+    recoveryIntro:
+      'Notez ces 24 mots dans l’ordre, sur papier, et gardez-les à l’abri. Ils ouvrent le journal si vous oubliez la phrase. Ils ne seront plus jamais affichés.',
+    recoveryLabel: 'Clé de secours (24 mots)',
+    recoveryPlaceholder: '24 mots, dans l’ordre',
+    noted: 'J’ai noté ma clé de secours',
+    done: 'Terminé',
+    locked: 'Journal verrouillé',
+    unlocked: 'Journal ouvert',
+    open: 'Ouvrir',
+    opening: 'Ouverture…',
+    useRecovery: 'Utiliser la clé de secours',
+    usePassphrase: 'Utiliser la phrase secrète',
+    lock: 'Verrouiller',
+    settings: 'Réglages du verrou',
+    autoLock: 'Verrouiller après',
+    minutes: { one: '{count} minute sans activité', other: '{count} minutes sans activité' },
+    change: 'Changer la phrase secrète…',
+    changed: 'Phrase secrète changée.',
+    save: 'Enregistrer',
+    disable: 'Retirer le verrouillage',
+    disableConfirm:
+      'Toutes les entrées redeviendront lisibles en clair sur cet appareil, et de nouveau cherchables. Sur vos autres appareils, retirez-le aussi : sinon la clé reviendra à la synchronisation.',
+    entry: '🔒 Entrée du {date}',
+  },
+  /** Envoi à l’IA depuis une entrée du journal (#111). */
+  ai: {
+    title: 'Envoyer cette entrée du journal à l’IA ?',
+    message: 'Ce texte quittera l’appareil pour le fournisseur d’IA choisi :\n\n{text}',
+    send: 'Envoyer',
+  },
 };

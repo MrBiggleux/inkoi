@@ -43,6 +43,13 @@ export const tauriBackend: Backend = {
   getPageMeta: (id) => invoke('pages_meta_get', { id }),
   listPageMeta: () => invoke('pages_meta_list'),
   updatePageMeta: (id, patch) => invoke('pages_meta_update', { id, patch }),
+  journalStatus: () => invoke('journal_status'),
+  journalEnable: (passphrase, language) => invoke('journal_enable', { passphrase, language }),
+  journalUnlock: (passphrase) => invoke('journal_unlock', { passphrase }),
+  journalUnlockRecovery: (words) => invoke('journal_unlock_recovery', { words }),
+  journalLock: () => invoke('journal_lock'),
+  journalChangePassphrase: (passphrase) => invoke('journal_change_passphrase', { passphrase }),
+  journalDisable: () => invoke('journal_disable'),
 
   listTrash: () => invoke('trash_list'),
   restoreFromTrash: (id) => invoke('trash_restore', { id }),

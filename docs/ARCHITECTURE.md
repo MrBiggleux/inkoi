@@ -1146,8 +1146,19 @@ nouvelle commande. Modèle pur et testé dans `features/journal/model.ts` (`read
 
 ### Journal verrouillable (#111, ADR 0012)
 
-Cœur (`crates/inkoi-core/src/journal/`) et synchronisation (enveloppes dans `journal-keys.enc`, migration 11 :
-`updated_at` des enveloppes, `SYNC-FORMAT.md` § 7) ; commandes Tauri et interface suivent. Modèle de menace : [SECURITY.md](SECURITY.md).
+Cœur (`crates/inkoi-core/src/journal/`), synchronisation (enveloppes dans `journal-keys.enc`, migration 11 :
+`updated_at` des enveloppes, `SYNC-FORMAT.md` § 7), commandes `journal_*` et interface :
+
+- `store/journalLock.ts` : état (`enabled`, `unlocked`, `sealed`, jamais la clé), actions, délai de verrouillage
+  automatique (stockage local, propre à l'appareil) et `generation`, la `key` de `.app` : au verrouillage, toute
+  l'application est remontée, rien d'une entrée ne reste dans l'état React.
+- `features/journal/JournalLock.tsx` : barre du panneau Journal, formulaire d'ouverture (phrase ou clé de secours,
+  aussi à la place d'une entrée fermée dans `PageView`), activation en deux temps (phrase, puis clé de secours montrée
+  une fois et oubliée à la fermeture), changement de phrase. `useAutoLock.ts` compare l'heure de la dernière activité
+  à l'horloge (une mise en veille verrouille au réveil).
+- `features/journal/aiGuard.ts` : garde de `startCompletion` (`setAiGuard`) ; depuis une entrée, la demande n'est
+  envoyée qu'après une confirmation qui montre le texte.
+- L'arbre montre « 🔒 Entrée du … » pour une entrée fermée (`lockedEntryDate`). Modèle de menace : [SECURITY.md](SECURITY.md).
 
 - **Clé** : `journal_keys` (migration 10) garde les enveloppes de la clé du journal (phrase : Argon2id ; secours :
   24 mots BIP39, `journal/recovery.rs`, listes officielles française et anglaise). Plusieurs clés sont possibles (deux

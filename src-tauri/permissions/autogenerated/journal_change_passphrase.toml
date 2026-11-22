@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-journal-change-passphrase"
+description = "Enables the journal_change_passphrase command without any pre-configured scope."
+commands.allow = ["journal_change_passphrase"]
+
+[[permission]]
+identifier = "deny-journal-change-passphrase"
+description = "Denies the journal_change_passphrase command without any pre-configured scope."
+commands.deny = ["journal_change_passphrase"]

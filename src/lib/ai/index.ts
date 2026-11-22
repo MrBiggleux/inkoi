@@ -1,6 +1,7 @@
 import { withoutThinking as withoutThinkingText } from '@bestiaire/ai';
 import { t } from '@/i18n';
 import { backend } from '../backend';
+import { BackendError } from '../backend/errors';
 import type { AiRequest, AiText } from './types';
 
 export * from './types';
@@ -38,10 +39,20 @@ export interface AiRun {
  */
 export function startCompletion(request: AiRequest, onText: (chunk: string) => void): AiRun {
   const opId = crypto.randomUUID();
-  return {
-    done: backend.aiComplete({ ...request, opId }, onText),
-    cancel: () => void backend.aiCancel(opId),
-  };
+  const done = (async () => {
+    // Journal intime (#111) : rien ne part sans une confirmation qui montre le texte envoyé.
+    if (beforeSend && !(await beforeSend(request))) throw new BackendError('cancelled');
+    return backend.aiComplete({ ...request, opId }, onText);
+  })();
+  return { done, cancel: () => void backend.aiCancel(opId) };
+}
+
+/** Garde appelée avant chaque envoi : `false` l'annule (`cancelled`). */
+let beforeSend: ((request: AiRequest) => Promise<boolean>) | null = null;
+
+/** Installe la garde des envois (journal verrouillable, `features/journal/aiGuard.ts`). */
+export function setAiGuard(guard: ((request: AiRequest) => Promise<boolean>) | null) {
+  beforeSend = guard;
 }
 
 /** Consigne commune : le texte choisi arrive en Markdown, la réponse aussi (blocs insérables). */

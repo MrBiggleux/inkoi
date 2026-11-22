@@ -204,7 +204,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   cocher, étagère des récents, épinglés, mes tickets Jira assignés (échéances en tête)
 - 📔 **Journal** (`Ctrl/⌘ + Alt + J`, panneau Journal) : une entrée par jour, calendrier du mois (jours écrits marqués,
   navigation au clavier), « ce jour-là » (mêmes jours des années passées, aussi en widget « Il y a un an » de l'accueil),
-  humeur, météo saisie à la main, photo et dessin au stylet insérés d'un clic
+  humeur, météo saisie à la main, photo et dessin au stylet insérés d'un clic ; **verrouillable** par phrase secrète
+  (clé de secours de 24 mots, entrées chiffrées sur l'appareil et dans la synchronisation, jamais indexées, verrouillage
+  automatique, confirmation avant tout envoi à l'IA ; voir [SECURITY.md](docs/SECURITY.md))
 - ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Journal, Sommaire du document et
   Rétroliens, en onglets que l'on glisse à gauche, à droite ou sous la page (guides de dépôt, ou au clavier par le menu
   de l'onglet), zones redimensionnables, disposition gardée ; barre latérale (`Ctrl/⌘ + \`), **mode focus**

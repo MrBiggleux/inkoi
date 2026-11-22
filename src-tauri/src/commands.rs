@@ -6,7 +6,9 @@
 //! `{ code, subject?, detail? }`.
 
 use inkoi_connectors::{credentials, ConnectorInfo};
-use inkoi_core::{NewPage, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, SqliteStore, TrashEntry};
+use inkoi_core::{
+    JournalStatus, NewPage, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, SqliteStore, TrashEntry,
+};
 use inkoi_links::LinkPreview;
 use inkoi_sync::is_attachment_id;
 use percent_encoding::percent_decode_str;
@@ -154,6 +156,69 @@ pub async fn pages_meta_list(state: State<'_, AppState>) -> CmdResult<Vec<PageMe
 #[tauri::command]
 pub async fn pages_meta_update(state: State<'_, AppState>, id: String, patch: PageMetaPatch) -> CmdResult<PageMeta> {
     write(&state, move |s| s.update_page_meta(&id, patch)).await
+}
+
+/* Journal verrouillable (#111, ADR 0012) : la clé ne quitte jamais le processus Rust ; l'interface
+ * ne reçoit que l'état, et la clé de secours une seule fois, à l'activation, pour la montrer. */
+
+#[tauri::command]
+pub async fn journal_status(state: State<'_, AppState>) -> CmdResult<JournalStatus> {
+    write(&state, |s| s.journal_status()).await
+}
+
+/// Active le verrouillage ; renvoie la clé de secours (24 mots) à montrer une seule fois.
+#[tauri::command]
+pub async fn journal_enable(state: State<'_, AppState>, passphrase: String, language: String) -> CmdResult<String> {
+    let passphrase = zeroize::Zeroizing::new(passphrase);
+    write(&state, move |s| {
+        s.journal_enable(&passphrase, &language).map(|w| w.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn journal_unlock(state: State<'_, AppState>, passphrase: String) -> CmdResult<JournalStatus> {
+    let passphrase = zeroize::Zeroizing::new(passphrase);
+    write(&state, move |s| {
+        s.journal_unlock(&passphrase)?;
+        s.journal_status()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn journal_unlock_recovery(state: State<'_, AppState>, words: String) -> CmdResult<JournalStatus> {
+    let words = zeroize::Zeroizing::new(words);
+    write(&state, move |s| {
+        s.journal_unlock_with_recovery(&words)?;
+        s.journal_status()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn journal_lock(state: State<'_, AppState>) -> CmdResult<JournalStatus> {
+    write(&state, |s| {
+        s.journal_lock()?;
+        s.journal_status()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn journal_change_passphrase(state: State<'_, AppState>, passphrase: String) -> CmdResult<()> {
+    let passphrase = zeroize::Zeroizing::new(passphrase);
+    write(&state, move |s| s.journal_change_passphrase(&passphrase)).await
+}
+
+/// Retire le verrouillage : toutes les entrées redeviennent lisibles en clair.
+#[tauri::command]
+pub async fn journal_disable(state: State<'_, AppState>) -> CmdResult<JournalStatus> {
+    write(&state, |s| {
+        s.journal_disable()?;
+        s.journal_status()
+    })
+    .await
 }
 
 /// Contenu de la corbeille ; les entrées trop anciennes partent d'abord.

@@ -209,3 +209,130 @@
     height: 44px;
   }
 }
+
+/* Verrou du journal (phrase secrète, clé de secours). */
+.journal-lock-enable {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.journal-lock-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+}
+.journal-lock-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.journal-lock-bar .btn,
+.journal-unlock .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.journal-lock-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  min-width: 240px;
+}
+.journal-lock-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+.journal-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+}
+.journal-unlock-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+}
+.journal-unlock textarea {
+  resize: vertical;
+  font-family: inherit;
+}
+.journal-unlock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.journal-unlock-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--error);
+}
+.journal-lock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.journal-lock-form p,
+.journal-recovery p {
+  margin: 0;
+  line-height: 1.5;
+}
+.journal-lock-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.journal-lock-warning {
+  padding: 8px 10px;
+  border-left: 3px solid var(--warn);
+  border-radius: 4px;
+  background: var(--bg-elev-2);
+  font-size: 0.8125rem;
+}
+.journal-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+.journal-recovery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.journal-recovery-words {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 12px 12px 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.9375rem;
+  user-select: all;
+}
+
+@media (pointer: coarse) {
+  .journal-lock-bar .btn,
+  .journal-unlock .btn,
+  .journal-lock-enable,
+  .journal-check input {
+    min-height: 44px;
+  }
+}

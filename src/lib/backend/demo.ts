@@ -16,6 +16,7 @@ import {
   TRASH_RETENTION_KEY,
   type Page,
   type PageKind,
+  type JournalStatus,
   type PageMeta,
   type PageSummary,
   type TrashEntry,
@@ -845,10 +846,34 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     return structuredClone(page);
   };
 
+  // Journal verrouillable (#111) simulé : mêmes règles visibles que le cœur (entrée fermée
+  // illisible, titre vide, métadonnées réduites à la date), sans chiffrement.
+  const journal = { enabled: false, unlocked: false, phrase: '', words: '' };
+  const entryDate = (id: string): string | null => {
+    const date = (metas.get(id)?.appearance as { journal?: { date?: unknown } } | null)?.journal
+      ?.date;
+    return typeof date === 'string' && pages.get(id)?.kind === 'document' ? date : null;
+  };
+  const closed = (id: string) => journal.enabled && !journal.unlocked && entryDate(id) !== null;
+  const journalStatus = (): JournalStatus => ({
+    enabled: journal.enabled,
+    unlocked: journal.enabled && journal.unlocked,
+    sealed: journal.enabled ? [...pages.keys()].filter((id) => entryDate(id)).length : 0,
+  });
+  const visibleMeta = (meta: PageMeta): PageMeta =>
+    closed(meta.pageId)
+      ? {
+          pageId: meta.pageId,
+          pinned: meta.pinned,
+          tags: [],
+          appearance: { journal: { date: entryDate(meta.pageId), locked: true } },
+        }
+      : meta;
+
   const getPageMeta = async (id: string): Promise<PageMeta> => {
     await getPage(id);
-    return (
-      structuredClone(metas.get(id)) ?? { pageId: id, pinned: false, tags: [], appearance: null }
+    return visibleMeta(
+      structuredClone(metas.get(id)) ?? { pageId: id, pinned: false, tags: [], appearance: null },
     );
   };
 
@@ -902,10 +927,62 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
   return {
     async listPages() {
-      return [...pages.values()].sort((a, b) => a.position - b.position).map(toSummary);
+      return [...pages.values()]
+        .sort((a, b) => a.position - b.position)
+        .map((page) => ({
+          ...toSummary(page),
+          ...(closed(page.id) ? { title: '', icon: null } : {}),
+        }));
     },
 
-    getPage: async (id) => lightPage(await getPage(id)),
+    getPage: async (id) => {
+      if (closed(id)) throw new BackendError('journalLocked', id);
+      return lightPage(await getPage(id));
+    },
+
+    async journalStatus() {
+      return journalStatus();
+    },
+    async journalEnable(passphrase) {
+      if (journal.enabled) throw new BackendError('journalAlreadyEnabled');
+      if (!passphrase.trim()) throw new BackendError('journalWrongPassphrase');
+      Object.assign(journal, {
+        enabled: true,
+        unlocked: true,
+        phrase: passphrase,
+        // Clé de secours de démonstration (vecteur de BIP39), jamais une vraie clé.
+        words: `${'abandon '.repeat(23)}art`,
+      });
+      return journal.words;
+    },
+    async journalUnlock(passphrase) {
+      if (!journal.enabled) throw new BackendError('journalNotEnabled');
+      if (passphrase !== journal.phrase) throw new BackendError('journalWrongPassphrase');
+      journal.unlocked = true;
+      return journalStatus();
+    },
+    async journalUnlockRecovery(words) {
+      if (!journal.enabled) throw new BackendError('journalNotEnabled');
+      if (words.trim().toLowerCase().split(/\s+/).join(' ') !== journal.words)
+        throw new BackendError('journalWrongRecovery');
+      journal.unlocked = true;
+      return journalStatus();
+    },
+    async journalLock() {
+      journal.unlocked = false;
+      return journalStatus();
+    },
+    async journalChangePassphrase(passphrase) {
+      if (!journal.unlocked) throw new BackendError('journalLocked', '');
+      if (!passphrase.trim()) throw new BackendError('journalWrongPassphrase');
+      journal.phrase = passphrase;
+    },
+    async journalDisable() {
+      if (!journal.enabled) throw new BackendError('journalNotEnabled');
+      if (!journal.unlocked) throw new BackendError('journalLocked', '');
+      Object.assign(journal, { enabled: false, unlocked: false, phrase: '', words: '' });
+      return journalStatus();
+    },
 
     async createPage(input) {
       // Même règle que le cœur (#94) : on ne crée que ce que l'on sait éditer.
@@ -1155,10 +1232,16 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     getPageMeta,
 
     async listPageMeta() {
-      return [...metas.values()].map((m) => structuredClone(m));
+      return [...metas.values()].map((m) => visibleMeta(structuredClone(m)));
     },
 
     async updatePageMeta(id, patch) {
+      // Fermé : une entrée ne change que son épingle ; une nouvelle entrée est refusée.
+      const pinOnly = Object.keys(patch).every((k) => k === 'pinned');
+      const dated = (patch.appearance as { journal?: { date?: unknown } } | null | undefined)
+        ?.journal?.date;
+      if (journal.enabled && !journal.unlocked && ((closed(id) && !pinOnly) || dated))
+        throw new BackendError('journalLocked', id);
       const meta = { ...(await getPageMeta(id)), ...patch };
       // Même nettoyage que `normalize_tags` (Rust) : espaces, vides, doublons sans la casse.
       const seen = new Set<string>();

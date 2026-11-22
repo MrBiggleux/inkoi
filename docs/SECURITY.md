@@ -26,6 +26,10 @@ l'entrée, l'épingle et la marque `locked`.
   ne restent pas dans les pages libres ; ensuite, `secure_delete` efface ce qui est supprimé ou remplacé. Au
   verrouillage, l'index de recherche est compacté et le journal WAL vidé.
 - **Corbeille, archive, synchronisation** recopient une entrée telle qu'elle est stockée : scellée.
+- **Interface** : la clé de secours n'est montrée qu'une fois, à l'activation, et oubliée à la fermeture de la
+  fenêtre. Le journal se verrouille seul après quelques minutes sans activité (1 à 60, 10 par défaut), et au réveil
+  si ce délai est passé ; au verrouillage, toute l'interface est remontée pour ne rien garder d'une entrée.
+- **IA** : depuis une entrée du journal, toute demande montre d'abord le texte envoyé et attend une confirmation.
 
 ### Ce que cela protège
 
