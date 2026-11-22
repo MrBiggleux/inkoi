@@ -29,7 +29,7 @@ use std::time::UNIX_EPOCH;
 
 use chrono::{DateTime, Utc};
 pub use inkoi_core::is_attachment_id;
-use inkoi_core::{ydoc, Database, Page, PageMeta, SqliteStore, SyncRow};
+use inkoi_core::{ydoc, Database, JournalEnvelope, Page, PageMeta, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -56,6 +56,8 @@ pub const COUNTER_KEY: &str = "sync.counter";
 /// En deçà de cet âge, un fichier distant est relu à chaque passage.
 const RECENT: std::time::Duration = std::time::Duration::from_secs(120);
 /// Suffixe du titre des copies créées lors d'un conflit.
+/// Enveloppes de la clé du journal intime de chaque appareil (#111).
+pub const JOURNAL_KEYS_FILE: &str = "journal-keys.enc";
 pub const CONFLICT_SUFFIX: &str = " (version en conflit)";
 
 /// En-tête du coffre, ou `None` si le dossier n'en contient pas.
@@ -342,8 +344,9 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     let lock = || store.lock().map_err(|_| SyncError::Poisoned);
     let mut report = SyncReport::default();
 
-    // 0. Journal des documents tenus en Yjs (#101).
+    // 0. Journal des documents tenus en Yjs (#101), clé du journal intime (#111).
     pull_docs(store, options, &mut report)?;
+    sync_journal_keys(store, options)?;
 
     // 1. Fichiers distants nouveaux depuis le dernier passage.
     let stamps = lock()?.sync_file_stamps()?;
@@ -793,10 +796,14 @@ fn resolve(
 fn conflict_copy(page: &Page, hash: &str) -> Page {
     let digest = Sha256::digest(format!("conflit:{}:{hash}", page.id).as_bytes());
     let bytes: [u8; 16] = digest[..16].try_into().expect("16 octets");
-    let title = if page.title.is_empty() {
-        "Sans titre"
+    // Entrée scellée du journal (#111) : son titre est dans le scellé ; seule la marque est en
+    // clair, ajoutée après le vrai titre à l'affichage.
+    let title = if inkoi_core::journal::is_sealed(&page.content) {
+        String::new()
+    } else if page.title.is_empty() {
+        "Sans titre".to_owned()
     } else {
-        &page.title
+        page.title.clone()
     };
     Page {
         id: uuid::Builder::from_random_bytes(bytes).into_uuid().to_string(),
@@ -1039,6 +1046,44 @@ fn sync_attachments(options: &SyncOptions, report: &mut SyncReport) -> Result<()
             }
             _ => report.unreadable += 1,
         }
+    }
+    Ok(())
+}
+
+/// Enveloppes de la clé du journal intime (#111) : chaque appareil publie les siennes dans
+/// `journal-keys.enc` et reprend celles des autres (union ; pour une même clé, la plus récente).
+/// Elles ne s'ouvrent qu'avec la phrase ou la clé de secours : le coffre ne suffit pas.
+fn sync_journal_keys(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<()> {
+    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+    let mut received = Vec::new();
+    if let Ok(devices) = std::fs::read_dir(options.root.join(DEVICES_DIR)) {
+        for device in devices.flatten() {
+            let path = device.path().join(JOURNAL_KEYS_FILE);
+            let Ok(data) = std::fs::read(&path) else { continue };
+            // Illisible pour l'instant (copie en cours) : relu au prochain passage.
+            if let Ok(list) = open_json::<Vec<JournalEnvelope>>(options.vault, "journal-keys", &data) {
+                received.extend(list);
+            }
+        }
+    }
+    let local = {
+        let store = lock()?;
+        store.journal_merge_envelopes(&received)?;
+        store.journal_envelopes()?
+    };
+    if local.is_empty() {
+        return Ok(());
+    }
+    let own = options
+        .root
+        .join(DEVICES_DIR)
+        .join(options.device)
+        .join(JOURNAL_KEYS_FILE);
+    let published = std::fs::read(&own)
+        .ok()
+        .and_then(|data| open_json::<Vec<JournalEnvelope>>(options.vault, "journal-keys", &data).ok());
+    if published.as_ref() != Some(&local) {
+        write_atomic(&own, &seal_json(options.vault, "journal-keys", &local)?)?;
     }
     Ok(())
 }

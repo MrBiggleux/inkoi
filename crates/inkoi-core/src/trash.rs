@@ -236,6 +236,12 @@ impl SqliteStore {
             s.upgrade_notebooks()?;
             // Liens des pages restaurées (#96) : recalculés depuis leur contenu.
             for page in &payload.pages {
+                // Entrée du journal restaurée, journal ouvert (#111) : son titre revient aussitôt.
+                if crate::journal::is_sealed_raw(&page.content) {
+                    if let Ok(content) = serde_json::from_str(&page.content) {
+                        s.journal_refresh_head(&page.id, page.content_schema, &content)?;
+                    }
+                }
                 s.reindex_links(&page.id)?;
                 s.reindex_tasks(&page.id)?;
                 s.reindex_search(&page.id)?;

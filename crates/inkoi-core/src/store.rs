@@ -106,6 +106,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::meta::MIGRATION_DESCRIPTION,
     // Journal verrouillable (issue 111, ADR 0012) : enveloppes de la clé.
     crate::journal::MIGRATION,
+    // Date de mise à jour des enveloppes du journal (issue 111, synchronisation).
+    crate::journal::MIGRATION_UPDATED,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -797,6 +799,7 @@ impl SqliteStore {
                     .execute("DELETE FROM doc_pending WHERE page_id = ?1", [&page.id])?;
                 s.conn
                     .execute("DELETE FROM doc_states WHERE page_id = ?1", [&page.id])?;
+                s.journal_refresh_head(&page.id, page.schema, &page.content)?;
             }
             s.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).

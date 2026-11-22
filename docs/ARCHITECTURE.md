@@ -1146,8 +1146,8 @@ nouvelle commande. Modèle pur et testé dans `features/journal/model.ts` (`read
 
 ### Journal verrouillable (#111, ADR 0012)
 
-Cœur seulement pour l'instant (`crates/inkoi-core/src/journal/`) ; commandes Tauri, interface et clé dans le coffre de
-synchronisation suivent. Modèle de menace : [SECURITY.md](SECURITY.md).
+Cœur (`crates/inkoi-core/src/journal/`) et synchronisation (enveloppes dans `journal-keys.enc`, migration 11 :
+`updated_at` des enveloppes, `SYNC-FORMAT.md` § 7) ; commandes Tauri et interface suivent. Modèle de menace : [SECURITY.md](SECURITY.md).
 
 - **Clé** : `journal_keys` (migration 10) garde les enveloppes de la clé du journal (phrase : Argon2id ; secours :
   24 mots BIP39, `journal/recovery.rs`, listes officielles française et anglaise). Plusieurs clés sont possibles (deux

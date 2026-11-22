@@ -31,7 +31,7 @@ pub mod ynotebook;
 
 pub use content::{PageContent, FIRST_SCHEMA};
 pub use error::{CoreError, Result};
-pub use journal::JournalStatus;
+pub use journal::{JournalEnvelope, JournalStatus};
 pub use model::{
     is_attachment_id, NewPage, Page, PageDescription, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary,
     SyncRow, TrashEntry,

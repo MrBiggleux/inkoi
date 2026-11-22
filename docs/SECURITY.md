@@ -52,3 +52,6 @@ l'entrée, l'épingle et la marque `locked`.
   Yjs pour une entrée scellée).
 - Une entrée écrite sur un appareil qui n'a pas encore reçu la clé reste en clair jusqu'au premier déverrouillage sur
   cet appareil.
+- La clé voyage dans le coffre sous ses enveloppes (`journal-keys.enc`) : un autre appareil ouvre le journal avec la
+  même phrase. Retirer le verrouillage sur un seul appareil ne suffit pas : la clé revient des autres
+  ([SYNC-FORMAT.md](SYNC-FORMAT.md), § 7).

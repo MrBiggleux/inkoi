@@ -45,6 +45,29 @@ pub(crate) const MIGRATION: &str = r#"
     );
 "#;
 
+/// Date de mise à jour des enveloppes (#111, synchronisation) : une nouvelle phrase secrète
+/// gagne sur l'ancienne d'un appareil à l'autre.
+pub(crate) const MIGRATION_UPDATED: &str = r#"
+    ALTER TABLE journal_keys ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+    UPDATE journal_keys SET updated_at = created_at;
+"#;
+
+/// Enveloppe de la clé du journal telle qu'elle voyage dans le coffre de synchronisation : rien
+/// qui ouvre le journal sans la phrase ou la clé de secours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalEnvelope {
+    pub key_id: String,
+    /// Paramètres de dérivation (JSON).
+    pub kdf: String,
+    /// Clé scellée par la phrase, en base64.
+    pub by_passphrase: String,
+    /// Clé scellée par la clé de secours, en base64.
+    pub by_recovery: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 /// Champ qui marque un contenu scellé.
 pub const SEALED_FIELD: &str = "$sealed";
 /// Début du texte d'un contenu scellé en base (le champ `$sealed` vient en premier).
@@ -276,8 +299,8 @@ impl SqliteStore {
             )?;
             let by_recovery = seal(&recovery_key, &envelope_aad("recovery", &key_id), &*data_key)?;
             s.conn.execute(
-                "INSERT INTO journal_keys (key_id, kdf, by_passphrase, by_recovery, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO journal_keys (key_id, kdf, by_passphrase, by_recovery, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
                 params![
                     key_id,
                     serde_json::to_string(&kdf)?,
@@ -412,8 +435,13 @@ impl SqliteStore {
                 let kdf = KdfParams::recommended()?;
                 let by_passphrase = seal(&*derive(passphrase, &kdf)?, &envelope_aad("passphrase", key_id), &**key)?;
                 s.conn.execute(
-                    "UPDATE journal_keys SET kdf = ?2, by_passphrase = ?3 WHERE key_id = ?1",
-                    params![key_id, serde_json::to_string(&kdf)?, by_passphrase],
+                    "UPDATE journal_keys SET kdf = ?2, by_passphrase = ?3, updated_at = ?4 WHERE key_id = ?1",
+                    params![
+                        key_id,
+                        serde_json::to_string(&kdf)?,
+                        by_passphrase,
+                        Utc::now().to_rfc3339()
+                    ],
                 )?;
             }
             Ok(())
@@ -471,12 +499,105 @@ impl SqliteStore {
     }
 
     /// Titre et icône d'une entrée ouverte dans un résumé (arbre).
+    /// Un titre en clair sur une entrée scellée n'est qu'une marque ajoutée après le vrai titre
+    /// (copie en conflit de la synchronisation).
     pub(crate) fn journal_apply_head(&self, summary: &mut PageSummary) {
         let opened = self.journal.read();
         if let Some(head) = opened.heads.get(&summary.id) {
-            summary.title = head.title.clone();
+            summary.title = format!("{}{}", head.title, summary.title);
             summary.icon = head.icon.clone();
         }
+    }
+
+    /// Enveloppes de la clé du journal (synchronisation).
+    pub fn journal_envelopes(&self) -> Result<Vec<JournalEnvelope>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT key_id, kdf, by_passphrase, by_recovery, created_at, updated_at
+             FROM journal_keys ORDER BY key_id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(JournalEnvelope {
+                key_id: r.get(0)?,
+                kdf: r.get(1)?,
+                by_passphrase: b64(&r.get::<_, Vec<u8>>(2)?),
+                by_recovery: b64(&r.get::<_, Vec<u8>>(3)?),
+                created_at: r.get(4)?,
+                updated_at: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Ajoute les enveloppes reçues d'un autre appareil : une clé inconnue est gardée, une
+    /// enveloppe plus récente d'une clé connue (nouvelle phrase) remplace l'ancienne. Rien n'est
+    /// jamais retiré. Une enveloppe illisible est ignorée. Vrai si quelque chose a changé.
+    pub fn journal_merge_envelopes(&self, envelopes: &[JournalEnvelope]) -> Result<bool> {
+        let local: HashMap<String, JournalEnvelope> = self
+            .journal_envelopes()?
+            .into_iter()
+            .map(|e| (e.key_id.clone(), e))
+            .collect();
+        let mut changed = false;
+        self.transaction(|s| {
+            for envelope in envelopes {
+                let (Ok(by_passphrase), Ok(by_recovery)) =
+                    (unb64(&envelope.by_passphrase), unb64(&envelope.by_recovery))
+                else {
+                    continue;
+                };
+                if serde_json::from_str::<KdfParams>(&envelope.kdf).is_err() {
+                    continue;
+                }
+                let newer = match local.get(&envelope.key_id) {
+                    None => true,
+                    Some(known) => {
+                        (&envelope.updated_at, &envelope.by_passphrase) > (&known.updated_at, &known.by_passphrase)
+                    }
+                };
+                if !newer {
+                    continue;
+                }
+                s.conn.execute(
+                    "INSERT INTO journal_keys (key_id, kdf, by_passphrase, by_recovery, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     ON CONFLICT(key_id) DO UPDATE SET kdf = excluded.kdf, by_passphrase = excluded.by_passphrase,
+                        by_recovery = excluded.by_recovery, updated_at = excluded.updated_at",
+                    params![
+                        envelope.key_id,
+                        envelope.kdf,
+                        by_passphrase,
+                        by_recovery,
+                        envelope.created_at,
+                        envelope.updated_at
+                    ],
+                )?;
+                changed = true;
+            }
+            Ok(())
+        })?;
+        if changed {
+            self.conn.execute_batch("PRAGMA secure_delete = ON;")?;
+        }
+        Ok(changed)
+    }
+
+    /// En-tête d'une entrée scellée reçue (synchronisation, import) alors que le journal est
+    /// ouvert : son titre s'affiche tout de suite.
+    pub(crate) fn journal_refresh_head(&self, id: &str, schema: u16, content: &Value) -> Result<()> {
+        if self.journal.read().keys.is_empty() {
+            return Ok(());
+        }
+        if let Some(plain) = self.journal_open_plain(schema, content)? {
+            self.journal.write().heads.insert(
+                id.to_owned(),
+                Head {
+                    title: plain.title,
+                    icon: plain.icon,
+                    meta: plain.meta,
+                },
+            );
+        }
+        Ok(())
     }
 
     /// Métadonnées complètes d'une entrée ouverte (sinon celles gardées en clair).

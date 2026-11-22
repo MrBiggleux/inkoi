@@ -13,6 +13,7 @@ opaques : ni titres, ni contenu, ni identifiants, ni types de pièces jointes.
 ```text
 notylus-sync.json                                en-tête en clair (§ 1)
 devices/<appareil>/device.enc                    nom de l'appareil, dernière synchronisation (§ 3)
+devices/<appareil>/journal-keys.enc              enveloppes de la clé du journal intime (§ 7)
 devices/<appareil>/pages/<nom>.enc               dernière version de chaque page, format 1 (§ 4)
 devices/<appareil>/docs/<nom>/<seq>.enc          journal Yjs : une mise à jour (§ 5)
 devices/<appareil>/docs/<nom>/s<seq>.enc         journal Yjs : instantané des mises à jour 1..=seq (§ 5)
@@ -287,3 +288,20 @@ un tracé ne relise que sa page, un carnet est découpé en plusieurs états, ch
 - les octets du fichier, non recompressés (images, PDF et vidéos le sont déjà).
 
 Une pièce jointe est écrite une fois et jamais modifiée. Elle n'est pas encore supprimée du coffre.
+
+## 7. Journal intime verrouillé (#111)
+
+`journal-keys.enc` (nature `journal-keys`) liste les enveloppes de la clé du journal connues de l'appareil, en JSON :
+`keyId`, `kdf` (paramètres Argon2id), `byPassphrase` et `byRecovery` (la clé scellée par la phrase et par la clé de
+secours, base64), `createdAt`, `updatedAt`. Ouvrir le coffre ne suffit pas : il faut encore la phrase du journal ou sa
+clé de secours.
+
+- **Fusion** : à chaque passage, l'appareil reprend les enveloppes des autres. Une clé inconnue est ajoutée ; pour une
+  même clé, la plus récente (`updatedAt`) remplace l'autre, ce qui propage un changement de phrase. Rien n'est jamais
+  retiré. Le fichier n'est réécrit que si la liste a changé.
+- **Entrées** : une version de page d'une entrée verrouillée (§ 4) porte son contenu scellé tel qu'il est en base
+  (`{"$sealed": {...}}`, titre vide) et ses métadonnées réduites à la date. Elle n'a pas d'état Yjs : deux
+  modifications simultanées donnent une copie en conflit. Le scellé reste lié à l'entrée d'origine (`entry`) : la
+  copie s'ouvre avec la même clé, et seule la marque « (version en conflit) » est en clair.
+- **Retirer le verrouillage** ne vaut que pour l'appareil : ses enveloppes reviennent des autres au passage suivant.
+  Pour le retirer, il faut le faire sur chaque appareil.
