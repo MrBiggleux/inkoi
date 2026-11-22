@@ -1,6 +1,6 @@
 # 0016. Projets Livre : parties, notes de bas de page, export PDF et EPUB
 
-- Statut : **proposé** (21 novembre 2026). Rien ne s'implémente avant l'acceptation.
+- Statut : **accepté** (22 novembre 2026 ; proposé le 21 novembre 2026).
 - Épique : L1 « Projets Livre » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
 
 ## Constat

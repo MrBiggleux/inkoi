@@ -85,6 +85,8 @@ flowchart LR
   C7 --> C6
   B2 --> L1[L1 Projets Livre]
   B3 --> L1
+  D1 --> E1[E1 Espaces et arborescence]
+  B2 --> E1
 ```
 
 ## 3. Règles de découpage
@@ -141,7 +143,8 @@ flowchart LR
 | C8   | Connecteur Confluence                                            | 1     | connectors      | 0006, 0007       |
 | C9   | Connecteur Google Agenda                                         | 1     | connectors      | 0006, 0007       |
 | C10  | Import depuis Notion                                             | 1     | connectors      | 0006             |
-| L1   | Projets Livre (ADR proposé)                                      | —     | editor, core    | 0016             |
+| L1   | Projets Livre                                                    | 4     | editor, core    | 0016             |
+| E1   | Espaces et arborescence (ADR proposé)                            | 4     | ui, core        | 0017             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -527,10 +530,10 @@ parallèle, sur le modèle de Jira)
 - `feat(dashboard): widgets Jira` (S). Filtre, tableau, mes tickets, compteurs.
 - `feat(ai): tableau de bord proposé par l'IA` (M).
 
-### Projets Livre (ADR 0016, proposé)
+### Projets Livre (ADR 0016, accepté)
 
-**L1. Projets Livre** : écrire un livre et le publier en PDF et en EPUB. Pas encore de phase :
-elle se choisit à l'acceptation de l'ADR 0016.
+**L1. Projets Livre** : écrire un livre et le publier en PDF et en EPUB. Phase 4, choisie à
+l'acceptation de l'ADR 0016 le 22 novembre 2026.
 
 - `feat(editor): notes de bas de page` (L). Nœud en ligne, numéro calculé, Yjs, recherche,
   tous les exports ; utile à tous les documents, livré seul en premier.
@@ -547,6 +550,23 @@ elle se choisit à l'acceptation de l'ADR 0016.
 - `feat(editor): compteur de mots et objectifs d'écriture` (M, L1.2). Mots par document et par
   livre, objectif total et du jour, historique local.
 - `feat(templates): modèles Roman et Essai` (S, L1.3).
+
+### Espaces et arborescence (ADR 0017, proposé)
+
+**E1. Espaces et arborescence** : plusieurs espaces, chacun avec son arbre, et de quoi mieux s'y
+retrouver. Ajoutée le 22 novembre 2026 à la demande de l'auteur. Les deux premières issues ne
+dépendent pas de l'ADR 0017 ; les trois suivantes attendent son acceptation.
+
+- `feat(ui): menu contextuel complet de l'arborescence` (M). Sur une page, un dossier ou la zone
+  vide : nouvelle sous-page, nouveau dossier, ouvrir à côté, copier le lien, tout déplier ou
+  replier, trier ; actions sur plusieurs pages sélectionnées ; touche Menu et appui long.
+- `feat(editor): bloc Sommaire des pages` (M). Sommaire vivant d'une branche de l'arbre (racine,
+  profondeur, sections repliables), mis à jour seul, exporté en liste de liens.
+- `feat(core): espaces, migration et commandes` (M). Table `spaces`, `pages.space_id` indexé,
+  tout dans « Personnel » à la migration, commandes `spaces_*`.
+- `feat(ui): sélecteur d'espace et filtres par espace` (M, E1.3). Sélecteur du panneau Pages,
+  recherche dans l'espace puis partout, filtres de la bibliothèque et des tâches.
+- `feat(sync): espaces dans le coffre` (S, E1.3). Espaces scellés, fusion par espace.
 
 ### Plus tard
 

@@ -624,7 +624,7 @@ export const epiques = [
   {
     cle: 'L1',
     titre: 'Projets Livre',
-    phase: 0,
+    phase: 4,
     domaines: ['editor', 'core'],
     priorite: 'medium',
     adr: ['0016'],
@@ -637,6 +637,23 @@ export const epiques = [
       "Rien n'est perdu si l'on retire le rôle d'une partie ou si l'on ouvre le livre dans une version antérieure",
     ],
     dependances: ['D0', 'B2', 'B3'],
+  },
+  {
+    cle: 'E1',
+    titre: 'Espaces et arborescence',
+    phase: 4,
+    domaines: ['ui', 'core'],
+    priorite: 'medium',
+    adr: ['0017'],
+    objectif:
+      "Ranger ses pages dans plusieurs espaces (travail, perso, un livre…), chacun avec son arborescence, et mieux s'y retrouver : menu contextuel complet de l'arbre et bloc « Sommaire des pages » qui reflète une branche de l'arbre.",
+    criteres: [
+      "Le menu contextuel de l'arbre et le bloc « Sommaire des pages » se livrent sans attendre l'ADR 0017",
+      "Les espaces ne s'implémentent qu'après l'acceptation de l'ADR 0017 ; une base existante se retrouve tout entière dans l'espace « Personnel », sans perte",
+      "Liens, rétroliens et recherche « dans tous les espaces » continuent de marcher d'un espace à l'autre",
+      'Liste des pages et recherche filtrées par un index : aucun parcours de toutes les pages',
+    ],
+    dependances: ['D0', 'D1', 'B2'],
   },
 ];
 
@@ -3241,6 +3258,97 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Dans « Nouveau » et la galerie de modèles, en trois langues',
     ],
     criteres: ["Un livre créé depuis un modèle s'exporte en PDF et en EPUB sans retouche"],
+  },
+  {
+    cle: 'E1.1',
+    epique: 'E1',
+    titre: "feat(ui): menu contextuel complet de l'arborescence",
+    taille: 'M',
+    domaines: ['ui'],
+    dependances: [],
+    contexte:
+      "Le clic droit sur une page de l'arbre n'offre que les actions de la page ouverte. L'auteur demande un vrai menu de l'arborescence, sur les pages, les dossiers et la zone vide.",
+    aFaire: [
+      'Sur une page ou un dossier : nouvelle sous-page, nouveau dossier ici, ouvrir dans un nouvel onglet ou un panneau, copier le lien, renommer, déplacer, dupliquer, épingler, apparence, exporter, supprimer',
+      'Sur un dossier : tout déplier, tout replier, trier les enfants (titre, date) ; sur la zone vide : nouvelle page, nouveau dossier, tout replier',
+      "Plusieurs pages sélectionnées (Maj, Ctrl) : déplacer, épingler, exporter et supprimer d'un coup, avec une seule confirmation",
+      'Ouverture au clavier (touche Menu, Maj+F10) et appui long au toucher ; textes en trois langues, aide, moteur de démonstration',
+    ],
+    criteres: [
+      'Chaque action du menu existe aussi au clavier et respecte « réduire les animations »',
+      "Les actions passent par les commandes existantes du cœur : aucune règle d'arbre réécrite en TypeScript",
+    ],
+  },
+  {
+    cle: 'E1.2',
+    epique: 'E1',
+    titre: 'feat(editor): bloc Sommaire des pages',
+    taille: 'M',
+    domaines: ['editor'],
+    dependances: [],
+    contexte:
+      "Une table des matières, mais des pages et sous-pages plutôt que des titres du document : un sommaire vivant d'une branche de l'arbre.",
+    aFaire: [
+      'Bloc `/Sommaire des pages` : racine (la page courante par défaut, ou une autre page), profondeur, sections repliables, icônes, liens vers les pages',
+      'Mis à jour seul quand une page est créée, renommée, déplacée ou supprimée ; jamais de copie des titres dans le document',
+      'Exports : liste de liens en HTML, PDF, DOCX et Markdown ; texte du sommaire non indexé par la recherche',
+      'Textes en trois langues, aide, moteur de démonstration',
+    ],
+    criteres: [
+      "Une branche de 500 pages s'affiche sans ralentir la saisie (liste virtualisée ou dépliée à la demande)",
+      'Navigation au clavier dans le sommaire',
+    ],
+  },
+  {
+    cle: 'E1.3',
+    epique: 'E1',
+    titre: 'feat(core): espaces, migration et commandes',
+    taille: 'M',
+    domaines: ['core'],
+    dependances: [],
+    contexte: "Modèle des espaces (ADR 0017 §1), après l'acceptation de l'ADR.",
+    aFaire: [
+      'Table `spaces`, colonne `pages.space_id` indexée ; migration en transaction, après sauvegarde, testée sur une base v0.1 : espace « Personnel » pour toutes les pages',
+      "Le cœur tient l'espace des sous-pages : création, déplacement d'une branche d'un espace à l'autre, restauration depuis la corbeille",
+      'Commandes `spaces_*` (liste, création, renommage, apparence, ordre, suppression d’un espace vide) ; `spaceId` dans la liste et la recherche des pages',
+      'Archive complète avec les espaces ; moteur de démonstration',
+    ],
+    criteres: [
+      'Mesure ADR 0007 sur 5 000 pages réparties en trois espaces, sans régression',
+      "Une base existante s'ouvre sans perte, tout dans « Personnel »",
+    ],
+  },
+  {
+    cle: 'E1.4',
+    epique: 'E1',
+    titre: "feat(ui): sélecteur d'espace et filtres par espace",
+    taille: 'M',
+    domaines: ['ui'],
+    dependances: ['E1.3'],
+    contexte: "Passer d'un espace à l'autre et retrouver ses pages (ADR 0017 §2 et §3).",
+    aFaire: [
+      'Sélecteur en tête du panneau Pages (clavier, palette, raccourci nommé), dernier espace retenu par appareil ; créer, renommer, réordonner, supprimer un espace vide',
+      "Recherche : l'espace courant d'abord, puis « dans tous les espaces » ; bibliothèque, dossiers intelligents et tâches filtrables par espace",
+      "Accueil et tâches : nom de l'espace en étiquette ; réglage de l'espace du journal",
+      'Textes en trois langues, aide',
+    ],
+    criteres: ["Avec un seul espace, l'interface reste celle d'aujourd'hui"],
+  },
+  {
+    cle: 'E1.5',
+    epique: 'E1',
+    titre: 'feat(sync): espaces dans le coffre',
+    taille: 'S',
+    domaines: ['storage'],
+    dependances: ['E1.3'],
+    contexte: 'Les espaces voyagent entre appareils (ADR 0017 §4).',
+    aFaire: [
+      'Espaces scellés dans le coffre, fusion par espace (la modification la plus récente l’emporte)',
+      '`space_id` dans les versions de pages ; une version antérieure l’ignore',
+    ],
+    criteres: [
+      "Un espace créé sur un appareil apparaît sur l'autre ; un espace qui contient des pages n'est jamais supprimé par la synchronisation",
+    ],
   },
 ];
 

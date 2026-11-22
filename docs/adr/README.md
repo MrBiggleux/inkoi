@@ -21,4 +21,5 @@ statut **proposé** tant que l'auteur ne l'a pas validée ; elle passe alors à 
 | [0013](0013-panneaux-ancrables.md)                    | Panneaux ancrables repris de Makeneko                                        | accepté             |
 | [0014](0014-backlog-github-en-code.md)                | Backlog GitHub décrit en code (repris de Kagiryu)                            | accepté             |
 | [0015](0015-nom-de-l-application.md)                  | Nom de l'application et convention du Bestiaire                              | accepté : **Inkoi** |
-| [0016](0016-projets-livre.md)                         | Projets Livre : parties, notes de bas de page, export PDF et EPUB            | proposé             |
+| [0016](0016-projets-livre.md)                         | Projets Livre : parties, notes de bas de page, export PDF et EPUB            | accepté             |
+| [0017](0017-espaces.md)                               | Espaces : plusieurs arborescences dans une même base                         | proposé             |
