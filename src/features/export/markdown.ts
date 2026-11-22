@@ -1,4 +1,5 @@
 import type { TableData } from './table';
+import { bulletPrefix, readBullet } from '@/features/journal/bullets';
 import {
   calcText,
   linkPreviewParts,
@@ -119,8 +120,21 @@ export function blockToMarkdown(node: PMNode): string {
       return children(node)
         .map((item) => listItemToMarkdown(item, isChecked(item) ? '- [x] ' : '- [ ] '))
         .join('\n');
+    // Bullet journal (#113) : le signe après le tiret ; une entrée abandonnée, signe barré.
+    case 'bulletLog':
+      return children(node)
+        .map((item) => {
+          const bullet = readBullet(item.attrs);
+          const prefix = bulletPrefix(bullet).trim();
+          return listItemToMarkdown(
+            item,
+            bullet.state === 'cancelled' ? `- ~~${prefix}~~ ` : `- ${prefix} `,
+          );
+        })
+        .join('\n');
     case 'listItem':
     case 'taskItem':
+    case 'bulletEntry':
       return listItemToMarkdown(node, '- ');
     case 'blockquote':
       return children(node)

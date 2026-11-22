@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { bulletPrefix, readBullet } from '@/features/journal/bullets';
 import { solidHex } from '@/lib/color';
 import {
   AlignmentType,
@@ -218,11 +219,14 @@ function listBlocks(list: PMNode, ctx: Context, numbering: Numbering, trailing =
   const blocks: Block[] = [];
   const reference =
     list.type === 'orderedList' ? numbering.orderedReference(orderedStart(list)) : 'bullets';
-  const task = list.type === 'taskList';
+  // Bullet journal (#113) : comme une tâche, le signe de l'entrée à la place de la case.
+  const bujo = list.type === 'bulletLog';
+  const task = list.type === 'taskList' || bujo;
   const left = LIST_INDENT * (ctx.depth + 1);
   const items = children(list);
   items.forEach((item, n) => {
-    const done = task && isChecked(item);
+    const bullet = bujo ? readBullet(item.attrs) : null;
+    const done = bullet ? bullet.state === 'cancelled' : task && isChecked(item);
     const parts = children(item);
     parts.forEach((child, i) => {
       const last = trailing && n === items.length - 1 && i === parts.length - 1;
@@ -245,7 +249,7 @@ function listBlocks(list: PMNode, ctx: Context, numbering: Numbering, trailing =
         const box = task && i === 0;
         // U+FE0E : présentation texte (sinon ☑ s'affiche en emoji coloré).
         const symbol = new TextRun({
-          text: done ? '☑\uFE0E' : '☐\uFE0E',
+          text: bullet ? bulletPrefix(bullet).trim() : done ? '☑\uFE0E' : '☐\uFE0E',
           font: SYMBOL_FONT,
           color: ACCENT,
         });
@@ -302,8 +306,11 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
     case 'orderedList':
     case 'taskList':
       return listBlocks(node, ctx, numbering);
+    case 'bulletLog':
+      return listBlocks(node, ctx, numbering);
     case 'listItem':
     case 'taskItem':
+    case 'bulletEntry':
       return listBlocks({ type: 'bulletList', content: [node] }, ctx, numbering);
     case 'blockquote':
       return children(node).flatMap((child) =>

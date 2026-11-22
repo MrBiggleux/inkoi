@@ -47,6 +47,9 @@ export const editor: Messages['editor'] = {
       bulletList: { title: 'Bulleted list', hint: 'Simple list' },
       orderedList: { title: 'Numbered list', hint: 'Ordered list' },
       taskList: { title: 'Tasks', hint: 'List of checkboxes' },
+      bulletTask: { title: 'Task (bullet journal)', hint: '• entry to do, migrate or schedule' },
+      bulletEvent: { title: 'Event (bullet journal)', hint: '○ entry, dated or worth keeping' },
+      bulletNote: { title: 'Note (bullet journal)', hint: '– entry: an idea, a fact' },
       toggle: { title: 'Toggle block', hint: 'Content hidden under a title' },
       toggleHeading1: { title: 'Toggle heading 1', hint: 'Large heading that collapses' },
       toggleHeading2: { title: 'Toggle heading 2', hint: 'Medium heading that collapses' },
@@ -436,5 +439,16 @@ export const editor: Messages['editor'] = {
 
   emoji: {
     empty: 'No emoji',
+  },
+  bullet: {
+    kinds: { task: 'Task', event: 'Event', note: 'Note' },
+    states: {
+      open: 'open',
+      done: 'done',
+      migrated: 'migrated',
+      scheduled: 'scheduled',
+      cancelled: 'cancelled',
+    },
+    marks: { none: '', priority: 'priority', inspiration: 'inspiration' },
   },
 };

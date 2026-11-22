@@ -47,6 +47,12 @@ export const editor: Messages['editor'] = {
       bulletList: { title: 'Lista sa tačkama', hint: 'Jednostavna lista' },
       orderedList: { title: 'Numerisana lista', hint: 'Uređena lista' },
       taskList: { title: 'Zadaci', hint: 'Lista polja za potvrdu' },
+      bulletTask: {
+        title: 'Zadatak (bullet journal)',
+        hint: 'Unos • za uraditi, preneti ili zakazati',
+      },
+      bulletEvent: { title: 'Događaj (bullet journal)', hint: 'Unos ○ sa datumom ili za pamćenje' },
+      bulletNote: { title: 'Beleška (bullet journal)', hint: 'Unos –: ideja, činjenica' },
       toggle: { title: 'Sklopivi blok', hint: 'Sadržaj skriven ispod naslova' },
       toggleHeading1: { title: 'Sklopivi naslov 1', hint: 'Veliki naslov koji se sklapa' },
       toggleHeading2: { title: 'Sklopivi naslov 2', hint: 'Srednji naslov koji se sklapa' },
@@ -446,5 +452,16 @@ export const editor: Messages['editor'] = {
 
   emoji: {
     empty: 'Nema emodžija',
+  },
+  bullet: {
+    kinds: { task: 'Zadatak', event: 'Događaj', note: 'Beleška' },
+    states: {
+      open: 'otvoren',
+      done: 'urađen',
+      migrated: 'prenet',
+      scheduled: 'zakazan',
+      cancelled: 'odustato',
+    },
+    marks: { none: '', priority: 'prioritet', inspiration: 'inspiracija' },
   },
 };

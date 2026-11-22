@@ -1176,6 +1176,15 @@ Cœur (`crates/inkoi-core/src/journal/`), synchronisation (enveloppes dans `jour
 - **Jamais indexé, jamais en Yjs** : les index lisent le contenu stocké (vide), `doc_state` amorce l'état en mémoire
   sans le garder, `save_doc` n'ajoute aucune mise à jour.
 
+### Bullet journal (#113)
+
+Liste `bulletLog` d'entrées `bulletEntry` (`features/editor/bulletJournal.ts`), attributs `kind` (`task`, `event`,
+`note`), `state` (`open`, `done`, `migrated`, `scheduled`, `cancelled`) et `mark` (`none`, `priority`, `inspiration`) ;
+règles et signes dans `features/journal/bullets.ts` (pur, testé). Le signe est un bouton du NodeView (un clic fait ou
+défait une tâche) ; commandes `setBulletKind`, `setBulletState`, `toggleBulletMark` derrière des raccourcis nommés
+(`bulletTask`… dans `lib/shortcuts.ts`). Nœuds génériques pour Yjs, la recherche et la synchronisation ; exports HTML,
+Markdown, Word et PDF avec le signe à la place de la case. Les puces de tâches rejoindront le panneau Tâches (#116).
+
 ### États vides, micro-animations et sons (#83)
 
 - **Illustrations** (`components/Illustration.tsx`) : un dessin au trait par type d'objet vide (page, dossier,

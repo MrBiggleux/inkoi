@@ -3,7 +3,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
 /** Éléments de liste : chacun a sa poignée et se déplace seul. */
-export const ITEM_TYPES = new Set(['listItem', 'taskItem']);
+export const ITEM_TYPES = new Set(['listItem', 'taskItem', 'bulletEntry']);
 /** Conteneurs dont chaque enfant a sa propre poignée (page, colonne). */
 const CONTAINERS = new Set(['doc', 'column']);
 

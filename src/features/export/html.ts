@@ -3,6 +3,7 @@ import { t } from '@/i18n';
 import { highlightHtml } from '@/lib/highlight';
 import { PAGE_HEIGHT, PAGE_WIDTH } from '@/features/ink/strokes';
 import type { Page } from '@/lib/types';
+import { bulletPrefix, readBullet } from '@/features/journal/bullets';
 import { escapeHtml } from './escape';
 import { pageHeading } from './filename';
 import {
@@ -118,8 +119,21 @@ export function blockToHtml(node: PMNode): string {
           );
         })
         .join('')}</ul>`;
+    // Bullet journal (#113) : le signe de l'entrée à la place de la case.
+    case 'bulletLog':
+      return `<ul class="tasks bujo">${children(node)
+        .map((li) => {
+          const bullet = readBullet(li.attrs);
+          const struck = bullet.state === 'cancelled' ? ' done' : '';
+          return (
+            `<li class="task${struck}"><span class="box" aria-hidden="true">${escapeHtml(bulletPrefix(bullet).trim())}</span>` +
+            `<div>${itemBody(li)}</div></li>`
+          );
+        })
+        .join('')}</ul>`;
     case 'listItem':
     case 'taskItem':
+    case 'bulletEntry':
       return `<ul><li>${itemBody(node)}</li></ul>`;
     case 'blockquote':
       return `<blockquote>${blocksToHtml(children(node))}</blockquote>`;

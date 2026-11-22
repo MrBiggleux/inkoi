@@ -103,6 +103,25 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         keywords: ['todo', 'task', 'checkbox', 'tâche'],
         run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run(),
       },
+      // Bullet journal (#113) : tâche, événement, note.
+      {
+        id: 'bulletTask',
+        icon: '•',
+        keywords: ['bullet journal', 'bujo', 'tache', 'task', 'puce'],
+        run: (e, r) => e.chain().focus().deleteRange(r).setBulletKind('task').run(),
+      },
+      {
+        id: 'bulletEvent',
+        icon: '○',
+        keywords: ['bullet journal', 'bujo', 'evenement', 'event'],
+        run: (e, r) => e.chain().focus().deleteRange(r).setBulletKind('event').run(),
+      },
+      {
+        id: 'bulletNote',
+        icon: '–',
+        keywords: ['bullet journal', 'bujo', 'note'],
+        run: (e, r) => e.chain().focus().deleteRange(r).setBulletKind('note').run(),
+      },
       {
         id: 'toggle',
         icon: '▸',

@@ -55,6 +55,12 @@ export const editor = {
       bulletList: { title: 'Liste à puces', hint: 'Liste simple' },
       orderedList: { title: 'Liste numérotée', hint: 'Liste ordonnée' },
       taskList: { title: 'Tâches', hint: 'Liste de cases à cocher' },
+      bulletTask: {
+        title: 'Tâche (bullet journal)',
+        hint: 'Entrée • à faire, migrer ou planifier',
+      },
+      bulletEvent: { title: 'Événement (bullet journal)', hint: 'Entrée ○ datée ou à retenir' },
+      bulletNote: { title: 'Note (bullet journal)', hint: 'Entrée – : une idée, un fait' },
       toggle: { title: 'Bloc dépliant', hint: 'Contenu masqué sous un titre' },
       toggleHeading1: { title: 'Titre dépliant 1', hint: 'Grand titre qui se replie' },
       toggleHeading2: { title: 'Titre dépliant 2', hint: 'Titre moyen qui se replie' },
@@ -467,5 +473,17 @@ export const editor = {
 
   emoji: {
     empty: 'Aucun emoji',
+  },
+  /** Entrées du bullet journal (#113), lues par les lecteurs d'écran. */
+  bullet: {
+    kinds: { task: 'Tâche', event: 'Événement', note: 'Note' },
+    states: {
+      open: 'ouverte',
+      done: 'faite',
+      migrated: 'migrée',
+      scheduled: 'planifiée',
+      cancelled: 'abandonnée',
+    },
+    marks: { none: '', priority: 'prioritaire', inspiration: 'inspiration' },
   },
 };

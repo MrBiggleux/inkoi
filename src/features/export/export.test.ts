@@ -829,3 +829,36 @@ describe('contenu des fiches dans les exports (#163)', () => {
     expect(before).not.toContain('##');
   });
 });
+
+describe('bullet journal (#113)', () => {
+  const entry = (kind: string, state: string, mark: string, text: string) => ({
+    type: 'bulletEntry',
+    attrs: { kind, state, mark },
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  });
+  const log = {
+    type: 'doc',
+    content: [
+      {
+        type: 'bulletLog',
+        content: [
+          entry('task', 'done', 'priority', 'Appeler Camille'),
+          entry('event', 'open', 'none', 'Anniversaire'),
+          entry('note', 'cancelled', 'none', 'Idée abandonnée'),
+        ],
+      },
+    ],
+  };
+
+  it('Markdown : le signe après le tiret, barré si abandonnée', () => {
+    expect(docToMarkdown('Jour', log)).toBe(
+      '# Jour\n\n- ✱ × Appeler Camille\n- ○ Anniversaire\n- ~~–~~ Idée abandonnée\n',
+    );
+  });
+
+  it('HTML : le signe dans la case, l’entrée abandonnée barrée', () => {
+    const html = docToHtml('Jour', log);
+    expect(html).toContain('<span class="box" aria-hidden="true">✱ ×</span>');
+    expect(html).toContain('<li class="task done"><span class="box" aria-hidden="true">–</span>');
+  });
+});

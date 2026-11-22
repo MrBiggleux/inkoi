@@ -9,6 +9,7 @@ import { DividerVariant, PageBreak } from './pageLayout';
 import { DecoratedDocument } from '@/features/decor/decoratedDocument';
 import { t as translate } from '@/i18n';
 import { BlockColor } from './BlockHandle';
+import { bulletJournalExtensions } from './bulletJournal';
 import { BlockFormat } from './blockFormat';
 import { Callout, Column, Columns, tableExtensions, toggleExtensions } from './blocks';
 import { CalcBlock } from './CalcBlock';
@@ -81,6 +82,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
             : translate('editor.taskCheckboxEmpty'),
       },
     }),
+    // Bullet journal (#113) : entrées à puces signifiantes.
+    ...bulletJournalExtensions,
     // Fonction relue à chaque rendu des décorations : le texte suit la langue courante.
     Placeholder.configure({ placeholder: () => translate('editor.format.placeholder') }),
     // Garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir continuer à écrire.

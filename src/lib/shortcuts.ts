@@ -116,6 +116,17 @@ const DEFS = {
   alignJustify: { combo: { mod: true, shift: true, key: 'J' } },
   /** Orthographe (#103) : faute suivante et ses suggestions, comme dans les traitements de texte. */
   spelling: { combo: { key: 'F7' } },
+  /** Bullet journal (#113) : sorte, état et signe de l'entrée au curseur (`bulletJournal.ts`). */
+  bulletTask: { combo: { mod: true, shift: true, key: '1' } },
+  bulletEvent: { combo: { mod: true, shift: true, key: '2' } },
+  bulletNote: { combo: { mod: true, shift: true, key: '3' } },
+  bulletDone: { combo: { mod: true, key: 'Enter' } },
+  bulletMigrate: { combo: { mod: true, shift: true, key: '.' } },
+  bulletSchedule: { combo: { mod: true, shift: true, key: ',' } },
+  bulletCancel: { combo: { mod: true, shift: true, key: 'X' } },
+  bulletPriority: { combo: { mod: true, shift: true, key: 'P' } },
+  // Pas Maj + I : les outils de développement de la WebView le prennent.
+  bulletInspiration: { combo: { mod: true, shift: true, key: 'O' } },
   /** Carnets (#2) : zoom sous le pointeur. */
   notebookZoom: { combo: { mod: true, key: 'Wheel' } },
   // Arbre des pages
@@ -187,6 +198,15 @@ export const SHORTCUT_GROUPS: {
       'alignJustify',
       'spelling',
       'notebookZoom',
+      'bulletTask',
+      'bulletEvent',
+      'bulletNote',
+      'bulletDone',
+      'bulletMigrate',
+      'bulletSchedule',
+      'bulletCancel',
+      'bulletPriority',
+      'bulletInspiration',
     ],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },

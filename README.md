@@ -207,6 +207,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   humeur, météo saisie à la main, photo et dessin au stylet insérés d'un clic ; **verrouillable** par phrase secrète
   (clé de secours de 24 mots, entrées chiffrées sur l'appareil et dans la synchronisation, jamais indexées, verrouillage
   automatique, confirmation avant tout envoi à l'IA ; voir [SECURITY.md](docs/SECURITY.md))
+- • **Bullet journal** (commande « / ») : tâches •, événements ○ et notes –, tâches faites ×, migrées > ou
+  planifiées <, entrées abandonnées barrées, priorité ✱ et inspiration ! dans la marge ; tout au clavier, raccourcis
+  nommés, exports HTML, Markdown, Word et PDF
 - ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Journal, Sommaire du document et
   Rétroliens, en onglets que l'on glisse à gauche, à droite ou sous la page (guides de dépôt, ou au clavier par le menu
   de l'onglet), zones redimensionnables, disposition gardée ; barre latérale (`Ctrl/⌘ + \`), **mode focus**

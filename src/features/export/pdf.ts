@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { bulletPrefix, readBullet } from '@/features/journal/bullets';
 import { solidHex } from '@/lib/color';
 import type {
   Alignment,
@@ -227,6 +228,24 @@ function itemToPdf(item: PMNode, depth: number, extra: object = {}): Content {
 
 function listToPdf(node: PMNode, depth: number): Content {
   const items = children(node);
+  // Bullet journal (#113) : le signe de l'entrée dans la colonne de la case.
+  if (node.type === 'bulletLog') {
+    return {
+      stack: items.map((item) => {
+        const bullet = readBullet(item.attrs);
+        const extra =
+          bullet.state === 'cancelled' ? { color: MUTED, decoration: 'lineThrough' as const } : {};
+        return {
+          columns: [
+            { text: bulletPrefix(bullet).trim(), width: 22, color: ACCENT, bold: true },
+            { width: '*', stack: [itemToPdf(item, depth, extra)] },
+          ],
+          columnGap: 4,
+        } as Content;
+      }),
+      margin: [0, 0, 0, depth === 0 ? 6 : 0],
+    };
+  }
   if (node.type === 'taskList') {
     return {
       stack: items.map((item) => {
@@ -274,9 +293,11 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
     case 'bulletList':
     case 'orderedList':
     case 'taskList':
+    case 'bulletLog':
       return listToPdf(node, depth);
     case 'listItem':
     case 'taskItem':
+    case 'bulletEntry':
       return listToPdf({ type: 'bulletList', content: [node] }, depth);
     case 'blockquote': {
       const stack = children(node).map((child) => blockToPdf(child, depth));
