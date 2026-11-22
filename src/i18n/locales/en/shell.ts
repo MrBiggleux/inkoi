@@ -100,6 +100,12 @@ export const shell: Messages['shell'] = {
     failed: 'The note could not be saved: {error}',
   },
   pageMenu: {
+    newInside: 'New sub-page…',
+    newInFolder: 'New in this folder…',
+    expandAll: 'Expand all',
+    collapseAll: 'Collapse all',
+    copyLink: 'Copy link',
+    linkCopied: 'Link copied: paste it into a page to link to it',
     rename: 'Rename',
     move: 'Move to…',
     duplicate: 'Duplicate',
@@ -114,10 +120,32 @@ export const shell: Messages['shell'] = {
   },
   move: {
     title: 'Move “{title}”',
+    titleMany: { one: 'Move {count} page', other: 'Move {count} pages' },
     search: 'Search for a folder or a page…',
     root: 'Workspace root',
     movedInto: 'Moved into “{title}”',
     movedToRoot: 'Moved to the root',
+  },
+  /** Several pages selected in the tree (E1.1). */
+  selection: {
+    count: { one: '{count} page selected', other: '{count} pages selected' },
+    move: 'Move to…',
+    pin: 'Pin',
+    unpin: 'Unpin',
+    clear: 'Clear selection',
+    delete: { one: 'Delete {count} page', other: 'Delete {count} pages' },
+    deleted: {
+      one: '{count} page is in the trash',
+      other: '{count} pages are in the trash',
+    },
+  },
+  /** Right click below the pages of the tree (E1.1). */
+  treeArea: {
+    newPage: 'New page',
+    newFolder: 'New folder',
+    newOther: 'Other kind of page…',
+    expandAll: 'Expand all',
+    collapseAll: 'Collapse all',
   },
   pagesPanel: {
     title: 'Pages',
@@ -127,7 +155,7 @@ export const shell: Messages['shell'] = {
     addInside: 'Add inside',
     actions: 'Actions',
     dropHint:
-      'Drag a page (long press on touch): onto the top or bottom of a row to place it before or after, onto the middle to put it inside. Keyboard: arrows to browse, F2 to rename, Alt + arrows to move.',
+      'Drag a page (long press on touch): onto the top or bottom of a row to place it before or after, onto the middle to put it inside. Keyboard: arrows to browse, F2 to rename, Alt + arrows to move, Shift + arrows or Shift + click to select several pages, Menu key or Shift + F10 for actions.',
     renameLabel: 'New title',
     movedIn: '“{title}”: {index} of {count} in “{parent}”',
     movedRoot: '“{title}”: {index} of {count} at the top level',

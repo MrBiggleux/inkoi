@@ -102,6 +102,12 @@ export const shell: Messages['shell'] = {
     failed: 'Beleška nije sačuvana: {error}',
   },
   pageMenu: {
+    newInside: 'Nova podstranica…',
+    newInFolder: 'Novo u ovoj fascikli…',
+    expandAll: 'Proširi sve',
+    collapseAll: 'Skupi sve',
+    copyLink: 'Kopiraj vezu',
+    linkCopied: 'Veza je kopirana: nalepite je u stranicu da biste napravili vezu',
     rename: 'Preimenuj',
     move: 'Premesti u…',
     duplicate: 'Dupliraj',
@@ -116,10 +122,45 @@ export const shell: Messages['shell'] = {
   },
   move: {
     title: 'Premesti „{title}”',
+    titleMany: {
+      one: 'Premesti {count} stranicu',
+      few: 'Premesti {count} stranice',
+      other: 'Premesti {count} stranica',
+    },
     search: 'Potražite fasciklu ili stranicu…',
     root: 'Koren radnog prostora',
     movedInto: 'Premešteno u „{title}”',
     movedToRoot: 'Premešteno u koren',
+  },
+  /** Više stranica izabrano u stablu (E1.1). */
+  selection: {
+    count: {
+      one: '{count} stranica izabrana',
+      few: '{count} stranice izabrane',
+      other: '{count} stranica izabrano',
+    },
+    move: 'Premesti u…',
+    pin: 'Zakači',
+    unpin: 'Otkači',
+    clear: 'Poništi izbor',
+    delete: {
+      one: 'Obriši {count} stranicu',
+      few: 'Obriši {count} stranice',
+      other: 'Obriši {count} stranica',
+    },
+    deleted: {
+      one: '{count} stranica je u otpadu',
+      few: '{count} stranice su u otpadu',
+      other: '{count} stranica je u otpadu',
+    },
+  },
+  /** Desni klik ispod stranica u stablu (E1.1). */
+  treeArea: {
+    newPage: 'Nova stranica',
+    newFolder: 'Nova fascikla',
+    newOther: 'Druga vrsta stranice…',
+    expandAll: 'Proširi sve',
+    collapseAll: 'Skupi sve',
   },
   pagesPanel: {
     title: 'Stranice',
@@ -129,7 +170,7 @@ export const shell: Messages['shell'] = {
     addInside: 'Dodaj unutra',
     actions: 'Radnje',
     dropHint:
-      'Prevucite stranicu (dugi pritisak prstom): na vrh ili dno reda da je postavite ispred ili iza, na sredinu da je smestite unutra. Tastatura: strelice za kretanje, F2 za preimenovanje, Alt + strelice za pomeranje.',
+      'Prevucite stranicu (dugi pritisak prstom): na vrh ili dno reda da je postavite ispred ili iza, na sredinu da je smestite unutra. Tastatura: strelice za kretanje, F2 za preimenovanje, Alt + strelice za pomeranje, Shift + strelice ili Shift + klik za izbor više stranica, taster Meni ili Shift + F10 za radnje.',
     renameLabel: 'Novi naslov',
     movedIn: '„{title}”: {index} od {count} u „{parent}”',
     movedRoot: '„{title}”: {index} od {count} na vrhu',

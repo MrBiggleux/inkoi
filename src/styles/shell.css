@@ -223,6 +223,19 @@
   background: var(--accent-soft);
   color: var(--text);
 }
+/* Sélection de plusieurs pages (E1.1) : Maj + clic, Maj + flèches. */
+.tree-row.selected {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* Point d'ancrage du menu de la zone vide, à la place du pointeur. */
+.tree-menu-point {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
 .tree-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

@@ -7,6 +7,8 @@ export type SettingsTab = 'general' | 'appearance' | 'sync' | 'ai' | 'connectors
 export type PageDialog = {
   type: 'move' | 'export' | 'saveTemplate' | 'cover';
   pageId: string;
+  /** « Déplacer vers… » de plusieurs pages (sélection de l'arbre, E1.1), `pageId` en tête. */
+  pageIds?: string[];
 };
 
 interface UiState {

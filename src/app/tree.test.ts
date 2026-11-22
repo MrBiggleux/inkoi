@@ -3,8 +3,11 @@ import type { PageSummary } from '@/lib/types';
 import {
   dropPlace,
   dropZone,
+  expandAll,
   expandedByDefault,
   keyMovePlace,
+  rowRange,
+  topLevelSelection,
   typeAhead,
   visibleRows,
   type TreeRow,
@@ -106,5 +109,28 @@ describe('arbre des pages', () => {
     expect(typeAhead(rows, 0, 'el', title)).toBe(5);
     expect(typeAhead(rows, 5, 'a', title)).toBe(0);
     expect(typeAhead(rows, 0, 'z', title)).toBe(-1);
+  });
+});
+
+describe('sélection et menu de l’arbre (E1.1)', () => {
+  it('pages à traiter : ordre de l’arbre, sans les descendantes d’une page choisie', () => {
+    const ids = new Set(['c1', 'a1', 'a', 'b']);
+    expect(topLevelSelection(PAGES, ids).map((p) => p.id)).toEqual(['a', 'b', 'c1']);
+  });
+
+  it('plage de lignes visibles dans les deux sens', () => {
+    const rows = visibleRows(PAGES, all);
+    expect(rowRange(rows, 'a2', 'c')).toEqual(['a2', 'b', 'c']);
+    expect(rowRange(rows, 'c', 'a2')).toEqual(['a2', 'b', 'c']);
+    expect(rowRange(rows, 'absente', 'b')).toEqual(['b']);
+  });
+
+  it('tout déplier ou replier : seulement les pages qui ont des enfants', () => {
+    expect([...expandAll(PAGES, null, false)]).toEqual([
+      ['a', false],
+      ['c', false],
+    ]);
+    expect([...expandAll(PAGES, 'c', true)]).toEqual([['c', true]]);
+    expect([...expandAll(PAGES, 'b', true)]).toEqual([]);
   });
 });

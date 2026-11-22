@@ -103,6 +103,12 @@ export const shell = {
     failed: 'La note n’a pas pu être enregistrée : {error}',
   },
   pageMenu: {
+    newInside: 'Nouvelle sous-page…',
+    newInFolder: 'Nouveau dans ce dossier…',
+    expandAll: 'Tout déplier',
+    collapseAll: 'Tout replier',
+    copyLink: 'Copier le lien',
+    linkCopied: 'Lien copié : collez-le dans une page pour y faire un lien',
     rename: 'Renommer',
     move: 'Déplacer vers…',
     duplicate: 'Dupliquer',
@@ -118,10 +124,32 @@ export const shell = {
   /** Déplacement d'une page : dialogue « Déplacer vers… » et glisser-déposer. */
   move: {
     title: 'Déplacer « {title} »',
+    titleMany: { one: 'Déplacer {count} page', other: 'Déplacer {count} pages' },
     search: 'Rechercher un dossier ou une page…',
     root: "Racine de l'espace",
     movedInto: 'Déplacé dans « {title} »',
     movedToRoot: 'Déplacé à la racine',
+  },
+  /** Plusieurs pages sélectionnées dans l'arborescence (E1.1). */
+  selection: {
+    count: { one: '{count} page sélectionnée', other: '{count} pages sélectionnées' },
+    move: 'Déplacer vers…',
+    pin: 'Épingler',
+    unpin: 'Désépingler',
+    clear: 'Tout désélectionner',
+    delete: { one: 'Supprimer {count} page', other: 'Supprimer {count} pages' },
+    deleted: {
+      one: '{count} page est dans la corbeille',
+      other: '{count} pages sont dans la corbeille',
+    },
+  },
+  /** Clic droit sous les pages de l'arborescence (E1.1). */
+  treeArea: {
+    newPage: 'Nouvelle page',
+    newFolder: 'Nouveau dossier',
+    newOther: 'Autre type de page…',
+    expandAll: 'Tout déplier',
+    collapseAll: 'Tout replier',
   },
   pagesPanel: {
     title: 'Pages',
@@ -131,7 +159,7 @@ export const shell = {
     addInside: 'Ajouter dedans',
     actions: 'Actions',
     dropHint:
-      'Glissez une page (appui long au doigt) : en haut ou en bas d’une ligne pour la placer avant ou après, au milieu pour la ranger dedans. Au clavier : flèches pour parcourir, F2 pour renommer, Alt + flèches pour déplacer.',
+      'Glissez une page (appui long au doigt) : en haut ou en bas d’une ligne pour la placer avant ou après, au milieu pour la ranger dedans. Au clavier : flèches pour parcourir, F2 pour renommer, Alt + flèches pour déplacer, Maj + flèches ou Maj + clic pour sélectionner plusieurs pages, touche Menu ou Maj + F10 pour les actions.',
     renameLabel: 'Nouveau titre',
     movedIn: '« {title} » : {index} sur {count} dans « {parent} »',
     movedRoot: '« {title} » : {index} sur {count} à la racine',

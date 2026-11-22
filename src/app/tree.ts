@@ -161,3 +161,51 @@ export function typeAhead(
   }
   return -1;
 }
+
+/**
+ * Pages sélectionnées à traiter (menu de plusieurs pages, E1.1) : dans l'ordre de l'arbre, sans
+ * celles dont un ancêtre est aussi sélectionné (elles suivent leur parent). Linéaire.
+ */
+export function topLevelSelection(pages: PageSummary[], ids: ReadonlySet<string>): PageSummary[] {
+  const result: PageSummary[] = [];
+  const children = childrenMap(pages);
+  const walk = (parentId: string | null) => {
+    for (const page of children.get(parentId) ?? []) {
+      if (ids.has(page.id)) result.push(page);
+      else walk(page.id);
+    }
+  };
+  walk(null);
+  return result;
+}
+
+/** Identifiants des lignes visibles de `fromId` à `toId` compris (Maj + clic), dans l'ordre. */
+export function rowRange(rows: readonly TreeRow[], fromId: string, toId: string): string[] {
+  const a = rows.findIndex((r) => r.page.id === fromId);
+  const b = rows.findIndex((r) => r.page.id === toId);
+  if (b < 0) return [];
+  if (a < 0) return [toId];
+  const [start, end] = a <= b ? [a, b] : [b, a];
+  return rows.slice(start, end + 1).map((r) => r.page.id);
+}
+
+/**
+ * État « déplié » de toutes les pages qui ont des enfants sous `rootId` (toute l'arborescence
+ * si `null`), pour « Tout déplier » et « Tout replier ». `rootId` lui-même est compris.
+ */
+export function expandAll(
+  pages: PageSummary[],
+  rootId: string | null,
+  open: boolean,
+): Map<string, boolean> {
+  const children = childrenMap(pages);
+  const result = new Map<string, boolean>();
+  const walk = (id: string | null) => {
+    const kids = children.get(id);
+    if (!kids?.length) return;
+    if (id) result.set(id, open);
+    for (const kid of kids) walk(kid.id);
+  };
+  walk(rootId);
+  return result;
+}

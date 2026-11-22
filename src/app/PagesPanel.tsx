@@ -25,8 +25,11 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
 import { PageMenu } from './PageMenu';
+import { AreaMenu, SelectionMenu } from './TreeMenus';
 import {
+  expandAll,
   expandedByDefault,
+  rowRange,
   keyMovePlace,
   typeAhead,
   visibleRows,
@@ -50,12 +53,21 @@ interface RowActions {
   commitRename: (id: string, title: string, refocus: boolean) => void;
   openMenu: (id: string, anchor: HTMLElement) => void;
   openAdd: (id: string, anchor: HTMLElement) => void;
+  /** Sélection de plusieurs pages (E1.1) : `range` depuis la dernière choisie (Maj + clic),
+   * sinon la page est ajoutée ou retirée (Ctrl + Maj + clic). */
+  select: (id: string, range: boolean) => void;
+  /** Vide la sélection (clic simple sur une page). */
+  clearSelection: () => void;
   pointerDown: (event: PointerEvent, row: TreeRow) => void;
 }
 
 interface RowProps {
   row: TreeRow;
   active: boolean;
+  /** Dans la sélection de plusieurs pages (E1.1). */
+  selected: boolean;
+  /** Une sélection est en cours : `aria-selected` la suit au lieu de la page ouverte. */
+  selecting: boolean;
   focused: boolean;
   renaming: boolean;
   dragged: boolean;
@@ -91,6 +103,8 @@ const sameRow = (a: RowProps, b: RowProps) =>
   a.row.childCount === b.row.childCount &&
   a.row.expanded === b.row.expanded &&
   a.active === b.active &&
+  a.selected === b.selected &&
+  a.selecting === b.selecting &&
   a.focused === b.focused &&
   a.renaming === b.renaming &&
   a.dragged === b.dragged &&
@@ -105,6 +119,8 @@ const sameRow = (a: RowProps, b: RowProps) =>
 const TreeRowView = memo(function TreeRowView({
   row,
   active,
+  selected,
+  selecting,
   focused,
   renaming,
   dragged,
@@ -135,6 +151,7 @@ const TreeRowView = memo(function TreeRowView({
   const classes = [
     'tree-row',
     active && 'active',
+    selected && 'selected',
     dragged && 'dragged',
     drop && `drop-${drop}`,
     settled && 'settled',
@@ -150,7 +167,7 @@ const TreeRowView = memo(function TreeRowView({
       aria-setsize={row.count}
       aria-posinset={row.index}
       aria-expanded={row.hasChildren ? row.expanded : undefined}
-      aria-selected={active}
+      aria-selected={selecting ? selected : active}
       aria-label={title}
       tabIndex={focused ? 0 : -1}
       data-tree-id={page.id}
@@ -163,10 +180,14 @@ const TreeRowView = memo(function TreeRowView({
       }}
       onFocus={(e) => e.target === e.currentTarget && actions.focus(page.id)}
       onPointerDown={(e) => actions.pointerDown(e, row)}
-      // Ctrl / ⌘ + clic ou clic du milieu : nouvel onglet (#292), comme dans un navigateur.
-      onClick={(e) =>
-        e.ctrlKey || e.metaKey ? actions.openInNewTab(page.id) : actions.open(page.id)
-      }
+      // Maj + clic : sélectionner une plage, Ctrl / ⌘ + Maj + clic : ajouter ou retirer une page
+      // (E1.1). Ctrl / ⌘ + clic ou clic du milieu : nouvel onglet (#292), comme dans un navigateur.
+      onClick={(e) => {
+        if (e.shiftKey) return actions.select(page.id, !(e.ctrlKey || e.metaKey));
+        actions.clearSelection();
+        if (e.ctrlKey || e.metaKey) actions.openInNewTab(page.id);
+        else actions.open(page.id);
+      }}
       onAuxClick={(e) => {
         if (e.button !== 1) return;
         e.preventDefault();
@@ -273,6 +294,14 @@ export function PagesPanel() {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement; add: boolean } | null>(null);
+  // Sélection de plusieurs pages (E1.1) et page d'où part une plage (Maj + clic, Maj + flèches).
+  const [selection, setSelection] = useState<ReadonlySet<string>>(NO_IDS);
+  const selectFrom = useRef<string | null>(null);
+  // Menu de plusieurs pages, ou de la zone vide (ancré au point du clic droit).
+  const [selectionMenu, setSelectionMenu] = useState<HTMLElement | null>(null);
+  const [areaPoint, setAreaPoint] = useState<{ x: number; y: number } | null>(null);
+  const [areaAnchor, setAreaAnchor] = useState<HTMLElement | null>(null);
+  const [rootAdd, setRootAdd] = useState<HTMLElement | null>(null);
   const [announce, setAnnounce] = useState('');
   // Page qui vient d'être déplacée : sa ligne se « pose » (#83), un instant.
   const [settledId, setSettledId] = useState<string | null>(null);
@@ -331,10 +360,20 @@ export function PagesPanel() {
     },
   });
 
-  const latest = useRef({ pages, rows, focusId });
+  const latest = useRef({ pages, rows, focusId, selection });
   useEffect(() => {
-    latest.current = { pages, rows, focusId };
+    latest.current = { pages, rows, focusId, selection };
   });
+  // Pages disparues (supprimées, synchronisées) : retirées de la sélection.
+  const [selectionPages, setSelectionPages] = useState(pages);
+  if (selectionPages !== pages) {
+    setSelectionPages(pages);
+    if (selection.size) {
+      const ids = new Set(pages.map((p) => p.id));
+      const kept = [...selection].filter((id) => ids.has(id));
+      if (kept.length !== selection.size) setSelection(kept.length ? new Set(kept) : NO_IDS);
+    }
+  }
 
   // Le focus suit la page visée : l'arbre défile d'abord jusqu'à sa ligne (toujours montée).
   // `renamingId` en dépendance : à la fin d'un renommage, la page visée n'a pas changé.
@@ -406,6 +445,8 @@ export function PagesPanel() {
   const actions = useMemo<RowActions>(
     () => ({
       open: (id) => {
+        // Point de départ d'une plage (Maj + clic) : la dernière page ouverte.
+        selectFrom.current = id;
         setFocusedId(id);
         useWorkspace.getState().open(id);
         closeSidebarOnMobile();
@@ -428,8 +469,32 @@ export function PagesPanel() {
         const page = latest.current.pages.find((p) => p.id === id);
         if (page && title !== page.title) void useWorkspace.getState().update(id, { title });
       },
-      openMenu: (id, anchor) => setMenu({ id, anchor, add: false }),
+      openMenu: (id, anchor) => {
+        // Clic droit dans une sélection de plusieurs pages : le menu de la sélection.
+        const { selection } = latest.current;
+        if (selection.size > 1 && selection.has(id)) return setSelectionMenu(anchor);
+        setSelection(NO_IDS);
+        setMenu({ id, anchor, add: false });
+      },
       openAdd: (id, anchor) => setMenu({ id, anchor, add: true }),
+      select: (id, range) => {
+        // Pas `focusId` : le focus a déjà suivi la page cliquée (au `mousedown`).
+        const { rows, selection } = latest.current;
+        const from = selectFrom.current;
+        setFocusedId(id);
+        if (range && from) {
+          setSelection(new Set(rowRange(rows, from, id)));
+          return;
+        }
+        const next = new Set(selection.size ? selection : from ? [from] : []);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        selectFrom.current = id;
+        setSelection(next.size ? next : NO_IDS);
+      },
+      clearSelection: () => {
+        setSelection((s) => (s.size ? NO_IDS : s));
+      },
       pointerDown: drag.onPointerDown,
     }),
     [closeSidebarOnMobile, drag.onPointerDown, setOpen],
@@ -448,6 +513,7 @@ export function PagesPanel() {
     if (!row) return;
     const go = (target: TreeRow | undefined) => {
       if (!target) return;
+      if (!event.shiftKey) selectFrom.current = target.page.id;
       refocus.current = true;
       setFocusedId(target.page.id);
     };
@@ -457,12 +523,26 @@ export function PagesPanel() {
       if (place) void movePage(row.page.id, place, { fromKeyboard: true });
       return;
     }
+    // Maj + flèches : étendre la sélection (E1.1).
+    if (event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      const next = rows[index + (event.key === 'ArrowDown' ? 1 : -1)];
+      if (!next) return;
+      selectFrom.current ??= row.page.id;
+      setSelection(new Set(rowRange(rows, selectFrom.current, next.page.id)));
+      go(next);
+      return;
+    }
     switch (event.key) {
       case 'ArrowDown':
         go(rows[index + 1]);
         break;
       case 'ArrowUp':
         go(rows[index - 1]);
+        break;
+      case 'Escape':
+        if (!selection.size) return;
+        actions.clearSelection();
         break;
       case 'Home':
         go(rows[0]);
@@ -486,11 +566,11 @@ export function PagesPanel() {
         setRenamingId(row.page.id);
         break;
       case 'ContextMenu':
-        setMenu({ id: row.page.id, anchor: element, add: false });
+        actions.openMenu(row.page.id, element);
         break;
       case 'F10':
         if (!event.shiftKey) return;
-        setMenu({ id: row.page.id, anchor: element, add: false });
+        actions.openMenu(row.page.id, element);
         break;
       default: {
         if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -513,6 +593,9 @@ export function PagesPanel() {
   };
 
   const menuPage = menu ? pages.find((p) => p.id === menu.id) : undefined;
+  const menuRow = menu ? rows.find((r) => r.page.id === menu.id) : undefined;
+  const expandAllUnder = (rootId: string | null, open: boolean) =>
+    setExpanded((map) => new Map([...map, ...expandAll(pages, rootId, open)]));
   const target = drag.target;
   const draggedPage = drag.draggedId ? pages.find((p) => p.id === drag.draggedId) : undefined;
 
@@ -553,6 +636,13 @@ export function PagesPanel() {
       </header>
       <div
         ref={scroller}
+        // Clic droit sous les pages (zone vide) : créer à la racine, tout déplier ou replier.
+        onContextMenu={(e) => {
+          if ((e.target as HTMLElement).closest('[role="treeitem"]')) return;
+          e.preventDefault();
+          setSelection(NO_IDS);
+          setAreaPoint({ x: e.clientX, y: e.clientY });
+        }}
         className={`tree-scroll${target?.kind === 'root' ? ' drop-root' : ''}${drag.draggedId ? ' dragging' : ''}`}
       >
         <div
@@ -561,6 +651,7 @@ export function PagesPanel() {
           aria-labelledby="pages-panel-title"
           aria-describedby="pages-panel-hint"
           className="tree"
+          aria-multiselectable
           style={{ height: virtualizer.getTotalSize() }}
           onKeyDown={onKeyDown}
         >
@@ -577,6 +668,8 @@ export function PagesPanel() {
                 top={item.start}
                 measure={virtualizer.measureElement}
                 active={id === currentId}
+                selected={selection.has(id)}
+                selecting={selection.size > 0}
                 focused={id === focusId}
                 renaming={id === renamingId}
                 dragged={id === drag.draggedId}
@@ -618,8 +711,35 @@ export function PagesPanel() {
           anchor={menu?.anchor ?? null}
           onClose={() => setMenu(null)}
           onRename={() => setRenamingId(menuPage.id)}
+          tree={{
+            addInside: () => menu && setMenu({ ...menu, add: true }),
+            expandAll: menuRow?.hasChildren
+              ? (open) => expandAllUnder(menuPage.id, open)
+              : undefined,
+          }}
         />
       )}
+      <SelectionMenu
+        ids={selection}
+        anchor={selectionMenu}
+        onClose={() => setSelectionMenu(null)}
+        onClear={() => actions.clearSelection()}
+      />
+      {areaPoint && (
+        <span
+          ref={setAreaAnchor}
+          className="tree-menu-point"
+          style={{ left: areaPoint.x, top: areaPoint.y }}
+          aria-hidden
+        />
+      )}
+      <AreaMenu
+        anchor={areaPoint ? areaAnchor : null}
+        onClose={() => setAreaPoint(null)}
+        onNewOther={() => setRootAdd(areaAnchor)}
+        onExpandAll={(open) => expandAllUnder(null, open)}
+      />
+      <NewPageMenu anchor={rootAdd} onClose={() => setRootAdd(null)} placement="bottom-start" />
       <NewPageMenu
         anchor={menu?.add ? menu.anchor : null}
         onClose={() => {

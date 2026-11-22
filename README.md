@@ -31,7 +31,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 
 ## Fonctionnalités
 
-- 🗂️ **Pages et dossiers** : arborescence, glisser-déposer pour ranger, « Déplacer vers… », fil d'Ariane, duplication,
+- 🗂️ **Pages et dossiers** : arborescence, glisser-déposer pour ranger, « Déplacer vers… », menu contextuel complet
+  (sous-page, tout déplier ou replier, copier le lien, zone vide), sélection de plusieurs pages (déplacer, épingler,
+  supprimer d'un coup), fil d'Ariane, duplication,
   **corbeille** (une page supprimée part avec ses sous-pages, « Annuler » la ramène, restaurable 30 jours par défaut)
 - 📄 **Documents** : titres, listes, tâches, citations, code, **couleur du texte et surlignage** (nuancier ou couleur libre),
   menu `/` classé par groupes, **blocs de calcul** avec aide et autocomplétion des fonctions, **calcul dans le texte**

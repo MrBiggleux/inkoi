@@ -7,7 +7,7 @@ import type { PageSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
-import { childrenMap } from './tree';
+import { childrenMap, topLevelSelection } from './tree';
 
 const normalize = (s: string) =>
   s
@@ -20,11 +20,17 @@ const NO_PAGES: PageSummary[] = [];
 
 export function MoveDialog() {
   const t = useT();
-  const pageId = useUiStore((s) => (s.dialog?.type === 'move' ? s.dialog.pageId : null));
+  const dialog = useUiStore((s) => (s.dialog?.type === 'move' ? s.dialog : null));
+  const pageId = dialog?.pageId ?? null;
   // Fermée, la fenêtre ne suit pas les pages : un enregistrement ne la redessine pas.
   const pages = useWorkspace((s) => (pageId ? s.pages : NO_PAGES));
   const [query, setQuery] = useState('');
   const page = pages.find((p) => p.id === pageId);
+  // Pages déplacées (une, ou la sélection de l'arbre) : aucune ne peut recevoir les autres.
+  const moved = useMemo(
+    () => new Set(dialog?.pageIds?.length ? dialog.pageIds : pageId ? [pageId] : []),
+    [dialog, pageId],
+  );
 
   // Destinations à plat, dans l'ordre de l'arborescence, avec leur profondeur : un seul parcours
   // (la page déplacée et ses descendants sont sautés en bloc).
@@ -34,14 +40,14 @@ export function MoveDialog() {
     const children = childrenMap(pages);
     const walk = (parentId: string | null, depth: number) => {
       for (const p of children.get(parentId) ?? []) {
-        if (p.id === pageId) continue;
+        if (moved.has(p.id)) continue;
         result.push({ page: p, depth });
         walk(p.id, depth + 1);
       }
     };
     walk(null, 0);
     return result;
-  }, [pages, pageId]);
+  }, [pages, pageId, moved]);
   const destinations = useMemo(() => {
     const q = normalize(query.trim());
     return q
@@ -56,17 +62,19 @@ export function MoveDialog() {
 
   const moveTo = (target: PageSummary | null) => {
     if (!page) return;
-    void useWorkspace
-      .getState()
-      .move(page.id, target?.id ?? null)
-      .then(() =>
-        toast(
-          target
-            ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
-            : t('shell.move.movedToRoot'),
-          'success',
-        ),
-      );
+    // Plusieurs pages : l'une après l'autre, dans l'ordre de l'arbre (sans les descendantes
+    // d'une page déplacée, qui la suivent) ; chacune va à la fin de la destination.
+    const list = topLevelSelection(useWorkspace.getState().pages, moved);
+    void (async () => {
+      for (const p of list) await useWorkspace.getState().move(p.id, target?.id ?? null);
+    })().then(() =>
+      toast(
+        target
+          ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
+          : t('shell.move.movedToRoot'),
+        'success',
+      ),
+    );
     close();
   };
 
@@ -74,7 +82,11 @@ export function MoveDialog() {
     <Modal
       open={!!page}
       onClose={close}
-      title={t('shell.move.title', { title: page?.title || t('common.untitled') })}
+      title={
+        moved.size > 1
+          ? t('shell.move.titleMany', { count: moved.size })
+          : t('shell.move.title', { title: page?.title || t('common.untitled') })
+      }
       className="move-dialog"
     >
       <div className="modal-body">
@@ -88,7 +100,7 @@ export function MoveDialog() {
         <div className="destination-list">
           <button
             className="menu-item"
-            disabled={page?.parentId === null}
+            disabled={moved.size === 1 && page?.parentId === null}
             onClick={() => moveTo(null)}
           >
             <span className="menu-icon">
@@ -100,7 +112,7 @@ export function MoveDialog() {
             <button
               key={target.id}
               className="menu-item"
-              disabled={page?.parentId === target.id}
+              disabled={moved.size === 1 && page?.parentId === target.id}
               style={{ paddingLeft: 8 + depth * 16 }}
               onClick={() => moveTo(target)}
             >

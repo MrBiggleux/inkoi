@@ -2,7 +2,11 @@ import { useEffect } from 'react';
 import {
   AlignLeft,
   AppWindow,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
+  FilePlus2,
+  Link2,
   Eye,
   Download,
   FolderInput,
@@ -32,16 +36,26 @@ import { useTabs } from '@/store/tabs';
 import { useUiStore } from '@/store/ui';
 import { isKnownKind } from '@/lib/pageKinds';
 import { useWorkspace } from '@/store/workspace';
+import { copyPageLink } from './pageLink';
+
+/** Actions propres à l'arborescence (E1.1), absentes du menu de l'en-tête de page. */
+export interface TreeMenuActions {
+  /** Ouvre le choix du type de la nouvelle sous-page. */
+  addInside: () => void;
+  /** Déplie ou replie la page et toutes ses sous-pages (si elle en a). */
+  expandAll?: (open: boolean) => void;
+}
 
 interface PageMenuProps {
   page: PageSummary;
   anchor: HTMLElement | null;
   onClose: () => void;
   onRename?: () => void;
+  tree?: TreeMenuActions;
 }
 
 /** Actions sur une page : partagé entre l'arborescence et l'en-tête de page. */
-export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
+export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProps) {
   const t = useT();
   const { duplicate, remove, restore } = useWorkspace.getState();
   const currentId = useWorkspace((s) => s.currentId);
@@ -65,17 +79,45 @@ export function PageMenu({ page, anchor, onClose, onRename }: PageMenuProps) {
 
   return (
     <Popover anchor={anchor} onClose={onClose} placement="bottom-end">
-      {/* Onglets (#292) : la page courante a déjà le sien. */}
-      {page.id !== currentId && (
+      {/* Arborescence (E1.1) : créer dedans, déplier ou replier une branche. */}
+      {tree && known && (
+        <MenuItem
+          icon={<FilePlus2 size={15} />}
+          label={
+            page.kind === 'folder' ? t('shell.pageMenu.newInFolder') : t('shell.pageMenu.newInside')
+          }
+          onClick={run(tree.addInside)}
+        />
+      )}
+      {tree?.expandAll && (
         <>
           <MenuItem
-            icon={<AppWindow size={15} />}
-            label={t('shell.tabs.openInNewTab')}
-            onClick={run(() => useTabs.getState().openInNewTab(page.id))}
+            icon={<ChevronsUpDown size={15} />}
+            label={t('shell.pageMenu.expandAll')}
+            onClick={run(() => tree.expandAll?.(true))}
           />
-          <MenuSeparator />
+          <MenuItem
+            icon={<ChevronsDownUp size={15} />}
+            label={t('shell.pageMenu.collapseAll')}
+            onClick={run(() => tree.expandAll?.(false))}
+          />
         </>
       )}
+      {tree && <MenuSeparator />}
+      {/* Onglets (#292) : la page courante a déjà le sien. */}
+      {page.id !== currentId && (
+        <MenuItem
+          icon={<AppWindow size={15} />}
+          label={t('shell.tabs.openInNewTab')}
+          onClick={run(() => useTabs.getState().openInNewTab(page.id))}
+        />
+      )}
+      <MenuItem
+        icon={<Link2 size={15} />}
+        label={t('shell.pageMenu.copyLink')}
+        onClick={run(() => void copyPageLink(page))}
+      />
+      <MenuSeparator />
       {onRename && (
         <MenuItem
           icon={<Pencil size={15} />}
