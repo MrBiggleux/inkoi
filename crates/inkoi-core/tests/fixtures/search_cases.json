@@ -9,6 +9,7 @@
         { "type": "paragraph", "content": [
           { "type": "text", "text": "Voir " },
           { "type": "pageMention", "attrs": { "pageId": "p", "title": "Projet Atlas" } },
+          { "type": "footnote", "attrs": { "content": [{ "type": "text", "text": "Source " }, { "type": "pageMention", "attrs": { "pageId": "q", "title": "Annexe" } }] } },
           { "type": "text", "text": " avec " },
           { "type": "personMention", "attrs": { "name": "Zoé" } },
           { "type": "dateMention", "attrs": { "id": "d", "date": "2026-11-20" } },
@@ -34,7 +35,7 @@
     },
     "expected": [
       { "block": "b0", "text": "Réunion d’équipe" },
-      { "block": "b2", "text": "Voir Projet Atlas avec @Zoé puis" },
+      { "block": "b2", "text": "Voir Projet Atlas Source Annexe avec @Zoé puis" },
       { "block": "b3", "text": "Budget Planning" },
       { "block": "b4", "text": "Schéma du réseau" },
       { "block": "b5", "text": "devis-2026.pdf" },

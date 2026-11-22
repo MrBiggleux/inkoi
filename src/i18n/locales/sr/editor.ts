@@ -93,6 +93,7 @@ export const editor: Messages['editor'] = {
         hint: 'Komanda koja se pokreće klikom (npm run build…), nikad sama',
       },
       equation: { title: 'Jednačina', hint: 'Centrirana LaTeX formula (ili $$ pa razmak)' },
+      footnote: { title: 'Fusnota', hint: 'Sama se numeriše, navedena ispod dokumenta' },
       inlineEquation: { title: 'Jednačina u redu', hint: 'Unutar teksta (ili $x^2$)' },
       mermaid: { title: 'Mermaid dijagram', hint: 'Dijagram toka, sekvence, Gant… uživo' },
       calc: { title: 'Proračun', hint: 'Formula koja se računa uživo, sa pomoći' },
@@ -452,6 +453,19 @@ export const editor: Messages['editor'] = {
 
   emoji: {
     empty: 'Nema emodžija',
+  },
+  // Fusnote (L1.1).
+  footnote: {
+    label: 'Fusnota {n}: {text}',
+    labelEmpty: 'Fusnota {n}',
+    title: 'Fusnota {n}',
+    edit: 'Tekst fusnote {n}',
+    empty: 'Prazna fusnota',
+    listTitle: 'Fusnote',
+    back: 'Nazad na poziv fusnote {n}',
+    toList: 'Prikaži u listi fusnota',
+    remove: 'Obriši fusnotu',
+    hint: 'Enter ili Esc za potvrdu, Shift+Enter za novi red. Nova fusnota: {keys}',
   },
   bullet: {
     kinds: { task: 'Zadatak', event: 'Događaj', note: 'Beleška' },

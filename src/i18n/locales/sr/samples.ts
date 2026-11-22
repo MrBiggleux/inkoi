@@ -342,6 +342,8 @@ export const samples: Messages['samples'] = {
       title: 'Praćenje projekta Acme',
       introBefore: 'Tiketi sa demo sajta ',
       introAfter: ': otkucajte „/” pa „Jira” da biste dodali još.',
+      footnote:
+        'Simulirani sajt: ništa ne ide ka Jiri ni Confluenceu. Fusnota se dodaje sa „/ Fusnota”.',
       issue: 'Praćeni tiket',
       mine: 'Moji tiketi',
       board: 'Tabla projekta',

@@ -348,6 +348,8 @@ export const samples = {
       /** Phrase coupée autour du nom du site, en gras : avant, après. */
       introBefore: 'Tickets du site de démonstration ',
       introAfter: ' : tapez « / » puis « Jira » pour en ajouter.',
+      footnote:
+        'Site simulé : rien ne part vers Jira ni Confluence. Une note de bas de page s’ajoute par « / Note de bas de page ».',
       issue: 'Ticket suivi',
       mine: 'Mes tickets',
       board: 'Tableau du projet',

@@ -9,6 +9,7 @@ export const shortcuts = {
     tabs: 'Onglets',
   },
   names: {
+    footnote: 'Insérer une note de bas de page',
     bulletTask: 'Bullet journal : tâche •',
     bulletEvent: 'Bullet journal : événement ○',
     bulletNote: 'Bullet journal : note –',

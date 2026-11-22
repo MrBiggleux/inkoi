@@ -29,6 +29,7 @@ const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {}
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const INLINE = new Set([
   'text',
+  'footnote',
   'pageMention',
   'personMention',
   'dateMention',
@@ -49,6 +50,11 @@ function plain(node: Json): string {
       return `@${str(attrs.name)}`;
     case 'hardBreak':
       return ' ';
+    // Note de bas de page (L1.1) : son texte est cherché avec le bloc qui l'appelle.
+    case 'footnote':
+      return ` ${list(attrs.content)
+        .map((c) => plain(obj(c)))
+        .join('')} `;
     case 'image':
       return str(attrs.caption);
     case 'attachment':

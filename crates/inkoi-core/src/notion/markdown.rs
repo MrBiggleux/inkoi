@@ -187,6 +187,8 @@ enum Kind {
     /// Conteneurs de blocs.
     Root,
     Quote,
+    /// Définition d'une note de bas de page (`[^1]: …`), rattachée à ses appels à la fin.
+    Footnote(String),
     Item {
         task: Option<bool>,
     },
@@ -236,7 +238,10 @@ impl Frame {
     }
 
     fn is_container(&self) -> bool {
-        matches!(self.kind, Kind::Root | Kind::Quote | Kind::Item { .. })
+        matches!(
+            self.kind,
+            Kind::Root | Kind::Quote | Kind::Item { .. } | Kind::Footnote(_)
+        )
     }
 }
 
@@ -259,6 +264,8 @@ struct Converter<'a> {
     /// Blocs sortis d'un titre ou d'une cellule (image, fichier), placés après eux.
     pending: Vec<Value>,
     html_reported: bool,
+    /// Texte des notes de bas de page, par étiquette (L1.1).
+    footnotes: Vec<(String, Vec<Value>)>,
 }
 
 fn level(level: HeadingLevel) -> u8 {
@@ -296,12 +303,16 @@ impl<'a> Converter<'a> {
             links: Vec::new(),
             pending: Vec::new(),
             html_reported: false,
+            footnotes: Vec::new(),
         }
     }
 
     fn run(mut self, source: &str) -> Vec<Value> {
-        let options =
-            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_MATH;
+        let options = Options::ENABLE_TABLES
+            | Options::ENABLE_STRIKETHROUGH
+            | Options::ENABLE_TASKLISTS
+            | Options::ENABLE_MATH
+            | Options::ENABLE_FOOTNOTES;
         for event in Parser::new_ext(source, options) {
             self.event(event);
         }
@@ -316,6 +327,7 @@ impl<'a> Converter<'a> {
         }
         let mut root = self.frames.pop().expect("racine");
         root.blocks.append(&mut self.pending);
+        attach_footnotes(&mut root.blocks, std::mem::take(&mut self.footnotes));
         root.blocks
     }
 
@@ -447,6 +459,27 @@ impl<'a> Converter<'a> {
             }
             Kind::List { start, items } => lists(start, items),
             Kind::Table { rows, head } => vec![b::table(rows, head)],
+            Kind::Footnote(label) => {
+                // Paragraphes de la note réunis en une ligne, séparés par un saut de ligne.
+                let mut inlines = Vec::new();
+                for block in frame.blocks {
+                    let content = block["content"].as_array().cloned().unwrap_or_default();
+                    let content = if block["type"] == "paragraph" || block["type"] == "heading" {
+                        content
+                    } else {
+                        vec![b::text(&b::plain_text(&block), &[])]
+                    };
+                    if content.is_empty() {
+                        continue;
+                    }
+                    if !inlines.is_empty() {
+                        inlines.push(b::hard_break());
+                    }
+                    inlines.extend(content);
+                }
+                self.footnotes.push((label, inlines));
+                vec![]
+            }
             Kind::Item { .. } | Kind::Row { .. } | Kind::Cell | Kind::Image { .. } | Kind::Root => frame.blocks,
         }
     }
@@ -487,7 +520,11 @@ impl<'a> Converter<'a> {
                     *task = Some(checked);
                 }
             }
-            Event::FootnoteReference(label) => self.text(&format!("[^{label}]")),
+            // Appel de note : rattaché à sa définition à la fin (elle peut venir après).
+            Event::FootnoteReference(label) => self.inline(serde_json::json!({
+                "type": "footnote",
+                "attrs": { "content": [], "label": label.as_ref() },
+            })),
         }
     }
 
@@ -579,6 +616,10 @@ impl<'a> Converter<'a> {
             Tag::Strong => self.marks.push(Mark::Bold),
             Tag::Strikethrough => self.marks.push(Mark::Strike),
             Tag::Link { dest_url, .. } => self.open_link(&dest_url),
+            Tag::FootnoteDefinition(label) => {
+                self.close_implicit();
+                self.frames.push(Frame::new(Kind::Footnote(label.into_string())));
+            }
             Tag::Image { dest_url, .. } => self.frames.push(Frame::new(Kind::Image {
                 href: dest_url.into_string(),
                 alt: String::new(),
@@ -704,8 +745,12 @@ impl<'a> Converter<'a> {
             | TagEnd::CodeBlock
             | TagEnd::HtmlBlock
             | TagEnd::List(_)
+            | TagEnd::FootnoteDefinition
             | TagEnd::Table => {
-                if matches!(tag, TagEnd::BlockQuote(_) | TagEnd::List(_)) {
+                if matches!(
+                    tag,
+                    TagEnd::BlockQuote(_) | TagEnd::List(_) | TagEnd::FootnoteDefinition
+                ) {
                     self.close_implicit();
                 }
                 let wanted = |k: &Kind| match tag {
@@ -715,6 +760,7 @@ impl<'a> Converter<'a> {
                     TagEnd::CodeBlock => matches!(k, Kind::Code { .. }),
                     TagEnd::HtmlBlock => matches!(k, Kind::Html(_)),
                     TagEnd::List(_) => matches!(k, Kind::List { .. }),
+                    TagEnd::FootnoteDefinition => matches!(k, Kind::Footnote(_)),
                     _ => matches!(k, Kind::Table { .. }),
                 };
                 if let Some(frame) = self.pop_kind(wanted) {
@@ -734,6 +780,42 @@ impl<'a> Converter<'a> {
         } else {
             None
         }
+    }
+}
+
+/// Rattache chaque appel de note (`label` provisoire) au texte de sa définition. Un appel sans
+/// définition reste en texte (`[^x]`) ; une définition sans appel est gardée en fin de page.
+fn attach_footnotes(blocks: &mut Vec<Value>, mut notes: Vec<(String, Vec<Value>)>) {
+    fn visit(node: &mut Value, notes: &mut [(String, Vec<Value>)], used: &mut Vec<String>) {
+        let Some(children) = node.get_mut("content").and_then(Value::as_array_mut) else {
+            return;
+        };
+        for child in children.iter_mut() {
+            if child["type"] == "footnote" {
+                if let Some(label) = child["attrs"]["label"].as_str().map(str::to_owned) {
+                    match notes.iter().find(|(l, _)| *l == label) {
+                        Some((_, content)) => {
+                            *child = serde_json::json!({ "type": "footnote", "attrs": { "content": content } });
+                            used.push(label);
+                        }
+                        None => *child = b::text(&format!("[^{label}]"), &[]),
+                    }
+                }
+            } else {
+                visit(child, notes, used);
+            }
+        }
+        *children = b::merge_text(std::mem::take(children));
+    }
+    let mut used = Vec::new();
+    for block in blocks.iter_mut() {
+        visit(block, &mut notes, &mut used);
+    }
+    notes.retain(|(label, _)| !used.contains(label));
+    for (label, content) in notes {
+        let mut inlines = vec![b::text(&format!("[^{label}]: "), &[])];
+        inlines.extend(content);
+        blocks.push(b::paragraph(b::merge_text(inlines)));
     }
 }
 
@@ -860,6 +942,32 @@ mod tests {
 
     fn types(blocks: &[Value]) -> Vec<&str> {
         blocks.iter().map(|b| b["type"].as_str().unwrap()).collect()
+    }
+
+    #[test]
+    fn notes_de_bas_de_page() {
+        let (blocks, issues) = run(
+            "Un appel[^a] et un autre[^2].\n\n- Dans une liste[^a]\n\n[^2]: Note **deux**, [lien](https://exemple.org).\n\n    Second paragraphe.\n\n[^a]: Première note.\n\n[^orpheline]: Jamais appelée.\n\nFin[^absente].\n",
+        );
+        assert!(issues.is_empty());
+        assert_eq!(types(&blocks), ["paragraph", "bulletList", "paragraph", "paragraph"]);
+        let first = &blocks[0]["content"];
+        assert_eq!(first[0]["text"], "Un appel");
+        assert_eq!(first[1]["type"], "footnote");
+        assert_eq!(first[1]["attrs"]["content"][0]["text"], "Première note.");
+        assert!(first[1]["attrs"].get("label").is_none());
+        let second = &first[3]["attrs"]["content"];
+        assert_eq!(second[1]["text"], "deux");
+        assert_eq!(second[1]["marks"][0]["type"], "bold");
+        assert_eq!(second[3]["marks"][0]["attrs"]["href"], "https://exemple.org");
+        assert_eq!(second[5]["type"], "hardBreak");
+        assert_eq!(second[6]["text"], "Second paragraphe.");
+        // Même étiquette appelée deux fois : même texte.
+        let item = &blocks[1]["content"][0]["content"][0]["content"];
+        assert_eq!(item[1]["attrs"]["content"][0]["text"], "Première note.");
+        // Appel sans définition : gardé en texte ; définition sans appel : gardée en fin de page.
+        assert_eq!(blocks[2]["content"][0]["text"], "Fin[^absente].");
+        assert_eq!(blocks[3]["content"][0]["text"], "[^orpheline]: Jamais appelée.");
     }
 
     #[test]

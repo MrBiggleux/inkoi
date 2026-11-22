@@ -22,6 +22,9 @@ export const exporting: Messages['exporting'] = {
   printUnavailable: 'Cannot print: the print window is unavailable.',
   htmlLang: 'en',
   untitled: 'Untitled',
+  // Footnotes (L1.1).
+  footnotes: 'Notes',
+  footnoteBack: 'Back to the reference of note {n}',
   untitledFile: 'untitled',
   emptyTable: 'Empty table',
   image: 'Image',

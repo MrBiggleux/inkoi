@@ -210,6 +210,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - • **Bullet journal** (commande « / ») : tâches •, événements ○ et notes –, tâches faites ×, migrées > ou
   planifiées <, entrées abandonnées barrées, priorité ✱ et inspiration ! dans la marge ; tout au clavier, raccourcis
   nommés, exports HTML, Markdown, Word et PDF
+- ¹ **Notes de bas de page** (commande « / », panneau Insérer ou raccourci) : numérotées seules, éditées dans une petite
+  fenêtre (marques, liens, mentions), listées sous le document avec liens aller et retour, cherchées avec la page ;
+  en bas de page en PDF, vraies notes en Word, `[^1]` en Markdown (import compris)
 - ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Journal, Sommaire du document et
   Rétroliens, en onglets que l'on glisse à gauche, à droite ou sous la page (guides de dépôt, ou au clavier par le menu
   de l'onglet), zones redimensionnables, disposition gardée ; barre latérale (`Ctrl/⌘ + \`), **mode focus**

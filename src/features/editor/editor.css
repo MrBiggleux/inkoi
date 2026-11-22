@@ -1749,3 +1749,141 @@ body.block-dragging * {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
+
+/* Notes de bas de page (L1.1) : appel en exposant, liste sous le document, petite fenêtre. */
+.footnote-ref {
+  /* Exposant sans agrandir l'interligne. */
+  font-size: 0.72em;
+  line-height: 0;
+}
+.footnote-ref button {
+  min-width: 1.2em;
+  padding: 0 0.2em;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  line-height: 1.2;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.footnote-ref button:hover,
+.ProseMirror-selectednode.footnote-ref button {
+  background: var(--bg-hover);
+}
+.footnote-list {
+  margin: 32px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+.footnote-list h2 {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.footnote-list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.footnote-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.footnote-num {
+  min-width: 1.6em;
+  color: var(--accent);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.footnote-back,
+.footnote-text {
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.footnote-back {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+}
+.footnote-text {
+  flex: 1;
+  padding: 2px 6px;
+  line-height: 1.5;
+}
+.footnote-back:hover,
+.footnote-text:hover {
+  background: var(--bg-hover);
+}
+.footnote-mention {
+  color: var(--accent);
+}
+.footnote-popover {
+  width: min(380px, calc(100vw - 32px));
+}
+.footnote-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+}
+.footnote-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.footnote-editor-number {
+  flex: 1;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.footnote-input {
+  min-height: 2.5em;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  outline: none;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.footnote-input:focus {
+  border-color: var(--accent);
+}
+.footnote-input p {
+  margin: 0;
+}
+@media (pointer: coarse) {
+  /* Zone de toucher de 44 px sans changer la hauteur de la ligne. */
+  .footnote-ref button {
+    position: relative;
+  }
+  .footnote-ref button::after {
+    content: '';
+    position: absolute;
+    inset: -14px -12px;
+  }
+  .footnote-back {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .footnote-text {
+    min-height: 44px;
+  }
+}

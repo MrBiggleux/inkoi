@@ -26,6 +26,7 @@ import {
   type ILevelsOptions,
   type IRunOptions,
   type ParagraphChild,
+  FootnoteReferenceRun,
 } from 'docx';
 import {
   calcParts,
@@ -51,6 +52,9 @@ import {
   paragraphVariant,
   type ExportAlign,
   type ExportDecoration,
+  footnoteNumber,
+  footnotesOf,
+  type ExportFootnote,
 } from './prosemirror';
 import type { TableData } from './table';
 import { PRINT } from '@/features/theme/contentColors';
@@ -152,6 +156,9 @@ function inlineRuns(nodes: PMNode[], extra: IRunOptions = {}): ParagraphChild[] 
   for (const node of nodes) {
     if (node.type === 'hardBreak') {
       runs.push(new TextRun({ break: 1 }));
+    } else if (node.type === 'footnote') {
+      // Vraie note de Word (L1.1) : Word la place en bas de page et la renumérote seul.
+      runs.push(new FootnoteReferenceRun(footnoteNumber(node)));
     } else if (node.type === 'text') {
       const href = linkHref(node);
       const safe = href && safeHref(href);
@@ -561,6 +568,7 @@ function buildDocument(
   body: Block[],
   numbering: Numbering,
   landscape = false,
+  footnotes: ExportFootnote[] = [],
 ): Document {
   const footer = new Footer({
     children: [
@@ -637,6 +645,12 @@ function buildDocument(
       ],
     },
     numbering: { config: numbering.config() },
+    footnotes: Object.fromEntries(
+      footnotes.map(({ n, content }) => [
+        n,
+        { children: [new Paragraph({ children: inlineRuns(content) })] },
+      ]),
+    ),
     sections: [
       {
         properties: {
@@ -664,8 +678,9 @@ function buildDocument(
 
 export function docToDocx(heading: string, content: unknown): Document {
   const numbering = new Numbering();
-  const body = blocksToDocx(docBlocks(content), { depth: 0, quote: false }, numbering);
-  return buildDocument(heading, body, numbering);
+  const blocks = docBlocks(content);
+  const body = blocksToDocx(blocks, { depth: 0, quote: false }, numbering);
+  return buildDocument(heading, body, numbering, false, footnotesOf(blocks));
 }
 
 export function tableToDocx(heading: string, table: TableData): Document {

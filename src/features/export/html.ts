@@ -27,6 +27,8 @@ import {
   paragraphVariant,
   safeHref,
   textColor,
+  footnoteNumber,
+  footnotesOf,
   type PMNode,
 } from './prosemirror';
 import { isDividerVariant } from '@/features/editor/pageLayout';
@@ -73,6 +75,10 @@ export function inlineToHtml(nodes: PMNode[]): string {
     .map((node) => {
       if (node.type === 'text') return textToHtml(node);
       if (node.type === 'hardBreak') return '<br>';
+      if (node.type === 'footnote') {
+        const n = footnoteNumber(node);
+        return `<sup class="fn-ref" id="fnref-${n}"><a href="#fn-${n}">${n}</a></sup>`;
+      }
       return inlineToHtml(children(node));
     })
     .join('');
@@ -245,6 +251,10 @@ export function tableToHtml(table: TableData): string {
 }
 
 const STYLES = `
+.fn-ref { line-height: 0; }
+.fn-ref a, .fn-back { text-decoration: none; }
+.footnotes { margin-top: 2.5em; font-size: 0.9em; }
+.footnotes h2 { font-size: 1.1em; }
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -344,10 +354,24 @@ function htmlDocument(title: string, body: string, styles = STYLES): string {
   );
 }
 
+/** Notes en fin de document (L1.1), chacune avec son lien de retour vers l'appel. */
+export function footnotesToHtml(blocks: PMNode[]): string {
+  const notes = footnotesOf(blocks);
+  if (!notes.length) return '';
+  const items = notes
+    .map(
+      ({ n, content }) =>
+        `<li id="fn-${n}">${inlineToHtml(content)} <a href="#fnref-${n}" class="fn-back" aria-label="${escapeHtml(t('exporting.footnoteBack', { n }))}">↩</a></li>`,
+    )
+    .join('\n');
+  return `\n<section class="footnotes">\n<h2>${escapeHtml(t('exporting.footnotes'))}</h2>\n<ol>\n${items}\n</ol>\n</section>`;
+}
+
 export function docToHtml(heading: string, content: unknown, look?: PrintLook): string {
+  const blocks = docBlocks(content);
   return htmlDocument(
     heading,
-    `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(docBlocks(content))}`,
+    `<h1>${escapeHtml(heading)}</h1>\n${blocksToHtml(blocks)}${footnotesToHtml(blocks)}`,
     STYLES + DIVIDER_STYLES + lookCss(look),
   );
 }

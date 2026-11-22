@@ -1185,6 +1185,20 @@ défait une tâche) ; commandes `setBulletKind`, `setBulletState`, `toggleBullet
 (`bulletTask`… dans `lib/shortcuts.ts`). Nœuds génériques pour Yjs, la recherche et la synchronisation ; exports HTML,
 Markdown, Word et PDF avec le signe à la place de la case. Les puces de tâches rejoindront le panneau Tâches (#116).
 
+### Notes de bas de page (L1.1, ADR 0016 §2)
+
+Nœud en ligne et atomique `footnote` (`features/editor/footnotes.ts`) ; son texte est l'attribut `content`, le contenu
+en ligne d'un paragraphe (texte, marques, liens, mentions, sauts de ligne), lu par `footnoteModel.ts` (pur, testé). Le
+numéro n'est jamais enregistré : un greffon garde la position des appels dans l'ordre du document et la donne aux vues
+par une décoration ; il ne reparcourt le document que si une transaction touche une note (la frappe ordinaire ne fait
+que décaler les positions). Petite fenêtre d'édition (un mini-éditeur TipTap d'un seul paragraphe) et liste sous le
+document : `FootnoteViews.tsx`. Exports : `docBlocks` numérote les notes (`footnotesOf`) ; HTML et Markdown (`[^n]`) en
+fin de document, Word en vraies notes (`FootnoteReferenceRun`), PDF en bas de page en plusieurs passes de pdfmake
+(`docToPdfBlob` : la première dit sur quelle page tombe chaque appel, la suivante réserve la place en bas des pages ;
+au-delà de 40 % de la page, les notes passent en fin de document). Cœur : attribut JSON d'un `XmlElement` en Yjs (cas
+partagé `ydoc_cases.json`), texte cherché avec son bloc (`search.rs`, `searchText.ts`), mentions comptées dans les
+liens (`links.rs`), import Markdown `[^1]` (`notion/markdown.rs`).
+
 ### États vides, micro-animations et sons (#83)
 
 - **Illustrations** (`components/Illustration.tsx`) : un dessin au trait par type d'objet vide (page, dossier,

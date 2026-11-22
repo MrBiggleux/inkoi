@@ -119,8 +119,9 @@ async function render(
             )
           : tabular
             ? pdf.tableToPdfDefinition(heading, pageTable(page))
-            : pdf.docToPdfDefinition(heading, page.content, look);
-      return pdf.pdfBlob(definition);
+            : null;
+      // Document : notes de bas de page mises en place en plusieurs passes (L1.1).
+      return definition ? pdf.pdfBlob(definition) : pdf.docToPdfBlob(heading, page.content, look);
     }
   }
 }

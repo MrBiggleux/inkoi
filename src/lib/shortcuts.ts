@@ -127,6 +127,8 @@ const DEFS = {
   bulletPriority: { combo: { mod: true, shift: true, key: 'P' } },
   // Pas Maj + I : les outils de développement de la WebView le prennent.
   bulletInspiration: { combo: { mod: true, shift: true, key: 'O' } },
+  /** Note de bas de page (L1.1), comme dans Word. */
+  footnote: { combo: { mod: true, alt: true, key: 'F' } },
   /** Carnets (#2) : zoom sous le pointeur. */
   notebookZoom: { combo: { mod: true, key: 'Wheel' } },
   // Arbre des pages
@@ -197,6 +199,7 @@ export const SHORTCUT_GROUPS: {
       'alignRight',
       'alignJustify',
       'spelling',
+      'footnote',
       'notebookZoom',
       'bulletTask',
       'bulletEvent',

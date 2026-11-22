@@ -25,6 +25,9 @@ export const exporting: Messages['exporting'] = {
   printUnavailable: 'Štampanje nije moguće: prozor za štampanje nije dostupan.',
   htmlLang: 'sr-Latn',
   untitled: 'Bez naslova',
+  // Fusnote (L1.1).
+  footnotes: 'Fusnote',
+  footnoteBack: 'Nazad na poziv fusnote {n}',
   untitledFile: 'bez-naslova',
   emptyTable: 'Prazna tabela',
   image: 'Slika',

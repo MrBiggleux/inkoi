@@ -75,8 +75,9 @@ pub fn extract(kind: &PageKind, content: &Value) -> Vec<Block> {
     }
 }
 
-const INLINE: [&str; 6] = [
+const INLINE: [&str; 7] = [
     "text",
+    "footnote",
     "pageMention",
     "personMention",
     "dateMention",
@@ -98,6 +99,14 @@ fn plain(node: &Value, out: &mut String) {
             out.push_str(&attr(node, "name").map(js_string).unwrap_or_default());
         }
         "hardBreak" => out.push(' '),
+        // Note de bas de page (L1.1) : son texte est cherché avec le bloc qui l'appelle.
+        "footnote" => {
+            out.push(' ');
+            for child in attr(node, "content").and_then(Value::as_array).into_iter().flatten() {
+                plain(child, out);
+            }
+            out.push(' ');
+        }
         "image" => out.push_str(&attr(node, "caption").map(js_string).unwrap_or_default()),
         "attachment" => out.push_str(&attr(node, "name").map(js_string).unwrap_or_default()),
         // Transcription d'une note vocale (#322) : ses phrases, bout à bout.

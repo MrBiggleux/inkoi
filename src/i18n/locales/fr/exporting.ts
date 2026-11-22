@@ -25,6 +25,9 @@ export const exporting = {
   /** Attribut `lang` des pages HTML exportées (code BCP 47). */
   htmlLang: 'fr',
   untitled: 'Sans titre',
+  // Notes de bas de page (L1.1).
+  footnotes: 'Notes',
+  footnoteBack: 'Revenir à l’appel de la note {n}',
   /** Nom de fichier d'une page sans titre : minuscules sans accents, mots reliés par `-`. */
   untitledFile: 'sans-titre',
   emptyTable: 'Tableau vide',

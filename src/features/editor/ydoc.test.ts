@@ -95,6 +95,29 @@ const INPUTS: Case[] = [
     },
   },
   {
+    name: 'notes de bas de page',
+    input: {
+      type: 'doc',
+      content: [
+        p(
+          text('Une affirmation'),
+          {
+            type: 'footnote',
+            attrs: {
+              content: [
+                text('Source : ', [{ type: 'italic' }]),
+                { type: 'pageMention', attrs: { pageId: 'page-3', title: 'Bibliographie' } },
+                { type: 'hardBreak' },
+                text('p. 12'),
+              ],
+            },
+          },
+          text(' puis la suite.'),
+        ),
+      ],
+    },
+  },
+  {
     name: 'blocs riches',
     input: {
       type: 'doc',

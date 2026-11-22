@@ -6,6 +6,7 @@ import { formatAbsoluteDate } from '@/lib/naturalDate';
 import { toEmbed } from '@/lib/embed';
 import { formatTimestamp } from '@/lib/transcribe';
 import { drawingNodeSvg } from '@/features/ink/drawingTools';
+import { readFootnote } from '@/features/editor/footnoteModel';
 import type { TableData } from './table';
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
@@ -26,9 +27,11 @@ export interface PMMark {
 export function docBlocks(content: unknown): PMNode[] {
   const doc = content as PMNode | null;
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return [];
-  const blocks = doc.content
-    .filter((node): node is PMNode => !!node && typeof node.type === 'string')
-    .flatMap((node) => keepDecoration(node, simplify(node)));
+  const blocks = numberFootnotes(
+    doc.content
+      .filter((node): node is PMNode => !!node && typeof node.type === 'string')
+      .flatMap((node) => keepDecoration(node, simplify(node))),
+  );
   // Table des matières : la liste des titres du document.
   const headings = blocks.filter((b) => b.type === 'heading' && plainText(b).trim());
   return blocks.flatMap((b) =>
@@ -56,6 +59,53 @@ export function docBlocks(content: unknown): PMNode[] {
         : [],
   );
 }
+
+/** Note de bas de page d'un export (L1.1) : son numéro et son texte, déjà simplifié. */
+export interface ExportFootnote {
+  n: number;
+  content: PMNode[];
+}
+
+const hasFootnote = (nodes: PMNode[]): boolean =>
+  nodes.some((node) => node.type === 'footnote' || hasFootnote(children(node)));
+
+/**
+ * Numérote les notes dans l'ordre du document (le numéro n'est jamais enregistré) : chaque
+ * nœud `footnote` reçoit `attrs.n` et son texte simplifié (mentions, formules) dans
+ * `attrs.content`. Les blocs sans note sont rendus tels quels.
+ */
+function numberFootnotes(blocks: PMNode[]): PMNode[] {
+  if (!hasFootnote(blocks)) return blocks;
+  let n = 0;
+  const visit = (node: PMNode): PMNode => {
+    if (node.type === 'footnote') {
+      n += 1;
+      const content = (readFootnote(node.attrs) as PMNode[]).flatMap(simplify);
+      return { type: 'footnote', attrs: { n, content } };
+    }
+    return node.content ? { ...node, content: node.content.map(visit) } : node;
+  };
+  return blocks.map(visit);
+}
+
+/** Notes d'un document exporté (blocs de `docBlocks`), dans l'ordre de leurs numéros. */
+export function footnotesOf(blocks: PMNode[]): ExportFootnote[] {
+  const notes: ExportFootnote[] = [];
+  const visit = (node: PMNode) => {
+    if (node.type === 'footnote')
+      notes.push({ n: footnoteNumber(node), content: footnoteBody(node) });
+    else children(node).forEach(visit);
+  };
+  blocks.forEach(visit);
+  return notes;
+}
+
+/** Numéro d'une note numérotée par `docBlocks`. */
+export const footnoteNumber = (node: PMNode): number => Number(node.attrs?.n) || 0;
+
+/** Texte d'une note numérotée par `docBlocks`. */
+export const footnoteBody = (node: PMNode): PMNode[] =>
+  Array.isArray(node.attrs?.content) ? (node.attrs.content as PMNode[]) : [];
 
 /** Texte brut d'un nœud et de ses descendants (paragraphes séparés par un saut de ligne). */
 export function plainText(node: PMNode): string {

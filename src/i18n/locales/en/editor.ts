@@ -87,6 +87,7 @@ export const editor: Messages['editor'] = {
         hint: 'A command to run with a click (npm run build…), never on its own',
       },
       equation: { title: 'Equation', hint: 'Centered LaTeX formula (or $$ then space)' },
+      footnote: { title: 'Footnote', hint: 'Numbered automatically, listed below the document' },
       inlineEquation: { title: 'Inline equation', hint: 'Within the text (or $x^2$)' },
       mermaid: { title: 'Mermaid diagram', hint: 'Flowchart, sequence, Gantt… live' },
       calc: { title: 'Calculation', hint: 'Live formula, with help' },
@@ -439,6 +440,19 @@ export const editor: Messages['editor'] = {
 
   emoji: {
     empty: 'No emoji',
+  },
+  // Footnotes (L1.1).
+  footnote: {
+    label: 'Note {n}: {text}',
+    labelEmpty: 'Note {n}',
+    title: 'Note {n}',
+    edit: 'Text of note {n}',
+    empty: 'Empty note',
+    listTitle: 'Notes',
+    back: 'Back to the reference of note {n}',
+    toList: 'Show in the list of notes',
+    remove: 'Delete the note',
+    hint: 'Enter or Esc to confirm, Shift+Enter for a new line. New note: {keys}',
   },
   bullet: {
     kinds: { task: 'Task', event: 'Event', note: 'Note' },

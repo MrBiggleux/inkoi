@@ -101,6 +101,10 @@ export const editor = {
         hint: 'Une commande à lancer d’un clic (npm run build…), jamais toute seule',
       },
       equation: { title: 'Équation', hint: 'Formule LaTeX centrée (ou $$ puis espace)' },
+      footnote: {
+        title: 'Note de bas de page',
+        hint: 'Numérotée seule, listée en bas du document',
+      },
       inlineEquation: { title: 'Équation en ligne', hint: 'Dans le texte (ou $x^2$)' },
       mermaid: { title: 'Diagramme Mermaid', hint: 'Organigramme, séquence, Gantt… en direct' },
       calc: { title: 'Calcul', hint: 'Formule calculée en direct, avec aide' },
@@ -475,6 +479,19 @@ export const editor = {
     empty: 'Aucun emoji',
   },
   /** Entrées du bullet journal (#113), lues par les lecteurs d'écran. */
+  // Notes de bas de page (L1.1).
+  footnote: {
+    label: 'Note {n} : {text}',
+    labelEmpty: 'Note {n}',
+    title: 'Note {n}',
+    edit: 'Texte de la note {n}',
+    empty: 'Note vide',
+    listTitle: 'Notes',
+    back: 'Revenir à l’appel de la note {n}',
+    toList: 'Voir dans la liste des notes',
+    remove: 'Supprimer la note',
+    hint: 'Entrée ou Échap pour valider, Maj+Entrée pour aller à la ligne. Nouvelle note : {keys}',
+  },
   bullet: {
     kinds: { task: 'Tâche', event: 'Événement', note: 'Note' },
     states: {

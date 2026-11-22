@@ -36,6 +36,11 @@ export function prepareSlot(editor: Editor, at?: number): number {
 export function insertById(editor: Editor, key: string, at?: number) {
   const item = slashItems().find((i) => i.key === key);
   if (!item || !editor.isEditable) return;
+  // Élément en ligne (note de bas de page) : au curseur, sauf s'il est déposé entre deux blocs.
+  if (item.inline && at === undefined) {
+    const { from, to } = editor.state.selection;
+    return item.run(editor, { from, to });
+  }
   const pos = prepareSlot(editor, at);
   item.run(editor, { from: pos, to: pos });
 }

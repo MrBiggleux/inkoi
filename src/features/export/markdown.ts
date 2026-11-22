@@ -15,6 +15,8 @@ import {
   textColor,
   type PMNode,
   cardTitle,
+  footnoteNumber,
+  footnotesOf,
 } from './prosemirror';
 
 /** Échappe les caractères qui seraient interprétés comme de la syntaxe Markdown. */
@@ -70,6 +72,8 @@ export function inlineToMarkdown(nodes: PMNode[]): string {
     .map((node) => {
       if (node.type === 'text') return textToMarkdown(node);
       if (node.type === 'hardBreak') return '\\\n';
+      // Note de bas de page (L1.1) : appel `[^1]`, texte en fin de document.
+      if (node.type === 'footnote') return `[^${footnoteNumber(node)}]`;
       return inlineToMarkdown(children(node));
     })
     .join('');
@@ -207,8 +211,22 @@ export function blocksToMarkdown(nodes: PMNode[]): string {
 
 /** Document complet : titre H1 puis le contenu. */
 export function docToMarkdown(heading: string, content: unknown): string {
-  const body = blocksToMarkdown(docBlocks(content));
+  const blocks = docBlocks(content);
+  const body = blocksToMarkdown(blocks) + footnotesToMarkdown(blocks);
   return `# ${escapeMarkdown(heading)}\n${body ? `\n${body}\n` : ''}`;
+}
+
+/**
+ * Définitions des notes (`[^1]: texte`), après le contenu. Un saut de ligne dans une note
+ * devient une ligne de suite indentée, comprise par GitHub, Obsidian et Pandoc.
+ */
+export function footnotesToMarkdown(blocks: PMNode[]): string {
+  const notes = footnotesOf(blocks);
+  if (!notes.length) return '';
+  const lines = notes.map(
+    ({ n, content }) => `[^${n}]: ${inlineToMarkdown(content).replace(/\\\n/g, '\\\n    ')}`,
+  );
+  return `\n\n${lines.join('\n')}`;
 }
 
 const tableCell = (text: string) => escapeMarkdown(text).replace(/\r?\n/g, '<br>');

@@ -51,6 +51,12 @@ fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>) {
             if let Some(children) = node.get("content") {
                 visit(children, links);
             }
+            // Note de bas de page (L1.1) : ses mentions sont dans son attribut `content`.
+            if node.get("type").and_then(Value::as_str) == Some("footnote") {
+                if let Some(content) = node.get("attrs").and_then(|a| a.get("content")) {
+                    visit(content, links);
+                }
+            }
         }
         Value::Array(items) => items.iter().for_each(|item| visit(item, links)),
         _ => {}
@@ -222,6 +228,20 @@ mod tests {
             ]
         );
         assert!(extract(&PageKind::Notebook, &content).is_empty());
+    }
+
+    #[test]
+    fn extract_reads_mentions_inside_footnotes() {
+        let content = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [
+                { "type": "text", "text": "Voir" },
+                { "type": "footnote", "attrs": { "content": [{ "type": "text", "text": "Source " }, mention("annexe")] } }
+            ] }
+        ] });
+        assert_eq!(
+            extract(&PageKind::Document, &content),
+            BTreeSet::from([("annexe".to_owned(), "pageMention")])
+        );
     }
 
     #[test]

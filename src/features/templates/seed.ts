@@ -23,7 +23,16 @@ function demoExamples(): TemplatePage {
     // Titre posé sur la couverture (#220) : la démo montre l'option.
     cover: { type: 'gradient', value: 'nebuleuse', title: true },
     content: doc(
-      p(t('samples.demo.tracking.introBefore'), b('Acme'), t('samples.demo.tracking.introAfter')),
+      p(
+        t('samples.demo.tracking.introBefore'),
+        b('Acme'),
+        // Note de bas de page (L1.1) : la démo montre l'appel et la liste sous le document.
+        {
+          type: 'footnote',
+          attrs: { content: [{ type: 'text', text: t('samples.demo.tracking.footnote') }] },
+        },
+        t('samples.demo.tracking.introAfter'),
+      ),
       h(2, t('samples.demo.tracking.issue')),
       { type: 'jiraIssue', attrs: { reference: 'ACME-102', ...jiraDemo } },
       h(2, t('samples.demo.tracking.mine')),

@@ -10,6 +10,7 @@ export const shortcuts: Messages['shortcuts'] = {
     tabs: 'Kartice',
   },
   names: {
+    footnote: 'Umetni fusnotu',
     bulletTask: 'Bullet journal: zadatak •',
     bulletEvent: 'Bullet journal: događaj ○',
     bulletNote: 'Bullet journal: beleška –',

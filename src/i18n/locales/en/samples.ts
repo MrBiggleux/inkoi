@@ -343,6 +343,8 @@ export const samples: Messages['samples'] = {
       title: 'Acme project tracking',
       introBefore: 'Tickets from the demo site ',
       introAfter: ': type “/” then “Jira” to add more.',
+      footnote:
+        'A simulated site: nothing is sent to Jira or Confluence. Add a footnote with “/ Footnote”.',
       issue: 'Tracked ticket',
       mine: 'My tickets',
       board: 'Project board',

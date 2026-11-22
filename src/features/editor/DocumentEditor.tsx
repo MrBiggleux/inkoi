@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import { FootnoteEditorHost, FootnoteList } from './FootnoteViews';
 import { Spellcheck } from './spellcheck';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -298,6 +299,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <EditorContent editor={editor} />
         <DocumentDecorations editor={editor} />
       </div>
+      <FootnoteList editor={editor} />
+      <FootnoteEditorHost editor={editor} />
       <ReviewPanel editor={editor} pageId={page.id} />
       <PageAiPanel editor={editor} pageId={page.id} />
       <button

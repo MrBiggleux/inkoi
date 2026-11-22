@@ -34,6 +34,10 @@ import {
   safeHref,
   textColor,
   type PMNode,
+  footnoteNumber,
+  footnotesOf,
+  plainText,
+  type ExportFootnote,
 } from './prosemirror';
 import { notebookSvgBodies, type ImageData, type NotebookSvgOptions } from './svg';
 import type { TableData } from './table';
@@ -109,6 +113,11 @@ function inlineToPdf(nodes: PMNode[], extra: object = {}): ContentText[] {
   return nodes.flatMap((node): ContentText[] => {
     if (node.type === 'text') return [textToPdf(node, extra)];
     if (node.type === 'hardBreak') return [{ text: '\n' }];
+    if (node.type === 'footnote') {
+      // `footnote` : repère lu par `pageBreakBefore` pour savoir sur quelle page tombe l'appel.
+      const n = footnoteNumber(node);
+      return [{ text: String(n), sup: true, color: ACCENT, footnote: n } as ContentText];
+    }
     return inlineToPdf(children(node), extra);
   });
 }
@@ -580,22 +589,48 @@ function baseDefinition(
   content: Content[],
   landscape = false,
   look?: PrintLook,
+  notes?: FootnoteLayout,
 ): TDocumentDefinitions {
   const width = (landscape ? A4.height : A4.width) - 2 * MARGIN;
   const background = sheetBackground(look, landscape);
+  const pageNumber = (current: number, total: number): Content => ({
+    text: `${current} / ${total}`,
+    alignment: 'center',
+    fontSize: 8.5,
+    color: MUTED,
+    margin: [0, notes ? 10 : 22, 0, 0],
+  });
   return {
     ...(background ? { background: background as TDocumentDefinitions['background'] } : {}),
     pageSize: 'A4',
     pageOrientation: landscape ? 'landscape' : 'portrait',
-    pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN + 6],
+    pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN + 6 + (notes?.reserve ?? 0)],
     info: { title: heading, creator: 'Inkoi', producer: 'Inkoi' },
-    footer: (current, total) => ({
-      text: `${current} / ${total}`,
-      alignment: 'center',
-      fontSize: 8.5,
-      color: MUTED,
-      margin: [0, 22, 0, 0],
-    }),
+    footer: (current, total) => {
+      const onPage = notes?.notes.filter(
+        // Une note dont la page n'est pas connue va sur la dernière : jamais perdue.
+        (note) => (notes.pages.get(note.n) ?? total) === current,
+      );
+      if (!onPage?.length) return pageNumber(current, total);
+      return {
+        stack: [
+          {
+            canvas: [
+              { type: 'line', x1: 0, y1: 0, x2: 120, y2: 0, lineWidth: 0.5, lineColor: MUTED },
+            ],
+            margin: [0, 0, 0, 4],
+          },
+          ...onPage.map(({ n, content }): Content => ({
+            text: [{ text: `${n} `, sup: true, color: ACCENT }, ...inlineToPdf(content)],
+            fontSize: NOTE_SIZE,
+            lineHeight: 1.25,
+            margin: [0, 0, 0, 2],
+          })),
+          pageNumber(current, total),
+        ],
+        margin: [MARGIN, 8, MARGIN, 0],
+      };
+    },
     content: [
       { text: pdfText(heading).trim() || t('exporting.untitled'), style: 'title' },
       {
@@ -642,23 +677,123 @@ function baseDefinition(
   };
 }
 
+/** Corps des notes en bas de page. */
+const NOTE_SIZE = 8.5;
+
+/** Notes d'un PDF en bas de page (L1.1) : page de chaque appel et place réservée en bas. */
+export interface FootnoteLayout {
+  notes: ExportFootnote[];
+  /** Numéro de note → page de son appel (première passe de mise en page). */
+  pages: ReadonlyMap<number, number>;
+  /** Hauteur réservée sous le texte, la même sur chaque page (en points). */
+  reserve: number;
+}
+
+/**
+ * Hauteur des notes d'une page, estimée d'après leur longueur (Roboto en 8,5 pt : environ
+ * 4,3 pt par caractère). Volontairement large : mieux vaut un peu de blanc qu'une note rognée.
+ */
+export function notesHeight(notes: ExportFootnote[], width = A4.width - 2 * MARGIN): number {
+  if (!notes.length) return 0;
+  const perLine = Math.max(20, Math.floor(width / (NOTE_SIZE * 0.52)));
+  const lines = notes.reduce((sum, note) => {
+    const text = note.content.map(plainText).join('');
+    const breaks = note.content.filter((n) => n.type === 'hardBreak').length;
+    return sum + Math.ceil((text.length + 3) / perLine) + breaks;
+  }, 0);
+  // Filet, marges entre notes, numéro de page.
+  return 18 + lines * NOTE_SIZE * 1.3 + notes.length * 2 + 4;
+}
+
+/** Au-delà, les notes d'une page mangeraient la page : elles passent en fin de document. */
+const MAX_RESERVE = A4.height * 0.4;
+
 export function docToPdfDefinition(
   heading: string,
   content: unknown,
   look?: PrintLook,
+  layout?: Omit<FootnoteLayout, 'notes'>,
 ): TDocumentDefinitions {
   // Séparateurs : leur style, sinon celui de la page ; couleur de l'accent de la page.
   const color = look?.accent ?? ACCENT;
+  const blocks = docBlocks(content);
+  const notes = footnotesOf(blocks);
+  // Trop de notes pour le bas des pages : liste en fin de document, rien n'est rogné.
+  const endnotes = notes.length > 0 && (layout?.reserve ?? 0) > MAX_RESERVE;
   return baseDefinition(
     heading,
-    blocksToPdf(docBlocks(content), (node) => {
-      if (node.type !== 'horizontalRule') return blockToPdf(node);
-      const variant = typeof node.attrs?.variant === 'string' ? node.attrs.variant : look?.divider;
-      return dividerToPdf(variant, color) ?? blockToPdf(node);
-    }),
+    [
+      ...blocksToPdf(blocks, (node) => {
+        if (node.type !== 'horizontalRule') return blockToPdf(node);
+        const variant =
+          typeof node.attrs?.variant === 'string' ? node.attrs.variant : look?.divider;
+        return dividerToPdf(variant, color) ?? blockToPdf(node);
+      }),
+      ...(endnotes ? endnotesToPdf(notes) : []),
+    ],
     false,
     look,
+    notes.length && !endnotes
+      ? { notes, pages: layout?.pages ?? new Map(), reserve: layout?.reserve ?? 0 }
+      : undefined,
   );
+}
+
+function endnotesToPdf(notes: ExportFootnote[]): Content[] {
+  return [
+    { text: t('exporting.footnotes'), style: 'h3' },
+    ...notes.map(({ n, content }): Content => ({
+      text: [{ text: `${n}. `, color: ACCENT }, ...inlineToPdf(content)],
+      fontSize: 9.5,
+      margin: [0, 0, 0, 3],
+    })),
+  ];
+}
+
+/**
+ * PDF d'un document. Avec des notes, la mise en page se fait en plusieurs passes : la première
+ * dit sur quelle page tombe chaque appel (`pageBreakBefore`, appelé pour chaque bloc mis en
+ * page), la suivante réserve en bas des pages la place des notes et les y écrit. On recommence
+ * tant que la place réservée déplace des appels d'une page à l'autre (quatre passes au plus ;
+ * une note dont la page reste inconnue va sur la dernière page, jamais perdue).
+ */
+export async function docToPdfBlob(
+  heading: string,
+  content: unknown,
+  look?: PrintLook,
+  /** Rendu (remplaçable dans les tests pour lire les passes). */
+  render: (definition: TDocumentDefinitions) => Promise<Blob> = pdfBlob,
+): Promise<Blob> {
+  const notes = footnotesOf(docBlocks(content));
+  if (!notes.length) return render(docToPdfDefinition(heading, content, look));
+  let layout = { pages: new Map<number, number>(), reserve: notesHeight(notes.slice(0, 1)) };
+  let blob: Blob | null = null;
+  for (let pass = 0; pass < 4; pass++) {
+    const seen = new Map<number, number>();
+    const definition = docToPdfDefinition(heading, content, look, layout);
+    definition.pageBreakBefore = (node) => {
+      const page = node.pageNumbers?.[0];
+      const runs = Array.isArray(node.text) ? (node.text as { footnote?: number }[]) : [];
+      for (const run of runs)
+        if (typeof run?.footnote === 'number' && page && !seen.has(run.footnote))
+          seen.set(run.footnote, page);
+      return false;
+    };
+    blob = await render(definition);
+    if (layout.reserve > MAX_RESERVE) return blob;
+    const byPage = new Map<number, ExportFootnote[]>();
+    for (const note of notes) {
+      const page = seen.get(note.n) ?? -1;
+      byPage.set(page, [...(byPage.get(page) ?? []), note]);
+    }
+    const reserve = Math.max(layout.reserve, ...[...byPage.values()].map((n) => notesHeight(n)));
+    const stable =
+      reserve === layout.reserve &&
+      notes.every((note) => seen.get(note.n) === layout.pages.get(note.n));
+    if (stable) return blob;
+    layout = { pages: seen, reserve };
+  }
+  return blob!;
 }
 
 export function tableToPdfDefinition(heading: string, table: TableData): TDocumentDefinitions {

@@ -10,6 +10,7 @@ export const shortcuts: Messages['shortcuts'] = {
     tabs: 'Tabs',
   },
   names: {
+    footnote: 'Insert a footnote',
     bulletTask: 'Bullet journal: task •',
     bulletEvent: 'Bullet journal: event ○',
     bulletNote: 'Bullet journal: note –',

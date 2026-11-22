@@ -491,6 +491,118 @@
     {
       "content": {
         "attrs": {
+          "decorations": null
+        },
+        "content": [
+          {
+            "attrs": {
+              "align": null,
+              "background": null,
+              "decoration": null,
+              "font": null,
+              "indent": null,
+              "variant": null
+            },
+            "content": [
+              {
+                "text": "Une affirmation",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "content": [
+                    {
+                      "marks": [
+                        {
+                          "type": "italic"
+                        }
+                      ],
+                      "text": "Source : ",
+                      "type": "text"
+                    },
+                    {
+                      "attrs": {
+                        "pageId": "page-3",
+                        "title": "Bibliographie"
+                      },
+                      "type": "pageMention"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "p. 12",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "type": "footnote"
+              },
+              {
+                "text": " puis la suite.",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "input": {
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Une affirmation",
+                "type": "text"
+              },
+              {
+                "attrs": {
+                  "content": [
+                    {
+                      "marks": [
+                        {
+                          "type": "italic"
+                        }
+                      ],
+                      "text": "Source : ",
+                      "type": "text"
+                    },
+                    {
+                      "attrs": {
+                        "pageId": "page-3",
+                        "title": "Bibliographie"
+                      },
+                      "type": "pageMention"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "p. 12",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "type": "footnote"
+              },
+              {
+                "text": " puis la suite.",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "doc"
+      },
+      "name": "notes de bas de page",
+      "rustSeed": "AQfB/f+flfuSAQAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHAMH9/5+V+5IBAAYEAMH9/5+V+5IBAQ9VbmUgYWZmaXJtYXRpb26Hwf3/n5X7kgEBAwhmb290bm90ZSgAwf3/n5X7kgERB2NvbnRlbnQBdQR2AwR0eXBldwR0ZXh0BW1hcmtzdQF2AQR0eXBldwZpdGFsaWMEdGV4dHcJU291cmNlIDogdgIEdHlwZXcLcGFnZU1lbnRpb24FYXR0cnN2AgZwYWdlSWR3BnBhZ2UtMwV0aXRsZXcNQmlibGlvZ3JhcGhpZXYBBHR5cGV3CWhhcmRCcmVha3YCBHRleHR3BXAuIDEyBHR5cGV3BHRleHSHwf3/n5X7kgERBgQAwf3/n5X7kgETDyBwdWlzIGxhIHN1aXRlLgA=",
+      "yjs": "AQf068v6AQAHAQdkZWZhdWx0AwlwYXJhZ3JhcGgHAPTry/oBAAYEAPTry/oBAQ9VbmUgYWZmaXJtYXRpb26H9OvL+gEBAwhmb290bm90ZSgA9OvL+gERB2NvbnRlbnQBdQR2AwR0eXBldwR0ZXh0BHRleHR3CVNvdXJjZSA6IAVtYXJrc3UBdgEEdHlwZXcGaXRhbGljdgIEdHlwZXcLcGFnZU1lbnRpb24FYXR0cnN2AgZwYWdlSWR3BnBhZ2UtMwV0aXRsZXcNQmlibGlvZ3JhcGhpZXYBBHR5cGV3CWhhcmRCcmVha3YCBHR5cGV3BHRleHQEdGV4dHcFcC4gMTKH9OvL+gERBgQA9OvL+gETDyBwdWlzIGxhIHN1aXRlLgA="
+    },
+    {
+      "content": {
+        "attrs": {
           "decorations": [
             {
               "id": "deco-1",

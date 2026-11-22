@@ -21,6 +21,8 @@ interface SlashItem extends MenuChoice {
   run: (editor: Editor, range: Range) => void;
   /** Commande d'un connecteur : proposée seulement quand il est activé. */
   available?: () => boolean;
+  /** Élément en ligne (note…) : inséré au curseur, pas dans une nouvelle ligne. */
+  inline?: boolean;
 }
 
 /** Commande sans ses textes, traduits à l'affichage (la langue peut changer en cours de route). */
@@ -30,6 +32,7 @@ interface Spec {
   keywords: string[];
   run: SlashItem['run'];
   available?: SlashItem['available'];
+  inline?: boolean;
 }
 
 /** Titre traduit d'une commande (aussi repris par les transformations de blocs). */
@@ -444,6 +447,13 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         icon: '∑',
         keywords: ['equation', 'math', 'latex', 'katex', 'formule', 'tex'],
         run: (e, r) => insertBlock(e, r, { type: 'mathBlock', attrs: { latex: '' } }),
+      },
+      {
+        id: 'footnote',
+        icon: '¹',
+        keywords: ['note', 'footnote', 'bas de page', 'renvoi', 'reference', 'fusnota'],
+        inline: true,
+        run: (e, r) => e.chain().focus().deleteRange(r).insertFootnote().run(),
       },
       {
         id: 'inlineEquation',

@@ -19,6 +19,7 @@ import { DatabaseInline } from './databaseView';
 import { DrawingBlock } from './drawing';
 import { EmbedBlock } from './embed';
 import { EmojiSuggest } from './emoji';
+import { Footnote } from './footnotes';
 import { InlineCalc } from './inlineCalc';
 import { Italic } from './italic';
 import { JiraIssueBlock } from './JiraIssueBlock';
@@ -91,6 +92,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     Italic,
     CalcBlock,
     InlineCalc,
+    // Notes de bas de page (L1.1, ADR 0016 §2).
+    Footnote,
     LinkPreviewBlock,
     JiraIssueBlock,
     JiraListBlock,
