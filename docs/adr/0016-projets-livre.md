@@ -70,7 +70,7 @@ couvertures par partie.
 - **PDF** : le moteur se choisit par un spike mesuré (issue L1.4). Candidats :
   - **Typst** (crate Rust, Apache-2.0) : vraie composition typographique, notes de bas de page,
     table des matières paginée, en-têtes, césure, polices embarquées. Hors ligne, dans le cœur.
-    Candidat recommandé.
+    Candidat recommandé, **retenu** par le spike (voir « Résultat du spike L1.4 »).
   - **pdfmake** (déjà utilisé) : table des matières et en-têtes oui, mais pas de vraies notes de
     bas de page ni de césure. Suffisant pour un document, juste pour un livre.
   - **Paged.js** (CSS Paged Media dans la WebView) : bon rendu, mais l'impression en PDF dépend
@@ -118,14 +118,103 @@ couvertures par partie.
 - Les modèles « Roman » et « Essai » créent un livre prêt à écrire : couverture, page de titre,
   table des matières, trois chapitres, plus une introduction et un index pour l'essai.
 
+## Résultat du spike L1.4 (22 novembre 2026)
+
+Statut : **proposé**. Le choix du moteur est soumis à l'auteur avant L1.5, comme le demande le
+critère du spike. Les prototypes et la méthode de mesure sont dans
+[`spikes/book-pdf/`](../../spikes/book-pdf/README.md).
+
+### Méthode
+
+- Un même livre de référence pour les trois prototypes :
+  - modèle neutre de §3 : parties avec leur rôle, blocs, notes rattachées à leur appel ;
+  - 85 000 mots, 24 chapitres, 405 notes de bas de page ;
+  - mise en page de L1.2 par défaut : A5, marges 20 / 15 / 18 / 20 mm, Literata 11 pt,
+    interligne 1,4, titres en Fraunces, notes numérotées par chapitre, chapitres sur page impaire,
+    en-têtes courants et numéros de page.
+- Polices : celles de la suite (Literata, Fraunces), tirées des polices embarquées en TTF
+  statique.
+- Typst est appelé en bibliothèque Rust (`typst` 0.15.1, `typst-pdf`), sans la CLI ni aucun
+  fichier.
+- pdfmake (0.3.13) et Paged.js (0.4.3) tournent dans Chromium par Playwright, au plus près d'une
+  WebView.
+- Mesures sur Linux, 4 cœurs, trois essais chacune ; on donne la plage.
+
+### Chiffres
+
+|                 | Typst                                          | pdfmake                            | Paged.js                                       |
+| --------------- | ---------------------------------------------- | ---------------------------------- | ---------------------------------------------- |
+| Pages produites | 362                                            | 624                                | 404                                            |
+| Durée totale    | **1,2 à 1,3 s**                                | 9,8 à 11,1 s (5 passes)            | 8,2 à 9,4 s                                    |
+| Détail          | composition 1,1 s, PDF 0,13 s                  | 1,8 à 2,5 s par passe              | pagination 6,7 à 7,1 s, impression 1,5 à 2,3 s |
+| Fil d'exécution | hors de l'interface (commande `async`)         | WebView (ou un Worker)             | fil de l'interface, obligatoirement (DOM)      |
+| Mémoire         | pic de 244 Mo (processus)                      | tas JS de 290 à 306 Mo             | 80 000 nœuds DOM gardés pendant l'export       |
+| Poids ajouté    | +36 Mo au binaire (10 Mo en xz, 14 Mo en gzip) | aucun (+20 Ko de motifs de césure) | +0,5 Mo (97 Ko en gzip)                        |
+| Poids du PDF    | 2,2 Mo                                         | 2,7 Mo                             | 2,1 Mo                                         |
+
+Pour la marge de manœuvre, Typst a aussi composé un livre trois fois plus long : 1 006 pages et
+1 166 notes en 4,0 s, avec un pic de 657 Mo.
+
+### Critères
+
+|                                         | Typst                                            | pdfmake                                                                                              | Paged.js                                                                                                                      |
+| --------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Notes de bas de page                    | natives ; place prise page par page              | pas de notes ; place fixe réservée en pied de **chaque** page (52 mm ici), d'où 624 pages            | natives (`float: footnote`) ; numéro du repère faux (répété)                                                                  |
+| Table des matières paginée              | native, avec liens                               | native, avec liens                                                                                   | `target-counter`, avec liens                                                                                                  |
+| En-têtes courants                       | oui (titre du chapitre courant)                  | oui, par des passes                                                                                  | oui (`string-set`)                                                                                                            |
+| Chapitres sur page impaire              | oui (`pagebreak(to: "odd")`)                     | par des passes ; **ne se stabilise pas** en 5 passes                                                 | oui (`break-before: right`)                                                                                                   |
+| Marges miroir (intérieure / extérieure) | oui                                              | **non** (marges fixes : on prend la moyenne)                                                         | oui                                                                                                                           |
+| Césure française                        | intégrée (motifs TeX), sans dépendance           | par traits d'union conditionnels : la justification les écarte (« re con nais sance »), inutilisable | selon la WebView : Chromium oui, WebKitGTK selon libhyphen, WKWebView oui                                                     |
+| Polices de la suite et polices choisies | TTF / OTF, embarquées en sous-ensemble           | TTF en mémoire (base64)                                                                              | `@font-face`, embarquées à l'impression                                                                                       |
+| PDF produit                             | balisé (accessible), texte sélectionnable, liens | texte sélectionnable, liens                                                                          | texte sélectionnable, liens                                                                                                   |
+| Même résultat sur les trois systèmes    | oui                                              | oui                                                                                                  | **non** : seule WebView2 (Windows) imprime en PDF sans dialogue ; WebKitGTK et WKWebView passent par le dialogue d'impression |
+
+### Décision proposée : Typst
+
+- **Typst est le seul moteur qui remplit tous les critères.** C'est aussi le seul qui tient la
+  cible de 10 s avec une marge large (×8), et le seul qui travaille hors du fil de l'interface
+  comme le demandent les règles du cœur.
+- **pdfmake** reste le moteur des exports d'un document seul. Pour un livre, il lui manque les
+  notes de page en page, les marges miroir et une césure utilisable, et les passes ne
+  convergent pas.
+- **Paged.js** rend bien dans Chromium, mais il bloque l'interface pendant 7 s et il dépend de
+  la WebView de chaque système. Pas d'export PDF silencieux sous Linux et macOS.
+
+### Mise en œuvre (pour L1.5)
+
+- Une nouvelle crate `crates/inkoi-book` porte :
+  - le modèle de livre (§3, partagé avec l'EPUB) ;
+  - la composition Typst.
+
+  Elle est sans Tauri, comme les autres, et la compilation de `inkoi-core` reste rapide.
+  L'appel passe par une commande `async` qui utilise `db::blocking`.
+
+- Le texte de l'auteur n'est **jamais interprété comme du code Typst**. Le modèle est passé en
+  JSON par un fichier virtuel du `World` (`json(...)`), et un gabarit Typst fixe, versionné et
+  testé le parcourt. Le prototype échappait le texte, ce qui n'est pas assez sûr.
+- Le `World` n'ouvre aucun fichier ni aucun paquet : pas de réseau, pas d'accès au disque depuis
+  le livre. Les images viennent des pièces jointes, lues par le cœur.
+- Polices :
+  - les polices de la suite sont livrées en TTF statiques (environ 50 Ko par style) ;
+  - les polices choisies parmi celles du système sont trouvées par `fontdb` ;
+  - si une police manque, l'export se fait avec une police de repli et le dit à l'auteur.
+- Typst est épinglé sur une version exacte (`=0.15.1`), parce que son API change d'une version
+  0.x à l'autre. Une montée de version refait les mesures du spike.
+- Typst 0.15 demande Rust 1.92 : le `rust-version` de l'espace de travail (1.80) monte avec L1.5.
+- Le poids ajouté (environ 10 à 14 Mo téléchargés) est le prix du choix. Une partie est partagée
+  avec ce qu'Inkoi embarque déjà (serde, image, regex…), et il est mesuré sur l'installateur
+  réel à L1.5.
+- Plus tard, sans autre moteur : PDF/A (`typst-pdf` le sait) et un aperçu des premières pages en
+  SVG (`typst-svg`).
+
 ## Conséquences
 
 - Nouveau type de page et nouvelle métadonnée : contrat TS (`backend/index.ts`), moteur de
   démonstration (un livre d'exemple), types générés (ts-rs). Le type est un texte de la table
   `pages` : il ne demande pas de migration. Seule la table `writing_days` en demande une, en
   transaction et après une sauvegarde.
-- Le moteur PDF retenu peut ajouter quelques mégaoctets à l'installateur (Typst et ses polices) ;
-  c'est mesuré dans le spike, avant tout choix.
+- Le moteur PDF retenu (Typst, si l'auteur accepte le résultat du spike) ajoute environ 10 à 14 Mo à l'installateur ;
+  mesuré par le spike L1.4, à confirmer sur l'installateur réel.
 - Les notes de bas de page profitent à tous les documents : elles se livrent en premier, seules.
 - Textes en trois langues, accessibilité au clavier (ajouter une partie, insérer une note,
   ouvrir l'export), « réduire les animations » respecté.

@@ -1,0 +1,13 @@
+{
+  "name": "spike-book-pdf",
+  "private": true,
+  "type": "module",
+  "description": "Spike L1.4 : prototypes pdfmake et Paged.js (hors de l'application).",
+  "dependencies": {
+    "hyphen": "1.10.6",
+    "pagedjs": "0.4.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}

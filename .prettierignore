@@ -14,3 +14,6 @@ crates/inkoi-core/tests/fixtures
 src/lib/generated
 # Coffre réel écrit par une version d'avant (#102) : gardé tel quel, octet pour octet.
 crates/inkoi-sync/tests/fixtures/coffre-v1
+# Spikes : sorties générées (livres, PDF, paquets), jamais suivies.
+spikes/*/out
+spikes/*/node_modules

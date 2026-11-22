@@ -10,7 +10,16 @@ export default tseslint.config(
   // `vendor` : kit du Bestiaire (sous-module, vérifié dans son propre dépôt) ; `src/lib/generated` :
   // types écrits par `cargo test` (ts-rs, #94).
   {
-    ignores: ['dist', 'src-tauri', 'target', 'node_modules', 'docs', 'vendor', 'src/lib/generated'],
+    ignores: [
+      'dist',
+      'src-tauri',
+      'target',
+      'node_modules',
+      'docs',
+      'vendor',
+      'src/lib/generated',
+      'spikes/*/out',
+    ],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
