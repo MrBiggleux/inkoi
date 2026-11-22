@@ -16,6 +16,7 @@ export const shortcuts: Messages['shortcuts'] = {
     focus: 'Focus mode (the page only)',
     library: 'Notebook library',
     home: 'Home',
+    journal: 'Daily page (journal)',
     settings: 'Settings',
     uiLarger: 'Larger interface text',
     uiSmaller: 'Smaller interface text',

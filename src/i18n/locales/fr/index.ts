@@ -15,6 +15,7 @@ import { googleCalendar } from './googleCalendar';
 import { ink } from './ink';
 import { jira } from './jira';
 import { home } from './home';
+import { journal } from './journal';
 import { library } from './library';
 import { notices } from './notices';
 import { smartFolders } from './smartFolders';
@@ -72,6 +73,7 @@ export const fr = {
   dock,
   panels,
   home,
+  journal,
   library,
   errors,
   errorsBare,

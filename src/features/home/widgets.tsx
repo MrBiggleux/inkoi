@@ -16,6 +16,7 @@ import { useLayout } from '@/store/layout';
 import { useUiStore } from '@/store/ui';
 import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
+import { dayDate, journalEntries, onThisDay } from '@/features/journal/model';
 import { assignedForHome, dailyPage, dayKey, quoteIndex, todayTasks } from './model';
 
 /** Nombre de citations (`home.quotes.q1` à `q9`). */
@@ -74,6 +75,78 @@ export function TodayWidget() {
             {t('home.today.write')}
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * « Il y a un an » (#110) : l'entrée du journal la plus proche écrite le même jour une année
+ * passée, ses premières lignes, puis les plus anciennes en liens.
+ */
+export function OnThisDayWidget() {
+  const t = useT();
+  const locale = useLocale();
+  const now = useNow();
+  const date = dayKey(new Date(now));
+  const pages = useWorkspace((s) => s.pages);
+  const metas = useLibrary((s) => s.metas);
+  const memories = useMemo(
+    () => onThisDay(journalEntries(pages, metas), date),
+    [pages, metas, date],
+  );
+  const first = memories[0];
+  const firstId = first?.page.id;
+  const firstStamp = first?.page.updatedAt;
+  const [lines, setLines] = useState<ThumbLine[] | null>(null);
+  useEffect(() => {
+    if (!firstId) return;
+    let cancelled = false;
+    backend
+      .getPage(firstId)
+      .then((p) => !cancelled && setLines(documentLines(p.content, TODAY_LINES)))
+      .catch(() => !cancelled && setLines([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [firstId, firstStamp]);
+
+  if (!first) return <p className="widget-empty">{t('home.onThisDay.empty')}</p>;
+  const label = (key: string) =>
+    dayDate(key).toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  const open = (id: string) => useWorkspace.getState().open(id);
+  return (
+    <div className="on-this-day">
+      <button
+        type="button"
+        className="on-this-day-main"
+        aria-label={t('home.onThisDay.open', { date: label(first.date) })}
+        onClick={() => open(first.page.id)}
+      >
+        <span className="on-this-day-ago">
+          {t('journal.yearsAgo', { count: first.years })} · {label(first.date)}
+        </span>
+        <span className="on-this-day-title">{first.page.title || t('common.untitled')}</span>
+        {(lines ?? []).map((line, i) => (
+          <span key={i} className={`today-line${line.heading ? ' heading' : ''}`}>
+            {line.text}
+          </span>
+        ))}
+      </button>
+      {memories.length > 1 && (
+        <ul className="on-this-day-more">
+          {memories.slice(1).map((m) => (
+            <li key={m.date}>
+              <button type="button" className="btn small ghost" onClick={() => open(m.page.id)}>
+                {t('journal.yearsAgo', { count: m.years })}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

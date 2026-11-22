@@ -88,6 +88,8 @@ const DEFS = {
   focus: { combo: { mod: true, shift: true, key: 'F' } },
   library: { combo: { mod: true, shift: true, key: 'L' } },
   home: { combo: { mod: true, shift: true, key: 'H' } },
+  /** Journal (#110) : ouvre la page du jour, ou la crée. */
+  journal: { combo: { mod: true, alt: true, key: 'J' } },
   uiLarger: { combo: { mod: true, key: '+' }, aliases: [{ mod: true, key: '=' }] },
   uiSmaller: { combo: { mod: true, key: '-' } },
   uiReset: { combo: { mod: true, key: '0' } },
@@ -161,6 +163,7 @@ export const SHORTCUT_GROUPS: {
       'focus',
       'library',
       'home',
+      'journal',
       'settings',
       'uiLarger',
       'uiSmaller',

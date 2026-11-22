@@ -10,6 +10,7 @@ import {
   LibraryBig,
   ListTree,
   MessagesSquare,
+  NotebookPen,
   Maximize2,
   PanelsTopLeft,
   LayoutTemplate,
@@ -35,6 +36,7 @@ import { MARK_END, MARK_START, type SearchHit } from '@/lib/searchText';
 import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import type { PageKind } from '@/lib/types';
 import { useHelp } from '@/store/help';
+import { openToday } from '@/store/journal';
 import { useLayout } from '@/store/layout';
 import { useRecentCommands } from '@/store/recentCommands';
 import { openSearchHit } from '@/store/searchTarget';
@@ -204,6 +206,18 @@ function PaletteContent() {
         icon: <House size={16} />,
         shortcut: 'home',
         run: () => useUiStore.getState().showHome(),
+      },
+      {
+        // Journal (#110) : la page du jour, et le panneau du calendrier.
+        id: 'journal',
+        label: t('home.dailyPage'),
+        hint: t('journal.title'),
+        icon: <NotebookPen size={16} />,
+        shortcut: 'journal',
+        run: () => {
+          useLayout.getState().show('journal');
+          void openToday();
+        },
       },
       {
         id: 'library',

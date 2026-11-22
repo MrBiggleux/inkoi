@@ -202,7 +202,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🏠 **Accueil** (`Ctrl/⌘ + Maj + H`, au démarrage par défaut) : salutation et widgets choisis et réorganisés (souris,
   doigt ou clavier) : page du jour (modèle Journal, retrouvée sur chaque appareil), citation du jour, tâches du jour à
   cocher, étagère des récents, épinglés, mes tickets Jira assignés (échéances en tête)
-- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Sommaire du document et
+- 📔 **Journal** (`Ctrl/⌘ + Alt + J`, panneau Journal) : une entrée par jour, calendrier du mois (jours écrits marqués,
+  navigation au clavier), « ce jour-là » (mêmes jours des années passées, aussi en widget « Il y a un an » de l'accueil),
+  humeur, météo saisie à la main, photo et dessin au stylet insérés d'un clic
+- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Journal, Sommaire du document et
   Rétroliens, en onglets que l'on glisse à gauche, à droite ou sous la page (guides de dépôt, ou au clavier par le menu
   de l'onglet), zones redimensionnables, disposition gardée ; barre latérale (`Ctrl/⌘ + \`), **mode focus**
   (`Ctrl/⌘ + Maj + F`, la page seule) et tiroirs sur petit écran

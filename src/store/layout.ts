@@ -15,6 +15,7 @@ import { createLayoutStore } from '@/bestiaire/dockLayout';
 export const PANEL_IDS = [
   'pages',
   'tasks',
+  'journal',
   'outline',
   'backlinks',
   'appearance',
@@ -33,12 +34,12 @@ const group = (id: string, panels: PanelId[]): DockGroup<PanelId> => ({
 
 /**
  * Disposition d'origine, volontairement simple (ADR 0013, DESIGN §1) : la barre latérale à
- * gauche (Pages, Tâches), rien à droite. Le Sommaire, les Rétroliens et l'Apparence (#89) y attendent, zone
+ * gauche (Pages, Tâches, Journal), rien à droite. Le Sommaire, les Rétroliens et l'Apparence (#89) y attendent, zone
  * repliée, d'être ouverts par le menu Panneaux.
  */
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
-    left: [group('left', ['pages', 'tasks'])],
+    left: [group('left', ['pages', 'tasks', 'journal'])],
     right: [
       group('right', ['outline', 'backlinks', 'appearance', 'insert', 'format', 'assistant']),
     ],
@@ -84,7 +85,7 @@ export function seedLayout(side: 'left' | 'right', width: number) {
         ...DEFAULT_DOCKING.zones,
         left: [],
         right: [
-          group('right', ['pages', 'tasks']),
+          group('right', ['pages', 'tasks', 'journal']),
           group('right-2', ['outline', 'backlinks', 'appearance', 'insert', 'format', 'assistant']),
         ],
       },

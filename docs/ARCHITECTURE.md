@@ -1117,16 +1117,32 @@ ce réglage et l'espace de travail avant le premier rendu : pas de page affiché
 
 - **Widgets** (`widgets.tsx`) : page du jour, citation du jour (domaine public, `home.quotes`, tirée par le numéro du
   jour), tâches du jour (`todayTasks` : en retard, du jour, cochées du jour ; cochées sur place par `toggleAgendaItem`,
-  partagée avec le panneau Tâches), étagère des récents (tranches aux couleurs des couvertures), épinglés. Les habitudes
-  et « il y a un an » viendront avec leurs sources (suivi d'habitudes, journal de la phase 4).
+  partagée avec le panneau Tâches), étagère des récents (tranches aux couleurs des couvertures), épinglés, « Il y a un an »
+  (journal, #110). Les habitudes viendront avec leur suivi.
 - **Page du jour** : créée avec le modèle « Journal » et marquée par `page_meta.appearance.journal.date`
   (`AAAA-MM-JJ`, à l'heure locale). La marque est synchronisée avec la page : un autre appareil retrouve la même page du
-  jour au lieu d'en créer une seconde. La colonne « date du journal » de l'ADR 0003 viendra avec le journal.
+  jour au lieu d'en créer une seconde. C'est la « date du journal » de `page_meta` prévue par l'ADR 0003.
 - **Personnaliser** : retirer, ajouter, réorganiser (dnd-kit : souris, doigt, clavier avec annonces traduites pour les
   lecteurs d'écran). Grille « bento » en CSS (`grid-auto-flow: dense`, page du jour sur deux rangées).
 - **Rapidité** : rien n'est lu hors de la mémoire, sauf le contenu de la page du jour. Mesuré sur le build de
   production (`vite preview`, mode démo qui recrée ses exemples à chaque chargement) : accueil affiché 550 à 620 ms
   après le début de la navigation (cible : 800 ms).
+
+### Journal (#110)
+
+Une entrée du journal est un document ordinaire dont `page_meta.appearance.journal` porte la date (`AAAA-MM-JJ`, heure
+locale), l'humeur (1 à 5) et la météo saisie à la main : tout est synchronisé avec la page, sans nouveau type ni
+nouvelle commande. Modèle pur et testé dans `features/journal/model.ts` (`readJournal`, `withJournal`,
+`journalEntries`, `onThisDay`, `monthGrid`) ; `store/journal.ts` ouvre ou crée l'entrée d'un jour
+(`openJournalDay`, modèle « Journal », titre à la date) et `library.setJournal` écrit humeur et météo.
+
+- **Panneau Journal** (`JournalPanel`, chargé à la demande) : calendrier du mois en grille ARIA (un seul jour dans
+  l'ordre de tabulation, flèches, Page préc./suiv., Début, Fin), point sous les jours écrits, « ce jour-là » du jour
+  choisi. Il suit l'entrée ouverte quand une page est affichée.
+- **En-tête d'une entrée** (`JournalHeader`, sous le titre dans `PageView`) : humeur en groupe radio, météo, et pour un
+  document « Photo » et « Dessin » insérés au curseur par `insertById` (chargé à la demande).
+- **Accueil** : widget « Il y a un an » (`onThisDay`) ; raccourci `journal` et commande de la palette.
+- Le verrouillage (#111, ADR 0012) s'appuiera sur cette marque pour savoir quelles pages chiffrer.
 
 ### États vides, micro-animations et sons (#83)
 

@@ -249,3 +249,8 @@ texte de la page.
 - **Comparer avec le rendu précédent sans effet** : pour savoir quelles lignes viennent d'apparaître, `PagesPanel`
   garde la liste précédente dans un état et la compare pendant le rendu (`if (prev !== rows) setPrev(rows)`). React
   relance aussitôt le rendu, avant d'afficher quoi que ce soit ; un `useEffect` aurait affiché une image de trop.
+- **Une ref pour une intention, pas un état** : quand le calendrier du journal (`features/journal/JournalPanel.tsx`,
+  #110) bouge au clavier, il doit donner le focus au nouveau jour une fois le mois redessiné. L'intention (« focus sur
+  tel jour ») va dans une ref, consommée par un `useEffect` sans dépendances : aucun rendu de plus, et la règle
+  `react-hooks/set-state-in-effect` reste satisfaite. Un `setState` dans l'effet aurait relancé un rendu pour rien.
+  C'est un champ privé de composant Angular lu dans `ngAfterViewChecked`.

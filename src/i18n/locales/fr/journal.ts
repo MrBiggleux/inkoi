@@ -1,0 +1,26 @@
+/** Journal intime (#110) : panneau, en-tête des entrées. */
+export const journal = {
+  title: 'Journal',
+  today: 'Aujourd’hui',
+  previousMonth: 'Mois précédent',
+  nextMonth: 'Mois suivant',
+  calendar: 'Calendrier du journal',
+  dayWritten: '{date}, entrée écrite',
+  dayEmpty: '{date}, pas encore d’entrée',
+  onThisDay: 'Ce jour-là',
+  onThisDayEmpty: 'Rien à cette date les années passées.',
+  yearsAgo: { one: 'il y a {count} an', other: 'il y a {count} ans' },
+  mood: {
+    label: 'Humeur',
+    clear: 'Retirer l’humeur',
+    m1: 'Mauvaise journée',
+    m2: 'Journée difficile',
+    m3: 'Journée ordinaire',
+    m4: 'Bonne journée',
+    m5: 'Excellente journée',
+  },
+  weather: { label: 'Météo, saisie à la main', placeholder: '12 °C, nuageux' },
+  photo: 'Photo',
+  drawing: 'Dessin',
+  entry: 'Entrée du journal',
+};

@@ -710,7 +710,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const googleCalendar = createDemoGoogleCalendar();
   const aiRuns = new Map<string, { cancelled: boolean }>();
   // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
-  if (demoFutureWanted()) {
+  if (demoParam('future')) {
     const now = new Date().toISOString();
     pages.set('demo-future', {
       id: 'demo-future',
@@ -724,6 +724,68 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       position: 0.5,
       createdAt: now,
       updatedAt: now,
+    });
+  }
+  // `?journal` : quelques entrées du journal (#110), dont ce jour-là il y a un et deux ans.
+  if (demoParam('journal')) {
+    const today = new Date();
+    const key = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const entries: [Date, string, string, number, string][] = [
+      [
+        new Date(today.getFullYear() - 1, today.getMonth(), today.getDate()),
+        'Lisbonne',
+        'Tram 28 jusqu’à l’Alfama, puis pastéis au bord du Tage.',
+        5,
+        '19 °C, soleil',
+      ],
+      [
+        new Date(today.getFullYear() - 2, today.getMonth(), today.getDate()),
+        'Déménagement',
+        'Les cartons sont partis. Le nouvel appartement sent la peinture fraîche.',
+        3,
+        '8 °C, pluie',
+      ],
+      [
+        new Date(today.getFullYear(), today.getMonth(), Math.max(1, today.getDate() - 2)),
+        'Promenade',
+        'Marche le long du canal, carnet pointillé sous le bras.',
+        4,
+        '12 °C, nuageux',
+      ],
+      [
+        new Date(today.getFullYear(), today.getMonth(), Math.max(1, today.getDate() - 5)),
+        'Lecture',
+        'Fini le chapitre 4 du manuel ; il reste les kanji de la leçon.',
+        4,
+        '',
+      ],
+    ];
+    entries.forEach(([date, title, text, mood, weather], i) => {
+      const id = `demo-journal-${i}`;
+      const stamp = date.toISOString();
+      pages.set(id, {
+        id,
+        parentId: null,
+        title,
+        icon: '📔',
+        kind: 'document',
+        content: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+        },
+        schema: 1,
+        cover: null,
+        position: 100 + i,
+        createdAt: stamp,
+        updatedAt: stamp,
+      });
+      metas.set(id, {
+        pageId: id,
+        pinned: false,
+        tags: [],
+        appearance: { journal: { date: key(date), mood, ...(weather ? { weather } : {}) } },
+      });
     });
   }
   const copilot = { loggedIn: false, cancel: false };
@@ -1880,9 +1942,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   };
 }
 
-const demoFutureWanted = () => {
+/** Paramètre d'URL de la démo (`?future`, `?journal`). */
+const demoParam = (name: string) => {
   try {
-    return new URLSearchParams(location.search).has('future');
+    return new URLSearchParams(location.search).has(name);
   } catch {
     return false;
   }

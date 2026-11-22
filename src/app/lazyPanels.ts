@@ -8,6 +8,10 @@ export const OutlinePanel = lazy(() =>
 export const InsertPanel = lazy(() =>
   import('@/features/panels/InsertPanel').then((m) => ({ default: m.InsertPanel })),
 );
+// Journal (#110) : son calendrier n'est utile qu'une fois le panneau ouvert.
+export const JournalPanel = lazy(() =>
+  import('@/features/journal/JournalPanel').then((m) => ({ default: m.JournalPanel })),
+);
 export const FormatPanel = lazy(() =>
   import('@/features/panels/FormatPanel').then((m) => ({ default: m.FormatPanel })),
 );

@@ -24,6 +24,12 @@ export const home: Messages['home'] = {
     recents: 'Nedavno',
     pinned: 'Prikačeno',
     jira: 'Moji Jira tiketi',
+    onThisDay: 'Pre godinu dana',
+  },
+  onThisDay: {
+    empty:
+      'Ništa na ovaj datum prethodnih godina. Današnja stranica dana pojaviće se ovde za godinu dana.',
+    open: 'Otvori unos od {date}',
   },
   today: {
     empty: 'Danas još nema stranice.',

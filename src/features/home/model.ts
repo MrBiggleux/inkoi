@@ -1,4 +1,5 @@
 import { bucketOf, type AgendaItem } from '@/features/database/agenda';
+import { dayKey, journalEntries, readJournal, withJournal } from '@/features/journal/model';
 import type { JiraIssue } from '@/lib/jira';
 import type { PageMeta, PageSummary } from '@/lib/types';
 
@@ -9,10 +10,18 @@ import type { PageMeta, PageSummary } from '@/lib/types';
  */
 
 /**
- * Widgets proposés. Les habitudes et « il y a un an » viendront avec leurs sources (suivi
- * d'habitudes, journal de la phase 4).
+ * Widgets proposés. « Il y a un an » (`onThisDay`) lit le journal (#110) ; les habitudes
+ * viendront avec leur suivi.
  */
-export const WIDGET_TYPES = ['today', 'quote', 'tasks', 'recents', 'pinned', 'jira'] as const;
+export const WIDGET_TYPES = [
+  'today',
+  'quote',
+  'tasks',
+  'recents',
+  'pinned',
+  'jira',
+  'onThisDay',
+] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 /** Widget haut (deux rangées de la grille), comme la page du jour de la maquette. */
@@ -67,11 +76,8 @@ export function greetingOf(hour: number): 'night' | 'morning' | 'afternoon' | 'e
   return 'evening';
 }
 
-/** Date du jour au format `AAAA-MM-JJ`, à l'heure locale (pas en UTC). */
-export function dayKey(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+/** Date du jour au format `AAAA-MM-JJ`, à l'heure locale : celle du journal (#110). */
+export { dayKey };
 
 /** Numéro du jour dans l'année (1 à 366), pour tirer la citation du jour. */
 export function dayOfYear(date: Date): number {
@@ -87,15 +93,12 @@ export const quoteIndex = (date: Date, count: number) => dayOfYear(date) % count
  * Date de journal d'une page (`page_meta.appearance.journal.date`, synchronisée avec elle) :
  * c'est ainsi que l'accueil retrouve la page du jour sur chaque appareil.
  */
-export const journalDate = (appearance: unknown): string | null => {
-  const date = (appearance as { journal?: { date?: unknown } } | null | undefined)?.journal?.date;
-  return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
-};
+export const journalDate = (appearance: unknown): string | null =>
+  readJournal(appearance)?.date ?? null;
 
-/** Apparence avec la date de journal posée. */
-export function withJournalDate(appearance: unknown, date: string): unknown {
-  return { ...((appearance as Record<string, unknown> | null) ?? {}), journal: { date } };
-}
+/** Apparence avec la date de journal posée (humeur et météo gardées). */
+export const withJournalDate = (appearance: unknown, date: string): unknown =>
+  withJournal(appearance, { date });
 
 /** Page du jour : la page encore présente dont la date de journal est celle du jour. */
 export function dailyPage(
@@ -103,10 +106,7 @@ export function dailyPage(
   metas: ReadonlyMap<string, PageMeta>,
   date: string,
 ): PageSummary | null {
-  for (const page of pages) {
-    if (journalDate(metas.get(page.id)?.appearance) === date) return page;
-  }
-  return null;
+  return journalEntries(pages, metas).get(date) ?? null;
 }
 
 /**

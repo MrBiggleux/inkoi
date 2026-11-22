@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { withLook, type PageLook } from '@/features/appearance/model';
 import { withFolderSettings, type FolderSettings } from '@/features/folders/model';
+import { withJournal, type Mood } from '@/features/journal/model';
 import {
   withCover,
   type BookCover,
@@ -30,6 +31,11 @@ interface LibraryState {
   setFolder: (pageId: string, patch: Partial<FolderSettings>) => Promise<void>;
   /** Apparence d'une page (#89) ; `null` rend un réglage au thème. Appliquée tout de suite. */
   setLook: (pageId: string, patch: { [K in keyof PageLook]?: PageLook[K] | null }) => Promise<void>;
+  /** Humeur, météo ou date d'une entrée du journal (#110) ; `null` retire un champ. */
+  setJournal: (
+    pageId: string,
+    patch: { date?: string; mood?: Mood | null; weather?: string | null },
+  ) => Promise<void>;
   /** Épingle ou désépingle une page (étagère du haut de la bibliothèque). */
   togglePin: (pageId: string) => Promise<void>;
   /** Description d'une page (#287) ; `null` la retire. Appliquée tout de suite. */
@@ -116,6 +122,9 @@ export const useLibrary = create<LibraryState>()(
         },
         setFolder(pageId, patch) {
           return writeAppearance(pageId, (a) => withFolderSettings(a, patch));
+        },
+        setJournal(pageId, patch) {
+          return writeAppearance(pageId, (a) => withJournal(a, patch));
         },
         setDescription: writeDescription,
         async togglePin(pageId) {

@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 're
 import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
+import { JournalHeader } from '@/features/journal/JournalHeader';
 import { describeError, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
@@ -237,6 +238,8 @@ export function PageView() {
               {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
               {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}
               {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
+              {/* Entrée du journal (#110) : humeur, météo, photo et dessin sous le titre. */}
+              <JournalHeader pageId={page.id} kind={page.kind} />
               <Suspense fallback={<div className="loading-bar" />}>
                 <Editor page={page} />
               </Suspense>

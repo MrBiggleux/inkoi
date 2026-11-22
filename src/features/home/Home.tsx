@@ -27,6 +27,7 @@ import { useLibrary } from '@/store/library';
 import { greetingOf, missingWidgets, TALL_WIDGETS, type WidgetType } from './model';
 import {
   JiraWidget,
+  OnThisDayWidget,
   PinnedWidget,
   QuoteWidget,
   RecentsWidget,
@@ -42,6 +43,7 @@ const WIDGETS: Record<WidgetType, () => ReactNode> = {
   recents: () => <RecentsWidget />,
   pinned: () => <PinnedWidget />,
   jira: () => <JiraWidget />,
+  onThisDay: () => <OnThisDayWidget />,
 };
 
 /**

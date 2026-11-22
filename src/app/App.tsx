@@ -14,6 +14,7 @@ import { shortcutText } from '@/lib/shortcuts';
 import { useDecor } from '@/store/decor';
 import { startBookFlights, useFlight } from '@/store/flight';
 import { showHomeAtStartup, useHome } from '@/store/home';
+import { openToday } from '@/store/journal';
 import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
 import { startInterfaceSounds, useSounds } from '@/store/sounds';
 import { greetAfterUpdate, useHelp } from '@/store/help';
@@ -175,6 +176,7 @@ export function App() {
   useShortcut('sidebar', toggleSidebar);
   useShortcut('library', () => useUiStore.getState().showLibrary());
   useShortcut('home', () => useUiStore.getState().showHome());
+  useShortcut('journal', () => void openToday());
   useShortcut('focus', () => {
     const { focus: on, setFocus } = useLayout.getState();
     setFocus(!on);

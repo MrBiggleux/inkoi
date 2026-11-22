@@ -30,7 +30,13 @@ describe('réglages de l’accueil', () => {
   });
 
   it('propose les widgets absents et déplace d’une place', () => {
-    expect(missingWidgets(['quote', 'today'])).toEqual(['tasks', 'recents', 'pinned', 'jira']);
+    expect(missingWidgets(['quote', 'today'])).toEqual([
+      'tasks',
+      'recents',
+      'pinned',
+      'jira',
+      'onThisDay',
+    ]);
     expect(moveWidget(['today', 'quote', 'tasks'], 'quote', -1)).toEqual([
       'quote',
       'today',

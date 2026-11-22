@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   CornerDownRight,
   Files,
+  NotebookPen,
   ListTree,
   MessagesSquare,
   Palette,
@@ -20,7 +21,7 @@ import { useAgenda } from '@/store/agenda';
 import { DEFAULT_SIZES, useLayout, type PanelId } from '@/store/layout';
 import { AgendaPanel } from './AgendaPanel';
 import { PagesPanel } from './PagesPanel';
-import { FormatPanel, InsertPanel, OutlinePanel } from './lazyPanels';
+import { FormatPanel, InsertPanel, JournalPanel, OutlinePanel } from './lazyPanels';
 
 /**
  * Registre des panneaux d'Inkoi et textes du dock (#82). Astuce React : `useMemo` garde le même
@@ -38,6 +39,15 @@ export function useDockValue(): DockContextValue {
         icon: CalendarCheck,
         render: () => <AgendaPanel />,
         badge: urgent,
+      },
+      journal: {
+        title: t('journal.title'),
+        icon: NotebookPen,
+        render: () => (
+          <Suspense fallback={null}>
+            <JournalPanel />
+          </Suspense>
+        ),
       },
       outline: {
         title: t('panels.outline.title'),

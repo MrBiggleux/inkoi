@@ -22,6 +22,12 @@ export const home = {
     recents: 'Récents',
     pinned: 'Épinglés',
     jira: 'Mes tickets Jira',
+    onThisDay: 'Il y a un an',
+  },
+  onThisDay: {
+    empty:
+      'Rien à cette date les années passées. La page du jour d’aujourd’hui apparaîtra ici dans un an.',
+    open: 'Ouvrir l’entrée du {date}',
   },
   today: {
     empty: 'Pas encore de page aujourd’hui.',
