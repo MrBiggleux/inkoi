@@ -42,10 +42,13 @@ export async function createTree(template: TemplatePage, parentId: string | null
   for (const child of template.children ?? []) await createTree(child, page.id);
 }
 
-/** Description d'une page de modèle (#287), rangée dans ses métadonnées. */
+/** Description (#287) et apparence d'une page de modèle, rangées dans ses métadonnées. */
 async function describe(pageId: string, template: TemplatePage) {
-  if (template.description)
+  if (template.description || template.appearance)
     await backend.updatePageMeta(pageId, {
-      description: { text: template.description, hidden: false },
+      ...(template.description && {
+        description: { text: template.description, hidden: false },
+      }),
+      ...(template.appearance && { appearance: template.appearance }),
     });
 }

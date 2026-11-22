@@ -243,6 +243,7 @@ pub fn run() {
             commands::attachments_path,
             commands::links_preview,
             commands::links_backlinks,
+            commands::books_outline,
             background::tasks_list,
             background::reminders_configure,
             background::system_background_get,

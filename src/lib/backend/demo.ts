@@ -27,6 +27,7 @@ import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
 import { linkedPageIds } from '../pageLinks';
+import { bookOutline, countWords } from '../book';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
 import { foldText, MARK_END, MARK_START, searchBlocks } from '../searchText';
@@ -1190,6 +1191,24 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     backgroundSettings: () => Promise.resolve(null),
     setBackgroundSettings: () => Promise.reject(new BackendError('unavailableInBrowser')),
+
+    async bookOutline(bookId) {
+      // Comme le cœur (L1.2) : branche du livre dans l'ordre de l'arbre ; mots du texte indexé.
+      if (!pages.has(bookId)) throw new BackendError('pageNotFound', bookId);
+      return bookOutline(
+        [...pages.values()],
+        (id) => metas.get(id)?.appearance,
+        bookId,
+        (id) => {
+          const page = pages.get(id);
+          if (!page) return 0;
+          return searchBlocks(page.kind, page.content).reduce(
+            (sum, block) => sum + countWords(block.text),
+            0,
+          );
+        },
+      );
+    },
 
     async backlinks(pageId) {
       // Même résultat que l'index du cœur (#96) ; ici, les pages simulées sont relues.

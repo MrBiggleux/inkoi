@@ -1,7 +1,7 @@
 // Généré depuis `crates/inkoi-core/src/model.rs` par `ts_export.rs` : ne pas modifier.
 // Régénérer : INKOI_BLESS=1 cargo test -p inkoi-core ts_export
 
-export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio";
+export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio" | "book";
 
 export type PageSummary = { id: string, parentId: string | null, title: string, icon: string | null, kind: PageKind, position: number, updatedAt: string, };
 
@@ -83,5 +83,45 @@ unlocked: boolean,
  */
 sealed: number, };
 
+export type BookFormat = { preset: string, width?: number, height?: number, };
+
+export type BookMargins = { inner: number, outer: number, top: number, bottom: number, };
+
+export type BookFonts = { body: string, headings: string, size: number, lineHeight: number, };
+
+export type NoteNumbering = "chapter" | "book";
+
+export type BookContent = { author?: string, subtitle?: string, 
+/**
+ * Code BCP 47 (`fr`, `en-GB`…), pour la césure et l'EPUB.
+ */
+language?: string, publisher?: string, isbn?: string, format?: BookFormat, margins?: BookMargins, fonts?: BookFonts, noteNumbering?: NoteNumbering, 
+/**
+ * Chaque chapitre commence sur une page de droite (impaire).
+ */
+chaptersOnRecto?: boolean, 
+/**
+ * En-têtes courants (titre du livre à gauche, du chapitre à droite).
+ */
+runningHeads?: boolean, 
+/**
+ * Numéros de page en pied.
+ */
+pageNumbers?: boolean, };
+
+export type BookRole = "cover" | "titlePage" | "dedication" | "introduction" | "toc" | "part" | "chapter" | "appendix" | "index" | "acknowledgements" | "backCover";
+
+export type BookPart = { id: string, title: string, kind: PageKind, role: BookRole, 
+/**
+ * 0 pour un enfant direct du livre ; une partie (`part`) contient ses chapitres.
+ */
+depth: number, 
+/**
+ * Mots du texte indexé de la page (0 pour une page non indexée : carnet, journal fermé).
+ */
+words: number, };
+
+export type BookOutline = { bookId: string, parts: Array<BookPart>, words: number, };
+
 /** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */
-export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio"];
+export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book"];

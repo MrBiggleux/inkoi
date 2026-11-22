@@ -84,6 +84,8 @@ const COMMANDS: &[&str] = &[
     // Liens
     "links_preview",
     "links_backlinks",
+    // Projets Livre (L1.2)
+    "books_outline",
     // Tâches, rappels et arrière-plan (#98)
     "tasks_list",
     "reminders_configure",

@@ -338,6 +338,19 @@ export const samples: Messages['samples'] = {
 
   demo: {
     folder: 'Demo',
+    /** Livre d'exemple (L1.2). */
+    book: {
+      title: 'Svetionik u magli',
+      author: 'Camille Martin',
+      cover: 'Korice',
+      titlePage: 'Naslovna strana',
+      part: 'Prvi deo',
+      chapter1: 'Poglavlje 1 — Dolazak',
+      text1: 'Magla se dizala s mora kada je brod konačno pristao uz seoski kej.',
+      chapter2: 'Poglavlje 2 — Fenjer',
+      text2: 'Svake večeri neko je palio fenjer starog svetionika, koji godinama niko nije čuvao.',
+      index: 'Indeks',
+    },
     tracking: {
       title: 'Praćenje projekta Acme',
       introBefore: 'Tiketi sa demo sajta ',

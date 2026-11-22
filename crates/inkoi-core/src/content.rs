@@ -96,6 +96,8 @@ pub enum PageContent {
     Folder(OpaqueContent),
     Diagram(OpaqueContent),
     Portfolio(OpaqueContent),
+    /// Mise en page d'un livre (ADR 0016), validée par le cœur.
+    Book(Box<crate::book::BookContent>),
     /// Type ou schéma inconnu de cette version : conservé tel quel, jamais réécrit.
     Unknown {
         kind: String,
@@ -147,6 +149,7 @@ pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError>
             array("rows")?;
             array("views")
         }
+        PageKind::Book => crate::book::BookContent::from_value(value).map(|_| ()),
         _ => Ok(()),
     }
 }
@@ -188,6 +191,7 @@ impl PageContent {
             PageKind::Folder => PageContent::Folder(OpaqueContent(object()?)),
             PageKind::Diagram => PageContent::Diagram(OpaqueContent(object()?)),
             PageKind::Portfolio => PageContent::Portfolio(OpaqueContent(object()?)),
+            PageKind::Book => PageContent::Book(Box::new(crate::book::BookContent::from_value(value)?)),
             PageKind::Unknown(_) => unreachable!("type inconnu traité plus haut"),
         })
     }
@@ -206,6 +210,7 @@ impl PageContent {
             PageContent::Document(c) => to(serde_json::to_value(c)),
             PageContent::Notebook(c) => to(serde_json::to_value(c)),
             PageContent::Database(c) => to(serde_json::to_value(c)),
+            PageContent::Book(c) => to(serde_json::to_value(c)),
             PageContent::Spreadsheet(c)
             | PageContent::Folder(c)
             | PageContent::Diagram(c)

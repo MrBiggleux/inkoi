@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
 import { useLanguageStore } from '@/store/language';
 import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
+import { BOOK_ROLE_KEY } from '@/lib/book';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
 import { shortcutText } from '@/lib/shortcuts';
@@ -72,12 +73,42 @@ function demoExamples(): TemplatePage {
     icon: '🌐',
     content: architectureSample(),
   };
+  // Livre d'exemple (L1.2) : parties à rôle et chapitres (rôle par défaut).
+  const part = (role: string, title: string, ...children: TemplatePage[]): TemplatePage => ({
+    kind: 'document',
+    title,
+    content: doc(),
+    ...(role !== 'chapter' && { appearance: { [BOOK_ROLE_KEY]: role } }),
+    ...(children.length && { children }),
+  });
+  const chapter = (title: string, text: string) => ({
+    ...part('chapter', title),
+    content: doc(p(text)),
+  });
+  const book: TemplatePage = {
+    kind: 'book',
+    title: t('samples.demo.book.title'),
+    icon: '📕',
+    content: { author: t('samples.demo.book.author'), format: { preset: 'a5' } },
+    children: [
+      part('cover', t('samples.demo.book.cover')),
+      part('titlePage', t('samples.demo.book.titlePage')),
+      part(
+        'part',
+        t('samples.demo.book.part'),
+        chapter(t('samples.demo.book.chapter1'), t('samples.demo.book.text1')),
+        chapter(t('samples.demo.book.chapter2'), t('samples.demo.book.text2')),
+      ),
+      part('index', t('samples.demo.book.index')),
+    ],
+  };
   return {
     kind: 'folder',
     title: t('samples.demo.folder'),
     icon: '🧪',
     children: [
       tracking,
+      book,
       flow,
       architecture,
       inspirations,

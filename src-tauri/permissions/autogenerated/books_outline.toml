@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-books-outline"
+description = "Enables the books_outline command without any pre-configured scope."
+commands.allow = ["books_outline"]
+
+[[permission]]
+identifier = "deny-books-outline"
+description = "Denies the books_outline command without any pre-configured scope."
+commands.deny = ["books_outline"]

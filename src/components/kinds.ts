@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Database,
   FileQuestion,
   FileText,
@@ -26,6 +27,7 @@ const ICONS: Record<PageKind, LucideIcon> = {
   folder: Folder,
   diagram: Workflow,
   portfolio: GalleryVerticalEnd,
+  book: BookOpen,
 };
 
 /**

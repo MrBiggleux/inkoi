@@ -1189,6 +1189,16 @@ défait une tâche) ; commandes `setBulletKind`, `setBulletState`, `toggleBullet
 (`bulletTask`… dans `lib/shortcuts.ts`). Nœuds génériques pour Yjs, la recherche et la synchronisation ; exports HTML,
 Markdown, Word et PDF avec le signe à la place de la case. Les puces de tâches rejoindront le panneau Tâches (#116).
 
+### Projets Livre (L1.2, ADR 0016)
+
+Type de page `book` (`PageKind::Book`) dont le contenu est la mise en page (`BookContent`, `crates/inkoi-core/src/book.rs`,
+format `docs/formats/book.md`), validée par le cœur. Les parties sont les pages enfants du livre ; leur rôle est rangé
+dans `page_meta.appearance.bookRole` (synchronisé avec l'apparence, sans migration), chapitre par défaut.
+`books_outline` (`SqliteStore::book_outline`) lit le plan : branche du livre par une requête récursive indexée, rôles
+par `json_extract`, mots comptés dans `search_text` (sans les titres), jamais dans les contenus. Interface :
+`src/lib/book.ts` (rôles, mots, plan du moteur de démonstration, mêmes règles que le cœur), `features/book/BookView.tsx`
+(plan du livre ; arborescence et panneau de mise en page : L1.3).
+
 ### Sommaire des pages (E1.2)
 
 Bloc atomique `pageTree` (`features/editor/pageTree.tsx`) dont les seuls attributs sont `root` (`self`, `all` ou

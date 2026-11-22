@@ -1,8 +1,9 @@
 [[set]]
 identifier = "pages"
-description = "Lire, créer, modifier et supprimer les pages, leurs métadonnées et la corbeille."
+description = "Lire, créer, modifier et supprimer les pages, leurs métadonnées et la corbeille ; plan des livres."
 permissions = [
   "allow-pages-list",
+  "allow-books-outline",
   "allow-pages-get",
   "allow-pages-create",
   "allow-pages-update",

@@ -29,6 +29,14 @@ fn generated() -> String {
         PageMetaPatch::decl(&cfg),
         TrashEntry::decl(&cfg),
         crate::journal::JournalStatus::decl(&cfg),
+        crate::book::BookFormat::decl(&cfg),
+        crate::book::BookMargins::decl(&cfg),
+        crate::book::BookFonts::decl(&cfg),
+        crate::book::NoteNumbering::decl(&cfg),
+        crate::book::BookContent::decl(&cfg),
+        crate::book::BookRole::decl(&cfg),
+        crate::book::BookPart::decl(&cfg),
+        crate::book::BookOutline::decl(&cfg),
     ] {
         out.push_str("\nexport ");
         out.push_str(&decl);

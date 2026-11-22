@@ -13,6 +13,27 @@ export const pages: Messages['pages'] = {
       label: 'Portfolio',
       description: 'Slike, video snimci, linkovi i datoteke na jednom mestu',
     },
+    book: { label: 'Knjiga', description: 'Knjiga: korice, poglavlja, indeks, prelomljena' },
+  },
+  /** Page Livre (L1.2, ADR 0016). */
+  book: {
+    noAuthor: 'Autor nije naveden',
+    words: { one: '{n} reč', few: '{n} reči', other: '{n} reči' },
+    outline: 'Plan knjige',
+    empty: 'Ova knjiga još nema delova: dodajte joj stranice.',
+    roles: {
+      cover: 'Korice',
+      titlePage: 'Naslovna strana',
+      dedication: 'Posveta',
+      introduction: 'Uvod',
+      toc: 'Sadržaj',
+      part: 'Deo',
+      chapter: 'Poglavlje',
+      appendix: 'Dodatak',
+      index: 'Indeks',
+      acknowledgements: 'Zahvalnice',
+      backCover: 'Zadnja korica',
+    },
   },
   unknownKind: { label: 'Nepoznat tip', description: 'Napravila ju je novija verzija Inkoija' },
   readOnly: {

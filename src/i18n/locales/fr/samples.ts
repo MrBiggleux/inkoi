@@ -343,6 +343,20 @@ export const samples = {
   /** Dossier de la démo (`npm run dev`). */
   demo: {
     folder: 'Démo',
+    /** Livre d'exemple (L1.2). */
+    book: {
+      title: 'Le Phare des brumes',
+      author: 'Camille Martin',
+      cover: 'Couverture',
+      titlePage: 'Page de titre',
+      part: 'Première partie',
+      chapter1: 'Chapitre 1 — L’arrivée',
+      text1: 'La brume montait de la mer quand le bateau toucha enfin le quai du village.',
+      chapter2: 'Chapitre 2 — La lanterne',
+      text2:
+        'Chaque soir, quelqu’un allumait la lanterne du vieux phare, que personne ne gardait plus depuis des années.',
+      index: 'Index',
+    },
     tracking: {
       title: 'Suivi du projet Acme',
       /** Phrase coupée autour du nom du site, en gras : avant, après. */

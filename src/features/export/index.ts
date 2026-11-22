@@ -52,6 +52,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   diagram: [],
   // Portfolio : ses fichiers partent avec l'export complet des données (pièces jointes).
   portfolio: [],
+  // Livre : PDF et EPUB du livre assemblé (L1.5, L1.6).
+  book: [],
 };
 
 export function exportFormatsFor(kind: PageKind): ExportFormat[] {

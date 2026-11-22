@@ -29,6 +29,8 @@ export interface TemplatePage {
   /** Description sous le titre (#287), en Markdown léger. */
   description?: string;
   children?: TemplatePage[];
+  /** Apparence propre (`page_meta.appearance`) : rôle d'une partie de livre (L1.2)… */
+  appearance?: Record<string, unknown>;
 }
 
 // --- Documents -------------------------------------------------------------------

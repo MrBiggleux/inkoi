@@ -496,6 +496,13 @@ pub async fn pages_save_doc(
     .await
 }
 
+/// Plan d'un livre (L1.2, ADR 0016) : parties dans l'ordre de l'arbre, rôles et mots, lus sans
+/// relire les contenus.
+#[tauri::command]
+pub async fn books_outline(state: State<'_, AppState>, book_id: String) -> CmdResult<inkoi_core::book::BookOutline> {
+    db::read(&state, move |s| s.book_outline(&book_id)).await
+}
+
 /// Pages qui citent `page_id` (mention ou bloc « page »), lues dans l'index `links` (#96).
 #[tauri::command]
 pub async fn links_backlinks(state: State<'_, AppState>, page_id: String) -> CmdResult<Vec<String>> {

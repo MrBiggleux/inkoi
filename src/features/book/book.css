@@ -1,0 +1,70 @@
+/* Page Livre (L1.2) : plan du livre. Couleurs : jetons des thèmes. */
+
+.book-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.book-meta,
+.book-total {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-muted);
+}
+.book-total {
+  font-size: 0.875rem;
+}
+.book-outline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.book-part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.book-part:hover {
+  background: var(--bg-hover);
+}
+.book-part-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-role {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.book-words {
+  min-width: 5ch;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.book-empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+@media (pointer: coarse) {
+  .book-part {
+    min-height: 44px;
+  }
+}

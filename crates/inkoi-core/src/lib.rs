@@ -4,6 +4,7 @@
 //! Tauri (desktop + mobile) et pourra être compilé en WebAssembly plus tard.
 
 pub mod archive;
+pub mod book;
 pub mod content;
 pub mod craft;
 pub mod database;

@@ -38,6 +38,9 @@ const PortfolioView = lazy(() =>
   import('@/features/portfolio/PortfolioView').then((m) => ({ default: m.PortfolioView })),
 );
 const FolderView = lazy(() => import('@/features/folders/FolderView'));
+const BookView = lazy(() =>
+  import('@/features/book/BookView').then((m) => ({ default: m.BookView })),
+);
 const SpreadsheetView = lazy(() =>
   import('@/features/spreadsheet/SpreadsheetView').then((m) => ({ default: m.SpreadsheetView })),
 );
@@ -60,6 +63,8 @@ function Editor({ page }: { page: Page }) {
       return <DiagramEditor page={page} />;
     case 'portfolio':
       return <PortfolioView page={page} />;
+    case 'book':
+      return <BookView page={page} />;
   }
 }
 

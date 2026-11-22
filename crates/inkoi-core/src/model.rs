@@ -19,13 +19,16 @@ pub enum PageKind {
     Diagram,
     /// Contenu `PortfolioContent` versionné (`docs/formats/portfolio.md`).
     Portfolio,
+    /// Projet Livre (ADR 0016) : contenu `BookContent`, la mise en page (`docs/formats/book.md`) ;
+    /// ses parties sont des documents enfants.
+    Book,
     /// Type inconnu de cette version, conservé tel quel.
     Unknown(String),
 }
 
 impl PageKind {
     /// Types connus de cette version, dans l'ordre du menu « Nouveau ».
-    pub const KNOWN: [PageKind; 7] = [
+    pub const KNOWN: [PageKind; 8] = [
         PageKind::Document,
         PageKind::Notebook,
         PageKind::Database,
@@ -33,6 +36,7 @@ impl PageKind {
         PageKind::Folder,
         PageKind::Diagram,
         PageKind::Portfolio,
+        PageKind::Book,
     ];
 
     pub fn as_str(&self) -> &str {
@@ -44,6 +48,7 @@ impl PageKind {
             PageKind::Folder => "folder",
             PageKind::Diagram => "diagram",
             PageKind::Portfolio => "portfolio",
+            PageKind::Book => "book",
             PageKind::Unknown(kind) => kind,
         }
     }
@@ -59,6 +64,7 @@ impl PageKind {
             "folder" => PageKind::Folder,
             "diagram" => PageKind::Diagram,
             "portfolio" => PageKind::Portfolio,
+            "book" => PageKind::Book,
             other => PageKind::Unknown(other.to_owned()),
         }
     }

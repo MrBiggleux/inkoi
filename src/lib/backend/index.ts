@@ -20,6 +20,7 @@ import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
+  BookOutline,
   InkStroke,
   JournalStatus,
   NewPage,
@@ -72,6 +73,12 @@ export interface Backend {
    * l'arborescence. Lues dans l'index du cœur (#96), sans relire les documents.
    */
   backlinks(pageId: string): Promise<string[]>;
+  /**
+   * Plan d'un livre (L1.2, ADR 0016) : ses parties dans l'ordre de l'arbre, leur rôle
+   * (`page_meta.appearance.bookRole`, chapitre par défaut) et leurs mots, lus sans relire les
+   * contenus.
+   */
+  bookOutline(bookId: string): Promise<BookOutline>;
   /**
    * Recherche plein texte (#5) : pages qui contiennent tous les mots (sans accents ni casse, le
    * dernier en début de mot), les plus pertinentes d'abord, avec le meilleur passage de chacune.

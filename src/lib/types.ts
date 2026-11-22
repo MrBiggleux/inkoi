@@ -13,6 +13,7 @@ import type * as Core from './generated/core';
  * - spreadsheet : tableur avec formules et graphiques
  * - folder : dossier regroupant d'autres pages
  * - diagram, portfolio : diagrammes, collections de médias
+ * - book : projet Livre, dont le contenu est la mise en page (ADR 0016)
  *
  * Une page écrite par une version plus récente peut porter un autre type : il arrive tel quel
  * (chaîne inconnue) et se lit par `kindInfo` / `isKnownKind` (`src/lib/pageKinds.ts`).
@@ -20,6 +21,12 @@ import type * as Core from './generated/core';
 export type PageKind = Core.PageKind;
 
 export type PageSummary = Core.PageSummary;
+
+/** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
+export type BookContent = Core.BookContent;
+export type BookRole = Core.BookRole;
+export type BookPart = Core.BookPart;
+export type BookOutline = Core.BookOutline;
 
 /** Couverture d'une page, façon Notion. */
 export interface PageCover {

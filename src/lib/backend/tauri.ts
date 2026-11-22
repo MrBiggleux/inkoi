@@ -29,6 +29,7 @@ export const tauriBackend: Backend = {
   movePage: (id, parentId, beforeId) => invoke('pages_move', { id, parentId, beforeId }),
   deletePage: (id) => invoke('pages_delete', { id }),
   backlinks: (pageId) => invoke('links_backlinks', { pageId }),
+  bookOutline: (bookId) => invoke('books_outline', { bookId }),
   searchPages: (query, limit) => invoke('pages_search', { query, limit }),
   async getDocState(id) {
     const doc = await invoke<{ state: string; awaiting: boolean }>('pages_doc_state', { id });

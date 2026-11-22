@@ -339,6 +339,20 @@ export const samples: Messages['samples'] = {
 
   demo: {
     folder: 'Demo',
+    /** Livre d'exemple (L1.2). */
+    book: {
+      title: 'The Lighthouse in the Mist',
+      author: 'Camille Martin',
+      cover: 'Cover',
+      titlePage: 'Title page',
+      part: 'Part One',
+      chapter1: 'Chapter 1 — Arrival',
+      text1: 'The mist was rising from the sea when the boat finally touched the village quay.',
+      chapter2: 'Chapter 2 — The lantern',
+      text2:
+        'Every evening, someone lit the lantern of the old lighthouse, which no one had kept for years.',
+      index: 'Index',
+    },
     tracking: {
       title: 'Acme project tracking',
       introBefore: 'Tickets from the demo site ',
