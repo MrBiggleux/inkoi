@@ -653,6 +653,11 @@ impl SqliteStore {
             }
             let page = s.get_page(id)?;
             s.ensure_document(&page)?;
+            // Entrée scellée du journal (#111) : état amorcé en mémoire, jamais gardé en base.
+            if s.journal_is_sealed_id(id)? {
+                let state = apply(&seed(&page.content, seed_client(id, &page.content)), &[])?;
+                return Ok(DocState { state, awaiting: false });
+            }
             let state = apply(&seed(&page.content, seed_client(id, &page.content)), &[])?;
             s.conn.execute(
                 "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?3, 1)",
@@ -764,7 +769,10 @@ impl SqliteStore {
             // Type vérifié sans lire le contenu : `update_page_from_doc` le lit une fois (#audit).
             s.ensure_document_id(id)?;
             // La mise à jour s'ajoute à la suite : l'état n'est pas relu ni réécrit à chaque saisie.
-            s.append_doc_update(id, update)?;
+            // Entrée scellée du journal (#111) : seul le contenu, scellé, est gardé.
+            if !s.journal_is_sealed_id(id)? {
+                s.append_doc_update(id, update)?;
+            }
             s.update_page_from_doc(
                 id,
                 PagePatch {
@@ -791,6 +799,10 @@ impl SqliteStore {
             return self.reconcile_notebook_states(&page.id, &page.content, touched);
         }
         if page.kind != PageKind::Document || previous == Some(&page.content) {
+            return Ok(());
+        }
+        // Entrée scellée du journal (#111) : jamais d'état Yjs.
+        if crate::journal::is_sealed(&page.content) || self.journal_is_sealed_id(&page.id)? {
             return Ok(());
         }
         let base: Option<(Vec<u8>, bool)> = self

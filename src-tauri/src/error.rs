@@ -60,6 +60,15 @@ pub enum ErrorCode {
     InvalidContent,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
+    /* Journal verrouillable (#111) */
+    /// Entrée lue ou écrite journal verrouillé ; `subject` : la page (vide : le journal).
+    JournalLocked,
+    JournalWrongPassphrase,
+    JournalWrongRecovery,
+    JournalAlreadyEnabled,
+    JournalNotEnabled,
+    /// Enveloppe de la clé ou entrée scellée abîmée, jamais remplacée.
+    JournalCorrupt,
     /* Fichiers */
     /// Emplacement ou dossier non choisi dans la boîte de dialogue (jeton absent ou périmé).
     PathNotAllowed,
@@ -287,6 +296,12 @@ impl From<CoreError> for Error {
             CoreError::ReadOnlyContent(id) => err!(ReadOnlyContent, id),
             CoreError::UnknownKind(kind) => err!(UnknownKind, kind),
             CoreError::InvalidContent { page, reason } => err!(InvalidContent, page).detail(reason),
+            CoreError::JournalLocked(id) => err!(JournalLocked, id),
+            CoreError::JournalWrongPassphrase => err!(JournalWrongPassphrase),
+            CoreError::JournalWrongRecovery => err!(JournalWrongRecovery),
+            CoreError::JournalAlreadyEnabled => err!(JournalAlreadyEnabled),
+            CoreError::JournalNotEnabled => err!(JournalNotEnabled),
+            CoreError::JournalCorrupt => err!(JournalCorrupt),
         }
     }
 }

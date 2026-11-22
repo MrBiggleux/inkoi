@@ -30,8 +30,13 @@ impl Database {
     pub fn open(path: impl AsRef<Path>, readers: usize) -> Result<Self> {
         let path = path.as_ref();
         let writer = SqliteStore::open(path)?;
+        // Les lecteurs voient les clés du journal ouvertes par l'écrivain (#111).
         let readers = (0..readers)
-            .map(|_| SqliteStore::open_reader(path).map(Mutex::new))
+            .map(|_| {
+                let mut reader = SqliteStore::open_reader(path)?;
+                reader.share_journal(&writer);
+                Ok(Mutex::new(reader))
+            })
             .collect::<Result<_>>()?;
         Ok(Self {
             writer: Mutex::new(writer),

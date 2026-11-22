@@ -1,0 +1,54 @@
+# Sécurité
+
+Ce document décrit ce qu'Inkoi protège, et ce qu'il ne protège pas. Les secrets des connecteurs et des
+fournisseurs d'IA vivent dans le trousseau du système (crate `keyring`), jamais en base ni dans l'interface ; le coffre
+de synchronisation est décrit dans [SYNC-FORMAT.md](SYNC-FORMAT.md).
+
+## Journal verrouillable (#111, ADR 0012)
+
+### Ce qui est chiffré
+
+Une entrée du journal est un document daté (`page_meta.appearance.journal.date`). Une fois le verrouillage activé,
+chaque entrée est **scellée** : son titre, son icône, sa couverture, son contenu, son humeur, sa météo, ses étiquettes
+et sa description sont chiffrés ensemble (XChaCha20-Poly1305) dans la colonne `content` de `pages`. Restent en clair :
+l'identifiant de la page, son type, sa place dans l'arbre, ses dates de création et de modification, la date de
+l'entrée, l'épingle et la marque `locked`.
+
+- **Clé du journal** : 32 octets aléatoires. Elle est gardée dans `journal_keys` sous deux enveloppes : l'une scellée
+  par une clé dérivée de la phrase secrète (Argon2id, 64 Mio, 3 passes, sel aléatoire), l'autre par la **clé de
+  secours** (256 bits aléatoires écrits en 24 mots BIP39, en français ou en anglais). Changer de phrase ne rescelle que
+  l'enveloppe.
+- **Jamais indexé** : une entrée n'a ni texte dans l'index de recherche, ni rétrolien, ni tâche extraite, ni état Yjs,
+  même déverrouillée. Le journal se parcourt par son panneau (calendrier, « ce jour-là »).
+- **Déverrouillé**, la clé ne vit que dans la mémoire du processus Rust (`Zeroizing`, effacée à sa libération) ;
+  l'interface ne reçoit que l'état (`enabled`, `unlocked`) et les entrées qu'elle ouvre.
+- **Effacement** : à l'activation, la base est reconstruite (`VACUUM`, journal WAL vidé) pour que les textes d'avant
+  ne restent pas dans les pages libres ; ensuite, `secure_delete` efface ce qui est supprimé ou remplacé. Au
+  verrouillage, l'index de recherche est compacté et le journal WAL vidé.
+- **Corbeille, archive, synchronisation** recopient une entrée telle qu'elle est stockée : scellée.
+
+### Ce que cela protège
+
+- Un appareil perdu, volé ou éteint : sans la phrase ni la clé de secours, le texte du journal est illisible dans
+  `notylus.db`, ses sauvegardes postérieures à l'activation et le coffre de synchronisation (test :
+  `crates/inkoi-core/tests/journal.rs`).
+- Un tiers qui lit le coffre de synchronisation : les entrées y sont scellées par la clé du journal, sous le
+  chiffrement du coffre.
+
+### Ce que cela ne protège pas
+
+- **Un logiciel malveillant actif pendant que le journal est déverrouillé** (lecture de la mémoire, capture d'écran,
+  frappe au clavier).
+- **Les sauvegardes faites avant l'activation** (`backups/`, avant une migration) et les exports déjà écrits : ils
+  gardent le journal en clair. Les supprimer à la main si besoin.
+- **Les métadonnées en clair** : la date de chaque entrée, leur nombre et leurs dates de modification restent
+  visibles.
+- **Une phrase oubliée sans clé de secours** : le journal est perdu. Personne, Inkoi compris, ne peut le rouvrir.
+
+### Limites connues
+
+- Seuls les documents peuvent être des entrées scellées.
+- Deux modifications simultanées d'une même entrée sur deux appareils donnent une copie en conflit (pas de fusion
+  Yjs pour une entrée scellée).
+- Une entrée écrite sur un appareil qui n'a pas encore reçu la clé reste en clair jusqu'au premier déverrouillage sur
+  cet appareil.

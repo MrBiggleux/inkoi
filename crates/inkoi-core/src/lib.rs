@@ -11,6 +11,7 @@ pub mod db_rows;
 pub mod error;
 pub mod import;
 pub mod ink;
+pub mod journal;
 pub mod links;
 pub mod meta;
 pub mod model;
@@ -30,6 +31,7 @@ pub mod ynotebook;
 
 pub use content::{PageContent, FIRST_SCHEMA};
 pub use error::{CoreError, Result};
+pub use journal::JournalStatus;
 pub use model::{
     is_attachment_id, NewPage, Page, PageDescription, PageKind, PageMeta, PageMetaPatch, PagePatch, PageSummary,
     SyncRow, TrashEntry,

@@ -104,6 +104,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::notebook_pages::MIGRATION,
     // Description des pages (issue 287).
     crate::meta::MIGRATION_DESCRIPTION,
+    // Journal verrouillable (issue 111, ADR 0012) : enveloppes de la clé.
+    crate::journal::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -187,6 +189,8 @@ pub struct SqliteStore {
     /// Connexion de lecture du pool (`Database`, #95) : n'écrit rien, pas même la quarantaine,
     /// que l'écrivain refait en relisant la page.
     read_only: bool,
+    /// Clés ouvertes du journal (#111), partagées par toutes les connexions de la base.
+    pub(crate) journal: std::sync::Arc<crate::journal::JournalVault>,
 }
 
 /// Page écrite, ancien contenu s'il a changé, pages touchées d'un carnet (#109).
@@ -214,7 +218,16 @@ impl SqliteStore {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI,
         )?;
         conn.execute_batch("PRAGMA query_only = ON; PRAGMA busy_timeout = 5000;")?;
-        Ok(Self { conn, read_only: true })
+        Ok(Self {
+            conn,
+            read_only: true,
+            journal: crate::journal::JournalVault::new(),
+        })
+    }
+
+    /// Partage les clés ouvertes du journal d'une autre connexion de la même base (pool).
+    pub fn share_journal(&mut self, other: &SqliteStore) {
+        self.journal = other.journal.clone();
     }
 
     /// Connexion de lecture seule.
@@ -229,7 +242,15 @@ impl SqliteStore {
     fn init(mut conn: Connection, backups: Option<&Path>) -> Result<Self> {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
         migrate(&mut conn, MIGRATIONS, backups)?;
-        let store = Self { conn, read_only: false };
+        let store = Self {
+            conn,
+            read_only: false,
+            journal: crate::journal::JournalVault::new(),
+        };
+        // Journal verrouillable (#111) : une page supprimée ou réécrite est effacée du fichier.
+        if store.journal_enabled()? {
+            store.conn.execute_batch("PRAGMA secure_delete = ON;")?;
+        }
         // Notes des lignes devenues un contenu riche (#163), avant les index qui le lisent.
         store.convert_row_notes_if_needed()?;
         // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
@@ -261,7 +282,12 @@ impl SqliteStore {
                 updated_at: parse_date(row, 6)?,
             })
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut pages: Vec<PageSummary> = rows.collect::<std::result::Result<_, _>>()?;
+        // Entrées du journal ouvertes (#111) : leur titre vient de la mémoire, jamais de la base.
+        for page in &mut pages {
+            self.journal_apply_head(page);
+        }
+        Ok(pages)
     }
 
     /// Résumé d'une page (barre latérale), sans lire son contenu.
@@ -284,6 +310,10 @@ impl SqliteStore {
             )
             .optional()?
             .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))
+            .map(|mut summary| {
+                self.journal_apply_head(&mut summary);
+                summary
+            })
     }
 
     /// Type et schéma du contenu d'une page, sans lire le contenu.
@@ -304,6 +334,13 @@ impl SqliteStore {
             return Err(CoreError::InvalidContent {
                 page: id.to_owned(),
                 reason: "le contenu s'écrit par update_page".into(),
+            });
+        }
+        // Entrée scellée du journal (#111) : son titre ne s'écrit jamais en clair.
+        if self.journal_is_sealed_id(id)? {
+            return self.transaction(|s| {
+                s.update_page_inner(id, patch)
+                    .map(|(page, ..)| PageSummary::from(&page))
             });
         }
         self.transaction(|s| {
@@ -354,6 +391,13 @@ impl SqliteStore {
         self.readable(stored)
     }
 
+    /// Une page telle qu'elle est stockée : une entrée du journal reste scellée (#111). Pour la
+    /// synchronisation et les copies brutes, jamais pour l'affichage.
+    pub fn get_page_stored(&self, id: &str) -> Result<Page> {
+        let stored = self.load(id)?;
+        self.readable_sealed(stored)
+    }
+
     /// Toutes les pages lisibles avec leur contenu, parents d'abord à position égale (export
     /// complet : opération rare, jamais sur un chemin courant). Les pages au contenu illisible
     /// sont mises en quarantaine et laissées de côté (`quarantined` les donne).
@@ -364,7 +408,9 @@ impl SqliteStore {
         let rows = stmt.query_map([], stored_from_row)?;
         let mut pages = Vec::new();
         for stored in rows {
-            match self.readable(stored?) {
+            // Entrées du journal (#111) : telles qu'elles sont stockées, scellées (archive complète
+            // même verrouillée, jamais le texte en clair).
+            match self.readable_sealed(stored?) {
                 Ok(page) => pages.push(page),
                 // Un lecteur ne peut pas mettre en quarantaine : l'écrivain refera la lecture.
                 Err(CoreError::CorruptContent(_)) if !self.read_only => {}
@@ -398,8 +444,26 @@ impl SqliteStore {
         Ok(page)
     }
 
-    /// Page lisible, sans ses lignes de base ni ses pages de carnet (page légère, #2).
+    /// Comme [`readable`], une entrée du journal restant scellée.
+    fn readable_sealed(&self, stored: StoredPage) -> Result<Page> {
+        let mut page = self.checked(stored)?;
+        self.assemble_rows(&mut page)?;
+        self.assemble_notebook(&mut page)?;
+        Ok(page)
+    }
+
+    /// Page lisible, sans ses lignes de base ni ses pages de carnet (page légère, #2). Une
+    /// entrée du journal est ouverte (`JournalLocked` s'il est verrouillé, #111).
     pub(crate) fn readable_without_assembly(&self, stored: StoredPage) -> Result<Page> {
+        let mut page = self.checked(stored)?;
+        if crate::journal::is_sealed(&page.content) {
+            self.journal_unseal_into(&mut page)?;
+        }
+        Ok(page)
+    }
+
+    /// Contenu lisible, ou mis en quarantaine.
+    fn checked(&self, stored: StoredPage) -> Result<Page> {
         match stored.content_error {
             None => Ok(stored.page),
             Some(error) => {
@@ -532,6 +596,9 @@ impl SqliteStore {
     /// Renvoie aussi l'ancien contenu quand le contenu change, et les pages touchées d'un carnet.
     fn update_page_inner(&self, id: &str, patch: PagePatch) -> Result<PageWritten> {
         let stored = self.load(id)?;
+        if crate::journal::is_sealed_raw(&stored.content_raw) {
+            return self.update_sealed_page(stored, patch);
+        }
         if let Some(content) = &patch.content {
             let page = &stored.page;
             if !content::is_writable(&page.kind, page.schema) {
@@ -616,6 +683,61 @@ impl SqliteStore {
         Ok((page, previous, touched))
     }
 
+    /// Écrit une entrée scellée du journal (#111) : déplacée sans la clé, modifiée seulement
+    /// ouverte, toujours rescellée. Ni index ni état Yjs.
+    fn update_sealed_page(&self, stored: StoredPage, patch: PagePatch) -> Result<PageWritten> {
+        let mut page = stored.page;
+        let id = page.id.clone();
+        if let Some(Some(parent)) = &patch.parent_id {
+            self.ensure_not_descendant(&id, parent)?;
+        }
+        let moves_only =
+            patch.title.is_none() && patch.icon.is_none() && patch.cover.is_none() && patch.content.is_none();
+        if moves_only {
+            if let Some(parent_id) = patch.parent_id {
+                page.parent_id = parent_id;
+            }
+            if let Some(position) = patch.position {
+                page.position = position;
+            }
+            page.updated_at = Utc::now();
+            self.conn.execute(
+                "UPDATE pages SET parent_id = ?2, position = ?3, updated_at = ?4 WHERE id = ?1",
+                params![id, page.parent_id, page.position, page.updated_at.to_rfc3339()],
+            )?;
+            // Ouverte si possible, sinon rendue scellée (déplacer ne demande pas la clé).
+            let _ = self.journal_unseal_into(&mut page);
+            return Ok((page, None, None));
+        }
+        self.journal_unseal_into(&mut page)?;
+        if let Some(content) = patch.content {
+            content::validate(&page.kind, &content).map_err(|e| CoreError::InvalidContent {
+                page: id.clone(),
+                reason: e.0,
+            })?;
+            page.content = content;
+        }
+        if let Some(title) = patch.title {
+            page.title = title;
+        }
+        if let Some(icon) = patch.icon {
+            page.icon = icon;
+        }
+        if let Some(cover) = patch.cover {
+            page.cover = cover;
+        }
+        if let Some(parent_id) = patch.parent_id {
+            page.parent_id = parent_id;
+        }
+        if let Some(position) = patch.position {
+            page.position = position;
+        }
+        page.updated_at = Utc::now();
+        let meta = self.journal_sealed_meta(&id)?;
+        self.journal_write_sealed(&page, meta)?;
+        Ok((page, None, None))
+    }
+
     /// Refuse de placer `id` sous `parent` si `parent` est `id` ou l'une de ses descendantes.
     fn ensure_not_descendant(&self, id: &str, parent: &str) -> Result<()> {
         let mut current = Some(parent.to_owned());
@@ -669,6 +791,13 @@ impl SqliteStore {
         };
         self.transaction(|s| {
             s.import_page_inner(page)?;
+            // Entrée scellée reçue telle quelle (#111) : pas d'état Yjs, rien à indexer.
+            if crate::journal::is_sealed(&page.content) {
+                s.conn
+                    .execute("DELETE FROM doc_pending WHERE page_id = ?1", [&page.id])?;
+                s.conn
+                    .execute("DELETE FROM doc_states WHERE page_id = ?1", [&page.id])?;
+            }
             s.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
             s.reconcile_doc(page, None, None)?;
@@ -683,7 +812,10 @@ impl SqliteStore {
             };
             s.index_links(&page.id, &page.kind, &content)?;
             s.index_tasks(&page.id, &page.kind, &content)?;
-            s.index_search(&page.id, &page.kind, &content)
+            s.index_search(&page.id, &page.kind, &content)?;
+            // Entrée du journal reçue en clair alors qu'il est activé et ouvert : scellée (#111).
+            s.journal_seal_pending()?;
+            Ok(())
         })
     }
 

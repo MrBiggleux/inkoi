@@ -426,7 +426,7 @@ impl SqliteStore {
 
     /// Recalcule le texte cherché d'une page enregistrée (restauration). Contenu illisible : rien.
     pub(crate) fn reindex_search(&self, page_id: &str) -> Result<()> {
-        match self.get_page(page_id) {
+        match self.get_page_stored(page_id) {
             Ok(page) => self.index_search(page_id, &page.kind, &page.content),
             Err(crate::CoreError::CorruptContent(_)) => self.index_search(page_id, &PageKind::Folder, &Value::Null),
             Err(e) => Err(e),

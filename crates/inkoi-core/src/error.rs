@@ -34,6 +34,20 @@ pub enum CoreError {
     /// Contenu dont la forme ne correspond pas à son type (document sans nœud `doc`…).
     #[error("contenu invalide pour la page {page} : {reason}")]
     InvalidContent { page: String, reason: String },
+    /// Entrée du journal lue ou écrite alors qu'il est verrouillé (#111) ; vide : le journal.
+    #[error("journal verrouillé : {0}")]
+    JournalLocked(String),
+    #[error("phrase secrète du journal incorrecte")]
+    JournalWrongPassphrase,
+    #[error("clé de secours du journal incorrecte")]
+    JournalWrongRecovery,
+    #[error("le verrouillage du journal est déjà activé")]
+    JournalAlreadyEnabled,
+    #[error("le verrouillage du journal n'est pas activé")]
+    JournalNotEnabled,
+    /// Enveloppe ou entrée scellée abîmée : jamais remplacée.
+    #[error("journal illisible")]
+    JournalCorrupt,
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

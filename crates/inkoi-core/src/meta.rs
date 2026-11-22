@@ -64,8 +64,16 @@ fn meta_from_row(row: &Row<'_>) -> rusqlite::Result<PageMeta> {
 }
 
 impl SqliteStore {
-    /// Métadonnées d'une page (valeurs par défaut si elle n'en a pas).
+    /// Métadonnées d'une page (valeurs par défaut si elle n'en a pas). Entrée du journal ouverte
+    /// (#111) : complètes ; fermée, seulement ce qui reste en clair (épingle, date).
     pub fn page_meta(&self, page_id: &str) -> Result<PageMeta> {
+        let mut meta = self.page_meta_raw(page_id)?;
+        self.journal_apply_meta(&mut meta);
+        Ok(meta)
+    }
+
+    /// Ligne de `page_meta` telle qu'elle est en base.
+    pub(crate) fn page_meta_raw(&self, page_id: &str) -> Result<PageMeta> {
         if !self.page_exists(page_id)? {
             return Err(CoreError::PageNotFound(page_id.to_owned()));
         }
@@ -87,11 +95,35 @@ impl SqliteStore {
             .conn
             .prepare("SELECT page_id, pinned, tags, appearance, description FROM page_meta ORDER BY page_id")?;
         let rows = stmt.query_map([], meta_from_row)?;
+        let mut metas: Vec<PageMeta> = rows.collect::<std::result::Result<_, _>>()?;
+        for meta in &mut metas {
+            self.journal_apply_meta(meta);
+        }
+        Ok(metas)
+    }
+
+    /// Lignes de `page_meta` telles qu'elles sont en base (synchronisation : une entrée du
+    /// journal n'y voyage qu'avec sa partie en clair, #111).
+    pub fn all_page_meta_stored(&self) -> Result<Vec<PageMeta>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT page_id, pinned, tags, appearance, description FROM page_meta ORDER BY page_id")?;
+        let rows = stmt.query_map([], meta_from_row)?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
     pub fn update_page_meta(&self, page_id: &str, patch: PageMetaPatch) -> Result<PageMeta> {
+        self.transaction(|s| s.update_page_meta_inner(page_id, patch))
+    }
+
+    fn update_page_meta_inner(&self, page_id: &str, patch: PageMetaPatch) -> Result<PageMeta> {
+        let sealed = self.journal_is_sealed_id(page_id)?;
         let mut meta = self.page_meta(page_id)?;
+        // Entrée fermée : seule l'épingle (en clair) peut changer.
+        let only_pin = patch.tags.is_none() && patch.appearance.is_none() && patch.description.is_none();
+        if sealed && !only_pin && !self.journal_is_open(page_id) {
+            return Err(CoreError::JournalLocked(page_id.to_owned()));
+        }
         if let Some(pinned) = patch.pinned {
             meta.pinned = pinned;
         }
@@ -104,7 +136,18 @@ impl SqliteStore {
         if let Some(description) = patch.description {
             meta.description = normalize_description(description);
         }
-        self.put_page_meta(&meta)?;
+        if sealed && !only_pin {
+            self.journal_update_meta(&meta)?;
+        } else if sealed {
+            let mut raw = self.page_meta_raw(page_id)?;
+            raw.pinned = meta.pinned;
+            self.put_page_meta(&raw)?;
+        } else {
+            // Nouvelle entrée du journal verrouillable : scellée tout de suite (refusée fermé).
+            self.journal_check_new_entry(page_id, meta.appearance.as_ref())?;
+            self.put_page_meta(&meta)?;
+            self.journal_seal_pending()?;
+        }
         // Les métadonnées voyagent avec la page (#86) : la date de la page ne bouge pas, la
         // synchronisation doit donc la réexaminer au prochain passage.
         self.conn

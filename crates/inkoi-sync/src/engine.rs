@@ -475,7 +475,7 @@ fn snapshot(
     let yjs_ids = store.doc_state_ids()?;
     let rows: HashMap<String, SyncRow> = store.sync_rows()?.into_iter().map(|r| (r.page_id.clone(), r)).collect();
     let mut metas: HashMap<String, PageMeta> = store
-        .all_page_meta()?
+        .all_page_meta_stored()?
         .into_iter()
         .map(|m| (m.page_id.clone(), m))
         .collect();
@@ -493,7 +493,8 @@ fn snapshot(
         if unchanged && !remotes.contains_key(&summary.id) {
             continue;
         }
-        let page = match store.get_page(&summary.id) {
+        // Entrée du journal (#111) : envoyée scellée, verrouillée ou non.
+        let page = match store.get_page_stored(&summary.id) {
             Ok(page) => page,
             // Contenu illisible, déjà en quarantaine : jamais envoyé. Une version reçue d'un autre
             // appareil peut le remplacer (la page est traitée comme inconnue ici).
@@ -818,7 +819,7 @@ fn apply(
         .map(|s| (s.id, s.updated_at.to_rfc3339()))
         .collect();
     let current_meta: HashMap<String, PageMeta> = store
-        .all_page_meta()?
+        .all_page_meta_stored()?
         .into_iter()
         .map(|m| (m.page_id.clone(), m))
         .collect();
@@ -912,6 +913,10 @@ fn apply(
 /// celui de la page s'il existe, sinon celui que l'état donne. Un document tenu en Yjs ailleurs,
 /// sans état ici, attend son journal (lecture seule jusque-là : l'amorcer dupliquerait son texte).
 fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_core::Result<()> {
+    // Entrée scellée du journal (#111) : écrite telle quelle, sans état Yjs.
+    if inkoi_core::journal::is_sealed(&page.content) {
+        return store.import_page(page);
+    }
     match store.doc_awaiting(&page.id)? {
         Some(false) => {
             let content = match store.get_page(&page.id) {

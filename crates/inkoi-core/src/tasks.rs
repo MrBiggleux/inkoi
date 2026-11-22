@@ -293,7 +293,7 @@ impl SqliteStore {
     /// Recalcule les tâches d'une page depuis son contenu enregistré (restauration). Un contenu
     /// illisible n'a pas de tâches.
     pub(crate) fn reindex_tasks(&self, page_id: &str) -> Result<()> {
-        match self.get_page(page_id) {
+        match self.get_page_stored(page_id) {
             Ok(page) => self.index_tasks(page_id, &page.kind, &page.content),
             Err(crate::CoreError::CorruptContent(_)) => {
                 self.conn.execute("DELETE FROM tasks WHERE page_id = ?1", [page_id])?;

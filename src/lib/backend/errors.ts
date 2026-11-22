@@ -18,6 +18,13 @@ export type ErrorCode =
   | 'invalidContent'
   | 'pageExists'
   | 'settingNotAllowed'
+  /* Journal verrouillable (#111) */
+  | 'journalLocked'
+  | 'journalWrongPassphrase'
+  | 'journalWrongRecovery'
+  | 'journalAlreadyEnabled'
+  | 'journalNotEnabled'
+  | 'journalCorrupt'
   /* Fichiers */
   | 'pathNotAllowed'
   | 'invalidAttachment'

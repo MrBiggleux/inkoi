@@ -1144,6 +1144,27 @@ nouvelle commande. Modèle pur et testé dans `features/journal/model.ts` (`read
 - **Accueil** : widget « Il y a un an » (`onThisDay`) ; raccourci `journal` et commande de la palette.
 - Le verrouillage (#111, ADR 0012) s'appuiera sur cette marque pour savoir quelles pages chiffrer.
 
+### Journal verrouillable (#111, ADR 0012)
+
+Cœur seulement pour l'instant (`crates/inkoi-core/src/journal/`) ; commandes Tauri, interface et clé dans le coffre de
+synchronisation suivent. Modèle de menace : [SECURITY.md](SECURITY.md).
+
+- **Clé** : `journal_keys` (migration 10) garde les enveloppes de la clé du journal (phrase : Argon2id ; secours :
+  24 mots BIP39, `journal/recovery.rs`, listes officielles française et anglaise). Plusieurs clés sont possibles (deux
+  appareils qui auraient verrouillé chacun de leur côté) ; les nouveaux scellements prennent la plus ancienne ouverte.
+- **Entrée scellée** : `content = {"$sealed": {v, key, entry, data}, "type": "doc", "content": []}`, titre vide, ni
+  icône ni couverture ; `data` scelle titre, icône, couverture, contenu et métadonnées (`Plain`), lié à l'entrée et
+  au schéma (données additionnelles authentifiées). `page_meta` ne garde que l'épingle et
+  `{"journal": {"date", "locked": true}}`.
+- **Lecture** : `get_page` ouvre une entrée (`JournalLocked` si fermé) ; `get_page_stored`, `all_pages` (archive) et
+  la synchronisation la gardent scellée. `list_pages` et `page_meta` prennent titre et métadonnées dans les en-têtes
+  ouverts en mémoire (`JournalVault`, partagé par l'écrivain et les lecteurs du pool).
+- **Écriture** : `update_page` et `update_page_fields` rescellent (`update_sealed_page`) ; déplacer ou épingler une
+  entrée fermée reste possible. Une date de journal posée sur un document scelle la page aussitôt
+  (`journal_seal_pending`, aussi au déverrouillage et à l'import) ; fermé, c'est refusé.
+- **Jamais indexé, jamais en Yjs** : les index lisent le contenu stocké (vide), `doc_state` amorce l'état en mémoire
+  sans le garder, `save_doc` n'ajoute aucune mise à jour.
+
 ### États vides, micro-animations et sons (#83)
 
 - **Illustrations** (`components/Illustration.tsx`) : un dessin au trait par type d'objet vide (page, dossier,

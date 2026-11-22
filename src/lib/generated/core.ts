@@ -69,5 +69,19 @@ export type TrashEntry = { pageId: string,
  */
 parentId: string | null, title: string, icon: string | null, kind: PageKind, pages: number, deletedAt: string, };
 
+export type JournalStatus = { 
+/**
+ * Le verrouillage est activé (une clé existe).
+ */
+enabled: boolean, 
+/**
+ * La clé est ouverte dans ce processus.
+ */
+unlocked: boolean, 
+/**
+ * Entrées scellées, verrouillées ou non (compte sans rien déchiffrer).
+ */
+sealed: number, };
+
 /** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */
 export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio"];

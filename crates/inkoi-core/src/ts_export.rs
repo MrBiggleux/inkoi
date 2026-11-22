@@ -28,6 +28,7 @@ fn generated() -> String {
         PageMeta::decl(&cfg),
         PageMetaPatch::decl(&cfg),
         TrashEntry::decl(&cfg),
+        crate::journal::JournalStatus::decl(&cfg),
     ] {
         out.push_str("\nexport ");
         out.push_str(&decl);
