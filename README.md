@@ -71,6 +71,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🖼️ **Couvertures** façon Notion : dégradés, couleurs, image importée (réduite, stockée hors ligne) ou lien, repositionnable
 - ⚡ **Note rapide** : double-clic sur l'icône de la zone de notification (ou son menu, la palette, un raccourci
   global facultatif) ; petite fenêtre toujours au premier plan, Markdown léger, rangée dans « Notes rapides »
+- 🪟 **Fenêtre** rouverte à la taille et à la place où on l'a laissée (agrandie ou plein écran compris)
 - 🗂️ **Onglets** : plusieurs pages ouvertes (Ctrl + clic, clic du milieu, menu), épinglables, réordonnables,
   gardés au redémarrage avec le défilement de chaque page
 - 🗂️ **Encart de fichiers** (`/Fichiers`) : zone de dépôt toujours visible, sélection multiple, fichiers rattachés à

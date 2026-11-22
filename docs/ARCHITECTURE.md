@@ -254,7 +254,11 @@ cœur, puis l'évènement `inkoi://reminder` donne le toast. Le cœur n'a pas de
 textes (`reminders_configure`), gardés pour le lancement suivant. **Zone de notification** (réglage `system.tray`,
 actif par défaut) : fermer la fenêtre la cache, l'icône la rouvre, son menu quitte Inkoi. **Lancement avec la
 session** : `tauri-plugin-autostart`, fenêtre cachée (`--hidden`) ; `tauri-plugin-single-instance` montre la fenêtre
-déjà ouverte au lieu d'en lancer une seconde. Réglages › Général › Arrière-plan. Le moteur de démonstration n'a pas
+déjà ouverte au lieu d'en lancer une seconde. Réglages › Général › Arrière-plan. **Taille et position de la
+fenêtre** (comme Gitsune) : `tauri-plugin-window-state` les enregistre à la fermeture (et en quittant) et les rétablit
+à la création, agrandie ou plein écran compris, jamais la visibilité ; la fenêtre principale est créée cachée
+(`tauri.conf.json`) et `background::start` la montre une fois replacée, sauf lancement caché ; la note rapide en est
+exclue. Le moteur de démonstration n'a pas
 de cœur : `store/agenda.ts` y calcule encore les rappels des pages.
 
 Les évènements **Google Agenda** (#199) rejoignent ce mécanisme sans le réécrire : `store/googleCalendarWatch.ts` garde

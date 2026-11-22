@@ -30,6 +30,7 @@ use inkoi_connectors::{
 use inkoi_core::Database;
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::StateFlags;
 
 /// Services de l'application pour les connecteurs : le navigateur du système (connexion OAuth).
 struct TauriHost(tauri::AppHandle);
@@ -86,6 +87,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        // Fenêtre telle qu'on l'a laissée (comme Gitsune) : taille, position, agrandie ou plein
+        // écran, enregistrées à la fermeture et rétablies à la création. Elle est créée cachée
+        // (tauri.conf.json) et montrée à la fin de `setup`, une fois replacée : sinon elle
+        // apparaît à sa taille par défaut puis saute. La visibilité n'est pas mémorisée (un état
+        // « cachée » ne doit jamais la laisser invisible) ; la note rapide garde sa place à elle.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .with_denylist(&[quick_note::LABEL])
+                .build(),
+        )
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;

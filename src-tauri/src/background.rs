@@ -121,10 +121,13 @@ pub fn start(app: &AppHandle) {
     *state.background.texts.lock().unwrap_or_else(|e| e.into_inner()) =
         texts.and_then(|v| serde_json::from_value(v).ok());
     refresh_tray(app);
-    // Lancé avec la session : rien à l'écran, sauf sans icône pour rouvrir la fenêtre.
-    if std::env::args().any(|a| a == HIDDEN_ARG) && app.tray_by_id(TRAY_ID).is_some() {
+    // La fenêtre est créée cachée, replacée par `window-state` (lib.rs) : on la montre, sauf
+    // lancement avec la session (rien à l'écran, si l'icône est là pour la rouvrir).
+    let hidden = std::env::args().any(|a| a == HIDDEN_ARG) && app.tray_by_id(TRAY_ID).is_some();
+    if !hidden {
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.hide();
+            let _ = window.show();
+            let _ = window.set_focus();
         }
     }
     let app = app.clone();
