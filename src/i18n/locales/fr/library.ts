@@ -53,5 +53,6 @@ export const library = {
     data: 'Bases et tableurs',
     diagram: 'Diagrammes',
     portfolio: 'Portfolios',
+    book: 'Livres',
   },
 };

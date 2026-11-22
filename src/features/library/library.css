@@ -217,6 +217,18 @@
   background: var(--book-shade);
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--book-label) 20%, transparent);
 }
+/* Livre (L1.3) : couverture rigide, deux filets dorés sur la tranche et en bas. */
+.kind-book .book-cover::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 14px;
+  height: 6px;
+  border-top: 1px solid var(--book-label);
+  border-bottom: 1px solid var(--book-label);
+  opacity: 0.7;
+}
 .kind-document .book-cover::after {
   content: '';
   position: absolute;

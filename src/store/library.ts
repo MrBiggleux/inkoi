@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { withRole } from '@/lib/book';
+import type { BookRole } from '@/lib/types';
 import { persist } from 'zustand/middleware';
 import { withLook, type PageLook } from '@/features/appearance/model';
 import { withFolderSettings, type FolderSettings } from '@/features/folders/model';
@@ -36,6 +38,8 @@ interface LibraryState {
     pageId: string,
     patch: { date?: string; mood?: Mood | null; weather?: string | null },
   ) => Promise<void>;
+  /** Rôle d'une partie de livre (L1.3) ; `chapter` (par défaut) retire la clé. */
+  setBookRole: (pageId: string, role: BookRole) => Promise<void>;
   /** Épingle ou désépingle une page (étagère du haut de la bibliothèque). */
   togglePin: (pageId: string) => Promise<void>;
   /** Description d'une page (#287) ; `null` la retire. Appliquée tout de suite. */
@@ -122,6 +126,9 @@ export const useLibrary = create<LibraryState>()(
         },
         setFolder(pageId, patch) {
           return writeAppearance(pageId, (a) => withFolderSettings(a, patch));
+        },
+        setBookRole(pageId, role) {
+          return writeAppearance(pageId, (a) => withRole(a, role));
         },
         setJournal(pageId, patch) {
           return writeAppearance(pageId, (a) => withJournal(a, patch));

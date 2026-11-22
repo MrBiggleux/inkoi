@@ -2,6 +2,9 @@ import { useEffect } from 'react';
 import {
   AlignLeft,
   AppWindow,
+  Bookmark,
+  BookPlus,
+  LibraryBig,
   ChevronsDownUp,
   ChevronsUpDown,
   Copy,
@@ -37,6 +40,7 @@ import { useUiStore } from '@/store/ui';
 import { isKnownKind } from '@/lib/pageKinds';
 import { useWorkspace } from '@/store/workspace';
 import { copyPageLink } from './pageLink';
+import { addBookPart } from '@/features/book/actions';
 
 /** Actions propres à l'arborescence (E1.1), absentes du menu de l'en-tête de page. */
 export interface TreeMenuActions {
@@ -44,6 +48,10 @@ export interface TreeMenuActions {
   addInside: () => void;
   /** Déplie ou replie la page et toutes ses sous-pages (si elle en a). */
   expandAll?: (open: boolean) => void;
+  /** Livre ou page d'un livre (L1.3) : ouvre « Ajouter au livre… ». */
+  bookAdd?: () => void;
+  /** Page d'un livre (L1.3) : ouvre « Rôle dans le livre… ». */
+  bookRole?: () => void;
 }
 
 interface PageMenuProps {
@@ -87,6 +95,28 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
             page.kind === 'folder' ? t('shell.pageMenu.newInFolder') : t('shell.pageMenu.newInside')
           }
           onClick={run(tree.addInside)}
+        />
+      )}
+      {/* Livre (L1.3) : un chapitre d'un geste, les autres parties à leur place. */}
+      {tree?.bookAdd && (
+        <>
+          <MenuItem
+            icon={<BookPlus size={15} />}
+            label={t('pages.book.addChapter')}
+            onClick={run(() => void addBookPart(page.id, 'chapter'))}
+          />
+          <MenuItem
+            icon={<LibraryBig size={15} />}
+            label={t('pages.book.addToBookMenu')}
+            onClick={run(tree.bookAdd)}
+          />
+        </>
+      )}
+      {tree?.bookRole && (
+        <MenuItem
+          icon={<Bookmark size={15} />}
+          label={t('pages.book.roleMenu')}
+          onClick={run(tree.bookRole)}
         />
       )}
       {tree?.expandAll && (

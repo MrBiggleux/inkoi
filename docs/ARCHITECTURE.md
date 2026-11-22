@@ -1197,7 +1197,11 @@ dans `page_meta.appearance.bookRole` (synchronisé avec l'apparence, sans migrat
 `books_outline` (`SqliteStore::book_outline`) lit le plan : branche du livre par une requête récursive indexée, rôles
 par `json_extract`, mots comptés dans `search_text` (sans les titres), jamais dans les contenus. Interface :
 `src/lib/book.ts` (rôles, mots, plan du moteur de démonstration, mêmes règles que le cœur), `features/book/BookView.tsx`
-(plan du livre ; arborescence et panneau de mise en page : L1.3).
+(plan réordonnable, rôle par partie, ajout de parties, panneau `BookLayout.tsx` avec aperçu en vis-à-vis ; mise en
+page effective dans `features/book/layout.ts`, mêmes défauts que le cœur). Arbre (L1.3) : « Ajouter un chapitre »,
+« Ajouter au livre… » et « Rôle dans le livre… » (`BookMenus.tsx`) ; `addBookPart` range chaque partie à sa place
+(`insertBefore`, pur, testé) et le cœur calcule la position. Le moteur de démonstration valide la mise en page comme le
+cœur (`bookContentError`).
 
 ### Sommaire des pages (E1.2)
 

@@ -27,7 +27,7 @@ import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
 import { linkedPageIds } from '../pageLinks';
-import { bookOutline, countWords } from '../book';
+import { bookContentError, bookOutline, countWords } from '../book';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
 import { foldText, MARK_END, MARK_START, searchBlocks } from '../searchText';
@@ -1021,6 +1021,11 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       // Contenu d'une version plus récente : jamais réécrit (#94), comme dans le cœur.
       if (patch.content !== undefined && isReadOnlyPage(current))
         throw new BackendError('readOnlyContent', id);
+      // Mise en page d'un livre : mêmes bornes que le cœur (L1.2).
+      if (patch.content !== undefined && current.kind === 'book') {
+        const reason = bookContentError(patch.content);
+        if (reason) throw new BackendError('invalidContent', id, reason);
+      }
       const content =
         patch.content === undefined
           ? undefined

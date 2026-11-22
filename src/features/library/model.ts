@@ -14,6 +14,7 @@ export const LIBRARY_FILTERS = [
   'data',
   'diagram',
   'portfolio',
+  'book',
 ] as const;
 export type LibraryFilter = (typeof LIBRARY_FILTERS)[number];
 
@@ -26,6 +27,7 @@ const FILTER_KINDS: Record<Exclude<LibraryFilter, 'all'>, PageKind[]> = {
   data: ['database', 'spreadsheet'],
   diagram: ['diagram'],
   portfolio: ['portfolio'],
+  book: ['book'],
 };
 
 export const matchesFilter = (page: PageSummary, filter: LibraryFilter) =>
@@ -38,6 +40,7 @@ const KIND_ORDER: PageKind[] = [
   'spreadsheet',
   'diagram',
   'portfolio',
+  'book',
   'folder',
 ];
 

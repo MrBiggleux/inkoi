@@ -26,6 +26,8 @@ import { useWorkspace } from '@/store/workspace';
 import { NewPageMenu } from './NewPageMenu';
 import { PageMenu } from './PageMenu';
 import { AreaMenu, SelectionMenu } from './TreeMenus';
+import { BookAddMenu, BookRoleMenu } from '@/features/book/BookMenus';
+import { bookOf } from '@/lib/book';
 import {
   expandAll,
   expandedByDefault,
@@ -293,7 +295,13 @@ export function PagesPanel() {
   const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement; add: boolean } | null>(null);
+  const [menu, setMenu] = useState<{
+    id: string;
+    anchor: HTMLElement;
+    add: boolean;
+    /** Menus du livre (L1.3) ouverts depuis le menu de la page. */
+    book?: 'add' | 'role';
+  } | null>(null);
   // Sélection de plusieurs pages (E1.1) et page d'où part une plage (Maj + clic, Maj + flèches).
   const [selection, setSelection] = useState<ReadonlySet<string>>(NO_IDS);
   const selectFrom = useRef<string | null>(null);
@@ -594,6 +602,8 @@ export function PagesPanel() {
 
   const menuPage = menu ? pages.find((p) => p.id === menu.id) : undefined;
   const menuRow = menu ? rows.find((r) => r.page.id === menu.id) : undefined;
+  // Livre qui contient la page du menu (L1.3), lu seulement quand le menu est ouvert.
+  const menuBook = menu ? bookOf(pages, menu.id) : null;
   const expandAllUnder = (rootId: string | null, open: boolean) =>
     setExpanded((map) => new Map([...map, ...expandAll(pages, rootId, open)]));
   const target = drag.target;
@@ -705,7 +715,7 @@ export function PagesPanel() {
           <span>{titleOf(draggedPage)}</span>
         </div>
       )}
-      {menuPage && !menu?.add && (
+      {menuPage && !menu?.add && !menu?.book && (
         <PageMenu
           page={menuPage}
           anchor={menu?.anchor ?? null}
@@ -716,8 +726,27 @@ export function PagesPanel() {
             expandAll: menuRow?.hasChildren
               ? (open) => expandAllUnder(menuPage.id, open)
               : undefined,
+            // Livre (L1.3) : ajouter des parties au livre ou à une de ses parties ; rôle d'une
+            // page du livre.
+            ...((menuPage.kind === 'book' || menuBook) && {
+              bookAdd: () => menu && setMenu({ ...menu, book: 'add' }),
+            }),
+            ...(menuBook && { bookRole: () => menu && setMenu({ ...menu, book: 'role' }) }),
           }}
         />
+      )}
+      {menu?.book === 'add' && (
+        <BookAddMenu
+          parentId={menu.id}
+          anchor={menu.anchor}
+          onClose={() => {
+            setOpen(menu.id, true);
+            setMenu(null);
+          }}
+        />
+      )}
+      {menu?.book === 'role' && (
+        <BookRoleMenu pageId={menu.id} anchor={menu.anchor} onClose={() => setMenu(null)} />
       )}
       <SelectionMenu
         ids={selection}
