@@ -466,6 +466,52 @@ fn run(dir: &Path) {
         "synchronisation, export, corbeille",
     );
 
+    // Un tracé enregistré sur une page du carnet, comme l'interface l'envoie (pages sans leurs
+    // tracés, sauf celle qui change) : sans états Yjs, puis avec (#109, carnet synchronisé).
+    let mut strokes_of_page = notebook.content["pages"][1]["strokes"].clone();
+    let mut drawn = 0;
+    let mut save_stroke = || {
+        drawn += 1;
+        let mut content = light.content.clone();
+        strokes_of_page.as_array_mut().expect("tracés").push(serde_json::json!({
+            "id": format!("perf-{drawn}"), "tool": "pen", "color": "#23324d", "size": 3,
+            "points": [{ "x": 10, "y": 10, "p": 0.5 }, { "x": 80, "y": 40, "p": 0.5 }]
+        }));
+        content["pages"][1]["strokes"] = strokes_of_page.clone();
+        store
+            .update_page(
+                &marks.heavy_notebook,
+                PagePatch {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .expect("tracé");
+    };
+    let (cold, warm, _) = twice(&mut save_stroke);
+    add(
+        "Tracé enregistré dans le carnet, sans états Yjs",
+        (cold, warm),
+        None,
+        "seule sa page est réécrite (#2), en différé hors du fil de l'interface",
+    );
+    let start = Instant::now();
+    store.seed_notebook_states(&marks.heavy_notebook).expect("amorce");
+    let seeded = start.elapsed().as_secs_f64() * 1e3;
+    add(
+        "Amorce des états Yjs du carnet (une fois, à la synchronisation)",
+        (seeded, seeded),
+        None,
+        "200 pages, 50 000 tracés (#109)",
+    );
+    let (cold, warm, _) = twice(&mut save_stroke);
+    add(
+        "Tracé enregistré dans le carnet, avec états Yjs",
+        (cold, warm),
+        None,
+        "seul l'état de sa page est relu et complété (#109)",
+    );
+
     // Comme l'interface l'ouvre (#163) : lignes réassemblées, contenu riche remplacé par un aperçu.
     let (cold, warm, database) = twice(|| {
         let mut page = store.get_page(&marks.heavy_database).expect("base");

@@ -1,0 +1,702 @@
+//! Carnets tenus en Yjs (#109, ADR 0005 : « un tracé = un élément de `Y.Array` ») : deux appareils
+//! qui écrivent en même temps dans le même carnet gardent tous leurs tracés, sans copie en conflit.
+//!
+//! Un carnet est découpé en petits états, pour qu'enregistrer un tracé ne relise que sa page :
+//!
+//! - l'état du **carnet** (identifiant de la page) : ses champs (`nbMeta`, papier par défaut,
+//!   champs inconnus…) et l'ordre de ses pages (`nbOrder`) ;
+//! - l'état de chaque **page** (`<carnet>#<page>`) : ses champs (`pageFields` : papier, couleur,
+//!   décorations, images, textes, PDF…) et ses tracés (`strokes`), un élément par tracé, rangé en
+//!   texte JSON (rapide à décoder, comparé tel quel).
+//!
+//! Les champs suivent la règle « dernier écrivain » un par un ; les tracés et les pages s'ajoutent
+//! et se retirent sans conflit. Une page retirée de l'ordre disparaît du carnet (son état reste,
+//! inutilisé). Le cœur reporte chaque écriture du carnet dans ces états ([`reconcile_page`],
+//! [`reconcile_notebook`]) : l'interface n'en sait rien.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use serde_json::{Map, Value};
+use yrs::updates::decoder::Decode;
+use yrs::{Any, Array, ArrayRef, Doc, Map as _, MapRef, Options, Out, ReadTxn, StateVector, Transact, Update};
+
+use rusqlite::{params, OptionalExtension};
+
+use crate::error::{CoreError, Result};
+use crate::model::{PageKind, PagePatch};
+use crate::notebook_pages::NOTEBOOK_SCHEMA;
+use crate::store::SqliteStore;
+use crate::ydoc::{any_to_json, empty_update, json_to_any, random_client, seed_client};
+
+const NB_META: &str = "nbMeta";
+const NB_ORDER: &str = "nbOrder";
+const PAGE_FIELDS: &str = "pageFields";
+const PAGE_STROKES: &str = "strokes";
+
+/// Séparateur entre le carnet et la page dans l'identifiant de l'état d'une page.
+pub const PAGE_SEPARATOR: char = '#';
+
+/// Identifiant de l'état d'une page de carnet.
+pub fn page_doc_id(notebook_id: &str, page_id: &str) -> String {
+    format!("{notebook_id}{PAGE_SEPARATOR}{page_id}")
+}
+
+/// Carnet et page d'un identifiant d'état de page ; `None` pour un état de page entière.
+pub fn split_doc_id(doc_id: &str) -> Option<(&str, &str)> {
+    doc_id.split_once(PAGE_SEPARATOR)
+}
+
+fn invalid(reason: impl Into<String>) -> CoreError {
+    CoreError::InvalidContent {
+        page: String::new(),
+        reason: reason.into(),
+    }
+}
+
+fn new_doc(client: u64) -> Doc {
+    Doc::with_options(Options {
+        client_id: yrs::block::ClientID::new(client),
+        ..Options::default()
+    })
+}
+
+fn load_into(doc: &Doc, parts: &[&[u8]]) -> Result<()> {
+    let mut txn = doc.transact_mut();
+    for part in parts {
+        let decoded = Update::decode_v1(part).map_err(|_| invalid("mise à jour Yjs illisible"))?;
+        txn.apply_update(decoded)
+            .map_err(|e| invalid(format!("mise à jour Yjs : {e}")))?;
+    }
+    Ok(())
+}
+
+fn encode_state(doc: &Doc) -> Vec<u8> {
+    doc.transact().encode_state_as_update_v1(&StateVector::default())
+}
+
+/// Champs d'une map (`Any` → JSON).
+fn read_fields<T: ReadTxn>(map: &MapRef, txn: &T) -> Map<String, Value> {
+    map.iter(txn)
+        .filter_map(|(key, value)| match value {
+            Out::Any(any) => Some((key.to_owned(), any_to_json(&any))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Aligne les champs d'une map sur `fields` : clés retirées, valeurs changées seulement.
+fn write_fields(map: &MapRef, txn: &mut yrs::TransactionMut, fields: &Map<String, Value>) -> bool {
+    let old = read_fields(map, txn);
+    let mut changed = false;
+    let mut removed: Vec<&String> = old.keys().filter(|k| !fields.contains_key(*k)).collect();
+    removed.sort();
+    for key in removed {
+        map.remove(txn, key);
+        changed = true;
+    }
+    let mut keys: Vec<&String> = fields.keys().collect();
+    keys.sort();
+    for key in keys {
+        let value = &fields[key];
+        if old.get(key) != Some(value) {
+            map.insert(txn, key.as_str(), json_to_any(value));
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// Chaînes d'un tableau (tracés en JSON, identifiants de pages), dans l'ordre.
+fn read_strings<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<Arc<str>> {
+    array
+        .iter(txn)
+        .filter_map(|item| match item {
+            Out::Any(Any::String(text)) => Some(text),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Aligne les chaînes de `array` (tracés en JSON, ordre des pages) sur `new` en touchant le moins
+/// d'éléments possible : celles qui restent gardent leur élément Yjs (ce qui garde les ajouts faits
+/// ailleurs en même temps), celles qui partent ou changent sont supprimées, les nouvelles insérées
+/// à leur place. Une chaîne gardée qui recule dans l'ordre est supprimée puis réinsérée (ordre
+/// d'affichage des tracés : le surligneur sous l'encre, le plus récent au-dessus).
+fn align(array: &ArrayRef, txn: &mut yrs::TransactionMut, new: &[String]) -> bool {
+    let old = read_strings(array, txn);
+    if old.len() == new.len() && old.iter().zip(new).all(|(a, b)| a.as_ref() == b.as_str()) {
+        return false;
+    }
+    // Première position de chaque chaîne dans la nouvelle liste.
+    let mut wanted: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (i, text) in new.iter().enumerate() {
+        wanted.entry(text.as_str()).or_insert(i);
+    }
+    let mut keep = vec![false; old.len()];
+    let mut last = None;
+    for (i, text) in old.iter().enumerate() {
+        if let Some(&at) = wanted.get(text.as_ref()) {
+            if last.is_none_or(|l| at > l) {
+                keep[i] = true;
+                last = Some(at);
+            }
+        }
+    }
+    for i in (0..old.len()).rev() {
+        if !keep[i] {
+            array.remove_range(txn, i as u32, 1);
+        }
+    }
+    let mut kept_at: Vec<usize> = old
+        .iter()
+        .zip(&keep)
+        .filter(|(_, k)| **k)
+        .map(|(text, _)| wanted[text.as_ref()])
+        .collect();
+    kept_at.reverse();
+    // Les nouvelles chaînes consécutives partent d'un bloc (`insert_range`) : une amorce de 250
+    // tracés est un seul élément Yjs, pas 250 insertions qui cherchent chacune leur place.
+    let mut i = 0;
+    while i < new.len() {
+        if kept_at.last() == Some(&i) {
+            kept_at.pop();
+            i += 1;
+            continue;
+        }
+        let end = (i..new.len()).find(|j| kept_at.last() == Some(j)).unwrap_or(new.len());
+        let run: Vec<Any> = new[i..end]
+            .iter()
+            .map(|text| Any::String(Arc::from(text.as_str())))
+            .collect();
+        array.insert_range(txn, i as u32, run);
+        i = end;
+    }
+    true
+}
+
+/// Champs d'une page sans ses tracés, et ses tracés en textes JSON s'ils sont fournis.
+fn split_page(page: &Value) -> (Map<String, Value>, Option<Vec<String>>) {
+    let Some(object) = page.as_object() else {
+        return (Map::new(), None);
+    };
+    // Sans copier les tracés : ils passent directement en texte.
+    let fields = object
+        .iter()
+        .filter(|(key, _)| *key != PAGE_STROKES && *key != "strokeCount")
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    let strokes = object
+        .get(PAGE_STROKES)
+        .and_then(Value::as_array)
+        .map(|items| items.iter().map(Value::to_string).collect());
+    (fields, strokes)
+}
+
+/// Champs d'un carnet sans ses pages, et l'identifiant de chaque page (dans l'ordre).
+///
+/// Les pages ne sont pas copiées : un carnet de 50 000 tracés n'en lit que les identifiants.
+fn split_notebook(content: &Value) -> (Map<String, Value>, Vec<String>) {
+    let Some(object) = content.as_object() else {
+        return (Map::new(), Vec::new());
+    };
+    let fields = object
+        .iter()
+        .filter(|(key, _)| *key != "pages")
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    let ids = object
+        .get("pages")
+        .and_then(Value::as_array)
+        .map(|pages| pages.iter().enumerate().map(|(i, page)| page_id(page, i)).collect())
+        .unwrap_or_default();
+    (fields, ids)
+}
+
+/// Client de l'amorce du carnet : ne dépend que de ce que son état contient (champs et ordre
+/// des pages), pas des tracés, qui ont chacun l'amorce de leur page.
+fn notebook_seed_client(id: &str, content: &Value) -> u64 {
+    let (mut fields, ids) = split_notebook(content);
+    fields.insert("pages".into(), Value::from(ids));
+    seed_client(id, &Value::Object(fields))
+}
+
+/// Identifiant d'une page de carnet (comme `notebook_pages` : `p<n>` à défaut).
+pub fn page_id(page: &Value, index: usize) -> String {
+    page.get("id")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("p{}", index + 1))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Amorces
+
+/// État initial du carnet (champs et ordre des pages) au nom de `client`.
+pub fn seed_notebook(content: &Value, client: u64) -> Vec<u8> {
+    let doc = new_doc(client);
+    let meta = doc.get_or_insert_map(NB_META);
+    let order = doc.get_or_insert_array(NB_ORDER);
+    let (fields, ids) = split_notebook(content);
+    {
+        let mut txn = doc.transact_mut();
+        write_fields(&meta, &mut txn, &fields);
+        align(&order, &mut txn, &ids);
+    }
+    encode_state(&doc)
+}
+
+/// État initial d'une page (champs et tracés) au nom de `client`.
+pub fn seed_page(page: &Value, client: u64) -> Vec<u8> {
+    let doc = new_doc(client);
+    let fields_map = doc.get_or_insert_map(PAGE_FIELDS);
+    let strokes = doc.get_or_insert_array(PAGE_STROKES);
+    let (fields, texts) = split_page(page);
+    {
+        let mut txn = doc.transact_mut();
+        write_fields(&fields_map, &mut txn, &fields);
+        align(&strokes, &mut txn, &texts.unwrap_or_default());
+    }
+    encode_state(&doc)
+}
+
+fn read_order<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    array
+        .iter(txn)
+        .filter_map(|item| match item {
+            Out::Any(Any::String(id)) => Some(id.to_string()),
+            _ => None,
+        })
+        // Une page ajoutée des deux côtés n'apparaît qu'une fois.
+        .filter(|id| seen.insert(id.clone()))
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Report d'une écriture
+
+/// Amène l'état du carnet (`parts` : état puis mises à jour en attente) aux champs et à l'ordre
+/// de `content`. Renvoie la mise à jour et le nouvel état, `None` si rien ne change.
+pub fn reconcile_notebook(parts: &[&[u8]], content: &Value, client: u64) -> Result<Option<(Vec<u8>, Vec<u8>)>> {
+    let doc = new_doc(client);
+    load_into(&doc, parts)?;
+    let meta = doc.get_or_insert_map(NB_META);
+    let order = doc.get_or_insert_array(NB_ORDER);
+    let (fields, ids) = split_notebook(content);
+    let mut txn = doc.transact_mut();
+    let changed = write_fields(&meta, &mut txn, &fields) | align(&order, &mut txn, &ids);
+    if !changed {
+        return Ok(None);
+    }
+    let update = txn.encode_update_v1();
+    drop(txn);
+    Ok(Some((update, encode_state(&doc))))
+}
+
+/// Amène l'état d'une page à `page` : ses champs, et ses tracés s'ils sont fournis (une page
+/// enregistrée sans `strokes` garde les siens, comme dans `notebook_pages`).
+pub fn reconcile_page(parts: &[&[u8]], page: &Value, client: u64) -> Result<Option<(Vec<u8>, Vec<u8>)>> {
+    let doc = new_doc(client);
+    load_into(&doc, parts)?;
+    let fields_map = doc.get_or_insert_map(PAGE_FIELDS);
+    let strokes = doc.get_or_insert_array(PAGE_STROKES);
+    let (fields, texts) = split_page(page);
+    let mut txn = doc.transact_mut();
+    let mut changed = write_fields(&fields_map, &mut txn, &fields);
+    if let Some(texts) = texts {
+        changed |= align(&strokes, &mut txn, &texts);
+    }
+    if !changed {
+        return Ok(None);
+    }
+    let update = txn.encode_update_v1();
+    drop(txn);
+    Ok(Some((update, encode_state(&doc))))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lecture
+
+/// Champs du carnet et ordre de ses pages, d'après son état.
+pub fn notebook_from_state(state: &[u8]) -> Result<(Map<String, Value>, Vec<String>)> {
+    let doc = Doc::new();
+    load_into(&doc, &[state])?;
+    let meta = doc.get_or_insert_map(NB_META);
+    let order = doc.get_or_insert_array(NB_ORDER);
+    let txn = doc.transact();
+    Ok((read_fields(&meta, &txn), read_order(&order, &txn)))
+}
+
+/// Page complète (champs, identifiant et tracés), d'après son état.
+pub fn page_from_state(state: &[u8], id: &str) -> Result<Value> {
+    let doc = Doc::new();
+    load_into(&doc, &[state])?;
+    let fields_map = doc.get_or_insert_map(PAGE_FIELDS);
+    let strokes = doc.get_or_insert_array(PAGE_STROKES);
+    let txn = doc.transact();
+    let mut page = read_fields(&fields_map, &txn);
+    page.insert("id".into(), Value::String(id.to_owned()));
+    let items = read_strings(&strokes, &txn)
+        .iter()
+        .filter_map(|text| serde_json::from_str(text).ok())
+        .collect();
+    page.insert(PAGE_STROKES.into(), Value::Array(items));
+    Ok(Value::Object(page))
+}
+
+/// Vrai si `state` est l'état d'un carnet (et non d'un document).
+pub fn is_notebook_state(state: &[u8]) -> bool {
+    let Ok(update) = Update::decode_v1(state) else {
+        return false;
+    };
+    let doc = Doc::new();
+    if doc.transact_mut().apply_update(update).is_err() {
+        return false;
+    }
+    let txn = doc.transact();
+    txn.get_array(NB_ORDER).is_some() || txn.get_map(NB_META).is_some()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stockage (états dans `doc_states`, comme les documents)
+
+impl SqliteStore {
+    fn insert_state(&self, doc_id: &str, state: &[u8]) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?3, 1)
+             ON CONFLICT(page_id) DO NOTHING",
+            params![doc_id, state, empty_update()],
+        )?;
+        Ok(())
+    }
+
+    fn state_row(&self, doc_id: &str) -> Result<Option<(Vec<u8>, bool)>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT state, awaiting FROM doc_states WHERE page_id = ?1",
+                [doc_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?)
+    }
+
+    /// Carnets déjà synchronisés (inchangés depuis le dernier passage) qui n'ont pas encore leurs
+    /// états Yjs : leur contenu est le même sur chaque appareil, donc leur amorce aussi.
+    pub fn unseeded_synced_notebooks(&self) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT p.id FROM pages p JOIN sync_pages s ON s.page_id = p.id
+             WHERE p.kind = 'notebook' AND p.content_schema = ?1 AND s.deleted = 0
+               AND s.updated_at = p.updated_at
+               AND NOT EXISTS (SELECT 1 FROM doc_states d WHERE d.page_id = p.id)",
+        )?;
+        let ids = stmt
+            .query_map([NOTEBOOK_SCHEMA], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(ids)
+    }
+
+    /// Amorce les états Yjs d'un carnet (carnet et pages) depuis son contenu : vrai s'ils ont été
+    /// créés. L'amorce ne dépend que du contenu : deux appareils au même carnet créent la même.
+    pub fn seed_notebook_states(&self, id: &str) -> Result<bool> {
+        self.transaction(|s| {
+            if s.state_row(id)?.is_some() {
+                return Ok(false);
+            }
+            let page = match s.get_page(id) {
+                Ok(page) => page,
+                Err(CoreError::CorruptContent(_) | CoreError::PageNotFound(_)) => return Ok(false),
+                Err(e) => return Err(e),
+            };
+            if page.kind != PageKind::Notebook || !crate::content::is_writable(&page.kind, page.schema) {
+                return Ok(false);
+            }
+            s.insert_state(
+                id,
+                &seed_notebook(&page.content, notebook_seed_client(id, &page.content)),
+            )?;
+            let pages = page
+                .content
+                .get("pages")
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice);
+            for (index, p) in pages.iter().enumerate() {
+                let doc_id = page_doc_id(id, &page_id(p, index));
+                s.insert_state(&doc_id, &seed_page(p, seed_client(&doc_id, p)))?;
+            }
+            s.resync_page(id)?;
+            Ok(true)
+        })
+    }
+
+    /// Reporte une écriture du carnet dans ses états, s'il en a (et qu'ils ne sont pas attendus
+    /// d'un autre appareil) : champs et ordre du carnet, puis chaque page fournie. Une page
+    /// nouvelle reçoit son état ; une page sans `strokes` garde ses tracés. Avec `touched`, seules
+    /// ces pages sont relues : un tracé enregistré ne décode pas l'état des 199 autres.
+    pub(crate) fn reconcile_notebook_states(
+        &self,
+        id: &str,
+        content: &Value,
+        touched: Option<&HashSet<String>>,
+    ) -> Result<()> {
+        let Some((state, awaiting)) = self.state_row(id)? else {
+            return Ok(());
+        };
+        if awaiting {
+            return Ok(());
+        }
+        let pending = self.pending_updates(id)?;
+        let parts: Vec<&[u8]> = std::iter::once(state.as_slice())
+            .chain(pending.iter().map(Vec::as_slice))
+            .collect();
+        if let Some((_, state)) = reconcile_notebook(&parts, content, random_client())? {
+            self.write_doc_state(id, &state)?;
+        }
+        let pages = content
+            .get("pages")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice);
+        for (index, p) in pages.iter().enumerate() {
+            let page = page_id(p, index);
+            if touched.is_some_and(|t| !t.contains(&page)) {
+                continue;
+            }
+            let doc_id = page_doc_id(id, &page);
+            match self.read_doc_state(&doc_id)? {
+                Some(page_state) if !page_state.awaiting => {
+                    // Une écriture ne touche que sa page : la mise à jour s'ajoute à la suite.
+                    if let Some((update, _)) = reconcile_page(&[&page_state.state], p, random_client())? {
+                        self.append_doc_update(&doc_id, &update)?;
+                    }
+                }
+                Some(_) => {}
+                None => self.insert_state(&doc_id, &seed_page(p, random_client()))?,
+            }
+        }
+        Ok(())
+    }
+
+    /// Contenu du carnet d'après ses états : ses champs, puis ses pages dans l'ordre (une page
+    /// dont l'état n'est pas encore arrivé reprend celle d'ici, s'il y en a une).
+    pub(crate) fn notebook_content_from_states(&self, id: &str) -> Result<Option<Value>> {
+        let state = match self.read_doc_state(id)? {
+            Some(state) if !state.awaiting => state.state,
+            _ => return Ok(None),
+        };
+        let (mut fields, order) = notebook_from_state(&state)?;
+        let local: std::collections::HashMap<String, Value> = self
+            .stored_notebook_pages(id)?
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| (page_id(&p, i), p))
+            .collect();
+        let mut pages = Vec::with_capacity(order.len());
+        for pid in order {
+            match self.read_doc_state(&page_doc_id(id, &pid))? {
+                Some(page) if !page.awaiting => pages.push(page_from_state(&page.state, &pid)?),
+                _ => {
+                    if let Some(p) = local.get(&pid) {
+                        pages.push(p.clone());
+                    }
+                }
+            }
+        }
+        fields.insert("pages".into(), Value::Array(pages));
+        Ok(Some(Value::Object(fields)))
+    }
+
+    /// Réécrit le carnet d'après ses états s'il en diffère ; vrai s'il a changé.
+    pub(crate) fn refresh_notebook(&self, id: &str) -> Result<bool> {
+        let page = match self.get_page(id) {
+            Ok(page) => page,
+            Err(CoreError::PageNotFound(_)) => return Ok(false),
+            Err(CoreError::CorruptContent(_)) => {
+                let Some(content) = self.notebook_content_from_states(id)? else {
+                    return Ok(false);
+                };
+                self.update_page_from_doc(
+                    id,
+                    PagePatch {
+                        content: Some(content),
+                        ..PagePatch::default()
+                    },
+                )?;
+                return Ok(true);
+            }
+            Err(e) => return Err(e),
+        };
+        if page.kind != PageKind::Notebook || !crate::content::is_writable(&page.kind, page.schema) {
+            return Ok(false);
+        }
+        let Some(derived) = self.notebook_content_from_states(id)? else {
+            return Ok(false);
+        };
+        if derived == page.content {
+            return Ok(false);
+        }
+        self.update_page_from_doc(
+            id,
+            PagePatch {
+                content: Some(derived),
+                ..PagePatch::default()
+            },
+        )?;
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ydoc::{apply, merge};
+    use serde_json::json;
+
+    fn stroke(id: &str, x: i64) -> Value {
+        json!({ "id": id, "tool": "pen", "color": "#23324d", "size": 3, "points": [{ "x": x, "y": 1, "p": 0.5 }] })
+    }
+
+    fn page(id: &str, strokes: Vec<Value>) -> Value {
+        json!({ "id": id, "paper": "lined", "strokes": strokes })
+    }
+
+    #[test]
+    fn a_page_round_trips() {
+        let p = page("p1", vec![stroke("a", 1), stroke("b", 2)]);
+        let state = seed_page(&p, 7);
+        assert_eq!(page_from_state(&state, "p1").unwrap(), p);
+        // Même contenu, même client : même amorce (deux appareils au même carnet).
+        assert_eq!(seed_page(&p, 7), state);
+    }
+
+    #[test]
+    fn strokes_added_on_two_devices_are_all_kept() {
+        let base = seed_page(&page("p1", vec![stroke("a", 1)]), 1);
+        let (left, _) = reconcile_page(&[&base], &page("p1", vec![stroke("a", 1), stroke("b", 2)]), 2)
+            .unwrap()
+            .unwrap();
+        let (right, _) = reconcile_page(&[&base], &page("p1", vec![stroke("a", 1), stroke("c", 3)]), 3)
+            .unwrap()
+            .unwrap();
+        let merged = apply(&base, &[&left, &right]).unwrap();
+        let ids: Vec<String> = page_from_state(&merged, "p1").unwrap()["strokes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(ids.len(), 3);
+        assert!(ids.contains(&"b".to_owned()) && ids.contains(&"c".to_owned()));
+        // Dans l'autre sens, même résultat.
+        let other = apply(&base, &[&right, &left]).unwrap();
+        assert_eq!(
+            page_from_state(&other, "p1").unwrap(),
+            page_from_state(&merged, "p1").unwrap()
+        );
+    }
+
+    #[test]
+    fn an_erased_stroke_stays_erased_while_the_other_side_draws() {
+        let base = seed_page(&page("p1", vec![stroke("a", 1), stroke("b", 2)]), 1);
+        let (left, _) = reconcile_page(&[&base], &page("p1", vec![stroke("b", 2)]), 2)
+            .unwrap()
+            .unwrap();
+        let (right, _) = reconcile_page(
+            &[&base],
+            &page("p1", vec![stroke("a", 1), stroke("b", 2), stroke("c", 3)]),
+            3,
+        )
+        .unwrap()
+        .unwrap();
+        let merged = apply(&base, &[&merge(&[&left, &right]).unwrap()]).unwrap();
+        assert_eq!(
+            page_from_state(&merged, "p1").unwrap(),
+            page("p1", vec![stroke("b", 2), stroke("c", 3)])
+        );
+    }
+
+    #[test]
+    fn a_moved_stroke_and_changed_fields_follow() {
+        let base = seed_page(&page("p1", vec![stroke("a", 1), stroke("b", 2)]), 1);
+        let mut moved = page("p1", vec![stroke("a", 9), stroke("b", 2)]);
+        moved["paper"] = json!("grid");
+        let (_, state) = reconcile_page(&[&base], &moved, 2).unwrap().unwrap();
+        assert_eq!(page_from_state(&state, "p1").unwrap(), moved);
+        // Rien de neuf : pas de mise à jour.
+        assert!(reconcile_page(&[&state], &moved, 2).unwrap().is_none());
+        // Page enregistrée sans ses tracés : ils restent.
+        let light = json!({ "id": "p1", "paper": "dots" });
+        let (_, light_state) = reconcile_page(&[&state], &light, 3).unwrap().unwrap();
+        let read = page_from_state(&light_state, "p1").unwrap();
+        assert_eq!(read["paper"], "dots");
+        assert_eq!(read["strokes"], moved["strokes"]);
+    }
+
+    #[test]
+    fn pages_added_on_two_devices_are_both_kept() {
+        let content = json!({ "paper": "lined", "pages": [{ "id": "p1" }] });
+        let base = seed_notebook(&content, 1);
+        let (left, _) = reconcile_notebook(
+            &[&base],
+            &json!({ "paper": "lined", "pages": [{ "id": "p1" }, { "id": "p2" }] }),
+            2,
+        )
+        .unwrap()
+        .unwrap();
+        let (right, _) = reconcile_notebook(
+            &[&base],
+            &json!({ "paper": "grid", "pages": [{ "id": "p1" }, { "id": "p3" }] }),
+            3,
+        )
+        .unwrap()
+        .unwrap();
+        let merged = apply(&base, &[&left, &right]).unwrap();
+        let (fields, order) = notebook_from_state(&merged).unwrap();
+        assert_eq!(fields["paper"], "grid");
+        assert_eq!(order.len(), 3);
+        assert_eq!(order[0], "p1");
+        assert!(is_notebook_state(&merged));
+        assert!(!is_notebook_state(&crate::ydoc::seed(&json!({ "type": "doc" }), 1)));
+    }
+
+    #[test]
+    fn a_stroke_saved_only_completes_the_touched_pages() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = store
+            .create_page(crate::model::NewPage {
+                parent_id: None,
+                title: "Carnet".into(),
+                icon: None,
+                kind: PageKind::Notebook,
+            })
+            .unwrap()
+            .id;
+        let write = |content: Value| {
+            store
+                .update_page(
+                    &id,
+                    PagePatch {
+                        content: Some(content),
+                        ..PagePatch::default()
+                    },
+                )
+                .unwrap();
+        };
+        write(json!({ "pages": [page("p1", vec![stroke("a", 1)]), page("p2", vec![stroke("b", 2)])] }));
+        assert!(store.seed_notebook_states(&id).unwrap());
+        let pending = |page: &str| store.pending_updates(&page_doc_id(&id, page)).unwrap().len();
+
+        // Un tracé sur p1, p2 envoyée sans ses tracés et inchangée : son état n'est pas relu.
+        write(json!({ "pages": [page("p1", vec![stroke("a", 1), stroke("c", 3)]), { "id": "p2", "paper": "lined" }] }));
+        assert_eq!((pending("p1"), pending("p2")), (1, 0));
+
+        // Le papier de p2 change sans ses tracés : son état suit, ses tracés restent.
+        write(json!({ "pages": [{ "id": "p1", "paper": "lined" }, { "id": "p2", "paper": "grid" }] }));
+        assert_eq!((pending("p1"), pending("p2")), (1, 1));
+        let derived = store.notebook_content_from_states(&id).unwrap().unwrap();
+        assert_eq!(derived["pages"][1]["paper"], "grid");
+        assert_eq!(derived["pages"][1]["strokes"][0]["id"], "b");
+        assert_eq!(derived["pages"][0]["strokes"].as_array().unwrap().len(), 2);
+    }
+}

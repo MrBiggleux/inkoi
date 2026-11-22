@@ -205,7 +205,7 @@ struct Local {
     dirty: bool,
     /// Réenregistrée sans changement : seule la date de l'état est à rafraîchir.
     touched: bool,
-    /// Document tenu en Yjs ici (#101) : son contenu se fusionne par le journal.
+    /// Document (#101) ou carnet (#109) tenu en Yjs ici : son contenu se fusionne par le journal.
     yjs: bool,
 }
 
@@ -322,6 +322,18 @@ fn sync_inner(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncO
         upgrade_vault(options.root, options.vault)?;
         report.absorb(pass(store, db, options)?);
         report.migrated = Some(seeded);
+    }
+    // Carnets (#109) : ceux qui sont à jour partout reçoivent leurs états Yjs (la même amorce sur
+    // chaque appareil), puis un second passage les publie. Un carnet modifié ici depuis le
+    // dernier passage attend le suivant : son contenu n'est pas encore celui des autres.
+    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+    let notebooks = lock()?.unseeded_synced_notebooks()?;
+    let mut seeded = 0;
+    for id in notebooks {
+        seeded += usize::from(lock()?.seed_notebook_states(&id)?);
+    }
+    if seeded > 0 {
+        report.absorb(pass(store, db, options)?);
     }
     Ok(report)
 }
@@ -917,7 +929,12 @@ fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_c
         Some(true) => store.import_page(page),
         None => {
             store.import_page(page)?;
-            if yjs && page.kind == inkoi_core::PageKind::Document {
+            if yjs
+                && matches!(
+                    page.kind,
+                    inkoi_core::PageKind::Document | inkoi_core::PageKind::Notebook
+                )
+            {
                 store.await_doc_state(&page.id)?;
             }
             Ok(())

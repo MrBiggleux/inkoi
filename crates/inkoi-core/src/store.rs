@@ -189,6 +189,13 @@ pub struct SqliteStore {
     read_only: bool,
 }
 
+/// Page écrite, ancien contenu s'il a changé, pages touchées d'un carnet (#109).
+type PageWritten = (
+    Page,
+    Option<serde_json::Value>,
+    Option<std::collections::HashSet<String>>,
+);
+
 impl SqliteStore {
     /// Ouvre (ou crée) la base. Une base d'une version précédente est sauvegardée dans le
     /// dossier `backups/` voisin avant d'être migrée.
@@ -506,11 +513,12 @@ impl SqliteStore {
     pub fn update_page(&self, id: &str, patch: PagePatch) -> Result<Page> {
         // Contenu et liens (`links`, #96) : tout est écrit, ou rien.
         self.transaction(|s| {
-            let (page, previous) = s.update_page_inner(id, patch)?;
+            let (page, previous, touched) = s.update_page_inner(id, patch)?;
             // Document tenu en Yjs (#101) : son état suit un contenu écrit hors de l'éditeur
-            // (agenda, modèles, IA…), sinon l'éditeur rechargerait l'ancien.
+            // (agenda, modèles, IA…), sinon l'éditeur rechargerait l'ancien. Carnet (#109) :
+            // seules ses pages touchées sont relues.
             if let Some(previous) = previous {
-                s.reconcile_doc(&page, Some(&previous))?;
+                s.reconcile_doc(&page, Some(&previous), touched.as_ref())?;
             }
             Ok(page)
         })
@@ -518,11 +526,11 @@ impl SqliteStore {
 
     /// [`update_page`] sans toucher à l'état Yjs : le contenu en vient (éditeur, journal).
     pub(crate) fn update_page_from_doc(&self, id: &str, patch: PagePatch) -> Result<Page> {
-        self.transaction(|s| s.update_page_inner(id, patch).map(|(page, _)| page))
+        self.transaction(|s| s.update_page_inner(id, patch).map(|(page, ..)| page))
     }
 
-    /// Renvoie aussi l'ancien contenu quand le contenu change.
-    fn update_page_inner(&self, id: &str, patch: PagePatch) -> Result<(Page, Option<serde_json::Value>)> {
+    /// Renvoie aussi l'ancien contenu quand le contenu change, et les pages touchées d'un carnet.
+    fn update_page_inner(&self, id: &str, patch: PagePatch) -> Result<PageWritten> {
         let stored = self.load(id)?;
         if let Some(content) = &patch.content {
             let page = &stored.page;
@@ -588,9 +596,10 @@ impl SqliteStore {
                 cover_sql,
             ],
         )?;
+        let mut touched = None;
         if content_changed {
             // Carnets (#2) : chaque page dans `notebook_pages`, tracés seulement s'ils sont fournis.
-            self.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
+            touched = self.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
             let diff = self.store_rows(&page.id, &page.kind, page.schema, &mut page.content)?;
             self.index_links(&page.id, &page.kind, &page.content)?;
             self.index_tasks(&page.id, &page.kind, &page.content)?;
@@ -604,7 +613,7 @@ impl SqliteStore {
         } else {
             self.assemble_rows(&mut page)?;
         }
-        Ok((page, previous))
+        Ok((page, previous, touched))
     }
 
     /// Refuse de placer `id` sous `parent` si `parent` est `id` ou l'une de ses descendantes.
@@ -662,7 +671,7 @@ impl SqliteStore {
             s.import_page_inner(page)?;
             s.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
-            s.reconcile_doc(page, None)?;
+            s.reconcile_doc(page, None, None)?;
             // Base : ses lignes reçoivent leur contenu riche (#163), lu ensuite par les index.
             let content = if page.kind == PageKind::Database {
                 let mut content = page.content.clone();

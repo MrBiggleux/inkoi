@@ -21,7 +21,7 @@
 //!   pour n'envoyer que la différence), un compteur de modifications à publier (`dirty`) et
 //!   l'attente de l'état d'un autre appareil (`awaiting`, page reçue avant son journal).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use rusqlite::{params, OptionalExtension};
@@ -141,7 +141,7 @@ fn load(update: &[u8]) -> Result<Doc> {
 // ---------------------------------------------------------------------------------------------
 // Valeurs
 
-fn any_to_json(any: &Any) -> Value {
+pub(crate) fn any_to_json(any: &Any) -> Value {
     match any {
         Any::Null | Any::Undefined | Any::Buffer(_) => Value::Null,
         Any::Bool(b) => Value::Bool(*b),
@@ -162,7 +162,7 @@ fn number(f: f64) -> Value {
     }
 }
 
-fn json_to_any(value: &Value) -> Any {
+pub(crate) fn json_to_any(value: &Value) -> Any {
     match value {
         Value::Null => Any::Null,
         Value::Bool(b) => Any::Bool(*b),
@@ -500,7 +500,7 @@ pub fn seed(content: &Value, client: u64) -> Vec<u8> {
 
 /// Identifiant de client pour une modification faite par le cœur : tiré au hasard (comme `yjs`),
 /// hors de la plage des amorces.
-fn random_client() -> u64 {
+pub(crate) fn random_client() -> u64 {
     let bytes = uuid::Uuid::new_v4().into_bytes();
     u64::from(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) | 1)
 }
@@ -664,7 +664,7 @@ impl SqliteStore {
     }
 
     /// État complet : l'état gardé et les mises à jour ajoutées depuis.
-    fn read_doc_state(&self, id: &str) -> Result<Option<DocState>> {
+    pub(crate) fn read_doc_state(&self, id: &str) -> Result<Option<DocState>> {
         let row: Option<(Vec<u8>, bool)> = self
             .conn
             .query_row("SELECT state, awaiting FROM doc_states WHERE page_id = ?1", [id], |r| {
@@ -684,7 +684,7 @@ impl SqliteStore {
         Ok(Some(DocState { state, awaiting }))
     }
 
-    fn pending_updates(&self, id: &str) -> Result<Vec<Vec<u8>>> {
+    pub(crate) fn pending_updates(&self, id: &str) -> Result<Vec<Vec<u8>>> {
         let mut stmt = self
             .conn
             .prepare_cached("SELECT data FROM doc_pending WHERE page_id = ?1 ORDER BY id")?;
@@ -696,7 +696,7 @@ impl SqliteStore {
 
     /// Ajoute une mise à jour à la suite de l'état (à publier) : l'état n'est ni relu ni réécrit à
     /// chaque saisie ; les mises à jour le rejoignent par paquets de [`PENDING_MAX`].
-    fn append_doc_update(&self, id: &str, update: &[u8]) -> Result<()> {
+    pub(crate) fn append_doc_update(&self, id: &str, update: &[u8]) -> Result<()> {
         self.conn.execute(
             "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?2, 1)
              ON CONFLICT(page_id) DO UPDATE SET dirty = dirty + 1",
@@ -720,7 +720,7 @@ impl SqliteStore {
     }
 
     /// Remplace l'état gardé (mises à jour en attente comprises) et le marque à publier.
-    fn write_doc_state(&self, id: &str, state: &[u8]) -> Result<()> {
+    pub(crate) fn write_doc_state(&self, id: &str, state: &[u8]) -> Result<()> {
         self.conn.execute(
             "UPDATE doc_states SET state = ?2, dirty = dirty + 1 WHERE page_id = ?1",
             params![id, state],
@@ -731,7 +731,7 @@ impl SqliteStore {
 
     /// La page devient tenue en Yjs : son empreinte de synchronisation change (le contenu n'y
     /// entre plus), le passage suivant la réexamine et publie sa version `yjs`.
-    fn resync_page(&self, id: &str) -> Result<()> {
+    pub(crate) fn resync_page(&self, id: &str) -> Result<()> {
         self.conn
             .execute("UPDATE sync_pages SET updated_at = '' WHERE page_id = ?1", [id])?;
         Ok(())
@@ -778,7 +778,18 @@ impl SqliteStore {
     /// Un contenu écrit hors de l'éditeur (agenda, modèles, IA, archive, corbeille) rejoint l'état
     /// Yjs du document, s'il en a un : seuls les blocs qui ont changé sont remplacés, pour qu'une
     /// modification faite ailleurs en même temps dans un autre bloc soit gardée à la fusion.
-    pub(crate) fn reconcile_doc(&self, page: &Page, previous: Option<&Value>) -> Result<()> {
+    ///
+    /// Carnet : seules les pages de `touched` sont relues (toutes sans elle).
+    pub(crate) fn reconcile_doc(
+        &self,
+        page: &Page,
+        previous: Option<&Value>,
+        touched: Option<&HashSet<String>>,
+    ) -> Result<()> {
+        // Carnet tenu en Yjs (#109) : ses états de carnet et de pages suivent l'écriture.
+        if page.kind == PageKind::Notebook {
+            return self.reconcile_notebook_states(&page.id, &page.content, touched);
+        }
         if page.kind != PageKind::Document || previous == Some(&page.content) {
             return Ok(());
         }
@@ -900,6 +911,13 @@ impl SqliteStore {
                 params![id, state, shared],
             )?;
             s.conn.execute("DELETE FROM doc_pending WHERE page_id = ?1", [id])?;
+            // Page d'un carnet (#109) : le carnet est réassemblé depuis ses états.
+            if let Some((notebook, _)) = crate::ynotebook::split_doc_id(id) {
+                return s.refresh_notebook(notebook);
+            }
+            if crate::ynotebook::is_notebook_state(&state) {
+                return s.refresh_notebook(id);
+            }
             s.refresh_doc_content(id, &state)
         })
     }
@@ -960,6 +978,9 @@ impl SqliteStore {
     /// Contenu dérivé de l'état Yjs d'une page (`None` : pas d'état, ou état attendu).
     pub fn doc_content(&self, id: &str) -> Result<Option<Value>> {
         match self.read_doc_state(id)? {
+            Some(state) if !state.awaiting && crate::ynotebook::is_notebook_state(&state.state) => {
+                self.notebook_content_from_states(id)
+            }
             Some(state) if !state.awaiting => to_json(&state.state).map(Some),
             _ => Ok(None),
         }

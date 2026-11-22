@@ -144,7 +144,16 @@ fn a_real_v1_vault_is_migrated_without_loss() {
     let report = a.sync(&root, &vault);
     assert_eq!(report.migrated, Some(documents));
     assert!(report.conflicts.is_empty(), "{:?}", report.conflicts);
-    assert_eq!(report.docs_sent, documents);
+    // Documents, puis carnets à jour (#109) : un état par carnet et un par page, publiés aussi.
+    let states = a.store.lock().unwrap().doc_state_ids().unwrap();
+    let notebooks: Vec<&String> = before_a
+        .iter()
+        .filter(|(_, p)| p.1 == PageKind::Notebook)
+        .map(|(id, _)| id)
+        .collect();
+    assert!(notebooks.iter().all(|id| states.contains(*id)), "{states:?}");
+    assert_eq!(report.docs_sent, states.len());
+    assert!(states.len() > documents);
     // Chaque document publie aussi sa version `yjs` (empreinte sans le contenu).
     assert!(report.sent >= documents, "{} versions envoyées", report.sent);
     let upgraded = read_header(&root).unwrap().unwrap();
@@ -155,7 +164,8 @@ fn a_real_v1_vault_is_migrated_without_loss() {
     );
     // Rien n'a changé dans les pages de A.
     assert_eq!(a.pages(), before_a);
-    assert_eq!(a.store.lock().unwrap().doc_state_ids().unwrap().len(), documents);
+    let state_pages = states.iter().filter(|id| before_a.contains_key(*id)).count();
+    assert_eq!(state_pages, documents + notebooks.len());
     // Une seule migration : le passage suivant n'a rien à faire.
     let quiet = a.sync(&root, &vault);
     assert_eq!((quiet.migrated, quiet.sent, quiet.docs_sent), (None, 0, 0));

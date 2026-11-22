@@ -268,6 +268,24 @@ Mode développement (`npm run dev`, React non optimisé) :
   vérification elle-même tourne dans un Web Worker (Hunspell en WebAssembly) et n'envoie que les mots jamais vus :
   rien ne bloque la saisie.
 
+## Carnets synchronisés tracé par tracé (#109)
+
+Mesuré le 22 novembre 2026 (même machine, `--release`, deux passages) sur le carnet de 200 pages et 50 000 tracés.
+Cibles : l'ADR 0007 fixe 16 ms pour la latence du trait à l'écran, pas pour l'enregistrement, qui se fait en
+différé hors du fil de l'interface.
+
+| Opération                                                     |    Froid (ms) | Chaud (ms) | Remarque                                                          |
+| ------------------------------------------------------------- | ------------: | ---------: | ----------------------------------------------------------------- |
+| Tracé enregistré, sans états Yjs (avant la première synchro)  |       39 à 80 |    23 à 26 | seule sa page est réécrite (#2)                                   |
+| Amorce des états Yjs du carnet (une fois, au premier passage) | 3 740 à 4 330 |          — | 200 états de pages, 1 état du carnet ; lecture du carnet comprise |
+| Tracé enregistré, avec états Yjs                              |       30 à 41 |    28 à 41 | seul l'état de sa page est relu et complété                       |
+
+- Un enregistrement ne relit que l'état Yjs des pages touchées (nouvelles, tracés fournis ou champs changés). Le
+  premier jet relisait les 200 états : 63 à 82 ms à froid.
+- L'amorce n'a lieu qu'une fois par carnet, au premier passage de synchronisation après la mise à jour. Elle prenait
+  6 à 13 s avant que les tracés ne soient insérés par blocs et que le carnet entier ne soit plus copié ni haché. Le
+  reste se partage entre la lecture complète du carnet (environ 1,5 s), l'écriture des 200 états et leur validation.
+
 ## PDF à annoter (#108)
 
 Mesuré le 21 novembre 2026 sur le build de production (`vite preview`, Chromium sans écran), avec un PDF de 101 pages

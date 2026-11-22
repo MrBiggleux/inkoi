@@ -220,23 +220,27 @@ impl SqliteStore {
 
     /// Range les pages d'un carnet écrit. Une page sans `strokes` garde ceux qu'elle a ; une
     /// page absente est supprimée ; l'ordre est celui de la liste. Sans effet pour un autre type.
+    ///
+    /// Renvoie les pages touchées (nouvelles, tracés fournis ou champs changés) : seuls leurs
+    /// états Yjs sont à compléter (#109). `None` pour une page qui n'est pas un carnet rangé.
     pub(crate) fn store_notebook_pages(
         &self,
         notebook_id: &str,
         kind: &PageKind,
         schema: u16,
         content: &Value,
-    ) -> Result<()> {
+    ) -> Result<Option<HashSet<String>>> {
         let Some(pages) = split_pages(kind, schema, content) else {
-            return Ok(());
+            return Ok(None);
         };
-        let existing: HashMap<String, i64> = {
+        let existing: HashMap<String, String> = {
             let mut stmt = self
                 .conn
-                .prepare_cached("SELECT id, position FROM notebook_pages WHERE notebook_id = ?1")?;
+                .prepare_cached("SELECT id, meta FROM notebook_pages WHERE notebook_id = ?1")?;
             let rows = stmt.query_map([notebook_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
             rows.collect::<std::result::Result<_, _>>()?
         };
+        let mut touched = HashSet::new();
         let mut kept = HashSet::new();
         let mut upsert = self.conn.prepare_cached(
             "INSERT INTO notebook_pages (notebook_id, id, position, meta, strokes, stroke_count)
@@ -254,6 +258,9 @@ impl SqliteStore {
                 continue; // identifiant en double : la première page l'emporte
             }
             let meta = Value::Object(meta).to_string();
+            if strokes.is_some() || existing.get(&id) != Some(&meta) {
+                touched.insert(id.clone());
+            }
             match (strokes, existing.contains_key(&id)) {
                 (Some(strokes), _) => {
                     upsert.execute(params![
@@ -279,7 +286,7 @@ impl SqliteStore {
         for id in existing.keys().filter(|id| !kept.contains(*id)) {
             delete.execute(params![notebook_id, id])?;
         }
-        Ok(())
+        Ok(Some(touched))
     }
 
     /// Range les pages d'un carnet restauré de la corbeille ou reçu tel quel.
@@ -288,7 +295,8 @@ impl SqliteStore {
             return Ok(());
         }
         let content = json!({ "pages": pages });
-        self.store_notebook_pages(notebook_id, &PageKind::Notebook, NOTEBOOK_SCHEMA, &content)
+        self.store_notebook_pages(notebook_id, &PageKind::Notebook, NOTEBOOK_SCHEMA, &content)?;
+        Ok(())
     }
 
     /// Carnets de schéma 1 de la base (migration n° 13, corbeille d'avant) : convertis et rangés,

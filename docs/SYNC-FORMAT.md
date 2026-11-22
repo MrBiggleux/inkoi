@@ -252,6 +252,27 @@ Les mises à jour lues pour un même document, tous appareils confondus, sont re
 (`DocUpdate`). L'appelant les applique à son `Y.Doc`. `Journal::own_state` rend la fusion de tout ce que cet appareil
 a publié pour un document (reconstruction locale, vérifications).
 
+### Carnets (#109)
+
+Depuis #109, les carnets passent aussi par le journal, un tracé par élément de `Y.Array` (ADR 0005). Pour qu'enregistrer
+un tracé ne relise que sa page, un carnet est découpé en plusieurs états, chacun avec son journal :
+
+| Identifiant d'état | Contenu                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<carnet>`         | carte `nbMeta` (champs du carnet : papier par défaut, champs inconnus) et tableau `nbOrder` (identifiants des pages, dans l'ordre)           |
+| `<carnet>#<page>`  | carte `pageFields` (papier, couleur, décorations, images, textes, PDF de la page) et tableau `strokes` (un tracé par élément, en texte JSON) |
+
+- Les champs suivent la règle « dernier écrivain », un par un ; les tracés et les pages s'ajoutent et se retirent sans
+  conflit. Une page ajoutée des deux côtés n'apparaît qu'une fois ; une page retirée de `nbOrder` disparaît du carnet.
+- Le cœur reporte chaque écriture du carnet dans ces états, en comparant les tracés par leur texte : un tracé inchangé
+  garde son élément, un tracé gommé ou déplacé est supprimé puis réinséré (`crates/inkoi-core/src/ynotebook.rs`).
+  L'interface ne change pas.
+- **Amorce** : après un passage, un carnet déjà à jour (inchangé depuis sa dernière version échangée) reçoit ses
+  états, au nom d'un client dérivé de son identifiant et de son contenu. Deux appareils au même carnet créent donc la
+  même amorce, et elle ne duplique rien. Un second passage publie la version `yjs` et les journaux. Un carnet modifié
+  ici depuis le dernier passage attend le suivant.
+- Un carnet reçu d'un appareil qui le tient en Yjs, sans état ici, attend son journal, comme un document.
+
 ### Évolutions prévues
 
 - Un instantané ne couvre que les mises à jour de son auteur. Le journal d'un appareil retiré du coffre reste donc
