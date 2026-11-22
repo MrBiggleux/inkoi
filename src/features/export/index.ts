@@ -1,5 +1,6 @@
 import { t } from '@/i18n';
 import type { Page, PageKind } from '@/lib/types';
+import { withPageTrees } from './pageTrees';
 import { tableToCsv } from './csv';
 import { exportFilename, pageHeading } from './filename';
 import type { PageLook } from '@/features/appearance/model';
@@ -71,6 +72,8 @@ async function render(
 ): Promise<Blob> {
   const heading = pageHeading(page);
   const text = (value: string) => new Blob([value], { type: mime });
+  // Sommaire des pages (E1.2) : la branche de l'arbre au moment de l'export, en liste.
+  page = withPageTrees(page);
   // Base dont les fiches ont un contenu (#163) : exportée comme un document (tableau, puis fiches).
   const document = format === 'csv' ? null : databaseDocument(page);
   if (document) page = { ...page, content: document };

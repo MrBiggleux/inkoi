@@ -64,6 +64,92 @@
   font-size: 0.9em;
 }
 
+/* --- Sommaire des pages (E1.2) ---------------------------------------------------- */
+
+.page-tree-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.page-tree-head .toc-title {
+  flex: 1;
+}
+.page-tree-settings {
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity var(--motion-duration);
+}
+.page-tree:hover .page-tree-settings,
+.page-tree.is-selected .page-tree-settings,
+.page-tree-settings:focus-within {
+  opacity: 1;
+}
+.page-tree-list,
+.page-tree-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.page-tree-toggle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.page-tree-toggle svg {
+  transition: transform var(--motion-duration);
+}
+.page-tree-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.92em;
+  text-align: left;
+  cursor: pointer;
+}
+.page-tree-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-tree-toggle:hover,
+.page-tree-link:hover {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .page-tree-settings {
+    opacity: 1;
+  }
+  .page-tree-toggle,
+  .page-tree-link {
+    min-height: 44px;
+  }
+  .page-tree-toggle {
+    width: 44px;
+  }
+}
+
 /* --- Équations ------------------------------------------------------------------- */
 
 .math-inline .math-render,

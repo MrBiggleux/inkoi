@@ -407,6 +407,22 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         run: (e, r) => insertBlock(e, r, { type: 'tableOfContents' }),
       },
       {
+        id: 'pageTree',
+        icon: '🗂',
+        keywords: [
+          'sommaire des pages',
+          'sous-pages',
+          'arborescence',
+          'pages',
+          'index',
+          'page tree',
+          'subpages',
+          'sitemap',
+          'podstranice',
+        ],
+        run: (e, r) => insertBlock(e, r, { type: 'pageTree' }),
+      },
+      {
         id: 'pageBreak',
         icon: '⤓',
         keywords: ['saut', 'page', 'break', 'impression', 'print', 'prelom'],

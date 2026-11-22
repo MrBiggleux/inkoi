@@ -93,6 +93,7 @@ export const editor = {
       columns3: { title: '3 colonnes', hint: 'Trois blocs côte à côte' },
       columns4: { title: '4 colonnes', hint: 'Quatre blocs côte à côte' },
       toc: { title: 'Table des matières', hint: 'Titres du document, à jour en direct' },
+      pageTree: { title: 'Sommaire des pages', hint: 'Sous-pages de cette page, à jour en direct' },
       pageBreak: { title: 'Saut de page', hint: 'Nouvelle page à l’impression et dans le PDF' },
       code: { title: 'Code', hint: 'Coloration syntaxique, 30 langages' },
       voiceNote: { title: 'Note vocale', hint: 'Enregistrer avec le micro, sur l’appareil' },
@@ -418,6 +419,22 @@ export const editor = {
     },
   },
 
+  // Sommaire des pages (E1.2).
+  pageTree: {
+    title: 'Sommaire des pages',
+    root: 'Pages listées',
+    rootSelf: 'Sous-pages de cette page',
+    rootAll: 'Tout l’espace',
+    ancestors: 'Pages parentes',
+    topLevel: 'Premier niveau',
+    depthLabel: 'Profondeur',
+    depth: { one: '{count} niveau', other: '{count} niveaux' },
+    depthAll: 'Tous les niveaux',
+    expand: 'Déplier',
+    collapse: 'Replier',
+    empty: 'Pas encore de sous-page : elles apparaîtront ici.',
+    missing: 'La page de ce sommaire n’existe plus : choisissez-en une autre.',
+  },
   toc: {
     title: 'Table des matières',
     empty: 'Ajoutez des titres (« / » puis Titre 1, 2 ou 3) : ils apparaîtront ici.',

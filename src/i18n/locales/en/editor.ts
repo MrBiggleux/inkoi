@@ -79,6 +79,7 @@ export const editor: Messages['editor'] = {
       columns3: { title: '3 columns', hint: 'Three blocks side by side' },
       columns4: { title: '4 columns', hint: 'Four blocks side by side' },
       toc: { title: 'Table of contents', hint: 'Document headings, always up to date' },
+      pageTree: { title: 'Page tree', hint: 'Sub-pages of this page, always up to date' },
       pageBreak: { title: 'Page break', hint: 'New page when printing and in the PDF' },
       code: { title: 'Code', hint: 'Syntax highlighting, 30 languages' },
       voiceNote: { title: 'Voice note', hint: 'Record with the microphone, on the device' },
@@ -384,6 +385,22 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  // Page tree (E1.2).
+  pageTree: {
+    title: 'Page tree',
+    root: 'Pages listed',
+    rootSelf: 'Sub-pages of this page',
+    rootAll: 'Whole space',
+    ancestors: 'Parent pages',
+    topLevel: 'Top level',
+    depthLabel: 'Depth',
+    depth: { one: '{count} level', other: '{count} levels' },
+    depthAll: 'All levels',
+    expand: 'Expand',
+    collapse: 'Collapse',
+    empty: 'No sub-page yet: they will appear here.',
+    missing: 'The page of this tree no longer exists: choose another one.',
+  },
   toc: {
     title: 'Table of contents',
     empty: 'Add headings (“/” then Heading 1, 2 or 3): they will appear here.',

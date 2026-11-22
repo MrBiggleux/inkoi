@@ -1189,6 +1189,15 @@ défait une tâche) ; commandes `setBulletKind`, `setBulletState`, `toggleBullet
 (`bulletTask`… dans `lib/shortcuts.ts`). Nœuds génériques pour Yjs, la recherche et la synchronisation ; exports HTML,
 Markdown, Word et PDF avec le signe à la place de la case. Les puces de tâches rejoindront le panneau Tâches (#116).
 
+### Sommaire des pages (E1.2)
+
+Bloc atomique `pageTree` (`features/editor/pageTree.tsx`) dont les seuls attributs sont `root` (`self`, `all` ou
+l'identifiant d'une page) et `depth` (1 à 3, 0 pour tous) : les titres viennent de l'arbre du store, jamais recopiés
+dans le document. Branche calculée en un parcours par `pageTreeOf` (`pageTreeModel.ts`, pur, testé), lignes en `memo`
+redessinées seulement quand leur page change ; au-delà de 200 pages, les sections s'ouvrent repliées. Exports et
+impression : `features/export/pageTrees.ts` déplie chaque bloc en liste à puces des titres au moment de l'export. Le
+cœur n'a rien à apprendre (attributs génériques en Yjs, aucun texte à indexer).
+
 ### Notes de bas de page (L1.1, ADR 0016 §2)
 
 Nœud en ligne et atomique `footnote` (`features/editor/footnotes.ts`) ; son texte est l'attribut `content`, le contenu

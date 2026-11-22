@@ -35,6 +35,7 @@ import { PortfolioEmbed } from './portfolioEmbed';
 import { SearchFlash } from './searchFlash';
 import { SlashCommands } from './slashCommands';
 import { TableOfContents } from './toc';
+import { PageTreeBlock } from './pageTree';
 
 /**
  * Extensions de l'éditeur de documents : schéma (nœuds, marques) et comportements. Partagées par
@@ -111,6 +112,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     PageContext.configure({ pageId }),
     CodeBlock,
     TableOfContents,
+    // Sommaire des pages (E1.2) : une branche de l'arbre, à jour en direct.
+    PageTreeBlock,
     ...mathExtensions,
     MermaidBlock,
     EmbedBlock,

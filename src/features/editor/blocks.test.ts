@@ -79,7 +79,7 @@ describe('menu « / »', () => {
 
   it('commandes de priorité 2', () => {
     const titles = (q: string) => filterItems(q).map((i) => i.title);
-    expect(titles('sommaire')).toEqual(['Table des matières']);
+    expect(titles('sommaire')).toEqual(['Table des matières', 'Sommaire des pages']);
     expect(titles('latex')).toEqual(['Équation', 'Équation en ligne']);
     expect(titles('mermaid')).toEqual(['Diagramme Mermaid']);
     expect(titles('figma')).toEqual(['Intégration']);

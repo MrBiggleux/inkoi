@@ -2,11 +2,12 @@ import { t } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { pageToHtml } from './html';
 import { notebookImageData } from './notebookImages';
+import { withPageTrees } from './pageTrees';
 
 /** Imprime la page via un iframe caché contenant le HTML exporté (styles d'impression A4). */
 export async function printPage(page: Page): Promise<void> {
   const images = page.kind === 'notebook' ? await notebookImageData(page.content) : undefined;
-  const html = pageToHtml(page, images);
+  const html = pageToHtml(withPageTrees(page), images);
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;

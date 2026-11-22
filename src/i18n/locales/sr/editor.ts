@@ -85,6 +85,7 @@ export const editor: Messages['editor'] = {
       columns3: { title: '3 kolone', hint: 'Tri bloka jedan pored drugog' },
       columns4: { title: '4 kolone', hint: 'Četiri bloka jedan pored drugog' },
       toc: { title: 'Sadržaj', hint: 'Naslovi dokumenta, uvek ažurni' },
+      pageTree: { title: 'Pregled stranica', hint: 'Podstranice ove stranice, uvek ažurne' },
       pageBreak: { title: 'Prelom stranice', hint: 'Nova stranica pri štampi i u PDF-u' },
       code: { title: 'Kod', hint: 'Isticanje sintakse, 30 jezika' },
       voiceNote: { title: 'Glasovna beleška', hint: 'Snimanje mikrofonom, na uređaju' },
@@ -393,6 +394,22 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  // Pregled stranica (E1.2).
+  pageTree: {
+    title: 'Pregled stranica',
+    root: 'Prikazane stranice',
+    rootSelf: 'Podstranice ove stranice',
+    rootAll: 'Ceo prostor',
+    ancestors: 'Nadređene stranice',
+    topLevel: 'Prvi nivo',
+    depthLabel: 'Dubina',
+    depth: { one: '{count} nivo', few: '{count} nivoa', other: '{count} nivoa' },
+    depthAll: 'Svi nivoi',
+    expand: 'Proširi',
+    collapse: 'Skupi',
+    empty: 'Još nema podstranica: pojaviće se ovde.',
+    missing: 'Stranica ovog pregleda više ne postoji: izaberite drugu.',
+  },
   toc: {
     title: 'Sadržaj',
     empty: 'Dodajte naslove („/“ pa Naslov 1, 2 ili 3): pojaviće se ovde.',
