@@ -1323,8 +1323,11 @@ donne toutes les pages. Liens, rétroliens, recherche, tâches et synchronisatio
   naît dans l'espace affiché ; ouvrir une page d'un autre espace y fait passer l'arbre. Palette : l'espace affiché
   d'abord, puis « dans les autres espaces ». Bibliothèque, dossiers intelligents et tâches : `useInScope`. Imports
   Notion, Craft et OneNote : leur dossier rejoint l'espace affiché (`importIntoCurrentSpace`).
-- **Pas encore** : les espaces dans le coffre de synchronisation (E1.5) ; d'ici là, une page reçue d'un autre
-  appareil garde son espace, ou va dans le premier.
+- **Synchronisation** (E1.5) : chaque appareil publie ses espaces et ses suppressions dans
+  `devices/<appareil>/spaces.enc` ; fusion par espace, la modification la plus récente l'emporte, un espace qui a des
+  pages n'est jamais supprimé (redaté, il revient partout). L'espace d'une page racine voyage avec sa version (champ
+  `space`) ; l'interface relit les espaces quand un passage en a changé (`SyncReport.spacesChanged`). Détail :
+  [SYNC-FORMAT.md](SYNC-FORMAT.md) § 4 et § 8.
 - Moteur démo : seul l'espace des pages racines est gardé, celui d'une sous-page se lit en remontant à sa racine.
 
 ### Notes de bas de page (L1.1, ADR 0016 §2)

@@ -11,6 +11,8 @@
 //! traduit) et lui donne toutes les pages existantes. Le dernier espace ne se supprime pas ; un
 //! espace qui contient des pages non plus.
 
+use std::collections::{BTreeMap, HashMap};
+
 use chrono::{DateTime, Utc};
 use rusqlite::{params, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
@@ -18,6 +20,28 @@ use uuid::Uuid;
 
 use crate::error::{CoreError, Result};
 use crate::store::SqliteStore;
+
+/// Tombes des espaces supprimés (E1.5), dans `settings` : identifiant → date de suppression.
+const TOMBSTONES_KEY: &str = "spaces.deleted";
+
+/// État d'un espace publié dans le coffre (E1.5, `devices/<appareil>/spaces.enc`) : ses champs et
+/// sa date, ou sa suppression.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpaceState {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub position: f64,
+    pub updated_at: DateTime<Utc>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deleted: bool,
+}
 
 /// Identifiant de l'espace créé par la migration.
 pub const PERSONAL_SPACE: &str = "personal";
@@ -205,6 +229,10 @@ impl SqliteStore {
         if self.space_exists(id)? {
             return Ok(());
         }
+        let mut tombs = self.space_tombstones()?;
+        if tombs.remove(id).is_some() {
+            self.save_space_tombstones(&tombs)?;
+        }
         let position: f64 = self
             .conn
             .query_row("SELECT COALESCE(MAX(position), 0) + 1 FROM spaces", [], |r| r.get(0))?;
@@ -267,11 +295,15 @@ impl SqliteStore {
                 .collect::<Vec<_>>();
             let mut seen = std::collections::HashSet::new();
             let mut position = 0.0;
-            let mut stmt = s.conn.prepare("UPDATE spaces SET position = ?2 WHERE id = ?1")?;
+            // Datée (E1.5) : le nouvel ordre l'emporte sur les autres appareils, espace par espace.
+            let now = Utc::now().to_rfc3339();
+            let mut stmt = s
+                .conn
+                .prepare("UPDATE spaces SET position = ?2, updated_at = ?3 WHERE id = ?1 AND position <> ?2")?;
             for id in order {
                 if seen.insert(id) {
                     position += 1.0;
-                    stmt.execute(params![id, position])?;
+                    stmt.execute(params![id, position, now])?;
                 }
             }
             s.list_spaces()
@@ -292,8 +324,165 @@ impl SqliteStore {
                 return Err(CoreError::LastSpace);
             }
             s.conn.execute("DELETE FROM spaces WHERE id = ?1", [id])?;
+            // Tombe (E1.5) : la suppression gagne les autres appareils où l'espace est vide.
+            let mut tombs = s.space_tombstones()?;
+            tombs.insert(id.to_owned(), Utc::now());
+            s.save_space_tombstones(&tombs)?;
             Ok(())
         })
+    }
+
+    /// Tombes des espaces supprimés ici ou reçus supprimés : identifiant → date de suppression.
+    fn space_tombstones(&self) -> Result<BTreeMap<String, DateTime<Utc>>> {
+        Ok(self
+            .get_setting(TOMBSTONES_KEY)?
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default())
+    }
+
+    fn save_space_tombstones(&self, tombs: &BTreeMap<String, DateTime<Utc>>) -> Result<()> {
+        self.set_setting(TOMBSTONES_KEY, &serde_json::to_value(tombs)?)
+    }
+
+    /// État des espaces à publier dans le coffre (E1.5) : chaque espace, et les suppressions.
+    pub fn space_states(&self) -> Result<Vec<SpaceState>> {
+        // Lu à chaque passage de synchronisation : sans compter les pages de chaque espace.
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT id, name, icon, color, position, updated_at FROM spaces")?;
+        let mut states: Vec<SpaceState> = stmt
+            .query_map([], |r| {
+                Ok(SpaceState {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    icon: r.get(2)?,
+                    color: r.get(3)?,
+                    position: r.get(4)?,
+                    updated_at: date(r, 5)?,
+                    deleted: false,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        for (id, at) in self.space_tombstones()? {
+            if !states.iter().any(|s| s.id == id) {
+                states.push(SpaceState {
+                    id,
+                    name: String::new(),
+                    icon: None,
+                    color: None,
+                    position: 0.0,
+                    updated_at: at,
+                    deleted: true,
+                });
+            }
+        }
+        states.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(states)
+    }
+
+    /// Fusionne les espaces reçus des autres appareils (E1.5) : pour chaque espace, la
+    /// modification la plus récente l'emporte (à égalité, l'espace existant plutôt que sa
+    /// suppression). Une suppression reçue n'efface qu'un espace vide, jamais le dernier : sinon
+    /// l'espace est redaté, et sa nouvelle version le fait revenir ailleurs. Renvoie `true` si un
+    /// espace a changé ici.
+    pub fn merge_spaces(&self, received: &[SpaceState]) -> Result<bool> {
+        if received.is_empty() {
+            return Ok(false);
+        }
+        self.transaction(|s| {
+            let mut local: HashMap<String, SpaceState> =
+                s.space_states()?.into_iter().map(|st| (st.id.clone(), st)).collect();
+            let mut tombs = s.space_tombstones()?;
+            let mut changed = false;
+            let mut tombs_changed = false;
+            for remote in received {
+                if remote.id.is_empty() || remote.id.len() > 64 {
+                    continue;
+                }
+                let newer = local
+                    .get(&remote.id)
+                    .is_none_or(|known| (remote.updated_at, !remote.deleted) > (known.updated_at, !known.deleted));
+                if !newer {
+                    continue;
+                }
+                let exists = s.space_exists(&remote.id)?;
+                if remote.deleted {
+                    if exists {
+                        let pages: i64 =
+                            s.conn
+                                .query_row("SELECT COUNT(*) FROM pages WHERE space_id = ?1", [&remote.id], |r| {
+                                    r.get(0)
+                                })?;
+                        let count: i64 = s.conn.query_row("SELECT COUNT(*) FROM spaces", [], |r| r.get(0))?;
+                        if pages > 0 || count <= 1 {
+                            // Encore utile ici : redaté, il l'emporte sur la suppression partout.
+                            let now = Utc::now().max(remote.updated_at + chrono::Duration::milliseconds(1));
+                            s.conn.execute(
+                                "UPDATE spaces SET updated_at = ?2 WHERE id = ?1",
+                                params![remote.id, now.to_rfc3339()],
+                            )?;
+                            continue;
+                        }
+                        s.conn.execute("DELETE FROM spaces WHERE id = ?1", [&remote.id])?;
+                        changed = true;
+                    }
+                    tombs.insert(remote.id.clone(), remote.updated_at);
+                    tombs_changed = true;
+                } else {
+                    let name = clean(Some(remote.name.clone()), NAME_MAX).unwrap_or_default();
+                    let icon = clean(remote.icon.clone(), NAME_MAX);
+                    let color = clean(remote.color.clone(), COLOR_MAX);
+                    let at = remote.updated_at.to_rfc3339();
+                    let position = if remote.position.is_finite() {
+                        remote.position
+                    } else {
+                        0.0
+                    };
+                    if exists {
+                        s.conn.execute(
+                            "UPDATE spaces SET name = ?2, icon = ?3, color = ?4, position = ?5, updated_at = ?6
+                             WHERE id = ?1",
+                            params![remote.id, name, icon, color, position, at],
+                        )?;
+                    } else {
+                        s.conn.execute(
+                            "INSERT INTO spaces (id, name, icon, color, position, created_at, updated_at)
+                             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+                            params![remote.id, name, icon, color, position, at],
+                        )?;
+                    }
+                    tombs_changed |= tombs.remove(&remote.id).is_some();
+                    changed = true;
+                }
+                local.insert(remote.id.clone(), remote.clone());
+            }
+            // Rien de reçu de neuf : aucune écriture (la fusion a lieu à chaque passage).
+            if tombs_changed {
+                s.save_space_tombstones(&tombs)?;
+            }
+            Ok(changed)
+        })
+    }
+
+    /// Espace reçu avec la version d'une page racine (E1.5) : la page et sa branche y passent, si
+    /// l'espace existe ici et si la page est bien à la racine. Rien d'autre ne change (ni place
+    /// ni date). Renvoie `true` si l'espace a changé.
+    pub fn assign_root_space(&self, page_id: &str, space_id: &str) -> Result<bool> {
+        if !self.space_exists(space_id)? {
+            return Ok(false);
+        }
+        let found: Option<(Option<String>, String)> = self
+            .conn
+            .prepare_cached("SELECT parent_id, space_id FROM pages WHERE id = ?1")?
+            .query_row([page_id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        match found {
+            Some((None, current)) if current != space_id => {
+                self.spread_space(page_id, space_id)?;
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
     }
 
     /// Range une page (et sa branche) à la racine de l'espace `space_id`, à la fin. Dans le même
@@ -631,6 +820,103 @@ mod tests {
             (found[0].page_id.as_str(), found[0].space_id.as_str()),
             (office.as_str(), work.id.as_str())
         );
+    }
+
+    fn state(id: &str, name: &str, at: &str, deleted: bool) -> SpaceState {
+        SpaceState {
+            id: id.into(),
+            name: name.into(),
+            icon: None,
+            color: None,
+            position: 2.0,
+            updated_at: at.parse().unwrap(),
+            deleted,
+        }
+    }
+
+    #[test]
+    fn spaces_merge_by_most_recent_change() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        // Espace venu d'un autre appareil : créé ici avec son identifiant.
+        assert!(store
+            .merge_spaces(&[state("travail", "Travail", "2020-01-01T10:00:00Z", false)])
+            .unwrap());
+        assert_eq!(store.get_space("travail").unwrap().name, "Travail");
+        // Plus ancien : ignoré ; plus récent : appliqué.
+        assert!(!store
+            .merge_spaces(&[state("travail", "Bureau", "2019-01-01T10:00:00Z", false)])
+            .unwrap());
+        store
+            .merge_spaces(&[state("travail", "Bureau", "2020-01-02T10:00:00Z", false)])
+            .unwrap();
+        assert_eq!(store.get_space("travail").unwrap().name, "Bureau");
+        // Réordonner date les espaces déplacés : le nouvel ordre gagnera ailleurs.
+        let before = store.get_space("travail").unwrap().updated_at;
+        store.reorder_spaces(&["travail".into()]).unwrap();
+        assert!(store.get_space("travail").unwrap().updated_at > before);
+    }
+
+    #[test]
+    fn a_received_deletion_only_removes_an_empty_space() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        store
+            .merge_spaces(&[
+                state("vide", "Vide", "2030-01-01T10:00:00Z", false),
+                state("plein", "Plein", "2030-01-01T10:00:00Z", false),
+            ])
+            .unwrap();
+        let id = page(&store, None, "Projet");
+        store.move_page_to_space(&id, "plein").unwrap();
+        store
+            .merge_spaces(&[
+                state("vide", "", "2030-01-02T10:00:00Z", true),
+                state("plein", "", "2030-01-02T10:00:00Z", true),
+            ])
+            .unwrap();
+        // L'espace vide part, avec sa tombe ; celui qui a des pages reste, redaté.
+        assert!(matches!(store.get_space("vide"), Err(CoreError::SpaceNotFound(_))));
+        let kept = store.get_space("plein").unwrap();
+        assert!(kept.updated_at > "2030-01-02T10:00:00Z".parse::<DateTime<Utc>>().unwrap());
+        let states = store.space_states().unwrap();
+        assert!(states.iter().any(|s| s.id == "vide" && s.deleted));
+        assert!(states.iter().any(|s| s.id == "plein" && !s.deleted));
+        // Une version plus ancienne de l'espace supprimé ne le fait pas revenir.
+        store
+            .merge_spaces(&[state("vide", "Vide", "2030-01-01T12:00:00Z", false)])
+            .unwrap();
+        assert!(!store.space_exists("vide").unwrap());
+        // Une suppression locale se publie aussi.
+        let other = store
+            .create_space(NewSpace {
+                name: "Autre".into(),
+                ..NewSpace::default()
+            })
+            .unwrap();
+        store.delete_space(&other.id).unwrap();
+        assert!(store
+            .space_states()
+            .unwrap()
+            .iter()
+            .any(|s| s.id == other.id && s.deleted));
+    }
+
+    #[test]
+    fn a_received_root_page_joins_its_space() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let root = page(&store, None, "Racine");
+        let child = page(&store, Some(&root), "Enfant");
+        assert!(!store.assign_root_space(&root, "inconnu").unwrap());
+        assert!(!store.assign_root_space(&child, PERSONAL_SPACE).unwrap());
+        store
+            .merge_spaces(&[state("travail", "Travail", "2030-01-01T10:00:00Z", false)])
+            .unwrap();
+        let stamp = store.page_summary(&root).unwrap().updated_at;
+        assert!(store.assign_root_space(&root, "travail").unwrap());
+        assert_eq!(space_of(&store, &child), "travail");
+        // Ni place ni date ne changent : la synchronisation ne la renverra pas pour rien.
+        assert_eq!(store.page_summary(&root).unwrap().updated_at, stamp);
+        // Une sous-page n'a pas d'espace propre.
+        assert!(!store.assign_root_space(&child, PERSONAL_SPACE).unwrap());
     }
 
     #[test]

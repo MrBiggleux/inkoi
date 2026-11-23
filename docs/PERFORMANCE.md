@@ -352,3 +352,20 @@ génération répartit maintenant les branches racines des 5 000 pages entre tro
 - La liste des pages lit une colonne de plus ; la recherche joint `pages` par sa clé pour l'espace et le filtre.
 - La règle « une sous-page a l'espace de son parent » ne parcourt une branche que si son espace change : un
   déplacement dans le même espace coûte une lecture indexée de plus.
+
+## Synchronisation des espaces (E1.5)
+
+Mesuré le 23 novembre 2026, même machine, build `--release` : `cargo run --release -p inkoi-sync --example perf`, base
+de référence (5 000 pages réparties en trois espaces). En ms, trois passages chacun :
+
+| Opération                          | Avant (`main`) |         Après | Cible |
+| ---------------------------------- | -------------: | ------------: | ----: |
+| Passage sans changement            |    33,6 à 34,2 |   33,6 à 33,8 |   300 |
+| Passage sans changement, avec Yjs  |           40,3 |   38,7 à 63,4 |   300 |
+| Premier passage sur un coffre vide |      21 à 23 s | 20,6 à 24,7 s |     — |
+
+- Les espaces voyagent dans un seul fichier scellé (`spaces.enc`) : une lecture et une fusion par passage, sans
+  compter les pages de chaque espace (une première version le faisait et ajoutait 6 à 12 ms).
+- L'espace n'entre dans l'empreinte d'une page racine que hors « Personnel » : les empreintes existantes ne changent
+  pas, donc rien n'est renvoyé après la mise à jour.
+- Le pic à 63,4 ms est isolé (machine partagée) ; les autres passages restent au niveau de `main`.

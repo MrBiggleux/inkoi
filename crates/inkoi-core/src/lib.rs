@@ -42,5 +42,5 @@ pub use model::{
     SyncRow, TrashEntry,
 };
 pub use pool::Database;
-pub use spaces::{NewSpace, Space, SpacePatch, PERSONAL_SPACE};
+pub use spaces::{NewSpace, Space, SpacePatch, SpaceState, PERSONAL_SPACE};
 pub use store::{QuarantinedContent, SqliteStore};

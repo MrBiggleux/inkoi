@@ -6,6 +6,7 @@
 //! notylus-sync.json                   en-tête en clair (paramètres de la clé, sans secret)
 //! devices/<appareil>/device.enc         nom de l'appareil, dernière synchronisation
 //! devices/<appareil>/pages/<nom>.enc    dernière version de chaque page écrite par cet appareil
+//! devices/<appareil>/spaces.enc          espaces de cet appareil et suppressions (E1.5)
 //! attachments/<nom>.enc                 pièces jointes (écrites une fois, jamais modifiées)
 //! ```
 //!
@@ -29,7 +30,7 @@ use std::time::UNIX_EPOCH;
 
 use chrono::{DateTime, Utc};
 pub use inkoi_core::is_attachment_id;
-use inkoi_core::{ydoc, Database, JournalEnvelope, Page, PageMeta, SqliteStore, SyncRow};
+use inkoi_core::{ydoc, Database, JournalEnvelope, Page, PageMeta, SpaceState, SqliteStore, SyncRow};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -37,8 +38,8 @@ use crate::crypto::{Vault, VaultHeader, VAULT_FORMAT};
 use crate::error::{Result, SyncError};
 use crate::journal::{CompactPolicy, Cursors, Journal};
 use crate::record::{
-    body_hash_with, content_hash, content_hash_with, open_attachment, open_json, record_format, seal_attachment,
-    seal_json, DeviceInfo, PageRecord, RECORD_FORMAT,
+    body_hash_with, content_hash, content_hash_in, open_attachment, open_json, published_space, record_format,
+    seal_attachment, seal_json, DeviceInfo, PageRecord, RECORD_FORMAT,
 };
 use crate::vv::{compare, merge, Causality, VersionVector};
 
@@ -58,6 +59,8 @@ const RECENT: std::time::Duration = std::time::Duration::from_secs(120);
 /// Suffixe du titre des copies créées lors d'un conflit.
 /// Enveloppes de la clé du journal intime de chaque appareil (#111).
 pub const JOURNAL_KEYS_FILE: &str = "journal-keys.enc";
+/// Espaces (E1.5, ADR 0017 §4) : chaque appareil publie les siens, suppressions comprises.
+pub const SPACES_FILE: &str = "spaces.enc";
 pub const CONFLICT_SUFFIX: &str = " (version en conflit)";
 
 /// En-tête du coffre, ou `None` si le dossier n'en contient pas.
@@ -182,6 +185,8 @@ pub struct SyncReport {
     /// Coffre passé du format 1 au format 2 pendant ce passage (#102) : nombre de documents
     /// devenus une mise à jour initiale (`None` : pas de migration).
     pub migrated: Option<usize>,
+    /// Espaces créés, renommés ou supprimés par un autre appareil (E1.5) : à relire.
+    pub spaces_changed: bool,
     pub devices: Vec<DeviceInfo>,
 }
 
@@ -209,6 +214,8 @@ struct Local {
     touched: bool,
     /// Document (#101) ou carnet (#109) tenu en Yjs ici : son contenu se fusionne par le journal.
     yjs: bool,
+    /// Espace de la page si elle est à la racine (E1.5).
+    space: Option<String>,
 }
 
 /// Une candidate au titre de version courante d'une page.
@@ -220,6 +227,8 @@ struct Candidate<'a> {
     hash: String,
     /// Version d'un document tenu en Yjs (#101).
     yjs: bool,
+    /// Espace publié avec la version (E1.5) ; `None` : version d'avant, ou sous-page.
+    space: Option<&'a str>,
 }
 
 impl Candidate<'_> {
@@ -260,6 +269,8 @@ struct PagePlan {
     received: bool,
     /// La version appliquée vient d'un document tenu en Yjs : son contenu arrive par le journal.
     yjs: bool,
+    /// Espace de la version appliquée (E1.5), pour une page racine.
+    space: Option<String>,
 }
 
 #[derive(Default)]
@@ -286,6 +297,7 @@ impl SyncReport {
         self.newer = next.newer;
         self.docs_sent += next.docs_sent;
         self.docs_received += next.docs_received;
+        self.spaces_changed |= next.spaces_changed;
         self.devices = next.devices;
     }
 }
@@ -347,6 +359,8 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
     // 0. Journal des documents tenus en Yjs (#101), clé du journal intime (#111).
     pull_docs(store, options, &mut report)?;
     sync_journal_keys(store, options)?;
+    // Espaces avant les pages (E1.5) : l'espace d'une page reçue existe quand elle s'applique.
+    report.spaces_changed = sync_spaces(store, options)?;
 
     // 1. Fichiers distants nouveaux depuis le dernier passage.
     let stamps = lock()?.sync_file_stamps()?;
@@ -453,7 +467,12 @@ fn scan_remote(
             match record {
                 // Le nom et l'auteur doivent correspondre à l'emplacement du fichier.
                 Ok(record) if record.device == device_id && options.vault.file_name("page", &record.id) == stem => {
-                    let hash = content_hash_with(record.page.as_ref(), record.meta.as_ref(), record.yjs);
+                    let hash = content_hash_in(
+                        record.page.as_ref(),
+                        record.meta.as_ref(),
+                        record.yjs,
+                        record.space.as_deref(),
+                    );
                     remotes.entry(record.id.clone()).or_default().push(Remote {
                         record,
                         hash,
@@ -506,7 +525,8 @@ fn snapshot(
         };
         let meta = metas.remove(&summary.id);
         let yjs = yjs_ids.contains(&summary.id);
-        let hash = content_hash_with(Some(&page), meta.as_ref(), yjs);
+        let space = published_space(Some(&page), &summary.space_id);
+        let hash = content_hash_in(Some(&page), meta.as_ref(), yjs, space.as_deref());
         let dirty = row.is_none_or(|r| r.deleted || r.hash != hash);
         locals.insert(
             summary.id.clone(),
@@ -520,6 +540,7 @@ fn snapshot(
                 dirty,
                 touched: !dirty && !unchanged,
                 yjs,
+                space,
             },
         );
     }
@@ -539,6 +560,7 @@ fn snapshot(
                     dirty: !row.deleted,
                     touched: false,
                     yjs: false,
+                    space: None,
                 },
             );
         }
@@ -557,6 +579,7 @@ fn snapshot(
                 dirty: false,
                 touched: false,
                 yjs: false,
+                space: None,
             },
         );
     }
@@ -644,6 +667,7 @@ fn resolve(
                 page: local.page.clone(),
                 meta: published.clone(),
                 yjs: local.yjs,
+                space: local.space.clone(),
             });
             out.row = Some(row(id, &vv, local.page.as_ref(), &local.hash));
         } else if local.touched {
@@ -663,6 +687,7 @@ fn resolve(
             meta: published.as_ref(),
             hash: local.hash.clone(),
             yjs: local.yjs,
+            space: local.space.as_deref(),
         });
     } else if let Some(hash) = &local.synced {
         candidates.push(Candidate {
@@ -671,6 +696,7 @@ fn resolve(
             meta: published.as_ref(),
             hash: hash.clone(),
             yjs: local.yjs,
+            space: local.space.as_deref(),
         });
     }
     candidates.extend(fresh.iter().map(|r| Candidate {
@@ -679,6 +705,7 @@ fn resolve(
         meta: r.record.meta.as_ref(),
         hash: r.hash.clone(),
         yjs: r.record.yjs,
+        space: r.record.space.as_deref(),
     }));
     // Têtes : versions qu'aucune autre ne prolonge.
     let mut heads: Vec<&Candidate> = Vec::new();
@@ -733,6 +760,7 @@ fn resolve(
             page: kept.clone(),
             meta: winner.meta.cloned(),
             yjs,
+            space: winner.space.map(str::to_owned),
         });
         let mut copy_id = None;
         let mut copied = HashSet::new();
@@ -757,6 +785,7 @@ fn resolve(
                 page: Some(copy.clone()),
                 meta: None,
                 yjs: false,
+                space: None,
             });
             let copy_row = row(&copy.id, &vv, Some(&copy), &hash);
             out.copies.push((copy, copy_row));
@@ -777,7 +806,7 @@ fn resolve(
 
     // Contenu local gardé à la place de celui d'une version non Yjs : empreinte de la fusion.
     let hash = if keep_local && !winner.yjs {
-        content_hash_with(kept.as_ref(), winner.meta, yjs)
+        content_hash_in(kept.as_ref(), winner.meta, yjs, winner.space)
     } else {
         winner.hash.clone()
     };
@@ -786,6 +815,7 @@ fn resolve(
         out.meta = kept.as_ref().and(winner.meta).cloned();
         out.received = true;
         out.yjs = yjs;
+        out.space = winner.space.map(str::to_owned);
     }
     out.row = Some(row(id, &merged, kept.as_ref(), &hash));
     out
@@ -835,6 +865,8 @@ fn apply(
     let mut yjs_pages: HashSet<&str> = HashSet::new();
     let mut metas: Vec<&PageMeta> = Vec::new();
     let mut deletions = Vec::new();
+    // Espaces des pages racines reçues (E1.5), appliqués une fois les pages en place.
+    let mut spaces: Vec<(&str, &str)> = Vec::new();
     for (id, page_plan) in &plan.pages {
         // Modifiée pendant la synchronisation : on n'écrase rien, le prochain passage s'en charge.
         let meta_unchanged = current_meta.get(id) == locals[id].meta.as_ref();
@@ -849,6 +881,9 @@ fn apply(
         match &page_plan.apply {
             Some(Some(page)) => {
                 upserts.insert(id, page);
+                if let Some(space) = &page_plan.space {
+                    spaces.push((id, space));
+                }
                 if page_plan.yjs {
                     yjs_pages.insert(id);
                 }
@@ -898,6 +933,12 @@ fn apply(
                 import_with_doc_state(store, page, yjs_pages.contains(id))?;
                 report.changed.push(id.to_owned());
             }
+        }
+    }
+    for (id, space) in spaces {
+        // Espace inconnu ici (pas encore reçu) : la page reste où elle est jusqu'au suivant.
+        if store.assign_root_space(id, space)? {
+            report.changed.push(id.to_owned());
         }
     }
     for meta in metas {
@@ -1086,6 +1127,41 @@ fn sync_journal_keys(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Resul
         write_atomic(&own, &seal_json(options.vault, "journal-keys", &local)?)?;
     }
     Ok(())
+}
+
+/// Espaces (E1.5) : chaque appareil publie les siens, suppressions comprises, dans `spaces.enc`,
+/// et reprend ceux des autres ; pour chaque espace, la modification la plus récente l'emporte
+/// (`SqliteStore::merge_spaces`). Un espace qui contient des pages n'est jamais supprimé.
+fn sync_spaces(store: &Mutex<SqliteStore>, options: &SyncOptions) -> Result<bool> {
+    let lock = || store.lock().map_err(|_| SyncError::Poisoned);
+    let mut received = Vec::new();
+    if let Ok(devices) = std::fs::read_dir(options.root.join(DEVICES_DIR)) {
+        for device in devices.flatten() {
+            if device.file_name().to_str() == Some(options.device) {
+                continue;
+            }
+            let Ok(data) = std::fs::read(device.path().join(SPACES_FILE)) else {
+                continue;
+            };
+            // Illisible pour l'instant (copie en cours) : relu au prochain passage.
+            if let Ok(list) = open_json::<Vec<SpaceState>>(options.vault, "spaces", &data) {
+                received.extend(list);
+            }
+        }
+    }
+    let (changed, local) = {
+        let store = lock()?;
+        let changed = store.merge_spaces(&received)?;
+        (changed, store.space_states()?)
+    };
+    let own = options.root.join(DEVICES_DIR).join(options.device).join(SPACES_FILE);
+    let published = std::fs::read(&own)
+        .ok()
+        .and_then(|data| open_json::<Vec<SpaceState>>(options.vault, "spaces", &data).ok());
+    if published.as_ref() != Some(&local) {
+        write_atomic(&own, &seal_json(options.vault, "spaces", &local)?)?;
+    }
+    Ok(changed)
 }
 
 /// Nom et date de dernière synchronisation de cet appareil, réécrits au plus une fois par heure

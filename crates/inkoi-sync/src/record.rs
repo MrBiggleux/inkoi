@@ -53,6 +53,15 @@ pub struct PageRecord {
     /// Absent des versions d'avant (ignoré par elles à la lecture).
     #[serde(default, skip_serializing_if = "is_false")]
     pub yjs: bool,
+    /// Espace d'une page racine (E1.5, ADR 0017 §4) ; une sous-page prend celui de son parent.
+    /// Absent des versions d'avant (ignoré par elles à la lecture) : l'espace d'ici est gardé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space: Option<String>,
+}
+
+/// Espace publié avec une page : seulement à la racine (une sous-page suit son parent).
+pub fn published_space(page: Option<&Page>, space: &str) -> Option<String> {
+    page.filter(|p| p.parent_id.is_none()).map(|_| space.to_owned())
 }
 
 fn is_false(value: &bool) -> bool {
@@ -94,6 +103,13 @@ fn hashed_content(page: &Page, yjs: bool) -> Value {
 
 /// [`content_hash`] d'une version qui peut être tenue en Yjs : son contenu n'y entre pas.
 pub fn content_hash_with(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool) -> String {
+    content_hash_in(page, meta, yjs, None)
+}
+
+/// [`content_hash_with`] avec l'espace d'une page racine (E1.5). Il n'y entre qu'hors de
+/// « Personnel » : les empreintes d'avant les espaces ne changent pas, et aucune page n'est
+/// renvoyée pour rien après la mise à jour.
+pub fn content_hash_in(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool, space: Option<&str>) -> String {
     match page {
         None => "supprimée".into(),
         Some(p) => {
@@ -120,6 +136,9 @@ pub fn content_hash_with(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool
                 if let Some(description) = &meta.description {
                     value["meta"]["description"] = serde_json::to_value(description).unwrap_or_default();
                 }
+            }
+            if let Some(space) = space.filter(|s| p.parent_id.is_none() && *s != inkoi_core::PERSONAL_SPACE) {
+                value["space"] = space.into();
             }
             digest(&value)
         }
@@ -289,19 +308,49 @@ mod tests {
                 }),
             }),
             yjs: false,
+            space: Some("travail".into()),
         };
         let sealed = seal_json(&vault, "page", &record).unwrap();
         assert_eq!(open_json::<PageRecord>(&vault, "page", &sealed).unwrap(), record);
         // Version écrite avant la synchronisation des métadonnées : toujours lisible.
-        let old = PageRecord { meta: None, ..record };
+        let old = PageRecord {
+            meta: None,
+            space: None,
+            ..record
+        };
         let sealed = seal_json(&vault, "page", &old).unwrap();
-        assert!(!String::from_utf8_lossy(&serde_json::to_vec(&old).unwrap()).contains("meta"));
+        let json = String::from_utf8_lossy(&serde_json::to_vec(&old).unwrap()).into_owned();
+        assert!(!json.contains("meta") && !json.contains("space"));
         assert_eq!(open_json::<PageRecord>(&vault, "page", &sealed).unwrap(), old);
         let sealed = seal_attachment(&vault, "a.pdf", b"%PDF").unwrap();
         assert_eq!(
             open_attachment(&vault, &sealed).unwrap(),
             ("a.pdf".to_string(), b"%PDF".to_vec())
         );
+    }
+
+    #[test]
+    fn space_enters_the_hash_of_a_root_page_outside_personal() {
+        let root = page(json!({"type": "doc"}));
+        let plain = content_hash(Some(&root), None);
+        // « Personnel » ou aucun espace : l'empreinte d'avant les espaces (E1.5).
+        assert_eq!(content_hash_in(Some(&root), None, false, None), plain);
+        assert_eq!(
+            content_hash_in(Some(&root), None, false, Some(inkoi_core::PERSONAL_SPACE)),
+            plain
+        );
+        assert_ne!(content_hash_in(Some(&root), None, false, Some("travail")), plain);
+        // Une sous-page suit son parent : son espace n'y entre pas.
+        let child = Page {
+            parent_id: Some("parent".into()),
+            ..root.clone()
+        };
+        assert_eq!(
+            content_hash_in(Some(&child), None, false, Some("travail")),
+            content_hash(Some(&child), None)
+        );
+        assert_eq!(published_space(Some(&child), "travail"), None);
+        assert_eq!(published_space(Some(&root), "travail").as_deref(), Some("travail"));
     }
 
     #[test]

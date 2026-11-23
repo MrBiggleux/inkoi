@@ -37,6 +37,8 @@ export interface SyncReport {
   docsReceived: number;
   /** Coffre passé du format 1 au format 2 pendant ce passage (#102) : documents amorcés. */
   migrated: number | null;
+  /** Espaces créés, renommés ou supprimés par un autre appareil (E1.5) : à relire. */
+  spacesChanged?: boolean;
   devices: SyncDevice[];
 }
 

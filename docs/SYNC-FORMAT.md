@@ -14,6 +14,7 @@ opaques : ni titres, ni contenu, ni identifiants, ni types de pièces jointes.
 notylus-sync.json                                en-tête en clair (§ 1)
 devices/<appareil>/device.enc                    nom de l'appareil, dernière synchronisation (§ 3)
 devices/<appareil>/journal-keys.enc              enveloppes de la clé du journal intime (§ 7)
+devices/<appareil>/spaces.enc                    espaces de l'appareil et suppressions (§ 8)
 devices/<appareil>/pages/<nom>.enc               dernière version de chaque page, format 1 (§ 4)
 devices/<appareil>/docs/<nom>/<seq>.enc          journal Yjs : une mise à jour (§ 5)
 devices/<appareil>/docs/<nom>/s<seq>.enc         journal Yjs : instantané des mises à jour 1..=seq (§ 5)
@@ -139,7 +140,8 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
     "…": "…"
   },
   "meta": { "pinned": false, "tags": [], "appearance": null },
-  "yjs": true
+  "yjs": true,
+  "space": "personal"
 }
 ```
 
@@ -154,6 +156,11 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
   versions plus anciennes l'ignorent. Le contenu d'une telle version n'est qu'un aperçu pour ces appareils : il
   n'entre pas dans les empreintes (remplacé par la marque `"yjs"`) et n'est jamais appliqué sur un document qui a un
   état Yjs, dont le contenu vient du journal (§ 5).
+- **`space`** (E1.5, ADR 0017 §4) : espace d'une page **racine** ; absent pour une sous-page, qui prend toujours
+  l'espace de son parent, et des versions d'avant (les versions plus anciennes l'ignorent). Une version reçue avec un
+  espace connu ici y range la page et sa branche (`assign_root_space`) ; sans espace, ou avec un espace pas encore
+  reçu, la page garde le sien. Il n'entre dans l'empreinte qu'hors de « Personnel » (`personal`) : les empreintes
+  d'avant les espaces ne changent pas, et rien n'est renvoyé après la mise à jour.
 - **Contrôles** : `device` doit être le dossier du fichier, et `<nom>` le nom opaque de `id`. Sinon le fichier est
   illisible.
 - **Conflits** : deux versions parallèles se départagent de façon déterministe. Une page existante l'emporte sur une
@@ -305,3 +312,19 @@ clé de secours.
   copie s'ouvre avec la même clé, et seule la marque « (version en conflit) » est en clair.
 - **Retirer le verrouillage** ne vaut que pour l'appareil : ses enveloppes reviennent des autres au passage suivant.
   Pour le retirer, il faut le faire sur chaque appareil.
+
+## 8. Espaces (E1.5, ADR 0017 §4)
+
+`spaces.enc` (nature `spaces`) liste les espaces de l'appareil et ses suppressions, en JSON (`SpaceState`) :
+`id`, `name` (vide pour « Personnel » d'origine, affiché traduit), `icon`, `color` (nom de teinte de la palette),
+`position`, `updatedAt`, et `deleted: true` pour une suppression (les autres champs sont alors vides).
+
+- **Fusion** (`SqliteStore::merge_spaces`) : à chaque passage, avant les versions de pages, l'appareil reprend les
+  espaces des autres. Pour chaque espace, l'état le plus récent (`updatedAt`) l'emporte ; à égalité, l'espace existant
+  plutôt que sa suppression. Renommer, changer la teinte ou l'ordre date l'espace. Le fichier n'est réécrit que si la
+  liste a changé.
+- **Suppressions** : supprimer un espace (vide) laisse une tombe datée (réglage `spaces.deleted`, jamais exporté). Une
+  suppression reçue n'efface qu'un espace vide ici, et jamais le dernier : sinon l'espace est redaté, et sa nouvelle
+  version le fait revenir sur les autres appareils. Un espace qui contient des pages n'est donc jamais supprimé par la
+  synchronisation.
+- **Pas de synchronisation partielle** : tous les espaces vont dans le même coffre.
