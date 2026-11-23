@@ -2,6 +2,16 @@
 export const panels = {
   pages: { title: 'Pages' },
   tasks: { title: 'Tâches' },
+  index: {
+    title: 'Index',
+    noDocument: 'L’index montre les termes marqués du document ouvert.',
+    empty:
+      'Aucun terme marqué. Sélectionnez un mot puis {keys}, ou le bouton Index de la barre de mise en forme.',
+    hint: 'Termes de ce document ; la page Index du livre réunit ceux de toutes ses parties.',
+    occurrence: 'Aller à l’occurrence {n} de « {term} »',
+    edit: 'Modifier « {term} »',
+    count: { one: '{n} terme', other: '{n} termes' },
+  },
   outline: {
     title: 'Sommaire',
     empty: 'Aucun titre dans ce document. Ajoutez-en avec « # » en début de ligne.',

@@ -16,6 +16,7 @@ use zip::write::SimpleFileOptions;
 use zip::CompressionMethod;
 
 use crate::convert::Assets;
+use crate::index::IndexRef;
 use crate::model::{Align, Block, Book, Inline, Part};
 use crate::{BookError, Result};
 
@@ -130,6 +131,10 @@ impl Writer<'_> {
                     body.inlines(inlines);
                     let text = body.out;
                     self.notes.pending.push((n, text));
+                }
+                // Ancre d'un terme de l'index (L1.7), cible des liens de la page Index.
+                Inline::IndexMark { id, .. } => {
+                    let _ = write!(self.out, "<span id=\"idx-{id}\"></span>");
                 }
             }
         }
@@ -290,6 +295,10 @@ hr { border: 0; border-top: 1px solid; width: 30%; margin: 1.5em auto; }
 .cover-image img { max-width: 100%; max-height: 100vh; }
 .toc ol { list-style: none; padding-left: 0; }
 .toc ol ol { padding-left: 1.5em; }
+ul.index, ul.index ul { list-style: none; padding-left: 0; margin: 0; }
+ul.index li { text-indent: -1.2em; padding-left: 1.2em; }
+ul.index ul { margin-left: 1.2em; }
+.index-group { margin: 1.2em 0 0.3em; }
 ";
 
 /// Page XHTML complète.
@@ -419,6 +428,9 @@ fn render_part(book: &Book, part: &Part, file: String, notes: &mut Notes, cover_
             esc(&title, &mut w.out);
             w.out.push_str("</h1>\n");
             w.blocks(&part.blocks);
+            if part.role == BookRole::Index {
+                index_list(book, &mut w.out);
+            }
             w.flush_notes();
             w.out.push_str("</section>\n");
             let level = if matches!(part.role, BookRole::BackCover) {
@@ -440,6 +452,60 @@ fn render_part(book: &Book, part: &Part, file: String, notes: &mut Notes, cover_
         title,
         toc_level,
         landmark,
+    }
+}
+
+/// Index (L1.7) : entrées groupées par lettre, chaque occurrence en lien vers sa partie (une
+/// partie n'est citée qu'une fois par entrée ; une liseuse n'a pas de numéros de page).
+fn index_list(book: &Book, out: &mut String) {
+    let links = |refs: &[IndexRef], out: &mut String| {
+        let mut seen = Vec::new();
+        for r in refs {
+            if seen.contains(&r.part) {
+                continue;
+            }
+            out.push_str(if seen.is_empty() { " " } else { ", " });
+            seen.push(r.part);
+            let title = book.parts.get(r.part).map_or("", |p| p.title.as_str());
+            let _ = write!(
+                out,
+                "<a href=\"part-{:03}.xhtml#idx-{}\">{}</a>",
+                r.part + 1,
+                r.id,
+                escaped(if title.trim().is_empty() { "→" } else { title })
+            );
+        }
+    };
+    let mut group: Option<&str> = None;
+    for entry in &book.index {
+        if group != Some(entry.group.as_str()) {
+            if group.is_some() {
+                out.push_str("</ul>\n");
+            }
+            group = Some(&entry.group);
+            let _ = write!(
+                out,
+                "<h2 class=\"index-group\">{}</h2>\n<ul class=\"index\">\n",
+                escaped(&entry.group)
+            );
+        }
+        out.push_str("<li>");
+        esc(&entry.term, out);
+        links(&entry.refs, out);
+        if !entry.subs.is_empty() {
+            out.push_str("\n<ul>\n");
+            for sub in &entry.subs {
+                out.push_str("<li>");
+                esc(&sub.term, out);
+                links(&sub.refs, out);
+                out.push_str("</li>\n");
+            }
+            out.push_str("</ul>\n");
+        }
+        out.push_str("</li>\n");
+    }
+    if group.is_some() {
+        out.push_str("</ul>\n");
     }
 }
 
@@ -712,6 +778,7 @@ mod tests {
             labels: Labels {
                 contents: "Table des matières".into(),
             },
+            index: Vec::new(),
             parts: vec![
                 part(
                     BookRole::Cover,
@@ -811,6 +878,45 @@ mod tests {
         // Table des matières dans le fil du livre.
         assert!(get("OEBPS/text/part-003.xhtml").contains("<a href=\"part-005.xhtml\">Chapitre 1</a>"));
         assert!(files.iter().any(|(n, _)| n == "OEBPS/images/0.png"));
+    }
+
+    #[test]
+    fn the_index_links_each_marked_term_to_its_chapters() {
+        let (mut book, assets) = sample();
+        let mark = |entry: &str| Block::Paragraph {
+            inlines: vec![
+                Inline::IndexMark {
+                    id: 0,
+                    entry: entry.into(),
+                    sub: None,
+                },
+                Inline::text(entry),
+            ],
+            align: None,
+            indent: 0,
+        };
+        book.parts[4].blocks.push(mark("phare"));
+        book.parts[5].blocks.push(mark("Phare"));
+        book.parts[6].blocks.push(mark("phare"));
+        book.parts.push(part(BookRole::Index, "Index", 0, vec![]));
+        book.index = crate::index::build(&mut book.parts, "fr");
+        let bytes = epub(&book, assets, "livre", Utc::now()).unwrap();
+        let files = entries(&bytes);
+        let get = |name: &str| files.iter().find(|(n, _)| n == name).map(|(_, t)| t.clone()).unwrap();
+        assert!(get("OEBPS/text/part-005.xhtml").contains("<span id=\"idx-1\"></span>phare"));
+        let index = get("OEBPS/text/part-008.xhtml");
+        assert!(index.contains("<h2 class=\"index-group\">P</h2>"));
+        assert!(index.contains(
+            "<li>phare <a href=\"part-005.xhtml#idx-1\">Chapitre 1</a>, <a href=\"part-006.xhtml#idx-2\">Chapitre 2</a>, <a href=\"part-007.xhtml#idx-3\">Annexe</a></li>"
+        ));
+        roxmltree::Document::parse_with_options(
+            &index,
+            roxmltree::ParsingOptions {
+                allow_dtd: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
     }
 
     #[test]

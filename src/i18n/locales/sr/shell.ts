@@ -236,6 +236,7 @@ export const shell: Messages['shell'] = {
     commands: {
       quickNote: 'Brza beleška',
       outline: 'Prikaži sadržaj',
+      indexPanel: 'Prikaži indeks dokumenta',
       backlinks: 'Prikaži povratne veze',
       focus: 'Režim fokusa: samo stranica',
       templates: 'Pregledaj šablone',

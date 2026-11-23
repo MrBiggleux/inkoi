@@ -11,6 +11,7 @@ export const shortcuts = {
   names: {
     footnote: 'Insérer une note de bas de page',
     define: 'Définir le mot ou la sélection (IA)',
+    indexTerm: 'Ajouter la sélection à l’index du livre',
     bulletTask: 'Bullet journal : tâche •',
     bulletEvent: 'Bullet journal : événement ○',
     bulletNote: 'Bullet journal : note –',

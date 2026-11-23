@@ -520,4 +520,19 @@ export const editor = {
     },
     marks: { none: '', priority: 'prioritaire', inspiration: 'inspiration' },
   },
+  // Termes de l'index du livre (L1.7).
+  indexTerm: {
+    title: 'Terme de l’index',
+    add: 'Index',
+    addTitle: 'Ajouter à l’index ({keys})',
+    marked: 'Texte marqué : « {text} »',
+    entry: 'Entrée',
+    entryPlaceholder: 'Vide : « {text} »',
+    sub: 'Sous-entrée (facultative)',
+    subPlaceholder: 'Par exemple : gardien',
+    hint: 'À l’export, la partie « Index » du livre liste ce terme avec ses numéros de page (PDF) ou des liens (EPUB).',
+    save: 'Enregistrer',
+    remove: 'Retirer de l’index',
+    cancel: 'Annuler',
+  },
 };

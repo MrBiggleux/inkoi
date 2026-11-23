@@ -157,15 +157,18 @@ pub fn assemble(
         });
     }
     progress(total, total);
+    let language = language(&content, &options.fallback_language);
+    let index = crate::index::build(&mut parts, &language);
     let book = Book {
         title: page.title.clone(),
         subtitle: content.subtitle.clone().filter(|s| !s.trim().is_empty()),
         author: content.author.clone().filter(|s| !s.trim().is_empty()),
         publisher: content.publisher.clone().filter(|s| !s.trim().is_empty()),
         isbn: content.isbn.clone().filter(|s| !s.trim().is_empty()),
-        language: language(&content, &options.fallback_language),
+        language,
         layout: layout(&content),
         parts,
+        index,
         labels: options.labels.clone(),
     };
     Ok((book, assets))

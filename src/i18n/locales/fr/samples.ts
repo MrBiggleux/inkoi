@@ -356,6 +356,8 @@ export const samples = {
       text2:
         'Chaque soir, quelqu’un allumait la lanterne du vieux phare, que personne ne gardait plus depuis des années.',
       index: 'Index',
+      /** Termes marqués pour l'index (L1.7), séparés par des virgules. */
+      indexTerms: 'brume, mer, lanterne, phare',
     },
     tracking: {
       title: 'Suivi du projet Acme',

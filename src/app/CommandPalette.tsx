@@ -8,6 +8,7 @@ import {
   LayoutTemplate,
   LibraryBig,
   ListTree,
+  Tags,
   Maximize2,
   MessagesSquare,
   Moon,
@@ -275,6 +276,13 @@ function PaletteContent() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <ListTree size={16} />,
         run: () => useLayout.getState().show('outline'),
+      },
+      {
+        id: 'indexPanel',
+        label: t('shell.commandPalette.commands.indexPanel'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <Tags size={16} />,
+        run: () => useLayout.getState().show('index'),
       },
       {
         id: 'backlinks',

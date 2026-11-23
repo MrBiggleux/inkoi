@@ -5,6 +5,10 @@ import { lazy } from 'react';
 export const OutlinePanel = lazy(() =>
   import('@/features/panels/OutlinePanel').then((m) => ({ default: m.OutlinePanel })),
 );
+// Index du livre (L1.7).
+export const IndexPanel = lazy(() =>
+  import('@/features/panels/IndexPanel').then((m) => ({ default: m.IndexPanel })),
+);
 export const InsertPanel = lazy(() =>
   import('@/features/panels/InsertPanel').then((m) => ({ default: m.InsertPanel })),
 );

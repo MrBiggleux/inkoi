@@ -222,6 +222,7 @@ export const shell = {
     commands: {
       quickNote: 'Note rapide',
       outline: 'Afficher le sommaire',
+      indexPanel: 'Afficher l’index du document',
       backlinks: 'Afficher les rétroliens',
       focus: 'Mode focus : la page seule',
       templates: 'Parcourir les modèles',

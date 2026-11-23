@@ -3,6 +3,16 @@ import type { Messages } from '../../index';
 export const panels: Messages['panels'] = {
   pages: { title: 'Stranice' },
   tasks: { title: 'Zadaci' },
+  index: {
+    title: 'Indeks',
+    noDocument: 'Indeks prikazuje označene pojmove otvorenog dokumenta.',
+    empty:
+      'Nema označenih pojmova. Izaberite reč pa {keys}, ili dugme Indeks na traci za oblikovanje.',
+    hint: 'Pojmovi ovog dokumenta; stranica Indeks knjige okuplja pojmove svih njenih delova.',
+    occurrence: 'Idi na pojavu {n} pojma „{term}”',
+    edit: 'Izmeni „{term}”',
+    count: { one: '{n} pojam', few: '{n} pojma', other: '{n} pojmova' },
+  },
   outline: {
     title: 'Sadržaj',
     empty: 'U ovom dokumentu nema naslova. Dodaj ih sa „#“ na početku reda.',

@@ -3,6 +3,15 @@ import type { Messages } from '../../index';
 export const panels: Messages['panels'] = {
   pages: { title: 'Pages' },
   tasks: { title: 'Tasks' },
+  index: {
+    title: 'Index',
+    noDocument: 'The index shows the marked terms of the open document.',
+    empty: 'No marked term. Select a word then {keys}, or the Index button of the formatting bar.',
+    hint: 'Terms of this document; the book’s Index page gathers those of all its parts.',
+    occurrence: 'Go to occurrence {n} of “{term}”',
+    edit: 'Edit “{term}”',
+    count: { one: '{n} term', other: '{n} terms' },
+  },
   outline: {
     title: 'Outline',
     empty: 'No heading in this document. Add one with “#” at the start of a line.',

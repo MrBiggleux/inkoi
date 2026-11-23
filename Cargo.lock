@@ -3034,6 +3034,7 @@ dependencies = [
  "typst-layout",
  "typst-pdf",
  "typst-svg",
+ "unicode-normalization",
  "zip",
 ]
 

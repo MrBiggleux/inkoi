@@ -116,10 +116,45 @@ pub fn plain_text(node: &Value) -> String {
     out.trim().to_owned()
 }
 
+/// Marque d'index (`indexTerm`) d'un texte, comparée par valeur d'un texte à l'autre.
+fn index_mark(node: &Value) -> Option<&Value> {
+    node.get("marks")?.as_array()?.iter().find(|m| kind(m) == "indexTerm")
+}
+
 /// Éléments en ligne d'un paragraphe ou d'un titre.
 pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
     let mut out = Vec::new();
-    for node in nodes {
+    // Terme d'index en cours (L1.7) : une seule ancre pour une suite de textes marqués ensemble
+    // (« **phare** des brumes » marqué d'un bloc).
+    let mut index_run: Option<&Value> = None;
+    for (at, node) in nodes.iter().enumerate() {
+        let term = index_mark(node);
+        if term.is_some() && term != index_run {
+            let entry = attr_str(term.unwrap_or(&Value::Null), "entry")
+                .map(str::trim)
+                .filter(|e| !e.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    nodes[at..]
+                        .iter()
+                        .take_while(|n| index_mark(n) == term)
+                        .filter_map(|n| n.get("text").and_then(Value::as_str))
+                        .collect::<String>()
+                        .trim()
+                        .to_owned()
+                });
+            if !entry.is_empty() {
+                out.push(Inline::IndexMark {
+                    id: 0,
+                    entry,
+                    sub: attr_str(term.unwrap_or(&Value::Null), "sub")
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned),
+                });
+            }
+        }
+        index_run = term;
         match kind(node) {
             "text" => {
                 let text = node.get("text").and_then(Value::as_str).unwrap_or_default();
@@ -344,6 +379,39 @@ mod tests {
 
     fn text(t: &str) -> Value {
         json!({ "type": "text", "text": t })
+    }
+
+    #[test]
+    fn index_terms_leave_one_anchor_per_marked_run() {
+        let term = json!({ "type": "indexTerm", "attrs": { "entry": null, "sub": null } });
+        let named = json!({ "type": "indexTerm", "attrs": { "entry": " Phare  d'Ar-Men ", "sub": "gardien" } });
+        let doc = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [
+                { "type": "text", "text": "Le " },
+                { "type": "text", "text": "phare", "marks": [term, { "type": "bold" }] },
+                { "type": "text", "text": " des brumes", "marks": [term] },
+                { "type": "text", "text": ", puis " },
+                { "type": "text", "text": "le grand phare", "marks": [named] },
+            ]}
+        ]});
+        let blocks = document(&doc, &mut Assets::default());
+        let Block::Paragraph { inlines, .. } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        let marks: Vec<_> = inlines
+            .iter()
+            .filter_map(|i| match i {
+                Inline::IndexMark { entry, sub, .. } => Some((entry.as_str(), sub.as_deref())),
+                _ => None,
+            })
+            .collect();
+        // Sans entrée, le texte marqué (suite comprise) ; avec, l'entrée et la sous-entrée.
+        assert_eq!(
+            marks,
+            [("phare des brumes", None), ("Phare  d'Ar-Men", Some("gardien"))]
+        );
+        assert!(matches!(inlines[1], Inline::IndexMark { .. }));
+        assert_eq!(inlines.len(), 7);
     }
 
     #[test]

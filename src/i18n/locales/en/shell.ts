@@ -213,6 +213,7 @@ export const shell: Messages['shell'] = {
     commands: {
       quickNote: 'Quick note',
       outline: 'Show the outline',
+      indexPanel: 'Show the document index',
       backlinks: 'Show the backlinks',
       focus: 'Focus mode: the page only',
       templates: 'Browse templates',

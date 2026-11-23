@@ -131,6 +131,8 @@ const DEFS = {
   footnote: { combo: { mod: true, alt: true, key: 'F' } },
   /** Définition par l'IA du mot ou de la sélection (pas ⌘⌥D : il masque le Dock de macOS). */
   define: { combo: { mod: true, shift: true, key: 'D' } },
+  /** Terme de l'index du livre (L1.7), comme « Marquer l'entrée » de Word. */
+  indexTerm: { combo: { alt: true, shift: true, key: 'X' } },
   /** Carnets (#2) : zoom sous le pointeur. */
   notebookZoom: { combo: { mod: true, key: 'Wheel' } },
   // Arbre des pages
@@ -203,6 +205,7 @@ export const SHORTCUT_GROUPS: {
       'spelling',
       'footnote',
       'define',
+      'indexTerm',
       'notebookZoom',
       'bulletTask',
       'bulletEvent',

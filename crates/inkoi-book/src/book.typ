@@ -106,6 +106,9 @@
       linebreak()
     } else if item.type == "note" {
       footnote(inlines(item.inlines))
+    } else if item.type == "indexMark" {
+      // Ancre invisible d'un terme de l'index (L1.7) : la page Index y retrouve son numéro.
+      [#metadata(item.id)#label("idx-" + str(item.id))]
     }
   }
 }
@@ -217,6 +220,45 @@
   })
 }
 
+// Index (L1.7) : entrées triées par le cœur selon la langue du livre, numéros de page cliquables
+// (une page n'est citée qu'une fois par entrée).
+#let index-pages(refs) = context {
+  let seen = ()
+  let numbers = ()
+  for r in refs {
+    let at = locate(label("idx-" + str(r.id)))
+    let n = counter(page).at(at).first()
+    if n not in seen {
+      seen.push(n)
+      numbers.push(link(at, str(n)))
+    }
+  }
+  numbers.join(", ")
+}
+
+#let book-index(part) = {
+  heading(level: 1, supplement: CHAPTER, part.title)
+  blocks(part.blocks)
+  set par(first-line-indent: 0em, justify: false, hanging-indent: 1.2em, spacing: 0.35em)
+  set text(size: 0.92em)
+  columns(2, gutter: 1.6em, {
+    let current = none
+    for entry in book.index {
+      if entry.group != current {
+        current = entry.group
+        block(above: 1.1em, below: 0.5em, sticky: true, text(font: L.headingFonts, weight: "bold", entry.group))
+      }
+      par({
+        entry.term
+        if entry.refs.len() > 0 { [, ]; index-pages(entry.refs) }
+      })
+      for sub in entry.subs {
+        pad(left: 1.2em, par({ sub.term; [, ]; index-pages(sub.refs) }))
+      }
+    }
+  })
+}
+
 #let back-cover(part) = {
   pagebreak(weak: true, to: "even")
   page(..quiet, align(center + horizon, {
@@ -237,6 +279,8 @@
     contents(part)
   } else if role == "backCover" {
     back-cover(part)
+  } else if role == "index" {
+    book-index(part)
   } else if role == "part" {
     heading(level: 1, supplement: PART, part.title)
     blocks(part.blocks)

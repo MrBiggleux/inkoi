@@ -4,7 +4,7 @@ import { inspirationSample } from '@/features/portfolio/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
 import { useLanguageStore } from '@/store/language';
-import { b, calc, doc, h, p, todos, type TemplatePage } from './builders';
+import { b, calc, doc, h, p, todos, type TemplatePage, indexed } from './builders';
 import { BOOK_ROLE_KEY } from '@/lib/book';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
@@ -81,9 +81,11 @@ function demoExamples(): TemplatePage {
     ...(role !== 'chapter' && { appearance: { [BOOK_ROLE_KEY]: role } }),
     ...(children.length && { children }),
   });
+  // Quelques termes marqués pour l'index du livre (L1.7).
+  const terms = t('samples.demo.book.indexTerms').split(',');
   const chapter = (title: string, text: string) => ({
     ...part('chapter', title),
-    content: doc(p(text)),
+    content: doc(indexed(text, terms)),
   });
   const book: TemplatePage = {
     kind: 'book',

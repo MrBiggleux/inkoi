@@ -6,6 +6,8 @@
 use inkoi_core::book::BookRole;
 use serde::Serialize;
 
+use crate::index::IndexEntry;
+
 /// Le livre à composer : informations de l'œuvre, mise en page effective et parties.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +25,8 @@ pub struct Book {
     pub language: String,
     pub layout: Layout,
     pub parts: Vec<Part>,
+    /// Index des termes marqués (L1.7), trié selon la langue ; rendu par la partie « index ».
+    pub index: Vec<IndexEntry>,
     /// Libellés générés (table des matières, notes), dans la langue du livre.
     pub labels: Labels,
 }
@@ -167,6 +171,14 @@ pub enum Inline {
     Break,
     /// Note de bas de page (L1.1) : son numéro est calculé à la composition.
     Note { inlines: Vec<Inline> },
+    /// Ancre d'un terme de l'index (L1.7), juste avant le terme marqué ; `id` est attribué par
+    /// `index::build` dans l'ordre de lecture (`idx-<id>`).
+    IndexMark {
+        id: usize,
+        entry: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        sub: Option<String>,
+    },
 }
 
 impl Inline {

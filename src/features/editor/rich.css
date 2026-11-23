@@ -580,3 +580,10 @@
 .date-editor .field {
   margin-bottom: 8px;
 }
+
+/* Terme de l'index du livre (L1.7) : souligné en pointillé, discret. */
+.ProseMirror .index-term {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}

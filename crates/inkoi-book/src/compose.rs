@@ -200,6 +200,7 @@ mod tests {
             language: "fr".into(),
             layout: layout(&BookContent::default()),
             parts,
+            index: Vec::new(),
             labels: Labels {
                 contents: "Table des matières".into(),
             },
@@ -319,5 +320,47 @@ mod tests {
         assert!(text(&book) >= 2);
         book.layout.notes_per_chapter = false;
         assert!(text(&book) >= 2);
+    }
+
+    #[test]
+    fn the_index_page_finds_the_page_of_each_marked_term() {
+        std::env::set_var("INKOI_BOOK_NO_SYSTEM_FONTS", "1");
+        let marked = |entry: &str, sub: Option<&str>| Block::Paragraph {
+            inlines: vec![
+                Inline::IndexMark {
+                    id: 0,
+                    entry: entry.into(),
+                    sub: sub.map(str::to_owned),
+                },
+                Inline::text(entry),
+                Inline::text(" et la suite du texte."),
+            ],
+            align: None,
+            indent: 0,
+        };
+        let mut parts = vec![
+            part(
+                BookRole::Chapter,
+                "Un",
+                vec![marked("phare", None), marked("Écume", None)],
+            ),
+            part(BookRole::Chapter, "Deux", vec![marked("phare", Some("gardien"))]),
+            part(
+                BookRole::Chapter,
+                "Trois",
+                vec![marked("Phare", None), marked("1789", None)],
+            ),
+            part(BookRole::Index, "Index", vec![]),
+        ];
+        let index = crate::index::build(&mut parts, "fr");
+        let mut book = sample(parts);
+        book.index = index;
+        assert_eq!(book.index.len(), 3);
+        // Chaque ancre est trouvée une seule fois (sinon `locate` échoue et rien n'est composé).
+        let composed = compose(&book, Assets::default(), Output::Pdf, "livre").unwrap();
+        assert!(composed.pdf.unwrap().starts_with(b"%PDF"));
+        // Sans partie « index », les ancres restent invisibles et le livre se compose.
+        book.parts.pop();
+        assert!(compose(&book, Assets::default(), Output::Pdf, "livre").is_ok());
     }
 }

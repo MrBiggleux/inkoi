@@ -5,7 +5,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
-import { Bold, Code, Hash, Highlighter, Italic as ItalicIcon, Strikethrough } from 'lucide-react';
+import {
+  Bold,
+  Code,
+  Hash,
+  Highlighter,
+  Italic as ItalicIcon,
+  Strikethrough,
+  Tags,
+} from 'lucide-react';
 import { NodeSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
@@ -20,6 +28,10 @@ import { openExternal } from '@/lib/links';
 import type { Page } from '@/lib/types';
 import { useAgenda } from '@/store/agenda';
 import { useWorkspace } from '@/store/workspace';
+import { bookOf } from '@/lib/book';
+import { shortcutText } from '@/lib/shortcuts';
+import { IndexTermDialog } from './IndexTermDialog';
+import { openIndexTerm } from './indexTerms';
 import { BlockHandle } from './BlockHandle';
 import { TableMenu } from './blocks';
 import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
@@ -124,6 +136,8 @@ export function DocumentEditor({ page }: { page: Page }) {
 
 function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   const t = useT();
+  // Partie d'un livre (L1.7) : la barre de mise en forme propose « Ajouter à l'index ».
+  const inBook = useWorkspace((s) => bookOf(s.pages, page.id) !== null);
   const { ydoc } = doc;
   const [invalid, setInvalid] = useState(false);
   // Mises à jour pas encore enregistrées ; le JSON du document est lu à l'enregistrement (au plus
@@ -284,6 +298,14 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <button title={t('editor.format.markdown')} onClick={() => interpretMarkdown(editor)}>
           <Hash size={15} />
         </button>
+        {inBook && (
+          <button
+            title={t('editor.indexTerm.addTitle', { keys: shortcutText('indexTerm', t) })}
+            onClick={() => openIndexTerm(editor)}
+          >
+            <Tags size={15} />
+          </button>
+        )}
         <AiSelectionMenu editor={editor} pageId={page.id} />
       </BubbleMenu>
       <TableMenu editor={editor} />
@@ -301,6 +323,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       </div>
       <FootnoteList editor={editor} />
       <FootnoteEditorHost editor={editor} />
+      <IndexTermDialog />
       <ReviewPanel editor={editor} pageId={page.id} />
       <PageAiPanel editor={editor} pageId={page.id} />
       <button

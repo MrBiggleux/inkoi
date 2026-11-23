@@ -254,3 +254,9 @@ texte de la page.
   tel jour ») va dans une ref, consommée par un `useEffect` sans dépendances : aucun rendu de plus, et la règle
   `react-hooks/set-state-in-effect` reste satisfaite. Un `setState` dans l'effet aurait relancé un rendu pour rien.
   C'est un champ privé de composant Angular lu dans `ngAfterViewChecked`.
+- **Mesurer avant que l'écran ne soit repeint** : le menu IA de la barre de mise en forme
+  (`features/ai/AiSelectionMenu.tsx`) se recale dans la zone visible par un `useLayoutEffect`, qui s'exécute après la
+  mise à jour du DOM mais avant l'affichage : on mesure (`getBoundingClientRect`) et on corrige (`style.translate`)
+  sans qu'une image mal placée apparaisse. Un `useEffect` aurait laissé voir le menu coupé une fraction de seconde. Le
+  décalage passe par la propriété CSS `translate`, distincte du `transform` que l'animation (motion) réécrit à chaque
+  image. C'est l'équivalent d'un calcul dans `ngAfterViewInit`, ou du positionnement de l'Overlay CDK d'Angular.

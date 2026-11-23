@@ -350,6 +350,8 @@ export const samples: Messages['samples'] = {
       chapter2: 'Poglavlje 2 — Fenjer',
       text2: 'Svake večeri neko je palio fenjer starog svetionika, koji godinama niko nije čuvao.',
       index: 'Indeks',
+      /** Termes marqués pour l'index (L1.7), séparés par des virgules. */
+      indexTerms: 'magla, mora, fenjer, svetionika',
     },
     tracking: {
       title: 'Praćenje projekta Acme',

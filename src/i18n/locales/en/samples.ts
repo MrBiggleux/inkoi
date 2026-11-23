@@ -352,6 +352,8 @@ export const samples: Messages['samples'] = {
       text2:
         'Every evening, someone lit the lantern of the old lighthouse, which no one had kept for years.',
       index: 'Index',
+      /** Termes marqués pour l'index (L1.7), séparés par des virgules. */
+      indexTerms: 'mist, sea, lantern, lighthouse',
     },
     tracking: {
       title: 'Acme project tracking',

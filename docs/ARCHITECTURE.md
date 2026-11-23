@@ -1236,6 +1236,15 @@ epub:type="footnote"` en fin de partie, avec lien retour, numérotées comme dan
 (même assemblage, avancement et annulation que le PDF, sans composition Typst) ; bouton « Exporter en EPUB » de
 `BookExportDialog`. Le moteur de démonstration réserve l'EPUB à l'application.
 
+Index manuel (L1.7) : marque TipTap `indexTerm` (`features/editor/indexTerms.ts`, attributs `entry` et `sub`,
+`null` : le texte marqué), posée par la fenêtre `IndexTermDialog` (barre de mise en forme d'une partie de livre,
+raccourci `indexTerm`) et listée par le panneau `index` (`features/panels/IndexPanel.tsx`). Le cœur lit la marque
+dans `convert.rs` : une ancre `Inline::IndexMark` avant chaque suite de textes marqués ensemble. `index::build`
+numérote les ancres dans l'ordre de lecture (`idx-<n>`), regroupe les entrées (casse et espaces ignorés) et les trie
+selon la langue du livre (lettres sans accents, lettres propres au serbe latin à leur rang, chiffres et signes en
+tête) ; `Book::index` les porte. La partie au rôle `index` les rend : en PDF, `book.typ` retrouve la page de chaque
+ancre (`locate`, numéros cliquables, une page citée une fois) ; en EPUB, des liens vers les ancres des parties.
+
 Manuscrit Word (L1.11) : `inkoi-core::docx` lit le `.docx` (roxmltree) en blocs ProseMirror avec, pour chaque
 paragraphe, ses indices de titre (style « Titre n » ou « Heading n », niveau hiérarchique du paragraphe ou du style,
 gras, corps moyen) ; texte, marques, liens web, notes de bas de page et de fin, listes, tableaux et images incorporées

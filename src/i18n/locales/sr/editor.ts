@@ -495,4 +495,19 @@ export const editor: Messages['editor'] = {
     },
     marks: { none: '', priority: 'prioritet', inspiration: 'inspiracija' },
   },
+  // Pojmovi indeksa knjige (L1.7).
+  indexTerm: {
+    title: 'Pojam indeksa',
+    add: 'Indeks',
+    addTitle: 'Dodaj u indeks ({keys})',
+    marked: 'Označen tekst: „{text}”',
+    entry: 'Odrednica',
+    entryPlaceholder: 'Prazno: „{text}”',
+    sub: 'Pododrednica (neobavezno)',
+    subPlaceholder: 'Na primer: čuvar',
+    hint: 'Pri izvozu, deo knjige „Indeks” navodi ovaj pojam sa brojevima strana (PDF) ili vezama (EPUB).',
+    save: 'Sačuvaj',
+    remove: 'Ukloni iz indeksa',
+    cancel: 'Otkaži',
+  },
 };

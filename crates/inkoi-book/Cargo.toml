@@ -12,6 +12,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 base64 = "0.22"
+# Tri de l'index (L1.7) : lettres sans accents, comme la recherche du cœur.
+unicode-normalization = "0.1"
 # EPUB 3 (L1.6) : archive comme les autres exports du cœur ; date de modification des métadonnées.
 zip = { version = "2", default-features = false, features = ["deflate"] }
 chrono.workspace = true

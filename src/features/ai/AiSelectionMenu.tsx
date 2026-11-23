@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { BookA, ChevronLeft, ListPlus, Sparkles, Square } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '@/bestiaire/Select';
 import {
   AI_ACTIONS,
@@ -23,6 +23,7 @@ import { useReview } from '@/store/review';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { keepInside } from '@/lib/keepInside';
 import { AiProviderMark } from './AiProviderMark';
 import { AiWritePanel } from './AiWritePanel';
 import { defineRange } from './define';
@@ -72,6 +73,13 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
   useEffect(() => {
     return () => current.current?.cancel();
   }, []);
+  // Le menu s'ouvre sous le bouton IA, aligné à sa droite : près de la marge gauche, il sortirait
+  // de la zone de l'éditeur. Astuce React : `useLayoutEffect` le recale avant que l'écran ne soit
+  // repeint, sans image intermédiaire mal placée.
+  const popover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (open) keepInside(popover.current);
+  }, [open, state.status]);
 
   // « Demander à l'IA » depuis la poignée d'un bloc : le bloc est déjà sélectionné.
   const openNonce = useAiMenu((s) => s.nonce);
@@ -136,6 +144,7 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={popover}
             className="ai-popover"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}

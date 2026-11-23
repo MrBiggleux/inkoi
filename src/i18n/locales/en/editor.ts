@@ -482,4 +482,19 @@ export const editor: Messages['editor'] = {
     },
     marks: { none: '', priority: 'priority', inspiration: 'inspiration' },
   },
+  // Book index terms (L1.7).
+  indexTerm: {
+    title: 'Index term',
+    add: 'Index',
+    addTitle: 'Add to the index ({keys})',
+    marked: 'Marked text: “{text}”',
+    entry: 'Entry',
+    entryPlaceholder: 'Empty: “{text}”',
+    sub: 'Sub-entry (optional)',
+    subPlaceholder: 'For example: keeper',
+    hint: 'On export, the book’s “Index” part lists this term with its page numbers (PDF) or links (EPUB).',
+    save: 'Save',
+    remove: 'Remove from the index',
+    cancel: 'Cancel',
+  },
 };

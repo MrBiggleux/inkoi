@@ -17,6 +17,7 @@ export const PANEL_IDS = [
   'tasks',
   'journal',
   'outline',
+  'index',
   'backlinks',
   'appearance',
   'insert',
@@ -41,13 +42,21 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [group('left', ['pages', 'tasks', 'journal'])],
     right: [
-      group('right', ['outline', 'backlinks', 'appearance', 'insert', 'format', 'assistant']),
+      group('right', [
+        'outline',
+        'index',
+        'backlinks',
+        'appearance',
+        'insert',
+        'format',
+        'assistant',
+      ]),
     ],
     bottom: [],
     footer: [],
   },
   // Assistant (#7) : fermé tant qu'on ne l'ouvre pas (menu Panneaux, palette), IA ou non.
-  hidden: ['assistant', 'insert', 'format'],
+  hidden: ['assistant', 'insert', 'format', 'index'],
   collapsed: ['right'],
 };
 

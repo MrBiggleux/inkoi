@@ -57,6 +57,34 @@ export const p = (...parts: (string | Node)[]): Node => ({
 export const b = (value: string) => text(value, ['bold']);
 export const i = (value: string) => text(value, ['italic']);
 export const mark = (value: string) => text(value, ['highlight']);
+/**
+ * Paragraphe dont les mots de `terms` (première occurrence) sont marqués pour l'index du livre
+ * (L1.7) ; un mot absent du texte est ignoré.
+ */
+export const indexed = (value: string, terms: string[]): Node => {
+  const parts: (string | Node)[] = [];
+  let rest = value;
+  const found = terms
+    .map((term) => term.trim())
+    .filter(Boolean)
+    .map((term) => ({ term, at: value.toLowerCase().indexOf(term.toLowerCase()) }))
+    .filter(({ at }) => at >= 0)
+    .sort((a, b) => a.at - b.at);
+  let offset = 0;
+  for (const { term, at } of found) {
+    if (at < offset) continue;
+    parts.push(rest.slice(0, at - offset));
+    parts.push({
+      type: 'text',
+      text: value.slice(at, at + term.length),
+      marks: [{ type: 'indexTerm', attrs: { entry: null, sub: null } }],
+    });
+    rest = value.slice(at + term.length);
+    offset = at + term.length;
+  }
+  parts.push(rest);
+  return p(...parts);
+};
 export const empty = (): Node => ({ type: 'paragraph' });
 export const hr = (): Node => ({ type: 'horizontalRule' });
 export const quote = (value: string): Node => ({ type: 'blockquote', content: [p(value)] });

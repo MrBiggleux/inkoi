@@ -66,12 +66,33 @@ Le livre est composé par le cœur (`crates/inkoi-book`, Typst) à partir de cet
   (auteur, titre, sous-titre, éditeur ; au verso, mentions et ISBN), `dedication` (seule, à droite), `toc` (titre de
   la page, texte facultatif, puis la table des matières générée), `part` (titre sur une page de droite),
   `backCover` (dernière page, paire). Les autres rôles (`chapter`, `introduction`, `appendix`, `acknowledgements`,
-  `index`) s'ouvrent comme un chapitre ; l'index sera généré par L1.7.
+  `index`) s'ouvrent comme un chapitre ; la partie `index` reçoit en plus l'index généré (L1.7, ci-dessous).
 - **Polices** : les piles de l'application (`serif`, `literata`, `fraunces`, `inter`…) deviennent des familles ;
   Literata, Fraunces et Inter sont intégrées, les autres (`slab`, `mono`, manuscrites) sont cherchées sur le système
   avec une police intégrée en repli.
 - **Langue** : `language` réduit à son code principal (`fr-CA` → `fr`), sinon celle de l'interface ; elle choisit la
   césure.
+
+## Index (L1.7)
+
+Un terme de l'index est une marque `indexTerm` sur le texte d'une partie :
+
+```jsonc
+{
+  "type": "text",
+  "text": "phare",
+  "marks": [{ "type": "indexTerm", "attrs": { "entry": null, "sub": "gardien" } }],
+}
+```
+
+- `entry` : l'entrée de l'index ; `null` (ou vide) : le texte marqué. Des textes voisins portant la même marque
+  forment une seule occurrence (un mot en gras au milieu d'un terme).
+- `sub` : sous-entrée facultative.
+- Les entrées se regroupent sans tenir compte de la casse ni des espaces ; l'ordre suit la langue du livre.
+- La page est générée dans la partie au rôle `index` (son titre et son texte d'abord) : numéros de page en PDF, une
+  page citée une fois par entrée ; liens vers les chapitres en EPUB. Sans partie `index`, les marques sont sans effet.
+- Une version d'Inkoi d'avant L1.7 ne connaît pas la marque : le texte reste intact, mais la marque peut se perdre si
+  la partie y est modifiée.
 
 ## Export EPUB 3 (L1.6)
 

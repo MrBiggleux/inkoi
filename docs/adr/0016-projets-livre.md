@@ -100,6 +100,8 @@ couvertures par partie.
   langue du livre, avec les numéros de page en PDF et des liens en EPUB.
 - L'index automatique (fréquences, noms propres) reste hors du périmètre ; il pourra passer par
   l'IA, désactivée par défaut.
+- _Mise en œuvre (L1.7)_ : le tri est fait par le cœur (Typst n'a pas de tri selon la langue) ;
+  le gabarit ne fait que retrouver la page de chaque ancre.
 
 ### 5. Compteur de mots et objectifs
 

@@ -24,6 +24,21 @@ const WORDS: &str = "le la les un une des du de et à au aux en dans sur sous po
     émerveillement enchevêtrement renouvellement grand petit vieux sombre clair profond lointain fragile \
     immense étrange cœur œuvre sœur nœud être était avait fut sera pouvait devait savait";
 
+const INDEX_TERMS: [&str; 12] = [
+    "phare",
+    "phare/gardien",
+    "phare/lanterne",
+    "écume",
+    "Ouessant",
+    "marée",
+    "Œuvre",
+    "tempête",
+    "tempête/hiver",
+    "Brest",
+    "1789",
+    "îlot",
+];
+
 struct Rng(u64);
 impl Rng {
     fn next(&mut self, n: usize) -> usize {
@@ -60,6 +75,13 @@ fn chapter(words: &[&str], rng: &mut Rng, target: usize) -> Value {
             let s = sentence(words, rng);
             count += s.split(' ').count();
             inline.push(json!({ "type": "text", "text": s + " " }));
+            // Termes d'index (L1.7) : une centaine de marques réparties dans le livre.
+            if rng.next(12) == 0 {
+                let term = INDEX_TERMS[rng.next(INDEX_TERMS.len())];
+                let (entry, sub) = term.split_once('/').map_or((term, None), |(e, s)| (e, Some(s)));
+                inline.push(json!({ "type": "text", "text": format!("{entry} "),
+                    "marks": [{ "type": "indexTerm", "attrs": { "entry": null, "sub": sub } }] }));
+            }
             if rng.next(10) == 0 {
                 inline.push(json!({ "type": "footnote", "attrs": { "content": [{ "type": "text", "text": sentence(words, rng) }] } }));
             }
@@ -135,6 +157,8 @@ fn main() {
             chapter(&words, &mut rng, 3500),
         );
     }
+    let index = page(&store, PageKind::Document, Some(&book), "Index", empty.clone());
+    role(&store, &index, "index");
 
     let options = AssembleOptions {
         fallback_language: "fr".into(),

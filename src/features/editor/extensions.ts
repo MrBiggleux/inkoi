@@ -20,6 +20,7 @@ import { DrawingBlock } from './drawing';
 import { EmbedBlock } from './embed';
 import { EmojiSuggest } from './emoji';
 import { Footnote } from './footnotes';
+import { IndexTerm } from './indexTerms';
 import { InlineCalc } from './inlineCalc';
 import { Italic } from './italic';
 import { JiraIssueBlock } from './JiraIssueBlock';
@@ -95,6 +96,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     InlineCalc,
     // Notes de bas de page (L1.1, ADR 0016 §2).
     Footnote,
+    // Termes de l'index du livre (L1.7, ADR 0016 §4).
+    IndexTerm,
     LinkPreviewBlock,
     JiraIssueBlock,
     JiraListBlock,

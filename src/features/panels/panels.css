@@ -284,3 +284,75 @@
 .format-panel .select {
   width: 100%;
 }
+
+/* Panneau Index (L1.7) : entrées, sous-entrées et numéros des occurrences. */
+.index-panel {
+  padding: 10px 12px;
+  overflow: auto;
+}
+.index-panel .hint {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.index-entries,
+.index-entries ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.index-entries ul {
+  padding-left: 16px;
+}
+.index-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.index-entry-term {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.index-entry-refs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.index-ref {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.index-ref:hover,
+.index-ref:focus-visible {
+  border-color: var(--accent);
+}
+/* Zone de toucher de 44 px sur écran tactile. */
+@media (pointer: coarse) {
+  .index-ref {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
+/* Fenêtre « Terme de l'index ». */
+.modal.index-term-dialog {
+  width: min(460px, 96vw);
+}
+.index-term-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.index-term-form .modal-footer {
+  margin: 4px -18px -18px;
+}
