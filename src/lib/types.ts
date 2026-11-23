@@ -27,6 +27,9 @@ export type BookContent = Core.BookContent;
 export type BookRole = Core.BookRole;
 export type BookPart = Core.BookPart;
 export type BookOutline = Core.BookOutline;
+/** Mots écrits par jour et objectifs (L1.8). */
+export type WritingDay = Core.WritingDay;
+export type WritingStats = Core.WritingStats;
 
 /** Manuscrit Word découpé en livre (L1.11) : titres repérés, plan validé, livre créé. */
 export type HeadingSource = Core.HeadingSource;

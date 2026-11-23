@@ -31,6 +31,7 @@ import { useWorkspace } from '@/store/workspace';
 import { bookOf } from '@/lib/book';
 import { shortcutText } from '@/lib/shortcuts';
 import { IndexTermDialog } from './IndexTermDialog';
+import { DocumentStats } from '@/features/writing/DocumentStats';
 import { openIndexTerm } from './indexTerms';
 import { BlockHandle } from './BlockHandle';
 import { TableMenu } from './blocks';
@@ -322,6 +323,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <DocumentDecorations editor={editor} />
       </div>
       <FootnoteList editor={editor} />
+      {/* Mots, signes et temps de lecture (L1.8). */}
+      <DocumentStats editor={editor} />
       <FootnoteEditorHost editor={editor} />
       <IndexTermDialog />
       <ReviewPanel editor={editor} pageId={page.id} />

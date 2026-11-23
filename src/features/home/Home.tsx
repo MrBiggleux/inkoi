@@ -34,6 +34,7 @@ import {
   TasksWidget,
   TodayWidget,
 } from './widgets';
+import { WritingWidget } from '@/features/writing/WritingWidget';
 import './home.css';
 
 const WIDGETS: Record<WidgetType, () => ReactNode> = {
@@ -44,6 +45,7 @@ const WIDGETS: Record<WidgetType, () => ReactNode> = {
   pinned: () => <PinnedWidget />,
   jira: () => <JiraWidget />,
   onThisDay: () => <OnThisDayWidget />,
+  writing: () => <WritingWidget />,
 };
 
 /**

@@ -52,6 +52,11 @@ en profondeur), avec leur type, leur rôle, leur profondeur (0 pour un enfant di
 leur nombre de mots. Les mots viennent du texte déjà indexé pour la recherche (`search_text`,
 sans les titres) : aucun contenu n'est relu.
 
+## Objectifs d'écriture (L1.8)
+
+`goalWords` (mots du livre entier) et `dailyGoal` (mots écrits par jour) : entiers facultatifs, au plus 100 000 000.
+Les mots écrits ne sont pas dans le livre : ils restent sur l'appareil (table `writing_days`).
+
 ## Versions antérieures
 
 Une version d'Inkoi d'avant L1.2 lit `book` comme un type inconnu (`PageKind::Unknown`) : la page

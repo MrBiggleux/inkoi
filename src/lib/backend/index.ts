@@ -21,6 +21,7 @@ import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
   BookOutline,
+  WritingStats,
   ManuscriptImported,
   ManuscriptOutline,
   ManuscriptPlan,
@@ -137,6 +138,12 @@ export interface Backend {
     request: BookExportRequest,
     onProgress?: (progress: BookProgress) => void,
   ): Promise<Blob>;
+  /**
+   * Mots écrits par jour (L1.8) sur les `days` derniers jours, dans un livre (`scopeId`) ou dans
+   * tout l'espace (`null`), et série de jours d'écriture. Compte tenu par le cœur à chaque
+   * enregistrement de l'éditeur ; jamais pour une entrée scellée du journal.
+   */
+  writingStats(scopeId: string | null, days: number): Promise<WritingStats>;
   /** Interrompt un aperçu ou un export de livre (erreur `cancelled`). */
   bookCancel(opId: string): Promise<void>;
   /**

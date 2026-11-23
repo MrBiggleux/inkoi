@@ -4,6 +4,7 @@ description = "Lire, créer, modifier et supprimer les pages, leurs métadonnée
 permissions = [
   "allow-pages-list",
   "allow-books-outline",
+  "allow-writing-stats",
   "allow-books-preview",
   "allow-books-export-pdf",
   "allow-books-export-epub",

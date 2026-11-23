@@ -107,7 +107,15 @@ runningHeads?: boolean,
 /**
  * Numéros de page en pied.
  */
-pageNumbers?: boolean, };
+pageNumbers?: boolean, 
+/**
+ * Objectif de mots du livre entier (L1.8).
+ */
+goalWords?: number, 
+/**
+ * Objectif de mots écrits par jour (L1.8).
+ */
+dailyGoal?: number, };
 
 export type BookRole = "cover" | "titlePage" | "dedication" | "introduction" | "toc" | "part" | "chapter" | "appendix" | "index" | "acknowledgements" | "backCover";
 
@@ -122,6 +130,19 @@ depth: number,
 words: number, };
 
 export type BookOutline = { bookId: string, parts: Array<BookPart>, words: number, };
+
+export type WritingDay = { day: string, words: number, };
+
+export type WritingStats = { today: number, days: Array<WritingDay>, 
+/**
+ * Jours consécutifs avec des mots écrits, jusqu'à aujourd'hui (ou hier, si rien encore
+ * aujourd'hui : la série n'est pas perdue avant la fin de la journée).
+ */
+streak: number, 
+/**
+ * Meilleure journée de la période.
+ */
+best: number, };
 
 export type HeadingSource = "style" | "outline" | "signature" | "format";
 

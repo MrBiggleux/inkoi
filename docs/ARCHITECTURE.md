@@ -1216,6 +1216,15 @@ Regrouper, déplacer vers une partie ou monter d'un niveau passent par `move_pag
 `pages_move_many`) : plusieurs pages en une transaction, dans l'ordre donné, une page qui suit son ancêtre déplacé
 restant sous lui ; l'arbre est relu une seule fois. « Déplacer vers… » (`MoveDialog`) l'emploie aussi.
 
+Écriture (L1.8) : `inkoi-core::writing`, table `writing_days(page_id, day, start, words)` (migration en
+transaction, non synchronisée). `save_doc`, chemin de l'éditeur seulement, relit avant la première écriture du jour les mots de la page
+(texte de `search_text`, sans le titre) puis ceux d'après chaque enregistrement ; un import, la synchronisation ou une
+archive n'y passent pas, une entrée scellée du journal jamais. `writing_stats` (commande du même nom) somme par jour
+`max(words - start, 0)` dans la branche d'un livre ou tout l'espace, et calcule la série. Objectifs dans le livre
+(`goalWords`, `dailyGoal` de `BookContent`), écrits par `features/book/saveBook.ts` champ par champ (la mise en page
+n'écrase pas les objectifs). Interface : `features/writing/` (panneau du livre, barre d'état du document recomptée
+400 ms après la frappe, widget `writing` de l'accueil) ; règles du moteur de démonstration dans `lib/writing.ts`.
+
 Lecture du livre : `features/book/BookPartNav.tsx` (bandeau en tête de chaque partie et cartes en bas, raccourcis
 `bookPrevPart` / `bookNextPart`) et `BookReader.tsx` (mode lecture, chargé à la demande par `App`, store
 `bookReader`). Le lecteur virtualise les parties (hauteur estimée d'après les mots, puis mesurée), lit chacune à son

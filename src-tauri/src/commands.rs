@@ -512,6 +512,20 @@ pub async fn pages_save_doc(
     .await
 }
 
+/// Mots écrits par jour (L1.8) sur les `days` derniers jours, dans un livre (`scope_id`) ou dans
+/// tout l'espace ; série de jours d'écriture. Jour local de l'appareil.
+#[tauri::command]
+pub async fn writing_stats(
+    state: State<'_, AppState>,
+    scope_id: Option<String>,
+    days: u32,
+) -> CmdResult<inkoi_core::writing::WritingStats> {
+    db::read(&state, move |s| {
+        s.writing_stats(scope_id.as_deref(), inkoi_core::writing::today_local(), days)
+    })
+    .await
+}
+
 /// Plan d'un livre (L1.2, ADR 0016) : parties dans l'ordre de l'arbre, rôles et mots, lus sans
 /// relire les contenus.
 #[tauri::command]

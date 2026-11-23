@@ -11,6 +11,7 @@ import { addBookPart } from './actions';
 import { BookAddMenu } from './BookMenus';
 import { BookLayout } from './BookLayout';
 import { BookPlan } from './BookPlan';
+import { WritingPanel } from '@/features/writing/WritingPanel';
 import { loadPosition } from './reader';
 import { useBookOutline } from './useBookOutline';
 import { useBookReader } from '@/store/bookReader';
@@ -119,6 +120,13 @@ export function BookView({ page }: { page: Page }) {
           <p className="book-empty">{t('pages.book.empty')}</p>
         ))}
       {/* Clé : le panneau repart du contenu enregistré quand on ouvre un autre livre. */}
+      {/* Objectifs d'écriture et mots écrits par jour (L1.8). */}
+      <WritingPanel
+        key={`writing-${page.id}`}
+        bookId={page.id}
+        content={content}
+        totalWords={outline?.words ?? 0}
+      />
       <BookLayout key={page.id} pageId={page.id} content={content} />
     </div>
   );

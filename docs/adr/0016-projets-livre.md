@@ -116,6 +116,10 @@ couvertures par partie.
   sauvegarde, comme les autres.
 - Ce qui est privé reste privé : le journal verrouillé (ADR 0012) n'entre dans aucun compte
   partagé.
+- _Mise en œuvre (L1.8)_ : la table garde aussi les mots d'avant la première écriture du jour
+  (`start`), pour que seuls les mots ajoutés dans l'éditeur comptent (un import n'est pas une
+  journée d'écriture). La barre d'état du document compte dans l'interface, 400 ms après la
+  frappe ; le cœur compte pour l'historique et les livres.
 
 ### 6. Accueil et bibliothèque
 

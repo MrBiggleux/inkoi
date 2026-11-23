@@ -23,6 +23,7 @@ export const home = {
     pinned: 'Épinglés',
     jira: 'Mes tickets Jira',
     onThisDay: 'Il y a un an',
+    writing: 'Écriture du jour',
   },
   onThisDay: {
     empty:

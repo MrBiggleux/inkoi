@@ -87,6 +87,8 @@ const COMMANDS: &[&str] = &[
     "links_backlinks",
     // Projets Livre (L1.2)
     "books_outline",
+    // Mots écrits par jour (L1.8)
+    "writing_stats",
     // Export du livre (L1.5 PDF, L1.6 EPUB)
     "books_preview",
     "books_export_pdf",

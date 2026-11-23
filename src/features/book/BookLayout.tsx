@@ -4,7 +4,7 @@ import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
 import { describeError, useT } from '@/i18n';
 import { useDebouncedCallback } from '@/lib/hooks';
 import type { BookContent } from '@/lib/types';
-import { useWorkspace } from '@/store/workspace';
+import { patchBook } from './saveBook';
 import { layoutOf, PAGE_PRESETS, pageSize, type Preset } from './layout';
 
 /**
@@ -35,10 +35,11 @@ export function BookLayout({
   const t = useT();
   const [draft, setDraft] = useState<BookContent>(content);
   const [error, setError] = useState<string | null>(null);
+  // Toute la mise en page, sans les objectifs d'écriture (L1.8) : réglés dans leur panneau, ils
+  // restent intacts.
   const save = useDebouncedCallback((next: BookContent) => {
-    useWorkspace
-      .getState()
-      .update(pageId, { content: next })
+    const { goalWords: _goal, dailyGoal: _daily, ...layout } = next;
+    patchBook(pageId, layout)
       .then(() => {
         setError(null);
         onSaved?.();

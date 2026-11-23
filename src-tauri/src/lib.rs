@@ -253,6 +253,7 @@ pub fn run() {
             commands::links_preview,
             commands::links_backlinks,
             commands::books_outline,
+            commands::writing_stats,
             books::books_preview,
             books::books_export_pdf,
             books::books_export_epub,

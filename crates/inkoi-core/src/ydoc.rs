@@ -770,16 +770,24 @@ impl SqliteStore {
             s.ensure_document_id(id)?;
             // La mise à jour s'ajoute à la suite : l'état n'est pas relu ni réécrit à chaque saisie.
             // Entrée scellée du journal (#111) : seul le contenu, scellé, est gardé.
-            if !s.journal_is_sealed_id(id)? {
+            let sealed = s.journal_is_sealed_id(id)?;
+            if !sealed {
                 s.append_doc_update(id, update)?;
             }
-            s.update_page_from_doc(
+            // Mots écrits du jour (L1.8) : jamais pour une entrée scellée du journal.
+            let day = crate::writing::today_local();
+            let before = if sealed { None } else { s.writing_before(id, day)? };
+            let page = s.update_page_from_doc(
                 id,
                 PagePatch {
                     content: Some(content),
                     ..PagePatch::default()
                 },
-            )
+            )?;
+            if !sealed {
+                s.record_writing(id, day, before)?;
+            }
+            Ok(page)
         })
     }
 
@@ -1170,6 +1178,20 @@ mod tests {
         }
         let update = doc.transact().encode_state_as_update_v1(&before);
         update
+    }
+
+    #[test]
+    fn saving_from_the_editor_counts_the_words_written_today() {
+        let (store, id) = store_with_doc(json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Bonjour" }] }
+        ]}));
+        let first = store.doc_state(&id).unwrap();
+        let update = edit(&first.state, 7, " deux trois");
+        let content = to_json(&merge(&[&first.state, &update]).unwrap()).unwrap();
+        store.save_doc(&id, &update, content).unwrap();
+        // Le texte d'avant (« Bonjour », écrit à la création) ne compte pas : deux mots écrits.
+        let today = crate::writing::today_local();
+        assert_eq!(store.writing_stats(None, today, 1).unwrap().today, 2);
     }
 
     #[test]

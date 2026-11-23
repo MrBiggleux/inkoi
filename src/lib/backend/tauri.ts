@@ -72,6 +72,7 @@ export const tauriBackend: Backend = {
     }
   },
   bookCancel: (opId) => invoke('books_cancel', { opId }),
+  writingStats: (scopeId, days) => invoke('writing_stats', { scopeId, days }),
   searchPages: (query, limit) => invoke('pages_search', { query, limit }),
   async getDocState(id) {
     const doc = await invoke<{ state: string; awaiting: boolean }>('pages_doc_state', { id });

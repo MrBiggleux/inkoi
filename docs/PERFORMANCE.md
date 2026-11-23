@@ -132,6 +132,13 @@ champs sans lire le contenu. Même base de référence, deux passages :
 | Saisie depuis l'éditeur (`save_doc`), avant   |    29 à 40 |    22 à 33 |         30 |       | même machine, `main`                           |
 | Saisie depuis l'éditeur (`save_doc`), après   |    23 à 30 |    19 à 26 |         30 | ✅    | gain surtout dans l'IPC (document non renvoyé) |
 
+Compteur de mots (L1.8) : `save_doc` relit en plus les mots de la page (texte de `search_text`, deux fois au plus
+par page et par jour, une fois ensuite). Même base, document de 2 000 blocs, un passage :
+
+| Opération                                         | Froid (ms) | Chaud (ms) | Cible (ms) | Écart | Remarque                         |
+| ------------------------------------------------- | ---------: | ---------: | ---------: | ----- | -------------------------------- |
+| Saisie depuis l'éditeur (`save_doc`), avec compte |       22,5 |       17,0 |         30 | ✅    | dans l'écart des mesures d'avant |
+
 La synchronisation (`sync_db`) prend son instantané de l'état local sur un lecteur du pool : l'écrivain n'est plus tenu
 pendant cette lecture, une saisie n'attend plus le début d'un passage. Durée du passage inchangée.
 

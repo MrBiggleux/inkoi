@@ -36,6 +36,7 @@ describe('réglages de l’accueil', () => {
       'pinned',
       'jira',
       'onThisDay',
+      'writing',
     ]);
     expect(moveWidget(['today', 'quote', 'tasks'], 'quote', -1)).toEqual([
       'quote',

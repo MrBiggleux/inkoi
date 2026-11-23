@@ -25,6 +25,7 @@ export const home: Messages['home'] = {
     pinned: 'Prikačeno',
     jira: 'Moji Jira tiketi',
     onThisDay: 'Pre godinu dana',
+    writing: 'Današnje pisanje',
   },
   onThisDay: {
     empty:

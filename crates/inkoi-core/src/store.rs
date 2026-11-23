@@ -108,6 +108,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::journal::MIGRATION,
     // Date de mise à jour des enveloppes du journal (issue 111, synchronisation).
     crate::journal::MIGRATION_UPDATED,
+    // Mots écrits par jour (L1.8, ADR 0016 §5), non synchronisés.
+    crate::writing::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.

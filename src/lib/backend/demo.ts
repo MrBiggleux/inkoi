@@ -30,6 +30,7 @@ import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
 import { linkedPageIds } from '../pageLinks';
 import { bookContentError, bookOutline, countWords } from '../book';
+import { localDay, recordWriting, writingStats, type WritingRecord } from '../writing';
 import { pageTasks } from '../tasks';
 import { lightRows, notesToDoc, rowPreview } from '../rowContent';
 import { foldText, MARK_END, MARK_START, searchBlocks } from '../searchText';
@@ -698,6 +699,8 @@ export interface DemoOptions {
 
 export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {}): Backend {
   const pages = new Map<string, Page>();
+  // Mots écrits par jour (L1.8), comme la table `writing_days` du cœur.
+  const writing = new Map<string, WritingRecord>();
   // Métadonnées (`page_meta`) et corbeille simulées, mêmes règles que le cœur Rust.
   const metas = new Map<string, PageMeta>();
   const trash = new Map<string, { entry: TrashEntry; pages: Page[]; metas: PageMeta[] }>();
@@ -1145,6 +1148,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         throw new BackendError('readOnlyContent', id);
       docUpdates.set(id, [...(docUpdates.get(id) ?? []), update]);
       const saved = { ...page, content, updatedAt: new Date().toISOString() };
+      // Mots écrits du jour (L1.8), comme le cœur : avant et après l'écriture.
+      const words = (content: unknown) =>
+        searchBlocks('document', content).reduce((sum, b) => sum + countWords(b.text), 0);
+      recordWriting(writing, id, localDay(), words(page.content), words(content));
       pages.set(id, saved);
       return toSummary(saved);
     },
@@ -1256,6 +1263,23 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     bookExportEpub: () => Promise.reject(new BackendError('unavailableInBrowser')),
     async bookCancel(opId) {
       cancelledBooks.add(opId);
+    },
+
+    async writingStats(scopeId, days) {
+      // Comme le cœur (L1.8) : branche du livre, ou tout l'espace.
+      let scope: Set<string> | null = null;
+      if (scopeId) {
+        scope = new Set([scopeId]);
+        for (let grew = true; grew;) {
+          grew = false;
+          for (const p of pages.values())
+            if (p.parentId && scope.has(p.parentId) && !scope.has(p.id)) {
+              scope.add(p.id);
+              grew = true;
+            }
+        }
+      }
+      return writingStats(writing.values(), scope, localDay(), days);
     },
 
     async bookOutline(bookId) {

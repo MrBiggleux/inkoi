@@ -19,6 +19,7 @@ import { home } from './home';
 import { journal } from './journal';
 import { library } from './library';
 import { manuscript } from './manuscript';
+import { writing } from './writing';
 import { notices } from './notices';
 import { smartFolders } from './smartFolders';
 import { notion } from './notion';
@@ -73,6 +74,7 @@ export const sr: Messages = {
   home,
   journal,
   manuscript,
+  writing,
   library,
   errors,
   errorsBare,

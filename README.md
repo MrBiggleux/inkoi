@@ -218,7 +218,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   nommés, exports HTML, Markdown, Word et PDF
 - 📕 **Livres** (« Nouveau › Livre ») : parties dans l'arbre avec leur rôle (couverture, page de titre, chapitres,
   index…), « Ajouter un chapitre », plan réordonnable avec les mots de chaque partie (branches repliables, filtre, sélection multiple pour regrouper
-  ou déplacer des centaines de parties d'un coup), **mode lecture** (tout le livre à la suite, table des
+  ou déplacer des centaines de parties d'un coup), **compteur de mots et objectifs** (mots, signes et temps de lecture de chaque document ; objectif du livre et du
+  jour, mots écrits par jour, série, widget d'accueil), **mode lecture** (tout le livre à la suite, table des
   matières, reprise de la lecture) et navigation d'une partie à l'autre, mise en page (format, marges,
   polices, ISBN vérifié) avec aperçu en vis-à-vis ; **export PDF mis en page** (Typst, hors ligne) : couverture,
   page de titre, table des matières paginée et cliquable, chapitres sur page de droite, en-têtes courants, notes en

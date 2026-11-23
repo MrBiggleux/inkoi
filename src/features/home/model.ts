@@ -21,6 +21,8 @@ export const WIDGET_TYPES = [
   'pinned',
   'jira',
   'onThisDay',
+  // Écriture du jour (L1.8).
+  'writing',
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 

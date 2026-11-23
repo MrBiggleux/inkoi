@@ -119,6 +119,14 @@ pub struct BookContent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub page_numbers: Option<bool>,
+    /// Objectif de mots du livre entier (L1.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional, type = "number"))]
+    pub goal_words: Option<u64>,
+    /// Objectif de mots écrits par jour (L1.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional, type = "number"))]
+    pub daily_goal: Option<u64>,
     #[serde(flatten)]
     #[cfg_attr(test, ts(skip))]
     pub rest: Map<String, Value>,
@@ -198,6 +206,12 @@ impl BookContent {
             }
             if f.body.trim().is_empty() || f.headings.trim().is_empty() {
                 return Err(shape("police du texte et des titres attendues"));
+            }
+        }
+        // Objectifs d'écriture (L1.8) : au plus cent millions de mots.
+        for goal in [self.goal_words, self.daily_goal].into_iter().flatten() {
+            if goal > 100_000_000 {
+                return Err(shape(format!("objectif de mots hors bornes : {goal}")));
             }
         }
         if let Some(isbn) = self.isbn.as_deref().filter(|i| !i.trim().is_empty()) {

@@ -25,6 +25,7 @@ export const home: Messages['home'] = {
     pinned: 'Pinned',
     jira: 'My Jira issues',
     onThisDay: 'A year ago',
+    writing: 'Today’s writing',
   },
   onThisDay: {
     empty: 'Nothing on this date in past years. Today’s daily page will show up here in a year.',

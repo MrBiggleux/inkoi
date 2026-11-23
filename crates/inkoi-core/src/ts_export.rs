@@ -37,6 +37,8 @@ fn generated() -> String {
         crate::book::BookRole::decl(&cfg),
         crate::book::BookPart::decl(&cfg),
         crate::book::BookOutline::decl(&cfg),
+        crate::writing::WritingDay::decl(&cfg),
+        crate::writing::WritingStats::decl(&cfg),
         crate::manuscript::HeadingSource::decl(&cfg),
         crate::manuscript::HeadingRole::decl(&cfg),
         crate::manuscript::ManuscriptHeading::decl(&cfg),
