@@ -64,6 +64,7 @@ export const templates: Messages['templates'] = {
     trackers: 'Mreže praćenja',
     handwriting: 'Rukom pisano',
     dotPaper: 'Papir sa tačkama',
+    summaryArea: 'Polje za rezime',
   },
   catalog: {
     roman: {
@@ -134,6 +135,10 @@ export const templates: Messages['templates'] = {
     revision: {
       name: 'Podsetnik za učenje',
       description: 'Definicije, ključni pojmovi, izračunate formule i pitanja za samoproveru.',
+    },
+    cornellDoc: {
+      name: 'Kornel beleške',
+      description: 'Ključne reči levo, beleške desno, rezime dole: Kornel metoda, tastaturom.',
     },
     cornell: {
       name: 'Beleške sa predavanja (Kornel)',

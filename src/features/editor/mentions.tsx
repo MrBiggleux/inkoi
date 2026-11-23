@@ -42,7 +42,12 @@ export function dateMentionContent(value: NaturalDate, reminder: ReminderOffset 
 
 function DateChipView({ node, updateAttributes, deleteNode, editor }: ReactNodeViewProps) {
   const t = useT();
-  const attrs = node.attrs as DateAttrs;
+  // Rappel absent ou inconnu (contenu importé, `null` du cœur) : pas de rappel, sans planter.
+  const raw = node.attrs as DateAttrs;
+  const attrs: DateAttrs = {
+    ...raw,
+    reminder: raw.reminder in REMINDER_LABELS ? raw.reminder : 'none',
+  };
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const now = new Date();
   const when = new Date(`${attrs.date}T${attrs.time ?? '23:59'}`);

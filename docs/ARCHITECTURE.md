@@ -1133,6 +1133,18 @@ bornées à la lecture.
   règles `.page-look` de `shell.css` : même rendu en clair et en sombre, effacé par le contraste élevé), son titre,
   sa couverture de page et sa couverture de bibliothèque (`CoverFace`).
 
+### Modèles par usage (#118)
+
+- **Réunion** : les actions sont des tâches datées (`datedTodos`, puce `dateMention` à la fin de la ligne) ; une date
+  dans une tâche suffit à l'envoyer dans le panneau Tâches (#98), sans autre mécanisme.
+- **Lecture** : pages, pages lues et avancement (formule `ARRONDI(prop(…) / prop(…) * 100; 0)`) ; chaque ligne reçoit
+  une fiche (citations, notes) dans son contenu riche (#163), écrit avec la base par `update_page`.
+- **Voyage** : une page Portfolio vide (photos, #232) et une carte simplifiée hors ligne, un diagramme en mode tableau
+  blanc (#119) dont les lieux sont reliés par le trajet en pointillé (`tripMap`).
+- **Cornell** : le carnet nomme ses trois zones par des zones de texte placées sur le papier `cornell` ; le document
+  « Notes Cornell » les met en colonnes (1 / 2) avec un encadré de résumé.
+- Tests : `usages.test.ts` (dont les actions de réunion relues par `documentTasks`).
+
 ### Accueil (#88)
 
 Vue principale `ui.view === 'home'` (`features/home/Home.tsx`, chargée à la demande), affichée au démarrage si le réglage

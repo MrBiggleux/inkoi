@@ -111,6 +111,39 @@ export const todos = (...items: (string | [string, boolean])[]): Node => ({
   }),
 });
 
+/**
+ * Échéance écrite dans un texte (puce de date, `@`) : dans une tâche, elle l'envoie dans le
+ * panneau Tâches (#98, #118).
+ */
+export const due = (date: string): Node => ({
+  type: 'dateMention',
+  attrs: { id: uid(), date, time: '', reminder: 'none', done: false },
+});
+
+/** Tâches datées : `[texte, date ou null, faite]`, la date en puce à la fin de la ligne. */
+export const datedTodos = (...items: [string, string | null, boolean?][]): Node => ({
+  type: 'taskList',
+  content: items.map(([label, date, checked = false]) => ({
+    type: 'taskItem',
+    attrs: { checked },
+    content: [date ? p(`${label} `, due(date)) : p(label)],
+  })),
+});
+
+/** Colonnes (largeurs relatives) contenant chacune des blocs. */
+export const columns = (widths: number[], ...cols: Node[][]): Node => ({
+  type: 'columns',
+  attrs: { widths },
+  content: cols.map((content) => ({ type: 'column', content })),
+});
+
+/** Encadré (emoji et teinte d'étiquette). */
+export const callout = (emoji: string, color: string, ...content: Node[]): Node => ({
+  type: 'callout',
+  attrs: { emoji, color },
+  content,
+});
+
 // --- Dates relatives ---------------------------------------------------------------
 
 /** Date à `offset` jours d'aujourd'hui, avec heure facultative (`"14:30"`). */

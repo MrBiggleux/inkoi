@@ -121,6 +121,9 @@ export const samples: Messages['samples'] = {
       status: 'Status',
       genre: 'Genre',
       rating: 'Rating /5',
+      pages: 'Pages',
+      pagesRead: 'Pages read',
+      progress: 'Progress (%)',
     },
     statuses: { toRead: 'To read', reading: 'Reading', read: 'Read' },
     genres: {
@@ -131,6 +134,12 @@ export const samples: Messages['samples'] = {
       comics: 'Comics',
     },
     books: { stranger: 'The Stranger', hound: 'The Hound of the Baskervilles' },
+    sheet: {
+      quotes: 'Quotes',
+      quote: '“A sentence worth keeping…” — page 42',
+      notes: 'My notes',
+      note: 'What this book gave me, what it reminded me of…',
+    },
     views: { shelf: 'Shelf', all: 'All books' },
   },
 
@@ -208,6 +217,7 @@ export const samples: Messages['samples'] = {
     decisions: 'Decisions',
     decision: 'Public beta launch pushed back by a week to stabilise the export.',
     actions: 'Action items',
+    actionsHint: 'A date added with “@” sends the action to the Tasks panel.',
     actionItems: {
       lucas: 'Lucas — fix the PDF export crash',
       ines: 'Inès — write the beta announcement',
@@ -276,6 +286,20 @@ export const samples: Messages['samples'] = {
       rating: 'Rating',
     },
   },
+  cornell: {
+    title: 'Lesson — photosynthesis',
+    cues: 'Cues and questions',
+    cueItems: { chlorophyll: 'Chlorophyll?', where: 'Where does it happen?', equation: 'Equation' },
+    notes: 'Notes',
+    noteItems: {
+      chlorophyll: 'Plants capture light thanks to chlorophyll.',
+      where: 'It takes place in the chloroplasts, mostly in the leaves.',
+      equation: '6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂',
+    },
+    summary: 'Summary',
+    summaryText:
+      'In two or three sentences, the heart of the lesson: to read again before the exam.',
+  },
   notebooks: {
     cornell: "Today's lecture",
     music: 'Composition',
@@ -283,10 +307,19 @@ export const samples: Messages['samples'] = {
     sketch: 'Sketches',
     storyboard: 'Storyboard',
     blackboard: 'Blackboard',
+    cornellCues: 'Cues',
+    cornellNotes: 'Notes',
+    cornellSummary: 'Summary',
   },
 
   trip: {
     title: 'Trip to Lisbon',
+    photos: 'Trip photos',
+    map: {
+      title: 'Map of the stay',
+      airport: 'Airport',
+      hint: 'Simplified offline map: move the places, draw the route with the pen.',
+    },
     itinerary: {
       title: 'Itinerary',
       props: { step: 'Stop', type: 'Type', when: 'When', booked: 'Booked', link: 'Link' },

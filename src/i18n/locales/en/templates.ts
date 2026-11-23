@@ -64,6 +64,7 @@ export const templates: Messages['templates'] = {
     trackers: 'Tracker grids',
     handwriting: 'Handwritten',
     dotPaper: 'Dot paper',
+    summaryArea: 'Summary area',
   },
   catalog: {
     roman: {
@@ -134,6 +135,11 @@ export const templates: Messages['templates'] = {
     revision: {
       name: 'Revision sheet',
       description: 'Definitions, key concepts, calculated formulas and self-test questions.',
+    },
+    cornellDoc: {
+      name: 'Cornell notes',
+      description:
+        'Cues on the left, notes on the right, summary at the bottom: the Cornell method, with the keyboard.',
     },
     cornell: {
       name: 'Lecture notes (Cornell)',

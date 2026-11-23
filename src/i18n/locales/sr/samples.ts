@@ -121,6 +121,9 @@ export const samples: Messages['samples'] = {
       status: 'Status',
       genre: 'Žanr',
       rating: 'Ocena /5',
+      pages: 'Strane',
+      pagesRead: 'Pročitane strane',
+      progress: 'Napredak (%)',
     },
     statuses: { toRead: 'Za čitanje', reading: 'Čitam', read: 'Pročitano' },
     genres: {
@@ -131,6 +134,12 @@ export const samples: Messages['samples'] = {
       comics: 'Strip',
     },
     books: { stranger: 'Stranac', hound: 'Baskervilski pas' },
+    sheet: {
+      quotes: 'Citati',
+      quote: '„Rečenica vredna pamćenja…” — strana 42',
+      notes: 'Moje beleške',
+      note: 'Šta mi je ova knjiga donela, na šta me je podsetila…',
+    },
     views: { shelf: 'Polica', all: 'Sve knjige' },
   },
 
@@ -208,6 +217,7 @@ export const samples: Messages['samples'] = {
     decisions: 'Odluke',
     decision: 'Javna beta pomerena je za nedelju dana kako bi se stabilizovao izvoz.',
     actions: 'Zaduženja',
+    actionsHint: 'Datum dodat sa „@” šalje zadatak u panel Zadaci.',
     actionItems: {
       lucas: 'Lucas — ispraviti pad pri izvozu u PDF',
       ines: 'Inès — napisati najavu bete',
@@ -276,6 +286,19 @@ export const samples: Messages['samples'] = {
       rating: 'Ocena',
     },
   },
+  cornell: {
+    title: 'Čas — fotosinteza',
+    cues: 'Ključne reči i pitanja',
+    cueItems: { chlorophyll: 'Hlorofil?', where: 'Gde se odvija?', equation: 'Jednačina' },
+    notes: 'Beleške',
+    noteItems: {
+      chlorophyll: 'Biljke hvataju svetlost zahvaljujući hlorofilu.',
+      where: 'Odvija se u hloroplastima, uglavnom u listovima.',
+      equation: '6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂',
+    },
+    summary: 'Rezime',
+    summaryText: 'U dve-tri rečenice, suština časa: za ponavljanje pred ispit.',
+  },
   notebooks: {
     cornell: 'Današnje predavanje',
     music: 'Kompozicija',
@@ -283,10 +306,19 @@ export const samples: Messages['samples'] = {
     sketch: 'Skice',
     storyboard: 'Knjiga snimanja',
     blackboard: 'Tabla',
+    cornellCues: 'Ključne reči',
+    cornellNotes: 'Beleške',
+    cornellSummary: 'Rezime',
   },
 
   trip: {
     title: 'Putovanje u Lisabon',
+    photos: 'Fotografije sa putovanja',
+    map: {
+      title: 'Mapa boravka',
+      airport: 'Aerodrom',
+      hint: 'Pojednostavljena mapa bez veze: pomerajte mesta, olovkom nacrtajte putanju.',
+    },
     itinerary: {
       title: 'Plan puta',
       props: { step: 'Etapa', type: 'Vrsta', when: 'Kada', booked: 'Rezervisano', link: 'Link' },

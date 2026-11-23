@@ -5,12 +5,21 @@ import { useLanguageStore } from '@/store/language';
 import { BOOK_ROLE_KEY, ROLE_ICONS } from '@/lib/book';
 import { trackerNode } from '@/features/journal/trackers';
 import { styled } from './looks';
+import { emptyDiagram } from '@/features/diagram/ops';
+import { shapeDef } from '@/features/diagram/library';
+import type { DiagramEdge, DiagramHue, DiagramNode, ShapeKind } from '@/features/diagram/model';
+import { emptyPortfolio } from '@/features/portfolio/ops';
+import { INKS } from '@/features/theme/contentColors';
+import { uid } from '@/lib/id';
 import { trackerSheets } from '@/features/journal/trackerSheets';
 import type { BookRole } from '@/lib/types';
 import {
   b,
   bullets,
   calc,
+  callout,
+  columns,
+  datedTodos,
   database,
   day,
   doc,
@@ -615,6 +624,9 @@ const readingTemplate = template({
       status: t('samples.reading.props.status'),
       genre: t('samples.reading.props.genre'),
       rating: t('samples.reading.props.rating'),
+      pages: t('samples.reading.props.pages'),
+      pagesRead: t('samples.reading.props.pagesRead'),
+      progress: t('samples.reading.props.progress'),
     };
     const st = {
       toRead: t('samples.reading.statuses.toRead'),
@@ -649,6 +661,14 @@ const readingTemplate = template({
           ],
         },
         { name: P.rating, type: 'number' },
+        // Avancement (#118) : pages lues sur le total, en pourcentage arrondi.
+        { name: P.pages, type: 'number' },
+        { name: P.pagesRead, type: 'number' },
+        {
+          name: P.progress,
+          type: 'formula',
+          formula: formula(`ARRONDI(prop("${P.pagesRead}") / prop("${P.pages}") * 100; 0)`),
+        },
       ],
       [
         {
@@ -657,18 +677,24 @@ const readingTemplate = template({
           [P.status]: st.read,
           [P.genre]: [genre.novel],
           [P.rating]: 5,
+          [P.pages]: 184,
+          [P.pagesRead]: 184,
         },
         {
           [P.title]: 'Dune',
           [P.author]: 'Frank Herbert',
           [P.status]: st.reading,
           [P.genre]: [genre.scifi],
+          [P.pages]: 896,
+          [P.pagesRead]: 312,
         },
         {
           [P.title]: 'Sapiens',
           [P.author]: 'Yuval Noah Harari',
           [P.status]: st.toRead,
           [P.genre]: [genre.essay],
+          [P.pages]: 512,
+          [P.pagesRead]: 0,
         },
         {
           [P.title]: t('samples.reading.books.hound'),
@@ -676,6 +702,8 @@ const readingTemplate = template({
           [P.status]: st.read,
           [P.genre]: [genre.crime],
           [P.rating]: 4,
+          [P.pages]: 256,
+          [P.pagesRead]: 256,
         },
       ],
       [
@@ -684,6 +712,14 @@ const readingTemplate = template({
       ],
     );
     content.views[1].aggregates = { [content.properties[4].id]: 'average' };
+    // Fiche de chaque livre (#118) : citations et notes, dans le contenu riche de la ligne (#163).
+    const sheet = doc(
+      h(2, t('samples.reading.sheet.quotes')),
+      quote(t('samples.reading.sheet.quote')),
+      h(2, t('samples.reading.sheet.notes')),
+      p(i(t('samples.reading.sheet.note'))),
+    );
+    content.rows = content.rows.map((row) => ({ ...row, content: structuredClone(sheet) }));
     return {
       kind: 'database',
       title: t('samples.reading.title'),
@@ -844,10 +880,13 @@ const meetingTemplate = template({
       h(2, t('samples.meeting.decisions')),
       quote(t('samples.meeting.decision')),
       h(2, t('samples.meeting.actions')),
-      todos(t('samples.meeting.actionItems.lucas'), t('samples.meeting.actionItems.ines'), [
-        t('samples.meeting.actionItems.camille'),
-        true,
-      ]),
+      // Actions datées (#118) : chaque date les envoie dans le panneau Tâches.
+      p(i(t('samples.meeting.actionsHint'))),
+      datedTodos(
+        [t('samples.meeting.actionItems.lucas'), day(2)],
+        [t('samples.meeting.actionItems.ines'), day(5)],
+        [t('samples.meeting.actionItems.camille'), day(-1), true],
+      ),
     ),
   }),
 });
@@ -1029,6 +1068,31 @@ const revisionTemplate = template({
   }),
 });
 
+/**
+ * Carnet Cornell (#118) : le papier trace les trois zones (mots-clés, notes, résumé en bas) ;
+ * leurs noms sont des zones de texte ordinaires, à déplacer ou effacer.
+ */
+function cornellNotebook() {
+  const content = notebook('cornell');
+  const label = (key: 'cornellCues' | 'cornellNotes' | 'cornellSummary', x: number, y: number) => ({
+    id: uid(),
+    text: t(`samples.notebooks.${key}`),
+    x,
+    y,
+    width: 240,
+    size: 28,
+    color: INKS[0],
+    rotate: 0,
+  });
+  // Zones du papier Cornell (`paper.ts`) : en-tête 120, colonne 280, résumé à 260 du bas.
+  content.pages[0].texts = [
+    label('cornellCues', 20, 128),
+    label('cornellNotes', 300, 128),
+    label('cornellSummary', 20, 1162),
+  ];
+  return content;
+}
+
 const cornellTemplate = template({
   id: 'cornell',
   category: 'etudes',
@@ -1039,7 +1103,44 @@ const cornellTemplate = template({
     kind: 'notebook',
     title: t('samples.notebooks.cornell'),
     icon: '✍️',
-    content: notebook('cornell'),
+    content: cornellNotebook(),
+  }),
+});
+
+/** Méthode Cornell au clavier (#118) : mots-clés et notes en colonnes, résumé encadré en bas. */
+const cornellDocTemplate = template({
+  id: 'cornellDoc',
+  category: 'etudes',
+  icon: '🗒️',
+  kind: 'document',
+  features: ['cornell', 'summaryArea'],
+  build: () => ({
+    kind: 'document',
+    title: t('samples.cornell.title'),
+    icon: '🗒️',
+    content: doc(
+      columns(
+        [1, 2],
+        [
+          h(3, t('samples.cornell.cues')),
+          p(t('samples.cornell.cueItems.chlorophyll')),
+          p(t('samples.cornell.cueItems.where')),
+          p(t('samples.cornell.cueItems.equation')),
+        ],
+        [
+          h(3, t('samples.cornell.notes')),
+          p(t('samples.cornell.noteItems.chlorophyll')),
+          p(t('samples.cornell.noteItems.where')),
+          p(t('samples.cornell.noteItems.equation')),
+        ],
+      ),
+      callout(
+        '📝',
+        'yellow',
+        p(b(t('samples.cornell.summary'))),
+        p(i(t('samples.cornell.summaryText'))),
+      ),
+    ),
   }),
 });
 
@@ -1112,6 +1213,46 @@ const darkBoardTemplate = template({
     content: notebook('grid', 'dark'),
   }),
 });
+
+/**
+ * Carte simplifiée d'un séjour (#118), sans fond de carte ni connexion : les lieux en tableau
+ * blanc, placés à peu près, reliés par le trajet en pointillé. On les déplace, on trace au stylet.
+ */
+function tripMap([airport, hotel, belem, dinner, sintra]: string[]) {
+  const nodes: DiagramNode[] = [];
+  const edges: DiagramEdge[] = [];
+  const place = (
+    id: string,
+    shape: ShapeKind,
+    x: number,
+    y: number,
+    text: string,
+    hue?: DiagramHue,
+  ) =>
+    nodes.push({
+      id,
+      shape,
+      x,
+      y,
+      width: shapeDef(shape).width,
+      height: shapeDef(shape).height,
+      text,
+      ...(hue && { style: { hue } }),
+    });
+  place('airport', 'ellipse', 560, 40, airport, 'blue');
+  place('hotel', 'rounded', 400, 240, hotel, 'purple');
+  place('belem', 'ellipse', 80, 320, belem, 'green');
+  place('dinner', 'ellipse', 400, 420, dinner, 'orange');
+  place('sintra', 'ellipse', 40, 40, sintra, 'green');
+  place('hint', 'note', 640, 300, t('samples.trip.map.hint'));
+  const route = (id: string, source: string, target: string) =>
+    edges.push({ id, source, target, sourceSide: 'bottom', targetSide: 'top', dashed: true });
+  route('r1', 'airport', 'hotel');
+  route('r2', 'hotel', 'belem');
+  route('r3', 'hotel', 'dinner');
+  route('r4', 'hotel', 'sintra');
+  return { ...emptyDiagram('board'), nodes, edges, viewport: { x: 60, y: 30, zoom: 0.9 } };
+}
 
 const tripTemplate = template({
   id: 'voyage',
@@ -1190,6 +1331,25 @@ const tripTemplate = template({
               },
             ],
           ),
+        },
+        // Photos et carte simplifiée hors ligne (#118).
+        {
+          kind: 'portfolio',
+          title: t('samples.trip.photos'),
+          icon: '📷',
+          content: emptyPortfolio(),
+        },
+        {
+          kind: 'diagram',
+          title: t('samples.trip.map.title'),
+          icon: '🧭',
+          content: tripMap([
+            t('samples.trip.map.airport'),
+            step('hotel'),
+            step('belem'),
+            step('dinner'),
+            step('sintra'),
+          ]),
         },
         {
           kind: 'document',
@@ -1344,6 +1504,7 @@ export const TEMPLATES: Template[] = [
   tripTemplate,
   revisionTemplate,
   cornellTemplate,
+  cornellDocTemplate,
   darkBoardTemplate,
   musicTemplate,
   tabTemplate,

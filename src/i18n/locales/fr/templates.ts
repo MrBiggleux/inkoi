@@ -68,6 +68,7 @@ export const templates = {
     trackers: 'Grilles de suivi',
     handwriting: 'Manuscrit',
     dotPaper: 'Papier pointillé',
+    summaryArea: 'Zone de résumé',
   },
   /** Nom et description de chaque modèle (par identifiant). */
   catalog: {
@@ -140,6 +141,11 @@ export const templates = {
     revision: {
       name: 'Fiche de révision',
       description: "Définitions, notions clés, formules calculées et questions d'auto-évaluation.",
+    },
+    cornellDoc: {
+      name: 'Notes Cornell',
+      description:
+        'Mots-clés à gauche, notes à droite, résumé en bas : la méthode Cornell, au clavier.',
     },
     cornell: {
       name: 'Notes de cours (Cornell)',

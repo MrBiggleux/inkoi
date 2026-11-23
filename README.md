@@ -113,8 +113,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   Pages et raccourci, page rangée avec sa branche dans un autre espace, recherche dans l'espace puis partout, filtre
   « espace » de la bibliothèque, des dossiers intelligents et des tâches ; liens et tâches restent communs. Avec un seul
   espace, rien ne change
-- 🧩 **Modèles** : 21 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition, livres **Roman** et
-  **Essai** prêts à écrire et à exporter…) et modèles personnels
+- 🧩 **Modèles** : 24 modèles dans la direction « Papeterie », chacun avec son apparence et sa couverture (tâches, gestion
+  de projet, CRM, budget, devis, habitudes, suivis, réunion avec actions datées envoyées au panneau Tâches, liste de
+  lecture avec avancement et fiches de citations, voyage avec photos et carte simplifiée hors ligne, notes Cornell,
+  partition, livres **Roman** et **Essai** prêts à écrire et à exporter…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
 - 📦 **Toutes mes données** (Réglages › Données) : une archive ZIP lisible (pages en JSON, pièces jointes, réglages,
   aucun secret) et son import sans rien écraser, dans un dossier à part ; récupération des données de l'ancienne

@@ -55,6 +55,10 @@ export const TEMPLATE_STYLES = {
     cover: { id: 'plum', pattern: 'grid' },
   },
   cornell: { cover: { id: 'ink', pattern: 'plain' } },
+  cornellDoc: {
+    look: { paper: 'lined', background: 'cream', accent: 'ink', font: 'literata' },
+    cover: { id: 'ink', pattern: 'linen' },
+  },
   ardoise: { cover: { id: 'ink', pattern: 'grid' } },
   // Créatif : couvertures de carnets d'artiste.
   partition: { cover: { id: 'plum', pattern: 'waves' } },

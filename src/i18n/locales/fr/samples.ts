@@ -126,10 +126,19 @@ export const samples = {
       status: 'Statut',
       genre: 'Genre',
       rating: 'Note /5',
+      pages: 'Pages',
+      pagesRead: 'Pages lues',
+      progress: 'Avancement (%)',
     },
     statuses: { toRead: 'À lire', reading: 'En cours', read: 'Lu' },
     genres: { novel: 'Roman', essay: 'Essai', scifi: 'SF', crime: 'Policier', comics: 'BD' },
     books: { stranger: "L'Étranger", hound: 'Le Chien des Baskerville' },
+    sheet: {
+      quotes: 'Citations',
+      quote: '« Une phrase à garder… » — page 42',
+      notes: 'Mes notes',
+      note: 'Ce que ce livre m’a apporté, ce qu’il m’a rappelé…',
+    },
     views: { shelf: 'Étagère', all: 'Tous les livres' },
   },
 
@@ -207,6 +216,7 @@ export const samples = {
     decisions: 'Décisions',
     decision: "Lancement de la bêta publique repoussé d'une semaine pour stabiliser l'export.",
     actions: 'Actions',
+    actionsHint: 'Une date ajoutée avec « @ » envoie l’action dans le panneau Tâches.',
     actionItems: {
       lucas: "Lucas — corriger le plantage de l'export PDF",
       ines: "Inès — rédiger l'annonce de la bêta",
@@ -273,6 +283,23 @@ export const samples = {
       'Cochez, coloriez ou tracez une croix au stylet ; le surligneur colore une case d’un geste.',
     columns: { book: 'Livre', author: 'Auteur', started: 'Début', finished: 'Fin', rating: 'Note' },
   },
+  cornell: {
+    title: 'Cours — la photosynthèse',
+    cues: 'Mots-clés et questions',
+    cueItems: {
+      chlorophyll: 'Chlorophylle ?',
+      where: 'Où se passe-t-elle ?',
+      equation: 'Équation',
+    },
+    notes: 'Notes',
+    noteItems: {
+      chlorophyll: 'Les plantes captent la lumière grâce à la chlorophylle.',
+      where: 'Elle a lieu dans les chloroplastes, surtout dans les feuilles.',
+      equation: '6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂',
+    },
+    summary: 'Résumé',
+    summaryText: 'En deux ou trois phrases, l’essentiel du cours : à relire avant l’examen.',
+  },
   notebooks: {
     cornell: 'Cours du jour',
     music: 'Composition',
@@ -280,10 +307,19 @@ export const samples = {
     sketch: 'Croquis',
     storyboard: 'Storyboard',
     blackboard: 'Tableau',
+    cornellCues: 'Mots-clés',
+    cornellNotes: 'Notes',
+    cornellSummary: 'Résumé',
   },
 
   trip: {
     title: 'Voyage à Lisbonne',
+    photos: 'Photos du voyage',
+    map: {
+      title: 'Carte du séjour',
+      airport: 'Aéroport',
+      hint: 'Carte simplifiée, sans connexion : déplacez les lieux, tracez le trajet au stylet.',
+    },
     itinerary: {
       title: 'Itinéraire',
       props: { step: 'Étape', type: 'Type', when: 'Quand', booked: 'Réservé', link: 'Lien' },
