@@ -1072,6 +1072,28 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return toSummary(await this.updatePage(id, patch));
     },
 
+    async movePages(ids, parentId, beforeId) {
+      // Comme `move_pages` (Rust) : l'une après l'autre, une page suit son ancêtre déplacé ; tout
+      // ou rien (copie restaurée en cas d'erreur).
+      const moved = new Set(ids);
+      const carried = (id: string) => {
+        for (let p = pages.get(id)?.parentId ?? null; p; p = pages.get(p)?.parentId ?? null)
+          if (moved.has(p)) return true;
+        return false;
+      };
+      const kept = ids.filter((id) => !carried(id));
+      const backup = new Map(pages);
+      const before = beforeId && moved.has(beforeId) ? null : beforeId;
+      try {
+        const out: PageSummary[] = [];
+        for (const id of kept) out.push(await this.movePage(id, parentId, before));
+        return out;
+      } catch (e) {
+        pages.clear();
+        backup.forEach((page, id) => pages.set(id, page));
+        throw e;
+      }
+    },
     async movePage(id, parentId, beforeId) {
       // Même règle que `move_page` (Rust) : moyenne des voisines, renumérotation si trop proches.
       if (beforeId === id) return toSummary(await getPage(id));

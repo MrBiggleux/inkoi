@@ -1210,6 +1210,19 @@ page effective dans `features/book/layout.ts`, mêmes défauts que le cœur). Ar
 (`insertBefore`, pur, testé) et le cœur calcule la position. Le moteur de démonstration valide la mise en page comme le
 cœur (`bookContentError`).
 
+Plan du livre (`features/book/BookPlan.tsx`, règles pures dans `plan.ts`) : liste virtualisée, branches repliables
+(gardées par livre dans le stockage local, clé `inkoi.bookPlan.collapsed`), filtre par titre, sélection multiple.
+Regrouper, déplacer vers une partie ou monter d'un niveau passent par `move_pages` du cœur (`tree.rs`, commande
+`pages_move_many`) : plusieurs pages en une transaction, dans l'ordre donné, une page qui suit son ancêtre déplacé
+restant sous lui ; l'arbre est relu une seule fois. « Déplacer vers… » (`MoveDialog`) l'emploie aussi.
+
+Lecture du livre : `features/book/BookPartNav.tsx` (bandeau en tête de chaque partie et cartes en bas, raccourcis
+`bookPrevPart` / `bookNextPart`) et `BookReader.tsx` (mode lecture, chargé à la demande par `App`, store
+`bookReader`). Le lecteur virtualise les parties (hauteur estimée d'après les mots, puis mesurée), lit chacune à son
+approche par `getPage` et la rend par l'export HTML (`blocksToHtml`, texte échappé, aucun script ; ancres des notes
+préfixées par partie, `reader.ts`). Il ne lit ni couverture, ni table des matières, ni index ; la dernière partie
+lue et la taille du texte restent sur l'appareil. Plan partagé : `useBookOutline`.
+
 Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, sans Tauri.
 
 - `assemble` lit le plan (`book_outline`) puis chaque partie et construit le **modèle neutre** (`model.rs` : livre,

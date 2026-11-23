@@ -137,6 +137,22 @@ pub async fn pages_move(
     .await
 }
 
+/// Range plusieurs pages sous `parent_id`, dans l'ordre donné, avant `before_id` ou à la fin, en
+/// une transaction (regrouper des chapitres dans une partie). Une page qui suit son ancêtre déplacé
+/// reste sous lui.
+#[tauri::command]
+pub async fn pages_move_many(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+    parent_id: Option<String>,
+    before_id: Option<String>,
+) -> CmdResult<Vec<PageSummary>> {
+    write(&state, move |s| {
+        s.move_pages(&ids, parent_id.as_deref(), before_id.as_deref())
+    })
+    .await
+}
+
 /// Met la page et ses sous-pages à la corbeille (restaurables avec `trash_restore`).
 #[tauri::command]
 pub async fn pages_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {

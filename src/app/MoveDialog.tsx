@@ -62,19 +62,23 @@ export function MoveDialog() {
 
   const moveTo = (target: PageSummary | null) => {
     if (!page) return;
-    // Plusieurs pages : l'une après l'autre, dans l'ordre de l'arbre (sans les descendantes
-    // d'une page déplacée, qui la suivent) ; chacune va à la fin de la destination.
+    // Plusieurs pages : en une transaction, dans l'ordre de l'arbre (sans les descendantes d'une
+    // page déplacée, qui la suivent) ; elles vont à la fin de la destination.
     const list = topLevelSelection(useWorkspace.getState().pages, moved);
-    void (async () => {
-      for (const p of list) await useWorkspace.getState().move(p.id, target?.id ?? null);
-    })().then(() =>
-      toast(
-        target
-          ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
-          : t('shell.move.movedToRoot'),
-        'success',
-      ),
-    );
+    void useWorkspace
+      .getState()
+      .moveMany(
+        list.map((p) => p.id),
+        target?.id ?? null,
+      )
+      .then(() =>
+        toast(
+          target
+            ? t('shell.move.movedInto', { title: target.title || t('common.untitled') })
+            : t('shell.move.movedToRoot'),
+          'success',
+        ),
+      );
     close();
   };
 

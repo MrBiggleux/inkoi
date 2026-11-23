@@ -207,6 +207,7 @@ pub fn run() {
             commands::pages_update,
             commands::pages_update_fields,
             commands::pages_move,
+            commands::pages_move_many,
             commands::pages_delete,
             commands::pages_search,
             commands::pages_doc_state,

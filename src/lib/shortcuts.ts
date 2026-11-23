@@ -131,6 +131,9 @@ const DEFS = {
   footnote: { combo: { mod: true, alt: true, key: 'F' } },
   /** Définition par l'IA du mot ou de la sélection (pas ⌘⌥D : il masque le Dock de macOS). */
   define: { combo: { mod: true, shift: true, key: 'D' } },
+  /** Partie précédente ou suivante d'un livre, depuis une de ses pages. */
+  bookPrevPart: { combo: { alt: true, key: 'PageUp' } },
+  bookNextPart: { combo: { alt: true, key: 'PageDown' } },
   /** Terme de l'index du livre (L1.7), comme « Marquer l'entrée » de Word. */
   indexTerm: { combo: { alt: true, shift: true, key: 'X' } },
   /** Carnets (#2) : zoom sous le pointeur. */
@@ -206,6 +209,8 @@ export const SHORTCUT_GROUPS: {
       'footnote',
       'define',
       'indexTerm',
+      'bookPrevPart',
+      'bookNextPart',
       'notebookZoom',
       'bulletTask',
       'bulletEvent',

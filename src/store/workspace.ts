@@ -56,6 +56,8 @@ interface WorkspaceState {
   updateContent: (id: string, content: unknown) => Promise<void>;
   /** Range la page sous `parentId`, avant la sœur `beforeId` (à la fin si absente). */
   move: (id: string, parentId: string | null, beforeId?: string | null) => Promise<void>;
+  /** Plusieurs pages d'un coup (une transaction, une seule relecture de l'arbre). */
+  moveMany: (ids: string[], parentId: string | null, beforeId?: string | null) => Promise<void>;
   duplicate: (id: string) => Promise<Page>;
   /** Met la page et ses sous-pages à la corbeille. */
   remove: (id: string) => Promise<void>;
@@ -174,6 +176,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     // Sœurs renumérotées par le cœur (positions trop proches) : la liste locale est relue.
     const before = beforeId ? pages.find((p) => p.id === beforeId) : undefined;
     set({ pages: before && before.position <= page.position ? await backend.listPages() : pages });
+  },
+
+  async moveMany(ids, parentId, beforeId = null) {
+    if (!ids.length) return;
+    await track(backend.movePages(ids, parentId, beforeId));
+    // Positions renumérotées possibles chez les sœurs : la liste est relue une fois.
+    set({ pages: await backend.listPages() });
   },
 
   async duplicate(id) {

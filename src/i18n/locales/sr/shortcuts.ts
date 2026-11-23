@@ -13,6 +13,8 @@ export const shortcuts: Messages['shortcuts'] = {
     footnote: 'Umetni fusnotu',
     define: 'Definiši reč ili izbor (VI)',
     indexTerm: 'Dodaj izbor u indeks knjige',
+    bookPrevPart: 'Prethodni deo knjige',
+    bookNextPart: 'Sledeći deo knjige',
     bulletTask: 'Bullet journal: zadatak •',
     bulletEvent: 'Bullet journal: događaj ○',
     bulletNote: 'Bullet journal: beleška –',

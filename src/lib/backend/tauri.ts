@@ -40,6 +40,7 @@ export const tauriBackend: Backend = {
   updatePage: (id, patch) => invoke('pages_update', { id, patch }),
   updatePageFields: (id, patch) => invoke('pages_update_fields', { id, patch }),
   movePage: (id, parentId, beforeId) => invoke('pages_move', { id, parentId, beforeId }),
+  movePages: (ids, parentId, beforeId) => invoke('pages_move_many', { ids, parentId, beforeId }),
   deletePage: (id) => invoke('pages_delete', { id }),
   backlinks: (pageId) => invoke('links_backlinks', { pageId }),
   bookOutline: (bookId) => invoke('books_outline', { bookId }),

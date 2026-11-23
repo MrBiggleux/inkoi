@@ -366,3 +366,95 @@
     min-height: 44px;
   }
 }
+
+/* Plan du livre : outils (filtre, tout replier), sélection, liste virtualisée. */
+.book-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.book-plan-tools,
+.book-plan-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.book-plan-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 12rem;
+  max-width: 24rem;
+  color: var(--text-muted);
+}
+.book-plan-search .input {
+  flex: 1;
+}
+.book-plan-count,
+.book-plan-selected {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.book-plan-count {
+  margin-left: auto;
+}
+.book-plan-selection {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.book-plan-selection .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.book-plan-list {
+  max-height: min(70vh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.book-plan-list .book-part {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.book-part.is-selected {
+  background: var(--accent-soft);
+}
+.book-part-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.book-part-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.modal.book-group-dialog {
+  width: min(440px, 96vw);
+}
+.book-group-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.book-group-form .modal-footer {
+  margin: 4px -18px -18px;
+}
+@media (pointer: coarse) {
+  .book-part-check {
+    width: 24px;
+    height: 24px;
+  }
+}

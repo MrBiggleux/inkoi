@@ -16,6 +16,7 @@ import { useLibrary } from '@/store/library';
 import { useUpdates } from '@/store/updates';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { BookPartNav } from '@/features/book/BookPartNav';
 import { PageDescription } from './PageDescription';
 import { PageHeader } from './PageHeader';
 import { usePageViewMemory } from './pageViewMemory';
@@ -255,9 +256,12 @@ export function PageView() {
               {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
               {/* Entrée du journal (#110) : humeur, météo, photo et dessin sous le titre. */}
               <JournalHeader pageId={page.id} kind={page.kind} />
+              {/* Partie d'un livre : position, précédente, suivante, mode lecture. */}
+              <BookPartNav pageId={page.id} place="top" />
               <Suspense fallback={<div className="loading-bar" />}>
                 <Editor page={page} />
               </Suspense>
+              <BookPartNav pageId={page.id} place="bottom" />
             </motion.article>
           ) : failure && failure.id === currentId ? (
             <motion.div

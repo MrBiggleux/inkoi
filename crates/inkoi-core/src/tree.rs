@@ -6,7 +6,7 @@
 //! renuméroter. Quand l'écart devient trop petit pour un `f64`, les sœurs sont renumérotées
 //! (1, 2, 3…) dans la même transaction.
 
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 
 use crate::error::{CoreError, Result};
 use crate::model::{PagePatch, PageSummary};
@@ -35,6 +35,48 @@ impl SqliteStore {
                     ..PagePatch::default()
                 },
             )
+        })
+    }
+
+    /// Range plusieurs pages sous `parent_id`, dans l'ordre donné, juste avant `before` (ou à la
+    /// fin) : regrouper des chapitres dans une partie se fait en une seule transaction. Une page
+    /// dont un ancêtre est aussi dans la liste reste sous lui (elle le suit). Tout ou rien : un
+    /// cycle ou une sœur étrangère annule l'ensemble.
+    pub fn move_pages(
+        &self,
+        ids: &[String],
+        parent_id: Option<&str>,
+        before: Option<&str>,
+    ) -> Result<Vec<PageSummary>> {
+        self.transaction(|s| {
+            let moved: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
+            // Un ancêtre déplacé emporte la page avec lui (remontée par le parent, sans lire l'arbre).
+            let carried = |id: &str| -> Result<bool> {
+                let mut stmt = s.conn.prepare_cached("SELECT parent_id FROM pages WHERE id = ?1")?;
+                let mut current: Option<String> = stmt
+                    .query_row(params![id], |r| r.get(0))
+                    .optional()?
+                    .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))?;
+                let mut seen = std::collections::HashSet::new();
+                while let Some(parent) = current {
+                    if moved.contains(parent.as_str()) {
+                        return Ok(true);
+                    }
+                    if !seen.insert(parent.clone()) {
+                        break;
+                    }
+                    current = stmt.query_row(params![parent], |r| r.get(0)).optional()?.flatten();
+                }
+                Ok(false)
+            };
+            let mut out = Vec::with_capacity(ids.len());
+            for id in ids {
+                if carried(id)? {
+                    continue;
+                }
+                out.push(s.move_page(id, parent_id, before.filter(|b| !moved.contains(b)))?);
+            }
+            Ok(out)
         })
     }
 
@@ -160,6 +202,38 @@ mod tests {
             Err(CoreError::PageNotFound(_))
         ));
         assert_eq!(order(&store, None), ["Parent", "Autre"]);
+    }
+
+    #[test]
+    fn moves_several_pages_into_a_new_parent_in_order() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let book = create(&store, None, "Livre");
+        let ids: Vec<String> = (1..=5).map(|i| create(&store, Some(&book), &format!("A{i}"))).collect();
+        let sub = create(&store, Some(&ids[1]), "A2.1");
+        let part = create(&store, Some(&book), "Partie");
+        store.move_page(&part, Some(&book), Some(&ids[1])).unwrap();
+        // A2 (avec sa sous-page), A4 et A3 dans la partie, dans l'ordre donné ; A2.1 suit A2.
+        let moved = store
+            .move_pages(
+                &[ids[1].clone(), sub.clone(), ids[3].clone(), ids[2].clone()],
+                Some(&part),
+                None,
+            )
+            .unwrap();
+        assert_eq!(moved.len(), 3);
+        assert_eq!(order(&store, Some(&book)), ["A1", "Partie", "A5"]);
+        assert_eq!(order(&store, Some(&part)), ["A2", "A4", "A3"]);
+        assert_eq!(order(&store, Some(&ids[1])), ["A2.1"]);
+        // Avant une sœur : regroupées juste avant elle.
+        store
+            .move_pages(&[ids[0].clone(), ids[4].clone()], Some(&part), Some(&ids[3]))
+            .unwrap();
+        assert_eq!(order(&store, Some(&part)), ["A2", "A1", "A5", "A4", "A3"]);
+        // Un cycle annule tout : rien n'a bougé.
+        assert!(store
+            .move_pages(&[ids[2].clone(), part.clone()], Some(&ids[2]), None)
+            .is_err());
+        assert_eq!(order(&store, Some(&part)), ["A2", "A1", "A5", "A4", "A3"]);
     }
 
     #[test]

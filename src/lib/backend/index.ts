@@ -93,6 +93,15 @@ export interface Backend {
    */
   updatePageFields(id: string, patch: Omit<PagePatch, 'content'>): Promise<PageSummary>;
   movePage(id: string, parentId: string | null, beforeId: string | null): Promise<PageSummary>;
+  /**
+   * Range plusieurs pages sous `parentId`, dans l'ordre donné, avant `beforeId` ou à la fin, en
+   * une transaction. Une page dont un ancêtre est aussi dans la liste reste sous lui.
+   */
+  movePages(
+    ids: string[],
+    parentId: string | null,
+    beforeId: string | null,
+  ): Promise<PageSummary[]>;
   /** Met la page et ses sous-pages à la corbeille (restaurables). */
   deletePage(id: string): Promise<void>;
   /**

@@ -50,6 +50,7 @@ import { useManuscript } from '@/store/manuscript';
 import { TitleBar } from './TitleBar';
 import { DefinitionPopover } from '@/features/ai/DefinitionPopover';
 import { BookReviewBar } from '@/features/book/BookReviewBar';
+import { useBookReader } from '@/store/bookReader';
 
 const TemplateBrowser = lazy(() =>
   import('@/features/templates/TemplateBrowser').then((m) => ({ default: m.TemplateBrowser })),
@@ -59,6 +60,10 @@ const ManuscriptImportDialog = lazy(() =>
   import('@/features/manuscript/ManuscriptImportDialog').then((m) => ({
     default: m.ManuscriptImportDialog,
   })),
+);
+// Mode lecture d'un livre : chargé à sa première ouverture (il tire l'export HTML, KaTeX…).
+const BookReader = lazy(() =>
+  import('@/features/book/BookReader').then((m) => ({ default: m.BookReader })),
 );
 const ExportDialog = lazy(() =>
   import('@/features/export/ExportDialog').then((m) => ({ default: m.ExportDialog })),
@@ -220,6 +225,7 @@ export function App() {
   const helpMounted = useHelp((s) => s.mounted);
   const updateDialog = useUpdates((s) => s.dialogOpen);
   const manuscriptOpen = useManuscript((s) => s.current !== null);
+  const readerOpen = useBookReader((s) => s.bookId !== null);
   const flight = useFlight((s) => s.flight);
   const decorPicker = useDecor((s) => s.pickerOpen);
   // Monté à la première ouverture, puis gardé : la fenêtre garde son animation de fermeture.
@@ -320,6 +326,7 @@ export function App() {
         <ConfirmHost />
         <DefinitionPopover />
         <BookReviewBar />
+        <Suspense fallback={null}>{readerOpen && <BookReader />}</Suspense>
         <ContextMenu />
       </KitLabels.Provider>
     </MotionConfig>

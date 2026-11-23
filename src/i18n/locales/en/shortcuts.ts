@@ -13,6 +13,8 @@ export const shortcuts: Messages['shortcuts'] = {
     footnote: 'Insert a footnote',
     define: 'Define the word or selection (AI)',
     indexTerm: 'Add the selection to the book index',
+    bookPrevPart: 'Previous part of the book',
+    bookNextPart: 'Next part of the book',
     bulletTask: 'Bullet journal: task •',
     bulletEvent: 'Bullet journal: event ○',
     bulletNote: 'Bullet journal: note –',
