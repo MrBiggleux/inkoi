@@ -2,6 +2,7 @@ import {
   BookOpen,
   CalendarCheck,
   CircleHelp,
+  Layers,
   CornerDownRight,
   FileUp,
   House,
@@ -26,8 +27,9 @@ import {
   Type,
   Zap,
 } from 'lucide-react';
+import { openSpaceDialog } from '@/features/spaces/dialogs';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO, kindInfo } from '@/components/kinds';
 import { paletteInfo } from '@/features/theme/palettes';
@@ -47,6 +49,7 @@ import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { toggleSidebar, useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { spaceName, useHasSpaces, useSpaces } from '@/store/spaces';
 import type { PageSummary } from '@/lib/types';
 
 interface Command {
@@ -58,6 +61,8 @@ interface Command {
   shortcut?: ShortcutName;
   /** Résultat dans le contenu (#5) : extrait, passages trouvés entre marqueurs. */
   snippet?: string;
+  /** Page d'un autre espace que celui affiché (E1.4) : après celles de l'espace. */
+  elsewhere?: boolean;
   run: () => void;
 }
 
@@ -136,6 +141,14 @@ function PaletteContent() {
   const t = useT();
   const pages = useWorkspace((s) => s.pages);
   const { open, create } = useWorkspace.getState();
+  // Espaces (E1.4) : l'espace affiché d'abord, puis « dans tous les espaces », avec leur nom.
+  const hasSpaces = useHasSpaces();
+  const current = useSpaces((s) => s.current);
+  const spaces = useSpaces((s) => s.spaces);
+  const spaceLabel = useCallback(
+    (id: string) => spaceName(spaces.find((s) => s.id === id)),
+    [spaces],
+  );
   const { setPaletteOpen, openSettings, setTemplatesOpen, setTrashOpen } = useUiStore.getState();
   const { applyPreset, toggleDark } = useThemeStore.getState();
   const [query, setQuery] = useState('');
@@ -167,13 +180,18 @@ function PaletteContent() {
   const hints = useMemo(() => pathHints(pages, t('common.untitled')), [pages, t]);
   const commands = useMemo<Command[]>(
     () => [
-      ...pages.map((p) => ({
-        id: `page:${p.id}`,
-        label: p.title || t('common.untitled'),
-        hint: hints.get(p.id) || kindInfo(p.kind).label,
-        icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
-        run: () => open(p.id),
-      })),
+      ...pages.map((p) => {
+        const elsewhere = hasSpaces && p.spaceId !== current;
+        const hint = hints.get(p.id) || kindInfo(p.kind).label;
+        return {
+          id: `page:${p.id}`,
+          label: p.title || t('common.untitled'),
+          hint: elsewhere ? `${spaceLabel(p.spaceId)} · ${hint}` : hint,
+          icon: <PageIcon kind={p.kind} icon={p.icon} size={16} />,
+          elsewhere,
+          run: () => open(p.id),
+        };
+      }),
       ...KINDS.map((kind) => ({
         id: `new:${kind}`,
         label: t('shell.commandPalette.newKind', { kind: KIND_INFO[kind].label.toLowerCase() }),
@@ -229,6 +247,29 @@ function PaletteContent() {
           useLayout.getState().show('journal');
           void openToday();
         },
+      },
+      {
+        // Espaces (E1.4) : choisir l'espace affiché, en créer un, les gérer.
+        id: 'switchSpace',
+        label: t('spaces.switch'),
+        hint: t('spaces.switchHint'),
+        icon: <Layers size={16} />,
+        shortcut: 'switchSpace',
+        run: () => openSpaceDialog('switch'),
+      },
+      {
+        id: 'newSpace',
+        label: t('spaces.newSpace'),
+        hint: t('spaces.newSpaceHint'),
+        icon: <Layers size={16} />,
+        run: () => openSpaceDialog('create'),
+      },
+      {
+        id: 'manageSpaces',
+        label: t('spaces.manage'),
+        hint: t('spaces.manageHint'),
+        icon: <Layers size={16} />,
+        run: () => openSpaceDialog('manage'),
       },
       {
         id: 'library',
@@ -390,6 +431,9 @@ function PaletteContent() {
     [
       pages,
       hints,
+      hasSpaces,
+      current,
+      spaceLabel,
       open,
       create,
       openSettings,
@@ -416,30 +460,51 @@ function PaletteContent() {
           score: fuzzyScore(query, `${command.label} ${command.hint}`),
         }))
         .filter((r) => r.score >= 0)
-        .sort((a, b) => b.score - a.score)
+        // L'espace affiché d'abord (E1.4), puis les autres ; la pertinence dans chaque groupe.
+        .sort(
+          (a, b) =>
+            Number(!!a.command.elsewhere) - Number(!!b.command.elsewhere) || b.score - a.score,
+        )
         .slice(0, 60)
-        .map(({ command }) => ({ command }));
+        .map(({ command }, i, list) => ({
+          command,
+          section:
+            command.elsewhere && !list[i - 1]?.command.elsewhere
+              ? t('spaces.search.everywhere')
+              : undefined,
+        }));
       // Dans le contenu : les passages trouvés hors des titres (déjà cherchés ci-dessus).
       const hits = found.query === query.trim() ? found.hits : [];
       const inContent = hits.flatMap((hit) => {
         const page = pages.find((p) => p.id === hit.pageId);
         if (!page || !hit.block) return [];
+        const elsewhere = hasSpaces && hit.spaceId !== current;
         return [
           {
             id: `hit:${hit.pageId}:${hit.block}`,
             label: page.title || t('common.untitled'),
-            hint: '',
+            hint: elsewhere ? spaceLabel(hit.spaceId) : '',
             icon: <PageIcon kind={page.kind} icon={page.icon} size={16} />,
             snippet: hit.snippet,
+            elsewhere,
             run: () => openSearchHit(hit),
           },
         ];
       });
+      // Tri stable : l'ordre de pertinence du cœur est gardé dans chaque groupe.
+      inContent.sort((a, b) => Number(a.elsewhere) - Number(b.elsewhere));
       return [
         ...matched,
         ...inContent.map((command, i) => ({
           command,
-          section: i === 0 ? t('shell.commandPalette.inContent') : undefined,
+          section:
+            i === 0
+              ? command.elsewhere
+                ? t('spaces.search.inContentEverywhere')
+                : t('shell.commandPalette.inContent')
+              : command.elsewhere && !inContent[i - 1].elsewhere
+                ? t('spaces.search.inContentEverywhere')
+                : undefined,
         })),
       ];
     }
@@ -456,7 +521,7 @@ function PaletteContent() {
         section: i === 0 && recents.length ? t('shell.commandPalette.all') : undefined,
       })),
     ];
-  }, [commands, query, recent, t, found, pages]);
+  }, [commands, query, recent, t, found, pages, hasSpaces, current, spaceLabel]);
   const results = entries.map((e) => e.command);
 
   const close = () => {

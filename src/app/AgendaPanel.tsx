@@ -18,6 +18,8 @@ import { issueId, useJiraWatch } from '@/store/jiraWatch';
 import { toggleAgendaItem, useAgenda } from '@/store/agenda';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { useInScope, useSpaces } from '@/store/spaces';
+import { SpaceFilter, SpaceTag } from '@/features/spaces/SpaceFilter';
 import { EmptyState } from '@/components/Illustration';
 
 const ORDER: AgendaBucket[] = ['overdue', 'today', 'tomorrow', 'week', 'later', 'done'];
@@ -81,8 +83,19 @@ function JiraIssueSection({
 export function AgendaPanel() {
   const t = useT();
   const { items: pageItems, jira: jiraItems, loadAll } = useAgenda();
-  const items = useMemo(() => [...pageItems, ...jiraItems], [pageItems, jiraItems]);
   const pages = useWorkspace((s) => s.pages);
+  // Filtre « espace » (E1.4) : les tâches des pages de l'espace affiché, ou de tous. Les
+  // tickets Jira n'ont pas d'espace : toujours montrés.
+  const inScope = useInScope();
+  const scope = useSpaces((s) => s.scope);
+  const items = useMemo(() => {
+    const spaceOf = new Map(pages.map((p) => [p.id, p.spaceId]));
+    const kept = pageItems.filter((i) => {
+      const space = spaceOf.get(i.pageId);
+      return space === undefined || inScope(space);
+    });
+    return [...kept, ...jiraItems];
+  }, [pageItems, jiraItems, pages, inScope]);
   const { open } = useWorkspace.getState();
   const { setOpenRow, setTemplatesOpen, closeSidebarOnMobile } = useUiStore.getState();
   const [showDone, setShowDone] = useState(false);
@@ -127,6 +140,7 @@ export function AgendaPanel() {
     <div className="side-panel">
       <header className="side-head">
         <h2 className="sr-only">{t('shell.agendaPanel.title')}</h2>
+        <SpaceFilter className="agenda-space" />
         <span className="spacer" />
         <button className={`chip${showDone ? ' on' : ''}`} onClick={() => setShowDone((v) => !v)}>
           <Check size={12} /> {t('shell.agendaPanel.showDone')}
@@ -215,6 +229,8 @@ export function AgendaPanel() {
                           {page.title || t('common.untitled')}
                         </span>
                       )}
+                      {/* Tous les espaces : celui de chaque tâche en étiquette (E1.4). */}
+                      {page && scope === 'all' && <SpaceTag spaceId={page.spaceId} />}
                     </span>
                   </button>
                 </div>

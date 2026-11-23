@@ -9,6 +9,7 @@ import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/no
 import { isDemo } from '@/lib/platform';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
+import { currentSpace, importIntoCurrentSpace } from '@/store/spaces';
 import { DictaphoneImport } from '@/features/voice/DictaphoneImport';
 import { NotionReportDialog } from './NotionReportDialog';
 
@@ -67,7 +68,8 @@ export function DataSettings() {
 
   const importArchive = () =>
     run('import', async () => {
-      const report = await backend.dataImport(importFolderTitle());
+      // Archive d'avant les espaces : dans l'espace affiché (E1.4) ; sinon, ses propres espaces.
+      const report = await backend.dataImport(importFolderTitle(), currentSpace());
       if (!report) return;
       await useWorkspace.getState().refresh([]);
       if (report.folderId) useWorkspace.getState().open(report.folderId);
@@ -86,6 +88,7 @@ export function DataSettings() {
     run('notion', async () => {
       const report = await backend.dataImportNotion(notionFolderTitle());
       if (!report) return;
+      await importIntoCurrentSpace(report.folderId);
       await useWorkspace.getState().refresh([]);
       setReportTitle(undefined);
       setNotionReport(report);
@@ -95,6 +98,7 @@ export function DataSettings() {
     run('craft', async () => {
       const report = await backend.dataImportCraft(craftFolderTitle());
       if (!report) return;
+      await importIntoCurrentSpace(report.folderId);
       await useWorkspace.getState().refresh([]);
       setReportTitle(t('settings.data.craftReport'));
       setNotionReport(report);

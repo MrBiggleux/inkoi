@@ -10,6 +10,8 @@ import type { PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { useSmartFolderPages, useSmartFolders } from '@/store/smartFolders';
 import { useWorkspace } from '@/store/workspace';
+import { useInScope } from '@/store/spaces';
+import { SpaceFilter } from '@/features/spaces/SpaceFilter';
 import { Book, BookRow } from './Book';
 import {
   bookCover,
@@ -42,7 +44,10 @@ export default function Library() {
   const t = useT();
   const locale = useLocale();
   const now = useNow();
-  const pages = useWorkspace((s) => s.pages);
+  const allPages = useWorkspace((s) => s.pages);
+  // Filtre « espace » (E1.4) : l'espace affiché ou tous ; sans effet avec un seul espace.
+  const inScope = useInScope();
+  const pages = useMemo(() => allPages.filter((p) => inScope(p.spaceId)), [allPages, inScope]);
   const create = useWorkspace((s) => s.create);
   const { metas, mode, sort, filter, setMode, setSort, setFilter } = useLibrary();
   // Dossier intelligent choisi (#99) : il remplace le filtre par type.
@@ -62,9 +67,14 @@ export default function Library() {
   const books = useMemo(
     () =>
       smart
-        ? sortBooks(smartPages ?? [], sort, locale, t('common.untitled'))
+        ? sortBooks(
+            (smartPages ?? []).filter((p) => inScope(p.spaceId)),
+            sort,
+            locale,
+            t('common.untitled'),
+          )
         : shelve(pages, filter, sort, locale, t('common.untitled')),
-    [pages, filter, sort, locale, t, smart, smartPages],
+    [pages, filter, sort, locale, t, smart, smartPages, inScope],
   );
   // Dossier enregistré disparu (supprimé sur un autre écran) : retour au filtre par type.
   useEffect(() => {
@@ -114,6 +124,7 @@ export default function Library() {
             },
           ]}
         />
+        <SpaceFilter className="library-sort" />
         <Select<LibrarySort>
           className="library-sort"
           aria-label={t('library.sort.label')}

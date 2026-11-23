@@ -1315,8 +1315,16 @@ donne toutes les pages. Liens, rétroliens, recherche, tâches et synchronisatio
   l'espace d'origine, colonne `trash.space_id`).
 - **Archive** : `spaces.json` et `page_spaces.json` ; à l'import, les espaces manquants sont recréés (même
   identifiant) et chacun reçoit son dossier « Données importées » ; une archive plus ancienne va dans l'espace demandé.
-- **Pas encore** : le sélecteur d'espace et les filtres de l'interface (E1.4), les espaces dans le coffre de
-  synchronisation (E1.5) ; d'ici là, une page reçue d'un autre appareil garde son espace, ou va dans le premier.
+- **Interface** (E1.4) : `store/spaces.ts` tient la liste, l'espace affiché et le filtre « espace » (stockage local,
+  par appareil), et l'espace du journal (réglage `ui.journalSpace`). Avec un seul espace, rien ne change à l'écran
+  (`useHasSpaces`). Le panneau Pages filtre l'arbre par `spaceId` (des branches entières, par la règle du cœur) ;
+  `features/spaces/` : sélecteur (`SpaceSwitcher`), fenêtres choisir / créer / gérer (`SpaceDialogs`, raccourci
+  `switchSpace`, palette, clic droit sous les pages), filtre et étiquette (`SpaceFilter`, `SpaceTag`). Une page racine
+  naît dans l'espace affiché ; ouvrir une page d'un autre espace y fait passer l'arbre. Palette : l'espace affiché
+  d'abord, puis « dans les autres espaces ». Bibliothèque, dossiers intelligents et tâches : `useInScope`. Imports
+  Notion, Craft et OneNote : leur dossier rejoint l'espace affiché (`importIntoCurrentSpace`).
+- **Pas encore** : les espaces dans le coffre de synchronisation (E1.5) ; d'ici là, une page reçue d'un autre
+  appareil garde son espace, ou va dans le premier.
 - Moteur démo : seul l'espace des pages racines est gardé, celui d'une sous-page se lit en remontant à sa racine.
 
 ### Notes de bas de page (L1.1, ADR 0016 §2)

@@ -7,14 +7,21 @@ import type { TemplatePage } from './builders';
 export async function instantiate(
   template: TemplatePage,
   parentId: string | null = null,
+  /** Espace de la page racine (E1.4) ; par défaut celui affiché. */
+  spaceId?: string | null,
 ): Promise<Page> {
   const { create } = useWorkspace.getState();
-  const page = await create(template.kind, parentId, {
-    title: template.title,
-    icon: template.icon ?? null,
-    content: template.content,
-    cover: template.cover,
-  });
+  const page = await create(
+    template.kind,
+    parentId,
+    {
+      title: template.title,
+      icon: template.icon ?? null,
+      content: template.content,
+      cover: template.cover,
+    },
+    { spaceId },
+  );
   await describe(page.id, template);
   for (const child of template.children ?? []) await createTree(child, page.id);
   if (template.children?.length) {

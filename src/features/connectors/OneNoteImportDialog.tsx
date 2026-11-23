@@ -18,6 +18,7 @@ import {
 import { toast } from '@/store/toasts';
 import { SelectionButtons } from './SelectionButtons';
 import { useWorkspace } from '@/store/workspace';
+import { importIntoCurrentSpace } from '@/store/spaces';
 
 type Phase =
   | { kind: 'loading' }
@@ -100,6 +101,7 @@ export default function OneNoteImportDialog({ onClose }: { onClose: () => void }
         (progress) =>
           setPhase((current) => (current.kind === 'running' ? { ...current, progress } : current)),
       );
+      await importIntoCurrentSpace(report.folderId);
       await useWorkspace.getState().refresh([]);
       setPhase({ kind: 'done', report });
     } catch (error) {

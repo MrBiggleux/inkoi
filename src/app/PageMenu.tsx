@@ -26,10 +26,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Popover } from '@/components/Popover';
-import { MenuItem, MenuSeparator } from '@/components/ui';
+import { MenuItem, MenuLabel, MenuSeparator } from '@/components/ui';
+import { SpaceDot } from '@/features/spaces/SpaceSwitcher';
+import { spaceName, useSpaces } from '@/store/spaces';
 import type { PageSummary } from '@/lib/types';
 import { useT } from '@/i18n';
-import { useToasts } from '@/store/toasts';
+import { toast, useToasts } from '@/store/toasts';
 import { useDecor } from '@/store/decor';
 import { useLayout } from '@/store/layout';
 import { editDescription } from '@/store/descriptionEditor';
@@ -81,6 +83,8 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
   const loaded = useLibrary((s) => s.loaded);
   // Actions de l'IA sur toute la page : seulement quand un fournisseur est choisi.
   const ai = useAiEnabled();
+  const spaces = useSpaces((s) => s.spaces);
+  const otherSpaces = spaces.length > 1 ? spaces.filter((s) => s.id !== page.spaceId) : [];
   useEffect(() => {
     if (!loaded) void useLibrary.getState().load();
   }, [loaded]);
@@ -160,6 +164,22 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
         label={t('shell.pageMenu.move')}
         onClick={run(() => setDialog({ type: 'move', pageId: page.id }))}
       />
+      {/* Espaces (E1.4) : la page et sa branche, à la racine d'un autre espace. */}
+      {otherSpaces.length > 0 && <MenuLabel>{t('spaces.moveTo')}</MenuLabel>}
+      {otherSpaces.map((space) => (
+        <MenuItem
+          key={space.id}
+          icon={<SpaceDot color={space.color} />}
+          label={spaceName(space)}
+          onClick={run(
+            () =>
+              void useWorkspace
+                .getState()
+                .moveToSpace(page.id, space.id)
+                .then(() => toast(t('spaces.movedTo', { name: spaceName(space) }), 'success')),
+          )}
+        />
+      ))}
       {known && (
         <MenuItem
           icon={<Copy size={15} />}

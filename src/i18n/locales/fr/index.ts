@@ -21,6 +21,7 @@ import { manuscript } from './manuscript';
 import { writing } from './writing';
 import { notices } from './notices';
 import { smartFolders } from './smartFolders';
+import { spaces } from './spaces';
 import { notion } from './notion';
 import { onenote } from './onenote';
 import { pages } from './pages';
@@ -64,6 +65,7 @@ export const fr = {
   onenote,
   notices,
   smartFolders,
+  spaces,
   samples,
   shell,
   shortcuts,

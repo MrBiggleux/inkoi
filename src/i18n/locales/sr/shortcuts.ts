@@ -30,6 +30,7 @@ export const shortcuts: Messages['shortcuts'] = {
     focus: 'Režim fokusa (samo stranica)',
     library: 'Biblioteka svezaka',
     home: 'Početna',
+    switchSpace: 'Promeni prostor',
     journal: 'Stranica dana (dnevnik)',
     settings: 'Podešavanja',
     uiLarger: 'Veći tekst interfejsa',

@@ -41,6 +41,7 @@ import { MoveDialog } from './MoveDialog';
 import { QuickNoteHost } from './QuickNoteHost';
 import { RecoveryHost } from '@/features/voice/RecoveryHost';
 import { TrashDialog } from './TrashDialog';
+import { SpaceDialogs } from '@/features/spaces/SpaceDialogs';
 import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
 import { useDockValue } from './panels';
 import { PageView } from './PageView';
@@ -323,6 +324,7 @@ export function App() {
         </Suspense>
         <Suspense fallback={null}>{manuscriptOpen && <ManuscriptImportDialog />}</Suspense>
         <Toasts />
+        <SpaceDialogs />
         <ConfirmHost />
         <DefinitionPopover />
         <BookReviewBar />

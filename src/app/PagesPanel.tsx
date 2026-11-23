@@ -23,6 +23,8 @@ import { toast } from '@/store/toasts';
 import { playSound } from '@/store/sounds';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { useHasSpaces, useSpaces } from '@/store/spaces';
+import { SpaceSwitcher } from '@/features/spaces/SpaceSwitcher';
 import { NewPageMenu } from './NewPageMenu';
 import { PageMenu } from './PageMenu';
 import { AreaMenu, SelectionMenu } from './TreeMenus';
@@ -284,7 +286,16 @@ const KEY_MOVES: Record<string, KeyMove> = {
 
 export function PagesPanel() {
   const t = useT();
-  const pages = useWorkspace((s) => s.pages);
+  const allPages = useWorkspace((s) => s.pages);
+  // Espaces (E1.4) : l'arbre ne montre que l'espace affiché. Une sous-page a toujours l'espace
+  // de son parent (règle du cœur) : filtrer garde des branches entières. Un seul espace : rien
+  // n'est filtré, l'arbre reste celui d'avant.
+  const hasSpaces = useHasSpaces();
+  const space = useSpaces((s) => s.current);
+  const pages = useMemo(
+    () => (hasSpaces ? allPages.filter((p) => p.spaceId === space) : allPages),
+    [allPages, hasSpaces, space],
+  );
   const currentId = useWorkspace((s) => s.currentId);
   const closeSidebarOnMobile = useUiStore((s) => s.closeSidebarOnMobile);
   const addMenu = useAnchor();
@@ -616,6 +627,7 @@ export function PagesPanel() {
         <h2 id="pages-panel-title" className="sr-only">
           {t('shell.pagesPanel.title')}
         </h2>
+        <SpaceSwitcher />
         <span className="spacer" />
         <button
           type="button"

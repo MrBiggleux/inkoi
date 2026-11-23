@@ -88,6 +88,8 @@ const DEFS = {
   focus: { combo: { mod: true, shift: true, key: 'F' } },
   library: { combo: { mod: true, shift: true, key: 'L' } },
   home: { combo: { mod: true, shift: true, key: 'H' } },
+  /** Espaces (E1.4) : choisir l'espace affiché dans l'arbre, à côté de la palette (⌘K). */
+  switchSpace: { combo: { mod: true, shift: true, key: 'K' } },
   /** Journal (#110) : ouvre la page du jour, ou la crée. */
   journal: { combo: { mod: true, alt: true, key: 'J' } },
   uiLarger: { combo: { mod: true, key: '+' }, aliases: [{ mod: true, key: '=' }] },
@@ -183,6 +185,7 @@ export const SHORTCUT_GROUPS: {
       'focus',
       'library',
       'home',
+      'switchSpace',
       'journal',
       'settings',
       'uiLarger',

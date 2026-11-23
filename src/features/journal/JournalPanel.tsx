@@ -6,6 +6,9 @@ import { openJournalDay } from '@/store/journal';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { Select } from '@/bestiaire/Select';
+import { SpaceDot } from '@/features/spaces/SpaceSwitcher';
+import { journalSpace, spaceName, useHasSpaces, useSpaces } from '@/store/spaces';
 import {
   addDays,
   dayDate,
@@ -226,6 +229,34 @@ export function JournalPanel() {
           </ul>
         )}
       </section>
+      <JournalSpace />
     </div>
+  );
+}
+
+/** Espace où naît la page du jour (E1.4), seulement s'il y a plusieurs espaces. */
+function JournalSpace() {
+  const t = useT();
+  const hasSpaces = useHasSpaces();
+  const spaces = useSpaces((s) => s.spaces);
+  // Relu à chaque rendu : le choix enregistré, ou l'espace par défaut s'il a disparu.
+  useSpaces((s) => s.journalSpace);
+  const value = journalSpace();
+  if (!hasSpaces || !value) return null;
+  return (
+    <section className="journal-space">
+      <span id="journal-space-label">{t('spaces.journal')}</span>
+      <Select
+        aria-label={t('spaces.journal')}
+        title={t('spaces.journalHint')}
+        value={value}
+        options={spaces.map((space) => ({
+          value: space.id,
+          label: spaceName(space),
+          icon: <SpaceDot color={space.color} />,
+        }))}
+        onChange={(id) => void useSpaces.getState().setJournalSpace(id)}
+      />
+    </section>
   );
 }

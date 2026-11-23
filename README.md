@@ -109,6 +109,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, rendu à la demande par pdf.js ; export
   du PDF annoté avec les pages d'origine vectorielles sous l'encre), 16 papiers
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
+- 🗃️ **Espaces** : plusieurs arborescences dans la même base (travail, livre, maison…), sélecteur en tête du panneau
+  Pages et raccourci, page rangée avec sa branche dans un autre espace, recherche dans l'espace puis partout, filtre
+  « espace » de la bibliothèque, des dossiers intelligents et des tâches ; liens et tâches restent communs. Avec un seul
+  espace, rien ne change
 - 🧩 **Modèles** : 21 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition, livres **Roman** et
   **Essai** prêts à écrire et à exporter…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page

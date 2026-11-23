@@ -7,6 +7,7 @@ import { isDemo } from '@/lib/platform';
 import { isReadOnlyPage } from '@/lib/pageKinds';
 import type { Page, PageCover, PageKind, PagePatch, PageSummary } from '@/lib/types';
 import { t } from '@/i18n';
+import { currentSpace, useSpaces } from './spaces';
 import { useToasts } from './toasts';
 import { useUiStore } from './ui';
 
@@ -43,7 +44,8 @@ interface WorkspaceState {
     kind: PageKind,
     parentId?: string | null,
     init?: PageInit,
-    options?: { open?: boolean },
+    /** `spaceId` : espace d'une page racine (par défaut celui affiché). */
+    options?: { open?: boolean; spaceId?: string | null },
   ) => Promise<Page & { spaceId: string }>;
   /** Sans contenu dans `patch` : seuls les champs sont écrits (ni lus ni renvoyés). */
   update: (id: string, patch: PagePatch, base?: EditBase) => Promise<PageSummary>;
@@ -56,6 +58,8 @@ interface WorkspaceState {
   updateContent: (id: string, content: unknown) => Promise<void>;
   /** Range la page sous `parentId`, avant la sœur `beforeId` (à la fin si absente). */
   move: (id: string, parentId: string | null, beforeId?: string | null) => Promise<void>;
+  /** Range la page et sa branche à la racine d'un autre espace (E1.4). */
+  moveToSpace: (id: string, spaceId: string) => Promise<void>;
   /** Plusieurs pages d'un coup (une transaction, une seule relecture de l'arbre). */
   moveMany: (ids: string[], parentId: string | null, beforeId?: string | null) => Promise<void>;
   duplicate: (id: string) => Promise<Page>;
@@ -109,6 +113,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   load() {
     loading ??= (async () => {
+      // Espaces d'abord (E1.4) : l'arbre et les créations à la racine suivent l'espace courant.
+      await useSpaces.getState().load();
       let pages = await backend.listPages();
       if (pages.length === 0) {
         const { seedWorkspace } = await import('@/features/templates/seed');
@@ -131,18 +137,20 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   open(id) {
     set({ currentId: id });
+    // Page d'un autre espace (lien, recherche, onglet) : l'arbre la suit dans son espace.
+    const space = id ? get().pages.find((p) => p.id === id)?.spaceId : undefined;
+    if (space) useSpaces.getState().select(space);
     // Ouvrir une page quitte la bibliothèque (#84).
     useUiStore.setState({ view: 'page' });
     void backend.setSetting(LAST_PAGE_KEY, id);
   },
 
-  async create(kind, parentId = null, init = {}, { open = true } = {}) {
-    const created = await backend.createPage({
-      kind,
-      parentId,
-      title: init.title ?? '',
-      icon: init.icon ?? null,
-    });
+  async create(kind, parentId = null, init = {}, { open = true, spaceId } = {}) {
+    const created = await backend.createPage(
+      { kind, parentId, title: init.title ?? '', icon: init.icon ?? null },
+      // À la racine, dans l'espace affiché ; une sous-page prend celui de son parent (cœur).
+      parentId ? null : (spaceId ?? currentSpace()),
+    );
     let page: Page = created;
     const patch: PagePatch = {
       ...(init.content !== undefined && { content: init.content }),
@@ -186,6 +194,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     // Sœurs renumérotées par le cœur (positions trop proches) : la liste locale est relue.
     const before = beforeId ? pages.find((p) => p.id === beforeId) : undefined;
     set({ pages: before && before.position <= page.position ? await backend.listPages() : pages });
+  },
+
+  async moveToSpace(id, spaceId) {
+    // Toute la branche change d'espace (cœur) : la liste est relue une fois.
+    await track(backend.movePageToSpace(id, spaceId));
+    set({ pages: await backend.listPages() });
   },
 
   async moveMany(ids, parentId, beforeId = null) {
@@ -232,7 +246,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   async restore(id) {
-    await backend.restoreFromTrash(id);
+    // Espace d'origine disparu : la branche revient dans l'espace affiché (E1.4).
+    await backend.restoreFromTrash(id, currentSpace());
     set({ pages: await backend.listPages() });
     get().open(id);
   },

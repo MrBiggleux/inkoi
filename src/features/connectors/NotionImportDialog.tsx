@@ -18,6 +18,7 @@ import { notionFolderTitle, type NotionReport } from '@/lib/notionImport';
 import { toast } from '@/store/toasts';
 import { SelectionButtons } from './SelectionButtons';
 import { useWorkspace } from '@/store/workspace';
+import { importIntoCurrentSpace } from '@/store/spaces';
 
 type Phase =
   | { kind: 'loading' }
@@ -139,6 +140,7 @@ export default function NotionImportDialog({ onClose }: { onClose: () => void })
         (progress) =>
           setPhase((current) => (current.kind === 'running' ? { ...current, progress } : current)),
       );
+      await importIntoCurrentSpace(report.folderId);
       await useWorkspace.getState().refresh(update);
       setPhase({ kind: 'done', report });
     } catch (error) {

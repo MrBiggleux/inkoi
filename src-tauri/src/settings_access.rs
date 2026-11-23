@@ -42,6 +42,8 @@ const UI_KEYS: &[&str] = &[
     "ui.quickNote",
     // Invitation à l'IA (#303) : déjà montrée une fois.
     "ui.aiInvite",
+    // Espaces (E1.4) : espace où naît la page du jour du journal.
+    "ui.journalSpace",
     "reminders.fired",
     // Suivi Jira : fréquence et notifications, puis tickets déjà vus et tâches masquées
     // (clés et titres, aucun identifiant de compte).

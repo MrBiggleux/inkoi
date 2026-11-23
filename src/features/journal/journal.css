@@ -336,3 +336,13 @@
     min-height: 44px;
   }
 }
+
+/* Espace du journal (E1.4), sous les souvenirs. */
+.journal-space {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}

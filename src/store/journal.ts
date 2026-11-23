@@ -2,6 +2,7 @@ import { dayDate, dayKey, journalEntries, withJournal } from '@/features/journal
 import { currentLocale, describeError } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { useLibrary } from './library';
+import { journalSpace } from './spaces';
 import { toast } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -36,7 +37,12 @@ export async function openJournalDay(date: string): Promise<void> {
       import('@/features/templates/instantiate'),
     ]);
     const journal = TEMPLATES.find((t) => t.id === 'journal')!;
-    const page = await instantiate({ ...journal.build(), title: journalTitle(date) }, null);
+    // Un seul journal, rangé dans son espace (E1.4, réglage du panneau Journal).
+    const page = await instantiate(
+      { ...journal.build(), title: journalTitle(date) },
+      null,
+      journalSpace(),
+    );
     const previous = useLibrary.getState().metas.get(page.id)?.appearance ?? null;
     const meta = await backend.updatePageMeta(page.id, {
       appearance: withJournal(previous, { date }),

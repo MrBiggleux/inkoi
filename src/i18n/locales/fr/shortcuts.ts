@@ -29,6 +29,7 @@ export const shortcuts = {
     focus: 'Mode focus (la page seule)',
     library: 'Bibliothèque des carnets',
     home: 'Accueil',
+    switchSpace: 'Changer d’espace',
     journal: 'Page du jour (journal)',
     settings: 'Réglages',
     uiLarger: "Agrandir le texte de l'interface",

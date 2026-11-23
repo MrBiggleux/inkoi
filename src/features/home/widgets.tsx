@@ -10,6 +10,7 @@ import { openExternal } from '@/lib/links';
 import { relativeTime } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import { allAgendaItems, toggleAgendaItem, useAgenda } from '@/store/agenda';
+import { SpaceTag } from '@/features/spaces/SpaceFilter';
 import { openDailyPage } from '@/store/home';
 import { useJiraWatch } from '@/store/jiraWatch';
 import { useLayout } from '@/store/layout';
@@ -176,6 +177,9 @@ export function TasksWidget() {
     [items, jira, now],
   );
   const shown = tasks.slice(0, TASKS);
+  // Accueil commun à tous les espaces (E1.4) : celui de chaque tâche en étiquette.
+  const pages = useWorkspace((s) => s.pages);
+  const spaceOf = useMemo(() => new Map(pages.map((p) => [p.id, p.spaceId])), [pages]);
   return (
     <div className="home-tasks">
       {shown.length === 0 ? (
@@ -218,6 +222,9 @@ export function TasksWidget() {
                 >
                   {item.title}
                 </button>
+                {!item.jira && spaceOf.has(item.pageId) && (
+                  <SpaceTag spaceId={spaceOf.get(item.pageId)!} />
+                )}
                 {late && <span className="home-task-late">{t('home.tasks.overdue')}</span>}
               </li>
             );

@@ -4,6 +4,7 @@ import {
   FilePlus2,
   FolderInput,
   FolderPlus,
+  Layers,
   LayoutGrid,
   Pin,
   PinOff,
@@ -20,6 +21,7 @@ import { useToasts } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { topLevelSelection } from './tree';
+import { openSpaceDialog } from '@/features/spaces/dialogs';
 
 /**
  * Menus de l'arborescence (E1.1) : celui de plusieurs pages sélectionnées et celui de la zone vide
@@ -168,6 +170,11 @@ export function AreaMenu({ anchor, onClose, onNewOther, onExpandAll }: AreaMenuP
         icon={<LayoutGrid size={15} />}
         label={t('shell.treeArea.newOther')}
         onClick={run(onNewOther)}
+      />
+      <MenuItem
+        icon={<Layers size={15} />}
+        label={t('spaces.newSpace')}
+        onClick={run(() => openSpaceDialog('create'))}
       />
       <MenuSeparator />
       <MenuItem
