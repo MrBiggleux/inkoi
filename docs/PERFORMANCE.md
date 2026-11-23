@@ -295,3 +295,20 @@ Mesuré le 21 novembre 2026 sur le build de production (`vite preview`, Chromium
 - défilement rapide de tout le carnet : deux tâches de 57 et 79 ms (seules les pages à l'écran sont dessinées, les
   autres libèrent leur image) ;
 - export PDF annoté des 101 pages : 262 Ko, pages d'origine vectorielles.
+
+## Export PDF d'un livre (L1.5)
+
+Mesuré le 23 novembre 2026, build de production, 4 cœurs :
+`cargo run --release -p inkoi-book --example perf [-- livre.pdf]` (livre créé en base : 24 chapitres, environ
+85 000 mots, notes de bas de page ; cible de l'ADR 0016 : 300 pages en moins de 10 s, hors du fil de l'interface).
+
+| Étape                                                    |         Durée |
+| -------------------------------------------------------- | ------------: |
+| Assemblage depuis la base (plan, 27 parties, conversion) |     7 à 10 ms |
+| Composition Typst + PDF, 389 pages (premier appel)       | 1,39 à 1,47 s |
+| Aperçu de 4 pages juste après (cache de Typst)           |    15 à 17 ms |
+
+- Le premier appel comprend le recensement des polices du système (fait une fois par processus). Sans elles
+  (`INKOI_BOOK_NO_SYSTEM_FONTS=1`), même durée à quelques dizaines de millisecondes près.
+- Un aperçu après un changement de mise en page recompose le livre : environ la durée de la composition.
+- PDF de 2,2 Mo, polices intégrées en sous-ensemble ; exécutable de l'exemple : 30 Mo (Typst et ses dépendances).

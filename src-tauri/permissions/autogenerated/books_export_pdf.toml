@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-books-export-pdf"
+description = "Enables the books_export_pdf command without any pre-configured scope."
+commands.allow = ["books_export_pdf"]
+
+[[permission]]
+identifier = "deny-books-export-pdf"
+description = "Denies the books_export_pdf command without any pre-configured scope."
+commands.deny = ["books_export_pdf"]

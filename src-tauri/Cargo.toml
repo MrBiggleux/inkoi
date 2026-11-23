@@ -22,6 +22,7 @@ bestiaire-updater.workspace = true
 chrono.workspace = true
 inkoi-connectors.workspace = true
 inkoi-core.workspace = true
+inkoi-book.workspace = true
 inkoi-links.workspace = true
 inkoi-sync.workspace = true
 percent-encoding = "2.3.2"

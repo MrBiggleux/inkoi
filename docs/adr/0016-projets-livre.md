@@ -120,8 +120,8 @@ couvertures par partie.
 
 ## Résultat du spike L1.4 (22 novembre 2026)
 
-Statut : **proposé**. Le choix du moteur est soumis à l'auteur avant L1.5, comme le demande le
-critère du spike. Les prototypes et la méthode de mesure sont dans
+Statut : **accepté** (fusion de la PR du spike, #374, le 22 novembre 2026), mis en œuvre par
+L1.5 (`crates/inkoi-book`). Les prototypes et la méthode de mesure sont dans
 [`spikes/book-pdf/`](../../spikes/book-pdf/README.md).
 
 ### Méthode
@@ -213,7 +213,7 @@ Pour la marge de manœuvre, Typst a aussi composé un livre trois fois plus long
   démonstration (un livre d'exemple), types générés (ts-rs). Le type est un texte de la table
   `pages` : il ne demande pas de migration. Seule la table `writing_days` en demande une, en
   transaction et après une sauvegarde.
-- Le moteur PDF retenu (Typst, si l'auteur accepte le résultat du spike) ajoute environ 10 à 14 Mo à l'installateur ;
+- Le moteur PDF retenu (Typst) ajoute environ 10 à 14 Mo à l'installateur ;
   mesuré par le spike L1.4, à confirmer sur l'installateur réel.
 - Les notes de bas de page profitent à tous les documents : elles se livrent en premier, seules.
 - Textes en trois langues, accessibilité au clavier (ajouter une partie, insérer une note,

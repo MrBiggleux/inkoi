@@ -86,6 +86,10 @@ const COMMANDS: &[&str] = &[
     "links_backlinks",
     // Projets Livre (L1.2)
     "books_outline",
+    // Export du livre (L1.5)
+    "books_preview",
+    "books_export_pdf",
+    "books_cancel",
     // Tâches, rappels et arrière-plan (#98)
     "tasks_list",
     "reminders_configure",

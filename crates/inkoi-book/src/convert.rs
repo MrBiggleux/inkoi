@@ -1,0 +1,445 @@
+//! Documents (ProseMirror JSON) → blocs du livre.
+//!
+//! Le livre rend le texte et sa structure : paragraphes, titres, listes, citations, code,
+//! tableaux, images, notes de bas de page. Un bloc que le livre ne sait pas dessiner (base
+//! intégrée, diagramme, carte Jira…) devient un paragraphe de son texte : **aucun mot n'est
+//! perdu**. Les images incorporées (`data:`) sont décodées et rangées dans les fichiers virtuels
+//! du livre ; une image à une adresse réseau n'est pas téléchargée (son texte de remplacement
+//! reste).
+
+use base64::Engine;
+use serde_json::Value;
+
+use crate::model::{Align, Block, Inline};
+
+/// Images du livre : fichiers virtuels du `World` (chemin, octets).
+#[derive(Debug, Default)]
+pub struct Assets {
+    pub files: Vec<(String, Vec<u8>)>,
+}
+
+/// Au-delà, une image incorporée est ignorée (un document abîmé ne remplit pas la mémoire).
+const MAX_IMAGE_BYTES: usize = 40 * 1024 * 1024;
+
+impl Assets {
+    /// Décode une image `data:image/…;base64,…` et renvoie son chemin virtuel.
+    pub fn add_data_url(&mut self, src: &str) -> Option<String> {
+        let rest = src.strip_prefix("data:")?;
+        let (meta, data) = rest.split_once(',')?;
+        let extension = match meta.split(';').next()? {
+            "image/png" => "png",
+            "image/jpeg" | "image/jpg" => "jpg",
+            "image/gif" => "gif",
+            "image/webp" => "webp",
+            "image/svg+xml" => "svg",
+            _ => return None,
+        };
+        if !meta.ends_with(";base64") || data.len() > MAX_IMAGE_BYTES / 3 * 4 {
+            return None;
+        }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).ok()?;
+        let path = format!("/images/{}.{extension}", self.files.len());
+        self.files.push((path.clone(), bytes));
+        Some(path)
+    }
+}
+
+fn attr<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+    node.get("attrs").and_then(|a| a.get(key)).filter(|v| !v.is_null())
+}
+
+fn attr_str<'a>(node: &'a Value, key: &str) -> Option<&'a str> {
+    attr(node, key).and_then(Value::as_str)
+}
+
+fn kind(node: &Value) -> &str {
+    node.get("type").and_then(Value::as_str).unwrap_or_default()
+}
+
+fn children(node: &Value) -> &[Value] {
+    node.get("content")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice)
+}
+
+fn align(node: &Value) -> Option<Align> {
+    match attr_str(node, "align") {
+        Some("left") => Some(Align::Left),
+        Some("center") => Some(Align::Center),
+        Some("right") => Some(Align::Right),
+        Some("justify") => Some(Align::Justify),
+        _ => None,
+    }
+}
+
+/// Lien sûr pour un PDF : web et courriel seulement.
+fn safe_link(href: &str) -> Option<String> {
+    let lower = href.trim().to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:"))
+        .then(|| href.trim().to_owned())
+}
+
+/// Texte simple d'un nœud (repli des blocs non rendus), blocs séparés par un retour.
+pub fn plain_text(node: &Value) -> String {
+    fn walk(node: &Value, out: &mut String) {
+        match kind(node) {
+            "text" => out.push_str(node.get("text").and_then(Value::as_str).unwrap_or_default()),
+            "hardBreak" => out.push('\n'),
+            "pageMention" => out.push_str(attr_str(node, "title").unwrap_or_default()),
+            "personMention" => {
+                out.push('@');
+                out.push_str(attr_str(node, "name").unwrap_or_default());
+            }
+            "mathInline" | "mathBlock" => out.push_str(attr_str(node, "latex").unwrap_or_default()),
+            "footnote" => {}
+            "image" => out.push_str(
+                attr_str(node, "caption")
+                    .or_else(|| attr_str(node, "alt"))
+                    .unwrap_or_default(),
+            ),
+            _ => {
+                for (i, child) in children(node).iter().enumerate() {
+                    let block = !matches!(
+                        kind(child),
+                        "text" | "hardBreak" | "pageMention" | "personMention" | "mathInline" | "dateMention"
+                    );
+                    if block && i > 0 && !out.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    walk(child, out);
+                }
+            }
+        }
+    }
+    let mut out = String::new();
+    walk(node, &mut out);
+    out.trim().to_owned()
+}
+
+/// Éléments en ligne d'un paragraphe ou d'un titre.
+pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
+    let mut out = Vec::new();
+    for node in nodes {
+        match kind(node) {
+            "text" => {
+                let text = node.get("text").and_then(Value::as_str).unwrap_or_default();
+                if text.is_empty() {
+                    continue;
+                }
+                let marks = node
+                    .get("marks")
+                    .and_then(Value::as_array)
+                    .map_or(&[][..], Vec::as_slice);
+                let has = |t: &str| marks.iter().any(|m| kind(m) == t);
+                let link = marks
+                    .iter()
+                    .find(|m| kind(m) == "link")
+                    .and_then(|m| attr_str(m, "href"))
+                    .and_then(safe_link);
+                out.push(Inline::Text {
+                    text: text.to_owned(),
+                    bold: has("bold"),
+                    italic: has("italic"),
+                    underline: has("underline"),
+                    strike: has("strike"),
+                    code: has("code"),
+                    sup: has("superscript"),
+                    sub: has("subscript"),
+                    link,
+                });
+            }
+            "hardBreak" => out.push(Inline::Break),
+            "footnote" => {
+                let content = attr(node, "content")
+                    .and_then(Value::as_array)
+                    .map_or(&[][..], Vec::as_slice);
+                // L'appel colle au mot qui précède (« mot¹ suite ») : l'espace passe après lui.
+                let mut moved = false;
+                if let Some(Inline::Text { text, .. }) = out.last_mut() {
+                    let trimmed = text.trim_end().len();
+                    if trimmed < text.len() && trimmed > 0 {
+                        text.truncate(trimmed);
+                        moved = true;
+                    }
+                }
+                out.push(Inline::Note {
+                    inlines: inlines(content),
+                });
+                if moved {
+                    out.push(Inline::text(" "));
+                }
+            }
+            "pageMention" => out.push(Inline::text(attr_str(node, "title").unwrap_or_default())),
+            "personMention" => out.push(Inline::text(format!("@{}", attr_str(node, "name").unwrap_or_default()))),
+            "mathInline" => {
+                let mut text = Inline::text(attr_str(node, "latex").unwrap_or_default());
+                if let Inline::Text { code, .. } = &mut text {
+                    *code = true;
+                }
+                out.push(text);
+            }
+            // Autres éléments en ligne (date, statut…) : leur texte.
+            _ => {
+                let text = plain_text(node);
+                if !text.is_empty() {
+                    out.push(Inline::text(text));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Blocs d'un document (`{ type: "doc", content: [...] }`).
+pub fn document(content: &Value, assets: &mut Assets) -> Vec<Block> {
+    blocks(children(content), assets)
+}
+
+fn blocks(nodes: &[Value], assets: &mut Assets) -> Vec<Block> {
+    let mut out = Vec::new();
+    for node in nodes {
+        block(node, assets, &mut out);
+    }
+    out
+}
+
+fn list_items(node: &Value, assets: &mut Assets) -> Vec<Vec<Block>> {
+    children(node)
+        .iter()
+        .map(|item| {
+            let mut content = blocks(children(item), assets);
+            // Case à cocher d'une liste de tâches : ☐ / ☑ devant le texte.
+            if kind(item) == "taskItem" {
+                let mark = if attr(item, "checked").and_then(Value::as_bool).unwrap_or(false) {
+                    "☑ "
+                } else {
+                    "☐ "
+                };
+                match content.first_mut() {
+                    Some(Block::Paragraph { inlines, .. }) => inlines.insert(0, Inline::text(mark)),
+                    _ => content.insert(0, Block::paragraph(mark.trim())),
+                }
+            }
+            content
+        })
+        .collect()
+}
+
+fn block(node: &Value, assets: &mut Assets, out: &mut Vec<Block>) {
+    match kind(node) {
+        "paragraph" => out.push(Block::Paragraph {
+            inlines: inlines(children(node)),
+            align: align(node),
+            indent: attr(node, "indent")
+                .and_then(Value::as_f64)
+                .map_or(0, |n| n.round().clamp(0.0, 4.0) as u8),
+        }),
+        "heading" => out.push(Block::Heading {
+            level: attr(node, "level")
+                .and_then(Value::as_u64)
+                .map_or(1, |l| l.clamp(1, 3) as u8),
+            inlines: inlines(children(node)),
+            align: align(node),
+        }),
+        "bulletList" | "taskList" | "bulletLog" => out.push(Block::List {
+            ordered: false,
+            start: None,
+            items: list_items(node, assets),
+        }),
+        "orderedList" => out.push(Block::List {
+            ordered: true,
+            start: attr(node, "start")
+                .and_then(Value::as_u64)
+                .map(|s| s.min(u32::MAX as u64) as u32),
+            items: list_items(node, assets),
+        }),
+        "blockquote" => out.push(Block::Quote {
+            blocks: blocks(children(node), assets),
+        }),
+        "codeBlock" => out.push(Block::Code {
+            text: children(node)
+                .iter()
+                .filter_map(|t| t.get("text").and_then(Value::as_str))
+                .collect(),
+        }),
+        "mathBlock" => out.push(Block::Code {
+            text: attr_str(node, "latex").unwrap_or_default().to_owned(),
+        }),
+        "horizontalRule" => out.push(Block::Rule),
+        "pageBreak" => out.push(Block::PageBreak),
+        "image" => {
+            let src = attr_str(node, "src").unwrap_or_default();
+            let width = attr(node, "width")
+                .and_then(Value::as_f64)
+                .map_or(1.0, |w| (w / 100.0).clamp(0.1, 1.0));
+            out.push(Block::Image {
+                path: assets.add_data_url(src),
+                width,
+                caption: attr_str(node, "caption")
+                    .map(|c| vec![Inline::text(c)])
+                    .unwrap_or_default(),
+                alt: attr_str(node, "alt").unwrap_or_default().to_owned(),
+            });
+        }
+        "table" => {
+            let rows: Vec<&Value> = children(node).iter().collect();
+            let header = rows
+                .first()
+                .is_some_and(|r| !children(r).is_empty() && children(r).iter().all(|c| kind(c) == "tableHeader"));
+            out.push(Block::Table {
+                header,
+                rows: rows
+                    .iter()
+                    .map(|row| {
+                        children(row)
+                            .iter()
+                            .map(|cell| blocks(children(cell), assets))
+                            .collect()
+                    })
+                    .collect(),
+            });
+        }
+        // Conteneurs : leur contenu, dans l'ordre (encadré, dépliant, colonnes).
+        "callout" | "columns" | "column" | "detailsContent" => out.extend(blocks(children(node), assets)),
+        "details" => {
+            for child in children(node) {
+                if kind(child) == "detailsSummary" {
+                    let summary = inlines(children(child));
+                    if !summary.is_empty() {
+                        out.push(Block::Paragraph {
+                            inlines: summary
+                                .into_iter()
+                                .map(|mut i| {
+                                    if let Inline::Text { bold, .. } = &mut i {
+                                        *bold = true;
+                                    }
+                                    i
+                                })
+                                .collect(),
+                            align: None,
+                            indent: 0,
+                        });
+                    }
+                } else {
+                    block(child, assets, out);
+                }
+            }
+        }
+        // Repères sans contenu propre dans un livre.
+        "tableOfContents" | "pageTree" => {}
+        // Tout le reste : son texte, jamais perdu.
+        _ => {
+            let text = plain_text(node);
+            if !text.is_empty() {
+                out.push(Block::paragraph(text));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn text(t: &str) -> Value {
+        json!({ "type": "text", "text": t })
+    }
+
+    #[test]
+    fn paragraphs_keep_marks_links_and_footnotes() {
+        let doc = json!({ "type": "doc", "content": [
+            { "type": "paragraph", "attrs": { "align": "center", "indent": 2 }, "content": [
+                { "type": "text", "text": "Gras", "marks": [{ "type": "bold" }, { "type": "italic" }] },
+                { "type": "text", "text": " lien", "marks": [{ "type": "link", "attrs": { "href": "https://inkoi.app" } }] },
+                { "type": "text", "text": " danger ", "marks": [{ "type": "link", "attrs": { "href": "javascript:alert(1)" } }] },
+                { "type": "footnote", "attrs": { "content": [text("Une note.")] } },
+                { "type": "hardBreak" },
+                { "type": "pageMention", "attrs": { "title": "Chapitre 2" } }
+            ]}
+        ]});
+        let blocks = document(&doc, &mut Assets::default());
+        let Block::Paragraph { inlines, align, indent } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(*align, Some(Align::Center));
+        assert_eq!(*indent, 2);
+        assert!(matches!(
+            &inlines[0],
+            Inline::Text {
+                bold: true,
+                italic: true,
+                ..
+            }
+        ));
+        assert!(matches!(&inlines[1], Inline::Text { link: Some(l), .. } if l == "https://inkoi.app"));
+        // L'espace avant l'appel passe après la note.
+        assert!(matches!(&inlines[2], Inline::Text { link: None, text, .. } if text == " danger"));
+        assert_eq!(
+            inlines[3],
+            Inline::Note {
+                inlines: vec![Inline::text("Une note.")]
+            }
+        );
+        assert_eq!(inlines[4], Inline::text(" "));
+        assert_eq!(inlines[5], Inline::Break);
+        assert_eq!(inlines[6], Inline::text("Chapitre 2"));
+    }
+
+    #[test]
+    fn structure_is_kept_and_unknown_blocks_keep_their_text() {
+        let doc = json!({ "type": "doc", "content": [
+            { "type": "heading", "attrs": { "level": 5 }, "content": [text("Titre")] },
+            { "type": "orderedList", "attrs": { "start": 3 }, "content": [
+                { "type": "listItem", "content": [{ "type": "paragraph", "content": [text("un")] }] }
+            ]},
+            { "type": "taskList", "content": [
+                { "type": "taskItem", "attrs": { "checked": true }, "content": [{ "type": "paragraph", "content": [text("fait")] }] }
+            ]},
+            { "type": "codeBlock", "content": [text("let a = 1;")] },
+            { "type": "callout", "content": [{ "type": "paragraph", "content": [text("encadré")] }] },
+            { "type": "jiraIssue", "attrs": { "key": "X-1" }, "content": [{ "type": "paragraph", "content": [text("Ticket X-1")] }] },
+            { "type": "table", "content": [
+                { "type": "tableRow", "content": [{ "type": "tableHeader", "content": [{ "type": "paragraph", "content": [text("A")] }] }] },
+                { "type": "tableRow", "content": [{ "type": "tableCell", "content": [{ "type": "paragraph", "content": [text("1")] }] }] }
+            ]},
+            { "type": "pageBreak" }
+        ]});
+        let blocks = document(&doc, &mut Assets::default());
+        assert!(matches!(blocks[0], Block::Heading { level: 3, .. }));
+        assert!(matches!(&blocks[1], Block::List { ordered: true, start: Some(3), items } if items.len() == 1));
+        let Block::List { items, .. } = &blocks[2] else {
+            panic!()
+        };
+        assert!(matches!(&items[0][0], Block::Paragraph { inlines, .. } if inlines[0] == Inline::text("☑ ")));
+        assert_eq!(
+            blocks[3],
+            Block::Code {
+                text: "let a = 1;".into()
+            }
+        );
+        assert_eq!(blocks[4], Block::paragraph("encadré"));
+        assert_eq!(blocks[5], Block::paragraph("Ticket X-1"));
+        assert!(matches!(&blocks[6], Block::Table { header: true, rows } if rows.len() == 2));
+        assert_eq!(blocks[7], Block::PageBreak);
+    }
+
+    #[test]
+    fn embedded_images_become_files_and_remote_ones_are_not_fetched() {
+        let png = base64::engine::general_purpose::STANDARD.encode([0x89, b'P', b'N', b'G']);
+        let doc = json!({ "type": "doc", "content": [
+            { "type": "image", "attrs": { "src": format!("data:image/png;base64,{png}"), "width": 50, "caption": "Le phare" } },
+            { "type": "image", "attrs": { "src": "https://exemple.org/a.png", "alt": "Ailleurs" } },
+            { "type": "image", "attrs": { "src": "data:text/html;base64,PHA+" } }
+        ]});
+        let mut assets = Assets::default();
+        let blocks = document(&doc, &mut assets);
+        assert_eq!(assets.files.len(), 1);
+        assert_eq!(assets.files[0].0, "/images/0.png");
+        assert!(
+            matches!(&blocks[0], Block::Image { path: Some(p), width, .. } if p == "/images/0.png" && (*width - 0.5).abs() < 1e-9)
+        );
+        assert!(matches!(&blocks[1], Block::Image { path: None, alt, .. } if alt == "Ailleurs"));
+        assert!(matches!(&blocks[2], Block::Image { path: None, .. }));
+    }
+}

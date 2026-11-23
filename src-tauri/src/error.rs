@@ -232,6 +232,9 @@ pub enum ErrorCode {
     /* Secrets */
     /// Trousseau du système absent, verrouillé ou refusé ; `detail`. Rien n'est écrit ailleurs.
     KeyringUnavailable,
+    /* Livres (L1.5) */
+    /// Composition du livre impossible (défaut du gabarit, jamais du texte) ; `detail`.
+    BookCompose,
     /* Génériques */
     /// Boîte de dialogue fermée de façon inattendue.
     Interrupted,

@@ -57,3 +57,18 @@ sans les titres) : aucun contenu n'est relu.
 Une version d'Inkoi d'avant L1.2 lit `book` comme un type inconnu (`PageKind::Unknown`) : la page
 reste dans l'arbre, en lecture seule, et son contenu est conservé tel quel. Ses parties restent des
 documents ordinaires.
+
+## Export PDF (L1.5)
+
+Le livre est composé par le cœur (`crates/inkoi-book`, Typst) à partir de cette mise en page et de ses parties :
+
+- **Rôles** : `cover` (première image de la page en pleine page, sinon titre, sous-titre et auteur), `titlePage`
+  (auteur, titre, sous-titre, éditeur ; au verso, mentions et ISBN), `dedication` (seule, à droite), `toc` (titre de
+  la page, texte facultatif, puis la table des matières générée), `part` (titre sur une page de droite),
+  `backCover` (dernière page, paire). Les autres rôles (`chapter`, `introduction`, `appendix`, `acknowledgements`,
+  `index`) s'ouvrent comme un chapitre ; l'index sera généré par L1.7.
+- **Polices** : les piles de l'application (`serif`, `literata`, `fraunces`, `inter`…) deviennent des familles ;
+  Literata, Fraunces et Inter sont intégrées, les autres (`slab`, `mono`, manuscrites) sont cherchées sur le système
+  avec une police intégrée en repli.
+- **Langue** : `language` réduit à son code principal (`fr-CA` → `fr`), sinon celle de l'interface ; elle choisit la
+  césure.

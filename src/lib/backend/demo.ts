@@ -20,6 +20,7 @@ import {
   type PageMeta,
   type PageSummary,
   type TrashEntry,
+  type BookContent,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_ONENOTE_NODES, DEMO_ONENOTE_PAGES, demoOneNoteId } from './demoOneNote';
@@ -689,6 +690,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const installedModels = new Set<string>();
   const transcribeRuns = new Map<string, { cancelled: boolean }>();
   const shellRuns = new Map<string, { cancelled: boolean }>();
+  // Aperçus de livres annulés (L1.5).
+  const cancelledBooks = new Set<string>();
   const quickNoteHandlers = new Set<(pageId: string) => void>();
   const attachments = new Map<string, { name: string; data: Blob; url?: string }>();
   // Clés « enregistrées » dans le trousseau simulé : seule leur présence compte.
@@ -1196,6 +1199,24 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     backgroundSettings: () => Promise.resolve(null),
     setBackgroundSettings: () => Promise.reject(new BackendError('unavailableInBrowser')),
+
+    async bookPreview(request, count, onProgress) {
+      // Pas de Typst dans le navigateur : pages simplifiées aux dimensions du livre (L1.5).
+      const book = pages.get(request.bookId);
+      if (!book) throw new BackendError('pageNotFound', request.bookId);
+      const outline = await this.bookOutline(request.bookId);
+      onProgress?.({ step: 'assemble', done: outline.parts.length, total: outline.parts.length });
+      onProgress?.({ step: 'compose', done: 0, total: 1 });
+      await wait(150);
+      if (cancelledBooks.delete(request.opId)) throw new BackendError('cancelled');
+      const { demoBookPages } = await import('@/features/book/demoPreview');
+      onProgress?.({ step: 'done', done: 1, total: 1 });
+      return demoBookPages(book.title, (book.content ?? {}) as BookContent, outline, count);
+    },
+    bookExportPdf: () => Promise.reject(new BackendError('unavailableInBrowser')),
+    async bookCancel(opId) {
+      cancelledBooks.add(opId);
+    },
 
     async bookOutline(bookId) {
       // Comme le cœur (L1.2) : branche du livre dans l'ordre de l'arbre ; mots du texte indexé.

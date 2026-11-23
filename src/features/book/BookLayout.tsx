@@ -13,7 +13,25 @@ import { layoutOf, PAGE_PRESETS, pageSize, type Preset } from './layout';
  * (bornes, ISBN) ; une valeur refusée est signalée sous le panneau et le livre garde la
  * précédente.
  */
-export function BookLayout({ pageId, content }: { pageId: string; content: BookContent }) {
+type Section = 'work' | 'page' | 'type' | 'options';
+const ALL_SECTIONS: readonly Section[] = ['work', 'page', 'type', 'options'];
+
+export function BookLayout({
+  pageId,
+  content,
+  sections = ALL_SECTIONS,
+  spread = true,
+  onSaved,
+}: {
+  pageId: string;
+  content: BookContent;
+  /** Groupes de réglages affichés (tous par défaut ; la fenêtre d'export n'en garde que trois). */
+  sections?: readonly Section[];
+  /** Aperçu dessiné de deux pages en vis-à-vis. */
+  spread?: boolean;
+  /** Après chaque enregistrement accepté par le cœur (aperçu Typst à recomposer). */
+  onSaved?: () => void;
+}) {
   const t = useT();
   const [draft, setDraft] = useState<BookContent>(content);
   const [error, setError] = useState<string | null>(null);
@@ -21,9 +39,13 @@ export function BookLayout({ pageId, content }: { pageId: string; content: BookC
     useWorkspace
       .getState()
       .update(pageId, { content: next })
-      .then(() => setError(null))
+      .then(() => {
+        setError(null);
+        onSaved?.();
+      })
       .catch((e: unknown) => setError(describeError(e)));
   }, 500);
+  const show = (section: Section) => sections.includes(section);
   const change = (patch: Partial<BookContent>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
@@ -80,130 +102,138 @@ export function BookLayout({ pageId, content }: { pageId: string; content: BookC
   );
 
   return (
-    <section className="book-layout" aria-labelledby="book-layout-title">
-      <h2 id="book-layout-title">{t('pages.book.layout.title')}</h2>
-      <div className="book-layout-grid">
+    <section className="book-layout" aria-labelledby={spread ? 'book-layout-title' : undefined}>
+      {spread && <h2 id="book-layout-title">{t('pages.book.layout.title')}</h2>}
+      <div className={spread ? 'book-layout-grid' : 'book-layout-form-only'}>
         <div className="book-layout-form">
-          <fieldset>
-            <legend>{t('pages.book.layout.work')}</legend>
-            {text('author')}
-            {text('subtitle')}
-            {text('publisher')}
-            <div className="book-row">
-              {text('language')}
-              {text('isbn')}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>{t('pages.book.layout.page')}</legend>
-            <label className="book-field">
-              <span>{t('pages.book.layout.format')}</span>
-              <Select
-                value={eff.format.preset as Preset}
-                options={PAGE_PRESETS.map((p) => ({
-                  value: p,
-                  label: t(`pages.book.layout.presets.${p}`),
-                }))}
-                onChange={(preset) =>
-                  change({
-                    format:
-                      preset === 'custom' ? { preset, width: width, height: height } : { preset },
-                  })
-                }
-                aria-label={t('pages.book.layout.format')}
-              />
-            </label>
-            {eff.format.preset === 'custom' && (
+          {show('work') && (
+            <fieldset>
+              <legend>{t('pages.book.layout.work')}</legend>
+              {text('author')}
+              {text('subtitle')}
+              {text('publisher')}
+              <div className="book-row">
+                {text('language')}
+                {text('isbn')}
+              </div>
+            </fieldset>
+          )}
+          {show('page') && (
+            <fieldset>
+              <legend>{t('pages.book.layout.page')}</legend>
+              <label className="book-field">
+                <span>{t('pages.book.layout.format')}</span>
+                <Select
+                  value={eff.format.preset as Preset}
+                  options={PAGE_PRESETS.map((p) => ({
+                    value: p,
+                    label: t(`pages.book.layout.presets.${p}`),
+                  }))}
+                  onChange={(preset) =>
+                    change({
+                      format:
+                        preset === 'custom' ? { preset, width: width, height: height } : { preset },
+                    })
+                  }
+                  aria-label={t('pages.book.layout.format')}
+                />
+              </label>
+              {eff.format.preset === 'custom' && (
+                <div className="book-row">
+                  {number(
+                    t('pages.book.layout.width'),
+                    width,
+                    (w) => change({ format: { preset: 'custom', width: w, height } }),
+                    { min: 70, max: 500 },
+                  )}
+                  {number(
+                    t('pages.book.layout.height'),
+                    height,
+                    (h) => change({ format: { preset: 'custom', width, height: h } }),
+                    { min: 70, max: 500 },
+                  )}
+                </div>
+              )}
+              <div className="book-row">
+                {(['inner', 'outer', 'top', 'bottom'] as const).map((side) => (
+                  <span key={side}>
+                    {number(
+                      t(`pages.book.layout.margins.${side}`),
+                      eff.margins[side],
+                      (n) => change({ margins: { ...eff.margins, [side]: n } }),
+                      { min: 0, max: 80 },
+                    )}
+                  </span>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {show('type') && (
+            <fieldset>
+              <legend>{t('pages.book.layout.type')}</legend>
+              <div className="book-row">
+                <label className="book-field">
+                  <span>{t('pages.book.layout.bodyFont')}</span>
+                  <Select
+                    value={eff.fonts.body}
+                    options={fontOptions}
+                    onChange={(body) => change({ fonts: { ...eff.fonts, body } })}
+                    aria-label={t('pages.book.layout.bodyFont')}
+                  />
+                </label>
+                <label className="book-field">
+                  <span>{t('pages.book.layout.headingFont')}</span>
+                  <Select
+                    value={eff.fonts.headings}
+                    options={fontOptions}
+                    onChange={(headings) => change({ fonts: { ...eff.fonts, headings } })}
+                    aria-label={t('pages.book.layout.headingFont')}
+                  />
+                </label>
+              </div>
               <div className="book-row">
                 {number(
-                  t('pages.book.layout.width'),
-                  width,
-                  (w) => change({ format: { preset: 'custom', width: w, height } }),
-                  { min: 70, max: 500 },
+                  t('pages.book.layout.size'),
+                  eff.fonts.size,
+                  (size) => change({ fonts: { ...eff.fonts, size } }),
+                  { min: 6, max: 24, step: 0.5 },
                 )}
                 {number(
-                  t('pages.book.layout.height'),
-                  height,
-                  (h) => change({ format: { preset: 'custom', width, height: h } }),
-                  { min: 70, max: 500 },
+                  t('pages.book.layout.lineHeight'),
+                  eff.fonts.lineHeight,
+                  (lineHeight) => change({ fonts: { ...eff.fonts, lineHeight } }),
+                  { min: 0.8, max: 3, step: 0.05 },
                 )}
               </div>
-            )}
-            <div className="book-row">
-              {(['inner', 'outer', 'top', 'bottom'] as const).map((side) => (
-                <span key={side}>
-                  {number(
-                    t(`pages.book.layout.margins.${side}`),
-                    eff.margins[side],
-                    (n) => change({ margins: { ...eff.margins, [side]: n } }),
-                    { min: 0, max: 80 },
-                  )}
-                </span>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>{t('pages.book.layout.type')}</legend>
-            <div className="book-row">
+            </fieldset>
+          )}
+          {show('options') && (
+            <fieldset>
+              <legend>{t('pages.book.layout.options')}</legend>
               <label className="book-field">
-                <span>{t('pages.book.layout.bodyFont')}</span>
+                <span>{t('pages.book.layout.notes')}</span>
                 <Select
-                  value={eff.fonts.body}
-                  options={fontOptions}
-                  onChange={(body) => change({ fonts: { ...eff.fonts, body } })}
-                  aria-label={t('pages.book.layout.bodyFont')}
+                  value={eff.noteNumbering}
+                  options={[
+                    { value: 'chapter', label: t('pages.book.layout.notesChapter') },
+                    { value: 'book', label: t('pages.book.layout.notesBook') },
+                  ]}
+                  onChange={(noteNumbering) => change({ noteNumbering })}
+                  aria-label={t('pages.book.layout.notes')}
                 />
               </label>
-              <label className="book-field">
-                <span>{t('pages.book.layout.headingFont')}</span>
-                <Select
-                  value={eff.fonts.headings}
-                  options={fontOptions}
-                  onChange={(headings) => change({ fonts: { ...eff.fonts, headings } })}
-                  aria-label={t('pages.book.layout.headingFont')}
-                />
-              </label>
-            </div>
-            <div className="book-row">
-              {number(
-                t('pages.book.layout.size'),
-                eff.fonts.size,
-                (size) => change({ fonts: { ...eff.fonts, size } }),
-                { min: 6, max: 24, step: 0.5 },
-              )}
-              {number(
-                t('pages.book.layout.lineHeight'),
-                eff.fonts.lineHeight,
-                (lineHeight) => change({ fonts: { ...eff.fonts, lineHeight } }),
-                { min: 0.8, max: 3, step: 0.05 },
-              )}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>{t('pages.book.layout.options')}</legend>
-            <label className="book-field">
-              <span>{t('pages.book.layout.notes')}</span>
-              <Select
-                value={eff.noteNumbering}
-                options={[
-                  { value: 'chapter', label: t('pages.book.layout.notesChapter') },
-                  { value: 'book', label: t('pages.book.layout.notesBook') },
-                ]}
-                onChange={(noteNumbering) => change({ noteNumbering })}
-                aria-label={t('pages.book.layout.notes')}
-              />
-            </label>
-            {check('chaptersOnRecto')}
-            {check('runningHeads')}
-            {check('pageNumbers')}
-          </fieldset>
+              {check('chaptersOnRecto')}
+              {check('runningHeads')}
+              {check('pageNumbers')}
+            </fieldset>
+          )}
           {error && (
             <p className="book-error" role="alert">
               {error}
             </p>
           )}
         </div>
-        <SpreadPreview content={draft} />
+        {spread && <SpreadPreview content={draft} />}
       </div>
     </section>
   );

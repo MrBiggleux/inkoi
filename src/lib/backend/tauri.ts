@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type { ReminderNotice } from '../tasks';
 import type { TranscribeProgress } from '../transcribe';
-import type { Backend } from './index';
+import type { Backend, BookProgress } from './index';
 
 /**
  * Moteur Rust, par les commandes Tauri (`src-tauri/src/commands.rs`, `sync.rs`). Tauri
@@ -20,6 +20,19 @@ async function transcribeEvents(
   });
 }
 
+/** Avancement d'un aperçu ou d'un export de livre (`inkoi://book-progress`, L1.5). */
+async function bookEvents(
+  opId: string,
+  onProgress?: (progress: BookProgress) => void,
+): Promise<() => void> {
+  if (!onProgress) return () => {};
+  const { listen } = await import('@tauri-apps/api/event');
+  return listen<BookProgress & { opId: string }>('inkoi://book-progress', ({ payload }) => {
+    if (payload.opId === opId)
+      onProgress({ step: payload.step, done: payload.done, total: payload.total });
+  });
+}
+
 export const tauriBackend: Backend = {
   listPages: () => invoke('pages_list'),
   getPage: (id) => invoke('pages_get', { id }),
@@ -30,6 +43,25 @@ export const tauriBackend: Backend = {
   deletePage: (id) => invoke('pages_delete', { id }),
   backlinks: (pageId) => invoke('links_backlinks', { pageId }),
   bookOutline: (bookId) => invoke('books_outline', { bookId }),
+  async bookPreview(request, count, onProgress) {
+    const stop = await bookEvents(request.opId, onProgress);
+    try {
+      return await invoke('books_preview', { request, count });
+    } finally {
+      stop();
+    }
+  },
+  async bookExportPdf(request, onProgress) {
+    const stop = await bookEvents(request.opId, onProgress);
+    try {
+      // PDF rendu en binaire brut par le cœur (`tauri::ipc::Response`).
+      const bytes = await invoke<ArrayBuffer>('books_export_pdf', { request });
+      return new Blob([bytes], { type: 'application/pdf' });
+    } finally {
+      stop();
+    }
+  },
+  bookCancel: (opId) => invoke('books_cancel', { opId }),
   searchPages: (query, limit) => invoke('pages_search', { query, limit }),
   async getDocState(id) {
     const doc = await invoke<{ state: string; awaiting: boolean }>('pages_doc_state', { id });

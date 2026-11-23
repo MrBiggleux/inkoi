@@ -1,0 +1,167 @@
+//! Mesure de l'export PDF d'un livre (L1.5, cible ADR 0016 : 300 pages en moins de 10 s).
+//!
+//! Crée en mémoire un livre de référence (24 chapitres, environ 85 000 mots, des notes de bas de
+//! page, une image), puis mesure l'assemblage depuis la base, la composition et l'aperçu.
+//! Usage : `cargo run --release -p inkoi-book --example perf [-- <sortie.pdf>]`
+
+use std::time::Instant;
+
+use inkoi_book::compose::{compose, Output};
+use inkoi_book::model::Labels;
+use inkoi_book::{assemble, AssembleOptions};
+use inkoi_core::book::ROLE_KEY;
+use inkoi_core::model::{NewPage, PageKind, PageMetaPatch, PagePatch};
+use inkoi_core::SqliteStore;
+use serde_json::{json, Value};
+
+const WORDS: &str = "le la les un une des du de et à au aux en dans sur sous pour par avec sans entre vers \
+    qui que dont où mais ou donc il elle ils nous vous son sa ses leur maison phare brume mer rivage lumière \
+    gardien nuit matin hiver navire tempête silence village mémoire lettre carnet souvenir horizon falaise \
+    vague vent sel marée écume regard voix chemin regardait marchait attendait écrivait pensait racontait \
+    lentement doucement soudain toujours jamais encore presque longtemps autrefois aujourd’hui \
+    extraordinairement incompréhensible particulièrement constitutionnellement reconnaissance \
+    émerveillement enchevêtrement renouvellement grand petit vieux sombre clair profond lointain fragile \
+    immense étrange cœur œuvre sœur nœud être était avait fut sera pouvait devait savait";
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self, n: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as usize) % n
+    }
+}
+
+fn sentence(words: &[&str], rng: &mut Rng) -> String {
+    let n = 8 + rng.next(18);
+    let mut s: Vec<String> = (0..n).map(|_| words[rng.next(words.len())].to_owned()).collect();
+    let mut first = s[0].chars();
+    s[0] = first
+        .next()
+        .map(|c| c.to_uppercase().chain(first).collect())
+        .unwrap_or_default();
+    s.join(" ") + [".", ".", " ?", " !", "…"][rng.next(5)]
+}
+
+fn chapter(words: &[&str], rng: &mut Rng, target: usize) -> Value {
+    let mut blocks = Vec::new();
+    let mut count = 0;
+    let mut section = 1;
+    while count < target {
+        if count > target * section / 3 {
+            blocks.push(json!({ "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": format!("Section {section}") }] }));
+            section += 1;
+        }
+        let mut inline = Vec::new();
+        for _ in 0..3 + rng.next(5) {
+            let s = sentence(words, rng);
+            count += s.split(' ').count();
+            inline.push(json!({ "type": "text", "text": s + " " }));
+            if rng.next(10) == 0 {
+                inline.push(json!({ "type": "footnote", "attrs": { "content": [{ "type": "text", "text": sentence(words, rng) }] } }));
+            }
+        }
+        blocks.push(json!({ "type": "paragraph", "content": inline }));
+    }
+    json!({ "type": "doc", "content": blocks })
+}
+
+fn page(store: &SqliteStore, kind: PageKind, parent: Option<&str>, title: &str, content: Value) -> String {
+    let id = store
+        .create_page(NewPage {
+            parent_id: parent.map(str::to_owned),
+            title: title.into(),
+            icon: None,
+            kind,
+        })
+        .unwrap()
+        .id;
+    store
+        .update_page(
+            &id,
+            PagePatch {
+                content: Some(content),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    id
+}
+
+fn role(store: &SqliteStore, id: &str, role: &str) {
+    store
+        .update_page_meta(
+            id,
+            PageMetaPatch {
+                appearance: Some(Some(json!({ ROLE_KEY: role }))),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+}
+
+fn main() {
+    let output = std::env::args().nth(1);
+    let words: Vec<&str> = WORDS.split_whitespace().collect();
+    let mut rng = Rng(42);
+    let store = SqliteStore::open_in_memory().unwrap();
+    let book = page(
+        &store,
+        PageKind::Book,
+        None,
+        "Le Phare des brumes",
+        json!({ "author": "Camille Martin", "subtitle": "Roman", "language": "fr",
+                "fonts": { "body": "serif", "headings": "fraunces", "size": 11.0, "lineHeight": 1.4 } }),
+    );
+    let empty = json!({ "type": "doc", "content": [] });
+    for (title, r) in [
+        ("Couverture", "cover"),
+        ("Page de titre", "titlePage"),
+        ("Table des matières", "toc"),
+    ] {
+        let id = page(&store, PageKind::Document, Some(&book), title, empty.clone());
+        role(&store, &id, r);
+    }
+    for c in 1..=24 {
+        page(
+            &store,
+            PageKind::Document,
+            Some(&book),
+            &format!("Chapitre {c}"),
+            chapter(&words, &mut rng, 3500),
+        );
+    }
+
+    let options = AssembleOptions {
+        fallback_language: "fr".into(),
+        labels: Labels {
+            contents: "Table des matières".into(),
+        },
+    };
+    let t0 = Instant::now();
+    let (model, assets) = assemble(&store, &book, &options, &|_, _| {}, &|| false).unwrap();
+    let t_assemble = t0.elapsed();
+    let t1 = Instant::now();
+    let composed = compose(&model, assets, Output::Pdf, &book).unwrap();
+    let t_pdf = t1.elapsed();
+    let t2 = Instant::now();
+    let (model, assets) = assemble(&store, &book, &options, &|_, _| {}, &|| false).unwrap();
+    let preview = compose(&model, assets, Output::Preview(4), &book).unwrap();
+    let t_preview = t2.elapsed();
+    let pdf = composed.pdf.unwrap();
+    println!(
+        "livre : {} pages, assemblage {:.0} ms, composition + PDF {:.0} ms (premier appel, polices comprises), \
+         aperçu de {} pages {:.0} ms, PDF {:.1} Mo",
+        composed.pages,
+        t_assemble.as_secs_f64() * 1000.0,
+        t_pdf.as_secs_f64() * 1000.0,
+        preview.previews.len(),
+        t_preview.as_secs_f64() * 1000.0,
+        pdf.len() as f64 / 1e6
+    );
+    if let Some(path) = output {
+        std::fs::write(path, pdf).unwrap();
+    }
+}

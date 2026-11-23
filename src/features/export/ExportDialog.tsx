@@ -8,7 +8,7 @@ import {
   Printer,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { saveFile } from '@/lib/files';
 import { describeError, useT } from '@/i18n';
@@ -28,6 +28,11 @@ const FORMAT_ICONS: Record<ExportFormat, LucideIcon> = {
   csv: FileSpreadsheet,
   svg: FileImage,
 };
+
+// Un livre a sa propre fenêtre (L1.5) : mise en page, aperçu Typst, PDF du livre entier.
+const BookExportDialog = lazy(() =>
+  import('@/features/book/BookExportDialog').then((m) => ({ default: m.BookExportDialog })),
+);
 
 export function ExportDialog({ pageId }: { pageId: string }) {
   const t = useT();
@@ -55,6 +60,13 @@ export function ExportDialog({ pageId }: { pageId: string }) {
       setBusy(null);
     }
   };
+
+  if (page?.kind === 'book')
+    return (
+      <Suspense fallback={null}>
+        <BookExportDialog page={page} />
+      </Suspense>
+    );
 
   return (
     <Modal

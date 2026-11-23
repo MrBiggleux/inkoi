@@ -1203,6 +1203,24 @@ page effective dans `features/book/layout.ts`, mêmes défauts que le cœur). Ar
 (`insertBefore`, pur, testé) et le cœur calcule la position. Le moteur de démonstration valide la mise en page comme le
 cœur (`bookContentError`).
 
+Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, sans Tauri.
+
+- `assemble` lit le plan (`book_outline`) puis chaque partie et construit le **modèle neutre** (`model.rs` : livre,
+  mise en page effective, parties, blocs, notes rattachées à leur appel ; partagé avec l'EPUB de L1.6). `convert.rs`
+  traduit les documents : un bloc que le livre ne sait pas dessiner devient son texte, une image incorporée (`data:`)
+  un fichier virtuel, une image à une adresse réseau n'est pas téléchargée. Une page illisible ou scellée garde son
+  titre, jamais son contenu.
+- `compose` passe le modèle **en JSON** au gabarit fixe `book.typ` : le texte de l'auteur n'est jamais interprété
+  comme du code Typst. Le `World` n'expose que le gabarit, `/book.json` et `/images/…` (aucun fichier, aucun paquet,
+  aucun réseau). Polices : Literata, Fraunces et Inter intégrées (`fonts/`, OFL, `build.py`), puis celles du système
+  (`typst-kit`, recensées une fois) pour les piles qui les demandent ; `assemble::families` traduit les piles
+  `FONT_STACKS`. Typst est épinglé (`=0.15.1`).
+- Commandes `books_preview` (premières pages en SVG), `books_export_pdf` (PDF en binaire brut, enregistré ensuite par
+  `files_write`) et `books_cancel` (`src-tauri/src/books.rs`) ; avancement par `inkoi://book-progress`, annulation
+  entre deux parties. Interface : `features/book/BookExportDialog.tsx` (réglages de `BookLayout` réduits, aperçu
+  recomposé après chaque enregistrement, SVG affichés en `<img>`), ouverte par « Exporter… » sur un livre ; le moteur
+  de démonstration dessine des pages simplifiées (`demoPreview.ts`) et réserve le PDF à l'application.
+
 ### Sommaire des pages (E1.2)
 
 Bloc atomique `pageTree` (`features/editor/pageTree.tsx`) dont les seuls attributs sont `root` (`self`, `all` ou

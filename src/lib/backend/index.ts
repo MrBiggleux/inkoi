@@ -50,6 +50,30 @@ export interface DocState {
   awaiting: boolean;
 }
 
+/** Demande d'aperçu ou d'export d'un livre (L1.5). */
+export interface BookExportRequest {
+  opId: string;
+  bookId: string;
+  /** Langue de l'interface, si le livre n'en déclare pas. */
+  language: string;
+  /** « Table des matières » dans la langue de l'interface. */
+  contentsLabel: string;
+}
+
+/** Avancement : parties lues (`assemble`), composition (`compose`), fin (`done`). */
+export interface BookProgress {
+  step: 'assemble' | 'compose' | 'done';
+  done: number;
+  total: number;
+}
+
+export interface BookPreview {
+  /** Nombre total de pages du livre composé. */
+  pages: number;
+  /** Premières pages, en SVG (affichées en `<img>` : aucun script n'y est exécuté). */
+  svg: string[];
+}
+
 export interface Backend {
   /* Pages */
   listPages(): Promise<PageSummary[]>;
@@ -79,6 +103,22 @@ export interface Backend {
    * contenus.
    */
   bookOutline(bookId: string): Promise<BookOutline>;
+  /**
+   * Aperçu d'un livre (L1.5) : ses `count` premières pages composées par Typst, en SVG, et le
+   * nombre total de pages. Hors du fil de l'interface ; annulable par `bookCancel`.
+   */
+  bookPreview(
+    request: BookExportRequest,
+    count: number,
+    onProgress?: (progress: BookProgress) => void,
+  ): Promise<BookPreview>;
+  /** PDF du livre mis en page (L1.5, Typst) : notes, table des matières, en-têtes, polices. */
+  bookExportPdf(
+    request: BookExportRequest,
+    onProgress?: (progress: BookProgress) => void,
+  ): Promise<Blob>;
+  /** Interrompt un aperçu ou un export de livre (erreur `cancelled`). */
+  bookCancel(opId: string): Promise<void>;
   /**
    * Recherche plein texte (#5) : pages qui contiennent tous les mots (sans accents ni casse, le
    * dernier en début de mot), les plus pertinentes d'abord, avec le meilleur passage de chacune.

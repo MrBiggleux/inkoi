@@ -81,6 +81,7 @@ mod tests {
         let sources = [
             include_str!("ai.rs"),
             include_str!("background.rs"),
+            include_str!("books.rs"),
             include_str!("commands.rs"),
             include_str!("data.rs"),
             include_str!("notion.rs"),

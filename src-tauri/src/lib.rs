@@ -5,6 +5,7 @@ mod error;
 
 mod ai;
 mod background;
+mod books;
 mod commands;
 mod data;
 mod db;
@@ -69,6 +70,8 @@ pub struct AppState {
     pub updates: updates::Updates,
     /// Rappels, icône de la zone de notification (#98, `background.rs`).
     pub background: background::Background,
+    /// Exports de livres en cours (L1.5, `books.rs`) : annulation.
+    pub books: books::Books,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -183,6 +186,7 @@ pub fn run() {
                 sync_folders: save_targets::SaveTargets::default(),
                 updates,
                 background: background::Background::default(),
+                books: books::Books::default(),
             });
             background::start(app.handle());
             Ok(())
@@ -244,6 +248,9 @@ pub fn run() {
             commands::links_preview,
             commands::links_backlinks,
             commands::books_outline,
+            books::books_preview,
+            books::books_export_pdf,
+            books::books_cancel,
             background::tasks_list,
             background::reminders_configure,
             background::system_background_get,

@@ -1,0 +1,24 @@
+[package]
+name = "inkoi-book"
+description = "Livres d'Inkoi : modèle neutre du livre et composition en PDF par Typst (ADR 0016)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+inkoi-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+base64 = "0.22"
+# Composition (spike L1.4, ADR 0016) : version exacte, l'API change d'une 0.x à l'autre ; une
+# montée de version refait les mesures de spikes/book-pdf.
+typst = "=0.15.1"
+typst-layout = "=0.15.1"
+typst-pdf = "=0.15.1"
+typst-svg = "=0.15.1"
+# Polices choisies parmi celles du système (fontdb), chargées à la demande.
+typst-kit = { version = "=0.15.1", default-features = false, features = ["scan-fonts"] }
+
+[dev-dependencies]

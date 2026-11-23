@@ -198,7 +198,97 @@
     position: static;
   }
 }
+/* Fenêtre « Exporter le livre » (L1.5) : réglages à gauche, aperçu Typst à droite. */
+.book-export-dialog {
+  width: min(1080px, 96vw);
+}
+.book-export {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.book-export-settings .book-layout {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.book-layout-form-only {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.book-export-preview {
+  min-width: 0;
+}
+.book-export-preview header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.book-export-preview h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.book-export-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.book-export-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  max-height: 62vh;
+  overflow: auto;
+  background: var(--bg-elev-2);
+  border-radius: 8px;
+}
+.book-export-pages[aria-busy='true'] {
+  opacity: 0.6;
+}
+.book-export-pages img {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: var(--shadow-md);
+}
+.book-export-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.book-export-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.book-export-progress progress {
+  width: 180px;
+  accent-color: var(--accent);
+}
+@media (max-width: 760px) {
+  .book-export {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-export-pages[aria-busy='true'] {
+    transition: none;
+  }
+}
 @media (pointer: coarse) {
+  .book-export-footer .btn,
   .book-part,
   .book-part-open,
   .book-check input {

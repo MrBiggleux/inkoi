@@ -9,7 +9,7 @@ version = "0.1.0" # x-release-please-version
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/MrBiggleux/inkoi"
-rust-version = "1.80"
+rust-version = "1.92" # Typst (inkoi-book, ADR 0016)
 
 [workspace.dependencies]
 inkoi-core = { path = "crates/inkoi-core" }
@@ -17,6 +17,7 @@ inkoi-transcribe = { path = "crates/inkoi-transcribe" }
 inkoi-connectors = { path = "crates/inkoi-connectors" }
 inkoi-links = { path = "crates/inkoi-links" }
 inkoi-sync = { path = "crates/inkoi-sync" }
+inkoi-book = { path = "crates/inkoi-book" }
 bestiaire-updater = { path = "crates/bestiaire-updater" }
 # Kit du Bestiaire (sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md) : corriger là-bas,
 # puis monter le sous-module.

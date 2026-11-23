@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, BookOpen, BookPlus, LibraryBig } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, BookPlus, FileText, LibraryBig } from 'lucide-react';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { PageIcon } from '@/components/PageIcon';
@@ -7,6 +7,7 @@ import { backend } from '@/lib/backend';
 import { BOOK_ROLES, ROLE_ICONS } from '@/lib/book';
 import type { BookContent, BookOutline, BookPart, Page, PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
+import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { addBookPart } from './actions';
 import { BookAddMenu } from './BookMenus';
@@ -99,6 +100,13 @@ export function BookView({ page }: { page: Page }) {
           onClick={(e) => setAddAnchor(e.currentTarget)}
         >
           <LibraryBig size={15} aria-hidden /> {t('pages.book.addToBookMenu')}
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => useUiStore.getState().setDialog({ type: 'export', pageId: page.id })}
+        >
+          <FileText size={15} aria-hidden /> {t('pages.book.export.button')}
         </button>
         {outline && (
           <span className="book-total">
