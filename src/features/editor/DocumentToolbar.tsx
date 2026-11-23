@@ -5,32 +5,53 @@ import {
   ChevronDown,
   ChevronUp,
   Code,
+  Hash,
   Italic,
   List,
   ListChecks,
+  ListCollapse,
   ListIndentDecrease,
   ListIndentIncrease,
   ListOrdered,
+  Minus,
+  PanelRightOpen,
+  Quote,
+  Redo2,
   Replace,
   Search,
   SlidersHorizontal,
   Strikethrough,
+  TextAlignCenter,
+  TextAlignEnd,
+  TextAlignJustify,
+  TextAlignStart,
+  Underline,
+  Undo2,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Select } from '@/bestiaire/Select';
+import { FONTS } from '@/features/appearance/model';
+import { insertToggle } from '@/features/editor/blocks';
 import {
   changeIndent,
   formatState,
+  setAlign,
+  setFont,
   setTextStyle,
   TEXT_STYLES,
+  type Align,
   type TextStyleId,
 } from '@/features/editor/blockFormat';
+import type { FontStack } from '@/features/theme/tokens';
 import { DocumentStats } from '@/features/writing/DocumentStats';
 import { useT } from '@/i18n';
-import { shortcutText } from '@/lib/shortcuts';
+import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import { useLayout } from '@/store/layout';
+import { LinkButton } from './LinkTools';
+import { interpretMarkdown } from './markdown';
 import {
   closeSearch,
   replaceAll,
@@ -40,27 +61,41 @@ import {
   stepMatch,
   useFindUi,
 } from './pageSearch';
+import { TextColorMenu } from './TextColorMenu';
+import { useToolbarSlot } from './toolbarSlot';
 
 /**
- * Barre du document, en bas de la page : quelques commandes de mise en forme (la barre flottante
- * de la sélection reste), les mots, signes et temps de lecture, et la recherche dans la page
- * ({key:findInPage}) avec remplacement. Les boutons ne prennent pas le focus à l'éditeur : la
- * sélection reste en place.
+ * Barre d'outils du document, en haut de la zone de contenu (sous les onglets, hors du
+ * défilement), comme dans un traitement de texte : annuler, style et police, marques, couleur,
+ * lien, listes, citation, séparateur, retrait, alignement, Markdown, panneaux Insérer et Format,
+ * puis les compteurs et la recherche dans la page. La barre flottante, allégée, garde les gestes
+ * rapides sur la sélection. Les boutons ne prennent pas le focus à l'éditeur : la sélection reste.
  */
 
 /** Le clic garde la sélection de l'éditeur (comme la barre flottante). */
-const keepFocus = (event: { preventDefault(): void }) => event.preventDefault();
+const keepFocus = (event: { target: EventTarget | null; preventDefault(): void }) => {
+  const target = event.target as HTMLElement | null;
+  if (!target?.closest('input, textarea')) event.preventDefault();
+};
 
 function readFormat(editor: Editor) {
+  const f = formatState(editor);
   return {
-    style: (formatState(editor).textStyle ?? '') as TextStyleId | '',
+    style: (f.textStyle ?? '') as TextStyleId | '',
+    font: (f.font ?? '') as FontStack | '',
+    align: f.align,
     bold: editor.isActive('bold'),
     italic: editor.isActive('italic'),
+    underline: editor.isActive('underline'),
     strike: editor.isActive('strike'),
     code: editor.isActive('code'),
     bulletList: editor.isActive('bulletList'),
     orderedList: editor.isActive('orderedList'),
     taskList: editor.isActive('taskList'),
+    toggle: editor.isActive('details'),
+    quote: editor.isActive('blockquote'),
+    canUndo: editor.can().undo(),
+    canRedo: editor.can().redo(),
     editable: editor.isEditable,
   };
 }
@@ -68,15 +103,29 @@ type Format = ReturnType<typeof readFormat>;
 const sameFormat = (a: Format | null, b: Format | null) =>
   !!a && !!b && (Object.keys(a) as (keyof Format)[]).every((k) => a[k] === b[k]);
 
+const ALIGN_ICONS: Record<Align, LucideIcon> = {
+  left: TextAlignStart,
+  center: TextAlignCenter,
+  right: TextAlignEnd,
+  justify: TextAlignJustify,
+};
+const ALIGN_SHORTCUTS: Partial<Record<Align, ShortcutName>> = {
+  center: 'alignCenter',
+  right: 'alignRight',
+  justify: 'alignJustify',
+};
+
 function Tool({
   icon: Icon,
   label,
   on,
+  disabled,
   run,
 }: {
   icon: LucideIcon;
   label: string;
   on?: boolean;
+  disabled?: boolean;
   run: () => void;
 }) {
   return (
@@ -86,7 +135,7 @@ function Tool({
       title={label}
       aria-label={label}
       aria-pressed={on}
-      onMouseDown={keepFocus}
+      disabled={disabled}
       onClick={run}
     >
       <Icon size={15} aria-hidden />
@@ -94,7 +143,9 @@ function Tool({
   );
 }
 
-/** Commandes de mise en forme les plus courantes ; le reste dans le panneau Format. */
+const Sep = () => <span className="doc-bar-sep" aria-hidden />;
+
+/** Toutes les commandes de mise en forme (le détail fin reste dans le panneau Format). */
 function FormatTools({ editor }: { editor: Editor }) {
   const t = useT();
   // Astuce React : `useEditorState` relit l'éditeur à chaque transaction, mais ne redessine la
@@ -106,8 +157,23 @@ function FormatTools({ editor }: { editor: Editor }) {
   });
   if (!f?.editable) return null;
   const chain = () => editor.chain().focus();
+  const withKeys = (label: string, name: ShortcutName) =>
+    t('common.withShortcut', { label, keys: shortcutText(name, t) });
   return (
     <div className="doc-bar-format" role="group" aria-label={t('editor.docBar.format')}>
+      <Tool
+        icon={Undo2}
+        label={withKeys(t('editor.docBar.undo'), 'undo')}
+        disabled={!f.canUndo}
+        run={() => chain().undo().run()}
+      />
+      <Tool
+        icon={Redo2}
+        label={withKeys(t('editor.docBar.redo'), 'redo')}
+        disabled={!f.canRedo}
+        run={() => chain().redo().run()}
+      />
+      <Sep />
       <Select<TextStyleId | ''>
         className="doc-bar-style"
         aria-label={t('panels.format.style')}
@@ -119,18 +185,37 @@ function FormatTools({ editor }: { editor: Editor }) {
           label: t(`panels.format.styles.${style}`),
         }))}
       />
-      <span className="doc-bar-sep" aria-hidden />
+      <Select<FontStack | ''>
+        className="doc-bar-font"
+        aria-label={t('panels.format.font')}
+        value={f.font}
+        onChange={(font) => setFont(editor, font || null)}
+        options={[
+          { value: '', label: t('panels.format.fontDefault') },
+          ...FONTS.map((font) => ({
+            value: font,
+            label: t(`appearance.typography.fonts.${font}`),
+          })),
+        ]}
+      />
+      <Sep />
       <Tool
         icon={Bold}
-        label={t('editor.format.bold')}
+        label={withKeys(t('editor.format.bold'), 'bold')}
         on={f.bold}
         run={() => chain().toggleBold().run()}
       />
       <Tool
         icon={Italic}
-        label={t('editor.format.italic')}
+        label={withKeys(t('editor.format.italic'), 'italic')}
         on={f.italic}
         run={() => chain().toggleItalic().run()}
+      />
+      <Tool
+        icon={Underline}
+        label={t('editor.docBar.underline')}
+        on={f.underline}
+        run={() => chain().toggleUnderline().run()}
       />
       <Tool
         icon={Strikethrough}
@@ -144,7 +229,11 @@ function FormatTools({ editor }: { editor: Editor }) {
         on={f.code}
         run={() => chain().toggleCode().run()}
       />
-      <span className="doc-bar-sep" aria-hidden />
+      <TextColorMenu editor={editor} />
+      <span className="doc-bar-link">
+        <LinkButton editor={editor} />
+      </span>
+      <Sep />
       <Tool
         icon={List}
         label={t('panels.format.bulletList')}
@@ -164,6 +253,24 @@ function FormatTools({ editor }: { editor: Editor }) {
         run={() => chain().toggleTaskList().run()}
       />
       <Tool
+        icon={ListCollapse}
+        label={t('panels.format.toggle')}
+        on={f.toggle}
+        run={() => !f.toggle && insertToggle(editor)}
+      />
+      <Tool
+        icon={Quote}
+        label={t('editor.docBar.quote')}
+        on={f.quote}
+        run={() => chain().toggleBlockquote().run()}
+      />
+      <Tool
+        icon={Minus}
+        label={t('editor.docBar.divider')}
+        run={() => chain().setHorizontalRule().run()}
+      />
+      <Sep />
+      <Tool
         icon={ListIndentDecrease}
         label={t('panels.format.outdent')}
         run={() => changeIndent(editor, -1)}
@@ -173,7 +280,26 @@ function FormatTools({ editor }: { editor: Editor }) {
         label={t('panels.format.indent')}
         run={() => changeIndent(editor, 1)}
       />
-      <span className="doc-bar-sep" aria-hidden />
+      {(Object.keys(ALIGN_ICONS) as Align[]).map((align) => {
+        const label = t(`panels.format.align.${align}`);
+        const shortcut = ALIGN_SHORTCUTS[align];
+        return (
+          <Tool
+            key={align}
+            icon={ALIGN_ICONS[align]}
+            label={shortcut ? withKeys(label, shortcut) : label}
+            on={f.align === align}
+            run={() => setAlign(editor, align === 'left' ? null : align)}
+          />
+        );
+      })}
+      <Sep />
+      <Tool icon={Hash} label={t('editor.format.markdown')} run={() => interpretMarkdown(editor)} />
+      <Tool
+        icon={PanelRightOpen}
+        label={t('editor.docBar.insertPanel')}
+        run={() => useLayout.getState().show('insert')}
+      />
       <Tool
         icon={SlidersHorizontal}
         label={t('editor.docBar.moreFormat')}
@@ -342,8 +468,9 @@ function FindRow({ editor }: { editor: Editor }) {
   );
 }
 
-export function DocumentBar({ editor }: { editor: Editor }) {
+export function DocumentToolbar({ editor }: { editor: Editor }) {
   const t = useT();
+  const slot = useToolbarSlot((s) => s.element);
   const finding = useFindUi((s) => s.editor === editor);
   // Page quittée pendant une recherche : rien ne reste ouvert pour la suivante.
   useEffect(() => {
@@ -351,26 +478,34 @@ export function DocumentBar({ editor }: { editor: Editor }) {
       if (useFindUi.getState().editor === editor) useFindUi.getState().close();
     };
   }, [editor]);
-  return (
-    <div className="doc-bar" aria-label={t('editor.docBar.label')} role="region">
-      {finding && <FindRow editor={editor} />}
+  if (!slot) return null;
+  return createPortal(
+    <div
+      className="doc-bar"
+      role="region"
+      aria-label={t('editor.docBar.label')}
+      onMouseDown={keepFocus}
+    >
       <div className="doc-bar-row doc-bar-main">
         <FormatTools editor={editor} />
-        <span className="spacer" />
         <DocumentStats editor={editor} />
-        {!finding && (
-          <button
-            type="button"
-            className="doc-bar-tool"
-            title={t('editor.docBar.findTitle', { keys: shortcutText('findInPage', t) })}
-            aria-label={t('editor.docBar.find')}
-            onMouseDown={keepFocus}
-            onClick={() => useFindUi.getState().open(editor)}
-          >
-            <Search size={15} aria-hidden />
-          </button>
-        )}
+        <button
+          type="button"
+          className="doc-bar-tool"
+          title={t('editor.docBar.findTitle', { keys: shortcutText('findInPage', t) })}
+          aria-label={t('editor.docBar.find')}
+          aria-pressed={finding}
+          onClick={() =>
+            finding
+              ? (useFindUi.getState().close(), closeSearch(editor))
+              : useFindUi.getState().open(editor)
+          }
+        >
+          <Search size={15} aria-hidden />
+        </button>
       </div>
-    </div>
+      {finding && <FindRow editor={editor} />}
+    </div>,
+    slot,
   );
 }

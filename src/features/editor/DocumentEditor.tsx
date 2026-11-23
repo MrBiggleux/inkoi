@@ -5,15 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
-import {
-  Bold,
-  Code,
-  Hash,
-  Highlighter,
-  Italic as ItalicIcon,
-  Strikethrough,
-  Tags,
-} from 'lucide-react';
+import { Bold, Highlighter, Italic as ItalicIcon, Tags } from 'lucide-react';
 import { NodeSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
@@ -31,13 +23,12 @@ import { useWorkspace } from '@/store/workspace';
 import { bookOf } from '@/lib/book';
 import { shortcutText } from '@/lib/shortcuts';
 import { IndexTermDialog } from './IndexTermDialog';
-import { DocumentBar } from './DocumentBar';
+import { DocumentToolbar } from './DocumentToolbar';
 import { openIndexTerm } from './indexTerms';
 import { BlockHandle } from './BlockHandle';
 import { TableMenu } from './blocks';
 import { DocAttrsSync, FRAGMENT, fromBase64, toBase64 } from './collab';
 import { documentExtensions } from './extensions';
-import { interpretMarkdown } from './markdown';
 import { useActiveEditor } from './activeEditor';
 import { TableGridHost } from './tableGrid';
 import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
@@ -50,11 +41,13 @@ import { flashBlock } from './searchFlash';
 import './editor.css';
 import './rich.css';
 
+/**
+ * Barre flottante allégée : les gestes rapides sur la sélection. Tout le reste (barré, code,
+ * Markdown, listes, alignement…) est dans la barre d'outils du document.
+ */
 const MARKS = [
   { mark: 'bold', icon: Bold },
   { mark: 'italic', icon: ItalicIcon },
-  { mark: 'strike', icon: Strikethrough },
-  { mark: 'code', icon: Code },
   { mark: 'highlight', icon: Highlighter },
 ] as const;
 
@@ -298,9 +291,6 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         ))}
         <TextColorMenu editor={editor} />
         <LinkButton editor={editor} />
-        <button title={t('editor.format.markdown')} onClick={() => interpretMarkdown(editor)}>
-          <Hash size={15} />
-        </button>
         {inBook && (
           <button
             title={t('editor.indexTerm.addTitle', { keys: shortcutText('indexTerm', t) })}
@@ -331,8 +321,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         <DocumentDecorations editor={editor} />
       </div>
       <FootnoteList editor={editor} />
-      {/* Barre du document : mise en forme, mots, signes, temps de lecture, recherche. */}
-      <DocumentBar editor={editor} />
+      {/* Barre d'outils du document, rendue en haut de la zone de contenu (portail). */}
+      <DocumentToolbar editor={editor} />
       <FootnoteEditorHost editor={editor} />
       <IndexTermDialog />
       <TaskDetailsHost editor={editor} />

@@ -438,7 +438,13 @@ export const editor: Messages['editor'] = {
   },
 
   docBar: {
-    label: 'Traka dokumenta',
+    label: 'Traka alata dokumenta',
+    undo: 'Poništi',
+    redo: 'Ponovi',
+    underline: 'Podvučeno',
+    quote: 'Citat',
+    divider: 'Razdelnik',
+    insertPanel: 'Umetni blok (panel Umetni)',
     format: 'Formatiranje',
     mixedStyle: 'Stil',
     moreFormat: 'Više formatiranja (panel Format)',

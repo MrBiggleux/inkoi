@@ -465,7 +465,13 @@ export const editor = {
 
   /** Barre du document : mise en forme, compteurs, recherche dans la page. */
   docBar: {
-    label: 'Barre du document',
+    label: 'Barre d’outils du document',
+    undo: 'Annuler',
+    redo: 'Rétablir',
+    underline: 'Souligné',
+    quote: 'Citation',
+    divider: 'Séparateur',
+    insertPanel: 'Insérer un bloc (panneau Insérer)',
     format: 'Mise en forme',
     mixedStyle: 'Style',
     moreFormat: 'Plus de mise en forme (panneau Format)',

@@ -2044,20 +2044,15 @@ body.block-dragging * {
   }
 }
 
-/* Barre du document : collée en bas de la zone d'édition, au-dessus du texte qui défile. */
+/* Barre d'outils du document : en haut de la zone de contenu, sous les onglets, hors du défilement
+   (rendue dans `.doc-toolbar-slot` par un portail). */
 .doc-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 18px;
-  padding: 4px 8px;
-  border: var(--border-line);
-  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  border-bottom: var(--border-line);
   background: var(--bg-elev);
-  box-shadow: var(--shadow-sm);
   color: var(--text-muted);
   font-size: 0.8rem;
   container-type: inline-size;
@@ -2068,13 +2063,50 @@ body.block-dragging * {
   gap: 4px;
   min-width: 0;
 }
+.doc-bar-main {
+  align-items: flex-start;
+  min-height: 34px;
+}
+/* Place insuffisante : les outils passent à la ligne, les compteurs et la loupe restent à droite. */
 .doc-bar-format {
   display: flex;
+  flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   min-width: 0;
 }
+.doc-bar-format > *,
+.doc-bar-link > button {
+  flex-shrink: 0;
+}
+.doc-bar-link {
+  display: contents;
+}
+.doc-bar-link > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.doc-bar-link > button:hover,
+.doc-bar-link > button.is-active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.doc-bar-font {
+  width: 120px;
+  height: 28px;
+}
 .doc-bar .doc-stats {
+  flex-shrink: 0;
+  line-height: 28px;
   margin: 0 6px;
   white-space: nowrap;
   overflow: hidden;
@@ -2121,7 +2153,8 @@ body.block-dragging * {
   flex-direction: column;
   gap: 4px;
   padding-bottom: 4px;
-  border-bottom: var(--border-line);
+  padding-top: 4px;
+  border-top: var(--border-line);
 }
 .doc-bar-input {
   flex: 1;
@@ -2134,9 +2167,9 @@ body.block-dragging * {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* Fenêtre étroite : la mise en forme cède la place aux compteurs et à la recherche. */
-@container (max-width: 560px) {
-  .doc-bar-format {
+/* Fenêtre étroite : les compteurs cèdent la place aux outils. */
+@container (max-width: 720px) {
+  .doc-bar .doc-stats {
     display: none;
   }
 }

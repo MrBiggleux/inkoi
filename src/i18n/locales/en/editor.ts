@@ -429,7 +429,13 @@ export const editor: Messages['editor'] = {
   },
 
   docBar: {
-    label: 'Document bar',
+    label: 'Document toolbar',
+    undo: 'Undo',
+    redo: 'Redo',
+    underline: 'Underline',
+    quote: 'Quote',
+    divider: 'Divider',
+    insertPanel: 'Insert a block (Insert panel)',
     format: 'Formatting',
     mixedStyle: 'Style',
     moreFormat: 'More formatting (Format panel)',

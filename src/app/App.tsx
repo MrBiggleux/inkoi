@@ -1,4 +1,5 @@
 import { Minimize2 } from 'lucide-react';
+import { ToolbarSlot } from '@/features/editor/toolbarSlot';
 import { MotionConfig, MotionGlobalConfig, useReducedMotion } from 'motion/react';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { ConfirmHost } from '@/bestiaire/ConfirmHost';
@@ -293,6 +294,8 @@ export function App() {
                   loaded && (
                     <div className="page-area">
                       <TabBar />
+                      {/* Barre d'outils du document ouvert (portail depuis l'éditeur). */}
+                      <ToolbarSlot />
                       <PageView />
                     </div>
                   )
