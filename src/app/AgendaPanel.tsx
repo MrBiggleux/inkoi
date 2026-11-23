@@ -2,6 +2,9 @@ import {
   AtSign,
   Bell,
   CalendarDays,
+  FileText,
+  ListTodo,
+  Sun,
   Check,
   ChevronDown,
   ChevronsUp,
@@ -14,7 +17,15 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
-import { BUCKET_LABELS, bucketOf, type AgendaBucket } from '@/features/database/agenda';
+import { BUCKET_LABELS } from '@/features/database/agenda';
+import {
+  groupList,
+  isTaskList,
+  listCounts,
+  TASK_LISTS,
+  type TaskGroup,
+  type TaskListId,
+} from '@/features/tasks/lists';
 import { formatDate } from '@/features/database/values';
 import {
   eventTimeLabel,
@@ -35,7 +46,27 @@ import { useInScope, useSpaces } from '@/store/spaces';
 import { SpaceFilter, SpaceTag } from '@/features/spaces/SpaceFilter';
 import { EmptyState } from '@/components/Illustration';
 
-const ORDER: AgendaBucket[] = ['overdue', 'today', 'tomorrow', 'week', 'later', 'done'];
+const LIST_KEY = 'inkoi.tasks.list';
+
+/** Liste choisie, retenue sur cet appareil (simple confort : rien d'autre n'en dépend). */
+function readList(): TaskListId {
+  try {
+    const value = localStorage.getItem(LIST_KEY);
+    return isTaskList(value) ? value : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+const LIST_ICONS: Record<TaskListId, typeof Check> = {
+  all: ListTodo,
+  today: Sun,
+  upcoming: CalendarDays,
+  flagged: Flag,
+  priority: ChevronsUp,
+  repeating: Repeat,
+  byPage: FileText,
+};
 
 /** Bouton « masquer » d'une tâche Jira (elle revient si le ticket quitte puis rejoint la liste). */
 function HideJiraTask({ id, label }: { id: Pick<JiraIssue, 'siteId' | 'key'>; label: string }) {
@@ -138,14 +169,35 @@ export function AgendaPanel() {
 
   useEffect(() => void loadAll(), [loadAll]);
 
-  const groups = useMemo(() => {
-    const now = new Date();
-    const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date));
-    return ORDER.map((bucket) => ({
-      bucket,
-      items: sorted.filter((i) => bucketOf(i, now) === bucket),
-    })).filter((g) => g.items.length > 0 && (showDone || g.bucket !== 'done'));
-  }, [items, showDone]);
+  // Listes (Aujourd'hui, À venir, Avec indicateur…) : `features/tasks/lists.ts`.
+  const [list, setList] = useState<TaskListId>(readList);
+  const chooseList = (next: TaskListId) => {
+    setList(next);
+    try {
+      localStorage.setItem(LIST_KEY, next);
+    } catch {
+      // Stockage indisponible : la liste ne sera simplement pas retenue.
+    }
+  };
+  const counts = useMemo(() => listCounts(items, new Date()), [items]);
+  const groups = useMemo(
+    () => groupList(items, list, new Date(), showDone),
+    [items, list, showDone],
+  );
+  // Évènements Google et tickets Jira sans date : seulement dans « Toutes ».
+  const extras = list === 'all';
+  const groupTitle = (group: TaskGroup) => {
+    if (group.kind === 'bucket') return BUCKET_LABELS[group.bucket];
+    if (group.kind === 'priority') return t(`shell.agendaPanel.priorityGroups.${group.priority}`);
+    if (group.pageId.startsWith('jira:')) return t('shell.agendaPanel.jira');
+    const page = pages.find((p) => p.id === group.pageId);
+    return (
+      <>
+        {page && <PageIcon kind={page.kind} icon={page.icon} size={12} />}{' '}
+        {page?.title || t('common.untitled')}
+      </>
+    );
+  };
 
   const toggleDone = toggleAgendaItem;
 
@@ -159,8 +211,33 @@ export function AgendaPanel() {
           <Check size={12} /> {t('shell.agendaPanel.showDone')}
         </button>
       </header>
+      <div className="agenda-lists" role="group" aria-label={t('shell.agendaPanel.lists')}>
+        {TASK_LISTS.map((id) => {
+          const Icon = LIST_ICONS[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`chip${list === id ? ' on' : ''}`}
+              aria-pressed={list === id}
+              onClick={(event) => {
+                chooseList(id);
+                // Puce à moitié cachée par le défilement : la ramène dans la vue.
+                event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+              }}
+            >
+              <Icon size={12} aria-hidden /> {t(`shell.agendaPanel.listNames.${id}`)}
+              {id !== 'byPage' && counts[id] > 0 && <span className="faint">{counts[id]}</span>}
+            </button>
+          );
+        })}
+      </div>
       <div className="agenda-scroll">
-        {groups.length === 0 &&
+        {groups.length === 0 && !extras && (
+          <p className="agenda-list-empty">{t(`shell.agendaPanel.listEmpty.${list}`)}</p>
+        )}
+        {extras &&
+          groups.length === 0 &&
           jiraTasks.length === 0 &&
           undated.length === 0 &&
           googleCount === 0 && (
@@ -175,12 +252,16 @@ export function AgendaPanel() {
               </button>
             </EmptyState>
           )}
-        {groups.map(({ bucket, items: bucketItems }) => (
-          <section key={bucket} className={`agenda-group bucket-${bucket}`}>
+        {groups.map((group) => (
+          <section
+            key={group.key}
+            className={`agenda-group ${group.kind === 'bucket' ? `bucket-${group.bucket}` : `group-${group.kind}`}`}
+            data-priority={group.kind === 'priority' ? group.priority : undefined}
+          >
             <h3>
-              {BUCKET_LABELS[bucket]} <span className="faint">{bucketItems.length}</span>
+              {groupTitle(group)} <span className="faint">{group.items.length}</span>
             </h3>
-            {bucketItems.map((item) => {
+            {group.items.map((item) => {
               // Ticket Jira assigné : lecture seule, un clic l'ouvre dans Jira.
               if (item.jira) {
                 const { jira } = item;
@@ -263,7 +344,7 @@ export function AgendaPanel() {
                           aria-label={t('editor.taskDetails.flagged')}
                         />
                       )}
-                      {page && (
+                      {page && list !== 'byPage' && (
                         <span className="agenda-source">
                           <PageIcon kind={page.kind} icon={page.icon} size={11} />{' '}
                           {page.title || t('common.untitled')}
@@ -278,7 +359,7 @@ export function AgendaPanel() {
             })}
           </section>
         ))}
-        {googleCount > 0 && (
+        {extras && googleCount > 0 && (
           <section
             className="agenda-group bucket-google"
             aria-label={t('shell.agendaPanel.googleEvents')}
@@ -329,18 +410,20 @@ export function AgendaPanel() {
             ))}
           </section>
         )}
-        {assignedOn && (
+        {extras && assignedOn && (
           <JiraIssueSection
             title={t('shell.agendaPanel.jiraUndated')}
             icon={<UserRound size={12} />}
             issues={undated}
           />
         )}
-        <JiraIssueSection
-          title={t('shell.agendaPanel.jiraMentioned')}
-          icon={<AtSign size={12} />}
-          issues={jiraTasks}
-        />
+        {extras && (
+          <JiraIssueSection
+            title={t('shell.agendaPanel.jiraMentioned')}
+            icon={<AtSign size={12} />}
+            issues={jiraTasks}
+          />
+        )}
       </div>
     </div>
   );

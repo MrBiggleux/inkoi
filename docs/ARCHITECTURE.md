@@ -256,7 +256,9 @@ du `taskItem` : `id`, `due` (`YYYY-MM-DD`), `time` (`HH:mm`), `reminder` (`none`
 `src/features/editor/richTask.tsx` étend `TaskItem` : une décoration montre la ligne de détails sous le texte (façon
 Craft), la fenêtre `TaskDetailsHost` les modifie (raccourci `taskDetails`), et un `appendTransaction` fait avancer une
 tâche répétée cochée (`rolledOver` de `taskDetails.ts`, logique pure testée) sauf pour les changements venus de Yjs.
-Le panneau Tâches la coche par `setTaskDone`, avec la même règle.
+Le panneau Tâches la coche par `setTaskDone`, avec la même règle. Ses **listes** (Toutes, Aujourd'hui, À venir, Avec
+indicateur, Prioritaires, Répétées, Par page) viennent de `src/features/tasks/lists.ts` (`groupList`, `listCounts`,
+logique pure testée) ; la liste choisie est retenue sur l'appareil (`localStorage`, clé `inkoi.tasks.list`).
 
 Les **rappels des pages** sont calculés par le cœur (`due_reminders` : échus depuis moins d'un jour, tâche non faite,
 pas encore envoyés, table `reminders_fired` reprise de l'ancienne liste `reminders.fired`) et notifiés par

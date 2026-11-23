@@ -284,7 +284,7 @@ export const en: HelpContent = {
           items: [
             'In a document, `@` suggests a date: “tomorrow 9am” creates a reminder. `/Reminder` adds one directly.',
             'In a database, a **date** column gives a due date, with a time and a reminder (on time, 5 minutes… 1 day before).',
-            'The **Tasks panel** (tab next to Pages) gathers due dates: overdue, today, tomorrow… with a quick checkbox.',
+            'The **Tasks panel** (tab next to Pages) gathers due dates: overdue, today, tomorrow… with a quick checkbox. Its **lists** show them from several angles: All, Today (overdue included), Upcoming, Flagged, Priority (by priority), Repeating and By page; the chosen list is remembered.',
             '**Task details**: under a checkbox, a quiet line shows its due date, repeat, reminder, priority and flag. A click on it, the calendar button shown on hover or {key:taskDetails} opens the details window: due date (Today, Tomorrow or a date, with a time), **Repeat** (every day, weekdays, every week, every month, every year), **Reminder** (before the due date, in 1 hour, in 4 hours or at a chosen time), **Priority** (low, medium, high) and **Flag**. A dated task joins the Tasks panel; ticked while it repeats, it stays open and moves to its next due date.',
           ],
         },

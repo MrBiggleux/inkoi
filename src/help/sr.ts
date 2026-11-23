@@ -290,7 +290,7 @@ export const sr: HelpContent = {
           items: [
             'U dokumentu `@` predlaže datum: „sutra 9h“ pravi podsetnik. `/Podsetnik` ga dodaje direktno.',
             'U bazi, kolona **datum** daje rok, sa vremenom i podsetnikom (na vreme, 5 minuta… 1 dan ranije).',
-            '**Panel zadataka** (kartica pored Stranica) okuplja rokove: zakasneli, danas, sutra… sa brzim poljem za potvrdu.',
+            '**Panel zadataka** (kartica pored Stranica) okuplja rokove: zakasneli, danas, sutra… sa brzim poljem za potvrdu. Njegove **liste** ih prikazuju iz više uglova: Svi, Danas (uključujući zakasnele), Predstojeći, Sa zastavicom, Prioritetni (po prioritetu), Ponavljajući i Po stranici; izabrana lista se pamti.',
             '**Detalji zadatka**: ispod polja za potvrdu, diskretan red prikazuje rok, ponavljanje, podsetnik, prioritet i zastavicu. Klik na njega, dugme kalendara koje se pojavi pri prelasku mišem ili {key:taskDetails} otvaraju prozor detalja: rok (Danas, Sutra ili datum, sa vremenom), **Ponavljanje** (svaki dan, radnim danima, svake nedelje, svakog meseca, svake godine), **Podsetnik** (pre roka, za 1 sat, za 4 sata ili u izabrano vreme), **Prioritet** (nizak, srednji, visok) i **Zastavica**. Zadatak sa rokom ulazi u panel Zadaci; označen dok se ponavlja, ostaje otvoren i prelazi na sledeći rok.',
           ],
         },

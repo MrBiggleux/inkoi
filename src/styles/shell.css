@@ -446,6 +446,45 @@
 .agenda-date {
   white-space: nowrap;
 }
+.agenda-lists {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 0 12px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 12px;
+}
+.agenda-lists::-webkit-scrollbar {
+  display: none;
+}
+.agenda-lists .chip .faint {
+  font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  .agenda-lists .chip {
+    height: 44px;
+  }
+}
+.agenda-list-empty {
+  margin: 16px 14px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.agenda-group[data-priority='high'] > h3 {
+  color: var(--hue-red);
+}
+.agenda-group[data-priority='medium'] > h3 {
+  color: var(--hue-orange);
+}
+.agenda-group[data-priority='low'] > h3 {
+  color: var(--hue-blue);
+}
+.group-page > h3 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .agenda-priority {
   display: inline-flex;
   align-items: center;
