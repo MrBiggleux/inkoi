@@ -346,3 +346,163 @@
   font-size: 0.75rem;
   color: var(--text-muted);
 }
+
+/* Logs du bullet journal (issue 114) : navigation entre les logs et table de l'index. */
+.bujo-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 4px 6px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  font-size: 0.85rem;
+}
+.bujo-crumbs {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bujo-crumbs li + li::before {
+  content: '›';
+  margin: 0 2px;
+  color: var(--text-faint);
+}
+.bujo-crumb,
+.bujo-link,
+.bujo-day {
+  min-height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.bujo-crumb:hover,
+.bujo-link:hover,
+.bujo-day:hover,
+.bujo-crumb:focus-visible,
+.bujo-link:focus-visible,
+.bujo-day:focus-visible {
+  background: var(--bg-hover);
+}
+.bujo-crumb[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: default;
+}
+.bujo-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.bujo-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bujo-index {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+}
+.bujo-index h2 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+.bujo-index h3 {
+  margin: 12px 0 4px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.bujo-index ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bujo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bujo-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bujo-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.bujo-days {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.bujo-day {
+  min-width: 32px;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bujo-empty {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+}
+.journal-bujo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.journal-bujo h3 {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.journal-bujo-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+.journal-bujo-buttons .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (pointer: coarse) {
+  .bujo-crumb,
+  .bujo-link,
+  .bujo-day,
+  .bujo-steps .icon-btn,
+  .bujo-actions .btn,
+  .journal-bujo-buttons .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bujo-crumb,
+  .bujo-link,
+  .bujo-day {
+    transition: none;
+  }
+}

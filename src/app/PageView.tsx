@@ -4,6 +4,7 @@ import { askConfirm } from '@/bestiaire/confirm';
 import { PageIcon } from '@/components/PageIcon';
 import { PageCover } from '@/features/cover/PageCover';
 import { JournalHeader } from '@/features/journal/JournalHeader';
+import { LogNav } from '@/features/journal/LogNav';
 import { JournalUnlockForm } from '@/features/journal/JournalLock';
 import { describeError, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
@@ -256,6 +257,8 @@ export function PageView() {
               {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
               {/* Entrée du journal (#110) : humeur, météo, photo et dessin sous le titre. */}
               <JournalHeader pageId={page.id} kind={page.kind} />
+              {/* Log du bullet journal (#114) : index, registre futur, mois, jour, voisins. */}
+              <LogNav pageId={page.id} />
               {/* Partie d'un livre : position, précédente, suivante, mode lecture. */}
               <BookPartNav pageId={page.id} place="top" />
               <Suspense fallback={<div className="loading-bar" />}>

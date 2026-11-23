@@ -221,6 +221,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - • **Bullet journal** (commande « / ») : tâches •, événements ○ et notes –, tâches faites ×, migrées > ou
   planifiées <, entrées abandonnées barrées, priorité ✱ et inspiration ! dans la marge ; tout au clavier, raccourcis
   nommés, exports HTML, Markdown, Word et PDF
+- 📑 **Logs du bullet journal** (panneau Journal ou palette) : index, registre futur de l'année, registre du mois
+  (calendrier et tâches) et registre du jour, créés au premier clic et rangés dans l'arbre ; une barre sous le titre
+  mène d'un log à l'autre en un clic, et l'index se tient à jour tout seul
 - 📕 **Livres** (« Nouveau › Livre », ou les modèles « Roman » et « Essai ») : parties dans l'arbre avec leur rôle (couverture, page de titre, chapitres,
   index…), « Ajouter un chapitre », plan réordonnable avec les mots de chaque partie (branches repliables, filtre, sélection multiple pour regrouper
   ou déplacer des centaines de parties d'un coup), **compteur de mots et objectifs** (mots, signes et temps de lecture de chaque document ; objectif du livre et du

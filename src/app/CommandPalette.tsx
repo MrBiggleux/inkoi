@@ -14,6 +14,7 @@ import {
   MessagesSquare,
   Moon,
   NotebookPen,
+  ListTodo,
   Paintbrush,
   Palette,
   PanelLeft,
@@ -40,6 +41,7 @@ import { MARK_END, MARK_START, type SearchHit } from '@/lib/searchText';
 import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import type { PageKind } from '@/lib/types';
 import { useHelp } from '@/store/help';
+import { openTodayLog } from '@/store/bulletJournal';
 import { openToday } from '@/store/journal';
 import { useLayout } from '@/store/layout';
 import { useRecentCommands } from '@/store/recentCommands';
@@ -247,6 +249,21 @@ function PaletteContent() {
           useLayout.getState().show('journal');
           void openToday();
         },
+      },
+      {
+        // Bullet journal (#114) : le log du jour, créé dans son mois s'il manque.
+        id: 'bujoDaily',
+        label: t('journal.bujo.dailyToday'),
+        hint: t('journal.bujo.title'),
+        icon: <ListTodo size={16} />,
+        run: () => void openTodayLog('daily'),
+      },
+      {
+        id: 'bujoIndex',
+        label: t('journal.bujo.openIndex'),
+        hint: t('journal.bujo.title'),
+        icon: <ListTodo size={16} />,
+        run: () => void openTodayLog('index'),
       },
       {
         // Espaces (E1.4) : choisir l'espace affiché, en créer un, les gérer.

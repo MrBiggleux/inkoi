@@ -1196,6 +1196,25 @@ défait une tâche) ; commandes `setBulletKind`, `setBulletState`, `toggleBullet
 (`bulletTask`… dans `lib/shortcuts.ts`). Nœuds génériques pour Yjs, la recherche et la synchronisation ; exports HTML,
 Markdown, Word et PDF avec le signe à la place de la case. Les puces de tâches rejoindront le panneau Tâches (#116).
 
+### Logs du bullet journal (#114)
+
+Un log est un document ordinaire marqué dans `page_meta.appearance.bujo` (`{ kind, period }` : `index` et `''`,
+`future` et `AAAA`, `monthly` et `AAAA-MM`, `daily` et `AAAA-MM-JJ`), synchronisé avec la page comme la date d'une
+entrée du journal : ni nouveau type ni nouvelle commande. Modèle pur et testé dans `features/journal/logs.ts`
+(`readLog`, `withLog`, `bujoLogs`, `parentLog`, `shiftLog`, `nearestLog`, `indexOutline`, `logPage`).
+
+- **Création** (`store/bulletJournal.ts`, `openLog`) : au premier clic, avec ses parents (l'index à la racine dans
+  l'espace du journal, le registre futur et le mois sous l'index, le jour sous son mois) et un contenu de départ fait
+  de listes `bulletLog` : une section par mois pour le registre futur, un calendrier (un jour par ligne) et des tâches
+  pour le mois. Deux clics rapprochés partagent la même création.
+- **Liens** (`LogNav`, sous le titre dans `PageView`) : index, registre futur, mois, jour, log précédent et suivant de
+  même sorte (le plus proche qui existe) et registre du jour. Ils se déduisent des marques, jamais du titre ni de la
+  place dans l'arbre : renommer ou déplacer un log ne casse rien.
+- **Index** (`BujoIndex`, sur la page d'index) : années, registres futurs, mois et jours, puis les collections (les
+  autres pages rangées sous l'index), recalculés depuis les marques à chaque changement. La table n'est pas écrite dans
+  le document : aucune modification concurrente entre appareils, mais elle ne part pas dans les exports.
+- Un log n'est pas une entrée du journal intime : il n'est jamais scellé par le verrou (#111).
+
 ### Projets Livre (L1.2, ADR 0016)
 
 Type de page `book` (`PageKind::Book`) dont le contenu est la mise en page (`BookContent`, `crates/inkoi-core/src/book.rs`,

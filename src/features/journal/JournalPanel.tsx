@@ -1,7 +1,16 @@
-import { ChevronLeft, ChevronRight, PenLine } from 'lucide-react';
+import {
+  BookOpenCheck,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ListTodo,
+  PenLine,
+  Telescope,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocale, useT } from '@/i18n';
 import { useNow } from '@/lib/useNow';
+import { openLog, openTodayLog } from '@/store/bulletJournal';
 import { openJournalDay } from '@/store/journal';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
@@ -20,6 +29,7 @@ import {
   shiftMonth,
 } from './model';
 import { JournalLockBar } from './JournalLock';
+import { INDEX_LOG } from './logs';
 import './journal.css';
 
 /** Pas des touches du calendrier : flèches (un jour, une semaine), Page préc./suiv. (un mois). */
@@ -229,8 +239,33 @@ export function JournalPanel() {
           </ul>
         )}
       </section>
+      <BulletJournalLinks />
       <JournalSpace />
     </div>
+  );
+}
+
+/** Bullet journal (#114) : l'index et les logs du moment, créés au premier clic. */
+function BulletJournalLinks() {
+  const t = useT();
+  return (
+    <section className="journal-bujo" aria-labelledby="journal-bujo">
+      <h3 id="journal-bujo">{t('journal.bujo.title')}</h3>
+      <div className="journal-bujo-buttons">
+        <button type="button" className="btn ghost" onClick={() => void openLog(INDEX_LOG)}>
+          <BookOpenCheck size={15} aria-hidden /> {t('journal.bujo.index')}
+        </button>
+        <button type="button" className="btn ghost" onClick={() => void openTodayLog('future')}>
+          <Telescope size={15} aria-hidden /> {t('journal.bujo.future')}
+        </button>
+        <button type="button" className="btn ghost" onClick={() => void openTodayLog('monthly')}>
+          <CalendarDays size={15} aria-hidden /> {t('journal.bujo.monthlyNow')}
+        </button>
+        <button type="button" className="btn ghost" onClick={() => void openTodayLog('daily')}>
+          <ListTodo size={15} aria-hidden /> {t('journal.bujo.dailyToday')}
+        </button>
+      </div>
+    </section>
   );
 }
 
