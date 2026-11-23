@@ -1241,6 +1241,13 @@ l'interface, manuscrit gardé en mémoire en attendant la validation), `manuscri
 (`src-tauri/src/manuscript.rs`) ; fenêtre `features/manuscript/ManuscriptImportDialog.tsx` (rôle par niveau ou par
 titre, liste virtualisée, logique pure dans `model.ts`). Démo : recueil simulé (`demoManuscript.ts`).
 
+Relecture d'un livre par l'IA (L1.12) : `features/book/review.ts` (pur, testé) choisit les parties à relire (texte
+du livre, sans couverture, page de titre, table des matières ni index), estime les demandes (lots de 6 000 signes de
+la relecture) et décrit la séance ; `store/bookReview.ts` la mène partie par partie : la partie s'ouvre et sa relecture
+est demandée (`useReview.request`), lancée par son éditeur comme « Relire et corriger » (#103). La séance est gardée sur
+l'appareil (`localStorage`, `inkoi.bookReview`) pour être reprise ; `BookReviewDialog` (choix et estimation) et
+`BookReviewBar` (avancement, Partie suivante, Interrompre), montée dans `App.tsx`.
+
 ### Sommaire des pages (E1.2)
 
 Bloc atomique `pageTree` (`features/editor/pageTree.tsx`) dont les seuls attributs sont `root` (`self`, `all` ou

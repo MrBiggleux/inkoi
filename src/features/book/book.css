@@ -287,7 +287,77 @@
     transition: none;
   }
 }
+/* Relecture du livre (L1.12) : choix des parties, puis la barre de la séance. */
+.book-review-dialog {
+  width: min(620px, 96vw);
+}
+.book-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.book-review .hint,
+.book-review-estimate {
+  margin: 0;
+}
+.book-review-estimate {
+  font-weight: 600;
+}
+.book-review-bulk {
+  display: flex;
+  gap: 6px;
+}
+.book-review-parts {
+  max-height: 46vh;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 8px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.book-review-parts .book-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.book-review-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.book-review-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-lg);
+}
+.book-review-bar > svg {
+  color: var(--accent);
+  flex: none;
+}
+.book-review-where {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 @media (pointer: coarse) {
+  .book-review-bar .btn,
+  .book-review-parts .book-check,
   .book-export-footer .btn,
   .book-part,
   .book-part-open,

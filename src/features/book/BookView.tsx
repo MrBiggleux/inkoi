@@ -1,4 +1,12 @@
-import { ArrowDown, ArrowUp, BookOpen, BookPlus, FileText, LibraryBig } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  BookPlus,
+  FileText,
+  LibraryBig,
+  Sparkles,
+} from 'lucide-react';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { PageIcon } from '@/components/PageIcon';
@@ -8,6 +16,9 @@ import { BOOK_ROLES, ROLE_ICONS } from '@/lib/book';
 import type { BookContent, BookOutline, BookPart, Page, PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { useUiStore } from '@/store/ui';
+import { useAi } from '@/store/ai';
+import { useBookReview } from '@/store/bookReview';
+import { BookReviewDialog } from './BookReviewDialog';
 import { useWorkspace } from '@/store/workspace';
 import { addBookPart } from './actions';
 import { BookAddMenu } from './BookMenus';
@@ -50,6 +61,12 @@ export function BookView({ page }: { page: Page }) {
   const metas = useLibrary((s) => s.metas);
   const [outline, setOutline] = useState<BookOutline | null>(null);
   const [addAnchor, setAddAnchor] = useState<HTMLElement | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  // Relecture par l'IA (L1.12) : seulement si l'IA est configurée ; séance interrompue à reprendre.
+  const aiReady = useAi((s) => !!s.config?.provider);
+  const paused = useBookReview((s) =>
+    s.session?.bookId === page.id && !s.active ? s.session : null,
+  );
   useEffect(() => {
     let live = true;
     backend
@@ -108,12 +125,42 @@ export function BookView({ page }: { page: Page }) {
         >
           <FileText size={15} aria-hidden /> {t('pages.book.export.button')}
         </button>
+        {aiReady &&
+          (paused ? (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => useBookReview.getState().resume()}
+            >
+              <Sparkles size={15} aria-hidden />{' '}
+              {t('pages.book.review.resume', {
+                n: paused.index + 1,
+                total: paused.parts.length,
+              })}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={!outline}
+              onClick={() => setReviewing(true)}
+            >
+              <Sparkles size={15} aria-hidden /> {t('pages.book.review.button')}
+            </button>
+          ))}
         {outline && (
           <span className="book-total">
             {t('pages.book.words', { count: outline.words, n: number(outline.words) })}
           </span>
         )}
       </div>
+      {reviewing && outline && (
+        <BookReviewDialog
+          outline={outline}
+          bookTitle={page.title || t('common.untitled')}
+          onClose={() => setReviewing(false)}
+        />
+      )}
       {addAnchor && (
         <BookAddMenu parentId={page.id} anchor={addAnchor} onClose={() => setAddAnchor(null)} />
       )}
