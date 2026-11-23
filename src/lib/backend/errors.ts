@@ -110,6 +110,8 @@ export type ErrorCode =
   | 'commandNoFolder'
   /* Secrets */
   | 'keyringUnavailable'
+  /* Manuscrit Word (L1.11) */
+  | 'notADocx'
   /* Livres (L1.5) */
   | 'bookCompose'
   /* Génériques */

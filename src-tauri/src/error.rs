@@ -232,6 +232,9 @@ pub enum ErrorCode {
     /* Secrets */
     /// Trousseau du système absent, verrouillé ou refusé ; `detail`. Rien n'est écrit ailleurs.
     KeyringUnavailable,
+    /* Manuscrit Word (L1.11) */
+    /// Fichier qui n'est pas un document Word (.docx).
+    NotADocx,
     /* Livres (L1.5) */
     /// Composition du livre impossible (défaut du gabarit, jamais du texte) ; `detail`.
     BookCompose,

@@ -17,6 +17,7 @@ import { jira } from './jira';
 import { home } from './home';
 import { journal } from './journal';
 import { library } from './library';
+import { manuscript } from './manuscript';
 import { notices } from './notices';
 import { smartFolders } from './smartFolders';
 import { notion } from './notion';
@@ -74,6 +75,7 @@ export const fr = {
   panels,
   home,
   journal,
+  manuscript,
   library,
   errors,
   errorsBare,

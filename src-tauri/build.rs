@@ -90,6 +90,10 @@ const COMMANDS: &[&str] = &[
     "books_preview",
     "books_export_pdf",
     "books_cancel",
+    // Manuscrit Word découpé en livre (L1.11)
+    "manuscript_open",
+    "manuscript_import",
+    "manuscript_discard",
     // Tâches, rappels et arrière-plan (#98)
     "tasks_list",
     "reminders_configure",

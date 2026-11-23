@@ -123,5 +123,61 @@ words: number, };
 
 export type BookOutline = { bookId: string, parts: Array<BookPart>, words: number, };
 
+export type HeadingSource = "style" | "outline" | "signature" | "format";
+
+export type HeadingRole = "part" | "chapter" | "section" | "text";
+
+export type ManuscriptHeading = { 
+/**
+ * Index du bloc dans le manuscrit (stable entre l'aperçu et l'import).
+ */
+index: number, text: string, 
+/**
+ * Niveau relatif (1 le plus haut), pour l'affichage et les choix groupés.
+ */
+level: number, source: HeadingSource, 
+/**
+ * Rôle proposé.
+ */
+role: HeadingRole, 
+/**
+ * Mots jusqu'au titre suivant.
+ */
+words: number, };
+
+export type ManuscriptOutline = { 
+/**
+ * Titre proposé (propriétés du document, sinon nom du fichier).
+ */
+title: string, words: number, blocks: number, 
+/**
+ * Signatures repérées (« date, lieu, auteur »).
+ */
+signatures: number, headings: Array<ManuscriptHeading>, 
+/**
+ * Mots avant le premier titre (page de début, si non vide).
+ */
+prefaceWords: number, };
+
+export type ManuscriptPlan = { 
+/**
+ * Titre du livre.
+ */
+title: string, 
+/**
+ * Rôle de chaque titre (index de bloc) ; un bloc absent garde son rôle de texte.
+ */
+roles: { [key in number]: HeadingRole }, 
+/**
+ * Titre de la page du texte qui précède le premier chapitre (« Début »).
+ */
+prefaceTitle: string, 
+/**
+ * Dossier où créer le livre (`None` : à la racine).
+ */
+parentId?: string, };
+
+export type ManuscriptImported = { bookId: string, parts: number, chapters: number, };
+
 /** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */
 export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book"];

@@ -1228,6 +1228,19 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
   recomposé après chaque enregistrement, SVG affichés en `<img>`), ouverte par « Exporter… » sur un livre ; le moteur
   de démonstration dessine des pages simplifiées (`demoPreview.ts`) et réserve le PDF à l'application.
 
+Manuscrit Word (L1.11) : `inkoi-core::docx` lit le `.docx` (roxmltree) en blocs ProseMirror avec, pour chaque
+paragraphe, ses indices de titre (style « Titre n » ou « Heading n », niveau hiérarchique du paragraphe ou du style,
+gras, corps moyen) ; texte, marques, liens web, notes de bas de page et de fin, listes, tableaux et images incorporées
+sont repris, le texte supprimé en suivi de modifications ne l'est pas. `inkoi-core::manuscript` sépare un titre collé à
+sa signature (« Titre28-06-2024, Lieu, Auteur »), repère les titres (style, niveau, titre qui précède une signature
+répétée, mise en forme) et propose un rôle à chacun : dans un recueil signé, chaque titre signé est un article, un titre
+plus marqué qui l'annonce une partie ; sinon, le premier niveau qui revient fait les chapitres. `write_book` crée le
+livre selon le plan validé, en une transaction (parties avec le rôle `part`, texte d'avant le premier titre dans une
+page « Début » de rôle `introduction`). Commandes `manuscript_open` (boîte de dialogue, lecture hors du fil de
+l'interface, manuscrit gardé en mémoire en attendant la validation), `manuscript_import`, `manuscript_discard`
+(`src-tauri/src/manuscript.rs`) ; fenêtre `features/manuscript/ManuscriptImportDialog.tsx` (rôle par niveau ou par
+titre, liste virtualisée, logique pure dans `model.ts`). Démo : recueil simulé (`demoManuscript.ts`).
+
 ### Sommaire des pages (E1.2)
 
 Bloc atomique `pageTree` (`features/editor/pageTree.tsx`) dont les seuls attributs sont `root` (`self`, `all` ou

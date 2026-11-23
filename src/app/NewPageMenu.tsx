@@ -1,4 +1,4 @@
-import { LayoutTemplate } from 'lucide-react';
+import { FileUp, LayoutTemplate } from 'lucide-react';
 import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO } from '@/components/kinds';
 import { Popover } from '@/components/Popover';
@@ -7,6 +7,7 @@ import { useT } from '@/i18n';
 import type { PageKind } from '@/lib/types';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
+import { openManuscript } from '@/features/manuscript/open';
 
 const KINDS: PageKind[] = [
   'document',
@@ -59,6 +60,22 @@ export function NewPageMenu({
         </button>
       ))}
       <MenuSeparator />
+      <button
+        className="menu-item rich"
+        onClick={() => {
+          onClose();
+          closeSidebarOnMobile();
+          void openManuscript(parentId);
+        }}
+      >
+        <span className="kind-badge">
+          <FileUp size={16} />
+        </span>
+        <span className="label">
+          <strong>{t('manuscript.menu')}</strong>
+          <small>{t('manuscript.menuHint')}</small>
+        </span>
+      </button>
       <button
         className="menu-item rich"
         onClick={() => {

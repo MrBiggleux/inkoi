@@ -122,6 +122,8 @@ export const errors = {
     'Ce fichier n’est pas un export Craft : dans Craft, exportez un dossier ou un document au format Markdown',
   keyringUnavailable:
     'Trousseau du système indisponible : la clé n’a pas été enregistrée (déverrouillez-le, ou installez GNOME Keyring ou KWallet sous Linux)',
+  notADocx:
+    'Ce fichier n’est pas un document Word (.docx) : dans Word, enregistrez-le au format .docx',
   bookCompose: 'Le livre n’a pas pu être composé (défaut d’Inkoi, à signaler)',
   interrupted: 'Boîte de dialogue interrompue',
   cancelled: 'Opération annulée : rien n’a été écrit',

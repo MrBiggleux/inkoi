@@ -46,11 +46,18 @@ import { useDockValue } from './panels';
 import { PageView } from './PageView';
 import { TabBar } from './TabBar';
 import { useTabs } from '@/store/tabs';
+import { useManuscript } from '@/store/manuscript';
 import { TitleBar } from './TitleBar';
 import { DefinitionPopover } from '@/features/ai/DefinitionPopover';
 
 const TemplateBrowser = lazy(() =>
   import('@/features/templates/TemplateBrowser').then((m) => ({ default: m.TemplateBrowser })),
+);
+// Manuscrit Word (L1.11) : chargée seulement quand un manuscrit est ouvert.
+const ManuscriptImportDialog = lazy(() =>
+  import('@/features/manuscript/ManuscriptImportDialog').then((m) => ({
+    default: m.ManuscriptImportDialog,
+  })),
 );
 const ExportDialog = lazy(() =>
   import('@/features/export/ExportDialog').then((m) => ({ default: m.ExportDialog })),
@@ -211,6 +218,7 @@ export function App() {
   }, [loaded]);
   const helpMounted = useHelp((s) => s.mounted);
   const updateDialog = useUpdates((s) => s.dialogOpen);
+  const manuscriptOpen = useManuscript((s) => s.current !== null);
   const flight = useFlight((s) => s.flight);
   const decorPicker = useDecor((s) => s.pickerOpen);
   // Monté à la première ouverture, puis gardé : la fenêtre garde son animation de fermeture.
@@ -306,6 +314,7 @@ export function App() {
         <Suspense fallback={null}>
           {flight && <BookFlight key={flight.key} flight={flight} />}
         </Suspense>
+        <Suspense fallback={null}>{manuscriptOpen && <ManuscriptImportDialog />}</Suspense>
         <Toasts />
         <ConfirmHost />
         <DefinitionPopover />

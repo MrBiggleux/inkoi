@@ -37,6 +37,12 @@ fn generated() -> String {
         crate::book::BookRole::decl(&cfg),
         crate::book::BookPart::decl(&cfg),
         crate::book::BookOutline::decl(&cfg),
+        crate::manuscript::HeadingSource::decl(&cfg),
+        crate::manuscript::HeadingRole::decl(&cfg),
+        crate::manuscript::ManuscriptHeading::decl(&cfg),
+        crate::manuscript::ManuscriptOutline::decl(&cfg),
+        crate::manuscript::ManuscriptPlan::decl(&cfg),
+        crate::manuscript::ManuscriptImported::decl(&cfg),
     ] {
         out.push_str("\nexport ");
         out.push_str(&decl);

@@ -312,3 +312,16 @@ Mesuré le 23 novembre 2026, build de production, 4 cœurs :
   (`INKOI_BOOK_NO_SYSTEM_FONTS=1`), même durée à quelques dizaines de millisecondes près.
 - Un aperçu après un changement de mise en page recompose le livre : environ la durée de la composition.
 - PDF de 2,2 Mo, polices intégrées en sous-ensemble ; exécutable de l'exemple : 30 Mo (Typst et ses dépendances).
+
+## Manuscrit Word (L1.11)
+
+Mesuré le 23 novembre 2026, build de production : `cargo run --release -p inkoi-core --example manuscript --
+<manuscrit.docx>` sur un manuscrit réel de 248 600 mots (6 578 blocs, 422 articles signés) :
+
+| Étape                                                   |        Durée |
+| ------------------------------------------------------- | -----------: |
+| Lecture du .docx (XML, notes, listes, tableaux)         | 196 à 250 ms |
+| Repérage des titres et proposition du découpage         |   36 à 44 ms |
+| Écriture du livre (1 partie, 421 articles), transaction |       552 ms |
+
+Cible de la feuille de route : moins de 10 s pour 260 000 mots, hors du fil de l'interface.

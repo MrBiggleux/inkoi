@@ -111,6 +111,7 @@ export const errors: Messages['errors'] = {
     'Ova datoteka nije Craft izvoz: u programu Craft izvezite fasciklu ili dokument u formatu Markdown',
   keyringUnavailable:
     'Sistemski privezak za ključeve nije dostupan: ključ nije sačuvan (otključajte ga ili instalirajte GNOME Keyring ili KWallet na Linuxu)',
+  notADocx: 'Ova datoteka nije Word dokument (.docx): u Word-u je sačuvajte u formatu .docx',
   bookCompose: 'Knjiga nije mogla da se složi (greška u Inkoi-ju, prijavite je)',
   interrupted: 'Dijalog je prekinut',
   cancelled: 'Operacija je otkazana: ništa nije upisano',

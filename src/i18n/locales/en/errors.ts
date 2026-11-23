@@ -111,6 +111,7 @@ export const errors: Messages['errors'] = {
     'This file is not a Craft export: in Craft, export a folder or a document as Markdown',
   keyringUnavailable:
     'System keychain unavailable: the key was not saved (unlock it, or install GNOME Keyring or KWallet on Linux)',
+  notADocx: 'This file is not a Word document (.docx): save it as .docx in Word',
   bookCompose: 'The book could not be typeset (an Inkoi defect, please report it)',
   interrupted: 'Dialog interrupted',
   cancelled: 'Operation cancelled: nothing was written',

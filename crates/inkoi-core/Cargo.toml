@@ -26,6 +26,8 @@ percent-encoding = "2"
 pulldown-cmark = { version = "0.13", default-features = false }
 # Import OneNote (#299) : HTML de Microsoft Graph et encre InkML.
 quick-xml = "0.42"
+# Import d'un manuscrit Word (L1.11) : lecture du .docx (WordprocessingML), en lecture seule.
+roxmltree = "0.21"
 scraper = "0.27"
 # Filtres des bases (#97) : comparaison sans accents, comme `normalize` côté interface.
 unicode-normalization = "0.1"

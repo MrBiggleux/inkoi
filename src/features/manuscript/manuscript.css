@@ -1,0 +1,99 @@
+/* Fenêtre « Manuscrit Word » (L1.11) : réglages groupés, puis la liste virtualisée des titres. */
+.manuscript-dialog {
+  width: min(920px, 96vw);
+}
+.manuscript {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.manuscript .hint,
+.manuscript-facts,
+.manuscript-summary {
+  margin: 0;
+  color: var(--text-muted);
+}
+.manuscript-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.manuscript-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.manuscript-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.manuscript-summary {
+  font-weight: 600;
+  color: var(--text);
+}
+.manuscript-list {
+  height: min(46vh, 420px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+.manuscript-row {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: grid;
+  grid-template-columns: 1fr auto 5em 13em;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+.manuscript-heading {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.manuscript-row.role-part .manuscript-heading {
+  font-weight: 700;
+}
+.manuscript-row.role-chapter .manuscript-heading {
+  font-weight: 600;
+}
+.manuscript-row.role-text .manuscript-heading {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.manuscript-source {
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+}
+.manuscript-words {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.manuscript-empty {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+}
+@media (max-width: 680px) {
+  .manuscript-row {
+    grid-template-columns: 1fr 10em;
+  }
+  .manuscript-source,
+  .manuscript-words {
+    display: none;
+  }
+}

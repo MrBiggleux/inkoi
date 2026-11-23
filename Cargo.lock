@@ -3067,6 +3067,7 @@ dependencies = [
  "percent-encoding",
  "pulldown-cmark",
  "quick-xml 0.42.0",
+ "roxmltree 0.21.2",
  "rusqlite",
  "scraper",
  "serde",

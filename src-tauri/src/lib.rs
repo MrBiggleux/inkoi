@@ -9,6 +9,7 @@ mod books;
 mod commands;
 mod data;
 mod db;
+mod manuscript;
 mod notion;
 mod onenote;
 mod quick_note;
@@ -72,6 +73,8 @@ pub struct AppState {
     pub background: background::Background,
     /// Exports de livres en cours (L1.5, `books.rs`) : annulation.
     pub books: books::Books,
+    /// Manuscrit Word lu, en attente de validation du découpage (L1.11, `manuscript.rs`).
+    pub manuscripts: manuscript::Manuscripts,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -187,6 +190,7 @@ pub fn run() {
                 updates,
                 background: background::Background::default(),
                 books: books::Books::default(),
+                manuscripts: manuscript::Manuscripts::default(),
             });
             background::start(app.handle());
             Ok(())
@@ -251,6 +255,9 @@ pub fn run() {
             books::books_preview,
             books::books_export_pdf,
             books::books_cancel,
+            manuscript::manuscript_open,
+            manuscript::manuscript_import,
+            manuscript::manuscript_discard,
             background::tasks_list,
             background::reminders_configure,
             background::system_background_get,

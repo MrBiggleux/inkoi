@@ -21,6 +21,9 @@ import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from
 import type { InstallOutcome, UpdateInfo } from '../updates';
 import type {
   BookOutline,
+  ManuscriptImported,
+  ManuscriptOutline,
+  ManuscriptPlan,
   InkStroke,
   JournalStatus,
   NewPage,
@@ -248,6 +251,16 @@ export interface Backend {
    * la même règle et le même rapport que Notion (#300). `null` si l'utilisateur annule.
    */
   dataImportCraft(folderTitle: string): Promise<NotionReport | null>;
+  /**
+   * Manuscrit Word (L1.11) : choisit un `.docx` et rend l'aperçu de son découpage (titres
+   * repérés, rôle proposé) ; `null` si l'utilisateur annule. Rien n'est écrit avant
+   * `manuscriptImport`.
+   */
+  manuscriptOpen(): Promise<{ id: string; outline: ManuscriptOutline } | null>;
+  /** Crée le livre selon le plan validé, en une transaction. */
+  manuscriptImport(id: string, plan: ManuscriptPlan): Promise<ManuscriptImported>;
+  /** Oublie le manuscrit lu (fenêtre fermée sans importer). */
+  manuscriptDiscard(id: string): Promise<void>;
 
   /* IA (désactivée tant qu'aucun fournisseur n'est choisi) */
   /**

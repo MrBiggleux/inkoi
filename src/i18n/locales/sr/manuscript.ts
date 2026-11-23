@@ -1,0 +1,51 @@
+import type { Messages } from '../../index';
+
+export const manuscript: Messages['manuscript'] = {
+  title: 'Word rukopis',
+  hint: 'Ovo je predložena podela: proverite ulogu svakog naslova pre nego što napravite knjigu. Ništa se ne pravi dok ne potvrdite.',
+  bookTitle: 'Naslov knjige',
+  facts: '{words} reči, {headings} pronađenih naslova, {signatures} potpisa (datum, mesto, autor)',
+  noHeadings: 'Nije pronađen nijedan naslov: rukopis će postati knjiga sa jednim poglavljem.',
+  byLevel: 'Po nivou',
+  level: {
+    one: 'Nivo {level} ({n} naslov)',
+    few: 'Nivo {level} ({n} naslova)',
+    other: 'Nivo {level} ({n} naslova)',
+  },
+  signedLevel: {
+    one: 'Potpisani naslovi ({n})',
+    few: 'Potpisani naslovi ({n})',
+    other: 'Potpisani naslovi ({n})',
+  },
+  levelRole: 'Uloga naslova nivoa {level}',
+  mixed: 'Mešovite uloge',
+  summary: '{parts} delova, {chapters} poglavlja ili članaka, {sections} podnaslova',
+  prefaceNote: '{n} reči pre prvog naslova, na stranici „Početak”',
+  list: 'Pronađeni naslovi',
+  roleOf: 'Uloga za „{title}”',
+  sourceTitle: 'Trag po kome je naslov pronađen',
+  cancel: 'Otkaži',
+  create: 'Napravi knjigu',
+  preface: 'Početak',
+  created: 'Knjiga je napravljena: {parts} delova, {chapters}',
+  chapterCount: {
+    one: '{n} poglavlje',
+    few: '{n} poglavlja',
+    other: '{n} poglavlja',
+  },
+  failed: 'Uvoz nije uspeo: {error}',
+  menu: 'Knjiga iz Word rukopisa…',
+  menuHint: 'Podeli .docx na delove i poglavlja',
+  roles: {
+    part: 'Deo',
+    chapter: 'Poglavlje ili članak',
+    section: 'Podnaslov',
+    text: 'Običan tekst',
+  },
+  sources: {
+    style: 'Stil',
+    outline: 'Nivo',
+    signature: 'Potpis',
+    format: 'Formatiranje',
+  },
+};

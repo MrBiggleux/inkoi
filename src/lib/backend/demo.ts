@@ -23,6 +23,7 @@ import {
   type BookContent,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
+import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
 import { DEMO_ONENOTE_NODES, DEMO_ONENOTE_PAGES, demoOneNoteId } from './demoOneNote';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
@@ -1475,6 +1476,49 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         '📥',
       );
     },
+
+    /* Manuscrit Word (L1.11) : le navigateur ne lit pas les .docx, l'aperçu est simulé. */
+    async manuscriptOpen() {
+      await wait(200);
+      return { id: 'demo-manuscript', outline: structuredClone(DEMO_MANUSCRIPT) };
+    },
+    async manuscriptImport(id, plan) {
+      if (id !== 'demo-manuscript') throw new BackendError('invalidInput', undefined, id);
+      const book = await this.createPage({
+        parentId: plan.parentId ?? null,
+        title: plan.title.trim(),
+        icon: '📕',
+        kind: 'book',
+      });
+      let part: string | null = null;
+      let parts = 0;
+      let chapters = 0;
+      const paragraph = (text: string) => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text }],
+      });
+      for (const heading of DEMO_MANUSCRIPT.headings) {
+        const role = plan.roles[heading.index] ?? 'text';
+        if (role === 'part' || role === 'chapter') {
+          const page = await this.createPage({
+            parentId: role === 'chapter' && part ? part : book.id,
+            title: heading.text,
+            icon: null,
+            kind: 'document',
+          });
+          await this.updatePage(page.id, {
+            content: { type: 'doc', content: DEMO_PARAGRAPHS.map(paragraph) },
+          });
+          if (role === 'part') {
+            await this.updatePageMeta(page.id, { appearance: { bookRole: 'part' } });
+            part = page.id;
+            parts++;
+          } else chapters++;
+        }
+      }
+      return { bookId: book.id, parts, chapters };
+    },
+    async manuscriptDiscard() {},
 
     /* Export Craft : même convertisseur, format « craft » (#300). */
     async dataImportCraft(folderTitle) {

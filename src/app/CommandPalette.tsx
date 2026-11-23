@@ -3,25 +3,26 @@ import {
   CalendarCheck,
   CircleHelp,
   CornerDownRight,
+  FileUp,
   House,
-  Paintbrush,
-  SquarePlus,
-  Type,
+  LayoutTemplate,
   LibraryBig,
   ListTree,
-  MessagesSquare,
-  NotebookPen,
   Maximize2,
-  PanelsTopLeft,
-  LayoutTemplate,
+  MessagesSquare,
   Moon,
-  PanelLeft,
+  NotebookPen,
+  Paintbrush,
   Palette,
+  PanelLeft,
+  PanelsTopLeft,
   Plug,
   Search,
   Settings,
   Sparkles,
+  SquarePlus,
   Trash2,
+  Type,
   Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -40,6 +41,7 @@ import { openToday } from '@/store/journal';
 import { useLayout } from '@/store/layout';
 import { useRecentCommands } from '@/store/recentCommands';
 import { openSearchHit } from '@/store/searchTarget';
+import { openManuscript } from '@/features/manuscript/open';
 import { useT } from '@/i18n';
 import { useThemeStore } from '@/store/theme';
 import { toggleSidebar, useUiStore } from '@/store/ui';
@@ -184,6 +186,13 @@ function PaletteContent() {
         hint: t('shell.commandPalette.hints.create'),
         icon: <LayoutTemplate size={16} />,
         run: () => setTemplatesOpen(true),
+      },
+      {
+        id: 'manuscript',
+        label: t('manuscript.menu'),
+        hint: t('shell.commandPalette.hints.create'),
+        icon: <FileUp size={16} />,
+        run: () => void openManuscript(),
       },
       {
         id: 'quickNote',

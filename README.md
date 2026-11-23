@@ -220,7 +220,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   index…), « Ajouter un chapitre », plan réordonnable avec les mots de chaque partie, mise en page (format, marges,
   polices, ISBN vérifié) avec aperçu en vis-à-vis ; **export PDF mis en page** (Typst, hors ligne) : couverture,
   page de titre, table des matières paginée et cliquable, chapitres sur page de droite, en-têtes courants, notes en
-  bas de page, césure, polices intégrées, aperçu des premières pages ; export EPUB à venir
+  bas de page, césure, polices intégrées, aperçu des premières pages ; **livre depuis un manuscrit Word** (.docx) :
+  titres repérés par style, niveau, signature d'article ou mise en forme, découpage corrigé avant l'import ; export
+  EPUB à venir
 - 🗂️ **Sommaire des pages** (commande « / ») : sous-pages d'une page ou tout l'espace, sur 1 à 3 niveaux ou tous,
   à jour en direct, sections repliables, navigation au clavier ; liste des titres dans les exports
 - ¹ **Notes de bas de page** (commande « / », panneau Insérer ou raccourci) : numérotées seules, éditées dans une petite

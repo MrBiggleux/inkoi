@@ -28,6 +28,14 @@ export type BookRole = Core.BookRole;
 export type BookPart = Core.BookPart;
 export type BookOutline = Core.BookOutline;
 
+/** Manuscrit Word découpé en livre (L1.11) : titres repérés, plan validé, livre créé. */
+export type HeadingSource = Core.HeadingSource;
+export type HeadingRole = Core.HeadingRole;
+export type ManuscriptHeading = Core.ManuscriptHeading;
+export type ManuscriptOutline = Core.ManuscriptOutline;
+export type ManuscriptPlan = Core.ManuscriptPlan;
+export type ManuscriptImported = Core.ManuscriptImported;
+
 /** Couverture d'une page, façon Notion. */
 export interface PageCover {
   /** `gradient` : dégradé intégré (identifiant) ; `color` : couleur CSS ; `image` : adresse `https:` ou `data:`. */

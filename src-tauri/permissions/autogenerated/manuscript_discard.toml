@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-manuscript-discard"
+description = "Enables the manuscript_discard command without any pre-configured scope."
+commands.allow = ["manuscript_discard"]
+
+[[permission]]
+identifier = "deny-manuscript-discard"
+description = "Denies the manuscript_discard command without any pre-configured scope."
+commands.deny = ["manuscript_discard"]

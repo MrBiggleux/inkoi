@@ -1,9 +1,10 @@
-import { Archive, Download, FileInput, History, Upload } from 'lucide-react';
+import { Archive, Download, FileInput, FileUp, History, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { archiveFileName } from '@/lib/archive';
 import { currentLocale, describeError, t as translate, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { exportLegacyWebData, hasLegacyWebData } from '@/lib/legacyWeb';
+import { openManuscript } from '@/features/manuscript/open';
 import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/notionImport';
 import { isDemo } from '@/lib/platform';
 import { toast } from '@/store/toasts';
@@ -147,6 +148,14 @@ export function DataSettings() {
         </button>
       </div>
       <p className="hint">{t('settings.data.craftRule')}</p>
+
+      <h3>{t('manuscript.title')}</h3>
+      <p className="hint">{t('manuscript.menuHint')}</p>
+      <div className="data-actions">
+        <button className="btn" onClick={() => void openManuscript()} disabled={busy !== null}>
+          <FileUp size={15} /> {t('manuscript.menu')}
+        </button>
+      </div>
 
       <DictaphoneImport />
       {notionReport && (

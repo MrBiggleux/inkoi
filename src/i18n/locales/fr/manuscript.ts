@@ -1,0 +1,47 @@
+/** Manuscrit Word découpé en livre (L1.11). */
+export const manuscript = {
+  title: 'Manuscrit Word',
+  hint: 'Voici le découpage proposé : vérifiez le rôle de chaque titre avant de créer le livre. Rien n’est créé tant que vous ne validez pas.',
+  bookTitle: 'Titre du livre',
+  facts: '{words} mots, {headings} titres repérés, {signatures} signatures (date, lieu, auteur)',
+  noHeadings: 'Aucun titre repéré : le manuscrit deviendra un livre d’un seul chapitre.',
+  byLevel: 'Par niveau',
+  level: {
+    one: 'Niveau {level} ({n} titre)',
+    other: 'Niveau {level} ({n} titres)',
+  },
+  signedLevel: {
+    one: 'Titres signés ({n})',
+    other: 'Titres signés ({n})',
+  },
+  levelRole: 'Rôle des titres de niveau {level}',
+  mixed: 'Rôles mélangés',
+  summary: '{parts} parties, {chapters} chapitres ou articles, {sections} intertitres',
+  prefaceNote: '{n} mots avant le premier titre, dans une page « Début »',
+  list: 'Titres repérés',
+  roleOf: 'Rôle de « {title} »',
+  sourceTitle: 'Indice qui a fait repérer ce titre',
+  cancel: 'Annuler',
+  create: 'Créer le livre',
+  preface: 'Début',
+  created: 'Livre créé : {parts} parties, {chapters}',
+  chapterCount: {
+    one: '{n} chapitre',
+    other: '{n} chapitres',
+  },
+  failed: 'Import impossible : {error}',
+  menu: 'Livre depuis un manuscrit Word…',
+  menuHint: 'Découper un .docx en parties et chapitres',
+  roles: {
+    part: 'Partie',
+    chapter: 'Chapitre ou article',
+    section: 'Intertitre',
+    text: 'Texte ordinaire',
+  },
+  sources: {
+    style: 'Style',
+    outline: 'Niveau',
+    signature: 'Signature',
+    format: 'Mise en forme',
+  },
+};
