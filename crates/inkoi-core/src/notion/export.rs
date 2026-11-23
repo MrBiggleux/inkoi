@@ -91,6 +91,26 @@ pub(crate) fn extension(path: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Chemin d'un fichier de TextBundle ramené à la disposition d'un export Markdown ; `None` pour
+/// ce qui ne s'importe pas (`info.json`).
+pub(crate) fn textbundle_path(path: &str) -> Option<String> {
+    let lower = path.to_ascii_lowercase();
+    let Some(at) = lower.find(".textbundle/") else {
+        return Some(path.to_owned());
+    };
+    let (bundle, inside) = (&path[..at], &path[at + ".textbundle/".len()..]);
+    let inside_lower = inside.to_ascii_lowercase();
+    if matches!(inside_lower.as_str(), "text.md" | "text.markdown" | "text.txt") {
+        Some(format!("{bundle}.md"))
+    } else if let Some(rest) = inside_lower.strip_prefix("assets/").map(|_| &inside["assets/".len()..]) {
+        Some(format!("{bundle}.assets/{rest}"))
+    } else if inside_lower == "info.json" {
+        None
+    } else {
+        Some(format!("{bundle}.assets/{inside}"))
+    }
+}
+
 fn is_text_page(path: &str) -> bool {
     matches!(extension(path).as_str(), "md" | "csv")
 }
@@ -122,6 +142,11 @@ impl Source {
             // sinon, le décodage du ZIP (CP437).
             let raw = std::str::from_utf8(file.name_raw()).map_or_else(|_| file.name().to_owned(), str::to_owned);
             let name = normalize(&format!("{prefix}/{raw}"));
+            // TextBundle (Craft, Bear, Ulysses…) : `X.textbundle/text.md` devient le document
+            // `X.md` et ses `assets/` le dossier `X.assets/` ; `info.json` n'a rien à importer.
+            let Some(name) = textbundle_path(&name) else {
+                continue;
+            };
             let base = name.rsplit('/').next().unwrap_or_default();
             if name.starts_with("__MACOSX/") || base == ".DS_Store" || base.is_empty() {
                 continue;
@@ -131,7 +156,7 @@ impl Source {
                 index,
                 size: file.size(),
             };
-            if extension(&name) == "zip" && depth < MAX_NESTING {
+            if matches!(extension(&name).as_str(), "zip" | "textpack") && depth < MAX_NESTING {
                 nested.push((name, entry));
             } else {
                 self.files.entry(name).or_insert(entry);

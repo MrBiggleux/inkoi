@@ -77,6 +77,15 @@ fn find<'a>(value: &'a Value, kind: &str) -> Vec<&'a Value> {
 #[test]
 fn surlignage_hors_du_code() {
     assert_eq!(highlights("a ==b== c"), "a <mark>b</mark> c");
+    // `::texte::` de Craft, sans toucher `std::vector`, `a::b` ni un `::` isolé.
+    assert_eq!(highlights("::👇 Craft:: has"), "<mark>👇 Craft</mark> has");
+    assert_eq!(
+        highlights("::[lien](https://x.y)::."),
+        "<mark>[lien](https://x.y)</mark>."
+    );
+    assert_eq!(highlights("std::vector et a::b"), "std::vector et a::b");
+    assert_eq!(highlights("Note :: rien :: ici"), "Note :: rien :: ici");
+    assert_eq!(highlights("`x::y::` ::z::"), "`x::y::` <mark>z</mark>");
     assert_eq!(highlights("`x ==y==` ==z=="), "`x ==y==` <mark>z</mark>");
     assert_eq!(
         highlights("```\n==non==\n```\n==oui==\n"),
@@ -195,4 +204,123 @@ fn fichiers_refuses() {
     // Un export Notion en CSV seul n'est pas un export Craft.
     let csv = zip_of(&[("Base.csv", b"Nom\nA\n")]);
     assert!(matches!(plan(Cursor::new(csv), &none), Err(NotionError::NotAnExport)));
+}
+
+/// Document qui rassemble ce qu'un export Craft peut contenir (captures de l'auteur) ; son contenu
+/// converti est écrit dans `tests/fixtures/craft_schema.json`, que l'interface relit avec le schéma
+/// réel de l'éditeur (`craftSchema.test.ts`) : aucun nœud refusé, donc aucune page en lecture seule.
+const GUIDE: &str = "# Guide\n\n\
+> ### Voici un bref aperçu\n> *Ce document n'est disponible qu'en anglais.*\n\n\
+Les vidéos ? Notre ::[Chaîne YouTube](https://youtube.com/@craftdocs):: (en anglais).\n\n\
+#### The Basics\n\n\
+> ::👇 Craft:: has `Spaces`, spaces have `Folders`.\n\n\
+![Group 2](Guide.assets/Group%202.png)\n\n\
+1. `Spaces` in Craft is the top level.\n   > In the left corner, you can customize.\n2. `Folders` are like folders.\n   ![](Guide.assets/petit.png)\n\n\
++ Runtimes\n    - [x] Crystal Reports\n    - [x] .NET Runtime\n+ Files, Apps and Data\n    - [ ] Copy directory\n\n\
++ #### Demo Content\n    Wish List\n\n    ### Favorite Chefs\n\n- Item 001\n- Item 002\n    - Item 002.001\n    - Item 002.002\n\n\
+[![Introducing Craft](Guide.assets/miniature.png)](https://www.youtube.com/watch?v=abc)\n\n\
+| Title | Cuisine |\n|---|---|\n| Spaghetti | Italian |\n\n\
+$$e = mc^2$$\n\n\
+- # Titre dans une liste\n- > Citation dans une liste\n- ```\n  code\n  ```\n\n\
+<callout>Encadré</callout>\n\n\
+Texte avec std::vector et a::b sans surlignage.\n";
+
+#[test]
+fn contenu_accepte_par_l_editeur() {
+    let big = {
+        let mut data = PNG.to_vec();
+        data.resize(2 * 1024 * 1024 + 10, 0);
+        data
+    };
+    let zip = zip_of(&[
+        ("Guide.md", GUIDE.as_bytes()),
+        ("Guide.assets/Group 2.png", &big),
+        ("Guide.assets/petit.png", PNG),
+        ("Guide.assets/miniature.png", PNG),
+        // Aperçu réduit que Craft range à côté de l'image : jamais cité, il ne doit pas s'ajouter.
+        ("Guide.assets/Group 2_png_preview.png", PNG),
+    ]);
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let report = plan(Cursor::new(zip), &HashSet::new())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé de Craft")
+        .unwrap();
+    let page = store
+        .list_pages()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.title == "Guide")
+        .unwrap();
+    let content = store.get_page(&page.id).unwrap().content;
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/craft_schema.json");
+    // Identifiants de pièces jointes tirés au hasard : remplacés pour que le fichier soit stable.
+    let mut content = content;
+    let mut count = 0;
+    let mut stack = vec![&mut content];
+    while let Some(node) = stack.pop() {
+        if node["type"] == "attachment" {
+            count += 1;
+            node["attrs"]["id"] = format!("fichier-{count}.png").into();
+        }
+        // `get_mut` : indexer en écriture ajouterait une clé `content: null` aux feuilles.
+        if let Some(children) = node.get_mut("content").and_then(|c| c.as_array_mut()) {
+            stack.extend(children.iter_mut().rev());
+        }
+    }
+    // Le document tel que l'éditeur le reçoit : l'amorce Yjs écrite par le cœur.
+    let update = crate::ydoc::to_base64(&crate::ydoc::seed(&content, 1));
+    let fixture = serde_json::json!({ "content": content, "update": update });
+    let pretty = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
+    if std::env::var_os("INKOI_BLESS").is_some() {
+        std::fs::write(&path, &pretty).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap_or_default(),
+        pretty,
+        "contenu changé : relancer avec INKOI_BLESS=1, puis `npx vitest run src/lib/craftSchema.test.ts`"
+    );
+    let _ = report;
+}
+
+#[test]
+fn textbundle_seul_ou_dans_un_export() {
+    let doc = b"# Recette\n\n![Photo](assets/photo.png)\n\n+ Ingr\xc3\xa9dients\n    - Farine\n";
+    for zip in [
+        // Espace exporté en TextBundle : un dossier `.textbundle` par document.
+        zip_of(&[
+            ("Cuisine/Recette.textbundle/text.md", doc),
+            ("Cuisine/Recette.textbundle/assets/photo.png", PNG),
+            ("Cuisine/Recette.textbundle/info.json", b"{}"),
+        ]),
+        // TextPack : le TextBundle zippé, ici dans l'export.
+        zip_of(&[(
+            "Recette.textpack",
+            &zip_of(&[
+                ("Recette.textbundle/text.md", doc),
+                ("Recette.textbundle/assets/photo.png", PNG),
+            ]),
+        )]),
+    ] {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let report = plan(Cursor::new(zip), &HashSet::new())
+            .unwrap()
+            .commit(&store, dir.path(), "Importé de Craft")
+            .unwrap();
+        assert!(report.pages >= 1, "{report:#?}");
+        let page = store
+            .list_pages()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.title == "Recette")
+            .unwrap();
+        let content = store.get_page(&page.id).unwrap().content;
+        assert_eq!(find(&content, "image").len(), 1, "{content}");
+        assert_eq!(find(&content, "details").len(), 1, "{content}");
+        assert!(
+            !report.issues.iter().any(|i| i.code == IssueCode::OrphanFile),
+            "{report:#?}"
+        );
+    }
 }

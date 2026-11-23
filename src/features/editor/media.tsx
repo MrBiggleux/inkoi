@@ -27,6 +27,7 @@ import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from '
 import { createPortal } from 'react-dom';
 import {
   attachmentKind,
+  isInlineImage,
   attachmentUrl,
   formatSize,
   openAttachment,
@@ -308,8 +309,10 @@ function AttachmentView(props: NodeViewProps) {
   const kind = ref.id ? attachmentKind(ref.mime, ref.name, ref.id) : 'file';
   const Icon = KIND_ICON[kind];
 
+  const image = !!ref.id && isInlineImage(ref);
+
   useEffect(() => {
-    if (!ref.id || kind === 'file' || box) return;
+    if (!ref.id || (kind === 'file' && !image) || box) return;
     let cancelled = false;
     attachmentUrl(ref.id)
       .then((u) => !cancelled && setUrl(u))
@@ -317,7 +320,7 @@ function AttachmentView(props: NodeViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [ref.id, kind, box]);
+  }, [ref.id, kind, box, image]);
 
   if (box && ref.id) return <BoxedFile {...props} place={box} />;
 
@@ -386,6 +389,9 @@ function AttachmentView(props: NodeViewProps) {
         </button>
       </div>
       {error && <p className="attachment-error">{t('editor.media.fileMissing')}</p>}
+      {url && image && (
+        <img className="attachment-image" src={url} alt={ref.name} draggable={false} />
+      )}
       {url && kind === 'pdf' && <iframe className="attachment-pdf" src={url} title={ref.name} />}
       {url && kind === 'audio' && <AudioPlayer id={ref.id} url={url} name={ref.name} />}
       {/* Hors de la page : la fenêtre garde la typographie de l'application. */}

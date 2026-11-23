@@ -169,7 +169,10 @@ pub async fn data_import_craft(
         .dialog()
         .file()
         .set_parent(&window)
-        .add_filter("Export Craft (Markdown)", &["zip", "md", "markdown"])
+        .add_filter(
+            "Export Craft (Markdown, TextBundle)",
+            &["zip", "textpack", "md", "markdown"],
+        )
         .pick_file(move |path| {
             let _ = sender.send(path);
         });

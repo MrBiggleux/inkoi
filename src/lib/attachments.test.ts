@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentKind, formatSize, openRisk } from './attachments';
+import { attachmentKind, formatSize, isInlineImage, openRisk } from './attachments';
 
 describe('pièces jointes', () => {
   it("type d'affichage selon le type MIME ou l'extension", () => {
@@ -31,5 +31,13 @@ describe('pièces jointes', () => {
     expect(openRisk({ id: '3f2a.command', name: 'Facture.pdf' })).toBe('executable');
     expect(openRisk({ id: '3f2a.docx', name: 'Facture.pdf' })).toBe('mismatch');
     expect(openRisk({ id: '3f2a.txt', name: 'Notes' })).toBeNull();
+  });
+
+  it('montre les images matricielles jointes, jamais le SVG', () => {
+    expect(isInlineImage({ id: 'a.png', mime: 'image/png' })).toBe(true);
+    expect(isInlineImage({ id: 'a.jpeg', mime: '' })).toBe(true);
+    expect(isInlineImage({ id: 'a.svg', mime: 'image/svg+xml' })).toBe(false);
+    // Le type annoncé ne suffit pas : l'extension du fichier enregistré décide.
+    expect(isInlineImage({ id: 'a.html', mime: 'image/png' })).toBe(false);
   });
 });

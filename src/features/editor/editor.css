@@ -1547,6 +1547,19 @@ body.block-dragging * {
   color: var(--color-text-muted);
   font-size: 0.9em;
 }
+.editor-notice p {
+  margin: 0;
+}
+.editor-notice-detail {
+  margin-top: 6px;
+}
+.editor-notice-detail code {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
 
 /* Orthographe (issue 103) : mot inconnu des dictionnaires, souligné d'une vague (décoration). */
 .ProseMirror .spell-error {

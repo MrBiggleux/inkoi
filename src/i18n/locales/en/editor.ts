@@ -4,6 +4,7 @@ export const editor: Messages['editor'] = {
   taskCheckbox: 'Task: {text}',
   taskCheckboxEmpty: 'Empty task',
   collab: {
+    detail: 'Details (to include in a report)',
     awaiting:
       'This document comes from another device: you can edit it as soon as its latest changes have been received.',
     invalid:

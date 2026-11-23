@@ -140,7 +140,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
   // Partie d'un livre (L1.7) : la barre de mise en forme propose « Ajouter à l'index ».
   const inBook = useWorkspace((s) => bookOf(s.pages, page.id) !== null);
   const { ydoc } = doc;
-  const [invalid, setInvalid] = useState(false);
+  // Détail de l'erreur du schéma (nœud refusé) : montré sous l'avertissement, pour le signaler.
+  const [invalid, setInvalid] = useState<string | null>(null);
   // Mises à jour pas encore enregistrées ; le JSON du document est lu à l'enregistrement (au plus
   // toutes les 600 ms), plus à chaque frappe : sur 2 000 blocs, `getJSON` coûte plusieurs ms.
   const pending = useRef<Uint8Array[]>([]);
@@ -180,7 +181,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     // Un contenu que ce schéma ne sait pas afficher (version plus récente…) n'est ni supprimé
     // ni réécrit : l'éditeur passe en lecture seule.
     enableContentCheck: true,
-    onContentError: () => setInvalid(true),
+    onContentError: ({ error }) => setInvalid(error.message || '?'),
     editable: !doc.awaiting,
     editorProps: {
       attributes: { class: 'prose', spellcheck: 'false' },
@@ -220,7 +221,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     editorRef.current = editor;
   });
   useEffect(() => {
-    if (invalid) editor.setEditable(false);
+    if (invalid !== null) editor.setEditable(false);
   }, [editor, invalid]);
   // Éditeur ouvert, pour le panneau Sommaire (#82).
   useEffect(() => {
@@ -311,10 +312,16 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       </BubbleMenu>
       <TableMenu editor={editor} />
       <TableGridHost editor={editor} />
-      {(doc.awaiting || invalid) && (
-        <p className="editor-notice" role="status">
-          {t(invalid ? 'editor.collab.invalid' : 'editor.collab.awaiting')}
-        </p>
+      {(doc.awaiting || invalid !== null) && (
+        <div className="editor-notice" role="status">
+          <p>{t(invalid !== null ? 'editor.collab.invalid' : 'editor.collab.awaiting')}</p>
+          {invalid !== null && (
+            <details className="editor-notice-detail">
+              <summary>{t('editor.collab.detail')}</summary>
+              <code>{invalid}</code>
+            </details>
+          )}
+        </div>
       )}
       {/* La marge gauche fait partie de la zone : la poignée de bloc y reste visible au survol. */}
       <div className="editor-shell">

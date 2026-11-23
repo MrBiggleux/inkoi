@@ -427,7 +427,17 @@ export function craftHighlights(source: string): string {
       if (fenced) return line;
       return line
         .split('`')
-        .map((part, i) => (i % 2 ? part : part.replace(/==([^=\n]+?)==/g, '<mark>$1</mark>')))
+        .map((part, i) =>
+          i % 2
+            ? part
+            : part
+                .replace(/==([^=\n]+?)==/g, '<mark>$1</mark>')
+                // `::texte::` de Craft, en début de mot (pas `std::vector`), comme le cœur Rust.
+                .replace(
+                  /(^|[^\p{L}\p{N}:])::([^\s:](?:[^\n]*?[^\s])?)::(?![\p{L}\p{N}:])/gu,
+                  '$1<mark>$2</mark>',
+                ),
+        )
         .join('`');
     })
     .join('\n');

@@ -1,0 +1,624 @@
+{
+  "content": {
+    "content": [
+      {
+        "content": [
+          {
+            "attrs": {
+              "level": 3
+            },
+            "content": [
+              {
+                "text": "Voici un bref aperçu",
+                "type": "text"
+              }
+            ],
+            "type": "heading"
+          },
+          {
+            "content": [
+              {
+                "marks": [
+                  {
+                    "type": "italic"
+                  }
+                ],
+                "text": "Ce document n'est disponible qu'en anglais.",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "blockquote"
+      },
+      {
+        "content": [
+          {
+            "text": "Les vidéos ? Notre ",
+            "type": "text"
+          },
+          {
+            "marks": [
+              {
+                "attrs": {
+                  "color": "rgba(168, 132, 31, 0.28)"
+                },
+                "type": "highlight"
+              },
+              {
+                "attrs": {
+                  "href": "https://youtube.com/@craftdocs",
+                  "target": null
+                },
+                "type": "link"
+              }
+            ],
+            "text": "Chaîne YouTube",
+            "type": "text"
+          },
+          {
+            "text": " (en anglais).",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "level": 4
+        },
+        "content": [
+          {
+            "text": "The Basics",
+            "type": "text"
+          }
+        ],
+        "type": "heading"
+      },
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "marks": [
+                  {
+                    "attrs": {
+                      "color": "rgba(168, 132, 31, 0.28)"
+                    },
+                    "type": "highlight"
+                  }
+                ],
+                "text": "👇 Craft",
+                "type": "text"
+              },
+              {
+                "text": " has ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ],
+                "text": "Spaces",
+                "type": "text"
+              },
+              {
+                "text": ", spaces have ",
+                "type": "text"
+              },
+              {
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ],
+                "text": "Folders",
+                "type": "text"
+              },
+              {
+                "text": ".",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "blockquote"
+      },
+      {
+        "attrs": {
+          "id": "fichier-1.png",
+          "mime": "image/png",
+          "name": "Group 2.png",
+          "size": 2097162
+        },
+        "type": "attachment"
+      },
+      {
+        "attrs": {
+          "start": 1
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "marks": [
+                      {
+                        "type": "code"
+                      }
+                    ],
+                    "text": "Spaces",
+                    "type": "text"
+                  },
+                  {
+                    "text": " in Craft is the top level.",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "In the left corner, you can customize.",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "blockquote"
+              }
+            ],
+            "type": "listItem"
+          },
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "marks": [
+                      {
+                        "type": "code"
+                      }
+                    ],
+                    "text": "Folders",
+                    "type": "text"
+                  },
+                  {
+                    "text": " are like folders.",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "attrs": {
+                  "alt": "",
+                  "caption": null,
+                  "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+                  "title": null,
+                  "width": null
+                },
+                "type": "image"
+              }
+            ],
+            "type": "listItem"
+          }
+        ],
+        "type": "orderedList"
+      },
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Runtimes",
+                "type": "text"
+              }
+            ],
+            "type": "detailsSummary"
+          },
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "checked": true
+                    },
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "Crystal Reports",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "taskItem"
+                  },
+                  {
+                    "attrs": {
+                      "checked": true
+                    },
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": ".NET Runtime",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "taskItem"
+                  }
+                ],
+                "type": "taskList"
+              }
+            ],
+            "type": "detailsContent"
+          }
+        ],
+        "type": "details"
+      },
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Files, Apps and Data",
+                "type": "text"
+              }
+            ],
+            "type": "detailsSummary"
+          },
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "attrs": {
+                      "checked": false
+                    },
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "Copy directory",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "taskItem"
+                  }
+                ],
+                "type": "taskList"
+              }
+            ],
+            "type": "detailsContent"
+          }
+        ],
+        "type": "details"
+      },
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Demo Content",
+                "type": "text"
+              }
+            ],
+            "type": "detailsSummary"
+          },
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Wish List",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "attrs": {
+                  "level": 3
+                },
+                "content": [
+                  {
+                    "text": "Favorite Chefs",
+                    "type": "text"
+                  }
+                ],
+                "type": "heading"
+              }
+            ],
+            "type": "detailsContent"
+          }
+        ],
+        "type": "details"
+      },
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Item 001",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "listItem"
+          },
+          {
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Item 002",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "Item 002.001",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "listItem"
+                  },
+                  {
+                    "content": [
+                      {
+                        "content": [
+                          {
+                            "text": "Item 002.002",
+                            "type": "text"
+                          }
+                        ],
+                        "type": "paragraph"
+                      }
+                    ],
+                    "type": "listItem"
+                  }
+                ],
+                "type": "bulletList"
+              }
+            ],
+            "type": "listItem"
+          }
+        ],
+        "type": "bulletList"
+      },
+      {
+        "attrs": {
+          "url": "https://www.youtube.com/watch?v=abc"
+        },
+        "type": "embed"
+      },
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "attrs": {
+                  "colspan": 1,
+                  "colwidth": null,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Title",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "tableHeader"
+              },
+              {
+                "attrs": {
+                  "colspan": 1,
+                  "colwidth": null,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Cuisine",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "tableHeader"
+              }
+            ],
+            "type": "tableRow"
+          },
+          {
+            "content": [
+              {
+                "attrs": {
+                  "colspan": 1,
+                  "colwidth": null,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Spaghetti",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "tableCell"
+              },
+              {
+                "attrs": {
+                  "colspan": 1,
+                  "colwidth": null,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Italian",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "tableCell"
+              }
+            ],
+            "type": "tableRow"
+          }
+        ],
+        "type": "table"
+      },
+      {
+        "attrs": {
+          "latex": "e = mc^2"
+        },
+        "type": "mathBlock"
+      },
+      {
+        "content": [
+          {
+            "content": [
+              {
+                "type": "paragraph"
+              },
+              {
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "text": "Titre dans une liste",
+                    "type": "text"
+                  }
+                ],
+                "type": "heading"
+              }
+            ],
+            "type": "listItem"
+          },
+          {
+            "content": [
+              {
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Citation dans une liste",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "blockquote"
+              }
+            ],
+            "type": "listItem"
+          },
+          {
+            "content": [
+              {
+                "type": "paragraph"
+              },
+              {
+                "attrs": {
+                  "language": null
+                },
+                "content": [
+                  {
+                    "text": "code",
+                    "type": "text"
+                  }
+                ],
+                "type": "codeBlock"
+              }
+            ],
+            "type": "listItem"
+          }
+        ],
+        "type": "bulletList"
+      },
+      {
+        "content": [
+          {
+            "text": "<callout>Encadré</callout>",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "content": [
+          {
+            "text": "Texte avec std::vector et a::b sans surlignage.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "id": "fichier-2.png",
+          "mime": "image/png",
+          "name": "miniature.png",
+          "size": 33
+        },
+        "type": "attachment"
+      }
+    ],
+    "type": "doc"
+  },
+  "update": "AbcBAQAHAQdkZWZhdWx0AwpibG9ja3F1b3RlBwABAAMHaGVhZGluZygAAQEFbGV2ZWwBfQMHAAEBBgQAAQMVVm9pY2kgdW4gYnJlZiBhcGVyw6d1hwEBAwlwYXJhZ3JhcGgHAAEYBgYAARkGaXRhbGljAnt9hAEaK0NlIGRvY3VtZW50IG4nZXN0IGRpc3BvbmlibGUgcXUnZW4gYW5nbGFpcy6GAUUGaXRhbGljBG51bGyHAQADCXBhcmFncmFwaAcAAUcGBAABSA4gKGVuIGFuZ2xhaXMpLkYBSQloaWdobGlnaHQkeyJjb2xvciI6InJnYmEoMTY4LCAxMzIsIDMxLCAwLjI4KSJ9xAFXAUkPQ2hhw65uZSBZb3VUdWJlxgFlAUkJaGlnaGxpZ2h0BG51bGxGAVcEbGluazd7InRhcmdldCI6bnVsbCwiaHJlZiI6Imh0dHBzOi8veW91dHViZS5jb20vQGNyYWZ0ZG9jcyJ9xgFmAUkEbGluawRudWxsRAFnFExlcyB2aWTDqW9zID8gTm90cmUghwFHAwdoZWFkaW5nKAABfAVsZXZlbAF9BAcAAXwGBAABfgpUaGUgQmFzaWNzhwF8AwpibG9ja3F1b3RlBwABiQEDCXBhcmFncmFwaAcAAYoBBgQAAYsBAS5GAYwBBGNvZGUCe33EAY0BAYwBB0ZvbGRlcnPGAZQBAYwBBGNvZGUEbnVsbEQBjQEOLCBzcGFjZXMgaGF2ZSBGAZYBBGNvZGUCe33EAaQBAZYBBlNwYWNlc8YBqgEBlgEEY29kZQRudWxsRAGkAQUgaGFzIEYBrAEJaGlnaGxpZ2h0JHsiY29sb3IiOiJyZ2JhKDE2OCwgMTMyLCAzMSwgMC4yOCkifcQBsQEBrAEK8J+RhyBDcmFmdMYBuQEBrAEJaGlnaGxpZ2h0BG51bGyHAYkBAwphdHRhY2htZW50KAABuwECaWQBdw1maWNoaWVyLTEucG5nKAABuwEEbWltZQF3CWltYWdlL3BuZygAAbsBBG5hbWUBdwtHcm91cCAyLnBuZygAAbsBBHNpemUBfYqAgAKHAbsBAwtvcmRlcmVkTGlzdCgAAcABBXN0YXJ0AX0BBwABwAEDCGxpc3RJdGVtBwABwgEDCXBhcmFncmFwaAcAAcMBBgQAAcQBGyBpbiBDcmFmdCBpcyB0aGUgdG9wIGxldmVsLkYBxQEEY29kZQJ7fcQB4AEBxQEGU3BhY2VzxgHmAQHFAQRjb2RlBG51bGyHAcMBAwpibG9ja3F1b3RlBwAB6AEDCXBhcmFncmFwaAcAAekBBgQAAeoBJkluIHRoZSBsZWZ0IGNvcm5lciwgeW91IGNhbiBjdXN0b21pemUuhwHCAQMIbGlzdEl0ZW0HAAGRAgMJcGFyYWdyYXBoBwABkgIGBAABkwISIGFyZSBsaWtlIGZvbGRlcnMuRgGUAgRjb2RlAnt9xAGmAgGUAgdGb2xkZXJzxgGtAgGUAgRjb2RlBG51bGyHAZICAwVpbWFnZSgAAa8CA2FsdAF3ACgAAa8CA3NyYwF3QmRhdGE6aW1hZ2UvcG5nO2Jhc2U2NCxpVkJPUncwS0dnb0FBQUFOU1VoRVVnQUFBQUVBQUFBQkNBWUFBQUFmRmNTSocBwAEDB2RldGFpbHMHAAGyAgMOZGV0YWlsc1N1bW1hcnkHAAGzAgYEAAG0AghSdW50aW1lc4cBswIDDmRldGFpbHNDb250ZW50BwABvQIDCHRhc2tMaXN0BwABvgIDCHRhc2tJdGVtKAABvwIHY2hlY2tlZAF4BwABvwIDCXBhcmFncmFwaAcAAcECBgQAAcICD0NyeXN0YWwgUmVwb3J0c4cBvwIDCHRhc2tJdGVtKAAB0gIHY2hlY2tlZAF4BwAB0gIDCXBhcmFncmFwaAcAAdQCBgQAAdUCDC5ORVQgUnVudGltZYcBsgIDB2RldGFpbHMHAAHiAgMOZGV0YWlsc1N1bW1hcnkHAAHjAgYEAAHkAhRGaWxlcywgQXBwcyBhbmQgRGF0YYcB4wIDDmRldGFpbHNDb250ZW50BwAB+QIDCHRhc2tMaXN0BwAB+gIDCHRhc2tJdGVtKAAB+wIHY2hlY2tlZAF5BwAB+wIDCXBhcmFncmFwaAcAAf0CBgQAAf4CDkNvcHkgZGlyZWN0b3J5hwHiAgMHZGV0YWlscwcAAY0DAw5kZXRhaWxzU3VtbWFyeQcAAY4DBgQAAY8DDERlbW8gQ29udGVudIcBjgMDDmRldGFpbHNDb250ZW50BwABnAMDCXBhcmFncmFwaAcAAZ0DBgQAAZ4DCVdpc2ggTGlzdIcBnQMDB2hlYWRpbmcoAAGoAwVsZXZlbAF9AwcAAagDBgQAAaoDDkZhdm9yaXRlIENoZWZzhwGNAwMKYnVsbGV0TGlzdAcAAbkDAwhsaXN0SXRlbQcAAboDAwlwYXJhZ3JhcGgHAAG7AwYEAAG8AwhJdGVtIDAwMYcBugMDCGxpc3RJdGVtBwABxQMDCXBhcmFncmFwaAcAAcYDBgQAAccDCEl0ZW0gMDAyhwHGAwMKYnVsbGV0TGlzdAcAAdADAwhsaXN0SXRlbQcAAdEDAwlwYXJhZ3JhcGgHAAHSAwYEAAHTAwxJdGVtIDAwMi4wMDGHAdEDAwhsaXN0SXRlbQcAAeADAwlwYXJhZ3JhcGgHAAHhAwYEAAHiAwxJdGVtIDAwMi4wMDKHAbkDAwVlbWJlZCgAAe8DA3VybAF3I2h0dHBzOi8vd3d3LnlvdXR1YmUuY29tL3dhdGNoP3Y9YWJjhwHvAwMFdGFibGUHAAHxAwMIdGFibGVSb3cHAAHyAwMLdGFibGVIZWFkZXIoAAHzAwdjb2xzcGFuAX0BKAAB8wMHcm93c3BhbgF9AQcAAfMDAwlwYXJhZ3JhcGgHAAH2AwYEAAH3AwVUaXRsZYcB8wMDC3RhYmxlSGVhZGVyKAAB/QMHY29sc3BhbgF9ASgAAf0DB3Jvd3NwYW4BfQEHAAH9AwMJcGFyYWdyYXBoBwABgAQGBAABgQQHQ3Vpc2luZYcB8gMDCHRhYmxlUm93BwABiQQDCXRhYmxlQ2VsbCgAAYoEB2NvbHNwYW4BfQEoAAGKBAdyb3dzcGFuAX0BBwABigQDCXBhcmFncmFwaAcAAY0EBgQAAY4ECVNwYWdoZXR0aYcBigQDCXRhYmxlQ2VsbCgAAZgEB2NvbHNwYW4BfQEoAAGYBAdyb3dzcGFuAX0BBwABmAQDCXBhcmFncmFwaAcAAZsEBgQAAZwEB0l0YWxpYW6HAfEDAwltYXRoQmxvY2soAAGkBAVsYXRleAF3CGUgPSBtY14yhwGkBAMKYnVsbGV0TGlzdAcAAaYEAwhsaXN0SXRlbQcAAacEAwlwYXJhZ3JhcGiHAagEAwdoZWFkaW5nKAABqQQFbGV2ZWwBfQEHAAGpBAYEAAGrBBRUaXRyZSBkYW5zIHVuZSBsaXN0ZYcBpwQDCGxpc3RJdGVtBwABwAQDCXBhcmFncmFwaIcBwQQDCmJsb2NrcXVvdGUHAAHCBAMJcGFyYWdyYXBoBwABwwQGBAABxAQXQ2l0YXRpb24gZGFucyB1bmUgbGlzdGWHAcAEAwhsaXN0SXRlbQcAAdwEAwlwYXJhZ3JhcGiHAd0EAwljb2RlQmxvY2sHAAHeBAYEAAHfBARjb2RlhwGmBAMJcGFyYWdyYXBoBwAB5AQGBAAB5QQbPGNhbGxvdXQ+RW5jYWRyw6k8L2NhbGxvdXQ+hwHkBAMJcGFyYWdyYXBoBwABgAUGBAABgQUvVGV4dGUgYXZlYyBzdGQ6OnZlY3RvciBldCBhOjpiIHNhbnMgc3VybGlnbmFnZS6HAYAFAwphdHRhY2htZW50KAABsQUCaWQBdw1maWNoaWVyLTIucG5nKAABsQUEbWltZQF3CWltYWdlL3BuZygAAbEFBG5hbWUBdw1taW5pYXR1cmUucG5nKAABsQUEc2l6ZQF9IQA="
+}

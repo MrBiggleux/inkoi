@@ -146,6 +146,8 @@ struct PageAssets<'a> {
     source: &'a mut Source,
     tree: &'a Tree,
     dir: String,
+    /// Nom du document sans `.md` (son dossier de fichiers est `stem.assets/`).
+    stem: String,
     title: String,
     attachments: &'a mut BTreeMap<String, String>,
     report: &'a mut NotionReport,
@@ -158,8 +160,15 @@ impl PageAssets<'_> {
     fn resolve(&self, href: &str) -> Option<String> {
         let href = href.split(['#', '?']).next().unwrap_or(href);
         let decoded = percent_encoding::percent_decode_str(href).decode_utf8_lossy();
+        // Fichier d'un TextBundle (`assets/…`) : rangé dans `X.assets/` (`textbundle_path`).
+        let bundled = |h: &str| {
+            h.strip_prefix("assets/")
+                .map(|rest| format!("{}.assets/{rest}", self.stem))
+        };
         let found = [decoded.as_ref(), href]
             .into_iter()
+            .flat_map(|h| [Some(h.to_owned()), bundled(h)])
+            .flatten()
             .map(|h| normalize(&format!("{}/{h}", self.dir)))
             .find(|p| self.source.files.contains_key(p));
         found
@@ -216,7 +225,59 @@ impl Assets for PageAssets<'_> {
     }
 }
 
-/// Surlignage de Craft (`==texte==`) en `<mark>`, hors du code (blocs et code en ligne).
+/// Aperçu réduit que Craft range à côté d'une image (`Image (2)_png_preview.png`) : jamais cité
+/// par le document, il ne s'ajoute pas en pièce jointe.
+fn is_preview(path: &str) -> bool {
+    let name = file_name(path).to_lowercase();
+    let stem = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem);
+    stem.strip_suffix("_preview").is_some_and(|base| {
+        ["_png", "_jpg", "_jpeg", "_gif", "_webp", "_heic", "_tiff"]
+            .iter()
+            .any(|ext| base.ends_with(ext))
+    })
+}
+
+/// Surlignage `::texte::` de Craft : ouvert en début de mot (pas `std::vector`), refermé avant un
+/// séparateur, sans espace contre les `::` et sur une seule ligne.
+fn colon_highlights(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("::") {
+        let before = rest[..start].chars().next_back();
+        let after = &rest[start + 2..];
+        let opens = !before.is_some_and(|c| c.is_alphanumeric() || c == ':')
+            && after.chars().next().is_some_and(|c| !c.is_whitespace() && c != ':');
+        let close = opens
+            .then(|| {
+                after.match_indices("::").map(|(i, _)| i).find(|&end| {
+                    let inner = &after[..end];
+                    let next = after[end + 2..].chars().next();
+                    end > 0
+                        && !inner.contains('\n')
+                        && !inner.ends_with(char::is_whitespace)
+                        && !next.is_some_and(|c| c.is_alphanumeric() || c == ':')
+                })
+            })
+            .flatten();
+        match close {
+            Some(end) => {
+                out.push_str(&rest[..start]);
+                out.push_str("<mark>");
+                out.push_str(&after[..end]);
+                out.push_str("</mark>");
+                rest = &after[end + 2..];
+            }
+            None => {
+                out.push_str(&rest[..start + 2]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Surlignage de Craft (`==texte==`, `::texte::`) en `<mark>`, hors du code (blocs et code en ligne).
 pub fn highlights(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut fence: Option<&str> = None;
@@ -243,7 +304,8 @@ pub fn highlights(text: &str) -> String {
                 out.push_str(part);
                 continue;
             }
-            let mut rest = part;
+            let part = colon_highlights(part);
+            let mut rest = part.as_str();
             while let Some(start) = rest.find("==") {
                 let after = &rest[start + 2..];
                 match after.find("==").filter(|end| *end > 0 && !after[..*end].contains('\n')) {
@@ -286,13 +348,14 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
             source: &mut source,
             tree: &tree,
             dir: parent_dir(&path).to_owned(),
+            stem: stem(&path).rsplit('/').next().unwrap_or_default().to_owned(),
             title: title.clone(),
             attachments: &mut attachments,
             report: &mut report,
             referenced: &mut referenced,
             links: Vec::new(),
         };
-        let mut blocks = markdown::convert(&text, &mut assets);
+        let mut blocks = markdown::convert_craft(&text, &mut assets);
         let links = assets.links;
         if let Some(heading) = take_title(&mut blocks) {
             tree.nodes[index].title = heading;
@@ -305,7 +368,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     let loose: Vec<String> = source
         .files
         .keys()
-        .filter(|p| !is_markdown(p) && !referenced.contains(*p))
+        .filter(|p| !is_markdown(p) && !referenced.contains(*p) && !is_preview(p))
         .cloned()
         .collect();
     for path in loose {

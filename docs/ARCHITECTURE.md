@@ -374,9 +374,21 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
   qui range les sous-pages et les fichiers de `X` (sous-pages dans l'ordre des liens de `X`, puis l'alphabet).
   Identifiants UUID v5 tirés du chemin : un second import ne duplique rien. `==texte==` devient un surlignage hors
   du code, `<callout>` un encadré ; un lien `craftdocs://` (document hors de l'export) garde son texte et figure au
-  rapport. Un `.md` seul est enveloppé dans un ZIP en mémoire (`plan_markdown`). Moteur démo :
-  `readNotionExport(…, 'craft')`. La disposition de l'export de Craft n'est pas documentée : le lecteur s'en tient
-  aux chemins et aux liens relatifs.
+  rapport. Un `.md` seul est enveloppé dans un ZIP en mémoire (`plan_markdown`).
+  - **Fidélité** (d'après des exports réels, l'export de Craft n'étant pas documenté) : `::texte::` est aussi un
+    surlignage (ouvert en début de mot : `std::vector` reste du texte) ; un élément de liste `+` (raccourci des blocs
+    dépliants de Craft) devient un bloc dépliant (`markdown::convert_craft`), son premier paragraphe ou titre en
+    résumé ; une vignette liée à une vidéo YouTube ou Vimeo devient un bloc intégré ; les aperçus `X_png_preview.png`
+    jamais cités ne s'ajoutent pas en fin de page. Une image de plus de 2 Mo reste une pièce jointe, que la page
+    affiche (`isInlineImage`, images matricielles seulement, type lu sur l'extension du fichier enregistré).
+  - **TextBundle** : `X.textbundle/text.md` devient `X.md` et `X.textbundle/assets/` le dossier `X.assets/`
+    (`textbundle_path`, à la lecture du ZIP) ; un `.textpack` (TextBundle zippé) se lit comme une partie de l'export.
+  - **Garde-fou** : `craft::tests::contenu_accepte_par_l_editeur` écrit le contenu converti d'un document qui
+    réunit ces cas et son amorce Yjs dans `tests/fixtures/craft_schema.json` (`INKOI_BLESS=1` pour le refaire) ;
+    `src/lib/craftSchema.test.ts` l'ouvre dans l'éditeur réel (`enableContentCheck`) : aucune page en lecture seule.
+    Si un contenu est refusé malgré tout, l'avertissement de l'éditeur montre le détail de l'erreur du schéma. Moteur démo :
+    `readNotionExport(…, 'craft')`. La disposition de l'export de Craft n'est pas documentée : le lecteur s'en tient
+    aux chemins et aux liens relatifs.
   - Le moteur démo convertit en TypeScript (`lib/notionImport.ts`, mêmes règles, Markdown simplifié), testé sur le
     même export fictif (`crates/inkoi-core/tests/fixtures/notion-export/`).
 

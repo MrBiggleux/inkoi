@@ -10,6 +10,7 @@ export const editor = {
   taskCheckboxEmpty: 'Tâche vide',
   // Documents en Yjs (#101).
   collab: {
+    detail: 'Détail (à joindre à un signalement)',
     awaiting:
       "Ce document arrive d'un autre appareil : il sera modifiable dès que ses dernières modifications auront été reçues.",
     invalid:

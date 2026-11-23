@@ -4,6 +4,7 @@ export const editor: Messages['editor'] = {
   taskCheckbox: 'Zadatak: {text}',
   taskCheckboxEmpty: 'Prazan zadatak',
   collab: {
+    detail: 'Detalji (za prijavu greške)',
     awaiting:
       'Ovaj dokument dolazi sa drugog uređaja: moći ćete da ga menjate čim stignu njegove poslednje izmene.',
     invalid:

@@ -42,6 +42,17 @@ function claimedKind(mime: string, name: string): AttachmentKind {
   return 'file';
 }
 
+/** Images matricielles que la page affiche (le SVG, qui peut porter du script, reste un fichier). */
+const RASTER = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp']);
+
+/**
+ * Pièce jointe à montrer comme une image dans la page : une grande image importée (au-delà de ce
+ * que le document intègre) reste un fichier à part, mais s'affiche. Le type est lu sur
+ * l'extension du fichier enregistré (`id`), comme pour le PDF.
+ */
+export const isInlineImage = (ref: Pick<AttachmentRef, 'id' | 'mime'>) =>
+  RASTER.has(extensionOf(ref.id)) && (ref.mime === '' || ref.mime.startsWith('image/'));
+
 /** « 2,4 Mo », « 830 Ko »… (« 2.4 MB » en anglais). */
 export function formatSize(bytes: number): string {
   const units = [

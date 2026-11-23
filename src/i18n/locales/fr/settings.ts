@@ -110,10 +110,10 @@ export const settings = {
       "Même règle : rien n'est écrasé, les pages arrivent dans un dossier « Importé de Notion » et un second import ne crée pas de doublon. Ce qui ne se convertit pas tel quel est gardé en texte et listé dans le rapport.",
     craftTitle: 'Importer depuis Craft',
     craftHint:
-      "Dans l'application Craft, exportez un dossier (menu ⋯ du dossier › Exporter, sur Mac) ou un document (Partager › Exporter) au format Markdown, puis choisissez ici le ZIP ou le fichier .md. Aucun compte ni réseau : tout se passe sur cet appareil.",
+      "Dans l'application Craft, exportez tout un espace (vue « Organize » ou « All Documents », menu ⋯ en haut à droite › Export), un dossier (menu ⋯ du dossier › Exporter, sur Mac) ou un document (Partager › Exporter), au format Markdown ou TextBundle, puis choisissez ici le ZIP, le fichier .textpack ou le .md. Aucun compte ni réseau : tout se passe sur cet appareil.",
     craftImport: 'Importer un export Craft',
     craftRule:
-      "Même règle : rien n'est écrasé, les pages arrivent dans un dossier « Importé de Craft » et un second import ne crée pas de doublon. Les dossiers et les sous-pages gardent leur place, le surlignage et les encadrés sont repris ; un lien vers un document resté hors de l'export garde son texte et figure au rapport.",
+      "Même règle : rien n'est écrasé, les pages arrivent dans un dossier « Importé de Craft » et un second import ne crée pas de doublon. Les dossiers et les sous-pages gardent leur place, le surlignage (`==…==`, `::…::`), les encadrés, les blocs dépliants, les grandes images et les vidéos YouTube sont repris ; un lien vers un document resté hors de l'export garde son texte et figure au rapport.",
     craftFolder: 'Importé de Craft — {date}',
     craftReport: 'Import depuis Craft',
     legacyTitle: "Données de l'ancienne version web",

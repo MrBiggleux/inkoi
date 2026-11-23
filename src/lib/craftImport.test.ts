@@ -41,6 +41,10 @@ const find = (node: Json, type: string): Json[] => [
 describe('import Craft (moteur démo)', () => {
   it('surlignage hors du code', () => {
     expect(craftHighlights('a ==b== c')).toBe('a <mark>b</mark> c');
+    // `::texte::` (Craft), comme `inkoi_core::craft::highlights`.
+    expect(craftHighlights('::👇 Craft:: has')).toBe('<mark>👇 Craft</mark> has');
+    expect(craftHighlights('std::vector et a::b')).toBe('std::vector et a::b');
+    expect(craftHighlights('Note :: rien :: ici')).toBe('Note :: rien :: ici');
     expect(craftHighlights('`x ==y==` ==z==')).toBe('`x ==y==` <mark>z</mark>');
     expect(craftHighlights('```\n==non==\n```\n==oui==')).toBe(
       '```\n==non==\n```\n<mark>oui</mark>',

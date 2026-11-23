@@ -13,10 +13,24 @@ use super::IssueCode;
 
 /// Convertit un texte Markdown en blocs.
 pub fn convert(source: &str, assets: &mut dyn Assets) -> Vec<Value> {
+    convert_with(source, assets, false)
+}
+
+/// Markdown d'un export Craft : un élément de liste marqué `+` (le raccourci des blocs dépliants
+/// de Craft) devient un bloc dépliant, son texte en résumé et ses sous-éléments dedans.
+pub fn convert_craft(source: &str, assets: &mut dyn Assets) -> Vec<Value> {
+    convert_with(source, assets, true)
+}
+
+fn convert_with(source: &str, assets: &mut dyn Assets, craft: bool) -> Vec<Value> {
     let mut out = Vec::new();
     for segment in segments(source) {
         match segment {
-            Segment::Markdown(text) => out.extend(Converter::new(assets).run(&text)),
+            Segment::Markdown(text) => {
+                let mut converter = Converter::new(assets);
+                converter.plus_toggles = craft;
+                out.extend(converter.run(&text));
+            }
             Segment::Aside(inner) => out.push(callout(&inner, assets)),
             Segment::Details { summary, inner } => {
                 let summary = inline_of(&summary, assets);
@@ -191,10 +205,11 @@ enum Kind {
     Footnote(String),
     Item {
         task: Option<bool>,
+        toggle: bool,
     },
     List {
         start: Option<u64>,
-        items: Vec<(Option<bool>, Vec<Value>)>,
+        items: Vec<ListEntry>,
     },
     /// Conteneurs de texte.
     Paragraph {
@@ -245,6 +260,13 @@ impl Frame {
     }
 }
 
+/// Élément d'une liste : case à cocher éventuelle, bloc dépliant (Craft), contenu.
+struct ListEntry {
+    task: Option<bool>,
+    toggle: bool,
+    blocks: Vec<Value>,
+}
+
 /// Ce que devient un lien ouvert, jusqu'à sa fermeture.
 enum LinkState {
     Mark,
@@ -266,6 +288,10 @@ struct Converter<'a> {
     html_reported: bool,
     /// Texte des notes de bas de page, par étiquette (L1.1).
     footnotes: Vec<(String, Vec<Value>)>,
+    /// Éléments `+` en blocs dépliants (export Craft).
+    plus_toggles: bool,
+    /// Le prochain élément de liste commence par `+`.
+    next_toggle: bool,
 }
 
 fn level(level: HeadingLevel) -> u8 {
@@ -286,6 +312,19 @@ fn is_external(href: &str) -> bool {
         .any(|s| lower.starts_with(s))
 }
 
+/// Adresse d'une vidéo que le bloc intégré sait afficher (YouTube, Vimeo).
+fn is_video(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    let host = lower
+        .split("://")
+        .nth(1)
+        .and_then(|rest| rest.split(['/', '?', '#']).next())
+        .unwrap_or_default()
+        .trim_start_matches("www.")
+        .trim_start_matches("m.");
+    matches!(host, "youtube.com" | "youtu.be" | "vimeo.com")
+}
+
 /// Dernier segment d'un chemin, décodé : le nom de fichier qu'affiche Notion.
 pub fn file_name(href: &str) -> String {
     let last = href.rsplit('/').next().unwrap_or(href);
@@ -304,6 +343,8 @@ impl<'a> Converter<'a> {
             pending: Vec::new(),
             html_reported: false,
             footnotes: Vec::new(),
+            plus_toggles: false,
+            next_toggle: false,
         }
     }
 
@@ -313,7 +354,10 @@ impl<'a> Converter<'a> {
             | Options::ENABLE_TASKLISTS
             | Options::ENABLE_MATH
             | Options::ENABLE_FOOTNOTES;
-        for event in Parser::new_ext(source, options) {
+        for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
+            if self.plus_toggles && matches!(event, Event::Start(Tag::Item)) {
+                self.next_toggle = source[range.start..].starts_with('+');
+            }
             self.event(event);
         }
         self.close_implicit();
@@ -393,7 +437,7 @@ impl<'a> Converter<'a> {
         if matches!(self.top().kind, Kind::Paragraph { .. }) {
             {
                 let mut frame = self.frames.pop().expect("paragraphe");
-                let before = std::mem::take(&mut frame.inlines);
+                let before = trim_breaks(std::mem::take(&mut frame.inlines));
                 if !b::merge_text(before.clone()).is_empty() {
                     self.emit(b::paragraph(before));
                 }
@@ -415,7 +459,7 @@ impl<'a> Converter<'a> {
     fn finish(&mut self, frame: Frame) -> Vec<Value> {
         match frame.kind {
             Kind::Paragraph { split, .. } => {
-                let inlines = b::merge_text(frame.inlines);
+                let inlines = trim_breaks(b::merge_text(frame.inlines));
                 if inlines.is_empty() && split {
                     return vec![];
                 }
@@ -510,7 +554,7 @@ impl<'a> Converter<'a> {
             Event::SoftBreak | Event::HardBreak => self.inline(b::hard_break()),
             Event::Rule => self.emit(b::horizontal_rule()),
             Event::TaskListMarker(checked) => {
-                if let Some(Kind::Item { task }) = self
+                if let Some(Kind::Item { task, .. }) = self
                     .frames
                     .iter_mut()
                     .rev()
@@ -595,7 +639,10 @@ impl<'a> Converter<'a> {
                     items: Vec::new(),
                 }));
             }
-            Tag::Item => self.frames.push(Frame::new(Kind::Item { task: None })),
+            Tag::Item => {
+                let toggle = std::mem::take(&mut self.next_toggle);
+                self.frames.push(Frame::new(Kind::Item { task: None, toggle }));
+            }
             Tag::Table(_) => {
                 self.close_implicit();
                 self.frames.push(Frame::new(Kind::Table {
@@ -689,6 +736,16 @@ impl<'a> Converter<'a> {
                 else {
                     return;
                 };
+                // Vignette d'une vidéo (`[![titre](miniature)](https://youtube…)`, carte de lien
+                // de Craft) : la vidéo elle-même, en bloc intégré.
+                let video = self.marks.iter().rev().find_map(|m| match m {
+                    Mark::Link(url) if is_video(url) => Some(url.clone()),
+                    _ => None,
+                });
+                if let Some(url) = video {
+                    self.lift(serde_json::json!({ "type": "embed", "attrs": { "url": url } }));
+                    return;
+                }
                 let name = file_name(&href);
                 let caption = (!alt.is_empty() && alt != name).then_some(alt.as_str());
                 let file = if href.starts_with("https://") || href.starts_with("http://") {
@@ -727,7 +784,7 @@ impl<'a> Converter<'a> {
             TagEnd::Item => {
                 self.close_implicit();
                 if let Some(Frame {
-                    kind: Kind::Item { task },
+                    kind: Kind::Item { task, toggle },
                     blocks,
                     ..
                 }) = self.pop_kind(|k| matches!(k, Kind::Item { .. }))
@@ -735,7 +792,7 @@ impl<'a> Converter<'a> {
                     let mut blocks = blocks;
                     blocks.append(&mut self.pending);
                     if let Some(Kind::List { items, .. }) = self.frames.last_mut().map(|f| &mut f.kind) {
-                        items.push((task, blocks));
+                        items.push(ListEntry { task, toggle, blocks });
                     }
                 }
             }
@@ -849,22 +906,22 @@ fn shorten(raw: &str) -> String {
 }
 
 /// Liste : les cases à cocher forment une liste de tâches ; une liste mêlée est coupée en
-/// suites homogènes.
-fn lists(start: Option<u64>, items: Vec<(Option<bool>, Vec<Value>)>) -> Vec<Value> {
+/// suites homogènes. Un élément dépliant (Craft) sort de la liste en bloc dépliant.
+fn lists(start: Option<u64>, items: Vec<ListEntry>) -> Vec<Value> {
     let mut out = Vec::new();
-    let mut run: Vec<(Option<bool>, Vec<Value>)> = Vec::new();
+    let mut run: Vec<ListEntry> = Vec::new();
     let mut number = start;
-    let flush = |run: &mut Vec<(Option<bool>, Vec<Value>)>, out: &mut Vec<Value>, number: &mut Option<u64>| {
+    let flush = |run: &mut Vec<ListEntry>, out: &mut Vec<Value>, number: &mut Option<u64>| {
         if run.is_empty() {
             return;
         }
-        let tasks = run[0].0.is_some();
+        let tasks = run[0].task.is_some();
         let count = run.len() as u64;
         let items: Vec<Value> = run
             .drain(..)
-            .map(|(task, blocks)| match task {
-                Some(checked) => b::task_item(checked, blocks),
-                None => b::list_item(blocks),
+            .map(|entry| match entry.task {
+                Some(checked) => b::task_item(checked, entry.blocks),
+                None => b::list_item(entry.blocks),
             })
             .collect();
         out.push(match (tasks, *number) {
@@ -877,13 +934,56 @@ fn lists(start: Option<u64>, items: Vec<(Option<bool>, Vec<Value>)>) -> Vec<Valu
         }
     };
     for item in items {
-        if run.first().is_some_and(|first| first.0.is_some() != item.0.is_some()) {
+        if item.toggle && item.task.is_none() {
+            flush(&mut run, &mut out, &mut number);
+            out.push(toggle(item.blocks));
+            continue;
+        }
+        if run
+            .first()
+            .is_some_and(|first| first.task.is_some() != item.task.is_some())
+        {
             flush(&mut run, &mut out, &mut number);
         }
         run.push(item);
     }
     flush(&mut run, &mut out, &mut number);
     out
+}
+
+/// Bloc dépliant d'un élément `+` : son premier paragraphe (ou titre) en résumé, le reste dedans.
+fn toggle(mut blocks: Vec<Value>) -> Value {
+    let empty =
+        |block: &Value| block["type"] == "paragraph" && block["content"].as_array().is_none_or(|c| c.is_empty());
+    // `+ #### Titre` : puce vide puis titre ; le titre est le résumé.
+    if blocks.len() > 1 && empty(&blocks[0]) && blocks[1]["type"] == "heading" {
+        blocks.remove(0);
+    }
+    let inlines = |block: Value| block["content"].as_array().cloned().unwrap_or_default();
+    match blocks
+        .first()
+        .map(|b| b["type"].as_str().unwrap_or_default().to_owned())
+        .as_deref()
+    {
+        Some("paragraph") => {
+            let first = blocks.remove(0);
+            b::details(inlines(first), blocks)
+        }
+        Some("heading") => {
+            let first = blocks.remove(0);
+            let level = first["attrs"]["level"].as_u64().filter(|l| *l <= 3).map(|l| l as u8);
+            b::details_heading(level, inlines(first), blocks)
+        }
+        _ => b::details(Vec::new(), blocks),
+    }
+}
+
+/// Sauts de ligne en fin de paragraphe (avant une image sortie du texte) : retirés.
+fn trim_breaks(mut inlines: Vec<Value>) -> Vec<Value> {
+    while inlines.last().is_some_and(|n| n["type"] == "hardBreak") {
+        inlines.pop();
+    }
+    inlines
 }
 
 #[cfg(test)]

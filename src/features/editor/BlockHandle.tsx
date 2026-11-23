@@ -32,6 +32,7 @@ import { slashTitle, type SlashId } from './slashCommands';
 import { TEXT_COLORS } from '@/features/theme/contentColors';
 import { shortcutText } from '@/lib/shortcuts';
 import { useAiEnabled, useAiMenu } from '@/store/ai';
+import { listToToggles } from './listToggle';
 
 // --- Couleur de fond d'un bloc ------------------------------------------------------------------
 
@@ -120,9 +121,12 @@ const TRANSFORMS: Transform[] = [
   {
     id: 'toggle',
     icon: '▸',
-    run: (e) => (e.chain().focus().clearNodes().run(), insertToggle(e)),
+    // Liste : ses éléments à sous-éléments deviennent des blocs dépliants (listToggle.ts).
+    run: (e) => listToToggles(e) || (e.chain().focus().clearNodes().run(), insertToggle(e)),
   },
 ];
+
+const LIST_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
 
 /** Blocs dont le texte peut changer de forme (paragraphe, titre, liste, citation…). */
 const TRANSFORMABLE = new Set([
@@ -222,6 +226,18 @@ export function BlockHandle({ editor }: { editor: Editor }) {
     const inside = Math.min(t.pos + 1, editor.state.doc.content.size);
     editor.view.dispatch(
       editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(inside))),
+    );
+  };
+
+  /** Tout le texte du bloc sélectionné (une liste entière, pour « Bloc dépliant »). */
+  const selectBlock = () => {
+    const t = current();
+    if (!t) return;
+    const { doc } = editor.state;
+    const from = Math.min(t.pos + 1, doc.content.size);
+    const to = Math.min(t.pos + t.node.nodeSize - 1, doc.content.size);
+    editor.view.dispatch(
+      editor.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))),
     );
   };
 
@@ -341,7 +357,10 @@ export function BlockHandle({ editor }: { editor: Editor }) {
   };
 
   const node = current()?.node ?? target.node;
-  const transformable = TRANSFORMABLE.has(node.type.name);
+  // Élément de liste (Item 002 et ses sous-éléments) : seul « Bloc dépliant » a un sens.
+  const listItem = node.type.name === 'listItem' || node.type.name === 'taskItem';
+  const transformable = TRANSFORMABLE.has(node.type.name) || listItem;
+  const transforms = listItem ? TRANSFORMS.filter((item) => item.id === 'toggle') : TRANSFORMS;
 
   return (
     <div ref={root} className="block-handle-anchor">
@@ -390,7 +409,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
                 <Repeat2 size={15} /> {t('editor.blockMenu.transform')}
               </button>
             )}
-            {(transformable || COLORABLE.includes(node.type.name)) && (
+            {(TRANSFORMABLE.has(node.type.name) || COLORABLE.includes(node.type.name)) && (
               <button className="menu-item" onClick={() => setPanel('color')}>
                 <Palette size={15} /> {t('editor.blockMenu.color')}
               </button>
@@ -445,12 +464,13 @@ export function BlockHandle({ editor }: { editor: Editor }) {
           </>
         )}
         {panel === 'transform' &&
-          TRANSFORMS.map((item) => (
+          transforms.map((item) => (
             <button
               key={item.id}
               className="menu-item"
               onClick={() => {
-                selectText();
+                if (item.id === 'toggle' && LIST_TYPES.has(node.type.name)) selectBlock();
+                else selectText();
                 item.run(editor);
                 close();
               }}

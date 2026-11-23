@@ -324,3 +324,12 @@
     animation: none;
   }
 }
+
+/* Grande image importée, gardée en pièce jointe : affichée sous sa ligne de fichier. */
+.attachment-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-top: 8px;
+  border-radius: 6px;
+}
