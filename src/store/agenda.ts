@@ -10,6 +10,7 @@ import {
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
 import { documentAgendaItems, setBulletDone, setMentionDone } from '@/features/editor/docAgenda';
+import { setTaskDone } from '@/features/editor/taskDetails';
 import { logDay } from '@/lib/tasks';
 import { useLibrary } from './library';
 import { dueGoogleReminders, reminderLabel } from '@/features/googleCalendar/agenda';
@@ -99,11 +100,14 @@ export async function toggleAgendaItem(item: AgendaItem): Promise<void> {
   const { updateContent } = useWorkspace.getState();
   // Date écrite dans un document : la tâche qui la contient est cochée. Puce du bullet journal
   // sans date (#116) : elle est faite ou rouverte, la même donnée qu'au clavier.
-  if (item.propertyId === 'mention' || item.propertyId === 'bullet') {
+  // Case à cocher datée : cochée, ou, si elle se répète, passée à l'échéance suivante.
+  if (item.propertyId === 'mention' || item.propertyId === 'bullet' || item.propertyId === 'task') {
     const content =
       item.propertyId === 'bullet'
         ? setBulletDone(page.content, item.rowId, !item.done)
-        : setMentionDone(page.content, item.rowId, !item.done);
+        : item.propertyId === 'task'
+          ? setTaskDone(page.content, item.rowId, !item.done)
+          : setMentionDone(page.content, item.rowId, !item.done);
     await updateContent(item.pageId, content);
     useAgenda.getState().updateDocument(item.pageId, content);
     return;

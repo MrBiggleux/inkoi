@@ -129,6 +129,8 @@ const DEFS = {
   bulletPriority: { combo: { mod: true, shift: true, key: 'P' } },
   // Pas Maj + I : les outils de développement de la WebView le prennent.
   bulletInspiration: { combo: { mod: true, shift: true, key: 'O' } },
+  /** Détails de la tâche au curseur : échéance, rappel, répétition, priorité, indicateur. */
+  taskDetails: { combo: { mod: true, alt: true, key: 'T' } },
   /** Note de bas de page (L1.1), comme dans Word. */
   footnote: { combo: { mod: true, alt: true, key: 'F' } },
   /** Définition par l'IA du mot ou de la sélection (pas ⌘⌥D : il masque le Dock de macOS). */
@@ -215,6 +217,7 @@ export const SHORTCUT_GROUPS: {
       'bookPrevPart',
       'bookNextPart',
       'notebookZoom',
+      'taskDetails',
       'bulletTask',
       'bulletEvent',
       'bulletNote',

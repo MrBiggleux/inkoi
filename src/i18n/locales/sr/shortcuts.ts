@@ -10,6 +10,7 @@ export const shortcuts: Messages['shortcuts'] = {
     tabs: 'Kartice',
   },
   names: {
+    taskDetails: 'Detalji zadatka (rok, podsetnik, prioritet)',
     footnote: 'Umetni fusnotu',
     define: 'Definiši reč ili izbor (VI)',
     indexTerm: 'Dodaj izbor u indeks knjige',

@@ -1,4 +1,17 @@
-import { AtSign, Bell, CalendarDays, Check, ExternalLink, EyeOff, UserRound } from 'lucide-react';
+import {
+  AtSign,
+  Bell,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronsUp,
+  ChevronUp,
+  ExternalLink,
+  EyeOff,
+  Flag,
+  Repeat,
+  UserRound,
+} from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { BUCKET_LABELS, bucketOf, type AgendaBucket } from '@/features/database/agenda';
@@ -215,7 +228,7 @@ export function AgendaPanel() {
                     onClick={() => {
                       open(item.pageId);
                       // Ligne de base seulement : une date ou une puce (#116) ouvre son document.
-                      if (item.propertyId !== 'mention' && item.propertyId !== 'bullet')
+                      if (!['mention', 'bullet', 'task'].includes(item.propertyId))
                         setOpenRow({ pageId: item.pageId, rowId: item.rowId });
                       closeSidebarOnMobile();
                     }}
@@ -224,6 +237,32 @@ export function AgendaPanel() {
                     <span className="agenda-meta">
                       <span className="agenda-date">{formatDate(item.date)}</span>
                       {item.reminder !== 'none' && !item.done && <Bell size={11} />}
+                      {/* Détails d'une case à cocher : répétition, priorité, indicateur. */}
+                      {item.repeat && (
+                        <Repeat
+                          size={11}
+                          aria-label={t(`editor.taskDetails.repeats.${item.repeat}`)}
+                        />
+                      )}
+                      {item.priority && (
+                        <span className="agenda-priority" data-priority={item.priority}>
+                          {item.priority === 'high' ? (
+                            <ChevronsUp size={11} aria-hidden />
+                          ) : item.priority === 'medium' ? (
+                            <ChevronUp size={11} aria-hidden />
+                          ) : (
+                            <ChevronDown size={11} aria-hidden />
+                          )}
+                          {t(`editor.taskDetails.priorities.${item.priority}`)}
+                        </span>
+                      )}
+                      {item.flagged && (
+                        <Flag
+                          size={11}
+                          className="agenda-flag"
+                          aria-label={t('editor.taskDetails.flagged')}
+                        />
+                      )}
                       {page && (
                         <span className="agenda-source">
                           <PageIcon kind={page.kind} icon={page.icon} size={11} />{' '}

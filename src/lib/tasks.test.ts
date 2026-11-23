@@ -17,6 +17,7 @@ const suite = JSON.parse(
 ) as {
   database: Case;
   document: Case;
+  taskDetails: Case;
   bulletLog: Case & { day: string; expectedWithoutDay: TaskItem[] };
   reminders: { cases: { date: string; reminder: string; at: string | null }[] };
 };
@@ -33,6 +34,11 @@ describe('tâches partagées avec le cœur (#98)', () => {
 
   it('documents', () => {
     const { pageId, content, expected } = suite.document;
+    expect(documentTasks(pageId, content)).toEqual(expected);
+  });
+
+  it('détails des cases à cocher : échéance, rappel, priorité, indicateur, répétition', () => {
+    const { pageId, content, expected } = suite.taskDetails;
     expect(documentTasks(pageId, content)).toEqual(expected);
   });
 

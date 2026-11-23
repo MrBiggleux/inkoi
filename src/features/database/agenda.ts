@@ -1,4 +1,4 @@
-import { databaseTasks, type TaskItem } from '@/lib/tasks';
+import { databaseTasks, type TaskItem, type TaskPriority, type TaskRepeat } from '@/lib/tasks';
 import { parseLocalDate } from '@/lib/time';
 import type { DatabaseContent, ReminderOffset, Row } from './model';
 import { t, type MessageKey } from '@/i18n';
@@ -19,6 +19,10 @@ export interface AgendaItem {
    * coche pas. `pageId` vaut alors `jira:<site>` et `rowId` la clé du ticket.
    */
   jira?: { key: string; siteId: string; url: string; siteName: string };
+  /** Case à cocher d'un document (`task`) : priorité, indicateur, répétition. */
+  priority?: TaskPriority;
+  flagged?: boolean;
+  repeat?: TaskRepeat;
 }
 
 /** Heure du rappel pour une date sans heure. */
@@ -64,13 +68,17 @@ export function agendaItems(pageId: string, db: DatabaseContent): AgendaItem[] {
  */
 export function withFallbackTitle(task: TaskItem): AgendaItem {
   const fallback =
-    task.propertyId === 'mention' ? t('editor.mentions.reminder') : t('database.untitled');
+    task.propertyId === 'mention' || task.propertyId === 'task'
+      ? t('editor.mentions.reminder')
+      : t('database.untitled');
   return { ...task, title: task.title || fallback, reminder: task.reminder as ReminderOffset };
 }
 
 /** Moment où le rappel doit sonner, ou `null` sans rappel. */
 export function reminderTime(item: AgendaItem): Date | null {
   if (item.reminder === 'none') return null;
+  // Moment choisi (« dans 1 heure », « personnalisé ») plutôt qu'un délai avant l'échéance.
+  if (item.reminder.startsWith('at:')) return parseLocalDate(item.reminder.slice(3));
   const date = parseLocalDate(item.date);
   if (!item.date.includes('T')) date.setHours(DEFAULT_HOUR, 0, 0, 0);
   return new Date(date.getTime() - Number(item.reminder) * 60_000);

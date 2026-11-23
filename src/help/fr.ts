@@ -291,6 +291,7 @@ export const fr: HelpContent = {
             'Dans un document, `@` propose une date : « demain 9h » crée un rappel. `/Rappel` en ajoute un directement.',
             'Dans une base, une colonne **date** donne une échéance, avec heure et rappel (à l’heure, 5 minutes… 1 jour avant).',
             'Le **panneau Tâches** (onglet à côté de Pages) rassemble les échéances : en retard, aujourd’hui, demain… avec une coche rapide.',
+            '**Détails d’une tâche** : sous une case à cocher, une ligne discrète montre son échéance, sa répétition, son rappel, sa priorité et son indicateur. Un clic dessus, le bouton calendrier qui apparaît au survol ou {key:taskDetails} ouvrent la fenêtre de détails : échéance (Aujourd’hui, Demain ou une date, avec une heure), **Répéter** (chaque jour, jours ouvrés, chaque semaine, chaque mois, chaque année), **Rappel** (avant l’échéance, dans 1 heure, dans 4 heures ou à un moment choisi), **Priorité** (faible, moyenne, élevée) et **Indicateur**. Une tâche datée rejoint le panneau Tâches ; cochée alors qu’elle se répète, elle reste ouverte et passe à l’échéance suivante.',
           ],
         },
         {

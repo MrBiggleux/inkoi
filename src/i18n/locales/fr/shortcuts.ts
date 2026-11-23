@@ -9,6 +9,7 @@ export const shortcuts = {
     tabs: 'Onglets',
   },
   names: {
+    taskDetails: 'Détails de la tâche (échéance, rappel, priorité)',
     footnote: 'Insérer une note de bas de page',
     define: 'Définir le mot ou la sélection (IA)',
     indexTerm: 'Ajouter la sélection à l’index du livre',

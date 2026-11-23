@@ -43,7 +43,7 @@ export interface SelectOption {
 }
 
 /** Délai du rappel avant la date : aucun, à l'heure, ou N minutes avant. */
-export type ReminderOffset = 'none' | '0' | '5' | '15' | '60' | '1440';
+export type ReminderOffset = 'none' | '0' | '5' | '15' | '60' | '1440' | `at:${string}`;
 
 export interface Property {
   id: string;

@@ -131,6 +131,15 @@ ne se redessine que quand la valeur choisie change, comme un `select` + `distinc
 Les décorations (soulignés, extraits barrés) restent dans ProseMirror : React ne dessine que le panneau, jamais le
 texte de la page.
 
+### Une décoration ProseMirror qui ouvre une fenêtre React (`editor/richTask.tsx`)
+
+La ligne de détails sous une tâche est du DOM simple créé par une décoration (`Decoration.widget`) : React ne la
+dessine pas, et ProseMirror la réutilise tant que sa `key` ne change pas (la clé contient donc les détails affichés).
+Un clic dessus écrit dans un petit store Zustand (`useTaskDetailsUi`) ; le composant `TaskDetailsHost`, monté une fois
+à côté de l'éditeur, lit ce store et affiche la fenêtre. C'est l'équivalent d'un service Angular partagé entre une
+directive et un composant. Piège : une position de document change à chaque frappe, on retrouve donc la tâche par son
+identifiant (`findTask`) au lieu de garder sa position.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

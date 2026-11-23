@@ -44,6 +44,7 @@ import { DocumentDecorations } from '@/features/decor/DocumentDecorations';
 import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
 import { TextColorMenu } from './TextColorMenu';
+import { TaskDetailsHost } from './richTask';
 import { useSearchTarget } from '@/store/searchTarget';
 import { flashBlock } from './searchFlash';
 import './editor.css';
@@ -334,6 +335,7 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       <DocumentStats editor={editor} />
       <FootnoteEditorHost editor={editor} />
       <IndexTermDialog />
+      <TaskDetailsHost editor={editor} />
       <ReviewPanel editor={editor} pageId={page.id} />
       <PageAiPanel editor={editor} pageId={page.id} />
       <button

@@ -1,6 +1,7 @@
 import type { AnyExtension } from '@tiptap/core';
 import Highlight from '@tiptap/extension-highlight';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TaskList } from '@tiptap/extension-list';
+import { RichTaskItem } from './richTask';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { Placeholder, TrailingNode } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
@@ -76,7 +77,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     TextStyle,
     Color,
     TaskList,
-    TaskItem.configure({
+    // Case à cocher avec ses détails : échéance, rappel, répétition, priorité, indicateur.
+    RichTaskItem.configure({
       nested: true,
       // Lu à chaque rendu de la case : suit la langue de l'interface.
       a11y: {

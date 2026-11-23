@@ -112,6 +112,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::writing::MIGRATION,
     // Espaces (E1.3, ADR 0017) : table `spaces`, `pages.space_id` (« Personnel » pour tout).
     crate::spaces::MIGRATION,
+    // Détails des tâches (cases à cocher) : priorité, indicateur, répétition, rappel à un moment.
+    crate::tasks::MIGRATION_DETAILS,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.

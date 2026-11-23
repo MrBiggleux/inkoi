@@ -18,7 +18,7 @@ use crate::store::SqliteStore;
 
 /// Une échéance (`AgendaItem` de l'interface, sans les tâches Jira). Titre vide : l'interface
 /// affiche un titre par défaut traduit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     pub page_id: String,
@@ -29,9 +29,18 @@ pub struct Task {
     pub title: String,
     /// `YYYY-MM-DD` ou `YYYY-MM-DDTHH:mm`, heure locale.
     pub date: String,
-    /// `none`, ou minutes avant l'échéance (`0`, `5`, `15`, `60`, `1440`).
+    /// `none`, minutes avant l'échéance (`0`, `5`, `15`, `60`, `1440`) ou `at:YYYY-MM-DDTHH:mm`.
     pub reminder: String,
     pub done: bool,
+    /// Échéance d'une case à cocher (`task`) : priorité (`low`, `medium`, `high`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+    /// Indicateur posé sur la tâche.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flagged: bool,
+    /// Répétition (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<String>,
 }
 
 impl Task {
@@ -56,6 +65,10 @@ const DEFAULT_HOUR: u32 = 9;
 pub fn reminder_at(date: &str, reminder: &str) -> Option<NaiveDateTime> {
     if reminder == "none" {
         return None;
+    }
+    // Moment choisi (« dans 1 heure », « personnalisé ») plutôt qu'un délai avant l'échéance.
+    if let Some(at) = reminder.strip_prefix("at:") {
+        return NaiveDateTime::parse_from_str(at, "%Y-%m-%dT%H:%M").ok();
     }
     let minutes: i64 = reminder.parse().ok()?;
     let at = if date.len() == 10 {
@@ -111,6 +124,11 @@ fn has_date(node: &Value) -> bool {
         || children(node).iter().any(has_date)
 }
 
+/// `YYYY-MM-DD` valide (`isDay`).
+fn is_day(value: &str) -> bool {
+    NaiveDate::parse_from_str(value, "%Y-%m-%d").is_ok() && value.len() == 10
+}
+
 /// Jour d'un registre quotidien (`page_meta.appearance.bujo`, #114), comme `logDay`.
 pub fn log_day(appearance: &Value) -> Option<String> {
     let bujo = appearance.get("bujo")?;
@@ -157,6 +175,7 @@ fn database_tasks(page_id: &str, content: &Value) -> Vec<Task> {
                 date: date.to_owned(),
                 reminder: str_of(property, "reminder").unwrap_or("none").to_owned(),
                 done: row_done(properties, cells),
+                ..Task::default()
             });
         }
     }
@@ -256,6 +275,39 @@ fn document_tasks(page_id: &str, content: &Value, day: Option<&str>) -> Vec<Task
                     date: day.to_owned(),
                     reminder: "none".into(),
                     done: str_of(node.get("attrs").unwrap_or(&Value::Null), "state") == Some("done"),
+                    ..Task::default()
+                });
+            }
+        }
+        // Échéance posée sur la case à cocher (attributs du bloc, détails de la tâche).
+        if str_of(node, "type") == Some("taskItem") {
+            let attrs = node.get("attrs").cloned().unwrap_or(Value::Null);
+            let due = str_of(&attrs, "due").filter(|d| is_day(d));
+            let id = attrs
+                .get("id")
+                .filter(|v| !v.is_null())
+                .map(js_string)
+                .unwrap_or_default();
+            if let (Some(due), false) = (due, id.is_empty()) {
+                let time = str_of(&attrs, "time")
+                    .filter(|t| t.len() == 5 && t.as_bytes()[2] == b':')
+                    .map(|t| format!("T{t}"))
+                    .unwrap_or_default();
+                let line = children(node).iter().find(|c| str_of(c, "type") == Some("paragraph"));
+                let one_of = |key: &str, allowed: &[&str]| {
+                    str_of(&attrs, key).filter(|v| allowed.contains(v)).map(str::to_owned)
+                };
+                w.out.push(Task {
+                    page_id: w.page_id.to_owned(),
+                    row_id: id,
+                    property_id: "task".into(),
+                    title: collapse_spaces(&line.map(block_text).unwrap_or_default()),
+                    date: format!("{due}{time}"),
+                    reminder: str_of(&attrs, "reminder").unwrap_or("none").to_owned(),
+                    done: attrs.get("checked") == Some(&Value::Bool(true)),
+                    priority: one_of("priority", &["low", "medium", "high"]),
+                    flagged: attrs.get("flagged") == Some(&Value::Bool(true)),
+                    repeat: one_of("repeat", &["daily", "weekdays", "weekly", "monthly", "yearly"]),
                 });
             }
         }
@@ -287,6 +339,7 @@ fn document_tasks(page_id: &str, content: &Value, day: Option<&str>) -> Vec<Task
                         date: format!("{date}{time}"),
                         reminder: reminder.to_owned(),
                         done,
+                        ..Task::default()
                     });
                 }
             }
@@ -332,6 +385,16 @@ pub(crate) const MIGRATION: &str = r#"
     INSERT OR REPLACE INTO settings (key, value) VALUES ('core.tasksReindex', 'true');
 "#;
 
+/// Migration des détails d'une tâche : priorité, indicateur, répétition (cases à cocher), index
+/// des rappels (ceux à un moment choisi, `at:…`, s'y lisent par intervalle), et recalcul des tâches à l'ouverture.
+pub(crate) const MIGRATION_DETAILS: &str = r#"
+    ALTER TABLE tasks ADD COLUMN priority TEXT;
+    ALTER TABLE tasks ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE tasks ADD COLUMN repeat TEXT;
+    CREATE INDEX tasks_reminder ON tasks(reminder);
+    INSERT OR REPLACE INTO settings (key, value) VALUES ('core.tasksReindex', 'true');
+"#;
+
 const REINDEX_KEY: &str = "core.tasksReindex";
 
 /// Un rappel à envoyer, avec sa clé à marquer ensuite (`mark_reminders_fired`).
@@ -350,8 +413,9 @@ impl SqliteStore {
     pub(crate) fn index_tasks(&self, page_id: &str, kind: &PageKind, content: &Value) -> Result<()> {
         self.conn.execute("DELETE FROM tasks WHERE page_id = ?1", [page_id])?;
         let mut insert = self.conn.prepare_cached(
-            "INSERT INTO tasks (page_id, seq, row_id, property_id, title, date, reminder, done)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO tasks (page_id, seq, row_id, property_id, title, date, reminder, done,
+                                priority, flagged, repeat)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         )?;
         // Registre d'un jour (#114) : ses puces sans date en prennent le jour (#116).
         let day = if *kind == PageKind::Document {
@@ -368,7 +432,10 @@ impl SqliteStore {
                 task.title,
                 task.date,
                 task.reminder,
-                task.done
+                task.done,
+                task.priority,
+                task.flagged,
+                task.repeat
             ])?;
         }
         Ok(())
@@ -425,8 +492,8 @@ impl SqliteStore {
     /// Toutes les tâches, par date (agenda, accueil, panneau Tâches).
     pub fn list_tasks(&self) -> Result<Vec<Task>> {
         let mut stmt = self.conn.prepare_cached(
-            "SELECT page_id, row_id, property_id, title, date, reminder, done FROM tasks
-             ORDER BY date, page_id, seq",
+            "SELECT page_id, row_id, property_id, title, date, reminder, done, priority, flagged, repeat
+             FROM tasks ORDER BY date, page_id, seq",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok(Task {
@@ -437,6 +504,9 @@ impl SqliteStore {
                 date: r.get(4)?,
                 reminder: r.get(5)?,
                 done: r.get(6)?,
+                priority: r.get(7)?,
+                flagged: r.get(8)?,
+                repeat: r.get(9)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -448,10 +518,17 @@ impl SqliteStore {
         let from = (now - Duration::days(1)).format("%Y-%m-%d").to_string();
         let to = (now + Duration::days(2)).format("%Y-%m-%dT99").to_string();
         let mut stmt = self.conn.prepare_cached(
-            "SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title
-             FROM tasks t JOIN pages p ON p.id = t.page_id
-             WHERE t.date >= ?1 AND t.date <= ?2 AND t.done = 0 AND t.reminder <> 'none'
-             ORDER BY t.date, t.page_id, t.seq",
+            // Rappels avant l'échéance (par l'index des dates), puis rappels à un moment choisi
+            // (`at:…`, par l'index des rappels), dédoublonnés par leur clé plus bas.
+            "SELECT * FROM (
+                 SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title
+                 FROM tasks t JOIN pages p ON p.id = t.page_id
+                 WHERE t.date >= ?1 AND t.date <= ?2 AND t.done = 0 AND t.reminder <> 'none'
+                 UNION
+                 SELECT t.page_id, t.row_id, t.property_id, t.title, t.date, t.reminder, p.title
+                 FROM tasks t JOIN pages p ON p.id = t.page_id
+                 WHERE t.reminder >= 'at:' || ?1 AND t.reminder <= 'at:' || ?2 AND t.done = 0
+             ) ORDER BY 5, 1",
         )?;
         let tasks = stmt.query_map(params![from, to], |r| {
             Ok((
@@ -463,6 +540,7 @@ impl SqliteStore {
                     date: r.get(4)?,
                     reminder: r.get(5)?,
                     done: false,
+                    ..Task::default()
                 },
                 r.get::<_, String>(6)?,
             ))
@@ -520,7 +598,11 @@ mod tests {
     #[test]
     fn shared_cases_match_the_interface() {
         let suite = suite();
-        for (name, kind) in [("database", PageKind::Database), ("document", PageKind::Document)] {
+        for (name, kind) in [
+            ("database", PageKind::Database),
+            ("document", PageKind::Document),
+            ("taskDetails", PageKind::Document),
+        ] {
             let case = &suite[name];
             let page = case["pageId"].as_str().unwrap();
             assert_eq!(extract(page, &kind, &case["content"]), expected(case), "{name}");

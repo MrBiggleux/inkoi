@@ -9,6 +9,7 @@ import { BOOK_ROLE_KEY } from '@/lib/book';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
 import { shortcutText } from '@/lib/shortcuts';
+import { isoDate } from '@/lib/time';
 
 /**
  * Pages de la démo (`npm run dev`, ADR 0002) : journal fictif, base, réunion, carnet et un suivi de
@@ -179,6 +180,22 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
     ),
   };
   if (demo) {
+    // Démo : des tâches avec leurs détails (échéance, rappel, répétition, priorité, indicateur).
+    const day = (offset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return isoDate(d);
+    };
+    const details: Record<number, Record<string, unknown>> = {
+      2: { due: day(0), time: '14:00', reminder: '15', priority: 'high' },
+      3: { due: day(1), repeat: 'weekly', flagged: true },
+      4: { due: day(-1), priority: 'medium' },
+    };
+    const [, , list] = (welcome.content as { content: { content: { attrs: object }[] }[] }).content;
+    list.content.forEach((item, index) => {
+      if (details[index])
+        item.attrs = { ...item.attrs, id: `demo-task-${index}`, ...details[index] };
+    });
     // Démo : une washi tape et un tampon sur la page d'accueil (#91).
     welcome.content = {
       ...(welcome.content as object),

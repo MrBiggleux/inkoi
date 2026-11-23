@@ -443,6 +443,26 @@
   color: var(--text-faint);
   font-size: 0.7188rem;
 }
+.agenda-date {
+  white-space: nowrap;
+}
+.agenda-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.agenda-priority[data-priority='high'] {
+  color: var(--hue-red);
+}
+.agenda-priority[data-priority='medium'] {
+  color: var(--hue-orange);
+}
+.agenda-priority[data-priority='low'] {
+  color: var(--hue-blue);
+}
+.agenda-flag {
+  color: var(--hue-orange);
+}
 .bucket-overdue .agenda-date {
   color: var(--error);
 }

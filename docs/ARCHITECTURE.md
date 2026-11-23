@@ -247,6 +247,17 @@ la suite de cas partagée `crates/inkoi-core/tests/fixtures/tasks_cases.json`. U
 est cochée ou si son statut est une option marquée « terminé ». L'agenda lit `tasks_list` au lieu d'ouvrir toutes les
 pages ; un titre vide reçoit un titre par défaut traduit (`withFallbackTitle`).
 
+**Tâches enrichies** (migration `tasks::MIGRATION_DETAILS`) : une case à cocher porte ses détails dans les attributs
+du `taskItem` : `id`, `due` (`YYYY-MM-DD`), `time` (`HH:mm`), `reminder` (`none`, minutes avant l'échéance, ou
+`at:YYYY-MM-DDTHH:mm` pour un moment choisi), `repeat` (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`),
+`priority` (`low`, `medium`, `high`) et `flagged`. Avec une échéance valide et un identifiant, elle devient une tâche
+`propertyId: 'task'` (cas `taskDetails` de la suite partagée) ; la table `tasks` gagne `priority`, `flagged` et
+`repeat`, et `due_reminders` lit aussi les rappels `at:` (index `tasks_reminder`). Dans l'éditeur,
+`src/features/editor/richTask.tsx` étend `TaskItem` : une décoration montre la ligne de détails sous le texte (façon
+Craft), la fenêtre `TaskDetailsHost` les modifie (raccourci `taskDetails`), et un `appendTransaction` fait avancer une
+tâche répétée cochée (`rolledOver` de `taskDetails.ts`, logique pure testée) sauf pour les changements venus de Yjs.
+Le panneau Tâches la coche par `setTaskDone`, avec la même règle.
+
 Les **rappels des pages** sont calculés par le cœur (`due_reminders` : échus depuis moins d'un jour, tâche non faite,
 pas encore envoyés, table `reminders_fired` reprise de l'ancienne liste `reminders.fired`) et notifiés par
 `src-tauri/src/background.rs`, toutes les 30 secondes, même fenêtre fermée : la notification du système part du

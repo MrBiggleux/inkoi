@@ -463,6 +463,44 @@ export const editor = {
     deletedNotice: 'La base affichée ici a été supprimée.',
   },
 
+  /** Détails d'une tâche (case à cocher) : échéance, rappel, répétition, priorité, indicateur. */
+  taskDetails: {
+    title: 'Détails de la tâche',
+    add: 'Échéance, rappel, priorité…',
+    meta: 'Détails de la tâche : {details}',
+    due: 'Échéance',
+    today: 'Aujourd’hui',
+    tomorrow: 'Demain',
+    noDue: 'Sans échéance',
+    customDate: 'Date personnalisée',
+    time: 'Heure (facultative)',
+    repeat: 'Répéter',
+    repeatNeedsDue: 'Choisissez d’abord une échéance',
+    repeats: {
+      never: 'Jamais',
+      daily: 'Chaque jour',
+      weekdays: 'Jours ouvrés',
+      weekly: 'Chaque semaine',
+      monthly: 'Chaque mois',
+      yearly: 'Chaque année',
+    },
+    reminder: 'Rappel',
+    reminderAt: 'rappel {when}',
+    reminderMoment: 'Moment du rappel',
+    reminders: {
+      none: 'Aucun',
+      in1h: 'Dans 1 heure',
+      in4h: 'Dans 4 heures',
+      custom: 'Personnalisé',
+    },
+    priority: 'Priorité',
+    priorityOf: 'Priorité {priority}',
+    priorities: { none: 'Aucune', low: 'Faible', medium: 'Moyenne', high: 'Élevée' },
+    flag: 'Indicateur',
+    flagged: 'Avec indicateur',
+    clear: 'Effacer les détails',
+  },
+
   /** Dates, rappels et personnes (« @ »). */
   mentions: {
     reminderTitle: 'Rappel : {when}',

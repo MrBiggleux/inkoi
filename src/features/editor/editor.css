@@ -363,6 +363,149 @@
   text-decoration: line-through;
   transition: color var(--motion-duration);
 }
+/* Tâches enrichies : ligne de détails sous le texte (façon Craft), bouton du survol. */
+.prose ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.prose .task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 1px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 500 0.78rem var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+.prose .task-meta:hover .task-meta-chip {
+  color: var(--text);
+}
+.prose li[data-checked='true'] .task-meta {
+  opacity: 0.6;
+}
+.prose .task-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: color var(--motion-duration);
+}
+.prose .task-meta-chip.due.today {
+  color: var(--accent);
+}
+.prose .task-meta-chip.due.overdue {
+  color: var(--error);
+}
+.prose .task-meta-chip[data-priority='high'] {
+  color: var(--hue-red);
+}
+.prose .task-meta-chip[data-priority='medium'] {
+  color: var(--hue-orange);
+}
+.prose .task-meta-chip[data-priority='low'] {
+  color: var(--hue-blue);
+}
+.prose .task-meta-chip.flag {
+  color: var(--hue-orange);
+}
+.prose .task-meta-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-faint);
+  vertical-align: -0.2em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-duration);
+}
+.prose li:hover > div > p > .task-meta-add,
+.prose .task-meta-add:focus-visible {
+  opacity: 1;
+}
+.prose .task-meta-add:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+/* Écran tactile : pas de survol, le bouton reste visible (zone de 44 px). */
+@media (hover: none) {
+  .prose .task-meta-add {
+    opacity: 0.7;
+    width: 44px;
+    height: 44px;
+  }
+  .prose .task-meta {
+    min-height: 44px;
+  }
+}
+@media print {
+  .prose .task-meta-add {
+    display: none;
+  }
+}
+.task-details-popover {
+  width: 300px;
+  padding: 12px;
+}
+.task-details-title {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+}
+.task-details-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.task-details-field > span,
+.task-details-field > legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.task-details-choices,
+.task-details-row,
+.task-details-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.task-details-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.task-details-choices .btn.is-active,
+.task-details-flag.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.task-details-at {
+  width: 100%;
+  margin: -6px 0 12px;
+}
+.task-details-footer {
+  justify-content: space-between;
+}
+
 /* Bullet journal : marge (priorité, inspiration), signe cliquable, texte. */
 .prose ul[data-type='bullet-log'] {
   padding-left: 0;

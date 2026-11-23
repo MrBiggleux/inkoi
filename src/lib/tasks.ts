@@ -9,16 +9,64 @@
 
 export interface TaskItem {
   pageId: string;
-  /** Ligne de la base, ou identifiant de la date dans le document. */
+  /** Ligne de la base, identifiant de la date ou de la tâche dans le document. */
   rowId: string;
-  /** Propriété date de la base, ou `mention` pour un document. */
+  /**
+   * Propriété date de la base ; `mention` pour une date écrite dans un document ; `task` pour
+   * l'échéance d'une case à cocher (attributs du bloc) ; `bullet` pour une puce du registre.
+   */
   propertyId: string;
   title: string;
   /** `YYYY-MM-DD` ou `YYYY-MM-DDTHH:mm`, heure locale. */
   date: string;
-  /** `none`, ou minutes avant l'échéance. */
+  /** `none`, minutes avant l'échéance, ou `at:YYYY-MM-DDTHH:mm` (moment choisi). */
   reminder: string;
   done: boolean;
+  /** Tâche d'un document (`task`) : priorité, indicateur, répétition, absents par défaut. */
+  priority?: TaskPriority;
+  flagged?: boolean;
+  repeat?: TaskRepeat;
+}
+
+export const TASK_PRIORITIES = ['low', 'medium', 'high'] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+export const TASK_REPEATS = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const;
+export type TaskRepeat = (typeof TASK_REPEATS)[number];
+
+const isPriority = (v: unknown): v is TaskPriority =>
+  (TASK_PRIORITIES as readonly unknown[]).includes(v);
+const isRepeat = (v: unknown): v is TaskRepeat => (TASK_REPEATS as readonly unknown[]).includes(v);
+
+/** `YYYY-MM-DD` valide. */
+export const isDay = (v: unknown): v is string =>
+  typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/**
+ * Échéance suivante d'une tâche répétée, après `day` (`YYYY-MM-DD`). Le mois et l'année gardent
+ * le jour, ramené au dernier du mois s'il n'existe pas (31 janvier → 28 ou 29 février).
+ */
+export function nextOccurrence(day: string, repeat: TaskRepeat): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const clamp = (year: number, month: number) =>
+    new Date(year, month, Math.min(d, new Date(year, month + 1, 0).getDate()));
+  switch (repeat) {
+    case 'daily':
+      return dayOf(new Date(y, m - 1, d + 1));
+    case 'weekly':
+      return dayOf(new Date(y, m - 1, d + 7));
+    case 'weekdays': {
+      const next = new Date(y, m - 1, d + 1);
+      while (next.getDay() === 0 || next.getDay() === 6) next.setDate(next.getDate() + 1);
+      return dayOf(next);
+    }
+    case 'monthly':
+      return dayOf(clamp(y + Math.floor(m / 12), m % 12));
+    case 'yearly':
+      return dayOf(clamp(y + 1, m - 1));
+  }
 }
 
 type Json = Record<string, unknown>;
@@ -128,6 +176,25 @@ export function documentTasks(
           reminder: 'none',
           done: node.attrs?.state === 'done',
         });
+    }
+    // Échéance posée sur la case à cocher (attributs du bloc, détails de la tâche).
+    if (node.type === 'taskItem' && isDay(node.attrs?.due) && node.attrs?.id) {
+      const attrs = node.attrs;
+      const line = ownLine(node);
+      const time =
+        typeof attrs.time === 'string' && /^\d{2}:\d{2}$/.test(attrs.time) ? `T${attrs.time}` : '';
+      items.push({
+        pageId,
+        rowId: String(attrs.id),
+        propertyId: 'task',
+        title: (line ? blockText(line) : '').replace(/\s+/g, ' ').trim(),
+        date: `${attrs.due}${time}`,
+        reminder: typeof attrs.reminder === 'string' ? attrs.reminder : 'none',
+        done: attrs.checked === true,
+        ...(isPriority(attrs.priority) && { priority: attrs.priority }),
+        ...(attrs.flagged === true && { flagged: true }),
+        ...(isRepeat(attrs.repeat) && { repeat: attrs.repeat }),
+      });
     }
     if (node.type === 'dateMention' && typeof node.attrs?.date === 'string' && node.attrs.date) {
       const reminder = typeof node.attrs.reminder === 'string' ? node.attrs.reminder : 'none';
