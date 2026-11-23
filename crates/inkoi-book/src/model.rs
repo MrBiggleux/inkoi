@@ -1,4 +1,4 @@
-//! Modèle neutre du livre (ADR 0016 §3) : ce que le PDF (Typst) et plus tard l'EPUB (L1.6)
+//! Modèle neutre du livre (ADR 0016 §3) : ce que le PDF (Typst) et l'EPUB (L1.6, `epub`)
 //! savent rendre, et rien de plus. Construit depuis les documents (`convert`) et la mise en page
 //! (`assemble`), puis passé **en JSON** au gabarit Typst : le texte de l'auteur n'est jamais lu
 //! comme du code.

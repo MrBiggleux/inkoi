@@ -86,9 +86,10 @@ const COMMANDS: &[&str] = &[
     "links_backlinks",
     // Projets Livre (L1.2)
     "books_outline",
-    // Export du livre (L1.5)
+    // Export du livre (L1.5 PDF, L1.6 EPUB)
     "books_preview",
     "books_export_pdf",
+    "books_export_epub",
     "books_cancel",
     // Manuscrit Word découpé en livre (L1.11)
     "manuscript_open",

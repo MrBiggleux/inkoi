@@ -12,6 +12,9 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 base64 = "0.22"
+# EPUB 3 (L1.6) : archive comme les autres exports du cœur ; date de modification des métadonnées.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+chrono.workspace = true
 # Composition (spike L1.4, ADR 0016) : version exacte, l'API change d'une 0.x à l'autre ; une
 # montée de version refait les mesures de spikes/book-pdf.
 typst = "=0.15.1"
@@ -22,3 +25,5 @@ typst-svg = "=0.15.1"
 typst-kit = { version = "=0.15.1", default-features = false, features = ["scan-fonts"] }
 
 [dev-dependencies]
+# Chaque fichier XHTML de l'EPUB est relu comme du XML dans les tests.
+roxmltree = "0.21"

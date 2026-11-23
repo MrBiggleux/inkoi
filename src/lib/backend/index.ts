@@ -120,6 +120,14 @@ export interface Backend {
     request: BookExportRequest,
     onProgress?: (progress: BookProgress) => void,
   ): Promise<Blob>;
+  /**
+   * EPUB 3 du livre (L1.6) : même assemblage que le PDF, un fichier XHTML par partie, table des
+   * matières de la liseuse, notes en fin de chapitre ; la police reste celle du lecteur.
+   */
+  bookExportEpub(
+    request: BookExportRequest,
+    onProgress?: (progress: BookProgress) => void,
+  ): Promise<Blob>;
   /** Interrompt un aperçu ou un export de livre (erreur `cancelled`). */
   bookCancel(opId: string): Promise<void>;
   /**

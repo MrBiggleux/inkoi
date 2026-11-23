@@ -2,7 +2,8 @@
 //!
 //! Crée en mémoire un livre de référence (24 chapitres, environ 85 000 mots, des notes de bas de
 //! page, une image), puis mesure l'assemblage depuis la base, la composition et l'aperçu.
-//! Usage : `cargo run --release -p inkoi-book --example perf [-- <sortie.pdf>]`
+//! Mesure aussi l'export EPUB (L1.6).
+//! Usage : `cargo run --release -p inkoi-book --example perf [-- <sortie.pdf> [<sortie.epub>]]`
 
 use std::time::Instant;
 
@@ -104,6 +105,7 @@ fn role(store: &SqliteStore, id: &str, role: &str) {
 
 fn main() {
     let output = std::env::args().nth(1);
+    let output_epub = std::env::args().nth(2);
     let words: Vec<&str> = WORDS.split_whitespace().collect();
     let mut rng = Rng(42);
     let store = SqliteStore::open_in_memory().unwrap();
@@ -150,18 +152,27 @@ fn main() {
     let (model, assets) = assemble(&store, &book, &options, &|_, _| {}, &|| false).unwrap();
     let preview = compose(&model, assets, Output::Preview(4), &book).unwrap();
     let t_preview = t2.elapsed();
+    let t3 = Instant::now();
+    let (model, assets) = assemble(&store, &book, &options, &|_, _| {}, &|| false).unwrap();
+    let epub = inkoi_book::epub::epub(&model, assets, &book, chrono::Utc::now()).unwrap();
+    let t_epub = t3.elapsed();
     let pdf = composed.pdf.unwrap();
     println!(
         "livre : {} pages, assemblage {:.0} ms, composition + PDF {:.0} ms (premier appel, polices comprises), \
-         aperçu de {} pages {:.0} ms, PDF {:.1} Mo",
+         aperçu de {} pages {:.0} ms, PDF {:.1} Mo ; EPUB (assemblage compris) {:.0} ms, {:.1} Mo",
         composed.pages,
         t_assemble.as_secs_f64() * 1000.0,
         t_pdf.as_secs_f64() * 1000.0,
         preview.previews.len(),
         t_preview.as_secs_f64() * 1000.0,
-        pdf.len() as f64 / 1e6
+        pdf.len() as f64 / 1e6,
+        t_epub.as_secs_f64() * 1000.0,
+        epub.len() as f64 / 1e6
     );
     if let Some(path) = output {
         std::fs::write(path, pdf).unwrap();
+    }
+    if let Some(path) = output_epub {
+        std::fs::write(path, epub).unwrap();
     }
 }

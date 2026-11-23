@@ -3,14 +3,16 @@
 //!
 //! L'avancement part vers l'interface par l'événement `inkoi://book-progress` ; une demande
 //! annulée (`books_cancel`) s'arrête entre deux parties, ou rend `cancelled` dès la fin de la
-//! composition, qui ne s'interrompt pas. Le PDF est rendu en binaire brut : l'interface
-//! l'enregistre ensuite à l'emplacement choisi dans « Enregistrer sous » (`files_write`).
+//! composition, qui ne s'interrompt pas. Le PDF et l'EPUB (L1.6) sont rendus en binaire brut :
+//! l'interface les enregistre ensuite à l'emplacement choisi dans « Enregistrer sous »
+//! (`files_write`).
 
 use std::collections::HashSet;
 use std::sync::Mutex;
 
 use inkoi_book::compose::{compose, Output};
-use inkoi_book::model::Labels;
+use inkoi_book::convert::Assets;
+use inkoi_book::model::{Book, Labels};
 use inkoi_book::{assemble, AssembleOptions, BookError};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -69,13 +71,14 @@ fn book_error(e: BookError) -> Error {
     }
 }
 
-/// Assemble puis compose le livre, avec l'avancement et l'annulation de `op_id`.
-async fn run(
+/// Assemble le livre puis le rend par `render` (composition Typst ou EPUB), hors du fil de
+/// l'interface, avec l'avancement et l'annulation de `op_id`.
+async fn run<T: Send + 'static>(
     app: AppHandle,
     state: &AppState,
     request: BookRequest,
-    output: Output,
-) -> CmdResult<inkoi_book::Composed> {
+    render: impl FnOnce(Book, Assets, &str) -> Result<T, BookError> + Send + 'static,
+) -> CmdResult<T> {
     let BookRequest {
         op_id,
         book_id,
@@ -119,15 +122,17 @@ async fn run(
     };
     let (book, assets) = assembled.map_err(book_error)?;
     emit("compose", 0, 1);
-    let composed = db::blocking(app, move |_| {
-        compose(&book, assets, output, &book_id).map_err(book_error)
-    })
-    .await?;
+    let rendered = db::blocking(app, move |_| render(book, assets, &book_id).map_err(book_error)).await?;
     if state.books.is_cancelled(&op_id) {
         return Err(err!(Cancelled));
     }
     emit("done", 1, 1);
-    Ok(composed)
+    Ok(rendered)
+}
+
+/// Composition Typst (PDF ou aperçu).
+fn typst(output: Output) -> impl FnOnce(Book, Assets, &str) -> Result<inkoi_book::Composed, BookError> + Send {
+    move |book, assets, id| compose(&book, assets, output, id)
 }
 
 /// PDF du livre, en binaire brut.
@@ -138,10 +143,26 @@ pub async fn books_export_pdf(
     request: BookRequest,
 ) -> CmdResult<tauri::ipc::Response> {
     let op_id = request.op_id.clone();
-    let result = run(app, &state, request, Output::Pdf).await;
+    let result = run(app, &state, request, typst(Output::Pdf)).await;
     state.books.finish(&op_id);
     let pdf = result?.pdf.ok_or(err!(Internal))?;
     Ok(tauri::ipc::Response::new(pdf))
+}
+
+/// EPUB 3 du livre (L1.6), en binaire brut : même assemblage que le PDF, aucune composition.
+#[tauri::command]
+pub async fn books_export_epub(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: BookRequest,
+) -> CmdResult<tauri::ipc::Response> {
+    let op_id = request.op_id.clone();
+    let result = run(app, &state, request, |book, assets, id| {
+        inkoi_book::epub::epub(&book, assets, id, chrono::Utc::now())
+    })
+    .await;
+    state.books.finish(&op_id);
+    Ok(tauri::ipc::Response::new(result?))
 }
 
 /// Aperçu : les premières pages du livre en SVG, et le nombre total de pages.
@@ -160,7 +181,7 @@ pub async fn books_preview(
     count: usize,
 ) -> CmdResult<BookPreview> {
     let op_id = request.op_id.clone();
-    let result = run(app, &state, request, Output::Preview(count.clamp(1, 12))).await;
+    let result = run(app, &state, request, typst(Output::Preview(count.clamp(1, 12)))).await;
     state.books.finish(&op_id);
     let composed = result?;
     Ok(BookPreview {

@@ -1,5 +1,5 @@
 /* Fenêtre « Manuscrit Word » (L1.11) : réglages groupés, puis la liste virtualisée des titres. */
-.manuscript-dialog {
+.modal.manuscript-dialog {
   width: min(920px, 96vw);
 }
 .manuscript {

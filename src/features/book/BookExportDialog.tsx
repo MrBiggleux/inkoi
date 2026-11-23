@@ -1,4 +1,4 @@
-import { FileText, Loader2, RefreshCw } from 'lucide-react';
+import { BookOpen, FileText, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { currentLocale, describeError, useT } from '@/i18n';
@@ -23,10 +23,12 @@ const PREVIEW_PAGES = 6;
 let lastOp = 0;
 const nextOp = (kind: string) => `book-${kind}-${Date.now()}-${++lastOp}`;
 
+type Format = 'pdf' | 'epub';
+
 /**
  * Fenêtre « Exporter le livre » (L1.5) : réglages de la page, du texte et des options (les mêmes
  * que le panneau de mise en page, enregistrés dans le livre), aperçu des premières pages composé
- * par le cœur (Typst), puis export PDF avec l'avancement et l'annulation.
+ * par le cœur (Typst), puis export PDF ou EPUB 3 (L1.6) avec l'avancement et l'annulation.
  *
  * Astuce React : l'aperçu est relancé par un compteur (`version`) incrémenté après chaque
  * enregistrement, plutôt que par le contenu lui-même : l'effet ne dépend que d'un nombre, et le
@@ -42,6 +44,8 @@ export function BookExportDialog({ page }: { page: Page }) {
   const [composed, setComposed] = useState(-1);
   const previewing = composed !== version;
   const [progress, setProgress] = useState<BookProgress | null>(null);
+  // Format en cours d'export (sablier sur son bouton).
+  const [format, setFormat] = useState<Format>('pdf');
   const exportOp = useRef<string | null>(null);
 
   const request = useCallback(
@@ -80,13 +84,17 @@ export function BookExportDialog({ page }: { page: Page }) {
     setDialog(null);
   };
 
-  const exportPdf = async () => {
-    const opId = nextOp('pdf');
+  const exportAs = async (target: Format) => {
+    const opId = nextOp(target);
     exportOp.current = opId;
+    setFormat(target);
     setProgress({ step: 'assemble', done: 0, total: 1 });
     try {
-      const blob = await backend.bookExportPdf(request(opId), setProgress);
-      const file = exportFilename(page.title, 'pdf');
+      const blob =
+        target === 'pdf'
+          ? await backend.bookExportPdf(request(opId), setProgress)
+          : await backend.bookExportEpub(request(opId), setProgress);
+      const file = exportFilename(page.title, target);
       if (await saveFile(file, blob)) {
         toast(t('exporting.exported', { file }), 'success');
         setDialog(null);
@@ -180,7 +188,9 @@ export function BookExportDialog({ page }: { page: Page }) {
             <span aria-live="polite">
               {progress.step === 'assemble'
                 ? t('pages.book.export.reading', { done: progress.done, total: progress.total })
-                : t('pages.book.export.typesetting')}
+                : format === 'pdf'
+                  ? t('pages.book.export.typesetting')
+                  : t('pages.book.export.packaging')}
             </span>
           </div>
         )}
@@ -195,11 +205,25 @@ export function BookExportDialog({ page }: { page: Page }) {
         )}
         <button
           type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => void exportAs('epub')}
+          data-tip={t('pages.book.export.epubHint')}
+        >
+          {busy && format === 'epub' ? (
+            <Loader2 size={15} className="spin" aria-hidden />
+          ) : (
+            <BookOpen size={15} aria-hidden />
+          )}{' '}
+          {t('pages.book.export.exportEpub')}
+        </button>
+        <button
+          type="button"
           className="btn primary"
           disabled={busy}
-          onClick={() => void exportPdf()}
+          onClick={() => void exportAs('pdf')}
         >
-          {busy ? (
+          {busy && format === 'pdf' ? (
             <Loader2 size={15} className="spin" aria-hidden />
           ) : (
             <FileText size={15} aria-hidden />

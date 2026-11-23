@@ -1231,6 +1231,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return demoBookPages(book.title, (book.content ?? {}) as BookContent, outline, count);
     },
     bookExportPdf: () => Promise.reject(new BackendError('unavailableInBrowser')),
+    bookExportEpub: () => Promise.reject(new BackendError('unavailableInBrowser')),
     async bookCancel(opId) {
       cancelledBooks.add(opId);
     },

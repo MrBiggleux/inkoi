@@ -254,6 +254,7 @@ pub fn run() {
             commands::books_outline,
             books::books_preview,
             books::books_export_pdf,
+            books::books_export_epub,
             books::books_cancel,
             manuscript::manuscript_open,
             manuscript::manuscript_import,

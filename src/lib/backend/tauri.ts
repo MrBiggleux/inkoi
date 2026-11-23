@@ -61,6 +61,15 @@ export const tauriBackend: Backend = {
       stop();
     }
   },
+  async bookExportEpub(request, onProgress) {
+    const stop = await bookEvents(request.opId, onProgress);
+    try {
+      const bytes = await invoke<ArrayBuffer>('books_export_epub', { request });
+      return new Blob([bytes], { type: 'application/epub+zip' });
+    } finally {
+      stop();
+    }
+  },
   bookCancel: (opId) => invoke('books_cancel', { opId }),
   searchPages: (query, limit) => invoke('pages_search', { query, limit }),
   async getDocState(id) {

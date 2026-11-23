@@ -72,3 +72,25 @@ Le livre est composé par le cœur (`crates/inkoi-book`, Typst) à partir de cet
   avec une police intégrée en repli.
 - **Langue** : `language` réduit à son code principal (`fr-CA` → `fr`), sinon celle de l'interface ; elle choisit la
   césure.
+
+## Export EPUB 3 (L1.6)
+
+Même assemblage que le PDF (`inkoi_book::epub`), sans composition :
+
+- **Archive** : `mimetype` (premier, sans compression), `META-INF/container.xml`, `OEBPS/content.opf`,
+  `OEBPS/nav.xhtml`, `OEBPS/toc.ncx`, `OEBPS/style.css`, `OEBPS/text/part-NNN.xhtml` (une partie par fichier, dans
+  l'ordre du plan) et `OEBPS/images/…` (images incorporées aux parties).
+- **Métadonnées** : titre, auteur (`dc:creator`), langue, éditeur, sous-titre (`dc:description`), date de l'export
+  (`dcterms:modified`). Identifiant : `urn:isbn:` suivi de l'ISBN s'il est renseigné, sinon l'identifiant du livre.
+- **Rôles** : `cover` (première image de la page, déclarée `cover-image`, sinon titre et auteur), `titlePage`,
+  `dedication`, `toc` (titre, texte facultatif puis la table des matières en liens) hors de la table des matières ;
+  les autres parties y figurent, imbriquées selon leur profondeur. Repères (`landmarks`) : couverture, page de titre,
+  table des matières, début du texte.
+- **Notes** : appel `epub:type="noteref"`, note `aside epub:type="footnote"` en fin de partie avec un lien retour ;
+  numérotation par chapitre ou sur tout le livre (`notesPerChapter`), comme le PDF.
+- **Mise en page** : une feuille de style sobre (alinéas, titres, citations, tableaux) sans police incorporée : la
+  liseuse garde la police et la taille choisies par le lecteur. Les réglages de page (format, marges, en-têtes) ne
+  s'appliquent qu'au PDF.
+
+Vérification locale : `cargo run --release -p inkoi-book --example perf -- livre.pdf livre.epub`, puis
+`java -jar epubcheck.jar livre.epub` (EPUBCheck 5, hors de l'installateur).

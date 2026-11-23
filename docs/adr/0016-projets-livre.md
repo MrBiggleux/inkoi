@@ -85,6 +85,11 @@ couvertures par partie.
   `epub:type="footnote"` en fin de chapitre, avec lien retour. Le format se construit avec
   fflate, sans nouvelle dépendance. Il est validé par **EPUBCheck** dans les tests, en local
   (outil Java, hors de l'installateur).
+
+  _Mise en œuvre (L1.6)_ : le modèle neutre étant construit par le cœur Rust (L1.5), l'archive
+  y est écrite aussi, avec la crate `zip` déjà employée par le cœur, plutôt qu'avec fflate dans
+  l'interface : le livre ne traverse pas le pont une seconde fois.
+
 - Les images des parties sont reprises des pièces jointes. Aucune ressource réseau n'est lue à
   l'export.
 

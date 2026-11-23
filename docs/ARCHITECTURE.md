@@ -1228,6 +1228,14 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
   recomposé après chaque enregistrement, SVG affichés en `<img>`), ouverte par « Exporter… » sur un livre ; le moteur
   de démonstration dessine des pages simplifiées (`demoPreview.ts`) et réserve le PDF à l'application.
 
+Export EPUB 3 (L1.6) : `inkoi_book::epub` écrit l'archive depuis le même modèle neutre (crate `zip`, `mimetype` en
+premier et sans compression) : un XHTML par partie, `content.opf` (identifiant `urn:isbn:` ou celui du livre,
+`dcterms:modified`, image de couverture), `nav.xhtml` (table des matières imbriquée selon la profondeur des parties,
+repères), `toc.ncx`, feuille de style sobre sans police incorporée. Les notes deviennent des `aside
+epub:type="footnote"` en fin de partie, avec lien retour, numérotées comme dans le PDF. Commande `books_export_epub`
+(même assemblage, avancement et annulation que le PDF, sans composition Typst) ; bouton « Exporter en EPUB » de
+`BookExportDialog`. Le moteur de démonstration réserve l'EPUB à l'application.
+
 Manuscrit Word (L1.11) : `inkoi-core::docx` lit le `.docx` (roxmltree) en blocs ProseMirror avec, pour chaque
 paragraphe, ses indices de titre (style « Titre n » ou « Heading n », niveau hiérarchique du paragraphe ou du style,
 gras, corps moyen) ; texte, marques, liens web, notes de bas de page et de fin, listes, tableaux et images incorporées

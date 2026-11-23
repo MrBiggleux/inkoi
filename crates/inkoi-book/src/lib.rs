@@ -7,6 +7,7 @@
 pub mod assemble;
 pub mod compose;
 pub mod convert;
+pub mod epub;
 pub mod model;
 
 pub use assemble::{assemble, AssembleOptions};

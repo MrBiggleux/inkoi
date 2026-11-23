@@ -199,10 +199,11 @@
   }
 }
 /* Fenêtre « Exporter le livre » (L1.5) : réglages à gauche, aperçu Typst à droite. */
-.book-export-dialog {
+/* `.modal` et `.modal-body` (shell.css, chargé après) ont la même spécificité : on les précise. */
+.modal.book-export-dialog {
   width: min(1080px, 96vw);
 }
-.book-export {
+.modal-body.book-export {
   display: grid;
   grid-template-columns: minmax(280px, 380px) 1fr;
   gap: 18px;
@@ -278,7 +279,7 @@
   accent-color: var(--accent);
 }
 @media (max-width: 760px) {
-  .book-export {
+  .modal-body.book-export {
     grid-template-columns: 1fr;
   }
 }
@@ -288,7 +289,7 @@
   }
 }
 /* Relecture du livre (L1.12) : choix des parties, puis la barre de la séance. */
-.book-review-dialog {
+.modal.book-review-dialog {
   width: min(620px, 96vw);
 }
 .book-review {

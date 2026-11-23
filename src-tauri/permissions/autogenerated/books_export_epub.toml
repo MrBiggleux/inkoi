@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-books-export-epub"
+description = "Enables the books_export_epub command without any pre-configured scope."
+commands.allow = ["books_export_epub"]
+
+[[permission]]
+identifier = "deny-books-export-epub"
+description = "Denies the books_export_epub command without any pre-configured scope."
+commands.deny = ["books_export_epub"]
