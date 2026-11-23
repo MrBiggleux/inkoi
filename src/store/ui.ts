@@ -3,7 +3,7 @@ import { zoneOf } from '@/bestiaire/docking';
 import { useLayout } from './layout';
 
 export type SettingsTab =
-  'general' | 'shortcuts' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'data';
+  'general' | 'shortcuts' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'imports' | 'data';
 /** Boîte de dialogue ouverte sur une page. */
 export type PageDialog = {
   type: 'move' | 'export' | 'saveTemplate' | 'cover';

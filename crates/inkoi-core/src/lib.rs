@@ -20,6 +20,7 @@ pub mod meta;
 pub mod model;
 pub mod notebook_pages;
 pub mod notion;
+pub mod obsidian;
 pub mod onenote;
 pub mod pool;
 pub mod search;

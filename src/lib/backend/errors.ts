@@ -104,6 +104,7 @@ export type ErrorCode =
   | 'unsupportedArchive'
   | 'notANotionExport'
   | 'notACraftExport'
+  | 'noNotesToImport'
   | 'transcribeModelMissing'
   | 'transcribeModelCorrupt'
   | 'transcribeFailed'

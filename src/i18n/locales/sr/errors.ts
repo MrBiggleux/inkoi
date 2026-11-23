@@ -112,6 +112,8 @@ export const errors: Messages['errors'] = {
   commandNoFolder: 'Prvo izaberite radnu fasciklu ovog bloka',
   notACraftExport:
     'Ova datoteka nije Craft izvoz: u programu Craft izvezite fasciklu ili dokument u formatu Markdown',
+  noNotesToImport:
+    'Nema beleški za uvoz: izaberite Markdown (.md) ili tekstualne (.txt) datoteke, ili fasciklu Obsidian trezora',
   keyringUnavailable:
     'Sistemski privezak za ključeve nije dostupan: ključ nije sačuvan (otključajte ga ili instalirajte GNOME Keyring ili KWallet na Linuxu)',
   notADocx: 'Ova datoteka nije Word dokument (.docx): u Word-u je sačuvajte u formatu .docx',

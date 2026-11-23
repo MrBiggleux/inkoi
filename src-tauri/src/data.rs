@@ -207,6 +207,88 @@ pub async fn data_import_craft(
     .map_err(|e| err!(Internal).detail(e))?
 }
 
+/// Importe des notes Markdown ou texte (fichiers choisis, ZIP ou dossier) ou un coffre Obsidian
+/// (dossier ou ZIP). Même lecteur que l'import Craft, mêmes règles (rien n'est écrasé, une
+/// transaction). `folder` : choisir un dossier plutôt que des fichiers.
+#[tauri::command]
+pub async fn data_import_markdown(
+    app: AppHandle,
+    window: WebviewWindow,
+    folder_title: String,
+    obsidian: bool,
+    folder: bool,
+) -> CmdResult<Option<NotionReport>> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let dialog = window.dialog().file().set_parent(&window);
+    if folder {
+        dialog.pick_folder(move |path| {
+            let _ = sender.send(path.map(|p| vec![p]));
+        });
+    } else if obsidian {
+        dialog
+            .add_filter("Coffre Obsidian (ZIP)", &["zip"])
+            .pick_file(move |path| {
+                let _ = sender.send(path.map(|p| vec![p]));
+            });
+    } else {
+        dialog
+            .add_filter("Markdown, texte", &["md", "markdown", "txt", "zip"])
+            .pick_files(move |paths| {
+                let _ = sender.send(paths);
+            });
+    }
+    let Some(paths) = receiver.await.map_err(|_| err!(Interrupted))? else {
+        return Ok(None);
+    };
+    let paths = paths
+        .into_iter()
+        .map(|p| p.into_path().map_err(|e| err!(Io).detail(e)))
+        .collect::<CmdResult<Vec<_>>>()?;
+    if paths.is_empty() {
+        return Ok(None);
+    }
+    let files = attachments_dir(&app)?;
+    let flavor = if obsidian {
+        craft::Flavor::Obsidian
+    } else {
+        craft::Flavor::Markdown
+    };
+    tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<NotionReport>> {
+        let state = app.state::<AppState>();
+        let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
+        let zip = paths.len() == 1 && paths[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"));
+        let plan = if folder {
+            // Dossier mis dans un ZIP temporaire (sans compression), effacé à la fermeture.
+            let temp = inkoi_core::obsidian::zip_folder(&paths[0], tempfile::tempfile()?)?;
+            craft::plan_with(std::io::BufReader::new(temp), &existing, flavor)
+        } else if zip {
+            craft::plan_with(
+                std::io::BufReader::new(std::fs::File::open(&paths[0])?),
+                &existing,
+                flavor,
+            )
+        } else {
+            let mut read = Vec::new();
+            for path in &paths {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                read.push((name, std::fs::read(path)?));
+            }
+            craft::plan_files(&read, &existing, flavor)
+        }
+        .map_err(|e| match e {
+            notion::NotionError::NotAnExport => err!(NoNotesToImport),
+            other => other.into(),
+        })?;
+        let store = db::writer(&state)?;
+        Ok(Some(plan.commit(&store, &files, &folder_title)?))
+    })
+    .await
+    .map_err(|e| err!(Internal).detail(e))?
+}
+
 /// Réglages repris d'une archive : ceux de l'interface. Le choix du fournisseur d'IA n'en fait pas
 /// partie : l'IA reste désactivée tant que l'utilisateur ne l'a pas choisie sur cet appareil. Les
 /// blocs de commande non plus (#318) : une archive ne peut ni les activer ni confirmer une commande.

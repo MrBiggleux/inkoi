@@ -388,6 +388,14 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
   Identifiants UUID v5 tirés du chemin : un second import ne duplique rien. `==texte==` devient un surlignage hors
   du code, `<callout>` un encadré ; un lien `craftdocs://` (document hors de l'export) garde son texte et figure au
   rapport. Un `.md` seul est enveloppé dans un ZIP en mémoire (`plan_markdown`).
+  - **Markdown, texte et Obsidian** (commande `data_import_markdown`, Réglages › Imports) : le même lecteur avec une
+    variante `craft::Flavor` (`Markdown`, `Obsidian`), qui choisit l'espace de noms des identifiants, l'icône du
+    dossier et les fichiers lus comme documents (`.txt` pour Markdown : un paragraphe par ligne, sans
+    interprétation). Fichiers choisis un à un : ZIP en mémoire (`plan_files`) ; dossier : ZIP temporaire sans
+    compression (`obsidian::zip_folder`, dossiers cachés exclus). `inkoi_core::obsidian` prépare chaque note avant
+    la conversion : en-tête YAML retiré, liens `[[Note]]`, `[[Note|texte]]`, `[[Note#Titre]]` et intégrations
+    `![[fichier]]` changés en liens Markdown relatifs, la note étant cherchée par son chemin puis par son nom
+    (le chemin le plus court), code intact ; un premier titre identique au nom de la note est retiré.
   - **Fidélité** (d'après des exports réels, l'export de Craft n'étant pas documenté) : `::texte::` est aussi un
     surlignage (ouvert en début de mot : `std::vector` reste du texte) ; un élément de liste `+` (raccourci des blocs
     dépliants de Craft) devient un bloc dépliant (`markdown::convert_craft`), son premier paragraphe ou titre en

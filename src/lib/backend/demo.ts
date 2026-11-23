@@ -1749,6 +1749,20 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return writeConverted(this, converted, folderTitle, '✏️');
     },
 
+    /* Markdown, texte, Obsidian : le navigateur ne choisit qu'un fichier (ZIP ou note), lu par
+       le même convertisseur ; les liens [[…]] d'Obsidian ne sont convertis que par le cœur. */
+    async dataImportMarkdown(folderTitle, { obsidian }) {
+      const file = await pick('.zip,.md,.markdown,.txt,application/zip,text/markdown,text/plain');
+      if (!file) return null;
+      let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
+      if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+        const name = file instanceof File ? file.name : 'Note.md';
+        bytes = zipMarkdown(name.replace(/\.txt$/i, '.md'), bytes);
+      }
+      const converted = readNotionExport(bytes, new Set(pages.keys()), 'craft');
+      return writeConverted(this, converted, folderTitle, obsidian ? '🔮' : '📝');
+    },
+
     async saveAttachment(data, name) {
       const id = crypto.randomUUID();
       attachments.set(id, { name, data });

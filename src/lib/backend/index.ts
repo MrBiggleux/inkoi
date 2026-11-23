@@ -305,6 +305,15 @@ export interface Backend {
    */
   dataImportCraft(folderTitle: string): Promise<NotionReport | null>;
   /**
+   * Importe des notes Markdown ou texte (fichiers, ZIP ou dossier) ou un coffre Obsidian (dossier
+   * ou ZIP : liens `[[…]]`, en-tête YAML retiré), avec la même règle et le même rapport.
+   * `folder` : choisir un dossier. `null` si l'utilisateur annule.
+   */
+  dataImportMarkdown(
+    folderTitle: string,
+    options: { obsidian: boolean; folder: boolean },
+  ): Promise<NotionReport | null>;
+  /**
    * Manuscrit Word (L1.11) : choisit un `.docx` et rend l'aperçu de son découpage (titres
    * repérés, rôle proposé) ; `null` si l'utilisateur annule. Rien n'est écrit avant
    * `manuscriptImport`.

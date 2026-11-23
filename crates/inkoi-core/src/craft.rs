@@ -30,17 +30,54 @@ use crate::notion::export::{
 };
 use crate::notion::markdown::{self, file_name};
 use crate::notion::{IssueCode, NotionError, NotionReport, Result};
-use crate::{PageKind, FIRST_SCHEMA};
+use crate::{obsidian, PageKind, FIRST_SCHEMA};
+
+/// Origine d'un import Markdown : le même lecteur, quelques règles propres à chacune.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flavor {
+    /// Export Craft (ZIP, TextBundle, `.md`).
+    Craft,
+    /// Fichiers Markdown ou texte (`.md`, `.txt`), seuls, en ZIP ou en dossier.
+    Markdown,
+    /// Coffre Obsidian : liens `[[…]]`, en-tête YAML, dossiers cachés ([`crate::obsidian`]).
+    Obsidian,
+}
+
+impl Flavor {
+    fn namespace(self) -> &'static str {
+        match self {
+            Flavor::Craft => "craft",
+            Flavor::Markdown => "markdown",
+            Flavor::Obsidian => "obsidian",
+        }
+    }
+
+    /// Icône du dossier qui reçoit l'import.
+    fn icon(self) -> &'static str {
+        match self {
+            Flavor::Craft => "✏️",
+            Flavor::Markdown => "📝",
+            Flavor::Obsidian => "🔮",
+        }
+    }
+
+    /// Fichier qui devient un document (le texte brut seulement pour l'import Markdown).
+    fn is_document(self, path: &str) -> bool {
+        is_markdown(path) || (self == Flavor::Markdown && extension(path) == "txt")
+    }
+}
 
 /// Identifiant de page stable d'un chemin de l'export : le même export, les mêmes pages.
-fn page_id(path: &str) -> String {
-    uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, format!("craft:{path}").as_bytes()).to_string()
+fn page_id(flavor: Flavor, path: &str) -> String {
+    let key = format!("{}:{path}", flavor.namespace());
+    uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, key.as_bytes()).to_string()
 }
 
 fn stem(path: &str) -> &str {
     let name = path.rsplit('/').next().unwrap_or(path);
     name.strip_suffix(".md")
         .or_else(|| name.strip_suffix(".markdown"))
+        .or_else(|| name.strip_suffix(".txt"))
         .unwrap_or(name)
 }
 
@@ -63,6 +100,7 @@ struct Node {
 }
 
 struct Tree {
+    flavor: Flavor,
     nodes: Vec<Node>,
     by_path: HashMap<String, usize>,
 }
@@ -85,7 +123,7 @@ impl Tree {
             return Some(*index);
         }
         let parent = self.owner(parent_dir(dir), documents, existing);
-        let id = page_id(&key);
+        let id = page_id(self.flavor, &key);
         let index = self.nodes.len();
         self.nodes.push(Node {
             path: String::new(),
@@ -101,9 +139,10 @@ impl Tree {
         Some(index)
     }
 
-    fn build(source: &Source, existing: &HashSet<String>) -> Tree {
-        let documents: HashSet<String> = source.files.keys().filter(|p| is_markdown(p)).cloned().collect();
+    fn build(source: &Source, existing: &HashSet<String>, flavor: Flavor) -> Tree {
+        let documents: HashSet<String> = source.files.keys().filter(|p| flavor.is_document(p)).cloned().collect();
         let mut tree = Tree {
+            flavor,
             nodes: Vec::new(),
             by_path: HashMap::new(),
         };
@@ -111,7 +150,7 @@ impl Tree {
         let mut sorted: Vec<&String> = documents.iter().collect();
         sorted.sort();
         for path in &sorted {
-            let id = page_id(path);
+            let id = page_id(flavor, path);
             tree.by_path.insert((*path).clone(), tree.nodes.len());
             tree.nodes.push(Node {
                 path: (*path).clone(),
@@ -186,7 +225,7 @@ impl Assets for PageAssets<'_> {
     }
 
     fn file(&mut self, href: &str, label: &str) -> Option<FileBlock> {
-        let path = self.resolve(href).filter(|p| !is_markdown(p))?;
+        let path = self.resolve(href).filter(|p| !self.tree.flavor.is_document(p))?;
         self.referenced.insert(path.clone());
         let size = self.source.files[&path].size;
         let kind = mime(&path);
@@ -328,11 +367,47 @@ pub fn highlights(text: &str) -> String {
 /// Lit et convertit un export Craft (ZIP), sans toucher à la base ; à écrire avec
 /// [`Plan::commit`]. `existing` : pages déjà présentes, ni converties ni réécrites (second import).
 pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> Result<Plan> {
+    plan_with(reader, existing, Flavor::Craft)
+}
+
+/// Texte brut (`.txt`) : un paragraphe par ligne, une seule ligne vide gardée entre deux.
+fn text_blocks(text: &str) -> Vec<Value> {
+    let mut blocks = Vec::new();
+    let mut blank = false;
+    for line in text.lines() {
+        let line = line.trim_end();
+        if line.is_empty() {
+            if !blank && !blocks.is_empty() {
+                blocks.push(b::paragraph(Vec::new()));
+            }
+            blank = true;
+            continue;
+        }
+        blank = false;
+        blocks.push(b::paragraph(vec![b::text(line, &[])]));
+    }
+    if blank
+        && blocks
+            .last()
+            .is_some_and(|b| b["content"].as_array().is_none_or(Vec::is_empty))
+    {
+        blocks.pop();
+    }
+    blocks
+}
+
+/// Comme [`plan`], pour l'origine donnée : Craft, Markdown ou texte, coffre Obsidian.
+pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>, flavor: Flavor) -> Result<Plan> {
     let mut source = Source::open(Box::new(reader))?;
-    if !source.files.keys().any(|p| is_markdown(p)) {
+    if flavor != Flavor::Craft {
+        // Réglages d'Obsidian, corbeille, fichiers cachés du système : rien à importer.
+        source.files.retain(|path, _| !obsidian::is_hidden(path));
+    }
+    if !source.files.keys().any(|p| flavor.is_document(p)) {
         return Err(NotionError::NotAnExport);
     }
-    let mut tree = Tree::build(&source, existing);
+    let vault = (flavor == Flavor::Obsidian).then(|| obsidian::VaultIndex::new(source.files.keys()));
+    let mut tree = Tree::build(&source, existing, flavor);
     let mut report = NotionReport::default();
     let mut attachments = BTreeMap::new();
     let mut referenced = HashSet::new();
@@ -343,7 +418,13 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
         }
         let path = tree.nodes[index].path.clone();
         let title = tree.nodes[index].title.clone();
-        let text = highlights(&read_text(&mut source, &path, &title, &mut report)?);
+        let raw = read_text(&mut source, &path, &title, &mut report)?;
+        let plain = extension(&path) == "txt";
+        let text = match &vault {
+            Some(vault) => highlights(&obsidian::prepare(&raw, &path, vault)),
+            None if plain => String::new(),
+            None => highlights(&raw),
+        };
         let mut assets = PageAssets {
             source: &mut source,
             tree: &tree,
@@ -355,10 +436,22 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
             referenced: &mut referenced,
             links: Vec::new(),
         };
-        let mut blocks = markdown::convert_craft(&text, &mut assets);
+        let mut blocks = if plain {
+            text_blocks(&raw)
+        } else {
+            markdown::convert_craft(&text, &mut assets)
+        };
         let links = assets.links;
-        if let Some(heading) = take_title(&mut blocks) {
-            tree.nodes[index].title = heading;
+        if flavor == Flavor::Obsidian {
+            // Obsidian titre une note par son nom ; un premier titre identique fait doublon.
+            let mut rest = blocks.clone();
+            if take_title(&mut rest).is_some_and(|h| h.eq_ignore_ascii_case(&title)) {
+                blocks = rest;
+            }
+        } else if !plain {
+            if let Some(heading) = take_title(&mut blocks) {
+                tree.nodes[index].title = heading;
+            }
         }
         tree.nodes[index].content = b::doc(blocks);
         tree.nodes[index].links = links;
@@ -368,7 +461,7 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     let loose: Vec<String> = source
         .files
         .keys()
-        .filter(|p| !is_markdown(p) && !referenced.contains(*p) && !is_preview(p))
+        .filter(|p| !flavor.is_document(p) && !referenced.contains(*p) && !is_preview(p))
         .cloned()
         .collect();
     for path in loose {
@@ -461,7 +554,20 @@ pub fn plan<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>) -> 
     // Pièces jointes des pages écrites seulement.
     let used: HashSet<String> = pages.iter().flat_map(|p| attachment_ids(&p.content)).collect();
     attachments.retain(|_, id| used.contains(id));
-    Ok(Plan::new(source, pages, attachments, report, "✏️"))
+    Ok(Plan::new(source, pages, attachments, report, flavor.icon()))
+}
+
+/// Fichiers Markdown ou texte choisis un à un : réunis dans un ZIP en mémoire (à plat), puis
+/// lus comme un export.
+pub fn plan_files(files: &[(String, Vec<u8>)], existing: &HashSet<String>, flavor: Flavor) -> Result<Plan> {
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, data) in files {
+        let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+        zip.start_file(name, zip::write::SimpleFileOptions::default())?;
+        std::io::Write::write_all(&mut zip, data)?;
+    }
+    let buffer = zip.finish()?.into_inner();
+    plan_with(std::io::Cursor::new(buffer), existing, flavor)
 }
 
 /// Un document Markdown seul (export d'un document, sans fichier) : enveloppé dans un ZIP en

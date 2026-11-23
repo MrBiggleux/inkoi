@@ -245,3 +245,51 @@
   flex: 1;
   max-width: 360px;
 }
+
+/* Réglages › Imports : une carte par origine (icône, accroche, boutons, marche à suivre). */
+.import-group {
+  margin: 20px 0 8px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.import-source {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.import-source-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--bg-elev-2);
+  font-size: 1.25rem;
+}
+.import-source-body {
+  flex: 1;
+  min-width: 0;
+}
+.import-source-body h4 {
+  margin: 0 0 2px;
+}
+.import-source-body .hint {
+  margin: 0 0 8px;
+}
+.import-howto summary {
+  margin-top: 6px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.import-howto .hint {
+  margin-top: 6px;
+}

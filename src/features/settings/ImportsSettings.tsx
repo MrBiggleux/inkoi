@@ -1,0 +1,221 @@
+import { FileText, FileUp, FolderOpen, Notebook, Package, Plug } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import notionLogo from '@/assets/connectors/notion.svg';
+import { openManuscript } from '@/features/manuscript/open';
+import { DictaphoneImport } from '@/features/voice/DictaphoneImport';
+import { currentLocale, describeError, t as translate, useT, type MessageKey } from '@/i18n';
+import { backend } from '@/lib/backend';
+import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/notionImport';
+import { isDemo } from '@/lib/platform';
+import { importIntoCurrentSpace } from '@/store/spaces';
+import { toast } from '@/store/toasts';
+import { useUiStore } from '@/store/ui';
+import { useWorkspace } from '@/store/workspace';
+import { NotionReportDialog } from './NotionReportDialog';
+
+/**
+ * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
+ * origine. Applications (Notion, Craft, Obsidian, OneNote, Word) puis fichiers (Markdown, texte,
+ * notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
+ * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
+ * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
+ */
+
+/** Dossier daté qui reçoit un import (`{date}` dans la langue de l'interface). */
+const datedTitle = (key: MessageKey) =>
+  translate(key, {
+    date: new Date().toLocaleDateString(currentLocale(), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  });
+
+type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown';
+
+/** Une origine d'import : nom, phrase d'accroche, boutons et marche à suivre repliable. */
+function Source({
+  icon,
+  title,
+  hint,
+  howTo,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  hint: string;
+  howTo?: string;
+  children: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <article className="import-source">
+      <span className="import-source-icon" aria-hidden>
+        {icon}
+      </span>
+      <div className="import-source-body">
+        <h4>{title}</h4>
+        <p className="hint">{hint}</p>
+        <div className="data-actions">{children}</div>
+        {howTo && (
+          <details className="import-howto">
+            <summary>{t('settings.imports.howTo')}</summary>
+            <p className="hint">{howTo}</p>
+          </details>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function ImportsSettings() {
+  const t = useT();
+  const [busy, setBusy] = useState<Busy | null>(null);
+  // Rapport du dernier import (même forme pour toutes les origines), avec le titre de sa fenêtre.
+  const [report, setReport] = useState<{ report: NotionReport; title?: string } | null>(null);
+
+  const run = async (kind: Busy, task: () => Promise<NotionReport | null>, title?: string) => {
+    setBusy(kind);
+    try {
+      const done = await task();
+      if (!done) return;
+      await importIntoCurrentSpace(done.folderId);
+      await useWorkspace.getState().refresh([]);
+      setReport({ report: done, title });
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const label = (kind: Busy, idle: string) => (busy === kind ? t('settings.data.importing') : idle);
+  const markdown = (obsidian: boolean, folder: boolean) =>
+    run(
+      obsidian ? 'obsidian' : 'markdown',
+      () =>
+        backend.dataImportMarkdown(
+          datedTitle(
+            obsidian
+              ? 'settings.imports.obsidianFolderTitle'
+              : 'settings.imports.markdownFolderTitle',
+          ),
+          { obsidian, folder },
+        ),
+      t(obsidian ? 'settings.imports.obsidianReport' : 'settings.imports.markdownReport'),
+    );
+
+  return (
+    <div className="section imports-settings">
+      <h3>{t('settings.imports.title')}</h3>
+      <p className="hint">{t('settings.imports.hint')}</p>
+
+      <h4 className="import-group">{t('settings.imports.appsTitle')}</h4>
+      <Source
+        icon={<img src={notionLogo} alt="" width={22} height={22} />}
+        title="Notion"
+        hint={t('settings.imports.notionHint')}
+        howTo={t('settings.data.notionHint')}
+      >
+        <button
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void run('notion', () => backend.dataImportNotion(notionFolderTitle()))}
+        >
+          <Package size={15} aria-hidden /> {label('notion', t('settings.data.notionImport'))}
+        </button>
+      </Source>
+      <Source
+        icon="✏️"
+        title="Craft"
+        hint={t('settings.imports.craftHint')}
+        howTo={t('settings.data.craftHint')}
+      >
+        <button
+          className="btn"
+          disabled={busy !== null}
+          onClick={() =>
+            void run(
+              'craft',
+              () => backend.dataImportCraft(craftFolderTitle()),
+              t('settings.data.craftReport'),
+            )
+          }
+        >
+          <Package size={15} aria-hidden /> {label('craft', t('settings.data.craftImport'))}
+        </button>
+      </Source>
+      <Source
+        icon="🔮"
+        title="Obsidian"
+        hint={t('settings.imports.obsidianHint')}
+        howTo={t('settings.imports.obsidianHowTo')}
+      >
+        {!isDemo && (
+          <button
+            className="btn"
+            disabled={busy !== null}
+            onClick={() => void markdown(true, true)}
+          >
+            <FolderOpen size={15} aria-hidden />{' '}
+            {label('obsidian', t('settings.imports.obsidianFolder'))}
+          </button>
+        )}
+        <button className="btn" disabled={busy !== null} onClick={() => void markdown(true, false)}>
+          <Package size={15} aria-hidden /> {t('settings.imports.obsidianZip')}
+        </button>
+      </Source>
+      <Source
+        icon={<Notebook size={20} />}
+        title="OneNote"
+        hint={t('settings.imports.onenoteHint')}
+      >
+        <button className="btn" onClick={() => useUiStore.getState().openSettings('connectors')}>
+          <Plug size={15} aria-hidden /> {t('settings.imports.onenoteOpen')}
+        </button>
+      </Source>
+      <Source icon={<FileText size={20} />} title="Word" hint={t('manuscript.menuHint')}>
+        <button className="btn" disabled={busy !== null} onClick={() => void openManuscript()}>
+          <FileUp size={15} aria-hidden /> {t('manuscript.menu')}
+        </button>
+      </Source>
+
+      <h4 className="import-group">{t('settings.imports.filesTitle')}</h4>
+      <Source
+        icon="📝"
+        title={t('settings.imports.markdownTitle')}
+        hint={t('settings.imports.markdownHint')}
+      >
+        <button
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void markdown(false, false)}
+        >
+          <FileUp size={15} aria-hidden /> {label('markdown', t('settings.imports.markdownFiles'))}
+        </button>
+        {!isDemo && (
+          <button
+            className="btn"
+            disabled={busy !== null}
+            onClick={() => void markdown(false, true)}
+          >
+            <FolderOpen size={15} aria-hidden /> {t('settings.imports.markdownFolderPick')}
+          </button>
+        )}
+      </Source>
+      <DictaphoneImport />
+      <p className="hint">{t('settings.imports.rule')}</p>
+
+      {report && (
+        <NotionReportDialog
+          title={report.title}
+          report={report.report}
+          onClose={() => setReport(null)}
+          onOpen={() =>
+            report.report.folderId && useWorkspace.getState().open(report.report.folderId)
+          }
+        />
+      )}
+    </div>
+  );
+}

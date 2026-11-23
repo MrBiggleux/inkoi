@@ -220,6 +220,8 @@ pub enum ErrorCode {
     NotANotionExport,
     /// Le fichier choisi n'est pas un export Craft en Markdown (ZIP ou `.md`).
     NotACraftExport,
+    /// Aucune note Markdown ou texte dans les fichiers, le dossier ou le ZIP choisis.
+    NoNotesToImport,
     /* Transcription (#322) */
     /// Modèle Whisper pas encore téléchargé.
     TranscribeModelMissing,

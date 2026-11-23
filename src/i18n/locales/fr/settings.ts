@@ -11,6 +11,7 @@ export const settings = {
     appearance: 'Apparence',
     ai: 'Intelligence artificielle',
     connectors: 'Connecteurs',
+    imports: 'Imports',
     sync: 'Synchronisation',
     data: 'Données',
   },
@@ -89,7 +90,37 @@ export const settings = {
     localNetworkSuggested: 'Cette adresse semble locale : l’option est sans doute nécessaire.',
   },
   /** Section « Données » : export et import de l'archive, import Notion, ancienne version web. */
+  imports: {
+    title: 'Imports',
+    hint: 'Faites entrer vos notes dans Inkoi, depuis une autre application ou depuis des fichiers. Tout se passe sur cet appareil.',
+    appsTitle: 'Depuis une application',
+    filesTitle: 'Depuis des fichiers',
+    howTo: 'Comment exporter ?',
+    notionHint: 'Pages, sous-pages et bases de données d’un export « Markdown & CSV ».',
+    craftHint: 'Espaces, dossiers et documents exportés en Markdown ou TextBundle.',
+    obsidianHint:
+      'Un coffre entier : dossiers, notes, liens [[…]] entre les notes, images et pièces jointes.',
+    obsidianHowTo:
+      'Choisissez le dossier de votre coffre (celui qui contient le dossier caché .obsidian), ou un ZIP de ce dossier. Les liens [[Note]], [[Note|texte]] et ![[image.png]] deviennent des liens de page et des images ; l’en-tête YAML des notes est retiré ; les réglages d’Obsidian et sa corbeille sont ignorés. Un lien vers une note absente garde son texte.',
+    obsidianFolder: 'Choisir le dossier du coffre',
+    obsidianZip: 'Choisir un ZIP du coffre',
+    obsidianFolderTitle: 'Importé d’Obsidian — {date}',
+    obsidianReport: 'Import depuis Obsidian',
+    onenoteHint:
+      'Vos carnets OneNote, section par section, avec l’encre : depuis le connecteur Microsoft (compte requis).',
+    onenoteOpen: 'Ouvrir le connecteur OneNote',
+    markdownTitle: 'Markdown et texte',
+    markdownHint:
+      'Des fichiers .md ou .txt, un ZIP ou tout un dossier : un document par fichier, les dossiers gardés.',
+    markdownFiles: 'Choisir des fichiers',
+    markdownFolderPick: 'Choisir un dossier',
+    markdownFolderTitle: 'Importé de fichiers — {date}',
+    markdownReport: 'Import de fichiers',
+    rule: 'Rien n’est écrasé : chaque import arrive dans un dossier daté de l’espace affiché, et un second import des mêmes notes ne crée pas de doublon. Ce qui ne se convertit pas tel quel est listé dans le rapport.',
+  },
   data: {
+    importsMoved:
+      'Les imports depuis Notion, Craft, Obsidian, OneNote, Word, Markdown et les notes vocales sont réunis dans',
     title: 'Toutes mes données',
     hint: "Une archive ZIP lisible sans Inkoi : toutes vos pages, vos réglages et vos pièces jointes. Les clés et les jetons, rangés dans le trousseau du système, n'en font jamais partie.",
     demoNote: 'En démonstration, elle contient les pages simulées.',

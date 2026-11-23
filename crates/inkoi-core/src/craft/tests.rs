@@ -268,17 +268,22 @@ fn contenu_accepte_par_l_editeur() {
             stack.extend(children.iter_mut().rev());
         }
     }
-    // Le document tel que l'éditeur le reçoit : l'amorce Yjs écrite par le cœur.
+    // Le document tel que l'éditeur le reçoit : l'amorce Yjs écrite par le cœur. Ses octets ne
+    // sont pas stables d'un lancement à l'autre (`yrs` range les attributs objet, comme ceux d'un
+    // lien, dans un `HashMap`) : on compare le contenu, et ce que l'amorce enregistrée redonne.
     let update = crate::ydoc::to_base64(&crate::ydoc::seed(&content, 1));
-    let fixture = serde_json::json!({ "content": content, "update": update });
-    let pretty = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     if std::env::var_os("INKOI_BLESS").is_some() {
-        std::fs::write(&path, &pretty).unwrap();
+        let fixture = serde_json::json!({ "content": content, "update": update });
+        std::fs::write(&path, serde_json::to_string_pretty(&fixture).unwrap() + "\n").unwrap();
     }
+    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_default()).unwrap_or_default();
+    let hint = "contenu changé : relancer avec INKOI_BLESS=1, puis `npx vitest run src/lib/craftSchema.test.ts`";
+    assert_eq!(fixture["content"], content, "{hint}");
+    let saved = crate::ydoc::from_base64(fixture["update"].as_str().unwrap_or_default()).unwrap();
     assert_eq!(
-        std::fs::read_to_string(&path).unwrap_or_default(),
-        pretty,
-        "contenu changé : relancer avec INKOI_BLESS=1, puis `npx vitest run src/lib/craftSchema.test.ts`"
+        crate::ydoc::to_json(&saved).unwrap(),
+        crate::ydoc::to_json(&crate::ydoc::seed(&content, 1)).unwrap(),
+        "{hint}"
     );
     let _ = report;
 }
@@ -323,4 +328,108 @@ fn textbundle_seul_ou_dans_un_export() {
             "{report:#?}"
         );
     }
+}
+
+/// Coffre Obsidian fictif : liens `[[…]]`, en-tête YAML, pièce jointe rangée ailleurs, dossier
+/// de réglages ignoré.
+fn vault() -> Vec<u8> {
+    zip_of(&[
+        (
+            "Coffre/Accueil.md",
+            "---\ntags: [maison]\n---\n# Accueil\n\nVoir [[Atlas|le projet]] et ![[plan.png]].\n".as_bytes(),
+        ),
+        (
+            "Coffre/Projets/Atlas.md",
+            b"Retour : [[Accueil]]. Absente : [[Inconnue]].\n",
+        ),
+        ("Coffre/Pi\u{e8}ces jointes/plan.png", PNG),
+        ("Coffre/.obsidian/app.json", b"{}"),
+        ("Coffre/.trash/vieux.md", b"# Vieux\n"),
+    ])
+}
+
+#[test]
+fn coffre_obsidian() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let report = plan_with(Cursor::new(vault()), &HashSet::new(), Flavor::Obsidian)
+        .unwrap()
+        .commit(&store, dir.path(), "Importé d'Obsidian")
+        .unwrap();
+    // Deux notes et leurs dossiers (Coffre, Projets) ; « Pièces jointes » ne range aucune page.
+    assert_eq!(report.pages, 4, "{report:#?}");
+    let pages = store.list_pages().unwrap();
+    let by_title = |title: &str| {
+        let summary = pages
+            .iter()
+            .find(|p| p.title == title)
+            .unwrap_or_else(|| panic!("{title} absent"));
+        store.get_page(&summary.id).unwrap()
+    };
+    assert!(pages.iter().all(|p| p.title != "Vieux" && p.title != "app"));
+    let (accueil, atlas) = (by_title("Accueil"), by_title("Atlas"));
+    // Titre égal au nom : pas de doublon dans le texte ; en-tête YAML retiré.
+    let text = text_of(&accueil.content);
+    assert!(!text.contains("tags"), "{text}");
+    assert!(find(&accueil.content, "heading").is_empty());
+    assert_eq!(
+        find(&accueil.content, "pageMention")[0]["attrs"]["pageId"],
+        atlas.id.as_str()
+    );
+    assert!(find(&accueil.content, "image")[0]["attrs"]["src"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:image/png"));
+    assert_eq!(
+        find(&atlas.content, "pageMention")[0]["attrs"]["pageId"],
+        accueil.id.as_str()
+    );
+    assert!(text_of(&atlas.content).contains("Inconnue"));
+
+    // Second import : rien n'est dupliqué ; l'export Craft du même chemin reste distinct.
+    let again = plan_with(
+        Cursor::new(vault()),
+        &pages.iter().map(|p| p.id.clone()).collect(),
+        Flavor::Obsidian,
+    )
+    .unwrap()
+    .commit(&store, dir.path(), "Importé d'Obsidian")
+    .unwrap();
+    assert_eq!(again.pages, 0);
+}
+
+#[test]
+fn fichiers_markdown_et_texte() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let files = vec![
+        (
+            "C:\\Notes\\Courses.txt".to_owned(),
+            "Pain\nLait\n\n\n# pas un titre\n".as_bytes().to_vec(),
+        ),
+        ("Idées.md".to_owned(), "# Idées\n\n- ==Vite==\n".as_bytes().to_vec()),
+    ];
+    let report = plan_files(&files, &HashSet::new(), Flavor::Markdown)
+        .unwrap()
+        .commit(&store, dir.path(), "Importé")
+        .unwrap();
+    assert_eq!(report.pages, 2);
+    let pages = store.list_pages().unwrap();
+    let courses = pages.iter().find(|p| p.title == "Courses").unwrap();
+    let content = store.get_page(&courses.id).unwrap().content;
+    // Texte brut : une ligne par paragraphe, une seule ligne vide, aucun Markdown interprété.
+    let paragraphs = find(&content, "paragraph");
+    assert_eq!(paragraphs.len(), 4, "{content}");
+    assert!(find(&content, "heading").is_empty());
+    assert!(text_of(&content).contains("# pas un titre"));
+    assert!(pages.iter().any(|p| p.title == "Idées"));
+    // Sans fichier de notes : refusé.
+    assert!(matches!(
+        plan_files(
+            &[("photo.png".to_owned(), PNG.to_vec())],
+            &HashSet::new(),
+            Flavor::Markdown
+        ),
+        Err(NotionError::NotAnExport)
+    ));
 }

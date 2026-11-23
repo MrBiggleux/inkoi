@@ -112,6 +112,8 @@ export const errors: Messages['errors'] = {
   commandNoFolder: 'First choose the working folder of this block',
   notACraftExport:
     'This file is not a Craft export: in Craft, export a folder or a document as Markdown',
+  noNotesToImport:
+    'No notes to import: choose Markdown (.md) or text (.txt) files, or an Obsidian vault folder',
   keyringUnavailable:
     'System keychain unavailable: the key was not saved (unlock it, or install GNOME Keyring or KWallet on Linux)',
   notADocx: 'This file is not a Word document (.docx): save it as .docx in Word',

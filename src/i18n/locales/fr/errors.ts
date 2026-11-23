@@ -123,6 +123,8 @@ export const errors = {
   commandNoFolder: 'Choisissez d’abord le dossier de travail de ce bloc',
   notACraftExport:
     'Ce fichier n’est pas un export Craft : dans Craft, exportez un dossier ou un document au format Markdown',
+  noNotesToImport:
+    'Aucune note à importer : choisissez des fichiers Markdown (.md) ou texte (.txt), ou le dossier d’un coffre Obsidian',
   keyringUnavailable:
     'Trousseau du système indisponible : la clé n’a pas été enregistrée (déverrouillez-le, ou installez GNOME Keyring ou KWallet sous Linux)',
   notADocx:

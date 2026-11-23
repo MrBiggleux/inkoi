@@ -6,4 +6,5 @@ permissions = [
   "allow-data-import",
   "allow-data-import-notion",
   "allow-data-import-craft",
+  "allow-data-import-markdown",
 ]

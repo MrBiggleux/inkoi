@@ -1,17 +1,14 @@
-import { Archive, Download, FileInput, FileUp, History, Upload } from 'lucide-react';
+import { Archive, Download, History, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { archiveFileName } from '@/lib/archive';
 import { currentLocale, describeError, t as translate, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { exportLegacyWebData, hasLegacyWebData } from '@/lib/legacyWeb';
-import { openManuscript } from '@/features/manuscript/open';
-import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/notionImport';
 import { isDemo } from '@/lib/platform';
 import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
-import { currentSpace, importIntoCurrentSpace } from '@/store/spaces';
-import { DictaphoneImport } from '@/features/voice/DictaphoneImport';
-import { NotionReportDialog } from './NotionReportDialog';
+import { currentSpace } from '@/store/spaces';
+import { useUiStore } from '@/store/ui';
 
 /**
  * « Toutes mes données » : une archive ZIP avec toutes les pages, les réglages (sans aucun
@@ -30,13 +27,8 @@ const importFolderTitle = (date = new Date()) =>
 
 export function DataSettings() {
   const t = useT();
-  const [busy, setBusy] = useState<'export' | 'import' | 'notion' | 'craft' | 'legacy' | null>(
-    null,
-  );
+  const [busy, setBusy] = useState<'export' | 'import' | 'legacy' | null>(null);
   const [legacy, setLegacy] = useState(false);
-  // Rapport du dernier import Notion ou Craft (même forme), avec le titre de sa fenêtre.
-  const [notionReport, setNotionReport] = useState<NotionReport | null>(null);
-  const [reportTitle, setReportTitle] = useState<string | undefined>();
 
   useEffect(() => {
     if (isDemo) void hasLegacyWebData().then(setLegacy);
@@ -84,26 +76,6 @@ export function DataSettings() {
       );
     });
 
-  const importNotion = () =>
-    run('notion', async () => {
-      const report = await backend.dataImportNotion(notionFolderTitle());
-      if (!report) return;
-      await importIntoCurrentSpace(report.folderId);
-      await useWorkspace.getState().refresh([]);
-      setReportTitle(undefined);
-      setNotionReport(report);
-    });
-
-  const importCraft = () =>
-    run('craft', async () => {
-      const report = await backend.dataImportCraft(craftFolderTitle());
-      if (!report) return;
-      await importIntoCurrentSpace(report.folderId);
-      await useWorkspace.getState().refresh([]);
-      setReportTitle(t('settings.data.craftReport'));
-      setNotionReport(report);
-    });
-
   const recoverLegacy = () =>
     run('legacy', async () => {
       const { blob, manifest } = await exportLegacyWebData();
@@ -133,45 +105,16 @@ export function DataSettings() {
       </div>
       <p className="hint">{t('settings.data.importHint')}</p>
 
-      <h3>{t('settings.data.notionTitle')}</h3>
-      <p className="hint">{t('settings.data.notionHint')}</p>
-      <div className="data-actions">
-        <button className="btn" onClick={importNotion} disabled={busy !== null}>
-          <FileInput size={15} />{' '}
-          {busy === 'notion' ? t('settings.data.importing') : t('settings.data.notionImport')}
+      <p className="hint">
+        {t('settings.data.importsMoved')}{' '}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => useUiStore.getState().openSettings('imports')}
+        >
+          {t('settings.sections.imports')}
         </button>
-      </div>
-      <p className="hint">{t('settings.data.notionRule')}</p>
-
-      <h3>{t('settings.data.craftTitle')}</h3>
-      <p className="hint">{t('settings.data.craftHint')}</p>
-      <div className="data-actions">
-        <button className="btn" onClick={importCraft} disabled={busy !== null}>
-          <FileInput size={15} />{' '}
-          {busy === 'craft' ? t('settings.data.importing') : t('settings.data.craftImport')}
-        </button>
-      </div>
-      <p className="hint">{t('settings.data.craftRule')}</p>
-
-      <h3>{t('manuscript.title')}</h3>
-      <p className="hint">{t('manuscript.menuHint')}</p>
-      <div className="data-actions">
-        <button className="btn" onClick={() => void openManuscript()} disabled={busy !== null}>
-          <FileUp size={15} /> {t('manuscript.menu')}
-        </button>
-      </div>
-
-      <DictaphoneImport />
-      {notionReport && (
-        <NotionReportDialog
-          title={reportTitle}
-          report={notionReport}
-          onClose={() => setNotionReport(null)}
-          onOpen={() =>
-            notionReport.folderId && useWorkspace.getState().open(notionReport.folderId)
-          }
-        />
-      )}
+      </p>
 
       {legacy && (
         <div className="card data-legacy">

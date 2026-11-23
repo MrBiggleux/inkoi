@@ -1,6 +1,7 @@
 import {
   Archive,
   Bot,
+  FileInput,
   FolderSync,
   Keyboard,
   Palette,
@@ -19,6 +20,7 @@ import { useT } from '@/i18n';
 import { useUiStore, type SettingsTab } from '@/store/ui';
 import { DataSettings } from './DataSettings';
 import { GeneralSettings } from './GeneralSettings';
+import { ImportsSettings } from './ImportsSettings';
 import { ShortcutsSettings } from './ShortcutsSettings';
 import './settings.css';
 
@@ -30,6 +32,7 @@ const SECTIONS: { id: SettingsTab; icon: typeof Palette }[] = [
   { id: 'ai', icon: Bot },
   { id: 'connectors', icon: Plug },
   { id: 'sync', icon: FolderSync },
+  { id: 'imports', icon: FileInput },
   { id: 'data', icon: Archive },
 ];
 
@@ -102,6 +105,7 @@ export function SettingsDialog() {
               )}
               {section === 'connectors' && <ConnectorsSettings />}
               {section === 'sync' && <SyncSettings />}
+              {section === 'imports' && <ImportsSettings />}
               {section === 'data' && <DataSettings />}
             </motion.div>
           </AnimatePresence>
