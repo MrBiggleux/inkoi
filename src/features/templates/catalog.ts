@@ -2,6 +2,8 @@ import { currentLocale, t, type Messages } from '@/i18n';
 import type { PageKind } from '@/lib/types';
 import { localizeFormula } from '@/lib/formula';
 import { useLanguageStore } from '@/store/language';
+import { BOOK_ROLE_KEY, ROLE_ICONS } from '@/lib/book';
+import type { BookRole } from '@/lib/types';
 import {
   b,
   bullets,
@@ -10,7 +12,9 @@ import {
   day,
   doc,
   empty,
+  footnote,
   h,
+  indexed,
   i,
   mark,
   notebook,
@@ -1144,6 +1148,93 @@ const tripTemplate = template({
   },
 });
 
+// --- Livres (L1.9, ADR 0016 §6) ----------------------------------------------------
+
+/** Partie d'un livre : un document, avec son rôle (un chapitre n'en a pas besoin) et son icône. */
+const bookPart = (
+  role: BookRole,
+  title: string,
+  ...content: Record<string, unknown>[]
+): TemplatePage => ({
+  kind: 'document',
+  title,
+  icon: ROLE_ICONS[role],
+  content: doc(...content),
+  ...(role !== 'chapter' && { appearance: { [BOOK_ROLE_KEY]: role } }),
+});
+
+/** Mise en page de départ : A5, langue de l'interface (césure, EPUB). */
+const bookContent = () => ({
+  language: useLanguageStore.getState().language,
+  format: { preset: 'a5' },
+});
+
+/** Pages de début communes : couverture, page de titre, table des matières. */
+const frontMatter = () => [
+  bookPart('cover', t('pages.book.roles.cover')),
+  bookPart('titlePage', t('pages.book.roles.titlePage')),
+  bookPart('toc', t('pages.book.roles.toc')),
+];
+
+const chapterTitle = (n: number) => t('pages.book.newChapter', { n });
+
+const novelTemplate = template({
+  id: 'roman',
+  category: 'creatif',
+  icon: '📕',
+  kind: 'book',
+  features: ['bookChapters', 'pdfEpub'],
+  build: () => ({
+    kind: 'book',
+    title: t('templates.book.novelTitle'),
+    icon: '📕',
+    content: bookContent(),
+    children: [
+      ...frontMatter(),
+      bookPart('chapter', chapterTitle(1), p(i(t('templates.book.novel1')))),
+      bookPart('chapter', chapterTitle(2), p(i(t('templates.book.novel2')))),
+      bookPart('chapter', chapterTitle(3), p(i(t('templates.book.novel3')))),
+    ],
+  }),
+});
+
+const essayTemplate = template({
+  id: 'essai',
+  category: 'creatif',
+  icon: '📘',
+  kind: 'book',
+  features: ['bookChapters', 'notesIndex', 'pdfEpub'],
+  build: () => {
+    // Termes marqués pour l'index (L1.7), présents dans les textes de départ.
+    const terms = t('templates.book.indexTerms').split(',');
+    // Premier chapitre : une note de bas de page d'exemple au bout du paragraphe.
+    const first = indexed(t('templates.book.essay1'), terms);
+    const withNote = {
+      ...first,
+      content: [...(first.content as unknown[]), footnote(t('templates.book.footnote'))],
+    };
+    return {
+      kind: 'book',
+      title: t('templates.book.essayTitle'),
+      icon: '📘',
+      content: bookContent(),
+      children: [
+        ...frontMatter(),
+        bookPart(
+          'introduction',
+          t('pages.book.roles.introduction'),
+          p(i(t('templates.book.intro'))),
+        ),
+        bookPart('chapter', chapterTitle(1), withNote),
+        bookPart('chapter', chapterTitle(2), indexed(t('templates.book.essay2'), terms)),
+        bookPart('chapter', chapterTitle(3), indexed(t('templates.book.essay3'), terms)),
+        // Vide : l'index est produit à l'export, depuis les termes marqués.
+        bookPart('index', t('pages.book.roles.index')),
+      ],
+    };
+  },
+});
+
 export const TEMPLATES: Template[] = [
   tasksTemplate,
   habitsTemplate,
@@ -1164,4 +1255,6 @@ export const TEMPLATES: Template[] = [
   tabTemplate,
   sketchTemplate,
   storyboardTemplate,
+  novelTemplate,
+  essayTemplate,
 ];

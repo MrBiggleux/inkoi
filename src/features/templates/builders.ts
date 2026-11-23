@@ -85,6 +85,11 @@ export const indexed = (value: string, terms: string[]): Node => {
   parts.push(rest);
   return p(...parts);
 };
+/** Note de bas de page (L1.1) : son texte est un attribut du nœud. */
+export const footnote = (value: string): Node => ({
+  type: 'footnote',
+  attrs: { content: [text(value)] },
+});
 export const empty = (): Node => ({ type: 'paragraph' });
 export const hr = (): Node => ({ type: 'horizontalRule' });
 export const quote = (value: string): Node => ({ type: 'blockquote', content: [p(value)] });

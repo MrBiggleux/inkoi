@@ -41,6 +41,25 @@ export function TemplatePreview({ kind, content }: { kind: PageKind; content?: u
       </div>
     );
   }
+  if (kind === 'book') {
+    return (
+      <div className="tpl-preview book">
+        <div className="leaf">
+          <span className="heading" />
+          <span />
+          <span />
+          <span className="short" />
+        </div>
+        <div className="leaf">
+          <span />
+          <span />
+          <span />
+          <span />
+          <span className="short" />
+        </div>
+      </div>
+    );
+  }
   if (kind === 'folder') {
     return (
       <div className="tpl-preview folder">

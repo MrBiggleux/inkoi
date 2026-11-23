@@ -266,6 +266,43 @@
   transform: translate(16px, -4px) rotate(7deg);
   opacity: 0.7;
 }
+/* Livre (L1.9) : un volume ouvert, reliure au milieu, lignes de texte sur chaque page. */
+.tpl-preview.book {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tpl-preview.book .leaf {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 62px;
+  height: 84px;
+  padding: 12px 8px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-md);
+}
+.tpl-preview.book .leaf:first-child {
+  border-radius: 6px 0 0 6px;
+  border-right: 2px solid var(--accent);
+}
+.tpl-preview.book .leaf:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.tpl-preview.book .leaf span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.tpl-preview.book .leaf span.heading {
+  width: 60%;
+  height: 6px;
+  margin-bottom: 4px;
+  background: var(--accent);
+}
+.tpl-preview.book .leaf span.short {
+  width: 70%;
+}
 
 @media (max-width: 720px) {
   .templates-layout {

@@ -29,6 +29,9 @@ export const templates: Messages['templates'] = {
     saved: 'Template saved to “My templates”',
   },
   features: {
+    bookChapters: 'Cover and chapters',
+    notesIndex: 'Notes and index',
+    pdfEpub: 'PDF and EPUB export',
     kanban: 'Kanban',
     reminders: 'Reminders',
     calendar: 'Calendar',
@@ -60,6 +63,14 @@ export const templates: Messages['templates'] = {
     budget: 'Budget',
   },
   catalog: {
+    roman: {
+      name: 'Novel',
+      description: 'A book ready to write: cover, title page, contents and three chapters.',
+    },
+    essai: {
+      name: 'Essay',
+      description: 'A reasoned book: introduction, three chapters, a sample footnote and an index.',
+    },
     taches: {
       name: 'Tasks and reminders',
       description:
@@ -140,5 +151,20 @@ export const templates: Messages['templates'] = {
       name: 'Plan a trip',
       description: 'A complete folder: itinerary on a calendar, packing checklist and budget.',
     },
+  },
+  book: {
+    novelTitle: 'My novel',
+    essayTitle: 'My essay',
+    novel1:
+      'Start with a scene: a place, a moment, a character who wants something. Delete this text when you are ready.',
+    novel2: 'Complicate things: an obstacle, an encounter, a hard decision.',
+    novel3: 'Head for the end: what changes for your character, and what they keep.',
+    intro:
+      'Present the question of the essay, why it matters, and the path the reader will follow.',
+    essay1: 'First argument: an idea, an example and the source that supports it.',
+    essay2: 'Second argument: a serious objection, and what answers it.',
+    essay3: 'Conclusion: what the argument establishes, and what remains open.',
+    footnote: 'A footnote: the reference of the source, for example.',
+    indexTerms: 'argument, source, objection',
   },
 };

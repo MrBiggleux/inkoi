@@ -109,7 +109,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   exportées en PDF et SVG, **PDF à annoter** (une page du carnet par page du PDF, rendu à la demande par pdf.js ; export
   du PDF annoté avec les pages d'origine vectorielles sous l'encre), 16 papiers
   (lignée, Seyès, Cornell, partition, tablature, millimétré, isométrique, storyboard, liste de tâches…) en 4 teintes dont ardoise
-- 🧩 **Modèles** : 18 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition…) et modèles personnels
+- 🧩 **Modèles** : 21 modèles (tâches, gestion de projet, CRM, budget, devis, habitudes, réunion, voyage, partition, livres **Roman** et
+  **Essai** prêts à écrire et à exporter…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
 - 📦 **Toutes mes données** (Réglages › Données) : une archive ZIP lisible (pages en JSON, pièces jointes, réglages,
   aucun secret) et son import sans rien écraser, dans un dossier à part ; récupération des données de l'ancienne
@@ -216,7 +217,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - • **Bullet journal** (commande « / ») : tâches •, événements ○ et notes –, tâches faites ×, migrées > ou
   planifiées <, entrées abandonnées barrées, priorité ✱ et inspiration ! dans la marge ; tout au clavier, raccourcis
   nommés, exports HTML, Markdown, Word et PDF
-- 📕 **Livres** (« Nouveau › Livre ») : parties dans l'arbre avec leur rôle (couverture, page de titre, chapitres,
+- 📕 **Livres** (« Nouveau › Livre », ou les modèles « Roman » et « Essai ») : parties dans l'arbre avec leur rôle (couverture, page de titre, chapitres,
   index…), « Ajouter un chapitre », plan réordonnable avec les mots de chaque partie (branches repliables, filtre, sélection multiple pour regrouper
   ou déplacer des centaines de parties d'un coup), **compteur de mots et objectifs** (mots, signes et temps de lecture de chaque document ; objectif du livre et du
   jour, mots écrits par jour, série, widget d'accueil), **mode lecture** (tout le livre à la suite, table des

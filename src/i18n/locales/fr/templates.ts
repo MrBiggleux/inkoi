@@ -33,6 +33,9 @@ export const templates = {
   },
   /** Points forts affichés sur les cartes (pastilles). */
   features: {
+    bookChapters: 'Couverture et chapitres',
+    notesIndex: 'Notes et index',
+    pdfEpub: 'Export PDF et EPUB',
     kanban: 'Kanban',
     reminders: 'Rappels',
     calendar: 'Calendrier',
@@ -65,6 +68,16 @@ export const templates = {
   },
   /** Nom et description de chaque modèle (par identifiant). */
   catalog: {
+    roman: {
+      name: 'Roman',
+      description:
+        'Un livre prêt à écrire : couverture, page de titre, table des matières et trois chapitres.',
+    },
+    essai: {
+      name: 'Essai',
+      description:
+        'Un livre argumenté : introduction, trois chapitres, une note de bas de page d’exemple et un index.',
+    },
     taches: {
       name: 'Tâches et rappels',
       description:
@@ -143,5 +156,21 @@ export const templates = {
       name: 'Préparer un voyage',
       description: 'Un dossier complet : itinéraire en calendrier, valise à cocher et budget.',
     },
+  },
+  /** Textes de départ des modèles de livre (L1.9). */
+  book: {
+    novelTitle: 'Mon roman',
+    essayTitle: 'Mon essai',
+    novel1:
+      'Commencez par une scène : un lieu, un moment, un personnage qui veut quelque chose. Effacez ce texte quand vous êtes prêt.',
+    novel2: 'Compliquez les choses : un obstacle, une rencontre, une décision difficile.',
+    novel3: 'Menez vers la fin : ce qui change pour votre personnage, et ce qu’il en garde.',
+    intro:
+      'Présentez la question de l’essai, pourquoi elle compte, et le chemin que suivra le lecteur.',
+    essay1: 'Premier argument : une idée, un exemple et la source qui l’appuie.',
+    essay2: 'Deuxième argument : une objection sérieuse, et ce qui y répond.',
+    essay3: 'Conclusion : ce que l’argument établit, et ce qui reste ouvert.',
+    footnote: 'Une note de bas de page : la référence de la source, par exemple.',
+    indexTerms: 'argument, source, objection',
   },
 };

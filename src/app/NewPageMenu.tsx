@@ -20,6 +20,27 @@ const KINDS: PageKind[] = [
   'folder',
 ];
 
+/** Modèles de livre proposés directement dans « Nouveau » (L1.9). */
+const BOOK_TEMPLATES = [
+  { id: 'roman', icon: '📕' },
+  { id: 'essai', icon: '📘' },
+] as const;
+
+// astuce React : un `import()` dynamique dans un gestionnaire d'évènement (et non au niveau du
+// module) garde le catalogue des modèles hors du morceau principal ; Vite en fait un fichier à
+// part, téléchargé au premier clic seulement. Pour un composant entier, c'est `React.lazy`.
+async function createBookFromTemplate(
+  id: (typeof BOOK_TEMPLATES)[number]['id'],
+  parentId: string | null,
+) {
+  const [{ TEMPLATES }, { instantiate }] = await Promise.all([
+    import('@/features/templates/catalog'),
+    import('@/features/templates/instantiate'),
+  ]);
+  const template = TEMPLATES.find((t) => t.id === id);
+  if (template) await instantiate(template.build(), parentId);
+}
+
 interface NewPageMenuProps {
   anchor: HTMLElement | null;
   onClose: () => void;
@@ -56,6 +77,27 @@ export function NewPageMenu({
           <span className="label">
             <strong>{KIND_INFO[kind].label}</strong>
             <small>{KIND_INFO[kind].description}</small>
+          </span>
+        </button>
+      ))}
+      <MenuSeparator />
+      {/* Livres prêts à écrire (L1.9) : le catalogue n'est chargé qu'au clic. */}
+      {BOOK_TEMPLATES.map(({ id, icon }) => (
+        <button
+          key={id}
+          className="menu-item rich"
+          onClick={() => {
+            onClose();
+            closeSidebarOnMobile();
+            void createBookFromTemplate(id, parentId);
+          }}
+        >
+          <span className="kind-badge" aria-hidden>
+            {icon}
+          </span>
+          <span className="label">
+            <strong>{t(`templates.catalog.${id}.name`)}</strong>
+            <small>{t(`templates.catalog.${id}.description`)}</small>
           </span>
         </button>
       ))}

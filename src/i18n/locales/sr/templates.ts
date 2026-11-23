@@ -29,6 +29,9 @@ export const templates: Messages['templates'] = {
     saved: 'Šablon je sačuvan u „Moji šabloni”',
   },
   features: {
+    bookChapters: 'Korice i poglavlja',
+    notesIndex: 'Napomene i indeks',
+    pdfEpub: 'Izvoz u PDF i EPUB',
     kanban: 'Kanban',
     reminders: 'Podsetnici',
     calendar: 'Kalendar',
@@ -60,6 +63,14 @@ export const templates: Messages['templates'] = {
     budget: 'Budžet',
   },
   catalog: {
+    roman: {
+      name: 'Roman',
+      description: 'Knjiga spremna za pisanje: korice, naslovna strana, sadržaj i tri poglavlja.',
+    },
+    essai: {
+      name: 'Esej',
+      description: 'Obrazložena knjiga: uvod, tri poglavlja, primer fusnote i indeks.',
+    },
     taches: {
       name: 'Zadaci i podsetnici',
       description:
@@ -139,5 +150,19 @@ export const templates: Messages['templates'] = {
       name: 'Priprema putovanja',
       description: 'Kompletna fascikla: plan puta u kalendaru, spisak za kofer i budžet.',
     },
+  },
+  book: {
+    novelTitle: 'Moj roman',
+    essayTitle: 'Moj esej',
+    novel1:
+      'Počnite scenom: mesto, trenutak, lik koji nešto želi. Obrišite ovaj tekst kada budete spremni.',
+    novel2: 'Zakomplikujte stvari: prepreka, susret, teška odluka.',
+    novel3: 'Krenite ka kraju: šta se menja za vaš lik, i šta od toga zadržava.',
+    intro: 'Predstavite pitanje eseja, zašto je važno, i put kojim će čitalac ići.',
+    essay1: 'Prvi argument: ideja, primer i izvor koji je podržava.',
+    essay2: 'Drugi argument: ozbiljan prigovor, i ono što na njega odgovara.',
+    essay3: 'Zaključak: šta argument utvrđuje, i šta ostaje otvoreno.',
+    footnote: 'Fusnota: na primer, referenca izvora.',
+    indexTerms: 'argument, izvor, prigovor',
   },
 };
