@@ -253,6 +253,29 @@ export const samples: Messages['samples'] = {
     },
   },
 
+  trackers: {
+    title: 'Monthly trackers',
+    intro:
+      'Tick a day with a click, a finger or a pen, or with the keyboard (arrows, then Space). Drag to fill several days at once.',
+    habits: 'Habits',
+    habitRows: {
+      sport: 'Exercise',
+      water: 'Drink 1.5 L of water',
+      read: 'Read 20 minutes',
+      bed: 'In bed before 11 pm',
+    },
+    mood: 'Mood',
+    reading: 'Reading',
+    handTitle: 'Handwritten trackers',
+    handHint: 'Tick, colour or cross with the pen; the highlighter fills a cell in one stroke.',
+    columns: {
+      book: 'Book',
+      author: 'Author',
+      started: 'Started',
+      finished: 'Finished',
+      rating: 'Rating',
+    },
+  },
   notebooks: {
     cornell: "Today's lecture",
     music: 'Composition',

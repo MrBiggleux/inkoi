@@ -253,6 +253,29 @@ export const samples: Messages['samples'] = {
     },
   },
 
+  trackers: {
+    title: 'Mesečna praćenja',
+    intro:
+      'Označite dan klikom, prstom ili olovkom, ili tastaturom (strelice, pa Razmak). Prevucite da popunite više dana odjednom.',
+    habits: 'Navike',
+    habitRows: {
+      sport: 'Vežbanje',
+      water: 'Popiti 1,5 l vode',
+      read: 'Čitati 20 minuta',
+      bed: 'U krevetu pre 23 h',
+    },
+    mood: 'Raspoloženje',
+    reading: 'Čitanje',
+    handTitle: 'Praćenja rukom',
+    handHint: 'Označite, obojite ili precrtajte olovkom; marker jednim potezom boji polje.',
+    columns: {
+      book: 'Knjiga',
+      author: 'Autor',
+      started: 'Početak',
+      finished: 'Kraj',
+      rating: 'Ocena',
+    },
+  },
   notebooks: {
     cornell: 'Današnje predavanje',
     music: 'Kompozicija',

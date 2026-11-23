@@ -13,6 +13,7 @@ import { bulletJournalExtensions } from './bulletJournal';
 import { BlockFormat } from './blockFormat';
 import { Callout, Column, Columns, tableExtensions, toggleExtensions } from './blocks';
 import { CalcBlock } from './CalcBlock';
+import { TrackerBlock } from './TrackerBlock';
 import { CodeBlock } from './codeBlock';
 import { ConfluenceListBlock, ConfluencePageBlock } from './confluenceBlocks';
 import { DatabaseInline } from './databaseView';
@@ -93,6 +94,7 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     TrailingNode,
     Italic,
     CalcBlock,
+    TrackerBlock,
     InlineCalc,
     // Notes de bas de page (L1.1, ADR 0016 §2).
     Footnote,

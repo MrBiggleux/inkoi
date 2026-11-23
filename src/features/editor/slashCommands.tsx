@@ -11,6 +11,7 @@ import { dateMentionContent } from './mentions';
 import type { DividerVariant } from './pageLayout';
 import { useTableGrid } from './tableGridStore';
 import { createSubpage } from './pageLinks';
+import { trackerNode } from '@/features/journal/trackers';
 
 /** Identifiant d'une commande : ses textes sont sous `editor.slash.items.<id>`. */
 export type SlashId = keyof Messages['editor']['slash']['items'];
@@ -124,6 +125,25 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         icon: '–',
         keywords: ['bullet journal', 'bujo', 'note'],
         run: (e, r) => e.chain().focus().deleteRange(r).setBulletKind('note').run(),
+      },
+      // Grilles de suivi du bullet journal (#115) : habitudes, humeur, lecture.
+      {
+        id: 'trackerHabit',
+        icon: '▦',
+        keywords: ['suivi', 'habitude', 'habit', 'tracker', 'bujo', 'routine', 'grille'],
+        run: (e, r) => insertBlock(e, r, trackerNode('habit')),
+      },
+      {
+        id: 'trackerMood',
+        icon: '☺',
+        keywords: ['suivi', 'humeur', 'mood', 'tracker', 'bujo', 'emotion'],
+        run: (e, r) => insertBlock(e, r, trackerNode('mood')),
+      },
+      {
+        id: 'trackerReading',
+        icon: '📖',
+        keywords: ['suivi', 'lecture', 'livre', 'reading', 'book', 'tracker', 'bujo'],
+        run: (e, r) => insertBlock(e, r, trackerNode('reading')),
       },
       {
         id: 'toggle',

@@ -1215,6 +1215,23 @@ entrée du journal : ni nouveau type ni nouvelle commande. Modèle pur et testé
   le document : aucune modification concurrente entre appareils, mais elle ne part pas dans les exports.
 - Un log n'est pas une entrée du journal intime : il n'est jamais scellé par le verrou (#111).
 
+### Suivis d'habitudes, d'humeur et de lecture (#115)
+
+- **Bloc `tracker`** (`features/editor/TrackerBlock.tsx`, atome TipTap) : la grille d'un mois, rangée dans ses
+  attributs (`kind`, `title`, `month`, `rows`, `marks` : ligne → `AAAA-MM-JJ` → valeur). Les objets passent tels quels
+  dans le JSON et dans Yjs (cartes imbriquées) : rien à changer dans le cœur. Modèle pur et testé dans
+  `features/journal/trackers.ts` (lecture défensive, cases, valeur suivante, totaux, déplacement au clavier, tableau
+  d'export).
+- **Même donnée au clavier et au stylet** : grille WAI-ARIA (une case dans l'ordre de tabulation, flèches, Début,
+  Fin, Espace, chiffres de l'humeur) ; les évènements pointeur (souris, doigt, stylet) tracent sur plusieurs jours,
+  affichés pendant le geste et écrits d'un coup au lâcher (`touch-action: none` sur les cases). Les cases étant
+  rangées par date complète, changer de mois ne perd rien.
+- **Exports** : `simplify` (`export/prosemirror.ts`) le change en titre et en tableau (`dataTable`), rendu par tous les
+  formats.
+- **Gabarits manuscrits** (`features/journal/trackerSheets.ts`, modèle « Suivis manuscrits ») : un carnet sur papier
+  pointillé, trois pages dont les traits suivent les points du papier (habitudes du mois, humeur de l'année, lectures),
+  des tracés et des zones de texte ordinaires.
+
 ### Projets Livre (L1.2, ADR 0016)
 
 Type de page `book` (`PageKind::Book`) dont le contenu est la mise en page (`BookContent`, `crates/inkoi-core/src/book.rs`,

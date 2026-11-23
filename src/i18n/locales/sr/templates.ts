@@ -61,6 +61,9 @@ export const templates: Messages['templates'] = {
     darkPaper: 'Tamni papir',
     folder: 'Fascikla',
     budget: 'Budžet',
+    trackers: 'Mreže praćenja',
+    handwriting: 'Rukom pisano',
+    dotPaper: 'Papir sa tačkama',
   },
   catalog: {
     roman: {
@@ -109,6 +112,16 @@ export const templates: Messages['templates'] = {
     reunion: {
       name: 'Zapisnik sa sastanka',
       description: 'Učesnici, dnevni red, odluke i zaduženja sa nosiocima.',
+    },
+    suivis: {
+      name: 'Mesečna praćenja',
+      description:
+        'Navike, raspoloženje i čitanje u mrežama, označeni tastaturom, prstom ili olovkom.',
+    },
+    suivisManuscrits: {
+      name: 'Praćenja rukom',
+      description:
+        'Sveska sa tačkama za popunjavanje olovkom: mesečne navike, raspoloženje u godini, čitanje.',
     },
     journal: {
       name: 'Dnevnik',

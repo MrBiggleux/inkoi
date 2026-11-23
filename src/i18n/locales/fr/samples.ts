@@ -254,6 +254,25 @@ export const samples = {
   },
 
   /** Titres des carnets créés par les modèles. */
+  /** Suivis du bullet journal (#115). */
+  trackers: {
+    title: 'Suivis du mois',
+    intro:
+      'Cochez un jour d’un clic, au doigt ou au stylet, ou au clavier (flèches, puis Espace). Glissez pour remplir plusieurs jours d’un coup.',
+    habits: 'Habitudes',
+    habitRows: {
+      sport: 'Sport',
+      water: 'Boire 1,5 L d’eau',
+      read: 'Lire 20 minutes',
+      bed: 'Couché avant 23 h',
+    },
+    mood: 'Humeur',
+    reading: 'Lectures',
+    handTitle: 'Suivis manuscrits',
+    handHint:
+      'Cochez, coloriez ou tracez une croix au stylet ; le surligneur colore une case d’un geste.',
+    columns: { book: 'Livre', author: 'Auteur', started: 'Début', finished: 'Fin', rating: 'Note' },
+  },
   notebooks: {
     cornell: 'Cours du jour',
     music: 'Composition',

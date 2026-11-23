@@ -65,6 +65,9 @@ export const templates = {
     darkPaper: 'Papier sombre',
     folder: 'Dossier',
     budget: 'Budget',
+    trackers: 'Grilles de suivi',
+    handwriting: 'Manuscrit',
+    dotPaper: 'Papier pointillé',
   },
   /** Nom et description de chaque modèle (par identifiant). */
   catalog: {
@@ -115,6 +118,16 @@ export const templates = {
     reunion: {
       name: 'Compte rendu de réunion',
       description: 'Participants, ordre du jour, décisions et actions avec responsables.',
+    },
+    suivis: {
+      name: 'Suivis du mois',
+      description:
+        'Habitudes, humeur et lectures en grilles, cochées au clavier, au doigt ou au stylet.',
+    },
+    suivisManuscrits: {
+      name: 'Suivis manuscrits',
+      description:
+        'Un carnet pointillé à remplir au stylet : habitudes du mois, humeur de l’année, lectures.',
     },
     journal: {
       name: 'Journal quotidien',

@@ -7,6 +7,8 @@ import { toEmbed } from '@/lib/embed';
 import { formatTimestamp } from '@/lib/transcribe';
 import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import { readFootnote } from '@/features/editor/footnoteModel';
+import { readTracker, trackerTable } from '@/features/journal/trackers';
+import { currentLocale } from '@/i18n';
 import type { TableData } from './table';
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
@@ -427,6 +429,32 @@ function simplify(node: PMNode): PMNode[] {
           content: [textNode(`▦ ${t('portfolio.exportPlaceholder')}`, [{ type: 'italic' }])],
         },
       ];
+    case 'tracker': {
+      // Grille de suivi (#115) : son titre et son mois, puis un tableau des jours.
+      const tracker = readTracker(node.attrs);
+      const kind = tracker.kind;
+      const month = new Date(`${tracker.month}-01T12:00:00`).toLocaleDateString(currentLocale(), {
+        month: 'long',
+        year: 'numeric',
+      });
+      const title = tracker.title || t(`editor.tracker.titlePlaceholder.${kind}`);
+      return [
+        { type: 'paragraph', content: [textNode(`${title} · ${month}`, [{ type: 'bold' }])] },
+        {
+          type: 'dataTable',
+          attrs: {
+            table: trackerTable(tracker, {
+              row:
+                kind === 'mood'
+                  ? t('journal.mood.label')
+                  : t(`editor.tracker.titlePlaceholder.${kind}`),
+              total: kind === 'mood' ? t('editor.tracker.average') : t('editor.tracker.total'),
+              untitled: t(`editor.tracker.rowPlaceholder.${kind}`),
+            }),
+          },
+        },
+      ];
+    }
     case 'drawing': {
       const svg = drawingNodeSvg(node.attrs);
       if (!svg) return [];

@@ -61,6 +61,9 @@ export const templates: Messages['templates'] = {
     darkPaper: 'Dark paper',
     folder: 'Folder',
     budget: 'Budget',
+    trackers: 'Tracker grids',
+    handwriting: 'Handwritten',
+    dotPaper: 'Dot paper',
   },
   catalog: {
     roman: {
@@ -109,6 +112,16 @@ export const templates: Messages['templates'] = {
     reunion: {
       name: 'Meeting notes',
       description: 'Attendees, agenda, decisions and action items with owners.',
+    },
+    suivis: {
+      name: 'Monthly trackers',
+      description:
+        'Habits, mood and reading in grids, ticked with the keyboard, a finger or a pen.',
+    },
+    suivisManuscrits: {
+      name: 'Handwritten trackers',
+      description:
+        'A dot-paper notebook to fill in with a pen: monthly habits, year of moods, reading.',
     },
     journal: {
       name: 'Daily journal',

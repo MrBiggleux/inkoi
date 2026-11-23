@@ -3,6 +3,8 @@ import type { PageKind } from '@/lib/types';
 import { localizeFormula } from '@/lib/formula';
 import { useLanguageStore } from '@/store/language';
 import { BOOK_ROLE_KEY, ROLE_ICONS } from '@/lib/book';
+import { trackerNode } from '@/features/journal/trackers';
+import { trackerSheets } from '@/features/journal/trackerSheets';
 import type { BookRole } from '@/lib/types';
 import {
   b,
@@ -877,6 +879,93 @@ const journalTemplate = template({
   }),
 });
 
+/** Suivis du mois (#115) : habitudes, humeur et lectures en grilles, cochées au clavier ou au stylet. */
+const trackersTemplate = template({
+  id: 'suivis',
+  category: 'personnel',
+  icon: '📊',
+  kind: 'document',
+  features: ['trackers', 'routine'],
+  build: () => {
+    const named = (kind: 'habit' | 'mood' | 'reading', title: string, rows: string[] = []) => {
+      const node = trackerNode(kind);
+      return {
+        ...node,
+        attrs: {
+          ...node.attrs,
+          title,
+          rows: rows.length
+            ? rows.map((label, n) => ({ id: `${kind}-${n}`, label }))
+            : node.attrs.rows,
+        },
+      };
+    };
+    return {
+      kind: 'document',
+      title: t('samples.trackers.title'),
+      icon: '📊',
+      content: doc(
+        p(i(t('samples.trackers.intro'))),
+        named('habit', t('samples.trackers.habits'), [
+          t('samples.trackers.habitRows.sport'),
+          t('samples.trackers.habitRows.water'),
+          t('samples.trackers.habitRows.read'),
+          t('samples.trackers.habitRows.bed'),
+        ]),
+        named('mood', t('samples.trackers.mood')),
+        named('reading', t('samples.trackers.reading'), ['', '']),
+      ),
+    };
+  },
+});
+
+/** Les mêmes suivis à la main (#115) : un carnet sur papier pointillé, trois pages tracées. */
+const handTrackersTemplate = template({
+  id: 'suivisManuscrits',
+  category: 'personnel',
+  icon: '🖋️',
+  kind: 'notebook',
+  features: ['handwriting', 'dotPaper'],
+  build: () => {
+    const now = new Date();
+    const locale = currentLocale();
+    const month = now.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+    const months = Array.from({ length: 12 }, (_, m) =>
+      new Date(2026, m, 1, 12).toLocaleDateString(locale, { month: 'narrow' }),
+    );
+    return {
+      kind: 'notebook',
+      title: t('samples.trackers.handTitle'),
+      icon: '🖋️',
+      content: trackerSheets(
+        {
+          habits: t('samples.trackers.habits'),
+          mood: t('samples.trackers.mood'),
+          reading: t('samples.trackers.reading'),
+          book: t('samples.trackers.columns.book'),
+          author: t('samples.trackers.columns.author'),
+          started: t('samples.trackers.columns.started'),
+          finished: t('samples.trackers.columns.finished'),
+          rating: t('samples.trackers.columns.rating'),
+          moods: [1, 2, 3, 4, 5].map((m) => t(`journal.mood.m${m as 1 | 2 | 3 | 4 | 5}`)) as [
+            string,
+            string,
+            string,
+            string,
+            string,
+          ],
+          hint: t('samples.trackers.handHint'),
+        },
+        {
+          month: month.charAt(0).toLocaleUpperCase(locale) + month.slice(1),
+          year: String(now.getFullYear()),
+          months,
+        },
+      ),
+    };
+  },
+});
+
 const weekTemplate = template({
   id: 'semaine',
   category: 'productivite',
@@ -1247,6 +1336,8 @@ export const TEMPLATES: Template[] = [
   budgetTemplate,
   readingTemplate,
   journalTemplate,
+  trackersTemplate,
+  handTrackersTemplate,
   tripTemplate,
   revisionTemplate,
   cornellTemplate,
