@@ -369,3 +369,16 @@ de référence (5 000 pages réparties en trois espaces). En ms, trois passages 
 - L'espace n'entre dans l'empreinte d'une page racine que hors « Personnel » : les empreintes existantes ne changent
   pas, donc rien n'est renvoyé après la mise à jour.
 - Le pic à 63,4 ms est isolé (machine partagée) ; les autres passages restent au niveau de `main`.
+
+## Puces du bullet journal dans le panneau Tâches (#116)
+
+Mesuré le 23 novembre 2026, même machine, build `--release` : `cargo run --release -p inkoi-core --example perf`, trois
+passages. L'indexation des tâches d'un document lit en plus le jour du registre dans `page_meta` (une lecture par la
+clé primaire) ; les bases n'en font aucune.
+
+| Opération                                    | Référence (E1.3)          | Après                     | Cible |
+| -------------------------------------------- | ------------------------- | ------------------------- | ----: |
+| Enregistrement du document de 2 000 blocs    | 24,1 à 32,1 / 16,2 à 23,0 | 24,7 à 33,2 / 16,0 à 22,0 |    30 |
+| Enregistrement d'une cellule (20 000 lignes) | 122 à 148 / 85 à 116      | 120 à 134 / 78 à 90       |   100 |
+
+Froid / chaud, en ms : aucune régression, les fourchettes se recouvrent.

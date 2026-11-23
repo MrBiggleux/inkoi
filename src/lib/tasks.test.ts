@@ -17,6 +17,7 @@ const suite = JSON.parse(
 ) as {
   database: Case;
   document: Case;
+  bulletLog: Case & { day: string; expectedWithoutDay: TaskItem[] };
   reminders: { cases: { date: string; reminder: string; at: string | null }[] };
 };
 
@@ -33,6 +34,12 @@ describe('tâches partagées avec le cœur (#98)', () => {
   it('documents', () => {
     const { pageId, content, expected } = suite.document;
     expect(documentTasks(pageId, content)).toEqual(expected);
+  });
+
+  it('puces du bullet journal : registre du jour et dates écrites (#116)', () => {
+    const { pageId, content, day, expected, expectedWithoutDay } = suite.bulletLog;
+    expect(documentTasks(pageId, content, day)).toEqual(expected);
+    expect(documentTasks(pageId, content)).toEqual(expectedWithoutDay);
   });
 
   it('heure des rappels', () => {

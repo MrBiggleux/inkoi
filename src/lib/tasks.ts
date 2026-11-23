@@ -75,18 +75,60 @@ function blockText(node: JsonNode): string {
   return (node.content ?? []).map(blockText).join('');
 }
 
+/** Puce de tâche du bullet journal (#116) encore à faire ou faite (ni migrée, ni planifiée, ni abandonnée). */
+export function isBulletTask(node: { type?: string; attrs?: Record<string, unknown> }): boolean {
+  if (node.type !== 'bulletEntry') return false;
+  const kind = node.attrs?.kind ?? 'task';
+  const state = node.attrs?.state ?? 'open';
+  return kind === 'task' && (state === 'open' || state === 'done');
+}
+
+/** Ligne propre d'une entrée (son premier paragraphe), sans ses entrées imbriquées. */
+const ownLine = (node: JsonNode): JsonNode | null =>
+  node.content?.find((c) => c.type === 'paragraph') ?? null;
+
+const hasDate = (node: JsonNode): boolean =>
+  (node.type === 'dateMention' && typeof node.attrs?.date === 'string' && !!node.attrs.date) ||
+  (node.content ?? []).some(hasDate);
+
+/** Préfixe de l'identifiant d'une puce sans date : `bullet:<rang parmi les puces de tâches>`. */
+export const BULLET_ROW = 'bullet:';
+
 /**
  * `documentAgendaItems` : les dates avec rappel, et les dates écrites dans une tâche (case à
- * cocher), terminées quand la tâche est cochée.
+ * cocher ou puce de tâche du bullet journal), terminées quand la tâche est faite. Dans le registre
+ * d'un jour (`day`, #114), une puce de tâche sans date prend le jour du registre (#116).
  */
-export function documentTasks(pageId: string, content: unknown): TaskItem[] {
+export function documentTasks(
+  pageId: string,
+  content: unknown,
+  day: string | null = null,
+): TaskItem[] {
   const items: TaskItem[] = [];
+  let bullets = 0;
   const visit = (node: JsonNode, task: JsonNode | null, block: JsonNode | null) => {
     if (!node || typeof node !== 'object') return;
-    const inTask = node.type === 'taskItem' ? node : task;
+    const bullet = isBulletTask(node);
+    const inTask = node.type === 'taskItem' || bullet ? node : task;
     const textBlock = node.content?.some((c) => c.type === 'text' || c.type === 'dateMention')
       ? node
       : block;
+    if (bullet) {
+      const rank = bullets++;
+      const line = ownLine(node);
+      const title = (line ? blockText(line) : '').replace(/\s+/g, ' ').trim();
+      // Puce vide (celle du registre tout juste créé) : rien à faire.
+      if (day && title && !(line && hasDate(line)))
+        items.push({
+          pageId,
+          rowId: `${BULLET_ROW}${rank}`,
+          propertyId: 'bullet',
+          title,
+          date: day,
+          reminder: 'none',
+          done: node.attrs?.state === 'done',
+        });
+    }
     if (node.type === 'dateMention' && typeof node.attrs?.date === 'string' && node.attrs.date) {
       const reminder = typeof node.attrs.reminder === 'string' ? node.attrs.reminder : 'none';
       if (reminder !== 'none' || inTask) {
@@ -99,7 +141,11 @@ export function documentTasks(pageId: string, content: unknown): TaskItem[] {
           title: (block ? blockText(block) : '').replace(/\s+/g, ' ').trim(),
           date: `${node.attrs.date}${time}`,
           reminder,
-          done: inTask ? inTask.attrs?.checked === true : node.attrs.done === true,
+          done: !inTask
+            ? node.attrs.done === true
+            : inTask.type === 'taskItem'
+              ? inTask.attrs?.checked === true
+              : inTask.attrs?.state === 'done',
         });
       }
     }
@@ -107,6 +153,19 @@ export function documentTasks(pageId: string, content: unknown): TaskItem[] {
   };
   visit(content as JsonNode, null, null);
   return items.filter((i) => i.rowId);
+}
+
+/**
+ * Jour d'un registre quotidien du bullet journal (`page_meta.appearance.bujo`, #114), sinon
+ * `null` : ses puces de tâches sans date en prennent le jour.
+ */
+export function logDay(appearance: unknown): string | null {
+  const bujo = obj(obj(appearance).bujo);
+  return bujo.kind === 'daily' &&
+    typeof bujo.period === 'string' &&
+    /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(bujo.period)
+    ? bujo.period
+    : null;
 }
 
 /** Textes des rappels et du menu de l'icône, dans la langue de l'interface (`background.rs`). */
@@ -143,8 +202,11 @@ export interface BackgroundSettings {
 }
 
 /** Tâches d'une page selon son type. */
-export function pageTasks(page: { id: string; kind: string; content: unknown }): TaskItem[] {
+export function pageTasks(
+  page: { id: string; kind: string; content: unknown },
+  appearance: unknown = null,
+): TaskItem[] {
   if (page.kind === 'database') return databaseTasks(page.id, page.content);
-  if (page.kind === 'document') return documentTasks(page.id, page.content);
+  if (page.kind === 'document') return documentTasks(page.id, page.content, logDay(appearance));
   return [];
 }

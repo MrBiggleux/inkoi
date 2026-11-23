@@ -1194,7 +1194,16 @@ Liste `bulletLog` d'entrées `bulletEntry` (`features/editor/bulletJournal.ts`),
 règles et signes dans `features/journal/bullets.ts` (pur, testé). Le signe est un bouton du NodeView (un clic fait ou
 défait une tâche) ; commandes `setBulletKind`, `setBulletState`, `toggleBulletMark` derrière des raccourcis nommés
 (`bulletTask`… dans `lib/shortcuts.ts`). Nœuds génériques pour Yjs, la recherche et la synchronisation ; exports HTML,
-Markdown, Word et PDF avec le signe à la place de la case. Les puces de tâches rejoindront le panneau Tâches (#116).
+Markdown, Word et PDF avec le signe à la place de la case. Les puces de tâches rejoignent le panneau Tâches (#116) :
+
+- une puce de tâche à faire ou faite (ni migrée, ni planifiée, ni abandonnée) compte comme une case à cocher : une date
+  écrite dedans en fait une tâche (`mention`), faite quand la puce l'est ;
+- dans le registre d'un jour (#114), une puce de tâche sans date et non vide prend le jour du registre (`propertyId`
+  `bullet`, `rowId` `bullet:<rang parmi les puces de tâches>`). Le cœur lit ce jour dans `page_meta` à l'indexation
+  (`log_day_of`) et recalcule les tâches de la page quand il change (`put_page_meta`) ;
+- extraction commune (`src/lib/tasks.ts`, `tasks.rs`, cas `bulletLog` de `tasks_cases.json`) ; cocher dans le panneau
+  fait ou rouvre la puce (`setBulletDone`, `setMentionDone` dans `features/editor/docAgenda.ts`) : la même donnée que
+  le clic sur le signe ou le raccourci.
 
 ### Logs du bullet journal (#114)
 

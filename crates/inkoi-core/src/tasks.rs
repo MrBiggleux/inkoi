@@ -7,7 +7,7 @@
 //! sonner même fenêtre fermée (`src-tauri/src/reminders.rs`).
 
 use chrono::{Duration, NaiveDate, NaiveDateTime};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -72,11 +72,54 @@ pub fn reminder_at(date: &str, reminder: &str) -> Option<NaiveDateTime> {
 
 /// Tâches d'une page, dans l'ordre de l'interface.
 pub fn extract(page_id: &str, kind: &PageKind, content: &Value) -> Vec<Task> {
+    extract_in(page_id, kind, content, None)
+}
+
+/// Tâches d'une page ; `day` est le jour d'un registre quotidien du bullet journal (#114), dont
+/// les puces de tâches sans date prennent le jour (#116).
+pub fn extract_in(page_id: &str, kind: &PageKind, content: &Value, day: Option<&str>) -> Vec<Task> {
     match kind {
         PageKind::Database => database_tasks(page_id, content),
-        PageKind::Document => document_tasks(page_id, content),
+        PageKind::Document => document_tasks(page_id, content, day),
         _ => Vec::new(),
     }
+}
+
+/// `isBulletTask` : puce de tâche à faire ou faite (ni migrée, ni planifiée, ni abandonnée).
+fn is_bullet_task(node: &Value) -> bool {
+    if str_of(node, "type") != Some("bulletEntry") {
+        return false;
+    }
+    let attrs = node.get("attrs");
+    let attr = |key: &str, default: &'static str| {
+        attrs
+            .and_then(|a| a.get(key))
+            .and_then(Value::as_str)
+            .unwrap_or(default)
+            .to_owned()
+    };
+    attr("kind", "task") == "task" && matches!(attr("state", "open").as_str(), "open" | "done")
+}
+
+/// Une date renseignée dans le nœud ou ses descendants.
+fn has_date(node: &Value) -> bool {
+    (str_of(node, "type") == Some("dateMention")
+        && node
+            .get("attrs")
+            .and_then(|a| str_of(a, "date"))
+            .is_some_and(|d| !d.is_empty()))
+        || children(node).iter().any(has_date)
+}
+
+/// Jour d'un registre quotidien (`page_meta.appearance.bujo`, #114), comme `logDay`.
+pub fn log_day(appearance: &Value) -> Option<String> {
+    let bujo = appearance.get("bujo")?;
+    if str_of(bujo, "kind") != Some("daily") {
+        return None;
+    }
+    let period = str_of(bujo, "period")?;
+    let valid = period.len() == 10 && NaiveDate::parse_from_str(period, "%Y-%m-%d").is_ok();
+    valid.then(|| period.to_owned())
 }
 
 fn str_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
@@ -170,13 +213,22 @@ fn collapse_spaces(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// `documentAgendaItems` : dates avec rappel, et dates écrites dans une tâche (cochée = faite).
-fn document_tasks(page_id: &str, content: &Value) -> Vec<Task> {
-    fn visit(node: &Value, task: Option<&Value>, block: Option<&Value>, page_id: &str, out: &mut Vec<Task>) {
+/// `documentAgendaItems` : dates avec rappel, et dates écrites dans une tâche (case à cocher ou
+/// puce de tâche du bullet journal, faite = cochée). Dans le registre d'un jour, une puce de tâche
+/// sans date prend ce jour (`bullet:<rang>`, #116).
+fn document_tasks(page_id: &str, content: &Value, day: Option<&str>) -> Vec<Task> {
+    struct Walk<'a> {
+        page_id: &'a str,
+        day: Option<&'a str>,
+        bullets: usize,
+        out: Vec<Task>,
+    }
+    fn visit(node: &Value, task: Option<&Value>, block: Option<&Value>, w: &mut Walk) {
         if !node.is_object() {
             return;
         }
-        let in_task = if str_of(node, "type") == Some("taskItem") {
+        let bullet = is_bullet_task(node);
+        let in_task = if str_of(node, "type") == Some("taskItem") || bullet {
             Some(node)
         } else {
             task
@@ -189,6 +241,24 @@ fn document_tasks(page_id: &str, content: &Value) -> Vec<Task> {
         } else {
             block
         };
+        if bullet {
+            let rank = w.bullets;
+            w.bullets += 1;
+            let line = children(node).iter().find(|c| str_of(c, "type") == Some("paragraph"));
+            let title = collapse_spaces(&line.map(block_text).unwrap_or_default());
+            let day = w.day.filter(|_| !title.is_empty() && !line.is_some_and(has_date));
+            if let Some(day) = day {
+                w.out.push(Task {
+                    page_id: w.page_id.to_owned(),
+                    row_id: format!("bullet:{rank}"),
+                    property_id: "bullet".into(),
+                    title,
+                    date: day.to_owned(),
+                    reminder: "none".into(),
+                    done: str_of(node.get("attrs").unwrap_or(&Value::Null), "state") == Some("done"),
+                });
+            }
+        }
         if str_of(node, "type") == Some("dateMention") {
             let attrs = node.get("attrs").cloned().unwrap_or(Value::Null);
             if let Some(date) = str_of(&attrs, "date").filter(|d| !d.is_empty()) {
@@ -199,11 +269,14 @@ fn document_tasks(page_id: &str, content: &Value) -> Vec<Task> {
                         .map(|t| format!("T{t}"))
                         .unwrap_or_default();
                     let done = match in_task {
-                        Some(task) => task.get("attrs").and_then(|a| a.get("checked")) == Some(&Value::Bool(true)),
+                        Some(task) if str_of(task, "type") == Some("taskItem") => {
+                            task.get("attrs").and_then(|a| a.get("checked")) == Some(&Value::Bool(true))
+                        }
+                        Some(task) => str_of(task.get("attrs").unwrap_or(&Value::Null), "state") == Some("done"),
                         None => attrs.get("done") == Some(&Value::Bool(true)),
                     };
-                    out.push(Task {
-                        page_id: page_id.to_owned(),
+                    w.out.push(Task {
+                        page_id: w.page_id.to_owned(),
                         row_id: attrs
                             .get("id")
                             .filter(|v| !v.is_null())
@@ -219,13 +292,18 @@ fn document_tasks(page_id: &str, content: &Value) -> Vec<Task> {
             }
         }
         for child in children(node) {
-            visit(child, in_task, text_block, page_id, out);
+            visit(child, in_task, text_block, w);
         }
     }
-    let mut out = Vec::new();
-    visit(content, None, None, page_id, &mut out);
-    out.retain(|t| !t.row_id.is_empty());
-    out
+    let mut walk = Walk {
+        page_id,
+        day,
+        bullets: 0,
+        out: Vec::new(),
+    };
+    visit(content, None, None, &mut walk);
+    walk.out.retain(|t| !t.row_id.is_empty());
+    walk.out
 }
 
 /// Migration n° 9 : tâches, rappels envoyés (repris de la liste de l'interface, pour ne pas
@@ -275,7 +353,13 @@ impl SqliteStore {
             "INSERT INTO tasks (page_id, seq, row_id, property_id, title, date, reminder, done)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         )?;
-        for (seq, task) in extract(page_id, kind, content).iter().enumerate() {
+        // Registre d'un jour (#114) : ses puces sans date en prennent le jour (#116).
+        let day = if *kind == PageKind::Document {
+            self.log_day_of(page_id)?
+        } else {
+            None
+        };
+        for (seq, task) in extract_in(page_id, kind, content, day.as_deref()).iter().enumerate() {
             insert.execute(params![
                 page_id,
                 seq as i64,
@@ -288,6 +372,20 @@ impl SqliteStore {
             ])?;
         }
         Ok(())
+    }
+
+    /// Jour du registre quotidien d'une page (`log_day` de ses métadonnées), sinon `None`.
+    pub(crate) fn log_day_of(&self, page_id: &str) -> Result<Option<String>> {
+        let appearance: Option<String> = self
+            .conn
+            .query_row("SELECT appearance FROM page_meta WHERE page_id = ?1", [page_id], |r| {
+                r.get(0)
+            })
+            .optional()?
+            .flatten();
+        Ok(appearance
+            .and_then(|a| serde_json::from_str::<Value>(&a).ok())
+            .and_then(|a| log_day(&a)))
     }
 
     /// Recalcule les tâches d'une page depuis son contenu enregistré (restauration). Un contenu
@@ -427,6 +525,16 @@ mod tests {
             let page = case["pageId"].as_str().unwrap();
             assert_eq!(extract(page, &kind, &case["content"]), expected(case), "{name}");
         }
+        // Puces du bullet journal (#116) : avec le jour du registre, puis sans.
+        let case = &suite["bulletLog"];
+        let page = case["pageId"].as_str().unwrap();
+        let day = case["day"].as_str();
+        assert_eq!(
+            extract_in(page, &PageKind::Document, &case["content"], day),
+            expected(case)
+        );
+        let without: Vec<Task> = serde_json::from_value(case["expectedWithoutDay"].clone()).unwrap();
+        assert_eq!(extract(page, &PageKind::Document, &case["content"]), without);
         for case in suite["reminders"]["cases"].as_array().unwrap() {
             let at = reminder_at(case["date"].as_str().unwrap(), case["reminder"].as_str().unwrap());
             let expected = case["at"]
@@ -456,6 +564,48 @@ mod tests {
             )
             .unwrap();
         id
+    }
+
+    #[test]
+    fn bullet_tasks_take_the_day_of_their_daily_log() {
+        let suite = suite();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let log = page(&store, PageKind::Document, &suite["bulletLog"]["content"]);
+        let rows = |store: &SqliteStore| -> Vec<String> {
+            store.list_tasks().unwrap().into_iter().map(|t| t.row_id).collect()
+        };
+        // Page ordinaire : seules les puces datées sont des tâches.
+        assert_eq!(rows(&store), ["m8", "m7"]);
+        // Devenue registre du 23 novembre (#114) : ses puces sans date en prennent le jour.
+        let mark = |day: Option<&str>| {
+            store
+                .update_page_meta(
+                    &log,
+                    crate::model::PageMetaPatch {
+                        appearance: Some(day.map(|d| serde_json::json!({ "bujo": { "kind": "daily", "period": d } }))),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        };
+        mark(Some("2026-11-23"));
+        assert_eq!(
+            rows(&store),
+            ["bullet:0", "bullet:1", "bullet:4", "bullet:5", "m8", "m7"]
+        );
+        // Une écriture du contenu garde le jour du registre.
+        store
+            .update_page(
+                &log,
+                PagePatch {
+                    content: Some(suite["bulletLog"]["content"].clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(store.list_tasks().unwrap().len(), 6);
+        mark(None);
+        assert_eq!(rows(&store), ["m8", "m7"]);
     }
 
     fn at(s: &str) -> NaiveDateTime {

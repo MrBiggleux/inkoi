@@ -1348,7 +1348,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async listTasks() {
       // Même extraction que le cœur (#98) ; ici, les pages simulées sont relues.
       return [...pages.values()]
-        .flatMap((page) => pageTasks(page))
+        .flatMap((page) => pageTasks(page, metas.get(page.id)?.appearance))
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     },
     async configureReminders() {

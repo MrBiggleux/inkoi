@@ -214,7 +214,8 @@ export function AgendaPanel() {
                     className="agenda-main"
                     onClick={() => {
                       open(item.pageId);
-                      if (item.propertyId !== 'mention')
+                      // Ligne de base seulement : une date ou une puce (#116) ouvre son document.
+                      if (item.propertyId !== 'mention' && item.propertyId !== 'bullet')
                         setOpenRow({ pageId: item.pageId, rowId: item.rowId });
                       closeSidebarOnMobile();
                     }}

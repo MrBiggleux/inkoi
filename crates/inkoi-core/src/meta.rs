@@ -168,8 +168,20 @@ impl SqliteStore {
         })
     }
 
-    /// Écrit les métadonnées telles quelles ; une ligne aux valeurs par défaut est supprimée.
+    /// Écrit les métadonnées telles quelles ; une ligne aux valeurs par défaut est supprimée. Le
+    /// jour d'un registre quotidien changé (#114), les tâches de la page sont recalculées : ses
+    /// puces sans date en prennent le jour (#116).
     pub(crate) fn put_page_meta(&self, meta: &PageMeta) -> Result<()> {
+        let day_before = self.log_day_of(&meta.page_id)?;
+        self.write_page_meta(meta)?;
+        let day_after = meta.appearance.as_ref().and_then(crate::tasks::log_day);
+        if day_before != day_after && self.page_exists(&meta.page_id)? {
+            self.reindex_tasks(&meta.page_id)?;
+        }
+        Ok(())
+    }
+
+    fn write_page_meta(&self, meta: &PageMeta) -> Result<()> {
         if !meta.pinned && meta.tags.is_empty() && meta.appearance.is_none() && meta.description.is_none() {
             self.conn
                 .execute("DELETE FROM page_meta WHERE page_id = ?1", [&meta.page_id])?;

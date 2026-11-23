@@ -9,7 +9,9 @@ import {
   type AgendaItem,
 } from '@/features/database/agenda';
 import type { DatabaseContent } from '@/features/database/model';
-import { documentAgendaItems, setMentionDone } from '@/features/editor/docAgenda';
+import { documentAgendaItems, setBulletDone, setMentionDone } from '@/features/editor/docAgenda';
+import { logDay } from '@/lib/tasks';
+import { useLibrary } from './library';
 import { dueGoogleReminders, reminderLabel } from '@/features/googleCalendar/agenda';
 import { currentLocale, t } from '@/i18n';
 import { notify } from '@/lib/notify';
@@ -64,7 +66,12 @@ export const useAgenda = create<AgendaState>((set, get) => ({
   updateDocument(pageId, content) {
     const items = [
       ...get().items.filter((i) => i.pageId !== pageId),
-      ...documentAgendaItems(pageId, content),
+      // Registre d'un jour (#114) : ses puces de tâches sans date en prennent le jour (#116).
+      ...documentAgendaItems(
+        pageId,
+        content,
+        logDay(useLibrary.getState().metas.get(pageId)?.appearance),
+      ),
     ];
     set({ items, urgentCount: countUrgent([...items, ...get().jira]) });
   },
@@ -90,9 +97,13 @@ export async function toggleAgendaItem(item: AgendaItem): Promise<void> {
   if (!item.done) playSound('check');
   const page = await backend.getPage(item.pageId);
   const { updateContent } = useWorkspace.getState();
-  // Date écrite dans un document : la tâche qui la contient est cochée.
-  if (item.propertyId === 'mention') {
-    const content = setMentionDone(page.content, item.rowId, !item.done);
+  // Date écrite dans un document : la tâche qui la contient est cochée. Puce du bullet journal
+  // sans date (#116) : elle est faite ou rouverte, la même donnée qu'au clavier.
+  if (item.propertyId === 'mention' || item.propertyId === 'bullet') {
+    const content =
+      item.propertyId === 'bullet'
+        ? setBulletDone(page.content, item.rowId, !item.done)
+        : setMentionDone(page.content, item.rowId, !item.done);
     await updateContent(item.pageId, content);
     useAgenda.getState().updateDocument(item.pageId, content);
     return;

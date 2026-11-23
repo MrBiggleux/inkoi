@@ -1,5 +1,5 @@
 {
-  "description": "Suite de cas partagée de l'extraction des tâches (#98). Lue par src/store/tasks.test.ts (agendaItems, documentAgendaItems) et crates/inkoi-core/src/tasks.rs (extract) : mêmes tâches, même ordre. Titre vide : l'interface affiche un titre par défaut traduit.",
+  "description": "Suite de cas partagée de l'extraction des tâches (#98). Lue par src/store/tasks.test.ts (agendaItems, documentAgendaItems, puces du bullet journal #116) et crates/inkoi-core/src/tasks.rs (extract) : mêmes tâches, même ordre. Titre vide : l'interface affiche un titre par défaut traduit.",
   "database": {
     "pageId": "base",
     "content": {
@@ -76,6 +76,61 @@
       { "pageId": "doc", "rowId": "m4", "propertyId": "mention", "title": "", "date": "2026-11-24", "reminder": "0", "done": false },
       { "pageId": "doc", "rowId": "m5", "propertyId": "mention", "title": "fait", "date": "2026-11-26", "reminder": "5", "done": true },
       { "pageId": "doc", "rowId": "m6", "propertyId": "mention", "title": "Projet revue @Ana", "date": "2026-11-27", "reminder": "15", "done": false }
+    ]
+  },
+  "bulletLog": {
+    "pageId": "log",
+    "day": "2026-11-23",
+    "content": { "type": "doc", "content": [
+      { "type": "bulletLog", "content": [
+        { "type": "bulletEntry", "attrs": { "kind": "task", "state": "open", "mark": "none" }, "content": [
+          { "type": "paragraph", "content": [{ "type": "text", "text": "Appeler   le garage" }] }
+        ] },
+        { "type": "bulletEntry", "attrs": { "kind": "task", "state": "done", "mark": "none" }, "content": [
+          { "type": "paragraph", "content": [{ "type": "text", "text": "Courses" }] }
+        ] },
+        { "type": "bulletEntry", "attrs": { "kind": "task", "state": "open", "mark": "none" }, "content": [
+          { "type": "paragraph", "content": [
+            { "type": "text", "text": "Rendre le livre " },
+            { "type": "dateMention", "attrs": { "id": "m7", "date": "2026-11-30", "reminder": null } }
+          ] }
+        ] },
+        { "type": "bulletEntry", "attrs": { "kind": "task", "state": "migrated", "mark": "none" }, "content": [
+          { "type": "paragraph", "content": [{ "type": "text", "text": "Ranger la cave" }] }
+        ] },
+        { "type": "bulletEntry", "attrs": { "kind": "event", "state": "open", "mark": "none" }, "content": [
+          { "type": "paragraph", "content": [{ "type": "text", "text": "Réunion d'équipe" }] }
+        ] },
+        { "type": "bulletEntry", "attrs": { "kind": "task", "state": "open", "mark": "none" }, "content": [
+          { "type": "paragraph" }
+        ] },
+        { "type": "bulletEntry", "attrs": { "kind": "task", "state": "done", "mark": "none" }, "content": [
+          { "type": "paragraph", "content": [{ "type": "text", "text": "Préparer" }] },
+          { "type": "bulletLog", "content": [
+            { "type": "bulletEntry", "attrs": { "kind": "task", "state": "open", "mark": "none" }, "content": [
+              { "type": "paragraph", "content": [{ "type": "text", "text": "Sous-tâche" }] }
+            ] }
+          ] }
+        ] },
+        { "type": "bulletEntry", "attrs": { "kind": "task", "state": "done", "mark": "none" }, "content": [
+          { "type": "paragraph", "content": [
+            { "type": "text", "text": "Payer " },
+            { "type": "dateMention", "attrs": { "id": "m8", "date": "2026-11-24", "reminder": null } }
+          ] }
+        ] }
+      ] }
+    ] },
+    "expected": [
+      { "pageId": "log", "rowId": "bullet:0", "propertyId": "bullet", "title": "Appeler le garage", "date": "2026-11-23", "reminder": "none", "done": false },
+      { "pageId": "log", "rowId": "bullet:1", "propertyId": "bullet", "title": "Courses", "date": "2026-11-23", "reminder": "none", "done": true },
+      { "pageId": "log", "rowId": "m7", "propertyId": "mention", "title": "Rendre le livre", "date": "2026-11-30", "reminder": "none", "done": false },
+      { "pageId": "log", "rowId": "bullet:4", "propertyId": "bullet", "title": "Préparer", "date": "2026-11-23", "reminder": "none", "done": true },
+      { "pageId": "log", "rowId": "bullet:5", "propertyId": "bullet", "title": "Sous-tâche", "date": "2026-11-23", "reminder": "none", "done": false },
+      { "pageId": "log", "rowId": "m8", "propertyId": "mention", "title": "Payer", "date": "2026-11-24", "reminder": "none", "done": true }
+    ],
+    "expectedWithoutDay": [
+      { "pageId": "log", "rowId": "m7", "propertyId": "mention", "title": "Rendre le livre", "date": "2026-11-30", "reminder": "none", "done": false },
+      { "pageId": "log", "rowId": "m8", "propertyId": "mention", "title": "Payer", "date": "2026-11-24", "reminder": "none", "done": true }
     ]
   },
   "reminders": {
