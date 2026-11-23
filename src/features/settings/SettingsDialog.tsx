@@ -1,4 +1,13 @@
-import { Archive, Bot, FolderSync, Palette, Plug, Settings, SlidersHorizontal } from 'lucide-react';
+import {
+  Archive,
+  Bot,
+  FolderSync,
+  Keyboard,
+  Palette,
+  Plug,
+  Settings,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { PersonalActionsSettings } from '@/features/ai/PersonalActionsSettings';
 import { AnimatePresence, motion } from 'motion/react';
 import { Modal } from '@/bestiaire/Modal';
@@ -10,11 +19,13 @@ import { useT } from '@/i18n';
 import { useUiStore, type SettingsTab } from '@/store/ui';
 import { DataSettings } from './DataSettings';
 import { GeneralSettings } from './GeneralSettings';
+import { ShortcutsSettings } from './ShortcutsSettings';
 import './settings.css';
 
 /** Sections, dans l'ordre ; leur nom est `settings.sections.<id>`. */
 const SECTIONS: { id: SettingsTab; icon: typeof Palette }[] = [
   { id: 'general', icon: SlidersHorizontal },
+  { id: 'shortcuts', icon: Keyboard },
   { id: 'appearance', icon: Palette },
   { id: 'ai', icon: Bot },
   { id: 'connectors', icon: Plug },
@@ -81,6 +92,7 @@ export function SettingsDialog() {
               transition={{ duration: 0.14 }}
             >
               {section === 'general' && <GeneralSettings />}
+              {section === 'shortcuts' && <ShortcutsSettings />}
               {section === 'appearance' && <ThemeEditor />}
               {section === 'ai' && (
                 <>

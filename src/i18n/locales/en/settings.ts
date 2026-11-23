@@ -5,6 +5,7 @@ export const settings: Messages['settings'] = {
   sectionsLabel: 'Settings sections',
   sections: {
     general: 'General',
+    shortcuts: 'Keyboard shortcuts',
     appearance: 'Appearance',
     ai: 'Artificial intelligence',
     connectors: 'Connectors',

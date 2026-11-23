@@ -233,3 +233,15 @@
   background: var(--bg-hover);
   color: var(--text);
 }
+
+/* Réglages › Raccourcis clavier : filtre au-dessus de la liste. */
+.shortcuts-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+.shortcuts-filter .input {
+  flex: 1;
+  max-width: 360px;
+}

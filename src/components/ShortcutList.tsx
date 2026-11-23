@@ -1,5 +1,12 @@
 import { useT } from '@/i18n';
-import { comboKeys, comboOf, SHORTCUT_GROUPS, SHORTCUTS, type ShortcutName } from '@/lib/shortcuts';
+import {
+  comboKeys,
+  comboOf,
+  matchesQuery,
+  SHORTCUT_GROUPS,
+  SHORTCUTS,
+  type ShortcutName,
+} from '@/lib/shortcuts';
 
 /**
  * Touches d'un raccourci nommé (`lib/shortcuts.ts`), une `<kbd>` par touche, puis sa variante
@@ -25,15 +32,28 @@ export function ShortcutKeys({ name }: { name: ShortcutName }) {
   );
 }
 
+/** Touches affichées d'un raccourci (et de sa variante), pour le filtre. */
+function keysOf(name: ShortcutName, t: ReturnType<typeof useT>): string[] {
+  const def = SHORTCUTS[name];
+  return [comboOf(name), ...(def.also ? [def.also] : [])].flatMap((combo) => comboKeys(combo, t));
+}
+
 /**
- * Tous les raccourcis, par groupe (#73) : réglages › Général, et l'aide (#74). La liste vient de
- * `SHORTCUT_GROUPS` ; un test vérifie qu'aucun raccourci n'y manque.
+ * Tous les raccourcis, par groupe (#73) : réglages › Raccourcis clavier, avec un filtre (`query`),
+ * et l'aide (#74). La liste vient de `SHORTCUT_GROUPS` ; un test vérifie qu'aucun n'y manque.
  */
-export function ShortcutList() {
+export function ShortcutList({ query = '' }: { query?: string }) {
   const t = useT();
+  const groups = SHORTCUT_GROUPS.map((group) => ({
+    ...group,
+    names: group.names.filter((name) =>
+      matchesQuery(query, t(`shortcuts.names.${name}`), keysOf(name, t)),
+    ),
+  })).filter((group) => group.names.length > 0);
+  if (!groups.length) return <p className="hint">{t('shortcuts.noMatch')}</p>;
   return (
     <div className="shortcut-list">
-      {SHORTCUT_GROUPS.map((group) => (
+      {groups.map((group) => (
         <section key={group.id} aria-labelledby={`shortcuts-${group.id}`}>
           <h4 id={`shortcuts-${group.id}`}>{t(`shortcuts.groups.${group.id}`)}</h4>
           <dl>

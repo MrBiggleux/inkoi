@@ -3,9 +3,15 @@ import type { Messages } from '../../index';
 export const shortcuts: Messages['shortcuts'] = {
   title: 'Keyboard shortcuts',
   hint: 'On macOS, ⌘ replaces Ctrl and ⌥ replaces Alt.',
+  filter: 'Filter shortcuts',
+  filterPlaceholder: 'Search an action or a key…',
+  noMatch: 'No shortcut matches.',
   groups: {
     app: 'Application',
     editing: 'Editing',
+    tasks: 'Tasks and bullet journal',
+    book: 'Book',
+    notebook: 'Handwritten notebooks',
     tree: 'Page tree',
     tabs: 'Tabs',
   },

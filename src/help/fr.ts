@@ -419,7 +419,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Sur macOS, ⌘ remplace Ctrl et ⌥ remplace Alt. La même liste se trouve dans Réglages › Général.',
+          text: 'Sur macOS, ⌘ remplace Ctrl et ⌥ remplace Alt. La même liste se trouve dans Réglages › Raccourcis clavier, avec un filtre.',
         },
         { type: 'shortcuts' },
       ],

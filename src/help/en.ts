@@ -413,7 +413,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'On macOS, ⌘ replaces Ctrl and ⌥ replaces Alt. The same list is in Settings › General.',
+          text: 'On macOS, ⌘ replaces Ctrl and ⌥ replaces Alt. The same list is in Settings › Keyboard shortcuts, with a filter.',
         },
         { type: 'shortcuts' },
       ],

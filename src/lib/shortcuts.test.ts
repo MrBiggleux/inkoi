@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LANGUAGES, translate } from '@/i18n';
 import type { Translate } from '@/i18n';
 import {
+  matchesQuery,
   matchesShortcut,
   SHORTCUT_GROUPS,
   SHORTCUTS,
@@ -54,6 +55,17 @@ describe('raccourcis nommés (#73)', () => {
     expect(shortcutText('submit', t, false)).toBe('Ctrl+Entrée');
     expect(shortcutText('movePage', t, false)).toBe('Alt+↑ / Alt+↓');
     expect(shortcutText('openLink', t, true)).toBe('⌘clic');
+  });
+
+  it('filtre par action ou par touche, sans casse ni accents', () => {
+    const keys = ['Ctrl', 'B'];
+    expect(matchesQuery('', 'Gras', keys)).toBe(true);
+    expect(matchesQuery('GRAS', 'Gras', keys)).toBe(true);
+    expect(matchesQuery('ctrl b', 'Gras', keys)).toBe(true);
+    expect(matchesQuery('ctrl+b', 'Gras', keys)).toBe(true);
+    expect(matchesQuery('⌘B', 'Gras', ['⌘', 'B'])).toBe(true);
+    expect(matchesQuery('detail tache', 'Détails de la tâche', [])).toBe(true);
+    expect(matchesQuery('italique', 'Gras', keys)).toBe(false);
   });
 
   it('chaque raccourci est listé une fois, avec un libellé dans chaque langue', () => {

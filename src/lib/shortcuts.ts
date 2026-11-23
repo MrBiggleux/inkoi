@@ -176,7 +176,7 @@ export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
 
 /** Groupes de la liste des raccourcis (réglages, aide), dans l'ordre d'affichage. */
 export const SHORTCUT_GROUPS: {
-  id: 'app' | 'editing' | 'tree' | 'tabs';
+  id: 'app' | 'editing' | 'tasks' | 'book' | 'notebook' | 'tree' | 'tabs';
   names: ShortcutName[];
 }[] = [
   {
@@ -209,17 +209,18 @@ export const SHORTCUT_GROUPS: {
       'submit',
       'openLink',
       'copyBlock',
+      'findInPage',
       'alignCenter',
       'alignRight',
       'alignJustify',
       'spelling',
       'footnote',
       'define',
-      'indexTerm',
-      'bookPrevPart',
-      'bookNextPart',
-      'notebookZoom',
-      'findInPage',
+    ],
+  },
+  {
+    id: 'tasks',
+    names: [
       'taskDetails',
       'bulletTask',
       'bulletEvent',
@@ -232,9 +233,24 @@ export const SHORTCUT_GROUPS: {
       'bulletInspiration',
     ],
   },
+  { id: 'book', names: ['indexTerm', 'bookPrevPart', 'bookNextPart'] },
+  { id: 'notebook', names: ['notebookZoom'] },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },
   { id: 'tabs', names: ['nextTab', 'prevTab', 'closeTab', 'reopenTab'] },
 ];
+
+/**
+ * Filtre de la page Raccourcis : un mot du libellé ou une touche (« gras », « ctrl b », « F2 »),
+ * sans tenir compte de la casse ni des accents. Tous les mots doivent se trouver.
+ */
+export function matchesQuery(query: string, label: string, keys: readonly string[]): boolean {
+  const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const haystack = plain(`${label} ${keys.join(' ')} ${keys.join('')}`);
+  return plain(query)
+    .split(/[\s+]+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
 
 /** Touches d'un raccourci nommé sur ce système (variante macOS comprise). */
 export function comboOf(name: ShortcutName, mac = isMac): Combo {

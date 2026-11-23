@@ -7,6 +7,7 @@ export const settings = {
   sectionsLabel: 'Sections des réglages',
   sections: {
     general: 'Général',
+    shortcuts: 'Raccourcis clavier',
     appearance: 'Apparence',
     ai: 'Intelligence artificielle',
     connectors: 'Connecteurs',

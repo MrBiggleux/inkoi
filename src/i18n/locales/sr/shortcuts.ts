@@ -3,9 +3,15 @@ import type { Messages } from '../../index';
 export const shortcuts: Messages['shortcuts'] = {
   title: 'Prečice na tastaturi',
   hint: 'Na macOS-u ⌘ zamenjuje Ctrl, a ⌥ zamenjuje Alt.',
+  filter: 'Filtriraj prečice',
+  filterPlaceholder: 'Pretražite radnju ili taster…',
+  noMatch: 'Nijedna prečica ne odgovara.',
   groups: {
     app: 'Aplikacija',
     editing: 'Uređivanje',
+    tasks: 'Zadaci i bullet journal',
+    book: 'Knjiga',
+    notebook: 'Rukopisne sveske',
     tree: 'Stablo stranica',
     tabs: 'Kartice',
   },

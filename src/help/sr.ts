@@ -419,7 +419,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Na macOS-u ⌘ zamenjuje Ctrl, a ⌥ zamenjuje Alt. Isti spisak je u Podešavanja › Opšte.',
+          text: 'Na macOS-u ⌘ zamenjuje Ctrl, a ⌥ zamenjuje Alt. Isti spisak je u Podešavanja › Prečice na tastaturi, sa filterom.',
         },
         { type: 'shortcuts' },
       ],

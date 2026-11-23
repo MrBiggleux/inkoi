@@ -5,6 +5,7 @@ export const settings: Messages['settings'] = {
   sectionsLabel: 'Odeljci podešavanja',
   sections: {
     general: 'Opšte',
+    shortcuts: 'Prečice na tastaturi',
     appearance: 'Izgled',
     ai: 'Veštačka inteligencija',
     connectors: 'Konektori',

@@ -2,9 +2,15 @@
 export const shortcuts = {
   title: 'Raccourcis clavier',
   hint: 'Sur macOS, ⌘ remplace Ctrl et ⌥ remplace Alt.',
+  filter: 'Filtrer les raccourcis',
+  filterPlaceholder: 'Rechercher une action ou une touche…',
+  noMatch: 'Aucun raccourci ne correspond.',
   groups: {
     app: 'Application',
     editing: 'Édition',
+    tasks: 'Tâches et bullet journal',
+    book: 'Livre',
+    notebook: 'Carnets manuscrits',
     tree: 'Arbre des pages',
     tabs: 'Onglets',
   },

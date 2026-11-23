@@ -2,7 +2,6 @@ import { shortcutText } from '@/lib/shortcuts';
 import { Select } from '@/bestiaire/Select';
 import { BookOpen, CircleHelp } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ShortcutList } from '@/components/ShortcutList';
 import { Setting, Switch } from '@/components/ui';
 import { UpdateSettings } from '@/features/updates/UpdateSettings';
 import { CommandSettings } from './CommandSettings';
@@ -94,9 +93,6 @@ export function GeneralSettings() {
           onChange={(on) => useDevTools.getState().setInkLatency(on)}
         />
       </Setting>
-      <h3>{t('shortcuts.title')}</h3>
-      <p className="hint">{t('shortcuts.hint')}</p>
-      <ShortcutList />
     </div>
   );
 }

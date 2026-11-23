@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { zoneOf } from '@/bestiaire/docking';
 import { useLayout } from './layout';
 
-export type SettingsTab = 'general' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'data';
+export type SettingsTab =
+  'general' | 'shortcuts' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'data';
 /** Boîte de dialogue ouverte sur une page. */
 export type PageDialog = {
   type: 'move' | 'export' | 'saveTemplate' | 'cover';
