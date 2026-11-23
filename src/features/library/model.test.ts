@@ -25,6 +25,7 @@ const page = (
   kind,
   position: 0,
   updatedAt,
+  spaceId: 'personal',
 });
 
 const PAGES = [

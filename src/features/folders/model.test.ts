@@ -16,7 +16,16 @@ const page = (
   title: string,
   updatedAt: string,
   parentId: string | null = 'f',
-): PageSummary => ({ id, parentId, title, icon: null, kind, position: 0, updatedAt });
+): PageSummary => ({
+  id,
+  parentId,
+  title,
+  icon: null,
+  kind,
+  position: 0,
+  updatedAt,
+  spaceId: 'personal',
+});
 
 const meta = (pageId: string, pinned: boolean): PageMeta => ({
   pageId,

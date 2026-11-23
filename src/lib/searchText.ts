@@ -15,6 +15,8 @@ export interface SearchBlock {
 /** Un résultat de recherche (`pages_search`). */
 export interface SearchHit {
   pageId: string;
+  /** Espace de la page (E1.3). */
+  spaceId: string;
   /** `''` : titre ; sinon le bloc trouvé. */
   block: string;
   /** Extrait, passages trouvés entre `MARK_START` et `MARK_END`. */

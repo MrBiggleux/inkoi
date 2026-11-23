@@ -37,11 +37,23 @@ export interface ArchiveAttachment {
   data: Uint8Array;
 }
 
+/** Espace tel qu'il est écrit dans `spaces.json` (E1.3). */
+export interface ArchiveSpace {
+  id: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  position: number;
+}
+
 export interface ArchiveContent {
   manifest: ArchiveManifest;
   pages: Page[];
   settings: Record<string, unknown>;
   attachments: ArchiveAttachment[];
+  /** Espaces et espace de chaque page (E1.3) ; absents d'une archive plus ancienne. */
+  spaces?: ArchiveSpace[];
+  pageSpaces?: Record<string, string>;
 }
 
 /** `inkoi-2026-10-30.zip` */
@@ -79,6 +91,8 @@ export function buildArchive(
       attachments.map(({ id, name, data }) => ({ id, name, size: data.byteLength })),
     ),
   };
+  if (content.spaces) files['spaces.json'] = json(content.spaces);
+  if (content.pageSpaces) files['page_spaces.json'] = strToU8(JSON.stringify(content.pageSpaces));
   // Les médias sont déjà compressés : rangés tels quels (niveau 0).
   for (const a of attachments) files[`attachments/${a.id}`] = [a.data, { level: 0 }];
   return { bytes: zipSync(files, { level: 6 }), manifest };
@@ -113,6 +127,8 @@ export function readArchive(bytes: Uint8Array): ArchiveContent {
     pages: parse<Page[]>('pages.json', []),
     settings: parse<Record<string, unknown>>('settings.json', {}),
     attachments,
+    spaces: parse<ArchiveSpace[]>('spaces.json', []),
+    pageSpaces: parse<Record<string, string>>('page_spaces.json', {}),
   };
 }
 

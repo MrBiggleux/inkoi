@@ -48,6 +48,15 @@ pub enum CoreError {
     /// Enveloppe ou entrée scellée abîmée : jamais remplacée.
     #[error("journal illisible")]
     JournalCorrupt,
+    /// Espace inconnu (E1.3, ADR 0017).
+    #[error("espace introuvable : {0}")]
+    SpaceNotFound(String),
+    /// Un espace qui contient des pages ne se supprime pas.
+    #[error("l'espace contient des pages : {0}")]
+    SpaceNotEmpty(String),
+    /// Le dernier espace ne se supprime pas.
+    #[error("le dernier espace ne peut pas être supprimé")]
+    LastSpace,
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

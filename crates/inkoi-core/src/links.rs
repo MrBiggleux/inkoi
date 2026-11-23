@@ -262,7 +262,7 @@ mod tests {
         // Corbeille : la source part avec ses liens, et revient avec eux.
         store.trash_page(&b).unwrap();
         assert!(store.backlinks(&target).unwrap().is_empty());
-        store.trash_restore(&b).unwrap();
+        store.trash_restore(&b, None).unwrap();
         assert_eq!(store.backlinks(&target).unwrap(), std::slice::from_ref(&b));
 
         // Page reçue d'un autre appareil (synchronisation, archive) : indexée aussi.

@@ -17,6 +17,7 @@ const page = (id: string, kind: PageSummary['kind'], daysAgo: number): PageSumma
   kind,
   position: 1,
   updatedAt: new Date(NOW - daysAgo * 86_400_000).toISOString(),
+  spaceId: 'personal',
 });
 const meta = (pageId: string, tags: string[]): PageMeta => ({
   pageId,

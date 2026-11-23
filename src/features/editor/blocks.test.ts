@@ -39,6 +39,7 @@ describe('liens entre pages', () => {
     kind: 'document' as const,
     position: 1,
     updatedAt,
+    spaceId: 'personal',
   });
   const pages = [
     page('a', 'Budget vacances', '2026-10-01'),

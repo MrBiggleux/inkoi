@@ -3,7 +3,11 @@
 
 export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio" | "book";
 
-export type PageSummary = { id: string, parentId: string | null, title: string, icon: string | null, kind: PageKind, position: number, updatedAt: string, };
+export type PageSummary = { id: string, parentId: string | null, 
+/**
+ * Espace de la page (E1.3, ADR 0017), sous-pages comprises.
+ */
+spaceId: string, title: string, icon: string | null, kind: PageKind, position: number, updatedAt: string, };
 
 export type Page = { id: string, parentId: string | null, title: string, icon: string | null, 
 /**
@@ -82,6 +86,21 @@ unlocked: boolean,
  * Entrées scellées, verrouillées ou non (compte sans rien déchiffrer).
  */
 sealed: number, };
+
+export type Space = { id: string, 
+/**
+ * Vide pour l'espace « Personnel » d'origine tant qu'il n'est pas renommé : l'interface
+ * affiche alors le nom traduit.
+ */
+name: string, icon: string | null, 
+/**
+ * Nom d'une teinte de la palette (jamais une couleur en dur), lu par l'interface.
+ */
+color: string | null, position: number, pages: number, createdAt: string, updatedAt: string, };
+
+export type NewSpace = { name: string, icon?: string | null, color?: string | null, };
+
+export type SpacePatch = { name?: string, icon?: string | null, color?: string | null, };
 
 export type BookFormat = { preset: string, width?: number, height?: number, };
 

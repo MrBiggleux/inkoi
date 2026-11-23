@@ -24,6 +24,7 @@ const summary = (id: string, kind: 'notebook' | 'folder') => ({
   kind,
   position: 0,
   updatedAt: '2026-11-17',
+  spaceId: 'personal',
 });
 
 let stop: () => void;

@@ -83,6 +83,7 @@ pub async fn onenote_import(
                 ImportFolder {
                     title: &folder_title,
                     icon: "📓",
+                    space: None,
                 },
             )
         }))

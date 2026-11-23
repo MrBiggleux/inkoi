@@ -332,3 +332,23 @@ Mesuré le 23 novembre 2026, build de production : `cargo run --release -p inkoi
 | Écriture du livre (1 partie, 421 articles), transaction |       552 ms |
 
 Cible de la feuille de route : moins de 10 s pour 260 000 mots, hors du fil de l'interface.
+
+## Espaces (E1.3, ADR 0017)
+
+Mesuré le 23 novembre 2026, même machine, build `--release` : `cargo run --release -p inkoi-core --example perf`. La
+génération répartit maintenant les branches racines des 5 000 pages entre trois espaces (« Personnel », « Travail »,
+« Livre ») ; « avant » est `main` sur sa propre base (un seul arbre). Froid / chaud, en ms, deux à trois passages :
+
+| Opération                                       |            Avant (`main`) |                     Après | Cible |
+| ----------------------------------------------- | ------------------------: | ------------------------: | ----: |
+| Ouverture de la base, arborescence, métadonnées | 13,8 à 19,1 / 11,1 à 16,1 | 14,9 à 18,9 / 11,6 à 16,8 |     — |
+| Enregistrement du document de 2 000 blocs       | 24,7 à 64,0 / 16,0 à 29,6 | 24,1 à 32,1 / 16,2 à 23,0 |    30 |
+| Rétroliens d'une page                           |     2,4 à 3,4 / 2,1 à 3,0 |     2,3 à 3,6 / 2,1 à 2,7 |     5 |
+| Recherche dans le contenu (FTS5, 50 résultats)  | 20,5 à 26,4 / 19,4 à 30,0 | 21,1 à 31,7 / 20,1 à 33,2 |    50 |
+| Recherche dans un espace (nouvelle)             |                         — | 21,7 à 33,1 / 21,2 à 31,6 |    50 |
+| Recherche pendant la frappe                     | 19,3 à 30,3 / 19,3 à 27,7 | 19,7 à 32,5 / 19,6 à 31,2 |    50 |
+
+- Aucune régression : les fourchettes se recouvrent (l'écart d'un passage à l'autre vient de la machine partagée).
+- La liste des pages lit une colonne de plus ; la recherche joint `pages` par sa clé pour l'espace et le filtre.
+- La règle « une sous-page a l'espace de son parent » ne parcourt une branche que si son espace change : un
+  déplacement dans le même espace coûte une lecture indexée de plus.

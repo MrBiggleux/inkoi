@@ -57,6 +57,29 @@ fn generate_into(dir: &Path) {
     let start = Instant::now();
     let store = SqliteStore::open(&path).expect("base");
     let landmarks = generate::generate(&store).expect("génération");
+    // Trois espaces (E1.3, ADR 0017) : les branches racines réparties tour à tour.
+    let mut spaces = vec![inkoi_core::PERSONAL_SPACE.to_owned()];
+    for name in ["Travail", "Livre"] {
+        let space = store
+            .create_space(inkoi_core::NewSpace {
+                name: name.into(),
+                ..Default::default()
+            })
+            .expect("espace");
+        spaces.push(space.id);
+    }
+    let roots: Vec<String> = store
+        .list_pages()
+        .expect("pages")
+        .into_iter()
+        .filter(|p| p.parent_id.is_none())
+        .map(|p| p.id)
+        .collect();
+    for (index, id) in roots.iter().enumerate() {
+        store
+            .move_page_to_space(id, &spaces[index % spaces.len()])
+            .expect("espace de la branche");
+    }
     let landmarks = serde_json::json!({
         "heavyDocument": landmarks.heavy_document,
         "heavyNotebook": landmarks.heavy_notebook,
@@ -416,6 +439,25 @@ fn run(dir: &Path) {
         (cold, warm),
         Some(50.0),
         "index par bloc, bm25 (#5)",
+    );
+    // Espaces (E1.3) : la même recherche, limitée à l'espace qui a le plus de pages.
+    let space = store
+        .list_spaces()
+        .expect("espaces")
+        .into_iter()
+        .max_by_key(|s| s.pages)
+        .expect("un espace");
+    let (cold, warm, in_space) = twice(|| {
+        store
+            .search_in("Lisbonne", 50, Some(&space.id))
+            .expect("recherche dans un espace")
+    });
+    assert!(in_space.iter().all(|hit| hit.space_id == space.id));
+    add(
+        "Recherche dans un espace (FTS5, filtre par l'index des pages)",
+        (cold, warm),
+        Some(50.0),
+        "E1.3 : 5 000 pages réparties en trois espaces",
     );
     let (cold, warm, _) = twice(|| store.search("lisb", 50).expect("recherche"));
     add(

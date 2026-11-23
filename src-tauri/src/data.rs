@@ -90,6 +90,7 @@ pub async fn data_import(
     window: WebviewWindow,
     state: State<'_, AppState>,
     folder_title: String,
+    space_id: Option<String>,
 ) -> CmdResult<Option<ImportReport>> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     window
@@ -108,7 +109,14 @@ pub async fn data_import(
     // Lecture et écriture hors du fil de l'interface (#95), sur l'écrivain, en une transaction.
     db::write(&state, move |store| {
         let file = std::io::BufReader::new(std::fs::File::open(path)?);
-        Ok(Some(archive::import(store, &files, &importable, &folder_title, file)?))
+        Ok(Some(archive::import(
+            store,
+            &files,
+            &importable,
+            &folder_title,
+            space_id.as_deref(),
+            file,
+        )?))
     })
     .await
 }

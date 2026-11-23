@@ -141,20 +141,6 @@ pub struct Page {
     pub updated_at: DateTime<Utc>,
 }
 
-impl From<&Page> for PageSummary {
-    fn from(page: &Page) -> Self {
-        Self {
-            id: page.id.clone(),
-            parent_id: page.parent_id.clone(),
-            title: page.title.clone(),
-            icon: page.icon.clone(),
-            kind: page.kind.clone(),
-            position: page.position,
-            updated_at: page.updated_at,
-        }
-    }
-}
-
 /// Version légère d'une page pour l'arborescence de la barre latérale.
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -162,6 +148,9 @@ impl From<&Page> for PageSummary {
 pub struct PageSummary {
     pub id: String,
     pub parent_id: Option<String>,
+    /// Espace de la page (E1.3, ADR 0017), sous-pages comprises.
+    #[serde(default)]
+    pub space_id: String,
     pub title: String,
     pub icon: Option<String>,
     pub kind: PageKind,
@@ -297,7 +286,7 @@ where
     serde_json::Value::deserialize(deserializer).map(Some)
 }
 
-mod double_option {
+pub(crate) mod double_option {
     use serde::{Deserialize, Deserializer};
 
     pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>

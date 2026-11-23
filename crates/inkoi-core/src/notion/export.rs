@@ -850,6 +850,7 @@ impl Plan {
                 ImportFolder {
                     title: folder_title,
                     icon: self.folder_icon,
+                    space: None,
                 },
             )
         })?;

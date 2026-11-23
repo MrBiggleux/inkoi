@@ -1296,6 +1296,29 @@ redessinées seulement quand leur page change ; au-delà de 200 pages, les secti
 impression : `features/export/pageTrees.ts` déplie chaque bloc en liste à puces des titres au moment de l'export. Le
 cœur n'a rien à apprendre (attributs génériques en Yjs, aucun texte à indexer).
 
+### Espaces (E1.3, ADR 0017)
+
+Plusieurs arborescences dans la même base : l'espace est un attribut de **chaque** page
+(`pages.space_id`, migration n° 18, index `pages_space(space_id, parent_id)`), table `spaces (id, name, icon, color,
+position, …)`. La migration crée « Personnel » (`personal`, nom vide : l'interface affiche le nom traduit) et lui
+donne toutes les pages. Liens, rétroliens, recherche, tâches et synchronisation restent communs ; l'interface filtre.
+
+- **Règle tenue par le cœur** (`crates/inkoi-core/src/spaces.rs`, ADR 0006) : une sous-page a l'espace de son parent.
+  Toute écriture qui peut changer un parent (`update_page_fields`, `update_page`, entrée scellée du journal,
+  `import_page` de la synchronisation et des imports, corbeille) appelle `settle_space`, qui ne parcourt la branche
+  (une requête récursive) que si son espace change. Remonter une page à la racine lui garde son espace.
+- **Commandes** : `spaces_list` (avec le nombre de pages), `spaces_create`, `spaces_update` (nom, icône, teinte : un
+  nom de la palette, jamais une couleur), `spaces_reorder`, `spaces_delete` (refusé pour un espace qui a des pages,
+  `spaceNotEmpty`, et pour le dernier, `lastSpace`), `pages_move_to_space` (la branche, à la racine de l'espace).
+  `pages_create` prend un `spaceId` facultatif (racine) et rend la page avec son espace ; `pages_search` filtre par
+  `spaceId` ; `trash_restore` reçoit l'espace courant pour une branche dont l'espace a disparu (la corbeille garde
+  l'espace d'origine, colonne `trash.space_id`).
+- **Archive** : `spaces.json` et `page_spaces.json` ; à l'import, les espaces manquants sont recréés (même
+  identifiant) et chacun reçoit son dossier « Données importées » ; une archive plus ancienne va dans l'espace demandé.
+- **Pas encore** : le sélecteur d'espace et les filtres de l'interface (E1.4), les espaces dans le coffre de
+  synchronisation (E1.5) ; d'ici là, une page reçue d'un autre appareil garde son espace, ou va dans le premier.
+- Moteur démo : seul l'espace des pages racines est gardé, celui d'une sous-page se lit en remontant à sa racine.
+
 ### Notes de bas de page (L1.1, ADR 0016 §2)
 
 Nœud en ligne et atomique `footnote` (`features/editor/footnotes.ts`) ; son texte est l'attribut `content`, le contenu

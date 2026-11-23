@@ -789,7 +789,7 @@ mod tests {
         // Corbeille aller-retour, puis réception d'un autre appareil.
         store.trash_page(&id).unwrap();
         assert!(store.stored_rows(&id).unwrap().is_empty());
-        store.trash_restore(&id).unwrap();
+        store.trash_restore(&id, None).unwrap();
         assert_eq!(store.get_page(&id).unwrap().content, edited);
         let mut copy = store.get_page(&id).unwrap();
         copy.id = "copie".into();
@@ -986,7 +986,7 @@ mod tests {
         first["content"] = doc("Gardé");
         write(&store, &id, content(vec![first]));
         store.trash_page(&id).unwrap();
-        store.trash_restore(&id).unwrap();
+        store.trash_restore(&id, None).unwrap();
         assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Gardé")));
     }
 

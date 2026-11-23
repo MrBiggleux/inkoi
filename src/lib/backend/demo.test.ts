@@ -33,6 +33,59 @@ describe('moteur de démonstration', () => {
     await expect(demo.getPage(child.id)).rejects.toMatchObject({ code: 'pageNotFound' });
   });
 
+  it('espaces (E1.3) : une sous-page suit son parent, un espace vide se supprime', async () => {
+    const demo = createDemoBackend();
+    const work = await demo.createSpace({ name: ' Travail ', color: 'blue' });
+    expect(work.name).toBe('Travail');
+    const project = await demo.createPage(
+      { parentId: null, title: 'Projet', icon: null, kind: 'document' },
+      work.id,
+    );
+    expect(project.spaceId).toBe(work.id);
+    const child = await demo.createPage({
+      parentId: project.id,
+      title: 'Tâches',
+      icon: null,
+      kind: 'document',
+    });
+    expect(child.spaceId).toBe(work.id);
+    const home = await demo.createPage({
+      parentId: null,
+      title: 'Maison',
+      icon: null,
+      kind: 'document',
+    });
+    expect(home.spaceId).toBe('personal');
+    // Sous une page de « Personnel », la branche change d'espace ; à la racine, elle le garde.
+    await demo.movePage(child.id, home.id, null);
+    expect((await demo.listPages()).find((p) => p.id === child.id)?.spaceId).toBe('personal');
+    await demo.movePage(child.id, null, null);
+    expect((await demo.listPages()).find((p) => p.id === child.id)?.spaceId).toBe('personal');
+    expect((await demo.movePageToSpace(child.id, work.id)).spaceId).toBe(work.id);
+    // Recherche limitée à un espace.
+    expect((await demo.searchPages('Tâches', 10, 'personal')).length).toBe(0);
+    expect((await demo.searchPages('Tâches', 10, work.id))[0]?.spaceId).toBe(work.id);
+    // Suppression : refusée tant qu'il y a des pages, puis pour le dernier espace.
+    await expect(demo.deleteSpace(work.id)).rejects.toMatchObject({ code: 'spaceNotEmpty' });
+    await demo.movePageToSpace(project.id, 'personal');
+    await demo.movePageToSpace(child.id, 'personal');
+    await demo.deleteSpace(work.id);
+    // « Personnel » a encore des pages : refusé avant même la règle du dernier espace.
+    await expect(demo.deleteSpace('personal')).rejects.toMatchObject({ code: 'spaceNotEmpty' });
+    // Corbeille : la branche revient dans l'espace demandé si le sien n'existe plus.
+    const book = await demo.createSpace({ name: 'Livre' });
+    const chapter = await demo.createPage(
+      { parentId: null, title: 'Chapitre', icon: null, kind: 'document' },
+      book.id,
+    );
+    await demo.deletePage(chapter.id);
+    const other = await demo.createSpace({ name: 'Autre' });
+    await demo.deleteSpace(book.id);
+    await demo.restoreFromTrash(chapter.id, other.id);
+    expect((await demo.listPages()).find((p) => p.id === chapter.id)?.spaceId).toBe(other.id);
+    expect((await demo.listSpaces()).map((s) => s.pages)).toEqual([3, 1]);
+  });
+
   it('description de page : gardée, masquable, effacée quand elle est vide (#287)', async () => {
     const demo = createDemoBackend();
     const page = await demo.createPage({ parentId: null, title: 'Page', kind: 'document' });

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pages-move-to-space"
+description = "Enables the pages_move_to_space command without any pre-configured scope."
+commands.allow = ["pages_move_to_space"]
+
+[[permission]]
+identifier = "deny-pages-move-to-space"
+description = "Denies the pages_move_to_space command without any pre-configured scope."
+commands.deny = ["pages_move_to_space"]

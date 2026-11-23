@@ -85,6 +85,7 @@ pub async fn notion_import(
                 ImportFolder {
                     title: &folder_title,
                     icon: "📥",
+                    space: None,
                 },
             )?;
             let updated = import::update_pages(s, updates)?;

@@ -1,6 +1,6 @@
 # 0017. Espaces : plusieurs arborescences dans une même base
 
-- Statut : **proposé** (22 novembre 2026). Rien ne s'implémente avant l'acceptation.
+- Statut : **accepté** (23 novembre 2026 ; proposé le 22 novembre 2026).
 - Épique : E1 « Espaces et arborescence » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
 
 ## Constat
@@ -30,7 +30,7 @@ Ce qui existe déjà et qu'un espace ne doit pas casser :
 | Isolement             | Logique (filtres de l'interface)                           | Physique (fichiers séparés)                                         |
 | Coût                  | Une migration, une colonne, des filtres                    | Pool, démarrage, accueil et commandes à refaire pour N bases        |
 
-## Choix proposé : option A, l'espace est un attribut de la page
+## Choix : option A, l'espace est un attribut de la page
 
 ### 1. Modèle
 

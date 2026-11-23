@@ -60,6 +60,13 @@ pub enum ErrorCode {
     InvalidContent,
     /// Réglage absent de la liste de `settings_access` ; `subject` : la clé.
     SettingNotAllowed,
+    /* Espaces (E1.3, ADR 0017) */
+    /// `subject` : l'identifiant de l'espace.
+    SpaceNotFound,
+    /// Un espace qui contient des pages ne se supprime pas ; `subject` : l'espace.
+    SpaceNotEmpty,
+    /// Le dernier espace ne se supprime pas.
+    LastSpace,
     /* Journal verrouillable (#111) */
     /// Entrée lue ou écrite journal verrouillé ; `subject` : la page (vide : le journal).
     JournalLocked,
@@ -308,6 +315,9 @@ impl From<CoreError> for Error {
             CoreError::JournalAlreadyEnabled => err!(JournalAlreadyEnabled),
             CoreError::JournalNotEnabled => err!(JournalNotEnabled),
             CoreError::JournalCorrupt => err!(JournalCorrupt),
+            CoreError::SpaceNotFound(id) => err!(SpaceNotFound, id),
+            CoreError::SpaceNotEmpty(id) => err!(SpaceNotEmpty, id),
+            CoreError::LastSpace => err!(LastSpace),
         }
     }
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spaces-create"
+description = "Enables the spaces_create command without any pre-configured scope."
+commands.allow = ["spaces_create"]
+
+[[permission]]
+identifier = "deny-spaces-create"
+description = "Denies the spaces_create command without any pre-configured scope."
+commands.deny = ["spaces_create"]

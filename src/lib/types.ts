@@ -64,6 +64,13 @@ export interface Page extends Omit<Core.Page, 'cover'> {
 
 export type NewPage = Core.NewPage;
 
+/** Espaces (E1.3, ADR 0017) : plusieurs arborescences dans la même base. */
+export type Space = Core.Space;
+export type NewSpace = Core.NewSpace;
+export type SpacePatch = Core.SpacePatch;
+/** Espace créé par la migration : son nom vide s'affiche traduit (« Personnel »). */
+export const PERSONAL_SPACE = 'personal';
+
 export interface PagePatch extends Omit<Core.PagePatch, 'cover'> {
   /** `null` retire la couverture. */
   cover?: PageCover | null;

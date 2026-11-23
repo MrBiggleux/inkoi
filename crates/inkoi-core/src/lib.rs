@@ -23,6 +23,7 @@ pub mod notion;
 pub mod onenote;
 pub mod pool;
 pub mod search;
+pub mod spaces;
 pub mod store;
 pub mod tasks;
 pub mod trash;
@@ -41,4 +42,5 @@ pub use model::{
     SyncRow, TrashEntry,
 };
 pub use pool::Database;
+pub use spaces::{NewSpace, Space, SpacePatch, PERSONAL_SPACE};
 pub use store::{QuarantinedContent, SqliteStore};

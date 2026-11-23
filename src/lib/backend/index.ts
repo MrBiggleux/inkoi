@@ -33,6 +33,9 @@ import type {
   PageMetaPatch,
   PagePatch,
   PageSummary,
+  NewSpace,
+  Space,
+  SpacePatch,
   TrashEntry,
 } from '../types';
 
@@ -82,7 +85,11 @@ export interface Backend {
   /* Pages */
   listPages(): Promise<PageSummary[]>;
   getPage(id: string): Promise<Page>;
-  createPage(input: NewPage): Promise<Page>;
+  /**
+   * Crée une page. À la racine, dans l'espace `spaceId` (l'espace par défaut sans lui) ; une
+   * sous-page prend toujours l'espace de son parent (E1.3).
+   */
+  createPage(input: NewPage, spaceId?: string | null): Promise<Page & { spaceId: string }>;
   updatePage(id: string, patch: PagePatch): Promise<Page>;
   /**
    * Range la page sous `parentId` (`null` : racine), juste avant la sœur `beforeId`, ou à la
@@ -94,6 +101,18 @@ export interface Backend {
    */
   updatePageFields(id: string, patch: Omit<PagePatch, 'content'>): Promise<PageSummary>;
   movePage(id: string, parentId: string | null, beforeId: string | null): Promise<PageSummary>;
+  /** Range une page et sa branche à la racine d'un espace, à la fin (E1.3). */
+  movePageToSpace(id: string, spaceId: string): Promise<PageSummary>;
+
+  /* Espaces (E1.3, ADR 0017) : le cœur tient l'espace de chaque page, sous-pages comprises. */
+  /** Dans leur ordre, avec leur nombre de pages. */
+  listSpaces(): Promise<Space[]>;
+  createSpace(input: NewSpace): Promise<Space>;
+  updateSpace(id: string, patch: SpacePatch): Promise<Space>;
+  /** Range les espaces dans l'ordre donné ; ceux qui manquent suivent. */
+  reorderSpaces(ids: string[]): Promise<Space[]>;
+  /** Supprime un espace vide ; refuse un espace qui a des pages et le dernier espace. */
+  deleteSpace(id: string): Promise<void>;
   /**
    * Range plusieurs pages sous `parentId`, dans l'ordre donné, avant `beforeId` ou à la fin, en
    * une transaction. Une page dont un ancêtre est aussi dans la liste reste sous lui.
@@ -150,7 +169,7 @@ export interface Backend {
    * Recherche plein texte (#5) : pages qui contiennent tous les mots (sans accents ni casse, le
    * dernier en début de mot), les plus pertinentes d'abord, avec le meilleur passage de chacune.
    */
-  searchPages(query: string, limit?: number): Promise<SearchHit[]>;
+  searchPages(query: string, limit?: number, spaceId?: string | null): Promise<SearchHit[]>;
   /**
    * État Yjs d'un document (#101) : mises à jour en base64, à appliquer dans l'ordre. Un document
    * qui n'en a pas encore est amorcé par le moteur depuis son contenu (liste vide : l'éditeur
@@ -196,8 +215,11 @@ export interface Backend {
   /* Corbeille */
   /** Du plus récent au plus ancien ; les entrées plus vieilles que le délai choisi partent d'abord. */
   listTrash(): Promise<TrashEntry[]>;
-  /** Restaure la page et ses sous-pages ; renvoie son identifiant. */
-  restoreFromTrash(id: string): Promise<string>;
+  /**
+   * Restaure la page et ses sous-pages ; renvoie son identifiant. Revenue à la racine, la branche
+   * retrouve son espace, ou `fallbackSpaceId` (l'espace courant) s'il n'existe plus (E1.3).
+   */
+  restoreFromTrash(id: string, fallbackSpaceId?: string | null): Promise<string>;
   deleteFromTrash(id: string): Promise<void>;
   /** Renvoie le nombre d'entrées supprimées. */
   emptyTrash(): Promise<number>;
@@ -261,9 +283,10 @@ export interface Backend {
   dataExport(fileName: string): Promise<ArchiveManifest | null>;
   /**
    * Importe une archive choisie par l'utilisateur, sans rien écraser : les pages arrivent dans le
-   * dossier `folderTitle`. `null` si l'utilisateur annule.
+   * dossier `folderTitle`, un par espace de l'archive ; une archive d'avant les espaces va dans
+   * `spaceId` (E1.3). `null` si l'utilisateur annule.
    */
-  dataImport(folderTitle: string): Promise<ImportReport | null>;
+  dataImport(folderTitle: string, spaceId?: string | null): Promise<ImportReport | null>;
   /**
    * Importe un export Notion « Markdown & CSV » (ZIP) choisi par l'utilisateur, avec la même
    * règle : rien n'est écrasé, les pages arrivent dans le dossier `folderTitle`, et le rapport

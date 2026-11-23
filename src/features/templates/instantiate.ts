@@ -26,7 +26,7 @@ export async function instantiate(
 
 /** Création directe en base, sans passer par le store ni ouvrir chaque page. */
 export async function createTree(template: TemplatePage, parentId: string | null): Promise<void> {
-  let page = await backend.createPage({
+  let page: Page = await backend.createPage({
     kind: template.kind,
     parentId,
     title: template.title,

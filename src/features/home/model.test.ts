@@ -72,6 +72,7 @@ describe('page du jour', () => {
     kind: 'document',
     position: 0,
     updatedAt: '2026-11-17',
+    spaceId: 'personal',
   });
   const meta = (pageId: string, appearance: unknown): PageMeta => ({
     pageId,

@@ -9,6 +9,13 @@ const COMMANDS: &[&str] = &[
     "pages_update",
     "pages_update_fields",
     "pages_move",
+    "pages_move_to_space",
+    // Espaces (E1.3)
+    "spaces_list",
+    "spaces_create",
+    "spaces_update",
+    "spaces_reorder",
+    "spaces_delete",
     "pages_move_many",
     "pages_delete",
     "pages_search",

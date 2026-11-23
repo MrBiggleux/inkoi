@@ -44,7 +44,7 @@ interface WorkspaceState {
     parentId?: string | null,
     init?: PageInit,
     options?: { open?: boolean },
-  ) => Promise<Page>;
+  ) => Promise<Page & { spaceId: string }>;
   /** Sans contenu dans `patch` : seuls les champs sont écrits (ni lus ni renvoyés). */
   update: (id: string, patch: PagePatch, base?: EditBase) => Promise<PageSummary>;
   /**
@@ -85,12 +85,21 @@ function track<T>(write: Promise<T>): Promise<T> {
 /** Attend la fin des écritures lancées (sauvegardes retardées comprises une fois déclenchées). */
 export const settleWrites = () => Promise.allSettled([...writes]).then(() => undefined);
 
-const toSummary = ({
-  content: _content,
-  createdAt: _createdAt,
-  cover: _cover,
-  ...summary
-}: Page): PageSummary => summary;
+/** Résumé d'une page pour l'arbre ; son espace (E1.3) vient du cœur, jamais d'un calcul ici. */
+const toSummary = (
+  { content: _content, createdAt: _createdAt, cover: _cover, ...summary }: Page,
+  spaceId: string,
+): PageSummary => ({ ...summary, spaceId });
+
+/**
+ * Espace d'une page après une écriture de contenu (E1.3) : le sien, ou celui de son nouveau
+ * parent s'il change (règle du cœur : une sous-page a l'espace de son parent).
+ */
+function spaceAfter(pages: readonly PageSummary[], id: string, patch: PagePatch): string {
+  const own = pages.find((p) => p.id === id)?.spaceId ?? '';
+  if (!patch.parentId) return own;
+  return pages.find((p) => p.id === patch.parentId)?.spaceId ?? own;
+}
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   pages: [],
@@ -128,20 +137,21 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
 
   async create(kind, parentId = null, init = {}, { open = true } = {}) {
-    let page = await backend.createPage({
+    const created = await backend.createPage({
       kind,
       parentId,
       title: init.title ?? '',
       icon: init.icon ?? null,
     });
+    let page: Page = created;
     const patch: PagePatch = {
       ...(init.content !== undefined && { content: init.content }),
       ...(init.cover && { cover: init.cover }),
     };
     if (Object.keys(patch).length) page = await backend.updatePage(page.id, patch);
-    set({ pages: [...get().pages, toSummary(page)] });
+    set({ pages: [...get().pages, toSummary(page, created.spaceId)] });
     if (open) get().open(page.id);
-    return page;
+    return { ...page, spaceId: created.spaceId };
   },
 
   async update(id, patch, base) {
@@ -153,7 +163,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     const summary =
       patch.content === undefined
         ? await track(backend.updatePageFields(id, patch))
-        : toSummary(await track(backend.updatePage(id, patch)));
+        : toSummary(await track(backend.updatePage(id, patch)), spaceAfter(get().pages, id, patch));
     // Seuls les champs de la barre latérale sont recopiés dans la liste.
     set({ pages: get().pages.map((p) => (p.id === id ? summary : p)) });
     return summary;
@@ -243,7 +253,7 @@ export function usePageSaver<T>(page: Page, delay: number, after?: (content: T) 
 }
 
 /** Saisie faite sur une version remplacée entre-temps : gardée dans une copie, rien n'est perdu. */
-async function keepStaleEdit(content: unknown, base: EditBase): Promise<Page> {
+async function keepStaleEdit(content: unknown, base: EditBase): Promise<PageSummary> {
   const { create, open } = useWorkspace.getState();
   const title = t('notices.staleEdit.copyTitle', {
     title: base.page.title || t('common.untitled'),

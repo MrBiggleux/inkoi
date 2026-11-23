@@ -142,8 +142,8 @@ impl SqliteStore {
         // Une page déjà passée par la corbeille puis restaurée : l'ancienne ligne n'existe plus ;
         // si elle existait encore, la nouvelle la remplace (même branche, plus récente).
         self.conn.execute(
-            "INSERT OR REPLACE INTO trash (page_id, parent_id, title, icon, kind, pages, deleted_at, payload)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT OR REPLACE INTO trash (page_id, parent_id, title, icon, kind, pages, deleted_at, payload, space_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, (SELECT space_id FROM pages WHERE id = ?1))",
             params![
                 entry.page_id,
                 entry.parent_id,
@@ -183,13 +183,16 @@ impl SqliteStore {
     }
 
     /// Restaure une page et ses sous-pages à l'identique. Si son parent n'existe plus, elle
-    /// revient à la racine. Une sous-page revenue entre-temps (synchronisation) garde sa version
-    /// actuelle. Renvoie l'identifiant de la page restaurée.
-    pub fn trash_restore(&self, id: &str) -> Result<String> {
+    /// revient à la racine de son espace (E1.3), ou de `fallback_space` (l'espace courant de
+    /// l'interface) si le sien n'existe plus. Une sous-page revenue entre-temps
+    /// (synchronisation) garde sa version actuelle. Renvoie l'identifiant de la page restaurée.
+    pub fn trash_restore(&self, id: &str, fallback_space: Option<&str>) -> Result<String> {
         self.transaction(|s| {
-            let payload: String = s
+            let (payload, space): (String, Option<String>) = s
                 .conn
-                .query_row("SELECT payload FROM trash WHERE page_id = ?1", [id], |r| r.get(0))
+                .query_row("SELECT payload, space_id FROM trash WHERE page_id = ?1", [id], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
                 .optional()?
                 .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))?;
             let payload: Payload = serde_json::from_str(&payload)?;
@@ -220,6 +223,27 @@ impl SqliteStore {
                         page.content_schema,
                     ],
                 )?;
+            }
+            // Espace (E1.3) : sous un parent existant, la branche prend le sien ; à la racine,
+            // celui d'où elle vient s'il existe encore, sinon celui demandé, sinon le premier.
+            let at_root: bool = s
+                .conn
+                .query_row("SELECT parent_id IS NULL FROM pages WHERE id = ?1", [id], |r| r.get(0))?;
+            if at_root {
+                let mut target = None;
+                for candidate in [space.as_deref(), fallback_space].into_iter().flatten() {
+                    if s.space_exists(candidate)? {
+                        target = Some(candidate.to_owned());
+                        break;
+                    }
+                }
+                let target = match target {
+                    Some(space) => space,
+                    None => s.default_space()?,
+                };
+                s.spread_space(id, &target)?;
+            } else {
+                s.settle_space(id)?;
             }
             for meta in &payload.meta {
                 s.conn.execute(
@@ -340,7 +364,7 @@ mod tests {
         assert!(store.all_page_meta().unwrap().is_empty());
         assert_eq!(store.trash_list().unwrap(), [entry]);
 
-        assert_eq!(store.trash_restore(&page).unwrap(), page);
+        assert_eq!(store.trash_restore(&page, None).unwrap(), page);
         assert!(store.trash_list().unwrap().is_empty());
         for original in &before {
             assert_eq!(&store.get_page(&original.id).unwrap(), original);
@@ -361,10 +385,13 @@ mod tests {
         store.trash_page(&page).unwrap();
         store.trash_page(&root).unwrap();
         store.trash_delete(&root).unwrap();
-        store.trash_restore(&page).unwrap();
+        store.trash_restore(&page, None).unwrap();
         assert_eq!(store.get_page(&page).unwrap().parent_id, None);
         // Restaurer deux fois, ou une page inconnue : refusé.
-        assert!(matches!(store.trash_restore(&page), Err(CoreError::PageNotFound(_))));
+        assert!(matches!(
+            store.trash_restore(&page, None),
+            Err(CoreError::PageNotFound(_))
+        ));
     }
 
     #[test]
@@ -375,7 +402,10 @@ mod tests {
         store.trash_page(&page).unwrap();
         // Revenue entre-temps (synchronisation, archive) : la corbeille garde sa copie.
         store.import_page(&saved).unwrap();
-        assert!(matches!(store.trash_restore(&page), Err(CoreError::AlreadyExists(_))));
+        assert!(matches!(
+            store.trash_restore(&page, None),
+            Err(CoreError::AlreadyExists(_))
+        ));
         assert_eq!(store.trash_list().unwrap().len(), 1);
     }
 

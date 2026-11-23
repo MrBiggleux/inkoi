@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spaces-update"
+description = "Enables the spaces_update command without any pre-configured scope."
+commands.allow = ["spaces_update"]
+
+[[permission]]
+identifier = "deny-spaces-update"
+description = "Denies the spaces_update command without any pre-configured scope."
+commands.deny = ["spaces_update"]

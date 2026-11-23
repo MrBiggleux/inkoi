@@ -36,6 +36,8 @@ pub struct ImportedPage {
 pub struct ImportFolder<'a> {
     pub title: &'a str,
     pub icon: &'a str,
+    /// Espace du dossier (E1.3) ; `None` : l'espace par défaut. Ses pages le suivent.
+    pub space: Option<&'a str>,
 }
 
 /// Bilan de l'écriture.
@@ -92,12 +94,15 @@ pub fn write_pages(store: &SqliteStore, pages: Vec<ImportedPage>, folder: Import
             None => match &written.folder_id {
                 Some(id) => id.clone(),
                 None => {
-                    let created = store.create_page(NewPage {
-                        parent_id: None,
-                        title: folder.title.into(),
-                        icon: Some(folder.icon.into()),
-                        kind: PageKind::Folder,
-                    })?;
+                    let created = store.create_page_in_space(
+                        NewPage {
+                            parent_id: None,
+                            title: folder.title.into(),
+                            icon: Some(folder.icon.into()),
+                            kind: PageKind::Folder,
+                        },
+                        folder.space,
+                    )?;
                     written.folder_id = Some(created.id.clone());
                     created.id
                 }
@@ -238,6 +243,7 @@ mod tests {
     const FOLDER: ImportFolder<'static> = ImportFolder {
         title: "Import",
         icon: "📥",
+        space: None,
     };
 
     #[test]

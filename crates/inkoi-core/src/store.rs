@@ -110,6 +110,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::journal::MIGRATION_UPDATED,
     // Mots écrits par jour (L1.8, ADR 0016 §5), non synchronisés.
     crate::writing::MIGRATION,
+    // Espaces (E1.3, ADR 0017) : table `spaces`, `pages.space_id` (« Personnel » pour tout).
+    crate::spaces::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -272,7 +274,7 @@ impl SqliteStore {
 
     pub fn list_pages(&self) -> Result<Vec<PageSummary>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, parent_id, title, icon, kind, position, updated_at
+            "SELECT id, parent_id, title, icon, kind, position, updated_at, space_id
              FROM pages ORDER BY position",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -284,6 +286,7 @@ impl SqliteStore {
                 kind: PageKind::parse(&row.get::<_, String>(4)?),
                 position: row.get(5)?,
                 updated_at: parse_date(row, 6)?,
+                space_id: row.get(7)?,
             })
         })?;
         let mut pages: Vec<PageSummary> = rows.collect::<std::result::Result<_, _>>()?;
@@ -298,7 +301,7 @@ impl SqliteStore {
     pub fn page_summary(&self, id: &str) -> Result<PageSummary> {
         self.conn
             .query_row(
-                "SELECT id, parent_id, title, icon, kind, position, updated_at FROM pages WHERE id = ?1",
+                "SELECT id, parent_id, title, icon, kind, position, updated_at, space_id FROM pages WHERE id = ?1",
                 [id],
                 |row| {
                     Ok(PageSummary {
@@ -309,6 +312,7 @@ impl SqliteStore {
                         kind: PageKind::parse(&row.get::<_, String>(4)?),
                         position: row.get(5)?,
                         updated_at: parse_date(row, 6)?,
+                        space_id: row.get(7)?,
                     })
                 },
             )
@@ -343,12 +347,17 @@ impl SqliteStore {
         // Entrée scellée du journal (#111) : son titre ne s'écrit jamais en clair.
         if self.journal_is_sealed_id(id)? {
             return self.transaction(|s| {
-                s.update_page_inner(id, patch)
-                    .map(|(page, ..)| PageSummary::from(&page))
+                let moved = patch.parent_id.is_some();
+                s.update_page_inner(id, patch)?;
+                if moved {
+                    s.settle_space(id)?;
+                }
+                s.page_summary(id)
             });
         }
         self.transaction(|s| {
             let mut page = s.page_summary(id)?;
+            let moved = patch.parent_id.is_some();
             if let Some(title) = patch.title {
                 page.title = title;
             }
@@ -382,6 +391,11 @@ impl SqliteStore {
                     "UPDATE pages SET cover = ?2 WHERE id = ?1",
                     params![page.id, cover.map(|c| c.to_string())],
                 )?;
+            }
+            if moved {
+                // Espace (E1.3) : la page et sa branche prennent celui de leur nouveau parent.
+                s.settle_space(id)?;
+                page.space_id = s.page_space(id)?;
             }
             Ok(page)
         })
@@ -524,6 +538,12 @@ impl SqliteStore {
     }
 
     pub fn create_page(&self, new: NewPage) -> Result<Page> {
+        self.create_page_in_space(new, None)
+    }
+
+    /// Crée une page ; à la racine, dans l'espace `space_id` (l'espace par défaut sans lui). Une
+    /// sous-page prend toujours l'espace de son parent (E1.3, ADR 0017).
+    pub fn create_page_in_space(&self, new: NewPage, space_id: Option<&str>) -> Result<Page> {
         // Une version ne crée que ce qu'elle sait éditer.
         let Some(schema) = content::current_schema(&new.kind) else {
             return Err(CoreError::UnknownKind(new.kind.as_str().to_owned()));
@@ -533,6 +553,12 @@ impl SqliteStore {
                 return Err(CoreError::PageNotFound(parent.clone()));
             }
         }
+        let space = match (&new.parent_id, space_id) {
+            (Some(parent), _) => self.page_space(parent)?,
+            (None, Some(space)) if self.space_exists(space)? => space.to_owned(),
+            (None, Some(space)) => return Err(CoreError::SpaceNotFound(space.to_owned())),
+            (None, None) => self.default_space()?,
+        };
         let position: f64 = self.conn.query_row(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM pages WHERE parent_id IS ?1",
             [&new.parent_id],
@@ -554,8 +580,8 @@ impl SqliteStore {
         };
         self.conn.execute(
             "INSERT INTO pages (id, parent_id, title, icon, kind, content, position, created_at, updated_at,
-                                content_schema)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                                content_schema, space_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 page.id,
                 page.parent_id,
@@ -567,6 +593,7 @@ impl SqliteStore {
                 page.created_at.to_rfc3339(),
                 page.updated_at.to_rfc3339(),
                 page.schema,
+                space,
             ],
         )?;
         Ok(page)
@@ -626,6 +653,7 @@ impl SqliteStore {
             None => stored.cover_raw,
         };
         let mut page = stored.page;
+        let moved = patch.parent_id.is_some();
         if let Some(title) = patch.title {
             page.title = title;
         }
@@ -667,6 +695,10 @@ impl SqliteStore {
                 cover_sql,
             ],
         )?;
+        if moved {
+            // Espace (E1.3) : la page et sa branche prennent celui de leur nouveau parent.
+            self.settle_space(&page.id)?;
+        }
         let mut touched = None;
         if content_changed {
             // Carnets (#2) : chaque page dans `notebook_pages`, tracés seulement s'ils sont fournis.
@@ -709,6 +741,7 @@ impl SqliteStore {
                 "UPDATE pages SET parent_id = ?2, position = ?3, updated_at = ?4 WHERE id = ?1",
                 params![id, page.parent_id, page.position, page.updated_at.to_rfc3339()],
             )?;
+            self.settle_space(&id)?;
             // Ouverte si possible, sinon rendue scellée (déplacer ne demande pas la clé).
             let _ = self.journal_unseal_into(&mut page);
             return Ok((page, None, None));
@@ -739,6 +772,7 @@ impl SqliteStore {
         page.updated_at = Utc::now();
         let meta = self.journal_sealed_meta(&id)?;
         self.journal_write_sealed(&page, meta)?;
+        self.settle_space(&id)?;
         Ok((page, None, None))
     }
 
@@ -863,6 +897,9 @@ impl SqliteStore {
                 page.schema,
             ],
         )?;
+        // Espace (E1.3) : une page reçue prend celui de son parent ; à la racine, elle garde le
+        // sien (une nouvelle va dans l'espace par défaut).
+        self.settle_space(&page.id)?;
         Ok(())
     }
 
@@ -1506,7 +1543,7 @@ mod tests {
 
         // Corbeille aller-retour : type, schéma et contenu gardés.
         store.trash_page("projet").unwrap();
-        store.trash_restore("projet").unwrap();
+        store.trash_restore("projet", None).unwrap();
         assert_eq!(raw_content(&store, "projet").0, raw);
         assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "project");
 

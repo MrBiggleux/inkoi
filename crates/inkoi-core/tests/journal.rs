@@ -271,7 +271,7 @@ fn trash_and_archive_keep_entries_sealed() {
     // Corbeille, verrouillé : l'entrée part et revient scellée.
     let trashed = store.trash_page(&id).unwrap();
     assert_eq!(trashed.title, "");
-    store.trash_restore(&id).unwrap();
+    store.trash_restore(&id, None).unwrap();
 
     // Archive complète (`all_pages`), verrouillé ou non : l'entrée y est scellée, jamais en clair.
     for unlocked in [false, true] {

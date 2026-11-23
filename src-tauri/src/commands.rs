@@ -7,7 +7,8 @@
 
 use inkoi_connectors::{credentials, ConnectorInfo};
 use inkoi_core::{
-    JournalStatus, NewPage, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, SqliteStore, TrashEntry,
+    JournalStatus, NewPage, NewSpace, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, Space, SpacePatch,
+    SqliteStore, TrashEntry,
 };
 use inkoi_links::LinkPreview;
 use inkoi_sync::is_attachment_id;
@@ -76,8 +77,62 @@ pub async fn notebook_pages_get(
 }
 
 #[tauri::command]
-pub async fn pages_create(state: State<'_, AppState>, input: NewPage) -> CmdResult<Page> {
-    write(&state, move |s| s.create_page(input)).await
+pub async fn pages_create(
+    state: State<'_, AppState>,
+    input: NewPage,
+    space_id: Option<String>,
+) -> CmdResult<CreatedPage> {
+    // À la racine, dans l'espace demandé (E1.3) ; une sous-page prend celui de son parent.
+    write(&state, move |s| {
+        let page = s.create_page_in_space(input, space_id.as_deref())?;
+        let space_id = s.page_space(&page.id)?;
+        Ok(CreatedPage { page, space_id })
+    })
+    .await
+}
+
+/// Page créée et son espace (E1.3) : l'interface l'ajoute à l'arbre sans relire la liste.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedPage {
+    #[serde(flatten)]
+    page: Page,
+    space_id: String,
+}
+
+/* Espaces (E1.3, ADR 0017) : plusieurs arborescences dans la même base. */
+
+#[tauri::command]
+pub async fn spaces_list(state: State<'_, AppState>) -> CmdResult<Vec<Space>> {
+    db::read(&state, |s| s.list_spaces()).await
+}
+
+#[tauri::command]
+pub async fn spaces_create(state: State<'_, AppState>, input: NewSpace) -> CmdResult<Space> {
+    write(&state, move |s| s.create_space(input)).await
+}
+
+#[tauri::command]
+pub async fn spaces_update(state: State<'_, AppState>, id: String, patch: SpacePatch) -> CmdResult<Space> {
+    write(&state, move |s| s.update_space(&id, patch)).await
+}
+
+/// Range les espaces dans l'ordre donné ; ceux qui manquent suivent.
+#[tauri::command]
+pub async fn spaces_reorder(state: State<'_, AppState>, ids: Vec<String>) -> CmdResult<Vec<Space>> {
+    write(&state, move |s| s.reorder_spaces(&ids)).await
+}
+
+/// Supprime un espace vide (jamais le dernier).
+#[tauri::command]
+pub async fn spaces_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    write(&state, move |s| s.delete_space(&id)).await
+}
+
+/// Range une page et sa branche à la racine d'un espace.
+#[tauri::command]
+pub async fn pages_move_to_space(state: State<'_, AppState>, id: String, space_id: String) -> CmdResult<PageSummary> {
+    write(&state, move |s| s.move_page_to_space(&id, &space_id)).await
 }
 
 #[tauri::command]
@@ -248,8 +303,13 @@ pub async fn trash_list(state: State<'_, AppState>) -> CmdResult<Vec<TrashEntry>
 }
 
 #[tauri::command]
-pub async fn trash_restore(state: State<'_, AppState>, id: String) -> CmdResult<String> {
-    write(&state, move |s| s.trash_restore(&id)).await
+pub async fn trash_restore(
+    state: State<'_, AppState>,
+    id: String,
+    fallback_space_id: Option<String>,
+) -> CmdResult<String> {
+    // Espace d'origine disparu : la branche revient dans l'espace courant de l'interface (E1.3).
+    write(&state, move |s| s.trash_restore(&id, fallback_space_id.as_deref())).await
 }
 
 #[tauri::command]
@@ -470,9 +530,11 @@ pub async fn pages_search(
     state: State<'_, AppState>,
     query: String,
     limit: Option<usize>,
+    space_id: Option<String>,
 ) -> CmdResult<Vec<inkoi_core::search::SearchHit>> {
     let limit = limit.unwrap_or(50).clamp(1, 200);
-    db::read(&state, move |s| s.search(&query, limit)).await
+    // `space_id` : seulement cet espace (E1.3) ; sans lui, tous.
+    db::read(&state, move |s| s.search_in(&query, limit, space_id.as_deref())).await
 }
 
 /// État Yjs d'un document pour l'éditeur (#101), en base64. Amorcé depuis le contenu de la page
@@ -507,7 +569,8 @@ pub async fn pages_save_doc(
     // Seul le résumé repart : l'éditeur a déjà le contenu (un document de 2 000 blocs pèse ~0,5 Mo).
     write(&state, move |s| {
         let update = inkoi_core::ydoc::from_base64(&update)?;
-        s.save_doc(&id, &update, content).map(|page| PageSummary::from(&page))
+        s.save_doc(&id, &update, content)?;
+        s.page_summary(&id)
     })
     .await
 }

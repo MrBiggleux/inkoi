@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use inkoi_core::store::SCHEMA_VERSION;
-use inkoi_core::{PageKind, SqliteStore};
+use inkoi_core::{PageKind, SqliteStore, PERSONAL_SPACE};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -249,6 +249,14 @@ fn v0_1_database_is_migrated_field_by_field() {
         .map(|p| p.id)
         .collect();
     assert_eq!(children, ["document", "carnet", "base", "tableur"]);
+    // Espaces (E1.3, ADR 0017) : un seul, « Personnel », qui reçoit toutes les pages.
+    let spaces = store.list_spaces().unwrap();
+    assert_eq!(spaces.len(), 1);
+    assert_eq!(
+        (spaces[0].id.as_str(), spaces[0].pages as usize),
+        (PERSONAL_SPACE, before.len())
+    );
+    assert!(store.list_pages().unwrap().iter().all(|p| p.space_id == PERSONAL_SPACE));
 
     // Réglages : tous relus à l'identique.
     for (key, value) in &settings_before {

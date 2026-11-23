@@ -5,7 +5,12 @@
 //! - `manifest.json` : format, version, date, nombre de pages et de pièces jointes ;
 //! - `pages.json` : toutes les pages avec leur contenu (même forme que l'interface, camelCase) ;
 //! - `settings.json` : réglages de l'interface (thème, modèles personnels…), **jamais de secret** ;
-//! - `attachments.json` et `attachments/<id>` : les pièces jointes, telles quelles.
+//! - `attachments.json` et `attachments/<id>` : les pièces jointes, telles quelles ;
+//! - `spaces.json` et `page_spaces.json` (E1.3, ADR 0017) : les espaces et l'espace de chaque page.
+//!
+//! À l'import, chaque espace de l'archive est recréé s'il manque (même identifiant) et ses pages
+//! arrivent dans son propre dossier « Données importées ». Une archive d'avant les espaces
+//! s'importe dans l'espace demandé (l'espace courant de l'interface).
 //!
 //! La même archive sort de l'application, du moteur de démonstration et de l'ancienne version web
 //! (récupération d'IndexedDB, `src/lib/archive.ts`) ; l'application l'importe sans rien écraser :
@@ -95,6 +100,21 @@ struct ArchivePage {
     created_at: Option<String>,
     #[serde(default)]
     updated_at: Option<String>,
+}
+
+/// Espace tel qu'il est écrit dans `spaces.json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchiveSpace {
+    id: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    icon: Option<String>,
+    #[serde(default)]
+    color: Option<String>,
+    #[serde(default)]
+    position: f64,
 }
 
 /// Bilan d'un import, affiché à l'utilisateur.
@@ -194,6 +214,24 @@ pub fn export<W: Write + Seek>(
     zip.write_all(&serde_json::to_vec_pretty(&settings)?)?;
     zip.start_file("attachments.json", deflated)?;
     zip.write_all(&serde_json::to_vec_pretty(&attachments)?)?;
+    // Espaces (E1.3) et espace de chaque page ; absents des archives plus anciennes.
+    let spaces: Vec<ArchiveSpace> = store
+        .list_spaces()?
+        .into_iter()
+        .map(|s| ArchiveSpace {
+            id: s.id,
+            name: s.name,
+            icon: s.icon,
+            color: s.color,
+            position: s.position,
+        })
+        .collect();
+    zip.start_file("spaces.json", deflated)?;
+    zip.write_all(&serde_json::to_vec_pretty(&spaces)?)?;
+    let page_spaces: std::collections::BTreeMap<String, String> =
+        store.list_pages()?.into_iter().map(|p| (p.id, p.space_id)).collect();
+    zip.start_file("page_spaces.json", deflated)?;
+    zip.write_all(&serde_json::to_vec(&page_spaces)?)?;
     // Épinglées, étiquettes, apparence (issue 81) ; absent des archives plus anciennes.
     zip.start_file("page_meta.json", deflated)?;
     zip.write_all(&serde_json::to_vec(&store.all_page_meta()?)?)?;
@@ -256,12 +294,14 @@ fn manifest_of<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Manifest>
 }
 
 /// Importe une archive sans rien écraser (voir l'en-tête du module). `setting_allowed` filtre
-/// les réglages acceptés (liste de l'interface) ; `folder_title` nomme le dossier d'accueil.
+/// les réglages acceptés (liste de l'interface) ; `folder_title` nomme le dossier d'accueil ;
+/// `space` reçoit les pages d'une archive d'avant les espaces (`None` : l'espace par défaut).
 pub fn import<R: Read + Seek>(
     store: &SqliteStore,
     attachments_dir: &Path,
     setting_allowed: &dyn Fn(&str) -> bool,
     folder_title: &str,
+    space: Option<&str>,
     reader: R,
 ) -> Result<ImportReport> {
     let mut zip = zip::ZipArchive::new(reader).map_err(|_| ArchiveError::NotAnArchive)?;
@@ -269,6 +309,9 @@ pub fn import<R: Read + Seek>(
     let pages: Vec<ArchivePage> = read_json(&mut zip, "pages.json")?.unwrap_or_default();
     let settings: serde_json::Map<String, Value> = read_json(&mut zip, "settings.json")?.unwrap_or_default();
     let meta: Vec<crate::PageMeta> = read_json(&mut zip, "page_meta.json")?.unwrap_or_default();
+    let spaces: Vec<ArchiveSpace> = read_json(&mut zip, "spaces.json")?.unwrap_or_default();
+    let page_spaces: std::collections::HashMap<String, String> =
+        read_json(&mut zip, "page_spaces.json")?.unwrap_or_default();
     let mut report = ImportReport::default();
 
     // 1. Pièces jointes d'abord : un fichier sans page ne gêne pas, une page sans son fichier si.
@@ -283,10 +326,12 @@ pub fn import<R: Read + Seek>(
         }
     }
 
-    // 2. Pages et réglages, en une transaction : tout est importé, ou rien.
-    let pages: Vec<ImportedPage> = pages
-        .into_iter()
-        .map(|page| ImportedPage {
+    // 2. Pages et réglages, en une transaction : tout est importé, ou rien. Les pages sont
+    // groupées par espace (une sous-page est toujours dans l'espace de son parent).
+    let mut groups: Vec<(Option<String>, Vec<ImportedPage>)> = Vec::new();
+    for page in pages {
+        let page_space = page_spaces.get(&page.id).cloned();
+        let page = ImportedPage {
             id: page.id,
             parent_id: page.parent_id,
             title: page.title,
@@ -303,18 +348,41 @@ pub fn import<R: Read + Seek>(
             position: page.position,
             created_at: date(page.created_at.as_deref()),
             updated_at: date(page.updated_at.as_deref()),
-        })
-        .collect();
+        };
+        match groups.iter_mut().find(|(space, _)| *space == page_space) {
+            Some((_, list)) => list.push(page),
+            None => groups.push((page_space, vec![page])),
+        }
+    }
     store.transaction(|s| {
-        let written = import::write_pages(
-            s,
-            pages,
-            ImportFolder {
-                title: folder_title,
-                icon: "📦",
-            },
-        )?;
-        (report.pages, report.skipped, report.folder_id) = (written.pages, written.skipped, written.folder_id);
+        // Espaces de l'archive absents d'ici : recréés avec leur identifiant ; un espace déjà
+        // présent garde son nom et son apparence.
+        for space in &spaces {
+            s.import_space(&space.id, &space.name, space.icon.as_deref(), space.color.as_deref())?;
+        }
+        for (page_space, pages) in groups {
+            let target = match page_space.as_deref() {
+                Some(id) if s.space_exists(id)? => Some(id.to_owned()),
+                _ => match space {
+                    Some(id) if s.space_exists(id)? => Some(id.to_owned()),
+                    _ => None,
+                },
+            };
+            let written = import::write_pages(
+                s,
+                pages,
+                ImportFolder {
+                    title: folder_title,
+                    icon: "📦",
+                    space: target.as_deref(),
+                },
+            )?;
+            report.pages += written.pages;
+            report.skipped += written.skipped;
+            if report.folder_id.is_none() {
+                report.folder_id = written.folder_id;
+            }
+        }
         // Métadonnées des pages présentes qui n'en ont pas encore : rien n'est écrasé.
         for meta in &meta {
             if s.page_exists(&meta.page_id)? && s.page_meta(&meta.page_id)? == crate::meta::default_meta(&meta.page_id)
@@ -470,6 +538,7 @@ mod tests {
             &target_files,
             &|k| k.starts_with("ui."),
             "Données importées",
+            None,
             archive,
         )
         .unwrap();
@@ -499,11 +568,73 @@ mod tests {
         let mut again = Cursor::new(Vec::new());
         export(&source, &[], &files, "Inkoi test", &mut again).unwrap();
         again.set_position(0);
-        let second = import(&target, &target_files, &|_| true, "Données importées", again).unwrap();
+        let second = import(&target, &target_files, &|_| true, "Données importées", None, again).unwrap();
         assert_eq!((second.pages, second.skipped, second.attachments), (0, 2, 0));
         for dir in [files, target_files] {
             std::fs::remove_dir_all(dir).unwrap();
         }
+    }
+
+    /// Espaces (E1.3) : recréés avec leurs pages, chacun dans son dossier d'import ; une archive
+    /// d'avant les espaces va dans l'espace demandé.
+    #[test]
+    fn les_espaces_voyagent_dans_l_archive() {
+        let source = SqliteStore::open_in_memory().unwrap();
+        let (folder, note) = sample(&source);
+        let work = source
+            .create_space(crate::NewSpace {
+                name: "Travail".into(),
+                icon: Some("💼".into()),
+                color: Some("blue".into()),
+            })
+            .unwrap();
+        source.move_page_to_space(&folder.id, &work.id).unwrap();
+        let home = source
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Maison".into(),
+                icon: None,
+                kind: PageKind::Document,
+            })
+            .unwrap();
+        let mut archive = Cursor::new(Vec::new());
+        export(&source, &[], &temp_dir("espaces"), "Inkoi test", &mut archive).unwrap();
+        archive.set_position(0);
+
+        let target = SqliteStore::open_in_memory().unwrap();
+        let report = import(&target, &temp_dir("espaces-cible"), &|_| true, "Importé", None, archive).unwrap();
+        assert_eq!(report.pages, 3);
+        let spaces = target.list_spaces().unwrap();
+        let copied = spaces.iter().find(|s| s.id == work.id).unwrap();
+        assert_eq!(
+            (copied.name.as_str(), copied.color.as_deref()),
+            ("Travail", Some("blue"))
+        );
+        assert_eq!(target.page_space(&note.id).unwrap(), work.id);
+        assert_eq!(target.page_space(&home.id).unwrap(), crate::PERSONAL_SPACE);
+        // Deux dossiers d'import, un par espace.
+        let folders = target
+            .list_pages()
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.parent_id.is_none() && p.title == "Importé")
+            .count();
+        assert_eq!(folders, 2);
+
+        // Archive sans espaces (version web, ou d'avant E1.3) : dans l'espace demandé.
+        let other = SqliteStore::open_in_memory().unwrap();
+        let book = other
+            .create_space(crate::NewSpace {
+                name: "Livre".into(),
+                ..crate::NewSpace::default()
+            })
+            .unwrap();
+        let old = web_archive(
+            json!([{ "id": "x", "parentId": null, "title": "Ancienne", "kind": "document", "content": null }]),
+            &[],
+        );
+        import(&other, &temp_dir("ancienne"), &|_| true, "Importé", Some(&book.id), old).unwrap();
+        assert_eq!(other.page_space("x").unwrap(), book.id);
     }
 
     /// Archive écrite à la main, comme la produit l'ancienne version web (types et dates en
@@ -537,7 +668,7 @@ mod tests {
             ]),
             &[("6f1c2b3a-1111-4222-8333-944455556666", b"image"), ("../evasion", b"x")],
         );
-        let report = import(&store, &files, &|_| true, "Données importées", archive).unwrap();
+        let report = import(&store, &files, &|_| true, "Données importées", None, archive).unwrap();
         assert_eq!((report.pages, report.attachments), (2, 1));
         assert_eq!(store.get_page("b").unwrap().parent_id.as_deref(), Some("a"));
         assert_eq!(
@@ -555,7 +686,7 @@ mod tests {
         let dir = temp_dir("refus");
         let not_zip = Cursor::new(b"pas une archive".to_vec());
         assert!(matches!(
-            import(&store, &dir, &|_| true, "x", not_zip),
+            import(&store, &dir, &|_| true, "x", None, not_zip),
             Err(ArchiveError::NotAnArchive)
         ));
 

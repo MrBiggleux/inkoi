@@ -144,7 +144,7 @@ flowchart LR
 | C9   | Connecteur Google Agenda                                         | 1     | connectors      | 0006, 0007       |
 | C10  | Import depuis Notion                                             | 1     | connectors      | 0006             |
 | L1   | Projets Livre                                                    | 4     | editor, core    | 0016             |
-| E1   | Espaces et arborescence (ADR proposé)                            | 4     | ui, core        | 0017             |
+| E1   | Espaces et arborescence                                          | 4     | ui, core        | 0017             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -557,11 +557,11 @@ l'acceptation de l'ADR 0016 le 22 novembre 2026.
 - `feat(ai): relecture d'un article ou du livre entier` (M, L1.2). Partie par partie, propositions
   une à une (#103), avancement, interruption et reprise.
 
-### Espaces et arborescence (ADR 0017, proposé)
+### Espaces et arborescence (ADR 0017, accepté)
 
 **E1. Espaces et arborescence** : plusieurs espaces, chacun avec son arbre, et de quoi mieux s'y
 retrouver. Ajoutée le 22 novembre 2026 à la demande de l'auteur. Les deux premières issues ne
-dépendent pas de l'ADR 0017 ; les trois suivantes attendent son acceptation.
+dépendent pas de l'ADR 0017 ; les trois suivantes ont suivi son acceptation le 23 novembre 2026.
 
 - `feat(ui): menu contextuel complet de l'arborescence` (M). Sur une page, un dossier ou la zone
   vide : nouvelle sous-page, nouveau dossier, ouvrir à côté, copier le lien, tout déplier ou

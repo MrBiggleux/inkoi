@@ -18,6 +18,9 @@ export type ErrorCode =
   | 'invalidContent'
   | 'pageExists'
   | 'settingNotAllowed'
+  | 'spaceNotFound'
+  | 'spaceNotEmpty'
+  | 'lastSpace'
   /* Journal verrouillable (#111) */
   | 'journalLocked'
   | 'journalWrongPassphrase'

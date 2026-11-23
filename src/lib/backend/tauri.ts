@@ -36,10 +36,16 @@ async function bookEvents(
 export const tauriBackend: Backend = {
   listPages: () => invoke('pages_list'),
   getPage: (id) => invoke('pages_get', { id }),
-  createPage: (input) => invoke('pages_create', { input }),
+  createPage: (input, spaceId) => invoke('pages_create', { input, spaceId: spaceId ?? null }),
   updatePage: (id, patch) => invoke('pages_update', { id, patch }),
   updatePageFields: (id, patch) => invoke('pages_update_fields', { id, patch }),
   movePage: (id, parentId, beforeId) => invoke('pages_move', { id, parentId, beforeId }),
+  movePageToSpace: (id, spaceId) => invoke('pages_move_to_space', { id, spaceId }),
+  listSpaces: () => invoke('spaces_list'),
+  createSpace: (input) => invoke('spaces_create', { input }),
+  updateSpace: (id, patch) => invoke('spaces_update', { id, patch }),
+  reorderSpaces: (ids) => invoke('spaces_reorder', { ids }),
+  deleteSpace: (id) => invoke('spaces_delete', { id }),
   movePages: (ids, parentId, beforeId) => invoke('pages_move_many', { ids, parentId, beforeId }),
   deletePage: (id) => invoke('pages_delete', { id }),
   backlinks: (pageId) => invoke('links_backlinks', { pageId }),
@@ -73,7 +79,8 @@ export const tauriBackend: Backend = {
   },
   bookCancel: (opId) => invoke('books_cancel', { opId }),
   writingStats: (scopeId, days) => invoke('writing_stats', { scopeId, days }),
-  searchPages: (query, limit) => invoke('pages_search', { query, limit }),
+  searchPages: (query, limit, spaceId) =>
+    invoke('pages_search', { query, limit, spaceId: spaceId ?? null }),
   async getDocState(id) {
     const doc = await invoke<{ state: string; awaiting: boolean }>('pages_doc_state', { id });
     return { updates: [doc.state], awaiting: doc.awaiting };
@@ -96,7 +103,8 @@ export const tauriBackend: Backend = {
   journalDisable: () => invoke('journal_disable'),
 
   listTrash: () => invoke('trash_list'),
-  restoreFromTrash: (id) => invoke('trash_restore', { id }),
+  restoreFromTrash: (id, fallbackSpaceId) =>
+    invoke('trash_restore', { id, fallbackSpaceId: fallbackSpaceId ?? null }),
   deleteFromTrash: (id) => invoke('trash_delete', { id }),
   emptyTrash: () => invoke('trash_empty'),
 
@@ -159,7 +167,8 @@ export const tauriBackend: Backend = {
   },
 
   dataExport: (fileName) => invoke('data_export', { fileName }),
-  dataImport: (folderTitle) => invoke('data_import', { folderTitle }),
+  dataImport: (folderTitle, spaceId) =>
+    invoke('data_import', { folderTitle, spaceId: spaceId ?? null }),
   dataImportNotion: (folderTitle) => invoke('data_import_notion', { folderTitle }),
   dataImportCraft: (folderTitle) => invoke('data_import_craft', { folderTitle }),
   manuscriptOpen: () => invoke('manuscript_open'),

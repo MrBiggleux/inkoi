@@ -19,6 +19,7 @@ import {
   type JournalStatus,
   type PageMeta,
   type PageSummary,
+  type Space,
   type TrashEntry,
   type BookContent,
 } from '../types';
@@ -57,6 +58,8 @@ import type { Backend } from './index';
  */
 
 const AI_PROVIDER_KEY = 'ai.provider';
+/** Espace « Personnel » de la migration (E1.3) ; recopié de `types.ts` pour n'importer que des types. */
+const PERSONAL_SPACE = 'personal';
 
 const PROVIDER_LABELS: Record<string, string> = {
   anthropic: 'Claude',
@@ -685,12 +688,12 @@ const NO_SYNC: SyncStatus = {
 
 /* ── Moteur ──────────────────────────────────────────────────────────────── */
 
-const toSummary = ({
+const stripPage = ({
   content: _content,
   cover: _cover,
   createdAt: _createdAt,
   ...summary
-}: Page): PageSummary => summary;
+}: Page): Omit<PageSummary, 'spaceId'> => summary;
 
 export interface DemoOptions {
   /** Choix d'un fichier ; remplacé dans les tests. */
@@ -699,6 +702,49 @@ export interface DemoOptions {
 
 export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {}): Backend {
   const pages = new Map<string, Page>();
+  // Espaces (E1.3), même règle que le cœur : une sous-page a l'espace de son parent. Seul
+  // l'espace des pages racines est gardé ; celui des autres se lit en remontant à la racine.
+  const now0 = new Date().toISOString();
+  const spaces = new Map<string, Space>([
+    [
+      PERSONAL_SPACE,
+      {
+        id: PERSONAL_SPACE,
+        name: '',
+        icon: null,
+        color: null,
+        position: 1,
+        pages: 0,
+        createdAt: now0,
+        updatedAt: now0,
+      },
+    ],
+  ]);
+  const rootSpaces = new Map<string, string>();
+  // Espace d'origine des branches à la corbeille.
+  const trashSpaces = new Map<string, string>();
+  const firstSpace = () =>
+    [...spaces.values()].sort((a, b) => a.position - b.position)[0]?.id ?? PERSONAL_SPACE;
+  const spaceOf = (id: string): string => {
+    let page = pages.get(id);
+    const seen = new Set<string>();
+    while (page?.parentId && pages.has(page.parentId) && !seen.has(page.id)) {
+      seen.add(page.id);
+      page = pages.get(page.parentId);
+    }
+    const space = page ? rootSpaces.get(page.id) : undefined;
+    return space && spaces.has(space) ? space : firstSpace();
+  };
+  /** Une page qui remonte à la racine garde l'espace qu'elle avait. */
+  const keepSpaceAtRoot = (id: string) => rootSpaces.set(id, spaceOf(id));
+  const toSummary = (page: Page): PageSummary => ({
+    ...stripPage(page),
+    spaceId: spaceOf(page.id),
+  });
+  const withCount = (space: Space): Space => ({
+    ...structuredClone(space),
+    pages: [...pages.keys()].filter((id) => spaceOf(id) === space.id).length,
+  });
   // Mots écrits par jour (L1.8), comme la table `writing_days` du cœur.
   const writing = new Map<string, WritingRecord>();
   // Métadonnées (`page_meta`) et corbeille simulées, mêmes règles que le cœur Rust.
@@ -1008,9 +1054,11 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return journalStatus();
     },
 
-    async createPage(input) {
+    async createPage(input, spaceId) {
       // Même règle que le cœur (#94) : on ne crée que ce que l'on sait éditer.
       if (!isKnownKind(input.kind)) throw new BackendError('unknownKind', input.kind);
+      if (!input.parentId && spaceId && !spaces.has(spaceId))
+        throw new BackendError('spaceNotFound', spaceId);
       const siblings = [...pages.values()].filter((p) => p.parentId === input.parentId);
       const now = new Date().toISOString();
       const page: Page = {
@@ -1027,7 +1075,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         updatedAt: now,
       };
       pages.set(page.id, page);
-      return structuredClone(page);
+      if (!page.parentId) rootSpaces.set(page.id, spaceId ?? firstSpace());
+      return { ...structuredClone(page), spaceId: spaceOf(page.id) };
     },
 
     async updatePage(id, patch) {
@@ -1041,6 +1090,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           if (current === id) throw new BackendError('invalidParent');
       }
       const current = await getPage(id);
+      if (patch.parentId === null && current.parentId) keepSpaceAtRoot(id);
       // Contenu d'une version plus récente : jamais réécrit (#94), comme dans le cœur.
       if (patch.content !== undefined && isReadOnlyPage(current))
         throw new BackendError('readOnlyContent', id);
@@ -1125,6 +1175,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       }
       for (let current = parentId; current; current = pages.get(current)?.parentId ?? null)
         if (current === id) throw new BackendError('invalidParent');
+      if (parentId === null) keepSpaceAtRoot(id);
       const page = {
         ...(await getPage(id)),
         parentId,
@@ -1133,6 +1184,70 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
       pages.set(id, page);
       return toSummary(page);
+    },
+
+    /* Espaces (E1.3) : mêmes règles que `spaces.rs`. */
+    async movePageToSpace(id, spaceId) {
+      if (!spaces.has(spaceId)) throw new BackendError('spaceNotFound', spaceId);
+      const roots = [...pages.values()].filter((p) => !p.parentId && spaceOf(p.id) === spaceId);
+      const page = {
+        ...(await getPage(id)),
+        parentId: null,
+        position: Math.max(0, ...roots.map((p) => p.position)) + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      pages.set(id, page);
+      rootSpaces.set(id, spaceId);
+      return toSummary(page);
+    },
+    async listSpaces() {
+      return [...spaces.values()].sort((a, b) => a.position - b.position).map(withCount);
+    },
+    async createSpace(input) {
+      const now = new Date().toISOString();
+      const space: Space = {
+        id: crypto.randomUUID(),
+        name: input.name.trim().slice(0, 80),
+        icon: input.icon?.trim() || null,
+        color: input.color?.trim() || null,
+        position: Math.max(0, ...[...spaces.values()].map((s) => s.position)) + 1,
+        pages: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+      spaces.set(space.id, space);
+      return withCount(space);
+    },
+    async updateSpace(id, patch) {
+      const space = spaces.get(id);
+      if (!space) throw new BackendError('spaceNotFound', id);
+      const next: Space = {
+        ...space,
+        ...(patch.name !== undefined && { name: patch.name.trim().slice(0, 80) }),
+        ...(patch.icon !== undefined && { icon: patch.icon?.trim() || null }),
+        ...(patch.color !== undefined && { color: patch.color?.trim() || null }),
+        updatedAt: new Date().toISOString(),
+      };
+      spaces.set(id, next);
+      return withCount(next);
+    },
+    async reorderSpaces(ids) {
+      for (const id of ids) if (!spaces.has(id)) throw new BackendError('spaceNotFound', id);
+      const rest = [...spaces.values()]
+        .sort((a, b) => a.position - b.position)
+        .map((s) => s.id)
+        .filter((id) => !ids.includes(id));
+      [...new Set([...ids, ...rest])].forEach((id, index) =>
+        spaces.set(id, { ...spaces.get(id)!, position: index + 1 }),
+      );
+      return this.listSpaces();
+    },
+    async deleteSpace(id) {
+      const space = spaces.get(id);
+      if (!space) throw new BackendError('spaceNotFound', id);
+      if (withCount(space).pages > 0) throw new BackendError('spaceNotEmpty', id);
+      if (spaces.size <= 1) throw new BackendError('lastSpace');
+      spaces.delete(id);
     },
 
     async getDocState(id) {
@@ -1192,7 +1307,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       );
     },
 
-    async searchPages(query, limit = 50) {
+    async searchPages(query, limit = 50, spaceId = null) {
       // Même découpage que l'index du cœur (#5), sans classement fin : le titre d'abord, puis
       // les blocs dans l'ordre. Le dernier mot peut n'être qu'un début de mot, comme en FTS5.
       const words = foldText(query)
@@ -1214,9 +1329,17 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       };
       const hits = [];
       for (const page of [...pages.values()].sort((a, b) => a.position - b.position)) {
+        const space = spaceOf(page.id);
+        if (spaceId && space !== spaceId) continue;
         const blocks = [{ block: '', text: page.title }, ...searchBlocks(page.kind, page.content)];
         const hit = blocks.find((b) => matches(b.text));
-        if (hit) hits.push({ pageId: page.id, block: hit.block, snippet: snippet(hit.text) });
+        if (hit)
+          hits.push({
+            pageId: page.id,
+            spaceId: space,
+            block: hit.block,
+            snippet: snippet(hit.text),
+          });
         if (hits.length >= limit) break;
       }
       return hits;
@@ -1286,7 +1409,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       // Comme le cœur (L1.2) : branche du livre dans l'ordre de l'arbre ; mots du texte indexé.
       if (!pages.has(bookId)) throw new BackendError('pageNotFound', bookId);
       return bookOutline(
-        [...pages.values()],
+        [...pages.values()].map(toSummary),
         (id) => metas.get(id)?.appearance,
         bookId,
         (id) => {
@@ -1319,6 +1442,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
             .filter((p) => p.parentId === branch[i].id)
             .sort((a, b) => a.position - b.position),
         );
+      trashSpaces.set(id, spaceOf(id));
       trash.set(id, {
         entry: {
           pageId: id,
@@ -1386,7 +1510,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
     },
 
-    async restoreFromTrash(id) {
+    async restoreFromTrash(id, fallbackSpaceId) {
       const item = trash.get(id);
       if (!item) throw new BackendError('pageNotFound', id);
       if (pages.has(id)) throw new BackendError('pageExists', id);
@@ -1395,6 +1519,12 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         const orphan = index === 0 && page.parentId && !pages.has(page.parentId);
         pages.set(page.id, { ...page, parentId: orphan ? null : page.parentId });
       });
+      // Revenue à la racine : son espace d'origine, sinon celui demandé, sinon le premier.
+      if (!pages.get(id)?.parentId) {
+        const origin = [trashSpaces.get(id), fallbackSpaceId].find((s) => s && spaces.has(s));
+        rootSpaces.set(id, origin ?? firstSpace());
+      }
+      trashSpaces.delete(id);
       for (const meta of item.metas) if (!metas.has(meta.pageId)) metas.set(meta.pageId, meta);
       trash.delete(id);
       return id;
@@ -1446,6 +1576,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const { bytes, manifest } = buildArchive(
         {
           pages: [...pages.values()],
+          spaces: [...spaces.values()].map(({ id, name, icon, color, position }) => ({
+            id,
+            name,
+            icon,
+            color,
+            position,
+          })),
+          pageSpaces: Object.fromEntries([...pages.keys()].map((id) => [id, spaceOf(id)])),
           settings: withoutSecrets(Object.fromEntries(settings)),
           attachments: await Promise.all(
             [...attachments].map(async ([id, a]) => ({
@@ -1461,7 +1599,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return manifest;
     },
 
-    async dataImport(folderTitle) {
+    async dataImport(folderTitle, spaceId) {
       const file = await pick('.zip,application/zip');
       if (!file) return null;
       const archive = readArchive(new Uint8Array(await file.arrayBuffer()));
@@ -1481,6 +1619,18 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           });
           report.attachments++;
         }
+      // Espaces de l'archive (E1.3) : recréés s'ils manquent ; un dossier d'import par espace.
+      const stamp = new Date().toISOString();
+      for (const space of archive.spaces ?? [])
+        if (!spaces.has(space.id))
+          spaces.set(space.id, {
+            ...space,
+            position: Math.max(0, ...[...spaces.values()].map((s) => s.position)) + 1,
+            pages: 0,
+            createdAt: stamp,
+            updatedAt: stamp,
+          });
+      const folders = new Map<string, string>();
       const ids = new Set(archive.pages.map((p) => p.id));
       for (const page of archive.pages) {
         if (pages.has(page.id)) {
@@ -1489,15 +1639,20 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         }
         let parentId = page.parentId && ids.has(page.parentId) ? page.parentId : null;
         if (!parentId) {
-          report.folderId ??= (
-            await this.createPage({
-              parentId: null,
-              title: folderTitle,
-              icon: '📦',
-              kind: 'folder',
-            })
-          ).id;
-          parentId = report.folderId;
+          const wanted = archive.pageSpaces?.[page.id];
+          const space = [wanted, spaceId].find((s) => s && spaces.has(s)) ?? firstSpace();
+          let folder = folders.get(space);
+          if (!folder) {
+            folder = (
+              await this.createPage(
+                { parentId: null, title: folderTitle, icon: '📦', kind: 'folder' },
+                space,
+              )
+            ).id;
+            folders.set(space, folder);
+            report.folderId ??= folder;
+          }
+          parentId = folder;
         }
         pages.set(page.id, { ...page, parentId });
         report.pages++;

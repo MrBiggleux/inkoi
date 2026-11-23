@@ -18,6 +18,7 @@ const page = (id: string, updatedAt = '2026-01-01'): PageSummary => ({
   kind: 'document',
   position: 0,
   updatedAt,
+  spaceId: 'personal',
 });
 const meta = (pageId: string, appearance: unknown): PageMeta => ({
   pageId,

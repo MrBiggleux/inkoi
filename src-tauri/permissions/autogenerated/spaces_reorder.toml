@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spaces-reorder"
+description = "Enables the spaces_reorder command without any pre-configured scope."
+commands.allow = ["spaces_reorder"]
+
+[[permission]]
+identifier = "deny-spaces-reorder"
+description = "Denies the spaces_reorder command without any pre-configured scope."
+commands.deny = ["spaces_reorder"]

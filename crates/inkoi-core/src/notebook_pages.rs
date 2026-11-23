@@ -509,7 +509,7 @@ mod tests {
         write(&store, &id, content.clone());
         store.trash_page(&id).unwrap();
         assert!(store.stored_notebook_pages(&id).unwrap().is_empty(), "cascade");
-        store.trash_restore(&id).unwrap();
+        store.trash_restore(&id, None).unwrap();
         assert_eq!(store.get_page(&id).unwrap().content, content);
     }
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spaces-list"
+description = "Enables the spaces_list command without any pre-configured scope."
+commands.allow = ["spaces_list"]
+
+[[permission]]
+identifier = "deny-spaces-list"
+description = "Denies the spaces_list command without any pre-configured scope."
+commands.deny = ["spaces_list"]

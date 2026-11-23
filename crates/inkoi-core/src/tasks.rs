@@ -495,7 +495,7 @@ mod tests {
         // Corbeille : les tâches partent avec la page et reviennent avec elle.
         store.trash_page(&doc).unwrap();
         assert_eq!(store.list_tasks().unwrap().len(), 4);
-        store.trash_restore(&doc).unwrap();
+        store.trash_restore(&doc, None).unwrap();
         assert_eq!(store.list_tasks().unwrap().len(), 9);
         // Une ligne cochée n'est plus à rappeler.
         let mut content = store.get_page(&base).unwrap().content;

@@ -249,6 +249,8 @@ fn row_block(properties: &[Value], row: &Value) -> Option<Block> {
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     pub page_id: String,
+    /// Espace de la page (E1.3, ADR 0017).
+    pub space_id: String,
     /// `''` : titre ; `bN` : N-ième bloc d'un document ; `r:<id>` : ligne d'une base.
     pub block: String,
     /// Extrait, passages trouvés entre [`MARK_START`] et [`MARK_END`].
@@ -467,22 +469,28 @@ impl SqliteStore {
     /// début de mot), les plus pertinentes d'abord (bm25), au plus `limit` : pour chacune, le
     /// meilleur passage et son extrait.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
+        self.search_in(query, limit, None)
+    }
+
+    /// [`search`](Self::search) limitée à un espace (E1.3) : `None` cherche dans tous.
+    pub fn search_in(&self, query: &str, limit: usize, space: Option<&str>) -> Result<Vec<SearchHit>> {
         let Some(fts) = fts_query(query) else {
             return Ok(Vec::new());
         };
         let mut stmt = self.conn.prepare_cached(
-            "SELECT t.page_id, t.block, snippet(search, 0, char(1), char(2), '…', 12)
-             FROM search JOIN search_text t ON t.id = search.rowid
-             WHERE search MATCH ?1
+            "SELECT t.page_id, t.block, snippet(search, 0, char(1), char(2), '…', 12), p.space_id
+             FROM search JOIN search_text t ON t.id = search.rowid JOIN pages p ON p.id = t.page_id
+             WHERE search MATCH ?1 AND (?3 IS NULL OR p.space_id = ?3)
              ORDER BY rank
              LIMIT ?2",
         )?;
         // Plusieurs passages d'une même page : seul le premier (le mieux classé) est gardé.
-        let rows = stmt.query_map(params![fts, (limit * 8).min(2000) as i64], |r| {
+        let rows = stmt.query_map(params![fts, (limit * 8).min(2000) as i64, space], |r| {
             Ok(SearchHit {
                 page_id: r.get(0)?,
                 block: r.get(1)?,
                 snippet: r.get(2)?,
+                space_id: r.get(3)?,
             })
         })?;
         let mut seen = HashSet::new();
@@ -623,7 +631,7 @@ mod tests {
         assert_eq!(found(&store, "tresorerie"), [(doc.clone(), "b3".into())]);
         store.trash_page(&doc).unwrap();
         assert!(found(&store, "tresorerie").is_empty());
-        store.trash_restore(&doc).unwrap();
+        store.trash_restore(&doc, None).unwrap();
         assert_eq!(found(&store, "tresorerie"), [(doc.clone(), "b3".into())]);
         // Reçue d'un autre appareil : indexée aussi.
         let mut copy = store.get_page(&doc).unwrap();

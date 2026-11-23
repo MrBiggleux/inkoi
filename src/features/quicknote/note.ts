@@ -100,7 +100,7 @@ export async function saveQuickNote(draft: QuickNoteDraft): Promise<{ page: Page
     prefs.folder = folder.id;
     parent = folder;
   }
-  let page = await backend.createPage({
+  let page: Page = await backend.createPage({
     kind: 'document',
     parentId: parent.id,
     title: noteTitle(draft),
