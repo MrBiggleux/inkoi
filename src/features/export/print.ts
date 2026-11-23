@@ -4,10 +4,17 @@ import { pageToHtml } from './html';
 import { notebookImageData } from './notebookImages';
 import { withPageTrees } from './pageTrees';
 
-/** Imprime la page via un iframe caché contenant le HTML exporté (styles d'impression A4). */
-export async function printPage(page: Page): Promise<void> {
+/**
+ * Imprime la page via un iframe caché contenant le HTML exporté (styles d'impression A4, ou A5
+ * pour une fiche de recette, D7.4).
+ */
+export async function printPage(
+  page: Page,
+  { size = 'A4' }: { size?: 'A4' | 'A5' } = {},
+): Promise<void> {
   const images = page.kind === 'notebook' ? await notebookImageData(page.content) : undefined;
-  const html = pageToHtml(withPageTrees(page), images);
+  const exported = pageToHtml(withPageTrees(page), images);
+  const html = size === 'A4' ? exported : exported.replaceAll('size: A4', `size: ${size}`);
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;

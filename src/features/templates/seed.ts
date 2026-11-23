@@ -114,7 +114,7 @@ function demoExamples(): TemplatePage {
       flow,
       architecture,
       inspirations,
-      ...['planning', 'journal', 'crm', 'reunion', 'cornell'].map((id) =>
+      ...['planning', 'journal', 'crm', 'reunion', 'cornell', 'recettes'].map((id) =>
         TEMPLATES.find((t) => t.id === id)!.build(),
       ),
     ],

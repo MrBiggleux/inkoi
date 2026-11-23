@@ -69,6 +69,8 @@ export const templates = {
     handwriting: 'Manuscrit',
     dotPaper: 'Papier pointillé',
     summaryArea: 'Zone de résumé',
+    recipeSheet: 'Fiche mise en page',
+    printable: 'Impression',
   },
   /** Nom et description de chaque modèle (par identifiant). */
   catalog: {
@@ -146,6 +148,11 @@ export const templates = {
       name: 'Notes Cornell',
       description:
         'Mots-clés à gauche, notes à droite, résumé en bas : la méthode Cornell, au clavier.',
+    },
+    recettes: {
+      name: 'Livre de recettes',
+      description:
+        'Une galerie de recettes avec photo ; chaque fiche montre les personnes, le temps, la difficulté, les ingrédients et les étapes, et s’imprime.',
     },
     cornell: {
       name: 'Notes de cours (Cornell)',

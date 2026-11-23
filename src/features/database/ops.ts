@@ -82,6 +82,8 @@ export function readDatabase(content: unknown): DatabaseContent {
     rows: db.rows ?? [],
     views,
     activeViewId: db.activeViewId ?? views[0].id,
+    // La mise en page de la fiche (D7.4) suit la base ; une valeur inconnue est filtrée à la lecture.
+    ...(db.rowLayout ? { rowLayout: db.rowLayout } : {}),
   };
 }
 

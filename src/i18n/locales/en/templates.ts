@@ -65,6 +65,8 @@ export const templates: Messages['templates'] = {
     handwriting: 'Handwritten',
     dotPaper: 'Dot paper',
     summaryArea: 'Summary area',
+    recipeSheet: 'Laid-out record',
+    printable: 'Printing',
   },
   catalog: {
     roman: {
@@ -140,6 +142,11 @@ export const templates: Messages['templates'] = {
       name: 'Cornell notes',
       description:
         'Cues on the left, notes on the right, summary at the bottom: the Cornell method, with the keyboard.',
+    },
+    recettes: {
+      name: 'Recipe book',
+      description:
+        'A gallery of recipes with photos; each record shows servings, time, difficulty, ingredients and steps, and prints.',
     },
     cornell: {
       name: 'Lecture notes (Cornell)',

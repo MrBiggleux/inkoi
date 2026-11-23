@@ -1145,6 +1145,22 @@ bornées à la lecture.
   « Notes Cornell » les met en colonnes (1 / 2) avec un encadré de résumé.
 - Tests : `usages.test.ts` (dont les actions de réunion relues par `documentTasks`).
 
+### Livre de recettes (D7.4)
+
+- **Modèle** (`features/recipes/template.ts`) : une base pré-réglée (catégorie, personnes, préparation, cuisson, temps
+  total en formule, difficulté, régime, étiquettes, note), trois recettes dont la couverture est une illustration PNG
+  intégrée (`illustrations.ts` : une couverture de ligne n'accepte que des images matricielles, `isSafeImage`) et dont
+  le contenu riche (#163) met ingrédients et étapes en colonnes. Vues : galerie, « Rapides » (filtre temps total ≤ 30)
+  et tableau par catégorie.
+- **Fiche mise en page** : champ facultatif `DatabaseContent.rowLayout = { type: 'recipe', chips: [ids] }`, gardé
+  par `readDatabase` ; le cœur garde le JSON de la base tel quel hors des lignes (`db_rows`), donc aucune migration. `readRowLayout` écarte les
+  pastilles inconnues ; sans mise en page, la fiche reste la fiche ordinaire. `RowDrawer` affiche alors la photo
+  (`RecipePhoto`, même recherche d'image que les cartes de galerie), les pastilles (`RecipeChips`) et range les
+  propriétés sous « Toutes les propriétés ».
+- **Impression** : `recipePrintContent` assemble photo intégrée, pastilles et contenu, imprimé par `printPage(page,
+{ size })` en A4 ou A5 (règle `@page` de l'export HTML).
+- Tests : `features/recipes/model.test.ts`.
+
 ### Accueil (#88)
 
 Vue principale `ui.view === 'home'` (`features/home/Home.tsx`, chargée à la demande), affichée au démarrage si le réglage

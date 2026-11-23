@@ -5,6 +5,7 @@ import { useLanguageStore } from '@/store/language';
 import { BOOK_ROLE_KEY, ROLE_ICONS } from '@/lib/book';
 import { trackerNode } from '@/features/journal/trackers';
 import { styled } from './looks';
+import { recipeBook } from '@/features/recipes/template';
 import { emptyDiagram } from '@/features/diagram/ops';
 import { shapeDef } from '@/features/diagram/library';
 import type { DiagramEdge, DiagramHue, DiagramNode, ShapeKind } from '@/features/diagram/model';
@@ -1254,6 +1255,16 @@ function tripMap([airport, hotel, belem, dinner, sintra]: string[]) {
   return { ...emptyDiagram('board'), nodes, edges, viewport: { x: 60, y: 30, zoom: 0.9 } };
 }
 
+/** Livre de recettes (D7.4) : galerie de photos, fiche mise en page et imprimable. */
+const recipesTemplate = template({
+  id: 'recettes',
+  category: 'personnel',
+  icon: '🍳',
+  kind: 'database',
+  features: ['recipeSheet', 'printable'],
+  build: recipeBook,
+});
+
 const tripTemplate = template({
   id: 'voyage',
   category: 'personnel',
@@ -1502,6 +1513,7 @@ export const TEMPLATES: Template[] = [
   trackersTemplate,
   handTrackersTemplate,
   tripTemplate,
+  recipesTemplate,
   revisionTemplate,
   cornellTemplate,
   cornellDocTemplate,

@@ -10,6 +10,8 @@ import type { CellValue } from './model';
 import { PropertyIcon } from './icons';
 import { addRow, deleteRow, duplicateRow, setCell } from './ops';
 import { titleProperty } from './values';
+import { readRowLayout } from '@/features/recipes/model';
+import { RecipeChips, RecipePhoto, RecipePrintButton } from '@/features/recipes/RecipeParts';
 import { askConfirm } from '@/bestiaire/confirm';
 import { useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
@@ -28,6 +30,8 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
   const setOpenRow = useUiStore((s) => s.setOpenRow);
   const row = db.rows.find((r) => r.id === rowId);
   const title = titleProperty(db);
+  // Fiche mise en page (D7.4) : livre de recettes.
+  const layout = readRowLayout(db);
   const close = () => {
     setExpanded(false);
     setOpenRow(null);
@@ -66,6 +70,23 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
     });
     openRow(id);
   };
+
+  const props = row && (
+    <div className="row-props">
+      {db.properties
+        .filter((p) => p.id !== title.id)
+        .map((p) => (
+          <div key={p.id} className="row-prop">
+            <span className="row-prop-label">
+              <PropertyIcon type={p.type} /> {p.name}
+            </span>
+            <div className="row-prop-value">
+              <Cell row={row} property={p} variant="form" />
+            </div>
+          </div>
+        ))}
+    </div>
+  );
 
   return (
     <AnimatePresence>
@@ -130,6 +151,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
               >
                 {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
               </button>
+              {layout && <RecipePrintButton pageId={pageId} db={db} row={row} />}
               <button
                 className="icon-btn"
                 title={t('database.row.duplicate')}
@@ -158,7 +180,8 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                 <X size={16} />
               </button>
             </header>
-            <div className="drawer-body">
+            <div className={`drawer-body${layout ? ' recipe-sheet' : ''}`}>
+              {layout && <RecipePhoto pageId={pageId} db={db} row={row} />}
               <input
                 className="row-title"
                 autoFocus={!row.cells[title.id]}
@@ -169,20 +192,16 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                 }
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
               />
-              <div className="row-props">
-                {db.properties
-                  .filter((p) => p.id !== title.id)
-                  .map((p) => (
-                    <div key={p.id} className="row-prop">
-                      <span className="row-prop-label">
-                        <PropertyIcon type={p.type} /> {p.name}
-                      </span>
-                      <div className="row-prop-value">
-                        <Cell row={row} property={p} variant="form" />
-                      </div>
-                    </div>
-                  ))}
-              </div>
+              {layout && <RecipeChips db={db} row={row} />}
+              {/* Recette : les propriétés se replient sous les pastilles, la recette d'abord. */}
+              {layout ? (
+                <details className="recipe-props">
+                  <summary>{t('recipes.allProperties')}</summary>
+                  {props}
+                </details>
+              ) : (
+                props
+              )}
               <section className="row-content-section" aria-label={t('database.row.content')}>
                 <Suspense fallback={<div className="row-content loading" aria-busy="true" />}>
                   <RowContentEditor

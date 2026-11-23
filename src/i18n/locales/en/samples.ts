@@ -300,6 +300,103 @@ export const samples: Messages['samples'] = {
     summaryText:
       'In two or three sentences, the heart of the lesson: to read again before the exam.',
   },
+  /** Livre de recettes (D7.4). */
+  recipes: {
+    title: 'Recipe book',
+    props: {
+      name: 'Recipe',
+      category: 'Category',
+      servings: 'Servings',
+      prep: 'Prep (min)',
+      cook: 'Cooking (min)',
+      total: 'Total time (min)',
+      difficulty: 'Difficulty',
+      diet: 'Diet',
+      tags: 'Tags',
+      rating: 'Rating /5',
+    },
+    categories: {
+      starter: 'Starter',
+      main: 'Main course',
+      dessert: 'Dessert',
+      drink: 'Drink',
+      appetizer: 'Appetizer',
+    },
+    difficulties: {
+      easy: 'Easy',
+      medium: 'Medium',
+      hard: 'Hard',
+    },
+    diets: {
+      vegetarian: 'Vegetarian',
+      vegan: 'Vegan',
+      glutenFree: 'Gluten-free',
+    },
+    tagValues: {
+      family: 'Family',
+      party: 'For guests',
+      winter: 'Winter',
+    },
+    views: {
+      gallery: 'Gallery',
+      quick: 'Quick (under 30 min)',
+      byCategory: 'By category',
+    },
+    sections: {
+      ingredients: 'Ingredients',
+      steps: 'Steps',
+      notes: 'Notes and variations',
+    },
+    quiche: {
+      title: 'Leek quiche',
+      ingredients: {
+        i1: '1 shortcrust pastry',
+        i2: '3 leeks',
+        i3: '3 eggs',
+        i4: '200 ml cream',
+        i5: '100 g grated Comté',
+        i6: '1 knob of butter',
+        i7: 'Salt, pepper, nutmeg',
+      },
+      steps: {
+        s1: 'Preheat the oven to 180 °C and line a tin with the pastry.',
+        s2: 'Slice the leeks and soften them in butter for 10 minutes.',
+        s3: 'Beat the eggs with the cream, season and grate a little nutmeg.',
+        s4: 'Spread the leeks and cheese, pour in the filling.',
+        s5: 'Bake for 35 minutes, until golden.',
+      },
+      note: 'Add bacon for a non-vegetarian version, or goat’s cheese instead of Comté.',
+    },
+    veloute: {
+      title: 'Red kuri squash soup',
+      ingredients: {
+        i1: '1 red kuri squash (about 1 kg)',
+        i2: '1 onion',
+        i3: '750 ml vegetable stock',
+        i4: '100 ml cream',
+        i5: '1 spoon of pumpkin seeds',
+        i6: 'Salt, pepper',
+      },
+      steps: {
+        s1: 'Wash the squash, remove the seeds and dice it, skin on.',
+        s2: 'Soften the sliced onion, add the squash and the stock.',
+        s3: 'Simmer for 25 minutes, then blend with the cream.',
+        s4: 'Serve with toasted pumpkin seeds.',
+      },
+      note: 'A hint of ginger or curry lifts the soup.',
+    },
+    mousse: {
+      title: 'Chocolate mousse',
+      ingredients: ['200 g dark chocolate', '6 eggs', '1 pinch of salt', '30 g sugar'],
+      steps: {
+        s1: 'Melt the chocolate over a water bath, then let it cool slightly.',
+        s2: 'Separate the eggs; stir the yolks into the chocolate.',
+        s3: 'Whisk the whites with the salt, then firm them up with the sugar.',
+        s4: 'Gently fold in the whites, spoon into glasses and chill for at least 4 hours.',
+      },
+      note: 'A few raspberries or some orange zest when serving.',
+    },
+  },
   notebooks: {
     cornell: "Today's lecture",
     music: 'Composition',

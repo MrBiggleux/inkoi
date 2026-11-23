@@ -217,9 +217,20 @@ export interface View {
   collapsed?: string[];
 }
 
+/**
+ * Mise en page de la fiche d'une ligne (D7.4) : `recipe` montre la photo en tête, le titre, des
+ * pastilles (les propriétés de `chips`, dans l'ordre) et le contenu, les autres propriétés repliées.
+ */
+export interface RowLayout {
+  type: 'recipe';
+  chips?: string[];
+}
+
 export interface DatabaseContent {
   properties: Property[];
   rows: Row[];
   views: View[];
   activeViewId?: string;
+  /** Fiche mise en page ; absente : la fiche ordinaire (propriétés puis contenu). */
+  rowLayout?: RowLayout;
 }

@@ -17,6 +17,7 @@ import { ink } from './ink';
 import { jira } from './jira';
 import { home } from './home';
 import { journal } from './journal';
+import { recipes } from './recipes';
 import { library } from './library';
 import { manuscript } from './manuscript';
 import { writing } from './writing';
@@ -75,6 +76,7 @@ export const sr: Messages = {
   panels,
   home,
   journal,
+  recipes,
   manuscript,
   writing,
   library,

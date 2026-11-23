@@ -65,6 +65,8 @@ export const templates: Messages['templates'] = {
     handwriting: 'Rukom pisano',
     dotPaper: 'Papir sa tačkama',
     summaryArea: 'Polje za rezime',
+    recipeSheet: 'Uređen list',
+    printable: 'Štampa',
   },
   catalog: {
     roman: {
@@ -139,6 +141,11 @@ export const templates: Messages['templates'] = {
     cornellDoc: {
       name: 'Kornel beleške',
       description: 'Ključne reči levo, beleške desno, rezime dole: Kornel metoda, tastaturom.',
+    },
+    recettes: {
+      name: 'Knjiga recepata',
+      description:
+        'Galerija recepata sa fotografijom; svaki list prikazuje osobe, vreme, težinu, sastojke i korake, i može da se odštampa.',
     },
     cornell: {
       name: 'Beleške sa predavanja (Kornel)',

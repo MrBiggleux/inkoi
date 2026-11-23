@@ -48,6 +48,10 @@ export const TEMPLATE_STYLES = {
     cover: { id: 'sage', pattern: 'dots' },
   },
   suivisManuscrits: { cover: { id: 'mustard', pattern: 'dots' } },
+  recettes: {
+    look: { accent: 'terracotta', font: 'literata' },
+    cover: { id: 'terracotta', pattern: 'linen' },
+  },
   voyage: { look: { accent: 'teal', font: 'literata' }, cover: { id: 'teal', pattern: 'waves' } },
   // Études : quadrillé et prune.
   revision: {
