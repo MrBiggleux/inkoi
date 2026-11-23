@@ -264,33 +264,25 @@ La transcription locale (whisper.cpp) demande aussi [CMake](https://cmake.org/do
 
 - **Linux** : `cmake` et `libclang-dev` ; **macOS** : `cmake` (libclang vient des outils Xcode).
 
-Erreur « attempt to compute `12_usize - 16_usize` » sur `_G_fpos_t` ou `_IO_FILE` : des liaisons générées sous
-Linux, gardées en cache par une compilation d'avant #335 (le script de `whisper-rs-sys` ne se relance pas tout seul).
-Les effacer une fois, puis recompiler : `cargo clean -p whisper-rs-sys --release` (et sans `--release` pour
-`npm run app`). Si elle revient, la sortie de la compilation porte l'avertissement « Unable to generate bindings »
-suivi de sa cause : bindgen a échoué et `whisper-rs-sys` a repris ses liaisons fournies.
+**Windows, le plus simple** : `npm run app:build:windows` (installateurs) ou `npm run app:windows` (développement),
+depuis n'importe quel PowerShell. Le script `scripts/windows/build.ps1` trouve Visual Studio (`vswhere`) et charge
+son environnement C++ (comme le « Developer PowerShell »), prend le CMake de Visual Studio, trouve LLVM et donne à
+bindgen tous les dossiers d'en-têtes (clang, Visual Studio, SDK Windows). Il affiche ce qu'il a trouvé avant de
+compiler. Options : `-Clean` (efface d'abord les liaisons gardées en cache, à faire une fois après une erreur),
+`-Check` (vérifie sans compiler : `npm run windows:check`), `-Persist` (garde les variables par `setx`). Exemple :
+`npm run app:build:windows -- -Clean`.
 
-Avertissement « fatal error: 'stdbool.h' file not found » (Windows) : libclang ne trouve pas ses propres en-têtes
-(copie isolée de `libclang.dll` dans le `PATH`, ou `LIBCLANG_PATH` invisible de la compilation). Le plus sûr : installer
-LLVM en entier (`winget install LLVM.LLVM`) et donner ces en-têtes à bindgen par `BINDGEN_EXTRA_CLANG_ARGS`, que le script
-de `whisper-rs-sys` relit à chaque changement. clang doit aussi trouver les en-têtes de Visual Studio et du SDK Windows
-(`stdio.h`…) : compiler depuis le **Developer PowerShell for VS 2026** (menu Démarrer), qui les déclare (`INCLUDE`) et
-met le CMake de Visual Studio en tête du `PATH`. Dans ce terminal :
+Erreurs que le script corrige :
 
-```powershell
-$env:CMAKE = "C:\Program Files\Microsoft Visual Studio\18\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
-$env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
-$inc = (Get-ChildItem "C:\Program Files\LLVM\lib\clang\*\include" | Select-Object -Last 1).FullName -replace '\\', '/'
-$env:BINDGEN_EXTRA_CLANG_ARGS = "-I`"$inc`""
-cargo clean -p whisper-rs-sys --release
-npm run app:build
-```
-
-Une fois la compilation réussie, garder ces trois variables pour les prochains terminaux : `setx CMAKE "$env:CMAKE"`,
-`setx LIBCLANG_PATH "$env:LIBCLANG_PATH"`, `setx BINDGEN_EXTRA_CLANG_ARGS "$env:BINDGEN_EXTRA_CLANG_ARGS"`. Une
-variable posée par `setx` n'est vue que des programmes lancés ensuite : un terminal intégré (VS Code, Rider…) ne la
-voit qu'après le redémarrage de l'éditeur. La sortie de la compilation affiche `CMAKE = …` : `None` signale une variable
-absente.
+- « attempt to compute `12_usize - 16_usize` » sur `_G_fpos_t` ou `_IO_FILE` : bindgen a échoué et
+  `whisper-rs-sys` a repris ses liaisons fournies, faites sous Linux. La cause est dans l'avertissement « Unable to
+  generate bindings » qui précède. Une fois la cause réglée, effacer ces liaisons (`-Clean`, ou
+  `cargo clean -p whisper-rs-sys --release`, et sans `--release` pour `npm run app`) : le script de `whisper-rs-sys`
+  ne se relance pas tout seul.
+- « fatal error: 'vcruntime.h' file not found » : clang trouve le SDK Windows mais pas les en-têtes C++ de Visual
+  Studio (variable `INCLUDE` absente : terminal ordinaire, ou terminal intégré d'un éditeur).
+- « fatal error: 'stdbool.h' file not found » : libclang ne trouve pas ses propres en-têtes (copie isolée de
+  `libclang.dll`, ou LLVM incomplet) ; installer LLVM en entier (`winget install LLVM.LLVM`).
 
 ```bash
 npm install
