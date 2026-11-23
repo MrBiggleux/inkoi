@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { ChevronLeft, ListPlus, Sparkles, Square } from 'lucide-react';
+import { BookA, ChevronLeft, ListPlus, Sparkles, Square } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '@/bestiaire/Select';
@@ -25,6 +25,8 @@ import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { AiProviderMark } from './AiProviderMark';
 import { AiWritePanel } from './AiWritePanel';
+import { defineRange } from './define';
+import { definableTerm } from '@/lib/ai/define';
 import { addTasksToDatabase, insertMarkdown, selectionMarkdown, taskDatabases } from './aiText';
 
 type State =
@@ -159,6 +161,25 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
                   }
                 />
                 <div className="menu-separator" />
+                {definableTerm(
+                  editor.state.doc.textBetween(
+                    editor.state.selection.from,
+                    editor.state.selection.to,
+                    ' ',
+                  ),
+                ) && (
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      // Bulle de définition (le mot ou l'expression et sa phrase seulement).
+                      const { from, to } = editor.state.selection;
+                      close();
+                      defineRange(editor.view, from, to, true);
+                    }}
+                  >
+                    <BookA size={13} aria-hidden /> {t('ai.define.menu')}
+                  </button>
+                )}
                 {pageId && (
                   <button
                     className="menu-item"

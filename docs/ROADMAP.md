@@ -550,6 +550,12 @@ l'acceptation de l'ADR 0016 le 22 novembre 2026.
 - `feat(editor): compteur de mots et objectifs d'écriture` (M, L1.2). Mots par document et par
   livre, objectif total et du jour, historique local.
 - `feat(templates): modèles Roman et Essai` (S, L1.3).
+- `feat(ai): définition d'un mot ou d'une expression` (S). Demande de l'auteur : « Définir » dans le
+  menu du correcteur et de la sélection ; l'expression et sa phrase seulement ; synonymes et note.
+- `feat(import): manuscrit Word découpé en livre` (L, L1.3). Titres repérés par style, niveau
+  hiérarchique ou mise en forme ; aperçu du découpage validé avant import.
+- `feat(ai): relecture d'un article ou du livre entier` (M, L1.2). Partie par partie, propositions
+  une à une (#103), avancement, interruption et reprise.
 
 ### Espaces et arborescence (ADR 0017, proposé)
 

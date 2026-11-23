@@ -3260,6 +3260,52 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     criteres: ["Un livre créé depuis un modèle s'exporte en PDF et en EPUB sans retouche"],
   },
   {
+    cle: 'L1.10',
+    epique: 'L1',
+    titre: "feat(ai): définition d'un mot ou d'une expression",
+    taille: 'S',
+    dependances: [],
+    contexte:
+      "Demande de l'auteur (23 novembre 2026) : en complément du correcteur, obtenir la définition d'un mot ou d'une expression choisie, dans son contexte.",
+    aFaire: [
+      'Entrée « Définir » dans le menu du correcteur et dans le menu IA de la sélection, raccourci nommé',
+      "Seuls l'expression et sa phrase sont envoyés ; IA désactivée par défaut, journal verrouillé protégé",
+      'Bulle : sens dans le contexte, nature, registre, synonymes (remplacent l’expression), insertion en note de bas de page ; réponses gardées pour la session',
+    ],
+    criteres: ['Tout au clavier ; une seule demande pour la même expression dans la même phrase'],
+  },
+  {
+    cle: 'L1.11',
+    epique: 'L1',
+    titre: 'feat(import): manuscrit Word découpé en livre',
+    taille: 'L',
+    dependances: ['L1.3'],
+    contexte:
+      "Demande de l'auteur (23 novembre 2026) : importer un manuscrit .docx et le découper en parties, chapitres ou articles. Un manuscrit réel n'a souvent aucun style Titre : niveaux hiérarchiques posés à la main, titres en gras d'un corps plus grand, lignes de signature répétées.",
+    aFaire: [
+      'Lecture du .docx dans le cœur Rust : paragraphes, gras, italique, listes, notes, images, tableaux ; rien de perdu',
+      'Repérage des titres : style Titre, puis niveau hiérarchique, puis mise en forme (gras, corps), puis motifs répétés',
+      "Aperçu du découpage avant import : niveau de chaque partie (partie, chapitre, article, intertitre), fusion et coupure à la main ; rien n'est créé avant validation",
+    ],
+    criteres: [
+      'Un manuscrit de 260 000 mots s’importe en livre en moins de 10 s, hors du fil de l’interface',
+    ],
+  },
+  {
+    cle: 'L1.12',
+    epique: 'L1',
+    titre: "feat(ai): relecture d'un article ou du livre entier",
+    taille: 'M',
+    dependances: ['L1.2'],
+    contexte:
+      'Relire une partie ou tout un livre avec les propositions une à une de la relecture (#103), partie par partie : un livre ne tient pas dans une seule demande.',
+    aFaire: [
+      'Choix des parties à relire depuis la page du livre ; estimation du volume avant de lancer',
+      'Relecture partie par partie, avancement, interruption et reprise ; propositions acceptées ou refusées dans chaque partie',
+    ],
+    criteres: ['IA désactivée par défaut ; seul le texte des parties choisies est envoyé'],
+  },
+  {
     cle: 'E1.1',
     epique: 'E1',
     titre: "feat(ui): menu contextuel complet de l'arborescence",

@@ -254,6 +254,21 @@ export function simulateTranscriptFormat(prompt: string): string {
   ].join('\n');
 }
 
+/** Définition simulée (bulle « Définir ») : le format JSON demandé, à partir de l'expression. */
+function simulateDefinition(prompt: string): string {
+  const term = /« (.+?) »/.exec(prompt)?.[1] ?? 'mot';
+  return JSON.stringify({
+    lemma: term.toLowerCase(),
+    partOfSpeech: 'nom masculin',
+    senses: [
+      `Dans cette phrase, « ${term} » désigne la chose dont parle l’auteur (définition simulée par le mode démo).`,
+      'Sens plus général, donné ici pour l’exemple.',
+    ],
+    register: '',
+    synonyms: ['équivalent', 'synonyme'],
+  });
+}
+
 export function simulateAnswer(request: AiRequest): string {
   const prompt = request.prompt;
   if (request.system?.includes('assistant de discussion')) return simulateChat(request);
@@ -261,6 +276,7 @@ export function simulateAnswer(request: AiRequest): string {
   const text = selectedText(prompt);
   const parts = sentences(text);
   if (/^Traduis en /.test(prompt)) return simulateTranslation(prompt, text);
+  if (/^Donne la définition/.test(prompt)) return simulateDefinition(prompt);
   if (/^Mets en forme/.test(prompt)) return simulateFormat(text);
   if (request.system?.includes('transcription horodatée')) return simulateTranscriptFormat(prompt);
   if (/résume/i.test(prompt))

@@ -11,6 +11,7 @@ export const shortcuts: Messages['shortcuts'] = {
   },
   names: {
     footnote: 'Insert a footnote',
+    define: 'Define the word or selection (AI)',
     bulletTask: 'Bullet journal: task •',
     bulletEvent: 'Bullet journal: event ○',
     bulletNote: 'Bullet journal: note –',

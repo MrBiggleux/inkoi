@@ -715,6 +715,13 @@ qui ne fait rien de lui-même. Les exports le rendent comme un bloc de code `she
   `editor.spell` (`store/spell.ts`) : activé, langues (vide : celles de l'interface), dictionnaire personnel ;
   « Ignorer » vaut jusqu'à la fermeture.
 
+Définition par l'IA (L1.10) : « Définir » dans le menu d'un mot souligné (`spellcheck.ts`), dans le menu IA de la
+sélection et par le raccourci nommé `define`. `features/ai/define.ts` prend la sélection (ou le mot au curseur) dans
+un seul bloc et sa phrase (`contextAround`), rien d'autre ; `lib/ai/define.ts` (pur, testé) écrit la consigne, lit la
+réponse JSON (repli sur le texte) et garde les réponses de la session en mémoire. La bulle (`DefinitionPopover`,
+montée une fois dans `App.tsx`, store `useDefinition`) agit sur la vue de l'éditeur d'où vient la demande : synonyme
+qui remplace l'expression (seulement si elle est toujours à sa place), définition en note de bas de page.
+
 ## Connecteurs
 
 Un connecteur publie un **manifeste** (identité, permissions, actions décrites par un schéma JSON) et implémente

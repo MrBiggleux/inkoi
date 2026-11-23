@@ -23,6 +23,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoOneNote.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
   'lib/ai/index.ts': 'consignes envoyées au modèle, qui répond dans la langue du texte',
+  'lib/ai/define.ts': 'consignes de « Définir » envoyées au modèle (L1.10)',
   'features/ai/review.ts': 'consignes de « Relire et corriger » envoyées au modèle (#103)',
   'features/ai/chat.ts': 'consignes de la discussion (#7) envoyées au modèle',
   'features/ai/pageAi.ts':

@@ -129,6 +129,8 @@ const DEFS = {
   bulletInspiration: { combo: { mod: true, shift: true, key: 'O' } },
   /** Note de bas de page (L1.1), comme dans Word. */
   footnote: { combo: { mod: true, alt: true, key: 'F' } },
+  /** Définition par l'IA du mot ou de la sélection (pas ⌘⌥D : il masque le Dock de macOS). */
+  define: { combo: { mod: true, shift: true, key: 'D' } },
   /** Carnets (#2) : zoom sous le pointeur. */
   notebookZoom: { combo: { mod: true, key: 'Wheel' } },
   // Arbre des pages
@@ -200,6 +202,7 @@ export const SHORTCUT_GROUPS: {
       'alignJustify',
       'spelling',
       'footnote',
+      'define',
       'notebookZoom',
       'bulletTask',
       'bulletEvent',

@@ -97,6 +97,22 @@ export const ai = {
     ignore: 'Ignorer',
   },
   /** « Relire et corriger » (#103) : propositions acceptées une à une. */
+  define: {
+    menu: 'Définir',
+    title: 'Définition de « {term} »',
+    loading: 'Recherche de la définition…',
+    empty: 'Aucune définition reçue : réessayez ou reformulez la sélection',
+    close: 'Fermer la définition',
+    synonyms: 'Synonymes',
+    replaceBy: 'Remplacer par « {synonym} »',
+    register: 'Registre : {register}',
+    insertNote: 'Insérer en note',
+    copy: 'Copier',
+    copied: 'Définition copiée',
+    noteAdded: 'Définition ajoutée en note de bas de page',
+    moved: 'Le texte a changé depuis la demande : rien n’a été modifié',
+    source: 'Réponse de l’IA, à vérifier.',
+  },
   review: {
     menu: 'Relire et corriger',
     title: 'Relecture',

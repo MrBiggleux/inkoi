@@ -47,6 +47,7 @@ import { PageView } from './PageView';
 import { TabBar } from './TabBar';
 import { useTabs } from '@/store/tabs';
 import { TitleBar } from './TitleBar';
+import { DefinitionPopover } from '@/features/ai/DefinitionPopover';
 
 const TemplateBrowser = lazy(() =>
   import('@/features/templates/TemplateBrowser').then((m) => ({ default: m.TemplateBrowser })),
@@ -307,6 +308,7 @@ export function App() {
         </Suspense>
         <Toasts />
         <ConfirmHost />
+        <DefinitionPopover />
         <ContextMenu />
       </KitLabels.Provider>
     </MotionConfig>

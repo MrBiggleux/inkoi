@@ -1,0 +1,76 @@
+/* Bulle de définition par l'IA : repère fixe sur l'expression, puis la bulle elle-même. */
+.definition-anchor {
+  position: fixed;
+  pointer-events: none;
+}
+.definition-popover {
+  width: min(360px, calc(100vw - 32px));
+}
+.definition {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.definition header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.definition header svg {
+  align-self: center;
+  color: var(--accent);
+}
+.definition header .icon-btn {
+  margin-left: auto;
+}
+.definition-pos {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.definition-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-muted);
+}
+.definition-senses {
+  margin: 0;
+  padding-left: 1.2em;
+  line-height: 1.45;
+}
+.definition-senses li + li {
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+.definition-register {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.definition-synonyms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.definition-synonyms > span {
+  color: var(--text-muted);
+}
+.definition-actions {
+  display: flex;
+  gap: 6px;
+}
+.definition-source {
+  margin: 0;
+  font-size: 0.75rem;
+}
+@media (pointer: coarse) {
+  .definition .chip,
+  .definition .btn,
+  .definition .icon-btn {
+    min-height: 44px;
+  }
+}

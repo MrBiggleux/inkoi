@@ -3,7 +3,9 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { isMenuKey, useMenu, type MenuItem } from '@/bestiaire/contextMenu';
+import { definitionAvailable, defineRange } from '@/features/ai/define';
 import { t } from '@/i18n';
+import { matchesShortcut } from '@/lib/shortcuts';
 import { spellChecker, spellTokens, type SpellToken } from '@/lib/spell';
 import { spellLanguages, useSpell } from '@/store/spell';
 
@@ -99,6 +101,11 @@ async function spellMenuItems(
       ? suggestions.map((s) => ({ label: s, onClick: () => replace(s) }))
       : [{ label: t('editor.spell.noSuggestions'), disabled: true }]),
     '-',
+    // Définition par l'IA (si elle est configurée) : le mot et sa phrase seulement.
+    definitionAvailable() && {
+      label: t('ai.define.menu'),
+      onClick: () => void defineRange(view, found.from, found.to),
+    },
     { label: t('editor.spell.ignore'), onClick: () => useSpell.getState().ignore(found.word) },
     {
       label: t('editor.spell.addToDictionary'),
@@ -250,6 +257,13 @@ export const Spellcheck = Extension.create({
                   .scrollIntoView(),
               );
               void openSpellMenu(view, next);
+              return true;
+            }
+            // Définir le mot au curseur ou la sélection (IA), raccourci nommé `define`.
+            if (matchesShortcut(event, 'define')) {
+              const { from: a, to: b } = view.state.selection;
+              if (!defineRange(view, a, b, true)) return false;
+              event.preventDefault();
               return true;
             }
             // Touche Menu ou Maj+F10 sur un mot souligné : ses suggestions.

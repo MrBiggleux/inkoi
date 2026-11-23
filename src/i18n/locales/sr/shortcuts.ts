@@ -11,6 +11,7 @@ export const shortcuts: Messages['shortcuts'] = {
   },
   names: {
     footnote: 'Umetni fusnotu',
+    define: 'Definiši reč ili izbor (VI)',
     bulletTask: 'Bullet journal: zadatak •',
     bulletEvent: 'Bullet journal: događaj ○',
     bulletNote: 'Bullet journal: beleška –',

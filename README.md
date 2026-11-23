@@ -161,6 +161,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   dans la page, acceptées ou refusées une à une, ou toutes d'un coup (un seul « Annuler »)
 - 🔤 **Orthographe** sur l'appareil (Hunspell, sans IA ni envoi) : fautes soulignées, suggestions au clic droit,
   touche Menu ou F7, dictionnaire personnel ; français, anglais (US, UK) et serbe (Réglages › Général)
+- 📖 **Définir** (IA activée) : sens d'un mot ou d'une expression dans sa phrase, nature, registre et synonymes,
+  depuis le menu du correcteur, le menu IA de la sélection ou Ctrl+Maj+D ; un synonyme remplace l'expression d'un
+  clic, la définition peut aller en note de bas de page ; seuls l'expression et sa phrase sont envoyés
 - 🔌 **Connecteurs** : système de permissions, connecteur Webhook (n8n, Zapier, Make…) et connecteur **Jira**
   (Cloud ou auto-hébergé Server / Data Center, plusieurs sites) : commande `/Ticket Jira` avec recherche, ou collage
   d'une clé (`PROJ-123`) ou d'une adresse de ticket, pour une carte avec statut, type, personne assignée et priorité,
