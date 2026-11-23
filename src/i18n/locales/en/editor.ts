@@ -428,6 +428,26 @@ export const editor: Messages['editor'] = {
     deletedNotice: 'The database shown here has been deleted.',
   },
 
+  docBar: {
+    label: 'Document bar',
+    format: 'Formatting',
+    mixedStyle: 'Style',
+    moreFormat: 'More formatting (Format panel)',
+    find: 'Find in page',
+    findTitle: 'Find in page ({keys})',
+    findPlaceholder: 'Find…',
+    count: '{current} of {total}',
+    noMatch: 'No results',
+    previous: 'Previous result',
+    next: 'Next result',
+    replace: 'Replace',
+    replaceWith: 'Replace with…',
+    replaceOne: 'Replace',
+    replaceAll: 'Replace all',
+    replaced: { one: '{count} replacement', other: '{count} replacements' },
+    close: 'Close search',
+  },
+
   taskDetails: {
     title: 'Task details',
     add: 'Due date, reminder, priority…',

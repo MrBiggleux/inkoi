@@ -1346,6 +1346,14 @@ archive n'y passent pas, une entrée scellée du journal jamais. `writing_stats`
 n'écrase pas les objectifs). Interface : `features/writing/` (panneau du livre, barre d'état du document recomptée
 400 ms après la frappe, widget `writing` de l'accueil) ; règles du moteur de démonstration dans `lib/writing.ts`.
 
+**Barre du document** (`features/editor/DocumentBar.tsx`) : collée en bas de la page (`position: sticky`), elle reprend
+les compteurs (`DocumentStats`), quelques commandes de mise en forme (le reste dans le panneau Format, la barre
+flottante de la sélection reste) et la **recherche dans la page** : `features/editor/pageSearch.ts` (fonction pure
+`findMatches`, testée, sans casse ni accents, par bloc de texte et bornée à 1 000 occurrences ; greffon
+ProseMirror qui garde la requête, les occurrences en décorations et la courante, recalculées si le texte change).
+Remplacer passe par des transactions ordinaires (annulation, Yjs) ; « Tout remplacer » en une seule. Raccourci
+`findInPage` (la WebView n'a pas de recherche à elle) ; état d'ouverture dans le store `useFindUi`.
+
 Lecture du livre : `features/book/BookPartNav.tsx` (bandeau en tête de chaque partie et cartes en bas, raccourcis
 `bookPrevPart` / `bookNextPart`) et `BookReader.tsx` (mode lecture, chargé à la demande par `App`, store
 `bookReader`). Le lecteur virtualise les parties (hauteur estimée d'après les mots, puis mesurée), lit chacune à son

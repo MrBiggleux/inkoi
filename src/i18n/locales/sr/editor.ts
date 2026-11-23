@@ -437,6 +437,26 @@ export const editor: Messages['editor'] = {
     deletedNotice: 'Baza prikazana ovde je obrisana.',
   },
 
+  docBar: {
+    label: 'Traka dokumenta',
+    format: 'Formatiranje',
+    mixedStyle: 'Stil',
+    moreFormat: 'Više formatiranja (panel Format)',
+    find: 'Pretraži stranicu',
+    findTitle: 'Pretraži stranicu ({keys})',
+    findPlaceholder: 'Pretraži…',
+    count: '{current} od {total}',
+    noMatch: 'Nema rezultata',
+    previous: 'Prethodni rezultat',
+    next: 'Sledeći rezultat',
+    replace: 'Zameni',
+    replaceWith: 'Zameni sa…',
+    replaceOne: 'Zameni',
+    replaceAll: 'Zameni sve',
+    replaced: { one: '{count} zamena', few: '{count} zamene', other: '{count} zamena' },
+    close: 'Zatvori pretragu',
+  },
+
   taskDetails: {
     title: 'Detalji zadatka',
     add: 'Rok, podsetnik, prioritet…',

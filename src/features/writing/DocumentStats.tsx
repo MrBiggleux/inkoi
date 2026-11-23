@@ -15,7 +15,7 @@ function measure(editor: Editor) {
 }
 
 /**
- * Barre d'état du document (L1.8) : mots, signes (espaces compris) et temps de lecture, recomptés
+ * Compteurs du document (L1.8), dans la barre du document (`editor/DocumentBar.tsx`) : mots, signes (espaces compris) et temps de lecture, recomptés
  * peu après la frappe plutôt qu'à chaque touche : un document de 2 000 blocs reste fluide.
  */
 export function DocumentStats({ editor }: { editor: Editor }) {
@@ -36,12 +36,12 @@ export function DocumentStats({ editor }: { editor: Editor }) {
   }, [editor]);
   const number = (n: number) => n.toLocaleString(locale);
   return (
-    <p className="doc-stats" aria-live="off">
+    <span className="doc-stats" aria-live="off">
       {t('writing.docStats', {
         words: t('writing.words', { count: counts.words, n: number(counts.words) }),
         signs: number(counts.signs),
         minutes: readingMinutes(counts.words),
       })}
-    </p>
+    </span>
   );
 }

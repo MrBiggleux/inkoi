@@ -10,6 +10,7 @@ export const shortcuts: Messages['shortcuts'] = {
     tabs: 'Tabs',
   },
   names: {
+    findInPage: 'Find and replace in page',
     taskDetails: 'Task details (due date, reminder, priority)',
     footnote: 'Insert a footnote',
     define: 'Define the word or selection (AI)',

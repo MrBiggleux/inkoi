@@ -463,6 +463,27 @@ export const editor = {
     deletedNotice: 'La base affichée ici a été supprimée.',
   },
 
+  /** Barre du document : mise en forme, compteurs, recherche dans la page. */
+  docBar: {
+    label: 'Barre du document',
+    format: 'Mise en forme',
+    mixedStyle: 'Style',
+    moreFormat: 'Plus de mise en forme (panneau Format)',
+    find: 'Rechercher dans la page',
+    findTitle: 'Rechercher dans la page ({keys})',
+    findPlaceholder: 'Rechercher…',
+    count: '{current} sur {total}',
+    noMatch: 'Aucun résultat',
+    previous: 'Résultat précédent',
+    next: 'Résultat suivant',
+    replace: 'Remplacer',
+    replaceWith: 'Remplacer par…',
+    replaceOne: 'Remplacer',
+    replaceAll: 'Tout remplacer',
+    replaced: { one: '{count} remplacement', other: '{count} remplacements' },
+    close: 'Fermer la recherche',
+  },
+
   /** Détails d'une tâche (case à cocher) : échéance, rappel, répétition, priorité, indicateur. */
   taskDetails: {
     title: 'Détails de la tâche',

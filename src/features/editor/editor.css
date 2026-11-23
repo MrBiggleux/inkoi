@@ -2043,3 +2043,120 @@ body.block-dragging * {
     min-height: 44px;
   }
 }
+
+/* Barre du document : collée en bas de la zone d'édition, au-dessus du texte qui défile. */
+.doc-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 18px;
+  padding: 4px 8px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  container-type: inline-size;
+}
+.doc-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.doc-bar-format {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.doc-bar .doc-stats {
+  margin: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.doc-bar-tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.doc-bar-tool:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.doc-bar-tool[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.doc-bar-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.doc-bar-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.doc-bar-style {
+  width: 130px;
+  height: 28px;
+}
+.doc-bar-find {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 4px;
+  border-bottom: var(--border-line);
+}
+.doc-bar-input {
+  flex: 1;
+  min-width: 80px;
+  height: 28px;
+}
+.doc-bar-count {
+  min-width: 70px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Fenêtre étroite : la mise en forme cède la place aux compteurs et à la recherche. */
+@container (max-width: 560px) {
+  .doc-bar-format {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .doc-bar-tool {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media print {
+  .doc-bar {
+    display: none;
+  }
+}
+/* Occurrences de la recherche dans la page. */
+.prose .search-match {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hue-yellow) 35%, transparent);
+}
+.prose .search-match.current {
+  background: color-mix(in srgb, var(--hue-orange) 55%, transparent);
+  box-shadow: 0 0 0 1px var(--hue-orange);
+}

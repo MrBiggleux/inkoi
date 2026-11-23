@@ -10,6 +10,7 @@ export const shortcuts: Messages['shortcuts'] = {
     tabs: 'Kartice',
   },
   names: {
+    findInPage: 'Pretraži i zameni na stranici',
     taskDetails: 'Detalji zadatka (rok, podsetnik, prioritet)',
     footnote: 'Umetni fusnotu',
     define: 'Definiši reč ili izbor (VI)',

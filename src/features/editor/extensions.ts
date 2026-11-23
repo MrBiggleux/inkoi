@@ -36,6 +36,7 @@ import { MermaidBlock } from './mermaid';
 import { PageContext, pageLinkExtensions } from './pageLinks';
 import { PortfolioEmbed } from './portfolioEmbed';
 import { SearchFlash } from './searchFlash';
+import { PageSearch } from './pageSearch';
 import { SlashCommands } from './slashCommands';
 import { TableOfContents } from './toc';
 import { PageTreeBlock } from './pageTree';
@@ -53,6 +54,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     DecoratedDocument,
     // Bloc ouvert depuis la recherche, mis en valeur (#5).
     SearchFlash,
+    // Recherche dans la page (barre du document).
+    PageSearch,
     StarterKit.configure({
       document: false,
       italic: false,
