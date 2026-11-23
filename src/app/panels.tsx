@@ -7,6 +7,7 @@ import {
   MessagesSquare,
   Palette,
   SquarePlus,
+  Tag,
   Tags,
   Type,
 } from 'lucide-react';
@@ -22,7 +23,14 @@ import { useAgenda } from '@/store/agenda';
 import { DEFAULT_SIZES, useLayout, type PanelId } from '@/store/layout';
 import { AgendaPanel } from './AgendaPanel';
 import { PagesPanel } from './PagesPanel';
-import { FormatPanel, IndexPanel, InsertPanel, JournalPanel, OutlinePanel } from './lazyPanels';
+import {
+  FormatPanel,
+  IndexPanel,
+  InsertPanel,
+  JournalPanel,
+  OutlinePanel,
+  TagsPanel,
+} from './lazyPanels';
 
 /**
  * Registre des panneaux d'Inkoi et textes du dock (#82). Astuce React : `useMemo` garde le même
@@ -47,6 +55,15 @@ export function useDockValue(): DockContextValue {
         render: () => (
           <Suspense fallback={null}>
             <JournalPanel />
+          </Suspense>
+        ),
+      },
+      tags: {
+        title: t('tags.panel.title'),
+        icon: Tag,
+        render: () => (
+          <Suspense fallback={null}>
+            <TagsPanel />
           </Suspense>
         ),
       },

@@ -1,0 +1,166 @@
+/* Étiquettes des pages : pastilles sous le titre et panneau Étiquettes. Couleurs : jetons des
+   teintes (`.tag[data-color]` de base.css), aucune couleur en dur. */
+
+.page-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 10px;
+}
+.page-tag {
+  padding: 0;
+  gap: 0;
+}
+.page-tag-name,
+.page-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.page-tag-name {
+  padding: 0 4px 0 8px;
+}
+.page-tag-remove {
+  padding: 0 6px 0 2px;
+  opacity: 0.6;
+  transition: opacity var(--motion-duration);
+}
+.page-tag-remove:hover,
+.page-tag-remove:focus-visible {
+  opacity: 1;
+}
+.page-tag-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    color var(--motion-duration),
+    border-color var(--motion-duration);
+}
+.page-tag-add:hover,
+.page-tag-add:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.page-tag-input .input {
+  width: 180px;
+  height: 26px;
+  font-size: 0.8125rem;
+}
+
+/* Panneau */
+.tags-panel {
+  gap: 8px;
+  padding: 10px 12px;
+  overflow: auto;
+}
+.tags-panel .hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.tags-filter {
+  width: 100%;
+}
+.tags-list,
+.tags-page-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tags-row,
+.tags-page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-duration);
+}
+.tags-row:hover,
+.tags-page:hover {
+  background: var(--bg-hover);
+}
+.tags-row.on {
+  background: var(--accent-soft);
+}
+.tags-count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.tags-pages {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.tags-pages-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+}
+.tags-pages-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tags-pages-actions {
+  display: flex;
+  margin-left: auto;
+}
+.tags-page-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 20px 16px;
+}
+.tag-rename .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (pointer: coarse) {
+  .tags-row,
+  .tags-page {
+    min-height: 44px;
+  }
+  .page-tag,
+  .page-tag-add {
+    height: 44px;
+  }
+  .page-tag-add,
+  .page-tag-remove {
+    min-width: 44px;
+    justify-content: center;
+  }
+}

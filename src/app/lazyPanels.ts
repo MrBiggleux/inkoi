@@ -16,6 +16,10 @@ export const InsertPanel = lazy(() =>
 export const JournalPanel = lazy(() =>
   import('@/features/journal/JournalPanel').then((m) => ({ default: m.JournalPanel })),
 );
+// Étiquettes : la liste n'est utile qu'une fois le panneau ouvert.
+export const TagsPanel = lazy(() =>
+  import('@/features/tags/TagsPanel').then((m) => ({ default: m.TagsPanel })),
+);
 export const FormatPanel = lazy(() =>
   import('@/features/panels/FormatPanel').then((m) => ({ default: m.FormatPanel })),
 );

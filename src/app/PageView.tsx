@@ -18,6 +18,7 @@ import { useUpdates } from '@/store/updates';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { BookPartNav } from '@/features/book/BookPartNav';
+import { PageTags } from '@/features/tags/PageTags';
 import { PageDescription } from './PageDescription';
 import { PageHeader } from './PageHeader';
 import { usePageViewMemory } from './pageViewMemory';
@@ -254,6 +255,7 @@ export function PageView() {
             >
               {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
               {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}
+              {titleOnCover && <PageTags pageId={page.id} />}
               {titleOnCover && <PageDescription pageId={page.id} className="below-cover" />}
               {/* Entrée du journal (#110) : humeur, météo, photo et dessin sous le titre. */}
               <JournalHeader pageId={page.id} kind={page.kind} />

@@ -18,6 +18,7 @@ import { jira } from './jira';
 import { home } from './home';
 import { journal } from './journal';
 import { recipes } from './recipes';
+import { tags } from './tags';
 import { library } from './library';
 import { manuscript } from './manuscript';
 import { writing } from './writing';
@@ -77,6 +78,7 @@ export const sr: Messages = {
   home,
   journal,
   recipes,
+  tags,
   manuscript,
   writing,
   library,

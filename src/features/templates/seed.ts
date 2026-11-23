@@ -104,6 +104,22 @@ function demoExamples(): TemplatePage {
       part('index', t('samples.demo.book.index')),
     ],
   };
+  // Étiquettes de la démo, dans l'ordre des pages ci-dessous : de quoi remplir le panneau.
+  const tag = (k: 'work' | 'project' | 'ideas' | 'personal' | 'meetings') =>
+    t(`samples.demo.tags.${k}`);
+  const demoTags: (string[] | undefined)[] = [
+    [tag('work'), tag('project')],
+    [tag('personal')],
+    [tag('work')],
+    [tag('work'), tag('project')],
+    [tag('ideas')],
+    [tag('project')],
+    undefined,
+    [tag('work')],
+    [tag('work'), tag('meetings')],
+    [tag('ideas')],
+    [tag('personal')],
+  ];
   return {
     kind: 'folder',
     title: t('samples.demo.folder'),
@@ -117,7 +133,7 @@ function demoExamples(): TemplatePage {
       ...['planning', 'journal', 'crm', 'reunion', 'cornell', 'recettes'].map((id) =>
         TEMPLATES.find((t) => t.id === id)!.build(),
       ),
-    ],
+    ].map((page, i) => ({ ...page, tags: demoTags[i] })),
   };
 }
 

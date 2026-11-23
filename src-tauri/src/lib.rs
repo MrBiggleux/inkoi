@@ -225,6 +225,7 @@ pub fn run() {
             commands::pages_meta_get,
             commands::pages_meta_list,
             commands::pages_meta_update,
+            commands::pages_meta_rename_tag,
             commands::journal_status,
             commands::journal_enable,
             commands::journal_unlock,

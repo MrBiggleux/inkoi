@@ -969,6 +969,15 @@ virtualisées (`@tanstack/react-virtual`, rangées de livres) ; seules les 5 pag
 miniatures (`Thumbnail.tsx`, mises en cache pour la séance). Préférences (vue, tri, filtre) : stockage local
 `inkoi.library`.
 
+**Étiquettes** (`features/tags/`) : rangées dans `page_meta.tags` depuis #81 (synchronisées avec la page, #86),
+nettoyées par le cœur (`normalize_tags` : espaces, 60 caractères, doublons sans la casse). `PageTags` les pose sous
+le titre (`Combobox` du kit, suggestions des étiquettes en usage), `TagsPanel` (panneau `tags`, zone de droite) liste
+celles de l'espace affiché (`useInScope`) avec leur nombre de pages et les pages qui portent toutes les étiquettes
+choisies. Renommer ou retirer une étiquette partout passe par `rename_tag` (commande `pages_meta_rename_tag`) : une
+transaction, sans la casse, fusion avec une étiquette existante ; une entrée du journal n'est touchée qu'ouverte (ses
+étiquettes sont scellées). Couleur tirée du nom (`tagColor`, teintes `--hue-*`), rien d'enregistré en plus. Logique
+pure et testée (`model.ts`) ; cœur : `meta.rs` et `tests/journal.rs`.
+
 **Dossiers intelligents** (#99, `features/smartFolders/`) : filtres enregistrés dans le réglage `ui.smartFolders`
 (archive comprise, propres à l'appareil comme les autres réglages) : étiquettes (toutes exigées, casse ignorée), types
 (aucun : tous sauf les dossiers), date de modification, texte. Logique pure et testée (`model.ts`) ; le texte passe

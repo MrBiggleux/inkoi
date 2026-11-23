@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   AlignLeft,
+  Tag,
   AppWindow,
   Bookmark,
   BookPlus,
@@ -34,6 +35,7 @@ import { useT } from '@/i18n';
 import { toast, useToasts } from '@/store/toasts';
 import { useDecor } from '@/store/decor';
 import { useLayout } from '@/store/layout';
+import { useTagUi } from '@/features/tags/store';
 import { editDescription } from '@/store/descriptionEditor';
 import { useLibrary } from '@/store/library';
 import { useAiEnabled } from '@/store/ai';
@@ -232,6 +234,14 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
             useWorkspace.getState().open(page.id);
             editDescription(page.id);
           }
+        })}
+      />
+      <MenuItem
+        icon={<Tag size={15} />}
+        label={t('tags.add')}
+        onClick={run(() => {
+          useWorkspace.getState().open(page.id);
+          useTagUi.getState().edit(page.id);
         })}
       />
       {page.kind !== 'folder' && (

@@ -50,9 +50,9 @@ export async function createTree(template: TemplatePage, parentId: string | null
   for (const child of template.children ?? []) await createTree(child, page.id);
 }
 
-/** Description (#287) et apparence d'une page de modèle, rangées dans ses métadonnées. */
+/** Description (#287), étiquettes et apparence d'une page de modèle, rangées dans ses métadonnées. */
 async function describe(pageId: string, template: TemplatePage) {
-  if (!template.description && !template.appearance) return;
+  if (!template.description && !template.appearance && !template.tags?.length) return;
   // Connues tout de suite de la bibliothèque : la page du jour ajoute sa date à cette apparence
   // (#110), sans l'écraser (#117).
   const meta = await backend.updatePageMeta(pageId, {
@@ -60,6 +60,7 @@ async function describe(pageId: string, template: TemplatePage) {
       description: { text: template.description, hidden: false },
     }),
     ...(template.appearance && { appearance: template.appearance }),
+    ...(template.tags?.length && { tags: template.tags }),
   });
   useLibrary.setState((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
 }

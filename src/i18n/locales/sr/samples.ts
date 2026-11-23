@@ -489,6 +489,14 @@ export const samples: Messages['samples'] = {
   examples: 'Primeri',
 
   demo: {
+    /** Étiquettes des pages de la démo. */
+    tags: {
+      work: 'Posao',
+      project: 'Projekat Acme',
+      ideas: 'Ideje',
+      personal: 'Lično',
+      meetings: 'Sastanci',
+    },
     folder: 'Demo',
     /** Livre d'exemple (L1.2). */
     book: {

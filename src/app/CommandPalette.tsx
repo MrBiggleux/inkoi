@@ -9,6 +9,7 @@ import {
   LayoutTemplate,
   LibraryBig,
   ListTree,
+  Tag,
   Tags,
   Maximize2,
   MessagesSquare,
@@ -348,6 +349,13 @@ function PaletteContent() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <CornerDownRight size={16} />,
         run: () => useLayout.getState().show('backlinks'),
+      },
+      {
+        id: 'tagsPanel',
+        label: t('shell.commandPalette.commands.tagsPanel'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <Tag size={16} />,
+        run: () => useLayout.getState().show('tags'),
       },
       {
         id: 'focus',

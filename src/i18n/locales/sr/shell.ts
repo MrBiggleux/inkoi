@@ -238,6 +238,7 @@ export const shell: Messages['shell'] = {
       outline: 'Prikaži sadržaj',
       indexPanel: 'Prikaži indeks dokumenta',
       backlinks: 'Prikaži povratne veze',
+      tagsPanel: 'Prikaži oznake',
       focus: 'Režim fokusa: samo stranica',
       templates: 'Pregledaj šablone',
       agenda: 'Zadaci i podsetnici',

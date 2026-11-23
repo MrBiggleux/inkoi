@@ -155,6 +155,51 @@ impl SqliteStore {
         Ok(meta)
     }
 
+    /// Renomme une étiquette sur toutes les pages qui la portent (sans tenir compte de la casse),
+    /// ou la retire quand `to` est vide ou absent, en une transaction. Renommer vers une étiquette
+    /// déjà posée les fusionne (`normalize_tags`). Une entrée du journal fermée n'est pas touchée :
+    /// ses étiquettes sont scellées. Rend les métadonnées modifiées.
+    pub fn rename_tag(&self, from: &str, to: Option<&str>) -> Result<Vec<PageMeta>> {
+        let from = normalize_tags([from.to_owned()])
+            .pop()
+            .unwrap_or_default()
+            .to_lowercase();
+        let to = to.and_then(|t| normalize_tags([t.to_owned()]).pop());
+        if from.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.transaction(|s| {
+            // Seules les lignes qui portent des étiquettes (la table des métadonnées, pas les
+            // pages), plus les entrées du journal ouvertes : leurs étiquettes sont scellées, en
+            // clair seulement en mémoire. Une entrée fermée n'est pas touchée.
+            let mut ids: Vec<String> = s
+                .conn
+                .prepare("SELECT page_id FROM page_meta WHERE tags <> '[]' ORDER BY page_id")?
+                .query_map([], |row| row.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            ids.extend(s.journal_open_ids());
+            ids.sort();
+            ids.dedup();
+            let mut changed = Vec::new();
+            for id in ids {
+                let tags = s.page_meta(&id)?.tags;
+                if !tags.iter().any(|t| t.to_lowercase() == from) {
+                    continue;
+                }
+                let tags = tags
+                    .into_iter()
+                    .filter_map(|t| if t.to_lowercase() == from { to.clone() } else { Some(t) })
+                    .collect();
+                let patch = PageMetaPatch {
+                    tags: Some(tags),
+                    ..Default::default()
+                };
+                changed.push(s.update_page_meta_inner(&id, patch)?);
+            }
+            Ok(changed)
+        })
+    }
+
     /// Remplace les métadonnées par celles reçues d'un autre appareil (synchronisation) : étiquettes
     /// renettoyées, page inconnue refusée.
     pub fn replace_page_meta(&self, meta: &PageMeta) -> Result<()> {
@@ -338,5 +383,41 @@ mod tests {
             store.replace_page_meta(&default_meta("inconnue")),
             Err(CoreError::PageNotFound(_))
         ));
+    }
+
+    #[test]
+    fn rename_and_delete_tag_everywhere() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (a, b, c) = (page(&store), page(&store), page(&store));
+        let tag = |id: &str, tags: &[&str]| {
+            store
+                .update_page_meta(
+                    id,
+                    PageMetaPatch {
+                        tags: Some(tags.iter().map(|t| t.to_string()).collect()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        };
+        tag(&a, &["Travail", "Urgent"]);
+        tag(&b, &["travail"]);
+        tag(&c, &["Perso"]);
+
+        // Renommer sans tenir compte de la casse ; vers une étiquette déjà posée : fusion.
+        let changed = store.rename_tag(" TRAVAIL ", Some("Urgent")).unwrap();
+        assert_eq!(changed.len(), 2);
+        assert_eq!(store.page_meta(&a).unwrap().tags, ["Urgent"]);
+        assert_eq!(store.page_meta(&b).unwrap().tags, ["Urgent"]);
+        assert_eq!(store.page_meta(&c).unwrap().tags, ["Perso"]);
+
+        // Retirer : une page sans autre métadonnée perd sa ligne.
+        let changed = store.rename_tag("urgent", None).unwrap();
+        assert_eq!(changed.len(), 2);
+        assert!(store.page_meta(&a).unwrap().tags.is_empty());
+        assert_eq!(store.all_page_meta().unwrap().len(), 1);
+        // Étiquette inconnue ou vide : rien ne change.
+        assert!(store.rename_tag("absente", Some("x")).unwrap().is_empty());
+        assert!(store.rename_tag("  ", None).unwrap().is_empty());
     }
 }

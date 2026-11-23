@@ -229,6 +229,16 @@ pub async fn pages_meta_update(state: State<'_, AppState>, id: String, patch: Pa
     write(&state, move |s| s.update_page_meta(&id, patch)).await
 }
 
+/// Renomme une étiquette partout (ou la retire, `to` absent), en une transaction.
+#[tauri::command]
+pub async fn pages_meta_rename_tag(
+    state: State<'_, AppState>,
+    from: String,
+    to: Option<String>,
+) -> CmdResult<Vec<PageMeta>> {
+    write(&state, move |s| s.rename_tag(&from, to.as_deref())).await
+}
+
 /* Journal verrouillable (#111, ADR 0012) : la clé ne quitte jamais le processus Rust ; l'interface
  * ne reçoit que l'état, et la clé de secours une seule fois, à l'activation, pour la montrer. */
 

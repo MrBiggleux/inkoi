@@ -113,6 +113,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   Pages et raccourci, page rangée avec sa branche dans un autre espace, recherche dans l'espace puis partout, filtre
   « espace » de la bibliothèque, des dossiers intelligents et des tâches ; liens et tâches restent communs. Avec un seul
   espace, rien ne change
+- 🏷️ **Étiquettes** : posées sous le titre de chaque page (suggestions des étiquettes existantes), panneau Étiquettes
+  de l'espace affiché (nombre de pages, plusieurs étiquettes à la fois, renommer ou fusionner, retirer partout),
+  synchronisées avec la page et reprises par les dossiers intelligents
 - 🧩 **Modèles** : 25 modèles dans la direction « Papeterie », chacun avec son apparence et sa couverture (tâches, gestion
   de projet, CRM, budget, devis, habitudes, suivis, réunion avec actions datées envoyées au panneau Tâches, liste de
   lecture avec avancement et fiches de citations, voyage avec photos et carte simplifiée hors ligne, notes Cornell,

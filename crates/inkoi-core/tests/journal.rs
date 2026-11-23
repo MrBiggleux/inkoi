@@ -334,3 +334,18 @@ fn an_entry_written_after_the_lock_leaves_no_trace_even_in_the_search_index() {
         );
     }
 }
+
+#[test]
+fn renaming_a_tag_reaches_open_entries_only() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let id = entry(&store, "2026-11-22");
+    store.journal_enable(PHRASE, "fr").unwrap();
+    // Journal ouvert : l'étiquette scellée est renommée avec les autres.
+    assert_eq!(store.rename_tag("Intime", Some("privé")).unwrap().len(), 1);
+    assert_eq!(store.page_meta(&id).unwrap().tags, ["privé"]);
+    // Fermé : l'entrée n'est pas touchée, et rien ne fuit en clair.
+    store.journal_lock().unwrap();
+    assert!(store.rename_tag("privé", None).unwrap().is_empty());
+    store.journal_unlock(PHRASE).unwrap();
+    assert_eq!(store.page_meta(&id).unwrap().tags, ["privé"]);
+}

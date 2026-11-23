@@ -215,6 +215,7 @@ export const shell: Messages['shell'] = {
       outline: 'Show the outline',
       indexPanel: 'Show the document index',
       backlinks: 'Show the backlinks',
+      tagsPanel: 'Show the tags',
       focus: 'Focus mode: the page only',
       templates: 'Browse templates',
       agenda: 'Tasks and reminders',

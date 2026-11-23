@@ -1497,6 +1497,21 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return structuredClone(meta as PageMeta);
     },
 
+    async renameTag(from, to) {
+      // Même règle que `rename_tag` (Rust) : sans la casse, fusion, entrée fermée intacte.
+      const key = from.split(/\s+/).filter(Boolean).join(' ').toLowerCase();
+      if (!key) return [];
+      const changed: PageMeta[] = [];
+      for (const [id, meta] of [...metas]) {
+        if (closed(id) || !meta.tags.some((tag) => tag.toLowerCase() === key)) continue;
+        const tags = meta.tags.flatMap((tag) =>
+          tag.toLowerCase() === key ? (to ? [to] : []) : [tag],
+        );
+        changed.push(await this.updatePageMeta(id, { tags }));
+      }
+      return changed;
+    },
+
     async listTrash() {
       const days =
         (settings.get(TRASH_RETENTION_KEY) as number | undefined) ?? DEFAULT_TRASH_RETENTION_DAYS;

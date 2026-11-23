@@ -35,6 +35,7 @@ permissions = [
   "allow-pages-meta-get",
   "allow-pages-meta-list",
   "allow-pages-meta-update",
+  "allow-pages-meta-rename-tag",
   "allow-journal-status",
   "allow-journal-enable",
   "allow-journal-unlock",

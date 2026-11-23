@@ -1,4 +1,4 @@
-import { AlignLeft, ImagePlus, MoreHorizontal } from 'lucide-react';
+import { AlignLeft, ImagePlus, MoreHorizontal, Tag } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { isImageIcon } from '@/lib/pageIcon';
@@ -14,6 +14,8 @@ import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
 import { IconPicker } from '@/features/icons/IconPicker';
 import { editDescription } from '@/store/descriptionEditor';
+import { PageTags } from '@/features/tags/PageTags';
+import { useTagUi } from '@/features/tags/store';
 import { PageDescription } from './PageDescription';
 import { PageMenu } from './PageMenu';
 
@@ -41,6 +43,7 @@ export function PageHeader({
   const tint =
     page.kind === 'folder' ? folderPalette(page.id, folderSettings(folderAppearance)) : undefined;
   const hasDescription = useLibrary((s) => !!s.metas.get(page.id)?.description);
+  const hasTags = useLibrary((s) => !!s.metas.get(page.id)?.tags.length);
   const picker = useAnchor();
   const menu = useAnchor();
   const coverPicker = useAnchor();
@@ -91,6 +94,11 @@ export function PageHeader({
           )}
         </div>
         <div className="spacer" />
+        {!hasTags && (
+          <button className="add-cover" onClick={() => useTagUi.getState().edit(page.id)}>
+            <Tag size={14} /> {t('tags.addShort')}
+          </button>
+        )}
         {!hasDescription && (
           <button className="add-cover" onClick={() => editDescription(page.id)}>
             <AlignLeft size={14} /> {t('shell.description.add')}
@@ -122,6 +130,7 @@ export function PageHeader({
         }}
       />
       {/* Titre sur la couverture : la description passe sous la couverture (PageView). */}
+      {!onCover && <PageTags pageId={page.id} />}
       {!onCover && <PageDescription pageId={page.id} />}
       <Popover anchor={picker.anchor} onClose={picker.close} className="icon-picker-popover">
         <IconPicker current={icon} onPick={chooseIcon} />

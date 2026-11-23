@@ -44,6 +44,13 @@ interface LibraryState {
   togglePin: (pageId: string) => Promise<void>;
   /** Description d'une page (#287) ; `null` la retire. Appliquée tout de suite. */
   setDescription: (pageId: string, description: PageDescription | null) => Promise<void>;
+  /** Étiquettes d'une page ; appliquées tout de suite, rétablies si l'écriture échoue. */
+  setTags: (pageId: string, tags: string[]) => Promise<void>;
+  /**
+   * Renomme une étiquette sur toutes les pages (`to` : `null` la retire), en une transaction
+   * du cœur. Rend le nombre de pages modifiées ; les erreurs remontent à l'appelant.
+   */
+  renameTag: (from: string, to: string | null) => Promise<number>;
   setMode: (mode: LibraryMode) => void;
   setSort: (sort: LibrarySort) => void;
   setFilter: (filter: LibraryFilter) => void;
@@ -134,6 +141,40 @@ export const useLibrary = create<LibraryState>()(
           return writeAppearance(pageId, (a) => withJournal(a, patch));
         },
         setDescription: writeDescription,
+        async setTags(pageId, tags) {
+          const previous = get().metas.get(pageId);
+          const optimistic: PageMeta = {
+            pageId,
+            pinned: false,
+            appearance: null,
+            ...previous,
+            tags,
+          };
+          set((s) => ({ metas: new Map(s.metas).set(pageId, optimistic) }));
+          try {
+            const meta = await backend.updatePageMeta(pageId, { tags });
+            set((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
+          } catch (e) {
+            set((s) => {
+              const metas = new Map(s.metas);
+              if (previous) metas.set(pageId, previous);
+              else metas.delete(pageId);
+              return { metas };
+            });
+            toast(describeError(e), 'error');
+          }
+        },
+        async renameTag(from, to) {
+          const changed = await backend.renameTag(from, to);
+          // Une page sans autre métadonnée perd sa ligne : elle garde ici une entrée vide,
+          // équivalente à l'absence (épingle et apparence par défaut).
+          set((s) => {
+            const metas = new Map(s.metas);
+            for (const meta of changed) metas.set(meta.pageId, meta);
+            return { metas };
+          });
+          return changed.length;
+        },
         async togglePin(pageId) {
           const pinned = !get().metas.get(pageId)?.pinned;
           try {

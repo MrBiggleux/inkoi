@@ -610,6 +610,11 @@ impl SqliteStore {
         }
     }
 
+    /// Entrées scellées ouvertes (leurs métadonnées sont en clair en mémoire seulement).
+    pub(crate) fn journal_open_ids(&self) -> Vec<String> {
+        self.journal.read().heads.keys().cloned().collect()
+    }
+
     /// L'entrée scellée `id` est ouverte (sa clé est en mémoire).
     pub(crate) fn journal_is_open(&self, id: &str) -> bool {
         self.journal.read().heads.contains_key(id)

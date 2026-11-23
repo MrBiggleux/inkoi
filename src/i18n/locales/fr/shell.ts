@@ -224,6 +224,7 @@ export const shell = {
       outline: 'Afficher le sommaire',
       indexPanel: 'Afficher l’index du document',
       backlinks: 'Afficher les rétroliens',
+      tagsPanel: 'Afficher les étiquettes',
       focus: 'Mode focus : la page seule',
       templates: 'Parcourir les modèles',
       agenda: 'Tâches et rappels',

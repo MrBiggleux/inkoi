@@ -494,6 +494,14 @@ export const samples = {
 
   /** Dossier de la démo (`npm run dev`). */
   demo: {
+    /** Étiquettes des pages de la démo. */
+    tags: {
+      work: 'Travail',
+      project: 'Projet Acme',
+      ideas: 'Idées',
+      personal: 'Perso',
+      meetings: 'Réunions',
+    },
     folder: 'Démo',
     /** Livre d'exemple (L1.2). */
     book: {

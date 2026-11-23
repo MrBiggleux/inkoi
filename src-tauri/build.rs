@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "pages_meta_get",
     "pages_meta_list",
     "pages_meta_update",
+    "pages_meta_rename_tag",
     // Journal verrouillable (#111)
     "journal_status",
     "journal_enable",

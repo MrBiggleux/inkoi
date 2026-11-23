@@ -200,6 +200,12 @@ export interface Backend {
   /** Métadonnées de toutes les pages qui en ont. */
   listPageMeta(): Promise<PageMeta[]>;
   updatePageMeta(id: string, patch: PageMetaPatch): Promise<PageMeta>;
+  /**
+   * Renomme une étiquette sur toutes les pages qui la portent, sans tenir compte de la casse
+   * (`to` : `null` la retire), en une transaction. Une entrée du journal fermée n'est pas
+   * touchée. Rend les métadonnées modifiées.
+   */
+  renameTag(from: string, to: string | null): Promise<PageMeta[]>;
 
   /* Journal verrouillable (#111, ADR 0012) : la clé reste dans le moteur. */
   journalStatus(): Promise<JournalStatus>;

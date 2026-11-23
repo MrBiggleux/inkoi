@@ -28,6 +28,8 @@ export interface TemplatePage {
   content?: unknown;
   /** Description sous le titre (#287), en Markdown léger. */
   description?: string;
+  /** Étiquettes de la page (`page_meta.tags`) : exemples de la démo. */
+  tags?: string[];
   children?: TemplatePage[];
   /** Apparence propre (`page_meta.appearance`) : rôle d'une partie de livre (L1.2)… */
   appearance?: Record<string, unknown>;
