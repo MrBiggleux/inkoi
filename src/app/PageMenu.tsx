@@ -23,11 +23,15 @@ import {
   Printer,
   SpellCheck2,
   Languages,
+  Layers,
+  Plus,
   WandSparkles,
   Trash2,
 } from 'lucide-react';
 import { Popover } from '@/components/Popover';
-import { MenuItem, MenuLabel, MenuSeparator } from '@/components/ui';
+import { SubMenu } from '@/components/SubMenu';
+import { MenuItem, MenuSeparator } from '@/components/ui';
+import { openSpaceDialog } from '@/features/spaces/dialogs';
 import { SpaceDot } from '@/features/spaces/SpaceSwitcher';
 import { spaceName, useSpaces } from '@/store/spaces';
 import type { PageSummary } from '@/lib/types';
@@ -86,7 +90,7 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
   // Actions de l'IA sur toute la page : seulement quand un fournisseur est choisi.
   const ai = useAiEnabled();
   const spaces = useSpaces((s) => s.spaces);
-  const otherSpaces = spaces.length > 1 ? spaces.filter((s) => s.id !== page.spaceId) : [];
+  const otherSpaces = spaces.filter((s) => s.id !== page.spaceId);
   useEffect(() => {
     if (!loaded) void useLibrary.getState().load();
   }, [loaded]);
@@ -166,22 +170,29 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
         label={t('shell.pageMenu.move')}
         onClick={run(() => setDialog({ type: 'move', pageId: page.id }))}
       />
-      {/* Espaces (E1.4) : la page et sa branche, à la racine d'un autre espace. */}
-      {otherSpaces.length > 0 && <MenuLabel>{t('spaces.moveTo')}</MenuLabel>}
-      {otherSpaces.map((space) => (
+      {/* Espaces (E1.4) : la page et sa branche, à la racine d'un autre espace (sous-menu). */}
+      <SubMenu icon={<Layers size={15} />} label={t('spaces.moveTo')}>
+        {otherSpaces.map((space) => (
+          <MenuItem
+            key={space.id}
+            icon={<SpaceDot color={space.color} />}
+            label={spaceName(space)}
+            onClick={run(
+              () =>
+                void useWorkspace
+                  .getState()
+                  .moveToSpace(page.id, space.id)
+                  .then(() => toast(t('spaces.movedTo', { name: spaceName(space) }), 'success')),
+            )}
+          />
+        ))}
+        {otherSpaces.length > 0 && <MenuSeparator />}
         <MenuItem
-          key={space.id}
-          icon={<SpaceDot color={space.color} />}
-          label={spaceName(space)}
-          onClick={run(
-            () =>
-              void useWorkspace
-                .getState()
-                .moveToSpace(page.id, space.id)
-                .then(() => toast(t('spaces.movedTo', { name: spaceName(space) }), 'success')),
-          )}
+          icon={<Plus size={15} />}
+          label={t('spaces.newSpace')}
+          onClick={run(() => openSpaceDialog('create', { movePageId: page.id }))}
         />
-      ))}
+      </SubMenu>
       {known && (
         <MenuItem
           icon={<Copy size={15} />}

@@ -9,6 +9,14 @@ interface PopoverProps {
   onClose: () => void;
   placement?: Placement;
   className?: string;
+  /**
+   * Sous-menu ouvert depuis un autre popover : un clic dedans ne ferme pas le parent, et Échap
+   * ne ferme que lui.
+   */
+  child?: boolean;
+  /** Survol du popover (sous-menu : il reste ouvert tant que le pointeur y est). */
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
   children: ReactNode;
 }
 
@@ -25,6 +33,9 @@ export function Popover({
   onClose,
   placement = 'bottom-start',
   className = '',
+  child = false,
+  onMouseEnter,
+  onMouseLeave,
   children,
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -60,11 +71,15 @@ export function Popover({
       const target = event.target as Node;
       // Une liste déroulante ouverte depuis le popover (portail dans <body>) en fait partie.
       if ((target as Element).closest?.('.select-popover')) return;
+      // Un sous-menu (portail à part) fait partie de son menu parent.
+      if (!child && (target as Element).closest?.('[data-popover-child]')) return;
       if (!ref.current?.contains(target) && !anchor.contains(target)) onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       // Échap ferme d'abord la liste déroulante ouverte (`Select`, `Combobox`).
       if (document.querySelector('.select-popover')) return;
+      // Sous-menu ouvert : c'est lui qui se ferme d'abord.
+      if (!child && document.querySelector('[data-popover-child]')) return;
       if ((event.target as Element | null)?.closest?.('[data-own-escape]')) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
@@ -77,13 +92,16 @@ export function Popover({
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [anchor, onClose]);
+  }, [anchor, onClose, child]);
 
   if (!anchor) return null;
   return createPortal(
     <div
       ref={ref}
       className={`popover ${className}`}
+      data-popover-child={child || undefined}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       style={position ? { left: position.left, top: position.top } : { left: -9999, top: -9999 }}
     >
       {children}

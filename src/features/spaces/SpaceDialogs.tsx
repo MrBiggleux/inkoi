@@ -4,11 +4,12 @@ import { askConfirm } from '@/bestiaire/confirm';
 import { Modal } from '@/bestiaire/Modal';
 import { Select, type SelectItem } from '@/bestiaire/Select';
 import { TAG_COLORS } from '@/features/database/model';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { useShortcut } from '@/lib/hooks';
 import type { Space } from '@/lib/types';
 import { spaceName, useSpaces } from '@/store/spaces';
 import { toast } from '@/store/toasts';
+import { useWorkspace } from '@/store/workspace';
 import { useSpacePageCounts } from './counts';
 import { closeSpaceDialog, openSpaceDialog, useSpaceDialog } from './dialogs';
 import { SpaceDot } from './SpaceSwitcher';
@@ -128,9 +129,17 @@ function CreateDialog({ open }: { open: boolean }) {
     const space = await useSpaces.getState().create(name.trim(), color || null);
     setBusy(false);
     if (!space) return;
+    // Ouverte depuis le menu d'une page : la page (et sa branche) rejoint le nouvel espace.
+    const { movePageId } = useSpaceDialog.getState();
+    if (movePageId) await useWorkspace.getState().moveToSpace(movePageId, space.id);
     useSpaces.getState().select(space.id);
     closeSpaceDialog();
-    toast(t('spaces.created', { name: spaceName(space) }), 'success');
+    toast(
+      movePageId
+        ? t('spaces.movedTo', { name: spaceName(space) })
+        : t('spaces.created', { name: spaceName(space) }),
+      'success',
+    );
   };
   return (
     <Modal
@@ -199,17 +208,35 @@ function ManageDialog({ open }: { open: boolean }) {
         </button>
       }
     >
-      <ul className="modal-body space-manage">
-        {spaces.map((space, index) => (
-          <ManageRow
-            key={space.id}
-            space={space}
-            first={index === 0}
-            last={index === spaces.length - 1}
-            alone={spaces.length < 2}
-          />
-        ))}
-      </ul>
+      {/* Tableau : colonnes de même largeur pour chaque espace (nom, pages, teinte, ordre). */}
+      <div className="modal-body">
+        <table className="space-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('spaces.columns.name')}</th>
+              <th scope="col" className="num">
+                {t('spaces.columns.pages')}
+              </th>
+              <th scope="col">{t('spaces.color')}</th>
+              <th scope="col">{t('spaces.columns.order')}</th>
+              <th scope="col">
+                <span className="sr-only">{t('spaces.columns.actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {spaces.map((space, index) => (
+              <ManageRow
+                key={space.id}
+                space={space}
+                first={index === 0}
+                last={index === spaces.length - 1}
+                alone={spaces.length < 2}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Modal>
   );
 }
@@ -226,6 +253,7 @@ function ManageRow({
   alone: boolean;
 }) {
   const t = useT();
+  const locale = useLocale();
   const colors = useColorOptions();
   const pages = useSpacePageCounts().get(space.id) ?? 0;
   const name = spaceName(space);
@@ -254,61 +282,73 @@ function ManageRow({
   };
   const blocked = pages > 0 || alone;
   return (
-    <li className="space-row">
-      <SpaceDot color={space.color} />
-      <input
-        className="space-rename"
-        value={draft}
-        maxLength={80}
-        aria-label={t('spaces.rename', { name })}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={rename}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape') {
-            setDraft(name);
-            e.stopPropagation();
-          }
-        }}
-      />
-      <small className="space-count">{t('spaces.pages', { count: pages })}</small>
-      <Select
-        value={space.color ?? NO_COLOR}
-        options={colors}
-        onChange={(color) => void useSpaces.getState().update(space.id, { color: color || null })}
-        aria-label={t('spaces.color')}
-        className="space-color"
-      />
-      <button
-        type="button"
-        className="icon-btn"
-        disabled={first}
-        aria-label={t('spaces.moveUp', { name })}
-        title={t('spaces.moveUp', { name })}
-        onClick={() => void useSpaces.getState().shift(space.id, -1)}
-      >
-        <ArrowUp size={15} />
-      </button>
-      <button
-        type="button"
-        className="icon-btn"
-        disabled={last}
-        aria-label={t('spaces.moveDown', { name })}
-        title={t('spaces.moveDown', { name })}
-        onClick={() => void useSpaces.getState().shift(space.id, 1)}
-      >
-        <ArrowDown size={15} />
-      </button>
-      <button
-        type="button"
-        className="icon-btn danger"
-        disabled={blocked}
-        aria-label={t('spaces.delete', { name })}
-        title={pages > 0 ? t('spaces.notEmpty') : t('spaces.delete', { name })}
-        onClick={() => void remove()}
-      >
-        <Trash2 size={15} />
-      </button>
-    </li>
+    <tr>
+      <td>
+        <span className="space-cell-name">
+          <SpaceDot color={space.color} />
+          <input
+            className="input space-rename"
+            value={draft}
+            maxLength={80}
+            aria-label={t('spaces.rename', { name })}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={rename}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') {
+                setDraft(name);
+                e.stopPropagation();
+              }
+            }}
+          />
+        </span>
+      </td>
+      <td className="num space-count">{pages.toLocaleString(locale)}</td>
+      <td>
+        <Select
+          value={space.color ?? NO_COLOR}
+          options={colors}
+          onChange={(color) => void useSpaces.getState().update(space.id, { color: color || null })}
+          aria-label={t('spaces.color')}
+          className="space-color"
+        />
+      </td>
+      <td>
+        <span className="space-order">
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={first}
+            aria-label={t('spaces.moveUp', { name })}
+            title={t('spaces.moveUp', { name })}
+            onClick={() => void useSpaces.getState().shift(space.id, -1)}
+          >
+            <ArrowUp size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={last}
+            aria-label={t('spaces.moveDown', { name })}
+            title={t('spaces.moveDown', { name })}
+            onClick={() => void useSpaces.getState().shift(space.id, 1)}
+          >
+            <ArrowDown size={15} />
+          </button>
+        </span>
+      </td>
+      <td>
+        <button
+          type="button"
+          className="icon-btn danger"
+          disabled={blocked}
+          aria-label={t('spaces.delete', { name })}
+          title={pages > 0 ? t('spaces.notEmpty') : t('spaces.delete', { name })}
+          onClick={() => void remove()}
+        >
+          <Trash2 size={15} />
+        </button>
+      </td>
+    </tr>
   );
 }

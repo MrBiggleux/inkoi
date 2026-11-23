@@ -1,9 +1,9 @@
-import { Check, ChevronDown, FolderCog, Plus } from 'lucide-react';
+import { Check, ChevronDown, FolderCog, Layers, Plus } from 'lucide-react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
-import { spaceName, useHasSpaces, useSpaces } from '@/store/spaces';
+import { spaceName, useSpaces } from '@/store/spaces';
 import { useSpacePageCounts } from './counts';
 import { openSpaceDialog } from './dialogs';
 import './spaces.css';
@@ -14,17 +14,12 @@ export function SpaceDot({ color }: { color: string | null | undefined }) {
 }
 
 /**
- * Sélecteur d'espace en tête du panneau Pages (E1.4) : affiché seulement quand il y a plusieurs
- * espaces, pour qu'avec un seul l'interface reste celle d'avant. Astuce React : deux sélecteurs
- * étroits (`spaces`, `current`) plutôt que tout le store, pour ne redessiner le bouton que si
- * l'un d'eux change.
+ * Sélecteur d'espace en tête du panneau Pages (E1.4), toujours visible (« Mon espace » au
+ * départ) : il donne accès à la création et à la gestion des espaces. Astuce React : deux
+ * sélecteurs étroits (`spaces`, `current`) plutôt que tout le store, pour ne redessiner le bouton
+ * que si l'un d'eux change.
  */
 export function SpaceSwitcher() {
-  // Un seul espace : rien à afficher, ni pages à recompter à chaque enregistrement.
-  return useHasSpaces() ? <SwitcherButton /> : null;
-}
-
-function SwitcherButton() {
   const t = useT();
   const spaces = useSpaces((s) => s.spaces);
   const current = useSpaces((s) => s.current);
@@ -44,7 +39,7 @@ function SwitcherButton() {
         title={`${t('spaces.switch')} (${shortcutText('switchSpace', t)})`}
         onClick={menu.toggle}
       >
-        <SpaceDot color={shown.color} />
+        {shown.color ? <SpaceDot color={shown.color} /> : <Layers size={14} aria-hidden />}
         {shown.icon && <span aria-hidden>{shown.icon}</span>}
         <span className="space-name">{name}</span>
         <ChevronDown size={13} aria-hidden />

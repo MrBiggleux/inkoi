@@ -23,8 +23,8 @@ describe('espaces (E1.4)', () => {
     }),
   );
 
-  it('nomme « Personnel » l’espace d’origine resté sans nom', () => {
-    expect(spaceName(space('personal'))).toBe('Personnel');
+  it('nomme « Mon espace » l’espace d’origine resté sans nom', () => {
+    expect(spaceName(space('personal'))).toBe('Mon espace');
     expect(spaceName(space('work', 'Travail'))).toBe('Travail');
     expect(spaceName(space('autre'))).toBe('Espace sans nom');
   });

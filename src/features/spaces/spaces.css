@@ -52,9 +52,9 @@
   min-height: 30px;
   padding: 0 8px;
   margin-left: -6px;
-  border: 1px solid transparent;
+  border: var(--border-line);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-elev);
   color: var(--text);
   font: inherit;
   font-weight: 600;
@@ -124,30 +124,64 @@
 }
 
 /* Gestion des espaces. */
-.space-manage {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  list-style: none;
+.space-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
 }
-.space-row {
+.space-table th {
+  padding: 0 6px 8px;
+  border-bottom: var(--border-line);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+}
+.space-table td {
+  padding: 6px;
+  border-bottom: var(--border-line);
+  vertical-align: middle;
+}
+.space-table tr:last-child td {
+  border-bottom: 0;
+}
+/* Colonnes : nom (le reste), pages, teinte, ordre, suppression. */
+.space-table th:nth-child(2) {
+  width: 72px;
+}
+.space-table th:nth-child(3) {
+  width: 150px;
+}
+.space-table th:nth-child(4) {
+  width: 84px;
+}
+.space-table th:nth-child(5) {
+  width: 44px;
+}
+.space-table .num {
+  text-align: right;
+}
+.space-cell-name {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
 }
 .space-rename {
   flex: 1;
+  width: 100%;
   min-width: 0;
+  max-width: none;
 }
 .space-count {
-  flex: none;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 .space-color {
-  width: 130px;
+  width: 100%;
+}
+.space-order {
+  display: inline-flex;
+  gap: 2px;
 }
 
 /* Étiquette d'espace (recherche, tâches, accueil). */

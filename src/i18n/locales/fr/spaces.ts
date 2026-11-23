@@ -1,7 +1,7 @@
 /** Espaces (E1.4, ADR 0017) : plusieurs arborescences dans la même base. */
 export const spaces = {
   title: 'Espaces',
-  personal: 'Personnel',
+  personal: 'Mon espace',
   untitled: 'Espace sans nom',
   switcher: 'Espace : {name}',
   switch: 'Changer d’espace…',
@@ -13,6 +13,7 @@ export const spaces = {
   name: 'Nom de l’espace',
   namePlaceholder: 'Travail, Livre, Maison…',
   color: 'Teinte',
+  columns: { name: 'Nom', pages: 'Pages', order: 'Ordre', actions: 'Actions' },
   colorNone: 'Aucune',
   create: 'Créer l’espace',
   rename: 'Renommer « {name} »',

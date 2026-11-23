@@ -2,7 +2,7 @@ import type { Messages } from '../../index';
 
 export const spaces: Messages['spaces'] = {
   title: 'Prostori',
-  personal: 'Lično',
+  personal: 'Moj prostor',
   untitled: 'Prostor bez imena',
   switcher: 'Prostor: {name}',
   switch: 'Promeni prostor…',
@@ -14,6 +14,7 @@ export const spaces: Messages['spaces'] = {
   name: 'Ime prostora',
   namePlaceholder: 'Posao, Knjiga, Kuća…',
   color: 'Nijansa',
+  columns: { name: 'Naziv', pages: 'Stranice', order: 'Redosled', actions: 'Radnje' },
   colorNone: 'Bez nijanse',
   create: 'Napravi prostor',
   rename: 'Preimenuj „{name}”',

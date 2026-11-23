@@ -2,7 +2,7 @@ import type { Messages } from '../../index';
 
 export const spaces: Messages['spaces'] = {
   title: 'Spaces',
-  personal: 'Personal',
+  personal: 'My space',
   untitled: 'Untitled space',
   switcher: 'Space: {name}',
   switch: 'Switch space…',
@@ -14,6 +14,7 @@ export const spaces: Messages['spaces'] = {
   name: 'Space name',
   namePlaceholder: 'Work, Book, Home…',
   color: 'Colour',
+  columns: { name: 'Name', pages: 'Pages', order: 'Order', actions: 'Actions' },
   colorNone: 'None',
   create: 'Create space',
   rename: 'Rename “{name}”',

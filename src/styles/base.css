@@ -501,6 +501,13 @@ input[type='range'] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.menu-item .menu-chevron {
+  color: var(--text-faint);
+}
+/* Sous-menu (SubMenu) : collé au menu parent. */
+.popover.submenu {
+  min-width: 200px;
+}
 .menu-item .hint {
   color: var(--text-faint);
   font-size: 0.75rem;
