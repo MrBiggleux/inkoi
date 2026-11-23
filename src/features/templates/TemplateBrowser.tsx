@@ -1,9 +1,10 @@
 import { LayoutTemplate, Search, Sparkles, Trash2, User } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { KIND_INFO } from '@/components/kinds';
 import { useT } from '@/i18n';
+import { useLanguageStore } from '@/store/language';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
@@ -20,6 +21,10 @@ const normalize = (s: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
+
+/** Pages des modèles du catalogue, construites dans la langue courante (`language` : clé du cache). */
+const buildPreviews = (_language: string) =>
+  new Map(TEMPLATES.map((t) => [t.id, t.build()] as const));
 
 export function TemplateBrowser() {
   const tr = useT();
@@ -40,6 +45,11 @@ export function TemplateBrowser() {
   // courante, et `useT` redessine le composant quand elle change. Astuce React : un `useMemo`
   // ne verrait pas ce changement, ses dépendances ne mentionnant pas la langue.
   const q = normalize(query.trim());
+  // Aperçus (#117) : chaque modèle construit une fois à l'ouverture, et de nouveau si la langue
+  // change (titres traduits). Astuce React : la langue est passée au calcul pour figurer dans les
+  // dépendances du `useMemo` ; sans elle, le cache garderait les titres de l'ancienne langue.
+  const language = useLanguageStore((s) => s.language);
+  const previews = useMemo(() => buildPreviews(language), [language]);
   const visible = TEMPLATES.filter(
     (t) =>
       (filter === 'all' || filter === t.category) &&
@@ -119,10 +129,7 @@ export function TemplateBrowser() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.02 }}
                 >
-                  <TemplatePreview
-                    kind={t.kind}
-                    content={t.kind === 'notebook' ? t.build().content : undefined}
-                  />
+                  <TemplatePreview page={previews.get(t.id) ?? t.build()} />
                   <div className="tpl-body">
                     <strong>
                       <span>{t.icon}</span> {t.name}
@@ -160,7 +167,9 @@ export function TemplateBrowser() {
                     )
                   }
                 >
-                  <TemplatePreview kind={t.kind} content={t.content} />
+                  <TemplatePreview
+                    page={{ kind: t.kind, title: t.name, icon: t.icon, content: t.content }}
+                  />
                   <div className="tpl-body">
                     <strong>
                       <span>{t.icon}</span> {t.name}

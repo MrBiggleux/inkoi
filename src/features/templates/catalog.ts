@@ -4,6 +4,7 @@ import { localizeFormula } from '@/lib/formula';
 import { useLanguageStore } from '@/store/language';
 import { BOOK_ROLE_KEY, ROLE_ICONS } from '@/lib/book';
 import { trackerNode } from '@/features/journal/trackers';
+import { styled } from './looks';
 import { trackerSheets } from '@/features/journal/trackerSheets';
 import type { BookRole } from '@/lib/types';
 import {
@@ -74,7 +75,7 @@ export interface Template {
   build: () => TemplatePage;
 }
 
-type TemplateId = keyof Messages['templates']['catalog'];
+export type TemplateId = keyof Messages['templates']['catalog'];
 type FeatureKey = keyof Messages['templates']['features'];
 
 /** Modèle du catalogue : nom, description et points forts traduits à chaque lecture. */
@@ -86,9 +87,11 @@ function template(spec: {
   features: FeatureKey[];
   build: () => TemplatePage;
 }): Template {
-  const { features, ...rest } = spec;
+  const { features, build, ...rest } = spec;
   return {
     ...rest,
+    // Apparence et couverture de la direction « Papeterie » (#117), ajoutées à la page principale.
+    build: () => styled(spec.id, build()),
     get name() {
       return t(`templates.catalog.${spec.id}.name`);
     },

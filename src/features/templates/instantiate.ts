@@ -1,5 +1,6 @@
 import { backend } from '@/lib/backend';
 import type { Page } from '@/lib/types';
+import { useLibrary } from '@/store/library';
 import { useWorkspace } from '@/store/workspace';
 import type { TemplatePage } from './builders';
 
@@ -51,11 +52,14 @@ export async function createTree(template: TemplatePage, parentId: string | null
 
 /** Description (#287) et apparence d'une page de modèle, rangées dans ses métadonnées. */
 async function describe(pageId: string, template: TemplatePage) {
-  if (template.description || template.appearance)
-    await backend.updatePageMeta(pageId, {
-      ...(template.description && {
-        description: { text: template.description, hidden: false },
-      }),
-      ...(template.appearance && { appearance: template.appearance }),
-    });
+  if (!template.description && !template.appearance) return;
+  // Connues tout de suite de la bibliothèque : la page du jour ajoute sa date à cette apparence
+  // (#110), sans l'écraser (#117).
+  const meta = await backend.updatePageMeta(pageId, {
+    ...(template.description && {
+      description: { text: template.description, hidden: false },
+    }),
+    ...(template.appearance && { appearance: template.appearance }),
+  });
+  useLibrary.setState((s) => ({ metas: new Map(s.metas).set(pageId, meta) }));
 }

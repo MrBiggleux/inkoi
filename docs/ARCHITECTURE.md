@@ -1119,6 +1119,20 @@ bornées à la lecture.
   signature, version plus récente refusée. L'import applique le thème du pack (même rendu que chez son auteur) et ajoute
   thèmes, styles et images à ceux de l'appareil ; « Importer » accepte aussi un thème seul en JSON (#8).
 
+### Modèles dans la direction Papeterie (#117)
+
+- **Apparence de chaque modèle** (`features/templates/looks.ts`, `TEMPLATE_STYLES`) : une apparence de page (#89) et
+  une couverture de bibliothèque (#84) par identifiant de modèle, choisies dans les listes de `contentColors.ts`
+  (crème, encre, terre cuite, serif, écriture manuscrite pour le journal). `template()` les ajoute à la page principale
+  (`styled`) ; une apparence déjà présente (rôle d'une partie de livre) est gardée. Un modèle oublié ne compile pas
+  (`satisfies Record<TemplateId, …>`), et un test relit chaque apparence (`looks.test.ts`).
+- **Métadonnées connues tout de suite** : `instantiate` range dans la bibliothèque les métadonnées qu'il écrit ; la
+  page du jour (#110) ajoute sa date à l'apparence du modèle au lieu de la remplacer.
+- **Aperçus regénérés** (`TemplatePreview`) : chaque modèle est construit une fois à l'ouverture du navigateur (de
+  nouveau si la langue change), puis dessiné en page miniature avec ses variables d'apparence (`lookAttributes`,
+  règles `.page-look` de `shell.css` : même rendu en clair et en sombre, effacé par le contraste élevé), son titre,
+  sa couverture de page et sa couverture de bibliothèque (`CoverFace`).
+
 ### Accueil (#88)
 
 Vue principale `ui.view === 'home'` (`features/home/Home.tsx`, chargée à la demande), affichée au démarrage si le réglage
