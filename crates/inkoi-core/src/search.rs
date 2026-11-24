@@ -116,6 +116,17 @@ fn plain(node: &Value, out: &mut String) {
                 out.push(' ');
             }
         }
+        // Recettes (D7.5) : chaque ingrédient (unité et texte), chaque étape.
+        "ingredients" | "steps" => {
+            for item in attr(node, "items").and_then(Value::as_array).into_iter().flatten() {
+                for key in ["unit", "text"] {
+                    if let Some(text) = item.get(key).and_then(Value::as_str).filter(|t| !t.is_empty()) {
+                        out.push_str(text);
+                        out.push(' ');
+                    }
+                }
+            }
+        }
         // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
         "fileBox" => {
             out.push_str(&attr(node, "title").map(js_string).unwrap_or_default());

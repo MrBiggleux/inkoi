@@ -30,6 +30,14 @@
         { "type": "transcript", "attrs": { "attachmentId": "a.webm", "language": "fr", "segments": [
           { "start": 0, "end": 2000, "text": "Préparer la réunion" },
           { "start": 2000, "end": 4000, "text": "envoyer le devis" }
+        ] } },
+        { "type": "ingredients", "attrs": { "servings": 4, "items": [
+          { "qty": 200, "qtyMax": null, "unit": "g", "text": "de farine" },
+          { "qty": null, "qtyMax": null, "unit": "", "text": "sel" }
+        ] } },
+        { "type": "steps", "attrs": { "items": [
+          { "id": "s1", "text": "Cuire 12 min" },
+          { "id": "s2", "text": "Servir chaud" }
         ] } }
       ]
     },
@@ -41,7 +49,9 @@
       { "block": "b5", "text": "devis-2026.pdf" },
       { "block": "b6", "text": "let x = 1;" },
       { "block": "b7", "text": "Contrats bail.pdf assurance.pdf" },
-      { "block": "b8", "text": "Préparer la réunion envoyer le devis" }
+      { "block": "b8", "text": "Préparer la réunion envoyer le devis" },
+      { "block": "b9", "text": "g de farine sel" },
+      { "block": "b10", "text": "Cuire 12 min Servir chaud" }
     ]
   },
   "database": {

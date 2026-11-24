@@ -12,6 +12,7 @@ import type { DividerVariant } from './pageLayout';
 import { useTableGrid } from './tableGridStore';
 import { createSubpage } from './pageLinks';
 import { presetAttrs } from './callouts';
+import { ingredientsNode, stepsNode } from '@/features/recipes/RecipeBlocks';
 import { trackerNode } from '@/features/journal/trackers';
 
 /** Identifiant d'une commande : ses textes sont sous `editor.slash.items.<id>`. */
@@ -128,6 +129,19 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         run: (e, r) => e.chain().focus().deleteRange(r).setBulletKind('note').run(),
       },
       // Grilles de suivi du bullet journal (#115) : habitudes, humeur, lecture.
+      // Recettes (D7.5) : ingrédients recalculés selon les personnes, étapes minutées.
+      {
+        id: 'ingredients',
+        icon: '🧂',
+        keywords: ['ingredients', 'recette', 'recipe', 'cuisine', 'sastojci', 'recept', 'portions'],
+        run: (e, r) => insertBlock(e, r, ingredientsNode()),
+      },
+      {
+        id: 'steps',
+        icon: '⏲',
+        keywords: ['etapes', 'steps', 'recette', 'recipe', 'minuteur', 'timer', 'koraci', 'tajmer'],
+        run: (e, r) => insertBlock(e, r, stepsNode()),
+      },
       {
         id: 'trackerHabit',
         icon: '▦',

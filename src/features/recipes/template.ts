@@ -4,8 +4,10 @@ import { localizeFormula } from '@/lib/formula';
 import { useLanguageStore } from '@/store/language';
 import { uid } from '@/lib/id';
 import type { TemplatePage } from '@/features/templates/builders';
-import { columns, database, doc, h, i, numbered, p, bullets } from '@/features/templates/builders';
+import { columns, database, doc, h, i, p } from '@/features/templates/builders';
 import { MOUSSE, QUICHE, VELOUTE } from './illustrations';
+import { parseIngredients } from './ingredients';
+import { parseSteps } from './steps';
 
 type RecipeKey = 'quiche' | 'veloute' | 'mousse';
 type Text = Messages['samples']['recipes'];
@@ -20,13 +22,25 @@ function lines(key: RecipeKey, list: 'ingredients' | 'steps'): string[] {
   );
 }
 
-/** Fiche d'une recette : ingrédients et étapes en deux colonnes, puis notes et variantes. */
-function recipeSheet(key: RecipeKey) {
+/**
+ * Fiche d'une recette : ingrédients (recalculés selon les personnes) et étapes (minutées) en deux
+ * colonnes (D7.5), puis notes et variantes.
+ */
+function recipeSheet(key: RecipeKey, servings: number) {
   return doc(
     columns(
       [1, 1.4],
-      [h(3, t('samples.recipes.sections.ingredients')), bullets(...lines(key, 'ingredients'))],
-      [h(3, t('samples.recipes.sections.steps')), numbered(...lines(key, 'steps'))],
+      [
+        h(3, t('samples.recipes.sections.ingredients')),
+        {
+          type: 'ingredients',
+          attrs: { servings, items: parseIngredients(lines(key, 'ingredients').join('\n')) },
+        },
+      ],
+      [
+        h(3, t('samples.recipes.sections.steps')),
+        { type: 'steps', attrs: { items: parseSteps(lines(key, 'steps').join('\n')) } },
+      ],
     ),
     h(3, t('samples.recipes.sections.notes')),
     p(i(t(`samples.recipes.${key}.note`))),
@@ -150,15 +164,15 @@ export function recipeBook(): TemplatePage {
     type: 'recipe',
     chips: [P.servings, P.total, P.difficulty, P.diet].map(byName),
   };
-  const sheets: [RecipeKey, string][] = [
-    ['quiche', QUICHE],
-    ['veloute', VELOUTE],
-    ['mousse', MOUSSE],
+  const sheets: [RecipeKey, string, number][] = [
+    ['quiche', QUICHE, 6],
+    ['veloute', VELOUTE, 4],
+    ['mousse', MOUSSE, 4],
   ];
   content.rows = content.rows.map((row, n) => ({
     ...row,
     cover: sheets[n][1],
-    content: recipeSheet(sheets[n][0]),
+    content: recipeSheet(sheets[n][0], sheets[n][2]),
   }));
   return {
     kind: 'database',

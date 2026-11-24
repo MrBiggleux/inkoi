@@ -132,6 +132,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
+            '**Recipes**: `/ingredients` and `/steps`. Type ingredients freely, one per line (“200 g flour”, “1/2 lemon”, “salt”); with the recipe’s servings, − and + scale the quantities (readable fractions, ½ or ¾), and you tick ingredients off while cooking (nothing is saved). A duration written in a step (“Bake 12 min”) adds a timer; several can run at once and a notification tells you when one ends.',
             '**Callouts**: `/info`, `/tip`, `/warning`, `/danger`, `/success` or `/callout`. A click on the icon opens the presets (Info, Tip, Note, Warning, Danger, Success, Question), the style (background and frame, frame only, left border with or without background), the icon (or none) and the color.',
             '**Block handle**: `+` inserts a block below (Alt + click: above); dragging ⋮⋮ moves the block ({key:copyBlock} copies it); a click opens its actions (insert above or below, handy around a block without text such as a ticket or a connector; turn into, color, duplicate, move up, delete).',
             '**Spelling** (on the device, no AI): mistakes are underlined; right-click, the Menu key or {key:spelling} for suggestions, Ignore or Add to dictionary. Languages and personal dictionary: Settings › General.',

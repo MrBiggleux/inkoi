@@ -8,6 +8,8 @@ import { formatTimestamp } from '@/lib/transcribe';
 import { drawingNodeSvg } from '@/features/ink/drawingTools';
 import { readFootnote } from '@/features/editor/footnoteModel';
 import { readTracker, trackerTable } from '@/features/journal/trackers';
+import { ingredientLine, readIngredients } from '@/features/recipes/ingredients';
+import { readSteps } from '@/features/recipes/steps';
 import { currentLocale } from '@/i18n';
 import type { TableData } from './table';
 
@@ -432,6 +434,48 @@ function simplify(node: PMNode): PMNode[] {
           content: [textNode(`▦ ${t('portfolio.exportPlaceholder')}`, [{ type: 'italic' }])],
         },
       ];
+    case 'ingredients': {
+      // Ingrédients (D7.5) : le nombre de personnes, puis une puce par ingrédient (quantités
+      // d'origine) ; un intertitre en gras.
+      const { servings, items } = readIngredients(node.attrs);
+      const paragraph = (text: string, marks: PMNode['marks'] = undefined): PMNode => ({
+        type: 'paragraph',
+        content: text ? [textNode(text, marks)] : [],
+      });
+      const out: PMNode[] = [];
+      if (servings)
+        out.push(
+          paragraph(t('editor.recipe.forPeople', { count: servings }), [{ type: 'italic' }]),
+        );
+      if (items.length)
+        out.push({
+          type: 'bulletList',
+          content: items.map((item) => ({
+            type: 'listItem',
+            content: [
+              item.section
+                ? paragraph(item.text, [{ type: 'bold' }])
+                : paragraph(ingredientLine(item, 1, currentLocale())),
+            ],
+          })),
+        });
+      return out;
+    }
+    case 'steps': {
+      // Étapes (D7.5) : une liste numérotée.
+      const steps = readSteps(node.attrs);
+      if (!steps.length) return [];
+      return [
+        {
+          type: 'orderedList',
+          attrs: { start: 1 },
+          content: steps.map((s) => ({
+            type: 'listItem',
+            content: [{ type: 'paragraph', content: [textNode(s.text)] }],
+          })),
+        },
+      ];
+    }
     case 'tracker': {
       // Grille de suivi (#115) : son titre et son mois, puis un tableau des jours.
       const tracker = readTracker(node.attrs);

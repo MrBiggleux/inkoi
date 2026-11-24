@@ -132,6 +132,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
+            '**Recepti**: `/sastojci` i `/koraci`. Sastojci se unose slobodno, jedan po redu („200 g brašna”, „1/2 limuna”, „so”); uz broj osoba iz recepta, − i + preračunavaju količine (čitljivi razlomci, ½ ili ¾), a sastojke čekirate dok kuvate (ništa se ne čuva). Trajanje napisano u koraku („Peći 12 min”) dodaje tajmer; više njih može da radi istovremeno, a obaveštenje javlja kraj.',
             '**Okviri**: `/info`, `/savet`, `/upozorenje`, `/opasnost`, `/uspeh` ili `/okvir`. Klik na ikonu otvara šablone (Info, Savet, Beleška, Upozorenje, Opasnost, Uspeh, Pitanje), stil (pozadina i okvir, samo okvir, leva ivica sa pozadinom ili bez nje), ikonu (ili bez nje) i boju.',
             '**Ručka bloka**: `+` umeće blok ispod (Alt + klik: iznad); prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (umetni iznad ili ispod, korisno oko bloka bez teksta kao što je tiket ili konektor; pretvori, boja, dupliraj, pomeri gore, obriši).',
             '**Pravopis** (na uređaju, bez veštačke inteligencije): greške su podvučene; desni klik, taster Meni ili {key:spelling} za predloge, Zanemari ili Dodaj u rečnik. Jezici i lični rečnik: Podešavanja › Opšte.',

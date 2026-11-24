@@ -133,6 +133,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
+            '**Recettes** : `/ingrédients` et `/étapes`. Les ingrédients se saisissent librement, un par ligne (« 200 g de farine », « 1/2 citron », « sel ») ; avec le nombre de personnes de la recette, − et + recalculent les quantités (fractions lisibles, ½ ou ¾), et on coche les ingrédients en cuisinant (sans rien enregistrer). Une durée écrite dans une étape (« Cuire 12 min ») ajoute un minuteur ; plusieurs peuvent tourner à la fois, une notification annonce la fin.',
             '**Encadrés** : `/info`, `/astuce`, `/avertissement`, `/danger`, `/succès` ou `/encadré`. Un clic sur l’icône ouvre les modèles (Info, Astuce, Note, Avertissement, Danger, Succès, Question), le style (fond et cadre, cadre seul, bordure gauche avec ou sans fond), l’icône (ou aucune) et la couleur.',
             '**Poignée de bloc** : `+` insère un bloc dessous (Alt + clic : au-dessus) ; glisser ⋮⋮ déplace le bloc ({key:copyBlock} le copie) ; un clic ouvre ses actions (insérer au-dessus ou en dessous, utile autour d’un bloc sans texte comme un ticket ou un connecteur ; transformer, couleur, dupliquer, monter, supprimer).',
             '**Orthographe** (sur l’appareil, sans IA) : les fautes sont soulignées ; clic droit, touche Menu ou {key:spelling} pour les suggestions, Ignorer ou Ajouter au dictionnaire. Langues et dictionnaire personnel : Réglages › Général.',

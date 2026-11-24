@@ -15,6 +15,7 @@ import { BlockFormat } from './blockFormat';
 import { Callout, Column, Columns, tableExtensions, toggleExtensions } from './blocks';
 import { CalcBlock } from './CalcBlock';
 import { TrackerBlock } from './TrackerBlock';
+import { IngredientsBlock, StepsBlock } from '@/features/recipes/RecipeBlocks';
 import { CodeBlock } from './codeBlock';
 import { ConfluenceListBlock, ConfluencePageBlock } from './confluenceBlocks';
 import { DatabaseInline } from './databaseView';
@@ -100,6 +101,9 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     Italic,
     CalcBlock,
     TrackerBlock,
+    // Recettes (D7.5) : ingrédients recalculés, étapes minutées.
+    IngredientsBlock,
+    StepsBlock,
     InlineCalc,
     // Notes de bas de page (L1.1, ADR 0016 §2).
     Footnote,

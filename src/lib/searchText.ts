@@ -66,6 +66,14 @@ function plain(node: Json): string {
       return list(attrs.segments)
         .map((s) => `${str(obj(s).text)} `)
         .join('');
+    // Recettes (D7.5) : chaque ingrédient (unité et texte), chaque étape.
+    case 'ingredients':
+    case 'steps':
+      return list(attrs.items)
+        .flatMap((item) => [str(obj(item).unit), str(obj(item).text)])
+        .filter(Boolean)
+        .map((text) => `${text} `)
+        .join('');
     // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
     case 'fileBox':
       return str(attrs.title) + children(node);
