@@ -280,6 +280,7 @@ pub fn run() {
             data::data_import_notion,
             data::data_import_craft,
             data::data_import_markdown,
+            data::data_import_evernote,
             recordings::recordings_start,
             recordings::recordings_append,
             recordings::recordings_finish,

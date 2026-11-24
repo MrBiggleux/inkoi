@@ -26,6 +26,8 @@ percent-encoding = "2"
 pulldown-cmark = { version = "0.13", default-features = false }
 # Images trop lourdes d'un import (Craft) : réduites plutôt que jointes. Déjà compilée pour Typst.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# Import Evernote (.enex) : une image est désignée par l'empreinte MD5 de son contenu.
+md-5 = "0.10"
 # Import OneNote (#299) : HTML de Microsoft Graph et encre InkML.
 quick-xml = "0.42"
 # Import d'un manuscrit Word (L1.11) : lecture du .docx (WordprocessingML), en lecture seule.

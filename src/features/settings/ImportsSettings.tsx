@@ -15,7 +15,7 @@ import { NotionReportDialog } from './NotionReportDialog';
 
 /**
  * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
- * origine. Applications (Notion, Craft, Obsidian, OneNote, Word) puis fichiers (Markdown, texte,
+ * origine. Applications (Notion, Craft, Obsidian, Evernote, OneNote, Word) puis fichiers (Markdown, texte,
  * notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
  * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
  * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
@@ -31,7 +31,7 @@ const datedTitle = (key: MessageKey) =>
     }),
   });
 
-type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown';
+type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote';
 
 /** Une origine d'import : nom, phrase d'accroche, boutons et marche à suivre repliable. */
 function Source({
@@ -163,6 +163,26 @@ export function ImportsSettings() {
         )}
         <button className="btn" disabled={busy !== null} onClick={() => void markdown(true, false)}>
           <Package size={15} aria-hidden /> {t('settings.imports.obsidianZip')}
+        </button>
+      </Source>
+      <Source
+        icon="🐘"
+        title="Evernote"
+        hint={t('settings.imports.evernoteHint')}
+        howTo={t('settings.imports.evernoteHowTo')}
+      >
+        <button
+          className="btn"
+          disabled={busy !== null}
+          onClick={() =>
+            void run(
+              'evernote',
+              () => backend.dataImportEvernote(datedTitle('settings.imports.evernoteFolderTitle')),
+              t('settings.imports.evernoteReport'),
+            )
+          }
+        >
+          <FileUp size={15} aria-hidden /> {label('evernote', t('settings.imports.evernoteImport'))}
         </button>
       </Source>
       <Source

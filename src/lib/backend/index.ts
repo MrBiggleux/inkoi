@@ -314,6 +314,12 @@ export interface Backend {
     options: { obsidian: boolean; folder: boolean },
   ): Promise<NotionReport | null>;
   /**
+   * Importe des exports Evernote (`.enex`, un fichier par carnet ; un dossier par carnet s'il y en
+   * a plusieurs), avec la même règle et le même rapport ; étiquettes et dates des notes reprises.
+   * `null` si l'utilisateur annule.
+   */
+  dataImportEvernote(folderTitle: string): Promise<NotionReport | null>;
+  /**
    * Manuscrit Word (L1.11) : choisit un `.docx` et rend l'aperçu de son découpage (titres
    * repérés, rôle proposé) ; `null` si l'utilisateur annule. Rien n'est écrit avant
    * `manuscriptImport`.

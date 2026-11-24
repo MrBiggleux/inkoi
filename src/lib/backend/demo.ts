@@ -1763,6 +1763,17 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return writeConverted(this, converted, folderTitle, obsidian ? '🔮' : '📝');
     },
 
+    /* Evernote : conversion simple du texte (`demoEnex.ts`), sans les fichiers. */
+    async dataImportEvernote(folderTitle) {
+      const file = await pick('.enex,application/xml,text/xml');
+      if (!file) return null;
+      const { readEnex } = await import('./demoEnex');
+      const converted = readEnex(await file.text(), new Set(pages.keys()));
+      if (!converted.pages.length && !converted.report.skipped)
+        throw new BackendError('noNotesToImport');
+      return writeConverted(this, converted, folderTitle, '🐘');
+    },
+
     async saveAttachment(data, name) {
       const id = crypto.randomUUID();
       attachments.set(id, { name, data });

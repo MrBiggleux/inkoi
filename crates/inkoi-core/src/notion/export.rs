@@ -553,6 +553,8 @@ pub struct Plan {
     report: NotionReport,
     /// Icône du dossier qui reçoit les pages racines.
     folder_icon: &'static str,
+    /// Étiquettes à poser sur les pages écrites (import Evernote).
+    tags: Vec<(String, Vec<String>)>,
 }
 
 impl Plan {
@@ -570,7 +572,14 @@ impl Plan {
             attachments,
             report,
             folder_icon,
+            tags: Vec::new(),
         }
+    }
+
+    /// Étiquettes des pages, posées après leur écriture.
+    pub(crate) fn with_tags(mut self, tags: Vec<(String, Vec<String>)>) -> Self {
+        self.tags = tags;
+        self
     }
 }
 
@@ -882,6 +891,13 @@ impl Plan {
         report.pages = written.pages;
         report.skipped += written.skipped;
         report.folder_id = written.folder_id;
+        for (page, tags) in std::mem::take(&mut self.tags) {
+            let patch = crate::model::PageMetaPatch {
+                tags: Some(tags),
+                ..Default::default()
+            };
+            store.update_page_meta(&page, patch)?;
+        }
         Ok(report)
     }
 }

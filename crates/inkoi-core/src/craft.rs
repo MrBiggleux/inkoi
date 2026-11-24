@@ -281,7 +281,7 @@ const SHRINK_STEPS: [(u32, u8); 3] = [(2000, 85), (1600, 75), (1200, 70)];
 /// Image trop lourde ramenée sous [`MAX_INLINE_IMAGE`] : réduite pas à pas ([`SHRINK_STEPS`]),
 /// en PNG si elle est transparente, en JPEG sinon. `None` si elle est illisible (HEIC, TIFF…) ou
 /// reste trop lourde : elle sera jointe.
-fn shrink_image(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
+pub(crate) fn shrink_image(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
     let original = image::load_from_memory(data).ok()?;
     let alpha = original.color().has_alpha();
     SHRINK_STEPS.iter().find_map(|&(width, quality)| {

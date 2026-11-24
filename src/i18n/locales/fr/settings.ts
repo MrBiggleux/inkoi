@@ -106,6 +106,13 @@ export const settings = {
     obsidianZip: 'Choisir un ZIP du coffre',
     obsidianFolderTitle: 'Importé d’Obsidian — {date}',
     obsidianReport: 'Import depuis Obsidian',
+    evernoteHint:
+      'Vos carnets exportés en .enex : notes, cases à cocher, images, pièces jointes, étiquettes et dates.',
+    evernoteHowTo:
+      'Dans Evernote, faites un clic droit sur un carnet › Exporter le carnet…, format ENEX. Choisissez ici un ou plusieurs fichiers .enex : chaque carnet devient un dossier. Le texte chiffré par Evernote reste chiffré (un 🔒 le signale).',
+    evernoteImport: 'Choisir des fichiers .enex',
+    evernoteFolderTitle: 'Importé d’Evernote — {date}',
+    evernoteReport: 'Import depuis Evernote',
     onenoteHint:
       'Vos carnets OneNote, section par section, avec l’encre : depuis le connecteur Microsoft (compte requis).',
     onenoteOpen: 'Ouvrir le connecteur OneNote',

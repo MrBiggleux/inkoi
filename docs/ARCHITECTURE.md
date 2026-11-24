@@ -393,6 +393,14 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
   Identifiants UUID v5 tirés du chemin : un second import ne duplique rien. `==texte==` devient un surlignage hors
   du code, `<callout>` un encadré ; un lien `craftdocs://` (document hors de l'export) garde son texte et figure au
   rapport. Un `.md` seul est enveloppé dans un ZIP en mémoire (`plan_markdown`).
+  - **Evernote** (`inkoi_core::enex`, commande `data_import_evernote`) : un ou plusieurs `.enex`
+    lus en flux (`quick-xml`) ; le contenu ENML passe par le lecteur HTML de OneNote après réécriture : `<en-media>`
+    (fichier désigné par le MD5 de son contenu, crate `md-5`) → `<img>` / `<object>` `enex:<rang>`, `<en-todo>` en
+    tête de ligne → case à cocher (compris par `onenote::html::todo`), `<en-crypt>` → 🔒 au rapport. Fichiers rangés
+    dans un ZIP en mémoire (noms neutres `.bin`, repère `enex.md`) pour réutiliser `Plan::commit` ; images réduites
+    comme pour Craft (`shrink_image`), fichiers non cités joints en fin de note. Étiquettes posées après l'écriture
+    (`Plan::with_tags`), dates de création et de modification gardées, un dossier par carnet s'il y en a plusieurs,
+    identifiant stable par carnet, titre et date de création. Moteur démo : texte seulement (`demoEnex.ts`).
   - **Markdown, texte et Obsidian** (commande `data_import_markdown`, Réglages › Imports) : le même lecteur avec une
     variante `craft::Flavor` (`Markdown`, `Obsidian`), qui choisit l'espace de noms des identifiants, l'icône du
     dossier et les fichiers lus comme documents (`.txt` pour Markdown : un paragraphe par ligne, sans

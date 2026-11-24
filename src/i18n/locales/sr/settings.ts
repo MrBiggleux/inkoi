@@ -96,6 +96,13 @@ export const settings: Messages['settings'] = {
     obsidianZip: 'Izaberite ZIP trezora',
     obsidianFolderTitle: 'Uvezeno iz Obsidiana — {date}',
     obsidianReport: 'Uvoz iz Obsidiana',
+    evernoteHint:
+      'Vaše beležnice izvezene kao .enex: beleške, polja za potvrdu, slike, prilozi, oznake i datumi.',
+    evernoteHowTo:
+      'U Evernoteu, desni klik na beležnicu › Izvezi beležnicu…, format ENEX. Ovde izaberite jednu ili više .enex datoteka: svaka beležnica postaje fascikla. Tekst koji je Evernote šifrovao ostaje šifrovan (označen sa 🔒).',
+    evernoteImport: 'Izaberite .enex datoteke',
+    evernoteFolderTitle: 'Uvezeno iz Evernotea — {date}',
+    evernoteReport: 'Uvoz iz Evernotea',
     onenoteHint:
       'Vaše OneNote sveske, odeljak po odeljak, sa mastilom: preko Microsoft konektora (potreban nalog).',
     onenoteOpen: 'Otvori OneNote konektor',

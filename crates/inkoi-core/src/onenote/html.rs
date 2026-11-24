@@ -217,8 +217,20 @@ const TAG_EMOJI: [(&str, &str); 7] = [
     ("contact", "👤"),
 ];
 
-/// Case « À faire » d'un élément (`data-tag="to-do"` ou `"to-do:completed"`, parmi d'autres).
+/// Case « À faire » d'un élément (`data-tag="to-do"` ou `"to-do:completed"`, parmi d'autres),
+/// ou case d'une note Evernote : un `<en-todo checked="true"/>` en tête de ligne ([`crate::enex`]).
 fn todo(element: ElementRef<'_>) -> Option<bool> {
+    let first = element.children().find(|c| match c.value() {
+        Node::Text(text) => !text.trim().is_empty(),
+        Node::Element(_) => true,
+        _ => false,
+    });
+    if let Some(first) = first
+        .and_then(ElementRef::wrap)
+        .filter(|e| e.value().name() == "en-todo")
+    {
+        return Some(first.attr("checked").is_some_and(|c| c.eq_ignore_ascii_case("true")));
+    }
     let tags = element.attr("data-tag")?;
     tags.split(',').map(str::trim).find_map(|tag| match tag {
         "to-do" => Some(false),
@@ -295,7 +307,17 @@ impl Converter<'_> {
     fn block(&mut self, element: ElementRef<'_>, out: &mut Vec<Value>) {
         let name = element.value().name();
         match name {
-            "div" | "span" | "section" | "article" => self.container(element, out),
+            "div" | "span" | "section" | "article" if todo(element).is_none() => self.container(element, out),
+            // Ligne à cocher d'Evernote (`<div><en-todo/>…</div>`) : traitée comme un paragraphe.
+            "div" => {
+                let (inlines, lifted) = self.inlines_of(element);
+                out.push(b::task_item(
+                    todo(element).unwrap_or(false),
+                    vec![b::paragraph(inlines)],
+                ));
+                out.extend(lifted);
+            }
+            "en-todo" => {}
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 let level = name[1..].parse::<u8>().unwrap_or(1).min(4);
                 let (inlines, lifted) = self.inlines_of(element);

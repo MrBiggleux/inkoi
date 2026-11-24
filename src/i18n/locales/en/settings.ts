@@ -98,6 +98,13 @@ export const settings: Messages['settings'] = {
     obsidianZip: 'Choose a vault ZIP',
     obsidianFolderTitle: 'Imported from Obsidian — {date}',
     obsidianReport: 'Import from Obsidian',
+    evernoteHint:
+      'Your notebooks exported as .enex: notes, checkboxes, images, attachments, tags and dates.',
+    evernoteHowTo:
+      'In Evernote, right-click a notebook › Export notebook…, ENEX format. Pick one or more .enex files here: each notebook becomes a folder. Text encrypted by Evernote stays encrypted (marked with a 🔒).',
+    evernoteImport: 'Choose .enex files',
+    evernoteFolderTitle: 'Imported from Evernote — {date}',
+    evernoteReport: 'Import from Evernote',
     onenoteHint:
       'Your OneNote notebooks, section by section, with ink: from the Microsoft connector (account required).',
     onenoteOpen: 'Open the OneNote connector',

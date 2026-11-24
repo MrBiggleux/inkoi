@@ -10,6 +10,7 @@ pub mod craft;
 pub mod database;
 pub mod db_rows;
 pub mod docx;
+pub mod enex;
 pub mod error;
 pub mod import;
 pub mod ink;

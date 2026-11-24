@@ -55,6 +55,7 @@ const COMMANDS: &[&str] = &[
     "data_import_notion",
     "data_import_craft",
     "data_import_markdown",
+    "data_import_evernote",
     "recordings_start",
     "recordings_append",
     "recordings_finish",
