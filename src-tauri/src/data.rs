@@ -448,6 +448,7 @@ pub async fn data_import_docs(
 fn importable(key: &str) -> bool {
     key != settings_access::AI_PROVIDER_KEY
         && key != crate::shell::SETTINGS_KEY
+        && key != crate::recipes::SETTINGS_KEY
         && settings_access::check_key(key).is_ok()
 }
 

@@ -13,6 +13,7 @@ mod manuscript;
 mod notion;
 mod onenote;
 mod quick_note;
+mod recipes;
 mod recordings;
 mod save_targets;
 mod secrets;
@@ -301,6 +302,8 @@ pub fn run() {
             notion::notion_cancel,
             onenote::onenote_import,
             onenote::onenote_cancel,
+            recipes::recipes_fetch,
+            recipes::recipes_save_photo,
             sync::sync_status,
             sync::sync_choose_folder,
             sync::sync_inspect_folder,

@@ -111,6 +111,11 @@ export const errors: Messages['errors'] = {
   audioTooLarge: 'Sound too large to send (25 MB at most): transcribe it on this device',
   commandBlocksDisabled:
     'Command blocks are turned off: turn them on in Settings › General › Command blocks',
+  webImportDisabled:
+    'Reading web pages to import a recipe is not allowed: turn it on in the import window',
+  noWebRecipe: 'This page does not publish a structured recipe: nothing was imported',
+  notAnImage: 'The downloaded file is not an image',
+  downloadTooLarge: 'Downloaded file too large',
   commandNoFolder: 'First choose the working folder of this block',
   notACraftExport:
     'This file is not a Craft export: in Craft, export a folder or a document as Markdown',

@@ -63,6 +63,9 @@ const UI_KEYS: &[&str] = &[
     // Jamais repris d'une archive (`data::importable`). Les dossiers de travail
     // (`commands.dirs`) ne sont pas ici : seul le sélecteur du système les fixe.
     "commands.blocks",
+    // Import de recettes depuis une page web (D7.7), désactivé par défaut. Jamais repris d'une
+    // archive (`data::importable`) : la lecture de pages web se permet sur chaque appareil.
+    "recipes.webImport",
 ];
 
 /// Réglages de l'interface et de l'IA (sans clé : elle est au trousseau), pour l'archive

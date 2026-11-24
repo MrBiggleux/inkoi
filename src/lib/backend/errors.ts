@@ -112,6 +112,10 @@ export type ErrorCode =
   | 'aiTranscribeUnsupported'
   | 'audioTooLarge'
   | 'commandBlocksDisabled'
+  | 'webImportDisabled'
+  | 'noWebRecipe'
+  | 'notAnImage'
+  | 'downloadTooLarge'
   | 'commandNoFolder'
   /* Secrets */
   | 'keyringUnavailable'

@@ -10,6 +10,8 @@ CHANGELOG.md
 docs/design/maquettes
 # Exports Notion fictifs : écrits comme Notion les produit (indentation, titres), à garder tels quels.
 crates/inkoi-core/tests/fixtures
+# Pages de recette fictives (D7.7) : écrites comme les sites les publient (JSON-LD en ligne, entités HTML).
+crates/inkoi-links/src/recipe/fixtures
 # Types générés depuis Rust (ts-rs, #94) : relus par `cargo test`, pas mis en forme.
 src/lib/generated
 # Coffre réel écrit par une version d'avant (#102) : gardé tel quel, octet pour octet.

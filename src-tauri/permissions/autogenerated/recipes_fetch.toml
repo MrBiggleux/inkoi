@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-recipes-fetch"
+description = "Enables the recipes_fetch command without any pre-configured scope."
+commands.allow = ["recipes_fetch"]
+
+[[permission]]
+identifier = "deny-recipes-fetch"
+description = "Denies the recipes_fetch command without any pre-configured scope."
+commands.deny = ["recipes_fetch"]

@@ -238,6 +238,14 @@ pub enum ErrorCode {
     /* Blocs de commande (#318) */
     /// Réglage « Autoriser les blocs de commande » désactivé sur cet appareil.
     CommandBlocksDisabled,
+    /// Import de recettes depuis le web non permis (réglage `recipes.webImport`).
+    WebImportDisabled,
+    /// La page ne publie pas de recette structurée (schema.org `Recipe`).
+    NoWebRecipe,
+    /// Le fichier téléchargé n'est pas une image.
+    NotAnImage,
+    /// Fichier téléchargé trop lourd.
+    DownloadTooLarge,
     /// Aucun dossier de travail choisi pour ce bloc, ou dossier disparu ; `subject` : le chemin.
     CommandNoFolder,
     /* Secrets */
@@ -453,6 +461,9 @@ impl From<LinkError> for Error {
             LinkError::Status(status) => err!(HttpStatus, status.to_string()),
             LinkError::Http(e) => bestiaire_net::net_error(e).into(),
             LinkError::Net(e) => e.into(),
+            LinkError::NoRecipe => err!(NoWebRecipe),
+            LinkError::NotAnImage => err!(NotAnImage),
+            LinkError::TooLarge => err!(DownloadTooLarge),
         }
     }
 }

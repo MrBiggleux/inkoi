@@ -111,6 +111,11 @@ export const errors: Messages['errors'] = {
   audioTooLarge: 'Zvuk je prevelik za slanje (najviše 25 MB): transkribujte ga na ovom uređaju',
   commandBlocksDisabled:
     'Blokovi komandi su isključeni: uključite ih u Podešavanja › Opšte › Blokovi komandi',
+  webImportDisabled:
+    'Čitanje veb stranica radi uvoza recepta nije dozvoljeno: uključite ga u prozoru za uvoz',
+  noWebRecipe: 'Ova stranica ne objavljuje strukturisan recept: ništa nije uvezeno',
+  notAnImage: 'Preuzeti fajl nije slika',
+  downloadTooLarge: 'Preuzeti fajl je prevelik',
   commandNoFolder: 'Prvo izaberite radnu fasciklu ovog bloka',
   notACraftExport:
     'Ova datoteka nije Craft izvoz: u programu Craft izvezite fasciklu ili dokument u formatu Markdown',

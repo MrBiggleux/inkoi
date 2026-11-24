@@ -122,6 +122,11 @@ export const errors = {
     'Son trop lourd pour être envoyé (25 Mo au plus) : transcrivez-le sur cet appareil',
   commandBlocksDisabled:
     'Les blocs de commande sont désactivés : activez-les dans Réglages › Général › Blocs de commande',
+  webImportDisabled:
+    "La lecture de pages web pour importer une recette n'est pas permise : activez-la dans la fenêtre d'import",
+  noWebRecipe: "Cette page ne publie pas de recette structurée : rien n'a été importé",
+  notAnImage: "Le fichier téléchargé n'est pas une image",
+  downloadTooLarge: 'Fichier téléchargé trop lourd',
   commandNoFolder: 'Choisissez d’abord le dossier de travail de ce bloc',
   notACraftExport:
     'Ce fichier n’est pas un export Craft : dans Craft, exportez un dossier ou un document au format Markdown',

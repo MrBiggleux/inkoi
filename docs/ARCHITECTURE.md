@@ -570,6 +570,21 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
 - `src/lib/links.ts` met les aperçus en cache pour la session ; le bloc `linkPreview` (TipTap) enregistre titre,
   description et image dans le document, ce qui permet l'affichage hors ligne et l'export (Markdown, HTML, Word, PDF).
 
+### Recettes depuis une page web (D7.7)
+
+- `inkoi_links::recipe` lit la recette publiée par la page au format schema.org `Recipe` (JSON-LD, à la racine,
+  dans un tableau ou dans `@graph`) : titre, description, photo (chaîne, `ImageObject` ou tableau, rendue absolue),
+  personnes (`recipeYield`), durées ISO 8601, catégorie, ingrédients, étapes (texte, `HowToStep`, `HowToSection`).
+  Rien n'est tiré du texte de la page : sans recette structurée, l'import est refusé (`NoWebRecipe`). Les champs
+  absents sont listés (`missing`) pour l'aperçu. Pages fictives de test dans `crates/inkoi-links/src/recipe/fixtures/`.
+- Même client et mêmes garde-fous que les aperçus (internet public seulement), page lue en entier jusqu'à 4 Mo, photo
+  jusqu'à 12 Mo (image seulement, SVG refusé), rangée en pièce jointe et posée en couverture de la fiche.
+- Commandes `recipes_fetch` et `recipes_save_photo` (`src-tauri/src/recipes.rs`), refusées tant que le réglage
+  `recipes.webImport` ne le permet pas (`WebImportDisabled`) : désactivé par défaut, jamais repris d'une archive.
+- Interface : `WebRecipeDialog` (barre d'un livre de recettes), puis `webRecipe.ts` (fonctions pures, testées)
+  remplit les propriétés du livre qui portent le nom attendu (personnes, préparation, cuisson, catégorie existante)
+  et écrit le reste dans la fiche : blocs Ingrédients et Étapes, notes, lien vers la source.
+
 ## Encre et stylet
 
 1. `pointerdown` → capture du pointeur ; en mode « stylet seul », le doigt est ignoré (`touch-action: pan-y`).

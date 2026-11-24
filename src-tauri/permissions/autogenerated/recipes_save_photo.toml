@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-recipes-save-photo"
+description = "Enables the recipes_save_photo command without any pre-configured scope."
+commands.allow = ["recipes_save_photo"]
+
+[[permission]]
+identifier = "deny-recipes-save-photo"
+description = "Denies the recipes_save_photo command without any pre-configured scope."
+commands.deny = ["recipes_save_photo"]

@@ -312,6 +312,8 @@ export const tauriBackend: Backend = {
   onenoteCancel: (opId) => invoke('onenote_cancel', { opId }),
 
   linkPreview: (url) => invoke('links_preview', { url }),
+  recipesFetch: (url) => invoke('recipes_fetch', { url }),
+  recipesSavePhoto: (url) => invoke('recipes_save_photo', { url }),
   async openUrl(url) {
     const { openUrl } = await import('@tauri-apps/plugin-opener');
     await openUrl(url);

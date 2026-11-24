@@ -3,5 +3,7 @@ identifier = "links"
 description = "Récupérer l'aperçu d'un lien public et les rétroliens d'une page."
 permissions = [
   "allow-links-preview",
+  "allow-recipes-fetch",
+  "allow-recipes-save-photo",
   "allow-links-backlinks",
 ]

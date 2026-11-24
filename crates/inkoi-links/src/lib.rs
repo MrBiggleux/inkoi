@@ -7,6 +7,7 @@
 
 mod oembed;
 mod parse;
+pub mod recipe;
 
 use std::time::Duration;
 
@@ -38,6 +39,15 @@ pub enum LinkError {
     /// Client HTTP impossible à construire (TLS…).
     #[error("{0}")]
     Net(bestiaire_net::Error),
+    /// La page ne publie pas de recette structurée (schema.org `Recipe`, D7.7).
+    #[error("aucune recette structurée dans la page")]
+    NoRecipe,
+    /// Le fichier attendu n'est pas une image.
+    #[error("ce n'est pas une image")]
+    NotAnImage,
+    /// Fichier plus lourd que la limite.
+    #[error("fichier trop lourd")]
+    TooLarge,
 }
 
 pub type Result<T> = std::result::Result<T, LinkError>;
@@ -72,20 +82,30 @@ pub fn normalize_url(input: &str) -> Result<Url> {
     }
 }
 
-/// Télécharge le début de la page et en extrait l'aperçu.
-pub async fn fetch_preview(input: &str) -> Result<LinkPreview> {
+/// Adresse saisie, complétée et réservée à l'internet public (protection SSRF).
+pub(crate) fn public_url(input: &str) -> Result<Url> {
     let url = normalize_url(input)?;
     check_url(&url, Scope::Public).map_err(|e| match e.code {
         ErrorCode::Blocked => LinkError::NotPublic,
         _ => LinkError::InvalidUrl(input.trim().to_owned()),
     })?;
-    // Client du kit, limité à l'internet public (résolution DNS et redirections vérifiées) ;
-    // un aperçu ne se répète pas : aucune reprise.
-    let client = ClientConfig::new(AppIdentity::new("Inkoi", env!("CARGO_PKG_VERSION")))
-        .timeout(TIMEOUT)
+    Ok(url)
+}
+
+/// Client du kit, limité à l'internet public (résolution DNS et redirections vérifiées) ; une
+/// lecture de page ne se répète pas : aucune reprise.
+pub(crate) fn public_client(timeout: Duration) -> Result<bestiaire_net::HttpClient> {
+    ClientConfig::new(AppIdentity::new("Inkoi", env!("CARGO_PKG_VERSION")))
+        .timeout(timeout)
         .retry(RetryPolicy::NONE)
         .build_with(|builder| builder.user_agent(USER_AGENT))
-        .map_err(LinkError::Net)?;
+        .map_err(LinkError::Net)
+}
+
+/// Télécharge le début de la page et en extrait l'aperçu.
+pub async fn fetch_preview(input: &str) -> Result<LinkPreview> {
+    let url = public_url(input)?;
+    let client = public_client(TIMEOUT)?;
     let client = client.reqwest();
 
     // Vidéo, musique : l'API oEmbed du site est plus fiable que sa page (souvent protégée contre les robots).
@@ -151,7 +171,7 @@ fn contains_head_end(body: &[u8]) -> bool {
 }
 
 /// Décode en UTF-8, ou en Latin-1 / Windows-1252 si la page l'annonce.
-fn decode(body: &[u8], content_type: &str) -> String {
+pub(crate) fn decode(body: &[u8], content_type: &str) -> String {
     let head = String::from_utf8_lossy(&body[..body.len().min(2048)]).to_ascii_lowercase();
     let latin1 = ["iso-8859-1", "latin1", "windows-1252"].iter().any(|c| {
         content_type.contains(c) || head.contains(&format!("charset={c}")) || head.contains(&format!("charset=\"{c}\""))

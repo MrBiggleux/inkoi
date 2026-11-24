@@ -15,6 +15,7 @@ import type {
 } from '../transcribe';
 import type { ShellChunk, ShellResult, ShellRunRequest } from '../shell';
 import type { ConnectRequest, FolderInfo, ForeignFiles, SyncReport, SyncStatus } from '../sync';
+import type { WebRecipe } from '../recipes';
 import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
@@ -450,6 +451,13 @@ export interface Backend {
 
   /* Liens et système */
   linkPreview(url: string): Promise<LinkPreview>;
+  /**
+   * Recette d'une page web (D7.7), lue par le cœur dans son JSON-LD schema.org ; refusée si le
+   * réglage `recipes.webImport` ne le permet pas, ou si la page n'a pas de recette structurée.
+   */
+  recipesFetch(url: string): Promise<WebRecipe>;
+  /** Télécharge la photo d'une recette en pièce jointe ; renvoie de quoi l'afficher (couverture). */
+  recipesSavePhoto(url: string): Promise<string>;
   /** Ouvre un lien dans le navigateur du système (app) ou un nouvel onglet (web). */
   openUrl(url: string): Promise<void>;
   /** Notification du système (centre de notifications de l'OS ou du navigateur). */

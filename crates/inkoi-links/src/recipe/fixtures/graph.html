@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Page fictive (D7.7) : recette dans un @graph (sites WordPress), étapes en sections, photo en
+     ImageObject, rendement en texte. Le JSON-LD est en fin de page. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Lemon cookies</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Example kitchen"}</script>
+</head>
+<body>
+<article><h1>Lemon cookies</h1><p>Lots of text before the recipe…</p></article>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "name": "Example kitchen" },
+    {
+      "@type": ["Recipe", "NewsArticle"],
+      "name": "Lemon &amp; poppy seed cookies",
+      "image": [{ "@type": "ImageObject", "url": "https://cdn.example.org/cookies-1200.jpg" }],
+      "recipeYield": ["24", "24 cookies"],
+      "totalTime": "P0DT1H10M",
+      "recipeCategory": ["Snack", "Baking"],
+      "recipeIngredient": ["250 g flour", "1 lemon, zested", "  ", "100 g sugar"],
+      "recipeInstructions": [
+        {
+          "@type": "HowToSection",
+          "name": "Dough",
+          "itemListElement": [
+            { "@type": "HowToStep", "text": "Mix the flour and the sugar." },
+            { "@type": "HowToStep", "name": "Zest", "text": "Add the <b>lemon</b> zest." }
+          ]
+        },
+        {
+          "@type": "HowToSection",
+          "name": "Baking",
+          "itemListElement": [{ "@type": "HowToStep", "text": "Bake for 12 min at 180 °C." }]
+        }
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>

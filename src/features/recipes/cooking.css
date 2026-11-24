@@ -257,3 +257,113 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Import d'une recette depuis une page web (D7.7). */
+.web-recipe-body {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  padding: 4px 18px 16px;
+  overflow: auto;
+}
+.web-recipe-privacy,
+.web-recipe-missing {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.web-recipe-missing {
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+.web-recipe-privacy svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.web-recipe-missing svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.web-recipe-privacy p,
+.web-recipe-missing p {
+  margin: 0;
+}
+.web-recipe-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.web-recipe-form .field {
+  flex: 1;
+  margin: 0;
+}
+.web-recipe-form .btn {
+  min-height: 44px;
+}
+.web-recipe-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 0.8125rem;
+}
+.web-recipe-preview {
+  display: grid;
+  gap: 8px;
+}
+.web-recipe-preview h3 {
+  margin: 4px 0 0;
+  font-size: 1.125rem;
+}
+.web-recipe-preview .hint {
+  margin: 0;
+}
+.web-recipe-preview figure {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.web-recipe-preview img {
+  inline-size: 100%;
+  max-block-size: 220px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+.web-recipe-preview figure label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.8125rem;
+}
+.web-recipe-description {
+  margin: 0;
+  font-style: italic;
+}
+.web-recipe-columns {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 16px;
+}
+.web-recipe-columns h4 {
+  margin: 6px 0 4px;
+  font-size: 0.8125rem;
+}
+.web-recipe-columns ul,
+.web-recipe-columns ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.web-recipe-source {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .web-recipe-columns {
+    grid-template-columns: 1fr;
+  }
+}

@@ -41,6 +41,7 @@ import {
   type ShellChunk,
   type ShellResult,
 } from '../shell';
+import { RECIPES_WEB_IMPORT_KEY, type WebRecipe } from '../recipes';
 import type { Recording } from '../recordings';
 import type { TranscribeLanguage, Transcript } from '../transcribe';
 import { BackendError } from './errors';
@@ -67,6 +68,33 @@ const PROVIDER_LABELS: Record<string, string> = {
   gemini: 'Gemini',
 };
 
+/** Recette rendue par `recipesFetch` en démo (D7.7). */
+const DEMO_WEB_RECIPE: WebRecipe = {
+  url: '',
+  title: 'Tarte fine aux pommes',
+  description: 'Une tarte croustillante et peu sucrée, prête en une heure.',
+  image: null,
+  servings: 6,
+  yieldText: null,
+  prepMinutes: 20,
+  cookMinutes: 35,
+  totalMinutes: 55,
+  category: 'Dessert',
+  ingredients: [
+    '1 pâte feuilletée',
+    '4 pommes',
+    '30 g de beurre',
+    '2 cuillères à soupe de sucre',
+    'cannelle',
+  ],
+  steps: [
+    'Préchauffer le four à 200 °C.',
+    'Étaler la pâte et la piquer à la fourchette.',
+    'Disposer les pommes en fines tranches, parsemer de beurre, de sucre et de cannelle.',
+    'Cuire 35 min, jusqu’à ce que la pâte soit dorée.',
+  ],
+  missing: ['photo'],
+};
 const unavailable = (): Promise<never> => Promise.reject(new BackendError('unavailableInBrowser'));
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -2383,6 +2411,17 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         siteName: host,
       };
     },
+    async recipesFetch(url) {
+      // Comme le cœur : rien n'est lu sans permission.
+      const allowed = settings.get(RECIPES_WEB_IMPORT_KEY) as { enabled?: boolean } | undefined;
+      if (!allowed?.enabled) throw new BackendError('webImportDisabled');
+      await new Promise((r) => setTimeout(r, 400));
+      if (/sans-recette|no-recipe/i.test(url)) throw new BackendError('noWebRecipe');
+      // Recette simulée : aucune page n'est chargée par la démo.
+      return { ...DEMO_WEB_RECIPE, url };
+    },
+    // La démo ne télécharge rien : sa recette simulée n'a pas de photo.
+    recipesSavePhoto: unavailable,
     async openUrl(url) {
       window.open(url, '_blank', 'noopener');
     },
