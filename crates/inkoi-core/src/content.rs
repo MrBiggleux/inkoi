@@ -96,6 +96,8 @@ pub enum PageContent {
     Folder(OpaqueContent),
     Diagram(OpaqueContent),
     Portfolio(OpaqueContent),
+    /// Projet (C2.1) : forme vérifiée par [`validate`], liens indexés (`links.rs`).
+    Project(OpaqueContent),
     /// Mise en page d'un livre (ADR 0016), validée par le cœur.
     Book(Box<crate::book::BookContent>),
     /// Type ou schéma inconnu de cette version : conservé tel quel, jamais réécrit.
@@ -150,6 +152,14 @@ pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError>
             array("views")
         }
         PageKind::Book => crate::book::BookContent::from_value(value).map(|_| ()),
+        PageKind::Project => {
+            text("status")?;
+            text("description")?;
+            text("start")?;
+            text("target")?;
+            array("milestones")?;
+            array("links")
+        }
         _ => Ok(()),
     }
 }
@@ -191,6 +201,10 @@ impl PageContent {
             PageKind::Folder => PageContent::Folder(OpaqueContent(object()?)),
             PageKind::Diagram => PageContent::Diagram(OpaqueContent(object()?)),
             PageKind::Portfolio => PageContent::Portfolio(OpaqueContent(object()?)),
+            PageKind::Project => {
+                validate(kind, value)?;
+                PageContent::Project(OpaqueContent(object()?))
+            }
             PageKind::Book => PageContent::Book(Box::new(crate::book::BookContent::from_value(value)?)),
             PageKind::Unknown(_) => unreachable!("type inconnu traité plus haut"),
         })
@@ -214,7 +228,8 @@ impl PageContent {
             PageContent::Spreadsheet(c)
             | PageContent::Folder(c)
             | PageContent::Diagram(c)
-            | PageContent::Portfolio(c) => Value::Object(c.0.clone()),
+            | PageContent::Portfolio(c)
+            | PageContent::Project(c) => Value::Object(c.0.clone()),
             PageContent::Unknown { raw, .. } => raw.clone(),
         }
     }
@@ -224,6 +239,37 @@ impl PageContent {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn project_shape_is_checked() {
+        let project = json!({
+            "status": "active",
+            "description": "Refonte",
+            "start": "2026-11-01",
+            "target": null,
+            "milestones": [{ "id": "m1", "title": "Bêta", "done": false }],
+            "links": [{ "pageId": "p1", "role": "diagram" }],
+            "futur": 1,
+        });
+        let read = PageContent::read(&PageKind::Project, 1, &project).unwrap();
+        assert!(matches!(read, PageContent::Project(_)));
+        assert_eq!(read.to_value(), project);
+        assert!(validate(&PageKind::Project, &json!({})).is_ok());
+        for bad in [
+            json!([]),
+            json!({ "milestones": {} }),
+            json!({ "links": "p1" }),
+            json!({ "status": 3 }),
+            json!({ "target": [] }),
+        ] {
+            assert!(validate(&PageKind::Project, &bad).is_err(), "{bad}");
+            assert!(PageContent::read(&PageKind::Project, 1, &bad).is_err(), "{bad}");
+        }
+        // Schéma plus récent : lecture seule.
+        assert!(PageContent::read(&PageKind::Project, 2, &project)
+            .unwrap()
+            .is_read_only());
+    }
 
     #[test]
     fn typed_views_keep_every_field() {
@@ -289,7 +335,7 @@ mod tests {
     #[test]
     fn unknown_kinds_and_newer_schemas_are_read_only() {
         let raw = json!({ "milestones": [1, 2, 3] });
-        let project = PageContent::read(&PageKind::Unknown("project".into()), 1, &raw).unwrap();
+        let project = PageContent::read(&PageKind::Unknown("dashboard".into()), 1, &raw).unwrap();
         assert!(project.is_read_only());
         assert_eq!(project.to_value(), raw);
         // Un schéma plus récent que celui connu : même règle, même pour un type connu.

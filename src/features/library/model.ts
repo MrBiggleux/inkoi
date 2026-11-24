@@ -13,6 +13,7 @@ export const LIBRARY_FILTERS = [
   'document',
   'data',
   'diagram',
+  'project',
   'portfolio',
   'book',
 ] as const;
@@ -26,6 +27,7 @@ const FILTER_KINDS: Record<Exclude<LibraryFilter, 'all'>, PageKind[]> = {
   document: ['document'],
   data: ['database', 'spreadsheet'],
   diagram: ['diagram'],
+  project: ['project'],
   portfolio: ['portfolio'],
   book: ['book'],
 };
@@ -39,6 +41,7 @@ const KIND_ORDER: PageKind[] = [
   'database',
   'spreadsheet',
   'diagram',
+  'project',
   'portfolio',
   'book',
   'folder',

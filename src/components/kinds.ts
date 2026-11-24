@@ -4,6 +4,7 @@ import {
   FileQuestion,
   FileText,
   Folder,
+  FolderKanban,
   GalleryVerticalEnd,
   PenLine,
   Sheet,
@@ -28,6 +29,7 @@ const ICONS: Record<PageKind, LucideIcon> = {
   diagram: Workflow,
   portfolio: GalleryVerticalEnd,
   book: BookOpen,
+  project: FolderKanban,
 };
 
 /**

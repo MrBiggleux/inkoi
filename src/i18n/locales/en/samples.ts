@@ -533,6 +533,25 @@ export const samples: Messages['samples'] = {
     inspirations: 'Inspiration',
     architecture: 'Application architecture',
     mindmap: 'Website launch',
+    project: {
+      title: 'Website redesign',
+      description:
+        'New showcase website for the launch: main pages, sign-up and announcement letter. Goal: 500 sign-ups in the first month.',
+      milestones: {
+        brief: 'Specification approved',
+        mockups: 'Mockups approved',
+        beta: 'Open beta',
+        launch: 'Go live',
+      },
+      spec: 'Specification',
+      specIntro: 'What the website must do, and what is still to be decided.',
+      specTasks: 'To do',
+      tasks: {
+        copy: 'Write the copy of the main pages',
+        form: 'Connect the sign-up form',
+        review: 'Review the specification with the team',
+      },
+    },
     board: 'Sprint retrospective',
   },
 

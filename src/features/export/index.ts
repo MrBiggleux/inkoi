@@ -53,6 +53,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   diagram: ['svg', 'png', 'pdf'],
   // Portfolio : ses fichiers partent avec l'export complet des données (pièces jointes).
   portfolio: [],
+  // Projet (C2.1) : une vue d'ensemble, rien à exporter seul ; ses pages s'exportent.
+  project: [],
   // Livre : PDF et EPUB du livre assemblé (L1.5, L1.6).
   book: [],
 };

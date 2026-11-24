@@ -71,6 +71,7 @@ pub fn extract(kind: &PageKind, content: &Value) -> Vec<Block> {
     match kind {
         PageKind::Document => document_blocks(content),
         PageKind::Database => database_blocks(content),
+        PageKind::Project => project_blocks(content),
         _ => Vec::new(),
     }
 }
@@ -193,6 +194,39 @@ fn document_blocks(content: &Value) -> Vec<Block> {
             })
         })
         .collect()
+}
+
+/// Projet (C2.1) : sa description (`d`), puis chaque jalon nommé (`m:<id>`).
+fn project_blocks(content: &Value) -> Vec<Block> {
+    let mut blocks = Vec::new();
+    let description = collapse(content.get("description").and_then(Value::as_str).unwrap_or_default());
+    if !description.is_empty() {
+        blocks.push(Block {
+            block: "d".into(),
+            text: description,
+        });
+    }
+    for milestone in content
+        .get("milestones")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let (Some(id), Some(title)) = (
+            milestone.get("id").and_then(Value::as_str),
+            milestone.get("title").and_then(Value::as_str),
+        ) else {
+            continue;
+        };
+        let text = collapse(title);
+        if !text.is_empty() {
+            blocks.push(Block {
+                block: format!("m:{id}"),
+                text,
+            });
+        }
+    }
+    blocks
 }
 
 fn database_blocks(content: &Value) -> Vec<Block> {
@@ -570,6 +604,10 @@ mod tests {
         assert_eq!(
             extract(&PageKind::Database, &suite["database"]["content"]),
             blocks(&suite["database"])
+        );
+        assert_eq!(
+            extract(&PageKind::Project, &suite["project"]["content"]),
+            blocks(&suite["project"])
         );
     }
 

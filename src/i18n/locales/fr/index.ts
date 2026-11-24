@@ -29,6 +29,7 @@ import { onenote } from './onenote';
 import { pages } from './pages';
 import { panels } from './panels';
 import { portfolio } from './portfolio';
+import { project } from './project';
 import { samples } from './samples';
 import { settings } from './settings';
 import { shell } from './shell';
@@ -52,6 +53,7 @@ export const fr = {
   diagram,
   pages,
   portfolio,
+  project,
   settings,
   trash,
   ai,

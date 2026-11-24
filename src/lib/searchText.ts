@@ -7,7 +7,10 @@
  */
 
 export interface SearchBlock {
-  /** `bN` : N-ième bloc de premier niveau d'un document ; `r:<id>` : ligne d'une base. */
+  /**
+   * `bN` : N-ième bloc de premier niveau d'un document ; `r:<id>` : ligne d'une base ; `d` et
+   * `m:<id>` : description et jalons d'un projet.
+   */
   block: string;
   text: string;
 }
@@ -151,6 +154,18 @@ export function searchBlocks(kind: string, content: unknown): SearchBlock[] {
   if (kind === 'database') {
     const properties = list(obj(content).properties).map(obj);
     return list(obj(content).rows).flatMap((row) => rowBlock(properties, obj(row)) ?? []);
+  }
+  if (kind === 'project') {
+    // Projet (C2.1) : la description (`d`), puis chaque jalon nommé (`m:<id>`).
+    const project = obj(content);
+    const description =
+      typeof project.description === 'string' ? collapse(project.description) : '';
+    const milestones = list(project.milestones).flatMap((value) => {
+      const m = obj(value);
+      const text = typeof m.title === 'string' ? collapse(m.title) : '';
+      return typeof m.id === 'string' && text ? [{ block: `m:${m.id}`, text }] : [];
+    });
+    return [...(description ? [{ block: 'd', text: description }] : []), ...milestones];
   }
   return [];
 }

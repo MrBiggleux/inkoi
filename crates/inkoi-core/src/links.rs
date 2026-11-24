@@ -17,8 +17,9 @@ use crate::store::SqliteStore;
 /// Nœuds d'un document qui citent une page : mention en ligne (`[[`) et bloc « page ».
 pub const LINK_NODES: [&str; 2] = ["pageMention", "pageLink"];
 
-/// Liens d'un contenu : (page citée, type de nœud), sans doublon. Les documents en ont, et les
-/// bases dans le contenu riche de leurs lignes (#163) : la base cite alors la page.
+/// Liens d'un contenu : (page citée, type de nœud), sans doublon. Les documents en ont, les
+/// bases dans le contenu riche de leurs lignes (#163) : la base cite alors la page, et les
+/// projets par leurs pages rattachées.
 pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static str)> {
     let mut links = BTreeSet::new();
     match kind {
@@ -30,10 +31,21 @@ pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static s
                 }
             }
         }
+        // Projet (C2.1) : chaque page rattachée est citée, et le projet apparaît dans ses rétroliens.
+        PageKind::Project => {
+            for link in content.get("links").and_then(Value::as_array).into_iter().flatten() {
+                if let Some(target) = link.get("pageId").and_then(Value::as_str) {
+                    links.insert((target.to_owned(), PROJECT_LINK));
+                }
+            }
+        }
         _ => {}
     }
     links
 }
+
+/// Genre de lien d'une page rattachée à un projet (`links.kind`).
+pub const PROJECT_LINK: &str = "projectLink";
 
 fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>) {
     match value {
@@ -242,6 +254,48 @@ mod tests {
             extract(&PageKind::Document, &content),
             BTreeSet::from([("annexe".to_owned(), "pageMention")])
         );
+    }
+
+    #[test]
+    fn project_pages_are_linked_and_see_the_project() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (idea, plan) = (page(&store, "Idées"), page(&store, "Plan"));
+        let project = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Projet".into(),
+                icon: None,
+                kind: PageKind::Project,
+            })
+            .unwrap()
+            .id;
+        let content = |ids: &[&str]| {
+            json!({
+                "status": "active",
+                "milestones": [],
+                "links": ids.iter().map(|id| json!({ "pageId": id, "role": "document" })).collect::<Vec<_>>(),
+            })
+        };
+        write(&store, &project, content(&[&idea, &plan, &plan]));
+        assert_eq!(
+            extract(&PageKind::Project, &content(&[&idea])),
+            BTreeSet::from([(idea.clone(), PROJECT_LINK)])
+        );
+        assert_eq!(store.backlinks(&idea).unwrap(), std::slice::from_ref(&project));
+        assert_eq!(store.backlinks(&plan).unwrap(), std::slice::from_ref(&project));
+        // Page détachée : le projet ne la cite plus.
+        write(&store, &project, content(&[&plan]));
+        assert!(store.backlinks(&idea).unwrap().is_empty());
+        // Contenu mal formé : refusé, rien ne change.
+        let bad = store.update_page(
+            &project,
+            PagePatch {
+                content: Some(json!({ "links": "pas une liste" })),
+                ..Default::default()
+            },
+        );
+        assert!(bad.is_err());
+        assert_eq!(store.backlinks(&plan).unwrap(), std::slice::from_ref(&project));
     }
 
     #[test]

@@ -6,6 +6,7 @@ import {
   retroBoard,
 } from '@/features/diagram/samples';
 import { inspirationSample } from '@/features/portfolio/samples';
+import { demoProject, linkDemoProject } from '@/features/project/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
 import { useLanguageStore } from '@/store/language';
@@ -153,7 +154,10 @@ function demoExamples(): TemplatePage {
       ...['planning', 'journal', 'crm', 'reunion', 'cornell', 'recettes'].map((id) =>
         TEMPLATES.find((t) => t.id === id)!.build(),
       ),
-    ].map((page, i) => ({ ...page, tags: demoTags[i] })),
+    ]
+      .map((page, i) => ({ ...page, tags: demoTags[i] }))
+      // Projet (C2.1) : ses pages rattachées sont posées après la création (`linkDemoProject`).
+      .concat({ ...demoProject(), tags: [tag('work'), tag('project')] }),
   };
 }
 
@@ -231,4 +235,5 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
   }
   const roots = [welcome, tasksTemplate.build(), examples, ...(demo ? [demoExamples()] : [])];
   for (const page of roots) await createTree(page, null);
+  if (demo) await linkDemoProject();
 }

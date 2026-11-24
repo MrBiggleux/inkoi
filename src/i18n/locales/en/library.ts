@@ -53,6 +53,7 @@ export const library: Messages['library'] = {
     document: 'Documents',
     data: 'Databases and spreadsheets',
     diagram: 'Diagrams',
+    project: 'Projects',
     portfolio: 'Portfolios',
     book: 'Books',
   },

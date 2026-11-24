@@ -9,6 +9,10 @@ export const pages = {
     spreadsheet: { label: 'Tableur', description: 'Cellules, formules et graphiques' },
     folder: { label: 'Dossier', description: 'Regrouper des pages' },
     diagram: { label: 'Diagramme', description: 'Organigrammes, flux, formes et connecteurs' },
+    project: {
+      label: 'Projet',
+      description: 'Idées, documents, diagrammes, roadmap, jalons et tâches réunis',
+    },
     portfolio: { label: 'Portfolio', description: 'Images, vidéos, liens et fichiers rassemblés' },
     book: { label: 'Livre', description: 'Un livre : couverture, chapitres, index, mis en page' },
   },

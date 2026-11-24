@@ -530,6 +530,25 @@ export const samples: Messages['samples'] = {
     inspirations: 'Inspiracija',
     architecture: 'Arhitektura aplikacije',
     mindmap: 'Pokretanje sajta',
+    project: {
+      title: 'Novi izgled sajta',
+      description:
+        'Novi prezentacioni sajt za pokretanje: glavne stranice, prijava i najava. Cilj: 500 prijava u prvom mesecu.',
+      milestones: {
+        brief: 'Specifikacija odobrena',
+        mockups: 'Makete odobrene',
+        beta: 'Otvorena beta',
+        launch: 'Objavljivanje',
+      },
+      spec: 'Specifikacija',
+      specIntro: 'Šta sajt treba da radi i šta još treba odlučiti.',
+      specTasks: 'Za uraditi',
+      tasks: {
+        copy: 'Napisati tekstove glavnih stranica',
+        form: 'Povezati formular za prijavu',
+        review: 'Proći specifikaciju sa timom',
+      },
+    },
     board: 'Retrospektiva sprinta',
   },
 

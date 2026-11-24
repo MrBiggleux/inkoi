@@ -25,3 +25,15 @@ export function linkedPageIds(content: unknown): Set<string> {
   visit(content);
   return ids;
 }
+
+/** Pages rattachées à un projet (C2.1) : miroir de la branche `Project` de `links::extract`. */
+export function projectLinkIds(content: unknown): Set<string> {
+  const links =
+    content && typeof content === 'object' ? (content as { links?: unknown }).links : [];
+  return new Set(
+    (Array.isArray(links) ? links : []).flatMap((link: unknown) => {
+      const id = link && typeof link === 'object' ? (link as { pageId?: unknown }).pageId : null;
+      return typeof id === 'string' ? [id] : [];
+    }),
+  );
+}

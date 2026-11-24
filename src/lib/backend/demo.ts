@@ -29,7 +29,7 @@ import { DEMO_ONENOTE_NODES, DEMO_ONENOTE_PAGES, demoOneNoteId } from './demoOne
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
-import { linkedPageIds } from '../pageLinks';
+import { linkedPageIds, projectLinkIds } from '../pageLinks';
 import { bookContentError, bookOutline, countWords } from '../book';
 import { localDay, recordWriting, writingStats, type WritingRecord } from '../writing';
 import { pageTasks } from '../tasks';
@@ -896,10 +896,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     pages.set('demo-future', {
       id: 'demo-future',
       parentId: null,
-      title: 'Feuille de route 2027',
+      title: 'Tableau de bord 2027',
       icon: null,
-      kind: 'project' as PageKind,
-      content: { milestones: [{ id: 'm1', title: 'Lancement', due: '2027-01-04' }] },
+      kind: 'dashboard' as PageKind,
+      content: { widgets: [{ id: 'w1', kind: 'progress', title: 'Lancement' }] },
       schema: 1,
       cover: null,
       position: 0.5,
@@ -1536,8 +1536,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async backlinks(pageId) {
       // Même résultat que l'index du cœur (#96) ; ici, les pages simulées sont relues.
       return [...pages.values()]
-        .filter((p) => p.id !== pageId && p.kind === 'document')
-        .filter((p) => linkedPageIds(p.content).has(pageId))
+        .filter((p) => p.id !== pageId)
+        .filter((p) =>
+          p.kind === 'document'
+            ? linkedPageIds(p.content).has(pageId)
+            : // Projet (C2.1) : ses pages rattachées, comme `links.rs`.
+              p.kind === 'project' && projectLinkIds(p.content).has(pageId),
+        )
         .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
         .map((p) => p.id);
     },

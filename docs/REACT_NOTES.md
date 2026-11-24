@@ -283,3 +283,9 @@ identifiant (`findTask`) au lieu de garder sa position.
   resté en place. Seuls les nœuds déplacés changent. Pour aller plus loin, `onlyRenderVisibleElements` ne monte que ce
   qui est à l'écran, comme `cdk-virtual-scroll-viewport` d'Angular. C'est le pendant de `trackBy` d'un `*ngFor`, mais
   pour l'identité des props plutôt que des éléments du DOM.
+- **Un rappel stable pour des lignes en `memo`** : la page Projet (`features/project/ProjectView.tsx`, C2.1) passe à
+  chaque jalon une fonction `commit(update)` qui lit la dernière version du projet dans une ref et ne change jamais
+  d'identité (`useCallback` sans dépendance changeante). Les lignes en `memo` ne se redessinent donc que si leur
+  propre jalon change. Le modèle reste immuable : `update` reçoit le projet et en rend un nouveau, comme un reducer.
+  C'est l'équivalent d'un `ChangeDetectionStrategy.OnPush` d'Angular avec des `@Input` immuables, la fonction de
+  mise à jour jouant le rôle d'un `@Output` dont l'émetteur ne change pas.

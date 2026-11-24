@@ -89,8 +89,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   `cover` (migration SQLite n° 2) : `{ type: "gradient" | "color" | "image", value, y, height?, title? }`
   (`height` : `small`, `medium` par défaut ou `large` ; `title` : icône et titre posés sur la couverture, #220) ; les images importées sont
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
-  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `portfolio` ou `folder` (dossier sans
-  contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, 1 pour tout ce qui existe.
+  `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `portfolio`, `book`, `project` ou
+  `folder` (dossier sans contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, 1 pour tout ce qui existe.
 - **Contenu typé et versionné** (#94, ADR 0003 §1) :
   - `PageKind::Unknown(nom)` garde un type écrit par une version plus récente (synchronisation, archive) au lieu de le
     lire comme un document. `crates/inkoi-core/src/content.rs` donne une vue typée du contenu par type (`PageContent` :
@@ -209,6 +209,11 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   (`useLinkPreview`), lecteur des services autorisés par la CSP (`toEmbed`). Opérations pures et
   testées (`ops.ts`). Cartes `memo` ; mosaïque en colonnes CSS ; visionneuse (`Viewer.tsx`) ; bloc
   de document `portfolioView` (`editor/portfolioEmbed.tsx`, vue chargée à la demande).
+- Projet (`features/project/`, C2.1) : `content` = `ProjectContent` (`docs/formats/project.md`), validé par le cœur :
+  état, début et échéance, description, jalons, pages rattachées par rôle. Les pages rattachées sont indexées dans
+  `links` (`kind = projectLink`) : le projet apparaît dans leurs rétroliens. La vue réunit pages rattachées et pages
+  rangées sous le projet (`projectPages`, pur et testé), les tâches datées de ces pages (`useAgenda`) et les pages qui
+  citent le projet.
 - Diagramme (`features/diagram/`, #119, ADR 0008) : `content` = `DiagramContent` versionné
   (`docs/formats/diagram.md`) : formes (rectangle, décision, base de données, document, note…),
   connecteurs entre leurs points d'accroche, vue du canevas. Affiché par React Flow
@@ -316,7 +321,7 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
   bm25, un résultat par page avec son extrait (passages entre `\u0001` et `\u0002`, rendus en `<mark>` sans HTML).
   Commande `pages_search` ; la palette ajoute une section « Dans le contenu » (requête après 150 ms de pause), et
   ouvrir un résultat mène au bloc (sélection + décoration `search-flash`, `searchFlash.ts`) ou à la fiche de la ligne.
-  Extraction miroir en TypeScript (`src/lib/searchText.ts`, démo), suite partagée `search_cases.json`. Pas encore
+  Extraction miroir en TypeScript (`src/lib/searchText.ts`, démo), suite partagée `search_cases.json`. Projets : description et jalons (C2.1). Pas encore
   indexés : carnets (en attente de l'OCR), tableurs, diagrammes, portfolios (titre seulement).
 - **Pool de connexions** (`crates/inkoi-core/src/pool.rs`, #95) : `Database` ouvre un écrivain (qui migre la base) et
   quatre lecteurs en lecture seule (`SqliteStore::open_reader`, `query_only`). En WAL, une lecture n'attend pas une

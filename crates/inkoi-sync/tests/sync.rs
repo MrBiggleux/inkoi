@@ -485,7 +485,7 @@ fn future_pages_and_records_are_kept() {
         title: "Projet".into(),
         icon: None,
         cover: None,
-        kind: PageKind::Unknown("project".into()),
+        kind: PageKind::Unknown("dashboard".into()),
         content: content.clone(),
         schema: 3,
         position: 1.0,
@@ -498,7 +498,7 @@ fn future_pages_and_records_are_kept() {
     let received = b.page("projet").unwrap();
     assert_eq!(
         (received.kind.as_str(), received.schema, &received.content),
-        ("project", 3, &content)
+        ("dashboard", 3, &content)
     );
 
     // Renommée sur l'autre appareil : le contenu revient tel quel.
@@ -517,7 +517,10 @@ fn future_pages_and_records_are_kept() {
     assert_eq!(b.sync(folder.path()).sent, 1);
     assert_eq!(a.sync(folder.path()).received, 1);
     let back = a.page("projet").unwrap();
-    assert_eq!((back.title.as_str(), back.kind.as_str()), ("Projet renommé", "project"));
+    assert_eq!(
+        (back.title.as_str(), back.kind.as_str()),
+        ("Projet renommé", "dashboard")
+    );
     assert_eq!(back.content, content);
 
     // Version d'un format plus récent, posée par un troisième appareil : laissée de côté.

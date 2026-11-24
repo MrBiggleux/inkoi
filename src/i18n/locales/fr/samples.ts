@@ -537,6 +537,25 @@ export const samples = {
     inspirations: 'Inspirations',
     architecture: 'Architecture applicative',
     mindmap: 'Lancement du site',
+    project: {
+      title: 'Refonte du site',
+      description:
+        'Nouveau site vitrine pour le lancement : pages principales, inscription et lettre d’annonce. Cible : 500 inscrits le premier mois.',
+      milestones: {
+        brief: 'Cahier des charges validé',
+        mockups: 'Maquettes validées',
+        beta: 'Bêta ouverte',
+        launch: 'Mise en ligne',
+      },
+      spec: 'Cahier des charges',
+      specIntro: 'Ce que le site doit faire, et ce qu’il reste à trancher.',
+      specTasks: 'À faire',
+      tasks: {
+        copy: 'Écrire les textes des pages principales',
+        form: 'Brancher le formulaire d’inscription',
+        review: 'Relire le cahier des charges avec l’équipe',
+      },
+    },
     board: 'Rétrospective du sprint',
   },
 

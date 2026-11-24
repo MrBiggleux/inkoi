@@ -1,7 +1,7 @@
 // Généré depuis `crates/inkoi-core/src/model.rs` par `ts_export.rs` : ne pas modifier.
 // Régénérer : INKOI_BLESS=1 cargo test -p inkoi-core ts_export
 
-export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio" | "book";
+export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio" | "book" | "project";
 
 export type PageSummary = { id: string, parentId: string | null, 
 /**
@@ -220,4 +220,4 @@ parentId?: string, };
 export type ManuscriptImported = { bookId: string, parts: number, chapters: number, };
 
 /** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */
-export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book"];
+export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book", "project"];

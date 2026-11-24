@@ -69,6 +69,7 @@ const KIND_ORDER: PageKind[] = [
   'database',
   'spreadsheet',
   'diagram',
+  'project',
   'portfolio',
 ];
 

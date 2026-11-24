@@ -317,6 +317,22 @@ export const en: HelpContent = {
         },
       ],
     },
+    projects: {
+      title: 'Projects',
+      summary: 'Gather a project’s ideas, documents, diagrams, roadmap, milestones and tasks.',
+      keywords: 'project milestone due status roadmap attach pages tasks progress late',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'A **Project** page shows the **status** (idea, in progress, on hold, done), the **start** and **due** dates (with the days left) and a **description**.',
+            '**Milestones** form a timeline: tick them once reached, give them a date; an overdue one is marked **Late**. Alt + ↑ / ↓ reorders them. The progress bar counts the milestones reached.',
+            '**Project pages**: **Attach a page** searches any page and sorts it by role (ideas, documents, diagrams, roadmap, tasks); the role is changed on its card. Pages made with **New page** are stored under the project and show up on their own. An attached page sees the project in its backlinks.',
+            '**Dated tasks**: the due items of every project page, ticked without leaving the page. **Mentioned in** lists the pages that cite the project.',
+          ],
+        },
+      ],
+    },
     tasks: {
       title: 'Tasks and reminders',
       summary: 'Due dates, reminders and the panel that gathers them.',

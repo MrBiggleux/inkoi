@@ -16,7 +16,7 @@ describe('types de page (#94)', () => {
     expect(PAGE_KINDS).toContain('document');
     expect(Object.keys(KIND_INFO).sort()).toEqual([...PAGE_KINDS].sort());
     expect(isKnownKind('notebook')).toBe(true);
-    expect(isKnownKind('project')).toBe(false);
+    expect(isKnownKind('dashboard')).toBe(false);
     // `toString` existe sur tout objet : un type inconnu ne doit pas le trouver.
     expect(isKnownKind('toString')).toBe(false);
   });
@@ -28,12 +28,12 @@ describe('types de page (#94)', () => {
     expect(currentSchema('notebook')).toBe(2);
     expect(isReadOnlyPage({ kind: 'notebook', schema: 2 })).toBe(false);
     expect(isReadOnlyPage({ kind: 'notebook', schema: 3 })).toBe(true);
-    expect(isReadOnlyPage({ kind: 'project' as PageKind, schema: 1 })).toBe(true);
+    expect(isReadOnlyPage({ kind: 'dashboard' as PageKind, schema: 1 })).toBe(true);
   });
 
   it('donne un nom et une icône génériques à un type inconnu', () => {
     expect(kindInfo('document')).toBe(KIND_INFO.document);
-    const unknown = kindInfo('project');
+    const unknown = kindInfo('dashboard');
     expect(unknown.label).toBeTruthy();
     expect(unknown.icon).toBeTruthy();
     expect(kindInfo('constructor')).toBe(unknown);
@@ -44,8 +44,8 @@ describe('types de page (#94)', () => {
     const demo = createDemoBackend();
     history.replaceState(null, '', location.pathname);
     await expect(
-      demo.createPage({ parentId: null, title: 'x', kind: 'project' as PageKind }),
-    ).rejects.toMatchObject({ code: 'unknownKind', subject: 'project' });
+      demo.createPage({ parentId: null, title: 'x', kind: 'dashboard' as PageKind }),
+    ).rejects.toMatchObject({ code: 'unknownKind', subject: 'dashboard' });
     const created = await demo.createPage({ parentId: null, title: 'Doc', kind: 'document' });
     expect(created.schema).toBe(1);
 

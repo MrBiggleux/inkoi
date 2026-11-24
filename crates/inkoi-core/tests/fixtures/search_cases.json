@@ -1,5 +1,5 @@
 {
-  "description": "Suite de cas partagée du texte indexé pour la recherche (#5). Lue par src/lib/searchText.test.ts (moteur de démonstration) et crates/inkoi-core/src/search.rs (index FTS5) : mêmes blocs, même texte. Bloc « bN » : N-ième bloc de premier niveau d'un document ; « r:id » : ligne d'une base.",
+  "description": "Suite de cas partagée du texte indexé pour la recherche (#5). Lue par src/lib/searchText.test.ts (moteur de démonstration) et crates/inkoi-core/src/search.rs (index FTS5) : mêmes blocs, même texte. Bloc « bN » : N-ième bloc de premier niveau d'un document ; « r:id » : ligne d'une base ; « d » et « m:id » : description et jalons d'un projet.",
   "document": {
     "content": {
       "type": "doc",
@@ -80,6 +80,22 @@
     "expected": [
       { "block": "r:r1", "text": "Contrat fournisseur · En cours · Rouge, Vert · 1250.5 · 2026-11-20 · https://exemple.fr · Relire l’article 4" },
       { "block": "r:r3", "text": "Seul" }
+    ]
+  },
+  "project": {
+    "content": {
+      "status": "active",
+      "description": "Refonte  du site\nvitrine",
+      "milestones": [
+        { "id": "m1", "title": "Maquettes validées", "date": "2026-12-01", "done": true },
+        { "id": "m2", "title": "  ", "done": false },
+        { "title": "Sans identifiant" }
+      ],
+      "links": [{ "pageId": "p1", "role": "document" }]
+    },
+    "expected": [
+      { "block": "d", "text": "Refonte du site vitrine" },
+      { "block": "m:m1", "text": "Maquettes validées" }
     ]
   }
 }

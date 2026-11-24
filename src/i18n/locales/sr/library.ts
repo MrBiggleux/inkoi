@@ -59,6 +59,7 @@ export const library: Messages['library'] = {
     document: 'Dokumenti',
     data: 'Baze i tabele',
     diagram: 'Dijagrami',
+    project: 'Projekti',
     portfolio: 'Portfoliji',
     book: 'Knjige',
   },

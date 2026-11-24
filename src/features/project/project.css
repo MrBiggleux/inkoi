@@ -1,0 +1,464 @@
+/* Page Projet (C2.1) : vue d'ensemble, jalons, pages par rôle, tâches. Jetons du thème seulement. */
+.project {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 48px;
+}
+.project-label {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* En-tête : état, dates, avancement. */
+.project-summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+}
+.project-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+}
+.project-status-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.project-status-btn:hover {
+  color: var(--text);
+}
+.project-status-btn[aria-pressed='true'] {
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.project-status-btn[aria-pressed='true'].is-active {
+  color: var(--accent-strong);
+}
+.project-status-btn[aria-pressed='true'].is-done {
+  color: var(--ok);
+}
+.project-status-btn[aria-pressed='true'].is-paused {
+  color: var(--warn);
+}
+.project-status-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.project-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.project-date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.project-date .input {
+  min-height: 36px;
+}
+.project-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.project-countdown.is-late {
+  background: var(--bg-hover);
+  color: var(--error);
+}
+.project-progress {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.project-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-hover);
+}
+.project-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+.project-progress-text {
+  font-size: 0.875rem;
+}
+
+/* Description. */
+.project-description {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.project-description textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+}
+.project-description textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+/* Deux colonnes : jalons et tâches, pages et mentions. */
+.project-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .project-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .project-summary {
+    grid-template-columns: 1fr;
+  }
+  .project-dates {
+    justify-content: flex-start;
+  }
+}
+.project-column {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+}
+.project-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.project-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+.project-card-actions {
+  display: flex;
+  gap: 6px;
+}
+.project-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.project-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Jalons : une frise verticale. */
+.project-milestones {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-milestone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-left: 4px;
+  border-radius: 8px;
+}
+.project-milestone:hover,
+.project-milestone:focus-within {
+  background: var(--bg-hover);
+}
+/* Trait de la frise entre les cases. */
+.project-milestone:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 32px;
+  bottom: -12px;
+  width: 2px;
+  background: var(--border);
+  pointer-events: none;
+}
+.project-milestone.is-done:not(:last-child)::after {
+  background: var(--accent);
+}
+.project-milestone input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.project-milestone-title {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.project-milestone-title:focus-visible {
+  border-color: var(--border-strong);
+  outline: none;
+  background: var(--bg);
+}
+.project-milestone.is-done .project-milestone-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.project-milestone-date {
+  flex: none;
+  width: 9.5em;
+  min-height: 32px;
+}
+.project-late {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--error);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.project-milestone .project-row-actions {
+  opacity: 0;
+}
+.project-milestone:hover .project-row-actions,
+.project-milestone:focus-within .project-row-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .project-milestone .project-row-actions {
+    opacity: 1;
+  }
+}
+.project-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.project-add .input {
+  flex: 1;
+  min-height: 36px;
+}
+
+/* Pages par rôle. */
+.project-group h3 {
+  margin: 6px 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.project-pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-page {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding-right: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.project-page:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.project-page-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.project-page-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.project-page-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+.project-page-title {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-role {
+  flex: none;
+}
+.project-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.project-chip:hover {
+  background: var(--bg-hover);
+}
+
+/* Tâches datées. */
+.project-tasks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-tasks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+}
+.project-tasks li:last-child {
+  border-bottom: none;
+}
+.project-tasks input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.project-task-title {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.project-task-title:hover {
+  text-decoration: underline;
+}
+.project-task-date {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.project-tasks li.is-late .project-task-date {
+  color: var(--error);
+  font-weight: 600;
+}
+.project-more {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-status-btn,
+  .project-bar > span,
+  .project-page {
+    transition: none;
+  }
+  .project-page:hover {
+    transform: none;
+  }
+}

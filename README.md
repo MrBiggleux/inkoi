@@ -94,6 +94,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🖼️ **Portfolios** : images, vidéos (YouTube, Vimeo… ou fichiers), liens avec aperçu, fichiers et notes rassemblés en
   mosaïque, grille ou liste ; ajout par glisser-déposer ou collage, étiquettes, filtres, recherche, visionneuse au
   clavier ; bloc `/Portfolio` pour les montrer dans un document
+- 🚀 **Projets** : une page qui réunit l'état, le début et l'échéance, une description, des **jalons** en frise (retards
+  signalés, avancement) et toutes les pages du projet par rôle (idées, documents, diagrammes, roadmap, tâches) ; les
+  pages rattachées voient le projet dans leurs rétroliens, et les tâches datées des pages du projet se cochent sur place
 - 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, **bibliothèque de 148 formes** en 10 catégories
   (général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes,
   pictogrammes) avec recherche, formes récentes et glisser-déposer, **import draw.io et Visio** (`.drawio`, `.xml`,

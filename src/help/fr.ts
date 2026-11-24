@@ -324,6 +324,22 @@ export const fr: HelpContent = {
         },
       ],
     },
+    projects: {
+      title: 'Projets',
+      summary: 'Rassembler idées, documents, diagrammes, roadmap, jalons et tâches d’un projet.',
+      keywords: 'projet jalon échéance état roadmap rattacher pages tâches avancement retard',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'Une page **Projet** montre l’**état** (idée, en cours, en pause, terminé), le **début** et l’**échéance** (avec les jours restants) et une **description**.',
+            'Les **jalons** forment une frise : cochez-les une fois atteints, datez-les ; un jalon dépassé est signalé **En retard**. Alt + ↑ / ↓ les réordonne. La barre d’avancement compte les jalons atteints.',
+            '**Pages du projet** : **Rattacher une page** cherche n’importe quelle page et la range par rôle (idées, documents, diagrammes, roadmap, tâches) ; le rôle se change sur sa carte. Les pages créées par **Nouvelle page** se rangent sous le projet et y apparaissent d’elles-mêmes. Une page rattachée voit le projet dans ses rétroliens.',
+            '**Tâches datées** : les échéances de toutes les pages du projet, à cocher sans quitter la page. **Mentionné dans** liste les pages qui citent le projet.',
+          ],
+        },
+      ],
+    },
     tasks: {
       title: 'Tâches et rappels',
       summary: 'Des échéances, des rappels et le panneau qui les rassemble.',
