@@ -243,6 +243,16 @@ impl Assets for PageAssets<'_> {
                 }
             }
         }
+        // Image trop lourde pour être incorporée telle quelle : réduite (comme Craft l'affiche),
+        // sinon jointe.
+        if kind.starts_with("image/") && !self.attachments.contains_key(&path) {
+            if let Some((data, kind)) = self.source.read(&path).ok().and_then(|d| shrink_image(&d)) {
+                let encoded = base64::engine::general_purpose::STANDARD.encode(data);
+                return Some(FileBlock::Image {
+                    src: format!("data:{kind};base64,{encoded}"),
+                });
+            }
+        }
         if kind.starts_with("image/") {
             self.issue(IssueCode::ImageAsAttachment, label.to_owned());
         }
@@ -262,6 +272,36 @@ impl Assets for PageAssets<'_> {
     fn issue(&mut self, code: IssueCode, detail: String) {
         self.report.issue(&self.title, code, detail);
     }
+}
+
+/// Largeurs essayées pour une image réduite à l'import, de la plus nette (écran Retina en pleine
+/// largeur) à la plus légère, et qualité JPEG de chacune.
+const SHRINK_STEPS: [(u32, u8); 3] = [(2000, 85), (1600, 75), (1200, 70)];
+
+/// Image trop lourde ramenée sous [`MAX_INLINE_IMAGE`] : réduite pas à pas ([`SHRINK_STEPS`]),
+/// en PNG si elle est transparente, en JPEG sinon. `None` si elle est illisible (HEIC, TIFF…) ou
+/// reste trop lourde : elle sera jointe.
+fn shrink_image(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
+    let original = image::load_from_memory(data).ok()?;
+    let alpha = original.color().has_alpha();
+    SHRINK_STEPS.iter().find_map(|&(width, quality)| {
+        let image = if original.width() > width {
+            original.resize(width, u32::MAX, image::imageops::FilterType::Lanczos3)
+        } else {
+            original.clone()
+        };
+        let mut out = std::io::Cursor::new(Vec::new());
+        let kind = if alpha {
+            image.write_to(&mut out, image::ImageFormat::Png).ok()?;
+            "image/png"
+        } else {
+            let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality);
+            image.to_rgb8().write_with_encoder(encoder).ok()?;
+            "image/jpeg"
+        };
+        let out = out.into_inner();
+        (out.len() as u64 <= MAX_INLINE_IMAGE).then_some((out, kind))
+    })
 }
 
 /// Aperçu réduit que Craft range à côté d'une image (`Image (2)_png_preview.png`) : jamais cité

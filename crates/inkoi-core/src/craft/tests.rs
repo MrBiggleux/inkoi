@@ -223,6 +223,7 @@ Les vidéos ? Notre ::[Chaîne YouTube](https://youtube.com/@craftdocs):: (en an
 $$e = mc^2$$\n\n\
 - # Titre dans une liste\n- > Citation dans une liste\n- ```\n  code\n  ```\n\n\
 <callout>Encadré</callout>\n\n\
+> Bloc décoré\n>\n> > Carte\n\n\
 Texte avec std::vector et a::b sans surlignage.\n";
 
 #[test]
@@ -432,4 +433,78 @@ fn fichiers_markdown_et_texte() {
         ),
         Err(NotionError::NotAnExport)
     ));
+}
+
+/// Contenu converti d'un document Craft seul.
+fn convert_one(markdown: &str, files: &[(&str, &[u8])]) -> Value {
+    let mut entries = vec![("Doc.md", markdown.as_bytes())];
+    entries.extend_from_slice(files);
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    plan(Cursor::new(zip_of(&entries)), &HashSet::new())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé de Craft")
+        .unwrap();
+    let page = store
+        .list_pages()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.title == "Doc")
+        .unwrap();
+    store.get_page(&page.id).unwrap().content
+}
+
+#[test]
+fn citations_en_decorations() {
+    // `>` : décoration Focus ou Bloc de Craft ; `> >` : les deux, rendues en carte.
+    let content = convert_one(
+        "# Doc\n\n> Un\n> - point\n\n> > Carte\n> > suite\n\nTexte\n\n- > Citation dans une liste\n",
+        &[],
+    );
+    let blocks = content["content"].as_array().unwrap();
+    let decorations: Vec<_> = blocks
+        .iter()
+        .map(|b| (b["type"].as_str().unwrap(), b["attrs"]["decoration"].as_str()))
+        .collect();
+    assert_eq!(
+        decorations,
+        [
+            ("paragraph", Some("focus")),
+            ("bulletList", Some("focus")),
+            ("paragraph", Some("block")),
+            ("paragraph", None),
+            ("bulletList", None),
+        ],
+        "{content}"
+    );
+    // Dans une liste, la citation reste une citation (une décoration ne vaut qu'au premier niveau).
+    assert_eq!(find(&content, "blockquote").len(), 1, "{content}");
+}
+
+#[test]
+fn grosse_image_reduite_et_incorporee() {
+    // « Photo » de 3000 × 1800 en PNG (dégradés et grain) : bien au-delà de 2 Mo.
+    let mut seed = 7u32;
+    let photo = image::RgbImage::from_fn(3000, 1800, |x, y| {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        let grain = (seed >> 28) as u8;
+        image::Rgb([(x / 12) as u8 ^ grain, (y / 8) as u8 + grain, ((x + y) / 20) as u8])
+    });
+    let mut png = Cursor::new(Vec::new());
+    photo.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let png = png.into_inner();
+    assert!(png.len() as u64 > MAX_INLINE_IMAGE);
+    let content = convert_one(
+        "# Doc\n\n![Photo](Doc.assets/photo.png)\n",
+        &[("Doc.assets/photo.png", &png)],
+    );
+    let images = find(&content, "image");
+    assert_eq!(images.len(), 1, "{content}");
+    let src = images[0]["attrs"]["src"].as_str().unwrap();
+    let data = base64::engine::general_purpose::STANDARD
+        .decode(src.strip_prefix("data:image/jpeg;base64,").expect("JPEG"))
+        .unwrap();
+    let shrunk = image::load_from_memory(&data).unwrap();
+    assert_eq!((shrunk.width(), shrunk.height()), (2000, 1200));
+    assert!(find(&content, "attachment").is_empty(), "{content}");
 }

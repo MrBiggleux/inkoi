@@ -28,7 +28,7 @@ fn convert_with(source: &str, assets: &mut dyn Assets, craft: bool) -> Vec<Value
         match segment {
             Segment::Markdown(text) => {
                 let mut converter = Converter::new(assets);
-                converter.plus_toggles = craft;
+                converter.craft = craft;
                 out.extend(converter.run(&text));
             }
             Segment::Aside(inner) => out.push(callout(&inner, assets)),
@@ -288,8 +288,8 @@ struct Converter<'a> {
     html_reported: bool,
     /// Texte des notes de bas de page, par étiquette (L1.1).
     footnotes: Vec<(String, Vec<Value>)>,
-    /// Éléments `+` en blocs dépliants (export Craft).
-    plus_toggles: bool,
+    /// Export Craft : éléments `+` en blocs dépliants, citations en décorations.
+    craft: bool,
     /// Le prochain élément de liste commence par `+`.
     next_toggle: bool,
 }
@@ -325,6 +325,39 @@ fn is_video(url: &str) -> bool {
     matches!(host, "youtube.com" | "youtu.be" | "vimeo.com")
 }
 
+/// Blocs qui portent une décoration (`blockFormat.ts`, `DECORATED`).
+const DECORATED: [&str; 11] = [
+    "paragraph",
+    "heading",
+    "blockquote",
+    "bulletList",
+    "orderedList",
+    "taskList",
+    "details",
+    "codeBlock",
+    "callout",
+    "image",
+    "table",
+];
+
+/// Pose la décoration `kind` sur les blocs qui n'en ont pas encore (une citation imbriquée garde
+/// la sienne) ; les autres blocs (lien de page, pièce jointe…) restent tels quels.
+fn decorate(blocks: Vec<Value>, kind: &str) -> Vec<Value> {
+    blocks
+        .into_iter()
+        .map(|mut block| {
+            let decoratable = block["type"].as_str().is_some_and(|t| DECORATED.contains(&t));
+            if decoratable && block["attrs"]["decoration"].is_null() {
+                if !block["attrs"].is_object() {
+                    block["attrs"] = serde_json::json!({});
+                }
+                block["attrs"]["decoration"] = Value::from(kind);
+            }
+            block
+        })
+        .collect()
+}
+
 /// Dernier segment d'un chemin, décodé : le nom de fichier qu'affiche Notion.
 pub fn file_name(href: &str) -> String {
     let last = href.rsplit('/').next().unwrap_or(href);
@@ -343,7 +376,7 @@ impl<'a> Converter<'a> {
             pending: Vec::new(),
             html_reported: false,
             footnotes: Vec::new(),
-            plus_toggles: false,
+            craft: false,
             next_toggle: false,
         }
     }
@@ -355,7 +388,7 @@ impl<'a> Converter<'a> {
             | Options::ENABLE_MATH
             | Options::ENABLE_FOOTNOTES;
         for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
-            if self.plus_toggles && matches!(event, Event::Start(Tag::Item)) {
+            if self.craft && matches!(event, Event::Start(Tag::Item)) {
                 self.next_toggle = source[range.start..].starts_with('+');
             }
             self.event(event);
@@ -477,6 +510,12 @@ impl<'a> Converter<'a> {
                 vec![b::paragraph(strip_database_flag(inlines))]
             }
             Kind::Heading(level) => vec![b::heading(level, strip_database_flag(frame.inlines))],
+            // Craft exporte ses décorations de bloc en citations (`>` : Focus ou Bloc, `> >` : les
+            // deux) : rendues en décorations d'Inkoi, de premier niveau seulement.
+            Kind::Quote if self.craft && self.frames.iter().all(|f| matches!(f.kind, Kind::Root | Kind::Quote)) => {
+                let nested = self.frames.iter().any(|f| matches!(f.kind, Kind::Quote));
+                decorate(frame.blocks, if nested { "block" } else { "focus" })
+            }
             Kind::Quote => vec![b::blockquote(frame.blocks)],
             Kind::Code { language, text } => {
                 let code = text.strip_suffix('\n').unwrap_or(&text);

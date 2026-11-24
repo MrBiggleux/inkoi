@@ -404,8 +404,12 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     surlignage (ouvert en début de mot : `std::vector` reste du texte) ; un élément de liste `+` (raccourci des blocs
     dépliants de Craft) devient un bloc dépliant (`markdown::convert_craft`), son premier paragraphe ou titre en
     résumé ; une vignette liée à une vidéo YouTube ou Vimeo devient un bloc intégré ; les aperçus `X_png_preview.png`
-    jamais cités ne s'ajoutent pas en fin de page. Une image de plus de 2 Mo reste une pièce jointe, que la page
-    affiche (`isInlineImage`, images matricielles seulement, type lu sur l'extension du fichier enregistré).
+    jamais cités ne s'ajoutent pas en fin de page. Une image de plus de 2 Mo est réduite par la crate `image` (déjà
+    compilée pour Typst : 2 000 px puis 1 600 et 1 200 au besoin, PNG si transparente, JPEG sinon, `shrink_image`) ;
+    illisible (HEIC, TIFF) ou encore trop lourde, elle reste une pièce jointe que la page affiche (`isInlineImage`).
+    Les décorations de bloc de Craft sortent en citations : `>` (Focus ou Bloc, indiscernables) devient la décoration
+    Focus d'Inkoi, `> >` (les deux) la décoration Bloc, sur les blocs de premier niveau seulement (`decorate`) ; une
+    citation dans une liste reste une citation.
   - **TextBundle** : `X.textbundle/text.md` devient `X.md` et `X.textbundle/assets/` le dossier `X.assets/`
     (`textbundle_path`, à la lecture du ZIP) ; un `.textpack` (TextBundle zippé) se lit comme une partie de l'export.
   - **Garde-fou** : `craft::tests::contenu_accepte_par_l_editeur` écrit le contenu converti d'un document qui
