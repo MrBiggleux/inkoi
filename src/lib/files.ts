@@ -34,6 +34,19 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
+/** Fichiers choisis par l'utilisateur (plusieurs à la fois) ; liste vide s'il annule. */
+export function pickFiles(accept: string): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.multiple = true;
+    input.onchange = () => resolve(Array.from(input.files ?? []));
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+}
+
 /** Ouvre une image choisie par l'utilisateur (couverture…). */
 export function pickImageFile(): Promise<File | null> {
   return new Promise((resolve) => {

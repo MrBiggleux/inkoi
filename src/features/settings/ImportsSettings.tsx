@@ -6,6 +6,7 @@ import { DictaphoneImport } from '@/features/voice/DictaphoneImport';
 import { currentLocale, describeError, t as translate, useT, type MessageKey } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/notionImport';
+import { pickFiles } from '@/lib/files';
 import { isDemo } from '@/lib/platform';
 import { importIntoCurrentSpace } from '@/store/spaces';
 import { toast } from '@/store/toasts';
@@ -15,7 +16,8 @@ import { NotionReportDialog } from './NotionReportDialog';
 
 /**
  * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
- * origine. Applications (Notion, Craft, Obsidian, Evernote, Google Keep, Google Docs, OneNote, Word) puis fichiers (Markdown, texte,
+ * origine. Applications (Notion, Craft, Obsidian, Evernote, Google Keep, Google Docs, Apple Notes,
+ * Goodnotes, OneNote, Word) puis fichiers (Markdown, texte,
  * notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
  * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
  * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
@@ -31,7 +33,7 @@ const datedTitle = (key: MessageKey) =>
     }),
   });
 
-type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep' | 'docs';
+type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep' | 'docs' | 'pdf';
 
 /** Une origine d'import : nom, phrase d'accroche, boutons et marche à suivre repliable. */
 function Source({
@@ -104,6 +106,23 @@ export function ImportsSettings() {
         ),
       t(obsidian ? 'settings.imports.obsidianReport' : 'settings.imports.markdownReport'),
     );
+
+  // Apple Notes, Goodnotes : des PDF, un carnet chacun (`importPdfNotebooks`).
+  const pdfs = () =>
+    run(
+      'pdf',
+      async () => {
+        const files = await pickFiles('application/pdf,.pdf');
+        const { importPdfNotebooks } = await import('@/features/ink/pdfNotebooks');
+        return importPdfNotebooks(files, datedTitle('settings.imports.pdfFolderTitle'), '📄');
+      },
+      t('settings.imports.pdfReport'),
+    );
+  const pdfButton = (
+    <button className="btn" disabled={busy !== null} onClick={() => void pdfs()}>
+      <FileUp size={15} aria-hidden /> {label('pdf', t('settings.imports.pdfImport'))}
+    </button>
+  );
 
   const keep = (folder: boolean) =>
     run(
@@ -230,6 +249,22 @@ export function ImportsSettings() {
         >
           <FileUp size={15} aria-hidden /> {label('docs', t('settings.imports.docsImport'))}
         </button>
+      </Source>
+      <Source
+        icon="🗒️"
+        title="Apple Notes"
+        hint={t('settings.imports.appleNotesHint')}
+        howTo={t('settings.imports.appleNotesHowTo')}
+      >
+        {pdfButton}
+      </Source>
+      <Source
+        icon="✍️"
+        title="Goodnotes"
+        hint={t('settings.imports.goodnotesHint')}
+        howTo={t('settings.imports.goodnotesHowTo')}
+      >
+        {pdfButton}
       </Source>
       <Source
         icon={<Notebook size={20} />}

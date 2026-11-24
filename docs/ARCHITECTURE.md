@@ -413,6 +413,9 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     par le lecteur du manuscrit (`docx::read`) ; un document par fichier, titre des propriétés sinon nom du fichier
     (un premier paragraphe identique retiré), styles de titre en titres 1 à 3, images lourdes réduites
     (`shrink_image`). Moteur démo : une page vide par fichier (le navigateur ne lit pas le .docx).
+  - **Apple Notes et Goodnotes** (PDF seulement à l'export) : `features/ink/pdfNotebooks.ts`, côté interface, sans
+    commande propre : un carnet par PDF dans un dossier daté, pages ajoutées par `importPdf` et `insertPdfPages` (#108),
+    enregistré par `updatePage` ; bilan au format des autres imports.
   - **Markdown, texte et Obsidian** (commande `data_import_markdown`, Réglages › Imports) : le même lecteur avec une
     variante `craft::Flavor` (`Markdown`, `Obsidian`), qui choisit l'espace de noms des identifiants, l'icône du
     dossier et les fichiers lus comme documents (`.txt` pour Markdown : un paragraphe par ligne, sans
