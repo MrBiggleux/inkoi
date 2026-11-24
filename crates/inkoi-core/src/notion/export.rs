@@ -117,6 +117,15 @@ fn is_text_page(path: &str) -> bool {
 
 impl Source {
     pub(crate) fn open(reader: Box<dyn ReadSeek>) -> Result<Self> {
+        let source = Self::open_any(reader)?;
+        if !source.files.keys().any(|p| is_text_page(p)) {
+            return Err(NotionError::NotAnExport);
+        }
+        Ok(source)
+    }
+
+    /// Archive lue sans exiger de page Markdown ou CSV (export Google Keep : du JSON).
+    pub(crate) fn open_any(reader: Box<dyn ReadSeek>) -> Result<Self> {
         let zip = ZipArchive::new(reader).map_err(|_| NotionError::NotAnExport)?;
         let mut source = Source {
             archives: Vec::new(),
@@ -124,9 +133,6 @@ impl Source {
             temporary: Vec::new(),
         };
         source.add(zip, "", 0)?;
-        if !source.files.keys().any(|p| is_text_page(p)) {
-            return Err(NotionError::NotAnExport);
-        }
         Ok(source)
     }
 
@@ -553,8 +559,8 @@ pub struct Plan {
     report: NotionReport,
     /// Icône du dossier qui reçoit les pages racines.
     folder_icon: &'static str,
-    /// Étiquettes à poser sur les pages écrites (import Evernote).
-    tags: Vec<(String, Vec<String>)>,
+    /// Métadonnées à poser sur les pages écrites : étiquettes, épingle (Evernote, Keep).
+    meta: Vec<(String, crate::model::PageMetaPatch)>,
 }
 
 impl Plan {
@@ -572,13 +578,13 @@ impl Plan {
             attachments,
             report,
             folder_icon,
-            tags: Vec::new(),
+            meta: Vec::new(),
         }
     }
 
-    /// Étiquettes des pages, posées après leur écriture.
-    pub(crate) fn with_tags(mut self, tags: Vec<(String, Vec<String>)>) -> Self {
-        self.tags = tags;
+    /// Métadonnées des pages (étiquettes, épingle), posées après leur écriture.
+    pub(crate) fn with_meta(mut self, meta: Vec<(String, crate::model::PageMetaPatch)>) -> Self {
+        self.meta = meta;
         self
     }
 }
@@ -891,11 +897,7 @@ impl Plan {
         report.pages = written.pages;
         report.skipped += written.skipped;
         report.folder_id = written.folder_id;
-        for (page, tags) in std::mem::take(&mut self.tags) {
-            let patch = crate::model::PageMetaPatch {
-                tags: Some(tags),
-                ..Default::default()
-            };
+        for (page, patch) in std::mem::take(&mut self.meta) {
             store.update_page_meta(&page, patch)?;
         }
         Ok(report)

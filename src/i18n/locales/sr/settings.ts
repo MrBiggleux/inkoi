@@ -103,6 +103,15 @@ export const settings: Messages['settings'] = {
     evernoteImport: 'Izaberite .enex datoteke',
     evernoteFolderTitle: 'Uvezeno iz Evernotea — {date}',
     evernoteReport: 'Uvoz iz Evernotea',
+    keepHint:
+      'Vaše beleške i liste za potvrdu, sa slikama, glasovnim beleškama, linkovima, oznakama i pribadačama.',
+    keepHowTo:
+      'Na takeout.google.com ostavite samo „Keep” i pokrenite izvoz. Ovde izaberite primljeni ZIP ili njegovu raspakovanu fasciklu. Arhivirane beleške idu u podfasciklu, one iz korpe se ne uvoze.',
+    keepZip: 'Izaberite Takeout ZIP',
+    keepFolder: 'Izaberite raspakovanu fasciklu',
+    keepFolderTitle: 'Uvezeno iz Google Keepa — {date}',
+    keepArchive: 'Keep arhiva',
+    keepReport: 'Uvoz iz Google Keepa',
     onenoteHint:
       'Vaše OneNote sveske, odeljak po odeljak, sa mastilom: preko Microsoft konektora (potreban nalog).',
     onenoteOpen: 'Otvori OneNote konektor',

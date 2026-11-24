@@ -395,7 +395,13 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
                 report.issue(&title, IssueCode::UnsupportedBlock, "en-crypt".into());
             }
             if !note.tags.is_empty() {
-                tags.push((id.clone(), note.tags.clone()));
+                tags.push((
+                    id.clone(),
+                    crate::model::PageMetaPatch {
+                        tags: Some(note.tags.clone()),
+                        ..Default::default()
+                    },
+                ));
             }
             pages.push(ImportedPage {
                 id,
@@ -412,7 +418,7 @@ pub fn plan(files: &[(String, Vec<u8>)], existing: &HashSet<String>) -> Result<P
             });
         }
     }
-    Ok(Plan::new(source, pages, attachments, report, "🐘").with_tags(tags))
+    Ok(Plan::new(source, pages, attachments, report, "🐘").with_meta(tags))
 }
 
 #[cfg(test)]

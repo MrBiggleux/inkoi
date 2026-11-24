@@ -105,6 +105,14 @@ export const settings: Messages['settings'] = {
     evernoteImport: 'Choose .enex files',
     evernoteFolderTitle: 'Imported from Evernote — {date}',
     evernoteReport: 'Import from Evernote',
+    keepHint: 'Your notes and checklists, with images, voice notes, links, labels and pins.',
+    keepHowTo:
+      'On takeout.google.com, keep only “Keep” and start the export. Pick the ZIP you receive here, or its unzipped folder. Archived notes go into a subfolder; notes in the trash are not imported.',
+    keepZip: 'Choose the Takeout ZIP',
+    keepFolder: 'Choose the unzipped folder',
+    keepFolderTitle: 'Imported from Google Keep — {date}',
+    keepArchive: 'Keep archive',
+    keepReport: 'Import from Google Keep',
     onenoteHint:
       'Your OneNote notebooks, section by section, with ink: from the Microsoft connector (account required).',
     onenoteOpen: 'Open the OneNote connector',

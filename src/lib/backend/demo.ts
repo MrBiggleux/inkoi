@@ -1774,6 +1774,17 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return writeConverted(this, converted, folderTitle, '🐘');
     },
 
+    /* Google Keep : texte et listes des `.json` d'un export Takeout (`demoKeep.ts`). */
+    async dataImportKeep(folderTitle) {
+      const file = await pick('.zip,application/zip');
+      if (!file) return null;
+      const { readKeep } = await import('./demoKeep');
+      const converted = readKeep(new Uint8Array(await file.arrayBuffer()), new Set(pages.keys()));
+      if (!converted.pages.length && !converted.report.skipped)
+        throw new BackendError('noNotesToImport');
+      return writeConverted(this, converted, folderTitle, '💡');
+    },
+
     async saveAttachment(data, name) {
       const id = crypto.randomUUID();
       attachments.set(id, { name, data });

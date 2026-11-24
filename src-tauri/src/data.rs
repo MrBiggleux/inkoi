@@ -339,6 +339,59 @@ pub async fn data_import_evernote(
     .map_err(|e| err!(Internal).detail(e))?
 }
 
+/// Importe les notes Google Keep d'un export Takeout (ZIP, ou dossier décompressé si `folder`).
+/// `archive_title` : titre du sous-dossier des notes archivées. Mêmes règles que les autres imports.
+#[tauri::command]
+pub async fn data_import_keep(
+    app: AppHandle,
+    window: WebviewWindow,
+    folder_title: String,
+    archive_title: String,
+    folder: bool,
+) -> CmdResult<Option<NotionReport>> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let dialog = window.dialog().file().set_parent(&window);
+    if folder {
+        dialog.pick_folder(move |path| {
+            let _ = sender.send(path);
+        });
+    } else {
+        dialog
+            .add_filter("Google Takeout (ZIP)", &["zip"])
+            .pick_file(move |path| {
+                let _ = sender.send(path);
+            });
+    }
+    let Some(path) = receiver.await.map_err(|_| err!(Interrupted))? else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| err!(Io).detail(e))?;
+    let files = attachments_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<NotionReport>> {
+        let state = app.state::<AppState>();
+        let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
+        let plan = if folder {
+            // Dossier mis dans un ZIP temporaire (sans compression), effacé à la fermeture.
+            let temp = inkoi_core::obsidian::zip_folder(&path, tempfile::tempfile()?)?;
+            inkoi_core::keep::plan(std::io::BufReader::new(temp), &existing, &archive_title)
+        } else {
+            inkoi_core::keep::plan(
+                std::io::BufReader::new(std::fs::File::open(&path)?),
+                &existing,
+                &archive_title,
+            )
+        }
+        .map_err(|e| match e {
+            notion::NotionError::NotAnExport => err!(NoNotesToImport),
+            other => other.into(),
+        })?;
+        let store = db::writer(&state)?;
+        Ok(Some(plan.commit(&store, &files, &folder_title)?))
+    })
+    .await
+    .map_err(|e| err!(Internal).detail(e))?
+}
+
 /// Réglages repris d'une archive : ceux de l'interface. Le choix du fournisseur d'IA n'en fait pas
 /// partie : l'IA reste désactivée tant que l'utilisateur ne l'a pas choisie sur cet appareil. Les
 /// blocs de commande non plus (#318) : une archive ne peut ni les activer ni confirmer une commande.

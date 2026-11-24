@@ -399,8 +399,15 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     tête de ligne → case à cocher (compris par `onenote::html::todo`), `<en-crypt>` → 🔒 au rapport. Fichiers rangés
     dans un ZIP en mémoire (noms neutres `.bin`, repère `enex.md`) pour réutiliser `Plan::commit` ; images réduites
     comme pour Craft (`shrink_image`), fichiers non cités joints en fin de note. Étiquettes posées après l'écriture
-    (`Plan::with_tags`), dates de création et de modification gardées, un dossier par carnet s'il y en a plusieurs,
+    (`Plan::with_meta`), dates de création et de modification gardées, un dossier par carnet s'il y en a plusieurs,
     identifiant stable par carnet, titre et date de création. Moteur démo : texte seulement (`demoEnex.ts`).
+  - **Google Keep** (`inkoi_core::keep`, commande `data_import_keep`) : export Takeout en ZIP ou dossier décompressé
+    (`obsidian::zip_folder`) lu par `Source::open_any` (aucune page Markdown exigée). Chaque `.json` portant un champ
+    propre à Keep est une note : `textContentHtml` par le lecteur HTML de OneNote (sinon `textContent` ligne à
+    ligne), `listContent` en liste à cocher, `attachments` en images (réduites, `shrink_image`) ou pièces jointes,
+    cherchées aussi sous une autre extension (écart connu de Takeout), `annotations` en aperçus de lien. Libellés et
+    épingles par `Plan::with_meta`, notes archivées dans un sous-dossier dont le titre vient de l'interface, corbeille
+    ignorée, identifiant stable par chemin du `.json`. Moteur démo : texte et listes (`demoKeep.ts`).
   - **Markdown, texte et Obsidian** (commande `data_import_markdown`, Réglages › Imports) : le même lecteur avec une
     variante `craft::Flavor` (`Markdown`, `Obsidian`), qui choisit l'espace de noms des identifiants, l'icône du
     dossier et les fichiers lus comme documents (`.txt` pour Markdown : un paragraphe par ligne, sans

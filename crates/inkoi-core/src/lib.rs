@@ -15,6 +15,7 @@ pub mod error;
 pub mod import;
 pub mod ink;
 pub mod journal;
+pub mod keep;
 pub mod links;
 pub mod manuscript;
 pub mod meta;

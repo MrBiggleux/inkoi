@@ -320,6 +320,16 @@ export interface Backend {
    */
   dataImportEvernote(folderTitle: string): Promise<NotionReport | null>;
   /**
+   * Importe les notes Google Keep d'un export Takeout (ZIP, ou dossier décompressé si `folder`) :
+   * texte, listes à cocher, images, notes vocales, liens, étiquettes, épingles ; les notes
+   * archivées vont dans un sous-dossier `archiveTitle`, celles de la corbeille sont ignorées.
+   * `null` si l'utilisateur annule.
+   */
+  dataImportKeep(
+    folderTitle: string,
+    options: { archiveTitle: string; folder: boolean },
+  ): Promise<NotionReport | null>;
+  /**
    * Manuscrit Word (L1.11) : choisit un `.docx` et rend l'aperçu de son découpage (titres
    * repérés, rôle proposé) ; `null` si l'utilisateur annule. Rien n'est écrit avant
    * `manuscriptImport`.

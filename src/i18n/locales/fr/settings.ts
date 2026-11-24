@@ -113,6 +113,15 @@ export const settings = {
     evernoteImport: 'Choisir des fichiers .enex',
     evernoteFolderTitle: 'Importé d’Evernote — {date}',
     evernoteReport: 'Import depuis Evernote',
+    keepHint:
+      'Vos notes et listes à cocher, avec images, notes vocales, liens, libellés et épingles.',
+    keepHowTo:
+      'Sur takeout.google.com, ne gardez que « Keep » et lancez l’export. Choisissez ici le ZIP reçu, ou son dossier décompressé. Les notes archivées vont dans un sous-dossier, celles de la corbeille ne sont pas importées.',
+    keepZip: 'Choisir le ZIP de Takeout',
+    keepFolder: 'Choisir le dossier décompressé',
+    keepFolderTitle: 'Importé de Google Keep — {date}',
+    keepArchive: 'Archives Keep',
+    keepReport: 'Import depuis Google Keep',
     onenoteHint:
       'Vos carnets OneNote, section par section, avec l’encre : depuis le connecteur Microsoft (compte requis).',
     onenoteOpen: 'Ouvrir le connecteur OneNote',

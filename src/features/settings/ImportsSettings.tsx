@@ -15,7 +15,7 @@ import { NotionReportDialog } from './NotionReportDialog';
 
 /**
  * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
- * origine. Applications (Notion, Craft, Obsidian, Evernote, OneNote, Word) puis fichiers (Markdown, texte,
+ * origine. Applications (Notion, Craft, Obsidian, Evernote, Google Keep, OneNote, Word) puis fichiers (Markdown, texte,
  * notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
  * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
  * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
@@ -31,7 +31,7 @@ const datedTitle = (key: MessageKey) =>
     }),
   });
 
-type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote';
+type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep';
 
 /** Une origine d'import : nom, phrase d'accroche, boutons et marche à suivre repliable. */
 function Source({
@@ -103,6 +103,17 @@ export function ImportsSettings() {
           { obsidian, folder },
         ),
       t(obsidian ? 'settings.imports.obsidianReport' : 'settings.imports.markdownReport'),
+    );
+
+  const keep = (folder: boolean) =>
+    run(
+      'keep',
+      () =>
+        backend.dataImportKeep(datedTitle('settings.imports.keepFolderTitle'), {
+          archiveTitle: t('settings.imports.keepArchive'),
+          folder,
+        }),
+      t('settings.imports.keepReport'),
     );
 
   return (
@@ -184,6 +195,21 @@ export function ImportsSettings() {
         >
           <FileUp size={15} aria-hidden /> {label('evernote', t('settings.imports.evernoteImport'))}
         </button>
+      </Source>
+      <Source
+        icon="💡"
+        title="Google Keep"
+        hint={t('settings.imports.keepHint')}
+        howTo={t('settings.imports.keepHowTo')}
+      >
+        <button className="btn" disabled={busy !== null} onClick={() => void keep(false)}>
+          <Package size={15} aria-hidden /> {label('keep', t('settings.imports.keepZip'))}
+        </button>
+        {!isDemo && (
+          <button className="btn" disabled={busy !== null} onClick={() => void keep(true)}>
+            <FolderOpen size={15} aria-hidden /> {t('settings.imports.keepFolder')}
+          </button>
+        )}
       </Source>
       <Source
         icon={<Notebook size={20} />}
