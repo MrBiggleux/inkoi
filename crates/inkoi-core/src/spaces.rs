@@ -380,6 +380,28 @@ impl SqliteStore {
         Ok(states)
     }
 
+    /// Avant de rejoindre un coffre en reprenant son contenu (#171) : les espaces de cet appareil
+    /// cèdent la place à ceux du coffre. Les espaces vides partent sans tombe (leur suppression ne
+    /// gagne pas les autres appareils) ; ceux qui restent (au moins un, l'espace par défaut) sont
+    /// datés de l'origine des temps, si bien que la version du coffre l'emporte à la première
+    /// fusion. Les tombes locales sont oubliées : elles ne viennent pas supprimer un espace du
+    /// coffre. À appeler une fois les pages mises à la corbeille.
+    pub fn yield_spaces_to_vault(&self) -> Result<()> {
+        self.transaction(|s| {
+            let keep = s.default_space()?;
+            s.conn.execute(
+                "DELETE FROM spaces WHERE id <> ?1
+                 AND NOT EXISTS (SELECT 1 FROM pages p WHERE p.space_id = spaces.id)",
+                [&keep],
+            )?;
+            s.conn.execute(
+                "UPDATE spaces SET updated_at = ?1",
+                [DateTime::<Utc>::UNIX_EPOCH.to_rfc3339()],
+            )?;
+            s.save_space_tombstones(&BTreeMap::new())
+        })
+    }
+
     /// Fusionne les espaces reçus des autres appareils (E1.5) : pour chaque espace, la
     /// modification la plus récente l'emporte (à égalité, l'espace existant plutôt que sa
     /// suppression). Une suppression reçue n'efface qu'un espace vide, jamais le dernier : sinon
@@ -939,5 +961,51 @@ mod tests {
         root.title = "Renommée".into();
         store.import_page(&root).unwrap();
         assert_eq!(space_of(&store, &parent), work.id);
+    }
+
+    /// Rejoindre un coffre en reprenant son contenu (#171) : les espaces vides de cet appareil
+    /// partent sans tombe, l'espace gardé cède devant la version du coffre, même plus ancienne.
+    #[test]
+    fn les_espaces_cedent_la_place_a_ceux_du_coffre() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let mine = store
+            .create_space(NewSpace {
+                name: "Mac".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        let other = store
+            .create_space(NewSpace {
+                name: "Vide".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        store.delete_space(&other.id).unwrap();
+        store
+            .update_space(
+                PERSONAL_SPACE,
+                SpacePatch {
+                    name: Some("Perso du Mac".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let root = page(&store, None, "Page du Mac");
+        store.trash_page(&root).unwrap();
+
+        store.yield_spaces_to_vault().unwrap();
+        let states = store.space_states().unwrap();
+        assert_eq!(states.len(), 1, "ni l'espace vide ni la tombe ne sont publiés");
+        assert_eq!(states[0].id, PERSONAL_SPACE);
+        assert!(!states.iter().any(|s| s.id == mine.id));
+
+        // Version du coffre, écrite il y a longtemps : elle l'emporte quand même.
+        store
+            .merge_spaces(&[state(PERSONAL_SPACE, "Perso du PC", "2020-01-01T10:00:00Z", false)])
+            .unwrap();
+        assert_eq!(store.get_space(PERSONAL_SPACE).unwrap().name, "Perso du PC");
+        // La corbeille se restaure dans un espace existant.
+        store.trash_restore(&root, None).unwrap();
+        assert_eq!(space_of(&store, &root), PERSONAL_SPACE);
     }
 }

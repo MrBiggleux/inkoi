@@ -29,6 +29,7 @@ export const sync = {
     folderStep: '1. Dossier',
     existingVault: 'Coffre existant : saisissez sa phrase secrète',
     newVault: 'Un nouveau coffre sera créé ici',
+    noVaultYet: 'Aucun coffre ici pour le moment',
     change: 'Changer',
     folderHint:
       'Sur le premier appareil, choisissez par exemple votre dossier OneDrive : un sous-dossier « Inkoi » y sera créé. Sur les suivants, choisissez le même dossier.',
@@ -47,10 +48,32 @@ export const sync = {
     mergeHint: "Les pages de cet appareil s'ajoutent à celles du coffre.",
     replace: 'Reprendre le coffre',
     replaceHint:
-      'Cet appareil ne garde que les pages du coffre. Idéal pour une nouvelle installation.',
+      'Cet appareil prend les pages et les espaces du coffre ; les siens ne lui sont pas envoyés. Idéal pour partir de la copie d’un autre ordinateur.',
+    replaceSafety:
+      'Avant de rejoindre, Inkoi enregistre une copie de la base de cet appareil (dossier « backups » des données de l’application). Ses pages vont ensuite à la corbeille, restaurables ; ses espaces cèdent la place à ceux du coffre.',
+    emptyVault:
+      'Aucun appareil n’a encore publié de page dans ce coffre : vérifiez que la copie du dossier est complète avant de reprendre le coffre.',
+    modeLabel: 'Ce dossier',
+    modeCreate: 'Créer un coffre',
+    modeCreateHint: 'Premier appareil : vos pages seront la référence des suivants.',
+    modeJoin: 'Rejoindre un coffre',
+    modeJoinHint: 'Un autre appareil a déjà créé le coffre dans ce dossier.',
+    notYet:
+      'Pas encore de coffre ici. Vérifiez que vous avez choisi le même dossier que sur l’autre appareil, ou attendez que votre outil de synchronisation (QSync, OneDrive…) ait fini de copier le dossier « Inkoi ». Aucun second coffre n’est créé.',
+    recheck: 'Vérifier à nouveau',
     preparing: 'Préparation de la clé…',
     create: 'Créer le coffre et synchroniser',
     join: 'Rejoindre et synchroniser',
+  },
+  /** Copies en conflit laissées dans le coffre par l'outil de synchronisation (#171). */
+  foreign: {
+    title: {
+      one: '{count} fichier étranger au coffre',
+      other: '{count} fichiers étrangers au coffre',
+    },
+    hint: 'Sans doute des copies en conflit créées par votre outil de synchronisation (QSync, OneDrive, Syncthing…). Inkoi les ignore et ne perd rien ; vous pouvez les supprimer. S’il en revient, vérifiez les réglages de l’outil (un seul dossier synchronisé, pas de copie à la main).',
+    more: { one: 'et {count} autre', other: 'et {count} autres' },
+    recheck: 'Vérifier le dossier',
   },
   passphrase: 'Phrase secrète',
   deviceName: 'Nom de cet appareil',

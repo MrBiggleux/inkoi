@@ -14,7 +14,7 @@ import type {
   Transcript,
 } from '../transcribe';
 import type { ShellChunk, ShellResult, ShellRunRequest } from '../shell';
-import type { ConnectRequest, FolderInfo, SyncReport, SyncStatus } from '../sync';
+import type { ConnectRequest, FolderInfo, ForeignFiles, SyncReport, SyncStatus } from '../sync';
 import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
@@ -459,6 +459,10 @@ export interface Backend {
   syncStatus(): Promise<SyncStatus>;
   /** Choix du dossier par la boîte de dialogue native, ouverte par le cœur (`null` si annulé). */
   syncChooseFolder(): Promise<FolderInfo | null>;
+  /** Relit le dossier déjà choisi (en-tête arrivé entre-temps, #171). */
+  syncInspectFolder(token: string): Promise<FolderInfo>;
+  /** Copies en conflit et autres fichiers étrangers du coffre relié (#171). */
+  syncCheckFolder(): Promise<ForeignFiles>;
   syncConnect(request: ConnectRequest): Promise<SyncStatus>;
   syncUnlock(passphrase: string, remember: boolean): Promise<SyncStatus>;
   syncNow(): Promise<SyncReport>;

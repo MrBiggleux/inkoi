@@ -327,3 +327,39 @@
     width: 140px;
   }
 }
+
+/* Copies en conflit laissées par un outil de synchronisation (issue 171). */
+.sync-foreign {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.sync-foreign > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.sync-foreign p {
+  margin: 2px 0 6px;
+}
+.sync-foreign ul {
+  margin: 0 0 8px;
+  padding-left: 16px;
+  max-height: 9rem;
+  overflow: auto;
+}
+.sync-foreign code {
+  font-size: 0.6875rem;
+  overflow-wrap: anywhere;
+}
+.sync-warning > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}

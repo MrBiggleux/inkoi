@@ -90,6 +90,7 @@ export type ErrorCode =
   | 'syncLocked'
   | 'syncFolderMissing'
   | 'syncPassphraseChanged'
+  | 'syncVaultNotFound'
   | 'wrongPassphrase'
   | 'notAVault'
   | 'unsupportedVault'

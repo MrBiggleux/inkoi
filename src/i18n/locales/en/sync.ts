@@ -25,6 +25,7 @@ export const sync: Messages['sync'] = {
     folderStep: '1. Folder',
     existingVault: 'Existing vault: enter its passphrase',
     newVault: 'A new vault will be created here',
+    noVaultYet: 'No vault here yet',
     change: 'Change',
     folderHint:
       'On the first device, choose your OneDrive folder for example: a “Inkoi” subfolder will be created in it. On the next ones, choose the same folder.',
@@ -42,10 +43,33 @@ export const sync: Messages['sync'] = {
     merge: 'Merge',
     mergeHint: 'The pages on this device are added to those in the vault.',
     replace: 'Take over the vault',
-    replaceHint: 'This device keeps only the pages from the vault. Ideal for a fresh install.',
+    replaceHint:
+      'This device takes the vault’s pages and spaces; its own are not sent to it. Ideal to start from another computer’s copy.',
+    replaceSafety:
+      'Before joining, Inkoi saves a copy of this device’s database (in the “backups” folder of the app data). Its pages then go to the trash, where they can be restored; its spaces give way to those of the vault.',
+    emptyVault:
+      'No device has published any page in this vault yet: make sure the folder copy is complete before taking over the vault.',
+    modeLabel: 'This folder',
+    modeCreate: 'Create a vault',
+    modeCreateHint: 'First device: your pages become the reference for the next ones.',
+    modeJoin: 'Join a vault',
+    modeJoinHint: 'Another device has already created the vault in this folder.',
+    notYet:
+      'No vault here yet. Check that you chose the same folder as on the other device, or wait for your sync tool (QSync, OneDrive…) to finish copying the “Inkoi” folder. No second vault is created.',
+    recheck: 'Check again',
     preparing: 'Preparing the key…',
     create: 'Create the vault and sync',
     join: 'Join and sync',
+  },
+  /** Conflicted copies left in the vault by the sync tool (#171). */
+  foreign: {
+    title: {
+      one: '{count} file that does not belong to the vault',
+      other: '{count} files that do not belong to the vault',
+    },
+    hint: 'Probably conflicted copies created by your sync tool (QSync, OneDrive, Syncthing…). Inkoi ignores them and loses nothing; you can delete them. If they come back, check the tool’s settings (a single synced folder, no manual copies).',
+    more: { one: 'and {count} more', other: 'and {count} more' },
+    recheck: 'Check the folder',
   },
   passphrase: 'Passphrase',
   deviceName: 'Name of this device',

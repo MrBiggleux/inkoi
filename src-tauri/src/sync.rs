@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
 use inkoi_core::SqliteStore;
-use inkoi_sync::{read_header, SyncError, SyncOptions, SyncReport, Vault};
+use inkoi_sync::{read_header, ForeignFiles, SyncError, SyncOptions, SyncReport, Vault};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -96,6 +96,19 @@ pub struct FolderInfo {
     exists: bool,
     /// D'autres appareils y ont déjà publié des pages.
     has_pages: bool,
+    /// Copies en conflit et autres fichiers étrangers au coffre (#171).
+    foreign: ForeignFiles,
+}
+
+/// Ce que contient le dossier du coffre, sous le jeton déjà accordé.
+fn describe(dir: PathBuf, token: String) -> CmdResult<FolderInfo> {
+    Ok(FolderInfo {
+        exists: read_header(&dir)?.is_some(),
+        has_pages: inkoi_sync::has_pages(&dir),
+        foreign: inkoi_sync::foreign_files(&dir),
+        vault_dir: dir.to_string_lossy().into_owned(),
+        token,
+    })
 }
 
 /// Restaure la session au démarrage, clé du trousseau comprise.
@@ -207,12 +220,46 @@ pub async fn sync_choose_folder(window: WebviewWindow, state: State<'_, AppState
         return Ok(None);
     };
     let dir = vault_dir(&folder.into_path().map_err(|e| err!(Io).detail(e))?);
-    Ok(Some(FolderInfo {
-        exists: read_header(&dir)?.is_some(),
-        has_pages: inkoi_sync::has_pages(&dir),
-        vault_dir: dir.to_string_lossy().into_owned(),
-        token: state.sync_folders.grant(dir),
-    }))
+    let token = state.sync_folders.grant(dir.clone());
+    // Le dossier peut être long à parcourir (NAS, milliers de fichiers) : hors du fil principal.
+    Ok(Some(
+        tauri::async_runtime::spawn_blocking(move || describe(dir, token)).await??,
+    ))
+}
+
+/// Relit le dossier déjà choisi (#171) : l'en-tête du coffre vient peut-être d'arriver, l'outil de
+/// synchronisation (QSync, OneDrive…) n'avait pas fini de le copier.
+#[tauri::command]
+pub async fn sync_inspect_folder(state: State<'_, AppState>, token: String) -> CmdResult<FolderInfo> {
+    let dir = state.sync_folders.get(&token).ok_or(err!(PathNotAllowed))?;
+    tauri::async_runtime::spawn_blocking(move || describe(dir, token)).await?
+}
+
+/// Fichiers étrangers du coffre relié (#171) : copies en conflit laissées par l'outil de
+/// synchronisation. Lecture seule ; rien n'est supprimé.
+#[tauri::command]
+pub async fn sync_check_folder(app: AppHandle) -> CmdResult<ForeignFiles> {
+    let folder = {
+        let state = app.state::<AppState>();
+        let session = state.sync.session.lock()?;
+        session.as_ref().ok_or(err!(SyncNotConfigured))?.config.folder.clone()
+    };
+    let root = PathBuf::from(folder);
+    if !root.is_dir() {
+        return Err(err!(SyncFolderMissing));
+    }
+    Ok(tauri::async_runtime::spawn_blocking(move || inkoi_sync::foreign_files(&root)).await?)
+}
+
+/// Créer un coffre ou en rejoindre un : dit explicitement par l'utilisateur (#171).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ConnectMode {
+    /// Premier appareil : le dossier ne doit pas encore contenir de coffre.
+    Create,
+    /// Appareil suivant : le coffre doit déjà être là. Sans en-tête (copie pas encore arrivée),
+    /// refus plutôt qu'un second coffre au même endroit.
+    Join,
 }
 
 #[derive(Debug, Deserialize)]
@@ -223,6 +270,7 @@ pub struct ConnectRequest {
     passphrase: String,
     device_name: String,
     remember: bool,
+    mode: ConnectMode,
     /// Rejoindre un coffre existant en remplaçant les pages de cet appareil.
     replace_local: bool,
 }
@@ -241,13 +289,26 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
     let vault_root = root.clone();
     let passphrase = Zeroizing::new(request.passphrase);
     // Argon2 occupe le processeur une demi-seconde : hors du fil principal.
-    let vault = tauri::async_runtime::spawn_blocking(move || -> Result<Vault, SyncError> {
-        match read_header(&vault_root)? {
-            Some(header) => Vault::unlock(&header, &passphrase),
-            None => inkoi_sync::create_vault(&vault_root, &passphrase, false),
+    let mode = request.mode;
+    let vault = tauri::async_runtime::spawn_blocking(move || -> CmdResult<Vault> {
+        match (read_header(&vault_root)?, mode) {
+            (Some(header), ConnectMode::Join) => Ok(Vault::unlock(&header, &passphrase)?),
+            (Some(_), ConnectMode::Create) => Err(err!(VaultExists)),
+            (None, ConnectMode::Join) => Err(err!(SyncVaultNotFound)),
+            (None, ConnectMode::Create) => Ok(inkoi_sync::create_vault(&vault_root, &passphrase, false)?),
         }
     })
     .await??;
+    // Reprendre le coffre (#171) : copie de la base d'abord, à côté des sauvegardes d'avant
+    // migration ; les pages d'ici iront ensuite à la corbeille.
+    let replace = request.replace_local && mode == ConnectMode::Join;
+    if replace {
+        let backups = app.path().app_data_dir()?.join("backups");
+        db::blocking(app.clone(), move |state| {
+            with_store(state, |store| store.backup(&backups, "before-sync")).map(|_| ())
+        })
+        .await?;
+    }
 
     let state = app.state::<AppState>();
     state.sync_folders.take(&request.folder_token);
@@ -260,11 +321,13 @@ pub async fn sync_connect(app: AppHandle, request: ConnectRequest) -> CmdResult<
     };
     with_store(&state, |store| {
         store.transaction(|store| {
-            if request.replace_local {
+            if replace {
                 // Remplacées par celles du coffre : mises à la corbeille, restaurables.
                 for page in store.list_pages()?.iter().filter(|p| p.parent_id.is_none()) {
                     store.trash_page(&page.id)?;
                 }
+                // Espaces : ceux du coffre l'emportent, ceux d'ici ne repartent pas vers lui.
+                store.yield_spaces_to_vault()?;
             }
             // Nouveau départ : toutes les pages de cet appareil seront publiées.
             store.clear_sync_state()?;

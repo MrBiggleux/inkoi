@@ -197,6 +197,8 @@ pub enum ErrorCode {
     SyncFolderMissing,
     /// La phrase secrète du coffre a changé sur un autre appareil.
     SyncPassphraseChanged,
+    /// Rejoindre : aucun coffre dans le dossier (copie pas encore arrivée, mauvais dossier).
+    SyncVaultNotFound,
     WrongPassphrase,
     NotAVault,
     /// Coffre créé par une version plus récente.

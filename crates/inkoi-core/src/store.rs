@@ -153,6 +153,12 @@ pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str], backups: Optio
 /// `notylus-<date>-<n°>-v<version>.db` pour que l'ordre alphabétique soit l'ordre chronologique.
 /// Garde les `BACKUPS_KEPT` plus récentes.
 fn backup_before_migration(conn: &Connection, dir: &Path, version: i64) -> Result<PathBuf> {
+    backup_into(conn, dir, &format!("v{version}"))
+}
+
+/// Copie cohérente de la base dans `dir`, nommée `notylus-<date>-<n°>-<étiquette>.db`, avec la même
+/// rotation que les sauvegardes d'avant migration.
+fn backup_into(conn: &Connection, dir: &Path, tag: &str) -> Result<PathBuf> {
     std::fs::create_dir_all(dir).map_err(CoreError::Backup)?;
     let stamp = Utc::now().format("%Y%m%dT%H%M%S");
     // Numéro d'ordre dans la seconde (relance immédiate, tests), sur trois chiffres pour le tri.
@@ -164,7 +170,7 @@ fn backup_before_migration(conn: &Connection, dir: &Path, version: i64) -> Resul
         .filter_map(|name| name.strip_prefix(&prefix)?.get(..3)?.parse::<u32>().ok())
         .max()
         .unwrap_or(0);
-    let target = dir.join(format!("{prefix}{:03}-v{version}.db", last + 1));
+    let target = dir.join(format!("{prefix}{:03}-{tag}.db", last + 1));
     let utf8 = target
         .to_str()
         .ok_or_else(|| CoreError::Backup(std::io::Error::other("chemin de sauvegarde non UTF-8")))?;
@@ -972,6 +978,12 @@ impl SqliteStore {
     }
 
     /// Oublie tout l'état de synchronisation (appareil déconnecté de son dossier).
+    /// Sauvegarde de la base avant une opération risquée (rejoindre un coffre en reprenant son
+    /// contenu, #171) : même dossier et même rotation que celles d'avant migration.
+    pub fn backup(&self, dir: &Path, tag: &str) -> Result<PathBuf> {
+        backup_into(&self.conn, dir, tag)
+    }
+
     pub fn clear_sync_state(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM sync_pages; DELETE FROM sync_files;")?;

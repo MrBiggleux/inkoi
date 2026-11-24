@@ -61,13 +61,29 @@ export interface FolderInfo {
   vaultDir: string;
   exists: boolean;
   hasPages: boolean;
+  /** Copies en conflit laissées par l'outil de synchronisation (#171). */
+  foreign: ForeignFiles;
 }
+
+/**
+ * Fichiers étrangers au coffre (#171) : copies en conflit de QSync, OneDrive, Syncthing… Inkoi
+ * les ignore ; leur présence signale un outil de synchronisation qui a confondu deux états.
+ */
+export interface ForeignFiles {
+  total: number;
+  /** Les premiers, en chemins relatifs au coffre. */
+  sample: string[];
+}
+
+/** Premier appareil (créer) ou suivant (rejoindre un coffre qui doit déjà être là). */
+export type ConnectMode = 'create' | 'join';
 
 export interface ConnectRequest {
   folderToken: string;
   passphrase: string;
   deviceName: string;
   remember: boolean;
+  mode: ConnectMode;
   replaceLocal: boolean;
 }
 
@@ -75,6 +91,8 @@ export const syncApi = {
   status: () => backend.syncStatus(),
   /** Choix du dossier par la boîte de dialogue native, ouverte par le cœur (`null` si annulé). */
   chooseFolder: () => backend.syncChooseFolder(),
+  inspectFolder: (token: string) => backend.syncInspectFolder(token),
+  checkFolder: () => backend.syncCheckFolder(),
   connect: (request: ConnectRequest) => backend.syncConnect(request),
   unlock: (passphrase: string, remember: boolean) => backend.syncUnlock(passphrase, remember),
   now: () => backend.syncNow(),

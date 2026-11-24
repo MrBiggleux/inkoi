@@ -49,9 +49,9 @@ pub const HEADER_FILE: &str = "notylus-sync.json";
 /// Nom écrit par les versions publiées entre le renommage et sa correction : encore lu.
 pub const RENAMED_HEADER_FILE: &str = "inkoi-sync.json";
 pub(crate) const DEVICES_DIR: &str = "devices";
-const PAGES_DIR: &str = "pages";
-const ATTACHMENTS_DIR: &str = "attachments";
-const DEVICE_FILE: &str = "device.enc";
+pub(crate) const PAGES_DIR: &str = "pages";
+pub(crate) const ATTACHMENTS_DIR: &str = "attachments";
+pub(crate) const DEVICE_FILE: &str = "device.enc";
 /// Compteur de versions de cet appareil (réglage local, jamais synchronisé).
 pub const COUNTER_KEY: &str = "sync.counter";
 /// En deçà de cet âge, un fichier distant est relu à chaque passage.

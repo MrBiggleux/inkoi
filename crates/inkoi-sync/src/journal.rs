@@ -59,7 +59,7 @@ const SNAPSHOT_LABEL: &str = "doc-snapshot";
 
 /// Nature d'un fichier du journal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Kind {
+pub(crate) enum Kind {
     Update,
     Snapshot,
 }
@@ -269,7 +269,7 @@ fn file_name(kind: Kind, seq: u64) -> String {
 }
 
 /// Nature et numéro d'après un nom de fichier ; `None` pour tout autre fichier (temporaires…).
-fn parse_name(name: &str) -> Option<(Kind, u64)> {
+pub(crate) fn parse_name(name: &str) -> Option<(Kind, u64)> {
     let stem = name.strip_suffix(".enc")?;
     let (kind, digits) = match stem.strip_prefix('s') {
         Some(digits) => (Kind::Snapshot, digits),

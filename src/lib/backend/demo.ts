@@ -2394,6 +2394,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     /* Synchronisation : réservée à l'application (coffre chiffré dans un dossier). */
     syncStatus: () => Promise.resolve({ ...NO_SYNC }),
     syncChooseFolder: unavailable,
+    syncInspectFolder: unavailable,
+    syncCheckFolder: unavailable,
     syncConnect: unavailable,
     syncUnlock: unavailable,
     syncNow: unavailable,

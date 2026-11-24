@@ -88,6 +88,8 @@ export const errors: Messages['errors'] = {
   syncLocked: 'Sef je zaključan: unesite tajnu frazu',
   syncFolderMissing: 'Fascikla za sinhronizaciju nije pronađena (mrežni disk nije povezan?)',
   syncPassphraseChanged: 'Tajna fraza sefa je promenjena: ponovo ga otključajte',
+  syncVaultNotFound:
+    'U ovoj fascikli nema sefa: proverite izabranu fasciklu ili sačekajte da alat za sinhronizaciju završi kopiranje',
   wrongPassphrase: 'Pogrešna tajna fraza',
   notAVault: 'Ova fascikla ne sadrži ispravan Inkoi sef',
   unsupportedVault: 'Ovaj sef koristi noviji format: ažurirajte Inkoi da biste ga sinhronizovali',

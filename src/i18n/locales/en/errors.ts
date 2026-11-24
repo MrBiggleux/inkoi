@@ -89,6 +89,8 @@ export const errors: Messages['errors'] = {
   syncLocked: 'Vault locked: enter the passphrase',
   syncFolderMissing: 'Sync folder not found (network drive disconnected?)',
   syncPassphraseChanged: 'The vault passphrase changed: unlock it again',
+  syncVaultNotFound:
+    'No vault in this folder: check the chosen folder or wait for your sync tool to finish copying it',
   wrongPassphrase: 'Wrong passphrase',
   notAVault: 'This folder does not contain a valid Inkoi vault',
   unsupportedVault: 'This vault uses a newer format: update Inkoi to sync it',

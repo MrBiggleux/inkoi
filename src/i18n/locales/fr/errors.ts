@@ -95,6 +95,8 @@ export const errors = {
   syncLocked: 'Coffre verrouillé : saisissez la phrase secrète',
   syncFolderMissing: 'Dossier de synchronisation introuvable (lecteur réseau déconnecté ?)',
   syncPassphraseChanged: 'La phrase secrète du coffre a changé : déverrouillez-le à nouveau',
+  syncVaultNotFound:
+    'Aucun coffre dans ce dossier : vérifiez le dossier choisi ou attendez que votre outil de synchronisation ait fini de le copier',
   wrongPassphrase: 'Phrase secrète incorrecte',
   notAVault: 'Ce dossier ne contient pas de coffre Inkoi valide',
   unsupportedVault:

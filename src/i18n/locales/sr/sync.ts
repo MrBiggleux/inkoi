@@ -25,6 +25,7 @@ export const sync: Messages['sync'] = {
     folderStep: '1. Fascikla',
     existingVault: 'Postojeći sef: unesite njegovu tajnu frazu',
     newVault: 'Ovde će biti napravljen novi sef',
+    noVaultYet: 'Ovde za sada nema sefa',
     change: 'Promeni',
     folderHint:
       'Na prvom uređaju izaberite, na primer, svoju OneDrive fasciklu: u njoj će biti napravljena potfascikla „Inkoi”. Na sledećim uređajima izaberite istu fasciklu.',
@@ -42,10 +43,34 @@ export const sync: Messages['sync'] = {
     merge: 'Spoji',
     mergeHint: 'Stranice sa ovog uređaja dodaju se onima iz sefa.',
     replace: 'Preuzmi sef',
-    replaceHint: 'Ovaj uređaj zadržava samo stranice iz sefa. Idealno za novu instalaciju.',
+    replaceHint:
+      'Ovaj uređaj preuzima stranice i prostore iz sefa; njegovi se ne šalju sefu. Idealno za polazak od kopije sa drugog računara.',
+    replaceSafety:
+      'Pre pridruživanja Inkoi čuva kopiju baze ovog uređaja (fascikla „backups” u podacima aplikacije). Njegove stranice zatim idu u korpu, odakle se mogu vratiti; njegovi prostori ustupaju mesto prostorima iz sefa.',
+    emptyVault:
+      'Nijedan uređaj još nije objavio stranicu u ovom sefu: proverite da li je kopija fascikle potpuna pre preuzimanja sefa.',
+    modeLabel: 'Ova fascikla',
+    modeCreate: 'Napravi sef',
+    modeCreateHint: 'Prvi uređaj: vaše stranice postaju polazna tačka za sledeće.',
+    modeJoin: 'Pridruži se sefu',
+    modeJoinHint: 'Drugi uređaj je već napravio sef u ovoj fascikli.',
+    notYet:
+      'Ovde još nema sefa. Proverite da li ste izabrali istu fasciklu kao na drugom uređaju ili sačekajte da alat za sinhronizaciju (QSync, OneDrive…) završi kopiranje fascikle „Inkoi”. Drugi sef se ne pravi.',
+    recheck: 'Proveri ponovo',
     preparing: 'Priprema ključa…',
     create: 'Napravi sef i sinhronizuj',
     join: 'Pridruži se i sinhronizuj',
+  },
+  /** Kopije u sukobu koje je alat za sinhronizaciju ostavio u sefu (#171). */
+  foreign: {
+    title: {
+      one: '{count} fajl koji ne pripada sefu',
+      few: '{count} fajla koja ne pripadaju sefu',
+      other: '{count} fajlova koji ne pripadaju sefu',
+    },
+    hint: 'Verovatno kopije u sukobu koje je napravio alat za sinhronizaciju (QSync, OneDrive, Syncthing…). Inkoi ih zanemaruje i ništa se ne gubi; možete ih obrisati. Ako se ponovo pojave, proverite podešavanja alata (jedna sinhronizovana fascikla, bez ručnog kopiranja).',
+    more: { one: 'i još {count}', few: 'i još {count}', other: 'i još {count}' },
+    recheck: 'Proveri fasciklu',
   },
   passphrase: 'Tajna fraza',
   deviceName: 'Naziv ovog uređaja',

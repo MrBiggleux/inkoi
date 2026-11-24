@@ -122,6 +122,8 @@ const COMMANDS: &[&str] = &[
     // Synchronisation
     "sync_status",
     "sync_choose_folder",
+    "sync_inspect_folder",
+    "sync_check_folder",
     "sync_connect",
     "sync_unlock",
     "sync_now",

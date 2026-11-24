@@ -325,6 +325,8 @@ export const tauriBackend: Backend = {
 
   syncStatus: () => invoke('sync_status'),
   syncChooseFolder: () => invoke('sync_choose_folder'),
+  syncInspectFolder: (token) => invoke('sync_inspect_folder', { token }),
+  syncCheckFolder: () => invoke('sync_check_folder'),
   syncConnect: (request) => invoke('sync_connect', { request }),
   syncUnlock: (passphrase, remember) => invoke('sync_unlock', { passphrase, remember }),
   syncNow: () => invoke('sync_now'),

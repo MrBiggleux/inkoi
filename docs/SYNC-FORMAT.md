@@ -328,3 +328,34 @@ clé de secours.
   version le fait revenir sur les autres appareils. Un espace qui contient des pages n'est donc jamais supprimé par la
   synchronisation.
 - **Pas de synchronisation partielle** : tous les espaces vont dans le même coffre.
+
+## 9. Relier un appareil (#171)
+
+Le choix est explicite (`ConnectMode`, `sync_connect`) :
+
+- **Créer** : premier appareil. Refusé si le dossier contient déjà un en-tête (`VaultExists`).
+- **Rejoindre** : appareil suivant. Refusé si l'en-tête n'y est pas encore (`SyncVaultNotFound`) : l'outil de
+  synchronisation (QSync, OneDrive…) n'a peut-être pas fini de copier le dossier. L'interface relit alors le dossier
+  sous le même jeton (`sync_inspect_folder`) plutôt que de créer un second coffre au même endroit.
+
+En rejoignant, deux façons de traiter ce que l'appareil contient déjà :
+
+- **Fusionner** : ses pages et ses espaces sont publiés comme ceux des autres.
+- **Reprendre le coffre** (copie miroir d'un autre appareil) :
+  1. copie de la base (`SqliteStore::backup`, `VACUUM INTO`) dans le dossier `backups/` des données de l'application,
+     nommée `notylus-<date>-<n°>-before-sync.db`, avec la rotation des sauvegardes d'avant migration ;
+  2. pages racines à la corbeille (branches entières, restaurables) ;
+  3. espaces (`SqliteStore::yield_spaces_to_vault`) : les vides partent sans tombe, celui qui reste est daté de
+     l'origine des temps, les tombes locales sont oubliées. Le premier passage prend donc les espaces du coffre et n'en
+     publie aucun d'ici qui viendrait s'ajouter aux autres appareils ;
+  4. état de synchronisation remis à zéro, comme pour une fusion.
+
+## 10. Fichiers étrangers (#171)
+
+`inkoi_sync::foreign_files` liste ce que le coffre contient hors de ses noms attendus (§ Vue d'ensemble) : en-tête,
+`devices/<32 hex>/` avec `device.enc`, `spaces.enc`, `journal-keys.enc`, `pages/<32 hex>.enc` et
+`docs/<32 hex>/<seq>.enc` ou `s<seq>.enc`, `attachments/<32 hex>.enc`. Les fichiers cachés (temporaires d'Inkoi,
+`.DS_Store`, dossiers de service des outils) et `desktop.ini` / `Thumbs.db` sont ignorés. Le reste est le plus souvent
+une copie en conflit d'un outil de synchronisation (« (1) », « conflicted copy », « .sync-conflict-… ») : Inkoi ne la
+lit pas (son nom ne correspond à aucun objet), mais la signale dans les réglages, au choix du dossier et à l'ouverture
+du tableau de bord (`sync_check_folder`, lecture seule ; rien n'est supprimé).

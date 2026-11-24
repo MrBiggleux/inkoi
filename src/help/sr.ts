@@ -335,7 +335,7 @@ export const sr: HelpContent = {
       title: 'Sinhronizacija',
       summary: 'Pronađi svoje stranice na više uređaja, šifrovano s kraja na kraj.',
       keywords:
-        'sinhronizacija uređaj fascikla onedrive drive nas syncthing lozinka šifrovanje sukob kopija spajanje yjs',
+        'sinhronizacija uređaj fascikla onedrive drive nas syncthing qsync lozinka šifrovanje sukob kopija spajanje ogledalo pridruživanje preuzimanje yjs',
       blocks: [
         {
           type: 'p',
@@ -344,9 +344,14 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'U Podešavanja › Sinhronizacija izaberi fasciklu i **lozinku**.',
-            'Na drugom uređaju izaberi istu fasciklu i istu lozinku.',
+            'Na prvom uređaju, onom koji je polazna tačka: Podešavanja › Sinhronizacija, izaberi fasciklu, zatim **Napravi sef** i **lozinku**. Pusti ga da se jednom sinhronizuje.',
+            'Na drugom uređaju sačekaj da alat (QSync, OneDrive…) kopira fasciklu „Inkoi”, izaberi istu fasciklu, **Pridruži se sefu** i unesi istu lozinku. Ako sef još nije stigao, Inkoi to kaže i čeka („Proveri ponovo”) umesto da napravi drugi.',
+            'Da bi krenuo od prvog uređaja (kopija u ogledalu), izaberi **Preuzmi sef**: ovaj uređaj preuzima stranice i prostore iz sefa, a svoje ne šalje. Pre toga se pravi kopija njegove baze, a njegove stranice idu u korpu. **Spoji** umesto toga dodaje njegove stranice onima iz sefa.',
           ],
+        },
+        {
+          type: 'p',
+          text: 'Svaki uređaj piše samo u svoju fasciklu sefa: alat za sinhronizaciju ne bi trebalo da pravi kopije u sukobu. Ako ih ostavi („(1)”, „conflicted copy”, „sync-conflict”…), kontrolna tabla ih navodi: Inkoi ih zanemaruje i možeš ih obrisati; ako se ponovo pojave, proveri da alat sinhronizuje fasciklu samo jednom.',
         },
         {
           type: 'tip',

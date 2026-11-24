@@ -1,6 +1,9 @@
 import {
   ArrowLeftRight,
   Check,
+  CirclePlus,
+  CopyX,
+  FolderSync,
   CloudAlert,
   CloudCheck,
   Eye,
@@ -22,7 +25,9 @@ import {
   passphraseStrength,
   syncApi,
   syncAvailable,
+  type ConnectMode,
   type FolderInfo,
+  type ForeignFiles,
   type SyncStatus,
 } from '@/lib/sync';
 import { relativeTime } from '@/lib/time';
@@ -145,20 +150,45 @@ function Setup({
   const [deviceName, setDeviceName] = useState(defaultName);
   const [remember, setRemember] = useState(true);
   const [replaceLocal, setReplaceLocal] = useState(false);
+  // Choix explicite (#171) : sans en-tête, « Rejoindre » attend le coffre au lieu d'en créer un
+  // second au même endroit.
+  const [mode, setMode] = useState<ConnectMode>('create');
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const choose = async () => {
     setError(null);
     try {
       const picked = await syncApi.chooseFolder();
-      if (picked) setFolder(picked);
+      if (picked) {
+        setFolder(picked);
+        if (picked.exists) setMode('join');
+      }
     } catch (e) {
       setError(describeError(e));
     }
   };
 
-  const creating = !!folder && !folder.exists;
+  /** Relit le dossier : l'outil de synchronisation a peut-être fini de copier le coffre. */
+  const recheck = async () => {
+    if (!folder) return;
+    setChecking(true);
+    setError(null);
+    try {
+      const next = await syncApi.inspectFolder(folder.token);
+      setFolder(next);
+      if (next.exists) setMode('join');
+    } catch (e) {
+      setError(describeError(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const creating = !!folder && !folder.exists && mode === 'create';
+  // Rejoindre un coffre qui n'est pas (encore) là : rien à saisir, on attend.
+  const waiting = !!folder && !folder.exists && mode === 'join';
   const valid = creating
     ? passphraseStrength(passphrase).score > 0 && passphrase === confirm
     : passphrase.length > 0;
@@ -175,7 +205,8 @@ function Setup({
           passphrase,
           deviceName,
           remember,
-          replaceLocal,
+          mode: folder.exists ? 'join' : mode,
+          replaceLocal: folder.exists && replaceLocal,
         }),
       );
     } catch (e) {
@@ -208,7 +239,11 @@ function Setup({
             <div>
               <code>{folder.vaultDir}</code>
               <small>
-                {folder.exists ? t('sync.setup.existingVault') : t('sync.setup.newVault')}
+                {folder.exists
+                  ? t('sync.setup.existingVault')
+                  : mode === 'create'
+                    ? t('sync.setup.newVault')
+                    : t('sync.setup.noVaultYet')}
               </small>
             </div>
             <button type="button" className="btn small ghost" onClick={choose}>
@@ -223,10 +258,54 @@ function Setup({
             </button>
           </>
         )}
+        {folder && !folder.exists && (
+          <div className="sync-choice" role="radiogroup" aria-label={t('sync.setup.modeLabel')}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === 'create'}
+              className={mode === 'create' ? 'active' : ''}
+              onClick={() => (setMode('create'), setError(null))}
+            >
+              <CirclePlus size={16} aria-hidden />
+              <strong>{t('sync.setup.modeCreate')}</strong>
+              <small>{t('sync.setup.modeCreateHint')}</small>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === 'join'}
+              className={mode === 'join' ? 'active' : ''}
+              onClick={() => (setMode('join'), setError(null))}
+            >
+              <FolderSync size={16} aria-hidden />
+              <strong>{t('sync.setup.modeJoin')}</strong>
+              <small>{t('sync.setup.modeJoinHint')}</small>
+            </button>
+          </div>
+        )}
+        {waiting && (
+          <div className="sync-warning" role="status">
+            <FolderSync size={16} aria-hidden />
+            <div>
+              <p>{t('sync.setup.notYet')}</p>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => void recheck()}
+                disabled={checking}
+              >
+                <RefreshCw size={14} className={checking ? 'spin' : undefined} aria-hidden />
+                {t('sync.setup.recheck')}
+              </button>
+            </div>
+          </div>
+        )}
+        {folder && folder.foreign.total > 0 && <ForeignNotice files={folder.foreign} />}
       </div>
 
       <AnimatePresence>
-        {folder && (
+        {folder && !waiting && (
           <motion.div
             className="section"
             initial={{ opacity: 0, height: 0 }}
@@ -268,36 +347,41 @@ function Setup({
                     autoFocus
                   />
                 </label>
-                {folder.hasPages && (
-                  <div
-                    className="sync-choice"
-                    role="radiogroup"
-                    aria-label={t('sync.setup.localPages')}
+                <div
+                  className="sync-choice"
+                  role="radiogroup"
+                  aria-label={t('sync.setup.localPages')}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!replaceLocal}
+                    className={!replaceLocal ? 'active' : ''}
+                    onClick={() => setReplaceLocal(false)}
                   >
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={!replaceLocal}
-                      className={!replaceLocal ? 'active' : ''}
-                      onClick={() => setReplaceLocal(false)}
-                    >
-                      <ArrowLeftRight size={16} />
-                      <strong>{t('sync.setup.merge')}</strong>
-                      <small>{t('sync.setup.mergeHint')}</small>
-                    </button>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={replaceLocal}
-                      className={replaceLocal ? 'active' : ''}
-                      onClick={() => setReplaceLocal(true)}
-                    >
-                      <Monitor size={16} />
-                      <strong>{t('sync.setup.replace')}</strong>
-                      <small>{t('sync.setup.replaceHint')}</small>
-                    </button>
+                    <ArrowLeftRight size={16} />
+                    <strong>{t('sync.setup.merge')}</strong>
+                    <small>{t('sync.setup.mergeHint')}</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={replaceLocal}
+                    className={replaceLocal ? 'active' : ''}
+                    onClick={() => setReplaceLocal(true)}
+                  >
+                    <Monitor size={16} />
+                    <strong>{t('sync.setup.replace')}</strong>
+                    <small>{t('sync.setup.replaceHint')}</small>
+                  </button>
+                </div>
+                {replaceLocal && (
+                  <div className="sync-warning" role="note">
+                    <ShieldCheck size={16} aria-hidden />
+                    <p>{t('sync.setup.replaceSafety')}</p>
                   </div>
                 )}
+                {!folder.hasPages && <p className="hint">{t('sync.setup.emptyVault')}</p>}
               </>
             )}
             <label className="field">
@@ -417,6 +501,7 @@ function Dashboard({
   const { icon: Icon } = HERO[phase];
   const title = t(`sync.phase.${phase}`);
   const attachments = report ? report.attachmentsSent + report.attachmentsReceived : 0;
+  const foreign = useForeignFiles();
 
   const saveName = async () => {
     if (name.trim() && name.trim() !== status.deviceName)
@@ -518,10 +603,85 @@ function Dashboard({
           </div>
         </div>
         <p className="hint">{t('sync.conflictHint')}</p>
+        {foreign.files && foreign.files.total > 0 && (
+          <ForeignNotice
+            files={foreign.files}
+            checking={foreign.checking}
+            onRecheck={() => void foreign.check()}
+          />
+        )}
         <DisconnectButton onDone={onChange} />
       </div>
     </>
   );
+}
+
+/**
+ * Copies en conflit laissées dans le coffre par l'outil de synchronisation (#171). Inkoi les
+ * ignore ; elles signalent un outil qui a confondu deux états d'un fichier.
+ */
+function ForeignNotice({
+  files,
+  onRecheck,
+  checking,
+}: {
+  files: ForeignFiles;
+  onRecheck?: () => void;
+  checking?: boolean;
+}) {
+  const t = useT();
+  const more = files.total - files.sample.length;
+  return (
+    <div className="sync-foreign" role="status">
+      <CopyX size={16} aria-hidden />
+      <div>
+        <strong>{t('sync.foreign.title', { count: files.total })}</strong>
+        <p>{t('sync.foreign.hint')}</p>
+        <ul>
+          {files.sample.map((path) => (
+            <li key={path}>
+              <code>{path}</code>
+            </li>
+          ))}
+          {more > 0 && <li>{t('sync.foreign.more', { count: more })}</li>}
+        </ul>
+        {onRecheck && (
+          <button type="button" className="btn small" onClick={onRecheck} disabled={checking}>
+            <RefreshCw size={14} className={checking ? 'spin' : undefined} aria-hidden />
+            {t('sync.foreign.recheck')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Vérification du coffre relié à l'ouverture du tableau de bord : une lecture du dossier. */
+function useForeignFiles() {
+  const [files, setFiles] = useState<ForeignFiles | null>(null);
+  // Vrai dès le départ : la première lecture part avec l'effet.
+  const [checking, setChecking] = useState(true);
+  // Dossier absent (NAS éteint…) : l'état de la synchronisation le dit déjà.
+  const read = () => syncApi.checkFolder().catch(() => null);
+  const check = async () => {
+    setChecking(true);
+    setFiles(await read());
+    setChecking(false);
+  };
+  // Astuce React : l'effet ne fait qu'attendre la promesse ; l'état n'est écrit qu'à son arrivée
+  // (jamais pendant l'effet lui-même), et pas du tout si le composant a disparu entre-temps.
+  useEffect(() => {
+    let alive = true;
+    void read().then((found) => {
+      if (!alive) return;
+      setFiles(found);
+      setChecking(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return { files, checking, check };
 }
 
 /** Délie l'appareil, après une confirmation sur le bouton lui-même. */

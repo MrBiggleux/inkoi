@@ -7,6 +7,7 @@
 pub mod crypto;
 mod engine;
 pub mod error;
+mod foreign;
 pub mod journal;
 pub mod record;
 pub mod vv;
@@ -17,5 +18,6 @@ pub use engine::{
     Conflict, SyncOptions, SyncReport, CONFLICT_SUFFIX, COUNTER_KEY, HEADER_FILE, RENAMED_HEADER_FILE,
 };
 pub use error::{Result, SyncError};
+pub use foreign::{foreign_files, ForeignFiles, FOREIGN_SAMPLE};
 pub use journal::{CompactPolicy, Compaction, Cursors, DocUpdate, Journal, JournalRead, JOURNAL_FORMAT};
 pub use record::DeviceInfo;

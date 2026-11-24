@@ -335,7 +335,7 @@ export const fr: HelpContent = {
       title: 'Synchronisation',
       summary: 'Retrouver ses pages sur plusieurs appareils, chiffrées de bout en bout.',
       keywords:
-        'synchronisation appareil dossier onedrive drive nas syncthing phrase secrète chiffrement conflit copie fusion yjs',
+        'synchronisation appareil dossier onedrive drive nas syncthing qsync phrase secrète chiffrement conflit copie fusion miroir rejoindre reprendre yjs',
       blocks: [
         {
           type: 'p',
@@ -344,9 +344,14 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Dans Réglages › Synchronisation, choisissez le dossier et une **phrase secrète**.',
-            'Sur l’autre appareil, choisissez le même dossier et la même phrase.',
+            'Sur le premier appareil, celui qui fait référence : Réglages › Synchronisation, choisissez le dossier, puis **Créer un coffre** et une **phrase secrète**. Laissez-le synchroniser une fois.',
+            'Sur l’autre appareil, attendez que votre outil (QSync, OneDrive…) ait copié le dossier « Inkoi », choisissez le même dossier, **Rejoindre un coffre**, et saisissez la même phrase. Si le coffre n’est pas encore arrivé, Inkoi le dit et attend (« Vérifier à nouveau ») au lieu d’en créer un second.',
+            'Pour partir du premier appareil (une copie miroir), choisissez **Reprendre le coffre** : cet appareil prend les pages et les espaces du coffre, sans lui envoyer les siens. Une copie de sa base est faite avant, et ses pages vont à la corbeille. **Fusionner** ajoute au contraire ses pages à celles du coffre.',
           ],
+        },
+        {
+          type: 'p',
+          text: 'Chaque appareil n’écrit que dans son propre dossier du coffre : votre outil de synchronisation ne devrait jamais créer de copie en conflit. S’il en laisse (« (1) », « conflicted copy », « sync-conflict »…), le tableau de bord les liste : Inkoi les ignore et vous pouvez les supprimer ; s’il en revient, vérifiez que l’outil ne synchronise le dossier qu’une fois.',
         },
         {
           type: 'tip',

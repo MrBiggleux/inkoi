@@ -329,7 +329,7 @@ export const en: HelpContent = {
       title: 'Sync',
       summary: 'Find your pages on several devices, end-to-end encrypted.',
       keywords:
-        'sync device folder onedrive drive nas syncthing passphrase encryption conflict copy merge yjs',
+        'sync device folder onedrive drive nas syncthing qsync passphrase encryption conflict copy merge mirror join take over yjs',
       blocks: [
         {
           type: 'p',
@@ -338,9 +338,14 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            'In Settings › Sync, choose the folder and a **passphrase**.',
-            'On the other device, choose the same folder and the same passphrase.',
+            'On the first device, the one used as the reference: Settings › Sync, choose the folder, then **Create a vault** and a **passphrase**. Let it sync once.',
+            'On the other device, wait for your tool (QSync, OneDrive…) to copy the “Inkoi” folder, choose the same folder, **Join a vault**, and enter the same passphrase. If the vault has not arrived yet, Inkoi says so and waits (“Check again”) instead of creating a second one.',
+            'To start from the first device (a mirror copy), choose **Take over the vault**: this device takes the vault’s pages and spaces without sending its own. A copy of its database is made first, and its pages go to the trash. **Merge** instead adds its pages to those in the vault.',
           ],
+        },
+        {
+          type: 'p',
+          text: 'Each device only writes in its own folder of the vault: your sync tool should never create a conflicted copy. If it leaves some (“(1)”, “conflicted copy”, “sync-conflict”…), the dashboard lists them: Inkoi ignores them and you can delete them; if they come back, check that the tool syncs the folder only once.',
         },
         {
           type: 'tip',

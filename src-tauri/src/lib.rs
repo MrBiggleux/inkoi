@@ -303,6 +303,8 @@ pub fn run() {
             onenote::onenote_cancel,
             sync::sync_status,
             sync::sync_choose_folder,
+            sync::sync_inspect_folder,
+            sync::sync_check_folder,
             sync::sync_connect,
             sync::sync_unlock,
             sync::sync_now,
