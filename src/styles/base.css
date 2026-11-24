@@ -423,6 +423,9 @@ input[type='range'] {
   place-items: center;
   flex: none;
   line-height: 1;
+  /* Case fixe (largeur et hauteur en style) : un émoji plus large que prévu ne pousse pas le titre. */
+  overflow: visible;
+  white-space: nowrap;
 }
 
 .muted {
