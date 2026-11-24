@@ -414,3 +414,19 @@ export function diagramNodeSvg(attrs: Record<string, unknown> | undefined): Diag
   const read = readDiagram(attrs?.diagram ?? null);
   return read.ok ? diagramSvg(read.diagram, 'print') : null;
 }
+
+/**
+ * Page Diagramme exportée (SVG, PNG, PDF ; #124) : couleurs d'impression. Un diagramme vide ou
+ * illisible donne une image blanche, jamais une erreur.
+ */
+export function pageDiagramSvg(content: unknown): DiagramSvg {
+  const read = readDiagram(content);
+  const out = read.ok ? diagramSvg(read.diagram, 'print') : null;
+  return (
+    out ?? {
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="200" height="100"></svg>',
+      width: 200,
+      height: 100,
+    }
+  );
+}

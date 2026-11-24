@@ -842,6 +842,40 @@ export function notebookToPdfDefinition(
   };
 }
 
+/**
+ * Page Diagramme (#124) : titre, puis le diagramme à la largeur de la page (paysage s'il est plus
+ * large que haut), sans dépasser la hauteur.
+ */
+export function diagramToPdfDefinition(
+  heading: string,
+  diagram: { svg: string; width: number; height: number },
+): TDocumentDefinitions {
+  const landscape = diagram.width > diagram.height;
+  const pageWidth = landscape ? A4.height : A4.width;
+  const pageHeight = landscape ? A4.width : A4.height;
+  const maxWidth = pageWidth - 2 * MARGIN;
+  // Place du titre et de son espace en haut de page.
+  const maxHeight = pageHeight - 2 * MARGIN - 40;
+  const scale = Math.min(maxWidth / diagram.width, maxHeight / diagram.height, 1.5);
+  return {
+    pageSize: 'A4',
+    pageOrientation: landscape ? 'landscape' : 'portrait',
+    pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
+    info: { title: heading, creator: 'Inkoi', producer: 'Inkoi' },
+    content: [
+      { text: pdfText(heading), fontSize: 16, bold: true, margin: [0, 0, 0, 12] },
+      {
+        svg: diagram.svg,
+        width: diagram.width * scale,
+        height: diagram.height * scale,
+        alignment: 'center',
+        // Les textes SVG passent par une police standard (comme les carnets).
+        font: 'Helvetica',
+      },
+    ],
+  };
+}
+
 type PdfMake = typeof import('pdfmake/build/pdfmake');
 
 let pdfMakeLoader: Promise<PdfMake> | null = null;

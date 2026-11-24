@@ -107,6 +107,11 @@ parallélogramme), liens (étiquettes `|texte|` ou `-- texte -->`, pointillés `
 classes sont ignorés ; les autres types de diagrammes Mermaid ne se convertissent pas et leur bloc
 reste tel quel.
 
+**Exports et synchronisation** (#124) : une page Diagramme s'exporte en SVG, en PNG (deux pixels par
+unité du canevas) et en PDF (A4, paysage pour un diagramme plus large que haut), aux couleurs
+d'impression de `diagramSvg`. Elle se synchronise forme par forme (`ydiagram.rs`, voir
+[SYNC-FORMAT.md](../SYNC-FORMAT.md)).
+
 **Import** (#234, `src/features/diagram/import/`) : draw.io (`.drawio`, `.xml`, `.drawio.svg`,
 pages compressées ou non) et Visio (`.vsdx`) deviennent des formes et connecteurs de ce format,
 ajoutés à côté du diagramme ouvert. Formes reconnues par leur style draw.io ou leur master Visio

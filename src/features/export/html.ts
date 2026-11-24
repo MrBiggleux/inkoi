@@ -409,6 +409,12 @@ export function pageToHtml(page: Page, images?: ImageData): string {
     }
     case 'spreadsheet':
       return tablePageToHtml(heading, pageTable(page));
+    // Diagramme (#124) : imprimé comme un document qui ne contient que lui (bloc diagramme).
+    case 'diagram':
+      return docToHtml(heading, {
+        type: 'doc',
+        content: [{ type: 'diagram', attrs: { diagram: page.content } }],
+      });
     default:
       throw new Error(t('exporting.notExportable'));
   }

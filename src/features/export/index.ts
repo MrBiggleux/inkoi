@@ -13,7 +13,7 @@ import { databaseDocument, pageTable } from './table';
 
 export { printPage } from './print';
 
-export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'csv' | 'svg';
+export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'csv' | 'svg' | 'png';
 
 /** Format d'export ; son libellé est un accesseur, traduit dans la langue courante à chaque lecture. */
 function formatInfo(id: ExportFormat, extension: string, mime: string) {
@@ -40,6 +40,7 @@ export const FORMAT_LABELS: Record<
   html: formatInfo('html', 'html', 'text/html;charset=utf-8'),
   csv: formatInfo('csv', 'csv', 'text/csv;charset=utf-8'),
   svg: formatInfo('svg', 'svg', 'image/svg+xml'),
+  png: formatInfo('png', 'png', 'image/png'),
 };
 
 const FORMATS: Record<PageKind, ExportFormat[]> = {
@@ -48,8 +49,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   database: ['pdf', 'docx', 'markdown', 'html', 'csv'],
   spreadsheet: ['pdf', 'docx', 'markdown', 'html', 'csv'],
   folder: [],
-  // Exports SVG, PNG et PDF des diagrammes : #124.
-  diagram: [],
+  // Diagrammes (#124) : image vectorielle, image et PDF, aux couleurs d'impression.
+  diagram: ['svg', 'png', 'pdf'],
   // Portfolio : ses fichiers partent avec l'export complet des données (pièces jointes).
   portfolio: [],
   // Livre : PDF et EPUB du livre assemblé (L1.5, L1.6).
@@ -96,7 +97,22 @@ async function render(
       );
     case 'csv':
       return text(tableToCsv(pageTable(page)));
+    case 'png': {
+      const [{ pageDiagramSvg }, { svgToPng }, { DIAGRAM_PRINT }] = await Promise.all([
+        import('@/features/diagram/svg'),
+        import('./rasterize'),
+        import('@/features/theme/contentColors'),
+      ]);
+      // Deux pixels par unité du canevas : net à l'écran comme à l'impression.
+      const png = await svgToPng(pageDiagramSvg(page.content).svg, 2, DIAGRAM_PRINT.fill);
+      if (!png) throw new Error(t('exporting.pngUnavailable'));
+      return await (await fetch(png)).blob();
+    }
     case 'svg': {
+      if (page.kind === 'diagram') {
+        const { pageDiagramSvg } = await import('@/features/diagram/svg');
+        return text(pageDiagramSvg(page.content).svg);
+      }
       // Pages PDF (#108) : en images dans le SVG.
       const [images, pdfImages] = await Promise.all([
         notebookImageData(page.content),
@@ -113,6 +129,10 @@ async function render(
     }
     case 'pdf': {
       const pdf = await import('./pdf');
+      if (page.kind === 'diagram') {
+        const { pageDiagramSvg } = await import('@/features/diagram/svg');
+        return pdf.pdfBlob(pdf.diagramToPdfDefinition(heading, pageDiagramSvg(page.content)));
+      }
       if (page.kind === 'notebook' && notebookPdfPages(page.content).length)
         return annotatedNotebookPdf(heading, page, pdf);
       const definition =

@@ -4,7 +4,10 @@ import { addChild, startMindmap, toggleFold } from './mindmap';
 import type { DiagramContent } from './model';
 import { emptyDiagram } from './ops';
 import { leaveRequestFlow } from './samples';
-import { diagramSvg, edgePath, wrapText } from './svg';
+import { exportFormatsFor } from '@/features/export';
+import { pageToHtml } from '@/features/export/html';
+import type { Page } from '@/lib/types';
+import { diagramSvg, edgePath, pageDiagramSvg, wrapText } from './svg';
 
 describe('diagramme en SVG', () => {
   it('un diagramme vide ne donne rien', () => {
@@ -70,5 +73,27 @@ describe('aides', () => {
     expect(edgePath({ ...base, path: 'straight' }, a, b).d).toBe('M100,20 L300,220');
     expect(edgePath(base, a, b).d).toBe('M100,20 L120,20 L200,20 L200,220 L280,220 L300,220');
     expect(edgePath({ ...base, path: 'curve' }, a, b).d.startsWith('M100,20 C')).toBe(true);
+  });
+});
+
+describe('export d’une page Diagramme (#124)', () => {
+  it('SVG, PNG et PDF proposés', () => {
+    expect(exportFormatsFor('diagram')).toEqual(['svg', 'png', 'pdf']);
+  });
+
+  it('une page vide ou illisible donne une image blanche, pas une erreur', () => {
+    expect(pageDiagramSvg(null).width).toBe(200);
+    expect(pageDiagramSvg({ schema: 99 }).svg).toMatch(/^<svg/);
+    expect(pageDiagramSvg(leaveRequestFlow()).svg).toContain('<path');
+  });
+
+  it('impression : le diagramme en image dans une page HTML', () => {
+    const page = {
+      id: 'd',
+      kind: 'diagram',
+      title: 'Flux',
+      content: leaveRequestFlow(),
+    } as unknown as Page;
+    expect(pageToHtml(page)).toContain('src="data:image/svg+xml;base64,');
   });
 });

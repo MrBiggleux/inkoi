@@ -281,6 +281,24 @@ un tracé ne relise que sa page, un carnet est découpé en plusieurs états, ch
   ici depuis le dernier passage attend le suivant.
 - Un carnet reçu d'un appareil qui le tient en Yjs, sans état ici, attend son journal, comme un document.
 
+### Diagrammes (#124)
+
+Depuis #124, les pages Diagramme passent aussi par le journal, en un seul état (l'identifiant de la page) :
+
+| Racine                       | Contenu                                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------------------- |
+| `dgMeta`                     | carte des champs du diagramme (`schema`, `mode`, `viewport`, champs inconnus), chacun en texte JSON |
+| `dgNodes`, `dgEdges`         | cartes des formes et des connecteurs : clé = identifiant, valeur = l'objet en texte JSON            |
+| `dgNodeOrder`, `dgEdgeOrder` | tableaux des identifiants, dans l'ordre (affichage, enfants d'une carte mentale)                    |
+| `dgInk`                      | tableau des tracés du tableau blanc, un par élément, en texte JSON                                  |
+
+- Deux appareils qui modifient deux formes différentes gardent les deux changements ; une même forme modifiée des
+  deux côtés suit la règle « dernier écrivain ». Ajouts et suppressions de formes, de connecteurs et de tracés se
+  fusionnent sans copie en conflit (`crates/inkoi-core/src/ydiagram.rs`, testé).
+- Les champs sont rangés en texte JSON : yrs garde les objets dans une table sans ordre, et l'amorce d'un même
+  diagramme doit donner les mêmes octets sur chaque appareil.
+- Amorce, report des écritures et attente d'un état reçu : comme pour les carnets.
+
 ### Évolutions prévues
 
 - Un instantané ne couvre que les mises à jour de son auteur. Le journal d'un appareil retiré du coffre reste donc

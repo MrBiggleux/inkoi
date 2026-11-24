@@ -806,6 +806,13 @@ impl SqliteStore {
         if page.kind == PageKind::Notebook {
             return self.reconcile_notebook_states(&page.id, &page.content, touched);
         }
+        // Diagramme tenu en Yjs (#124) : formes, connecteurs et encre suivent l'écriture.
+        if page.kind == PageKind::Diagram {
+            if previous == Some(&page.content) {
+                return Ok(());
+            }
+            return self.reconcile_diagram_state(&page.id, &page.content);
+        }
         if page.kind != PageKind::Document || previous == Some(&page.content) {
             return Ok(());
         }
@@ -938,6 +945,9 @@ impl SqliteStore {
             if crate::ynotebook::is_notebook_state(&state) {
                 return s.refresh_notebook(id);
             }
+            if crate::ydiagram::is_diagram_state(&state) {
+                return s.refresh_diagram(id, &state);
+            }
             s.refresh_doc_content(id, &state)
         })
     }
@@ -1000,6 +1010,9 @@ impl SqliteStore {
         match self.read_doc_state(id)? {
             Some(state) if !state.awaiting && crate::ynotebook::is_notebook_state(&state.state) => {
                 self.notebook_content_from_states(id)
+            }
+            Some(state) if !state.awaiting && crate::ydiagram::is_diagram_state(&state.state) => {
+                crate::ydiagram::diagram_from_state(&state.state).map(Some)
             }
             Some(state) if !state.awaiting => to_json(&state.state).map(Some),
             _ => Ok(None),

@@ -54,14 +54,14 @@ fn invalid(reason: impl Into<String>) -> CoreError {
     }
 }
 
-fn new_doc(client: u64) -> Doc {
+pub(crate) fn new_doc(client: u64) -> Doc {
     Doc::with_options(Options {
         client_id: yrs::block::ClientID::new(client),
         ..Options::default()
     })
 }
 
-fn load_into(doc: &Doc, parts: &[&[u8]]) -> Result<()> {
+pub(crate) fn load_into(doc: &Doc, parts: &[&[u8]]) -> Result<()> {
     let mut txn = doc.transact_mut();
     for part in parts {
         let decoded = Update::decode_v1(part).map_err(|_| invalid("mise à jour Yjs illisible"))?;
@@ -71,12 +71,12 @@ fn load_into(doc: &Doc, parts: &[&[u8]]) -> Result<()> {
     Ok(())
 }
 
-fn encode_state(doc: &Doc) -> Vec<u8> {
+pub(crate) fn encode_state(doc: &Doc) -> Vec<u8> {
     doc.transact().encode_state_as_update_v1(&StateVector::default())
 }
 
 /// Champs d'une map (`Any` → JSON).
-fn read_fields<T: ReadTxn>(map: &MapRef, txn: &T) -> Map<String, Value> {
+pub(crate) fn read_fields<T: ReadTxn>(map: &MapRef, txn: &T) -> Map<String, Value> {
     map.iter(txn)
         .filter_map(|(key, value)| match value {
             Out::Any(any) => Some((key.to_owned(), any_to_json(&any))),
@@ -86,7 +86,7 @@ fn read_fields<T: ReadTxn>(map: &MapRef, txn: &T) -> Map<String, Value> {
 }
 
 /// Aligne les champs d'une map sur `fields` : clés retirées, valeurs changées seulement.
-fn write_fields(map: &MapRef, txn: &mut yrs::TransactionMut, fields: &Map<String, Value>) -> bool {
+pub(crate) fn write_fields(map: &MapRef, txn: &mut yrs::TransactionMut, fields: &Map<String, Value>) -> bool {
     let old = read_fields(map, txn);
     let mut changed = false;
     let mut removed: Vec<&String> = old.keys().filter(|k| !fields.contains_key(*k)).collect();
@@ -108,7 +108,7 @@ fn write_fields(map: &MapRef, txn: &mut yrs::TransactionMut, fields: &Map<String
 }
 
 /// Chaînes d'un tableau (tracés en JSON, identifiants de pages), dans l'ordre.
-fn read_strings<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<Arc<str>> {
+pub(crate) fn read_strings<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<Arc<str>> {
     array
         .iter(txn)
         .filter_map(|item| match item {
@@ -123,7 +123,7 @@ fn read_strings<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<Arc<str>> {
 /// ailleurs en même temps), celles qui partent ou changent sont supprimées, les nouvelles insérées
 /// à leur place. Une chaîne gardée qui recule dans l'ordre est supprimée puis réinsérée (ordre
 /// d'affichage des tracés : le surligneur sous l'encre, le plus récent au-dessus).
-fn align(array: &ArrayRef, txn: &mut yrs::TransactionMut, new: &[String]) -> bool {
+pub(crate) fn align(array: &ArrayRef, txn: &mut yrs::TransactionMut, new: &[String]) -> bool {
     let old = read_strings(array, txn);
     if old.len() == new.len() && old.iter().zip(new).all(|(a, b)| a.as_ref() == b.as_str()) {
         return false;
@@ -261,7 +261,7 @@ pub fn seed_page(page: &Value, client: u64) -> Vec<u8> {
     encode_state(&doc)
 }
 
-fn read_order<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<String> {
+pub(crate) fn read_order<T: ReadTxn>(array: &ArrayRef, txn: &T) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     array
         .iter(txn)

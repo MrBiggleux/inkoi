@@ -129,7 +129,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   web (format schema.org, désactivé par défaut), livre de recettes en PDF (sommaire par catégorie, une ou deux
   recettes par page),
   partition, livres **Roman** et **Essai** prêts à écrire et à exporter…) et modèles personnels
-- 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
+- 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page ; diagrammes en SVG,
+  PNG ou PDF, et synchronisés forme par forme (deux appareils qui modifient le même diagramme gardent tout)
 - 📦 **Toutes mes données** (Réglages › Données) : une archive ZIP lisible (pages en JSON, pièces jointes, réglages,
   aucun secret) et son import sans rien écraser, dans un dossier à part ; récupération des données de l'ancienne
   version web

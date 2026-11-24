@@ -23,18 +23,29 @@ export async function rasterizeDrawings(content: unknown): Promise<unknown> {
   return visit(content);
 }
 
-/** SVG autonome (aucun script, aucune ressource extérieure) → PNG en données ; `null` sans canevas. */
-async function svgToPng(svg: string): Promise<string | null> {
+/**
+ * SVG autonome (aucun script, aucune ressource extérieure) → PNG en données, agrandi de `scale`,
+ * sur `background` s'il est donné ; `null` sans canevas.
+ */
+export async function svgToPng(
+  svg: string,
+  scale = 1,
+  background?: string,
+): Promise<string | null> {
   try {
     const img = new Image();
     img.src = svgDataUrl(svg);
     await img.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, img.naturalWidth);
-    canvas.height = Math.max(1, img.naturalHeight);
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.drawImage(img, 0, 0);
+    if (background) {
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/png');
   } catch {
     return null;

@@ -1,4 +1,5 @@
 import {
+  Image as ImageIcon,
   FileCode2,
   FileImage,
   FileSpreadsheet,
@@ -27,6 +28,7 @@ const FORMAT_ICONS: Record<ExportFormat, LucideIcon> = {
   html: FileCode2,
   csv: FileSpreadsheet,
   svg: FileImage,
+  png: ImageIcon,
 };
 
 // Un livre a sa propre fenêtre (L1.5) : mise en page, aperçu Typst, PDF du livre entier.

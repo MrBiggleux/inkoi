@@ -346,6 +346,12 @@ fn sync_inner(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncO
     for id in notebooks {
         seeded += usize::from(lock()?.seed_notebook_states(&id)?);
     }
+    // Diagrammes (#124) : même principe, un état par diagramme.
+    // (Liste lue d'abord : le verrou n'est pas tenu pendant la boucle.)
+    let diagrams = lock()?.unseeded_synced_diagrams()?;
+    for id in diagrams {
+        seeded += usize::from(lock()?.seed_diagram_state(&id)?);
+    }
     if seeded > 0 {
         report.absorb(pass(store, db, options)?);
     }
@@ -985,7 +991,7 @@ fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_c
             if yjs
                 && matches!(
                     page.kind,
-                    inkoi_core::PageKind::Document | inkoi_core::PageKind::Notebook
+                    inkoi_core::PageKind::Document | inkoi_core::PageKind::Notebook | inkoi_core::PageKind::Diagram
                 )
             {
                 store.await_doc_state(&page.id)?;

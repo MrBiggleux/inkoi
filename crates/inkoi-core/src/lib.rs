@@ -35,6 +35,7 @@ pub mod tree;
 #[cfg(test)]
 mod ts_export;
 pub mod writing;
+pub mod ydiagram;
 pub mod ydoc;
 pub mod ynotebook;
 
