@@ -113,6 +113,13 @@ export const settings: Messages['settings'] = {
     keepFolderTitle: 'Imported from Google Keep — {date}',
     keepArchive: 'Keep archive',
     keepReport: 'Import from Google Keep',
+    docsHint:
+      'Your Google Docs (or Word) documents as .docx: headings, lists, tables, images, links and footnotes.',
+    docsHowTo:
+      'In Google Docs: File › Download › Microsoft Word (.docx). For all of Drive: takeout.google.com, keeping only “Drive”; then pick the ZIP you receive, its folders are kept. Each file becomes a document (for a book, use the Word manuscript import instead).',
+    docsImport: 'Choose .docx files or a ZIP',
+    docsFolderTitle: 'Imported from Google Docs — {date}',
+    docsReport: 'Import from Google Docs',
     onenoteHint:
       'Your OneNote notebooks, section by section, with ink: from the Microsoft connector (account required).',
     onenoteOpen: 'Open the OneNote connector',

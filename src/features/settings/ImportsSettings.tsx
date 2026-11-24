@@ -15,7 +15,7 @@ import { NotionReportDialog } from './NotionReportDialog';
 
 /**
  * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
- * origine. Applications (Notion, Craft, Obsidian, Evernote, Google Keep, OneNote, Word) puis fichiers (Markdown, texte,
+ * origine. Applications (Notion, Craft, Obsidian, Evernote, Google Keep, Google Docs, OneNote, Word) puis fichiers (Markdown, texte,
  * notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
  * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
  * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
@@ -31,7 +31,7 @@ const datedTitle = (key: MessageKey) =>
     }),
   });
 
-type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep';
+type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep' | 'docs';
 
 /** Une origine d'import : nom, phrase d'accroche, boutons et marche à suivre repliable. */
 function Source({
@@ -210,6 +210,26 @@ export function ImportsSettings() {
             <FolderOpen size={15} aria-hidden /> {t('settings.imports.keepFolder')}
           </button>
         )}
+      </Source>
+      <Source
+        icon="📄"
+        title="Google Docs"
+        hint={t('settings.imports.docsHint')}
+        howTo={t('settings.imports.docsHowTo')}
+      >
+        <button
+          className="btn"
+          disabled={busy !== null}
+          onClick={() =>
+            void run(
+              'docs',
+              () => backend.dataImportDocs(datedTitle('settings.imports.docsFolderTitle')),
+              t('settings.imports.docsReport'),
+            )
+          }
+        >
+          <FileUp size={15} aria-hidden /> {label('docs', t('settings.imports.docsImport'))}
+        </button>
       </Source>
       <Source
         icon={<Notebook size={20} />}

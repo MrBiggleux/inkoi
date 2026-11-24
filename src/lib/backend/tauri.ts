@@ -173,6 +173,7 @@ export const tauriBackend: Backend = {
   dataImportNotion: (folderTitle) => invoke('data_import_notion', { folderTitle }),
   dataImportCraft: (folderTitle) => invoke('data_import_craft', { folderTitle }),
   dataImportEvernote: (folderTitle) => invoke('data_import_evernote', { folderTitle }),
+  dataImportDocs: (folderTitle) => invoke('data_import_docs', { folderTitle }),
   dataImportKeep: (folderTitle, { archiveTitle, folder }) =>
     invoke('data_import_keep', { folderTitle, archiveTitle, folder }),
   dataImportMarkdown: (folderTitle, { obsidian, folder }) =>

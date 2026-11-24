@@ -408,6 +408,11 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     cherchées aussi sous une autre extension (écart connu de Takeout), `annotations` en aperçus de lien. Libellés et
     épingles par `Plan::with_meta`, notes archivées dans un sous-dossier dont le titre vient de l'interface, corbeille
     ignorée, identifiant stable par chemin du `.json`. Moteur démo : texte et listes (`demoKeep.ts`).
+  - **Google Docs et Word en documents** (`inkoi_core::docs_import`, commande `data_import_docs`) : `.docx` ou ZIP
+    Takeout de Drive (ses `.docx`, `Takeout/Drive/` retiré, dossiers recréés, fichiers de verrou `~$` ignorés), lus
+    par le lecteur du manuscrit (`docx::read`) ; un document par fichier, titre des propriétés sinon nom du fichier
+    (un premier paragraphe identique retiré), styles de titre en titres 1 à 3, images lourdes réduites
+    (`shrink_image`). Moteur démo : une page vide par fichier (le navigateur ne lit pas le .docx).
   - **Markdown, texte et Obsidian** (commande `data_import_markdown`, Réglages › Imports) : le même lecteur avec une
     variante `craft::Flavor` (`Markdown`, `Obsidian`), qui choisit l'espace de noms des identifiants, l'icône du
     dossier et les fichiers lus comme documents (`.txt` pour Markdown : un paragraphe par ligne, sans

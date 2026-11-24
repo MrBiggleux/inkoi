@@ -122,6 +122,13 @@ export const settings = {
     keepFolderTitle: 'Importé de Google Keep — {date}',
     keepArchive: 'Archives Keep',
     keepReport: 'Import depuis Google Keep',
+    docsHint:
+      'Vos documents Google Docs (ou Word) en .docx : titres, listes, tableaux, images, liens et notes de bas de page.',
+    docsHowTo:
+      'Dans Google Docs : Fichier › Télécharger › Microsoft Word (.docx). Pour tout Drive : takeout.google.com, en ne gardant que « Drive » ; choisissez alors le ZIP reçu, ses dossiers sont gardés. Chaque fichier devient un document (pour un livre, utilisez plutôt l’import d’un manuscrit Word).',
+    docsImport: 'Choisir des .docx ou un ZIP',
+    docsFolderTitle: 'Importé de Google Docs — {date}',
+    docsReport: 'Import depuis Google Docs',
     onenoteHint:
       'Vos carnets OneNote, section par section, avec l’encre : depuis le connecteur Microsoft (compte requis).',
     onenoteOpen: 'Ouvrir le connecteur OneNote',

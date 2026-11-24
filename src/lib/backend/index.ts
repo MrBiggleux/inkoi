@@ -325,6 +325,11 @@ export interface Backend {
    * archivées vont dans un sous-dossier `archiveTitle`, celles de la corbeille sont ignorées.
    * `null` si l'utilisateur annule.
    */
+  /**
+   * Importe des documents Google Docs ou Word (`.docx`, ou ZIP Takeout de Drive, dossiers
+   * gardés) : un document par fichier, styles de titre en titres. `null` si l'utilisateur annule.
+   */
+  dataImportDocs(folderTitle: string): Promise<NotionReport | null>;
   dataImportKeep(
     folderTitle: string,
     options: { archiveTitle: string; folder: boolean },

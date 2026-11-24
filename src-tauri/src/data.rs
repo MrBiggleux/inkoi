@@ -392,6 +392,56 @@ pub async fn data_import_keep(
     .map_err(|e| err!(Internal).detail(e))?
 }
 
+/// Importe des documents Google Docs ou Word (`.docx`, ou ZIP Takeout de Drive) choisis dans le
+/// dialogue : un document Inkoi par fichier. Mêmes règles que les autres imports.
+#[tauri::command]
+pub async fn data_import_docs(
+    app: AppHandle,
+    window: WebviewWindow,
+    folder_title: String,
+) -> CmdResult<Option<NotionReport>> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("Google Docs, Word (.docx, ZIP)", &["docx", "zip"])
+        .pick_files(move |paths| {
+            let _ = sender.send(paths);
+        });
+    let Some(paths) = receiver.await.map_err(|_| err!(Interrupted))? else {
+        return Ok(None);
+    };
+    let paths = paths
+        .into_iter()
+        .map(|p| p.into_path().map_err(|e| err!(Io).detail(e)))
+        .collect::<CmdResult<Vec<_>>>()?;
+    if paths.is_empty() {
+        return Ok(None);
+    }
+    let files = attachments_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<NotionReport>> {
+        let state = app.state::<AppState>();
+        let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
+        let mut read = Vec::new();
+        for path in &paths {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            read.push((name, std::fs::read(path)?));
+        }
+        let plan = inkoi_core::docs_import::plan(&read, &existing).map_err(|e| match e {
+            notion::NotionError::NotAnExport => err!(NoNotesToImport),
+            other => other.into(),
+        })?;
+        let store = db::writer(&state)?;
+        Ok(Some(plan.commit(&store, &files, &folder_title)?))
+    })
+    .await
+    .map_err(|e| err!(Internal).detail(e))?
+}
+
 /// Réglages repris d'une archive : ceux de l'interface. Le choix du fournisseur d'IA n'en fait pas
 /// partie : l'IA reste désactivée tant que l'utilisateur ne l'a pas choisie sur cet appareil. Les
 /// blocs de commande non plus (#318) : une archive ne peut ni les activer ni confirmer une commande.

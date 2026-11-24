@@ -1785,6 +1785,42 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       return writeConverted(this, converted, folderTitle, '💡');
     },
 
+    /* Google Docs : le navigateur ne lit pas les .docx ; une page vide par fichier, titrée par son
+       nom (le cœur lit le contenu, `inkoi_core::docs_import`). */
+    async dataImportDocs(folderTitle) {
+      const file = await pick('.docx,.zip');
+      if (!file) return null;
+      const name = file instanceof File ? file.name.replace(/\.(docx|zip)$/i, '') : '';
+      const id = `docs-${name.toLowerCase()}`;
+      return writeConverted(
+        this,
+        {
+          pages: [
+            {
+              id,
+              parentId: null,
+              title: name,
+              icon: null,
+              kind: 'document',
+              content: { type: 'doc', content: [{ type: 'paragraph' }] },
+              position: 1,
+            },
+          ],
+          attachments: [],
+          report: {
+            databases: 0,
+            rows: 0,
+            attachments: 0,
+            skipped: 0,
+            issues: [],
+            issuesOmitted: 0,
+          },
+        },
+        folderTitle,
+        '📄',
+      );
+    },
+
     async saveAttachment(data, name) {
       const id = crypto.randomUUID();
       attachments.set(id, { name, data });

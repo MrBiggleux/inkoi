@@ -112,6 +112,13 @@ export const settings: Messages['settings'] = {
     keepFolderTitle: 'Uvezeno iz Google Keepa — {date}',
     keepArchive: 'Keep arhiva',
     keepReport: 'Uvoz iz Google Keepa',
+    docsHint:
+      'Vaši Google Docs (ili Word) dokumenti kao .docx: naslovi, liste, tabele, slike, linkovi i fusnote.',
+    docsHowTo:
+      'U Google Docs: Datoteka › Preuzmi › Microsoft Word (.docx). Za ceo Drive: takeout.google.com, samo „Drive”; zatim izaberite primljeni ZIP, njegove fascikle se čuvaju. Svaka datoteka postaje dokument (za knjigu koristite uvoz Word rukopisa).',
+    docsImport: 'Izaberite .docx datoteke ili ZIP',
+    docsFolderTitle: 'Uvezeno iz Google Docs — {date}',
+    docsReport: 'Uvoz iz Google Docs',
     onenoteHint:
       'Vaše OneNote sveske, odeljak po odeljak, sa mastilom: preko Microsoft konektora (potreban nalog).',
     onenoteOpen: 'Otvori OneNote konektor',
