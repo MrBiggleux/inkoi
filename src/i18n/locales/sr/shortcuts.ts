@@ -13,6 +13,7 @@ export const shortcuts: Messages['shortcuts'] = {
     book: 'Knjiga',
     notebook: 'Rukopisne sveske',
     mindmap: 'Mentalne mape',
+    board: 'Bela tabla',
     tree: 'Stablo stranica',
     tabs: 'Kartice',
   },
@@ -75,5 +76,10 @@ export const shortcuts: Messages['shortcuts'] = {
     mindEdit: 'Mentalna mapa: izmeni tekst',
     mindReorder: 'Mentalna mapa: pomeri gore ili dole među braćom',
     mindLevel: 'Mentalna mapa: promeni stranu ili nivo',
+    boardSelect: 'Bela tabla: izaberi i pomeri',
+    boardPen: 'Bela tabla: olovka',
+    boardHighlighter: 'Bela tabla: marker',
+    boardEraser: 'Bela tabla: gumica',
+    boardLasso: 'Bela tabla: laso',
   },
 };

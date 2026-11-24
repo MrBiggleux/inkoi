@@ -294,4 +294,22 @@ export const diagram: Messages['diagram'] = {
     keyboardHint:
       '{child}: dete · {sibling}: brat · {outdent}: nivo gore · {fold}: skupi · {reorder}: preuredi · {edit} ili slovo: piši',
   },
+  board: {
+    start: 'Započni belu tablu',
+    toolbar: 'Bela tabla',
+    tool: 'Alat',
+    tools: {
+      select: 'Izaberi',
+      pen: 'Olovka',
+      highlighter: 'Marker',
+      eraser: 'Gumica',
+      lasso: 'Laso',
+    },
+    add: {
+      note: 'Dodaj belešku',
+      frame: 'Dodaj okvir',
+      text: 'Dodaj tekst',
+    },
+    hint: 'Pišite olovkom, postavljajte beleške i okvire: okvir nosi ono što sadrži.',
+  },
 };

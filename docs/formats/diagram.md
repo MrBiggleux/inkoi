@@ -41,14 +41,14 @@ d'affichage (React Flow) : l'éditeur le traduit à l'ouverture et à l'enregist
 
 ## Champs
 
-| Champ      | Type                              | Rôle                                                                                         |
-| ---------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
-| `schema`   | entier                            | Version du format. Une version inconnue (plus récente) n'est jamais ouverte en écriture.     |
-| `mode`     | `flow`, `org`, `mindmap`, `board` | Type de diagramme : `mindmap`, carte mentale (#120, voir plus bas) ; `board` réservé (#122). |
-| `nodes`    | liste de formes                   | Voir ci-dessous.                                                                             |
-| `edges`    | liste de connecteurs              | Voir ci-dessous.                                                                             |
-| `ink`      | liste                             | Calque d'encre du tableau blanc (#122) ; gardé tel quel en attendant.                        |
-| `viewport` | `{ x, y, zoom }`                  | Dernière vue du canevas.                                                                     |
+| Champ      | Type                              | Rôle                                                                                                |
+| ---------- | --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `schema`   | entier                            | Version du format. Une version inconnue (plus récente) n'est jamais ouverte en écriture.            |
+| `mode`     | `flow`, `org`, `mindmap`, `board` | Type de diagramme : `mindmap`, carte mentale (#120) ; `board`, tableau blanc (#122). Voir plus bas. |
+| `nodes`    | liste de formes                   | Voir ci-dessous.                                                                                    |
+| `edges`    | liste de connecteurs              | Voir ci-dessous.                                                                                    |
+| `ink`      | liste                             | Calque d'encre du tableau blanc (#122) : tracés des carnets, voir plus bas.                         |
+| `viewport` | `{ x, y, zoom }`                  | Dernière vue du canevas.                                                                            |
 
 **Forme** (`nodes[]`) :
 
@@ -80,6 +80,17 @@ lu comme un arbre.
   changement : une carte reste lisible telle quelle par un lecteur qui ne connaît que les flux ;
 - les connecteurs de l'arbre sont des courbes sans flèche (`path: "curve"`, `arrow: "none"`),
   accrochés du côté de l'enfant ; sans couleur propre, ils prennent celle de leur branche.
+
+**Tableau blanc** (`mode: "board"`, #122, `src/features/diagram/board.ts`) : des formes libres
+(notes `note`, cadres `container`, textes `text`, et toute la bibliothèque) et un calque d'encre.
+
+- `ink` : tracés au format des carnets (`InkStroke` : `id`, `tool` `pen` ou `highlighter`,
+  `color`, `size`, `points` `{ x, y, p }`), en coordonnées du canevas comme les formes ; la
+  couleur `currentColor` suit le texte du thème ;
+- une entrée de `ink` illisible (tracé abîmé, version plus récente) est **gardée telle quelle**
+  et n'est pas tracée ;
+- un cadre déplacé emporte les formes et les tracés qu'il contient entièrement ; rien n'est
+  enregistré pour cela, l'appartenance se lit à la position.
 
 **Import** (#234, `src/features/diagram/import/`) : draw.io (`.drawio`, `.xml`, `.drawio.svg`,
 pages compressées ou non) et Visio (`.vsdx`) deviennent des formes et connecteurs de ce format,

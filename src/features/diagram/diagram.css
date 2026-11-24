@@ -742,3 +742,99 @@ textarea.dg-editor {
     transition: none;
   }
 }
+
+/* Tableau blanc (C1.4) : calque d'encre et outils (BoardInk.tsx, BoardBar.tsx). */
+.dg-ink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  color: var(--text);
+  pointer-events: none;
+}
+.dg-ink-selection {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 6 4;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.dg-ink-live {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+  pointer-events: none;
+  touch-action: none;
+}
+.dg-ink-live.active {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.dg-ink-live.tool-lasso {
+  cursor: default;
+}
+.dg-board-bar .dg-style-group.plain {
+  padding-left: 0;
+  border: none;
+  background: none;
+}
+.dg-start-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.dg-latency {
+  position: absolute;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+}
+/* Pastilles de couleur et d'épaisseur, comme le bloc Dessin des documents. */
+.dg-board-bar .drawing-color {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--text);
+  cursor: pointer;
+}
+.dg-board-bar .drawing-color.on {
+  border-color: var(--bg-elev);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.dg-board-bar .drawing-size {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+.dg-board-bar .drawing-size span {
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.dg-board-bar .drawing-size.on {
+  background: var(--accent-soft);
+}
+.dg-board-bar .drawing-count {
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.dg-board-bar .segmented button {
+  min-height: 28px;
+}

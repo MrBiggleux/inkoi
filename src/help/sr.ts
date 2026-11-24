@@ -251,7 +251,7 @@ export const sr: HelpContent = {
       summary:
         'Mentalne mape tastaturom, organigrami i dijagrami toka u stilu Visia ili draw.io, sa uvozom.',
       keywords:
-        'dijagram mentalna mapa grana skupi oblik konektor strelica organigram tok bpmn uml mreža maketa visio drawio uvoz poravnaj mreža',
+        'dijagram bela tabla mastilo olovka laso okvir mentalna mapa grana skupi oblik konektor strelica organigram tok bpmn uml mreža maketa visio drawio uvoz poravnaj mreža',
       blocks: [
         {
           type: 'p',
@@ -278,6 +278,19 @@ export const sr: HelpContent = {
             '{key:mindReorder} menja redosled braće; {key:mindLevel} prebacuje granu na drugu stranu, a dalje spušta ili podiže čvor za nivo.',
             'Strelice se kreću po mapi; {key:mindEdit} ili samo jedno slovo počinje pisanje; Del uklanja granu.',
             'Svaka grana prvog nivoa dobija svoju boju, koju dele njene ideje; traka je menja za celu granu.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Bela tabla**: na praznom dijagramu izaberite „Započni belu tablu”. Tu su alati beležnica, na platnu: olovka, marker, gumica (po potezu ili po oblasti), oblici prepoznati posle zadržavanja, laso.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Jedno slovo po alatu: {key:boardSelect} izbor, {key:boardPen} olovka, {key:boardHighlighter} marker, {key:boardEraser} gumica, {key:boardLasso} laso.',
+            'Traka dodaje **belešku**, **okvir** ili **tekst**; cela biblioteka oblika ostaje dostupna.',
+            'Pomeranje **okvira** nosi oblike i poteze koje u potpunosti sadrži.',
+            '**Laso** uzima mastilo i oblike: prevucite izbor, promenite boju mastila, Del ga briše, strelice ga pomeraju.',
           ],
         },
       ],

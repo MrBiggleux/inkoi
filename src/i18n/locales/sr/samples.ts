@@ -530,6 +530,7 @@ export const samples: Messages['samples'] = {
     inspirations: 'Inspiracija',
     architecture: 'Arhitektura aplikacije',
     mindmap: 'Pokretanje sajta',
+    board: 'Retrospektiva sprinta',
   },
 
   leaveFlow: {
@@ -598,5 +599,16 @@ export const samples: Messages['samples'] = {
     budget: 'Budžet',
     hosting: 'Hosting',
     ads: 'Oglašavanje',
+  },
+  board: {
+    title: 'Retrospektiva sprinta 14',
+    good: 'Šta je dobro prošlo',
+    better: 'Za poboljšanje',
+    g1: 'Uspešna demonstracija klijentu',
+    g2: 'Brze revizije koda',
+    g3: 'Manje sastanaka',
+    b1: 'Spori lokalni testovi',
+    b2: 'Loše podeljeni zadaci',
+    b3: 'Ideja: dan bez sastanaka',
   },
 };

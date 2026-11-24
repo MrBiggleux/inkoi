@@ -34,7 +34,7 @@ import { toast } from '@/store/toasts';
 import { usePageSaver } from '@/store/workspace';
 import { Modal } from '@/bestiaire/Modal';
 import { Select } from '@/bestiaire/Select';
-import { FileInput, Network } from 'lucide-react';
+import { FileInput, Network, PenTool } from 'lucide-react';
 import type { DiagramContent, DiagramEdge, DiagramNode, ShapeKind, Side } from './model';
 import {
   alignmentGuides,
@@ -70,6 +70,15 @@ import { ShapeActionsContext } from './shapeActions';
 import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
 import { StylePanel } from './StylePanel';
 import { MindmapBar } from './MindmapBar';
+import { BoardBar } from './BoardBar';
+import { BoardInk, type BoardTool } from './BoardInk';
+import { frameContents, moveItems, readInk, withInk } from './board';
+import { AUTO_COLOR } from '@/features/ink/drawingSvg';
+import type { EraserMode } from '@/features/ink/eraser';
+import { LATENCY_TARGET, useInkLatency } from '@/features/ink/inkLatency';
+import { removeStrokes, restyleStrokes } from '@/features/ink/lasso';
+import { HIGHLIGHTERS } from '@/features/theme/contentColors';
+import { useDevTools } from '@/store/devtools';
 import {
   addChild,
   addSibling,
@@ -106,6 +115,19 @@ import './diagram.css';
 import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 
 const NODE_TYPES = { shape: ShapeNode };
+
+/** Lettre d'un outil du tableau blanc (V, P, H, E, L), sans modificateur. */
+const BOARD_KEYS: Record<string, BoardTool> = {
+  v: 'select',
+  p: 'pen',
+  h: 'highlighter',
+  e: 'eraser',
+  l: 'lasso',
+};
+const toolKey = (event: KeyboardEvent) =>
+  event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
+    ? undefined
+    : BOARD_KEYS[event.key.toLowerCase()];
 
 /**
  * Mesure du texte d'une carte mentale avec la police de l'interface (canevas 2D hors écran) ;
@@ -234,6 +256,19 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
   );
 
   const mindmap = diagram.mode === 'mindmap';
+  const board = diagram.mode === 'board';
+  // Tableau blanc (#122) : outil et encre choisis, tracés pris au lasso.
+  const [tool, setTool] = useState<BoardTool>('select');
+  const [inkColor, setInkColor] = useState(AUTO_COLOR);
+  const [highlight, setHighlight] = useState(HIGHLIGHTERS[0]);
+  const [inkSize, setInkSize] = useState(6);
+  const [eraserMode, setEraserMode] = useState<EraserMode>('stroke');
+  const [inkShapes, setInkShapes] = useState(true);
+  const [inkSelection, setInkSelection] = useState<ReadonlySet<string>>(() => new Set());
+  const strokes = useMemo(() => readInk(diagram.ink), [diagram.ink]);
+  const latency = useInkLatency(useDevTools((s) => s.inkLatency));
+  // Cadre déplacé : ce qu'il contenait au début du glisser, qui le suit.
+  const frameDrag = useRef<{ nodes: string[]; strokes: string[] } | null>(null);
   // Carte ouverte : mise en page avec la police de cet appareil, une fois les polices chargées.
   useEffect(() => {
     if (initial.mode !== 'mindmap') return;
@@ -431,28 +466,47 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
         setGuides(
           aligned && (aligned.vertical.length || aligned.horizontal.length) ? aligned : null,
         );
-        commit(
-          (d) =>
-            updateNodes(d, [...moves.map((m) => m.id), ...sizes.map((c) => c.id)], (n) => {
-              const move = moves.find((m) => m.id === n.id);
-              const size = sizes.find((c) => c.id === n.id);
-              return {
-                ...(move && (aligned ? { x: aligned.x, y: aligned.y } : move.position)),
-                ...(size && {
-                  width: snap(size.dimensions!.width),
-                  height: snap(size.dimensions!.height),
-                }),
-              };
-            }),
-          first,
-        );
+        // Tableau blanc : un cadre emporte les formes et les tracés qu'il contient.
+        if (first && board && moves.length === 1 && !sizes.length) {
+          const moving = current.current.nodes.find((n) => n.id === moves[0].id);
+          frameDrag.current =
+            moving?.shape === 'container' ? frameContents(current.current, moving.id) : null;
+        }
+        const frame = frameDrag.current;
+        commit((d) => {
+          let next = updateNodes(d, [...moves.map((m) => m.id), ...sizes.map((c) => c.id)], (n) => {
+            const move = moves.find((m) => m.id === n.id);
+            const size = sizes.find((c) => c.id === n.id);
+            return {
+              ...(move && (aligned ? { x: aligned.x, y: aligned.y } : move.position)),
+              ...(size && {
+                width: snap(size.dimensions!.width),
+                height: snap(size.dimensions!.height),
+              }),
+            };
+          });
+          if (frame) {
+            const before = d.nodes.find((n) => n.id === moves[0].id);
+            const after = next.nodes.find((n) => n.id === moves[0].id);
+            if (before && after)
+              next = moveItems(
+                next,
+                frame.nodes.filter((id) => !moves.some((m) => m.id === id)),
+                frame.strokes,
+                after.x - before.x,
+                after.y - before.y,
+              );
+          }
+          return next;
+        }, first);
       }
       if (ended) {
         gesture.current = false;
+        frameDrag.current = null;
         setGuides(null);
       }
     },
-    [commit, nodes, select, selectedEdges],
+    [board, commit, nodes, select, selectedEdges],
   );
 
   const onEdgesChange = useCallback(
@@ -599,9 +653,27 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
   };
 
   const removeSelection = useCallback(() => {
-    commit((d) => removeItems(d, selectedNodes, selectedEdges));
+    commit((d) => {
+      const left = removeItems(d, selectedNodes, selectedEdges);
+      return inkSelection.size
+        ? withInk(left, removeStrokes(readInk(left.ink), inkSelection))
+        : left;
+    });
     select([]);
-  }, [commit, select, selectedNodes, selectedEdges]);
+    setInkSelection(new Set());
+  }, [commit, select, selectedNodes, selectedEdges, inkSelection]);
+
+  /** Tableau blanc : choix d'un outil ; la sélection au lasso ne survit qu'au lasso. */
+  const chooseTool = useCallback((next: BoardTool) => {
+    setTool(next);
+    if (next !== 'lasso') setInkSelection(new Set());
+  }, []);
+
+  /** Tableau blanc : pose une note, un cadre ou un texte au centre de la vue, à écrire aussitôt. */
+  const addOnBoard = (shape: ShapeKind) => {
+    setTool('select');
+    add(shape);
+  };
 
   const duplicate = useCallback(
     (source = selectionOf(current.current, selectedNodes), offset?: number) => {
@@ -805,6 +877,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     if (matchesShortcut(event, 'redo')) return run(() => travel(redo));
     if (mod && key === 'a') return run(() => select(current.current.nodes.map((n) => n.id)));
     if (mindmap) return mod ? undefined : onMindKeyDown(event, run);
+    if (board && toolKey(event)) return run(() => chooseTool(toolKey(event)!));
     if (matchesShortcut(event, 'duplicate')) return run(() => duplicate());
     if (mod && key === 'c' && selectedNodes.size) {
       clipboard.current = selectionOf(current.current, selectedNodes);
@@ -827,10 +900,13 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     if (event.key === 'Escape')
       return run(() => {
         select([]);
+        setInkSelection(new Set());
         releaseTab.current = true;
       });
     if (event.key === 'Delete' || event.key === 'Backspace')
-      return selectedNodes.size || selectedEdges.size ? run(removeSelection) : undefined;
+      return selectedNodes.size || selectedEdges.size || inkSelection.size
+        ? run(removeSelection)
+        : undefined;
     if (event.key === 'Enter') {
       if (selectedNodes.size === 1) return run(() => setEditing([...selectedNodes][0]));
       if (selectedEdges.size === 1) return run(() => labelRef.current?.focus());
@@ -844,6 +920,12 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       ArrowDown: [0, 1],
     };
     const arrow = arrows[event.key];
+    // Tableau blanc : la sélection au lasso (tracés et formes) bouge d'un bloc.
+    if (arrow && inkSelection.size)
+      return run(() => {
+        const step = event.shiftKey ? 1 : GRID;
+        commit((d) => moveItems(d, selectedNodes, inkSelection, arrow[0] * step, arrow[1] * step));
+      });
     if (arrow && selectedNodes.size)
       return run(() => {
         // Flèches : un pas de grille ; Maj : un pixel.
@@ -956,6 +1038,41 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
             )}
           </div>
         )}
+        {!readOnly && board && (
+          // Tableau blanc : les outils ont leur propre rangée, la barre de style garde la sienne
+          // (le canevas ne saute pas quand la sélection change).
+          <div
+            className="dg-toolbar"
+            // Les lettres des outils marchent aussi depuis la barre (après un clic sur un outil).
+            onKeyDown={(event) => {
+              const next = toolKey(event);
+              if (!next || typing(event.target)) return;
+              event.preventDefault();
+              chooseTool(next);
+            }}
+          >
+            <BoardBar
+              tool={tool}
+              onTool={chooseTool}
+              ink={inkColor}
+              onInk={setInkColor}
+              highlight={highlight}
+              onHighlight={setHighlight}
+              size={inkSize}
+              onSize={setInkSize}
+              eraser={eraserMode}
+              onEraser={setEraserMode}
+              shapes={inkShapes}
+              onShapes={setInkShapes}
+              selected={inkSelection.size}
+              onRecolor={(color) =>
+                commit((d) => withInk(d, restyleStrokes(readInk(d.ink), inkSelection, { color })))
+              }
+              onDelete={removeSelection}
+              onAdd={addOnBoard}
+            />
+          </div>
+        )}
         {!readOnly && !mindmap && (
           // Rangée fixe au-dessus du canevas : la barre de style ne cache jamais une forme.
           <div className="dg-toolbar">
@@ -995,7 +1112,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
         )}
         <div
           ref={wrapper}
-          className={`dg-canvas${mindmap ? ' dg-mindmap' : ''}`}
+          className={`dg-canvas${mindmap ? ' dg-mindmap' : ''}${board ? ` dg-board tool-${tool}` : ''}`}
           role="application"
           tabIndex={0}
           aria-label={t('diagram.canvas')}
@@ -1024,7 +1141,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
               disableKeyboardA11y
               selectionKeyCode="Shift"
               multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
-              nodesDraggable={!readOnly && !editing && !mindmap}
+              nodesDraggable={!readOnly && !editing && !mindmap && tool === 'select'}
               nodesConnectable={!readOnly && !mindmap}
               // Espace replie un nœud de carte mentale : elle ne sert pas à faire glisser la vue.
               panActivationKeyCode={mindmap ? null : 'Space'}
@@ -1040,6 +1157,28 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
               <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.2} />
               <Controls showInteractive={false} />
               <MiniMap pannable zoomable ariaLabel={t('diagram.minimap')} />
+              {board && (
+                <BoardInk
+                  tool={readOnly ? 'select' : tool}
+                  color={tool === 'highlighter' ? highlight : inkColor}
+                  size={inkSize}
+                  eraser={eraserMode}
+                  shapes={inkShapes}
+                  strokes={strokes}
+                  nodes={diagram.nodes}
+                  selection={inkSelection}
+                  selectedNodes={selectedNodes}
+                  onStrokes={(next) => commit((d) => withInk(d, next))}
+                  onSelect={(strokeIds, nodeIds) => {
+                    setInkSelection(new Set(strokeIds));
+                    select(nodeIds);
+                  }}
+                  onMove={(dx, dy) =>
+                    commit((d) => moveItems(d, selectedNodes, inkSelection, dx, dy))
+                  }
+                  onStrokeTime={latency.record}
+                />
+              )}
               {guides && (
                 <ViewportPortal>
                   {guides.vertical.map((g, i) => (
@@ -1066,14 +1205,45 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
               )}
             </ReactFlow>
           </ShapeActionsContext.Provider>
-          {diagram.nodes.length === 0 && !readOnly && (
+          {diagram.nodes.length === 0 && !readOnly && (board ? !strokes.length : true) && (
             <div className="dg-empty">
-              {!mindmap && <p>{t('diagram.empty')}</p>}
-              <button type="button" className="btn dg-start" onClick={mindActions.start}>
-                <Network size={16} aria-hidden />{' '}
-                {t(mindmap ? 'diagram.mindmap.placeCentral' : 'diagram.mindmap.start')}
-              </button>
+              {board ? (
+                <p>{t('diagram.board.hint')}</p>
+              ) : (
+                <>
+                  {!mindmap && <p>{t('diagram.empty')}</p>}
+                  <span className="dg-start-row">
+                    <button type="button" className="btn dg-start" onClick={mindActions.start}>
+                      <Network size={16} aria-hidden />{' '}
+                      {t(mindmap ? 'diagram.mindmap.placeCentral' : 'diagram.mindmap.start')}
+                    </button>
+                    {!mindmap && (
+                      <button
+                        type="button"
+                        className="btn dg-start"
+                        onClick={() => {
+                          commit((d) => ({ ...d, mode: 'board' }));
+                          setTool('pen');
+                        }}
+                      >
+                        <PenTool size={16} aria-hidden /> {t('diagram.board.start')}
+                      </button>
+                    )}
+                  </span>
+                </>
+              )}
             </div>
+          )}
+          {latency.stats && (
+            <p className="ink-latency dg-latency" aria-live="off">
+              {t('ink.latency', {
+                median: latency.stats.median.toFixed(1),
+                p95: latency.stats.p95.toFixed(1),
+                max: latency.stats.max.toFixed(1),
+                count: latency.stats.count,
+              })}
+              {latency.stats.p95 > LATENCY_TARGET && <strong> · {t('ink.latencySlow')}</strong>}
+            </p>
           )}
           <span id={`${connectId}-hint`} className="dg-live">
             {mindmap

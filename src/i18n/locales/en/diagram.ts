@@ -285,4 +285,22 @@ export const diagram: Messages['diagram'] = {
     keyboardHint:
       '{child}: child · {sibling}: sibling · {outdent}: up a level · {fold}: fold · {reorder}: reorder · {edit} or a letter: type',
   },
+  board: {
+    start: 'Start a whiteboard',
+    toolbar: 'Whiteboard',
+    tool: 'Tool',
+    tools: {
+      select: 'Select',
+      pen: 'Pen',
+      highlighter: 'Highlighter',
+      eraser: 'Eraser',
+      lasso: 'Lasso',
+    },
+    add: {
+      note: 'Add a note',
+      frame: 'Add a frame',
+      text: 'Add a text',
+    },
+    hint: 'Write with the pen, place notes and frames: a frame carries what it holds.',
+  },
 };

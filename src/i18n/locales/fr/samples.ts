@@ -537,6 +537,7 @@ export const samples = {
     inspirations: 'Inspirations',
     architecture: 'Architecture applicative',
     mindmap: 'Lancement du site',
+    board: 'Rétrospective du sprint',
   },
 
   /** Diagramme d'exemple : demande de congés. */
@@ -609,5 +610,17 @@ export const samples = {
     budget: 'Budget',
     hosting: 'Hébergement',
     ads: 'Publicité',
+  },
+  /** Tableau blanc d'exemple : rétrospective. */
+  board: {
+    title: 'Rétrospective du sprint 14',
+    good: 'Ce qui a bien marché',
+    better: 'À améliorer',
+    g1: 'Démo client réussie',
+    g2: 'Revues de code rapides',
+    g3: 'Moins de réunions',
+    b1: 'Tests lents en local',
+    b2: 'Tickets mal découpés',
+    b3: 'Idée : une journée sans réunion',
   },
 };

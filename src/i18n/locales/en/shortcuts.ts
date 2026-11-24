@@ -13,6 +13,7 @@ export const shortcuts: Messages['shortcuts'] = {
     book: 'Book',
     notebook: 'Handwritten notebooks',
     mindmap: 'Mind maps',
+    board: 'Whiteboard',
     tree: 'Page tree',
     tabs: 'Tabs',
   },
@@ -75,5 +76,10 @@ export const shortcuts: Messages['shortcuts'] = {
     mindEdit: 'Mind map: edit the text',
     mindReorder: 'Mind map: move up or down among siblings',
     mindLevel: 'Mind map: change side or level',
+    boardSelect: 'Whiteboard: select and move',
+    boardPen: 'Whiteboard: pen',
+    boardHighlighter: 'Whiteboard: highlighter',
+    boardEraser: 'Whiteboard: eraser',
+    boardLasso: 'Whiteboard: lasso',
   },
 };

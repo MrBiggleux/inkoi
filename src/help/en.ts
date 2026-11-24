@@ -244,7 +244,7 @@ export const en: HelpContent = {
       title: 'Diagrams',
       summary: 'Org charts and flowcharts in the style of Visio or draw.io, imports included.',
       keywords:
-        'diagram mind map mindmap branch fold shape connector arrow org chart flowchart bpmn uml network mockup visio drawio import align grid',
+        'diagram whiteboard ink pen lasso frame mind map mindmap branch fold shape connector arrow org chart flowchart bpmn uml network mockup visio drawio import align grid',
       blocks: [
         {
           type: 'p',
@@ -271,6 +271,19 @@ export const en: HelpContent = {
             '{key:mindReorder} changes the order of siblings; {key:mindLevel} moves a branch to the other side, or further out moves a node down or up a level.',
             'The arrows move around the map; {key:mindEdit} or just a letter starts typing; Del removes the branch.',
             'Each first-level branch gets its own colour, shared by its ideas; the bar changes it for the whole branch.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Whiteboard**: on an empty diagram, choose “Start a whiteboard”. The notebook tools are there, on the canvas: pen, highlighter, eraser (by stroke or by area), shapes recognised after a hold, lasso.',
+        },
+        {
+          type: 'list',
+          items: [
+            'One letter per tool: {key:boardSelect} select, {key:boardPen} pen, {key:boardHighlighter} highlighter, {key:boardEraser} eraser, {key:boardLasso} lasso.',
+            'The bar adds a **note**, a **frame** or a **text**; the whole shape library is still there.',
+            'Moving a **frame** carries the shapes and strokes it fully contains.',
+            'The **lasso** takes ink and shapes: drag the selection, recolour the ink, Del removes it, the arrows move it.',
           ],
         },
       ],

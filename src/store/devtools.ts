@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 interface DevToolsState {
-  /** Mesure de la latence du trait dans les carnets (ADR 0007, #93). */
+  /** Mesure de la latence du trait dans les carnets et le tableau blanc (ADR 0007, #93, #122). */
   inkLatency: boolean;
   setInkLatency: (on: boolean) => void;
 }

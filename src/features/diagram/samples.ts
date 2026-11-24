@@ -3,6 +3,9 @@ import type { DiagramContent, DiagramEdge, DiagramNode, ShapeKind } from './mode
 import { shapeDef } from './library';
 import { addChild, estimateMeasure, layoutMindmap, startMindmap, toggleFold } from './mindmap';
 import { emptyDiagram } from './ops';
+import type { InkStroke } from '@/lib/types';
+import { AUTO_COLOR } from '@/features/ink/drawingSvg';
+import { DRAWING_INKS, HIGHLIGHTERS } from '@/features/theme/contentColors';
 
 /**
  * Exemple de flux pour la démo : une demande de congés, avec une décision, une base de
@@ -167,4 +170,78 @@ export function launchMindmap(): DiagramContent {
   add(budget, 'ads');
   d = toggleFold(d, budget);
   return { ...layoutMindmap(d, estimateMeasure), viewport: { x: 150, y: 20, zoom: 0.9 } };
+}
+
+/**
+ * Tableau blanc d'exemple (#122) : une rétrospective, avec deux cadres, des notes et quelques
+ * traits d'encre (cercle autour d'une idée, flèche, surlignage du titre).
+ */
+export function retroBoard(): DiagramContent {
+  const text = (key: keyof Messages['samples']['board']) => t(`samples.board.${key}`);
+  const nodes: DiagramNode[] = [];
+  const place = (
+    id: string,
+    shape: ShapeKind,
+    x: number,
+    y: number,
+    label: string,
+    extra: Partial<DiagramNode> = {},
+  ) =>
+    nodes.push({
+      id,
+      shape,
+      x,
+      y,
+      width: shapeDef(shape).width,
+      height: shapeDef(shape).height,
+      text: label,
+      ...extra,
+    });
+  place('title', 'text', 40, 0, text('title'), {
+    width: 420,
+    height: 48,
+    style: { fontSize: 24, bold: true },
+  });
+  place('good', 'container', 40, 80, text('good'), { width: 400, height: 320 });
+  place('better', 'container', 480, 80, text('better'), { width: 400, height: 320 });
+  place('g1', 'note', 64, 128, text('g1'), { style: { hue: 'green' } });
+  place('g2', 'note', 240, 128, text('g2'), { style: { hue: 'green' } });
+  place('g3', 'note', 64, 256, text('g3'), { style: { hue: 'green' } });
+  place('b1', 'note', 504, 128, text('b1'), { style: { hue: 'orange' } });
+  place('b2', 'note', 680, 128, text('b2'), { style: { hue: 'orange' } });
+  place('b3', 'note', 504, 256, text('b3'), { style: { hue: 'pink' } });
+  const stroke = (
+    id: string,
+    tool: InkStroke['tool'],
+    color: string,
+    size: number,
+    points: [number, number][],
+  ): InkStroke => ({
+    id,
+    tool,
+    color,
+    size,
+    points: points.map(([x, y]) => ({ x, y, p: 0.5 })),
+  });
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * Math.PI * 2.1 - 1.2;
+    ring.push([744 + Math.cos(a) * 100, 176 + Math.sin(a) * 62]);
+  }
+  const ink: InkStroke[] = [
+    stroke('hl', 'highlighter', HIGHLIGHTERS[0], 18, [
+      [44, 36],
+      [300, 36],
+    ]),
+    stroke('ring', 'pen', DRAWING_INKS[3], 4, ring),
+    stroke('arrow', 'pen', AUTO_COLOR, 4, [
+      [640, 300],
+      [720, 330],
+      [790, 300],
+      [770, 290],
+      [790, 300],
+      [780, 318],
+    ]),
+  ];
+  return { ...emptyDiagram('board'), nodes, ink, viewport: { x: 40, y: 40, zoom: 0.78 } };
 }

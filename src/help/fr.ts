@@ -250,7 +250,7 @@ export const fr: HelpContent = {
       summary:
         'Cartes mentales au clavier, organigrammes et logigrammes à la façon de Visio ou de draw.io, imports compris.',
       keywords:
-        'diagramme carte mentale branche replier forme connecteur flèche organigramme logigramme bpmn uml réseau maquette visio drawio importer aligner grille',
+        'diagramme tableau blanc encre stylo lasso cadre carte mentale branche replier forme connecteur flèche organigramme logigramme bpmn uml réseau maquette visio drawio importer aligner grille',
       blocks: [
         {
           type: 'p',
@@ -277,6 +277,19 @@ export const fr: HelpContent = {
             '{key:mindReorder} change l’ordre des frères ; {key:mindLevel} fait passer une branche de l’autre côté, ou plus loin descend et remonte un nœud.',
             'Les flèches se déplacent dans la carte ; {key:mindEdit} ou une simple lettre commence à écrire ; Suppr retire la branche.',
             'Chaque branche du premier niveau reçoit sa couleur, que ses idées reprennent ; la barre la change pour toute la branche.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Tableau blanc** : sur un diagramme vide, choisissez « Commencer un tableau blanc ». Les outils des carnets s’y retrouvent, posés sur le canevas : stylo, surligneur, gomme (par tracé ou par zone), formes reconnues après un maintien, lasso.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Un outil par lettre : {key:boardSelect} sélectionner, {key:boardPen} stylo, {key:boardHighlighter} surligneur, {key:boardEraser} gomme, {key:boardLasso} lasso.',
+            'La barre ajoute une **note**, un **cadre** ou un **texte** ; toute la bibliothèque de formes reste disponible.',
+            'Déplacer un **cadre** emporte les formes et les traits qu’il contient entièrement.',
+            'Le **lasso** prend l’encre et les formes : glissez la sélection, recolorez l’encre, Suppr l’efface, les flèches la déplacent.',
           ],
         },
       ],

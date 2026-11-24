@@ -100,7 +100,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   pointillés, couleurs, poignées de taille, guides d'alignement, aligner et répartir, dupliquer, annuler / rétablir,
   aimantation à la grille, vue d'ensemble, entièrement au clavier (Tab, flèches, C pour relier) ; **cartes mentales au
   clavier** (Tab : enfant, Entrée : frère, Maj+Tab : remonter, Espace : replier, Alt+flèches : réorganiser), rangées
-  toutes seules de part et d'autre du sujet central, une couleur par branche, fluides à 500 nœuds
+  toutes seules de part et d'autre du sujet central, une couleur par branche, fluides à 500 nœuds ; **tableau blanc** avec l'encre
+  des carnets (stylo, surligneur, gomme, formes reconnues, lasso sur l'encre et les formes), notes, cadres qui emportent
+  leur contenu
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau)
 - ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, réordonner, supprimer ; zoom Ctrl +

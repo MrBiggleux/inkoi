@@ -181,6 +181,12 @@ const DEFS = {
     combo: { alt: true, key: 'ArrowRight' },
     also: { alt: true, key: 'ArrowLeft' },
   },
+  /** Tableau blanc (#122) : une lettre par outil, comme dans les logiciels de dessin. */
+  boardSelect: { combo: { key: 'V' } },
+  boardPen: { combo: { key: 'P' } },
+  boardHighlighter: { combo: { key: 'H' } },
+  boardEraser: { combo: { key: 'E' } },
+  boardLasso: { combo: { key: 'L' } },
   /** Note rapide (#298) : aussi raccourci global si le réglage l'active (`quick_note.rs`). */
   quickNote: { combo: { mod: true, alt: true, key: 'N' } },
 } satisfies Record<string, ShortcutDef>;
@@ -190,7 +196,7 @@ export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
 
 /** Groupes de la liste des raccourcis (réglages, aide), dans l'ordre d'affichage. */
 export const SHORTCUT_GROUPS: {
-  id: 'app' | 'editing' | 'tasks' | 'book' | 'notebook' | 'mindmap' | 'tree' | 'tabs';
+  id: 'app' | 'editing' | 'tasks' | 'book' | 'notebook' | 'mindmap' | 'board' | 'tree' | 'tabs';
   names: ShortcutName[];
 }[] = [
   {
@@ -260,6 +266,10 @@ export const SHORTCUT_GROUPS: {
       'mindReorder',
       'mindLevel',
     ],
+  },
+  {
+    id: 'board',
+    names: ['boardSelect', 'boardPen', 'boardHighlighter', 'boardEraser', 'boardLasso'],
   },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },
   { id: 'tabs', names: ['nextTab', 'prevTab', 'closeTab', 'reopenTab'] },

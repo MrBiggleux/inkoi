@@ -533,6 +533,7 @@ export const samples: Messages['samples'] = {
     inspirations: 'Inspiration',
     architecture: 'Application architecture',
     mindmap: 'Website launch',
+    board: 'Sprint retrospective',
   },
 
   leaveFlow: {
@@ -601,5 +602,16 @@ export const samples: Messages['samples'] = {
     budget: 'Budget',
     hosting: 'Hosting',
     ads: 'Advertising',
+  },
+  board: {
+    title: 'Sprint 14 retrospective',
+    good: 'What went well',
+    better: 'To improve',
+    g1: 'Successful client demo',
+    g2: 'Quick code reviews',
+    g3: 'Fewer meetings',
+    b1: 'Slow local tests',
+    b2: 'Poorly split tickets',
+    b3: 'Idea: a meeting-free day',
   },
 };

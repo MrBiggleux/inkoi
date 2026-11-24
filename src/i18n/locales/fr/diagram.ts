@@ -287,4 +287,22 @@ export const diagram = {
     keyboardHint:
       '{child} : enfant · {sibling} : frère · {outdent} : remonter · {fold} : replier · {reorder} : réorganiser · {edit} ou une lettre : écrire',
   },
+  board: {
+    start: 'Commencer un tableau blanc',
+    toolbar: 'Tableau blanc',
+    tool: 'Outil',
+    tools: {
+      select: 'Sélectionner',
+      pen: 'Stylo',
+      highlighter: 'Surligneur',
+      eraser: 'Gomme',
+      lasso: 'Lasso',
+    },
+    add: {
+      note: 'Ajouter une note',
+      frame: 'Ajouter un cadre',
+      text: 'Ajouter un texte',
+    },
+    hint: 'Écrivez au stylo, posez des notes et des cadres : un cadre emporte ce qu’il contient.',
+  },
 };

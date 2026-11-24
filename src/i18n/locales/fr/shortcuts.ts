@@ -12,6 +12,7 @@ export const shortcuts = {
     book: 'Livre',
     notebook: 'Carnets manuscrits',
     mindmap: 'Cartes mentales',
+    board: 'Tableau blanc',
     tree: 'Arbre des pages',
     tabs: 'Onglets',
   },
@@ -74,5 +75,10 @@ export const shortcuts = {
     mindEdit: 'Carte mentale : modifier le texte',
     mindReorder: 'Carte mentale : monter ou descendre parmi les frères',
     mindLevel: 'Carte mentale : changer de côté ou de niveau',
+    boardSelect: 'Tableau blanc : sélectionner et déplacer',
+    boardPen: 'Tableau blanc : stylo',
+    boardHighlighter: 'Tableau blanc : surligneur',
+    boardEraser: 'Tableau blanc : gomme',
+    boardLasso: 'Tableau blanc : lasso',
   },
 };
