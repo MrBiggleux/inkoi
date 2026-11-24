@@ -20,6 +20,14 @@
   spacing: calc.max(L.lineHeight - 0.7, 0.1) * 1em,
   first-line-indent: (amount: 1.2em, all: false),
 )
+// Livre de recettes (D7.8) : texte aligné à gauche, sans alinéa ; listes aérées.
+#let RECIPES = L.at("style", default: "book") == "recipes"
+#let TWO-UP = L.at("twoUp", default: false)
+#set par(justify: false, first-line-indent: 0em) if RECIPES
+#set list(spacing: 0.55em) if RECIPES
+#set enum(spacing: 0.75em) if RECIPES
+// Juste après le titre d'une catégorie, en deux par page : la fiche suivante reste dans la colonne.
+#let after-part = state("after-part", false)
 #show raw: set text(font: L.monoFonts, size: 0.88em)
 #set footnote.entry(separator: line(length: 30%, stroke: 0.4pt), gap: 0.45em, indent: 0em)
 #show footnote.entry: set text(size: 0.82em)
@@ -33,7 +41,31 @@
 
 // --- Titres : parties, chapitres, intertitres ------------------------------------------------
 #show heading: it => {
-  if it.supplement == PART {
+  if RECIPES and it.supplement == PART {
+    // Catégorie : une page de garde (une fiche par page) ou le haut d'une colonne (deux par page).
+    if TWO-UP {
+      colbreak(weak: true)
+      block(below: 1.2em, {
+        text(font: L.headingFonts, size: 1.9em, weight: "bold", hyphenate: false, it.body)
+        v(-0.4em)
+        line(length: 100%, stroke: 0.6pt)
+      })
+      after-part.update(true)
+    } else {
+      pagebreak(weak: true)
+      v(35%)
+      align(center, text(font: L.headingFonts, size: 2.2em, weight: "bold", hyphenate: false, it.body))
+    }
+  } else if RECIPES and it.supplement == CHAPTER {
+    // Fiche : sur une nouvelle page (ou colonne), titre à gauche.
+    context {
+      if not after-part.get() {
+        if TWO-UP { colbreak(weak: true) } else { pagebreak(weak: true) }
+      }
+    }
+    after-part.update(false)
+    block(below: 0.9em, text(font: L.headingFonts, size: 1.6em, weight: "bold", hyphenate: false, it.body))
+  } else if it.supplement == PART {
     pagebreak(weak: true, to: "odd")
     if L.notesPerChapter { counter(footnote).update(0) }
     v(28%)
@@ -113,11 +145,13 @@
   }
 }
 
-#let blocks(list) = {
-  for b in list {
+#let blocks(nodes) = {
+  for b in nodes {
     if b.type == "paragraph" {
       let align-to = b.at("align", default: none)
-      let body = par(justify: align-to == none or align-to == "justify", inlines(b.inlines))
+      // Recettes : texte aligné à gauche, sauf paragraphe justifié par l'auteur.
+      let justified = align-to == "justify" or (align-to == none and not RECIPES)
+      let body = par(justify: justified, inlines(b.inlines))
       if align-to == "center" { body = align(center, body) }
       if align-to == "right" { body = align(right, body) }
       let indent = b.at("indent", default: 0)
@@ -138,17 +172,27 @@
     } else if b.type == "rule" {
       align(center, line(length: 30%, stroke: 0.5pt))
     } else if b.type == "pageBreak" {
-      pagebreak(weak: true)
+      if TWO-UP { colbreak(weak: true) } else { pagebreak(weak: true) }
     } else if b.type == "image" {
       let caption = b.at("caption", default: ())
       block(width: 100%, above: 1em, below: 1em, breakable: false, align(center, {
-        if "path" in b {
+        if "path" in b and "maxHeight" in b {
+          // Photo d'une recette : recadrée à la hauteur voulue.
+          image(b.path, width: b.width * 100%, height: b.maxHeight * 1mm, fit: "cover", alt: b.at("alt", default: none))
+        } else if "path" in b {
           image(b.path, width: b.width * 100%, alt: b.at("alt", default: none))
         } else {
           text(style: "italic", size: 0.9em, "[" + b.at("alt", default: "image") + "]")
         }
         if caption.len() > 0 { block(above: 0.5em, text(size: 0.85em, style: "italic", inlines(caption))) }
       }))
+    } else if b.type == "columns" {
+      // Ingrédients et étapes côte à côte (en deux par page aussi : une colonne fait 12 cm).
+      block(width: 100%, above: 1em, grid(
+        columns: b.widths.map(w => w * 1fr),
+        column-gutter: if TWO-UP { 1.2em } else { 2em },
+        ..b.columns.map(column => blocks(column)),
+      ))
     } else if b.type == "table" {
       let columns = calc.max(..b.rows.map(r => r.len()), 1)
       let cell(row) = range(columns).map(i => if i < row.len() { blocks(row.at(i)) } else { [] })
@@ -183,7 +227,7 @@
 }
 
 #let title-page(part) = {
-  pagebreak(weak: true, to: "odd")
+  pagebreak(weak: true, to: if RECIPES { none } else { "odd" })
   page(..quiet, align(center, {
     v(22%)
     if "author" in book { text(size: 1.2em, book.author); v(2em) }
@@ -211,7 +255,7 @@
 }
 
 #let contents(part) = {
-  pagebreak(weak: true, to: "odd")
+  pagebreak(weak: true, to: if RECIPES { none } else { "odd" })
   page(..quiet, {
     text(font: L.headingFonts, size: 1.4em, weight: "bold", if part.title != "" { part.title } else { book.labels.contents })
     v(1em)
@@ -267,7 +311,7 @@
   }))
 }
 
-#for part in book.parts {
+#let render(part) = {
   let role = part.role
   if role == "cover" {
     cover(part)
@@ -288,4 +332,17 @@
     heading(level: if part.depth > 0 { 2 } else { 1 }, supplement: CHAPTER, part.title)
     blocks(part.blocks)
   }
+}
+
+// Deux fiches par page (D7.8) : couverture, titre et sommaire à pleine page, puis les fiches en
+// deux colonnes, une fiche par colonne.
+#if TWO-UP {
+  let front = ("cover", "titlePage", "toc")
+  for part in book.parts.filter(p => p.role in front) { render(part) }
+  pagebreak(weak: true)
+  columns(2, gutter: 12mm, {
+    for part in book.parts.filter(p => p.role not in front) { render(part) }
+  })
+} else {
+  for part in book.parts { render(part) }
 }

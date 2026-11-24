@@ -303,6 +303,7 @@ pub fn run() {
             onenote::onenote_import,
             onenote::onenote_cancel,
             recipes::recipes_fetch,
+            books::books_export_recipes,
             recipes::recipes_save_photo,
             sync::sync_status,
             sync::sync_choose_folder,

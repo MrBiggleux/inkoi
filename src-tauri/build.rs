@@ -121,6 +121,7 @@ const COMMANDS: &[&str] = &[
     "quick_note_show",
     // Synchronisation
     "recipes_fetch",
+    "books_export_recipes",
     "recipes_save_photo",
     "sync_status",
     "sync_choose_folder",

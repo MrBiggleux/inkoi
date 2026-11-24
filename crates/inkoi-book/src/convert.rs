@@ -23,6 +23,23 @@ const MAX_IMAGE_BYTES: usize = 40 * 1024 * 1024;
 
 impl Assets {
     /// Décode une image `data:image/…;base64,…` et renvoie son chemin virtuel.
+    /// Range une image déjà lue (pièce jointe) ; son format est reconnu à ses premiers octets.
+    pub fn add_bytes(&mut self, bytes: Vec<u8>) -> Option<String> {
+        let extension = match bytes.as_slice() {
+            [0x89, b'P', b'N', b'G', ..] => "png",
+            [0xFF, 0xD8, 0xFF, ..] => "jpg",
+            [b'G', b'I', b'F', b'8', ..] => "gif",
+            [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+            _ => return None,
+        };
+        if bytes.len() > MAX_IMAGE_BYTES {
+            return None;
+        }
+        let path = format!("/images/{}.{extension}", self.files.len());
+        self.files.push((path.clone(), bytes));
+        Some(path)
+    }
+
     pub fn add_data_url(&mut self, src: &str) -> Option<String> {
         let rest = src.strip_prefix("data:")?;
         let (meta, data) = rest.split_once(',')?;
@@ -44,7 +61,7 @@ impl Assets {
     }
 }
 
-fn attr<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+pub(crate) fn attr<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
     node.get("attrs").and_then(|a| a.get(key)).filter(|v| !v.is_null())
 }
 
@@ -52,11 +69,11 @@ fn attr_str<'a>(node: &'a Value, key: &str) -> Option<&'a str> {
     attr(node, key).and_then(Value::as_str)
 }
 
-fn kind(node: &Value) -> &str {
+pub(crate) fn kind(node: &Value) -> &str {
     node.get("type").and_then(Value::as_str).unwrap_or_default()
 }
 
-fn children(node: &Value) -> &[Value] {
+pub(crate) fn children(node: &Value) -> &[Value] {
     node.get("content")
         .and_then(Value::as_array)
         .map_or(&[][..], Vec::as_slice)
@@ -230,7 +247,7 @@ pub fn document(content: &Value, assets: &mut Assets) -> Vec<Block> {
     blocks(children(content), assets)
 }
 
-fn blocks(nodes: &[Value], assets: &mut Assets) -> Vec<Block> {
+pub(crate) fn blocks(nodes: &[Value], assets: &mut Assets) -> Vec<Block> {
     let mut out = Vec::new();
     for node in nodes {
         block(node, assets, &mut out);
@@ -314,6 +331,7 @@ fn block(node: &Value, assets: &mut Assets, out: &mut Vec<Block>) {
                     .map(|c| vec![Inline::text(c)])
                     .unwrap_or_default(),
                 alt: attr_str(node, "alt").unwrap_or_default().to_owned(),
+                max_height: None,
             });
         }
         "table" => {

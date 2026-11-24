@@ -8,7 +8,7 @@ use inkoi_core::model::PageKind;
 use inkoi_core::SqliteStore;
 
 use crate::convert::{self, Assets};
-use crate::model::{Book, Labels, Layout, Part};
+use crate::model::{Book, Labels, Layout, LayoutStyle, Part};
 use crate::{BookError, Result};
 
 /// Familles intégrées à l'export (`fonts/`, licence OFL) : le livre a la même allure partout.
@@ -80,6 +80,8 @@ pub fn layout(content: &BookContent) -> Layout {
         chapters_on_recto: eff.chapters_on_recto.unwrap_or(true),
         running_heads: eff.running_heads.unwrap_or(true),
         page_numbers: eff.page_numbers.unwrap_or(true),
+        style: LayoutStyle::Book,
+        two_up: false,
     }
 }
 

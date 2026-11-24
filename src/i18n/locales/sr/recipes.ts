@@ -91,4 +91,45 @@ export const recipes: Messages['recipes'] = {
       yield: 'Količina: {text}',
     },
   },
+  /** Knjiga recepata u PDF-u (D7.8). */
+  book: {
+    open: 'Knjiga recepata u PDF-u',
+    title: 'Knjiga recepata u PDF-u',
+    defaultTitle: 'Moji recepti',
+    bookTitle: 'Naslov knjige',
+    subtitle: 'Podnaslov (neobavezno)',
+    recipes: 'Recepti',
+    scope: {
+      all: { one: 'Svi ({count})', few: 'Svi ({count})', other: 'Svi ({count})' },
+      view: {
+        one: 'Prikazani pogled ({count})',
+        few: 'Prikazani pogled ({count})',
+        other: 'Prikazani pogled ({count})',
+      },
+      selection: 'Izbor…',
+    },
+    layout: 'Prelom',
+    layoutHint:
+      'List zadržava svoj izgled: fotografija, podaci, sastojci i koraci jedni pored drugih.',
+    formats: {
+      a4: 'A4, jedan recept po strani',
+      a5: 'A5, jedan recept po strani',
+      a4TwoUp: 'A4 položeno, dva recepta po strani',
+    },
+    cover: 'Fotografija na koricama',
+    coverHint: 'Fotografija prvog recepta; u suprotnom, nacrtane korice sa naslovom.',
+    categoryHint: 'Sadržaj je razvrstan po kategorijama, svaka počinje na svojoj strani.',
+    contents: 'Sadržaj',
+    export: {
+      one: 'Izvezi {count} recept',
+      few: 'Izvezi {count} recepta',
+      other: 'Izvezi {count} recepata',
+    },
+    composing: 'Prelom…',
+    done: {
+      one: 'Knjiga recepata je sačuvana ({count} recept).',
+      few: 'Knjiga recepata je sačuvana ({count} recepta).',
+      other: 'Knjiga recepata je sačuvana ({count} recepata).',
+    },
+  },
 };

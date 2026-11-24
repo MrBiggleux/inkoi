@@ -15,7 +15,7 @@ import type {
 } from '../transcribe';
 import type { ShellChunk, ShellResult, ShellRunRequest } from '../shell';
 import type { ConnectRequest, FolderInfo, ForeignFiles, SyncReport, SyncStatus } from '../sync';
-import type { WebRecipe } from '../recipes';
+import type { RecipeBookRequest, WebRecipe } from '../recipes';
 import type { RowPreview } from '../rowContent';
 import type { SearchHit } from '../searchText';
 import type { BackgroundSettings, ReminderNotice, ReminderTexts, TaskItem } from '../tasks';
@@ -458,6 +458,11 @@ export interface Backend {
   recipesFetch(url: string): Promise<WebRecipe>;
   /** Télécharge la photo d'une recette en pièce jointe ; renvoie de quoi l'afficher (couverture). */
   recipesSavePhoto(url: string): Promise<string>;
+  /**
+   * Livre de recettes en PDF (D7.8) : fiches préparées par l'interface, composées par le cœur
+   * (gabarit du livre, allure « recettes ») hors du fil de l'interface.
+   */
+  recipeBookPdf(request: RecipeBookRequest): Promise<Blob>;
   /** Ouvre un lien dans le navigateur du système (app) ou un nouvel onglet (web). */
   openUrl(url: string): Promise<void>;
   /** Notification du système (centre de notifications de l'OS ou du navigateur). */

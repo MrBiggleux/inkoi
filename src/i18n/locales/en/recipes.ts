@@ -90,4 +90,35 @@ export const recipes: Messages['recipes'] = {
       yield: 'Makes: {text}',
     },
   },
+  /** Recipe book as PDF (D7.8). */
+  book: {
+    open: 'Recipe book as PDF',
+    title: 'Recipe book as PDF',
+    defaultTitle: 'My recipes',
+    bookTitle: 'Book title',
+    subtitle: 'Subtitle (optional)',
+    recipes: 'Recipes',
+    scope: {
+      all: { one: 'All ({count})', other: 'All ({count})' },
+      view: { one: 'The current view ({count})', other: 'The current view ({count})' },
+      selection: 'A selection…',
+    },
+    layout: 'Layout',
+    layoutHint: 'Each recipe keeps its layout: photo, details, ingredients and steps side by side.',
+    formats: {
+      a4: 'A4, one recipe per page',
+      a5: 'A5, one recipe per page',
+      a4TwoUp: 'A4 landscape, two recipes per page',
+    },
+    cover: 'Cover photo',
+    coverHint: 'The photo of the first recipe; otherwise, a drawn cover with the title.',
+    categoryHint: 'The contents are sorted by category, each opening on its own page.',
+    contents: 'Contents',
+    export: { one: 'Export {count} recipe', other: 'Export {count} recipes' },
+    composing: 'Laying out…',
+    done: {
+      one: 'Recipe book saved ({count} recipe).',
+      other: 'Recipe book saved ({count} recipes).',
+    },
+  },
 };

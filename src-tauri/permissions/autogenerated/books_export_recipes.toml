@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-books-export-recipes"
+description = "Enables the books_export_recipes command without any pre-configured scope."
+commands.allow = ["books_export_recipes"]
+
+[[permission]]
+identifier = "deny-books-export-recipes"
+description = "Denies the books_export_recipes command without any pre-configured scope."
+commands.deny = ["books_export_recipes"]

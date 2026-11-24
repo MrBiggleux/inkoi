@@ -88,4 +88,36 @@ export const recipes = {
       yield: 'Quantité : {text}',
     },
   },
+  /** Livre de recettes en PDF (D7.8). */
+  book: {
+    open: 'Livre de recettes en PDF',
+    title: 'Livre de recettes en PDF',
+    defaultTitle: 'Mes recettes',
+    bookTitle: 'Titre du livre',
+    subtitle: 'Sous-titre (facultatif)',
+    recipes: 'Recettes',
+    scope: {
+      all: { one: 'Toutes ({count})', other: 'Toutes ({count})' },
+      view: { one: 'La vue affichée ({count})', other: 'La vue affichée ({count})' },
+      selection: 'Une sélection…',
+    },
+    layout: 'Mise en page',
+    layoutHint:
+      'La fiche reprend sa mise en page : photo, pastilles, ingrédients et étapes côte à côte.',
+    formats: {
+      a4: 'A4, une recette par page',
+      a5: 'A5, une recette par page',
+      a4TwoUp: 'A4 paysage, deux recettes par page',
+    },
+    cover: 'Photo en couverture',
+    coverHint: 'La photo de la première recette ; sinon, une couverture dessinée avec le titre.',
+    categoryHint: 'Le sommaire est classé par catégorie, chacune ouverte par sa page.',
+    contents: 'Sommaire',
+    export: { one: 'Exporter {count} recette', other: 'Exporter {count} recettes' },
+    composing: 'Mise en page…',
+    done: {
+      one: 'Livre de recettes enregistré ({count} recette).',
+      other: 'Livre de recettes enregistré ({count} recettes).',
+    },
+  },
 };

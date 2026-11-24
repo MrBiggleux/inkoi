@@ -10,6 +10,7 @@ pub mod convert;
 pub mod epub;
 pub mod index;
 pub mod model;
+pub mod recipes;
 
 pub use assemble::{assemble, AssembleOptions};
 pub use compose::{compose, Composed, Output};

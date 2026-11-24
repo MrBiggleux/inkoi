@@ -585,6 +585,19 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   remplit les propriétés du livre qui portent le nom attendu (personnes, préparation, cuisson, catégorie existante)
   et écrit le reste dans la fiche : blocs Ingrédients et Étapes, notes, lien vers la source.
 
+### Livre de recettes en PDF (D7.8)
+
+- L'interface prépare les fiches (`recipeBook.ts`, testé) : pastilles et photo comme à l'écran, blocs Ingrédients et
+  Étapes mis en listes, colonnes gardées ; catégories dans l'ordre des options de la propriété Sélection du livre.
+- `inkoi_book::recipes::assemble_recipes` en fait un livre au modèle neutre : couverture (photo), page de titre,
+  sommaire, une partie par catégorie, une fiche par recette (photo recadrée `max_height`, pastilles, contenu, colonnes
+  `Block::Columns` côte à côte). Les photos sont incorporées (`data:`) ou lues dans les pièces jointes (identifiant
+  vérifié) ; une adresse réseau n'est jamais téléchargée.
+- Même gabarit `book.typ` que les livres, allure `recipes` (`Layout.style`) : texte aligné à gauche, une fiche par page
+  (A4, A5), ou deux par page en A4 paysage (`twoUp` : fiches en deux colonnes, une par colonne). Commande
+  `books_export_recipes`, hors du fil de l'interface. Mesure : `cargo run --release -p inkoi-book --example recipes --
+<photo>` (100 fiches avec photos dans les trois formats).
+
 ## Encre et stylet
 
 1. `pointerdown` → capture du pointeur ; en mode « stylet seul », le doigt est ignoré (`touch-action: pan-y`).

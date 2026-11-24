@@ -27,3 +27,36 @@ export interface WebRecipe {
   /** Champs absents : `title`, `photo`, `servings`, `times`, `ingredients`, `steps`, `category`. */
   missing: string[];
 }
+
+/** Mise en page du livre de recettes en PDF (D7.8). */
+export type RecipeBookFormat = 'a4' | 'a5' | 'a4TwoUp';
+
+/** Une fiche préparée pour le livre (`inkoi_book::recipes::RecipeEntry`). */
+export interface RecipeBookEntry {
+  id: string;
+  title: string;
+  /** Photo : image incorporée (`data:`) ou identifiant de pièce jointe. */
+  photo: string | null;
+  /** Pastilles en une ligne. */
+  details: string | null;
+  /** Contenu de la fiche, blocs Ingrédients et Étapes déjà mis en listes. */
+  content: unknown;
+}
+
+export interface RecipeBookSection {
+  /** Catégorie ; `null` : fiches sans partie. */
+  title: string | null;
+  recipes: RecipeBookEntry[];
+}
+
+/** Demande d'export (`inkoi_book::recipes::RecipeBook`). */
+export interface RecipeBookRequest {
+  title: string;
+  subtitle: string | null;
+  language: string;
+  format: RecipeBookFormat;
+  /** Photo de couverture ; `null` : couverture dessinée (page de titre). */
+  cover: string | null;
+  sections: RecipeBookSection[];
+  contentsLabel: string;
+}

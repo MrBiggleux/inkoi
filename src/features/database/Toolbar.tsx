@@ -36,6 +36,7 @@ import {
   Search,
   ShoppingCart,
   Globe,
+  BookOpen,
   Table2,
   Trash2,
   Upload,
@@ -47,6 +48,7 @@ import { MenuItem, MenuSeparator } from '@/components/ui';
 import { readRowLayout } from '@/features/recipes/model';
 import { useKitchen } from '@/features/recipes/kitchen';
 import { WebRecipeDialog } from '@/features/recipes/WebRecipeDialog';
+import { RecipeBookDialog } from '@/features/recipes/RecipeBookDialog';
 import { pickTextFile } from '@/lib/files';
 import { toast } from '@/store/toasts';
 import { useDatabase } from './context';
@@ -499,6 +501,7 @@ export function Toolbar({
   const fields = useAnchor();
   const [searching, setSearching] = useState(!!search);
   const [webImport, setWebImport] = useState(false);
+  const [bookPdf, setBookPdf] = useState(false);
 
   const importCsv = async () => {
     const file = await pickTextFile('.csv,text/csv');
@@ -618,6 +621,16 @@ export function Toolbar({
             <Globe size={15} />
           </button>
         )}
+        {recipeBook && (
+          <button
+            className="icon-btn"
+            title={t('recipes.book.open')}
+            aria-label={t('recipes.book.open')}
+            onClick={() => setBookPdf(true)}
+          >
+            <BookOpen size={15} />
+          </button>
+        )}
         <button className="icon-btn" title={t('database.toolbar.importCsv')} onClick={importCsv}>
           <Upload size={15} />
         </button>
@@ -629,6 +642,7 @@ export function Toolbar({
       {sorts.anchor && <SortsPopover anchor={sorts.anchor} onClose={sorts.close} />}
       {fields.anchor && <FieldsPopover anchor={fields.anchor} onClose={fields.close} />}
       {webImport && <WebRecipeDialog open onClose={() => setWebImport(false)} />}
+      {bookPdf && <RecipeBookDialog open onClose={() => setBookPdf(false)} />}
     </div>
   );
 }

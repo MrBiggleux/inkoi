@@ -2422,6 +2422,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     // La démo ne télécharge rien : sa recette simulée n'a pas de photo.
     recipesSavePhoto: unavailable,
+    // Composition Typst : réservée à l'application, comme l'export des livres.
+    recipeBookPdf: unavailable,
     async openUrl(url) {
       window.open(url, '_blank', 'noopener');
     },

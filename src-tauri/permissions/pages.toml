@@ -8,6 +8,7 @@ permissions = [
   "allow-books-preview",
   "allow-books-export-pdf",
   "allow-books-export-epub",
+  "allow-books-export-recipes",
   "allow-books-cancel",
   "allow-manuscript-open",
   "allow-manuscript-import",

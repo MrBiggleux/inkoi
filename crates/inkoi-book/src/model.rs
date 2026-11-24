@@ -54,6 +54,22 @@ pub struct Layout {
     pub chapters_on_recto: bool,
     pub running_heads: bool,
     pub page_numbers: bool,
+    /// Allure du gabarit : livre (romans, essais) ou livre de recettes (D7.8).
+    pub style: LayoutStyle,
+    /// Livre de recettes : deux fiches par page (A4 paysage, deux colonnes).
+    #[serde(skip_serializing_if = "is_false")]
+    pub two_up: bool,
+}
+
+/// Allure du gabarit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LayoutStyle {
+    /// Chapitres sur leur propre page, titres centrés, texte justifié.
+    #[default]
+    Book,
+    /// Une fiche par page (ou par colonne), titres à gauche, texte aligné à gauche (D7.8).
+    Recipes,
 }
 
 /// Textes que le gabarit écrit lui-même.
@@ -128,11 +144,20 @@ pub enum Block {
         caption: Vec<Inline>,
         #[serde(skip_serializing_if = "String::is_empty")]
         alt: String,
+        /// Hauteur maximale en millimètres : l'image est recadrée (photo d'une recette, D7.8).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        max_height: Option<f64>,
     },
     Table {
         /// Première ligne en en-tête.
         header: bool,
         rows: Vec<Vec<Vec<Block>>>,
+    },
+    /// Colonnes côte à côte (largeurs relatives) : ingrédients et étapes d'une recette (D7.8).
+    /// Le livre ordinaire les met à la suite ; l'EPUB aussi.
+    Columns {
+        widths: Vec<f64>,
+        columns: Vec<Vec<Block>>,
     },
 }
 

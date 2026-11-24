@@ -190,6 +190,29 @@ pub async fn books_preview(
     })
 }
 
+/// Livre de recettes en PDF (D7.8), en binaire brut : fiches préparées par l'interface, photos
+/// incorporées ou lues dans les pièces jointes, composition Typst hors du fil de l'interface.
+#[tauri::command]
+pub async fn books_export_recipes(
+    app: AppHandle,
+    request: inkoi_book::recipes::RecipeBook,
+) -> CmdResult<tauri::ipc::Response> {
+    let attachments = crate::commands::attachments_dir(&app)?;
+    let pdf = db::blocking(app, move |_| {
+        let read = |id: &str| {
+            // Identifiant vérifié : jamais un chemin hors du dossier des pièces jointes.
+            inkoi_core::is_attachment_id(id)
+                .then(|| std::fs::read(attachments.join(id)).ok())
+                .flatten()
+        };
+        let (book, assets) = inkoi_book::recipes::assemble_recipes(&request, &read);
+        let composed = compose(&book, assets, Output::Pdf, "recettes").map_err(book_error)?;
+        composed.pdf.ok_or(err!(Internal))
+    })
+    .await?;
+    Ok(tauri::ipc::Response::new(pdf))
+}
+
 /// Interrompt un export ou un aperçu en cours.
 #[tauri::command]
 pub async fn books_cancel(state: State<'_, AppState>, op_id: String) -> CmdResult<()> {

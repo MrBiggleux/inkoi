@@ -314,6 +314,11 @@ export const tauriBackend: Backend = {
   linkPreview: (url) => invoke('links_preview', { url }),
   recipesFetch: (url) => invoke('recipes_fetch', { url }),
   recipesSavePhoto: (url) => invoke('recipes_save_photo', { url }),
+  async recipeBookPdf(request) {
+    // PDF rendu en binaire brut par le cœur (`tauri::ipc::Response`).
+    const bytes = await invoke<ArrayBuffer>('books_export_recipes', { request });
+    return new Blob([bytes], { type: 'application/pdf' });
+  },
   async openUrl(url) {
     const { openUrl } = await import('@tauri-apps/plugin-opener');
     await openUrl(url);

@@ -207,6 +207,7 @@ impl Writer<'_> {
                 width,
                 caption,
                 alt,
+                ..
             } => {
                 self.out.push_str("<figure>");
                 match path {
@@ -246,6 +247,8 @@ impl Writer<'_> {
                 }
                 self.out.push_str("</table>\n");
             }
+            // Une liseuse n'a pas de colonnes : à la suite.
+            Block::Columns { columns, .. } => columns.iter().for_each(|c| self.blocks(c)),
         }
     }
 
@@ -789,6 +792,7 @@ mod tests {
                         width: 1.0,
                         caption: vec![],
                         alt: String::new(),
+                        max_height: None,
                     }],
                 ),
                 part(BookRole::TitlePage, "Titre", 0, vec![]),

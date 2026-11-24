@@ -258,6 +258,17 @@ mod tests {
                         start: Some(2),
                         items: vec![vec![Block::paragraph("deux")]],
                     },
+                    // Liste à puces : le paramètre du gabarit ne masque plus la fonction `list`
+                    // de Typst (défaut trouvé avec D7.8).
+                    Block::List {
+                        ordered: false,
+                        start: None,
+                        items: vec![vec![Block::paragraph("une puce")], vec![Block::paragraph("une autre")]],
+                    },
+                    Block::Columns {
+                        widths: vec![1.0, 2.0],
+                        columns: vec![vec![Block::paragraph("gauche")], vec![Block::paragraph("droite")]],
+                    },
                     Block::Code {
                         text: "let a = 1;".into(),
                     },
@@ -270,6 +281,7 @@ mod tests {
                         width: 1.0,
                         caption: vec![Inline::text("Le phare")],
                         alt: "Le phare".into(),
+                        max_height: None,
                     },
                 ],
             ),

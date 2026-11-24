@@ -55,6 +55,7 @@ fn each_inlines(blocks: &mut [Block], f: &mut dyn FnMut(&mut Vec<Inline>)) {
             Block::List { items, .. } => items.iter_mut().for_each(|item| each_inlines(item, f)),
             Block::Quote { blocks } => each_inlines(blocks, f),
             Block::Table { rows, .. } => rows.iter_mut().flatten().for_each(|cell| each_inlines(cell, f)),
+            Block::Columns { columns, .. } => columns.iter_mut().for_each(|c| each_inlines(c, f)),
             Block::Code { .. } | Block::Rule | Block::PageBreak => {}
         }
     }
