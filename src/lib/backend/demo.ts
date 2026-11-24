@@ -287,6 +287,86 @@ export function simulateTranscriptFormat(prompt: string): string {
   ].join('\n');
 }
 
+/** Intitulé court (quelques mots) tiré d'une phrase, pour un diagramme simulé. */
+function shortLabel(sentence: string, words = 5): string {
+  const parts = sentence
+    .replace(/^[-*+]\s+|^\d+[.)]\s+|^#+\s+|[.!?…:;]+$/g, '')
+    .split(/\s+/)
+    .filter(Boolean);
+  return capitalize(parts.slice(0, words).join(' ') + (parts.length > words ? '…' : ''));
+}
+
+/**
+ * Diagrammes simulés (#125) : carte mentale en liste Markdown imbriquée, logigramme en
+ * Mermaid, complétion qui ajoute quelques branches ou étapes, comme le ferait un modèle.
+ */
+function simulateDiagram(prompt: string): string | null {
+  const source = prompt.split(/\nTexte :\n/)[1] ?? '';
+  const lines = source
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 2);
+  if (/^Construis une carte mentale/.test(prompt)) {
+    const [first, ...rest] = lines.length ? lines : ['Sujet'];
+    const center = shortLabel(first, 4);
+    const branches = (rest.length ? rest : [first]).slice(0, 6).map((line) => {
+      const words = line.replace(/[.!?…]+$/, '').split(/\s+/);
+      const ideas = [words.slice(3, 7), words.slice(7, 11)]
+        .filter((w) => w.length >= 2)
+        .map((w) => `    - ${capitalize(w.join(' '))}`);
+      return [`  - ${shortLabel(line, 3)}`, ...ideas].join('\n');
+    });
+    return [`- ${center}`, ...branches].join('\n');
+  }
+  if (/^Construis un logigramme/.test(prompt)) {
+    const steps = (lines.length ? lines : ['Traiter la demande']).slice(0, 7);
+    const out = ['```mermaid', 'flowchart TB', '  start([Début])'];
+    // Lien vers l'étape suivante : « -->|oui| » après une décision.
+    let link = 'start -->';
+    steps.forEach((line, i) => {
+      const id = `s${i + 1}`;
+      const question = /\?|\bsi\b/i.test(line);
+      out.push(
+        question
+          ? `  ${id}{"${shortLabel(line.replace(/^si\s+/i, ''), 4).replace(/…$/, '')} ?"}`
+          : `  ${id}["${shortLabel(line)}"]`,
+        `  ${link} ${id}`,
+      );
+      if (question && i > 0) out.push(`  ${id} -->|non| s${i}`);
+      link = question ? `${id} -->|oui|` : `${id} -->`;
+    });
+    out.push('  stop([Fin])', `  ${link} stop`, '```');
+    return out.join('\n');
+  }
+  if (/^Complète la carte mentale/.test(prompt)) {
+    const map = (prompt.split(/\nCarte :\n/)[1] ?? '').trimEnd();
+    return `${map}\n  - Questions ouvertes\n    - Qui décide ?\n    - Quel budget ?\n  - Prochaines étapes\n    - Fixer une date\n    - Prévenir l’équipe`;
+  }
+  if (/^Complète le logigramme/.test(prompt)) {
+    const code = /```mermaid\n([\s\S]*?)```/.exec(prompt)?.[1]?.trimEnd() ?? '';
+    const ids = [...code.matchAll(/\bn(\d+)\b/g)].map((m) => Number(m[1]));
+    if (!ids.length) return null;
+    const max = Math.max(...ids);
+    // Dernière forme sans lien sortant : la suite du parcours s'y rattache.
+    const sources = new Set([...code.matchAll(/\b(n\d+)\s+-/g)].map((m) => m[1]));
+    const last = [...new Set(ids)]
+      .map((n) => `n${n}`)
+      .filter((id) => !sources.has(id))
+      .pop();
+    const from = last ?? `n${max}`;
+    return [
+      '```mermaid',
+      code,
+      `  ${from} --> n${max + 1}["Vérifier le résultat"]`,
+      `  n${max + 1} --> n${max + 2}{"Conforme ?"}`,
+      `  n${max + 2} -->|oui| n${max + 3}["Archiver"]`,
+      `  n${max + 2} -.->|non| ${from}`,
+      '```',
+    ].join('\n');
+  }
+  return null;
+}
+
 /** Définition simulée (bulle « Définir ») : le format JSON demandé, à partir de l'expression. */
 function simulateDefinition(prompt: string): string {
   const term = /« (.+?) »/.exec(prompt)?.[1] ?? 'mot';
@@ -310,6 +390,8 @@ export function simulateAnswer(request: AiRequest): string {
   const parts = sentences(text);
   if (/^Traduis en /.test(prompt)) return simulateTranslation(prompt, text);
   if (/^Donne la définition/.test(prompt)) return simulateDefinition(prompt);
+  const diagram = simulateDiagram(prompt);
+  if (diagram !== null) return diagram;
   if (/^Mets en forme/.test(prompt)) return simulateFormat(text);
   if (request.system?.includes('transcription horodatée')) return simulateTranscriptFormat(prompt);
   if (/résume/i.test(prompt))

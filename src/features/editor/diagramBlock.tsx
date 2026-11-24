@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import type { DiagramContent } from '@/features/diagram/model';
 import { useT } from '@/i18n';
+import { toast } from '@/store/toasts';
 
 // Astuce React : `lazy` garde React Flow (lourd) hors du morceau de l'éditeur ; il n'est
 // téléchargé qu'à la première ouverture d'un diagramme.
@@ -31,7 +32,14 @@ async function readBlock(value: unknown): Promise<Read> {
   return { diagram: read.diagram, svg: diagramSvg(read.diagram, 'theme')?.svg ?? null };
 }
 
-function DiagramView({ node, updateAttributes, deleteNode, selected, editor }: ReactNodeViewProps) {
+function DiagramView({
+  node,
+  updateAttributes,
+  deleteNode,
+  selected,
+  editor,
+  getPos,
+}: ReactNodeViewProps) {
   const t = useT();
   const value = node.attrs.diagram as unknown;
   const [read, setRead] = useState<Read | null>(null);
@@ -133,7 +141,21 @@ function DiagramView({ node, updateAttributes, deleteNode, selected, editor }: R
           {/* Échap reste au diagramme (sélection, saisie) : la fenêtre se ferme par ses boutons. */}
           <div className="diagram-block-editor" data-own-escape>
             <Suspense fallback={<div className="loading-bar" />}>
-              <DiagramCanvas initial={diagram} onSave={save} />
+              <DiagramCanvas
+                initial={diagram}
+                onSave={save}
+                transformLabel={t('diagram.ai.transform.insert')}
+                onTransform={(_kind, content) => {
+                  // Plan ou tâches (#125) : sous le bloc, en un seul pas d'historique.
+                  const at = getPos();
+                  if (typeof at !== 'number' || !content.content?.length) return;
+                  editor
+                    .chain()
+                    .insertContentAt(at + node.nodeSize, content.content)
+                    .run();
+                  toast(t('diagram.ai.transform.inserted'), 'success');
+                }}
+              />
             </Suspense>
           </div>
         </Modal>

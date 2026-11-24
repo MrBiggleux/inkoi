@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
-import { BookA, ChevronLeft, ListPlus, Sparkles, Square } from 'lucide-react';
+import { BookA, ChevronLeft, ListPlus, Sparkles, Square, Waypoints } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '@/bestiaire/Select';
 import {
   AI_ACTIONS,
@@ -29,6 +29,11 @@ import { AiWritePanel } from './AiWritePanel';
 import { defineRange } from './define';
 import { definableTerm } from '@/lib/ai/define';
 import { addTasksToDatabase, insertMarkdown, selectionMarkdown, taskDatabases } from './aiText';
+
+// Assistant du diagramme (#125) : chargé à la première demande (formes, rendu SVG, carte mentale).
+const DiagramAiDialog = lazy(() =>
+  import('@/features/diagram/DiagramAiDialog').then((m) => ({ default: m.DiagramAiDialog })),
+);
 
 type State =
   | { status: 'idle' }
@@ -60,6 +65,8 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
   const provider = useAi((s) => s.config?.provider);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ status: 'idle' });
+  // « Faire un diagramme » : texte choisi et position où poser le bloc proposé.
+  const [diagramFrom, setDiagramFrom] = useState<{ text: string; at: number } | null>(null);
   const openSettings = useUiStore((s) => s.openSettings);
   // Mes actions (#7) : consignes enregistrées, en plus des actions prêtes à l'emploi.
   const personal = usePersonalActions((s) => s.actions);
@@ -202,6 +209,20 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
                     {t('ai.review.menu')}
                   </button>
                 )}
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    // Le bloc proposé se pose après le dernier bloc de la sélection.
+                    const { from, to } = editor.state.selection;
+                    const $to = editor.state.doc.resolve(to);
+                    const at = $to.depth ? $to.after(1) : to;
+                    const text = selectionMarkdown(editor, from, to);
+                    close();
+                    setDiagramFrom({ text, at });
+                  }}
+                >
+                  <Waypoints size={13} aria-hidden /> {t('diagram.ai.selection')}
+                </button>
                 {AI_ACTIONS.map((a) => (
                   <button
                     key={a.id}
@@ -329,6 +350,23 @@ export function AiSelectionMenu({ editor, pageId }: { editor: Editor; pageId?: s
           </motion.div>
         )}
       </AnimatePresence>
+      {diagramFrom && (
+        <Suspense fallback={null}>
+          <DiagramAiDialog
+            diagram={null}
+            source={diagramFrom.text}
+            onApply={(diagram) => {
+              // Un seul pas d'historique : « Annuler » retire le bloc.
+              editor
+                .chain()
+                .focus()
+                .insertContentAt(diagramFrom.at, { type: 'diagram', attrs: { diagram } })
+                .run();
+            }}
+            onClose={() => setDiagramFrom(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

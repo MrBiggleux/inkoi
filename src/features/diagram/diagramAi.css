@@ -1,0 +1,232 @@
+/* Assistant du diagramme (C1.7) : générer, compléter, transformer, avec aperçu. */
+.dg-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dg-ai-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  align-self: flex-start;
+}
+.dg-ai-tab {
+  min-height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.dg-ai-tab:hover {
+  color: var(--text);
+}
+.dg-ai-tab.is-active {
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.dg-ai-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dg-ai-provider {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.dg-ai-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.dg-ai-kinds legend {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.dg-ai-kinds label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.dg-ai-kinds label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dg-ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.dg-ai-field textarea,
+.dg-ai-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  resize: vertical;
+}
+.dg-ai-field textarea:focus-visible,
+.dg-ai-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.dg-ai-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dg-ai-running {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  animation: dg-ai-pulse 1.4s ease-in-out infinite;
+}
+.dg-ai-stream pre {
+  max-height: 180px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+}
+.dg-ai-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 0.875rem;
+}
+.dg-ai-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  animation: dg-ai-in 0.25s ease-out;
+}
+.dg-ai-preview figcaption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.dg-ai-added {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.dg-ai-svg {
+  display: grid;
+  place-items: center;
+  max-height: 380px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.dg-ai-svg svg {
+  /* Le dessin entier tient dans le cadre, quelle que soit sa forme. */
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 340px;
+}
+.dg-ai-outline,
+.dg-ai-tasks {
+  max-height: 320px;
+  margin: 0;
+  padding: 12px 16px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.9375rem;
+}
+ol.dg-ai-outline {
+  padding-left: 36px;
+}
+.dg-ai-outline h4 {
+  margin: 8px 0 4px;
+  font-size: 1rem;
+}
+.dg-ai-outline section:first-child h4 {
+  margin-top: 0;
+}
+.dg-ai-outline ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.dg-ai-tasks {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dg-ai-tasks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dg-ai-tasks svg {
+  flex: none;
+  color: var(--text-faint);
+}
+.dg-ai-button {
+  flex: none;
+  min-height: 36px;
+  margin-left: auto;
+}
+.dg-import ~ .dg-ai-button {
+  margin-left: 0;
+}
+
+@keyframes dg-ai-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes dg-ai-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-ai-tab {
+    transition: none;
+  }
+  .dg-ai-preview,
+  .dg-ai-running {
+    animation: none;
+  }
+}

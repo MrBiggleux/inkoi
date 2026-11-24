@@ -46,7 +46,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   **rétroliens** (« Mentionnée dans… ») en bas de page
 - 🧮 **Blocs avancés** : **table des matières** à jour en direct, **équations** LaTeX (KaTeX) en bloc ou en ligne
   (`$E = mc^2$`), **diagrammes Mermaid** avec aperçu en direct, **bloc diagramme** (formes, carte mentale ou tableau
-  blanc, modifié dans une fenêtre, exporté en image dans tous les formats ; un organigramme Mermaid s'y convertit), **intégrations** (YouTube, Vimeo, Figma, Google Maps,
+  blanc, modifié dans une fenêtre, exporté en image dans tous les formats ; un organigramme Mermaid s'y convertit), **assistant du diagramme** (générer une carte mentale ou un logigramme depuis un texte, compléter un diagramme, le transformer en plan ou en tâches, toujours avec un aperçu), **intégrations** (YouTube, Vimeo, Figma, Google Maps,
   CodePen, Spotify, Google Docs…), **dessin** au stylet au milieu d'un document (outils des carnets : gommes, formes, lasso, papier ; le stylet posé
   sur un paragraphe vide crée le dessin), **vue d'une base de données**
   (tableau, kanban, calendrier) dans une page

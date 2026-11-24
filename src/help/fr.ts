@@ -250,7 +250,7 @@ export const fr: HelpContent = {
       summary:
         'Cartes mentales au clavier, organigrammes et logigrammes à la façon de Visio ou de draw.io, imports compris.',
       keywords:
-        'diagramme tableau blanc encre stylo lasso cadre carte mentale branche replier forme connecteur flèche organigramme logigramme bpmn uml réseau maquette visio drawio importer aligner grille',
+        'diagramme assistant ia générer compléter plan tâches tableau blanc encre stylo lasso cadre carte mentale branche replier forme connecteur flèche organigramme logigramme bpmn uml réseau maquette visio drawio importer aligner grille',
       blocks: [
         {
           type: 'p',
@@ -277,6 +277,19 @@ export const fr: HelpContent = {
             '{key:mindReorder} change l’ordre des frères ; {key:mindLevel} fait passer une branche de l’autre côté, ou plus loin descend et remonte un nœud.',
             'Les flèches se déplacent dans la carte ; {key:mindEdit} ou une simple lettre commence à écrire ; Suppr retire la branche.',
             'Chaque branche du premier niveau reçoit sa couleur, que ses idées reprennent ; la barre la change pour toute la branche.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Assistant** (bouton de la barre du diagramme) : **Générer** une carte mentale ou un logigramme depuis un texte, **Compléter** le diagramme (branches, étapes ou décisions qui manquent, sans rien retirer ni renommer), **Transformer** en plan de document ou en liste de tâches.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Chaque proposition se dessine d’abord dans la fenêtre : Insérer, Appliquer ou Régénérer ; un seul « Annuler » la retire.',
+            'Générer et compléter demandent l’IA (désactivée par défaut) : seul le texte choisi, ou les textes des formes, part au fournisseur affiché.',
+            'Transformer se fait sur l’appareil, sans IA : une page document est créée sous le diagramme (ou le contenu s’insère sous un bloc diagramme).',
+            'Dans un document, sélectionnez un texte puis IA › « Faire un diagramme… » : le bloc proposé se pose après la sélection.',
           ],
         },
         {

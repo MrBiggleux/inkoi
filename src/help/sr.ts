@@ -251,7 +251,7 @@ export const sr: HelpContent = {
       summary:
         'Mentalne mape tastaturom, organigrami i dijagrami toka u stilu Visia ili draw.io, sa uvozom.',
       keywords:
-        'dijagram bela tabla mastilo olovka laso okvir mentalna mapa grana skupi oblik konektor strelica organigram tok bpmn uml mreža maketa visio drawio uvoz poravnaj mreža',
+        'dijagram asistent ai napravi dopuni plan zadaci bela tabla mastilo olovka laso okvir mentalna mapa grana skupi oblik konektor strelica organigram tok bpmn uml mreža maketa visio drawio uvoz poravnaj mreža',
       blocks: [
         {
           type: 'p',
@@ -278,6 +278,19 @@ export const sr: HelpContent = {
             '{key:mindReorder} menja redosled braće; {key:mindLevel} prebacuje granu na drugu stranu, a dalje spušta ili podiže čvor za nivo.',
             'Strelice se kreću po mapi; {key:mindEdit} ili samo jedno slovo počinje pisanje; Del uklanja granu.',
             'Svaka grana prvog nivoa dobija svoju boju, koju dele njene ideje; traka je menja za celu granu.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Asistent** (dugme u traci dijagrama): **Napravi** mapu uma ili dijagram toka od teksta, **Dopuni** dijagram (grane, koraci ili odluke koji nedostaju, bez brisanja ili preimenovanja), **Pretvori** ga u plan dokumenta ili listu zadataka.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Svaki predlog se prvo crta u prozoru: Umetni, Primeni ili Ponovo; jedno „Opozovi” ga uklanja.',
+            'Pravljenje i dopuna traže AI (isključen podrazumevano): šalje se samo izabrani tekst, ili tekstovi oblika, prikazanom dobavljaču.',
+            'Pretvaranje se obavlja na uređaju, bez AI: pravi se stranica dokumenta ispod dijagrama (ili se sadržaj umeće ispod bloka dijagrama).',
+            'U dokumentu izaberite tekst, zatim AI › „Napravi dijagram…”: predloženi blok se postavlja posle izbora.',
           ],
         },
         {

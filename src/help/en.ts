@@ -244,7 +244,7 @@ export const en: HelpContent = {
       title: 'Diagrams',
       summary: 'Org charts and flowcharts in the style of Visio or draw.io, imports included.',
       keywords:
-        'diagram whiteboard ink pen lasso frame mind map mindmap branch fold shape connector arrow org chart flowchart bpmn uml network mockup visio drawio import align grid',
+        'diagram assistant ai generate complete outline tasks whiteboard ink pen lasso frame mind map mindmap branch fold shape connector arrow org chart flowchart bpmn uml network mockup visio drawio import align grid',
       blocks: [
         {
           type: 'p',
@@ -271,6 +271,19 @@ export const en: HelpContent = {
             '{key:mindReorder} changes the order of siblings; {key:mindLevel} moves a branch to the other side, or further out moves a node down or up a level.',
             'The arrows move around the map; {key:mindEdit} or just a letter starts typing; Del removes the branch.',
             'Each first-level branch gets its own colour, shared by its ideas; the bar changes it for the whole branch.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Assistant** (diagram bar button): **Generate** a mind map or a flowchart from a text, **Complete** the diagram (missing branches, steps or decisions, without removing or renaming anything), **Transform** it into a document outline or a task list.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Each suggestion is drawn in the window first: Insert, Apply or Regenerate; a single Undo removes it.',
+            'Generate and complete need AI (off by default): only the chosen text, or the shape texts, is sent to the provider shown.',
+            'Transform runs on the device, without AI: a document page is created under the diagram (or the content is inserted below a diagram block).',
+            'In a document, select some text then AI › “Make a diagram…”: the suggested block is placed after the selection.',
           ],
         },
         {

@@ -107,6 +107,17 @@ parallélogramme), liens (étiquettes `|texte|` ou `-- texte -->`, pointillés `
 classes sont ignorés ; les autres types de diagrammes Mermaid ne se convertissent pas et leur bloc
 reste tel quel.
 
+**Assistant du diagramme** (#125, `diagramAi.ts`, `DiagramAiDialog.tsx`) : l'IA échange avec deux
+formats texte qu'elle connaît bien, relus par le code existant. Une carte mentale part et revient
+en liste Markdown imbriquée (`parseOutline` → `outlineToMindmap`, mise en page de `layoutMindmap`) ;
+un flux en `flowchart` Mermaid (`flowMermaid`, identifiants courts `n1`, `n2`… ; retour par
+`mermaidToDiagram`). Compléter n'ajoute que du neuf : branches rapprochées par leur texte, formes
+reconnues par leur identifiant court, nouvelles formes posées sous celle à laquelle elles se
+rattachent ; rien n'est retiré ni renommé. Transformer en plan (`outlineDocument` : un titre par
+branche, des listes dessous ; liste numérotée pour un flux) ou en tâches (`diagramTasks` : feuilles
+d'une carte mentale, étapes d'un flux, notes d'un tableau blanc) se fait sans IA. Toute proposition
+passe par un aperçu (`diagramSvg`) avant d'être appliquée en un seul pas d'historique.
+
 **Exports et synchronisation** (#124) : une page Diagramme s'exporte en SVG, en PNG (deux pixels par
 unité du canevas) et en PDF (A4, paysage pour un diagramme plus large que haut), aux couleurs
 d'impression de `diagramSvg`. Elle se synchronise forme par forme (`ydiagram.rs`, voir

@@ -28,13 +28,14 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
-import { useT, type Translate } from '@/i18n';
+import { describeError, useT, type Translate } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { toast } from '@/store/toasts';
-import { usePageSaver } from '@/store/workspace';
+import { usePageSaver, useWorkspace } from '@/store/workspace';
 import { Modal } from '@/bestiaire/Modal';
 import { Select } from '@/bestiaire/Select';
-import { FileInput, Network, PenTool } from 'lucide-react';
+import { FileInput, Network, PenTool, Sparkles } from 'lucide-react';
+import type { JSONContent } from '@tiptap/core';
 import type { DiagramContent, DiagramEdge, DiagramNode, ShapeKind, Side } from './model';
 import {
   alignmentGuides,
@@ -71,6 +72,7 @@ import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
 import { StylePanel } from './StylePanel';
 import { MindmapBar } from './MindmapBar';
 import { BoardBar } from './BoardBar';
+import { DiagramAiDialog, type TransformKind } from './DiagramAiDialog';
 import { BoardInk, type BoardTool } from './BoardInk';
 import { frameContents, moveItems, readInk, withInk } from './board';
 import { AUTO_COLOR } from '@/features/ink/drawingSvg';
@@ -199,6 +201,9 @@ interface EditorProps {
   initial: DiagramContent;
   readOnly: boolean;
   onSave: (diagram: DiagramContent) => void;
+  /** Transformer en plan ou en tâches (#125) : création de la page ou insertion du contenu. */
+  onTransform?: (kind: TransformKind, content: JSONContent) => void;
+  transformLabel?: string;
 }
 
 /** La touche vise-t-elle un champ de saisie (texte d'une forme, d'un connecteur, liste) ? */
@@ -208,7 +213,7 @@ const typing = (target: EventTarget | null) =>
     target.tagName === 'TEXTAREA' ||
     !!target.closest('.select-popover'));
 
-function Editor({ initial, readOnly, onSave }: EditorProps) {
+function Editor({ initial, readOnly, onSave, onTransform, transformLabel }: EditorProps) {
   const t = useT();
   const flow = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -234,6 +239,8 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     index: number;
   } | null>(null);
   const [announce, setAnnounce] = useState('');
+  // Assistant du diagramme (#125) : générer, compléter, transformer.
+  const [aiOpen, setAiOpen] = useState(false);
 
   const measure = useMemo(() => canvasMeasure(), []);
   /**
@@ -991,6 +998,25 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     [chosenNodes, diagram.nodes, t],
   );
 
+  /** Proposition de l'assistant acceptée : un seul pas d'historique, puis tout est cadré. */
+  const applyAi = (proposal: DiagramContent) => {
+    commit(() => ({ ...proposal, viewport: current.current.viewport }));
+    toast(t('diagram.ai.applied'), 'success');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => void flow.fitView({ padding: 0.15, duration: reduced ? 0 : 300 }));
+  };
+
+  const aiButton = (
+    <button
+      type="button"
+      className="btn small dg-ai-button"
+      title={t('diagram.ai.buttonHint')}
+      onClick={() => setAiOpen(true)}
+    >
+      <Sparkles size={15} aria-hidden /> {t('diagram.ai.button')}
+    </button>
+  );
+
   const mindHint = t('diagram.mindmap.keyboardHint', {
     child: shortcutText('mindChild', t),
     sibling: shortcutText('mindSibling', t),
@@ -1036,6 +1062,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
                 {mindHint}
               </p>
             )}
+            {aiButton}
           </div>
         )}
         {!readOnly && board && (
@@ -1108,6 +1135,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
             >
               <FileInput size={15} aria-hidden /> {t('diagram.import.button')}
             </button>
+            {aiButton}
           </div>
         )}
         <div
@@ -1293,6 +1321,19 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
           </div>
         )}
       </Modal>
+      {aiOpen && (
+        <DiagramAiDialog
+          diagram={diagram}
+          replaces={diagram.nodes.length > 0}
+          transformLabel={transformLabel}
+          onApply={applyAi}
+          onTransform={onTransform}
+          onClose={() => {
+            setAiOpen(false);
+            wrapper.current?.focus();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1302,6 +1343,22 @@ export function DiagramEditor({ page }: { page: Page }) {
   const t = useT();
   const read = useMemo(() => readDiagram(page.content), [page.content]);
   const save = usePageSaver<DiagramContent>(page, 400);
+  // Plan ou tâches (#125) : une nouvelle page document, sous le diagramme dans l'arbre.
+  const transform = useCallback(
+    (kind: TransformKind, content: JSONContent) => {
+      const title = page.title.trim() || t('common.untitled');
+      void useWorkspace
+        .getState()
+        .create('document', page.id, {
+          title: t(`diagram.ai.transform.pageTitle.${kind}`, { title }),
+          icon: kind === 'tasks' ? '✅' : '📝',
+          content,
+        })
+        .then(() => toast(t('diagram.ai.transform.created'), 'success'))
+        .catch((error: unknown) => toast(describeError(error), 'error'));
+    },
+    [page.id, page.title, t],
+  );
   // Version plus récente ou contenu illisible : rien n'est affiché en écriture, rien n'est remplacé.
   if (!read.ok)
     return (
@@ -1311,7 +1368,7 @@ export function DiagramEditor({ page }: { page: Page }) {
     );
   return (
     <ReactFlowProvider>
-      <Editor initial={read.diagram} readOnly={false} onSave={save} />
+      <Editor initial={read.diagram} readOnly={false} onSave={save} onTransform={transform} />
     </ReactFlowProvider>
   );
 }
@@ -1324,13 +1381,23 @@ export function DiagramEditor({ page }: { page: Page }) {
 export function DiagramCanvas({
   initial,
   onSave,
+  onTransform,
+  transformLabel,
 }: {
   initial: DiagramContent;
   onSave: (diagram: DiagramContent) => void;
+  onTransform?: (kind: TransformKind, content: JSONContent) => void;
+  transformLabel?: string;
 }) {
   return (
     <ReactFlowProvider>
-      <Editor initial={initial} readOnly={false} onSave={onSave} />
+      <Editor
+        initial={initial}
+        readOnly={false}
+        onSave={onSave}
+        onTransform={onTransform}
+        transformLabel={transformLabel}
+      />
     </ReactFlowProvider>
   );
 }

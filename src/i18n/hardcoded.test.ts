@@ -31,6 +31,8 @@ const ALLOWED_FILES: Record<string, string> = {
     'consignes de « Traduire la page » et « Mettre en forme » envoyées au modèle (#104)',
   'features/voice/formatTranscript.ts':
     'consignes de « Mettre en forme » une transcription, envoyées au modèle (#322)',
+  'features/diagram/diagramAi.ts':
+    'consignes de l’assistant du diagramme envoyées au modèle (#125)',
   'lib/naturalDate.ts': 'mots reconnus dans une saisie de date (lundi, demain…)',
   'i18n/languages.ts': 'nom de chaque langue dans sa propre langue',
 };
