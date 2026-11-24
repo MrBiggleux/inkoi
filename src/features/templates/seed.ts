@@ -1,5 +1,5 @@
 import { createDecoration } from '@/features/decor/model';
-import { architectureSample, leaveRequestFlow } from '@/features/diagram/samples';
+import { architectureSample, launchMindmap, leaveRequestFlow } from '@/features/diagram/samples';
 import { inspirationSample } from '@/features/portfolio/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
@@ -74,6 +74,12 @@ function demoExamples(): TemplatePage {
     icon: '🌐',
     content: architectureSample(),
   };
+  const mindmap: TemplatePage = {
+    kind: 'diagram',
+    title: t('samples.demo.mindmap'),
+    icon: '🧠',
+    content: launchMindmap(),
+  };
   // Livre d'exemple (L1.2) : parties à rôle et chapitres (rôle par défaut).
   const part = (role: string, title: string, ...children: TemplatePage[]): TemplatePage => ({
     kind: 'document',
@@ -129,6 +135,7 @@ function demoExamples(): TemplatePage {
       tracking,
       book,
       flow,
+      mindmap,
       architecture,
       inspirations,
       ...['planning', 'journal', 'crm', 'reunion', 'cornell', 'recettes'].map((id) =>

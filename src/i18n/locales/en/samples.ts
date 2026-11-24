@@ -532,6 +532,7 @@ export const samples: Messages['samples'] = {
     flow: 'Leave request process',
     inspirations: 'Inspiration',
     architecture: 'Application architecture',
+    mindmap: 'Website launch',
   },
 
   leaveFlow: {
@@ -581,5 +582,24 @@ export const samples: Messages['samples'] = {
       references: 'References',
       tools: 'Tools',
     },
+  },
+  mindmap: {
+    central: 'Website launch',
+    goals: 'Goals',
+    audience: 'Reach freelancers',
+    signups: '500 sign-ups in the first month',
+    content: 'Content',
+    pages: 'Main pages',
+    photos: 'Team photos',
+    faq: 'FAQ',
+    team: 'Team',
+    design: 'Design: Léa',
+    dev: 'Development: Hugo',
+    comms: 'Communication',
+    newsletter: 'Announcement newsletter',
+    social: 'Social media',
+    budget: 'Budget',
+    hosting: 'Hosting',
+    ads: 'Advertising',
   },
 };

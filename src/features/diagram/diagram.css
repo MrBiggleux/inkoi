@@ -649,3 +649,96 @@ textarea.dg-editor {
   display: grid;
   gap: 4px;
 }
+
+/* Cartes mentales (C1.2) : niveaux, branches et repli (mindmap.ts). */
+.dg-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.dg-empty p {
+  margin: 0;
+}
+.dg-start {
+  min-height: 44px;
+  pointer-events: auto;
+}
+.dg-node.mind {
+  font-size: var(--dg-font-size, 14px);
+}
+.dg-node.mind-d0 {
+  --dg-fill: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
+  --dg-stroke: var(--accent);
+  font-size: var(--dg-font-size, 18px);
+  font-weight: 650;
+}
+.dg-node.mind-d0 .dg-outline {
+  stroke-width: 2.5;
+}
+.dg-node.mind-d1 {
+  font-size: var(--dg-font-size, 15px);
+}
+.dg-node.mind-d1 .dg-outline {
+  stroke-width: 2;
+}
+/* Pas de points d'accroche : les branches naissent au clavier ou par la barre. */
+.dg-canvas.dg-mindmap .react-flow__node .dg-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+.dg-mindmap .react-flow__edge.mind .react-flow__edge-path {
+  stroke-width: 2.5;
+}
+.dg-fold {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1.5px solid var(--dg-stroke);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+/* Zone de toucher de 44 px autour de la pastille. */
+.dg-fold::before {
+  position: absolute;
+  inset: -12px;
+  content: '';
+}
+.dg-fold.right {
+  right: -12px;
+}
+.dg-fold.left {
+  left: -12px;
+}
+.dg-fold.folded {
+  background: var(--dg-stroke);
+  color: var(--bg);
+}
+.dg-node:not(.selected):not(:hover) .dg-fold:not(.folded) {
+  opacity: 0;
+}
+@media (hover: none) {
+  .dg-node .dg-fold:not(.folded) {
+    opacity: 1;
+  }
+}
+.dg-fold:focus-visible {
+  opacity: 1;
+}
+.dg-mindmap .react-flow__node {
+  transition: transform 180ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-mindmap .react-flow__node {
+    transition: none;
+  }
+}

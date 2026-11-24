@@ -247,9 +247,10 @@ export const fr: HelpContent = {
     },
     diagrams: {
       title: 'Diagrammes',
-      summary: 'Organigrammes et logigrammes à la façon de Visio ou de draw.io, imports compris.',
+      summary:
+        'Cartes mentales au clavier, organigrammes et logigrammes à la façon de Visio ou de draw.io, imports compris.',
       keywords:
-        'diagramme forme connecteur flèche organigramme logigramme bpmn uml réseau maquette visio drawio importer aligner grille',
+        'diagramme carte mentale branche replier forme connecteur flèche organigramme logigramme bpmn uml réseau maquette visio drawio importer aligner grille',
       blocks: [
         {
           type: 'p',
@@ -262,6 +263,20 @@ export const fr: HelpContent = {
             '{key:duplicate} duplique la sélection ; {key:undo} et {key:redo} annulent et rétablissent.',
             'Aligner, répartir, aimantation à la grille et vue d’ensemble sont dans la barre d’outils.',
             '**Importer** un diagramme draw.io (`.drawio`, `.xml`, `.drawio.svg`) ou Visio (`.vsdx`) : bouton d’import, ou glissez le fichier sur le canevas.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Carte mentale** : sur un diagramme vide, choisissez « Commencer une carte mentale ». Tout se fait au clavier, et la carte se range toute seule, branches à droite et à gauche du sujet central.',
+        },
+        {
+          type: 'list',
+          items: [
+            '{key:mindChild} ajoute un enfant, {key:mindSibling} un frère ; pendant la saisie, Entrée valide et Tab enchaîne sur un enfant.',
+            '{key:mindOutdent} remonte un nœud d’un niveau, {key:mindFold} replie ou déplie sa branche (le nombre d’idées cachées s’affiche).',
+            '{key:mindReorder} change l’ordre des frères ; {key:mindLevel} fait passer une branche de l’autre côté, ou plus loin descend et remonte un nœud.',
+            'Les flèches se déplacent dans la carte ; {key:mindEdit} ou une simple lettre commence à écrire ; Suppr retire la branche.',
+            'Chaque branche du premier niveau reçoit sa couleur, que ses idées reprennent ; la barre la change pour toute la branche.',
           ],
         },
       ],

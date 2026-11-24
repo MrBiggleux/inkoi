@@ -41,14 +41,14 @@ d'affichage (React Flow) : l'éditeur le traduit à l'ouverture et à l'enregist
 
 ## Champs
 
-| Champ      | Type                              | Rôle                                                                                     |
-| ---------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
-| `schema`   | entier                            | Version du format. Une version inconnue (plus récente) n'est jamais ouverte en écriture. |
-| `mode`     | `flow`, `org`, `mindmap`, `board` | Type de diagramme. `mindmap` (#120) et `board` (#122) sont réservés.                     |
-| `nodes`    | liste de formes                   | Voir ci-dessous.                                                                         |
-| `edges`    | liste de connecteurs              | Voir ci-dessous.                                                                         |
-| `ink`      | liste                             | Calque d'encre du tableau blanc (#122) ; gardé tel quel en attendant.                    |
-| `viewport` | `{ x, y, zoom }`                  | Dernière vue du canevas.                                                                 |
+| Champ      | Type                              | Rôle                                                                                         |
+| ---------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
+| `schema`   | entier                            | Version du format. Une version inconnue (plus récente) n'est jamais ouverte en écriture.     |
+| `mode`     | `flow`, `org`, `mindmap`, `board` | Type de diagramme : `mindmap`, carte mentale (#120, voir plus bas) ; `board` réservé (#122). |
+| `nodes`    | liste de formes                   | Voir ci-dessous.                                                                             |
+| `edges`    | liste de connecteurs              | Voir ci-dessous.                                                                             |
+| `ink`      | liste                             | Calque d'encre du tableau blanc (#122) ; gardé tel quel en attendant.                        |
+| `viewport` | `{ x, y, zoom }`                  | Dernière vue du canevas.                                                                     |
 
 **Forme** (`nodes[]`) :
 
@@ -64,6 +64,22 @@ d'affichage (React Flow) : l'éditeur le traduit à l'ouverture et à l'enregist
 - `style` (facultatif) : `hue` (teinte du thème : `gray`, `brown`, `orange`, `yellow`, `green`,
   `blue`, `purple`, `pink`, `red`, ou `null` pour les couleurs par défaut), `fontSize` (pixels),
   `bold`.
+
+**Carte mentale** (`mode: "mindmap"`, #120, `src/features/diagram/mindmap.ts`) : le même format,
+lu comme un arbre.
+
+- l'arbre se lit dans les connecteurs, du parent vers l'enfant ; l'**ordre des connecteurs** donne
+  l'ordre des enfants. Un connecteur qui donnerait un second parent ou formerait une boucle reste
+  tracé, mais ne compte pas dans l'arbre ;
+- une forme sans parent est une **racine** ; la première est le sujet central, chacune garde sa
+  place et son arbre se range autour d'elle ;
+- deux champs facultatifs sur une forme : `collapsed: true` (branche repliée, descendants cachés)
+  et `side` (`left` ou `right`, côté d'une branche du premier niveau ; sinon réparti pour
+  équilibrer) ;
+- `x`, `y`, `width` et `height` sont **recalculés** par la mise en page automatique à chaque
+  changement : une carte reste lisible telle quelle par un lecteur qui ne connaît que les flux ;
+- les connecteurs de l'arbre sont des courbes sans flèche (`path: "curve"`, `arrow: "none"`),
+  accrochés du côté de l'enfant ; sans couleur propre, ils prennent celle de leur branche.
 
 **Import** (#234, `src/features/diagram/import/`) : draw.io (`.drawio`, `.xml`, `.drawio.svg`,
 pages compressées ou non) et Visio (`.vsdx`) deviennent des formes et connecteurs de ce format,

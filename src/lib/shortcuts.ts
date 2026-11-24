@@ -167,6 +167,20 @@ const DEFS = {
   },
   closeTab: { combo: { mod: true, key: 'W' }, mac: { mod: true, alt: true, key: 'W' } },
   reopenTab: { combo: { mod: true, shift: true, key: 'T' } },
+  /** Cartes mentales (#120) : tout au clavier, comme dans un plan (`mindmap.ts`). */
+  mindChild: { combo: { key: 'Tab' } },
+  mindSibling: { combo: { key: 'Enter' } },
+  mindOutdent: { combo: { shift: true, key: 'Tab' } },
+  mindFold: { combo: { key: 'Space' } },
+  mindEdit: { combo: { key: 'F2' } },
+  mindReorder: {
+    combo: { alt: true, key: 'ArrowUp' },
+    also: { alt: true, key: 'ArrowDown' },
+  },
+  mindLevel: {
+    combo: { alt: true, key: 'ArrowRight' },
+    also: { alt: true, key: 'ArrowLeft' },
+  },
   /** Note rapide (#298) : aussi raccourci global si le réglage l'active (`quick_note.rs`). */
   quickNote: { combo: { mod: true, alt: true, key: 'N' } },
 } satisfies Record<string, ShortcutDef>;
@@ -176,7 +190,7 @@ export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
 
 /** Groupes de la liste des raccourcis (réglages, aide), dans l'ordre d'affichage. */
 export const SHORTCUT_GROUPS: {
-  id: 'app' | 'editing' | 'tasks' | 'book' | 'notebook' | 'tree' | 'tabs';
+  id: 'app' | 'editing' | 'tasks' | 'book' | 'notebook' | 'mindmap' | 'tree' | 'tabs';
   names: ShortcutName[];
 }[] = [
   {
@@ -235,6 +249,18 @@ export const SHORTCUT_GROUPS: {
   },
   { id: 'book', names: ['indexTerm', 'bookPrevPart', 'bookNextPart'] },
   { id: 'notebook', names: ['notebookZoom'] },
+  {
+    id: 'mindmap',
+    names: [
+      'mindChild',
+      'mindSibling',
+      'mindOutdent',
+      'mindFold',
+      'mindEdit',
+      'mindReorder',
+      'mindLevel',
+    ],
+  },
   { id: 'tree', names: ['rename', 'pageMenu', 'movePage', 'nestPage'] },
   { id: 'tabs', names: ['nextTab', 'prevTab', 'closeTab', 'reopenTab'] },
 ];

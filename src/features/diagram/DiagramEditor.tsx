@@ -10,6 +10,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
   type Connection,
+  type Edge,
   type EdgeChange,
   type NodeChange,
   type Viewport,
@@ -18,6 +19,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -32,8 +34,8 @@ import { toast } from '@/store/toasts';
 import { usePageSaver } from '@/store/workspace';
 import { Modal } from '@/bestiaire/Modal';
 import { Select } from '@/bestiaire/Select';
-import { FileInput } from 'lucide-react';
-import type { DiagramContent, DiagramNode, ShapeKind, Side } from './model';
+import { FileInput, Network } from 'lucide-react';
+import type { DiagramContent, DiagramEdge, DiagramNode, ShapeKind, Side } from './model';
 import {
   alignmentGuides,
   alignNodes,
@@ -67,6 +69,30 @@ import { SHAPE_DRAG_TYPE, ShapePalette } from './ShapePalette';
 import { ShapeActionsContext } from './shapeActions';
 import { ShapeNode, type ShapeData, type ShapeFlowNode } from './ShapeNode';
 import { StylePanel } from './StylePanel';
+import { MindmapBar } from './MindmapBar';
+import {
+  addChild,
+  addSibling,
+  boxFor,
+  branchSides,
+  depths,
+  descendantCount,
+  estimateMeasure,
+  hiddenNodes,
+  layoutMindmap,
+  mindFontSize,
+  mindTree,
+  moveHorizontally,
+  neighbour,
+  outdent,
+  removeSubtree,
+  reorder,
+  sideOf,
+  startMindmap,
+  toggleFold,
+  type Measure,
+} from './mindmap';
+import type { MindData } from './ShapeNode';
 import {
   IMPORT_ACCEPT,
   ImportError,
@@ -82,10 +108,40 @@ import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 const NODE_TYPES = { shape: ShapeNode };
 
 /**
+ * Mesure du texte d'une carte mentale avec la police de l'interface (canevas 2D hors écran) ;
+ * repli sur une estimation quand le canevas manque (tests).
+ */
+function canvasMeasure(): Measure {
+  const context =
+    typeof document === 'undefined' || /jsdom/i.test(navigator.userAgent)
+      ? null
+      : document.createElement('canvas').getContext('2d');
+  if (!context) return estimateMeasure;
+  const family = getComputedStyle(document.body).fontFamily;
+  // Une boîte par texte, taille et graisse : seule la ligne tapée se remesure.
+  const cache = new Map<string, { width: number; height: number }>();
+  return (node, depth) => {
+    const size = mindFontSize(node, depth);
+    const weight = node.style?.bold || depth === 0 ? 650 : 400;
+    const key = `${Math.min(depth, 1)}|${size}|${weight}|${node.text}`;
+    let box = cache.get(key);
+    if (!box) {
+      context.font = `${weight} ${size}px ${family}`;
+      box = boxFor(node.text, size, depth, (line) => context.measureText(line).width);
+      if (cache.size > 5000) cache.clear();
+      cache.set(key, box);
+    }
+    return box;
+  };
+}
+
+/**
  * Nœuds React Flow déjà construits, par forme du modèle : une forme inchangée (même objet) garde
  * son nœud, et `ShapeNode` (memo) ne se redessine pas. La `WeakMap` oublie les formes disparues.
  */
 const FLOW_NODES = new WeakMap<DiagramNode, { key: unknown[]; node: ShapeFlowNode }>();
+/** Même principe pour les connecteurs : un connecteur inchangé garde son arête React Flow. */
+const FLOW_EDGES = new WeakMap<DiagramEdge, { key: unknown[]; edge: Edge }>();
 
 /** Textes d'accessibilité de React Flow, dans la langue de l'interface. */
 function ariaLabels(t: Translate) {
@@ -157,6 +213,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
   } | null>(null);
   const [announce, setAnnounce] = useState('');
 
+  const measure = useMemo(() => canvasMeasure(), []);
   /**
    * Applique un changement au diagramme et l'enregistre (sauvegarde retardée). `track: false` :
    * pas d'entrée d'historique (vue du canevas, suite d'un glisser).
@@ -164,15 +221,50 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
   const commit = useCallback(
     (update: (d: DiagramContent) => DiagramContent, track = true) => {
       const before = current.current;
-      const next = update(before);
+      let next = update(before);
+      // Carte mentale : la mise en page suit chaque changement (texte, ajout, repli…).
+      if (next.mode === 'mindmap') next = layoutMindmap(next, measure);
       if (next === before) return;
       if (track) history.current = record(history.current, before);
       current.current = next;
       setDiagram(next);
       if (!readOnly) onSave(next);
     },
-    [onSave, readOnly],
+    [onSave, readOnly, measure],
   );
+
+  const mindmap = diagram.mode === 'mindmap';
+  // Carte ouverte : mise en page avec la police de cet appareil, une fois les polices chargées.
+  useEffect(() => {
+    if (initial.mode !== 'mindmap') return;
+    let alive = true;
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => alive && commit((d) => d, false));
+    return () => {
+      alive = false;
+    };
+  }, [commit, initial.mode]);
+
+  /** Arbre de la carte : profondeur, côté, enfants et descendants cachés de chaque nœud. */
+  const mind = useMemo(() => {
+    if (!mindmap) return null;
+    const tree = mindTree(diagram);
+    const hidden = hiddenNodes(tree);
+    const depth = depths(tree);
+    const sides = branchSides(tree);
+    const info = new Map<string, MindData>();
+    for (const n of diagram.nodes) {
+      const children = tree.children.get(n.id)?.length ?? 0;
+      info.set(n.id, {
+        depth: depth.get(n.id) ?? 0,
+        side: sideOf(tree, n.id, sides),
+        children,
+        hidden: n.collapsed && children ? descendantCount(tree, n.id) : 0,
+      });
+    }
+    return { tree, hidden, info };
+  }, [mindmap, diagram]);
+  // Texte de départ d'une saisie commencée en tapant une lettre.
+  const [seed, setSeed] = useState<string | undefined>(undefined);
 
   const replace = useCallback(
     (next: DiagramContent) => {
@@ -213,20 +305,41 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       ),
     [commit],
   );
+  // Saisie en cours sur une carte mentale : une seule entrée d'historique pour toute la saisie.
+  const liveEdit = useRef<string | null>(null);
+  const onLive = useCallback(
+    (id: string, text: string) => {
+      const first = liveEdit.current !== id;
+      liveEdit.current = id;
+      commit((d) => updateNodes(d, [id], { text }), first);
+    },
+    [commit],
+  );
   const onEditEnd = useCallback(() => {
+    liveEdit.current = null;
     setEditing(null);
+    setSeed(undefined);
     // Le focus revient au canevas : le clavier continue de piloter la sélection.
     wrapper.current?.focus();
   }, []);
-  // Actions des formes, par contexte (voir shapeActions.ts).
-  const shapeActions = useMemo(() => ({ onText, onEditEnd }), [onText, onEditEnd]);
 
   const nodes = useMemo(
     () =>
-      diagram.nodes.map((n: DiagramNode) => {
+      (mind ? diagram.nodes.filter((n) => !mind.hidden.has(n.id)) : diagram.nodes).map((n) => {
         const isEditing = editing === n.id;
         const isSelected = selectedNodes.has(n.id);
-        const key = [isEditing, isSelected, readOnly, t];
+        const place = mind?.info.get(n.id);
+        const key = [
+          isEditing,
+          isSelected,
+          readOnly,
+          t,
+          isEditing && seed,
+          place?.depth,
+          place?.side,
+          place?.children,
+          place?.hidden,
+        ];
         // Nœud React Flow gardé tant que sa forme et son état ne changent pas (memo de ShapeNode).
         const previous = FLOW_NODES.get(n);
         if (previous && previous.key.every((k, i) => k === key[i])) return previous.node;
@@ -237,22 +350,48 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
           width: n.width,
           height: n.height,
           selected: isSelected,
-          ariaLabel: t('diagram.nodeLabel', {
-            shape: shapeLabel(t, n.shape),
-            text: n.text || t('diagram.emptyText'),
-          }),
-          data: { node: n, editing: isEditing, readOnly } satisfies ShapeData,
+          ariaLabel: place
+            ? [
+                n.text || t('diagram.emptyText'),
+                place.hidden ? t('diagram.mindmap.folded', { count: place.hidden }) : '',
+              ]
+                .filter(Boolean)
+                .join(', ')
+            : t('diagram.nodeLabel', {
+                shape: shapeLabel(t, n.shape),
+                text: n.text || t('diagram.emptyText'),
+              }),
+          data: {
+            node: n,
+            editing: isEditing,
+            readOnly,
+            ...(isEditing && seed !== undefined && { seed }),
+            ...(place && { mind: place }),
+          } satisfies ShapeData,
         };
         FLOW_NODES.set(n, { key, node });
         return node;
       }),
-    [diagram.nodes, editing, selectedNodes, readOnly, t],
+    [diagram.nodes, editing, selectedNodes, readOnly, t, mind, seed],
   );
 
-  const edges = useMemo(
-    () => visibleEdges(diagram).map((e) => toFlowEdge(e, selectedEdges.has(e.id))),
-    [diagram, selectedEdges],
-  );
+  const edges = useMemo(() => {
+    const shown = visibleEdges(diagram);
+    // Carte mentale : branches cachées sous un nœud replié, couleur de la branche par défaut.
+    return (
+      mind ? shown.filter((e) => !mind.hidden.has(e.source) && !mind.hidden.has(e.target)) : shown
+    ).map((e) => {
+      const selected = selectedEdges.has(e.id);
+      const hue = mind ? (e.hue ?? mind.tree.byId.get(e.target)?.style?.hue) : e.hue;
+      const key = [selected, hue, !!mind];
+      const previous = FLOW_EDGES.get(e);
+      if (previous && previous.key.every((k, i) => k === key[i])) return previous.edge;
+      const flowEdge = toFlowEdge(hue === e.hue ? e : { ...e, hue }, selected);
+      const edge = mind ? { ...flowEdge, className: `${flowEdge.className} mind` } : flowEdge;
+      FLOW_EDGES.set(e, { key, edge });
+      return edge;
+    });
+  }, [diagram, selectedEdges, mind]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<ShapeFlowNode>[]) => {
@@ -515,6 +654,138 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     [flow],
   );
 
+  /** Centre de la vue, en coordonnées du canevas. */
+  const viewCentre = useCallback(() => {
+    const box = wrapper.current?.getBoundingClientRect();
+    return flow.screenToFlowPosition({
+      x: (box?.left ?? 0) + (box?.width ?? 0) / 2,
+      y: (box?.top ?? 0) + (box?.height ?? 0) / 2,
+    });
+  }, [flow]);
+
+  /** Carte mentale : opération qui crée un nœud ; il est sélectionné, montré et prêt à écrire. */
+  const grow = useCallback(
+    (op: (d: DiagramContent) => [DiagramContent, string]) => {
+      let id = '';
+      commit((d) => {
+        const [next, created] = op(d);
+        id = created;
+        return next;
+      });
+      if (!id) return;
+      select([id]);
+      setSeed(undefined);
+      setEditing(id);
+      requestAnimationFrame(() => reveal(id));
+    },
+    [commit, reveal, select],
+  );
+
+  /** Gestes d'une carte mentale, partagés par le clavier, la barre et les nœuds. */
+  const mindActions = useMemo(() => {
+    const topic = () => t('diagram.mindmap.newTopic');
+    return {
+      start: () =>
+        grow((d) => {
+          const centre = viewCentre();
+          return startMindmap(d, t('diagram.mindmap.central'), centre.x, centre.y);
+        }),
+      child: (id: string) => grow((d) => addChild(d, id, topic())),
+      sibling: (id: string) => grow((d) => addSibling(d, id, topic())),
+      outdent: (id: string) => {
+        commit((d) => outdent(d, id));
+        requestAnimationFrame(() => reveal(id));
+      },
+      fold: (id: string) => commit((d) => toggleFold(d, id)),
+      remove: (id: string) => {
+        const tree = mindTree(current.current);
+        // Le sujet central ne part pas avec toute la carte sur une touche.
+        if (!tree.parent.has(id) && tree.children.get(id)?.length) {
+          toast(t('diagram.mindmap.keepCentral', { undo: shortcutText('undo', t) }), 'info');
+          return;
+        }
+        let next: string | null = null;
+        commit((d) => {
+          const [left, after] = removeSubtree(d, id);
+          next = after;
+          return left;
+        });
+        select(next ? [next] : []);
+      },
+    };
+  }, [commit, grow, reveal, select, t, viewCentre]);
+
+  const onMindKey = useCallback(
+    (id: string, key: 'Tab' | 'ShiftTab') =>
+      key === 'Tab' ? mindActions.child(id) : mindActions.outdent(id),
+    [mindActions],
+  );
+  const onToggle = useCallback((id: string) => mindActions.fold(id), [mindActions]);
+  // Actions des formes, par contexte (voir shapeActions.ts).
+  const shapeActions = useMemo(
+    () => ({
+      onText,
+      onEditEnd,
+      mindmap,
+      onMindKey,
+      onToggle,
+      onLive: mindmap ? onLive : undefined,
+    }),
+    [onText, onEditEnd, mindmap, onMindKey, onToggle, onLive],
+  );
+
+  /** Clavier d'une carte mentale : la structure se construit sans quitter le clavier. */
+  const onMindKeyDown = (event: KeyboardEvent<HTMLDivElement>, run: (a: () => void) => void) => {
+    const id = selectedNodes.size === 1 ? [...selectedNodes][0] : null;
+    if (event.key === 'Escape')
+      return run(() => {
+        select([]);
+        releaseTab.current = true;
+      });
+    if (event.key === 'Tab' && releaseTab.current) return;
+    const arrow = (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] as const).find(
+      (k) => k === event.key,
+    );
+    if (!id) {
+      // Rien de sélectionné : le premier geste choisit le sujet central (ou le pose).
+      if (event.key === 'Tab' || event.key === 'Enter' || arrow)
+        run(() => {
+          const root = mind?.tree.roots[0];
+          if (!root) return mindActions.start();
+          select([root]);
+          reveal(root);
+        });
+      return;
+    }
+    if (event.key === 'Tab')
+      return run(() => (event.shiftKey ? mindActions.outdent(id) : mindActions.child(id)));
+    if (event.key === 'Enter' && !event.altKey) return run(() => mindActions.sibling(id));
+    if (event.key === 'F2') return run(() => setEditing(id));
+    if (event.key === ' ') return run(() => mindActions.fold(id));
+    if (event.key === 'Delete' || event.key === 'Backspace')
+      return run(() => mindActions.remove(id));
+    if (arrow && event.altKey)
+      return run(() => {
+        if (arrow === 'ArrowUp' || arrow === 'ArrowDown')
+          commit((d) => reorder(d, id, arrow === 'ArrowUp' ? -1 : 1));
+        else commit((d) => moveHorizontally(d, id, arrow === 'ArrowLeft' ? 'left' : 'right'));
+        requestAnimationFrame(() => reveal(id));
+      });
+    if (arrow)
+      return run(() => {
+        const next = neighbour(current.current, id, arrow);
+        if (!next) return;
+        select([next]);
+        reveal(next);
+      });
+    // Une lettre tapée commence la saisie du texte, comme dans un tableur.
+    if (event.key.length === 1 && !event.altKey)
+      return run(() => {
+        setSeed(event.key);
+        setEditing(id);
+      });
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (readOnly || editing || typing(event.target)) return;
     const mod = event.ctrlKey || event.metaKey;
@@ -533,6 +804,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     if (matchesShortcut(event, 'undo')) return run(() => travel(undo));
     if (matchesShortcut(event, 'redo')) return run(() => travel(redo));
     if (mod && key === 'a') return run(() => select(current.current.nodes.map((n) => n.id)));
+    if (mindmap) return mod ? undefined : onMindKeyDown(event, run);
     if (matchesShortcut(event, 'duplicate')) return run(() => duplicate());
     if (mod && key === 'c' && selectedNodes.size) {
       clipboard.current = selectionOf(current.current, selectedNodes);
@@ -594,6 +866,8 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
       if (id) setEditing(id);
       return;
     }
+    // Carte mentale : les nœuds naissent au clavier ou par la barre, pas au double-clic.
+    if (mindmap) return;
     if (target.closest('.react-flow__edge')) {
       // Double-clic sur un connecteur : son texte, dans la barre de style.
       requestAnimationFrame(() => labelRef.current?.focus());
@@ -635,11 +909,54 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
     [chosenNodes, diagram.nodes, t],
   );
 
+  const mindHint = t('diagram.mindmap.keyboardHint', {
+    child: shortcutText('mindChild', t),
+    sibling: shortcutText('mindSibling', t),
+    outdent: shortcutText('mindOutdent', t),
+    fold: shortcutText('mindFold', t),
+    reorder: shortcutText('mindReorder', t),
+    edit: shortcutText('mindEdit', t),
+  });
+
   return (
     <div className="dg-editor-shell">
-      {!readOnly && <ShapePalette onAdd={(shape) => add(shape)} />}
+      {!readOnly && !mindmap && <ShapePalette onAdd={(shape) => add(shape)} />}
       <div className="dg-main">
-        {!readOnly && (
+        {!readOnly && mindmap && (
+          <div className="dg-toolbar">
+            {chosenNodes.length === 1 && mind ? (
+              <MindmapBar
+                node={chosenNodes[0]}
+                isRoot={!mind.tree.parent.has(chosenNodes[0].id)}
+                hasChildren={(mind.info.get(chosenNodes[0].id)?.children ?? 0) > 0}
+                onChild={() => mindActions.child(chosenNodes[0].id)}
+                onSibling={() => mindActions.sibling(chosenNodes[0].id)}
+                onOutdent={() => mindActions.outdent(chosenNodes[0].id)}
+                onFold={() => mindActions.fold(chosenNodes[0].id)}
+                onHue={(hue) => {
+                  // La couleur s'applique à toute la branche.
+                  const branch = [chosenNodes[0].id];
+                  for (let i = 0; i < branch.length; i++)
+                    branch.push(...(mind.tree.children.get(branch[i]) ?? []));
+                  commit((d) => updateNodes(d, branch, (n) => ({ style: { ...n.style, hue } })));
+                }}
+                onBold={() =>
+                  commit((d) =>
+                    updateNodes(d, selectedNodes, (n) => ({
+                      style: { ...n.style, bold: !n.style?.bold },
+                    })),
+                  )
+                }
+                onDelete={() => mindActions.remove(chosenNodes[0].id)}
+              />
+            ) : (
+              <p className="dg-hint" aria-hidden>
+                {mindHint}
+              </p>
+            )}
+          </div>
+        )}
+        {!readOnly && !mindmap && (
           // Rangée fixe au-dessus du canevas : la barre de style ne cache jamais une forme.
           <div className="dg-toolbar">
             {chosenNodes.length > 0 || chosenEdges.length > 0 ? (
@@ -678,7 +995,7 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
         )}
         <div
           ref={wrapper}
-          className="dg-canvas"
+          className={`dg-canvas${mindmap ? ' dg-mindmap' : ''}`}
           role="application"
           tabIndex={0}
           aria-label={t('diagram.canvas')}
@@ -707,8 +1024,12 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
               disableKeyboardA11y
               selectionKeyCode="Shift"
               multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
-              nodesDraggable={!readOnly && !editing}
-              nodesConnectable={!readOnly}
+              nodesDraggable={!readOnly && !editing && !mindmap}
+              nodesConnectable={!readOnly && !mindmap}
+              // Espace replie un nœud de carte mentale : elle ne sert pas à faire glisser la vue.
+              panActivationKeyCode={mindmap ? null : 'Space'}
+              // Grande carte : seuls les nœuds et connecteurs à l'écran sont dans le DOM.
+              onlyRenderVisibleElements={diagram.nodes.length > 150}
               elementsSelectable={!readOnly}
               minZoom={0.1}
               maxZoom={4}
@@ -746,14 +1067,22 @@ function Editor({ initial, readOnly, onSave }: EditorProps) {
             </ReactFlow>
           </ShapeActionsContext.Provider>
           {diagram.nodes.length === 0 && !readOnly && (
-            <p className="dg-empty">{t('diagram.empty')}</p>
+            <div className="dg-empty">
+              {!mindmap && <p>{t('diagram.empty')}</p>}
+              <button type="button" className="btn dg-start" onClick={mindActions.start}>
+                <Network size={16} aria-hidden />{' '}
+                {t(mindmap ? 'diagram.mindmap.placeCentral' : 'diagram.mindmap.start')}
+              </button>
+            </div>
           )}
           <span id={`${connectId}-hint`} className="dg-live">
-            {t('diagram.keyboardHint', {
-              duplicate: shortcutText('duplicate', t),
-              undo: shortcutText('undo', t),
-              redo: shortcutText('redo', t),
-            })}
+            {mindmap
+              ? mindHint
+              : t('diagram.keyboardHint', {
+                  duplicate: shortcutText('duplicate', t),
+                  undo: shortcutText('undo', t),
+                  redo: shortcutText('redo', t),
+                })}
           </span>
           <span className="dg-live" aria-live="polite">
             {announce}

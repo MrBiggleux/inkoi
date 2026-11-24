@@ -9,7 +9,7 @@ import type { ShapeId } from './library';
 /** Version du format écrite par cette version d’Inkoi. */
 export const DIAGRAM_SCHEMA = 1;
 
-/** Type de diagramme : flux et organigrammes aujourd'hui ; carte mentale et tableau blanc ensuite. */
+/** Type de diagramme : flux et organigrammes, carte mentale (#120) ; tableau blanc ensuite. */
 export type DiagramMode = 'flow' | 'org' | 'mindmap' | 'board';
 
 /** Formes de la bibliothèque (`library.ts`), façon Visio / draw.io. */
@@ -45,7 +45,14 @@ export interface DiagramNode {
   height: number;
   text: string;
   style?: NodeStyle;
+  /** Carte mentale : nœud replié (ses descendants sont cachés). */
+  collapsed?: boolean;
+  /** Carte mentale : côté de la racine d'une branche du premier niveau. */
+  side?: MindmapSide;
 }
+
+/** Côté d'une branche de carte mentale. */
+export type MindmapSide = 'left' | 'right';
 
 /** Tracé d'un connecteur : droit, à angles droits ou courbe. */
 export type EdgePath = 'straight' | 'step' | 'curve';

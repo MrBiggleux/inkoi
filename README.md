@@ -98,7 +98,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   pictogrammes) avec recherche, formes récentes et glisser-déposer, **import draw.io et Visio** (`.drawio`, `.xml`,
   `.drawio.svg`, `.vsdx`), connecteurs entre leurs points d'accroche avec texte, tracé droit, à angles droits ou courbe, flèches et
   pointillés, couleurs, poignées de taille, guides d'alignement, aligner et répartir, dupliquer, annuler / rétablir,
-  aimantation à la grille, vue d'ensemble, entièrement au clavier (Tab, flèches, C pour relier)
+  aimantation à la grille, vue d'ensemble, entièrement au clavier (Tab, flèches, C pour relier) ; **cartes mentales au
+  clavier** (Tab : enfant, Entrée : frère, Maj+Tab : remonter, Espace : replier, Alt+flèches : réorganiser), rangées
+  toutes seules de part et d'autre du sujet central, une couleur par branche, fluides à 500 nœuds
 - 📊 **Tableur** : formules type Excel (`=SOMME(B2:B7)`, `SI`, `NB.SI`, `ARRONDI`… en français ou en anglais, séparateur `;` ou `,`),
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau)
 - ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, réordonner, supprimer ; zoom Ctrl +

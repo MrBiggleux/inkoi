@@ -248,9 +248,10 @@ export const sr: HelpContent = {
     },
     diagrams: {
       title: 'Dijagrami',
-      summary: 'Organigrami i dijagrami toka u stilu Visia ili draw.io, sa uvozom.',
+      summary:
+        'Mentalne mape tastaturom, organigrami i dijagrami toka u stilu Visia ili draw.io, sa uvozom.',
       keywords:
-        'dijagram oblik konektor strelica organigram tok bpmn uml mreža maketa visio drawio uvoz poravnaj mreža',
+        'dijagram mentalna mapa grana skupi oblik konektor strelica organigram tok bpmn uml mreža maketa visio drawio uvoz poravnaj mreža',
       blocks: [
         {
           type: 'p',
@@ -263,6 +264,20 @@ export const sr: HelpContent = {
             '{key:duplicate} duplira izbor; {key:undo} i {key:redo} poništavaju i vraćaju.',
             'Poravnanje, raspoređivanje, lepljenje za mrežu i pregled su u traci s alatkama.',
             '**Uvezi** dijagram iz draw.io (`.drawio`, `.xml`, `.drawio.svg`) ili Visia (`.vsdx`): dugme za uvoz ili prevuci fajl na platno.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Mentalna mapa**: na praznom dijagramu izaberite „Započni mentalnu mapu”. Sve se radi tastaturom, a mapa se sama raspoređuje, grane desno i levo od centralne teme.',
+        },
+        {
+          type: 'list',
+          items: [
+            '{key:mindChild} dodaje dete, {key:mindSibling} brata; tokom pisanja Enter potvrđuje, a Tab nastavlja sa detetom.',
+            '{key:mindOutdent} podiže čvor za jedan nivo, {key:mindFold} skuplja ili širi njegovu granu (prikazuje se broj skrivenih ideja).',
+            '{key:mindReorder} menja redosled braće; {key:mindLevel} prebacuje granu na drugu stranu, a dalje spušta ili podiže čvor za nivo.',
+            'Strelice se kreću po mapi; {key:mindEdit} ili samo jedno slovo počinje pisanje; Del uklanja granu.',
+            'Svaka grana prvog nivoa dobija svoju boju, koju dele njene ideje; traka je menja za celu granu.',
           ],
         },
       ],

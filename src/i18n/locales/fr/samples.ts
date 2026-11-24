@@ -536,6 +536,7 @@ export const samples = {
     flow: 'Processus de congés',
     inspirations: 'Inspirations',
     architecture: 'Architecture applicative',
+    mindmap: 'Lancement du site',
   },
 
   /** Diagramme d'exemple : demande de congés. */
@@ -588,5 +589,25 @@ export const samples = {
       references: 'Références',
       tools: 'Outils',
     },
+  },
+  /** Carte mentale d'exemple : lancement du site. */
+  mindmap: {
+    central: 'Lancement du site',
+    goals: 'Objectifs',
+    audience: 'Toucher les indépendants',
+    signups: '500 inscrits le premier mois',
+    content: 'Contenu',
+    pages: 'Pages principales',
+    photos: 'Photos de l’équipe',
+    faq: 'Questions fréquentes',
+    team: 'Équipe',
+    design: 'Graphisme : Léa',
+    dev: 'Développement : Hugo',
+    comms: 'Communication',
+    newsletter: 'Lettre d’annonce',
+    social: 'Réseaux sociaux',
+    budget: 'Budget',
+    hosting: 'Hébergement',
+    ads: 'Publicité',
   },
 };

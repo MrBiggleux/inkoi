@@ -4,6 +4,13 @@ import { createContext } from 'react';
 export interface ShapeActions {
   onText: (id: string, text: string) => void;
   onEditEnd: () => void;
+  /** Carte mentale : Tab ou Maj+Tab pendant la saisie terminent le texte et enchaînent. */
+  mindmap?: boolean;
+  onMindKey?: (id: string, key: 'Tab' | 'ShiftTab') => void;
+  /** Carte mentale : replie ou déplie un nœud (bouton du nœud). */
+  onToggle?: (id: string) => void;
+  /** Carte mentale : texte en cours de saisie, pour que le nœud s'agrandisse lettre après lettre. */
+  onLive?: (id: string, text: string) => void;
 }
 
 /**

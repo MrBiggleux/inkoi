@@ -267,4 +267,22 @@ export const diagram: Messages['diagram'] = {
       empty: 'This file contains no shape to import',
     },
   },
+  mindmap: {
+    start: 'Start a mind map',
+    placeCentral: 'Place the central topic',
+    central: 'Central topic',
+    newTopic: 'Idea',
+    toolbar: 'Mind map',
+    addChild: 'Add a child',
+    addSibling: 'Add a sibling',
+    outdent: 'Move up a level',
+    fold: 'Fold',
+    unfold: 'Unfold',
+    delete: 'Delete the branch',
+    branchColor: 'Branch colour',
+    folded: { one: 'folded, {count} hidden idea', other: 'folded, {count} hidden ideas' },
+    keepCentral: 'The central topic holds the map: delete its branches first, or undo with {undo}.',
+    keyboardHint:
+      '{child}: child · {sibling}: sibling · {outdent}: up a level · {fold}: fold · {reorder}: reorder · {edit} or a letter: type',
+  },
 };

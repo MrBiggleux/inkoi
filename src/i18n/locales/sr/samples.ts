@@ -529,6 +529,7 @@ export const samples: Messages['samples'] = {
     flow: 'Postupak za godišnji odmor',
     inspirations: 'Inspiracija',
     architecture: 'Arhitektura aplikacije',
+    mindmap: 'Pokretanje sajta',
   },
 
   leaveFlow: {
@@ -578,5 +579,24 @@ export const samples: Messages['samples'] = {
       references: 'Reference',
       tools: 'Alati',
     },
+  },
+  mindmap: {
+    central: 'Pokretanje sajta',
+    goals: 'Ciljevi',
+    audience: 'Doći do frilensera',
+    signups: '500 prijava prvog meseca',
+    content: 'Sadržaj',
+    pages: 'Glavne stranice',
+    photos: 'Fotografije tima',
+    faq: 'Česta pitanja',
+    team: 'Tim',
+    design: 'Dizajn: Lea',
+    dev: 'Razvoj: Hugo',
+    comms: 'Komunikacija',
+    newsletter: 'Najavni bilten',
+    social: 'Društvene mreže',
+    budget: 'Budžet',
+    hosting: 'Hosting',
+    ads: 'Oglašavanje',
   },
 };

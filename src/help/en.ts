@@ -244,7 +244,7 @@ export const en: HelpContent = {
       title: 'Diagrams',
       summary: 'Org charts and flowcharts in the style of Visio or draw.io, imports included.',
       keywords:
-        'diagram shape connector arrow org chart flowchart bpmn uml network mockup visio drawio import align grid',
+        'diagram mind map mindmap branch fold shape connector arrow org chart flowchart bpmn uml network mockup visio drawio import align grid',
       blocks: [
         {
           type: 'p',
@@ -257,6 +257,20 @@ export const en: HelpContent = {
             '{key:duplicate} duplicates the selection; {key:undo} and {key:redo} undo and redo.',
             'Align, distribute, snap to grid and overview are in the toolbar.',
             '**Import** a draw.io (`.drawio`, `.xml`, `.drawio.svg`) or Visio (`.vsdx`) diagram: import button, or drop the file on the canvas.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Mind map**: on an empty diagram, choose “Start a mind map”. Everything works from the keyboard, and the map arranges itself, branches to the right and left of the central topic.',
+        },
+        {
+          type: 'list',
+          items: [
+            '{key:mindChild} adds a child, {key:mindSibling} a sibling; while typing, Enter confirms and Tab goes on with a child.',
+            '{key:mindOutdent} moves a node up a level, {key:mindFold} folds or unfolds its branch (the number of hidden ideas is shown).',
+            '{key:mindReorder} changes the order of siblings; {key:mindLevel} moves a branch to the other side, or further out moves a node down or up a level.',
+            'The arrows move around the map; {key:mindEdit} or just a letter starts typing; Del removes the branch.',
+            'Each first-level branch gets its own colour, shared by its ideas; the bar changes it for the whole branch.',
           ],
         },
       ],

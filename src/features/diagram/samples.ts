@@ -1,6 +1,7 @@
-import { t } from '@/i18n';
+import { t, type Messages } from '@/i18n';
 import type { DiagramContent, DiagramEdge, DiagramNode, ShapeKind } from './model';
 import { shapeDef } from './library';
+import { addChild, estimateMeasure, layoutMindmap, startMindmap, toggleFold } from './mindmap';
 import { emptyDiagram } from './ops';
 
 /**
@@ -134,4 +135,36 @@ export function architectureSample(): DiagramContent {
     label: t('samples.architecture.metrics'),
   });
   return { ...emptyDiagram(), nodes, edges, viewport: { x: 32, y: 64, zoom: 0.72 } };
+}
+
+/**
+ * Carte mentale d'exemple (#120) : préparer un lancement, avec une branche repliée. Construite
+ * par les mêmes opérations que le clavier ; l'éditeur recalcule la mise en page à l'ouverture.
+ */
+export function launchMindmap(): DiagramContent {
+  const text = (key: keyof Messages['samples']['mindmap']) => t(`samples.mindmap.${key}`);
+  let [d, root] = startMindmap(emptyDiagram(), text('central'), 480, 260);
+  const add = (parent: string, key: keyof Messages['samples']['mindmap']) => {
+    let id: string;
+    [d, id] = addChild(d, parent, text(key));
+    return id;
+  };
+  const goals = add(root, 'goals');
+  add(goals, 'audience');
+  add(goals, 'signups');
+  const content = add(root, 'content');
+  add(content, 'pages');
+  add(content, 'photos');
+  add(content, 'faq');
+  const team = add(root, 'team');
+  add(team, 'design');
+  add(team, 'dev');
+  const comms = add(root, 'comms');
+  add(comms, 'newsletter');
+  add(comms, 'social');
+  const budget = add(root, 'budget');
+  add(budget, 'hosting');
+  add(budget, 'ads');
+  d = toggleFold(d, budget);
+  return { ...layoutMindmap(d, estimateMeasure), viewport: { x: 150, y: 20, zoom: 0.9 } };
 }

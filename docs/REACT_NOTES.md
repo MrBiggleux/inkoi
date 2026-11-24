@@ -275,3 +275,11 @@ identifiant (`findTask`) au lieu de garder sa position.
   la direction par `custom`, et les `variants` sont des fonctions de cette valeur : l'élément sortant lit la direction
   du passage en cours, pas celle de son propre rendu. C'est le paramètre d'une transition `:leave` d'Angular Animations
   (`params`), fourni au moment où l'élément quitte la vue.
+- **Garder les objets dérivés d'un rendu à l'autre** : la carte mentale (`features/diagram/DiagramEditor.tsx`, #120)
+  transforme chaque forme et chaque connecteur du modèle en objet React Flow. Recréés à chaque frappe, les 500 nœuds
+  et leurs liens seraient tous redessinés, `memo` ou pas : leurs props auraient changé d'identité. Une `WeakMap` indexée
+  par l'objet du modèle garde l'objet dérivé tant que la forme (même référence, grâce aux mises à jour immuables) et
+  son état d'affichage n'ont pas bougé ; la mise en page automatique, de son côté, renvoie le même objet pour un nœud
+  resté en place. Seuls les nœuds déplacés changent. Pour aller plus loin, `onlyRenderVisibleElements` ne monte que ce
+  qui est à l'écran, comme `cdk-virtual-scroll-viewport` d'Angular. C'est le pendant de `trackBy` d'un `*ngFor`, mais
+  pour l'identité des props plutôt que des éléments du DOM.

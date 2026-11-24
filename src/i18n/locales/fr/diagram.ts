@@ -268,4 +268,23 @@ export const diagram = {
       empty: 'Ce fichier ne contient aucune forme à importer',
     },
   },
+  mindmap: {
+    start: 'Commencer une carte mentale',
+    placeCentral: 'Poser le sujet central',
+    central: 'Sujet central',
+    newTopic: 'Idée',
+    toolbar: 'Carte mentale',
+    addChild: 'Ajouter un enfant',
+    addSibling: 'Ajouter un frère',
+    outdent: 'Remonter d’un niveau',
+    fold: 'Replier',
+    unfold: 'Déplier',
+    delete: 'Supprimer la branche',
+    branchColor: 'Couleur de la branche',
+    folded: { one: 'replié, {count} idée cachée', other: 'replié, {count} idées cachées' },
+    keepCentral:
+      'Le sujet central porte la carte : supprimez d’abord ses branches, ou annulez avec {undo}.',
+    keyboardHint:
+      '{child} : enfant · {sibling} : frère · {outdent} : remonter · {fold} : replier · {reorder} : réorganiser · {edit} ou une lettre : écrire',
+  },
 };

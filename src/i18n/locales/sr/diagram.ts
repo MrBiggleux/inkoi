@@ -272,4 +272,26 @@ export const diagram: Messages['diagram'] = {
       empty: 'Ova datoteka ne sadrži nijedan oblik za uvoz',
     },
   },
+  mindmap: {
+    start: 'Započni mentalnu mapu',
+    placeCentral: 'Postavi centralnu temu',
+    central: 'Centralna tema',
+    newTopic: 'Ideja',
+    toolbar: 'Mentalna mapa',
+    addChild: 'Dodaj dete',
+    addSibling: 'Dodaj brata',
+    outdent: 'Podigni za jedan nivo',
+    fold: 'Skupi',
+    unfold: 'Raširi',
+    delete: 'Obriši granu',
+    branchColor: 'Boja grane',
+    folded: {
+      one: 'skupljeno, {count} skrivena ideja',
+      few: 'skupljeno, {count} skrivene ideje',
+      other: 'skupljeno, {count} skrivenih ideja',
+    },
+    keepCentral: 'Centralna tema nosi mapu: prvo obrišite njene grane ili poništite sa {undo}.',
+    keyboardHint:
+      '{child}: dete · {sibling}: brat · {outdent}: nivo gore · {fold}: skupi · {reorder}: preuredi · {edit} ili slovo: piši',
+  },
 };

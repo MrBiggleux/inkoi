@@ -1,4 +1,5 @@
 import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Minus } from 'lucide-react';
 import { memo, useContext, useEffect, useRef, type CSSProperties } from 'react';
 import { useT } from '@/i18n';
 import { compartments, shapeDef } from './library';
@@ -12,6 +13,19 @@ export interface ShapeData extends Record<string, unknown> {
   node: DiagramNode;
   editing: boolean;
   readOnly: boolean;
+  /** Texte de départ d'une saisie commencée en tapant (carte mentale). */
+  seed?: string;
+  /** Carte mentale : place du nœud dans l'arbre. */
+  mind?: MindData;
+}
+
+/** Place d'un nœud de carte mentale : profondeur, côté, enfants et descendants cachés. */
+export interface MindData {
+  depth: number;
+  side: 'left' | 'right';
+  children: number;
+  /** Descendants cachés (nœud replié), sinon 0. */
+  hidden: number;
 }
 
 export type ShapeFlowNode = Node<ShapeData, 'shape'>;
@@ -55,7 +69,7 @@ export const ShapeNode = memo(function ShapeNode({
 }: NodeProps<ShapeFlowNode>) {
   const t = useT();
   const actions = useContext(ShapeActionsContext);
-  const { node, editing, readOnly } = data;
+  const { node, editing, readOnly, seed, mind } = data;
   const area = useRef<HTMLTextAreaElement>(null);
   const w = width ?? node.width;
   const h = height ?? node.height;
@@ -70,8 +84,12 @@ export const ShapeNode = memo(function ShapeNode({
   };
 
   useEffect(() => {
-    if (editing) area.current?.select();
-  }, [editing]);
+    const field = area.current;
+    if (!editing || !field) return;
+    // Saisie commencée en tapant : le curseur suit la lettre tapée ; sinon le texte est sélectionné.
+    if (seed === undefined) field.select();
+    else field.setSelectionRange(field.value.length, field.value.length);
+  }, [editing, seed]);
 
   const box = geometry.textBox;
   const style = {
@@ -92,6 +110,7 @@ export const ShapeNode = memo(function ShapeNode({
     node.style?.bold && 'bold',
     def.underline && 'underline',
     selected && 'selected',
+    mind && `mind mind-d${Math.min(mind.depth, 2)}`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -109,18 +128,27 @@ export const ShapeNode = memo(function ShapeNode({
       ref={area}
       className="dg-text dg-editor nodrag nowheel"
       aria-label={t('diagram.editText')}
-      defaultValue={node.text}
+      defaultValue={seed ?? node.text}
+      onChange={actions.onLive && ((e) => actions.onLive!(node.id, e.currentTarget.value))}
       onBlur={(e) => {
         actions.onText(node.id, e.currentTarget.value);
         actions.onEditEnd();
       }}
       onKeyDown={(e) => {
+        e.stopPropagation();
+        // Carte mentale : Entrée valide (Maj+Entrée va à la ligne), Tab enchaîne sur un enfant.
+        if (actions.mindmap && e.key === 'Tab') {
+          e.preventDefault();
+          e.currentTarget.blur();
+          actions.onMindKey?.(node.id, e.shiftKey ? 'ShiftTab' : 'Tab');
+          return;
+        }
+        const enter = e.key === 'Enter' && (actions.mindmap ? !e.shiftKey : e.ctrlKey || e.metaKey);
         // Échap ou Ctrl+Entrée terminent la saisie ; Entrée seule va à la ligne.
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+        if (e.key === 'Escape' || enter) {
           e.preventDefault();
           e.currentTarget.blur();
         }
-        e.stopPropagation();
       }}
     />
   ) : (
@@ -129,7 +157,7 @@ export const ShapeNode = memo(function ShapeNode({
 
   return (
     <div className={classes} style={style}>
-      {!readOnly && (
+      {!readOnly && !mind && (
         // Poignées de taille, seulement sur la forme sélectionnée ; taille calée sur la grille par l'éditeur.
         <NodeResizer
           isVisible={selected && !editing}
@@ -160,6 +188,22 @@ export const ShapeNode = memo(function ShapeNode({
         </div>
       ) : (
         text
+      )}
+      {mind && mind.children > 0 && mind.depth > 0 && (
+        <button
+          type="button"
+          className={`dg-fold nodrag ${mind.side}${mind.hidden ? ' folded' : ''}`}
+          tabIndex={-1}
+          aria-label={t(mind.hidden ? 'diagram.mindmap.unfold' : 'diagram.mindmap.fold')}
+          aria-expanded={!mind.hidden}
+          title={t(mind.hidden ? 'diagram.mindmap.unfold' : 'diagram.mindmap.fold')}
+          onClick={(e) => {
+            e.stopPropagation();
+            actions.onToggle?.(node.id);
+          }}
+        >
+          {mind.hidden ? mind.hidden : <Minus size={12} strokeWidth={2.5} aria-hidden />}
+        </button>
       )}
       {!readOnly &&
         SIDES.map(([id, position]) => (
