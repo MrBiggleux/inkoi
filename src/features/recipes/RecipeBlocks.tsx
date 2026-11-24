@@ -1,6 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { Minus, Pause, Pencil, Play, Plus, Square, Timer as TimerIcon } from 'lucide-react';
+import { ChefHat, Minus, Pencil, Plus } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useLocale, useT } from '@/i18n';
 import {
@@ -10,8 +10,10 @@ import {
   readIngredients,
   scaleFactor,
 } from './ingredients';
-import { formatClock, parseDuration, parseSteps, readSteps, type Step } from './steps';
-import { remaining, useTimers } from './timers';
+import { useWorkspace } from '@/store/workspace';
+import { useKitchen } from './kitchen';
+import { parseDuration, parseSteps, readSteps } from './steps';
+import { StepTimer } from './StepTimer';
 import './recipes.css';
 
 /**
@@ -198,52 +200,15 @@ function IngredientsView({ node, updateAttributes, editor }: NodeViewProps) {
   );
 }
 
-/** Minuteur d'une étape : démarrer, mettre en pause, reprendre, arrêter. */
-function StepTimer({ step, seconds, label }: { step: Step; seconds: number; label: string }) {
-  const t = useT();
-  const timer = useTimers((s) => s.timers[step.id]);
-  const now = useTimers((s) => s.now);
-  const { start, pause, resume, stop } = useTimers.getState();
-  if (!timer)
-    return (
-      <button
-        className="btn recipe-timer"
-        onClick={() => start(step.id, label, seconds)}
-        aria-label={t('editor.recipe.startTimer', { time: formatClock(seconds), step: label })}
-      >
-        <TimerIcon size={15} aria-hidden /> {formatClock(seconds)}
-      </button>
-    );
-  const left = remaining(timer, now);
-  const running = timer.endsAt !== null;
-  return (
-    <span className={running ? 'recipe-timer running' : 'recipe-timer'}>
-      <span
-        className="recipe-timer-clock"
-        role="timer"
-        aria-label={t('editor.recipe.timeLeft', { time: formatClock(left) })}
-      >
-        {formatClock(left)}
-      </span>
-      <span className="recipe-timer-bar" aria-hidden>
-        <span style={{ inlineSize: `${(1 - left / timer.total) * 100}%` }} />
-      </span>
-      <button
-        className="icon-btn"
-        aria-label={t(running ? 'editor.recipe.pause' : 'editor.recipe.resume')}
-        onClick={() => (running ? pause(step.id) : resume(step.id))}
-      >
-        {running ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
-      </button>
-      <button
-        className="icon-btn"
-        aria-label={t('editor.recipe.stop')}
-        onClick={() => stop(step.id)}
-      >
-        <Square size={14} aria-hidden />
-      </button>
-    </span>
-  );
+/**
+ * Titre de la recette : celui de la fiche ouverte (livre de recettes), sinon celui de la page.
+ * Lu dans la page au clic : le bloc ne connaît ni sa fiche ni sa page.
+ */
+function recipeTitle(dom: HTMLElement): string {
+  const row = dom.closest('.row-drawer')?.querySelector<HTMLInputElement>('.row-title');
+  if (row) return row.value.trim();
+  const { pages, currentId } = useWorkspace.getState();
+  return pages.find((p) => p.id === currentId)?.title ?? '';
 }
 
 function StepsView({ node, updateAttributes, editor }: NodeViewProps) {
@@ -268,8 +233,19 @@ function StepsView({ node, updateAttributes, editor }: NodeViewProps) {
 
   return (
     <NodeViewWrapper className="recipe-block recipe-steps" contentEditable={false}>
-      {editor.isEditable && (
-        <div className="recipe-block-head end">
+      <div className="recipe-block-head end">
+        {steps.length > 0 && (
+          <button
+            className="btn small ghost"
+            title={t('recipes.cooking.startHint')}
+            onClick={() =>
+              useKitchen.getState().cook(recipeTitle(editor.view.dom), editor.getJSON())
+            }
+          >
+            <ChefHat size={15} aria-hidden /> {t('recipes.cooking.start')}
+          </button>
+        )}
+        {editor.isEditable && (
           <button
             className="icon-btn"
             aria-label={t('editor.recipe.editSteps')}
@@ -278,8 +254,8 @@ function StepsView({ node, updateAttributes, editor }: NodeViewProps) {
           >
             <Pencil size={15} aria-hidden />
           </button>
-        </div>
-      )}
+        )}
+      </div>
       <ol className="recipe-step-list">
         {steps.map((step, i) => {
           const seconds = parseDuration(step.text);

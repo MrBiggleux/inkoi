@@ -120,6 +120,7 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   de projet, CRM, budget, devis, habitudes, suivis, réunion avec actions datées envoyées au panneau Tâches, liste de
   lecture avec avancement et fiches de citations, voyage avec photos et carte simplifiée hors ligne, notes Cornell,
   livre de recettes en galerie avec fiche mise en page (photo, pastilles, ingrédients et étapes) imprimable en A4 ou A5,
+  mode « en cuisine » plein écran étape par étape et liste de courses par rayon,
   partition, livres **Roman** et **Essai** prêts à écrire et à exporter…) et modèles personnels
 - 📤 **Export et impression** : PDF, Word (.docx), Markdown, HTML, CSV, SVG selon le type de page
 - 📦 **Toutes mes données** (Réglages › Données) : une archive ZIP lisible (pages en JSON, pièces jointes, réglages,

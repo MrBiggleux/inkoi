@@ -269,3 +269,9 @@ identifiant (`findTask`) au lieu de garder sa position.
   sans qu'une image mal placée apparaisse. Un `useEffect` aurait laissé voir le menu coupé une fraction de seconde. Le
   décalage passe par la propriété CSS `translate`, distincte du `transform` que l'animation (motion) réécrit à chaque
   image. C'est l'équivalent d'un calcul dans `ngAfterViewInit`, ou du positionnement de l'Overlay CDK d'Angular.
+- **Une animation de sortie qui connaît le sens du passage** : le mode « en cuisine »
+  (`features/recipes/CookingMode.tsx`, D7.6) fait glisser l'étape vers la gauche quand on avance, vers la droite quand
+  on recule. L'étape qui sort est déjà démontée côté React : ses props ne changent plus. `AnimatePresence` reçoit donc
+  la direction par `custom`, et les `variants` sont des fonctions de cette valeur : l'élément sortant lit la direction
+  du passage en cours, pas celle de son propre rendu. C'est le paramètre d'une transition `:leave` d'Angular Animations
+  (`params`), fourni au moment où l'élément quitte la vue.

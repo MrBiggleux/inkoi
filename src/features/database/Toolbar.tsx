@@ -34,6 +34,7 @@ import {
   Newspaper,
   Plus,
   Search,
+  ShoppingCart,
   Table2,
   Trash2,
   Upload,
@@ -42,6 +43,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
+import { readRowLayout } from '@/features/recipes/model';
+import { useKitchen } from '@/features/recipes/kitchen';
 import { pickTextFile } from '@/lib/files';
 import { toast } from '@/store/toasts';
 import { useDatabase } from './context';
@@ -49,6 +52,7 @@ import { PropertyIcon } from './icons';
 import { cardImageSource } from './cardImage';
 import type { CardImageSource, CardOptions, DatabaseContent, View, ViewType } from './model';
 import { FiltersPopover } from './FiltersPopover';
+import { titleProperty } from './values';
 import { isGroupable } from './groups';
 import {
   addRow,
@@ -485,7 +489,8 @@ export function Toolbar({
   onSearch: (value: string) => void;
 }) {
   const t = useT();
-  const { db, view, change, openRow } = useDatabase();
+  const { pageId, db, rows, view, change, openRow } = useDatabase();
+  const recipeBook = readRowLayout(db) !== null;
   const addViewMenu = useAnchor();
   const filters = useAnchor();
   const sorts = useAnchor();
@@ -585,6 +590,21 @@ export function Toolbar({
         <button className="btn small ghost" onClick={fields.toggle}>
           <Columns3 size={14} /> {t('database.toolbar.fields')}
         </button>
+        {recipeBook && (
+          <button
+            className="btn small ghost"
+            onClick={() => {
+              // Les recettes dans l'ordre de la vue (filtres et tris compris).
+              const title = titleProperty(db);
+              useKitchen.getState().shop(
+                pageId,
+                rows.map((r) => ({ id: r.id, title: String(r.cells[title.id] ?? '') })),
+              );
+            }}
+          >
+            <ShoppingCart size={14} /> {t('recipes.shopping.open')}
+          </button>
+        )}
         <button className="icon-btn" title={t('database.toolbar.importCsv')} onClick={importCsv}>
           <Upload size={15} />
         </button>

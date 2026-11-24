@@ -53,6 +53,7 @@ import { TitleBar } from './TitleBar';
 import { DefinitionPopover } from '@/features/ai/DefinitionPopover';
 import { BookReviewBar } from '@/features/book/BookReviewBar';
 import { useBookReader } from '@/store/bookReader';
+import { useKitchen } from '@/features/recipes/kitchen';
 
 const TemplateBrowser = lazy(() =>
   import('@/features/templates/TemplateBrowser').then((m) => ({ default: m.TemplateBrowser })),
@@ -69,6 +70,15 @@ const BookReader = lazy(() =>
 );
 const ExportDialog = lazy(() =>
   import('@/features/export/ExportDialog').then((m) => ({ default: m.ExportDialog })),
+);
+// Cuisine (D7.6) : mode « en cuisine » et liste de courses, chargés à leur première ouverture.
+const CookingMode = lazy(() =>
+  import('@/features/recipes/CookingMode').then((m) => ({ default: m.CookingMode })),
+);
+const ShoppingListDialog = lazy(() =>
+  import('@/features/recipes/ShoppingListDialog').then((m) => ({
+    default: m.ShoppingListDialog,
+  })),
 );
 // Aide intégrée (#74) : chargée à la première ouverture (F1, bouton, palette, nouveautés).
 const HelpDialog = lazy(() => import('@/features/help/HelpDialog'));
@@ -227,6 +237,8 @@ export function App() {
   const helpMounted = useHelp((s) => s.mounted);
   const updateDialog = useUpdates((s) => s.dialogOpen);
   const manuscriptOpen = useManuscript((s) => s.current !== null);
+  const cooking = useKitchen((s) => s.cooking !== null);
+  const shopping = useKitchen((s) => s.shopping !== null);
   const readerOpen = useBookReader((s) => s.bookId !== null);
   const flight = useFlight((s) => s.flight);
   const decorPicker = useDecor((s) => s.pickerOpen);
@@ -326,6 +338,8 @@ export function App() {
           {flight && <BookFlight key={flight.key} flight={flight} />}
         </Suspense>
         <Suspense fallback={null}>{manuscriptOpen && <ManuscriptImportDialog />}</Suspense>
+        <Suspense fallback={null}>{cooking && <CookingMode />}</Suspense>
+        <Suspense fallback={null}>{shopping && <ShoppingListDialog />}</Suspense>
         <Toasts />
         <SpaceDialogs />
         <ConfirmHost />

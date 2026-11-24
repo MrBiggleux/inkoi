@@ -1,0 +1,259 @@
+/* Mode « en cuisine » (D7.6) : plein écran, gros caractères, une étape à la fois. Au-dessus
+   de la fiche d'un livre de recettes (tiroir, 61), sous les messages (90) : la fin d'un
+   minuteur reste visible. */
+.overlay:has(> .modal.cooking) {
+  z-index: 80;
+  padding: 0;
+}
+.modal.cooking {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg);
+}
+.modal.cooking .modal-head h2 {
+  font-size: 1.25rem;
+}
+.cooking-progress {
+  block-size: 4px;
+  margin: 0 18px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bg-hover);
+}
+.cooking-progress span {
+  display: block;
+  block-size: 100%;
+  background: var(--accent);
+  transition: inline-size var(--motion-duration) var(--ease);
+}
+.cooking-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  padding: 24px 24px 8px;
+  touch-action: pan-y;
+}
+.cooking-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  inline-size: min(880px, 100%);
+}
+.cooking-kicker {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cooking-step {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(1.5rem, 3.2vw, 2.4rem);
+  line-height: 1.35;
+}
+.cooking-used {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cooking-used li {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 1.125rem;
+}
+.cooking-servings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.25rem;
+}
+.cooking-servings .icon-btn {
+  min-width: 52px;
+  min-height: 52px;
+  border: var(--border-line);
+}
+.cooking-ingredients {
+  display: grid;
+  gap: 4px;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+}
+.cooking-ingredients li.section {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  font-weight: 600;
+}
+.cooking-ingredients label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  cursor: pointer;
+}
+.cooking-ingredients input {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  flex: none;
+  accent-color: var(--accent);
+}
+.cooking-ingredients li.done span {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.recipe-timer.large {
+  grid-column: auto;
+  min-height: 56px;
+  font-size: 1.5rem;
+}
+.recipe-timer.large .recipe-timer-bar {
+  inline-size: 120px;
+  block-size: 6px;
+}
+.recipe-timer.large .icon-btn {
+  min-width: 52px;
+  min-height: 52px;
+}
+.cooking-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 4px;
+}
+.cooking-nav .btn {
+  min-height: 56px;
+  padding: 0 22px;
+  font-size: 1.125rem;
+}
+.cooking-count {
+  color: var(--text-muted);
+  font-size: 1.125rem;
+}
+.cooking-keys {
+  margin: 0;
+  padding: 0 18px 12px;
+  text-align: center;
+}
+.cooking-empty {
+  margin: auto;
+  padding: 24px;
+  font-size: 1.25rem;
+}
+@media (pointer: coarse) {
+  .cooking-keys {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cooking-progress span {
+    transition: none;
+  }
+}
+
+/* Liste de courses (D7.6). */
+.shopping-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) 3fr;
+  gap: 20px;
+  min-height: 0;
+  padding: 4px 18px 16px;
+  overflow: auto;
+}
+.shopping-body h3 {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+}
+.shopping-body h4 {
+  margin: 12px 0 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.shopping-recipes,
+.shopping-aisle ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shopping-recipes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+.shopping-recipes li.on {
+  background: var(--accent-soft);
+}
+.shopping-recipes label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.shopping-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+.shopping-people .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.shopping-aisle li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.shopping-aisle li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shopping-aisle .select {
+  flex: none;
+  max-width: 45%;
+}
+.shopping-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font-size: 0.8125rem;
+}
+.shopping-target .select {
+  max-width: 240px;
+}
+@media (max-width: 640px) {
+  .shopping-body {
+    grid-template-columns: 1fr;
+  }
+}
