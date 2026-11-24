@@ -16,11 +16,13 @@ import {
   ArrowUpToLine,
   Columns3,
   Heading,
+  Palette,
   Rows3,
   Trash2,
 } from 'lucide-react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { t, useT } from '@/i18n';
+import { CALLOUT_LOOKS, CALLOUT_PRESETS, calloutLook, presetOf } from './callouts';
 import { toneLabel } from './colorLabels';
 import './blocks.css';
 
@@ -117,28 +119,71 @@ function CalloutView({ node, updateAttributes }: NodeViewProps) {
   const t = useT();
   const picker = useAnchor();
   const tone = node.attrs.color as CalloutTone;
+  const emoji = String(node.attrs.emoji ?? '');
+  const look = calloutLook(node.attrs.look);
+  const preset = presetOf(node.attrs);
   return (
-    <NodeViewWrapper className="callout" data-color={tone}>
+    <NodeViewWrapper className="callout" data-color={tone} data-look={look}>
       <button
-        className="callout-emoji"
+        className={emoji ? 'callout-emoji' : 'callout-emoji empty'}
         contentEditable={false}
         onClick={picker.toggle}
         title={t('editor.blocks.calloutPicker')}
+        aria-label={t('editor.blocks.calloutPicker')}
       >
-        {node.attrs.emoji}
+        {emoji || <Palette size={14} aria-hidden />}
       </button>
       <Popover anchor={picker.anchor} onClose={picker.close} className="callout-picker">
-        <div className="callout-emojis">
-          {CALLOUT_EMOJIS.map((emoji) => (
+        <p className="callout-picker-title">{t('editor.blocks.callout.presets')}</p>
+        <div className="callout-presets">
+          {CALLOUT_PRESETS.map((p) => (
             <button
-              key={emoji}
-              onClick={() => updateAttributes({ emoji })}
-              className={emoji === node.attrs.emoji ? 'active' : ''}
+              key={p.id}
+              data-color={p.color}
+              aria-pressed={preset === p.id}
+              onClick={() => updateAttributes({ emoji: p.emoji, color: p.color })}
             >
-              {emoji}
+              <span aria-hidden>{p.emoji}</span> {t(`editor.blocks.callout.names.${p.id}`)}
             </button>
           ))}
         </div>
+        <p className="callout-picker-title">{t('editor.blocks.callout.look')}</p>
+        <div className="callout-looks">
+          {CALLOUT_LOOKS.map((l) => (
+            <button
+              key={l}
+              data-look={l}
+              data-color={tone}
+              aria-pressed={look === l}
+              title={t(`editor.blocks.callout.looks.${l}`)}
+              aria-label={t(`editor.blocks.callout.looks.${l}`)}
+              onClick={() => updateAttributes({ look: l === 'filled' ? null : l })}
+            >
+              <span className="callout-look-sample" aria-hidden />
+            </button>
+          ))}
+        </div>
+        <p className="callout-picker-title">{t('editor.blocks.callout.icon')}</p>
+        <div className="callout-emojis">
+          {CALLOUT_EMOJIS.map((e) => (
+            <button
+              key={e}
+              onClick={() => updateAttributes({ emoji: e })}
+              aria-pressed={e === emoji}
+              className={e === emoji ? 'active' : ''}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+        <button
+          className="callout-no-icon"
+          aria-pressed={!emoji}
+          onClick={() => updateAttributes({ emoji: '' })}
+        >
+          {t('editor.blocks.callout.noIcon')}
+        </button>
+        <p className="callout-picker-title">{t('editor.blocks.callout.color')}</p>
         <div className="callout-tones">
           {CALLOUT_TONES.map((c) => (
             <button
@@ -146,6 +191,7 @@ function CalloutView({ node, updateAttributes }: NodeViewProps) {
               data-color={c}
               title={toneLabel(c)}
               aria-label={t('editor.colors.toneNamed', { color: toneLabel(c) })}
+              aria-pressed={c === tone}
               className={c === tone ? 'active' : ''}
               onClick={() => updateAttributes({ color: c })}
             />
@@ -157,7 +203,7 @@ function CalloutView({ node, updateAttributes }: NodeViewProps) {
   );
 }
 
-/** Encadré : une icône, une couleur et du contenu libre (paragraphes, listes…). */
+/** Encadré : une icône (ou aucune), une couleur, un style et du contenu libre (paragraphes, listes…). */
 export const Callout = Node.create({
   name: 'callout',
   group: 'block',
@@ -168,6 +214,16 @@ export const Callout = Node.create({
     return {
       emoji: { default: '💡', parseHTML: (el) => el.getAttribute('data-emoji') ?? '💡' },
       color: { default: 'blue', parseHTML: (el) => el.getAttribute('data-color') ?? 'blue' },
+      // Style (`callouts.ts`) : absent, « fond et cadre ».
+      look: {
+        default: null,
+        parseHTML: (el) => {
+          const look = calloutLook(el.getAttribute('data-look'));
+          return look === 'filled' ? null : look;
+        },
+        // Écrit en `data-look` par `renderHTML` du nœud.
+        renderHTML: () => ({}),
+      },
     };
   },
 
@@ -182,6 +238,7 @@ export const Callout = Node.create({
         'data-callout': '',
         'data-emoji': node.attrs.emoji,
         'data-color': node.attrs.color,
+        'data-look': calloutLook(node.attrs.look),
       }),
       0,
     ];

@@ -11,6 +11,7 @@ import { dateMentionContent } from './mentions';
 import type { DividerVariant } from './pageLayout';
 import { useTableGrid } from './tableGridStore';
 import { createSubpage } from './pageLinks';
+import { presetAttrs } from './callouts';
 import { trackerNode } from '@/features/journal/trackers';
 
 /** Identifiant d'une commande : ses textes sont sous `editor.slash.items.<id>`. */
@@ -181,6 +182,22 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         keywords: ['callout', 'encadre', 'note', 'info', 'alerte', 'conseil', 'attention'],
         run: (e, r) => e.chain().focus().deleteRange(r).wrapIn('callout').run(),
       },
+      // Modèles d'encadré (`callouts.ts`) : « /info », « /astuce »… comme dans Craft.
+      ...(
+        [
+          ['calloutInfo', 'info', ['info', 'information', 'informacija']],
+          ['calloutTip', 'tip', ['astuce', 'conseil', 'tip', 'savet']],
+          ['calloutWarning', 'warning', ['avertissement', 'attention', 'warning', 'upozorenje']],
+          ['calloutDanger', 'danger', ['danger', 'erreur', 'risque', 'opasnost']],
+          ['calloutSuccess', 'success', ['succes', 'reussi', 'success', 'uspeh']],
+        ] as const
+      ).map(([id, preset, keywords]): Spec => ({
+        id,
+        icon: presetAttrs(preset).emoji,
+        keywords: [...keywords],
+        run: (e, r) =>
+          e.chain().focus().deleteRange(r).wrapIn('callout', presetAttrs(preset)).run(),
+      })),
       {
         id: 'divider',
         icon: '—',

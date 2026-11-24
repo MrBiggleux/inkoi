@@ -132,6 +132,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
+            '**Callouts**: `/info`, `/tip`, `/warning`, `/danger`, `/success` or `/callout`. A click on the icon opens the presets (Info, Tip, Note, Warning, Danger, Success, Question), the style (background and frame, frame only, left border with or without background), the icon (or none) and the color.',
             '**Block handle**: `+` inserts a block below (Alt + click: above); dragging ⋮⋮ moves the block ({key:copyBlock} copies it); a click opens its actions (insert above or below, handy around a block without text such as a ticket or a connector; turn into, color, duplicate, move up, delete).',
             '**Spelling** (on the device, no AI): mistakes are underlined; right-click, the Menu key or {key:spelling} for suggestions, Ignore or Add to dictionary. Languages and personal dictionary: Settings › General.',
             '**Proofread and correct** (AI enabled; page or selection menu): each suggestion is struck through in the page with its correction; Accept, Reject, or Accept all (a single Undo removes them). Only the proofread text is sent, when you click.',

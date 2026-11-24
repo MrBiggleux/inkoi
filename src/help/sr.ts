@@ -132,6 +132,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
+            '**Okviri**: `/info`, `/savet`, `/upozorenje`, `/opasnost`, `/uspeh` ili `/okvir`. Klik na ikonu otvara šablone (Info, Savet, Beleška, Upozorenje, Opasnost, Uspeh, Pitanje), stil (pozadina i okvir, samo okvir, leva ivica sa pozadinom ili bez nje), ikonu (ili bez nje) i boju.',
             '**Ručka bloka**: `+` umeće blok ispod (Alt + klik: iznad); prevlačenje ⋮⋮ pomera blok ({key:copyBlock} ga kopira); klik otvara njegove radnje (umetni iznad ili ispod, korisno oko bloka bez teksta kao što je tiket ili konektor; pretvori, boja, dupliraj, pomeri gore, obriši).',
             '**Pravopis** (na uređaju, bez veštačke inteligencije): greške su podvučene; desni klik, taster Meni ili {key:spelling} za predloge, Zanemari ili Dodaj u rečnik. Jezici i lični rečnik: Podešavanja › Opšte.',
             '**Pregledaj i ispravi** (uključena veštačka inteligencija; meni stranice ili izbora): svaki predlog je precrtan na stranici sa ispravkom; Prihvati, Odbij ili Prihvati sve (jedno Poništi ih uklanja). Šalje se samo pregledani tekst, na klik.',

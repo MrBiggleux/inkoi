@@ -112,7 +112,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   (couleur) et `highlight` (couleur de surlignage)). Le calcul dans le texte est une règle de saisie (`inlineCalc.ts`) :
   il n'ajoute que du texte. L'italique `*…*` suit la règle Markdown (pas d'espace intérieur) pour ne pas avaler les `*`.
 - Blocs du document (`features/editor/blocks.tsx`, `media.tsx`, `pageLinks.tsx`) : `details` (dépliant, attribut
-  `heading` pour les titres dépliants), `callout` (emoji, teinte), `columns` > `column` (largeurs relatives dans
+  `heading` pour les titres dépliants), `callout` (emoji, vide sans icône, teinte, `look` : fond et cadre par défaut, cadre, bordure gauche avec ou sans
+  fond ; modèles Info, Astuce… dans `callouts.ts`, aussi en commandes « / »), `columns` > `column` (largeurs relatives dans
   `widths`), tables TipTap, `image` (`data:` PNG/JPEG réduite à 1800 px, `width` en %, `caption`), `attachment`
   (référence `{ id, name, mime, size }`), `pageLink` (sous-page) et `pageMention` (`[[`, en ligne). Les titres des
   pages liées sont lus en direct dans l'arborescence ; l'attribut `title` n'est qu'une copie pour l'export. Les

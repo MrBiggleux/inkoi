@@ -276,7 +276,10 @@ function simplify(node: PMNode): PMNode[] {
   switch (node.type) {
     case 'callout': {
       const [first, ...rest] = inner();
-      const emoji = textNode(`${String(node.attrs?.emoji ?? '💡')} `);
+      // Encadré sans icône (`callouts.ts`) : une citation simple.
+      const icon = String(node.attrs?.emoji ?? '💡');
+      if (!icon) return [{ type: 'blockquote', content: inner() }];
+      const emoji = textNode(`${icon} `);
       const lead =
         first?.type === 'paragraph'
           ? { ...first, content: [emoji, ...children(first)] }

@@ -97,26 +97,41 @@
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--tone) 10%, var(--bg-elev));
 }
-.callout[data-color='gray'] {
+:is(.callout, .callout-picker button)[data-color='gray'] {
   --tone: var(--hue-gray);
 }
-.callout[data-color='green'] {
+:is(.callout, .callout-picker button)[data-color='green'] {
   --tone: var(--hue-green);
 }
-.callout[data-color='yellow'] {
+:is(.callout, .callout-picker button)[data-color='yellow'] {
   --tone: var(--hue-yellow);
 }
-.callout[data-color='orange'] {
+:is(.callout, .callout-picker button)[data-color='orange'] {
   --tone: var(--hue-orange);
 }
-.callout[data-color='red'] {
+:is(.callout, .callout-picker button)[data-color='red'] {
   --tone: var(--hue-red);
 }
-.callout[data-color='purple'] {
+:is(.callout, .callout-picker button)[data-color='purple'] {
   --tone: var(--hue-purple);
 }
-.callout[data-color='pink'] {
+:is(.callout, .callout-picker button)[data-color='pink'] {
   --tone: var(--hue-pink);
+}
+/* Styles (`callouts.ts`) : cadre seul, bordure gauche avec ou sans fond. */
+.callout[data-look='outline'] {
+  border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+  background: transparent;
+}
+.callout[data-look='bar'],
+.callout[data-look='line'] {
+  border: none;
+  border-inline-start: 3px solid var(--tone);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.callout[data-look='line'] {
+  padding-block: 4px;
+  background: transparent;
 }
 .callout-emoji {
   flex: none;
@@ -138,6 +153,22 @@
   background: color-mix(in srgb, var(--tone) 18%, transparent);
   transform: scale(1.08);
 }
+/* Sans icône : le bouton du choix reste joignable (survol, clavier) sans prendre de place. */
+.callout-emoji.empty {
+  width: 18px;
+  margin-inline-end: -6px;
+  color: var(--text-muted);
+  opacity: 0;
+}
+.callout:hover .callout-emoji.empty,
+.callout-emoji.empty:focus-visible {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .callout-emoji:hover {
+    transform: none;
+  }
+}
 .callout-content {
   flex: 1;
   min-width: 0;
@@ -149,8 +180,102 @@
   margin-bottom: 0;
 }
 .callout-picker {
-  width: 252px;
+  width: 300px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
   padding: 8px;
+}
+.callout-picker-title {
+  margin: 10px 2px 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.callout-picker-title:first-child {
+  margin-top: 2px;
+}
+.callout-presets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+.callout-presets button {
+  --tone: var(--hue-blue);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 10%, var(--bg-elev));
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.callout-presets button:hover {
+  background: color-mix(in srgb, var(--tone) 18%, var(--bg-elev));
+}
+.callout-presets button[aria-pressed='true'],
+.callout-looks button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.callout-looks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.callout-looks button {
+  --tone: var(--hue-blue);
+  min-height: 44px;
+  padding: 8px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  cursor: pointer;
+}
+.callout-looks button:hover {
+  background: var(--bg-hover);
+}
+/* Aperçu du style : un petit encadré dessiné comme le vrai. */
+.callout-look-sample {
+  display: block;
+  height: 24px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone) 18%, var(--bg-elev));
+}
+[data-look='outline'] > .callout-look-sample {
+  border-color: color-mix(in srgb, var(--tone) 70%, transparent);
+  background: transparent;
+}
+[data-look='bar'] > .callout-look-sample,
+[data-look='line'] > .callout-look-sample {
+  border: none;
+  border-inline-start: 3px solid var(--tone);
+  border-radius: 0;
+}
+[data-look='line'] > .callout-look-sample {
+  background: transparent;
+}
+.callout-no-icon {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.callout-no-icon:hover {
+  background: var(--bg-hover);
+}
+.callout-no-icon[aria-pressed='true'] {
+  border-color: var(--accent);
 }
 .callout-emojis {
   display: grid;
@@ -172,9 +297,6 @@
 .callout-tones {
   display: flex;
   gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: var(--border-line);
 }
 .callout-tones button {
   --tone: var(--hue-blue);
@@ -184,27 +306,6 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--tone) 35%, var(--bg-elev));
   cursor: pointer;
-}
-.callout-tones button[data-color='gray'] {
-  --tone: var(--hue-gray);
-}
-.callout-tones button[data-color='green'] {
-  --tone: var(--hue-green);
-}
-.callout-tones button[data-color='yellow'] {
-  --tone: var(--hue-yellow);
-}
-.callout-tones button[data-color='orange'] {
-  --tone: var(--hue-orange);
-}
-.callout-tones button[data-color='red'] {
-  --tone: var(--hue-red);
-}
-.callout-tones button[data-color='purple'] {
-  --tone: var(--hue-purple);
-}
-.callout-tones button[data-color='pink'] {
-  --tone: var(--hue-pink);
 }
 .callout-tones button.active {
   box-shadow:
