@@ -294,6 +294,10 @@ carnets. L'enregistrement passe par la boîte de dialogue native ou par un tél�
 Dans l'application, l'interface ne fournit jamais de chemin. `files_choose_save_path` ouvre le dialogue côté Rust et
 renvoie un jeton à usage unique. `files_write` reçoit ensuite le fichier en binaire brut avec ce jeton (en-tête
 `x-token`) et n'écrit qu'à l'emplacement choisi (`src-tauri/src/save_targets.rs`).
+Images du PDF (`export/pdfImages.ts`) : pdfkit décompresse les pixels d'un PNG transparent ou entrelacé dans un
+Worker `blob:`, que la CSP refuse sans erreur (l'export restait bloqué). Avant pdfmake, chaque image intégrée est donc
+ramenée à la résolution d'impression (200 ppp), aplatie sur le papier et réécrite en PNG RVB (JPEG pour une photo
+JPEG) ; `isPdfSafeImage` fait d'une image encore à risque un lien. Ne pas ouvrir `worker-src` à `blob:` pour cela.
 Avant l'export, `simplify()` (`prosemirror.ts`) ramène les blocs riches à des blocs simples que tous les formats
 savent écrire : encadré → citation avec emoji, dépliant → titre ou paragraphe gras + contenu, colonnes mises à plat,
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».

@@ -22,7 +22,6 @@ import {
   children,
   docBlocks,
   imageParts,
-  isEmbeddableImage,
   hasMark,
   headingLevel,
   highlightColor,
@@ -39,6 +38,13 @@ import {
   plainText,
   type ExportFootnote,
 } from './prosemirror';
+import {
+  isPdfSafeImage,
+  pdfReadyImage,
+  preparePdfImageMap,
+  preparePdfImages,
+  printPixels,
+} from './pdfImages';
 import { notebookSvgBodies, type ImageData, type NotebookSvgOptions } from './svg';
 import type { TableData } from './table';
 import { solidOf, type PrintLook } from './printLook';
@@ -430,8 +436,9 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
           margin: [0, 4, 0, 12],
         };
       }
-      // pdfmake ne lit que le PNG et le JPEG ; une image distante devient un lien.
-      if (!isEmbeddableImage(image.src))
+      // pdfmake ne lit que le PNG et le JPEG, et un PNG transparent non préparé le bloquerait
+      // (`pdfImages.ts`) : une image distante ou illisible devient un lien.
+      if (!isPdfSafeImage(image.src))
         return {
           stack: [
             {
@@ -531,8 +538,8 @@ function sheetBackground(look: PrintLook | undefined, landscape: boolean) {
     lineColor: PRINT.sheetBorder,
     lineWidth: 0.75,
   };
-  // pdfmake n'accepte que des images JPEG ou PNG intégrées.
-  if (image && /^data:image\/(jpeg|png);/i.test(image))
+  // pdfmake n'accepte que des images JPEG ou PNG intégrées (et sûres, `pdfImages.ts`).
+  if (image && isPdfSafeImage(image))
     return () => ({
       stack: [
         { image, width: w, height: h, absolutePosition: { x: 0, y: 0 } },
@@ -764,6 +771,13 @@ export async function docToPdfBlob(
   /** Rendu (remplaçable dans les tests pour lire les passes). */
   render: (definition: TDocumentDefinitions) => Promise<Blob> = pdfBlob,
 ): Promise<Blob> {
+  // Images ramenées à la résolution d'impression, une seule fois pour toutes les passes.
+  const paper = look?.paper ?? PRINT.paper;
+  content = await preparePdfImages(content, A4.width - 2 * MARGIN, paper);
+  if (look?.sheet?.image) {
+    const image = await pdfReadyImage(look.sheet.image, printPixels(A4.height), PRINT.paper);
+    look = { ...look, sheet: { ...look.sheet, image: image ?? undefined } };
+  }
   const notes = footnotesOf(docBlocks(content));
   if (!notes.length) return render(docToPdfDefinition(heading, content, look));
   let layout = { pages: new Map<number, number>(), reserve: notesHeight(notes.slice(0, 1)) };
@@ -850,6 +864,10 @@ function loadPdfMake(): Promise<PdfMake> {
   })();
   return pdfMakeLoader;
 }
+
+/** Images d'un carnet prêtes pour pdfmake (pleine largeur de page au plus, `pdfImages.ts`). */
+export const notebookPdfImages = (images: ImageData) =>
+  preparePdfImageMap(images, printPixels(A4.width), PRINT.paper);
 
 export async function pdfBlob(definition: TDocumentDefinitions): Promise<Blob> {
   const pdfMake = await loadPdfMake();

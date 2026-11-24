@@ -120,7 +120,7 @@ async function render(
           ? pdf.notebookToPdfDefinition(
               heading,
               page.content,
-              await notebookImageData(page.content),
+              await pdf.notebookPdfImages(await notebookImageData(page.content)),
             )
           : tabular
             ? pdf.tableToPdfDefinition(heading, pageTable(page))
@@ -143,7 +143,7 @@ async function annotatedNotebookPdf(
   const definition = pdf.notebookToPdfDefinition(
     heading,
     page.content,
-    await notebookImageData(page.content),
+    await pdf.notebookPdfImages(await notebookImageData(page.content)),
     { pdfUnder: true },
   );
   const overlay = new Uint8Array(await (await pdf.pdfBlob(definition)).arrayBuffer());
