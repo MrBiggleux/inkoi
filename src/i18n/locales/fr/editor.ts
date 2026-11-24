@@ -121,6 +121,10 @@ export const editor = {
         hint: 'Numérotée seule, listée en bas du document',
       },
       inlineEquation: { title: 'Équation en ligne', hint: 'Dans le texte (ou $x^2$)' },
+      diagramBlock: {
+        title: 'Diagramme',
+        hint: 'Formes, connecteurs, carte mentale ou tableau blanc',
+      },
       mermaid: { title: 'Diagramme Mermaid', hint: 'Organigramme, séquence, Gantt… en direct' },
       calc: { title: 'Calcul', hint: 'Formule calculée en direct, avec aide' },
       databaseView: { title: 'Vue de base', hint: 'Une base existante, dans ce document' },
@@ -441,8 +445,17 @@ export const editor = {
     equation: 'Équation',
   },
 
+  diagramBlock: {
+    label: 'Diagramme',
+    delete: 'Supprimer le diagramme',
+    preview: 'Aperçu du diagramme (double-cliquez pour le modifier)',
+    empty: 'Diagramme vide : cliquez sur Modifier pour le dessiner.',
+  },
   mermaid: {
     diagram: 'Diagramme',
+    convert: 'Convertir en diagramme',
+    convertHint: 'Remplace ce bloc par un diagramme modifiable (formes et liens), annulable',
+    convertUnsupported: 'Seuls les organigrammes Mermaid (flowchart, graph) se convertissent.',
     hint: 'Syntaxe Mermaid : flowchart, sequenceDiagram, gantt, classDiagram, pie… · {keys} pour terminer',
     /** Libellés du diagramme d'exemple (sans crochets, accolades ni barres verticales). */
     sample: {

@@ -33,6 +33,7 @@ export const exporting = {
   emptyTable: 'Tableau vide',
   image: 'Image',
   drawing: 'Dessin',
+  diagram: 'Diagramme',
   file: 'Fichier',
   page: 'Page',
   embed: 'Intégration',

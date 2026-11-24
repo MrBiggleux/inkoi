@@ -107,6 +107,7 @@ export const editor: Messages['editor'] = {
       equation: { title: 'Jednačina', hint: 'Centrirana LaTeX formula (ili $$ pa razmak)' },
       footnote: { title: 'Fusnota', hint: 'Sama se numeriše, navedena ispod dokumenta' },
       inlineEquation: { title: 'Jednačina u redu', hint: 'Unutar teksta (ili $x^2$)' },
+      diagramBlock: { title: 'Dijagram', hint: 'Oblici, konektori, mentalna mapa ili bela tabla' },
       mermaid: { title: 'Mermaid dijagram', hint: 'Dijagram toka, sekvence, Gant… uživo' },
       calc: { title: 'Proračun', hint: 'Formula koja se računa uživo, sa pomoći' },
       databaseView: { title: 'Prikaz baze', hint: 'Postojeća baza, u ovom dokumentu' },
@@ -414,8 +415,18 @@ export const editor: Messages['editor'] = {
     equation: 'Jednačina',
   },
 
+  diagramBlock: {
+    label: 'Dijagram',
+    delete: 'Obriši dijagram',
+    preview: 'Pregled dijagrama (dvoklik za izmenu)',
+    empty: 'Prazan dijagram: kliknite na Izmeni da ga nacrtate.',
+  },
   mermaid: {
     diagram: 'Dijagram',
+    convert: 'Pretvori u dijagram',
+    convertHint:
+      'Zamenjuje ovaj blok dijagramom koji se može menjati (oblici i veze), može se poništiti',
+    convertUnsupported: 'Samo Mermaid dijagrami toka (flowchart, graph) mogu da se pretvore.',
     hint: 'Mermaid sintaksa: flowchart, sequenceDiagram, gantt, classDiagram, pie… · {keys} za kraj',
     sample: {
       idea: 'Ideja',

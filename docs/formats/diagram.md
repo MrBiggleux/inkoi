@@ -92,6 +92,21 @@ lu comme un arbre.
 - un cadre déplacé emporte les formes et les tracés qu'il contient entièrement ; rien n'est
   enregistré pour cela, l'appartenance se lit à la position.
 
+**Bloc diagramme** (#123, `src/features/editor/diagramBlock.tsx`) : un nœud `diagram` d'un
+document garde ce même contenu dans `attrs.diagram` (`null` pour un bloc qui vient d'être
+inséré). Aperçu et exports passent par `diagramSvg` (`svg.ts`) : SVG autonome, couleurs du thème à
+l'écran, couleurs fixes de `contentColors.ts` (`DIAGRAM_PRINT`) dans les exports (PNG pour Word).
+Le texte des formes et des connecteurs est indexé pour la recherche (`search.rs`,
+`searchText.ts`).
+
+**Conversion depuis Mermaid** (`mermaidImport.ts`) : un `flowchart` / `graph` (sens `TB`, `TD`,
+`BT`, `LR`, `RL`) devient un diagramme `flow` : formes (`[]` rectangle, `()` arrondi, `{}`
+losange, `(())` cercle, `([])` terminateur, `[()]` cylindre, `{{}}` hexagone, `[//]`
+parallélogramme), liens (étiquettes `|texte|` ou `-- texte -->`, pointillés `-.->`, sans flèche
+`---`, chaînes `A --> B --> C`, groupes `A & B`), mise en page par couches. Sous-graphes, styles et
+classes sont ignorés ; les autres types de diagrammes Mermaid ne se convertissent pas et leur bloc
+reste tel quel.
+
 **Import** (#234, `src/features/diagram/import/`) : draw.io (`.drawio`, `.xml`, `.drawio.svg`,
 pages compressées ou non) et Visio (`.vsdx`) deviennent des formes et connecteurs de ce format,
 ajoutés à côté du diagramme ouvert. Formes reconnues par leur style draw.io ou leur master Visio

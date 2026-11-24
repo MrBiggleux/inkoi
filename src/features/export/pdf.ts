@@ -425,9 +425,11 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
             },
           ]
         : [];
-      // Dessin : SVG, que pdfmake sait tracer.
+      // Dessin ou diagramme : SVG, que pdfmake sait tracer.
       if (image.src.startsWith('data:image/svg+xml;base64,')) {
-        const svg = atob(image.src.split(',')[1]);
+        // Base64 de l'UTF-8 : les textes accentués d'un diagramme reviennent intacts.
+        const bytes = Uint8Array.from(atob(image.src.split(',')[1]), (c) => c.charCodeAt(0));
+        const svg = new TextDecoder().decode(bytes);
         return {
           stack: [
             { svg, width: ((A4.width - 2 * MARGIN) * image.width) / 100, alignment: 'center' },

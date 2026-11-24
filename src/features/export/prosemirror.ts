@@ -6,6 +6,7 @@ import { formatAbsoluteDate } from '@/lib/naturalDate';
 import { toEmbed } from '@/lib/embed';
 import { formatTimestamp } from '@/lib/transcribe';
 import { drawingNodeSvg } from '@/features/ink/drawingTools';
+import { diagramNodeSvg, svgDataUrl } from '@/features/diagram/svg';
 import { readFootnote } from '@/features/editor/footnoteModel';
 import { readTracker, trackerTable } from '@/features/journal/trackers';
 import { ingredientLine, readIngredients } from '@/features/recipes/ingredients';
@@ -498,6 +499,24 @@ function simplify(node: PMNode): PMNode[] {
               total: kind === 'mood' ? t('editor.tracker.average') : t('editor.tracker.total'),
               untitled: t(`editor.tracker.rowPlaceholder.${kind}`),
             }),
+          },
+        },
+      ];
+    }
+    case 'diagram': {
+      // Bloc diagramme (#123) : en image SVG aux couleurs d'impression ; PNG pour Word.
+      const out = diagramNodeSvg(node.attrs);
+      if (!out) return [];
+      const raster = typeof node.attrs?.raster === 'string' ? node.attrs.raster : '';
+      return [
+        {
+          type: 'image',
+          attrs: {
+            src: raster.startsWith('data:image/png;base64,') ? raster : svgDataUrl(out.svg),
+            alt: t('exporting.diagram'),
+            // Un petit diagramme garde sa taille ; un grand prend la largeur de la page.
+            width: Math.min(100, Math.max(30, Math.round(out.width / 7))),
+            ratio: out.height / out.width,
           },
         },
       ];

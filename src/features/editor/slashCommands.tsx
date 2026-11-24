@@ -535,6 +535,23 @@ const GROUPS: [SlashGroup, Spec[]][] = [
             .run(),
       },
       {
+        id: 'diagramBlock',
+        icon: '◇',
+        keywords: [
+          'diagramme',
+          'schema',
+          'organigramme',
+          'logigramme',
+          'carte mentale',
+          'tableau blanc',
+          'formes',
+          'diagram',
+          'flowchart',
+          'whiteboard',
+        ],
+        run: (e, r) => insertBlock(e, r, { type: 'diagram' }),
+      },
+      {
         id: 'mermaid',
         icon: '⎇',
         keywords: [

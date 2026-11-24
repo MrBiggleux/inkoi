@@ -29,6 +29,7 @@ export const exporting: Messages['exporting'] = {
   emptyTable: 'Empty table',
   image: 'Image',
   drawing: 'Drawing',
+  diagram: 'Diagram',
   file: 'File',
   page: 'Page',
   embed: 'Embed',

@@ -1315,3 +1315,22 @@ export function DiagramEditor({ page }: { page: Page }) {
     </ReactFlowProvider>
   );
 }
+
+/**
+ * Canevas d'édition seul, pour un diagramme qui ne vit pas dans une page Diagramme (bloc
+ * diagramme d'un document, #123). `onSave` reçoit chaque version (sauvegarde à la charge de
+ * l'appelant).
+ */
+export function DiagramCanvas({
+  initial,
+  onSave,
+}: {
+  initial: DiagramContent;
+  onSave: (diagram: DiagramContent) => void;
+}) {
+  return (
+    <ReactFlowProvider>
+      <Editor initial={initial} readOnly={false} onSave={onSave} />
+    </ReactFlowProvider>
+  );
+}

@@ -32,6 +32,7 @@ export const exporting: Messages['exporting'] = {
   emptyTable: 'Prazna tabela',
   image: 'Slika',
   drawing: 'Crtež',
+  diagram: 'Dijagram',
   file: 'Datoteka',
   page: 'Stranica',
   embed: 'Ugrađeni sadržaj',

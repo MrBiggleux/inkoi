@@ -38,7 +38,11 @@
         { "type": "steps", "attrs": { "items": [
           { "id": "s1", "text": "Cuire 12 min" },
           { "id": "s2", "text": "Servir chaud" }
-        ] } }
+        ] } },
+        { "type": "diagram", "attrs": { "diagram": { "schema": 1, "mode": "flow", "nodes": [
+          { "id": "a", "shape": "rounded", "x": 0, "y": 0, "width": 160, "height": 60, "text": "Valider la maquette" },
+          { "id": "b", "shape": "rectangle", "x": 0, "y": 120, "width": 160, "height": 60, "text": "" }
+        ], "edges": [{ "id": "e", "source": "a", "target": "b", "label": "oui" }], "ink": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } } } }
       ]
     },
     "expected": [
@@ -51,7 +55,8 @@
       { "block": "b7", "text": "Contrats bail.pdf assurance.pdf" },
       { "block": "b8", "text": "Préparer la réunion envoyer le devis" },
       { "block": "b9", "text": "g de farine sel" },
-      { "block": "b10", "text": "Cuire 12 min Servir chaud" }
+      { "block": "b10", "text": "Cuire 12 min Servir chaud" },
+      { "block": "b11", "text": "Valider la maquette oui" }
     ]
   },
   "database": {

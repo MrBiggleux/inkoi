@@ -320,3 +320,26 @@ export const PAGE_TEXTS: { id: PageTextId; light: string; dark: string }[] = [
   { id: 'forest', light: '#25402c', dark: '#d2e5d4' },
   { id: 'plum', light: '#43294f', dark: '#e6d5ee' },
 ];
+
+/**
+ * Diagrammes exportés ou insérés dans un document (#123) : teintes du thème clair (`--hue-*`
+ * de themes.css), trait et fond neutres. Un diagramme imprimé garde ses couleurs quel que soit
+ * le thème à l'écran.
+ */
+export const DIAGRAM_PRINT = {
+  hues: {
+    gray: '#6f6a62',
+    brown: '#8a5a3c',
+    orange: '#b4602a',
+    yellow: '#9a7b12',
+    green: '#4e7a55',
+    blue: '#3d5a80',
+    purple: '#6e4f8f',
+    pink: '#a34a72',
+    red: '#b3402f',
+  },
+  stroke: '#7a756d',
+  fill: '#ffffff',
+  note: '#fbf3d0',
+  text: '#2b2620',
+} as const;

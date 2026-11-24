@@ -74,6 +74,16 @@ function plain(node: Json): string {
         .filter(Boolean)
         .map((text) => `${text} `)
         .join('');
+    // Bloc diagramme (#123) : le texte de ses formes, puis celui de ses connecteurs.
+    case 'diagram': {
+      const diagram = obj(attrs.diagram);
+      return (['nodes', 'edges'] as const)
+        .flatMap((key) => list(diagram[key]))
+        .flatMap((item) => [str(obj(item).text), str(obj(item).label)])
+        .filter(Boolean)
+        .map((text) => `${text} `)
+        .join('');
+    }
     // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
     case 'fileBox':
       return str(attrs.title) + children(node);

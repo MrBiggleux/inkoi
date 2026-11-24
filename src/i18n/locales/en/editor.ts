@@ -101,6 +101,7 @@ export const editor: Messages['editor'] = {
       equation: { title: 'Equation', hint: 'Centered LaTeX formula (or $$ then space)' },
       footnote: { title: 'Footnote', hint: 'Numbered automatically, listed below the document' },
       inlineEquation: { title: 'Inline equation', hint: 'Within the text (or $x^2$)' },
+      diagramBlock: { title: 'Diagram', hint: 'Shapes, connectors, mind map or whiteboard' },
       mermaid: { title: 'Mermaid diagram', hint: 'Flowchart, sequence, Gantt… live' },
       calc: { title: 'Calculation', hint: 'Live formula, with help' },
       databaseView: { title: 'Database view', hint: 'An existing database, in this document' },
@@ -405,8 +406,17 @@ export const editor: Messages['editor'] = {
     equation: 'Equation',
   },
 
+  diagramBlock: {
+    label: 'Diagram',
+    delete: 'Delete the diagram',
+    preview: 'Diagram preview (double-click to edit)',
+    empty: 'Empty diagram: click Edit to draw it.',
+  },
   mermaid: {
     diagram: 'Diagram',
+    convert: 'Convert to diagram',
+    convertHint: 'Replaces this block with an editable diagram (shapes and links), can be undone',
+    convertUnsupported: 'Only Mermaid flowcharts (flowchart, graph) can be converted.',
     hint: 'Mermaid syntax: flowchart, sequenceDiagram, gantt, classDiagram, pie… · {keys} to finish',
     sample: {
       idea: 'Idea',

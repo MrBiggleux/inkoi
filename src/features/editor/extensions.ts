@@ -34,6 +34,7 @@ import { mathExtensions } from './math';
 import { mediaExtensions } from './media';
 import { mentionExtensions } from './mentions';
 import { MermaidBlock } from './mermaid';
+import { DiagramBlock } from './diagramBlock';
 import { PageContext, pageLinkExtensions } from './pageLinks';
 import { PortfolioEmbed } from './portfolioEmbed';
 import { SearchFlash } from './searchFlash';
@@ -130,6 +131,7 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     PageTreeBlock,
     ...mathExtensions,
     MermaidBlock,
+    DiagramBlock,
     EmbedBlock,
     DrawingBlock,
     DatabaseInline,

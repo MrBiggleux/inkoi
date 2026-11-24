@@ -700,6 +700,21 @@ describe('blocs riches (priorité 2)', () => {
       { type: 'embed', attrs: { url: 'https://youtu.be/dQw4w9WgXcQ' } },
       { type: 'databaseView', attrs: { pageId: 'db' } },
       {
+        type: 'diagram',
+        attrs: {
+          diagram: {
+            schema: 1,
+            mode: 'flow',
+            nodes: [
+              { id: 'a', shape: 'rounded', x: 0, y: 0, width: 160, height: 60, text: 'Étape' },
+            ],
+            edges: [],
+            ink: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+          },
+        },
+      },
+      {
         type: 'drawing',
         attrs: {
           height: 200,
@@ -731,6 +746,13 @@ describe('blocs riches (priorité 2)', () => {
       '▶ YouTube : [https://youtu.be/dQw4w9WgXcQ](https://youtu.be/dQw4w9WgXcQ)',
     );
     expect(md).toContain('![Dessin](data:image/svg+xml;base64,');
+    // Bloc diagramme (#123) : une image SVG, ses textes accentués intacts.
+    const diagram = /!\[Diagramme\]\(data:image\/svg\+xml;base64,([^)]+)\)/.exec(md);
+    expect(diagram).not.toBeNull();
+    const svg = new TextDecoder().decode(
+      Uint8Array.from(atob(diagram![1]), (c) => c.charCodeAt(0)),
+    );
+    expect(svg).toContain('Étape');
   });
 
   it('HTML : équations en MathML, dessin en SVG', () => {

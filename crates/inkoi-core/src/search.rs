@@ -127,6 +127,25 @@ fn plain(node: &Value, out: &mut String) {
                 }
             }
         }
+        // Bloc diagramme (#123) : le texte de ses formes, puis celui de ses connecteurs.
+        "diagram" => {
+            let diagram = attr(node, "diagram");
+            for key in ["nodes", "edges"] {
+                for item in diagram
+                    .and_then(|d| d.get(key))
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    for field in ["text", "label"] {
+                        if let Some(text) = item.get(field).and_then(Value::as_str).filter(|t| !t.is_empty()) {
+                            out.push_str(text);
+                            out.push(' ');
+                        }
+                    }
+                }
+            }
+        }
         // Encart de fichiers (#295) : son titre, puis le nom de ses fichiers.
         "fileBox" => {
             out.push_str(&attr(node, "title").map(js_string).unwrap_or_default());

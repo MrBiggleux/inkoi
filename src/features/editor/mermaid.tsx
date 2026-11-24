@@ -1,10 +1,11 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
-import { Code2, Eye, Workflow } from 'lucide-react';
+import { Code2, Eye, Shapes, Workflow } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useThemeStore } from '@/store/theme';
 import { t as translate, useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
+import { toast } from '@/store/toasts';
 
 /** Diagramme d'exemple, libellés dans la langue courante (lus à l'appel). */
 export const mermaidSample = () => {
@@ -46,7 +47,7 @@ export function renderMermaid(code: string, dark: boolean): Promise<string> {
   return result;
 }
 
-function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeViewProps) {
+function MermaidView({ node, updateAttributes, selected, editor, getPos }: ReactNodeViewProps) {
   const code = String(node.attrs.code ?? '');
   const dark = useThemeStore((s) => s.theme.dark);
   const [editing, setEditing] = useState(!code);
@@ -91,6 +92,25 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
     setEditing(false);
   };
 
+  /** Organigramme Mermaid → bloc diagramme modifiable, à la place de ce bloc (Ctrl+Z l'annule). */
+  const convert = async () => {
+    const { mermaidToDiagram } = await import('@/features/diagram/mermaidImport');
+    const diagram = mermaidToDiagram(editing ? draft : code);
+    const at = getPos();
+    if (!diagram || typeof at !== 'number') {
+      toast(t('editor.mermaid.convertUnsupported'), 'info');
+      return;
+    }
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(
+        { from: at, to: at + node.nodeSize },
+        { type: 'diagram', attrs: { diagram } },
+      )
+      .run();
+  };
+
   return (
     <NodeViewWrapper
       className={`mermaid-block${selected ? ' is-selected' : ''}${editing ? ' editing' : ''}`}
@@ -100,6 +120,16 @@ function MermaidView({ node, updateAttributes, selected, editor }: ReactNodeView
         <span>
           <Workflow size={14} /> {t('editor.mermaid.diagram')}
         </span>
+        {editor.isEditable && (
+          <button
+            type="button"
+            className="btn small ghost"
+            title={t('editor.mermaid.convertHint')}
+            onClick={() => void convert()}
+          >
+            <Shapes size={13} /> {t('editor.mermaid.convert')}
+          </button>
+        )}
         {editor.isEditable &&
           (editing ? (
             <button type="button" className="btn small" onClick={save}>
