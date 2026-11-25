@@ -187,16 +187,5 @@ export function shoppingBlocks(
   ]);
 }
 
-/** Contenu d'une page existante, la liste ajoutée à la fin. */
-export function appendBlocks(content: unknown, blocks: readonly Node[]): Node {
-  const doc = (content ?? {}) as { type?: unknown; content?: unknown };
-  const body = Array.isArray(doc.content) ? (doc.content as Node[]) : [];
-  // Un document vide (un paragraphe vide) est remplacé plutôt que gardé en tête.
-  const empty =
-    body.length === 1 &&
-    (body[0] as JsonLike).type === 'paragraph' &&
-    !(body[0] as JsonLike).content?.length;
-  return { type: 'doc', content: [...(empty ? [] : body), ...blocks] };
-}
-
-type JsonLike = { type?: unknown; content?: unknown[] };
+/** Ajout à la fin d'une page existante : partagé avec « Déplacer vers… » (`src/lib/docAppend.ts`). */
+export { appendBlocks } from '@/lib/docAppend';

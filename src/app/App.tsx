@@ -52,6 +52,7 @@ import { useTabs } from '@/store/tabs';
 import { useManuscript } from '@/store/manuscript';
 import { TitleBar } from './TitleBar';
 import { DefinitionPopover } from '@/features/ai/DefinitionPopover';
+import { MoveTextDialog } from '@/features/editor/MoveTextDialog';
 import { BookReviewBar } from '@/features/book/BookReviewBar';
 import { useBookReader } from '@/store/bookReader';
 import { useKitchen } from '@/features/recipes/kitchen';
@@ -368,6 +369,7 @@ export function App() {
         <SpaceDialogs />
         <ConfirmHost />
         <DefinitionPopover />
+        <MoveTextDialog />
         <BookReviewBar />
         <Suspense fallback={null}>{readerOpen && <BookReader />}</Suspense>
         <ContextMenu />

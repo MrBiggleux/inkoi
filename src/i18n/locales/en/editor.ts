@@ -167,6 +167,25 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  moveText: {
+    menu: 'Move to…',
+    cut: 'Cut',
+    copy: 'Copy',
+    title: 'Move the selection',
+    existing: 'At the end of an existing page',
+    newPage: 'Into a new page',
+    pageTitle: 'Title of the new page',
+    afterCurrent: 'Right after “{title}”',
+    space: 'Space',
+    search: 'Search a page…',
+    page: 'Destination page',
+    noPages: 'No document in this space.',
+    appendHint:
+      'The text is added at the end of the chosen page (double-click to move right away).',
+    move: 'Move',
+    moved: 'Text moved to “{title}”',
+    copiedOnly: 'Text copied to “{title}”: it changed in the meantime, so it stayed here too.',
+  },
   spell: {
     noSuggestions: 'No suggestions',
     ignore: 'Ignore',

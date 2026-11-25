@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { FootnoteEditorHost, FootnoteList } from './FootnoteViews';
+import { SelectionMenu } from './moveText';
 import { Spellcheck } from './spellcheck';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -167,6 +168,8 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       ...documentExtensions(page.id, true),
       // Orthographe sur l'appareil (#103) ; remplace celle de la WebView, qui soulignerait en double.
       Spellcheck,
+      // Menu de la sélection (après le correcteur : un mot souligné garde ses suggestions).
+      SelectionMenu.configure({ pageId: page.id }),
       // Propositions de « Relire et corriger » (#103), en décorations.
       AiReview,
       Collaboration.configure({ document: ydoc, field: FRAGMENT }),

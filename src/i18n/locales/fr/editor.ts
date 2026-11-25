@@ -200,6 +200,26 @@ export const editor = {
 
   /** Poignée et menu d'un bloc (« + » et « ⋮⋮ »). */
   /** Orthographe (#103) : Hunspell sur l'appareil. */
+  moveText: {
+    menu: 'Déplacer vers…',
+    cut: 'Couper',
+    copy: 'Copier',
+    title: 'Déplacer la sélection',
+    existing: 'À la fin d’une page existante',
+    newPage: 'Dans une nouvelle page',
+    pageTitle: 'Titre de la nouvelle page',
+    afterCurrent: 'Juste après « {title} »',
+    space: 'Espace',
+    search: 'Chercher une page…',
+    page: 'Page de destination',
+    noPages: 'Aucun document dans cet espace.',
+    appendHint:
+      'Le texte est ajouté à la fin de la page choisie (double-clic pour déplacer tout de suite).',
+    move: 'Déplacer',
+    moved: 'Texte déplacé vers « {title} »',
+    copiedOnly:
+      'Texte copié vers « {title} » : il a changé entre-temps, il est donc resté ici aussi.',
+  },
   spell: {
     noSuggestions: 'Aucune suggestion',
     ignore: 'Ignorer',

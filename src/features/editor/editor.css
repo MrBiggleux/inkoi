@@ -2193,3 +2193,34 @@ body.block-dragging * {
   background: color-mix(in srgb, var(--hue-orange) 55%, transparent);
   box-shadow: 0 0 0 1px var(--hue-orange);
 }
+
+/* « Déplacer vers… » (menu de la sélection). */
+.move-text-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.move-text-preview {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  overflow-wrap: anywhere;
+}
+.move-text-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.move-text-mode,
+.move-text-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.move-text-dialog .destination-list .menu-item.selected {
+  background: var(--accent-soft);
+}
