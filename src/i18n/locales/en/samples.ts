@@ -595,10 +595,16 @@ export const samples: Messages['samples'] = {
     dashboard: {
       title: 'Sales tracking',
       noteTitle: 'About',
-      note: 'Each widget counts the rows of the “Contacts” database that pass its filters. Arrows move a selected widget, Shift + arrows resize it.',
+      note: 'Each widget reads the “Contacts” database: row counts, sum and average of the value, charts by status, biggest deals and a timeline of contacts. Arrow keys move a selected widget, Shift + arrows resize it.',
       contacts: 'Contacts',
       clients: 'Clients',
       talking: 'In talks',
+      pipeline: 'Total value',
+      average: 'Average value',
+      byStatus: 'Value by status',
+      split: 'Contacts by status',
+      biggest: 'Biggest deals',
+      recent: 'Contacts over time',
     },
     project: {
       title: 'Website redesign',

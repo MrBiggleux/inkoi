@@ -173,7 +173,21 @@ error: unknown,
  */
 server: unknown, createdAt: string, updatedAt: string, };
 
-export type WidgetResult = { id: string, count?: number, total?: number, error?: string, };
+export type SummaryGroup = { key: string, label: string, count: number, 
+/**
+ * Agrégat du groupe ; absent quand aucune valeur numérique ne s'y trouve (moyenne…).
+ */
+value?: number, 
+/**
+ * Groupe « autres » : ceux au-delà de la limite, réunis.
+ */
+other?: true, };
+
+export type SummaryRow = { id: string, title: string, cells: { [key in string]: string }, };
+
+export type SummaryColumn = { id: string, name: string, kind: string, };
+
+export type WidgetResult = { id: string, count?: number, total?: number, value?: number, groups?: Array<SummaryGroup>, rows?: Array<SummaryRow>, columns?: Array<SummaryColumn>, aggregated?: SummaryColumn, grouped?: SummaryColumn, error?: string, };
 
 export type WritingDay = { day: string, words: number, };
 

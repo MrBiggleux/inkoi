@@ -45,22 +45,27 @@ définitif. « Écart » : ✅ si la mesure **à froid** tient la cible, ⚠️ 
 
 Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 20000 lignes, 30000 liens, 2000 tâches datées ; 871 pages citent la page la plus liée ; 3510 pages contiennent le mot cherché.
 
-| Opération                                                              |   Froid (ms) |  Chaud (ms) | Cible (ms) | Écart      | Remarque                                                                  |
-| ---------------------------------------------------------------------- | -----------: | ----------: | ---------: | ---------- | ------------------------------------------------------------------------- |
-| Ouverture de la base, arborescence et métadonnées                      |         28.3 |        23.8 |          — |            | part du démarrage (< 800 ms)                                              |
-| Ouverture du document de 2 000 blocs (lecture)                         |          5.6 |         1.8 |        300 | ✅         | hors rendu de l'éditeur                                                   |
-| Enregistrement de ce document                                          |         16.2 |         9.2 |         30 | ✅         | sans relations ni index (pas encore)                                      |
-| Rétroliens d'une page (index `links`, #96, mesuré le 18 novembre 2026) |    2.0 à 2.7 |   1.8 à 2.2 |          5 | ✅         | table remplie à l'écriture ; avant : 79 ms en relisant tous les documents |
-| Recherche dans les titres (palette actuelle)                           |         21.4 |        21.4 |         50 | ✅         |                                                                           |
-| Recherche dans le contenu (FTS5, #5, 50 résultats avec extrait)        |  17.4 à 18.9 | 16.0 à 17.1 |         50 | ✅         | avant : 1,7 s en relisant toutes les pages                                |
-| Ouverture du carnet de 200 pages (page légère)                         |    3,0 à 7,0 |   2,1 à 3,9 |        400 | ✅         | tracés des pages lus à leur affichage (#2)                                |
-| Tracés de 3 pages affichées du carnet                                  |   8,9 à 13,9 |   4,9 à 8,9 |          — |            | en défilant                                                               |
-| Lecture complète du carnet (50 000 tracés)                             |  965 à 1 050 |   589 à 617 |          — |            | synchronisation, export, corbeille                                        |
-| Ouverture de la base de 20 000 lignes (lecture)                        |         93.4 |        37.7 |          — |            | lignes dans le JSON (avant #97)                                           |
-| Base de 20 000 lignes : filtre « contient » (cœur, #97)                |  38.7 à 44.5 | 36.4 à 41.9 |        100 | ✅         | lecture des seules cellules utiles                                        |
-| Base de 20 000 lignes : filtre et deux tris (cœur, #97)                | 69.3 à 106.3 | 66.4 à 70.2 |        100 | ⚠️ à froid | clés de tri calculées une fois                                            |
-| Tableau de bord : 6 widgets sur la base de 20 000 lignes (cœur, C6.1)  |         80.2 |        86.1 |        200 | ✅         | lignes lues une fois pour tous (une requête par widget : ≈ 6 × 42 ms)     |
-| Agenda (méthode actuelle : lire bases et documents)                    |        241.9 |       252.1 |          — |            | tâches matérialisées à venir (B2)                                         |
+| Opération                                                              |   Froid (ms) |   Chaud (ms) | Cible (ms) | Écart      | Remarque                                                                  |
+| ---------------------------------------------------------------------- | -----------: | -----------: | ---------: | ---------- | ------------------------------------------------------------------------- |
+| Ouverture de la base, arborescence et métadonnées                      |         28.3 |         23.8 |          — |            | part du démarrage (< 800 ms)                                              |
+| Ouverture du document de 2 000 blocs (lecture)                         |          5.6 |          1.8 |        300 | ✅         | hors rendu de l'éditeur                                                   |
+| Enregistrement de ce document                                          |         16.2 |          9.2 |         30 | ✅         | sans relations ni index (pas encore)                                      |
+| Rétroliens d'une page (index `links`, #96, mesuré le 18 novembre 2026) |    2.0 à 2.7 |    1.8 à 2.2 |          5 | ✅         | table remplie à l'écriture ; avant : 79 ms en relisant tous les documents |
+| Recherche dans les titres (palette actuelle)                           |         21.4 |         21.4 |         50 | ✅         |                                                                           |
+| Recherche dans le contenu (FTS5, #5, 50 résultats avec extrait)        |  17.4 à 18.9 |  16.0 à 17.1 |         50 | ✅         | avant : 1,7 s en relisant toutes les pages                                |
+| Ouverture du carnet de 200 pages (page légère)                         |    3,0 à 7,0 |    2,1 à 3,9 |        400 | ✅         | tracés des pages lus à leur affichage (#2)                                |
+| Tracés de 3 pages affichées du carnet                                  |   8,9 à 13,9 |    4,9 à 8,9 |          — |            | en défilant                                                               |
+| Lecture complète du carnet (50 000 tracés)                             |  965 à 1 050 |    589 à 617 |          — |            | synchronisation, export, corbeille                                        |
+| Ouverture de la base de 20 000 lignes (lecture)                        |         93.4 |         37.7 |          — |            | lignes dans le JSON (avant #97)                                           |
+| Base de 20 000 lignes : filtre « contient » (cœur, #97)                |  38.7 à 44.5 |  36.4 à 41.9 |        100 | ✅         | lecture des seules cellules utiles                                        |
+| Base de 20 000 lignes : filtre et deux tris (cœur, #97)                | 69.3 à 106.3 |  66.4 à 70.2 |        100 | ⚠️ à froid | clés de tri calculées une fois                                            |
+| Tableau de bord : 6 widgets sur la base de 20 000 lignes (cœur, C6.1)  |         80.2 |         86.1 |        200 | ✅         | lignes lues une fois pour tous (une requête par widget : ≈ 6 × 42 ms)     |
+| Tableau de bord : 6 widgets agrégés sur 20 000 lignes (cœur, C6.2)     |  85.6 à 98.0 | 84.8 à 112.0 |        200 | ✅         | somme, moyenne par statut, mois, lieux, liste, frise : une seule lecture  |
+| Agenda (méthode actuelle : lire bases et documents)                    |        241.9 |        252.1 |          — |            | tâches matérialisées à venir (B2)                                         |
+
+Widgets agrégés (C6.2, 25 novembre 2026, deux passages) : la machine était ce jour-là plus lente d'environ 25 %
+(filtre « contient » à 52 ms, widgets de C6.1 remesurés à 93,5 à 97,8 ms) ; regrouper, agréger et trier ne coûtent
+presque rien de plus que lire les cellules utiles.
 
 Bases de données (#97, même machine, 18 novembre 2026) : enregistrer une cellule de la base de 20 000 lignes (le
 contenu complet arrive de l'interface), et filtrer ou trier dans les vues (`visibleRows`, Node, mesures de développement).

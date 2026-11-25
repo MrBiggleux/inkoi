@@ -11,17 +11,49 @@ export const MIN_W = 2;
 export const MIN_H = 1;
 export const MAX_H = 8;
 
-/** Rendu d'un widget. Un type inconnu (version plus récente) est gardé tel quel. */
-export type WidgetView =
-  { type: 'count' } | { type: 'note'; text: string } | { type: string; [key: string]: unknown };
+export type ChartKind = 'bar' | 'line' | 'area' | 'donut';
+export const CHART_KINDS: readonly ChartKind[] = ['bar', 'line', 'area', 'donut'];
 
-/** Requête : les lignes d'une base, d'une de ses vues, et des filtres propres (C6.2). */
-export interface WidgetQuery {
+/**
+ * Rendu d'un widget : nombre de lignes (C6.1), note, indicateur, graphique, liste filtrée ou frise
+ * (C6.2). Un type inconnu (version plus récente) est gardé tel quel.
+ */
+export type WidgetView =
+  | { type: 'count' }
+  | { type: 'note'; text: string }
+  | { type: 'metric' }
+  | { type: 'chart'; chart: ChartKind }
+  | { type: 'list' }
+  | { type: 'timeline'; propertyId: string }
+  | { type: string; [key: string]: unknown };
+
+/** Types de widget que l'on peut ajouter, dans l'ordre de la barre d'outils. */
+export const WIDGET_TYPES = ['metric', 'chart', 'list', 'timeline', 'count', 'note'] as const;
+export type WidgetType = (typeof WIDGET_TYPES)[number];
+
+export type AggregateOp = 'count' | 'sum' | 'avg' | 'min' | 'max';
+export const AGGREGATE_OPS: readonly AggregateOp[] = ['count', 'sum', 'avg', 'min', 'max'];
+export type Bucket = 'day' | 'week' | 'month' | 'year';
+export const BUCKETS: readonly Bucket[] = ['day', 'week', 'month', 'year'];
+
+/** Ce que le cœur calcule pour un widget en plus du nombre de lignes (`summarize_rows`). */
+export interface SummarySpec {
+  aggregate?: { op: AggregateOp; propertyId?: string | null } | null;
+  groupBy?: { propertyId: string; bucket?: Bucket | null; limit?: number } | null;
+  rows?: { limit?: number; propertyIds?: string[] } | null;
+}
+
+/**
+ * Requête : les lignes d'une base, d'une de ses vues, des filtres propres et des tris (C6.1),
+ * puis agrégat, regroupement et premières lignes (C6.2).
+ */
+export interface WidgetQuery extends SummarySpec {
   source: 'database';
   pageId: string;
   viewId?: string | null;
   filters?: unknown[];
   filterMode?: 'and' | 'or';
+  sorts?: { propertyId: string; direction: 'asc' | 'desc' }[];
   [key: string]: unknown;
 }
 

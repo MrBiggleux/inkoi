@@ -1463,12 +1463,16 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
 
     /*
-     * Tableau de bord (C6.1) : mêmes règles que `dashboard.rs` (vue de la base puis filtres du
-     * widget, codes d'erreur), filtres appliqués par le moteur des vues (`visibleRows`), chargé
+     * Tableau de bord (C6.1, C6.2) : mêmes règles que `dashboard.rs` (vue de la base puis filtres
+     * du widget, tris, résumé, codes d'erreur). Filtres et tris par le moteur des vues
+     * (`visibleRows`), résumé par `summarize` (même suite de cas que le cœur), tous deux chargés
      * à la demande pour ne pas lier le moteur au morceau de l'interface.
      */
     async dashboardRun(widgets, today = null) {
-      const { visibleRows } = await import('@/features/database/ops');
+      const [{ visibleRows }, { summarize, SummaryError }] = await Promise.all([
+        import('@/features/database/ops'),
+        import('@/features/dashboard/summarize'),
+      ]);
       const results: WidgetResult[] = [];
       for (const widget of widgets) {
         const id = widget.id;
@@ -1505,7 +1509,15 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
             day,
           ).filter((r) => kept.has(r));
         }
-        results.push({ id, count: rows.length, total: db.rows.length });
+        if (Array.isArray(query.sorts) && query.sorts.length)
+          rows = visibleRows({ ...db, rows }, { sorts: query.sorts } as never, '', day);
+        try {
+          const summary = summarize(db, rows, query as never);
+          results.push({ id, ...summary, total: db.rows.length });
+        } catch (error) {
+          if (!(error instanceof SummaryError)) throw error;
+          results.push({ id, error: error.code });
+        }
       }
       return results;
     },

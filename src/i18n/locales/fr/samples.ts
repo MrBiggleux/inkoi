@@ -600,10 +600,16 @@ export const samples = {
     dashboard: {
       title: 'Suivi commercial',
       noteTitle: 'À propos',
-      note: 'Chaque widget compte les lignes de la base « Contacts » qui passent ses filtres. Flèches pour déplacer un widget sélectionné, Maj + flèches pour le redimensionner.',
+      note: 'Chaque widget lit la base « Contacts » : nombres de lignes, somme et moyenne de la valeur, graphiques par statut, plus grosses affaires et frise des contacts. Flèches pour déplacer un widget sélectionné, Maj + flèches pour le redimensionner.',
       contacts: 'Contacts',
       clients: 'Clients',
       talking: 'En discussion',
+      pipeline: 'Valeur totale',
+      average: 'Valeur moyenne',
+      byStatus: 'Valeur par statut',
+      split: 'Contacts par statut',
+      biggest: 'Plus grosses affaires',
+      recent: 'Contacts dans le temps',
     },
     project: {
       title: 'Refonte du site',

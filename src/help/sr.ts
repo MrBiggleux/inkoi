@@ -332,18 +332,21 @@ export const sr: HelpContent = {
     },
     dashboards: {
       title: 'Kontrolne table',
-      summary: 'Vidžeti na mreži: broj redova vaših baza, beleške.',
+      summary:
+        'Vidžeti na mreži: pokazatelji, grafikoni, liste i vremenske linije iz vaših baza, beleške.',
       keywords:
-        'kontrolna tabla vidžet mreža pokazatelj broj redova baza prikaz beleška pomeri veličina',
+        'grafikon zbir prosek lista vremenska linija kontrolna tabla vidžet mreža pokazatelj broj redova baza prikaz beleška pomeri veličina',
       blocks: [
         {
           type: 'list',
           items: [
             'Stranica **Kontrolna tabla** raspoređuje **vidžete** na mreži od 12 kolona. **Broj redova** broji redove baze ili jednog njenog **prikaza** (primenjuju se njegovi filteri); **Beleška** prikazuje tekst.',
+            '**Pokazatelj**: broj redova, ili zbir, prosek, minimum ili maksimum brojčanog svojstva. **Grafikon**: stubići, linije, površine ili prsten, grupisani po svojstvu (status, oznake, polje za potvrdu, tekst) ili po periodu za datum (dan, nedelja, mesec, godina). **Lista**: prvi redovi, sortirani, sa izabranim kolonama. **Vremenska linija**: redovi sa datumom duž vremenske linije, sa oznakom za danas.',
             'Brojeve računa jezgro, a redovi svake baze čitaju se samo jednom za sve vidžete; **Osveži** ih ponovo računa posle izmena u vašim bazama.',
             '**Miš, prst ili olovka**: ručica naslova pomera vidžet, donji desni ugao menja veličinu; ostali vidžeti se pomere, pa se sve vrati nagore.',
             '**Tastatura**: Tab bira vidžet; strelice ga pomeraju, Shift + strelice menjaju veličinu, Enter ga menja, Delete ga uklanja. Položaj se najavljuje čitačima ekrana.',
             'Obrisana baza, nestali prikaz ili filter koji ne može da se izračuna (formula, relacija) prikazuje se u vidžetu, bez blokiranja ostalih.',
+            'U visokom kontrastu grafikoni dobijaju obrise i deblje linije; njihove vrednosti čitači ekrana čitaju i kao tabelu.',
           ],
         },
       ],

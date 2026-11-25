@@ -3,8 +3,9 @@ import { formatValue } from '@/lib/formula';
 import type { ChartType } from './model';
 import type { ChartData } from './ops';
 import { currentLocale, useLocale, useT } from '@/i18n';
+import './chart.css';
 
-const HEIGHT = 260;
+const DEFAULT_HEIGHT = 260;
 const MARGIN = { top: 14, right: 16, bottom: 30, left: 48 };
 /** Au-delà, les catégories d'un anneau sont regroupées dans « Autres ». */
 const MAX_SLICES = 6;
@@ -52,9 +53,13 @@ const seriesColor = (i: number) => `var(--series-${(i % SERIES) + 1})`;
 interface ChartProps {
   type: ChartType;
   data: ChartData;
+  /** Hauteur du dessin en pixels (tableur : 260 ; widget : la place disponible). */
+  height?: number;
+  /** Mise en forme des valeurs (bulle, légende, total) ; nombres du tableur par défaut. */
+  format?: (value: number) => string;
 }
 
-export function Chart({ type, data }: ChartProps) {
+export function Chart({ type, data, height = DEFAULT_HEIGHT, format = formatValue }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
@@ -80,9 +85,17 @@ export function Chart({ type, data }: ChartProps) {
   return (
     <div ref={ref} className="chart">
       {type === 'pie' ? (
-        <Donut data={data} width={width} />
+        <Donut data={data} width={width} height={height} format={format} />
       ) : (
-        <Cartesian type={type} data={data} width={width} hover={hover} setHover={setHover} />
+        <Cartesian
+          type={type}
+          data={data}
+          width={width}
+          height={height}
+          format={format}
+          hover={hover}
+          setHover={setHover}
+        />
       )}
     </div>
   );
@@ -106,12 +119,16 @@ function Cartesian({
   type,
   data,
   width,
+  height: HEIGHT,
+  format,
   hover,
   setHover,
 }: {
   type: Exclude<ChartType, 'pie'>;
   data: ChartData;
   width: number;
+  height: number;
+  format: (value: number) => string;
   hover: number | null;
   setHover: (i: number | null) => void;
 }) {
@@ -258,7 +275,7 @@ function Cartesian({
             <span key={si}>
               <i style={{ background: seriesColor(si) }} />
               {s.name}
-              <b>{s.values[hover] === null ? '—' : formatValue(s.values[hover])}</b>
+              <b>{s.values[hover] === null ? '—' : format(s.values[hover])}</b>
             </span>
           ))}
         </div>
@@ -267,7 +284,17 @@ function Cartesian({
   );
 }
 
-function Donut({ data, width }: { data: ChartData; width: number }) {
+function Donut({
+  data,
+  width,
+  height: HEIGHT,
+  format,
+}: {
+  data: ChartData;
+  width: number;
+  height: number;
+  format: (value: number) => string;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const t = useT();
   const locale = useLocale();
@@ -326,7 +353,7 @@ function Donut({ data, width }: { data: ChartData; width: number }) {
           );
         })}
         <text className="donut-total" x={radius} y={radius - 6} textAnchor="middle">
-          {formatValue(hover === null ? total : slices[hover].value)}
+          {format(hover === null ? total : slices[hover].value)}
         </text>
         <text className="axis-label" x={radius} y={radius + 14} textAnchor="middle">
           {hover === null ? t('spreadsheet.chart.total') : slices[hover].label}

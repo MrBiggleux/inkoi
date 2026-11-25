@@ -1,16 +1,20 @@
 //! Tableaux de bord (C6.1, `docs/formats/dashboard.md`) : chaque widget porte sa requête et son
 //! rendu ; le cœur exécute les requêtes (ADR 0006), l'interface ne fait qu'afficher.
 //!
-//! Requête d'un widget (C6.1) : les lignes d'une base, éventuellement d'une de ses vues (ses
-//! filtres), et des filtres propres au widget. Les widgets d'une même base sont comptés
-//! ensemble : les lignes ne sont lues qu'une fois ([`SqliteStore::count_rows`]).
+//! Requête d'un widget : les lignes d'une base, éventuellement d'une de ses vues (ses filtres),
+//! et des filtres propres au widget (C6.1) ; puis, au choix, un agrégat, un regroupement et les
+//! premières lignes triées (C6.2). Les widgets d'une même base sont calculés ensemble : ses
+//! lignes ne sont lues qu'une fois ([`SqliteStore::summarize_rows`]).
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::database::{FilterGroup, FilterItem, FilterMode, RowQuery};
+use crate::database::{
+    Aggregate, FilterGroup, FilterItem, FilterMode, GroupBy, RowQuery, RowSummary, RowsSpec, Sort, SummaryColumn,
+    SummaryGroup, SummaryRow,
+};
 use crate::error::{CoreError, Result};
 use crate::model::PageKind;
 use crate::store::SqliteStore;
@@ -31,10 +35,20 @@ pub struct WidgetQuery {
     pub filters: Vec<FilterItem>,
     #[serde(default)]
     pub filter_mode: FilterMode,
+    /// Tris des lignes rendues (liste, frise) ; la vue n'impose pas les siens.
+    #[serde(default)]
+    pub sorts: Vec<Sort>,
+    #[serde(default)]
+    pub aggregate: Option<Aggregate>,
+    #[serde(default)]
+    pub group_by: Option<GroupBy>,
+    #[serde(default)]
+    pub rows: Option<RowsSpec>,
 }
 
-/// Résultat d'un widget : nombre de lignes retenues et total de la base, ou un code d'erreur
-/// (`pageNotFound`, `notDatabase`, `viewNotFound`, `unsupportedQuery`, `unknownSource`).
+/// Résultat d'un widget : nombre de lignes retenues et total de la base, agrégat, groupes et
+/// lignes demandés, ou un code d'erreur (`pageNotFound`, `notDatabase`, `viewNotFound`,
+/// `propertyNotFound`, `unsupportedQuery`, `unknownSource`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -46,6 +60,24 @@ pub struct WidgetResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional, type = "number"))]
     pub total: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub value: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub groups: Option<Vec<SummaryGroup>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub rows: Option<Vec<SummaryRow>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub columns: Option<Vec<SummaryColumn>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub aggregated: Option<SummaryColumn>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub grouped: Option<SummaryColumn>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub error: Option<String>,
@@ -66,6 +98,7 @@ fn code(error: &CoreError) -> &'static str {
     match error {
         CoreError::PageNotFound(_) => "pageNotFound",
         CoreError::UnsupportedQuery(reason) if reason.contains("pas une base") => "notDatabase",
+        CoreError::UnsupportedQuery(reason) if reason.contains("propriété introuvable") => "propertyNotFound",
         CoreError::UnsupportedQuery(_) => "unsupportedQuery",
         _ => "failed",
     }
@@ -106,7 +139,7 @@ impl SqliteStore {
     pub fn run_widgets(&self, widgets: &[Value], today: Option<&str>) -> Result<Vec<WidgetResult>> {
         let mut results: Vec<Option<WidgetResult>> = vec![None; widgets.len()];
         // Base → (rang du widget, requête) ; les vues de chaque base lues une fois.
-        let mut by_base: BTreeMap<String, Vec<(usize, RowQuery)>> = BTreeMap::new();
+        let mut by_base: BTreeMap<String, Vec<(usize, RowSummary)>> = BTreeMap::new();
         let mut views: BTreeMap<String, Result<Vec<Value>>> = BTreeMap::new();
         for (i, widget) in widgets.iter().enumerate() {
             let id = widget.get("id").and_then(Value::as_str).unwrap_or_default();
@@ -152,33 +185,69 @@ impl SqliteStore {
             }
             by_base.entry(query.page_id).or_default().push((
                 i,
-                RowQuery {
-                    filters: groups,
-                    filter_mode: FilterMode::And,
-                    sorts: Vec::new(),
-                    today: today.map(str::to_owned),
+                RowSummary {
+                    query: RowQuery {
+                        filters: groups,
+                        filter_mode: FilterMode::And,
+                        sorts: query.sorts,
+                        today: today.map(str::to_owned),
+                    },
+                    aggregate: query.aggregate,
+                    group_by: query.group_by,
+                    rows: query.rows,
                 },
             ));
         }
 
         for (base, items) in by_base {
-            // Le total de la base : une requête sans filtre, comptée avec les autres.
-            let mut queries: Vec<RowQuery> = items.iter().map(|(_, q)| q.clone()).collect();
-            queries.push(RowQuery {
-                today: today.map(str::to_owned),
-                ..RowQuery::default()
+            // Le total de la base : un résumé sans filtre, calculé avec les autres.
+            let mut queries: Vec<RowSummary> = items.iter().map(|(_, q)| q.clone()).collect();
+            queries.push(RowSummary {
+                query: RowQuery {
+                    today: today.map(str::to_owned),
+                    ..RowQuery::default()
+                },
+                ..RowSummary::default()
             });
-            let counts = self.count_rows(&base, &queries);
-            for (k, (i, _)) in items.iter().enumerate() {
+            // Une demande fautive (propriété disparue…) ne doit pas priver les autres widgets de
+            // la base de leur résultat : on retombe alors sur un calcul widget par widget.
+            let summaries = self
+                .summarize_rows(&base, &queries)
+                .map(Some)
+                .or_else(|error| match error {
+                    CoreError::UnsupportedQuery(_) => Ok(None),
+                    other => Err(other),
+                });
+            let total = |s: &[crate::database::Summary]| s.last().map(|t| t.count as u64);
+            for (k, (i, item)) in items.iter().enumerate() {
                 let id = widgets[*i].get("id").and_then(Value::as_str).unwrap_or_default();
-                results[*i] = Some(match &counts {
-                    Ok(counts) => WidgetResult {
+                let single;
+                let (summary, total) = match &summaries {
+                    Ok(Some(all)) => (Ok(all[k].clone()), total(all)),
+                    Ok(None) => {
+                        single =
+                            self.summarize_rows(&base, &[item.clone(), queries.last().cloned().unwrap_or_default()]);
+                        match &single {
+                            Ok(pair) => (Ok(pair[0].clone()), total(pair)),
+                            Err(error) => (Err(code(error)), None),
+                        }
+                    }
+                    Err(error) => (Err(code(error)), None),
+                };
+                results[*i] = Some(match summary {
+                    Ok(summary) => WidgetResult {
                         id: id.to_owned(),
-                        count: Some(counts[k] as u64),
-                        total: counts.last().map(|n| *n as u64),
+                        count: Some(summary.count as u64),
+                        total,
+                        value: summary.value,
+                        groups: summary.groups,
+                        rows: summary.rows,
+                        columns: summary.columns,
+                        aggregated: summary.aggregated,
+                        grouped: summary.grouped,
                         error: None,
                     },
-                    Err(error) => WidgetResult::failed(id, code(error)),
+                    Err(code) => WidgetResult::failed(id, code),
                 });
             }
         }
@@ -349,5 +418,50 @@ mod tests {
         assert_eq!(grouped, alone);
         assert_eq!(grouped, [10, 3, 3]);
         assert_eq!(store.count_rows(&db, &[]).unwrap(), Vec::<usize>::new());
+    }
+
+    /// Nombres en `f64` des deux côtés : `6` (lu) et `6.0` (calculé) sont égaux.
+    fn numbers_as_f64(value: Value) -> Value {
+        match value {
+            Value::Number(n) => json!(n.as_f64().unwrap()),
+            Value::Array(items) => Value::Array(items.into_iter().map(numbers_as_f64).collect()),
+            Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, numbers_as_f64(v))).collect()),
+            other => other,
+        }
+    }
+
+    #[test]
+    fn shared_summary_cases() {
+        let suite: Value = serde_json::from_str(include_str!("../tests/fixtures/dashboard_summaries.json")).unwrap();
+        let store = SqliteStore::open_in_memory().unwrap();
+        let db = create(&store, PageKind::Database, "Ventes", suite["database"].clone());
+        let today = suite["today"].as_str();
+        let mut widgets = Vec::new();
+        let mut cases = Vec::new();
+        for (list, failing) in [("cases", false), ("errors", true)] {
+            for case in suite[list].as_array().unwrap() {
+                let mut query = case["summary"].clone();
+                query["source"] = json!("database");
+                query["pageId"] = json!(db);
+                widgets.push(json!({ "id": format!("w{}", widgets.len()), "query": query }));
+                cases.push((case, failing));
+            }
+        }
+        // Tous dans un même appel : une demande fautive ne prive pas les autres de résultat.
+        let results = store.run_widgets(&widgets, today).unwrap();
+        assert_eq!(results.len(), cases.len());
+        for (result, (case, failing)) in results.into_iter().zip(cases) {
+            let name = case["name"].as_str().unwrap();
+            if failing {
+                assert_eq!(result.error.as_deref(), case["code"].as_str(), "{name}");
+                continue;
+            }
+            assert_eq!(result.total, Some(6), "{name}");
+            let mut got = serde_json::to_value(&result).unwrap();
+            let object = got.as_object_mut().unwrap();
+            object.remove("id");
+            object.remove("total");
+            assert_eq!(numbers_as_f64(got), numbers_as_f64(case["expected"].clone()), "{name}");
+        }
     }
 }

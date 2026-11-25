@@ -1,12 +1,17 @@
 import {
+  ChartColumn,
+  Gauge,
+  GanttChart,
   Grip,
   Hash,
+  List,
   MoveDiagonal2,
   Pencil,
   Plus,
   RefreshCw,
   StickyNote,
   Trash2,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   memo,
@@ -19,13 +24,11 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
-import { Modal } from '@/bestiaire/Modal';
-import { Select } from '@/bestiaire/Select';
-import { describeError, useLocale, useT } from '@/i18n';
+import { describeError, useT, type MessageKey } from '@/i18n';
 import { backend } from '@/lib/backend';
-import type { Page, PageSummary, WidgetResult } from '@/lib/types';
+import type { Page, WidgetResult } from '@/lib/types';
 import { toast } from '@/store/toasts';
-import { usePageSaver, useWorkspace } from '@/store/workspace';
+import { usePageSaver } from '@/store/workspace';
 import {
   addWidget,
   cellAt,
@@ -37,11 +40,25 @@ import {
   removeWidget,
   resizeWidget,
   updateWidget,
+  WIDGET_TYPES,
   type DashboardContent,
   type Widget,
-  type WidgetQuery,
+  type WidgetType,
 } from './model';
+import { WidgetDialog } from './WidgetDialog';
+import { ChartBody, ListBody, MetricBody, TimelineBody } from './widgets';
 import './dashboard.css';
+
+const ICONS: Record<WidgetType, LucideIcon> = {
+  metric: Gauge,
+  chart: ChartColumn,
+  list: List,
+  timeline: GanttChart,
+  count: Hash,
+  note: StickyNote,
+};
+
+const KNOWN = new Set<string>(WIDGET_TYPES);
 
 type Commit = (update: (content: DashboardContent) => DashboardContent) => void;
 
@@ -114,7 +131,7 @@ function Board({
     void run();
   }, [key, run]);
 
-  const [editing, setEditing] = useState<Widget | 'count' | 'note' | null>(null);
+  const [editing, setEditing] = useState<Widget | WidgetType | null>(null);
   const [live, setLive] = useState('');
   const grid = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -231,12 +248,19 @@ function Board({
   return (
     <div className="dashboard" aria-label={t('dashboard.label')}>
       <div className="dashboard-toolbar" role="toolbar" aria-label={t('dashboard.label')}>
-        <button type="button" className="btn primary" onClick={() => setEditing('count')}>
-          <Hash size={15} aria-hidden /> {t('dashboard.types.count')}
-        </button>
-        <button type="button" className="btn" onClick={() => setEditing('note')}>
-          <StickyNote size={15} aria-hidden /> {t('dashboard.types.note')}
-        </button>
+        {WIDGET_TYPES.map((type, i) => {
+          const Icon = ICONS[type];
+          return (
+            <button
+              key={type}
+              type="button"
+              className={i === 0 ? 'btn primary' : 'btn'}
+              onClick={() => setEditing(type)}
+            >
+              <Icon size={15} aria-hidden /> {t(`dashboard.types.${type}` as MessageKey)}
+            </button>
+          );
+        })}
         <span className="spacer" />
         <button
           type="button"
@@ -254,7 +278,7 @@ function Board({
         <div className="dashboard-empty">
           <strong>{t('dashboard.empty.title')}</strong>
           <p className="hint">{t('dashboard.empty.hint')}</p>
-          <button type="button" className="btn primary" onClick={() => setEditing('count')}>
+          <button type="button" className="btn primary" onClick={() => setEditing('metric')}>
             <Plus size={15} aria-hidden /> {t('dashboard.add')}
           </button>
         </div>
@@ -397,15 +421,13 @@ function WidgetBody({
   running: boolean;
 }) {
   const t = useT();
-  const locale = useLocale();
-  const pages = useWorkspace((s) => s.pages);
-  if (widget.view.type === 'note') {
+  const type = widget.view.type;
+  if (type === 'note') {
     return <p className="dashboard-note">{String(widget.view.text ?? '')}</p>;
   }
-  if (widget.view.type !== 'count') {
+  if (!KNOWN.has(type)) {
     return <p className="faint">{t('dashboard.newer')}</p>;
   }
-  const base = widget.query ? pages.find((p) => p.id === widget.query!.pageId) : undefined;
   if (!result) {
     return <p className="faint">{running ? t('dashboard.computing') : '—'}</p>;
   }
@@ -417,209 +439,25 @@ function WidgetBody({
       </p>
     );
   }
-  const count = result.count ?? 0;
-  const format = new Intl.NumberFormat(locale);
-  return (
-    <div className="dashboard-count">
-      <span className="dashboard-number">{format.format(count)}</span>
-      <span className="dashboard-unit">{t('dashboard.rows', { count })}</span>
-      {result.total !== undefined && (
-        <span className="faint dashboard-total">
-          {t('dashboard.outOf', { count: result.total })}
-        </span>
-      )}
-      {base && (
-        <button
-          type="button"
-          className="link-btn dashboard-base"
-          onClick={() => useWorkspace.getState().open(base.id)}
-        >
-          {t('dashboard.openBase', { title: base.title || t('common.untitled') })}
-        </button>
-      )}
-    </div>
-  );
+  switch (type) {
+    case 'chart':
+      return <ChartBody widget={widget} result={result} />;
+    case 'list':
+      return <ListBody widget={widget} result={result} />;
+    case 'timeline':
+      return <TimelineBody widget={widget} result={result} />;
+    default:
+      // « Nombre de lignes » (C6.1) : un indicateur qui compte.
+      return <MetricBody widget={widget} result={result} />;
+  }
 }
 
 const ERRORS = {
   pageNotFound: 'dashboard.errors.pageNotFound',
   notDatabase: 'dashboard.errors.notDatabase',
   viewNotFound: 'dashboard.errors.viewNotFound',
+  propertyNotFound: 'dashboard.errors.propertyNotFound',
   unsupportedQuery: 'dashboard.errors.unsupportedQuery',
   unknownSource: 'dashboard.errors.unknownSource',
   failed: 'dashboard.errors.failed',
 } as const;
-
-/** Vues d'une base, pour le choix de la vue (ses filtres). */
-function useViews(pageId: string): { id: string; name: string }[] {
-  const [views, setViews] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    if (!pageId) return;
-    let alive = true;
-    void backend
-      .getPage(pageId)
-      .then((page) => {
-        const list = (page.content as { views?: { id?: unknown; name?: unknown }[] } | null)?.views;
-        if (alive)
-          setViews(
-            (Array.isArray(list) ? list : [])
-              .filter((v) => typeof v.id === 'string')
-              .map((v) => ({ id: v.id as string, name: String(v.name ?? '') })),
-          );
-      })
-      .catch(() => alive && setViews([]));
-    return () => {
-      alive = false;
-    };
-  }, [pageId]);
-  return pageId ? views : [];
-}
-
-/** Ajout ou modification d'un widget : titre, base et vue, ou texte d'une note. */
-function WidgetDialog({
-  initial,
-  kind,
-  onClose,
-  onSave,
-}: {
-  initial: Widget | null;
-  kind: 'count' | 'note' | null;
-  onClose: () => void;
-  onSave: (
-    widget: Omit<Widget, 'x' | 'y'> & { id?: string; x?: number; y?: number },
-    isNew: boolean,
-  ) => void;
-}) {
-  const t = useT();
-  const type = initial?.view.type ?? kind ?? 'count';
-  const [title, setTitle] = useState(initial?.title ?? '');
-  const [text, setText] = useState(
-    initial?.view.type === 'note' ? String(initial.view.text ?? '') : '',
-  );
-  const [baseId, setBaseId] = useState(initial?.query?.pageId ?? '');
-  const [viewId, setViewId] = useState(initial?.query?.viewId ?? '');
-  const pages = useWorkspace((s) => s.pages);
-  const bases = useMemo(() => pages.filter((p: PageSummary) => p.kind === 'database'), [pages]);
-  const views = useViews(baseId);
-  const valid = type === 'note' ? text.trim() !== '' || title.trim() !== '' : baseId !== '';
-
-  const submit = () => {
-    if (!valid) return;
-    const query: WidgetQuery | null =
-      type === 'count'
-        ? {
-            // Même base : ses filtres propres et champs inconnus sont gardés ; autre base : rien.
-            ...(initial?.query?.pageId === baseId ? initial.query : {}),
-            source: 'database',
-            pageId: baseId,
-            viewId: viewId || null,
-          }
-        : null;
-    onSave(
-      {
-        ...(initial ?? {}),
-        id: initial?.id,
-        title: title.trim(),
-        w: initial?.w ?? (type === 'note' ? 4 : 3),
-        h: initial?.h ?? 2,
-        view:
-          type === 'note' ? { ...(initial?.view ?? {}), type: 'note', text } : { type: 'count' },
-        query,
-      },
-      !initial,
-    );
-  };
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={initial ? t('dashboard.editor.editTitle') : t('dashboard.editor.addTitle')}
-      closeLabel={t('common.close')}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose}>
-            {t('common.kit.cancel')}
-          </button>
-          <button type="button" className="btn primary" disabled={!valid} onClick={submit}>
-            {t('dashboard.editor.save')}
-          </button>
-        </>
-      }
-    >
-      <form
-        className="modal-body dashboard-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <label className="field full">
-          <span>{t('dashboard.editor.name')}</span>
-          <input
-            className="input"
-            value={title}
-            placeholder={t('dashboard.editor.namePlaceholder')}
-            onChange={(e) => setTitle(e.target.value)}
-            data-autofocus
-          />
-        </label>
-        {type === 'count' &&
-          (bases.length === 0 ? (
-            <p className="hint">{t('dashboard.editor.noBase')}</p>
-          ) : (
-            <>
-              <label className="field full">
-                <span>{t('dashboard.editor.base')}</span>
-                <Select
-                  className="setting-select wide"
-                  aria-label={t('dashboard.editor.base')}
-                  value={baseId}
-                  placeholder={t('dashboard.editor.chooseBase')}
-                  options={bases.map((b) => ({
-                    value: b.id,
-                    label: b.title || t('common.untitled'),
-                  }))}
-                  onChange={(id) => {
-                    setBaseId(id);
-                    setViewId('');
-                  }}
-                />
-              </label>
-              {baseId && (
-                <label className="field full">
-                  <span>{t('dashboard.editor.view')}</span>
-                  <Select
-                    className="setting-select wide"
-                    aria-label={t('dashboard.editor.view')}
-                    value={viewId ?? ''}
-                    options={[
-                      { value: '', label: t('dashboard.editor.allRows') },
-                      ...views.map((v) => ({ value: v.id, label: v.name || v.id })),
-                    ]}
-                    onChange={setViewId}
-                  />
-                </label>
-              )}
-              {!!initial?.query?.filters?.length && baseId === initial.query.pageId && (
-                <p className="hint">
-                  {t('dashboard.editor.ownFilters', { count: initial.query.filters.length })}
-                </p>
-              )}
-            </>
-          ))}
-        {type === 'note' && (
-          <label className="field full">
-            <span>{t('dashboard.editor.text')}</span>
-            <textarea
-              className="input"
-              rows={5}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-        )}
-      </form>
-    </Modal>
-  );
-}

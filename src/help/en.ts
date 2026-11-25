@@ -325,17 +325,21 @@ export const en: HelpContent = {
     },
     dashboards: {
       title: 'Dashboards',
-      summary: 'Widgets on a grid: the number of rows of your databases, notes.',
-      keywords: 'dashboard widget grid indicator count rows database view note move resize',
+      summary:
+        'Widgets on a grid: metrics, charts, lists and timelines from your databases, and notes.',
+      keywords:
+        'chart sum average timeline list dashboard widget grid indicator count rows database view note move resize',
       blocks: [
         {
           type: 'list',
           items: [
             'A **Dashboard** page lays **widgets** out on a 12-column grid. **Number of rows** counts the rows of a database, or of one of its **views** (its filters apply); **Note** shows a text.',
+            '**Metric**: number of rows, or the sum, average, minimum or maximum of a number property. **Chart**: bars, lines, areas or donut, grouped by a property (status, tags, checkbox, text) or by period for a date (day, week, month, year). **List**: the first rows, sorted, with the chosen columns. **Timeline**: dated rows along a time line, with a marker for today.',
             'Figures are computed by the core, each database’s rows read only once for all widgets; **Refresh** recomputes them after changes in your databases.',
             '**Mouse, finger or pen**: the title handle moves a widget, the bottom-right corner resizes it; other widgets make room, then everything moves back up.',
             '**Keyboard**: Tab selects a widget; arrows move it, Shift + arrows resize it, Enter edits it, Delete removes it. The position is announced to screen readers.',
             'A deleted database, a missing view or a filter that cannot be computed (formula, relation) shows in the widget without blocking the others.',
+            'In high contrast, charts get outlines and thicker lines; their values are also read to screen readers as a table.',
           ],
         },
       ],

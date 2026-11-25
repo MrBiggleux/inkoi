@@ -1,4 +1,4 @@
-# Format d'une page Tableau de bord (C6.1)
+# Format d'une page Tableau de bord (C6.1, C6.2)
 
 Une page Tableau de bord (`kind: "dashboard"`, schéma 1) range des **widgets** sur une grille de 12
 colonnes. Chaque widget porte sa **requête** (quelles données) et son **rendu** (comment les montrer) ;
@@ -53,23 +53,55 @@ est ramenée dedans à la lecture. Ordre de tabulation : lignes, puis colonnes.
 
 ## Rendus (`view.type`)
 
-| Type    | Affiche                                                               |
-| ------- | --------------------------------------------------------------------- |
-| `count` | Le nombre de lignes retenues par la requête, et le total de la base.  |
-| `note`  | Le texte `view.text`, sans requête.                                   |
-| autre   | Rendu d'une version plus récente : conservé, signalé, jamais réécrit. |
+| Type       | Affiche                                                                                 |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `count`    | Le nombre de lignes retenues par la requête, et le total de la base.                    |
+| `metric`   | La valeur de `query.aggregate` (nombre, somme, moyenne, minimum, maximum).              |
+| `chart`    | Les groupes de `query.groupBy` en `view.chart` : `bar`, `line`, `area` ou `donut`.      |
+| `list`     | Les lignes de `query.rows` (titre et colonnes), dans l'ordre de `query.sorts`.          |
+| `timeline` | Les lignes datées par `view.propertyId`, triées par date, avec le repère d'aujourd'hui. |
+| `note`     | Le texte `view.text`, sans requête.                                                     |
+| autre      | Rendu d'une version plus récente : conservé, signalé, jamais réécrit.                   |
 
 ## Requête (`query`)
 
 `source: "database"` : les lignes de la base `pageId` ; si `viewId` est donné, les filtres de cette vue
 s'appliquent, puis les `filters` propres au widget (même forme que ceux des vues, `filterMode` « et »
-ou « ou », groupes imbriqués). Les tris n'ont pas de sens pour un comptage et sont ignorés.
+ou « ou », groupes imbriqués). Les tris de la vue sont ignorés ; ceux du widget (`sorts`) ordonnent les
+lignes rendues.
+
+Champs de C6.2, tous facultatifs (`src/features/dashboard/model.ts`, `SummarySpec`) :
+
+| Champ       | Forme                                                                       | Résultat                                   |
+| ----------- | --------------------------------------------------------------------------- | ------------------------------------------ |
+| `sorts`     | `[{ "propertyId", "direction": "asc" \| "desc" }]`                          | ordre de `rows`                            |
+| `aggregate` | `{ "op": "count" \| "sum" \| "avg" \| "min" \| "max", "propertyId" }`       | `value`, `aggregated` (nom, type)          |
+| `groupBy`   | `{ "propertyId", "bucket": "day" \| "week" \| "month" \| "year", "limit" }` | `groups`, `grouped` (nom, type)            |
+| `rows`      | `{ "limit" (1 à 200), "propertyIds": [] }`                                  | `rows` (`id`, `title`, `cells`), `columns` |
+
+- **Agrégat** : seulement sur une propriété `number` ; les cellules vides ne comptent pas. Moyenne,
+  minimum et maximum sans aucune valeur : pas de `value`.
+- **Groupes** `{ key, label, count, value, other? }`, l'agrégat calculé par groupe : options dans leur
+  ordre (sélection multiple : une ligne compte dans chacune de ses options) ; case à cocher `true` puis
+  `false` ; date par période (semaine du lundi, clé ISO : `2026-11-02`, `2026-11`, `2026`) dans l'ordre
+  du temps ; texte sans accents ni casse, les plus nombreux d'abord. Lignes sans valeur : clé vide, à la
+  fin. Au-delà de `limit`, les groupes restants sont réunis (`other: true`) ; pour des dates, seules les
+  périodes les plus récentes restent.
+- **Lignes** : texte affiché des cellules (options par leur nom, dates en ISO mises en forme par
+  l'interface) ; formules, relations et cumuls ne sont pas rendus.
+- Agréger ou regrouper une formule, une relation ou un cumul : `unsupportedQuery` ; propriété disparue :
+  `propertyNotFound`.
+
+Suite de cas partagée par le cœur et le moteur de démonstration :
+`crates/inkoi-core/tests/fixtures/dashboard_summaries.json`.
 
 Commande `dashboard_run(widgets, today)` : l'interface envoie les widgets affichés (même pas encore
 enregistrés) ; le cœur regroupe les requêtes par base et lit les lignes de chaque base **une seule fois**
-(`SqliteStore::count_rows`). Résultat par widget : `{ id, count, total }` ou `{ id, error }`, avec
-`error` parmi `pageNotFound`, `notDatabase`, `viewNotFound`, `unsupportedQuery` (filtre sur une
-formule, une relation…), `unknownSource`. Un widget en erreur n'empêche pas les autres.
+(`SqliteStore::summarize_rows`). Résultat par widget : `{ id, count, total, value?, groups?, rows?,
+columns?, aggregated?, grouped? }` ou `{ id, error }`, avec `error` parmi `pageNotFound`,
+`notDatabase`, `viewNotFound`, `propertyNotFound`, `unsupportedQuery` (filtre ou agrégat sur une
+formule, une relation…), `unknownSource`. Un widget en erreur n'empêche pas les autres, même sur la
+même base.
 
 Cible (ADR 0007) : 6 widgets sur la base de 20 000 lignes en moins de 200 ms ; mesuré à 80 à 86 ms
-(`docs/PERFORMANCE.md`).
+pour des comptages, à 85 à 112 ms pour des widgets agrégés, regroupés et triés (`docs/PERFORMANCE.md`).

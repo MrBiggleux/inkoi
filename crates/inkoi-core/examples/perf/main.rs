@@ -674,6 +674,60 @@ fn run(dir: &Path) {
         results.iter().all(|r| r.count.is_some()),
         "widgets en erreur : {results:?}"
     );
+
+    // Widgets de C6.2 : agrégats, regroupements, liste et frise, toujours en une lecture.
+    let summary = |id: &str, extra: Value| {
+        let mut query = serde_json::json!({ "source": "database", "pageId": marks.heavy_database });
+        query
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::json!({ "id": id, "query": query })
+    };
+    let rich = serde_json::json!([
+        summary(
+            "somme",
+            serde_json::json!({ "aggregate": { "op": "sum", "propertyId": "prix" } })
+        ),
+        summary(
+            "moyenne-statut",
+            serde_json::json!({
+            "aggregate": { "op": "avg", "propertyId": "score" }, "groupBy": { "propertyId": "statut" } })
+        ),
+        summary(
+            "mois",
+            serde_json::json!({ "groupBy": { "propertyId": "date", "bucket": "month", "limit": 12 } })
+        ),
+        summary(
+            "lieux",
+            serde_json::json!({ "groupBy": { "propertyId": "lieu", "limit": 8 } })
+        ),
+        summary(
+            "liste",
+            serde_json::json!({
+            "sorts": [{ "propertyId": "prix", "direction": "desc" }],
+            "rows": { "limit": 10, "propertyIds": ["prix", "statut", "date"] } })
+        ),
+        summary(
+            "frise",
+            serde_json::json!({
+            "filters": [{ "propertyId": "date", "operator": "isNotEmpty" }],
+            "sorts": [{ "propertyId": "date", "direction": "asc" }],
+            "rows": { "limit": 30, "propertyIds": ["date"] } })
+        ),
+    ]);
+    let rich = rich.as_array().unwrap().clone();
+    let (cold, warm, results) = twice(|| store.run_widgets(&rich, None).expect("widgets C6.2"));
+    add(
+        "Tableau de bord : 6 widgets agrégés sur la base de 20 000 lignes (cœur)",
+        (cold, warm),
+        Some(200.0),
+        "somme, moyenne par statut, mois, lieux, liste et frise en une lecture (C6.2)",
+    );
+    assert!(
+        results.iter().all(|r| r.error.is_none() && r.count.is_some()),
+        "widgets en erreur : {results:?}"
+    );
     store.delete_page(&dashboard).expect("nettoyage");
 
     // Enregistrer une cellule : seule la ligne changée est réécrite (avant : tout le JSON).

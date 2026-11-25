@@ -301,3 +301,10 @@ identifiant (`findTask`) au lieu de garder sa position.
   « fantôme » (état local `drag`) suit la case visée ; le contenu n'est réécrit qu'au `pointerup`, par la même
   fonction pure que le clavier (`placeWidget`, `resizeWidget`). C'est l'équivalent du `cdkDrag` d'Angular CDK, sans
   dépendance : la logique de grille reste testable sans DOM.
+- **Mesurer un conteneur avec `ResizeObserver` dans `useLayoutEffect`** (`features/dashboard/widgets.tsx`, C6.2) :
+  le graphique d'un widget prend la hauteur de sa case, qui change quand on redimensionne le widget. Un petit hook
+  (`useHeight`) observe l'élément par une `ref` et range sa hauteur dans un état ; `useLayoutEffect` (et non
+  `useEffect`) lit la taille avant que le navigateur ne peigne, sans image intermédiaire à la mauvaise taille, et la
+  fonction de nettoyage déconnecte l'observateur. Le graphique du tableur, lui, reçoit simplement `height` en prop :
+  le composant réutilisé reste « bête », c'est son parent qui sait où il est posé. Côté Angular, c'est l'équivalent
+  d'une directive qui écoute la taille de son hôte et pousse la valeur dans un `@Input`.

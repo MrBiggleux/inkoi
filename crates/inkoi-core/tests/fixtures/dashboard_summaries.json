@@ -1,0 +1,796 @@
+{
+  "description": "Suite de cas partagée des résumés des widgets de tableau de bord (C6.2). Lue par crates/inkoi-core/src/database/summary.rs (summarize_rows) et src/features/dashboard/summarize.test.ts (moteur de démonstration) : les deux doivent donner le même résultat. « errors » : demandes refusées, avec le code d'erreur rendu au widget.",
+  "today": "2026-11-25",
+  "database": {
+    "properties": [
+      {
+        "id": "t",
+        "name": "Nom",
+        "type": "title"
+      },
+      {
+        "id": "s",
+        "name": "Statut",
+        "type": "select",
+        "options": [
+          {
+            "id": "o1",
+            "name": "À faire"
+          },
+          {
+            "id": "o2",
+            "name": "En cours"
+          },
+          {
+            "id": "o3",
+            "name": "Fait"
+          }
+        ]
+      },
+      {
+        "id": "m",
+        "name": "Étiquettes",
+        "type": "multiSelect",
+        "options": [
+          {
+            "id": "g1",
+            "name": "Rouge"
+          },
+          {
+            "id": "g2",
+            "name": "Vert"
+          }
+        ]
+      },
+      {
+        "id": "n",
+        "name": "Montant",
+        "type": "number"
+      },
+      {
+        "id": "d",
+        "name": "Échéance",
+        "type": "date"
+      },
+      {
+        "id": "c",
+        "name": "Payé",
+        "type": "checkbox"
+      },
+      {
+        "id": "u",
+        "name": "Ville",
+        "type": "text"
+      },
+      {
+        "id": "f",
+        "name": "Double",
+        "type": "formula",
+        "formula": "prop(\"Montant\") * 2"
+      }
+    ],
+    "rows": [
+      {
+        "id": "r1",
+        "cells": {
+          "t": "Alpha",
+          "s": "o1",
+          "m": [
+            "g1"
+          ],
+          "n": 10,
+          "d": "2026-11-02",
+          "c": true,
+          "u": "Lyon"
+        }
+      },
+      {
+        "id": "r2",
+        "cells": {
+          "t": "Beta",
+          "s": "o2",
+          "m": [
+            "g1",
+            "g2"
+          ],
+          "n": 25.5,
+          "d": "2026-11-03",
+          "c": false,
+          "u": "Paris"
+        }
+      },
+      {
+        "id": "r3",
+        "cells": {
+          "t": "Gamma",
+          "s": "o3",
+          "m": [],
+          "n": "",
+          "d": "2026-10-15",
+          "c": true,
+          "u": "Lyon"
+        }
+      },
+      {
+        "id": "r4",
+        "cells": {
+          "t": "Delta",
+          "s": "o2",
+          "m": [
+            "g2"
+          ],
+          "n": -5,
+          "d": "",
+          "u": "lyon"
+        }
+      },
+      {
+        "id": "r5",
+        "cells": {
+          "t": "Epsilon",
+          "s": "",
+          "n": 40,
+          "d": "2025-12-31",
+          "c": false,
+          "u": ""
+        }
+      },
+      {
+        "id": "r6",
+        "cells": {
+          "t": "Zeta",
+          "s": "o1",
+          "n": 7,
+          "d": "2026-11-09",
+          "c": true,
+          "u": "Nice"
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "nombre de lignes",
+      "summary": {
+        "aggregate": {
+          "op": "count"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "value": 6
+      }
+    },
+    {
+      "name": "somme (cellule vide ignorée)",
+      "summary": {
+        "aggregate": {
+          "op": "sum",
+          "propertyId": "n"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "value": 77.5,
+        "aggregated": {
+          "id": "n",
+          "name": "Montant",
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "name": "moyenne",
+      "summary": {
+        "aggregate": {
+          "op": "avg",
+          "propertyId": "n"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "value": 15.5,
+        "aggregated": {
+          "id": "n",
+          "name": "Montant",
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "name": "minimum",
+      "summary": {
+        "aggregate": {
+          "op": "min",
+          "propertyId": "n"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "value": -5,
+        "aggregated": {
+          "id": "n",
+          "name": "Montant",
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "name": "maximum",
+      "summary": {
+        "aggregate": {
+          "op": "max",
+          "propertyId": "n"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "value": 40,
+        "aggregated": {
+          "id": "n",
+          "name": "Montant",
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "name": "somme filtrée",
+      "summary": {
+        "filters": [
+          {
+            "propertyId": "s",
+            "operator": "equals",
+            "value": "En cours"
+          }
+        ],
+        "aggregate": {
+          "op": "sum",
+          "propertyId": "n"
+        }
+      },
+      "expected": {
+        "count": 2,
+        "value": 20.5,
+        "aggregated": {
+          "id": "n",
+          "name": "Montant",
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "name": "moyenne sans ligne",
+      "summary": {
+        "filters": [
+          {
+            "propertyId": "t",
+            "operator": "contains",
+            "value": "zzz"
+          }
+        ],
+        "aggregate": {
+          "op": "avg",
+          "propertyId": "n"
+        }
+      },
+      "expected": {
+        "count": 0,
+        "aggregated": {
+          "id": "n",
+          "name": "Montant",
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "name": "groupes d'une sélection, dans l'ordre des options, avec une somme",
+      "summary": {
+        "aggregate": {
+          "op": "sum",
+          "propertyId": "n"
+        },
+        "groupBy": {
+          "propertyId": "s"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "value": 77.5,
+        "groups": [
+          {
+            "key": "o1",
+            "label": "À faire",
+            "count": 2,
+            "value": 17
+          },
+          {
+            "key": "o2",
+            "label": "En cours",
+            "count": 2,
+            "value": 20.5
+          },
+          {
+            "key": "o3",
+            "label": "Fait",
+            "count": 1,
+            "value": 0
+          },
+          {
+            "key": "",
+            "label": "",
+            "count": 1,
+            "value": 40
+          }
+        ],
+        "aggregated": {
+          "id": "n",
+          "name": "Montant",
+          "kind": "number"
+        },
+        "grouped": {
+          "id": "s",
+          "name": "Statut",
+          "kind": "select"
+        }
+      }
+    },
+    {
+      "name": "groupes d'une sélection multiple",
+      "summary": {
+        "groupBy": {
+          "propertyId": "m"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "g1",
+            "label": "Rouge",
+            "count": 2,
+            "value": 2
+          },
+          {
+            "key": "g2",
+            "label": "Vert",
+            "count": 2,
+            "value": 2
+          },
+          {
+            "key": "",
+            "label": "",
+            "count": 3,
+            "value": 3
+          }
+        ],
+        "grouped": {
+          "id": "m",
+          "name": "Étiquettes",
+          "kind": "multiSelect"
+        }
+      }
+    },
+    {
+      "name": "dates par mois",
+      "summary": {
+        "groupBy": {
+          "propertyId": "d",
+          "bucket": "month"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "2025-12",
+            "label": "2025-12",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "2026-10",
+            "label": "2026-10",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "2026-11",
+            "label": "2026-11",
+            "count": 3,
+            "value": 3
+          },
+          {
+            "key": "",
+            "label": "",
+            "count": 1,
+            "value": 1
+          }
+        ],
+        "grouped": {
+          "id": "d",
+          "name": "Échéance",
+          "kind": "date"
+        }
+      }
+    },
+    {
+      "name": "dates par semaine (du lundi)",
+      "summary": {
+        "groupBy": {
+          "propertyId": "d",
+          "bucket": "week"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "2025-12-29",
+            "label": "2025-12-29",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "2026-10-12",
+            "label": "2026-10-12",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "2026-11-02",
+            "label": "2026-11-02",
+            "count": 2,
+            "value": 2
+          },
+          {
+            "key": "2026-11-09",
+            "label": "2026-11-09",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "",
+            "label": "",
+            "count": 1,
+            "value": 1
+          }
+        ],
+        "grouped": {
+          "id": "d",
+          "name": "Échéance",
+          "kind": "date"
+        }
+      }
+    },
+    {
+      "name": "dates par année",
+      "summary": {
+        "groupBy": {
+          "propertyId": "d",
+          "bucket": "year"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "2025",
+            "label": "2025",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "2026",
+            "label": "2026",
+            "count": 4,
+            "value": 4
+          },
+          {
+            "key": "",
+            "label": "",
+            "count": 1,
+            "value": 1
+          }
+        ],
+        "grouped": {
+          "id": "d",
+          "name": "Échéance",
+          "kind": "date"
+        }
+      }
+    },
+    {
+      "name": "dates limitées : les périodes les plus récentes",
+      "summary": {
+        "groupBy": {
+          "propertyId": "d",
+          "bucket": "month",
+          "limit": 2
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "2026-10",
+            "label": "2026-10",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "2026-11",
+            "label": "2026-11",
+            "count": 3,
+            "value": 3
+          }
+        ],
+        "grouped": {
+          "id": "d",
+          "name": "Échéance",
+          "kind": "date"
+        }
+      }
+    },
+    {
+      "name": "texte libre : sans accents ni casse, les plus nombreux d'abord",
+      "summary": {
+        "groupBy": {
+          "propertyId": "u"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "lyon",
+            "label": "Lyon",
+            "count": 3,
+            "value": 3
+          },
+          {
+            "key": "nice",
+            "label": "Nice",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "paris",
+            "label": "Paris",
+            "count": 1,
+            "value": 1
+          },
+          {
+            "key": "",
+            "label": "",
+            "count": 1,
+            "value": 1
+          }
+        ],
+        "grouped": {
+          "id": "u",
+          "name": "Ville",
+          "kind": "text"
+        }
+      }
+    },
+    {
+      "name": "texte libre limité : les autres réunis",
+      "summary": {
+        "groupBy": {
+          "propertyId": "u",
+          "limit": 2
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "lyon",
+            "label": "Lyon",
+            "count": 3,
+            "value": 3
+          },
+          {
+            "key": "",
+            "label": "",
+            "count": 3,
+            "value": 3,
+            "other": true
+          }
+        ],
+        "grouped": {
+          "id": "u",
+          "name": "Ville",
+          "kind": "text"
+        }
+      }
+    },
+    {
+      "name": "case à cocher : cochées d'abord",
+      "summary": {
+        "groupBy": {
+          "propertyId": "c"
+        }
+      },
+      "expected": {
+        "count": 6,
+        "groups": [
+          {
+            "key": "true",
+            "label": "true",
+            "count": 3,
+            "value": 3
+          },
+          {
+            "key": "false",
+            "label": "false",
+            "count": 3,
+            "value": 3
+          }
+        ],
+        "grouped": {
+          "id": "c",
+          "name": "Payé",
+          "kind": "checkbox"
+        }
+      }
+    },
+    {
+      "name": "premières lignes par date (vides à la fin), colonnes en texte affiché",
+      "summary": {
+        "sorts": [
+          {
+            "propertyId": "d",
+            "direction": "asc"
+          }
+        ],
+        "rows": {
+          "limit": 3,
+          "propertyIds": [
+            "d",
+            "s",
+            "n",
+            "f",
+            "zz"
+          ]
+        }
+      },
+      "expected": {
+        "count": 6,
+        "rows": [
+          {
+            "id": "r5",
+            "title": "Epsilon",
+            "cells": {
+              "d": "2025-12-31",
+              "s": "",
+              "n": "40"
+            }
+          },
+          {
+            "id": "r3",
+            "title": "Gamma",
+            "cells": {
+              "d": "2026-10-15",
+              "s": "Fait",
+              "n": ""
+            }
+          },
+          {
+            "id": "r1",
+            "title": "Alpha",
+            "cells": {
+              "d": "2026-11-02",
+              "s": "À faire",
+              "n": "10"
+            }
+          }
+        ],
+        "columns": [
+          {
+            "id": "d",
+            "name": "Échéance",
+            "kind": "date"
+          },
+          {
+            "id": "s",
+            "name": "Statut",
+            "kind": "select"
+          },
+          {
+            "id": "n",
+            "name": "Montant",
+            "kind": "number"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lignes triées par montant décroissant, filtrées",
+      "summary": {
+        "filters": [
+          {
+            "propertyId": "c",
+            "operator": "isNotChecked"
+          }
+        ],
+        "sorts": [
+          {
+            "propertyId": "n",
+            "direction": "desc"
+          }
+        ],
+        "rows": {
+          "limit": 2,
+          "propertyIds": []
+        }
+      },
+      "expected": {
+        "count": 3,
+        "rows": [
+          {
+            "id": "r5",
+            "title": "Epsilon",
+            "cells": {}
+          },
+          {
+            "id": "r2",
+            "title": "Beta",
+            "cells": {}
+          }
+        ],
+        "columns": []
+      }
+    }
+  ],
+  "errors": [
+    {
+      "name": "somme d'une date",
+      "summary": {
+        "aggregate": {
+          "op": "sum",
+          "propertyId": "d"
+        }
+      },
+      "code": "unsupportedQuery"
+    },
+    {
+      "name": "somme d'une formule",
+      "summary": {
+        "aggregate": {
+          "op": "sum",
+          "propertyId": "f"
+        }
+      },
+      "code": "unsupportedQuery"
+    },
+    {
+      "name": "propriété disparue",
+      "summary": {
+        "aggregate": {
+          "op": "max",
+          "propertyId": "zz"
+        }
+      },
+      "code": "propertyNotFound"
+    },
+    {
+      "name": "regroupement disparu",
+      "summary": {
+        "groupBy": {
+          "propertyId": "zz"
+        }
+      },
+      "code": "propertyNotFound"
+    },
+    {
+      "name": "regroupement par formule",
+      "summary": {
+        "groupBy": {
+          "propertyId": "f"
+        }
+      },
+      "code": "unsupportedQuery"
+    }
+  ]
+}

@@ -332,18 +332,21 @@ export const fr: HelpContent = {
     },
     dashboards: {
       title: 'Tableaux de bord',
-      summary: 'Des widgets sur une grille : le nombre de lignes de vos bases, des notes.',
+      summary:
+        'Des widgets sur une grille : indicateurs, graphiques, listes et frises tirés de vos bases, des notes.',
       keywords:
-        'tableau de bord widget grille indicateur compter lignes base vue note déplacer redimensionner',
+        'graphique chart somme moyenne frise tableau de bord widget grille indicateur compter lignes base vue note déplacer redimensionner',
       blocks: [
         {
           type: 'list',
           items: [
             'Une page **Tableau de bord** range des **widgets** sur une grille de 12 colonnes. **Nombre de lignes** compte les lignes d’une base, ou d’une de ses **vues** (ses filtres s’appliquent) ; **Note** affiche un texte.',
+            '**Indicateur** : nombre de lignes, somme, moyenne, minimum ou maximum d’une propriété numérique. **Graphique** : barres, courbes, aires ou anneau, regroupés par une propriété (statut, étiquettes, case à cocher, texte) ou par période pour une date (jour, semaine, mois, année). **Liste** : les premières lignes, triées, avec les colonnes choisies. **Frise** : les lignes datées sur une ligne du temps, avec le repère d’aujourd’hui.',
             'Les chiffres sont calculés par le cœur, les lignes de chaque base lues une seule fois pour tous les widgets ; **Actualiser** les recalcule après des changements dans vos bases.',
             '**Souris, doigt ou stylet** : la poignée du titre déplace un widget, le coin inférieur droit le redimensionne ; les autres widgets s’écartent, puis tout remonte.',
             '**Clavier** : Tab sélectionne un widget ; flèches pour le déplacer, Maj + flèches pour le redimensionner, Entrée pour le modifier, Suppr pour le retirer. La position est annoncée aux lecteurs d’écran.',
             'Une base supprimée, une vue disparue ou un filtre impossible à calculer (formule, relation) s’affiche dans le widget, sans bloquer les autres.',
+            'En contraste élevé, les graphiques prennent des contours et des traits plus épais ; leurs valeurs sont aussi lues aux lecteurs d’écran sous forme de tableau.',
           ],
         },
       ],

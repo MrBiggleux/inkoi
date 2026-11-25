@@ -592,10 +592,16 @@ export const samples: Messages['samples'] = {
     dashboard: {
       title: 'Praćenje prodaje',
       noteTitle: 'O tabli',
-      note: 'Svaki vidžet broji redove baze „Kontakti” koji prolaze njegove filtere. Strelice pomeraju izabrani vidžet, Shift + strelice menjaju mu veličinu.',
+      note: 'Svaki vidžet čita bazu „Kontakti”: broj redova, zbir i prosek vrednosti, grafikone po statusu, najveće poslove i vremensku liniju kontakata. Strelice pomeraju izabrani vidžet, Shift + strelice menjaju mu veličinu.',
       contacts: 'Kontakti',
       clients: 'Klijenti',
       talking: 'U razgovoru',
+      pipeline: 'Ukupna vrednost',
+      average: 'Prosečna vrednost',
+      byStatus: 'Vrednost po statusu',
+      split: 'Kontakti po statusu',
+      biggest: 'Najveći poslovi',
+      recent: 'Kontakti kroz vreme',
     },
     project: {
       title: 'Novi izgled sajta',

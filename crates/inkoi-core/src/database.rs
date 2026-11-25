@@ -19,6 +19,11 @@ use crate::error::{CoreError, Result};
 use crate::model::PageKind;
 use crate::store::SqliteStore;
 
+mod summary;
+pub use summary::{
+    Aggregate, AggregateOp, Bucket, GroupBy, RowSummary, RowsSpec, Summary, SummaryColumn, SummaryGroup, SummaryRow,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FilterOperator {
@@ -131,6 +136,8 @@ impl Compiled<'_> {
 #[derive(Debug, Clone, Deserialize)]
 struct Property {
     id: String,
+    #[serde(default)]
+    name: String,
     #[serde(rename = "type")]
     kind: String,
     #[serde(default)]
@@ -391,34 +398,8 @@ impl SqliteStore {
             .filter(|row| filter.test(&used, &row.cells, &today))
             .collect();
         if !sorts.is_empty() {
-            let keys: Vec<Vec<Key>> = kept
-                .iter()
-                .map(|row| sorts.iter().map(|(i, _)| sort_key(used[*i], &row.cells[*i])).collect())
-                .collect();
-            let mut order: Vec<usize> = (0..kept.len()).collect();
-            order.sort_by(|&x, &y| {
-                for (k, (_, direction)) in sorts.iter().enumerate() {
-                    let (a, b) = (&keys[x][k], &keys[y][k]);
-                    // Vides en dernier, quel que soit le sens.
-                    let result = match (a == &Key::Empty, b == &Key::Empty) {
-                        (true, true) => Ordering::Equal,
-                        (true, false) => Ordering::Greater,
-                        (false, true) => Ordering::Less,
-                        (false, false) => {
-                            let o = compare_keys(a, b);
-                            if *direction == Direction::Desc {
-                                o.reverse()
-                            } else {
-                                o
-                            }
-                        }
-                    };
-                    if result != Ordering::Equal {
-                        return result;
-                    }
-                }
-                Ordering::Equal
-            });
+            let cells: Vec<&[Value]> = kept.iter().map(|row| row.cells.as_slice()).collect();
+            let order = sort_order(&used, &sorts, &cells);
             let mut slots: Vec<Option<Candidate>> = kept.into_iter().map(Some).collect();
             kept = order.into_iter().filter_map(|i| slots[i].take()).collect();
         }
@@ -533,6 +514,39 @@ impl SqliteStore {
             })
             .unwrap_or_default())
     }
+}
+
+/// Ordre des lignes selon les tris (`(rang dans used, sens)`), vides en dernier quel que soit le
+/// sens ; à égalité, l'ordre des lignes. Rend les rangs des lignes dans le nouvel ordre.
+fn sort_order(used: &[&Property], sorts: &[(usize, Direction)], cells: &[&[Value]]) -> Vec<usize> {
+    let keys: Vec<Vec<Key>> = cells
+        .iter()
+        .map(|row| sorts.iter().map(|(i, _)| sort_key(used[*i], &row[*i])).collect())
+        .collect();
+    let mut order: Vec<usize> = (0..cells.len()).collect();
+    order.sort_by(|&x, &y| {
+        for (k, (_, direction)) in sorts.iter().enumerate() {
+            let (a, b) = (&keys[x][k], &keys[y][k]);
+            let result = match (a == &Key::Empty, b == &Key::Empty) {
+                (true, true) => Ordering::Equal,
+                (true, false) => Ordering::Greater,
+                (false, true) => Ordering::Less,
+                (false, false) => {
+                    let o = compare_keys(a, b);
+                    if *direction == Direction::Desc {
+                        o.reverse()
+                    } else {
+                        o
+                    }
+                }
+            };
+            if result != Ordering::Equal {
+                return result;
+            }
+        }
+        Ordering::Equal
+    });
+    order
 }
 
 /// Rang de `property` parmi les propriétés lues (ajoutée au besoin).
