@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use inkoi_connectors::github_offline::{self, cache_key, is_offline, FlushReport, Outbox, Remote, QUEUED_ACTIONS};
+use inkoi_connectors::github_offline::{
+    self, cache_key, fresh_enough, is_offline, FlushReport, Outbox, Remote, QUEUED_ACTIONS,
+};
 use inkoi_connectors::{Connector, Error as ConnectorError, ErrorCode, Result as ConnectorResult};
 use inkoi_core::offline::{OutboxItem, OutboxStatus};
 use inkoi_core::pool::Database;
@@ -49,6 +51,22 @@ pub async fn github_read(state: State<'_, AppState>, action: String, input: Valu
     let connector = state.connectors.read().await.get_enabled(GITHUB)?;
     let key = cache_key(&action, &input).ok_or_else(|| ConnectorError::invalid_input("action").detail(&action))?;
     let account = account_of(connector.as_ref(), &input);
+    // Lecture coûteuse (statistiques) : la réponse gardée de moins d'une heure suffit.
+    if let Some(account) = account.clone() {
+        if github_offline::MAX_AGE.iter().any(|(a, _)| *a == action) {
+            let cached_key = key.clone();
+            if let Some(cached) = db::read(&state, move |s| s.cache_get(GITHUB, &account, &cached_key)).await? {
+                let age = (Utc::now() - cached.fetched_at).num_seconds();
+                if fresh_enough(&action, &cached.value, age) {
+                    return Ok(GitHubRead {
+                        value: cached.value,
+                        fetched_at: cached.fetched_at,
+                        offline: false,
+                    });
+                }
+            }
+        }
+    }
     match connector.invoke(&action, input).await {
         Ok(value) => {
             let now = Utc::now();

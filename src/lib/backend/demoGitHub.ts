@@ -22,6 +22,7 @@ import type { FlushReport, GitHubRead, GitHubWrite, OutboxChoice, OutboxItem } f
 import { BackendError } from './errors';
 import { createDemoProjects } from './demoGitHubProjects';
 import { demoPullRequests } from './demoGitHubPulls';
+import { demoContributorStats } from './demoGitHubStats';
 
 /*
  * GitHub simulé pour le moteur de démonstration (`demo.ts`), mêmes règles que le connecteur du
@@ -54,6 +55,7 @@ export const GITHUB_DEMO_ACTIONS: ActionSpec[] = [
   'issue_snapshots',
   'repository_overview',
   'pull_request_lists',
+  'contributor_stats',
   'projects',
   'account_projects',
   'project_board',
@@ -222,6 +224,9 @@ function comparable(field: string, value: unknown): string {
   return JSON.stringify(value ?? '');
 }
 
+/** Lectures relues au plus une fois par période, en secondes (`github_offline::MAX_AGE`). */
+const MAX_AGE: Record<string, number> = { contributor_stats: 3600 };
+
 /** Clé du cache du cœur (`github_offline::cache_key`) : action et paramètres triés, sans le compte. */
 function cacheKey(action: string, input: Record<string, unknown>): string {
   const params = Object.keys(input)
@@ -326,6 +331,8 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
   const projects = createDemoProjects(issues, REPO);
   // Hors ligne (C3.2) : réponses gardées et modifications en attente, comme `inkoi_core::offline`.
   const cache = new Map<string, { value: unknown; fetchedAt: string }>();
+  /** Dépôts dont les statistiques sont « calculées » (le premier appel répond 202). */
+  const computedStats = new Set<string>();
   let outbox: OutboxItem[] = [];
   let nextItem = 1;
   // Le navigateur dit s'il a le réseau : les captures le coupent avec `context.setOffline`.
@@ -490,6 +497,19 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
         };
         return list;
       }
+      case 'contributor_stats': {
+        const found = account(input.accountId);
+        const repo = String(input.repo ?? '');
+        if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new BackendError('invalidInput', 'repo');
+        const login =
+          typeof input.login === 'string' && input.login ? input.login : found.login || ME.login;
+        if (!/^[A-Za-z0-9-]+$/.test(login)) throw new BackendError('invalidInput', 'login');
+        const weeks = Math.min(52, Math.max(1, Number(input.weeks) || 12));
+        // Comme GitHub : le premier appel pour un dépôt répond « en cours de calcul » (202).
+        const computing = !computedStats.has(repo);
+        computedStats.add(repo);
+        return demoContributorStats(repo, login, weeks, computing);
+      }
       case 'pull_request_lists': {
         const found = account(input.accountId);
         const owners = (Array.isArray(input.owners) ? input.owners : [])
@@ -628,13 +648,21 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
 
   async function read<T>(name: string, input: Record<string, unknown>): Promise<GitHubRead<T>> {
     const key = `${accountId(input) ?? ''}|${cacheKey(name, input)}`;
+    // Comme le cœur (`github_offline::fresh_enough`) : statistiques relues au plus une fois par heure.
+    const kept = cache.get(key);
+    if (
+      kept &&
+      MAX_AGE[name] &&
+      Date.now() - Date.parse(kept.fetchedAt) < MAX_AGE[name] * 1000 &&
+      (kept.value as { computing?: boolean }).computing !== true
+    )
+      return { value: structuredClone(kept.value) as T, fetchedAt: kept.fetchedAt, offline: false };
     if (online()) {
       const value = (await invoke(name, input)) as T;
       const fetchedAt = new Date().toISOString();
       cache.set(key, { value: structuredClone(value), fetchedAt });
       return { value, fetchedAt, offline: false };
     }
-    const kept = cache.get(key);
     if (!kept) throw offlineError();
     return { value: structuredClone(kept.value) as T, fetchedAt: kept.fetchedAt, offline: true };
   }

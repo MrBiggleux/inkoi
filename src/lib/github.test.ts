@@ -4,6 +4,7 @@ import { hostName, isDotcom, newTokenUrl, scopeStatus, webUrl } from './github';
 import type {
   ProjectBoard,
   ProjectSummary,
+  ContributorStats,
   PullRequestLists,
   RepositoryOverviewList,
 } from '@bestiaire/connectors';
@@ -272,5 +273,28 @@ describe('Pull requests de la démo (C3.8), comme pull_request_lists du kit', ()
       owners: ['a', 'b', 'c', 'd', 'e', 'f'],
     })) as PullRequestLists;
     expect(many.watched.some((pr) => pr.repo.startsWith('f/'))).toBe(false);
+  });
+});
+
+describe('Statistiques de la démo (C3.9), comme contributor_stats du kit', () => {
+  it('calcul en cours au premier appel, puis semaines ; relues au plus une fois par heure', async () => {
+    const github = createDemoGitHub(() => Promise.resolve());
+    github.setConfig({
+      accounts: [
+        { id: 'moi', name: '', host: 'github.com', auth: { type: 'pat', token: 'gho_x' } },
+      ],
+    });
+    const input = { repo: 'camille-demo/carnet', weeks: 12 };
+    const first = await github.read<ContributorStats>('contributor_stats', input);
+    expect(first.value.computing).toBe(true);
+    expect(first.value.counts.pullsOpened).toBeGreaterThan(0);
+    const ready = await github.read<ContributorStats>('contributor_stats', input);
+    expect(ready.value.computing).toBe(false);
+    expect(ready.value.weeks).toHaveLength(12);
+    expect(ready.value.commits).toBe(ready.value.weeks.reduce((n, w) => n + w.commits, 0));
+    // Dans l'heure : la même réponse, sans nouveau calcul.
+    const again = await github.read<ContributorStats>('contributor_stats', input);
+    expect(again.fetchedAt).toBe(ready.fetchedAt);
+    await expect(github.invoke('contributor_stats', { repo: 'pas un dépôt' })).rejects.toBeTruthy();
   });
 });

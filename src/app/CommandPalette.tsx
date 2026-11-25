@@ -8,6 +8,7 @@ import {
   House,
   LayoutTemplate,
   BookMarked,
+  ChartColumn,
   CircleDot,
   GitPullRequest,
   SquareKanban,
@@ -322,6 +323,13 @@ function PaletteContent() {
         hint: t('shell.commandPalette.hints.display'),
         icon: <GitPullRequest size={16} />,
         run: () => useUiStore.getState().showGitHub('pulls'),
+      },
+      {
+        id: 'githubStats',
+        label: t('github.stats.heading'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <ChartColumn size={16} />,
+        run: () => useUiStore.getState().showGitHub('stats'),
       },
       {
         id: 'githubRepos',

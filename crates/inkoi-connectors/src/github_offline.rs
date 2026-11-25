@@ -42,10 +42,24 @@ pub const READ_ACTIONS: &[&str] = &[
     "pull_requests",
     "my_pull_requests",
     "pull_request_lists",
+    "contributor_stats",
     "projects",
     "account_projects",
     "project_board",
 ];
+
+/// Lectures coûteuses pour GitHub, relues au plus une fois par période (secondes) : tant que la
+/// réponse gardée est plus récente, elle est rendue sans requête.
+pub const MAX_AGE: &[(&str, i64)] = &[("contributor_stats", 3600)];
+
+/// Réponse gardée encore assez récente pour `action` (âge en secondes) ; jamais une réponse
+/// incomplète (`computing` : GitHub calculait encore).
+pub fn fresh_enough(action: &str, value: &Value, age: i64) -> bool {
+    let Some((_, max)) = MAX_AGE.iter().find(|(a, _)| *a == action) else {
+        return false;
+    };
+    (0..*max).contains(&age) && value.get("computing") != Some(&Value::Bool(true))
+}
 
 /// Écritures mises en attente sans réseau.
 pub const QUEUED_ACTIONS: &[&str] = &[
@@ -374,6 +388,18 @@ pub fn repo_of(input: &Value) -> Result<RepoRef> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn statistics_are_read_at_most_once_an_hour() {
+        let ready = json!({ "computing": false, "commits": 3 });
+        assert!(fresh_enough("contributor_stats", &ready, 59 * 60));
+        assert!(!fresh_enough("contributor_stats", &ready, 3600));
+        assert!(!fresh_enough("contributor_stats", &ready, -5));
+        assert!(!fresh_enough("contributor_stats", &json!({ "computing": true }), 10));
+        // Les autres lectures partent toujours sur le réseau.
+        assert!(!fresh_enough("issues", &ready, 10));
+    }
+
     use super::*;
     use chrono::Utc;
     use inkoi_core::store::SqliteStore;

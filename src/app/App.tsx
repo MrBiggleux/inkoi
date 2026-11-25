@@ -92,6 +92,7 @@ const GitHubIssues = lazy(() => import('@/features/github/GitHubIssues'));
 const GitHubProjects = lazy(() => import('@/features/github/GitHubProjects'));
 const GitHubRepos = lazy(() => import('@/features/github/GitHubRepos'));
 const GitHubPulls = lazy(() => import('@/features/github/GitHubPulls'));
+const GitHubStats = lazy(() => import('@/features/github/GitHubStats'));
 const BookFlight = lazy(() => import('@/features/library/BookFlight'));
 const DecorPicker = lazy(() => import('@/features/decor/DecorPicker'));
 // Réglages : chargés à leur première ouverture (connecteurs, IA, synchronisation… pèsent lourd).
@@ -319,6 +320,8 @@ export function App() {
                       <GitHubRepos />
                     ) : githubTab === 'pulls' ? (
                       <GitHubPulls />
+                    ) : githubTab === 'stats' ? (
+                      <GitHubStats />
                     ) : (
                       <GitHubIssues />
                     )}

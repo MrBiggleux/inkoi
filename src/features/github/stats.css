@@ -1,0 +1,192 @@
+/* Statistiques d'une personne sur un dépôt (C3.9). Séries : --series-1 (commits, lignes
+   ajoutées) et --series-2 (lignes supprimées), dans styles/themes.css. */
+
+.gh-stats-repo {
+  width: min(280px, 100%);
+}
+.gh-stats-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 16px;
+}
+.gh-stats-who {
+  margin: 0;
+  color: var(--text-muted);
+}
+.gh-stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.gh-stat-tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.gh-stat-icon {
+  grid-row: span 2;
+  display: inline-flex;
+  color: var(--text-muted);
+}
+.gh-stat-sign {
+  width: 16px;
+  text-align: center;
+  font-weight: 700;
+}
+.gh-stat-value {
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.gh-stat-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.gh-stats-computing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+}
+.gh-stats-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+.gh-chart {
+  margin: 0;
+  padding: 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.gh-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gh-chart-title {
+  font-weight: 600;
+}
+.gh-chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.gh-chart-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-left: 6px;
+}
+.gh-chart-key.additions {
+  background: var(--series-1);
+}
+.gh-chart-key.deletions {
+  background: var(--series-2);
+}
+.gh-chart-plot {
+  position: relative;
+  border-radius: var(--radius);
+}
+.gh-chart-plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gh-chart-plot svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+.gh-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.gh-chart-axis {
+  fill: var(--text-faint);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.gh-chart-bar {
+  transition: opacity 120ms;
+}
+.gh-chart-bar.commits,
+.gh-chart-bar.additions {
+  fill: var(--series-1);
+}
+.gh-chart-bar.deletions {
+  fill: var(--series-2);
+}
+.gh-chart-plot:hover .gh-chart-bar:not(.active),
+.gh-chart-plot:focus-visible .gh-chart-bar:not(.active) {
+  opacity: 0.55;
+}
+.gh-chart-hit {
+  fill: transparent;
+}
+.gh-chart-tip {
+  position: absolute;
+  top: -6px;
+  transform: translate(-50%, -100%);
+  padding: 4px 8px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-sm);
+}
+.gh-stats-note {
+  margin: 0;
+}
+.gh-stats-table summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+}
+.gh-stats-table table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.gh-stats-table th,
+.gh-stats-table td {
+  padding: 4px 12px;
+  border-bottom: var(--border-line);
+  text-align: right;
+}
+.gh-stats-table th[scope='row'],
+.gh-stats-table thead th:first-child {
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .gh-stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-chart-bar {
+    transition: none;
+  }
+}

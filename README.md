@@ -216,7 +216,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   la citent ; **Dépôts GitHub** : vue d'ensemble des dépôts du compte et des organisations (langage, étoiles, issues et
   PR ouvertes, dernier envoi), filtres, recherche et tri, liste virtualisée, consultable hors ligne ; **Pull requests
   GitHub** : à relire, les miennes, assignées et celles des dépôts suivis, avec vérifications, relecture et conflits,
-  consultables hors ligne, et un bloc « Pull requests » dans les documents
+  consultables hors ligne, et un bloc « Pull requests » dans les documents ; **Statistiques GitHub** d'une personne
+  sur un dépôt (commits et lignes par semaine, PR et issues, sur 4 semaines à un an), graphiques thémés, relues au plus
+  une fois par heure
 - 🔄 **Synchronisation entre appareils**, chiffrée de bout en bout : par un dossier que vous synchronisez déjà
   (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
   dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page

@@ -273,4 +273,48 @@ export const github = {
       required: 'Relecture attendue',
     },
   },
+
+  /** Statistiques d'une personne sur un dépôt (C3.9) : vue `GitHubStats`. */
+  stats: {
+    heading: 'Statistiques',
+    setupTitle: 'Connectez GitHub pour voir les statistiques d’un dépôt',
+    offline: 'Hors ligne : statistiques du {date}',
+    filters: 'Dépôt, personne et période',
+    repo: 'Dépôt',
+    person: 'Personne',
+    me: 'Moi (@{login})',
+    self: 'Moi',
+    periods: { w4: '4 semaines', w12: '3 mois', w26: '6 mois', w52: '1 an' },
+    computedAt: 'Calculées à {time} (relues au plus une fois par heure)',
+    chooseRepo: 'Choisissez un dépôt pour voir ses statistiques.',
+    summary: '@{login} sur {repo}, {period}',
+    commits: 'Commits',
+    additions: 'Lignes ajoutées',
+    deletions: 'Lignes supprimées',
+    pullsOpened: 'PR ouvertes',
+    pullsMerged: 'PR fusionnées',
+    pullsReviewed: 'PR relues',
+    issuesOpened: 'Issues ouvertes',
+    issuesClosed: 'Issues fermées',
+    computing: 'GitHub calcule les statistiques de ce dépôt, nouvel essai dans un instant…',
+    computingLater:
+      'GitHub calcule encore les statistiques de ce dépôt : actualisez dans quelques minutes.',
+    commitsPerWeek: 'Commits par semaine',
+    linesPerWeek: 'Lignes par semaine',
+    chartHelp: '{title} : flèches gauche et droite pour parcourir les semaines',
+    tooltip: {
+      commits: {
+        one: 'Semaine du {week} : {n} commit',
+        other: 'Semaine du {week} : {n} commits',
+      },
+      lines: 'Semaine du {week} : +{additions} / −{deletions} lignes',
+    },
+    busiest: {
+      one: 'Semaine la plus active : celle du {week}, avec {n} commit.',
+      other: 'Semaine la plus active : celle du {week}, avec {n} commits.',
+    },
+    noCommits: 'Aucun commit de cette personne sur la période.',
+    showData: 'Voir les données',
+    week: 'Semaine du',
+  },
 };

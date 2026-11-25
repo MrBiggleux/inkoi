@@ -923,6 +923,13 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   toutes dans une seule requête GraphQL, avec vérifications, relecture, conflits (`mergeable`) et étiquettes ; lecture
   gardée (C3.2). Bloc `githubPullRequests` de l'éditeur (`GitHubPullsBlock.tsx`) : liste choisie et quinze premières
   PR enregistrées dans le document, exportées en tableau (`githubPullsCollection`).
+- **Statistiques GitHub** (C3.9) : onglet « Statistiques » (`GitHubStats.tsx`, chargé à la demande), état dans
+  `store/githubStats.ts`, règles pures dans `features/github/statsModel.ts` (échelle, barres, mémoire du dépôt et de la
+  période), graphique `WeekChart.tsx` (SVG, séries `--series-1` / `--series-2`, survol et flèches, tableau des
+  données). Action `contributor_stats` du kit : `/stats/contributors` et une requête GraphQL de compteurs, en
+  parallèle ; une réponse 202 (GitHub calcule) revient en `computing` et le store refait l'essai (2 s, 4 s, 8 s…).
+  Le cœur relit le cache avant le réseau pour les actions de `github_offline::MAX_AGE` : une réponse complète de
+  moins d'une heure est rendue sans requête (`fresh_enough`).
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 
