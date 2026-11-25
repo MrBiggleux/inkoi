@@ -145,6 +145,7 @@ flowchart LR
 | C10  | Import depuis Notion                                             | 1     | connectors      | 0006             |
 | L1   | Projets Livre                                                    | 4     | editor, core    | 0016             |
 | E1   | Espaces et arborescence                                          | 4     | ui, core        | 0017             |
+| V1   | Historique des versions                                          | 7     | core, storage   | 0018             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -573,6 +574,24 @@ dépendent pas de l'ADR 0017 ; les trois suivantes ont suivi son acceptation le 
 - `feat(ui): sélecteur d'espace et filtres par espace` (M, E1.3). Sélecteur du panneau Pages,
   recherche dans l'espace puis partout, filtres de la bibliothèque et des tâches.
 - `feat(sync): espaces dans le coffre` (S, E1.3). Espaces scellés, fusion par espace.
+
+### Historique des versions (ADR 0018, proposé)
+
+**V1. Historique des versions** : revenir à une version antérieure de n'importe quelle page, sans rien perdre.
+Ajoutée le 25 novembre 2026 à la demande de l'auteur ; rien ne s'implémente avant l'acceptation de l'ADR 0018.
+
+- `feat(core): versions des pages, instantanés dédupliqués et migration` (L). Tables `page_versions` et
+  `version_chunks`, découpage par bloc, ligne ou page de carnet, entrées du journal scellées.
+- `feat(core): versions automatiques, avant les opérations risquées, et conservation` (M, V1.1). Une par séance
+  puis toutes les 10 minutes, avant l'IA, l'import, une restauration ou une synchronisation qui retire beaucoup ;
+  éclaircissement façon Time Machine et budget de place.
+- `feat(ui): panneau Versions, aperçu et versions nommées` (M, V1.1). Liste par jour, aperçu en lecture seule,
+  « Enregistrer une version… ».
+- `feat(core): restaurer une version sans perte` (M, V1.1, V1.3). Version d'avant restauration, transaction Yjs
+  ou différence ligne à ligne, « Restaurer comme copie ».
+- `feat(ui): comparer deux versions` (L, V1.3). Documents (blocs et mots), bases (lignes et colonnes), carnets,
+  diagrammes.
+- `feat(sync): versions nommées dans le coffre` (M, V1.3). Selon la décision sur l'étape 2 de l'ADR.
 
 ### Plus tard
 

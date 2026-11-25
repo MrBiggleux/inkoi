@@ -655,6 +655,23 @@ export const epiques = [
     ],
     dependances: ['D0', 'D1', 'B2'],
   },
+  {
+    cle: 'V1',
+    titre: 'Historique des versions',
+    phase: 7,
+    domaines: ['core', 'storage'],
+    priorite: 'high',
+    adr: ['0018'],
+    objectif:
+      "Revenir à une version antérieure de n'importe quelle page (documents, carnets, diagrammes, bases…) : versions automatiques et nommées, aperçu, comparaison et restauration sans perte, journal verrouillé respecté.",
+    criteres: [
+      "Rien ne s'implémente avant l'acceptation de l'ADR 0018",
+      "Restaurer ne fait jamais disparaître l'état courant : une version d'avant restauration est toujours créée",
+      'Une version d’une entrée scellée du journal reste scellée ; ni l’IA ni le serveur MCP ne voient les versions',
+      'Créer une version ne se voit pas à la frappe (2 000 blocs, 20 000 lignes) ; place prise bornée par la conservation',
+    ],
+    dependances: ['B1', 'B2', 'B3', 'D5'],
+  },
 ];
 
 /**
@@ -3395,6 +3412,114 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     criteres: [
       "Un espace créé sur un appareil apparaît sur l'autre ; un espace qui contient des pages n'est jamais supprimé par la synchronisation",
     ],
+  },
+  {
+    cle: 'V1.1',
+    epique: 'V1',
+    titre: 'feat(core): versions des pages, instantanés dédupliqués et migration',
+    taille: 'L',
+    dependances: [],
+    contexte:
+      "Aucun état passé d'une page n'est gardé : Yjs efface le contenu supprimé, le journal du coffre est compacté (ADR 0018, constat).",
+    aFaire: [
+      'Tables `page_versions` (origine, nom, épinglée, type, schéma, titre, icône, métadonnées, manifeste, taille, empreinte) et `version_chunks` (morceaux compressés, comptés)',
+      'Découpage : bloc de premier niveau (document), ligne (base), page (carnet), contenu entier (autres types) ; deux versions identiques de suite jamais créées',
+      'Entrées scellées du journal : morceaux scellés avec la clé du journal ; versions exclues de la recherche, des tâches, des liens, de l’IA et du serveur MCP',
+      'Migration en transaction après sauvegarde, testée sur une base v0.1 ; commandes `versions_list`, `versions_get`, `versions_create` ; contrat TS et moteur de démonstration',
+      'Mesures ajoutées à `examples/perf` et à `docs/PERFORMANCE.md`',
+    ],
+    criteres: [
+      'Version d’un document de 2 000 blocs < 50 ms ; première version de la base de 20 000 lignes < 300 ms, la suivante après une cellule < 30 ms',
+      'Supprimer une version libère ses morceaux orphelins, et ceux-là seulement',
+    ],
+    domaines: ['core', 'storage'],
+  },
+  {
+    cle: 'V1.2',
+    epique: 'V1',
+    titre: 'feat(core): versions automatiques, avant les opérations risquées, et conservation',
+    taille: 'M',
+    dependances: ['V1.1'],
+    contexte: 'Quand créer une version et combien en garder (ADR 0018 §2 et §3).',
+    aFaire: [
+      'Dans le chemin d’écriture : version d’avant la première écriture d’une séance (rien depuis 10 minutes), puis au plus une toutes les 10 minutes',
+      'Avant une restauration, « Mettre en forme » ou « Traduire la page », l’acceptation de toute une relecture, un import par-dessus une page, une conversion, une migration de contenu, une mise à jour reçue qui retire beaucoup',
+      'Éclaircissement au démarrage et en tâche de fond : tout sur 24 h, une par heure sur 7 jours, une par jour sur 30 jours, une par semaine ensuite, jusqu’à la durée choisie ; versions nommées jamais purgées seules',
+      'Budget de place (Réglages › Données) et signalement quand il est atteint ; corbeille : les versions suivent la page',
+    ],
+    criteres: [
+      'Aucune version créée à chaque frappe ; l’éclaircissement ne bloque jamais l’interface',
+      'Une page restaurée de la corbeille retrouve ses versions',
+    ],
+    domaines: ['core'],
+  },
+  {
+    cle: 'V1.3',
+    epique: 'V1',
+    titre: 'feat(ui): panneau Versions, aperçu et versions nommées',
+    taille: 'M',
+    dependances: ['V1.1'],
+    contexte: 'Voir et ouvrir les versions d’une page (ADR 0018 §5).',
+    aFaire: [
+      'Panneau ancrable « Versions » et entrée « Historique des versions » du menu de la page : liste virtualisée par jour, origine, nom, appareil, résumé de taille',
+      'Aperçu en lecture seule dans la zone de la page, barre « Restaurer », « Restaurer comme copie », « Comparer », « Nommer », « Fermer »',
+      '« Enregistrer une version… » (menu, raccourci nommé, palette) ; journal verrouillé : dates seulement',
+      'Clavier, trois langues, aide F1, moteur de démonstration',
+    ],
+    criteres: ['Liste des versions < 16 ms ; aperçu d’un document de 2 000 blocs < 200 ms'],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'V1.4',
+    epique: 'V1',
+    titre: 'feat(core): restaurer une version sans perte',
+    taille: 'M',
+    dependances: ['V1.1', 'V1.3'],
+    contexte:
+      'Restaurer est une modification ordinaire, qui se fusionne sur les autres appareils (ADR 0018 §4, ADR 0005).',
+    aFaire: [
+      'Version `before-restore` de l’état courant, puis écriture de la version choisie',
+      'Documents, carnets, diagrammes : une transaction Yjs ; bases : différence ligne à ligne (identifiants, relations, tâches conservés) ; autres types : `update_page`',
+      '« Restaurer comme copie » : nouvelle page à côté de l’originale',
+    ],
+    criteres: [
+      'Après restauration, la version d’avant est toujours là et se restaure à son tour',
+      'Deux appareils synchronisés : la restauration faite sur l’un arrive sur l’autre sans copie en conflit',
+    ],
+    domaines: ['core', 'storage'],
+  },
+  {
+    cle: 'V1.5',
+    epique: 'V1',
+    titre: 'feat(ui): comparer deux versions',
+    taille: 'L',
+    dependances: ['V1.3'],
+    contexte: 'Voir ce qui a changé avant de restaurer (ADR 0018 §5).',
+    aFaire: [
+      'Documents : blocs ajoutés, retirés ou modifiés, mots changés surlignés (jetons `--ok`, `--error`)',
+      'Bases : lignes ajoutées, retirées ou modifiées, colonnes changées ; carnets : miniatures côte à côte ; diagrammes : formes ajoutées ou retirées',
+      'Plus tard dans l’issue si simple : restaurer un seul bloc ou une seule ligne',
+    ],
+    criteres: [
+      'Comparaison lisible en contraste élevé et au lecteur d’écran (changements annoncés, pas seulement colorés)',
+    ],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'V1.6',
+    epique: 'V1',
+    titre: 'feat(sync): versions nommées dans le coffre',
+    taille: 'M',
+    dependances: ['V1.3'],
+    contexte: 'Étape 2 de l’ADR 0018 §6, selon la décision prise à son acceptation.',
+    aFaire: [
+      'Fichiers scellés `devices/<appareil>/versions/<nom>/<id>.enc`, écrits une fois ; format du coffre décidé (2 ou 3)',
+      '`docs/SYNC-FORMAT.md` à jour ; test sur deux appareils',
+    ],
+    criteres: [
+      'Une version nommée sur un appareil apparaît sur l’autre ; un appareil plus ancien n’est pas gêné',
+    ],
+    domaines: ['storage'],
   },
 ];
 
