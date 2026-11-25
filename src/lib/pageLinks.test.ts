@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoBackend } from './backend/demo';
-import { linkedPageIds } from './pageLinks';
+import { issueTarget, linkedIssues, linkedPageIds } from './pageLinks';
 
 const mention = (pageId: string) => ({ type: 'pageMention', attrs: { pageId, title: 'x' } });
 const doc = (...nodes: unknown[]) => ({
@@ -35,5 +35,25 @@ describe('rétroliens (#96)', () => {
     expect(await demo.backlinks(b.id)).toEqual([]);
     await demo.updatePage(a.id, { content: doc() });
     expect(await demo.backlinks(target.id)).toEqual([b.id]);
+  });
+});
+
+describe('issues GitHub citées (C3.6), comme links.rs', () => {
+  it('cible en minuscules, documents et lignes de base', () => {
+    expect(issueTarget(' Acme/API.rs#42 ')).toBe('github:acme/api.rs#42');
+    for (const bad of ['acme/api', 'acme#4', 'acme/api#0', 'a b/c#1'])
+      expect(issueTarget(bad), bad).toBeNull();
+    const issue = (reference: string) => ({ type: 'githubIssue', attrs: { reference } });
+    expect([
+      ...linkedIssues('document', {
+        type: 'doc',
+        content: [issue('acme/api#42'), issue('Acme/Api#42'), issue('')],
+      }),
+    ]).toEqual(['github:acme/api#42']);
+    const base = {
+      rows: [{ id: 'r1', content: { type: 'doc', content: [issue('acme/api#7')] } }, { id: 'r2' }],
+    };
+    expect([...linkedIssues('database', base)]).toEqual(['github:acme/api#7']);
+    expect(linkedIssues('notebook', base).size).toBe(0);
   });
 });

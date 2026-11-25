@@ -906,6 +906,12 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   `iterationId`), affiché tout de suite et mis en file sans réseau ; ajout par `add_to_project` (identifiant global de
   l'issue, lu par `issue`). Kanban avec dnd-kit (souris, doigt, clavier) et menu « Déplacer vers » ; liste
   virtualisée, regroupée par le champ de la vue. Sans portée `read:project`, la vue l'explique.
+- **Liens vers les issues** (C3.6) : un bloc `githubIssue` crée dans `links` une ligne vers `github:owner/repo#n` (en
+  minuscules, `links::issue_target`) : genre `issue` depuis un document, `roadmap-item` depuis le contenu d'une ligne de
+  base (élément de roadmap). Le détail d'une issue liste ces pages (`IssueInInkoi`, rétroliens de la cible). L'aperçu
+  d'une ligne (`db_rows::preview`, `rowPreview`) porte un ticket `github` avec l'état gardé dans le bloc (`open`,
+  `closed`, `not-planned`) : visible hors ligne sur les cartes et les lignes de la chronologie (`RowTickets`). Les
+  blocs posés avant sont indexés au prochain enregistrement de leur page.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

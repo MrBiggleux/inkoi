@@ -31,7 +31,7 @@ import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import { createDemoGitHub, GITHUB_DEMO_ACTIONS } from './demoGitHub';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
-import { linkedPageIds, projectLinkIds } from '../pageLinks';
+import { linkedIssues, linkedPageIds, projectLinkIds } from '../pageLinks';
 import { bookContentError, bookOutline, countWords } from '../book';
 import { localDay, recordWriting, writingStats, type WritingRecord } from '../writing';
 import { pageTasks } from '../tasks';
@@ -1552,6 +1552,12 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
 
     async backlinks(pageId) {
+      // Issue GitHub (C3.6) : documents et roadmaps qui la citent, comme les liens du cœur.
+      if (pageId.startsWith('github:'))
+        return [...pages.values()]
+          .filter((p) => linkedIssues(p.kind, p.content).has(pageId))
+          .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+          .map((p) => p.id);
       // Même résultat que l'index du cœur (#96) ; ici, les pages simulées sont relues.
       return [...pages.values()]
         .filter((p) => p.id !== pageId)

@@ -118,6 +118,26 @@ pub fn preview(content: &Value) -> Option<Value> {
                     }));
                 }
             }
+            // Issue GitHub (C3.6) : l'élément de roadmap montre l'état de l'issue, tel que gardé
+            // dans le bloc (lisible hors ligne). `status` : `open`, `closed` ou `not-planned`.
+            Some("githubIssue") => {
+                let key = attrs
+                    .and_then(|a| a.get("reference"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if !key.is_empty() {
+                    let issue = attrs.and_then(|a| a.get("issue")).filter(|i| i.is_object());
+                    let state = issue.and_then(|i| i.get("state")).and_then(Value::as_str);
+                    let reason = issue.and_then(|i| i.get("stateReason")).and_then(Value::as_str);
+                    let (status, category) = match (state, reason) {
+                        (Some("open"), _) => (json!("open"), json!("indeterminate")),
+                        (Some("closed"), Some("not-planned")) => (json!("not-planned"), json!("new")),
+                        (Some("closed"), _) => (json!("closed"), json!("done")),
+                        _ => (Value::Null, Value::Null),
+                    };
+                    tickets.push(json!({ "kind": "github", "key": key, "status": status, "category": category }));
+                }
+            }
             Some("text") if text.chars().count() < PREVIEW_TEXT => {
                 if let Some(t) = object.get("text").and_then(Value::as_str) {
                     if !text.is_empty() && !text.ends_with(' ') {
@@ -945,12 +965,18 @@ mod tests {
                 { "type": "taskItem", "attrs": { "checked": true }, "content": [{ "type": "paragraph" }] },
                 { "type": "taskItem", "attrs": { "checked": false }, "content": [{ "type": "paragraph" }] }
             ]},
-            { "type": "jiraIssue", "attrs": { "reference": "INK-7", "issue": { "key": "INK-7", "status": { "name": "En cours", "category": "indeterminate" } } } }
+            { "type": "jiraIssue", "attrs": { "reference": "INK-7", "issue": { "key": "INK-7", "status": { "name": "En cours", "category": "indeterminate" } } } },
+            { "type": "githubIssue", "attrs": { "reference": "acme/api#3", "issue": { "state": "closed", "stateReason": "not-planned" } } },
+            { "type": "githubIssue", "attrs": { "reference": "acme/api#4", "issue": null } }
         ]});
         let preview = store.set_row_content(&id, "r2", Some(rich.clone())).unwrap().unwrap();
         assert_eq!(
             preview,
-            json!({ "tasks": [1, 2], "tickets": [{ "kind": "jira", "key": "INK-7", "status": "En cours", "category": "indeterminate" }], "text": "Appeler le client" })
+            json!({ "tasks": [1, 2], "tickets": [
+                { "kind": "jira", "key": "INK-7", "status": "En cours", "category": "indeterminate" },
+                { "kind": "github", "key": "acme/api#3", "status": "not-planned", "category": "new" },
+                { "kind": "github", "key": "acme/api#4", "status": null, "category": null }
+            ], "text": "Appeler le client" })
         );
         let mut light = store.get_page(&id).unwrap().content;
         light_rows(&mut light);

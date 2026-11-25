@@ -39,6 +39,7 @@ import {
 } from './timeline';
 import { titleProperty } from './values';
 import { isSelfRelation } from './relations';
+import { RowTickets } from './RowPreviewBadges';
 import './timeline.css';
 import { scrollBehavior } from '@/lib/motion';
 
@@ -370,9 +371,17 @@ export function TimelineView() {
     return (
       <>
         <div className="timeline-cells">
-          <button type="button" className="timeline-name link-like" onClick={() => openRow(row.id)}>
-            {name}
-          </button>
+          <span className="timeline-name-cell">
+            <button
+              type="button"
+              className="timeline-name link-like"
+              onClick={() => openRow(row.id)}
+            >
+              {name}
+            </button>
+            {/* Élément de roadmap relié à une issue (C3.6) : son état, gardé hors ligne. */}
+            <RowTickets tickets={row.preview?.tickets} compact />
+          </span>
           <span className="timeline-date">{span ? short.format(span.start) : '—'}</span>
           <span className="timeline-date">{span && endProperty ? short.format(span.end) : ''}</span>
           <span className="timeline-duration">

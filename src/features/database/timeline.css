@@ -99,6 +99,22 @@
 .timeline-row.group {
   background: var(--bg-elev);
 }
+.timeline-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.timeline-name-cell .timeline-name {
+  min-width: 0;
+}
+.timeline-name-cell .card-ticket {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 999px;
+  border: var(--border-line);
+  font-size: 0.72rem;
+}
 .timeline-cells {
   position: sticky;
   left: 0;
