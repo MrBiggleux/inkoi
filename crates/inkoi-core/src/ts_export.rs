@@ -50,6 +50,8 @@ fn generated() -> String {
         crate::versions::VersionOrigin::decl(&cfg),
         crate::versions::VersionSummary::decl(&cfg),
         crate::versions::PageVersion::decl(&cfg),
+        crate::versions::VersionPolicy::decl(&cfg),
+        crate::versions::VersionsUsage::decl(&cfg),
         crate::writing::WritingDay::decl(&cfg),
         crate::writing::WritingStats::decl(&cfg),
         crate::manuscript::HeadingSource::decl(&cfg),

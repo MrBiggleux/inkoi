@@ -258,6 +258,10 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   leur tour, et rouvertes si elle revient en clair). Ni la recherche, ni les tâches, ni les liens, ni l'IA, ni le
   serveur MCP ne lisent ces tables. À la corbeille, une page garde ses versions ; supprimée pour de bon, elle les
   emporte. Commandes `versions_list`, `versions_get`, `versions_create`, `versions_label`, `versions_delete`.
+  Versions automatiques (V1.2, `versions/retention.rs`) : au plus une toutes les 10 minutes de modification sur l'écrivain,
+  et avant un import, une proposition de l'IA ou une synchronisation qui réduit la page ; tâche de fond
+  (`src-tauri/src/versions.rs`) qui éclaircit (heure, jour, semaine, horizon) et tient le budget du réglage
+  `versions.retention` (versions nommées toujours gardées). Commande `versions_usage`.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

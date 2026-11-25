@@ -38,6 +38,9 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod retention;
+pub use retention::{VersionPolicy, VersionsUsage, AUTO_EVERY_MINUTES};
+
 use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind, PageMeta};
 use crate::store::SqliteStore;

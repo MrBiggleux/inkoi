@@ -116,7 +116,11 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Corbeille' },
         {
           type: 'p',
-          text: 'Une page supprimée part dans la **corbeille** avec ses sous-pages. Elle s’y garde 30 jours par défaut (délai réglable, ou jamais vidée) ; « Restaurer » la remet à sa place, avec tout son contenu.',
+          text: 'Une page supprimée part dans la **corbeille** avec ses sous-pages. Elle s’y garde 30 jours par défaut (délai réglable, ou jamais vidée) ; « Restaurer » la remet à sa place, avec tout son contenu et son historique des versions.',
+        },
+        {
+          type: 'p',
+          text: '**Historique des versions** : Inkoi garde l’état d’avant de vos pages à la première modification d’une séance, puis au plus toutes les 10 minutes, et avant une opération risquée (« Mettre en forme », « Traduire la page », relecture acceptée en bloc, import par-dessus une page, synchronisation qui retire beaucoup). Réglages › Données règle combien de temps garder ces versions et la place qu’elles peuvent prendre.',
         },
       ],
     },

@@ -11,6 +11,7 @@ import {
 } from '@/features/ai/pageAi';
 import { describeError, t } from '@/i18n';
 import { startCompletion, type AiRun } from '@/lib/ai';
+import { keepVersion } from '@/lib/versions';
 
 interface PageAiStore {
   /** Action demandée depuis le menu d'une page, prise par son éditeur une fois ouvert. */
@@ -71,6 +72,8 @@ export const usePageAi = create<PageAiStore>((set, get) => ({
   async start(editor, pageId, action) {
     get().stop();
     stopped = false;
+    // Toute la page va changer : son état d'avant reste dans l'historique (V1.2).
+    await keepVersion(pageId, 'before-ai');
     const { runs, kept } = pageRuns(editor);
     set({
       pageId,

@@ -33,6 +33,7 @@ permissions = [
   "allow-versions-create",
   "allow-versions-label",
   "allow-versions-delete",
+  "allow-versions-usage",
   "allow-pages-doc-state",
   "allow-pages-save-doc",
   "allow-rows-content-get",

@@ -188,3 +188,18 @@ par rapport au §1, sans effet sur ce que l'on voit :
   base, et rien n'est perdu avec la clé.
 - Une page supprimée pour de bon emporte ses versions : après une suppression définitive de la corbeille, une
   suppression directe, ou une suppression reçue d'un autre appareil.
+
+### V1.2 : versions automatiques et conservation (25 novembre 2026)
+
+`crates/inkoi-core/src/versions/retention.rs`, `src-tauri/src/versions.rs`.
+
+- **Versions automatiques** : l'écrivain de l'application (jamais les lecteurs, ni les tests ou la mesure) garde une
+  version au plus toutes les 10 minutes de modification (contenu, titre, icône, ligne de base), en gardant l'état
+  d'avant. Une page qui n'a jamais été modifiée n'en reçoit pas.
+- **Avant les opérations risquées** : avant une mise à jour par import, avant une proposition de l'IA sur la page et
+  avant « Tout accepter » ; avant une synchronisation qui réduit la page de plus de 40 % (à partir de 2 Ko).
+- **Conservation** : une tâche de fond (30 s après le démarrage, puis toutes les 6 heures, page par page sur
+  l'écrivain) éclaircit l'historique : tout sur 24 heures, une par heure sur 7 jours, une par jour sur 30 jours, une
+  par semaine au-delà, rien après l'horizon (un an par défaut, ou « toujours »). Les versions nommées ne sont jamais
+  retirées. Au-delà du budget (1 Go par défaut), les plus anciennes partent ; si les versions nommées suffisent à
+  le dépasser, Réglages › Données le signale. Réglage `versions.retention` ; commande `versions_usage`.

@@ -115,7 +115,11 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Korpa' },
         {
           type: 'p',
-          text: 'Obrisana stranica ide u **korpu** zajedno sa podstranicama. Podrazumevano se tamo čuva 30 dana (podesivo, ili se nikad ne prazni); „Vrati“ je vraća na mesto, sa celim sadržajem.',
+          text: 'Obrisana stranica ide u **korpu** zajedno sa podstranicama. Podrazumevano se tamo čuva 30 dana (podesivo, ili se nikad ne prazni); „Vrati“ je vraća na mesto, sa celim sadržajem i istorijom verzija.',
+        },
+        {
+          type: 'p',
+          text: '**Istorija verzija**: Inkoi čuva ranije stanje vaših stranica pri prvoj izmeni u sesiji, zatim najviše na svakih 10 minuta, i pre rizične radnje („Formatiraj“, „Prevedi stranicu“, pregled prihvaćen odjednom, uvoz preko stranice, sinhronizacija koja uklanja mnogo). Podešavanja › Podaci određuju koliko dugo se te verzije čuvaju i koliko prostora mogu da zauzmu.',
         },
       ],
     },

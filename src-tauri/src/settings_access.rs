@@ -66,6 +66,8 @@ const UI_KEYS: &[&str] = &[
     // Import de recettes depuis une page web (D7.7), désactivé par défaut. Jamais repris d'une
     // archive (`data::importable`) : la lecture de pages web se permet sur chaque appareil.
     "recipes.webImport",
+    // Versions des pages (V1.2) : durée de conservation et budget de place, par appareil.
+    "versions.retention",
 ];
 
 /// Réglages de l'interface et de l'IA (sans clé : elle est au trousseau), pour l'archive

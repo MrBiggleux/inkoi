@@ -153,6 +153,21 @@ export const settings = {
     rule: 'Rien n’est écrasé : chaque import arrive dans un dossier daté de l’espace affiché, et un second import des mêmes notes ne crée pas de doublon. Ce qui ne se convertit pas tel quel est listé dans le rapport.',
   },
   data: {
+    versions: {
+      title: 'Historique des versions',
+      hint: 'Inkoi garde l’état d’avant de vos pages : à la première modification d’une séance, puis au plus une fois toutes les 10 minutes, et avant les opérations risquées (IA, import, synchronisation qui retire beaucoup). Les versions anciennes s’éclaircissent : toutes sur 24 heures, une par heure sur 7 jours, une par jour sur 30 jours, puis une par semaine. Les versions nommées restent.',
+      horizon: 'Garder les versions automatiques',
+      oneYear: '1 an',
+      months: { one: '{count} mois', other: '{count} mois' },
+      forever: 'Toujours',
+      budget: 'Place maximale',
+      usage: {
+        one: '{size} sur {budget}, {count} version',
+        other: '{size} sur {budget}, {count} versions',
+      },
+      reached:
+        'La place maximale a été atteinte le {date} : les versions automatiques les plus anciennes ont été retirées.',
+    },
     importsMoved:
       'Les imports depuis Notion, Craft, Obsidian, OneNote, Word, Markdown et les notes vocales sont réunis dans',
     title: 'Toutes mes données',

@@ -115,7 +115,11 @@ export const en: HelpContent = {
         { type: 'h', text: 'Trash' },
         {
           type: 'p',
-          text: 'A deleted page goes to the **trash** with its subpages. It is kept there for 30 days by default (adjustable, or never emptied); “Restore” puts it back where it was, with all its content.',
+          text: 'A deleted page goes to the **trash** with its subpages. It is kept there for 30 days by default (adjustable, or never emptied); “Restore” puts it back where it was, with all its content and its version history.',
+        },
+        {
+          type: 'p',
+          text: '**Version history**: Inkoi keeps the earlier state of your pages at the first change of a session, then at most every 10 minutes, and before a risky operation (“Format”, “Translate the page”, a review accepted all at once, an import over a page, a sync that removes a lot). Settings › Data sets how long these versions are kept and how much space they may take.',
         },
       ],
     },

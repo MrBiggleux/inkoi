@@ -209,6 +209,9 @@ pub struct SqliteStore {
     read_only: bool,
     /// Clés ouvertes du journal (#111), partagées par toutes les connexions de la base.
     pub(crate) journal: std::sync::Arc<crate::journal::JournalVault>,
+    /// Versions automatiques (V1.2, ADR 0018 §2) : activées par l'application sur l'écrivain,
+    /// coupées ailleurs (tests, outils, imports en lot).
+    pub(crate) auto_versions: std::sync::atomic::AtomicBool,
 }
 
 /// Page écrite, ancien contenu s'il a changé, pages touchées d'un carnet (#109).
@@ -240,6 +243,7 @@ impl SqliteStore {
             conn,
             read_only: true,
             journal: crate::journal::JournalVault::new(),
+            auto_versions: Default::default(),
         })
     }
 
@@ -264,6 +268,7 @@ impl SqliteStore {
             conn,
             read_only: false,
             journal: crate::journal::JournalVault::new(),
+            auto_versions: Default::default(),
         };
         // Journal verrouillable (#111) : une page supprimée ou réécrite est effacée du fichier.
         if store.journal_enabled()? {
@@ -620,6 +625,10 @@ impl SqliteStore {
     pub fn update_page(&self, id: &str, patch: PagePatch) -> Result<Page> {
         // Contenu et liens (`links`, #96) : tout est écrit, ou rien.
         self.transaction(|s| {
+            // Version automatique d'avant l'écriture (V1.2) : contenu, titre ou icône changent.
+            if patch.content.is_some() || patch.title.is_some() || patch.icon.is_some() {
+                s.auto_version(id)?;
+            }
             let (page, previous, touched) = s.update_page_inner(id, patch)?;
             // Document tenu en Yjs (#101) : son état suit un contenu écrit hors de l'éditeur
             // (agenda, modèles, IA…), sinon l'éditeur rechargerait l'ancien. Carnet (#109) :
@@ -841,6 +850,9 @@ impl SqliteStore {
             page
         };
         self.transaction(|s| {
+            // Une page reçue qui retire beaucoup de contenu : version d'avant (ADR 0018 §2).
+            let incoming = page.content.to_string().len() as u64;
+            s.version_before_shrink(&page.id, incoming, crate::versions::VersionOrigin::BeforeSync)?;
             s.import_page_inner(page)?;
             // Entrée scellée reçue telle quelle (#111) : pas d'état Yjs, rien à indexer.
             if crate::journal::is_sealed(&page.content) {

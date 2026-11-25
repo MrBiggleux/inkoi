@@ -26,6 +26,7 @@ import {
   type WidgetResult,
   type PageVersion,
   type VersionSummary,
+  type VersionPolicy,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
@@ -1589,6 +1590,16 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const name = label?.trim() || null;
       Object.assign(version.summary, { label: name, pinned: name !== null });
       return structuredClone(visibleVersion(version.summary));
+    },
+
+    async versionsUsage() {
+      const saved = settings.get('versions.retention') as Partial<VersionPolicy> | undefined;
+      return {
+        bytes: versions.reduce((sum, v) => sum + v.summary.bytes, 0),
+        versions: versions.length,
+        policy: { horizonDays: 365, budgetMb: 1024, ...saved },
+        budgetReachedAt: null,
+      };
     },
 
     async deleteVersion(id) {

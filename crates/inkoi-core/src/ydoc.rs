@@ -768,6 +768,8 @@ impl SqliteStore {
             }
             // Type vérifié sans lire le contenu : `update_page_from_doc` le lit une fois (#audit).
             s.ensure_document_id(id)?;
+            // Version automatique d'avant la saisie (V1.2) : au plus une toutes les 10 minutes.
+            s.auto_version(id)?;
             // La mise à jour s'ajoute à la suite : l'état n'est pas relu ni réécrit à chaque saisie.
             // Entrée scellée du journal (#111) : seul le contenu, scellé, est gardé.
             let sealed = s.journal_is_sealed_id(id)?;
@@ -947,6 +949,11 @@ impl SqliteStore {
             }
             if crate::ydiagram::is_diagram_state(&state) {
                 return s.refresh_diagram(id, &state);
+            }
+            // Document qui perd beaucoup de contenu d'un autre appareil : version d'avant (V1.2).
+            if s.auto_versions_on() {
+                let incoming = to_json(&state)?.to_string().len() as u64;
+                s.version_before_shrink(id, incoming, crate::versions::VersionOrigin::BeforeSync)?;
             }
             s.refresh_doc_content(id, &state)
         })

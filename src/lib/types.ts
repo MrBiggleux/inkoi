@@ -32,6 +32,8 @@ export type SummaryColumn = Core.SummaryColumn;
 export type VersionOrigin = Core.VersionOrigin;
 export type VersionSummary = Core.VersionSummary;
 export type PageVersion = Core.PageVersion;
+export type VersionPolicy = Core.VersionPolicy;
+export type VersionsUsage = Core.VersionsUsage;
 
 /** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
 export type BookContent = Core.BookContent;

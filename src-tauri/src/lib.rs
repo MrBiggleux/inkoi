@@ -25,6 +25,7 @@ mod shell;
 mod sync;
 mod transcribe;
 mod updates;
+mod versions;
 
 use std::sync::Arc;
 
@@ -120,8 +121,12 @@ pub fn run() {
                 data_dir.join("notylus.db"),
                 inkoi_core::pool::DEFAULT_READERS,
             )?);
+            // Versions des pages (V1.2) : entretien en tâche de fond.
+            versions::spawn_maintenance(db.clone());
             // Démarrage : l'écrivain, le temps des reprises et de la lecture des réglages.
             let store = db.writer().lock().map_err(|_| inkoi_core::CoreError::Unavailable)?;
+            // Versions automatiques avant les écritures de l'interface (V1.2, ADR 0018 §2).
+            store.set_auto_versions(true);
             // Corbeille : les entrées plus anciennes que le délai choisi partent au démarrage.
             if let Err(e) = store.trash_purge_expired(chrono::Utc::now()) {
                 eprintln!("vidage de la corbeille reporté : {e}");
@@ -231,6 +236,7 @@ pub fn run() {
             commands::versions_create,
             commands::versions_label,
             commands::versions_delete,
+            commands::versions_usage,
             commands::pages_doc_state,
             commands::pages_save_doc,
             commands::rows_content_get,

@@ -9,6 +9,7 @@ import { toast } from '@/store/toasts';
 import { useWorkspace } from '@/store/workspace';
 import { currentSpace } from '@/store/spaces';
 import { useUiStore } from '@/store/ui';
+import { VersionSettings } from './VersionSettings';
 
 /**
  * « Toutes mes données » : une archive ZIP avec toutes les pages, les réglages (sans aucun
@@ -104,6 +105,8 @@ export function DataSettings() {
         </button>
       </div>
       <p className="hint">{t('settings.data.importHint')}</p>
+
+      <VersionSettings />
 
       <p className="hint">
         {t('settings.data.importsMoved')}{' '}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-versions-usage"
+description = "Enables the versions_usage command without any pre-configured scope."
+commands.allow = ["versions_usage"]
+
+[[permission]]
+identifier = "deny-versions-usage"
+description = "Denies the versions_usage command without any pre-configured scope."
+commands.deny = ["versions_usage"]

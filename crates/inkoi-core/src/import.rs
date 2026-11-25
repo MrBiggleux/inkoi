@@ -136,6 +136,8 @@ pub fn update_pages(store: &SqliteStore, pages: Vec<ImportedPage>) -> Result<usi
         if !store.page_exists(&page.id)? {
             continue;
         }
+        // Import par-dessus une page : version d'avant (ADR 0018 §2).
+        store.version_before(&page.id, crate::versions::VersionOrigin::BeforeImport)?;
         store.update_page(
             &page.id,
             crate::PagePatch {

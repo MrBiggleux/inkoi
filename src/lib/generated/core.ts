@@ -219,6 +219,22 @@ meta: PageMeta | null,
  */
 spaceId: string | null, };
 
+export type VersionPolicy = { 
+/**
+ * Au-delà, plus aucune version automatique (jours ; 0 : toujours gardées).
+ */
+horizonDays: number, 
+/**
+ * Place prise au plus par les versions (Mo).
+ */
+budgetMb: number, };
+
+export type VersionsUsage = { bytes: number, versions: number, policy: VersionPolicy, 
+/**
+ * Dernière fois que le budget a obligé à retirer des versions (ISO 8601).
+ */
+budgetReachedAt: string | null, };
+
 export type WritingDay = { day: string, words: number, };
 
 export type WritingStats = { today: number, days: Array<WritingDay>, 

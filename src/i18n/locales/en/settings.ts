@@ -144,6 +144,21 @@ export const settings: Messages['settings'] = {
     rule: 'Nothing is overwritten: each import lands in a dated folder of the current space, and importing the same notes again creates no duplicates. Whatever cannot be converted as is appears in the report.',
   },
   data: {
+    versions: {
+      title: 'Version history',
+      hint: 'Inkoi keeps the earlier state of your pages: at the first change of a session, then at most once every 10 minutes, and before risky operations (AI, import, a sync that removes a lot). Older versions are thinned out: all of them for 24 hours, one per hour for 7 days, one per day for 30 days, then one per week. Named versions stay.',
+      horizon: 'Keep automatic versions',
+      oneYear: '1 year',
+      months: { one: '{count} month', other: '{count} months' },
+      forever: 'Forever',
+      budget: 'Maximum space',
+      usage: {
+        one: '{size} of {budget}, {count} version',
+        other: '{size} of {budget}, {count} versions',
+      },
+      reached:
+        'The maximum space was reached on {date}: the oldest automatic versions were removed.',
+    },
     importsMoved:
       'Imports from Notion, Craft, Obsidian, OneNote, Word, Markdown and voice notes are gathered in',
     title: 'All my data',

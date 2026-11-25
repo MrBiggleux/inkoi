@@ -55,6 +55,7 @@ import type {
   PageVersion,
   VersionOrigin,
   VersionSummary,
+  VersionsUsage,
   WidgetResult,
 } from '../types';
 
@@ -220,6 +221,11 @@ export interface Backend {
   labelVersion(id: string, label: string | null): Promise<VersionSummary>;
   /** Supprime une version (ses morceaux qu'aucune autre n'utilise partent avec elle). */
   deleteVersion(id: string): Promise<void>;
+  /**
+   * Place prise par les versions, réglage de conservation (`versions.retention`, par
+   * `setSetting`) et dernière fois que le budget a obligé à en retirer (V1.2).
+   */
+  versionsUsage(): Promise<VersionsUsage>;
   /**
    * État Yjs d'un document (#101) : mises à jour en base64, à appliquer dans l'ordre. Un document
    * qui n'en a pas encore est amorcé par le moteur depuis son contenu (liste vide : l'éditeur

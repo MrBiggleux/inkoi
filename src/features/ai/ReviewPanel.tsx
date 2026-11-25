@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useT } from '@/i18n';
 import { useReview } from '@/store/review';
 import type { ReviewProposal } from './review';
+import { keepVersion } from '@/lib/versions';
 import { reviewKey, reviewState } from './reviewPlugin';
 
 /** Accepte des propositions en une seule transaction : un seul « Annuler » les retire toutes. */
@@ -154,7 +155,13 @@ export function ReviewPanel({ editor, pageId }: { editor: Editor; pageId: string
 
       {proposals.length > 1 && (
         <footer className="review-foot">
-          <button className="btn small" onClick={() => accept(editor, proposals)}>
+          <button
+            className="btn small"
+            onClick={() =>
+              // Relecture acceptée en bloc : l'état d'avant reste dans l'historique (V1.2).
+              void keepVersion(pageId, 'before-ai').then(() => accept(editor, proposals))
+            }
+          >
             <CheckCheck size={13} aria-hidden /> {t('ai.review.acceptAll')}
           </button>
           <button

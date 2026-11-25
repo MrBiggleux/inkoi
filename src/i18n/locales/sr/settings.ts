@@ -143,6 +143,21 @@ export const settings: Messages['settings'] = {
     rule: 'Ništa se ne prepisuje: svaki uvoz stiže u fasciklu sa datumom u prikazanom prostoru, a ponovni uvoz istih beleški ne pravi duplikate. Ono što se ne može pretvoriti kakvo jeste navodi se u izveštaju.',
   },
   data: {
+    versions: {
+      title: 'Istorija verzija',
+      hint: 'Inkoi čuva ranije stanje vaših stranica: pri prvoj izmeni u sesiji, zatim najviše jednom na svakih 10 minuta, i pre rizičnih radnji (VI, uvoz, sinhronizacija koja uklanja mnogo). Starije verzije se proređuju: sve tokom 24 sata, jedna po satu tokom 7 dana, jedna po danu tokom 30 dana, zatim jedna nedeljno. Imenovane verzije ostaju.',
+      horizon: 'Čuvaj automatske verzije',
+      oneYear: '1 godinu',
+      months: { one: '{count} mesec', few: '{count} meseca', other: '{count} meseci' },
+      forever: 'Zauvek',
+      budget: 'Najviše prostora',
+      usage: {
+        one: '{size} od {budget}, {count} verzija',
+        few: '{size} od {budget}, {count} verzije',
+        other: '{size} od {budget}, {count} verzija',
+      },
+      reached: 'Najviše prostora je dostignuto {date}: najstarije automatske verzije su uklonjene.',
+    },
     importsMoved:
       'Uvoz iz Notiona, Crafta, Obsidiana, OneNotea, Worda, Markdowna i glasovnih beleški nalazi se u odeljku',
     title: 'Svi moji podaci',

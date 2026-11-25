@@ -293,3 +293,26 @@
 .import-howto .hint {
   margin-top: 6px;
 }
+
+/* Historique des versions (V1.2) : conservation, budget, place prise. */
+.data-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 14px 16px;
+}
+.data-versions-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.data-versions-fields .field {
+  flex: 1 1 12rem;
+}
+.data-versions .hint {
+  margin: 0;
+}
+.data-versions-reached {
+  color: var(--warn);
+}

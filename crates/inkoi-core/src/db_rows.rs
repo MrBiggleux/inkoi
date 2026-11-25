@@ -288,6 +288,8 @@ impl SqliteStore {
     /// Enregistre le contenu riche d'une ligne (`None` : l'efface) et renvoie son aperçu. Passe
     /// par l'écriture de la base : seule cette ligne est réécrite et réindexée.
     pub fn set_row_content(&self, page_id: &str, row_id: &str, content: Option<Value>) -> Result<Option<Value>> {
+        // Version automatique d'avant (V1.2) : au plus une toutes les 10 minutes par base.
+        self.auto_version(page_id)?;
         if let Some(content) = &content {
             content::validate(&PageKind::Document, content).map_err(|e| CoreError::InvalidContent {
                 page: page_id.to_owned(),

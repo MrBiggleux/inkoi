@@ -606,6 +606,12 @@ pub async fn versions_label(
     write(&state, move |s| s.label_version(&id, label.as_deref())).await
 }
 
+/// Place prise par les versions, réglage de conservation et dernier dépassement du budget.
+#[tauri::command]
+pub async fn versions_usage(state: State<'_, AppState>) -> CmdResult<inkoi_core::versions::VersionsUsage> {
+    db::read(&state, |s| s.versions_usage()).await
+}
+
 /// Supprime une version et ses morceaux qu'aucune autre n'utilise.
 #[tauri::command]
 pub async fn versions_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
