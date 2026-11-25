@@ -228,4 +228,32 @@ export const github: Messages['github'] = {
     pushed: 'pushed {when}',
     openRepo: 'Open {repo} on GitHub',
   },
+
+  pulls: {
+    heading: 'Pull requests',
+    setupTitle: 'Connect GitHub to follow your pull requests',
+    offline: 'Offline: pull requests from {date}',
+    search: 'Search pull requests',
+    lists: {
+      review: 'To review',
+      authored: 'Mine',
+      assigned: 'Assigned',
+      watched: 'Watched repositories',
+    },
+    empty: {
+      review: 'No review is waiting for you.',
+      authored: 'You have no open pull request.',
+      assigned: 'No pull request is assigned to you.',
+      watched: 'No open pull request in the watched repositories.',
+    },
+    owners: 'Watched repositories of',
+    addOwner: 'Add an account or organization',
+    removeOwner: 'Stop watching {owner}',
+    noOwners: 'Add up to five accounts or organizations.',
+    more: '{shown} of {total} pull requests shown.',
+    draft: 'Draft',
+    conflicts: 'Conflicts',
+    checks: { success: 'Checks passed', failure: 'Checks failing', pending: 'Checks running' },
+    review: { approved: 'Approved', changes: 'Changes requested', required: 'Review required' },
+  },
 };

@@ -13,7 +13,7 @@ export type PageDialog = {
 };
 
 /** Onglet de la vue GitHub. */
-export type GitHubTab = 'issues' | 'projects' | 'repos';
+export type GitHubTab = 'issues' | 'pulls' | 'projects' | 'repos';
 
 interface UiState {
   /** Vue principale : la page ouverte, la bibliothèque (#84) ou l'accueil (#88). */

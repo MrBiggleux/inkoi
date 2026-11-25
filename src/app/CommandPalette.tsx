@@ -9,6 +9,7 @@ import {
   LayoutTemplate,
   BookMarked,
   CircleDot,
+  GitPullRequest,
   SquareKanban,
   LibraryBig,
   ListTree,
@@ -314,6 +315,13 @@ function PaletteContent() {
         hint: t('shell.commandPalette.hints.display'),
         icon: <SquareKanban size={16} />,
         run: () => useUiStore.getState().showGitHub('projects'),
+      },
+      {
+        id: 'githubPulls',
+        label: t('github.pulls.heading'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <GitPullRequest size={16} />,
+        run: () => useUiStore.getState().showGitHub('pulls'),
       },
       {
         id: 'githubRepos',

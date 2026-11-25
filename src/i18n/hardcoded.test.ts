@@ -22,6 +22,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoNotion.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoGitHub.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoGitHubProjects.ts': 'données simulées du moteur de démonstration',
+  'lib/backend/demoGitHubPulls.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoOneNote.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoManuscript.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',

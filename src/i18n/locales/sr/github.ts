@@ -241,4 +241,36 @@ export const github: Messages['github'] = {
     pushed: 'poslato {when}',
     openRepo: 'Otvori {repo} na GitHub-u',
   },
+
+  pulls: {
+    heading: 'Pull request-ovi',
+    setupTitle: 'Povežite GitHub da biste pratili svoje pull request-ove',
+    offline: 'Van mreže: pull request-ovi od {date}',
+    search: 'Pretraži pull request-ove',
+    lists: {
+      review: 'Za pregled',
+      authored: 'Moji',
+      assigned: 'Dodeljeni',
+      watched: 'Praćeni repozitorijumi',
+    },
+    empty: {
+      review: 'Nijedan pregled vas ne čeka.',
+      authored: 'Nemate otvorenih pull request-ova.',
+      assigned: 'Nijedan pull request vam nije dodeljen.',
+      watched: 'Nema otvorenih pull request-ova u praćenim repozitorijumima.',
+    },
+    owners: 'Praćeni repozitorijumi naloga',
+    addOwner: 'Dodaj nalog ili organizaciju',
+    removeOwner: 'Prestani da pratiš {owner}',
+    noOwners: 'Dodajte do pet naloga ili organizacija.',
+    more: 'Prikazano {shown} od {total} pull request-ova.',
+    draft: 'Nacrt',
+    conflicts: 'Konflikti',
+    checks: {
+      success: 'Provere uspešne',
+      failure: 'Provere ne prolaze',
+      pending: 'Provere u toku',
+    },
+    review: { approved: 'Odobren', changes: 'Tražene izmene', required: 'Potreban pregled' },
+  },
 };

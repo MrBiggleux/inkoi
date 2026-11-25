@@ -37,6 +37,7 @@ export const exporting: Messages['exporting'] = {
   embed: 'Embed',
   embedLine: '▶ {provider}: ',
   databaseView: '▤ Database view (export the database for its content)',
+  github: { pull: 'Pull request', title: 'Title', author: 'Author', status: 'Status' },
   jira: {
     board: 'Jira board',
     mine: 'My Jira issues',

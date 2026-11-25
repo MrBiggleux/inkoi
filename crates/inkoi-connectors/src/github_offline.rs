@@ -41,6 +41,7 @@ pub const READ_ACTIONS: &[&str] = &[
     "issue_meta",
     "pull_requests",
     "my_pull_requests",
+    "pull_request_lists",
     "projects",
     "account_projects",
     "project_board",

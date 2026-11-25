@@ -916,6 +916,13 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   `store/githubRepos.ts`, règles pures dans `features/github/reposModel.ts` (filtres, tri, propriétaires, totaux).
   Action `repository_overview` du kit : une requête GraphQL par page de 100 dépôts (300 lus), compteurs d'issues et de
   PR ouvertes compris, lecture gardée (C3.2). Liste virtualisée ; un clic ouvre les issues du dépôt.
+- **Pull requests GitHub** (C3.8) : onglet « Pull requests » (`GitHubPulls.tsx`, chargé à la demande), état dans
+  `store/githubPulls.ts`, règles pures dans `features/github/pullsModel.ts` (listes, filtre, propriétaires suivis
+  mémorisés par compte), ligne commune `PullRow` (`PullBits.tsx`). Action `pull_request_lists` du kit : une recherche
+  par liste (`author:@me`, `review-requested:@me`, `assignee:@me`, `user:` des propriétaires suivis, cinq au plus),
+  toutes dans une seule requête GraphQL, avec vérifications, relecture, conflits (`mergeable`) et étiquettes ; lecture
+  gardée (C3.2). Bloc `githubPullRequests` de l'éditeur (`GitHubPullsBlock.tsx`) : liste choisie et quinze premières
+  PR enregistrées dans le document, exportées en tableau (`githubPullsCollection`).
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

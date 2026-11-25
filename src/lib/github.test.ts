@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountCheck, GitHubAccount } from './github';
 import { hostName, isDotcom, newTokenUrl, scopeStatus, webUrl } from './github';
-import type { ProjectBoard, ProjectSummary, RepositoryOverviewList } from '@bestiaire/connectors';
+import type {
+  ProjectBoard,
+  ProjectSummary,
+  PullRequestLists,
+  RepositoryOverviewList,
+} from '@bestiaire/connectors';
 import { moveInput } from '@/features/github/projectsModel';
 import { createDemoGitHub } from './backend/demoGitHub';
 
@@ -242,5 +247,30 @@ describe('Dépôts de la démo (C3.7), comme repository_overview du kit', () => 
     })) as RepositoryOverviewList;
     expect(some).toMatchObject({ total: 200, truncated: true });
     expect(some.items).toHaveLength(50);
+  });
+});
+
+describe('Pull requests de la démo (C3.8), comme pull_request_lists du kit', () => {
+  it('quatre listes, dépôts suivis seulement si demandés, cinq propriétaires au plus (les suivants ignorés)', async () => {
+    const github = createDemoGitHub(() => Promise.resolve());
+    github.setConfig({
+      accounts: [
+        { id: 'moi', name: '', host: 'github.com', auth: { type: 'pat', token: 'gho_x' } },
+      ],
+    });
+    const lists = (await github.invoke('pull_request_lists', {
+      owners: ['acme-demo'],
+    })) as PullRequestLists;
+    expect(lists.authored.length).toBeGreaterThan(0);
+    expect(lists.reviewRequested.length).toBeGreaterThan(0);
+    expect(lists.watched.every((pr) => pr.repo.startsWith('acme-demo/'))).toBe(true);
+    expect(lists.totals.watched).toBe(lists.watched.length);
+    const none = (await github.invoke('pull_request_lists', { owners: [] })) as PullRequestLists;
+    expect(none.watched).toEqual([]);
+    // Comme le kit : au-delà de cinq, les propriétaires suivants sont ignorés.
+    const many = (await github.invoke('pull_request_lists', {
+      owners: ['a', 'b', 'c', 'd', 'e', 'f'],
+    })) as PullRequestLists;
+    expect(many.watched.some((pr) => pr.repo.startsWith('f/'))).toBe(false);
   });
 });

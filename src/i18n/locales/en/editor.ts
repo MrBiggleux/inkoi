@@ -112,6 +112,10 @@ export const editor: Messages['editor'] = {
       },
       jiraIssue: { title: 'Jira issue', hint: 'Key, address or search in Jira' },
       githubIssue: { title: 'GitHub issue', hint: 'owner/repo#123 reference or issue address' },
+      githubPulls: {
+        title: 'GitHub pull requests',
+        hint: 'To review, mine, assigned or from watched repositories',
+      },
       jiraList: { title: 'Jira list', hint: 'Issues from a saved filter or a JQL query' },
       jiraMine: { title: 'My Jira issues', hint: 'Unresolved issues assigned to me' },
       jiraBoard: { title: 'Jira board', hint: 'Scrum or Kanban board of a project' },
@@ -288,6 +292,15 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  githubPulls: {
+    list: 'Pull request list',
+    setup: 'Connect GitHub in settings to show pull requests.',
+    more: {
+      one: '{count} more in the Pull requests view',
+      other: '{count} more in the Pull requests view',
+    },
+    openView: 'Open the Pull requests view',
+  },
   github: {
     placeholder: 'owner/repo#123 or issue address',
     show: 'Show',

@@ -27,6 +27,7 @@ import { IndexTerm } from './indexTerms';
 import { InlineCalc } from './inlineCalc';
 import { Italic } from './italic';
 import { GitHubIssueBlock } from './GitHubIssueBlock';
+import { GitHubPullsBlock } from './GitHubPullsBlock';
 import { JiraIssueBlock } from './JiraIssueBlock';
 import { JiraBoardBlock, JiraListBlock } from './jiraCollections';
 import { LinkPreviewBlock } from './LinkPreviewBlock';
@@ -114,6 +115,7 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     LinkPreviewBlock,
     JiraIssueBlock,
     GitHubIssueBlock,
+    GitHubPullsBlock,
     JiraListBlock,
     JiraBoardBlock,
     ConfluenceListBlock,
