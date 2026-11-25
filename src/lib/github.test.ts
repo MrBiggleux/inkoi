@@ -83,3 +83,59 @@ describe('GitHub de la démo, mêmes règles que le cœur', () => {
     });
   });
 });
+
+describe('GitHub de la démo hors ligne (C3.2), même règle que le cœur', () => {
+  const setOnline = (value: boolean) =>
+    Object.defineProperty(navigator, 'onLine', { value, configurable: true });
+
+  it('lecture du cache, file, rejeu : le serveur gagne, le reste part', async () => {
+    const github = createDemoGitHub(() => Promise.resolve());
+    github.setConfig({
+      accounts: [
+        { id: 'moi', name: '', host: 'github.com', auth: { type: 'pat', token: 'gho_x' } },
+      ],
+    });
+    const repo = 'camille-demo/carnet';
+    setOnline(true);
+    try {
+      const first = await github.read('issue', { repo, number: 12 });
+      expect(first.offline).toBe(false);
+      setOnline(false);
+      const cached = await github.read('issue', { number: 12, repo });
+      expect(cached).toMatchObject({ offline: true, fetchedAt: first.fetchedAt });
+      await expect(github.read('issue', { repo, number: 11 })).rejects.toMatchObject({
+        code: 'network',
+      });
+      const base = { title: 'Exporter un carnet en PDF', labels: ['enhancement'] };
+      const queued = await github.write(
+        'update_issue',
+        { repo, number: 12, title: 'PDF et PNG', labels: ['enhancement', 'design'] },
+        base,
+      );
+      expect(queued.queued?.status).toBe('pending');
+      expect(await github.flush()).toMatchObject({ offline: true, remaining: 1 });
+      // Un collègue renomme l'issue pendant ce temps.
+      setOnline(true);
+      await github.invoke('update_issue', { repo, number: 12, title: 'Export PDF' });
+      expect(await github.flush()).toMatchObject({ sent: 0, conflicts: 1, failed: 0 });
+      const [item] = github.outbox();
+      expect(item).toMatchObject({
+        status: 'conflict',
+        input: { title: 'PDF et PNG' },
+        server: { title: 'Export PDF' },
+      });
+      // Les étiquettes (intactes sur le serveur) sont parties.
+      const detail = (await github.invoke('issue', { repo, number: 12 })) as {
+        issue: { title: string; labels: { name: string }[] };
+      };
+      expect(detail.issue.title).toBe('Export PDF');
+      expect(detail.issue.labels.map((l) => l.name)).toEqual(['enhancement', 'design']);
+      // Appliquer quand même.
+      github.resolve(item.id, 'force');
+      expect(await github.flush()).toMatchObject({ sent: 1, conflicts: 0 });
+      expect(github.outbox()).toEqual([]);
+    } finally {
+      setOnline(true);
+    }
+  });
+});

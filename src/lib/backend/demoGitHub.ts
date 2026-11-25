@@ -1,5 +1,10 @@
 import type {
   AccountCheck,
+  Issue,
+  IssueComment,
+  IssueDetail,
+  IssueLabel,
+  IssueList,
   ActionSpec,
   DeviceLogin,
   DeviceLoginResult,
@@ -7,6 +12,8 @@ import type {
   GitHubConfig,
   TokenKind,
 } from '@bestiaire/connectors';
+import { GITHUB_LABEL_COLORS as COLORS } from '../../features/theme/contentColors';
+import type { FlushReport, GitHubRead, GitHubWrite, OutboxChoice, OutboxItem } from '../types';
 import { BackendError } from './errors';
 
 /*
@@ -33,7 +40,123 @@ export const GITHUB_DEMO_ACTIONS: ActionSpec[] = [
   'repositories',
   'issues',
   'issue',
+  'issue_meta',
+  'create_issue',
+  'update_issue',
+  'comment_issue',
+  'issue_snapshots',
 ].map(action);
+
+/* ── Dépôt simulé (C3.2) : quelques issues, pour la lecture hors ligne et la file ── */
+
+const REPO = 'camille-demo/carnet';
+const LABELS: IssueLabel[] = Object.entries(COLORS).map(([name, color]) => ({
+  name,
+  color,
+  description: null,
+}));
+const label = (name: keyof typeof COLORS) => LABELS.find((l) => l.name === name)!;
+const ME = { login: 'camille-demo', avatarUrl: null };
+const ZOE = { login: 'zoe-demo', avatarUrl: null };
+
+interface DemoIssue {
+  issue: Issue;
+  body: string;
+  comments: IssueComment[];
+}
+
+function demoIssues(): Map<number, DemoIssue> {
+  const now = Math.floor(Date.now() / 1000);
+  const make = (
+    number: number,
+    title: string,
+    labels: IssueLabel[],
+    body: string,
+    daysAgo: number,
+    state: 'open' | 'closed' = 'open',
+  ): [number, DemoIssue] => [
+    number,
+    {
+      issue: {
+        id: `I_demo${number}`,
+        number,
+        title,
+        state,
+        stateReason: state === 'closed' ? 'completed' : null,
+        author: number % 2 ? ME : ZOE,
+        labels,
+        assignees: number % 3 ? [ME] : [],
+        comments: 0,
+        milestone: null,
+        url: `https://github.com/${REPO}/issues/${number}`,
+        createdAt: now - daysAgo * 86_400,
+        updatedAt: now - daysAgo * 43_200,
+        closedAt: state === 'closed' ? now - 3_600 : null,
+      },
+      body,
+      comments: [],
+    },
+  ];
+  return new Map([
+    make(
+      12,
+      'Exporter un carnet en PDF',
+      [label('enhancement')],
+      'Avec les pages et le papier.',
+      1,
+    ),
+    make(
+      11,
+      'La recherche ignore les accents',
+      [label('bug')],
+      'Chercher « ete » ne trouve pas « été ».',
+      2,
+    ),
+    make(10, 'Mode sombre pour l’éditeur', [label('design')], '', 4),
+    make(9, 'Guide de démarrage', [label('documentation')], 'Trois pages, avec captures.', 6),
+    make(8, 'Plantage à l’ouverture d’un vieux carnet', [label('bug')], '', 9, 'closed'),
+  ]);
+}
+
+const QUEUED = [
+  'create_issue',
+  'update_issue',
+  'comment_issue',
+  'move_project_item',
+  'add_to_project',
+];
+const ISSUE_FIELDS = ['title', 'body', 'state', 'labels', 'assignees'] as const;
+
+/** Valeurs d'une issue dans la forme de `update_issue` (comme `issue_snapshots`). */
+function snapshot(entry: DemoIssue): Record<string, unknown> {
+  return {
+    title: entry.issue.title,
+    body: entry.body,
+    state: entry.issue.state,
+    stateReason: entry.issue.stateReason,
+    labels: entry.issue.labels.map((l) => l.name),
+    assignees: entry.issue.assignees.map((a) => a.login),
+  };
+}
+
+/** Comparaison du cœur (`github_offline::comparable`) : listes sans casse ni ordre, textes sans blancs finals. */
+function comparable(field: string, value: unknown): string {
+  if (field === 'labels' || field === 'assignees')
+    return JSON.stringify(
+      [...new Set(((value as string[] | undefined) ?? []).map((v) => v.toLowerCase()))].sort(),
+    );
+  if (typeof value === 'string') return value.replace(/\r\n/g, '\n').trimEnd();
+  return JSON.stringify(value ?? '');
+}
+
+/** Clé du cache du cœur (`github_offline::cache_key`) : action et paramètres triés, sans le compte. */
+function cacheKey(action: string, input: Record<string, unknown>): string {
+  const params = Object.keys(input)
+    .filter((k) => k !== 'accountId' && input[k] != null)
+    .sort()
+    .map((k) => [k, input[k]]);
+  return `${action}:${JSON.stringify(params)}`;
+}
 
 const WANTED = ['repo', 'read:org', 'project'];
 
@@ -65,6 +188,19 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
   const kinds = new Map<string, TokenKind>();
   const flows = new Map<string, { host: string; name: string; cancelled: boolean }>();
   let nextFlow = 1;
+  const issues = demoIssues();
+  // Hors ligne (C3.2) : réponses gardées et modifications en attente, comme `inkoi_core::offline`.
+  const cache = new Map<string, { value: unknown; fetchedAt: string }>();
+  let outbox: OutboxItem[] = [];
+  let nextItem = 1;
+  // Le navigateur dit s'il a le réseau : les captures le coupent avec `context.setOffline`.
+  const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+  const offlineError = () => new BackendError('network', 'github.com');
+  const issueOf = (input: Record<string, unknown>) => {
+    const entry = issues.get(Number(input.number));
+    if (!entry) throw new BackendError('connectorIssueNotFound', `${REPO}#${String(input.number)}`);
+    return entry;
+  };
 
   const shown = (): GitHubConfig => ({
     accounts: accounts.map((a) => ({
@@ -186,11 +322,220 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
         if (flow) flow.cancelled = true;
         return null;
       }
+      case 'issues': {
+        account(input.accountId);
+        const state = String(input.state ?? 'open');
+        const items = [...issues.values()]
+          .map((e) => e.issue)
+          .filter((i) => state === 'all' || i.state === state);
+        const list: IssueList = { items, total: items.length, viewer: ME.login };
+        return list;
+      }
+      case 'issue': {
+        account(input.accountId);
+        const entry = issueOf(input);
+        const detail: IssueDetail = {
+          issue: entry.issue,
+          body: entry.body,
+          comments: entry.comments,
+          linkedPullRequests: [],
+          projects: [],
+          projectsError: null,
+        };
+        return detail;
+      }
+      case 'issue_meta':
+        account(input.accountId);
+        return { labels: LABELS, assignees: [ME, ZOE], viewer: ME.login };
+      case 'issue_snapshots': {
+        account(input.accountId);
+        const found: Record<string, unknown> = {};
+        for (const n of (input.numbers as number[]) ?? []) {
+          const entry = issues.get(n);
+          if (entry) found[String(n)] = snapshot(entry);
+        }
+        return found;
+      }
+      case 'create_issue': {
+        account(input.accountId);
+        const number = Math.max(...issues.keys()) + 1;
+        const [, entry] = [...demoIssues()][0];
+        const created: DemoIssue = {
+          issue: {
+            ...entry.issue,
+            id: `I_demo${number}`,
+            number,
+            title: String(input.title ?? ''),
+            labels: [],
+            assignees: [],
+            url: `https://github.com/${REPO}/issues/${number}`,
+          },
+          body: String(input.body ?? ''),
+          comments: [],
+        };
+        issues.set(number, created);
+        return created.issue;
+      }
+      case 'update_issue': {
+        account(input.accountId);
+        const entry = issueOf(input);
+        const now = Math.floor(Date.now() / 1000);
+        if (typeof input.title === 'string') entry.issue.title = input.title;
+        if (typeof input.body === 'string') entry.body = input.body;
+        if (input.state === 'open' || input.state === 'closed') {
+          entry.issue.state = input.state;
+          entry.issue.closedAt = input.state === 'closed' ? now : null;
+        }
+        if (Array.isArray(input.labels))
+          entry.issue.labels = LABELS.filter((l) => (input.labels as string[]).includes(l.name));
+        if (Array.isArray(input.assignees))
+          entry.issue.assignees = [ME, ZOE].filter((u) =>
+            (input.assignees as string[]).includes(u.login),
+          );
+        entry.issue.updatedAt = now;
+        return entry.issue;
+      }
+      case 'comment_issue': {
+        account(input.accountId);
+        const entry = issueOf(input);
+        const comment: IssueComment = {
+          id: `IC_demo${entry.comments.length + 1}`,
+          author: ME,
+          body: String(input.body ?? ''),
+          url: `${entry.issue.url}#issuecomment-${entry.comments.length + 1}`,
+          createdAt: Math.floor(Date.now() / 1000),
+        };
+        entry.comments.push(comment);
+        entry.issue.comments = entry.comments.length;
+        return comment;
+      }
       default:
         account(input.accountId);
         throw new BackendError('connectorActionNotFound', name);
     }
   }
 
-  return { config: shown, setConfig, invoke };
+  const accountId = (input: Record<string, unknown>) =>
+    typeof input.accountId === 'string' && input.accountId ? input.accountId : accounts[0]?.id;
+
+  async function read<T>(name: string, input: Record<string, unknown>): Promise<GitHubRead<T>> {
+    const key = `${accountId(input) ?? ''}|${cacheKey(name, input)}`;
+    if (online()) {
+      const value = (await invoke(name, input)) as T;
+      const fetchedAt = new Date().toISOString();
+      cache.set(key, { value: structuredClone(value), fetchedAt });
+      return { value, fetchedAt, offline: false };
+    }
+    const kept = cache.get(key);
+    if (!kept) throw offlineError();
+    return { value: structuredClone(kept.value) as T, fetchedAt: kept.fetchedAt, offline: true };
+  }
+
+  async function write<T>(
+    name: string,
+    input: Record<string, unknown>,
+    base?: unknown,
+  ): Promise<GitHubWrite<T>> {
+    if (online()) return { value: (await invoke(name, input)) as T, queued: null };
+    const id = accountId(input);
+    if (!QUEUED.includes(name) || !id) throw offlineError();
+    const now = new Date().toISOString();
+    const item: OutboxItem = {
+      id: nextItem++,
+      connector: 'github',
+      account: id,
+      action: name,
+      input: structuredClone(input),
+      base: base === undefined ? null : structuredClone(base),
+      status: 'pending',
+      attempts: 0,
+      error: null,
+      server: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    outbox.push(item);
+    return { value: null, queued: structuredClone(item) };
+  }
+
+  /** Rejeu, même règle que `inkoi_connectors::github_offline::replay`. */
+  async function flush(): Promise<FlushReport> {
+    const pending = outbox.filter((i) => i.status === 'pending');
+    const report: FlushReport = { sent: 0, conflicts: 0, failed: 0, remaining: 0, offline: false };
+    if (!online()) return { ...report, offline: true, remaining: pending.length };
+    const mark = (item: OutboxItem, patch: Partial<OutboxItem>) =>
+      Object.assign(item, patch, {
+        attempts: item.attempts + 1,
+        updatedAt: new Date().toISOString(),
+      });
+    for (const item of pending) {
+      const input = item.input as Record<string, unknown>;
+      try {
+        if (item.action !== 'update_issue') {
+          await invoke(item.action, input);
+          outbox = outbox.filter((i) => i !== item);
+          report.sent++;
+          continue;
+        }
+        const server = snapshot(issueOf(input));
+        const base = (item.base ?? {}) as Record<string, unknown>;
+        const send: Record<string, unknown> = {};
+        const conflicts: Record<string, unknown> = {};
+        const theirs: Record<string, unknown> = {};
+        for (const field of ISSUE_FIELDS) {
+          if (!(field in input)) continue;
+          const now = comparable(field, server[field]);
+          if (comparable(field, input[field]) === now) continue;
+          if (!(field in base) || comparable(field, base[field]) === now)
+            send[field] = input[field];
+          else {
+            conflicts[field] = input[field];
+            theirs[field] = server[field];
+          }
+        }
+        if ('stateReason' in input && 'state' in send) send.stateReason = input.stateReason;
+        const keys = { accountId: input.accountId, repo: input.repo, number: input.number };
+        if (Object.keys(send).length) await invoke('update_issue', { ...keys, ...send });
+        if (Object.keys(conflicts).length) {
+          mark(item, { input: { ...keys, ...conflicts }, status: 'conflict', server: theirs });
+          report.conflicts++;
+        } else {
+          outbox = outbox.filter((i) => i !== item);
+          report.sent++;
+        }
+      } catch (e) {
+        const error = e instanceof BackendError ? { code: e.code, subject: e.subject } : null;
+        mark(item, { status: 'failed', error });
+        report.failed++;
+      }
+    }
+    return report;
+  }
+
+  function resolve(id: number, choice: OutboxChoice) {
+    const item = outbox.find((i) => i.id === id);
+    if (!item) return;
+    if (choice === 'discard') outbox = outbox.filter((i) => i !== item);
+    else
+      Object.assign(item, {
+        status: 'pending',
+        error: null,
+        // Appliquer quand même : les valeurs du serveur deviennent la base.
+        base:
+          choice === 'force' ? { ...(item.base as object), ...(item.server as object) } : item.base,
+        server: null,
+        updatedAt: new Date().toISOString(),
+      });
+  }
+
+  return {
+    config: shown,
+    setConfig,
+    invoke,
+    read,
+    write,
+    outbox: () => structuredClone(outbox),
+    flush,
+    resolve,
+  };
 }

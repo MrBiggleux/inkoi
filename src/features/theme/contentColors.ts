@@ -240,6 +240,17 @@ export const GOOGLE_CALENDAR_COLORS = {
 };
 
 /**
+ * Couleurs d'étiquettes telles que GitHub les renvoie (hexadécimal sans dièse) : données venues
+ * du service. Le moteur de démonstration en prend quelques-unes pour ses issues simulées.
+ */
+export const GITHUB_LABEL_COLORS = {
+  bug: 'd73a4a',
+  enhancement: 'a2eeef',
+  documentation: '0075ca',
+  design: 'fbca04',
+};
+
+/**
  * Apparence par objet (#89, ADR 0010 couche 3) : accents d'une page, en variante claire et
  * sombre (choisie par `data-kind`), avec le texte posé dessus. Contrastes testés contre les fonds
  * de toutes les palettes (`contentColors.test.ts`) ; ignorés en contraste élevé.

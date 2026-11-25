@@ -903,6 +903,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   // Google Agenda simulé : compte connecté, agendas et évènements autour d'aujourd'hui.
   const googleCalendar = createDemoGoogleCalendar();
   const github = createDemoGitHub(wait);
+  const githubEnabled = () => {
+    if (!connectors.find((c) => c.id === 'github')?.enabled)
+      throw new BackendError('connectorDisabled', 'github');
+  };
   const aiRuns = new Map<string, { cancelled: boolean }>();
   // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
   if (demoParam('future')) {
@@ -2292,6 +2296,27 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
 
     /* Notion simulé : même règle que `src-tauri/src/notion.rs`. */
+    // Comme `connectors_invoke` : le connecteur doit être activé.
+    async githubRead<T>(action: string, input: unknown) {
+      githubEnabled();
+      await wait(150);
+      return github.read<T>(action, (input ?? {}) as Record<string, unknown>);
+    },
+    async githubWrite<T>(action: string, input: unknown, base?: unknown) {
+      githubEnabled();
+      await wait(150);
+      return github.write<T>(action, (input ?? {}) as Record<string, unknown>, base);
+    },
+    async githubOutbox() {
+      return github.outbox();
+    },
+    async githubOutboxFlush() {
+      githubEnabled();
+      return github.flush();
+    },
+    async githubOutboxResolve(id, choice) {
+      github.resolve(id, choice);
+    },
     async notionImport(request, onProgress) {
       if (!connectors.find((c) => c.id === 'notion')?.enabled)
         throw new BackendError('connectorDisabled', 'notion');

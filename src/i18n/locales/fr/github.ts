@@ -51,4 +51,51 @@ export const github = {
       done: 'Compte GitHub connecté : @{login}',
     },
   },
+
+  /** Modifications faites hors ligne (C3.2) : `GitHubOutbox`. */
+  outbox: {
+    title: 'Modifications hors ligne',
+    hint: 'Faites sans réseau, elles partent d’elles-mêmes à son retour. Si quelqu’un a changé les mêmes champs sur GitHub entre-temps, GitHub garde sa version et la vôtre vous est proposée de nouveau.',
+    send: 'Envoyer maintenant',
+    sending: 'Envoi…',
+    needsReview: {
+      one: 'Une modification GitHub faite hors ligne attend votre choix (Réglages › Connecteurs › GitHub).',
+      other:
+        '{count} modifications GitHub faites hors ligne attendent votre choix (Réglages › Connecteurs › GitHub).',
+    },
+    stillOffline: 'Toujours pas de réseau : les modifications restent en attente.',
+    report: 'Envoyées : {sent} · en conflit : {conflicts} · en échec : {failed}',
+    status: {
+      pending: 'En attente du réseau',
+      conflict: 'Changée aussi sur GitHub',
+      failed: 'Refusée par GitHub',
+    },
+    actions: {
+      create_issue: 'Nouvelle issue',
+      update_issue: 'Modification de',
+      comment_issue: 'Commentaire sur',
+      move_project_item: 'Déplacement dans le tableau',
+      add_to_project: 'Ajout au tableau',
+      other: 'Modification',
+    },
+    fields: {
+      title: 'titre',
+      body: 'description',
+      state: 'état',
+      labels: 'étiquettes',
+      assignees: 'personnes assignées',
+    },
+    onGitHub: 'Sur GitHub :',
+    yours: 'La vôtre :',
+    force: 'Appliquer quand même',
+    retry: 'Réessayer',
+    comment: 'Publier en commentaire',
+    discard: 'Abandonner',
+    discardTitle: 'Abandonner cette modification ?',
+    discardMessage: 'Elle ne sera pas envoyée à GitHub et ne pourra pas être récupérée.',
+    commentIntro:
+      'Modification faite hors ligne dans Inkoi, non appliquée (changée entre-temps sur GitHub) :',
+    commentField: '**{field}** : {value}',
+    commented: 'Votre version est publiée en commentaire.',
+  },
 };

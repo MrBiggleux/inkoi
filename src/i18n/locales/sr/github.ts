@@ -50,4 +50,51 @@ export const github: Messages['github'] = {
       done: 'GitHub nalog povezan: @{login}',
     },
   },
+
+  outbox: {
+    title: 'Izmene van mreže',
+    hint: 'Napravljene bez mreže, šalju se same kada se ona vrati. Ako je neko u međuvremenu promenio ista polja na GitHubu, GitHub zadržava svoju verziju, a vaša vam se ponovo predlaže.',
+    send: 'Pošalji sada',
+    sending: 'Slanje…',
+    needsReview: {
+      one: 'Jedna GitHub izmena napravljena van mreže čeka vaš izbor (Podešavanja › Konektori › GitHub).',
+      few: '{count} GitHub izmene napravljene van mreže čekaju vaš izbor (Podešavanja › Konektori › GitHub).',
+      other:
+        '{count} GitHub izmena napravljenih van mreže čeka vaš izbor (Podešavanja › Konektori › GitHub).',
+    },
+    stillOffline: 'Mreže i dalje nema: izmene i dalje čekaju.',
+    report: 'Poslato: {sent} · u sukobu: {conflicts} · neuspešno: {failed}',
+    status: {
+      pending: 'Čeka mrežu',
+      conflict: 'Promenjena i na GitHubu',
+      failed: 'GitHub ju je odbio',
+    },
+    actions: {
+      create_issue: 'Novi issue',
+      update_issue: 'Izmena za',
+      comment_issue: 'Komentar na',
+      move_project_item: 'Premeštanje na tabli',
+      add_to_project: 'Dodavanje na tablu',
+      other: 'Izmena',
+    },
+    fields: {
+      title: 'naslov',
+      body: 'opis',
+      state: 'stanje',
+      labels: 'oznake',
+      assignees: 'dodeljene osobe',
+    },
+    onGitHub: 'Na GitHubu:',
+    yours: 'Vaša:',
+    force: 'Ipak primeni',
+    retry: 'Pokušaj ponovo',
+    comment: 'Objavi kao komentar',
+    discard: 'Odustani',
+    discardTitle: 'Odustati od ove izmene?',
+    discardMessage: 'Neće biti poslata GitHubu i ne može se povratiti.',
+    commentIntro:
+      'Izmena napravljena van mreže u Inkoiju, nije primenjena (u međuvremenu promenjena na GitHubu):',
+    commentField: '**{field}**: {value}',
+    commented: 'Vaša verzija je objavljena kao komentar.',
+  },
 };

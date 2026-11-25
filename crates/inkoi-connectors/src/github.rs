@@ -17,10 +17,14 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use bestiaire_connectors::github::GitHubConnector;
-use bestiaire_connectors::{Connector, ConnectorManifest, ConnectorUpdates, Host, Result};
+use bestiaire_connectors::github::{graphql_error, GitHubConnector};
+use bestiaire_connectors::{
+    ActionSpec, Connector, ConnectorManifest, ConnectorUpdates, Error, ErrorCode, Host, Result,
+};
 use bestiaire_net::ClientConfig;
-use serde_json::Value;
+use serde_json::{json, Map, Value};
+
+use crate::github_offline::{parse_snapshots, repo_of, snapshot_query, SNAPSHOT_BATCH};
 
 /// Identifiant client de l'application OAuth d'Inkoi sur github.com, « Enable Device Flow »
 /// coché (github.com › Settings › Developer settings › OAuth Apps ; aucune adresse de rappel
@@ -33,6 +37,9 @@ const CLIENT_ID: Option<&str> = None;
 
 /// Portées demandées à la connexion et vérifiées par le test du compte.
 pub const SCOPES: &[&str] = &["repo", "read:org", "project"];
+
+/// Action propre à Inkoi : valeurs actuelles d'issues pour le rejeu hors ligne.
+pub const SNAPSHOTS: &str = "issue_snapshots";
 
 /// Actions de la connexion par code, retirées sans application OAuth.
 const LOGIN_ACTIONS: &[&str] = &["login_start", "login_wait", "login_cancel"];
@@ -62,7 +69,55 @@ impl InkoiGitHub {
         if client_id.is_none() {
             manifest.actions.retain(|a| !LOGIN_ACTIONS.contains(&a.id.as_str()));
         }
+        manifest.actions.push(ActionSpec::new(
+            SNAPSHOTS,
+            "Valeurs actuelles d'issues",
+            "Titre, description, état, étiquettes et personnes de plusieurs issues d'un dépôt, en une requête",
+            json!({ "type": "object", "required": ["repo", "numbers"], "properties": {
+                "accountId": { "type": "string" },
+                "repo": { "type": "string", "description": "Dépôt : propriétaire/nom" },
+                "numbers": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "maxItems": SNAPSHOT_BATCH }
+            } }),
+        ));
         Self { inner, manifest }
+    }
+
+    /// Valeurs actuelles de plusieurs issues d'un dépôt (rejeu hors ligne, C3.2) : une requête
+    /// GraphQL à alias, [`SNAPSHOT_BATCH`] issues au plus. Rend `{ "<numéro>": { title, body,
+    /// state, stateReason, labels, assignees } }` ; une issue absente n'y est pas.
+    async fn snapshots(&self, input: &Value) -> Result<Value> {
+        let account = self
+            .inner
+            .account(input["accountId"].as_str().filter(|s| !s.is_empty()))?;
+        let repo = repo_of(input)?;
+        let mut numbers: Vec<u64> = input["numbers"]
+            .as_array()
+            .map(|n| n.iter().filter_map(Value::as_u64).filter(|n| *n > 0).collect())
+            .unwrap_or_default();
+        numbers.sort_unstable();
+        numbers.dedup();
+        if numbers.is_empty() || numbers.len() > SNAPSHOT_BATCH {
+            return Err(Error::invalid_input("numbers"));
+        }
+        let reply = self
+            .inner
+            .api()
+            .graphql(
+                &account,
+                &snapshot_query(&numbers),
+                json!({ "owner": repo.owner, "name": repo.name }),
+            )
+            .await?;
+        let repository = &reply.data["repository"];
+        if repository.is_null() {
+            return Err(graphql_error(&account, &reply.errors, None)
+                .unwrap_or_else(|| Error::new(ErrorCode::NotFound).subject(repo.to_string())));
+        }
+        let found: Map<String, Value> = parse_snapshots(repository, &numbers)
+            .into_iter()
+            .map(|(n, s)| (n.to_string(), Value::Object(s)))
+            .collect();
+        Ok(Value::Object(found))
     }
 
     /// La connexion par code est-elle proposée ?
@@ -80,9 +135,10 @@ impl Connector for InkoiGitHub {
     async fn invoke(&self, action: &str, input: Value) -> Result<Value> {
         // Une action retirée du manifeste reste refusée, même appelée par son nom.
         if !self.manifest.actions.iter().any(|a| a.id == action) {
-            return Err(
-                bestiaire_connectors::Error::new(bestiaire_connectors::ErrorCode::UnknownAction).detail(action),
-            );
+            return Err(Error::new(ErrorCode::UnknownAction).detail(action));
+        }
+        if action == SNAPSHOTS {
+            return self.snapshots(&input).await;
         }
         self.inner.invoke(action, input).await
     }

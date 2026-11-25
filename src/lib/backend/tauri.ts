@@ -278,6 +278,12 @@ export const tauriBackend: Backend = {
   getConnectorConfig: (id) => invoke('connectors_get_config', { id }),
   setConnectorConfig: (id, config) => invoke('connectors_set_config', { id, config }),
   invokeConnector: (id, action, input) => invoke('connectors_invoke', { id, action, input }),
+  githubRead: (action, input) => invoke('github_read', { action, input }),
+  githubWrite: (action, input, base) =>
+    invoke('github_write', { action, input, base: base ?? null }),
+  githubOutbox: () => invoke('github_outbox'),
+  githubOutboxFlush: () => invoke('github_outbox_flush'),
+  githubOutboxResolve: (id, choice) => invoke('github_outbox_resolve', { id, choice }),
   async notionImport(request, onProgress) {
     // Avancement par l'événement `inkoi://notion-progress` (src-tauri/src/notion.rs).
     const { listen } = await import('@tauri-apps/api/event');

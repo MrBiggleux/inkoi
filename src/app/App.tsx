@@ -33,6 +33,7 @@ import { startReminderLoop, useAgenda } from '@/store/agenda';
 import { startConfluenceWatch } from '@/store/confluenceWatch';
 import { startGoogleCalendarWatch } from '@/store/googleCalendarWatch';
 import { startJiraWatch } from '@/store/jiraWatch';
+import { startGitHubOutbox } from '@/lib/github';
 import { startSyncLoop } from '@/store/sync';
 import { applyTheme, useThemeStore } from '@/store/theme';
 import { isNarrowScreen, toggleSidebar, useUiStore } from '@/store/ui';
@@ -174,6 +175,8 @@ export function App() {
     const stopConfluenceWatch = startConfluenceWatch();
     // Google Agenda : synchronisation espacée du cache local des évènements.
     const stopGoogleWatch = startGoogleCalendarWatch();
+    // GitHub (C3.2) : modifications faites hors ligne, rejouées au retour du réseau.
+    const stopGitHubOutbox = startGitHubOutbox();
     // Synchronisation automatique, une fois l'espace de travail chargé.
     let stopSync: (() => void) | undefined;
     let stopped = false;
@@ -190,6 +193,7 @@ export function App() {
       stopJiraWatch();
       stopConfluenceWatch();
       stopGoogleWatch();
+      stopGitHubOutbox();
       stopSync?.();
     };
   }, [loadTheme, loadWorkspace]);

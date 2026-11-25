@@ -402,7 +402,12 @@ pub async fn connectors_set_config(state: State<'_, AppState>, id: String, confi
     let stored = connector.configure(config)?;
     let secrets = state.secrets.clone();
     db::write(&state, move |s| {
-        secrets::save_connector_config(s, &id, &stored, secrets.as_ref())
+        secrets::save_connector_config(s, &id, &stored, secrets.as_ref())?;
+        // Comptes GitHub retirés : leurs réponses gardées (C3.2) sont oubliées.
+        if id == crate::github::GITHUB {
+            crate::github::forget_removed_accounts(s, &stored)?;
+        }
+        Ok(())
     })
     .await?;
     Ok(connector.config())

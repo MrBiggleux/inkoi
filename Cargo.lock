@@ -2986,6 +2986,7 @@ dependencies = [
 name = "inkoi"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "bestiaire-ai",
  "bestiaire-net",
  "bestiaire-secrets",

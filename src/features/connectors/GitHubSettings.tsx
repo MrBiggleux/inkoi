@@ -22,6 +22,7 @@ import {
 } from '@/lib/github';
 import { openExternal } from '@/lib/links';
 import { toast } from '@/store/toasts';
+import { GitHubOutbox } from './GitHubOutbox';
 import { LocalNetworkOption } from './LocalNetworkOption';
 import '@/features/jira/jira.css';
 import './github.css';
@@ -491,6 +492,7 @@ export function GitHubSettings() {
           <Plus size={13} /> {t('github.settings.addAccount')}
         </button>
       )}
+      <GitHubOutbox />
     </div>
   );
 }

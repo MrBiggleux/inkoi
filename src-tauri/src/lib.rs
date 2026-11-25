@@ -9,6 +9,7 @@ mod books;
 mod commands;
 mod data;
 mod db;
+mod github;
 mod manuscript;
 mod notion;
 mod onenote;
@@ -254,6 +255,11 @@ pub fn run() {
             commands::connectors_get_config,
             commands::connectors_set_config,
             commands::connectors_invoke,
+            github::github_read,
+            github::github_write,
+            github::github_outbox,
+            github::github_outbox_flush,
+            github::github_outbox_resolve,
             commands::files_write,
             commands::files_choose_save_path,
             commands::attachments_save,

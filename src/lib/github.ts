@@ -5,7 +5,12 @@ import type {
   DeviceLoginResult,
   GitHubAccount,
   GitHubConfig,
+  IssueDetail,
 } from '@bestiaire/connectors';
+import { t } from '@/i18n';
+import { toast } from '@/store/toasts';
+import { backend } from './backend';
+import type { FlushReport, GitHubWrite, OutboxChoice, OutboxItem } from './types';
 import {
   connectorsAvailable,
   getConnectorConfig,
@@ -69,16 +74,26 @@ interface GitHubState {
    */
   deviceLogin: boolean;
   loaded: boolean;
+  /** Modifications faites sans réseau, en attente, en conflit ou en échec (C3.2). */
+  outbox: OutboxItem[];
+  /** Un rejeu est en cours. */
+  flushing: boolean;
   load: () => Promise<void>;
   saveAccounts: (accounts: GitHubAccount[]) => Promise<void>;
+  refreshOutbox: () => Promise<void>;
+  /** Rejoue les modifications en attente ; rend le bilan (ou `null` s'il n'y avait rien). */
+  flush: () => Promise<FlushReport | null>;
+  resolve: (id: number, choice: OutboxChoice) => Promise<void>;
 }
 
 /** État du connecteur, partagé par les réglages (et bientôt les issues, C3.3). */
-export const useGitHub = create<GitHubState>((set) => ({
+export const useGitHub = create<GitHubState>((set, get) => ({
   enabled: false,
   accounts: [],
   deviceLogin: false,
   loaded: false,
+  outbox: [],
+  flushing: false,
   async load() {
     if (!connectorsAvailable) return set({ loaded: true });
     const [connectors, config] = await Promise.all([
@@ -92,10 +107,32 @@ export const useGitHub = create<GitHubState>((set) => ({
       accounts: config?.accounts ?? [],
       loaded: true,
     });
+    if (info?.enabled) await get().refreshOutbox();
   },
   async saveAccounts(accounts) {
     const config = await setConnectorConfig<GitHubConfig>(GITHUB, { accounts });
     set({ accounts: config?.accounts ?? [] });
+  },
+  async refreshOutbox() {
+    if (!connectorsAvailable) return;
+    const outbox = await backend.githubOutbox();
+    // Astuce React : ne réécrire le store que si la file a changé évite de redessiner pour rien.
+    if (JSON.stringify(outbox) !== JSON.stringify(get().outbox)) set({ outbox });
+  },
+  async flush() {
+    if (get().flushing || !get().outbox.some((i) => i.status === 'pending')) return null;
+    set({ flushing: true });
+    try {
+      return await backend.githubOutboxFlush();
+    } finally {
+      set({ flushing: false });
+      await get().refreshOutbox();
+    }
+  },
+  async resolve(id, choice) {
+    await backend.githubOutboxResolve(id, choice);
+    await get().refreshOutbox();
+    if (choice !== 'discard') await get().flush();
   },
 }));
 
@@ -131,4 +168,86 @@ export function scopeStatus(check: AccountCheck, account?: GitHubAccount): Scope
   if (check.missingScopes.length) return { kind: 'missing', scopes: check.missingScopes };
   if (check.scopes === null) return { kind: 'unknown' };
   return { kind: 'ok' };
+}
+
+/* ── Hors ligne (C3.2) ─────────────────────────────────────────────────────── */
+
+/**
+ * Lecture gardée pour la consultation hors ligne : sans réseau, la dernière réponse revient,
+ * avec sa date et `offline`.
+ */
+export const githubRead = <T>(action: string, input: Record<string, unknown>) =>
+  backend.githubRead<T>(action, input);
+
+/**
+ * Écriture ; sans réseau, elle attend dans la file (`queued`) et partira au retour du réseau.
+ * `base` : ce que l'utilisateur avait sous les yeux en modifiant une issue ([`issueBase`]).
+ */
+export async function githubWrite<T>(
+  action: string,
+  input: Record<string, unknown>,
+  base?: Record<string, unknown>,
+): Promise<GitHubWrite<T>> {
+  const result = await backend.githubWrite<T>(action, input, base);
+  if (result.queued) await useGitHub.getState().refreshOutbox();
+  return result;
+}
+
+/** Valeurs d'une issue affichée, dans la forme de `update_issue` : la base d'une modification. */
+export function issueBase(detail: IssueDetail): Record<string, unknown> {
+  return {
+    title: detail.issue.title,
+    body: detail.body,
+    state: detail.issue.state,
+    labels: detail.issue.labels.map((l) => l.name),
+    assignees: detail.issue.assignees.map((a) => a.login),
+  };
+}
+
+/** Champs modifiés d'une modification en attente (`update_issue`), dans l'ordre d'affichage. */
+export const changedFields = (item: OutboxItem): string[] =>
+  ['title', 'body', 'state', 'labels', 'assignees'].filter(
+    (f) => (item.input as Record<string, unknown> | null)?.[f] !== undefined,
+  );
+
+/** Attente après le retour du réseau avant de rejouer (le réseau revient souvent par à-coups). */
+export const FLUSH_DELAY = 2000;
+
+/**
+ * Rejoue la file au retour du réseau et au lancement. Rend la fonction d'arrêt.
+ *
+ * Astuce React : ce n'est pas un composant ni un hook, juste une fonction appelée par l'effet de
+ * démarrage d'`App` ; elle s'abonne à l'évènement `online` du navigateur et rend de quoi se
+ * désabonner, comme le nettoyage d'un `useEffect`.
+ */
+export function startGitHubOutbox(): () => void {
+  if (!connectorsAvailable) return () => {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const { enabled, flush } = useGitHub.getState();
+      if (!enabled) return;
+      void flush()
+        .then((report) => {
+          // Rejeu automatique : ce qui attend un choix est signalé (sinon, rien à dire).
+          if (report && (report.conflicts || report.failed))
+            toast(
+              t('github.outbox.needsReview', { count: report.conflicts + report.failed }),
+              'info',
+            );
+        })
+        .catch(() => {});
+    }, FLUSH_DELAY);
+  };
+  void useGitHub
+    .getState()
+    .load()
+    .then(later)
+    .catch(() => {});
+  window.addEventListener('online', later);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener('online', later);
+  };
 }

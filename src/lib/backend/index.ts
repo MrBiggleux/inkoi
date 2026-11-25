@@ -26,9 +26,14 @@ import type {
   ManuscriptImported,
   ManuscriptOutline,
   ManuscriptPlan,
+  FlushReport,
+  GitHubRead,
+  GitHubWrite,
   InkStroke,
   JournalStatus,
   NewPage,
+  OutboxChoice,
+  OutboxItem,
   Page,
   PageMeta,
   PageMetaPatch,
@@ -402,6 +407,21 @@ export interface Backend {
   /** Enregistre des réglages ; renvoie leur version masquée. */
   setConnectorConfig<T>(id: string, config: T): Promise<T | null>;
   invokeConnector<T>(id: string, action: string, input: unknown): Promise<T>;
+  /**
+   * GitHub hors ligne (C3.2) : lecture gardée pour la consultation sans réseau (relue du cache
+   * quand le réseau manque, avec sa date).
+   */
+  githubRead<T>(action: string, input: unknown): Promise<GitHubRead<T>>;
+  /**
+   * Écriture GitHub ; sans réseau, mise en attente (`queued`). `base` : valeurs que
+   * l'utilisateur avait sous les yeux (modifier une issue), pour la règle de conflit du rejeu.
+   */
+  githubWrite<T>(action: string, input: unknown, base?: unknown): Promise<GitHubWrite<T>>;
+  /** Modifications en attente, en conflit ou en échec, dans l'ordre où elles ont été faites. */
+  githubOutbox(): Promise<OutboxItem[]>;
+  /** Rejoue les modifications en attente (retour du réseau, ou à la demande). */
+  githubOutboxFlush(): Promise<FlushReport>;
+  githubOutboxResolve(id: number, choice: OutboxChoice): Promise<void>;
   /**
    * Importe des pages et des bases Notion (connecteur `notion`) et leurs sous-pages : lecture au
    * débit permis par Notion, `onProgress` après chaque page, puis écriture en une transaction

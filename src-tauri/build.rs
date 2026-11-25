@@ -88,6 +88,12 @@ const COMMANDS: &[&str] = &[
     "connectors_get_config",
     "connectors_set_config",
     "connectors_invoke",
+    // GitHub hors ligne (C3.2)
+    "github_read",
+    "github_write",
+    "github_outbox",
+    "github_outbox_flush",
+    "github_outbox_resolve",
     // Import depuis Notion (connecteur `notion`)
     "notion_import",
     "notion_cancel",

@@ -368,7 +368,7 @@ export const fr: HelpContent = {
       summary:
         'Jira, Confluence, GitHub, Google Agenda, Notion, OneNote et webhooks, désactivés par défaut.',
       keywords:
-        'connecteur jira ticket confluence page github compte portée enterprise google agenda notion onenote microsoft webhook jeton cloud data center réseau local zscaler suivi',
+        'connecteur jira ticket confluence page github compte portée enterprise hors ligne conflit attente google agenda notion onenote microsoft webhook jeton cloud data center réseau local zscaler suivi',
       blocks: [
         {
           type: 'p',
@@ -380,6 +380,7 @@ export const fr: HelpContent = {
             '**Jira** (Cloud ou auto-hébergé) : `/Ticket Jira`, ou collez une clé (`PROJ-123`) ou une adresse ; `/Liste Jira`, `/Mes tickets Jira`, `/Tableau Jira` ; notification des nouvelles assignations.',
             '**Confluence** : pages favorites et suivies, carte d’une page collée, notification quand quelqu’un d’autre la modifie.',
             '**GitHub** (github.com ou GitHub Enterprise Server, plusieurs comptes) : **Se connecter avec GitHub** par un code à entrer sur la page de GitHub quand l’application le propose, ou un **jeton d’accès personnel** (le lien **Créer un jeton** pré-remplit les portées `repo`, `read:org` et `project`). **Tester** affiche le compte, la limite de requêtes et les **portées manquantes** ; un jeton à granularité fine ne dit pas ses droits. Issues, tableaux et pull requests suivront.',
+            '**GitHub hors ligne** : ce qui a été lu reste consultable sans réseau (avec sa date). Les modifications faites sans réseau attendent dans **Modifications hors ligne** (Réglages › Connecteurs › GitHub) et partent d’elles-mêmes au retour du réseau. Si quelqu’un a changé les mêmes champs sur GitHub entre-temps, GitHub garde sa version et la vôtre vous est **proposée de nouveau** : l’appliquer quand même, la publier en commentaire ou l’abandonner.',
             '**Google Agenda** (lecture seule) : évènements dans le calendrier des bases et le panneau Tâches, avec leurs rappels.',
             '**Notion** : import des pages et des bases partagées avec votre intégration.',
             '**OneNote** : import de sections de vos carnets (carnet → dossier, sections et pages dans leur ordre, sous-pages, cases « À faire », tableaux, images, pièces jointes, encre en dessin). Inscrivez une application dans Microsoft Entra (guide dans le connecteur), collez son identifiant, connectez-vous dans le navigateur puis cochez les sections. Lecture seule ; une page déjà importée est laissée telle quelle.',

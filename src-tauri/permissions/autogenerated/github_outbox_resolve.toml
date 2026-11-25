@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-github-outbox-resolve"
+description = "Enables the github_outbox_resolve command without any pre-configured scope."
+commands.allow = ["github_outbox_resolve"]
+
+[[permission]]
+identifier = "deny-github-outbox-resolve"
+description = "Denies the github_outbox_resolve command without any pre-configured scope."
+commands.deny = ["github_outbox_resolve"]

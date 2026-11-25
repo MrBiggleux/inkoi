@@ -1,12 +1,17 @@
 [[set]]
 identifier = "connectors"
-description = "Activer, configurer et appeler les connecteurs (Jira, Notion, webhook…), et importer depuis Notion."
+description = "Activer, configurer et appeler les connecteurs (Jira, GitHub, Notion, webhook…), GitHub hors ligne (cache, modifications en attente), et importer depuis Notion."
 permissions = [
   "allow-connectors-list",
   "allow-connectors-set-enabled",
   "allow-connectors-get-config",
   "allow-connectors-set-config",
   "allow-connectors-invoke",
+  "allow-github-read",
+  "allow-github-write",
+  "allow-github-outbox",
+  "allow-github-outbox-flush",
+  "allow-github-outbox-resolve",
   "allow-notion-import",
   "allow-notion-cancel",
   "allow-onenote-import",

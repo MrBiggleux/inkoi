@@ -150,6 +150,29 @@ words: number, };
 
 export type BookOutline = { bookId: string, parts: Array<BookPart>, words: number, };
 
+export type CachedValue = { value: unknown, fetchedAt: string, };
+
+export type OutboxStatus = "pending" | "conflict" | "failed";
+
+export type OutboxItem = { id: number, connector: string, account: string, 
+/**
+ * Action du connecteur (`update_issue`, `comment_issue`…).
+ */
+action: string, input: unknown, 
+/**
+ * Valeurs du serveur que l'utilisateur avait sous les yeux en modifiant : un champ que le
+ * serveur a changé depuis est en conflit.
+ */
+base: unknown, status: OutboxStatus, attempts: number, 
+/**
+ * Erreur structurée du dernier envoi (`{ code, subject?, detail? }`).
+ */
+error: unknown, 
+/**
+ * Valeurs du serveur au moment du conflit.
+ */
+server: unknown, createdAt: string, updatedAt: string, };
+
 export type WritingDay = { day: string, words: number, };
 
 export type WritingStats = { today: number, days: Array<WritingDay>, 

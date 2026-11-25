@@ -31,6 +31,37 @@ export type BookOutline = Core.BookOutline;
 export type WritingDay = Core.WritingDay;
 export type WritingStats = Core.WritingStats;
 
+/** Connecteurs hors ligne (C3.2) : modification en attente et son état. */
+export type OutboxItem = Core.OutboxItem;
+export type OutboxStatus = Core.OutboxStatus;
+
+/** Lecture GitHub, depuis le serveur ou, sans réseau, depuis la dernière réponse gardée. */
+export interface GitHubRead<T> {
+  value: T;
+  fetchedAt: string;
+  /** Réponse du cache : le réseau manquait. */
+  offline: boolean;
+}
+
+/** Écriture GitHub envoyée (`value`), ou mise en attente faute de réseau (`queued`). */
+export interface GitHubWrite<T> {
+  value: T | null;
+  queued: OutboxItem | null;
+}
+
+/** Bilan d'un rejeu des modifications en attente. */
+export interface FlushReport {
+  sent: number;
+  conflicts: number;
+  failed: number;
+  /** Encore en attente : le réseau manque toujours. */
+  remaining: number;
+  offline: boolean;
+}
+
+/** Choix pour une modification en conflit ou en échec. */
+export type OutboxChoice = 'retry' | 'force' | 'discard';
+
 /** Manuscrit Word découpé en livre (L1.11) : titres repérés, plan validé, livre créé. */
 export type HeadingSource = Core.HeadingSource;
 export type HeadingRole = Core.HeadingRole;

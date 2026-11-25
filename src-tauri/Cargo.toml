@@ -21,6 +21,7 @@ bestiaire-ai.workspace = true
 bestiaire-net.workspace = true
 bestiaire-secrets.workspace = true
 bestiaire-updater.workspace = true
+async-trait.workspace = true
 chrono.workspace = true
 inkoi-connectors.workspace = true
 inkoi-core.workspace = true

@@ -862,6 +862,28 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   personnel. Comptes dans la configuration du connecteur, jetons au trousseau
   (`connector:github:accounts/<id>/auth/token`) ; un compte connecté par code est enregistré par le moteur
   (`take_updates`), le jeton ne passe jamais par l'interface.
+- **GitHub hors ligne** (C3.2) : `src-tauri/src/github.rs` (commandes `github_read`, `github_write`,
+  `github_outbox*`) sur la règle de `inkoi_connectors::github_offline` et les tables locales de
+  `inkoi_core::offline` (ni synchronisées, ni archivées) :
+  - **lecture** : chaque réponse des lectures (`READ_ACTIONS` : dépôts, issues, détail, étiquettes et personnes,
+    projets, tableaux) est gardée par compte et par demande (`connector_cache`, clé = action + paramètres triés,
+    2 000 réponses au plus par compte) ; sans réseau (`network`, `timeout`), la dernière revient avec sa date et
+    `offline: true` ;
+  - **écriture** : sans réseau, `create_issue`, `update_issue`, `comment_issue`, `move_project_item` et
+    `add_to_project` attendent dans `connector_outbox`, dans l'ordre, avec les valeurs que l'utilisateur avait
+    sous les yeux (`base`, `issueBase` côté interface) ; elles sont rejouées au retour du réseau (évènement
+    `online`, 2 s après) et au lancement, un rejeu à la fois ;
+  - **règle de conflit** : au rejeu, les valeurs actuelles des issues modifiées sont relues en un lot (action
+    `issue_snapshots` : une requête GraphQL à alias par dépôt, 50 issues au plus). Un champ que le serveur n'a
+    pas changé depuis `base` part ; un champ déjà à la valeur voulue n'est pas renvoyé ; un champ changé
+    autrement : **le serveur gagne**, rien n'est écrasé, la modification reste dans la file en conflit avec
+    les valeurs du serveur et est **proposée de nouveau** (Réglages › Connecteurs › GitHub) : appliquer quand
+    même (les valeurs du serveur deviennent la base), publier sa version en commentaire (titre, description)
+    ou l'abandonner (confirmé). Listes comparées sans casse ni ordre, textes sans blancs finals. Commentaires,
+    issues créées et déplacements n'ont pas de conflit. Une modification refusée (droits, issue supprimée,
+    compte retiré) reste en échec, visible, jusqu'au choix de l'utilisateur : jamais perdue ;
+  - le réseau perdu pendant un rejeu l'arrête : ce qui n'est pas parti reste entier dans la file. Un compte
+    retiré perd ses réponses gardées, pas ses modifications en attente.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

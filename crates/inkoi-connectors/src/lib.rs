@@ -9,6 +9,7 @@
 //! est celui du kit, réglé pour Inkoi (portées, connexion par code) dans [`github`].
 
 pub mod github;
+pub mod github_offline;
 pub mod google_calendar;
 pub mod notion;
 pub mod oauth;
