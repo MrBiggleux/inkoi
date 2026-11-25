@@ -29,6 +29,8 @@ export const templates: Messages['templates'] = {
     saved: 'Template saved to “My templates”',
   },
   features: {
+    mindmap: 'Mind map',
+    dependencies: 'Dependencies',
     bookChapters: 'Cover and chapters',
     notesIndex: 'Notes and index',
     pdfEpub: 'PDF and EPUB export',
@@ -69,6 +71,11 @@ export const templates: Messages['templates'] = {
     printable: 'Printing',
   },
   catalog: {
+    logiciel: {
+      name: 'Software project',
+      description:
+        'A Project page with its idea map, its roadmap with arrows, the task board and the release notes.',
+    },
     roman: {
       name: 'Novel',
       description: 'A book ready to write: cover, title page, contents and three chapters.',

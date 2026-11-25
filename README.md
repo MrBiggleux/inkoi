@@ -124,8 +124,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🏷️ **Étiquettes** : posées sous le titre de chaque page (suggestions des étiquettes existantes), panneau Étiquettes
   de l'espace affiché (nombre de pages, plusieurs étiquettes à la fois, renommer ou fusionner, retirer partout),
   synchronisées avec la page et reprises par les dossiers intelligents
-- 🧩 **Modèles** : 25 modèles dans la direction « Papeterie », chacun avec son apparence et sa couverture (tâches, gestion
-  de projet, CRM, budget, devis, habitudes, suivis, réunion avec actions datées envoyées au panneau Tâches, liste de
+- 🧩 **Modèles** : 26 modèles dans la direction « Papeterie », chacun avec son apparence et sa couverture (tâches, gestion
+  de projet, **projet logiciel** (page Projet avec carte d'idées, roadmap fléchée, tableau des tâches et notes de
+  version, déjà rangées par rôle), CRM, budget, devis, habitudes, suivis, réunion avec actions datées envoyées au panneau Tâches, liste de
   lecture avec avancement et fiches de citations, voyage avec photos et carte simplifiée hors ligne, notes Cornell,
   livre de recettes en galerie avec fiche mise en page (photo, pastilles, ingrédients et étapes) imprimable en A4 ou A5,
   mode « en cuisine » plein écran étape par étape, liste de courses par rayon et import d'une recette depuis une page

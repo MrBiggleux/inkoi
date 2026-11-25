@@ -334,6 +334,49 @@
   top: 8px;
 }
 
+/* Projet (C2.4) : barre d'avancement, jalons, cartes des pages. */
+.mini-project {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mini-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-hover);
+}
+.mini-progress span {
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: var(--accent);
+}
+.mini-milestones {
+  display: flex;
+  gap: 6px;
+}
+.mini-milestones span {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+.mini-milestones span.done {
+  background: var(--accent);
+}
+.mini-pages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.mini-pages span {
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-elev);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tpl-page,
   .tpl-paper,

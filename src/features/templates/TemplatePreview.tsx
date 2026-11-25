@@ -104,6 +104,25 @@ function PageBody({ kind }: { kind: PageKind }) {
         </span>
       </span>
     );
+  if (kind === 'project')
+    // Projet (C2.4) : avancement des jalons, puis les pages du projet.
+    return (
+      <span className="mini-project">
+        <span className="mini-progress">
+          <span />
+        </span>
+        <span className="mini-milestones">
+          <span className="done" />
+          <span />
+          <span />
+        </span>
+        <span className="mini-pages">
+          <span />
+          <span />
+          <span />
+        </span>
+      </span>
+    );
   if (kind === 'folder')
     return (
       <span className="mini-folder">

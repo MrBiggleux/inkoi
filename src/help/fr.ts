@@ -337,6 +337,7 @@ export const fr: HelpContent = {
             'Une page **Projet** montre l’**état** (idée, en cours, en pause, terminé), le **début** et l’**échéance** (avec les jours restants) et une **description**.',
             'Les **jalons** forment une frise : cochez-les une fois atteints, datez-les ; un jalon dépassé est signalé **En retard**. Alt + ↑ / ↓ les réordonne. La barre d’avancement compte les jalons atteints.',
             '**Pages du projet** : **Rattacher une page** cherche n’importe quelle page et la range par rôle (idées, documents, diagrammes, roadmap, tâches) ; le rôle se change sur sa carte. Les pages créées par **Nouvelle page** se rangent sous le projet et y apparaissent d’elles-mêmes. Une page rattachée voit le projet dans ses rétroliens.',
+            'Le modèle **Projet logiciel** crée une page Projet complète : carte mentale des idées, roadmap avec dépendances fléchées, tableau des tâches en kanban et notes de version, déjà rangées par rôle, avec trois jalons.',
             '**Tâches datées** : les échéances de toutes les pages du projet, à cocher sans quitter la page. **Mentionné dans** liste les pages qui citent le projet.',
           ],
         },

@@ -66,6 +66,65 @@ export const samples = {
     },
   },
 
+  /** Modèle « Projet logiciel » (C2.4). */
+  software: {
+    title: 'Mon application',
+    description:
+      'Une application de bureau simple et rapide. Objectif : une 1.0 stable, utilisée chaque jour par ses premiers utilisateurs.',
+    milestones: { mvp: 'MVP utilisable', beta: 'Bêta privée', v1: 'Version 1.0' },
+    ideas: {
+      title: 'Idées',
+      users: 'Utilisateurs',
+      needs: 'Besoins',
+      personas: 'Profils types',
+      features: 'Fonctions',
+      core: 'Fonctions essentielles',
+      sync: 'Synchronisation',
+      export: 'Export',
+      tech: 'Technique',
+      architecture: 'Architecture',
+      tests: 'Tests automatisés',
+      perf: 'Performances',
+      launch: 'Lancement',
+      site: 'Site',
+      announce: 'Annonce',
+    },
+    roadmap: {
+      title: 'Roadmap',
+      phases: { discovery: 'Découverte', mvp: 'MVP', beta: 'Bêta', v1: 'Version 1.0' },
+      rows: {
+        interviews: 'Entretiens utilisateurs',
+        mockups: 'Maquettes',
+        foundation: 'Socle technique',
+        core: 'Fonctions essentielles',
+        beta: 'Bêta privée',
+        fixes: 'Corrections et finitions',
+        release: 'Sortie de la 1.0',
+      },
+    },
+    tasks: {
+      title: 'Tâches',
+      rows: {
+        ci: 'Mettre en place l’intégration continue',
+        schema: 'Schéma de la base de données',
+        login: 'Écran d’accueil',
+        sync: 'Synchronisation hors ligne',
+        crash: 'Plantage à l’ouverture d’un gros fichier',
+        docs: 'Guide de démarrage',
+        keyboard: 'Navigation au clavier',
+        icon: 'Icône de l’application',
+      },
+    },
+    notes: {
+      title: 'Notes de version',
+      intro: 'Ce qui change à chaque version, écrit pour les utilisateurs.',
+      next: 'Prochaine version',
+      added: 'Ajouts',
+      fixed: 'Corrections',
+      addedItem: 'Synchronisation hors ligne entre ses appareils.',
+      fixedItem: 'Un gros fichier s’ouvre sans planter.',
+    },
+  },
   planning: {
     title: 'Planning du lancement',
     props: {

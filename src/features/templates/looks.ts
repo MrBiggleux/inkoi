@@ -27,6 +27,7 @@ export const TEMPLATE_STYLES = {
   // Travail : feuilles nettes, accents francs.
   projet: { look: { accent: 'teal' }, cover: { id: 'teal', pattern: 'grid' } },
   planning: { look: { accent: 'plum' }, cover: { id: 'plum', pattern: 'grid' } },
+  logiciel: { look: { accent: 'teal' }, cover: { id: 'ink', pattern: 'grid' } },
   crm: { look: { accent: 'terracotta' }, cover: { id: 'terracotta', pattern: 'linen' } },
   devis: { look: { accent: 'ink' }, cover: { id: 'ink', pattern: 'plain' } },
   reunion: {

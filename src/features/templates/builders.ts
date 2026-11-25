@@ -1,3 +1,4 @@
+import type { LinkRole } from '@/features/project/model';
 import { emptyNotebook } from '@/lib/notebook';
 /**
  * Petits constructeurs pour écrire les modèles de façon lisible :
@@ -31,6 +32,8 @@ export interface TemplatePage {
   /** Étiquettes de la page (`page_meta.tags`) : exemples de la démo. */
   tags?: string[];
   children?: TemplatePage[];
+  /** Sous un projet (C2.4) : rôle de la page dans le projet, qui l'y rattache. */
+  projectRole?: LinkRole;
   /** Apparence propre (`page_meta.appearance`) : rôle d'une partie de livre (L1.2)… */
   appearance?: Record<string, unknown>;
 }

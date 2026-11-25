@@ -10,6 +10,7 @@ import { emptyDiagram } from '@/features/diagram/ops';
 import { shapeDef } from '@/features/diagram/library';
 import type { DiagramEdge, DiagramHue, DiagramNode, ShapeKind } from '@/features/diagram/model';
 import { emptyPortfolio } from '@/features/portfolio/ops';
+import { outlineToMindmap, type OutlineItem } from '@/features/diagram/diagramAi';
 import { INKS } from '@/features/theme/contentColors';
 import { uid } from '@/lib/id';
 import { trackerSheets } from '@/features/journal/trackerSheets';
@@ -542,6 +543,242 @@ const planningTemplate = template({
           { name: t('samples.planning.views.board'), type: 'board', by: P.status },
         ],
       ),
+    };
+  },
+});
+
+/**
+ * « Projet logiciel » (C2.4) : une page Projet et, rangées dessous, une carte mentale d'idées,
+ * une roadmap fléchée (chronologie avec dépendances), le tableau des tâches et les notes de
+ * version. De quoi piloter Inkoi lui-même.
+ */
+const softwareTemplate = template({
+  id: 'logiciel',
+  category: 'travail',
+  icon: '🧭',
+  kind: 'project',
+  features: ['mindmap', 'dependencies', 'kanban', 'milestones'],
+  build: () => {
+    type SW = Messages['samples']['software'];
+    const idea = (key: keyof SW['ideas'], ...children: (keyof SW['ideas'])[]): OutlineItem => ({
+      text: t(`samples.software.ideas.${key}`),
+      children: children.map((c) => ({ text: t(`samples.software.ideas.${c}`), children: [] })),
+    });
+    const ideas = outlineToMindmap(
+      {
+        title: t('samples.software.title'),
+        items: [
+          idea('users', 'needs', 'personas'),
+          idea('features', 'core', 'sync', 'export'),
+          idea('tech', 'architecture', 'tests', 'perf'),
+          idea('launch', 'site', 'announce'),
+        ],
+      },
+      t('samples.software.title'),
+    );
+    // Roadmap : reprend les propriétés du modèle « Planning de projet ».
+    const R = {
+      task: t('samples.planning.props.task'),
+      phase: t('samples.planning.props.phase'),
+      start: t('samples.planning.props.start'),
+      end: t('samples.planning.props.end'),
+      progress: t('samples.planning.props.progress'),
+      dependsOn: t('samples.planning.props.dependsOn'),
+    };
+    const phase = (key: keyof SW['roadmap']['phases']) =>
+      t(`samples.software.roadmap.phases.${key}`);
+    const step = (key: keyof SW['roadmap']['rows']) => t(`samples.software.roadmap.rows.${key}`);
+    const roadmap: TemplatePage = {
+      kind: 'database',
+      title: t('samples.software.roadmap.title'),
+      icon: '🗺️',
+      projectRole: 'roadmap',
+      content: database(
+        [
+          { name: R.task, type: 'title' },
+          {
+            name: R.phase,
+            type: 'select',
+            options: [
+              `${phase('discovery')}:purple`,
+              `${phase('mvp')}:blue`,
+              `${phase('beta')}:orange`,
+              `${phase('v1')}:green`,
+            ],
+          },
+          { name: R.start, type: 'date' },
+          { name: R.end, type: 'date' },
+          { name: R.progress, type: 'number', numberFormat: 'percent' },
+          { name: R.dependsOn, type: 'relation' },
+        ],
+        (
+          [
+            ['interviews', 'discovery', -10, -4, 1, []],
+            ['mockups', 'discovery', -3, 3, 0.6, ['interviews']],
+            ['foundation', 'mvp', -2, 8, 0.3, ['interviews']],
+            ['core', 'mvp', 9, 30, 0, ['foundation', 'mockups']],
+            ['beta', 'beta', 31, 44, 0, ['core']],
+            ['fixes', 'beta', 45, 56, 0, ['beta']],
+            ['release', 'v1', 60, null, 0, ['fixes']],
+          ] as [
+            keyof SW['roadmap']['rows'],
+            keyof SW['roadmap']['phases'],
+            number,
+            number | null,
+            number,
+            (keyof SW['roadmap']['rows'])[],
+          ][]
+        ).map(([key, ph, from, to, done, after]) => ({
+          [R.task]: step(key),
+          [R.phase]: phase(ph),
+          [R.start]: day(from),
+          ...(to !== null && { [R.end]: day(to) }),
+          [R.progress]: done,
+          [R.dependsOn]: after.map(step),
+        })),
+        [
+          {
+            name: t('samples.planning.views.planning'),
+            type: 'timeline',
+            by: R.start,
+            end: R.end,
+            progress: R.progress,
+            group: R.phase,
+            scale: 'week',
+            dependency: R.dependsOn,
+          },
+          { name: t('samples.planning.views.table'), type: 'table', sort: [R.start, 'asc'] },
+        ],
+      ),
+    };
+    // Tâches : reprend les étapes, types et priorités du modèle « Gestion de projet ».
+    const T = {
+      ticket: t('samples.project.props.ticket'),
+      stage: t('samples.project.props.stage'),
+      type: t('samples.project.props.type'),
+      priority: t('samples.project.props.priority'),
+      estimate: t('samples.project.props.estimate'),
+    };
+    type PR = Messages['samples']['project'];
+    const stage = (key: keyof PR['stages']) => t(`samples.project.stages.${key}`);
+    const type = (key: keyof PR['types']) => t(`samples.project.types.${key}`);
+    const priority = (key: keyof PR['priorities']) => t(`samples.project.priorities.${key}`);
+    const tasks: TemplatePage = {
+      kind: 'database',
+      title: t('samples.software.tasks.title'),
+      icon: '✅',
+      projectRole: 'tasks',
+      content: database(
+        [
+          { name: T.ticket, type: 'title' },
+          {
+            name: T.stage,
+            type: 'select',
+            options: [
+              `${stage('backlog')}:gray`,
+              `${stage('todo')}:yellow`,
+              `${stage('doing')}:blue`,
+              `${stage('review')}:purple`,
+              `${stage('shipped')}:green!`,
+            ],
+          },
+          {
+            name: T.type,
+            type: 'select',
+            options: [
+              `${type('feature')}:blue`,
+              `${type('bug')}:red`,
+              `${type('design')}:pink`,
+              `${type('tech')}:gray`,
+            ],
+          },
+          {
+            name: T.priority,
+            type: 'select',
+            options: [
+              `${priority('high')}:red`,
+              `${priority('medium')}:yellow`,
+              `${priority('low')}:gray`,
+            ],
+          },
+          { name: T.estimate, type: 'number' },
+        ],
+        (
+          [
+            ['ci', 'shipped', 'tech', 'high', 2],
+            ['schema', 'review', 'tech', 'high', 3],
+            ['login', 'doing', 'design', 'medium', 3],
+            ['sync', 'todo', 'feature', 'high', 8],
+            ['crash', 'todo', 'bug', 'high', 2],
+            ['keyboard', 'backlog', 'feature', 'medium', 5],
+            ['docs', 'backlog', 'design', 'low', 2],
+            ['icon', 'backlog', 'design', 'low', 1],
+          ] as [
+            keyof SW['tasks']['rows'],
+            keyof PR['stages'],
+            keyof PR['types'],
+            keyof PR['priorities'],
+            number,
+          ][]
+        ).map(([key, st, ty, pr, points]) => ({
+          [T.ticket]: t(`samples.software.tasks.rows.${key}`),
+          [T.stage]: stage(st),
+          [T.type]: type(ty),
+          [T.priority]: priority(pr),
+          [T.estimate]: points,
+        })),
+        [
+          { name: t('samples.project.views.board'), type: 'board', by: T.stage },
+          { name: t('samples.project.views.all'), type: 'table' },
+        ],
+      ),
+    };
+    const notes: TemplatePage = {
+      kind: 'document',
+      title: t('samples.software.notes.title'),
+      icon: '📝',
+      projectRole: 'document',
+      content: doc(
+        p(t('samples.software.notes.intro')),
+        h(2, t('samples.software.notes.next')),
+        h(3, t('samples.software.notes.added')),
+        bullets(t('samples.software.notes.addedItem')),
+        h(3, t('samples.software.notes.fixed')),
+        bullets(t('samples.software.notes.fixedItem')),
+      ),
+    };
+    return {
+      kind: 'project',
+      title: t('samples.software.title'),
+      icon: '🧭',
+      content: {
+        status: 'active',
+        description: t('samples.software.description'),
+        start: day(-10),
+        target: day(60),
+        milestones: [
+          { id: uid(), title: t('samples.software.milestones.mvp'), date: day(30), done: false },
+          { id: uid(), title: t('samples.software.milestones.beta'), date: day(44), done: false },
+          { id: uid(), title: t('samples.software.milestones.v1'), date: day(60), done: false },
+        ],
+        links: [],
+      },
+      children: [
+        ...(ideas
+          ? [
+              {
+                kind: 'diagram' as const,
+                title: t('samples.software.ideas.title'),
+                icon: '💡',
+                projectRole: 'idea' as const,
+                content: ideas,
+              },
+            ]
+          : []),
+        roadmap,
+        tasks,
+        notes,
+      ],
     };
   },
 });
@@ -1515,6 +1752,7 @@ export const TEMPLATES: Template[] = [
   weekTemplate,
   projectTemplate,
   planningTemplate,
+  softwareTemplate,
   crmTemplate,
   meetingTemplate,
   invoiceTemplate,

@@ -337,6 +337,7 @@ export const sr: HelpContent = {
             'Stranica **Projekat** prikazuje **stanje** (ideja, u toku, pauziran, završen), **početak** i **rok** (sa preostalim danima) i **opis**.',
             '**Prekretnice** čine vremensku liniju: označite ih kad su dostignute, dodelite im datum; prekretnica kojoj je prošao rok označena je sa **Kasni**. Alt + ↑ / ↓ menja redosled. Traka napretka broji dostignute prekretnice.',
             '**Stranice projekta**: **Priključi stranicu** traži bilo koju stranicu i raspoređuje je po ulozi (ideje, dokumenti, dijagrami, plan, zadaci); uloga se menja na njenoj kartici. Stranice napravljene sa **Nova stranica** smeštaju se ispod projekta i same se pojavljuju. Priključena stranica vidi projekat u povratnim vezama.',
+            'Šablon **Softverski projekat** pravi kompletnu stranicu Projekat: mentalnu mapu ideja, plan razvoja sa strelicama zavisnosti, kanban tablu zadataka i beleške o izdanju, već razvrstane po ulozi, sa tri prekretnice.',
             '**Zadaci sa datumom**: rokovi svih stranica projekta, označavaju se bez napuštanja stranice. **Pominje se u** navodi stranice koje pominju projekat.',
           ],
         },

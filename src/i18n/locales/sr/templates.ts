@@ -29,6 +29,8 @@ export const templates: Messages['templates'] = {
     saved: 'Šablon je sačuvan u „Moji šabloni”',
   },
   features: {
+    mindmap: 'Mapa uma',
+    dependencies: 'Zavisnosti',
     bookChapters: 'Korice i poglavlja',
     notesIndex: 'Napomene i indeks',
     pdfEpub: 'Izvoz u PDF i EPUB',
@@ -69,6 +71,11 @@ export const templates: Messages['templates'] = {
     printable: 'Štampa',
   },
   catalog: {
+    logiciel: {
+      name: 'Softverski projekat',
+      description:
+        'Stranica Projekat sa mapom ideja, planom razvoja sa strelicama, tablom zadataka i beleškama o izdanju.',
+    },
     roman: {
       name: 'Roman',
       description: 'Knjiga spremna za pisanje: korice, naslovna strana, sadržaj i tri poglavlja.',

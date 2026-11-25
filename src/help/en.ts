@@ -330,6 +330,7 @@ export const en: HelpContent = {
             'A **Project** page shows the **status** (idea, in progress, on hold, done), the **start** and **due** dates (with the days left) and a **description**.',
             '**Milestones** form a timeline: tick them once reached, give them a date; an overdue one is marked **Late**. Alt + ↑ / ↓ reorders them. The progress bar counts the milestones reached.',
             '**Project pages**: **Attach a page** searches any page and sorts it by role (ideas, documents, diagrams, roadmap, tasks); the role is changed on its card. Pages made with **New page** are stored under the project and show up on their own. An attached page sees the project in its backlinks.',
+            'The **Software project** template creates a complete Project page: a mind map of ideas, a roadmap with dependency arrows, a kanban task board and release notes, already sorted by role, with three milestones.',
             '**Dated tasks**: the due items of every project page, ticked without leaving the page. **Mentioned in** lists the pages that cite the project.',
           ],
         },

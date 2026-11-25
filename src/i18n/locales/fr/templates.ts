@@ -33,6 +33,8 @@ export const templates = {
   },
   /** Points forts affichés sur les cartes (pastilles). */
   features: {
+    mindmap: 'Carte mentale',
+    dependencies: 'Dépendances',
     bookChapters: 'Couverture et chapitres',
     notesIndex: 'Notes et index',
     pdfEpub: 'Export PDF et EPUB',
@@ -74,6 +76,11 @@ export const templates = {
   },
   /** Nom et description de chaque modèle (par identifiant). */
   catalog: {
+    logiciel: {
+      name: 'Projet logiciel',
+      description:
+        'Une page Projet avec sa carte d’idées, sa roadmap fléchée, le tableau des tâches et les notes de version.',
+    },
     roman: {
       name: 'Roman',
       description:
