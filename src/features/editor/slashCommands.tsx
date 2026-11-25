@@ -649,6 +649,17 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         },
       },
       {
+        id: 'githubPulls',
+        icon: <ConnectorMark id="github" size={34} />,
+        keywords: ['github', 'pull', 'request', 'pr', 'relire', 'review', 'revue', 'gh'],
+        run: (e, r) =>
+          e.chain().focus().deleteRange(r).insertContent({ type: 'githubPullRequests' }).run(),
+        available: () => {
+          const { enabled, accounts } = useGitHub.getState();
+          return enabled && accounts.length > 0;
+        },
+      },
+      {
         id: 'jiraList',
         icon: <ConnectorMark id="jira" size={34} />,
         keywords: ['jira', 'liste', 'filtre', 'jql', 'requete', 'tickets', 'list', 'filter'],

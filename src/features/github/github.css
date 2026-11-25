@@ -223,3 +223,125 @@
 .gh-column-dot[data-hue='purple'] {
   --dot: var(--hue-purple);
 }
+
+/* Pull requests (C3.8) : lignes de la vue et du bloc de l'éditeur. */
+.gh-pr.open {
+  color: var(--ok);
+}
+.gh-pr.draft {
+  color: var(--text-faint);
+}
+.gh-pr.merged {
+  color: var(--accent);
+}
+.gh-pull-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gh-pull {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 12px;
+  border-bottom: var(--border-line);
+}
+.gh-pull.compact {
+  min-height: 44px;
+  padding: 2px 8px;
+}
+.gh-pull:last-child {
+  border-bottom: 0;
+}
+.gh-pull:hover {
+  background: var(--bg-hover);
+}
+.gh-pull-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gh-pull-main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gh-pull-title {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-pull-meta {
+  font-size: 0.78rem;
+}
+.gh-pull-badges {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gh-pull-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px;
+  border: var(--border-line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.gh-pull-badge.ok {
+  color: var(--ok);
+}
+.gh-pull-badge.ko {
+  border-color: var(--error);
+  color: var(--error);
+}
+.gh-pull-badge.wait {
+  color: var(--warn);
+}
+.gh-pull-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.78rem;
+}
+
+/* Bloc « Pull requests GitHub » de l'éditeur (C3.8). */
+.gh-pulls-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: default;
+}
+.gh-pulls-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.gh-pulls-head .spacer {
+  flex: 1;
+}
+.gh-pulls-more {
+  align-self: flex-start;
+}
+.gh-pulls-card .gh-pull-list {
+  margin: 0;
+  padding: 0;
+}

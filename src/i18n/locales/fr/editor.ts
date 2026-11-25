@@ -138,6 +138,10 @@ export const editor = {
         title: 'Issue GitHub',
         hint: 'Référence owner/dépôt#123 ou adresse de l’issue',
       },
+      githubPulls: {
+        title: 'Pull requests GitHub',
+        hint: 'À relire, les miennes, assignées ou des dépôts suivis',
+      },
       jiraList: {
         title: 'Liste Jira',
         hint: "Tickets d'un filtre enregistré ou d'une requête JQL",
@@ -325,6 +329,15 @@ export const editor = {
   },
 
   /** Blocs Jira et Confluence. */
+  githubPulls: {
+    list: 'Liste de pull requests',
+    setup: 'Connectez GitHub dans les réglages pour afficher des pull requests.',
+    more: {
+      one: '{count} autre dans la vue Pull requests',
+      other: '{count} autres dans la vue Pull requests',
+    },
+    openView: 'Ouvrir la vue Pull requests',
+  },
   github: {
     placeholder: 'owner/dépôt#123 ou adresse de l’issue',
     show: 'Afficher',

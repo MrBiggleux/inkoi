@@ -203,6 +203,72 @@ function jiraCollection(node: PMNode): PMNode[] {
   return [head, { type: 'dataTable', attrs: { table } }];
 }
 
+/**
+ * Bloc « Pull requests GitHub » (C3.8) : titre de la liste, puis un tableau des PR enregistrées
+ * dans le bloc (dépôt et numéro, titre, auteur, état).
+ */
+function githubPullsCollection(node: PMNode): PMNode[] {
+  const list = ['review', 'authored', 'assigned', 'watched'].includes(String(node.attrs?.list))
+    ? String(node.attrs?.list)
+    : 'review';
+  const items =
+    (
+      node.attrs?.result as {
+        items?: {
+          repo: string;
+          number: number;
+          title: string;
+          author: string;
+          state: string;
+          draft: boolean;
+          checks?: string | null;
+          review?: string | null;
+          conflicts?: boolean | null;
+        }[];
+      } | null
+    )?.items ?? [];
+  const head: PMNode = {
+    type: 'paragraph',
+    content: [
+      textNode(`GitHub · ${t(`github.pulls.lists.${list}` as 'github.pulls.lists.review')}`, [
+        { type: 'bold' },
+      ]),
+    ],
+  };
+  if (!items.length) return [head];
+  const status = (pr: (typeof items)[number]) =>
+    [
+      pr.draft ? t('github.pulls.draft') : null,
+      pr.checks === 'success'
+        ? t('github.pulls.checks.success')
+        : pr.checks === 'failure'
+          ? t('github.pulls.checks.failure')
+          : pr.checks === 'pending'
+            ? t('github.pulls.checks.pending')
+            : null,
+      pr.review === 'approved'
+        ? t('github.pulls.review.approved')
+        : pr.review === 'changes-requested'
+          ? t('github.pulls.review.changes')
+          : pr.review === 'review-required'
+            ? t('github.pulls.review.required')
+            : null,
+      pr.conflicts ? t('github.pulls.conflicts') : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  const table = {
+    headers: [
+      t('exporting.github.pull'),
+      t('exporting.github.title'),
+      t('exporting.github.author'),
+      t('exporting.github.status'),
+    ],
+    rows: items.map((pr) => [`${pr.repo}#${pr.number}`, pr.title, `@${pr.author}`, status(pr)]),
+  };
+  return [head, { type: 'dataTable', attrs: { table } }];
+}
+
 interface ExportedPage {
   title: string;
   url: string;
@@ -323,6 +389,8 @@ function simplify(node: PMNode): PMNode[] {
       return jiraCollection(node);
     case 'confluenceList':
       return confluenceCollection(node);
+    case 'githubPullRequests':
+      return githubPullsCollection(node);
     case 'confluencePage':
       return confluenceCard(node);
     case 'pageLink':

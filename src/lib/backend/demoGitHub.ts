@@ -21,6 +21,7 @@ import {
 import type { FlushReport, GitHubRead, GitHubWrite, OutboxChoice, OutboxItem } from '../types';
 import { BackendError } from './errors';
 import { createDemoProjects } from './demoGitHubProjects';
+import { demoPullRequests } from './demoGitHubPulls';
 
 /*
  * GitHub simulé pour le moteur de démonstration (`demo.ts`), mêmes règles que le connecteur du
@@ -52,6 +53,7 @@ export const GITHUB_DEMO_ACTIONS: ActionSpec[] = [
   'comment_issue',
   'issue_snapshots',
   'repository_overview',
+  'pull_request_lists',
   'projects',
   'account_projects',
   'project_board',
@@ -487,6 +489,13 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
           viewer: ME.login,
         };
         return list;
+      }
+      case 'pull_request_lists': {
+        const found = account(input.accountId);
+        const owners = (Array.isArray(input.owners) ? input.owners : [])
+          .filter((o): o is string => typeof o === 'string' && /^[A-Za-z0-9-]+$/.test(o))
+          .slice(0, 5);
+        return demoPullRequests(owners, found.login || ME.login, LABELS);
       }
       case 'repository_overview': {
         account(input.accountId);

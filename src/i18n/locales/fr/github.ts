@@ -236,4 +236,41 @@ export const github = {
     pushed: 'envoi {when}',
     openRepo: 'Ouvrir {repo} sur GitHub',
   },
+
+  /** Pull requests (C3.8) : vue `GitHubPulls` et bloc de l'éditeur. */
+  pulls: {
+    heading: 'Pull requests',
+    setupTitle: 'Connectez GitHub pour suivre vos pull requests',
+    offline: 'Hors ligne : pull requests du {date}',
+    search: 'Rechercher une pull request',
+    lists: {
+      review: 'À relire',
+      authored: 'Les miennes',
+      assigned: 'Assignées',
+      watched: 'Dépôts suivis',
+    },
+    empty: {
+      review: 'Aucune relecture ne vous attend.',
+      authored: 'Aucune pull request ouverte à votre nom.',
+      assigned: 'Aucune pull request ne vous est assignée.',
+      watched: 'Aucune pull request ouverte dans les dépôts suivis.',
+    },
+    owners: 'Dépôts suivis de',
+    addOwner: 'Ajouter un compte ou une organisation',
+    removeOwner: 'Ne plus suivre {owner}',
+    noOwners: 'Ajoutez jusqu’à cinq comptes ou organisations.',
+    more: '{shown} pull requests affichées sur {total}.',
+    draft: 'Brouillon',
+    conflicts: 'Conflits',
+    checks: {
+      success: 'Vérifications réussies',
+      failure: 'Vérifications en échec',
+      pending: 'Vérifications en cours',
+    },
+    review: {
+      approved: 'Approuvée',
+      changes: 'Changements demandés',
+      required: 'Relecture attendue',
+    },
+  },
 };

@@ -121,6 +121,10 @@ export const editor: Messages['editor'] = {
         title: 'GitHub issue',
         hint: 'Referenca vlasnik/repozitorijum#123 ili adresa issue-a',
       },
+      githubPulls: {
+        title: 'GitHub pull request-ovi',
+        hint: 'Za pregled, moji, dodeljeni ili iz praćenih repozitorijuma',
+      },
       jiraList: { title: 'Jira lista', hint: 'Tiketi iz sačuvanog filtera ili JQL upita' },
       jiraMine: { title: 'Moji Jira tiketi', hint: 'Nezavršeni tiketi dodeljeni meni' },
       jiraBoard: { title: 'Jira tabla', hint: 'Scrum ili Kanban tabla projekta' },
@@ -298,6 +302,16 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  githubPulls: {
+    list: 'Lista pull request-ova',
+    setup: 'Povežite GitHub u podešavanjima da biste prikazali pull request-ove.',
+    more: {
+      one: 'Još {count} u prikazu Pull request-ovi',
+      few: 'Još {count} u prikazu Pull request-ovi',
+      other: 'Još {count} u prikazu Pull request-ovi',
+    },
+    openView: 'Otvori prikaz Pull request-ovi',
+  },
   github: {
     placeholder: 'vlasnik/repozitorijum#123 ili adresa issue-a',
     show: 'Prikaži',

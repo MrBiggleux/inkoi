@@ -40,6 +40,7 @@ export const exporting: Messages['exporting'] = {
   embed: 'Ugrađeni sadržaj',
   embedLine: '▶ {provider}: ',
   databaseView: '▤ Prikaz baze podataka (izvezite bazu za njen sadržaj)',
+  github: { pull: 'Pull request', title: 'Naslov', author: 'Autor', status: 'Stanje' },
   jira: {
     board: 'Jira tabla',
     mine: 'Moji Jira tiketi',

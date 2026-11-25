@@ -214,7 +214,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   clavier), liste, filtre façon GitHub, ajout d'une issue, consultation et déplacements hors ligne ; un élément de
   roadmap (ligne d'une chronologie) ou une page reliés à une issue en montrent l'état, et l'issue liste les pages qui
   la citent ; **Dépôts GitHub** : vue d'ensemble des dépôts du compte et des organisations (langage, étoiles, issues et
-  PR ouvertes, dernier envoi), filtres, recherche et tri, liste virtualisée, consultable hors ligne
+  PR ouvertes, dernier envoi), filtres, recherche et tri, liste virtualisée, consultable hors ligne ; **Pull requests
+  GitHub** : à relire, les miennes, assignées et celles des dépôts suivis, avec vérifications, relecture et conflits,
+  consultables hors ligne, et un bloc « Pull requests » dans les documents
 - 🔄 **Synchronisation entre appareils**, chiffrée de bout en bout : par un dossier que vous synchronisez déjà
   (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
   dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page

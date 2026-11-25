@@ -41,6 +41,7 @@ export const exporting = {
   embed: 'Intégration',
   embedLine: '▶ {provider} : ',
   databaseView: "▤ Vue d'une base de données (exportez la base pour son contenu)",
+  github: { pull: 'Pull request', title: 'Titre', author: 'Auteur', status: 'État' },
   jira: {
     board: 'Tableau Jira',
     mine: 'Mes tickets Jira',

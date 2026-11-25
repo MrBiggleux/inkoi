@@ -1,4 +1,4 @@
-import { BookMarked, CircleDot, SquareKanban } from 'lucide-react';
+import { BookMarked, CircleDot, GitPullRequest, SquareKanban } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore, type GitHubTab } from '@/store/ui';
 import './github.css';
@@ -11,6 +11,7 @@ export function GitHubTabs({ current }: { current: GitHubTab }) {
   const t = useT();
   const tabs: { id: GitHubTab; label: string; icon: typeof CircleDot }[] = [
     { id: 'issues', label: t('github.issues.heading'), icon: CircleDot },
+    { id: 'pulls', label: t('github.pulls.heading'), icon: GitPullRequest },
     { id: 'projects', label: t('github.projects.heading'), icon: SquareKanban },
     { id: 'repos', label: t('github.repos.heading'), icon: BookMarked },
   ];
