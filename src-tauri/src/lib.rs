@@ -4,6 +4,7 @@
 mod error;
 
 mod ai;
+mod ai_tools;
 mod background;
 mod books;
 mod commands;
@@ -243,6 +244,11 @@ pub fn run() {
             commands::settings_set,
             ai::ai_complete,
             ai::ai_cancel,
+            ai_tools::ai_tools,
+            ai_tools::ai_converse,
+            ai_tools::ai_tool_run,
+            ai_tools::ai_tool_log,
+            ai_tools::ai_tool_log_clear,
             ai::ai_transcribe,
             ai::ai_status,
             ai::ai_check,

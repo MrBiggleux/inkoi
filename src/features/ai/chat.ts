@@ -1,4 +1,5 @@
 import type { AiRequest } from '@/lib/ai';
+import type { ToolActivity } from '@/lib/ai/tools';
 
 /**
  * Discussion avec l'IA (#7) : logique pure, testée (`chat.test.ts`). Le contrat d'Inkoi envoie une
@@ -13,6 +14,8 @@ export interface ChatMessage {
   text: string;
   /** Réponse interrompue (Arrêter) ou en erreur. */
   cancelled?: boolean;
+  /** Appels d'outils des connecteurs faits pour cette réponse (C4b.1). */
+  tools?: ToolActivity[];
   error?: boolean;
 }
 
@@ -74,6 +77,10 @@ export function chatRequest(messages: readonly ChatMessage[], page: ChatPage | n
     : (last?.text ?? '');
   return { system, prompt, maxTokens: 4096 };
 }
+
+/** Consigne ajoutée quand les outils des connecteurs sont proposés (C4b.1). */
+export const TOOLS_HINT =
+  "\n\nTu peux utiliser les outils des connecteurs de l'utilisateur (GitHub, Jira…) pour lire ses données ou agir pour lui. Une écriture n'est faite qu'après son accord explicite : propose-la, n'en fais pas plus que demandé, et dis-lui ce qui a été fait ou refusé.";
 
 /** Actions personnelles lues telles quelles : entrées incomplètes ou en double retirées. */
 export function readPersonalActions(value: unknown): PersonalAction[] {

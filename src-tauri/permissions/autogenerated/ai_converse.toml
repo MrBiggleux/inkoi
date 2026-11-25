@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-converse"
+description = "Enables the ai_converse command without any pre-configured scope."
+commands.allow = ["ai_converse"]
+
+[[permission]]
+identifier = "deny-ai-converse"
+description = "Denies the ai_converse command without any pre-configured scope."
+commands.deny = ["ai_converse"]

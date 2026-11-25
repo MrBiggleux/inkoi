@@ -13,6 +13,7 @@ import { useWorkspace } from '@/store/workspace';
 import { insertAfterSelection } from './aiText';
 import type { ChatMessage } from './chat';
 import { MarkdownText } from './MarkdownText';
+import { ConfirmWrite, ToolActivityList } from './ToolBits';
 import './chat.css';
 
 /**
@@ -26,6 +27,9 @@ export function ChatPanel() {
   const messages = useChat((s) => s.messages);
   const running = useChat((s) => s.running);
   const includePage = useChat((s) => s.includePage);
+  const toolsOn = useChat((s) => s.toolsOn);
+  const tools = useChat((s) => s.tools);
+  const pending = useChat((s) => s.pending);
   const actions = usePersonalActions((s) => s.actions);
   const actionsLoaded = usePersonalActions((s) => s.loaded);
   // Relus pour suivre la page ouverte et son verrou (le libellé de l'accord en dépend).
@@ -38,11 +42,15 @@ export function ChatPanel() {
   useEffect(() => {
     if (!actionsLoaded) void usePersonalActions.getState().load();
   }, [actionsLoaded]);
+  // Outils des connecteurs (C4b.1) : relus à l'ouverture (connecteurs ou fournisseur changés).
+  useEffect(() => {
+    if (enabled) void useChat.getState().loadTools();
+  }, [enabled]);
   // La dernière réponse reste visible pendant qu'elle s'écrit.
   useEffect(() => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [messages, pending]);
 
   if (!enabled)
     return (
@@ -77,6 +85,22 @@ export function ChatPanel() {
           />
           <span className={typeof page === 'object' ? '' : 'faint'}>{shareLabel}</span>
         </label>
+        {tools && tools.tools.length > 0 && (
+          <label className="chat-share">
+            <Switch
+              on={toolsOn && tools.supported}
+              disabled={!tools.supported}
+              label={t('ai.tools.toggle')}
+              onChange={(on) => useChat.getState().setToolsOn(on)}
+            />
+            <span
+              className={tools.supported ? '' : 'faint'}
+              title={tools.supported ? t('ai.tools.toggleHint') : t('ai.tools.unsupported')}
+            >
+              {t('ai.tools.toggle')}
+            </span>
+          </label>
+        )}
         <button
           className="icon-btn"
           title={t('ai.chat.new')}
@@ -99,6 +123,7 @@ export function ChatPanel() {
         {messages.map((m, i) => (
           <Message key={m.id} message={m} writing={running && i === messages.length - 1} />
         ))}
+        {pending && <ConfirmWrite pending={pending} />}
       </div>
 
       {actions.length > 0 && (
@@ -181,6 +206,7 @@ const Message = memo(function Message({
   const text = message.role === 'assistant' ? withoutThinking(message.text) : message.text;
   return (
     <div className={`chat-message ${message.role}${message.error ? ' error' : ''}`}>
+      {message.tools && <ToolActivityList activity={message.tools} />}
       {message.role === 'assistant' && text ? (
         <MarkdownText text={text} />
       ) : (

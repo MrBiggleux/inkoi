@@ -1,3 +1,11 @@
+import type { Reply } from '@bestiaire/ai';
+import type {
+  AiConverseRequest,
+  AiToolResult,
+  AiTools,
+  ToolDecision,
+  ToolLogEntry,
+} from '../ai/tools';
 import type { AiRequest, AiService, AiStatus, AiText, CopilotStatus } from '../ai/types';
 import type { ArchiveManifest, ImportReport } from '../archive';
 import type { ConnectorInfo } from '../connectors';
@@ -361,6 +369,24 @@ export interface Backend {
     onText: (chunk: string) => void,
   ): Promise<AiText>;
   aiCancel(opId: string): Promise<void>;
+  /* Outils de l'IA (C4b.1) : actions des connecteurs activés */
+  /** Outils proposables et si le fournisseur réglé sait les appeler. */
+  aiTools(): Promise<AiTools>;
+  /**
+   * Un tour de conversation (texte en flux par `onText`) ; les appels d'outils reviennent dans
+   * la réponse, rien n'est exécuté. Annulable par `aiCancel(opId)`.
+   */
+  aiConverse(
+    request: AiConverseRequest & { opId: string },
+    onText: (chunk: string) => void,
+  ): Promise<Reply>;
+  /**
+   * Exécute un appel d'outil selon la décision de l'utilisateur : une écriture sans
+   * `confirmed` est bloquée (`aiToolNotConfirmed`). Chaque appel est journalisé.
+   */
+  aiToolRun(name: string, input: unknown, decision: ToolDecision): Promise<AiToolResult>;
+  aiToolLog(): Promise<ToolLogEntry[]>;
+  aiToolLogClear(): Promise<void>;
   /**
    * Transcrit une note vocale (pièce jointe) chez le fournisseur des réglages (#322) : le son, et
    * lui seul, est envoyé. Annulable par `aiCancel(opId)` (erreur `cancelled`).

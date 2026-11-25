@@ -73,6 +73,36 @@ export const ai = {
     copied: 'Réponse copiée.',
   },
   /** Actions personnelles (#7) : consignes enregistrées. */
+  /** Outils des connecteurs (C4b.1) : discussion et journal des actions. */
+  tools: {
+    toggle: 'Outils des connecteurs',
+    toggleHint:
+      "L'assistant peut lire vos données GitHub, Jira… ; chaque écriture vous est demandée avant de partir.",
+    unsupported: 'Ce fournisseur ne sait pas utiliser les outils (GitHub Copilot CLI).',
+    calls: 'Outils utilisés',
+    status: {
+      running: 'en cours',
+      awaiting: 'attend votre accord',
+      done: 'fait',
+      refused: 'refusé',
+      failed: 'échec',
+    },
+    confirmTitle: "L'assistant veut agir : {connector} · {action}",
+    allow: 'Autoriser',
+    refuse: 'Refuser',
+    logTitle: 'Journal des actions des outils',
+    logHint:
+      "Chaque appel d'un outil par l'assistant : lecture ou écriture, accepté, refusé ou bloqué. Gardé sur cet appareil (200 entrées au plus).",
+    emptyLog: "Aucune action pour l'instant.",
+    clearLog: 'Effacer le journal',
+    clearLogTitle: 'Effacer le journal des actions des outils ?',
+    outcome: {
+      ok: 'exécutée',
+      failed: 'en échec ({code})',
+      refused: 'refusée',
+      blocked: 'bloquée (sans accord)',
+    },
+  },
   personal: {
     title: 'Mes actions',
     hint: 'Consignes enregistrées, proposées dans le panneau Assistant et dans le menu IA de la sélection.',

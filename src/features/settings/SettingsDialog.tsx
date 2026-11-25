@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { PersonalActionsSettings } from '@/features/ai/PersonalActionsSettings';
+import { ToolLog } from '@/features/ai/ToolBits';
 import { AnimatePresence, motion } from 'motion/react';
 import { Modal } from '@/bestiaire/Modal';
 import { AiSettings } from '@/features/ai/AiSettings';
@@ -101,6 +102,7 @@ export function SettingsDialog() {
                 <>
                   <AiSettings />
                   <PersonalActionsSettings />
+                  <ToolLog />
                 </>
               )}
               {section === 'connectors' && <ConnectorsSettings />}

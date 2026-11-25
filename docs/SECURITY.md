@@ -59,3 +59,20 @@ l'entrée, l'épingle et la marque `locked`.
 - La clé voyage dans le coffre sous ses enveloppes (`journal-keys.enc`) : un autre appareil ouvre le journal avec la
   même phrase. Retirer le verrouillage sur un seul appareil ne suffit pas : la clé revient des autres
   ([SYNC-FORMAT.md](SYNC-FORMAT.md), § 7).
+
+## Outils de l'IA (C4b.1)
+
+L'Assistant peut utiliser les actions des connecteurs activés (GitHub, Jira, Confluence…), seulement si
+l'utilisateur coche « Outils des connecteurs » (désactivé par défaut, non disponible avec Copilot CLI).
+
+- **Lectures et écritures** : seules les actions listées dans `inkoi_connectors::ai_tools::READS` sont des lectures.
+  Toute autre action, y compris une action ajoutée plus tard à un connecteur, est une écriture.
+- **Aucune écriture sans confirmation** : le cœur (`ai_tools::authorize`, `ai_tool_run`) bloque une écriture qui
+  n'arrive pas avec `confirmed` ; l'interface ne l'envoie qu'après un clic sur « Autoriser » dans la carte qui montre
+  ses paramètres. Testé côté cœur et côté interface.
+- **Actions de compte** (connexion, déconnexion, test, synchronisation) : jamais proposées au modèle.
+- **Journal des actions** (`ai.toolLog`, Réglages › IA) : chaque appel, exécuté, refusé ou bloqué, avec ses
+  paramètres abrégés ; 200 entrées au plus, sur l'appareil, effaçable.
+- **Données envoyées** : les résultats des lectures partent au fournisseur d'IA choisi, comme le reste de la
+  discussion. Les pages ne sont pas des outils : seule la page jointe sur accord est envoyée, jamais un journal
+  verrouillé.

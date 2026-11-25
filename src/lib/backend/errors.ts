@@ -35,6 +35,8 @@ export type ErrorCode =
   | 'invalidInput'
   /* IA */
   | 'aiNotConfigured'
+  | 'aiToolUnknown'
+  | 'aiToolNotConfirmed'
   | 'aiDisabled'
   | 'aiConfigInvalid'
   | 'aiApi'

@@ -65,6 +65,35 @@ export const ai: Messages['ai'] = {
     copy: 'Copy',
     copied: 'Answer copied.',
   },
+  tools: {
+    toggle: 'Connector tools',
+    toggleHint:
+      'The assistant can read your GitHub, Jira… data; every write is asked to you before it goes out.',
+    unsupported: 'This provider cannot use tools (GitHub Copilot CLI).',
+    calls: 'Tools used',
+    status: {
+      running: 'running',
+      awaiting: 'awaiting your approval',
+      done: 'done',
+      refused: 'refused',
+      failed: 'failed',
+    },
+    confirmTitle: 'The assistant wants to act: {connector} · {action}',
+    allow: 'Allow',
+    refuse: 'Refuse',
+    logTitle: 'Tool action log',
+    logHint:
+      'Every tool call made by the assistant: read or write, allowed, refused or blocked. Kept on this device (200 entries at most).',
+    emptyLog: 'No actions yet.',
+    clearLog: 'Clear the log',
+    clearLogTitle: 'Clear the tool action log?',
+    outcome: {
+      ok: 'done',
+      failed: 'failed ({code})',
+      refused: 'refused',
+      blocked: 'blocked (not approved)',
+    },
+  },
   personal: {
     title: 'My actions',
     hint: 'Saved instructions, offered in the Assistant panel and in the AI menu of the selection.',

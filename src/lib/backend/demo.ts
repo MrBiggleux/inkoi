@@ -28,6 +28,9 @@ import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
 import { DEMO_ONENOTE_NODES, DEMO_ONENOTE_PAGES, demoOneNoteId } from './demoOneNote';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
+import type { Reply } from '@bestiaire/ai';
+import type { ToolLogEntry, ToolOutcome } from '../ai/tools';
+import { demoToolCatalog, demoToolReply } from './demoAiTools';
 import { createDemoGitHub, GITHUB_DEMO_ACTIONS } from './demoGitHub';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
@@ -908,6 +911,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       throw new BackendError('connectorDisabled', 'github');
   };
   const aiRuns = new Map<string, { cancelled: boolean }>();
+  /** Journal des actions des outils de l'IA (C4b.1), comme le réglage `ai.toolLog` du cœur. */
+  let toolLog: ToolLogEntry[] = [];
   // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
   if (demoParam('future')) {
     const now = new Date().toISOString();
@@ -2082,6 +2087,90 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       } finally {
         aiRuns.delete(request.opId);
       }
+    },
+    async aiTools() {
+      const config = aiConfig();
+      return {
+        supported: !!config && config.provider !== 'copilot',
+        tools: demoToolCatalog(connectors),
+      };
+    },
+    /* Un tour de conversation simulé (C4b.1) : appels d'outils GitHub, ou réponse ordinaire. */
+    async aiConverse(request, onText): Promise<Reply> {
+      const config = aiConfig();
+      if (!config) throw new BackendError('aiNotConfigured');
+      const tools =
+        request.tools && config.provider !== 'copilot' ? demoToolCatalog(connectors) : [];
+      const reply =
+        demoToolReply(request.messages, tools) ??
+        ({
+          text: simulateAnswer({
+            system: request.system,
+            prompt: request.messages
+              .flatMap((m) => m.content.map((p) => (p.type === 'text' ? p.text : '')))
+              .join('\n'),
+          }),
+          toolCalls: [],
+          stop: 'end',
+          cancelled: false,
+        } satisfies Reply);
+      const run = { cancelled: false };
+      aiRuns.set(request.opId, run);
+      try {
+        await wait(250);
+        let text = '';
+        for (const word of reply.text.split(/(?<=\s)/)) {
+          if (run.cancelled) return { text, toolCalls: [], stop: 'cancelled', cancelled: true };
+          text += word;
+          onText(word);
+          await wait(30);
+        }
+        return reply;
+      } finally {
+        aiRuns.delete(request.opId);
+      }
+    },
+    /* Même règle que le cœur (`ai_tools::authorize`) : une écriture sans accord est bloquée. */
+    async aiToolRun(name, input, decision) {
+      const spec = demoToolCatalog(connectors).find((t) => t.name === name);
+      if (!spec) throw new BackendError('aiToolUnknown', name);
+      const outcome: ToolOutcome =
+        decision === 'refused' ? 'refused' : spec.write && decision === 'auto' ? 'blocked' : 'run';
+      const entry: ToolLogEntry = {
+        at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+        tool: spec.name,
+        connector: spec.connector,
+        action: spec.action,
+        write: spec.write,
+        outcome,
+        ok: false,
+        input: JSON.stringify(input ?? null).slice(0, 400),
+      };
+      const log = () => (toolLog = [entry, ...toolLog].slice(0, 200));
+      if (outcome === 'blocked') {
+        log();
+        throw new BackendError('aiToolNotConfirmed', spec.name);
+      }
+      if (outcome === 'refused') {
+        log();
+        return { outcome, value: null };
+      }
+      try {
+        const value = await this.invokeConnector(spec.connector, spec.action, input);
+        entry.ok = true;
+        return { outcome, value };
+      } catch (error) {
+        entry.error = (error as { code?: string }).code;
+        throw error;
+      } finally {
+        log();
+      }
+    },
+    async aiToolLog() {
+      return structuredClone(toolLog);
+    },
+    async aiToolLogClear() {
+      toolLog = [];
     },
     /* Transcription par le fournisseur simulée : mêmes refus que le moteur, annulable. */
     async aiTranscribe({ opId, attachment, language }) {

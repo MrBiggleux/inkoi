@@ -420,6 +420,11 @@ pub async fn connectors_invoke(
     action: String,
     input: Value,
 ) -> CmdResult<Value> {
+    invoke_connector(&state, id, action, input).await
+}
+
+/// Appel d'une action d'un connecteur activé (aussi par les outils de l'IA, `ai_tools.rs`).
+pub(crate) async fn invoke_connector(state: &AppState, id: String, action: String, input: Value) -> CmdResult<Value> {
     let connector = state.connectors.read().await.get_enabled(&id)?;
     let result = connector.invoke(&action, input).await;
     // Ce que l'action a changé d'elle-même (compte connecté ou révoqué, cache) est enregistré,
@@ -427,7 +432,7 @@ pub async fn connectors_invoke(
     let updates = connector.take_updates();
     if updates.config.is_some() || updates.cache.is_some() {
         let secrets = state.secrets.clone();
-        db::write(&state, move |store| {
+        db::write(state, move |store| {
             if let Some(config) = &updates.config {
                 secrets::save_connector_config(store, &id, config, secrets.as_ref())?;
             }

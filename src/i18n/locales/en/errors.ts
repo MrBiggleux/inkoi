@@ -26,6 +26,8 @@ export const errors: Messages['errors'] = {
   io: 'Cannot read or write the file',
   invalidInput: 'Invalid parameters',
   aiNotConfigured: 'No AI provider configured',
+  aiToolUnknown: 'Unknown tool or disabled connector: {subject}',
+  aiToolNotConfirmed: 'Write blocked, without your confirmation: {subject}',
   aiDisabled: 'AI assistance is disabled on this computer by the administrator ({subject})',
   aiConfigInvalid: 'Invalid AI configuration',
   aiApi: 'AI service error ({subject})',

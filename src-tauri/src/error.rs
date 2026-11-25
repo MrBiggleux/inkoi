@@ -110,6 +110,11 @@ pub enum ErrorCode {
     AiServerUnreachable,
     /// Adresse d'un service d'IA locale ou privée, refusée (protection SSRF) ; `subject` : l'hôte.
     AiBlocked,
+    /// Outil de l'IA inconnu ou d'un connecteur désactivé ; `subject` : le nom de l'outil.
+    AiToolUnknown,
+    /// Écriture d'un outil de l'IA sans la confirmation de l'utilisateur, bloquée ; `subject` :
+    /// le nom de l'outil.
+    AiToolNotConfirmed,
     /// GitHub Copilot CLI introuvable.
     CopilotMissing,
     /// Connexion de GitHub Copilot CLI échouée ; `detail`.

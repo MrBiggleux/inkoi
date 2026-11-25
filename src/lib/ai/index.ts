@@ -50,6 +50,11 @@ export function startCompletion(request: AiRequest, onText: (chunk: string) => v
 /** Garde appelée avant chaque envoi : `false` l'annule (`cancelled`). */
 let beforeSend: ((request: AiRequest) => Promise<boolean>) | null = null;
 
+/** Passe la garde des envois (journal verrouillable) ; `false` : l'envoi est annulé. */
+export async function passesAiGuard(request: AiRequest): Promise<boolean> {
+  return !beforeSend || (await beforeSend(request));
+}
+
 /** Installe la garde des envois (journal verrouillable, `features/journal/aiGuard.ts`). */
 export function setAiGuard(guard: ((request: AiRequest) => Promise<boolean>) | null) {
   beforeSend = guard;

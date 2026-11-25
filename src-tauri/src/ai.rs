@@ -39,8 +39,8 @@ pub fn service(secrets: Arc<dyn SecretStore>) -> bestiaire_ai::Result<Ai> {
 /// Réglage enregistré (sans clé).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct AiConfig {
-    provider: Provider,
+pub(crate) struct AiConfig {
+    pub(crate) provider: Provider,
     #[serde(default)]
     model: Option<String>,
     #[serde(default)]
@@ -49,7 +49,7 @@ struct AiConfig {
 
 impl AiConfig {
     /// Fournisseur, modèle (vide : celui du catalogue par défaut) et adresse.
-    fn target(self) -> Target {
+    pub(crate) fn target(self) -> Target {
         Target {
             provider: self.provider,
             model: self.model.unwrap_or_default(),
@@ -75,13 +75,13 @@ pub struct AiRequest {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AiChunk {
-    op_id: String,
-    text: String,
+pub(crate) struct AiChunk {
+    pub(crate) op_id: String,
+    pub(crate) text: String,
 }
 
 /// Effort demandé ; une valeur inconnue vaut `medium`.
-fn effort(value: Option<&str>) -> Effort {
+pub(crate) fn effort(value: Option<&str>) -> Effort {
     match value {
         Some("low") => Effort::Low,
         Some("high") => Effort::High,
@@ -91,7 +91,7 @@ fn effort(value: Option<&str>) -> Effort {
 
 /// Clé encore en base (`apiKey`), si la migration des secrets n'a pas pu se faire (trousseau
 /// indisponible au lancement) : prise à la place de celle du trousseau.
-fn legacy_key(provider: Provider, stored: &Value) -> Option<String> {
+pub(crate) fn legacy_key(provider: Provider, stored: &Value) -> Option<String> {
     provider.key_name()?;
     stored
         .get("apiKey")
@@ -100,7 +100,7 @@ fn legacy_key(provider: Provider, stored: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn stored_config(state: &AppState) -> CmdResult<(AiConfig, Value)> {
+pub(crate) fn stored_config(state: &AppState) -> CmdResult<(AiConfig, Value)> {
     let raw = state
         .db
         .read(|s| s.get_setting(AI_PROVIDER_KEY))?

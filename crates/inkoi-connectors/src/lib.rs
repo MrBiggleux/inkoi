@@ -8,6 +8,7 @@
 //! **Google Agenda** (connexion OAuth, cache des évènements pour l'agenda d'Inkoi). **GitHub**
 //! est celui du kit, réglé pour Inkoi (portées, connexion par code) dans [`github`].
 
+pub mod ai_tools;
 pub mod github;
 pub mod github_offline;
 pub mod google_calendar;
@@ -69,6 +70,30 @@ pub fn migrate_config(id: &str, config: &mut serde_json::Value) {
 mod tests {
     use super::*;
     use bestiaire_net::AppIdentity;
+
+    /// Outils de l'IA (C4b.1) : chaque lecture listée existe chez son connecteur (une faute de
+    /// frappe ferait d'une lecture une écriture, ou l'inverse) ; tout le reste demande confirmation.
+    #[test]
+    fn lectures_des_outils_ia_connues_des_manifestes() {
+        let mut registry = registry(&ClientConfig::new(AppIdentity::new("Inkoi", "0.1.0")));
+        for id in registry.list().into_iter().map(|c| c.manifest.id).collect::<Vec<_>>() {
+            registry.set_enabled(&id, true).unwrap();
+        }
+        let list = registry.list();
+        for (connector, actions) in ai_tools::READS {
+            let manifest = &list.iter().find(|c| c.manifest.id == *connector).unwrap().manifest;
+            for action in *actions {
+                assert!(
+                    manifest.actions.iter().any(|a| a.id == *action),
+                    "{connector}::{action} absente du manifeste"
+                );
+            }
+        }
+        let tools = ai_tools::catalog(&list);
+        assert!(tools.iter().any(|t| t.name == "jira__transition" && t.write));
+        assert!(tools.iter().any(|t| t.name == "github__issues" && !t.write));
+        assert!(tools.iter().all(|t| !ai_tools::HIDDEN.contains(&t.action.as_str())));
+    }
 
     #[test]
     fn connecteurs_d_inkoi_et_du_kit() {

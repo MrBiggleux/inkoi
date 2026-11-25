@@ -75,6 +75,11 @@ const COMMANDS: &[&str] = &[
     // IA
     "ai_complete",
     "ai_cancel",
+    "ai_tools",
+    "ai_converse",
+    "ai_tool_run",
+    "ai_tool_log",
+    "ai_tool_log_clear",
     "ai_transcribe",
     "ai_status",
     "ai_check",

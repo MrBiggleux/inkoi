@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-tools"
+description = "Enables the ai_tools command without any pre-configured scope."
+commands.allow = ["ai_tools"]
+
+[[permission]]
+identifier = "deny-ai-tools"
+description = "Denies the ai_tools command without any pre-configured scope."
+commands.deny = ["ai_tools"]

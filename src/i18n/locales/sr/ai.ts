@@ -70,6 +70,35 @@ export const ai: Messages['ai'] = {
     copy: 'Kopiraj',
     copied: 'Odgovor je kopiran.',
   },
+  tools: {
+    toggle: 'Alati konektora',
+    toggleHint:
+      'Asistent može da čita vaše GitHub, Jira… podatke; svaki upis vam se traži pre slanja.',
+    unsupported: 'Ovaj dobavljač ne ume da koristi alate (GitHub Copilot CLI).',
+    calls: 'Korišćeni alati',
+    status: {
+      running: 'u toku',
+      awaiting: 'čeka vašu saglasnost',
+      done: 'urađeno',
+      refused: 'odbijeno',
+      failed: 'neuspeh',
+    },
+    confirmTitle: 'Asistent želi da deluje: {connector} · {action}',
+    allow: 'Dozvoli',
+    refuse: 'Odbij',
+    logTitle: 'Dnevnik akcija alata',
+    logHint:
+      'Svaki poziv alata od strane asistenta: čitanje ili upis, prihvaćen, odbijen ili blokiran. Čuva se na ovom uređaju (najviše 200 unosa).',
+    emptyLog: 'Još nema akcija.',
+    clearLog: 'Obriši dnevnik',
+    clearLogTitle: 'Obrisati dnevnik akcija alata?',
+    outcome: {
+      ok: 'izvršena',
+      failed: 'neuspeh ({code})',
+      refused: 'odbijena',
+      blocked: 'blokirana (bez saglasnosti)',
+    },
+  },
   personal: {
     title: 'Moje radnje',
     hint: 'Sačuvana uputstva, ponuđena u panelu Asistent i u meniju veštačke inteligencije za izbor.',

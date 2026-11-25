@@ -1,7 +1,9 @@
 import { create } from 'zustand';
+import { userMessage, type ToolCall } from '@bestiaire/ai';
 import {
   chatRequest,
   isLockedJournal,
+  TOOLS_HINT,
   readPersonalActions,
   type ChatMessage,
   type ChatPage,
@@ -10,7 +12,9 @@ import {
 import { docToMarkdown } from '@/features/export/markdown';
 import { describeError, t } from '@/i18n';
 import { backend } from '@/lib/backend';
-import { cleanAnswer, startCompletion, type AiRun } from '@/lib/ai';
+import { cleanAnswer, passesAiGuard, startCompletion, type AiRun } from '@/lib/ai';
+import { runToolConversation, type AiTools, type AiToolSpec } from '@/lib/ai/tools';
+import { BackendError } from '@/lib/backend/errors';
 import { useLibrary } from './library';
 import { useWorkspace } from './workspace';
 
@@ -30,12 +34,27 @@ export function sharablePage(): { id: string; title: string } | 'none' | 'kind' 
   return { id: page.id, title: page.title || t('common.untitled') };
 }
 
+/** Écriture d'un outil en attente de l'accord de l'utilisateur (C4b.1). */
+export interface PendingWrite {
+  call: ToolCall;
+  tool: AiToolSpec;
+  answer: (accepted: boolean) => void;
+}
+
 interface ChatStore {
   messages: ChatMessage[];
   running: boolean;
   /** Accord pour joindre la page ouverte à chaque question (désactivé par défaut). */
   includePage: boolean;
   setIncludePage: (on: boolean) => void;
+  /** Outils des connecteurs proposés au modèle (C4b.1, désactivés par défaut). */
+  toolsOn: boolean;
+  setToolsOn: (on: boolean) => void;
+  /** Outils proposables et capacité du fournisseur (relus à l'ouverture du panneau). */
+  tools: AiTools | null;
+  loadTools: () => Promise<void>;
+  /** Écriture qui attend l'accord de l'utilisateur. */
+  pending: PendingWrite | null;
   send: (text: string) => Promise<void>;
   stop: () => void;
   clear: () => void;
@@ -50,6 +69,14 @@ export const useChat = create<ChatStore>((set, get) => ({
   running: false,
   includePage: false,
   setIncludePage: (includePage) => set({ includePage }),
+  toolsOn: false,
+  setToolsOn: (toolsOn) => set({ toolsOn }),
+  tools: null,
+  async loadTools() {
+    const tools = await backend.aiTools().catch(() => null);
+    set({ tools });
+  },
+  pending: null,
 
   async send(text) {
     const question = text.trim();
@@ -67,8 +94,59 @@ export const useChat = create<ChatStore>((set, get) => ({
         const full = await backend.getPage(target.id);
         page = { title: target.title, markdown: docToMarkdown(target.title, full.content) };
       }
+      const request = chatRequest(history, page);
+      const tools = get().toolsOn ? get().tools : null;
+      if (tools?.supported && tools.tools.length) {
+        // Outils des connecteurs (C4b.1) : conversation en plusieurs tours ; les lectures
+        // partent d'elles-mêmes, chaque écriture attend l'accord (`pending`).
+        if (!(await passesAiGuard(request))) throw new BackendError('cancelled');
+        let streamed = '';
+        let opId = '';
+        current = {
+          done: Promise.resolve({ text: '', cancelled: true }),
+          cancel: () => {
+            get().pending?.answer(false);
+            if (opId) void backend.aiCancel(opId);
+          },
+        };
+        const result = await runToolConversation([userMessage(request.prompt)], tools.tools, {
+          converse: async (messages) => {
+            opId = crypto.randomUUID();
+            if (streamed) streamed += '\n\n';
+            return backend.aiConverse(
+              { opId, system: request.system + TOOLS_HINT, messages, tools: true, maxTokens: 4096 },
+              (chunk) => {
+                streamed += chunk;
+                update({ text: streamed });
+              },
+            );
+          },
+          run: (name, input, decision) => backend.aiToolRun(name, input, decision),
+          confirm: (call, tool) =>
+            new Promise<boolean>((resolve) =>
+              set({
+                pending: {
+                  call,
+                  tool,
+                  answer: (accepted) => {
+                    set({ pending: null });
+                    resolve(accepted);
+                  },
+                },
+              }),
+            ),
+          onActivity: (activity) => update({ tools: activity }),
+          describe: describeError,
+        });
+        update({
+          text: cleanAnswer(result.text),
+          cancelled: result.cancelled,
+          tools: result.activity,
+        });
+        return;
+      }
       let received = '';
-      const run = startCompletion(chatRequest(history, page), (chunk) => {
+      const run = startCompletion(request, (chunk) => {
         received += chunk;
         update({ text: received });
       });
@@ -89,7 +167,8 @@ export const useChat = create<ChatStore>((set, get) => ({
 
   clear() {
     current?.cancel();
-    set({ messages: [], running: false });
+    get().pending?.answer(false);
+    set({ messages: [], running: false, pending: null });
   },
 }));
 

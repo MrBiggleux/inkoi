@@ -923,6 +923,14 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   toutes dans une seule requête GraphQL, avec vérifications, relecture, conflits (`mergeable`) et étiquettes ; lecture
   gardée (C3.2). Bloc `githubPullRequests` de l'éditeur (`GitHubPullsBlock.tsx`) : liste choisie et quinze premières
   PR enregistrées dans le document, exportées en tableau (`githubPullsCollection`).
+- **Outils de l'IA** (C4b.1) : les actions des connecteurs activés, proposées au modèle dans l'Assistant (interrupteur
+  désactivé par défaut). Règle dans `inkoi_connectors::ai_tools` (testée) : catalogue tiré des manifestes (`connecteur__action`,
+  JSON Schema des manifestes), actions de compte cachées (`HIDDEN`), lectures listées par connecteur (`READS`) — **toute autre
+  action est une écriture** — et `authorize` : une écriture sans `confirmed` est bloquée. Commandes (`src-tauri/src/ai_tools.rs`) :
+  `ai_tools`, `ai_converse` (un tour en flux, `Ai::stream` du kit, outils compris ; rien n'est exécuté), `ai_tool_run` (même
+  chemin que `connectors_invoke`, journal `ai.toolLog` de 200 entrées), `ai_tool_log(_clear)`. Boucle de conversation pure
+  (`lib/ai/tools.ts`, `runToolConversation`) : lectures automatiques, accord demandé pour chaque écriture (carte
+  `ConfirmWrite`), six tours au plus. La garde du journal verrouillé s'applique avant l'envoi.
 - **Statistiques GitHub** (C3.9) : onglet « Statistiques » (`GitHubStats.tsx`, chargé à la demande), état dans
   `store/githubStats.ts`, règles pures dans `features/github/statsModel.ts` (échelle, barres, mémoire du dépôt et de la
   période), graphique `WeekChart.tsx` (SVG, séries `--series-1` / `--series-2`, survol et flèches, tableau des

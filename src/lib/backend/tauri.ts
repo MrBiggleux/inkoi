@@ -196,6 +196,22 @@ export const tauriBackend: Backend = {
     }
   },
   aiCancel: (opId) => invoke('ai_cancel', { opId }),
+  aiTools: () => invoke('ai_tools'),
+  async aiConverse(request, onText) {
+    // Même flux que `aiComplete` : texte par `inkoi://ai`, écouté avant l'envoi.
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string; text: string }>('inkoi://ai', (event) => {
+      if (event.payload.opId === request.opId) onText(event.payload.text);
+    });
+    try {
+      return await invoke('ai_converse', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  aiToolRun: (name, input, decision) => invoke('ai_tool_run', { name, input, decision }),
+  aiToolLog: () => invoke('ai_tool_log'),
+  aiToolLogClear: () => invoke('ai_tool_log_clear'),
   aiTranscribe: (request) => invoke('ai_transcribe', { request }),
 
   shellDir: (blockId) => invoke('shell_dir', { blockId }),

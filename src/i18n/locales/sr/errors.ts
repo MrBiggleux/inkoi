@@ -27,6 +27,8 @@ export const errors: Messages['errors'] = {
   io: 'Čitanje ili upis datoteke nije moguće',
   invalidInput: 'Neispravni parametri',
   aiNotConfigured: 'Nijedan AI dobavljač nije podešen',
+  aiToolUnknown: 'Nepoznat alat ili isključen konektor: {subject}',
+  aiToolNotConfirmed: 'Upis blokiran, bez vaše potvrde: {subject}',
   aiDisabled: 'Administrator je isključio AI pomoć na ovom računaru ({subject})',
   aiConfigInvalid: 'Neispravna AI konfiguracija',
   aiApi: 'Greška AI servisa ({subject})',

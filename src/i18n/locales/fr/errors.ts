@@ -31,6 +31,8 @@ export const errors = {
   io: 'Lecture ou écriture du fichier impossible',
   invalidInput: 'Paramètres invalides',
   aiNotConfigured: "Aucun fournisseur d'IA configuré",
+  aiToolUnknown: 'Outil inconnu ou connecteur désactivé : {subject}',
+  aiToolNotConfirmed: 'Écriture bloquée, faute de votre confirmation : {subject}',
   aiDisabled: "Les aides IA sont désactivées sur ce poste par l'administrateur ({subject})",
   aiConfigInvalid: "Configuration de l'IA invalide",
   aiApi: "Erreur du service d'IA ({subject})",

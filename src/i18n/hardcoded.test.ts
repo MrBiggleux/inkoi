@@ -24,6 +24,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoGitHubProjects.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoGitHubPulls.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoGitHubStats.ts': 'données simulées du moteur de démonstration',
+  'lib/backend/demoAiTools.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoOneNote.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoManuscript.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',
@@ -31,6 +32,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/ai/define.ts': 'consignes de « Définir » envoyées au modèle (L1.10)',
   'features/ai/review.ts': 'consignes de « Relire et corriger » envoyées au modèle (#103)',
   'features/ai/chat.ts': 'consignes de la discussion (#7) envoyées au modèle',
+  'lib/ai/tools.ts': 'résultats d’outils rendus au modèle (refus, erreurs ; C4b.1)',
   'features/ai/pageAi.ts':
     'consignes de « Traduire la page » et « Mettre en forme » envoyées au modèle (#104)',
   'features/voice/formatTranscript.ts':
