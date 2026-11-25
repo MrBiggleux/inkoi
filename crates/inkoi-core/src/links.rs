@@ -23,7 +23,7 @@ pub const LINK_NODES: [&str; 2] = ["pageMention", "pageLink"];
 pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static str)> {
     let mut links = BTreeSet::new();
     match kind {
-        PageKind::Document => visit(content, &mut links),
+        PageKind::Document => visit(content, &mut links, ISSUE_LINK),
         PageKind::Database => {
             // Relations (#128) : la base cite chaque base liée (une seule ligne par base).
             for property in content
@@ -45,7 +45,7 @@ pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static s
             }
             for row in content.get("rows").and_then(Value::as_array).into_iter().flatten() {
                 if let Some(row_content) = row.get("content") {
-                    visit(row_content, &mut links);
+                    visit(row_content, &mut links, ROADMAP_LINK);
                 }
             }
         }
@@ -68,7 +68,36 @@ pub const RELATION_LINK: &str = "relation";
 /// Genre de lien d'une page rattachée à un projet (`links.kind`).
 pub const PROJECT_LINK: &str = "projectLink";
 
-fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>) {
+/// Genre de lien d'un document vers une issue GitHub (bloc `githubIssue`, C3.6).
+pub const ISSUE_LINK: &str = "issue";
+
+/// Genre de lien d'un élément de roadmap (ligne d'une base, dans son contenu) vers une issue.
+pub const ROADMAP_LINK: &str = "roadmap-item";
+
+/// Cible d'une issue dans `links` : `github:owner/repo#n`, en minuscules (GitHub ne distingue pas
+/// la casse des propriétaires ni des dépôts). `None` si la référence n'a pas cette forme.
+pub fn issue_target(reference: &str) -> Option<String> {
+    let (repo, number) = reference.trim().rsplit_once('#')?;
+    let (owner, name) = repo.split_once('/')?;
+    let valid = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    };
+    if !valid(owner) || !valid(name) || number.is_empty() || !number.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let number: u64 = number.parse().ok().filter(|n| *n > 0)?;
+    Some(format!(
+        "github:{}/{}#{number}",
+        owner.to_lowercase(),
+        name.to_lowercase()
+    ))
+}
+
+/// `issue_kind` : genre des liens vers une issue (document ou ligne de base).
+fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>, issue_kind: &'static str) {
     match value {
         Value::Object(node) => {
             let kind = node
@@ -80,18 +109,28 @@ fn visit(value: &Value, links: &mut BTreeSet<(String, &'static str)>) {
                     links.insert((target.to_owned(), *kind));
                 }
             }
+            // Bloc d'issue GitHub (C3.4) : la page, ou l'élément de roadmap, cite l'issue.
+            if node.get("type").and_then(Value::as_str) == Some("githubIssue") {
+                let reference = node
+                    .get("attrs")
+                    .and_then(|a| a.get("reference"))
+                    .and_then(Value::as_str);
+                if let Some(target) = reference.and_then(issue_target) {
+                    links.insert((target, issue_kind));
+                }
+            }
             // Une mention ne contient rien d'autre ; seul `content` porte des enfants.
             if let Some(children) = node.get("content") {
-                visit(children, links);
+                visit(children, links, issue_kind);
             }
             // Note de bas de page (L1.1) : ses mentions sont dans son attribut `content`.
             if node.get("type").and_then(Value::as_str) == Some("footnote") {
                 if let Some(content) = node.get("attrs").and_then(|a| a.get("content")) {
-                    visit(content, links);
+                    visit(content, links, issue_kind);
                 }
             }
         }
-        Value::Array(items) => items.iter().for_each(|item| visit(item, links)),
+        Value::Array(items) => items.iter().for_each(|item| visit(item, links, issue_kind)),
         _ => {}
     }
 }
@@ -315,6 +354,60 @@ mod tests {
         assert_eq!(store.backlinks(&tasks).unwrap(), std::slice::from_ref(&projects));
         write(&store, &projects, content(&[]));
         assert!(store.backlinks(&tasks).unwrap().is_empty());
+    }
+
+    #[test]
+    fn github_issues_are_linked_from_documents_and_roadmap_items() {
+        assert_eq!(
+            issue_target(" Acme/API.rs#42 ").as_deref(),
+            Some("github:acme/api.rs#42")
+        );
+        for bad in ["acme/api", "acme#4", "acme/api#0", "acme/api#x", "a b/c#1", "/api#1"] {
+            assert_eq!(issue_target(bad), None, "{bad}");
+        }
+        let issue = |reference: &str| json!({ "type": "githubIssue", "attrs": { "reference": reference } });
+        let document = json!({ "type": "doc", "content": [issue("acme/api#42"), issue("Acme/Api#42"), issue("")] });
+        assert_eq!(
+            extract(&PageKind::Document, &document),
+            BTreeSet::from([("github:acme/api#42".to_owned(), ISSUE_LINK)])
+        );
+        let roadmap = json!({
+            "properties": [],
+            "rows": [
+                { "id": "r1", "cells": {}, "content": { "type": "doc", "content": [issue("acme/api#7")] } },
+                { "id": "r2", "cells": {} }
+            ],
+            "views": [],
+        });
+        assert_eq!(
+            extract(&PageKind::Database, &roadmap),
+            BTreeSet::from([("github:acme/api#7".to_owned(), ROADMAP_LINK)])
+        );
+        // Enregistrées : l'issue retrouve la page et la roadmap qui la citent, par l'index.
+        let store = SqliteStore::open_in_memory().unwrap();
+        let notes = page(&store, "Notes");
+        write(
+            &store,
+            &notes,
+            json!({ "type": "doc", "content": [issue("acme/api#7")] }),
+        );
+        let base = store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Roadmap".into(),
+                icon: None,
+                kind: PageKind::Database,
+            })
+            .unwrap()
+            .id;
+        write(&store, &base, roadmap);
+        let mut found = store.backlinks("github:acme/api#7").unwrap();
+        found.sort();
+        let mut expected = vec![notes.clone(), base.clone()];
+        expected.sort();
+        assert_eq!(found, expected);
+        write(&store, &notes, doc(vec![]));
+        assert_eq!(store.backlinks("github:acme/api#7").unwrap(), vec![base]);
     }
 
     #[test]

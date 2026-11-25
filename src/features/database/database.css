@@ -992,6 +992,13 @@ tr:hover .cell-placeholder,
 .card-ticket[data-category='done'] {
   color: var(--ok);
 }
+/* Issue GitHub ouverte (C3.6) : l'icône en vert, comme dans la vue Issues. */
+.card-ticket[data-kind='github'][data-category='indeterminate'] svg {
+  color: var(--ok);
+}
+.card-ticket[data-kind='github'][data-category='done'] {
+  color: var(--accent);
+}
 .card-ticket-status {
   color: var(--text-muted);
 }

@@ -153,6 +153,8 @@ export const github = {
     create: 'Créer l’issue',
     pickerSearch: 'Filtrer…',
     pickerEmpty: 'Rien à proposer.',
+    inInkoi: 'Dans Inkoi',
+    inInkoiNone: 'Aucune page ni roadmap ne cite cette issue.',
   },
 
   /** Tableau GitHub Projects (C3.5) : vue `GitHubProjects`, colonnes, liste, ajout. */

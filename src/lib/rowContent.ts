@@ -6,12 +6,31 @@
  * reçoit qu'un aperçu (`preview`) et le charge à l'ouverture de la fiche.
  */
 
-/** Ticket lié à une carte (bloc Jira dans son contenu ; GitHub viendra avec #133). */
+/**
+ * Ticket lié à une carte : bloc Jira ou issue GitHub (C3.6) dans son contenu. Pour GitHub, `key`
+ * est `owner/repo#n` et `status` l'état gardé dans le bloc : `open`, `closed` ou `not-planned`.
+ */
 export interface RowTicket {
-  kind: 'jira';
+  kind: 'jira' | 'github';
   key: string;
   status: string | null;
   category: string | null;
+}
+
+/** État d'une issue GitHub → statut et catégorie du ticket, comme `db_rows::preview`. */
+function githubTicket(attrs: Node): RowTicket | null {
+  const key = typeof attrs.reference === 'string' ? attrs.reference : '';
+  if (!key) return null;
+  const issue = isNode(attrs.issue) ? attrs.issue : null;
+  const [status, category] =
+    issue?.state === 'open'
+      ? ['open', 'indeterminate']
+      : issue?.state === 'closed'
+        ? issue.stateReason === 'not-planned'
+          ? ['not-planned', 'new']
+          : ['closed', 'done']
+        : [null, null];
+  return { kind: 'github', key, status, category };
 }
 
 /** Aperçu du contenu d'une ligne, affiché sur sa carte. */
@@ -67,6 +86,9 @@ export function rowPreview(content: unknown): RowPreview | null {
           category: typeof status?.category === 'string' ? status.category : null,
         });
       }
+    } else if (node.type === 'githubIssue') {
+      const ticket = githubTicket(attrs);
+      if (ticket) tickets.push(ticket);
     } else if (node.type === 'text' && [...text].length < PREVIEW_TEXT) {
       if (typeof node.text === 'string') {
         if (text && !text.endsWith(' ')) text += ' ';

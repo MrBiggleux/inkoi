@@ -148,6 +148,8 @@ export const github: Messages['github'] = {
     create: 'Create issue',
     pickerSearch: 'Filter…',
     pickerEmpty: 'Nothing to offer.',
+    inInkoi: 'In Inkoi',
+    inInkoiNone: 'No page or roadmap mentions this issue.',
   },
 
   projects: {

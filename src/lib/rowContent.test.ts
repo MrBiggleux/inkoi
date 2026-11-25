@@ -27,11 +27,23 @@ describe('contenu riche des lignes (#163)', () => {
             issue: { key: 'INK-7', status: { name: 'En cours', category: 'indeterminate' } },
           },
         },
+        {
+          type: 'githubIssue',
+          attrs: {
+            reference: 'acme/api#3',
+            issue: { state: 'closed', stateReason: 'not-planned' },
+          },
+        },
+        { type: 'githubIssue', attrs: { reference: 'acme/api#4', issue: null } },
       ],
     };
     expect(rowPreview(rich)).toEqual({
       tasks: [1, 2],
-      tickets: [{ kind: 'jira', key: 'INK-7', status: 'En cours', category: 'indeterminate' }],
+      tickets: [
+        { kind: 'jira', key: 'INK-7', status: 'En cours', category: 'indeterminate' },
+        { kind: 'github', key: 'acme/api#3', status: 'not-planned', category: 'new' },
+        { kind: 'github', key: 'acme/api#4', status: null, category: null },
+      ],
       text: 'Appeler le client',
     });
     expect(rowPreview({ type: 'doc', content: [{ type: 'paragraph' }] })).toBeNull();

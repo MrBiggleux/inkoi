@@ -22,6 +22,7 @@ import { isPendingComment, useGitHubIssues } from '@/store/githubIssues';
 import { toast } from '@/store/toasts';
 import { LabelChip, StateIcon } from './IssueBits';
 import type { IssuePatch } from './issuesModel';
+import { IssueInInkoi } from './IssueInInkoi';
 import { NamePicker } from './NamePicker';
 
 /** Date d'une issue (secondes Unix) en temps relatif. */
@@ -42,6 +43,7 @@ export function IssueDetailPane({ pending }: { pending: boolean }) {
   const loading = useGitHubIssues((s) => s.detailLoading);
   const error = useGitHubIssues((s) => s.detailError);
   const selected = useGitHubIssues((s) => s.selected);
+  const repo = useGitHubIssues((s) => s.repo);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -231,6 +233,7 @@ export function IssueDetailPane({ pending }: { pending: boolean }) {
             {t('github.issues.change')}
           </button>
         </div>
+        {repo && <IssueInInkoi repo={repo} number={issue.number} />}
         {issue.milestone && (
           <div className="gh-field">
             <span className="gh-field-name">{t('github.issues.milestone')}</span>

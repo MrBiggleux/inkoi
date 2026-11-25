@@ -152,6 +152,8 @@ export const github: Messages['github'] = {
     create: 'Napravi issue',
     pickerSearch: 'Filtriraj…',
     pickerEmpty: 'Nema predloga.',
+    inInkoi: 'U Inkoi-ju',
+    inInkoiNone: 'Nijedna stranica ni plan rada ne pominje ovaj issue.',
   },
 
   projects: {
