@@ -34,15 +34,6 @@
   width: min(320px, 100%);
 }
 
-.gh-offline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--warn);
-  font-size: 0.8rem;
-}
-
 .gh-filters {
   display: flex;
   flex-wrap: wrap;
@@ -147,48 +138,6 @@
   gap: 3px;
   font-size: 0.75rem;
   white-space: nowrap;
-}
-
-.gh-state.open {
-  flex: none;
-  color: var(--ok);
-}
-.gh-state.closed {
-  flex: none;
-  color: var(--accent);
-}
-.gh-state.not-planned {
-  flex: none;
-  color: var(--text-faint);
-}
-
-.gh-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  border: var(--border-line);
-  border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-.gh-label-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--label-color, var(--text-faint));
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.gh-pending {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--warn);
-  font-size: 0.75rem;
 }
 
 /* Issue ouverte. */

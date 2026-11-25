@@ -134,6 +134,10 @@ export const editor = {
         hint: "Les dates d'une base, dans ce document",
       },
       jiraIssue: { title: 'Ticket Jira', hint: 'Clé, adresse ou recherche dans Jira' },
+      githubIssue: {
+        title: 'Issue GitHub',
+        hint: 'Référence owner/dépôt#123 ou adresse de l’issue',
+      },
       jiraList: {
         title: 'Liste Jira',
         hint: "Tickets d'un filtre enregistré ou d'une requête JQL",
@@ -321,6 +325,21 @@ export const editor = {
   },
 
   /** Blocs Jira et Confluence. */
+  github: {
+    placeholder: 'owner/dépôt#123 ou adresse de l’issue',
+    show: 'Afficher',
+    invalid: 'Référence non reconnue : owner/dépôt#123 ou adresse https://github.com/…/issues/123.',
+    noAccount: 'Aucun compte GitHub pour {host}. Ajoutez-le dans Réglages › Connecteurs.',
+    unavailable:
+      'Connecteur GitHub désactivé ou sans compte : activez-le dans Réglages › Connecteurs.',
+    lastKnown: 'Dernière version connue',
+    offline: 'Hors ligne · version du {date}',
+    openInInkoi: 'Ouvrir dans les issues',
+    copyRef: 'Copier l’adresse',
+    change: 'Changer d’issue',
+    updateFailed: 'Mise à jour impossible : ',
+    referenceFailed: 'Issue {reference} introuvable : ',
+  },
   jira: {
     placeholder: 'Clé (PROJ-123), adresse du ticket ou recherche…',
     site: 'Site Jira',

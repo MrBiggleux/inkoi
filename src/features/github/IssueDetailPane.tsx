@@ -20,7 +20,7 @@ import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
 import { relativeTime } from '@/lib/time';
 import { isPendingComment, useGitHubIssues } from '@/store/githubIssues';
 import { toast } from '@/store/toasts';
-import { LabelChip, StateIcon } from './IssueList';
+import { LabelChip, StateIcon } from './IssueBits';
 import type { IssuePatch } from './issuesModel';
 import { NamePicker } from './NamePicker';
 

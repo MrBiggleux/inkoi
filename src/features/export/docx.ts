@@ -382,6 +382,7 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
       ];
     }
     case 'jiraIssue':
+    case 'githubIssue':
     case 'linkPreview': {
       const parts = linkPreviewParts(node);
       if (!parts) return [];

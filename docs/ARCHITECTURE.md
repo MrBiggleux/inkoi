@@ -890,6 +890,13 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   `assignee` et `milestone`) ; liste virtualisée (`@tanstack/react-virtual`, lignes en `memo`). Lectures par
   `githubRead`, écritures par `githubWrite` avec la `base` de l'issue affichée : sans réseau, cache et file (C3.2) ;
   la modification s'affiche tout de suite (`applyPatch`), la liste et l'issue sont relues après un rejeu.
+- **Bloc d'issue** (C3.4) : nœud `githubIssue` de l'éditeur (`features/editor/GitHubIssueBlock.tsx`), attributs
+  `reference` (`owner/repo#n`), `accountId`, `issue` (dernière version connue), `offline`, `fetchedAt`. Lecture par
+  `githubRead('issue')` : sans réseau, la réponse du cache revient marquée `offline`, et la copie gardée dans le bloc
+  reste lisible même sans cache (exports compris). Références lues par `features/github/issueRef.ts` (adresse ou
+  `owner/repo#n`, compte choisi par l'hôte) ; une adresse ou une référence collée dans une ligne vide devient un bloc.
+  Un clic ouvre l'issue dans la vue Issues (`reveal`). Pièces communes à la vue et au bloc : `IssueBits.tsx` et
+  `github.css`, pour que l'éditeur n'embarque pas la vue.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

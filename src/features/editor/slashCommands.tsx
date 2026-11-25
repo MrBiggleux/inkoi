@@ -1,4 +1,5 @@
 import { Extension, type Editor, type Range } from '@tiptap/core';
+import { useGitHub } from '@/lib/github';
 import Suggestion from '@tiptap/suggestion';
 import { useDecor } from '@/store/decor';
 import { t, type Messages } from '@/i18n';
@@ -630,6 +631,22 @@ const GROUPS: [SlashGroup, Spec[]][] = [
             .insertContent({ type: 'jiraIssue', attrs: { reference: '' } })
             .run(),
         available: () => useJira.getState().enabled,
+      },
+      {
+        id: 'githubIssue',
+        icon: <ConnectorMark id="github" size={34} />,
+        keywords: ['github', 'issue', 'ticket', 'bug', 'depot', 'repo', 'gh'],
+        run: (e, r) =>
+          e
+            .chain()
+            .focus()
+            .deleteRange(r)
+            .insertContent({ type: 'githubIssue', attrs: { reference: '' } })
+            .run(),
+        available: () => {
+          const { enabled, accounts } = useGitHub.getState();
+          return enabled && accounts.length > 0;
+        },
       },
       {
         id: 'jiraList',

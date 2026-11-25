@@ -1,0 +1,152 @@
+/* Pièces communes à la vue Issues et au bloc d'issue de l'éditeur : jetons de thème seulement.
+   La couleur d'une étiquette vient de GitHub (donnée du service) et n'est posée que sur un
+   point, par la variable locale --label-color. */
+
+.gh-offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn);
+  font-size: 0.8rem;
+}
+
+.gh-state.open {
+  flex: none;
+  color: var(--ok);
+}
+.gh-state.closed {
+  flex: none;
+  color: var(--accent);
+}
+.gh-state.not-planned {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.gh-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: var(--border-line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.gh-label-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--label-color, var(--text-faint));
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.gh-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warn);
+  font-size: 0.75rem;
+}
+
+/* Bloc d'issue de l'éditeur (C3.4). */
+.gh-block {
+  position: relative;
+  margin: calc(var(--space) * 1.25) 0;
+}
+.gh-block.selected .gh-card {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.gh-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--motion-duration),
+    box-shadow var(--motion-duration);
+}
+.gh-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+.gh-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gh-card.refreshing {
+  opacity: 0.75;
+}
+.gh-card.loading {
+  cursor: default;
+}
+.gh-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 150px;
+}
+.gh-card-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+.gh-card-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.gh-ref-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  font-family: var(--font-ui);
+}
+.gh-ref-input .input {
+  flex: 1;
+  min-width: 200px;
+}
+.gh-ref-input .link-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.gh-block-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+}
+@media (hover: none) {
+  .gh-card-head {
+    padding-right: 0;
+  }
+}

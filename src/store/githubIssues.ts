@@ -57,6 +57,8 @@ interface IssuesState {
   setFilters: (patch: Partial<IssueFilters>) => void;
   reload: () => Promise<void>;
   select: (number: number | null) => Promise<void>;
+  /** Ouvre une issue d'un compte et d'un dépôt donnés (bloc d'issue de l'éditeur). */
+  reveal: (account: string, repo: string, number: number) => Promise<void>;
   /** Modifie l'issue ouverte ; rend l'élément mis en attente faute de réseau. */
   update: (patch: IssuePatch) => Promise<OutboxItem | null>;
   comment: (body: string) => Promise<OutboxItem | null>;
@@ -159,6 +161,23 @@ export const useGitHubIssues = create<IssuesState>((set, get) => ({
     } catch (error) {
       if (request === listRequest) set({ error, loading: false });
     }
+  },
+
+  async reveal(account, repo, number) {
+    remember(account, repo);
+    if (get().account !== account || get().repo !== repo)
+      set({
+        account,
+        repo,
+        filters: { ...DEFAULT_FILTERS, state: get().filters.state },
+        items: [],
+        total: 0,
+        milestones: [],
+        meta: null,
+        selected: null,
+        detail: null,
+      });
+    await get().select(number);
   },
 
   async select(number) {

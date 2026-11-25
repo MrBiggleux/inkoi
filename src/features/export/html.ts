@@ -174,6 +174,7 @@ export function blockToHtml(node: PMNode): string {
       return `<p class="calc"><code>${escapeHtml(expr)}</code> = <strong>${escapeHtml(result)}</strong></p>`;
     }
     case 'jiraIssue':
+    case 'githubIssue':
     case 'linkPreview': {
       const parts = linkPreviewParts(node);
       if (!parts) return '';

@@ -654,6 +654,57 @@ function jiraParts(node: PMNode): { title: PMNode[]; description: PMNode[]; site
   };
 }
 
+/**
+ * Bloc `githubIssue` : `owner/repo#n — titre` lié à l'issue, puis état, étiquettes et personnes,
+ * tirés de la dernière version enregistrée dans le bloc (lisible hors ligne).
+ */
+function githubParts(
+  node: PMNode,
+): { title: PMNode[]; description: PMNode[]; site: string } | null {
+  const issue = node.attrs?.issue as
+    | {
+        title: string;
+        url: string;
+        state: 'open' | 'closed';
+        stateReason?: string | null;
+        labels?: { name: string }[];
+        assignees?: { login: string }[];
+      }
+    | null
+    | undefined;
+  const reference = typeof node.attrs?.reference === 'string' ? node.attrs.reference : '';
+  if (!reference) return null;
+  if (!issue)
+    return {
+      title: [{ type: 'text', text: reference, marks: [{ type: 'bold' }] }],
+      description: [],
+      site: 'GitHub',
+    };
+  const state =
+    issue.state === 'open'
+      ? t('github.issues.state.open')
+      : issue.stateReason === 'not-planned'
+        ? t('github.issues.state.notPlanned')
+        : t('github.issues.state.closed');
+  const details = [
+    state,
+    ...(issue.labels ?? []).map((l) => l.name),
+    ...(issue.assignees ?? []).map((a) => `@${a.login}`),
+  ];
+  const href = /^https?:\/\//.test(issue.url) ? issue.url : null;
+  return {
+    title: [
+      {
+        type: 'text',
+        text: `${reference} — ${issue.title}`,
+        marks: href ? [{ type: 'link', attrs: { href } }, { type: 'bold' }] : [{ type: 'bold' }],
+      },
+    ],
+    description: [{ type: 'text', text: details.join(' · ') }],
+    site: 'GitHub',
+  };
+}
+
 /** Bloc `calc` : `expr = résultat`. */
 export function calcParts(node: PMNode): { expr: string; result: string } {
   const expr = String(node.attrs?.expr ?? '').trim();
@@ -682,6 +733,7 @@ export function linkPreviewParts(
   node: PMNode,
 ): { title: PMNode[]; description: PMNode[]; site: string } | null {
   if (node.type === 'jiraIssue') return jiraParts(node);
+  if (node.type === 'githubIssue') return githubParts(node);
   const url = typeof node.attrs?.url === 'string' ? node.attrs.url.trim() : '';
   if (!url) return null;
   const text = (key: string) =>

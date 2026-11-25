@@ -111,6 +111,7 @@ export const editor: Messages['editor'] = {
         hint: 'The dates of a database, in this document',
       },
       jiraIssue: { title: 'Jira issue', hint: 'Key, address or search in Jira' },
+      githubIssue: { title: 'GitHub issue', hint: 'owner/repo#123 reference or issue address' },
       jiraList: { title: 'Jira list', hint: 'Issues from a saved filter or a JQL query' },
       jiraMine: { title: 'My Jira issues', hint: 'Unresolved issues assigned to me' },
       jiraBoard: { title: 'Jira board', hint: 'Scrum or Kanban board of a project' },
@@ -287,6 +288,20 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  github: {
+    placeholder: 'owner/repo#123 or issue address',
+    show: 'Show',
+    invalid: 'Unrecognized reference: owner/repo#123 or https://github.com/…/issues/123 address.',
+    noAccount: 'No GitHub account for {host}. Add one in Settings › Connectors.',
+    unavailable: 'GitHub connector off or without an account: turn it on in Settings › Connectors.',
+    lastKnown: 'Last known version',
+    offline: 'Offline · version from {date}',
+    openInInkoi: 'Open in issues',
+    copyRef: 'Copy address',
+    change: 'Change issue',
+    updateFailed: 'Could not update: ',
+    referenceFailed: 'Issue {reference} not found: ',
+  },
   jira: {
     placeholder: 'Key (PROJ-123), issue address or search…',
     site: 'Jira site',

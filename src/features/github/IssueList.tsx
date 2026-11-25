@@ -1,35 +1,13 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { CircleCheck, CircleDot, CircleSlash, Clock, MessageSquare } from 'lucide-react';
+import { Clock, MessageSquare } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
-import type { Issue, IssueLabel } from '@bestiaire/connectors';
+import type { Issue } from '@bestiaire/connectors';
 import { useT } from '@/i18n';
 import { relativeTime } from '@/lib/time';
+import { LabelChip, StateIcon } from './IssueBits';
 
 /** Hauteur d'une ligne (deux lignes de texte). */
 const ROW = 58;
-
-/** Pastille d'une étiquette : la couleur de GitHub sur un point, le texte aux couleurs du thème. */
-export function LabelChip({ label }: { label: IssueLabel }) {
-  return (
-    <span className="gh-label" title={label.description ?? undefined}>
-      <span
-        className="gh-label-dot"
-        style={{ '--label-color': `#${label.color}` } as CSSProperties}
-        aria-hidden
-      />
-      {label.name}
-    </span>
-  );
-}
-
-/** Icône de l'état : ouverte, terminée, non prévue. */
-export function StateIcon({ issue, size = 16 }: { issue: Issue; size?: number }) {
-  if (issue.state === 'open')
-    return <CircleDot size={size} className="gh-state open" aria-hidden />;
-  if (issue.stateReason === 'not-planned')
-    return <CircleSlash size={size} className="gh-state not-planned" aria-hidden />;
-  return <CircleCheck size={size} className="gh-state closed" aria-hidden />;
-}
 
 /**
  * Une issue de la liste. Astuce React : en `memo`, avec des props stables (`onSelect` créé une

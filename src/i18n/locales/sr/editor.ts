@@ -117,6 +117,10 @@ export const editor: Messages['editor'] = {
         hint: 'Datumi iz baze, u ovom dokumentu',
       },
       jiraIssue: { title: 'Jira tiket', hint: 'Ključ, adresa ili pretraga u Jiri' },
+      githubIssue: {
+        title: 'GitHub issue',
+        hint: 'Referenca vlasnik/repozitorijum#123 ili adresa issue-a',
+      },
       jiraList: { title: 'Jira lista', hint: 'Tiketi iz sačuvanog filtera ili JQL upita' },
       jiraMine: { title: 'Moji Jira tiketi', hint: 'Nezavršeni tiketi dodeljeni meni' },
       jiraBoard: { title: 'Jira tabla', hint: 'Scrum ili Kanban tabla projekta' },
@@ -294,6 +298,22 @@ export const editor: Messages['editor'] = {
     },
   },
 
+  github: {
+    placeholder: 'vlasnik/repozitorijum#123 ili adresa issue-a',
+    show: 'Prikaži',
+    invalid:
+      'Referenca nije prepoznata: vlasnik/repozitorijum#123 ili adresa https://github.com/…/issues/123.',
+    noAccount: 'Nema GitHub naloga za {host}. Dodajte ga u Podešavanja › Konektori.',
+    unavailable:
+      'GitHub konektor je isključen ili bez naloga: uključite ga u Podešavanja › Konektori.',
+    lastKnown: 'Poslednja poznata verzija',
+    offline: 'Van mreže · verzija od {date}',
+    openInInkoi: 'Otvori u issue-ima',
+    copyRef: 'Kopiraj adresu',
+    change: 'Promeni issue',
+    updateFailed: 'Ažuriranje nije uspelo: ',
+    referenceFailed: 'Issue {reference} nije pronađen: ',
+  },
   jira: {
     placeholder: 'Ključ (PROJ-123), adresa tiketa ili pretraga…',
     site: 'Jira sajt',

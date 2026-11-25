@@ -530,6 +530,36 @@ describe('tickets Jira', () => {
   });
 });
 
+describe('issues GitHub', () => {
+  const issue = {
+    title: 'Export PDF trop lent',
+    url: 'https://github.com/acme/api/issues/42',
+    state: 'closed',
+    stateReason: 'not-planned',
+    labels: [{ name: 'bug', color: 'd73a4a', description: null }],
+    assignees: [{ login: 'zoe', avatarUrl: '' }],
+  };
+  const doc = (attrs: Record<string, unknown>) => ({
+    type: 'doc',
+    content: [{ type: 'githubIssue', attrs }],
+  });
+
+  it('Markdown : référence et titre liés, état, étiquettes et personnes', () => {
+    const md = docToMarkdown('Notes', doc({ reference: 'acme/api#42', issue }));
+    expect(md).toContain(
+      '[**acme/api#42 — Export PDF trop lent**](https://github.com/acme/api/issues/42)',
+    );
+    expect(md).toContain('Non prévue · bug · @zoe');
+  });
+
+  it("HTML : carte GitHub, et référence seule si l'issue n'a jamais été chargée", () => {
+    expect(docToHtml('Notes', doc({ reference: 'acme/api#42', issue }))).toContain('GitHub');
+    expect(docToHtml('Notes', doc({ reference: 'acme/api#7', issue: null }))).toContain(
+      'acme/api#7',
+    );
+  });
+});
+
 describe('listes et tableaux Jira', () => {
   const issue = (key: string, summary: string) => ({
     key,

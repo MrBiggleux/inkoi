@@ -175,6 +175,7 @@ export function blockToMarkdown(node: PMNode): string {
       return text ? inlineCode(text) : '';
     }
     case 'jiraIssue':
+    case 'githubIssue':
     case 'linkPreview': {
       const parts = linkPreviewParts(node);
       if (!parts) return '';

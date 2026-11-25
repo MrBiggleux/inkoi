@@ -1,4 +1,5 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { githubIssueIn } from '@/features/github/issueRef';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -245,7 +246,8 @@ export const LinkPreviewBlock = Node.create({
         props: {
           // Coller une adresse : aperçu dans une ligne vide, lien sur une sélection, lien dans le texte sinon.
           // Une adresse de ticket d'un site Jira configuré, ou une clé seule (PROJ-123), donne une carte Jira ;
-          // une adresse de page d'un site Confluence configuré, une carte de la page.
+          // une adresse de page d'un site Confluence configuré, une carte de la page ; une adresse
+          // d'issue ou `owner/repo#n` d'un compte GitHub configuré, une carte de l'issue.
           handlePaste: (view, event) => {
             const text = event.clipboardData?.getData('text/plain') ?? '';
             const { state } = view;
@@ -261,6 +263,14 @@ export const LinkPreviewBlock = Node.create({
               insertBlock(
                 view,
                 state.schema.nodes.jiraIssue.create({ reference: jira, status: 'loading' }),
+              );
+              return true;
+            }
+            const github = githubIssueIn(text);
+            if (github && emptyLine && state.schema.nodes.githubIssue) {
+              insertBlock(
+                view,
+                state.schema.nodes.githubIssue.create({ ...github, status: 'loading' }),
               );
               return true;
             }

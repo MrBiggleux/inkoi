@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { githubIssueIn } from '@/features/github/issueRef';
 import { Check, Link2, Link2Off, Pencil, Rows3 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FloatingLinkCard, useHoverCard } from '@/components/LinkCard';
@@ -167,15 +168,18 @@ export function EditorLinkHover({ editor }: { editor: Editor }) {
                 const $pos = editor.state.doc.resolve(target.pos);
                 const after = $pos.depth > 0 ? $pos.after(1) : target.pos;
                 const jira = jiraReferenceIn(target.url);
-                const confluence = !jira && confluenceReferenceIn(target.url);
+                const github = !jira && githubIssueIn(target.url);
+                const confluence = !jira && !github && confluenceReferenceIn(target.url);
                 const block = jira
                   ? { type: 'jiraIssue', attrs: { reference: jira, status: 'loading' } }
-                  : confluence
-                    ? {
-                        type: 'confluencePage',
-                        attrs: { reference: confluence, status: 'loading' },
-                      }
-                    : { type: 'linkPreview', attrs: { url: target.url, status: 'loading' } };
+                  : github
+                    ? { type: 'githubIssue', attrs: { ...github, status: 'loading' } }
+                    : confluence
+                      ? {
+                          type: 'confluencePage',
+                          attrs: { reference: confluence, status: 'loading' },
+                        }
+                      : { type: 'linkPreview', attrs: { url: target.url, status: 'loading' } };
                 editor.chain().focus().insertContentAt(after, block).run();
                 done();
               }}

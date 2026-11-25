@@ -383,6 +383,7 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
       };
     }
     case 'jiraIssue':
+    case 'githubIssue':
     case 'linkPreview': {
       const parts = linkPreviewParts(node);
       if (!parts) return { text: '' };

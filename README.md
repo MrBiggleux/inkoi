@@ -207,7 +207,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   hors ligne (dernières réponses gardées) et modifications faites sans réseau envoyées à son retour, avec une
   règle de conflit (le serveur gagne, votre version vous est proposée de nouveau) ; vue **Issues GitHub** (panneau Pages
   ou palette) : dépôt, filtres (état, étiquettes, personne, jalon, texte), liste virtualisée de 1 000 issues, issue
-  modifiable à côté (titre, description, fermeture et réouverture, étiquettes, personnes, commentaires) et création
+  modifiable à côté (titre, description, fermeture et réouverture, étiquettes, personnes, commentaires) et création ;
+  bloc **Issue GitHub** dans les documents (« / Issue GitHub », ou adresse et `owner/dépôt#123` collées), affiché
+  hors ligne depuis le cache
 - 🔄 **Synchronisation entre appareils**, chiffrée de bout en bout : par un dossier que vous synchronisez déjà
   (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
   dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page
