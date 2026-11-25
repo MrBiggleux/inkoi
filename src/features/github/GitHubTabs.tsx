@@ -1,6 +1,7 @@
-import { CircleDot, SquareKanban } from 'lucide-react';
+import { BookMarked, CircleDot, SquareKanban } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore, type GitHubTab } from '@/store/ui';
+import './github.css';
 
 /**
  * Onglets de la vue GitHub (issues, projets), en tête de chacune. Ce sont des liens de
@@ -11,6 +12,7 @@ export function GitHubTabs({ current }: { current: GitHubTab }) {
   const tabs: { id: GitHubTab; label: string; icon: typeof CircleDot }[] = [
     { id: 'issues', label: t('github.issues.heading'), icon: CircleDot },
     { id: 'projects', label: t('github.projects.heading'), icon: SquareKanban },
+    { id: 'repos', label: t('github.repos.heading'), icon: BookMarked },
   ];
   return (
     <>

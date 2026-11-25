@@ -13,7 +13,7 @@ export type PageDialog = {
 };
 
 /** Onglet de la vue GitHub. */
-export type GitHubTab = 'issues' | 'projects';
+export type GitHubTab = 'issues' | 'projects' | 'repos';
 
 interface UiState {
   /** Vue principale : la page ouverte, la bibliothèque (#84) ou l'accueil (#88). */
@@ -22,7 +22,7 @@ interface UiState {
   showLibrary: () => void;
   /** Ouvre l'accueil (une page ouverte ensuite le remplace). */
   showHome: () => void;
-  /** Vue GitHub : issues (C3.3) ou projets (C3.5). */
+  /** Vue GitHub : issues (C3.3), projets (C3.5) ou dépôts (C3.7). */
   showGitHub: (tab?: GitHubTab) => void;
   /** Onglet de la vue GitHub, gardé d'une ouverture à l'autre. */
   githubTab: GitHubTab;

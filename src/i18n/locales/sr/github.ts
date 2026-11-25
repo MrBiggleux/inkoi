@@ -197,4 +197,48 @@ export const github: Messages['github'] = {
     dragHelp:
       'Razmak da uzmete karticu, strelice da promenite kolonu, Razmak da je spustite, Escape za otkazivanje. Enter je otvara, taster Meni nudi „Premesti u”.',
   },
+
+  repos: {
+    heading: 'GitHub repozitorijumi',
+    setupTitle: 'Povežite GitHub da biste videli svoje repozitorijume',
+    offline: 'Van mreže: repozitorijumi od {date}',
+    newOnGitHub: 'Novi repozitorijum na GitHub-u',
+    search: 'Pretraži repozitorijum',
+    owner: 'Vlasnik',
+    anyOwner: 'Svi vlasnici',
+    forks: 'Forkovi',
+    archivedFilter: 'Arhivirani',
+    sort: 'Sortiraj repozitorijume',
+    sorts: {
+      activity: 'Nedavna aktivnost',
+      name: 'Naziv',
+      issues: 'Otvoreni issue-i',
+      stars: 'Zvezdice',
+    },
+    count: {
+      one: '{n} repozitorijum · {issues} otvorenih issue-a i {pulls} otvorenih PR-ova',
+      few: '{n} repozitorijuma · {issues} otvorenih issue-a i {pulls} otvorenih PR-ova',
+      other: '{n} repozitorijuma · {issues} otvorenih issue-a i {pulls} otvorenih PR-ova',
+    },
+    truncated: 'Pročitano {shown} od {total} repozitorijuma: najskorije izmenjeni.',
+    empty: 'Nijedan repozitorijum ne odgovara.',
+    listLabel: 'Repozitorijumi',
+    private: 'Privatni',
+    archived: 'Arhiviran',
+    fork: 'Fork',
+    noDescription: 'Bez opisa',
+    stars: { one: '{count} zvezdica', few: '{count} zvezdice', other: '{count} zvezdica' },
+    issues: {
+      one: '{count} otvoren issue',
+      few: '{count} otvorena issue-a',
+      other: '{count} otvorenih issue-a',
+    },
+    pulls: {
+      one: '{count} otvoren pull request',
+      few: '{count} otvorena pull requesta',
+      other: '{count} otvorenih pull requestova',
+    },
+    pushed: 'poslato {when}',
+    openRepo: 'Otvori {repo} na GitHub-u',
+  },
 };

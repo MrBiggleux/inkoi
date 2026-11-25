@@ -1,0 +1,110 @@
+/* Vue d'ensemble des dépôts (C3.7) : jetons de thème seulement. La couleur d'un langage vient
+   de GitHub (donnée du service) et n'est posée que sur un point (--label-color). */
+
+.gh-repo-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.gh-repo-row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: var(--border-line);
+}
+.gh-repo-row:hover {
+  background: var(--bg-hover);
+}
+.gh-repo-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.gh-repo-main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gh-repo-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+.gh-repo-full {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gh-repo-description {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-repo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: var(--border-line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+.gh-repo-meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.8rem;
+}
+.gh-repo-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 90px;
+  color: var(--text-muted);
+}
+.gh-repo-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 42px;
+  color: var(--text-faint);
+}
+.gh-repo-count.active {
+  color: var(--text);
+}
+.gh-repo-time {
+  min-width: 130px;
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .gh-repo-language,
+  .gh-repo-time {
+    display: none;
+  }
+}

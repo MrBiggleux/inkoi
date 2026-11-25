@@ -250,6 +250,16 @@ export const GITHUB_LABEL_COLORS = {
   design: 'fbca04',
 };
 
+/** Langages des dépôts simulés (C3.7) et leur couleur chez GitHub, donnée du service. */
+export const GITHUB_LANGUAGE_COLORS = {
+  TypeScript: '3178c6',
+  Rust: 'dea584',
+  'C#': '178600',
+  Python: '3572a5',
+  Go: '00add8',
+  Kotlin: 'a97bff',
+};
+
 /**
  * Apparence par objet (#89, ADR 0010 couche 3) : accents d'une page, en variante claire et
  * sombre (choisie par `data-kind`), avec le texte posé dessus. Contrastes testés contre les fonds
