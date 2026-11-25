@@ -336,3 +336,42 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Serveur MCP d'Inkoi (C4b.3) : espaces exposés et configuration à copier. */
+.mcp-server-settings {
+  margin-top: 18px;
+}
+.mcp-server-spaces {
+  margin: 4px 0 8px;
+  padding: 4px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+}
+.mcp-server-spaces legend {
+  padding: 0 4px;
+  font-size: 0.8125rem;
+}
+.mcp-server-settings .setting.column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.mcp-server-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mcp-server-snippet {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

@@ -212,6 +212,8 @@ export const tauriBackend: Backend = {
   aiToolRun: (name, input, decision) => invoke('ai_tool_run', { name, input, decision }),
   aiToolLog: () => invoke('ai_tool_log'),
   aiToolLogClear: () => invoke('ai_tool_log_clear'),
+  mcpServerInfo: () => invoke('mcp_server_info'),
+  mcpServerSet: (enabled, spaces) => invoke('mcp_server_set', { enabled, spaces }),
   aiTranscribe: (request) => invoke('ai_transcribe', { request }),
 
   shellDir: (blockId) => invoke('shell_dir', { blockId }),

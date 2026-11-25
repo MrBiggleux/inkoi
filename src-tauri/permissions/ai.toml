@@ -1,6 +1,6 @@
 [[set]]
 identifier = "ai"
-description = "Proposer aux modèles les actions des connecteurs activés (écritures sur confirmation, journal des actions), demander une réponse en flux ou la transcription d'une note vocale au fournisseur d'IA configuré, l'interrompre, vérifier une clé ou un serveur local, connecter GitHub Copilot CLI (jamais lire une clé)."
+description = "Proposer aux modèles les actions des connecteurs activés (écritures sur confirmation, journal des actions), demander une réponse en flux ou la transcription d'une note vocale au fournisseur d'IA configuré, l'interrompre, vérifier une clé ou un serveur local, connecter GitHub Copilot CLI (jamais lire une clé), activer le serveur MCP d'Inkoi en lecture seule et choisir ses espaces."
 permissions = [
   "allow-ai-complete",
   "allow-ai-cancel",
@@ -9,6 +9,8 @@ permissions = [
   "allow-ai-tool-run",
   "allow-ai-tool-log",
   "allow-ai-tool-log-clear",
+  "allow-mcp-server-info",
+  "allow-mcp-server-set",
   "allow-ai-transcribe",
   "allow-ai-status",
   "allow-ai-check",

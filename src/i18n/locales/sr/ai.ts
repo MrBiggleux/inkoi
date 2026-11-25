@@ -240,4 +240,36 @@ export const ai: Messages['ai'] = {
       'GitHub Copilot je instaliran i prijavljen na ovom računaru. AI u Inkoi je isključen: možete ga uključiti sa Copilotom u podešavanjima.',
     configure: 'Podesi AI',
   },
+  mcpServer: {
+    title: 'Inkoi MCP server',
+    enabled: 'Otvori moje beleške spoljnim asistentima',
+    enabledDesc:
+      'Claude Code, GitHub Copilot, VS Code… mogu da pretražuju vaše stranice, čitaju ih i prikazuju zadatke, samo za čitanje. Zaključani dnevnik se nikad ne izlaže. Kad je isključen, server odbija da se pokrene.',
+    spaces: 'Izloženi prostori',
+    allSpaces: 'Svi prostori',
+    spaceLabel: 'Izloži prostor {name}',
+    add: 'Dodaj asistentu',
+    copy: 'Kopiraj',
+    copied: 'Konfiguracija je kopirana',
+    tools: 'Alati (samo čitanje):',
+    demo: 'U demonstraciji je komanda izmišljena: server radi samo u aplikaciji.',
+    targets: {
+      claude: {
+        name: 'Claude Code',
+        desc: 'Pokrenite jednom u terminalu: server je tada dostupan u svim vašim projektima.',
+      },
+      copilot: {
+        name: 'GitHub Copilot CLI',
+        desc: 'Stavite u ~/.copilot/mcp-config.json (ili dodajte sa /mcp add u Copilot CLI).',
+      },
+      vscode: {
+        name: 'VS Code (Copilot)',
+        desc: 'Stavite u mcp.json fajl VS Code-a (komanda „MCP: Open User Configuration”) ili u .vscode/mcp.json.',
+      },
+      other: {
+        name: 'Ostali (Claude Desktop, Cursor…)',
+        desc: 'Format „mcpServers” koji koristi većina MCP klijenata.',
+      },
+    },
+  },
 };

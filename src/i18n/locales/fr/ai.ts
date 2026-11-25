@@ -248,4 +248,36 @@ export const ai = {
       "GitHub Copilot est installé et connecté sur ce poste. L'IA d'Inkoi est désactivée : vous pouvez l'activer avec Copilot dans les réglages.",
     configure: "Configurer l'IA",
   },
+  mcpServer: {
+    title: "Serveur MCP d'Inkoi",
+    enabled: 'Ouvrir mes notes aux assistants externes',
+    enabledDesc:
+      "Claude Code, GitHub Copilot, VS Code… peuvent chercher dans vos pages, les lire et lister vos tâches, en lecture seule. Le journal verrouillé n'est jamais exposé. Désactivé, le serveur refuse de démarrer.",
+    spaces: 'Espaces exposés',
+    allSpaces: 'Tous les espaces',
+    spaceLabel: 'Exposer l’espace {name}',
+    add: 'Ajouter à un assistant',
+    copy: 'Copier',
+    copied: 'Configuration copiée',
+    tools: 'Outils (lecture seule) :',
+    demo: 'Dans la démo, la commande est fictive : le serveur ne tourne que dans l’application.',
+    targets: {
+      claude: {
+        name: 'Claude Code',
+        desc: 'Commande à lancer une fois dans un terminal : le serveur est alors disponible dans tous vos projets.',
+      },
+      copilot: {
+        name: 'GitHub Copilot CLI',
+        desc: 'À placer dans ~/.copilot/mcp-config.json (ou à ajouter avec /mcp add dans Copilot CLI).',
+      },
+      vscode: {
+        name: 'VS Code (Copilot)',
+        desc: 'À placer dans le fichier mcp.json de VS Code (commande « MCP: Open User Configuration ») ou dans .vscode/mcp.json.',
+      },
+      other: {
+        name: 'Autres (Claude Desktop, Cursor…)',
+        desc: 'Format « mcpServers » commun à la plupart des clients MCP.',
+      },
+    },
+  },
 };

@@ -9,6 +9,7 @@ import type {
 import type { AiRequest, AiService, AiStatus, AiText, CopilotStatus } from '../ai/types';
 import type { ArchiveManifest, ImportReport } from '../archive';
 import type { ConnectorInfo } from '../connectors';
+import type { McpServerInfo } from '../mcpServer';
 import type { LinkPreview } from '../links';
 import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
@@ -387,6 +388,13 @@ export interface Backend {
   aiToolRun(name: string, input: unknown, decision: ToolDecision): Promise<AiToolResult>;
   aiToolLog(): Promise<ToolLogEntry[]>;
   aiToolLogClear(): Promise<void>;
+  /**
+   * Serveur MCP d'Inkoi (C4b.3) : réglages (`mcp.json`, à côté de la base), commande à donner
+   * aux assistants externes et outils, tous en lecture seule. Désactivé par défaut.
+   */
+  mcpServerInfo(): Promise<McpServerInfo>;
+  /** Active ou coupe le serveur ; `spaces` vide expose tous les espaces. */
+  mcpServerSet(enabled: boolean, spaces: string[]): Promise<McpServerInfo>;
   /**
    * Transcrit une note vocale (pièce jointe) chez le fournisseur des réglages (#322) : le son, et
    * lui seul, est envoyé. Annulable par `aiCancel(opId)` (erreur `cancelled`).

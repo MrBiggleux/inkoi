@@ -12,6 +12,7 @@ mod data;
 mod db;
 mod github;
 mod manuscript;
+mod mcp_server;
 mod notion;
 mod onenote;
 mod quick_note;
@@ -81,6 +82,11 @@ pub struct AppState {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Serveur MCP (`inkoi --mcp`, C4b.3) : code de sortie s'il est demandé, `None` sinon.
+pub fn run_mcp_if_asked() -> Option<i32> {
+    mcp_server::run_if_asked()
+}
+
 pub fn run() {
     tauri::Builder::default()
         // Un second lancement (raccourci, session) montre la fenêtre déjà ouverte (#98).
@@ -249,6 +255,8 @@ pub fn run() {
             ai_tools::ai_tool_run,
             ai_tools::ai_tool_log,
             ai_tools::ai_tool_log_clear,
+            mcp_server::mcp_server_info,
+            mcp_server::mcp_server_set,
             ai::ai_transcribe,
             ai::ai_status,
             ai::ai_check,

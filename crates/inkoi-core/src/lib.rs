@@ -19,6 +19,7 @@ pub mod journal;
 pub mod keep;
 pub mod links;
 pub mod manuscript;
+pub mod mcp;
 pub mod meta;
 pub mod model;
 pub mod notebook_pages;

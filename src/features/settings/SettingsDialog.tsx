@@ -14,6 +14,7 @@ import { ToolLog } from '@/features/ai/ToolBits';
 import { AnimatePresence, motion } from 'motion/react';
 import { Modal } from '@/bestiaire/Modal';
 import { AiSettings } from '@/features/ai/AiSettings';
+import { McpServerSettings } from '@/features/ai/McpServerSettings';
 import { ConnectorsSettings } from '@/features/connectors/ConnectorsSettings';
 import { SyncSettings } from '@/features/sync/SyncSettings';
 import { ThemeEditor } from '@/features/theme/ThemeEditor';
@@ -103,6 +104,7 @@ export function SettingsDialog() {
                   <AiSettings />
                   <PersonalActionsSettings />
                   <ToolLog />
+                  <McpServerSettings />
                 </>
               )}
               {section === 'connectors' && <ConnectorsSettings />}

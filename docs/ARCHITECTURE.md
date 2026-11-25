@@ -943,6 +943,14 @@ enabled, transport }] }`, transport stdio (`command`, `args`, `env: [{ id, secre
   (`mcp__<serveur>__<outil>`, **toujours des écritures**) et appelés par l'action `call`. Essai de bout en bout :
   `tests/mcp_stdio.rs` lance le serveur de référence `examples/mcp_reference_server.rs` ; contre un serveur réel :
   `cargo run -p inkoi-connectors --example mcp_probe -- stdio npx -y @modelcontextprotocol/server-everything`.
+- **Serveur MCP d'Inkoi** (C4b.3) : `inkoi --mcp --data <dossier>` (`src-tauri/src/mcp_server.rs`, lancé avant
+  l'instance unique dans `main.rs`), transport stdio repris de Gitsune (`inkoi-core/src/mcp.rs`). Base ouverte par
+  `open_database` : connexion `query_only` ([`SqliteStore::open_reader`]), refusée si son schéma n'est pas celui de la
+  version (le serveur ne migre jamais). Réglages `{ enabled, spaces }` dans `mcp.json` à côté de la base (propres à
+  l'appareil, jamais synchronisés), écrits par `mcp_server_set` ; désactivé, le serveur refuse de démarrer. Outils
+  `list_spaces`, `search_pages` (FTS5), `list_pages` (par l'index du parent), `read_page` (texte des blocs par
+  `search::extract`, tronqué), `list_tasks` (index des dates) : tous `readOnlyHint`. Entrée scellée du journal
+  (`content LIKE '{"$sealed":%'`) et espaces non choisis filtrés dans chaque requête, index compris.
 - **Statistiques GitHub** (C3.9) : onglet « Statistiques » (`GitHubStats.tsx`, chargé à la demande), état dans
   `store/githubStats.ts`, règles pures dans `features/github/statsModel.ts` (échelle, barres, mémoire du dépôt et de la
   période), graphique `WeekChart.tsx` (SVG, séries `--series-1` / `--series-2`, survol et flèches, tableau des

@@ -80,6 +80,8 @@ const COMMANDS: &[&str] = &[
     "ai_tool_run",
     "ai_tool_log",
     "ai_tool_log_clear",
+    "mcp_server_info",
+    "mcp_server_set",
     "ai_transcribe",
     "ai_status",
     "ai_check",

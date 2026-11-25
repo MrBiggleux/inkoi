@@ -88,3 +88,12 @@ l'utilisateur coche « Outils des connecteurs » (désactivé par défaut, non d
   l'interface.
 - **Aucune capacité cliente** : Inkoi ne déclare ni échantillonnage, ni racines, ni questions ; un serveur ne peut donc
   ni faire appeler un modèle, ni lire des fichiers par Inkoi. Ses demandes reçoivent « méthode inconnue » (sauf `ping`).
+
+### Serveur MCP d'Inkoi (C4b.3)
+
+- **Désactivé par défaut** : sans `enabled` dans `mcp.json` (Réglages › IA), `inkoi --mcp` refuse de démarrer.
+- **Lecture seule** : connexion SQLite `query_only`, aucun outil d'écriture ; le serveur ne migre jamais la base.
+- **Journal verrouillé jamais exposé** : une entrée scellée est retirée de chaque réponse (liste, recherche, tâches)
+  par sa colonne `content`, même si un index en gardait une trace ; sa lecture répond « page introuvable ».
+- **Espaces choisis** : seules les pages des espaces cochés sont visibles ; un autre espace demandé est refusé.
+- **Local** : transport stdio seulement, lancé par l'assistant de l'utilisateur sur le même appareil ; aucun port ouvert.

@@ -925,6 +925,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     );
   /** Journal des actions des outils de l'IA (C4b.1), comme le réglage `ai.toolLog` du cœur. */
   let toolLog: ToolLogEntry[] = [];
+  /** Serveur MCP d'Inkoi (C4b.3) : réglages seulement, le serveur ne tourne que dans l'app. */
+  let mcpServer = { enabled: false, spaces: [] as string[] };
+  const mcpServerInfo = () => ({
+    ...structuredClone(mcpServer),
+    command: '/Applications/Inkoi.app/Contents/MacOS/inkoi',
+    args: ['--mcp', '--data', '~/Library/Application Support/io.github.mrbiggleux.notylus'],
+    tools: ['list_spaces', 'search_pages', 'list_pages', 'read_page', 'list_tasks'],
+  });
   // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
   if (demoParam('future')) {
     const now = new Date().toISOString();
@@ -2188,6 +2196,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     async aiToolLogClear() {
       toolLog = [];
+    },
+    async mcpServerInfo() {
+      return mcpServerInfo();
+    },
+    async mcpServerSet(enabled, spaces) {
+      mcpServer = { enabled, spaces: [...spaces] };
+      return mcpServerInfo();
     },
     /* Transcription par le fournisseur simulée : mêmes refus que le moteur, annulable. */
     async aiTranscribe({ opId, attachment, language }) {

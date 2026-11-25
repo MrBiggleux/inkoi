@@ -183,7 +183,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   consignes enregistrées (Réglages › IA), proposées dans l'Assistant et dans le menu IA de la sélection ; **Outils des connecteurs**
   (désactivés par défaut) : l'assistant lit GitHub, Jira, Confluence… et n'écrit qu'après votre accord, chaque appel
   noté dans le journal des actions ; **serveurs MCP** (stdio ou HTTP, secrets au trousseau) : leurs outils dans
-  l'Assistant, chaque appel sur votre accord. Rien de l'IA n'apparaît tant
+  l'Assistant, chaque appel sur votre accord ; **serveur MCP d'Inkoi** (désactivé par défaut) : Claude Code, Copilot,
+  VS Code… cherchent et lisent vos pages et vos tâches en lecture seule, espaces au choix, jamais le journal
+  verrouillé. Rien de l'IA n'apparaît tant
   qu'elle n'est pas activée. **Relire et corriger** (menu de la page ou de la sélection) : propositions barrées
   dans la page, acceptées ou refusées une à une, ou toutes d'un coup (un seul « Annuler »)
 - 🔤 **Orthographe** sur l'appareil (Hunspell, sans IA ni envoi) : fautes soulignées, suggestions au clic droit,

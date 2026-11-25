@@ -234,4 +234,36 @@ export const ai: Messages['ai'] = {
       "GitHub Copilot is installed and signed in on this computer. Inkoi's AI is turned off: you can turn it on with Copilot in the settings.",
     configure: 'Set up AI',
   },
+  mcpServer: {
+    title: 'Inkoi MCP server',
+    enabled: 'Open my notes to external assistants',
+    enabledDesc:
+      'Claude Code, GitHub Copilot, VS Code… can search your pages, read them and list your tasks, read-only. The locked journal is never exposed. When off, the server refuses to start.',
+    spaces: 'Exposed spaces',
+    allSpaces: 'All spaces',
+    spaceLabel: 'Expose the {name} space',
+    add: 'Add to an assistant',
+    copy: 'Copy',
+    copied: 'Configuration copied',
+    tools: 'Tools (read-only):',
+    demo: 'In the demo the command is a placeholder: the server only runs in the app.',
+    targets: {
+      claude: {
+        name: 'Claude Code',
+        desc: 'Run this once in a terminal: the server is then available in all your projects.',
+      },
+      copilot: {
+        name: 'GitHub Copilot CLI',
+        desc: 'Put it in ~/.copilot/mcp-config.json (or add it with /mcp add in Copilot CLI).',
+      },
+      vscode: {
+        name: 'VS Code (Copilot)',
+        desc: 'Put it in VS Code’s mcp.json (command “MCP: Open User Configuration”) or in .vscode/mcp.json.',
+      },
+      other: {
+        name: 'Others (Claude Desktop, Cursor…)',
+        desc: '“mcpServers” format shared by most MCP clients.',
+      },
+    },
+  },
 };
