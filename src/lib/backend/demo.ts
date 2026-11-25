@@ -2,6 +2,7 @@ import type { AiConfig, AiRequest, AiText } from '../ai/types';
 import { buildArchive, readArchive, withoutSecrets, type ImportReport } from '../archive';
 import type { ConfluenceConfig, ConfluencePage, ConfluenceSite } from '../confluence';
 import type { ConnectorInfo } from '../connectors';
+import type { GitHubConfig } from '../github';
 import type { GoogleCalendarConfig } from '../googleCalendar';
 import type { JiraConfig, JiraIssue } from '../jira';
 import {
@@ -27,6 +28,7 @@ import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
 import { DEMO_ONENOTE_NODES, DEMO_ONENOTE_PAGES, demoOneNoteId } from './demoOneNote';
 import { createDemoGoogleCalendar } from './demoGoogleCalendar';
+import { createDemoGitHub, GITHUB_DEMO_ACTIONS } from './demoGitHub';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
 import { linkedPageIds, projectLinkIds } from '../pageLinks';
@@ -741,6 +743,17 @@ const CONNECTORS: ConnectorInfo[] = [
     enabled: true,
   },
   {
+    id: 'github',
+    name: 'GitHub',
+    version: '1.0.0',
+    description:
+      'Issues, pull requests, revues, GitHub Actions, projets et alertes de sécurité de GitHub (ou GitHub Enterprise Server)',
+    permissions: [{ kind: 'network', hosts: ['github.com', 'api.github.com', '*'] }],
+    actions: GITHUB_DEMO_ACTIONS,
+    // Comme le cœur : désactivé par défaut.
+    enabled: false,
+  },
+  {
     id: 'google-calendar',
     name: 'Google Agenda',
     version: '1.0.0',
@@ -889,6 +902,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   };
   // Google Agenda simulé : compte connecté, agendas et évènements autour d'aujourd'hui.
   const googleCalendar = createDemoGoogleCalendar();
+  const github = createDemoGitHub(wait);
   const aiRuns = new Map<string, { cancelled: boolean }>();
   // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
   if (demoParam('future')) {
@@ -2174,12 +2188,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     async getConnectorConfig<T>(id: string) {
       if (id === 'google-calendar') return googleCalendar.config() as T;
+      if (id === 'github') return github.config() as T;
       if (id === 'confluence') return structuredClone(confluenceConfig) as T;
       if (id === 'notion') return { hasToken: notion.hasToken } as T;
       if (id === 'onenote') return structuredClone(onenote.config) as T;
       return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
     },
     async setConnectorConfig<T>(id: string, config: T) {
+      if (id === 'github') return github.setConfig(config as GitHubConfig) as T;
       if (id === 'google-calendar')
         return googleCalendar.setConfig(config as GoogleCalendarConfig) as T;
       if (id === 'onenote') {
@@ -2226,6 +2242,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (!connector.enabled) throw new BackendError('connectorDisabled', id);
       await wait(150);
       if (id === 'webhook') return { status: 200 } as T;
+      if (id === 'github')
+        return structuredClone(
+          await github.invoke(action, (input ?? {}) as Record<string, unknown>),
+        ) as T;
       if (id === 'google-calendar')
         return structuredClone(
           await googleCalendar.invoke(action, (input ?? {}) as Record<string, unknown>),

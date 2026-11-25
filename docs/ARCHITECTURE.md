@@ -843,8 +843,7 @@ et le webhook viennent du crate `bestiaire-connectors` du sous-module `vendor/be
 Baku ; les types et règles côté interface, de `@bestiaire/connectors` (`src/lib/jira.ts` et `confluence.ts` les
 réexportent et gardent l'état, le collage et les demandes groupées). `crates/inkoi-connectors` ne garde que Notion
 (il écrit des pages : `inkoi-core`) et Google Agenda (OAuth, cache de l'agenda), et assemble le registre
-(`registry` : webhook, Jira et Confluence du kit ; son connecteur GitHub viendra avec l'épique C3). Points communs
-du kit :
+(`registry` : webhook, Jira, Confluence et GitHub du kit). Points communs du kit :
 
 - **Erreurs codées** `{ code, subject?, detail? }`, sans texte dans le moteur : `noSite`, `issueNotFound`,
   `accountRequired`, `shortLink`, `tokenRejected`, `rateLimited`… converties en `connector…` par
@@ -856,6 +855,13 @@ du kit :
   (`inkoi_connectors::migrate_config`) jusqu'à leur prochain enregistrement.
 - **Hébergement** Cloud ou auto-hébergé : choix de l'utilisateur enregistré dans le site ; le formulaire le propose
   d'après l'adresse (`suggestDeployment`), le moteur ne le devine jamais.
+- **GitHub** (C3.1) : le connecteur du kit (repris de Gitsune), enveloppé par `inkoi_connectors::github::InkoiGitHub`
+  pour les réglages d'Inkoi : portées `repo`, `read:org`, `project` ; connexion par code seulement si l'application
+  OAuth d'Inkoi existe (`CLIENT_ID` ou variable de compilation `INKOI_GITHUB_CLIENT_ID`), sinon les actions
+  `login_*` sont retirées du manifeste et l'interface (`src/lib/github.ts`, `GitHubSettings`) ne propose que le jeton
+  personnel. Comptes dans la configuration du connecteur, jetons au trousseau
+  (`connector:github:accounts/<id>/auth/token`) ; un compte connecté par code est enregistré par le moteur
+  (`take_updates`), le jeton ne passe jamais par l'interface.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

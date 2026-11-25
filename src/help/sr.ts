@@ -366,9 +366,9 @@ export const sr: HelpContent = {
     connectors: {
       title: 'Konektori',
       summary:
-        'Jira, Confluence, Google kalendar, Notion, OneNote i webhookovi, podrazumevano isključeni.',
+        'Jira, Confluence, GitHub, Google kalendar, Notion, OneNote i webhookovi, podrazumevano isključeni.',
       keywords:
-        'konektor jira tiket confluence stranica google kalendar notion webhook token cloud data center lokalna mreža zscaler praćenje',
+        'konektor jira tiket confluence stranica github nalog opseg enterprise google kalendar notion webhook token cloud data center lokalna mreža zscaler praćenje',
       blocks: [
         {
           type: 'p',
@@ -379,6 +379,7 @@ export const sr: HelpContent = {
           items: [
             '**Jira** (Cloud ili na sopstvenom serveru): `/Jira tiket`, ili nalepi ključ (`PROJ-123`) ili adresu; `/Jira lista`, `/Moji Jira tiketi`, `/Jira tabla`; obaveštenje o novim dodelama.',
             '**Confluence**: omiljene i praćene stranice, kartica nalepljene stranice, obaveštenje kad je neko drugi izmeni.',
+            '**GitHub** (github.com ili GitHub Enterprise Server, više naloga): **Prijavi se preko GitHuba** kodom koji uneseš na GitHub stranici kada aplikacija to nudi, ili **ličnim pristupnim tokenom** (veza **Napravi token** već popunjava opsege `repo`, `read:org` i `project`). **Testiraj** prikazuje nalog, ograničenje zahteva i **opsege koji nedostaju**; token sa preciznim dozvolama ne otkriva svoja prava. Issues, table i pull requestovi dolaze uskoro.',
             '**Google kalendar** (samo čitanje): događaji u kalendaru baza i panelu zadataka, sa svojim podsetnicima.',
             '**Notion**: uvoz stranica i baza podeljenih sa tvojom integracijom.',
             '**OneNote**: uvoz odeljaka tvojih beležnica (beležnica → fascikla, odeljci i stranice po redu, podstranice, polja „Za uraditi“, tabele, slike, prilozi, mastilo kao crtež). Registruj aplikaciju u Microsoft Entra (uputstvo je u konektoru), nalepi njen ID, prijavi se u pregledaču pa označi odeljke. Samo čitanje; već uvezena stranica ostaje kakva jeste.',

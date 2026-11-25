@@ -1,0 +1,47 @@
+/* Réglages du connecteur GitHub (C3.1) : jetons de thème seulement. */
+.github-form .field small {
+  font-size: 0.7rem;
+}
+.github-device-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.github-or {
+  flex-basis: 100%;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+.github-device {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.github-device-code {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  user-select: all;
+}
+.github-scopes {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.github-scopes.warn {
+  color: var(--warn);
+}
+.github-account-row {
+  flex-wrap: wrap;
+}
+.github-add {
+  margin-top: 10px;
+}

@@ -1,11 +1,13 @@
 import type { ComponentType } from 'react';
 import { t } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
+import { GITHUB, useGitHub } from '@/lib/github';
 import { GOOGLE_CALENDAR, useGoogleCalendar } from '@/lib/googleCalendar';
 import { useJira } from '@/lib/jira';
 import { useNotion } from '@/lib/notion';
 import { ONENOTE, useOneNote } from '@/lib/onenote';
 import { ConfluenceSettings } from './ConfluenceSettings';
+import { GitHubSettings } from './GitHubSettings';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { JiraSettings } from './JiraSettings';
 import { NotionSettings } from './NotionSettings';
@@ -53,6 +55,13 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
       return t('connectors.network.confluence');
     },
   },
+  [GITHUB]: {
+    Settings: GitHubSettings,
+    load: () => useGitHub.getState().load(),
+    get network() {
+      return t('connectors.network.github');
+    },
+  },
   notion: {
     Settings: NotionSettings,
     load: () => useNotion.getState().load(),
@@ -86,5 +95,13 @@ export function useConfiguredConnectors(): Record<string, boolean> {
   const confluence = useConfluence((s) => !s.loaded || s.sites.length > 0);
   const notion = useNotion((s) => !s.loaded || s.hasToken);
   const onenote = useOneNote((s) => !s.loaded || s.config.connected);
-  return { jira, confluence, [GOOGLE_CALENDAR]: googleCalendar, notion, [ONENOTE]: onenote };
+  const github = useGitHub((s) => !s.loaded || s.accounts.length > 0);
+  return {
+    jira,
+    confluence,
+    [GOOGLE_CALENDAR]: googleCalendar,
+    [GITHUB]: github,
+    notion,
+    [ONENOTE]: onenote,
+  };
 }

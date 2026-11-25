@@ -201,7 +201,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   OAuth avec votre propre identifiant client, ou adresse iCal secrète), agendas au choix, synchronisation
   incrémentale espacée et cache lisible hors ligne, évènements dans la vue calendrier des bases (bascule « Afficher
   Google Agenda ») et le panneau des tâches, et leurs rappels ; les commandes `/` d'un connecteur n'apparaissent que
-  s'il est activé
+  s'il est activé ; connecteur **GitHub** (github.com ou GitHub Enterprise Server, plusieurs comptes) : connexion
+  par code quand l'application OAuth d'Inkoi existe, sinon jeton d'accès personnel (lien de création aux portées
+  pré-remplies), test du compte avec limite de requêtes et portées manquantes, jetons au trousseau
 - 🔄 **Synchronisation entre appareils**, chiffrée de bout en bout : par un dossier que vous synchronisez déjà
   (OneDrive, Google Drive, partage du NAS, Syncthing…), sans serveur ni compte. Phrase secrète (Argon2id) jamais écrite
   dans le dossier, clé gardée dans le trousseau du système, fichiers illisibles et noms opaques pour le stockage ; une page

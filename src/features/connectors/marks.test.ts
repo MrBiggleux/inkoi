@@ -4,7 +4,7 @@ import { HUES, hueOf, markOf } from './marks';
 
 describe('markOf', () => {
   it('logos officiels des connecteurs intégrés', () => {
-    for (const id of ['jira', 'confluence', 'google-calendar', 'notion', 'webhook'])
+    for (const id of ['jira', 'confluence', 'github', 'google-calendar', 'notion', 'webhook'])
       expect(markOf(id).kind, id).toBe('logo');
   });
 

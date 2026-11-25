@@ -12,6 +12,7 @@ import { diagram } from './diagram';
 import { editor } from './editor';
 import { errors, errorsBare } from './errors';
 import { exporting } from './exporting';
+import { github } from './github';
 import { googleCalendar } from './googleCalendar';
 import { ink } from './ink';
 import { jira } from './jira';
@@ -59,6 +60,7 @@ export const en: Messages = {
   connectors,
   editor,
   exporting,
+  github,
   googleCalendar,
   ink,
   jira,

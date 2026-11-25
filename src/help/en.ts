@@ -359,9 +359,9 @@ export const en: HelpContent = {
     connectors: {
       title: 'Connectors',
       summary:
-        'Jira, Confluence, Google Calendar, Notion, OneNote and webhooks, disabled by default.',
+        'Jira, Confluence, GitHub, Google Calendar, Notion, OneNote and webhooks, disabled by default.',
       keywords:
-        'connector jira issue confluence page google calendar notion webhook token cloud data center local network zscaler watch',
+        'connector jira issue confluence page github account scope enterprise google calendar notion webhook token cloud data center local network zscaler watch',
       blocks: [
         {
           type: 'p',
@@ -372,6 +372,7 @@ export const en: HelpContent = {
           items: [
             '**Jira** (Cloud or self-hosted): `/Jira issue`, or paste a key (`PROJ-123`) or an address; `/Jira list`, `/My Jira issues`, `/Jira board`; notification of new assignments.',
             '**Confluence**: favorite and followed pages, card of a pasted page, notification when someone else edits it.',
+            '**GitHub** (github.com or GitHub Enterprise Server, several accounts): **Sign in with GitHub** with a code to enter on GitHub’s page when the application offers it, or a **personal access token** (the **Create a token** link pre-fills the `repo`, `read:org` and `project` scopes). **Test** shows the account, the request limit and the **missing scopes**; a fine-grained token does not tell its permissions. Issues, boards and pull requests will follow.',
             '**Google Calendar** (read only): events in the database calendar and the Tasks panel, with their reminders.',
             '**Notion**: import of the pages and databases shared with your integration.',
             '**OneNote**: import of sections of your notebooks (notebook → folder, sections and pages in their order, subpages, “To Do” boxes, tables, images, attachments, ink as a drawing). Register an application in Microsoft Entra (guide in the connector), paste its ID, sign in in the browser then check the sections. Read-only; a page already imported is left as it is.',

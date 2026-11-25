@@ -22,6 +22,7 @@ export const connectors: Messages['connectors'] = {
     jira: 'Pristup mreži: samo vaši Jira sajtovi',
     googleCalendar: 'Pristup mreži: samo Google (Google Kalendar API, prijava, iCal adrese)',
     confluence: 'Pristup mreži: samo vaši Confluence sajtovi',
+    github: 'Pristup mreži: github.com i njegov API, ili vaši GitHub Enterprise serveri',
     notion: 'Pristup mreži: api.notion.com i fajlovi koje hostuje Notion, samo za čitanje',
     onenote: 'Pristup mreži: Microsoft prijava i Microsoft Graph (OneNote), samo čitanje',
   },

@@ -322,6 +322,28 @@ mod tests {
     }
 
     #[test]
+    fn jetons_github_au_trousseau_par_compte() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let secrets = MemoryStore::default();
+        let github = json!({ "accounts": [
+            { "id": "github.com-moi", "name": "Moi", "host": "github.com",
+              "auth": { "type": "oauth", "token": "gho_secret", "scopes": ["repo"] } },
+            { "id": "ghes-0", "name": "Travail", "host": "ghes.interne", "auth": { "type": "pat", "token": "ghp_x" } }
+        ] });
+        save_connector_config(&store, "github", &github, &secrets).unwrap();
+        assert_eq!(
+            secrets.keys(),
+            [
+                "connector:github:accounts/ghes-0/auth/token",
+                "connector:github:accounts/github.com-moi/auth/token"
+            ]
+        );
+        let raw = store.get_setting("connectors.config.github").unwrap().unwrap();
+        assert!(!raw.to_string().contains("gho_secret") && !raw.to_string().contains("ghp_x"));
+        assert_eq!(connector_config(&store, "github", &secrets).unwrap(), github);
+    }
+
+    #[test]
     fn secrets_de_google_agenda_au_trousseau() {
         let store = SqliteStore::open_in_memory().unwrap();
         let secrets = MemoryStore::default();

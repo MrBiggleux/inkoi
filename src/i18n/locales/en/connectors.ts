@@ -22,6 +22,7 @@ export const connectors: Messages['connectors'] = {
     jira: 'Network access: only your Jira sites',
     googleCalendar: 'Network access: only Google (Google Calendar API, sign-in, iCal addresses)',
     confluence: 'Network access: only your Confluence sites',
+    github: 'Network access: github.com and its API, or your GitHub Enterprise servers',
     notion: 'Network access: api.notion.com and files hosted by Notion, read-only',
     onenote: 'Network access: Microsoft sign-in and Microsoft Graph (OneNote), read-only',
   },

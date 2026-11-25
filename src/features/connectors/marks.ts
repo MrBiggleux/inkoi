@@ -1,5 +1,6 @@
 import { NotebookTabs, Plug, type LucideIcon } from 'lucide-react';
 import confluenceLogo from '@/assets/connectors/confluence.svg';
+import githubLogo from '@/assets/connectors/github.svg';
 import googleCalendarLogo from '@/assets/connectors/google-calendar.svg';
 import jiraLogo from '@/assets/connectors/jira.svg';
 import notionLogo from '@/assets/connectors/notion.svg';
@@ -9,6 +10,7 @@ import webhookLogo from '@/assets/connectors/webhook.svg';
 const LOGOS: Record<string, string> = {
   jira: jiraLogo,
   confluence: confluenceLogo,
+  github: githubLogo,
   'google-calendar': googleCalendarLogo,
   notion: notionLogo,
   webhook: webhookLogo,

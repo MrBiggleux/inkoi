@@ -5,8 +5,10 @@
 //! sous-module `vendor/bestiaire`, docs/ARCHITECTURE.md). Restent ici ceux qui ne servent qu'à
 //! Inkoi : l'import depuis **Notion** et **OneNote** (ils écrivent des pages, donc dépendent de
 //! `inkoi-core`) et
-//! **Google Agenda** (connexion OAuth, cache des évènements pour l'agenda d'Inkoi).
+//! **Google Agenda** (connexion OAuth, cache des évènements pour l'agenda d'Inkoi). **GitHub**
+//! est celui du kit, réglé pour Inkoi (portées, connexion par code) dans [`github`].
 
+pub mod github;
 pub mod google_calendar;
 pub mod notion;
 pub mod oauth;
@@ -18,6 +20,7 @@ use std::sync::Arc;
 pub use bestiaire_connectors::*;
 use bestiaire_net::ClientConfig;
 
+pub use github::InkoiGitHub;
 pub use google_calendar::GoogleCalendarConnector;
 pub use notion::NotionConnector;
 pub use onenote::OneNoteConnector;
@@ -27,17 +30,15 @@ pub(crate) fn invalid_input(detail: impl fmt::Display) -> Error {
     Error::new(ErrorCode::InvalidInput).detail(detail)
 }
 
-/// Registre d'Inkoi : connecteurs du kit (webhook, Jira, Confluence) et ceux d'Inkoi
+/// Registre d'Inkoi : connecteurs du kit (webhook, Jira, Confluence, GitHub) et ceux d'Inkoi
 /// (Google Agenda, Notion), tous désactivés. `client` : identité de l'application (user agent)
 /// et délais des connecteurs du kit.
-///
-/// Le connecteur GitHub du kit (`ConnectorRegistry::with_builtins`) n'est pas inscrit : il
-/// viendra avec son interface, ses réglages et son aide (épique C3).
 pub fn registry(client: &ClientConfig) -> ConnectorRegistry {
     let mut registry = ConnectorRegistry::default();
     registry.register(Arc::new(WebhookConnector::new(client.clone())));
     registry.register(Arc::new(JiraConnector::new(client.clone())));
     registry.register(Arc::new(ConfluenceConnector::new(client.clone())));
+    registry.register(Arc::new(InkoiGitHub::new(client.clone())));
     registry.register(Arc::new(GoogleCalendarConnector::new()));
     registry.register(Arc::new(NotionConnector::new()));
     registry
@@ -72,7 +73,10 @@ mod tests {
     fn connecteurs_d_inkoi_et_du_kit() {
         let mut registry = registry(&ClientConfig::new(AppIdentity::new("Inkoi", "0.1.0")));
         let ids: Vec<_> = registry.list().into_iter().map(|c| c.manifest.id).collect();
-        assert_eq!(ids, ["confluence", "google-calendar", "jira", "notion", "webhook"]);
+        assert_eq!(
+            ids,
+            ["confluence", "github", "google-calendar", "jira", "notion", "webhook"]
+        );
         // Tous désactivés par défaut.
         assert!(registry.list().iter().all(|c| !c.enabled));
         assert_eq!(
