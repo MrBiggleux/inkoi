@@ -5,6 +5,8 @@ import type {
   IssueDetail,
   IssueLabel,
   IssueList,
+  RepositoryOverview,
+  RepositoryOverviewList,
   ActionSpec,
   DeviceLogin,
   DeviceLoginResult,
@@ -12,7 +14,10 @@ import type {
   GitHubConfig,
   TokenKind,
 } from '@bestiaire/connectors';
-import { GITHUB_LABEL_COLORS as COLORS } from '../../features/theme/contentColors';
+import {
+  GITHUB_LABEL_COLORS as COLORS,
+  GITHUB_LANGUAGE_COLORS as LANGUAGES,
+} from '../../features/theme/contentColors';
 import type { FlushReport, GitHubRead, GitHubWrite, OutboxChoice, OutboxItem } from '../types';
 import { BackendError } from './errors';
 import { createDemoProjects } from './demoGitHubProjects';
@@ -46,6 +51,7 @@ export const GITHUB_DEMO_ACTIONS: ActionSpec[] = [
   'update_issue',
   'comment_issue',
   'issue_snapshots',
+  'repository_overview',
   'projects',
   'account_projects',
   'project_board',
@@ -245,6 +251,67 @@ function normalizeHost(host: string): string {
   return value;
 }
 
+/* Vue d'ensemble (C3.7) : le dépôt de démonstration et 199 dépôts générés, toujours les mêmes. */
+const OWNERS = ['camille-demo', 'acme-demo', 'zoe-demo', 'atelier-demo'];
+const WORDS = [
+  'carnet',
+  'api',
+  'site',
+  'outils',
+  'agenda',
+  'export',
+  'theme',
+  'cli',
+  'sync',
+  'docs',
+];
+const SUFFIXES = ['', '-web', '-core', '-mobile', '-scripts', '-demo', '-v2', '-lab'];
+
+function overview(issues: Map<number, DemoIssue>): RepositoryOverview[] {
+  const now = Math.floor(Date.now() / 1000);
+  const languages = Object.entries(LANGUAGES);
+  const open = [...issues.values()].filter((e) => e.issue.state === 'open').length;
+  const make = (i: number, fullName: string, patch: Partial<RepositoryOverview> = {}) => {
+    const [owner, name] = fullName.split('/');
+    const [language, color] = languages[i % languages.length];
+    return {
+      fullName,
+      name,
+      owner,
+      description: i % 4 ? `Dépôt ${name} de ${owner}` : null,
+      webUrl: `https://github.com/${fullName}`,
+      private: i % 3 === 0,
+      fork: i % 9 === 4,
+      archived: i % 17 === 7,
+      language: i % 11 === 10 ? null : language,
+      languageColor: i % 11 === 10 ? null : color,
+      stars: (i * 37) % 250,
+      openIssues: (i * 7) % 23,
+      openPullRequests: (i * 3) % 6,
+      pushedAt: now - i * 5_400,
+      updatedAt: now - i * 5_000,
+      ...patch,
+    };
+  };
+  const items: RepositoryOverview[] = [
+    make(0, REPO, {
+      description: 'Carnet de notes de démonstration',
+      private: false,
+      openIssues: open,
+      openPullRequests: 3,
+      stars: 128,
+    }),
+  ];
+  for (let i = 1; items.length < 200 && i < 1000; i++) {
+    const name = `${WORDS[i % WORDS.length]}${SUFFIXES[Math.floor(i / WORDS.length) % SUFFIXES.length]}`;
+    // 80 noms par propriétaire : 320 dépôts possibles, toujours distincts.
+    const owner = OWNERS[Math.floor(i / (WORDS.length * SUFFIXES.length)) % OWNERS.length];
+    const fullName = `${owner}/${name}`;
+    if (!items.some((r) => r.fullName === fullName)) items.push(make(i, fullName));
+  }
+  return items;
+}
+
 const hostName = (host: string) => host.replace(/^[a-z]+:\/\//i, '');
 
 export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
@@ -420,6 +487,16 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
           viewer: ME.login,
         };
         return list;
+      }
+      case 'repository_overview': {
+        account(input.accountId);
+        const limit = Math.min(Math.max(Number(input.limit) || 300, 1), 1000);
+        const items = overview(issues);
+        return {
+          items: items.slice(0, limit),
+          total: items.length,
+          truncated: items.length > limit,
+        } satisfies RepositoryOverviewList;
       }
       case 'repositories': {
         account(input.accountId);

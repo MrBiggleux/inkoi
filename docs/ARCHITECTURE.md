@@ -912,6 +912,10 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   d'une ligne (`db_rows::preview`, `rowPreview`) porte un ticket `github` avec l'état gardé dans le bloc (`open`,
   `closed`, `not-planned`) : visible hors ligne sur les cartes et les lignes de la chronologie (`RowTickets`). Les
   blocs posés avant sont indexés au prochain enregistrement de leur page.
+- **Dépôts GitHub** (C3.7) : onglet « Dépôts » (`GitHubRepos.tsx`, chargé à la demande), état dans
+  `store/githubRepos.ts`, règles pures dans `features/github/reposModel.ts` (filtres, tri, propriétaires, totaux).
+  Action `repository_overview` du kit : une requête GraphQL par page de 100 dépôts (300 lus), compteurs d'issues et de
+  PR ouvertes compris, lecture gardée (C3.2). Liste virtualisée ; un clic ouvre les issues du dépôt.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

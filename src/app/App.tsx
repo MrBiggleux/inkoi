@@ -90,6 +90,7 @@ const Library = lazy(() => import('@/features/library/Library'));
 const Home = lazy(() => import('@/features/home/Home'));
 const GitHubIssues = lazy(() => import('@/features/github/GitHubIssues'));
 const GitHubProjects = lazy(() => import('@/features/github/GitHubProjects'));
+const GitHubRepos = lazy(() => import('@/features/github/GitHubRepos'));
 const BookFlight = lazy(() => import('@/features/library/BookFlight'));
 const DecorPicker = lazy(() => import('@/features/decor/DecorPicker'));
 // Réglages : chargés à leur première ouverture (connecteurs, IA, synchronisation… pèsent lourd).
@@ -311,7 +312,13 @@ export function App() {
                   </Suspense>
                 ) : loaded && view === 'github' ? (
                   <Suspense fallback={<div className="loading-bar" />}>
-                    {githubTab === 'projects' ? <GitHubProjects /> : <GitHubIssues />}
+                    {githubTab === 'projects' ? (
+                      <GitHubProjects />
+                    ) : githubTab === 'repos' ? (
+                      <GitHubRepos />
+                    ) : (
+                      <GitHubIssues />
+                    )}
                   </Suspense>
                 ) : (
                   loaded && (

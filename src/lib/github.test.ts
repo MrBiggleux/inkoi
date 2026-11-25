@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountCheck, GitHubAccount } from './github';
 import { hostName, isDotcom, newTokenUrl, scopeStatus, webUrl } from './github';
-import type { ProjectBoard, ProjectSummary } from '@bestiaire/connectors';
+import type { ProjectBoard, ProjectSummary, RepositoryOverviewList } from '@bestiaire/connectors';
 import { moveInput } from '@/features/github/projectsModel';
 import { createDemoGitHub } from './backend/demoGitHub';
 
@@ -219,5 +219,28 @@ describe('Projects de la démo (C3.5), mêmes formes que le kit', () => {
     expect(again.itemId).toBe(added.itemId);
     const acme = (await github.invoke('project_board', { projectId: 'PVT_acme' })) as ProjectBoard;
     expect(acme.items.some((i) => i.number === 11)).toBe(true);
+  });
+});
+
+describe('Dépôts de la démo (C3.7), comme repository_overview du kit', () => {
+  it('200 dépôts distincts, plus récents d’abord, limite respectée', async () => {
+    const github = createDemoGitHub(() => Promise.resolve());
+    github.setConfig({
+      accounts: [
+        { id: 'moi', name: '', host: 'github.com', auth: { type: 'pat', token: 'gho_x' } },
+      ],
+    });
+    const all = (await github.invoke('repository_overview', {
+      limit: 1000,
+    })) as RepositoryOverviewList;
+    expect(all.items).toHaveLength(200);
+    expect(new Set(all.items.map((r) => r.fullName)).size).toBe(200);
+    expect(all.items[0].fullName).toBe('camille-demo/carnet');
+    expect(all.items[0].pushedAt!).toBeGreaterThanOrEqual(all.items[199].pushedAt!);
+    const some = (await github.invoke('repository_overview', {
+      limit: 50,
+    })) as RepositoryOverviewList;
+    expect(some).toMatchObject({ total: 200, truncated: true });
+    expect(some.items).toHaveLength(50);
   });
 });

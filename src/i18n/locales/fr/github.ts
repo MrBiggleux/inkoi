@@ -200,4 +200,40 @@ export const github = {
     dragHelp:
       'Espace pour prendre la carte, flèches pour changer de colonne, Espace pour la poser, Échap pour annuler. Entrée l’ouvre, la touche Menu propose « Déplacer vers ».',
   },
+
+  /** Vue d'ensemble des dépôts (C3.7) : vue `GitHubRepos`. */
+  repos: {
+    heading: 'Dépôts GitHub',
+    setupTitle: 'Connectez GitHub pour voir vos dépôts',
+    offline: 'Hors ligne : dépôts du {date}',
+    newOnGitHub: 'Nouveau dépôt sur GitHub',
+    search: 'Rechercher un dépôt',
+    owner: 'Propriétaire',
+    anyOwner: 'Tous les propriétaires',
+    forks: 'Forks',
+    archivedFilter: 'Archivés',
+    sort: 'Trier les dépôts',
+    sorts: {
+      activity: 'Activité récente',
+      name: 'Nom',
+      issues: 'Issues ouvertes',
+      stars: 'Étoiles',
+    },
+    count: {
+      one: '{n} dépôt · {issues} issues et {pulls} PR ouvertes',
+      other: '{n} dépôts · {issues} issues et {pulls} PR ouvertes',
+    },
+    truncated: '{shown} dépôts lus sur {total} : les plus récemment modifiés.',
+    empty: 'Aucun dépôt ne correspond.',
+    listLabel: 'Dépôts',
+    private: 'Privé',
+    archived: 'Archivé',
+    fork: 'Fork',
+    noDescription: 'Pas de description',
+    stars: { one: '{count} étoile', other: '{count} étoiles' },
+    issues: { one: '{count} issue ouverte', other: '{count} issues ouvertes' },
+    pulls: { one: '{count} pull request ouverte', other: '{count} pull requests ouvertes' },
+    pushed: 'envoi {when}',
+    openRepo: 'Ouvrir {repo} sur GitHub',
+  },
 };

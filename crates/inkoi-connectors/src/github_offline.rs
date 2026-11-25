@@ -33,6 +33,7 @@ use serde_json::{json, Map, Value};
 /// Lectures gardées pour la consultation hors ligne.
 pub const READ_ACTIONS: &[&str] = &[
     "repositories",
+    "repository_overview",
     "repository",
     "issues",
     "issue",

@@ -7,6 +7,7 @@ import {
   FileUp,
   House,
   LayoutTemplate,
+  BookMarked,
   CircleDot,
   SquareKanban,
   LibraryBig,
@@ -313,6 +314,13 @@ function PaletteContent() {
         hint: t('shell.commandPalette.hints.display'),
         icon: <SquareKanban size={16} />,
         run: () => useUiStore.getState().showGitHub('projects'),
+      },
+      {
+        id: 'githubRepos',
+        label: t('github.repos.heading'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <BookMarked size={16} />,
+        run: () => useUiStore.getState().showGitHub('repos'),
       },
       {
         // Distinct de la commande « Apparence » des réglages : deux entrées, deux clés.
