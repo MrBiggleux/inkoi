@@ -322,6 +322,23 @@ export const en: HelpContent = {
         },
       ],
     },
+    dashboards: {
+      title: 'Dashboards',
+      summary: 'Widgets on a grid: the number of rows of your databases, notes.',
+      keywords: 'dashboard widget grid indicator count rows database view note move resize',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'A **Dashboard** page lays **widgets** out on a 12-column grid. **Number of rows** counts the rows of a database, or of one of its **views** (its filters apply); **Note** shows a text.',
+            'Figures are computed by the core, each database’s rows read only once for all widgets; **Refresh** recomputes them after changes in your databases.',
+            '**Mouse, finger or pen**: the title handle moves a widget, the bottom-right corner resizes it; other widgets make room, then everything moves back up.',
+            '**Keyboard**: Tab selects a widget; arrows move it, Shift + arrows resize it, Enter edits it, Delete removes it. The position is announced to screen readers.',
+            'A deleted database, a missing view or a filter that cannot be computed (formula, relation) shows in the widget without blocking the others.',
+          ],
+        },
+      ],
+    },
     projects: {
       title: 'Projects',
       summary: 'Gather a project’s ideas, documents, diagrams, roadmap, milestones and tasks.',

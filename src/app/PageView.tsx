@@ -40,6 +40,9 @@ const DiagramEditor = lazy(() =>
 const PortfolioView = lazy(() =>
   import('@/features/portfolio/PortfolioView').then((m) => ({ default: m.PortfolioView })),
 );
+const DashboardView = lazy(() =>
+  import('@/features/dashboard/DashboardView').then((m) => ({ default: m.DashboardView })),
+);
 const ProjectView = lazy(() =>
   import('@/features/project/ProjectView').then((m) => ({ default: m.ProjectView })),
 );
@@ -71,6 +74,8 @@ function Editor({ page }: { page: Page }) {
       return <PortfolioView page={page} />;
     case 'book':
       return <BookView page={page} />;
+    case 'dashboard':
+      return <DashboardView page={page} />;
     case 'project':
       return <ProjectView page={page} />;
   }
@@ -220,7 +225,8 @@ export function PageView() {
     page?.kind === 'folder' ||
     page?.kind === 'diagram' ||
     page?.kind === 'portfolio' ||
-    page?.kind === 'project';
+    page?.kind === 'project' ||
+    page?.kind === 'dashboard';
 
   // Feuille (#315) : seulement pour un document ; ailleurs, la page reste pleine.
   const sheet = !!pageLook.sheet && page?.kind === 'document';

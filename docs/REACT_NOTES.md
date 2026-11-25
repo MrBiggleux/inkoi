@@ -295,3 +295,9 @@ identifiant (`findTask`) au lieu de garder sa position.
   garde qu'un compteur incrémenté à chaque arrivée d'une base ; les cellules de relation s'y abonnent par un sélecteur
   étroit, et la liste des lignes visibles le met dans les dépendances de son `useMemo`. C'est le principe d'un `Signal`
   d'Angular qui ne porte qu'une version : les données restent ailleurs, seul le « quelque chose a changé » circule.
+- **Glisser sans bibliothèque, avec la capture du pointeur** (`features/dashboard/DashboardView.tsx`, C6.1) : la
+  poignée d'un widget appelle `setPointerCapture` au `pointerdown` ; tous les `pointermove` suivants arrivent alors à
+  la grille même si le pointeur sort du widget, à la souris, au doigt ou au stylet. Pendant le glisser, seul un
+  « fantôme » (état local `drag`) suit la case visée ; le contenu n'est réécrit qu'au `pointerup`, par la même
+  fonction pure que le clavier (`placeWidget`, `resizeWidget`). C'est l'équivalent du `cdkDrag` d'Angular CDK, sans
+  dépendance : la logique de grille reste testable sans DOM.

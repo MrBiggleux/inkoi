@@ -23,6 +23,7 @@ import {
   type Space,
   type TrashEntry,
   type BookContent,
+  type WidgetResult,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
@@ -51,6 +52,7 @@ import { RECIPES_WEB_IMPORT_KEY, type WebRecipe } from '../recipes';
 import type { Recording } from '../recordings';
 import type { TranscribeLanguage, Transcript } from '../transcribe';
 import { BackendError } from './errors';
+import type { DatabaseContent } from '@/features/database/model';
 import type { Backend } from './index';
 
 /*
@@ -939,10 +941,10 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     pages.set('demo-future', {
       id: 'demo-future',
       parentId: null,
-      title: 'Tableau de bord 2027',
+      title: 'Diaporama 2027',
       icon: null,
-      kind: 'dashboard' as PageKind,
-      content: { widgets: [{ id: 'w1', kind: 'progress', title: 'Lancement' }] },
+      kind: 'slides' as PageKind,
+      content: { slides: [{ id: 's1', layout: 'title', title: 'Lancement' }] },
       schema: 1,
       cover: null,
       position: 0.5,
@@ -1458,6 +1460,54 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
           .filter((r): r is Record<string, unknown> => isRecord(r) && isRecord(r.content))
           .map((r) => [String(r.id), r.content]),
       );
+    },
+
+    /*
+     * Tableau de bord (C6.1) : mêmes règles que `dashboard.rs` (vue de la base puis filtres du
+     * widget, codes d'erreur), filtres appliqués par le moteur des vues (`visibleRows`), chargé
+     * à la demande pour ne pas lier le moteur au morceau de l'interface.
+     */
+    async dashboardRun(widgets, today = null) {
+      const { visibleRows } = await import('@/features/database/ops');
+      const results: WidgetResult[] = [];
+      for (const widget of widgets) {
+        const id = widget.id;
+        const query = isRecord(widget.query) ? widget.query : null;
+        if (!query) continue;
+        if (query.source !== 'database') {
+          results.push({ id, error: 'unknownSource' });
+          continue;
+        }
+        const base = pages.get(String(query.pageId ?? ''));
+        if (!base) {
+          results.push({ id, error: 'pageNotFound' });
+          continue;
+        }
+        if (base.kind !== 'database' || !isRecord(base.content)) {
+          results.push({ id, error: 'notDatabase' });
+          continue;
+        }
+        const db = base.content as unknown as DatabaseContent;
+        const views = (db.views ?? []) as unknown as Record<string, unknown>[];
+        const view = query.viewId ? views.find((v) => v.id === query.viewId) : null;
+        if (query.viewId && !view) {
+          results.push({ id, error: 'viewNotFound' });
+          continue;
+        }
+        const day = today ?? undefined;
+        let rows = view ? visibleRows(db, { ...view, sorts: [] } as never, '', day) : db.rows;
+        if (Array.isArray(query.filters) && query.filters.length) {
+          const kept = new Set(rows);
+          rows = visibleRows(
+            db,
+            { filters: query.filters, filterMode: query.filterMode ?? 'and' } as never,
+            '',
+            day,
+          ).filter((r) => kept.has(r));
+        }
+        results.push({ id, count: rows.length, total: db.rows.length });
+      }
+      return results;
     },
 
     async searchPages(query, limit = 50, spaceId = null) {

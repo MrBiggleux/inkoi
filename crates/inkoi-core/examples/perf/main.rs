@@ -620,6 +620,62 @@ fn run(dir: &Path) {
     );
     assert!(!kept.is_empty() && !ordered.is_empty(), "requêtes vides");
 
+    // Tableau de bord (C6.1) : 6 widgets sur la base de 20 000 lignes, lignes lues une fois.
+    let dashboard = store
+        .create_page(inkoi_core::NewPage {
+            parent_id: None,
+            title: "Tableau de bord (perf)".into(),
+            icon: None,
+            kind: PageKind::Dashboard,
+        })
+        .expect("tableau de bord")
+        .id;
+    let widget = |id: &str, filters: Value| serde_json::json!({ "id": id, "query": { "source": "database", "pageId": marks.heavy_database, "filters": filters } });
+    let widgets = serde_json::json!([
+        widget("tout", serde_json::json!([])),
+        widget(
+            "e",
+            serde_json::json!([{ "propertyId": "title", "operator": "contains", "value": "e" }])
+        ),
+        widget(
+            "ouverts",
+            serde_json::json!([{ "propertyId": "statut", "operator": "notEquals", "value": "done" }])
+        ),
+        widget(
+            "chers",
+            serde_json::json!([{ "propertyId": "prix", "operator": "greater", "value": "500" }])
+        ),
+        widget(
+            "sans-notes",
+            serde_json::json!([{ "propertyId": "notes", "operator": "isEmpty" }])
+        ),
+        widget(
+            "lieu",
+            serde_json::json!([{ "propertyId": "lieu", "operator": "contains", "value": "a" }])
+        ),
+    ]);
+    store
+        .update_page(
+            &dashboard,
+            PagePatch {
+                content: Some(serde_json::json!({ "widgets": widgets })),
+                ..PagePatch::default()
+            },
+        )
+        .expect("widgets");
+    let (cold, warm, results) = twice(|| store.dashboard_run(&dashboard, None).expect("tableau de bord"));
+    add(
+        "Tableau de bord : 6 widgets sur la base de 20 000 lignes (cœur)",
+        (cold, warm),
+        Some(200.0),
+        "lignes lues une fois pour tous les widgets (C6.1)",
+    );
+    assert!(
+        results.iter().all(|r| r.count.is_some()),
+        "widgets en erreur : {results:?}"
+    );
+    store.delete_page(&dashboard).expect("nettoyage");
+
     // Enregistrer une cellule : seule la ligne changée est réécrite (avant : tout le JSON).
     let mut edited = database.content.clone();
     let mut flip = false;

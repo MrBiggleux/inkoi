@@ -592,6 +592,14 @@ export const samples: Messages['samples'] = {
     inspirations: 'Inspiration',
     architecture: 'Application architecture',
     mindmap: 'Website launch',
+    dashboard: {
+      title: 'Sales tracking',
+      noteTitle: 'About',
+      note: 'Each widget counts the rows of the “Contacts” database that pass its filters. Arrows move a selected widget, Shift + arrows resize it.',
+      contacts: 'Contacts',
+      clients: 'Clients',
+      talking: 'In talks',
+    },
     project: {
       title: 'Website redesign',
       description:

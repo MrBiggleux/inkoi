@@ -30,6 +30,7 @@ import { onenote } from './onenote';
 import { pages } from './pages';
 import { panels } from './panels';
 import { portfolio } from './portfolio';
+import { dashboard } from './dashboard';
 import { project } from './project';
 import { samples } from './samples';
 import { settings } from './settings';
@@ -55,6 +56,7 @@ export const fr = {
   pages,
   portfolio,
   project,
+  dashboard,
   settings,
   trash,
   ai,

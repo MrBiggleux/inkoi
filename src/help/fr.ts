@@ -329,6 +329,24 @@ export const fr: HelpContent = {
         },
       ],
     },
+    dashboards: {
+      title: 'Tableaux de bord',
+      summary: 'Des widgets sur une grille : le nombre de lignes de vos bases, des notes.',
+      keywords:
+        'tableau de bord widget grille indicateur compter lignes base vue note déplacer redimensionner',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            'Une page **Tableau de bord** range des **widgets** sur une grille de 12 colonnes. **Nombre de lignes** compte les lignes d’une base, ou d’une de ses **vues** (ses filtres s’appliquent) ; **Note** affiche un texte.',
+            'Les chiffres sont calculés par le cœur, les lignes de chaque base lues une seule fois pour tous les widgets ; **Actualiser** les recalcule après des changements dans vos bases.',
+            '**Souris, doigt ou stylet** : la poignée du titre déplace un widget, le coin inférieur droit le redimensionne ; les autres widgets s’écartent, puis tout remonte.',
+            '**Clavier** : Tab sélectionne un widget ; flèches pour le déplacer, Maj + flèches pour le redimensionner, Entrée pour le modifier, Suppr pour le retirer. La position est annoncée aux lecteurs d’écran.',
+            'Une base supprimée, une vue disparue ou un filtre impossible à calculer (formule, relation) s’affiche dans le widget, sans bloquer les autres.',
+          ],
+        },
+      ],
+    },
     projects: {
       title: 'Projets',
       summary: 'Rassembler idées, documents, diagrammes, roadmap, jalons et tâches d’un projet.',

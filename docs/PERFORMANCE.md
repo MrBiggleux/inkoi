@@ -59,6 +59,7 @@ Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 2000
 | Ouverture de la base de 20 000 lignes (lecture)                        |         93.4 |        37.7 |          — |            | lignes dans le JSON (avant #97)                                           |
 | Base de 20 000 lignes : filtre « contient » (cœur, #97)                |  38.7 à 44.5 | 36.4 à 41.9 |        100 | ✅         | lecture des seules cellules utiles                                        |
 | Base de 20 000 lignes : filtre et deux tris (cœur, #97)                | 69.3 à 106.3 | 66.4 à 70.2 |        100 | ⚠️ à froid | clés de tri calculées une fois                                            |
+| Tableau de bord : 6 widgets sur la base de 20 000 lignes (cœur, C6.1)  |         80.2 |        86.1 |        200 | ✅         | lignes lues une fois pour tous (une requête par widget : ≈ 6 × 42 ms)     |
 | Agenda (méthode actuelle : lire bases et documents)                    |        241.9 |       252.1 |          — |            | tâches matérialisées à venir (B2)                                         |
 
 Bases de données (#97, même machine, 18 novembre 2026) : enregistrer une cellule de la base de 20 000 lignes (le

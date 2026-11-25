@@ -557,6 +557,17 @@ pub async fn pages_search(
     db::read(&state, move |s| s.search_in(&query, limit, space_id.as_deref())).await
 }
 
+/// Tableau de bord (C6.1) : résultat de la requête de chaque widget affiché (pas forcément encore
+/// enregistré), calculé par le cœur ; les lignes de chaque base sont lues une seule fois.
+#[tauri::command]
+pub async fn dashboard_run(
+    state: State<'_, AppState>,
+    widgets: Vec<serde_json::Value>,
+    today: Option<String>,
+) -> CmdResult<Vec<inkoi_core::dashboard::WidgetResult>> {
+    db::read(&state, move |s| s.run_widgets(&widgets, today.as_deref())).await
+}
+
 /// État Yjs d'un document pour l'éditeur (#101), en base64. Amorcé depuis le contenu de la page
 /// la première fois (écriture : passe par l'écrivain).
 #[derive(serde::Serialize)]

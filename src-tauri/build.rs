@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "pages_move_many",
     "pages_delete",
     "pages_search",
+    "dashboard_run",
     "pages_doc_state",
     "pages_save_doc",
     "rows_content_get",

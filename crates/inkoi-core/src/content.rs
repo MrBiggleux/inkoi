@@ -98,6 +98,9 @@ pub enum PageContent {
     Portfolio(OpaqueContent),
     /// Projet (C2.1) : forme vérifiée par [`validate`], liens indexés (`links.rs`).
     Project(OpaqueContent),
+    /// Tableau de bord (C6.1) : forme vérifiée par [`validate`], requêtes exécutées par
+    /// `dashboard.rs`.
+    Dashboard(OpaqueContent),
     /// Mise en page d'un livre (ADR 0016), validée par le cœur.
     Book(Box<crate::book::BookContent>),
     /// Type ou schéma inconnu de cette version : conservé tel quel, jamais réécrit.
@@ -160,6 +163,17 @@ pub fn validate(kind: &PageKind, value: &Value) -> Result<(), ContentShapeError>
             array("milestones")?;
             array("links")
         }
+        PageKind::Dashboard => {
+            array("widgets")?;
+            // Chaque widget : un objet avec un identifiant ; ses champs inconnus sont gardés.
+            for widget in object.get("widgets").and_then(Value::as_array).into_iter().flatten() {
+                match widget.get("id") {
+                    Some(Value::String(id)) if !id.is_empty() => {}
+                    _ => return Err(ContentShapeError("widget sans identifiant".into())),
+                }
+            }
+            Ok(())
+        }
         _ => Ok(()),
     }
 }
@@ -205,6 +219,10 @@ impl PageContent {
                 validate(kind, value)?;
                 PageContent::Project(OpaqueContent(object()?))
             }
+            PageKind::Dashboard => {
+                validate(kind, value)?;
+                PageContent::Dashboard(OpaqueContent(object()?))
+            }
             PageKind::Book => PageContent::Book(Box::new(crate::book::BookContent::from_value(value)?)),
             PageKind::Unknown(_) => unreachable!("type inconnu traité plus haut"),
         })
@@ -229,7 +247,8 @@ impl PageContent {
             | PageContent::Folder(c)
             | PageContent::Diagram(c)
             | PageContent::Portfolio(c)
-            | PageContent::Project(c) => Value::Object(c.0.clone()),
+            | PageContent::Project(c)
+            | PageContent::Dashboard(c) => Value::Object(c.0.clone()),
             PageContent::Unknown { raw, .. } => raw.clone(),
         }
     }
@@ -269,6 +288,26 @@ mod tests {
         assert!(PageContent::read(&PageKind::Project, 2, &project)
             .unwrap()
             .is_read_only());
+    }
+
+    #[test]
+    fn dashboard_shape_is_checked() {
+        let dashboard = json!({
+            "widgets": [{ "id": "w1", "title": "Ouverts", "x": 0, "y": 0, "w": 3, "h": 2,
+                "view": { "type": "count" }, "futur": true }],
+        });
+        let read = PageContent::read(&PageKind::Dashboard, 1, &dashboard).unwrap();
+        assert!(matches!(read, PageContent::Dashboard(_)));
+        assert_eq!(read.to_value(), dashboard);
+        assert!(validate(&PageKind::Dashboard, &json!({})).is_ok());
+        for bad in [
+            json!([]),
+            json!({ "widgets": {} }),
+            json!({ "widgets": [{ "title": "sans id" }] }),
+            json!({ "widgets": [{ "id": "" }] }),
+        ] {
+            assert!(validate(&PageKind::Dashboard, &bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
@@ -335,7 +374,7 @@ mod tests {
     #[test]
     fn unknown_kinds_and_newer_schemas_are_read_only() {
         let raw = json!({ "milestones": [1, 2, 3] });
-        let project = PageContent::read(&PageKind::Unknown("dashboard".into()), 1, &raw).unwrap();
+        let project = PageContent::read(&PageKind::Unknown("slides".into()), 1, &raw).unwrap();
         assert!(project.is_read_only());
         assert_eq!(project.to_value(), raw);
         // Un schéma plus récent que celui connu : même règle, même pour un type connu.

@@ -79,6 +79,7 @@ export const tauriBackend: Backend = {
   },
   bookCancel: (opId) => invoke('books_cancel', { opId }),
   writingStats: (scopeId, days) => invoke('writing_stats', { scopeId, days }),
+  dashboardRun: (widgets, today) => invoke('dashboard_run', { widgets, today: today ?? null }),
   searchPages: (query, limit, spaceId) =>
     invoke('pages_search', { query, limit, spaceId: spaceId ?? null }),
   async getDocState(id) {

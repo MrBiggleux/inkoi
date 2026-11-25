@@ -216,6 +216,12 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   (`useLinkPreview`), lecteur des services autorisés par la CSP (`toEmbed`). Opérations pures et
   testées (`ops.ts`). Cartes `memo` ; mosaïque en colonnes CSS ; visionneuse (`Viewer.tsx`) ; bloc
   de document `portfolioView` (`editor/portfolioEmbed.tsx`, vue chargée à la demande).
+- Tableau de bord (`features/dashboard/`, C6.1) : `content` = `DashboardContent` (`docs/formats/dashboard.md`), validé
+  par le cœur (liste de widgets à identifiant). Grille pure dans `model.ts` (placement sans chevauchement, tassement,
+  clavier, case sous le pointeur), vue `DashboardView.tsx` (glisser au pointeur, flèches et Maj + flèches, annonces
+  `aria-live`). Requêtes exécutées par le cœur : `dashboard.rs` (`run_widgets`, commande `dashboard_run`) les regroupe
+  par base et compte par `database.rs::count_rows`, qui lit les lignes une fois pour toutes les requêtes ; démo :
+  `visibleRows` chargé à la demande.
 - Projet (`features/project/`, C2.1) : `content` = `ProjectContent` (`docs/formats/project.md`), validé par le cœur :
   état, début et échéance, description, jalons, pages rattachées par rôle. Les pages rattachées sont indexées dans
   `links` (`kind = projectLink`) : le projet apparaît dans leurs rétroliens. La vue réunit pages rattachées et pages

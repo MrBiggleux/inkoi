@@ -12,6 +12,10 @@ export const pages: Messages['pages'] = {
     spreadsheet: { label: 'Spreadsheet', description: 'Cells, formulas and charts' },
     folder: { label: 'Folder', description: 'Group pages together' },
     diagram: { label: 'Diagram', description: 'Org charts, flowcharts, shapes and connectors' },
+    dashboard: {
+      label: 'Dashboard',
+      description: 'Widgets on a grid: figures from your databases, notes',
+    },
     project: {
       label: 'Project',
       description: 'Ideas, documents, diagrams, roadmap, milestones and tasks in one place',

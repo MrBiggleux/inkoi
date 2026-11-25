@@ -7,6 +7,7 @@ pub mod archive;
 pub mod book;
 pub mod content;
 pub mod craft;
+pub mod dashboard;
 pub mod database;
 pub mod db_rows;
 pub mod docs_import;

@@ -108,6 +108,7 @@ const KINDS: PageKind[] = [
   'spreadsheet',
   'diagram',
   'project',
+  'dashboard',
   'portfolio',
   'book',
   'folder',

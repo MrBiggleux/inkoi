@@ -22,6 +22,9 @@ export type PageKind = Core.PageKind;
 
 export type PageSummary = Core.PageSummary;
 
+/** Tableau de bord (C6.1) : résultat de la requête d'un widget, calculé par le cœur. */
+export type WidgetResult = Core.WidgetResult;
+
 /** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
 export type BookContent = Core.BookContent;
 export type BookRole = Core.BookRole;

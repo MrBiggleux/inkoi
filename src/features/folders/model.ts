@@ -70,6 +70,7 @@ const KIND_ORDER: PageKind[] = [
   'spreadsheet',
   'diagram',
   'project',
+  'dashboard',
   'portfolio',
 ];
 

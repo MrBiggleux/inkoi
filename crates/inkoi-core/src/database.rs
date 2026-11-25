@@ -371,30 +371,8 @@ impl SqliteStore {
 
         // Propriétés utiles, chacune lue une fois par ligne.
         let mut used: Vec<&Property> = Vec::new();
-        fn compile<'q, 'p>(
-            items: &'q [FilterItem],
-            find: &dyn Fn(&str) -> Option<&'p Property>,
-            used: &mut Vec<&'p Property>,
-        ) -> Result<Vec<Compiled<'q>>> {
-            items
-                .iter()
-                .map(|item| match item {
-                    FilterItem::Group(g) => Ok(Compiled::Group(g.mode, compile(&g.filters, find, used)?)),
-                    FilterItem::Filter(f) => match find(&f.property_id) {
-                        None => Ok(Compiled::Always),
-                        Some(property) => {
-                            check_filter(property, f)?;
-                            Ok(Compiled::Filter(slot(property, used), f))
-                        }
-                    },
-                })
-                .collect()
-        }
         let filter = Compiled::Group(query.filter_mode, compile(&query.filters, &find, &mut used)?);
-        let today = match query.today.as_deref() {
-            Some(day) => Day::parse(day).ok_or_else(|| unsupported(format!("jour de référence « {day} »")))?,
-            None => Day::today(),
-        };
+        let today = reference_day(query)?;
         let mut sorts = Vec::new();
         for sort in &query.sorts {
             let Some(property) = find(&sort.property_id) else {
@@ -445,6 +423,34 @@ impl SqliteStore {
             kept = order.into_iter().filter_map(|i| slots[i].take()).collect();
         }
         Ok(kept.into_iter().map(|row| row.id).collect())
+    }
+
+    /// Nombre de lignes de la base qui passent chaque requête (tris ignorés), dans l'ordre des
+    /// requêtes. Les lignes sont lues une seule fois pour toutes (tableaux de bord, C6.1).
+    pub fn count_rows(&self, page_id: &str, queries: &[RowQuery]) -> Result<Vec<usize>> {
+        let properties = self.get_page_kind_and_properties(page_id)?;
+        let find = |id: &str| properties.iter().find(|p| p.id == id);
+        let mut used: Vec<&Property> = Vec::new();
+        let mut filters = Vec::with_capacity(queries.len());
+        for query in queries {
+            filters.push((
+                Compiled::Group(query.filter_mode, compile(&query.filters, &find, &mut used)?),
+                reference_day(query)?,
+            ));
+        }
+        if filters.is_empty() {
+            return Ok(Vec::new());
+        }
+        let candidates = self.candidates(page_id, &used)?;
+        Ok(filters
+            .iter()
+            .map(|(filter, today)| {
+                candidates
+                    .iter()
+                    .filter(|row| filter.test(&used, &row.cells, today))
+                    .count()
+            })
+            .collect())
     }
 
     fn get_page_kind_and_properties(&self, page_id: &str) -> Result<Vec<Property>> {
@@ -530,6 +536,35 @@ impl SqliteStore {
 }
 
 /// Rang de `property` parmi les propriétés lues (ajoutée au besoin).
+/// Filtres prêts à appliquer ; chaque propriété utile est rangée une fois dans `used`.
+fn compile<'q, 'p>(
+    items: &'q [FilterItem],
+    find: &dyn Fn(&str) -> Option<&'p Property>,
+    used: &mut Vec<&'p Property>,
+) -> Result<Vec<Compiled<'q>>> {
+    items
+        .iter()
+        .map(|item| match item {
+            FilterItem::Group(g) => Ok(Compiled::Group(g.mode, compile(&g.filters, find, used)?)),
+            FilterItem::Filter(f) => match find(&f.property_id) {
+                None => Ok(Compiled::Always),
+                Some(property) => {
+                    check_filter(property, f)?;
+                    Ok(Compiled::Filter(slot(property, used), f))
+                }
+            },
+        })
+        .collect()
+}
+
+/// Jour de référence des dates relatives d'une requête : le sien, sinon le jour local.
+fn reference_day(query: &RowQuery) -> Result<Day> {
+    match query.today.as_deref() {
+        Some(day) => Day::parse(day).ok_or_else(|| unsupported(format!("jour de référence « {day} »"))),
+        None => Ok(Day::today()),
+    }
+}
+
 fn slot<'a>(property: &'a Property, used: &mut Vec<&'a Property>) -> usize {
     used.iter().position(|u| u.id == property.id).unwrap_or_else(|| {
         used.push(property);

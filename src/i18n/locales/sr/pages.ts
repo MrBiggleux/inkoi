@@ -9,6 +9,10 @@ export const pages: Messages['pages'] = {
     spreadsheet: { label: 'Tabela proračuna', description: 'Ćelije, formule i grafikoni' },
     folder: { label: 'Fascikla', description: 'Grupisanje stranica' },
     diagram: { label: 'Dijagram', description: 'Organizacione šeme, tokovi, oblici i spojnice' },
+    dashboard: {
+      label: 'Kontrolna tabla',
+      description: 'Vidžeti na mreži: brojevi iz vaših baza, beleške',
+    },
     project: {
       label: 'Projekat',
       description: 'Ideje, dokumenti, dijagrami, plan, prekretnice i zadaci na jednom mestu',

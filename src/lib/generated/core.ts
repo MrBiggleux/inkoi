@@ -1,7 +1,7 @@
 // Généré depuis `crates/inkoi-core/src/model.rs` par `ts_export.rs` : ne pas modifier.
 // Régénérer : INKOI_BLESS=1 cargo test -p inkoi-core ts_export
 
-export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio" | "book" | "project";
+export type PageKind = "document" | "notebook" | "database" | "spreadsheet" | "folder" | "diagram" | "portfolio" | "book" | "project" | "dashboard";
 
 export type PageSummary = { id: string, parentId: string | null, 
 /**
@@ -173,6 +173,8 @@ error: unknown,
  */
 server: unknown, createdAt: string, updatedAt: string, };
 
+export type WidgetResult = { id: string, count?: number, total?: number, error?: string, };
+
 export type WritingDay = { day: string, words: number, };
 
 export type WritingStats = { today: number, days: Array<WritingDay>, 
@@ -243,4 +245,4 @@ parentId?: string, };
 export type ManuscriptImported = { bookId: string, parts: number, chapters: number, };
 
 /** Types de page connus de cette version, dans l'ordre du menu « Nouveau ». */
-export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book", "project"];
+export const PAGE_KINDS: readonly PageKind[] = ["document", "notebook", "database", "spreadsheet", "folder", "diagram", "portfolio", "book", "project", "dashboard"];

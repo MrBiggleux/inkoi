@@ -589,6 +589,14 @@ export const samples: Messages['samples'] = {
     inspirations: 'Inspiracija',
     architecture: 'Arhitektura aplikacije',
     mindmap: 'Pokretanje sajta',
+    dashboard: {
+      title: 'Praćenje prodaje',
+      noteTitle: 'O tabli',
+      note: 'Svaki vidžet broji redove baze „Kontakti” koji prolaze njegove filtere. Strelice pomeraju izabrani vidžet, Shift + strelice menjaju mu veličinu.',
+      contacts: 'Kontakti',
+      clients: 'Klijenti',
+      talking: 'U razgovoru',
+    },
     project: {
       title: 'Novi izgled sajta',
       description:

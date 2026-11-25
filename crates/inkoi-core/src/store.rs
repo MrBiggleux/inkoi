@@ -1513,7 +1513,7 @@ mod tests {
     #[test]
     fn unknown_kind_is_never_rewritten() {
         let store = SqliteStore::open_in_memory().unwrap();
-        let raw = future_page(&store, "projet", "dashboard", 1);
+        let raw = future_page(&store, "projet", "slides", 1);
         let folder = store.create_page(new_page(None, "Dossier")).unwrap();
 
         // Listée, ouverte, avec son type d'origine.
@@ -1523,8 +1523,8 @@ mod tests {
             .into_iter()
             .find(|p| p.id == "projet")
             .unwrap();
-        assert_eq!(summary.kind, PageKind::Unknown("dashboard".into()));
-        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "dashboard");
+        assert_eq!(summary.kind, PageKind::Unknown("slides".into()));
+        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "slides");
 
         // Renommer, déplacer : permis, contenu identique à l'octet.
         store
@@ -1561,21 +1561,21 @@ mod tests {
         store.trash_page("projet").unwrap();
         store.trash_restore("projet", None).unwrap();
         assert_eq!(raw_content(&store, "projet").0, raw);
-        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "dashboard");
+        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "slides");
 
         // Réécrite telle quelle par la synchronisation : le type survit.
         store.import_page(&page).unwrap();
-        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "dashboard");
+        assert_eq!(store.get_page("projet").unwrap().kind.as_str(), "slides");
 
         // Cette version ne crée pas de page d'un type qu'elle ne connaît pas.
         let error = store
             .create_page(NewPage {
-                kind: PageKind::Unknown("dashboard".into()),
+                kind: PageKind::Unknown("slides".into()),
                 ..new_page(None, "x")
             })
             .unwrap_err();
         assert!(
-            matches!(&error, CoreError::UnknownKind(kind) if kind == "dashboard"),
+            matches!(&error, CoreError::UnknownKind(kind) if kind == "slides"),
             "{error}"
         );
     }

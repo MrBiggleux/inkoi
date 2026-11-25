@@ -55,6 +55,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   portfolio: [],
   // Projet (C2.1) : une vue d'ensemble, rien à exporter seul ; ses pages s'exportent.
   project: [],
+  // Tableau de bord (C6.1) : des chiffres calculés à l'ouverture, rien à exporter seul.
+  dashboard: [],
   // Livre : PDF et EPUB du livre assemblé (L1.5, L1.6).
   book: [],
 };

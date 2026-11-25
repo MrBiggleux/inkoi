@@ -597,6 +597,14 @@ export const samples = {
     inspirations: 'Inspirations',
     architecture: 'Architecture applicative',
     mindmap: 'Lancement du site',
+    dashboard: {
+      title: 'Suivi commercial',
+      noteTitle: 'À propos',
+      note: 'Chaque widget compte les lignes de la base « Contacts » qui passent ses filtres. Flèches pour déplacer un widget sélectionné, Maj + flèches pour le redimensionner.',
+      contacts: 'Contacts',
+      clients: 'Clients',
+      talking: 'En discussion',
+    },
     project: {
       title: 'Refonte du site',
       description:

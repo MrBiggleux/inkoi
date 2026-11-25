@@ -27,6 +27,7 @@ permissions = [
   "allow-pages-move-many",
   "allow-pages-delete",
   "allow-pages-search",
+  "allow-dashboard-run",
   "allow-pages-doc-state",
   "allow-pages-save-doc",
   "allow-rows-content-get",

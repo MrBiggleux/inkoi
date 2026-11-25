@@ -371,12 +371,12 @@ mod tests {
         assert_ne!(body_hash(&b), body_hash(&a));
         // Type inconnu : gardé dans l'empreinte comme dans la version.
         let c = Page {
-            kind: PageKind::Unknown("dashboard".into()),
+            kind: PageKind::Unknown("slides".into()),
             ..a.clone()
         };
         assert_ne!(content_hash(Some(&c), None), unchanged);
         let json = serde_json::to_value(&c).unwrap();
-        assert_eq!(json["kind"], "dashboard");
+        assert_eq!(json["kind"], "slides");
         assert_eq!(serde_json::from_value::<Page>(json).unwrap(), c);
     }
 }

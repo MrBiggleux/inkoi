@@ -52,6 +52,7 @@ import type {
   Space,
   SpacePatch,
   TrashEntry,
+  WidgetResult,
 } from '../types';
 
 export * from './errors';
@@ -185,6 +186,16 @@ export interface Backend {
    * dernier en début de mot), les plus pertinentes d'abord, avec le meilleur passage de chacune.
    */
   searchPages(query: string, limit?: number, spaceId?: string | null): Promise<SearchHit[]>;
+  /**
+   * Tableau de bord (C6.1) : résultat de la requête de chaque widget donné (ceux affichés, même
+   * pas encore enregistrés) : nombre de lignes retenues et total de la base, ou code d'erreur.
+   * Calculé par le cœur, les lignes de chaque base lues une seule fois ; les widgets sans requête
+   * n'y figurent pas. `today` : jour de référence des dates relatives.
+   */
+  dashboardRun(
+    widgets: { id: string; query?: unknown }[],
+    today?: string | null,
+  ): Promise<WidgetResult[]>;
   /**
    * État Yjs d'un document (#101) : mises à jour en base64, à appliquer dans l'ordre. Un document
    * qui n'en a pas encore est amorcé par le moteur depuis son contenu (liste vide : l'éditeur

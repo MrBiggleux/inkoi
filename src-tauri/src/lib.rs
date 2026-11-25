@@ -225,6 +225,7 @@ pub fn run() {
             commands::pages_move_many,
             commands::pages_delete,
             commands::pages_search,
+            commands::dashboard_run,
             commands::pages_doc_state,
             commands::pages_save_doc,
             commands::rows_content_get,

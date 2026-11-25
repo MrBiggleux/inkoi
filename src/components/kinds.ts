@@ -6,6 +6,7 @@ import {
   Folder,
   FolderKanban,
   GalleryVerticalEnd,
+  LayoutDashboard,
   PenLine,
   Sheet,
   Workflow,
@@ -30,6 +31,7 @@ const ICONS: Record<PageKind, LucideIcon> = {
   portfolio: GalleryVerticalEnd,
   book: BookOpen,
   project: FolderKanban,
+  dashboard: LayoutDashboard,
 };
 
 /**

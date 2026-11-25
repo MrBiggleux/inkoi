@@ -43,6 +43,7 @@ fn generated() -> String {
         crate::offline::CachedValue::decl(&cfg),
         crate::offline::OutboxStatus::decl(&cfg),
         crate::offline::OutboxItem::decl(&cfg),
+        crate::dashboard::WidgetResult::decl(&cfg),
         crate::writing::WritingDay::decl(&cfg),
         crate::writing::WritingStats::decl(&cfg),
         crate::manuscript::HeadingSource::decl(&cfg),

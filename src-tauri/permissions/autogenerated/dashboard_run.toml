@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dashboard-run"
+description = "Enables the dashboard_run command without any pre-configured scope."
+commands.allow = ["dashboard_run"]
+
+[[permission]]
+identifier = "deny-dashboard-run"
+description = "Denies the dashboard_run command without any pre-configured scope."
+commands.deny = ["dashboard_run"]

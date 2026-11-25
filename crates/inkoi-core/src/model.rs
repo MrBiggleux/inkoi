@@ -25,13 +25,16 @@ pub enum PageKind {
     /// Projet (C2.1) : contenu `ProjectContent` (`docs/formats/project.md`) : état, dates,
     /// description, jalons et pages liées.
     Project,
+    /// Tableau de bord (C6.1) : contenu `DashboardContent` (`docs/formats/dashboard.md`) : widgets
+    /// placés sur une grille, chacun avec sa requête et son rendu.
+    Dashboard,
     /// Type inconnu de cette version, conservé tel quel.
     Unknown(String),
 }
 
 impl PageKind {
     /// Types connus de cette version, dans l'ordre du menu « Nouveau ».
-    pub const KNOWN: [PageKind; 9] = [
+    pub const KNOWN: [PageKind; 10] = [
         PageKind::Document,
         PageKind::Notebook,
         PageKind::Database,
@@ -41,6 +44,7 @@ impl PageKind {
         PageKind::Portfolio,
         PageKind::Book,
         PageKind::Project,
+        PageKind::Dashboard,
     ];
 
     pub fn as_str(&self) -> &str {
@@ -54,6 +58,7 @@ impl PageKind {
             PageKind::Portfolio => "portfolio",
             PageKind::Book => "book",
             PageKind::Project => "project",
+            PageKind::Dashboard => "dashboard",
             PageKind::Unknown(kind) => kind,
         }
     }
@@ -71,6 +76,7 @@ impl PageKind {
             "portfolio" => PageKind::Portfolio,
             "book" => PageKind::Book,
             "project" => PageKind::Project,
+            "dashboard" => PageKind::Dashboard,
             other => PageKind::Unknown(other.to_owned()),
         }
     }
@@ -333,10 +339,10 @@ mod tests {
             assert!(kind.is_known());
         }
         // Un type d'une version plus récente garde son nom, à l'aller comme au retour.
-        let future: PageKind = serde_json::from_str(r#""dashboard""#).unwrap();
-        assert_eq!(future, PageKind::Unknown("dashboard".into()));
+        let future: PageKind = serde_json::from_str(r#""slides""#).unwrap();
+        assert_eq!(future, PageKind::Unknown("slides".into()));
         assert!(!future.is_known());
-        assert_eq!(serde_json::to_string(&future).unwrap(), r#""dashboard""#);
+        assert_eq!(serde_json::to_string(&future).unwrap(), r#""slides""#);
     }
 
     #[test]

@@ -97,6 +97,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🚀 **Projets** : une page qui réunit l'état, le début et l'échéance, une description, des **jalons** en frise (retards
   signalés, avancement) et toutes les pages du projet par rôle (idées, documents, diagrammes, roadmap, tâches) ; les
   pages rattachées voient le projet dans leurs rétroliens, et les tâches datées des pages du projet se cochent sur place
+- 📊 **Tableaux de bord** : des widgets sur une grille de 12 colonnes, déplacés et redimensionnés à la souris, au doigt
+  ou au clavier ; **nombre de lignes** d'une base ou d'une de ses vues (calculé par le cœur, les lignes de chaque base lues
+  une fois pour tous les widgets) et **notes**
 - 🗺️ **Diagrammes** : organigrammes et logigrammes façon Visio / draw.io, **bibliothèque de 148 formes** en 10 catégories
   (général, flèches, logigramme, BPMN, UML, entité-relation, organigramme, réseau et infrastructure, maquettes,
   pictogrammes) avec recherche, formes récentes et glisser-déposer, **import draw.io et Visio** (`.drawio`, `.xml`,
