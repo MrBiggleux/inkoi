@@ -15,6 +15,7 @@ import { Popover } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { FUNCTIONS_HELP } from '@/lib/formula';
 import { useDatabase } from './context';
+import { RelationSettings, RollupSettings } from './RelationSettings';
 import { reminderOptions } from './labels';
 import { PROPERTY_ICONS } from './icons';
 import { TAG_COLORS, type Property, type PropertyType, type TagColor } from './model';
@@ -165,7 +166,22 @@ export function PropertyMenu({
           <Select
             value={property.type}
             aria-label={t('database.propertyMenu.type')}
-            onChange={(type) => change((d) => updateProperty(d, property.id, { type }))}
+            onChange={(type) =>
+              change((d) =>
+                updateProperty(d, property.id, {
+                  type,
+                  // Relation : vers la base elle-même par défaut ; cumul : sur la première relation.
+                  ...(type === 'relation' && !property.relation && { relation: {} }),
+                  ...(type === 'rollup' &&
+                    !property.rollup && {
+                      rollup: {
+                        relationId: d.properties.find((p) => p.type === 'relation')?.id ?? '',
+                        fn: 'count' as const,
+                      },
+                    }),
+                }),
+              )
+            }
             options={typeOptions(t)}
           />
         )}
@@ -233,6 +249,9 @@ export function PropertyMenu({
           </label>
         </div>
       )}
+
+      {property.type === 'relation' && <RelationSettings property={property} />}
+      {property.type === 'rollup' && <RollupSettings property={property} />}
 
       {property.type === 'formula' && (
         <label className="field padded-field">

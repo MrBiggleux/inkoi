@@ -64,6 +64,7 @@ export const samples: Messages['samples'] = {
   planning: {
     title: 'Launch schedule',
     props: {
+      dependsOn: 'Depends on',
       task: 'Task',
       phase: 'Phase',
       start: 'Start',

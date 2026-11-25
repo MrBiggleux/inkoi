@@ -64,6 +64,7 @@ export const samples: Messages['samples'] = {
   planning: {
     title: 'Plan lansiranja',
     props: {
+      dependsOn: 'Zavisi od',
       task: 'Zadatak',
       phase: 'Faza',
       start: 'Početak',

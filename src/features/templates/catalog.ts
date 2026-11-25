@@ -406,6 +406,7 @@ const planningTemplate = template({
       progress: t('samples.planning.props.progress'),
       owner: t('samples.planning.props.owner'),
       status: t('samples.planning.props.status'),
+      dependsOn: t('samples.planning.props.dependsOn'),
     };
     const phase = {
       scoping: t('samples.planning.phases.scoping'),
@@ -437,6 +438,7 @@ const planningTemplate = template({
           { name: P.progress, type: 'number', numberFormat: 'percent' },
           { name: P.owner, type: 'text' },
           { name: P.status, type: 'select', options: statusOptions(s) },
+          { name: P.dependsOn, type: 'relation' },
         ],
         [
           {
@@ -450,6 +452,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('brief'),
+            [P.dependsOn]: [row('workshops')],
             [P.phase]: phase.scoping,
             [P.start]: day(-8),
             [P.progress]: 1,
@@ -457,6 +460,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('mockups'),
+            [P.dependsOn]: [row('brief')],
             [P.phase]: phase.design,
             [P.start]: day(-7),
             [P.end]: day(-1),
@@ -466,6 +470,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('architecture'),
+            [P.dependsOn]: [row('brief')],
             [P.phase]: phase.design,
             [P.start]: day(-4),
             [P.end]: day(2),
@@ -475,6 +480,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('development'),
+            [P.dependsOn]: [row('mockups')],
             [P.phase]: phase.build,
             [P.start]: day(1),
             [P.end]: day(15),
@@ -484,6 +490,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('content'),
+            [P.dependsOn]: [row('mockups')],
             [P.phase]: phase.build,
             [P.start]: day(6),
             [P.end]: day(13),
@@ -493,6 +500,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('acceptance'),
+            [P.dependsOn]: [row('development'), row('content')],
             [P.phase]: phase.build,
             [P.start]: day(16),
             [P.end]: day(21),
@@ -502,6 +510,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('training'),
+            [P.dependsOn]: [row('acceptance')],
             [P.phase]: phase.launch,
             [P.start]: day(22),
             [P.end]: day(23),
@@ -510,6 +519,7 @@ const planningTemplate = template({
           },
           {
             [P.task]: row('golive'),
+            [P.dependsOn]: [row('training')],
             [P.phase]: phase.launch,
             [P.start]: day(24),
             [P.progress]: 0,
@@ -526,6 +536,7 @@ const planningTemplate = template({
             progress: P.progress,
             group: P.phase,
             scale: 'week',
+            dependency: P.dependsOn,
           },
           { name: t('samples.planning.views.table'), type: 'table', sort: [P.start, 'asc'] },
           { name: t('samples.planning.views.board'), type: 'board', by: P.status },

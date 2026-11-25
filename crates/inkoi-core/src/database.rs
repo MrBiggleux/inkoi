@@ -400,8 +400,8 @@ impl SqliteStore {
             let Some(property) = find(&sort.property_id) else {
                 continue;
             };
-            if property.kind == "formula" {
-                return Err(unsupported("tri sur une formule"));
+            if let Some(reason) = computed(property) {
+                return Err(unsupported(format!("tri sur {reason}")));
             }
             let index = slot(property, &mut used);
             sorts.push((index, sort.direction));
@@ -537,11 +537,22 @@ fn slot<'a>(property: &'a Property, used: &mut Vec<&'a Property>) -> usize {
     })
 }
 
+/// Propriétés dont la valeur se calcule dans l'interface : formules (moteur de l'interface),
+/// relations (titres des lignes d'une autre base) et cumuls (#128).
+fn computed(property: &Property) -> Option<&'static str> {
+    match property.kind.as_str() {
+        "formula" => Some("une formule"),
+        "relation" => Some("une relation"),
+        "rollup" => Some("un cumul"),
+        _ => None,
+    }
+}
+
 fn check_filter(property: &Property, filter: &Filter) -> Result<()> {
     use FilterOperator::*;
     let kind = property.kind.as_str();
-    if kind == "formula" {
-        return Err(unsupported("filtre sur une formule"));
+    if let Some(reason) = computed(property) {
+        return Err(unsupported(format!("filtre sur {reason}")));
     }
     match filter.operator {
         Contains | NotContains | Equals | NotEquals
@@ -846,6 +857,41 @@ mod tests {
         assert!(store.stored_rows(&id).unwrap().is_empty());
         let case = &suite.cases[1];
         assert_eq!(store.query_rows(&id, &case.query).unwrap(), case.expected);
+    }
+
+    #[test]
+    fn relations_and_rollups_are_left_to_the_interface() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(
+            &store,
+            serde_json::json!({
+                "properties": [
+                    { "id": "t", "name": "Nom", "type": "title" },
+                    { "id": "r", "name": "Tâches", "type": "relation", "relation": { "databaseId": "x" } },
+                    { "id": "c", "name": "Heures", "type": "rollup", "rollup": { "relationId": "r", "fn": "count" } },
+                ],
+                "rows": [{ "id": "a", "cells": { "t": "A", "r": ["x1"] }, "createdAt": "", "updatedAt": "" }],
+                "views": [],
+            }),
+        );
+        for property in ["r", "c"] {
+            let filter: RowQuery = serde_json::from_value(serde_json::json!({
+                "filters": [{ "propertyId": property, "operator": "isEmpty" }],
+            }))
+            .unwrap();
+            assert!(matches!(
+                store.query_rows(&id, &filter),
+                Err(CoreError::UnsupportedQuery(_))
+            ));
+            let sort: RowQuery = serde_json::from_value(serde_json::json!({
+                "sorts": [{ "propertyId": property, "direction": "asc" }],
+            }))
+            .unwrap();
+            assert!(matches!(
+                store.query_rows(&id, &sort),
+                Err(CoreError::UnsupportedQuery(_))
+            ));
+        }
     }
 
     #[test]

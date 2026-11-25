@@ -8,28 +8,48 @@ import {
 import { formatNumberProperty } from './currency';
 import type { CellValue, DatabaseContent, Property, Row } from './model';
 import { fileNames } from './files';
+import { relationTitles, rollupValue } from './relations';
 import { currentLocale } from '@/i18n';
 
-/** Valeur brute d'une ligne pour une propriété (les formules sont calculées). */
+/** Profondeur des cumuls en cours : des cumuls qui se suivent d'une base à l'autre s'arrêtent là. */
+let rollupDepth = 0;
+const MAX_ROLLUP_DEPTH = 4;
+
+/** Valeur brute d'une ligne pour une propriété (les formules et les cumuls sont calculés). */
 export function cellValue(
   db: DatabaseContent,
   row: Row,
   property: Property,
 ): CellValue | FormulaValue {
+  if (property.type === 'rollup') {
+    if (rollupDepth >= MAX_ROLLUP_DEPTH) return null;
+    rollupDepth++;
+    try {
+      return rollupValue(db, row, property, cellValue);
+    } finally {
+      rollupDepth--;
+    }
+  }
   if (property.type !== 'formula') return row.cells[property.id] ?? null;
   return evaluateExpression(property.formula ?? '', {
     getProp: (name) => {
       const target = db.properties.find((p) => p.name.toLowerCase() === name.toLowerCase());
       if (!target || target.id === property.id) return null;
-      return toFormulaValue(cellValue(db, row, target), target);
+      return toFormulaValue(db, cellValue(db, row, target), target);
     },
   });
 }
 
 /** Convertit une valeur de cellule pour le moteur de formules. */
-function toFormulaValue(value: CellValue | FormulaValue, property: Property): FormulaValue {
+function toFormulaValue(
+  db: DatabaseContent,
+  value: CellValue | FormulaValue,
+  property: Property,
+): FormulaValue {
   if (value === null || value === undefined) return null;
   if (property.type === 'files') return fileNames(value as CellValue).join(', ');
+  if (property.type === 'relation')
+    return relationTitles(db, property, value as CellValue).join(', ');
   if (Array.isArray(value))
     return (value as string[]).map((id) => optionName(property, id)).join(', ');
   if (property.type === 'select' && typeof value === 'string') return optionName(property, value);
@@ -120,6 +140,10 @@ export function cellText(db: DatabaseContent, row: Row, property: Property): str
       return typeof value === 'number' ? formatNumberProperty(value, property) : '';
     case 'files':
       return fileNames(value as CellValue).join(', ');
+    case 'relation':
+      return relationTitles(db, property, value as CellValue).join(', ');
+    case 'rollup':
+      return typeof value === 'number' ? formatValue(value) : '';
     case 'formula':
       return isError(value) ? value.code : formatValue(value as FormulaValue);
     default:

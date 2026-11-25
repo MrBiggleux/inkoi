@@ -69,6 +69,7 @@ export const samples = {
   planning: {
     title: 'Planning du lancement',
     props: {
+      dependsOn: 'Dépend de',
       task: 'Tâche',
       phase: 'Phase',
       start: 'Début',

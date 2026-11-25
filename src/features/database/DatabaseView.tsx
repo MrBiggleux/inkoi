@@ -23,6 +23,7 @@ import { TableView } from './TableView';
 import { Toolbar } from './Toolbar';
 import './database.css';
 import { useT } from '@/i18n';
+import { useRelatedDatabases } from './useRelatedDatabases';
 
 // Chronologie : chargée à sa première ouverture (vue lourde, ADR 0007).
 const TimelineView = lazy(() =>
@@ -131,7 +132,13 @@ export function DatabaseView({ page, viewId, onViewChange }: DatabaseViewProps) 
   // Astuce React : `useDeferredValue` laisse le champ de recherche se mettre à jour d'abord ; le
   // filtrage des lignes (20 000 dans la base de référence) suit dans un rendu de moindre priorité.
   const query = useDeferredValue(search);
-  const rows = useMemo(() => visibleRows(db, view, query), [db, view, query]);
+  // Relations et cumuls (#128) : les bases liées comptent dans le calcul des lignes visibles.
+  const related = useRelatedDatabases(page.id, db);
+  const rows = useMemo(
+    () => visibleRows(db, view, query),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `related` : bases liées relues
+    [db, view, query, related],
+  );
   const context = useMemo<DatabaseContextValue>(
     () => ({
       pageId: page.id,

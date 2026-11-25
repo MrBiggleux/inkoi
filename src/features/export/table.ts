@@ -18,7 +18,8 @@ export interface TableData {
 }
 
 function propertyAlign(property: Property): CellAlign {
-  if (property.type === 'number' || property.type === 'formula') return 'right';
+  if (property.type === 'number' || property.type === 'formula' || property.type === 'rollup')
+    return 'right';
   return property.type === 'checkbox' ? 'center' : 'left';
 }
 

@@ -185,6 +185,8 @@ export interface ViewSpec {
   scale?: View['scale'];
   hidden?: string[];
   sort?: [string, 'asc' | 'desc'];
+  /** Chronologie : relation « dépend de » (nom de la propriété, #128). */
+  dependency?: string;
 }
 
 /** Base de données à partir de noms lisibles : `{ Statut: "En cours", Étiquettes: ["Urgent"] }`. */
@@ -208,6 +210,8 @@ export function database(
     ...(spec.formula !== undefined && { formula: spec.formula }),
     ...(spec.withTime && { withTime: true }),
     ...(spec.type === 'date' && { reminder: spec.reminder ?? 'none' }),
+    // Relation d'un modèle : vers la base elle-même (dépendances), sans identifiant de page.
+    ...(spec.type === 'relation' && { relation: {} }),
   }));
   const byName = (name: string) => props.find((p) => p.name === name)!;
   const optionId = (property: Property, name: string) =>
@@ -230,6 +234,15 @@ export function database(
       }),
     ),
   }));
+  // Relations (#128) : les lignes liées sont données par leur titre, résolues une fois créées.
+  const title = props.find((p) => p.type === 'title');
+  const idOf = new Map(dataRows.map((r) => [String(title ? r.cells[title.id] : ''), r.id]));
+  for (const row of dataRows)
+    for (const property of props)
+      if (property.type === 'relation' && Array.isArray(row.cells[property.id]))
+        row.cells[property.id] = (row.cells[property.id] as string[]).flatMap(
+          (name) => idOf.get(name) ?? [],
+        );
   const dataViews: View[] = views.map((spec) => ({
     id: uid(),
     name: spec.name,
@@ -244,6 +257,7 @@ export function database(
     ...(spec.scale && { scale: spec.scale }),
     ...(spec.hidden && { hidden: spec.hidden.map((n) => byName(n).id) }),
     ...(spec.sort && { sorts: [{ propertyId: byName(spec.sort[0]).id, direction: spec.sort[1] }] }),
+    ...(spec.dependency && { dependency: byName(spec.dependency).id }),
   }));
   return { properties: props, rows: dataRows, views: dataViews, activeViewId: dataViews[0].id };
 }

@@ -21,19 +21,24 @@ import {
   addDays,
   DAY_WIDTH,
   daysBetween,
+  dependencyLinks,
+  dependencyProperty,
   durationOf,
   isoWeek,
   progressOf,
+  rescheduleSuccessors,
   scheduleRow,
   shiftRow,
   TIMELINE_SCALES,
   timelineItems,
   visibleRange,
+  type DependencyLink,
   type DragMode,
   type Span,
   type TimelineItem,
 } from './timeline';
 import { titleProperty } from './values';
+import { isSelfRelation } from './relations';
 import './timeline.css';
 import { scrollBehavior } from '@/lib/motion';
 
@@ -207,7 +212,7 @@ const daysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth()
 export function TimelineView() {
   const t = useT();
   const locale = useLocale();
-  const { db, view, rows, change, openRow } = useDatabase();
+  const { pageId, db, view, rows, change, openRow } = useDatabase();
   const scrollRef = useRef<HTMLDivElement>(null);
   const dates = db.properties.filter((p) => p.type === 'date');
   const numbers = db.properties.filter((p) => p.type === 'number');
@@ -216,6 +221,11 @@ export function TimelineView() {
   const endProperty = dates.find((p) => p.id === view.endProperty && p.id !== startProperty?.id);
   const progressProperty = numbers.find((p) => p.id === view.progressProperty);
   const group = selects.find((p) => p.id === view.groupBy);
+  // Dépendances (#128) : une relation vers cette base, « dépend de ».
+  const selfRelations = db.properties.filter(
+    (p) => p.type === 'relation' && isSelfRelation(p, pageId),
+  );
+  const dependency = dependencyProperty(db, view, pageId);
   const scale: TimelineScale = view.scale ?? 'week';
   const dayWidth = DAY_WIDTH[scale];
   const title = titleProperty(db);
@@ -226,6 +236,10 @@ export function TimelineView() {
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   });
   const items = useMemo(() => timelineItems(db, view, rows), [db, view, rows]);
+  const links = useMemo(
+    () => (dependency ? dependencyLinks(items, dependency.id) : []),
+    [items, dependency],
+  );
   const range = useMemo(
     () =>
       visibleRange(
@@ -259,8 +273,10 @@ export function TimelineView() {
 
   const onShift = useCallback(
     (rowId: string, days: number, mode: DragMode) =>
-      change((d) => shiftRow(d, view, rowId, days, mode)),
-    [change, view],
+      change((d) =>
+        rescheduleSuccessors(shiftRow(d, view, rowId, days, mode), view, rowId, dependency?.id),
+      ),
+    [change, view, dependency?.id],
   );
   const scrollToToday = () => {
     const scroller = scrollRef.current;
@@ -486,6 +502,22 @@ export function TimelineView() {
             }
           />
         </label>
+        {selfRelations.length > 0 && (
+          <label className="timeline-setting">
+            <span>{t('database.timeline.dependency')}</span>
+            <Select
+              aria-label={t('database.timeline.dependency')}
+              value={dependency?.id ?? ''}
+              options={[
+                option('', t('database.timeline.none')),
+                ...selfRelations.map((p) => option(p.id, p.name)),
+              ]}
+              onChange={(next) =>
+                change((d) => updateView(d, view.id, { dependency: next || undefined }))
+              }
+            />
+          </label>
+        )}
         <span className="spacer" />
         <Select
           aria-label={t('database.timeline.scale')}
@@ -531,6 +563,16 @@ export function TimelineView() {
               </div>
             </div>
           </div>
+          {links.length > 0 && (
+            <DependencyArrows
+              links={links}
+              items={items}
+              rangeStart={range.start}
+              dayWidth={dayWidth}
+              width={width}
+              height={virtualizer.getTotalSize()}
+            />
+          )}
           {virtualizer.getVirtualItems().map((v) => {
             const item = items[v.index];
             return (
@@ -552,5 +594,89 @@ export function TimelineView() {
         <span className="faint timeline-hint">{t('database.timeline.keyboardHint')}</span>
       </div>
     </div>
+  );
+}
+
+/**
+ * Flèches des dépendances (#128) : de la fin de chaque tâche précédente au début de la tâche qui
+ * en dépend, en équerre. Une flèche en conflit (la suivante commence trop tôt) est marquée.
+ * Les lignes ont une hauteur fixe : leur position se calcule sans mesurer le DOM.
+ */
+function DependencyArrows({
+  links,
+  items,
+  rangeStart,
+  dayWidth,
+  width,
+  height,
+}: {
+  links: DependencyLink[];
+  items: TimelineItem[];
+  rangeStart: Date;
+  dayWidth: number;
+  width: number;
+  height: number;
+}) {
+  const y = (index: number) => index * ROW_HEIGHT + ROW_HEIGHT / 2;
+  const spanAt = (index: number) => {
+    const item = items[index];
+    return item.kind === 'row' ? item.span : null;
+  };
+  return (
+    <svg
+      className="timeline-arrows"
+      width={width}
+      height={height}
+      style={{ top: HEADER_HEIGHT }}
+      aria-hidden
+    >
+      <defs>
+        <marker
+          id="timeline-arrow"
+          viewBox="0 0 8 8"
+          refX="7"
+          refY="4"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto"
+        >
+          <path d="M0 0L8 4L0 8z" className="timeline-arrow-head" />
+        </marker>
+        <marker
+          id="timeline-arrow-conflict"
+          viewBox="0 0 8 8"
+          refX="7"
+          refY="4"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto"
+        >
+          <path d="M0 0L8 4L0 8z" className="timeline-arrow-head conflict" />
+        </marker>
+      </defs>
+      {links.map((link) => {
+        const from = spanAt(link.from)!;
+        const to = spanAt(link.to)!;
+        const x1 = from.milestone
+          ? (daysBetween(rangeStart, from.start) + 0.5) * dayWidth
+          : (daysBetween(rangeStart, from.end) + 1) * dayWidth;
+        const x2 = daysBetween(rangeStart, to.start) * dayWidth;
+        const [y1, y2] = [y(link.from), y(link.to)];
+        const bend = x1 + 8;
+        // Assez de place : une équerre ; sinon un détour entre les deux lignes.
+        const d =
+          x2 >= bend + 4
+            ? `M${x1} ${y1}H${bend}V${y2}H${x2}`
+            : `M${x1} ${y1}H${bend}V${(y1 + y2) / 2}H${x2 - 10}V${y2}H${x2}`;
+        return (
+          <path
+            key={`${link.from}-${link.to}`}
+            d={d}
+            className={`timeline-arrow${link.conflict ? ' conflict' : ''}`}
+            markerEnd={`url(#timeline-arrow${link.conflict ? '-conflict' : ''})`}
+          />
+        );
+      })}
+    </svg>
   );
 }

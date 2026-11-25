@@ -326,3 +326,29 @@ button.timeline-name:hover {
     width: 14px;
   }
 }
+
+/* Dépendances (C2.3) : flèches en équerre entre les barres, au-dessus des lignes. */
+.timeline-arrows {
+  position: absolute;
+  left: var(--cells-width);
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+.timeline-arrow {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+.timeline-arrow.conflict {
+  stroke: var(--error);
+  stroke-dasharray: 4 3;
+  opacity: 1;
+}
+.timeline-arrow-head {
+  fill: var(--text-muted);
+}
+.timeline-arrow-head.conflict {
+  fill: var(--error);
+}

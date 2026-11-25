@@ -2,12 +2,14 @@ import {
   AtSign,
   Calendar,
   CheckSquare,
+  ArrowUpRight,
   CircleDot,
   Hash,
   Link,
   Paperclip,
   Phone,
   Sigma,
+  SquareSigma,
   Tags,
   Text,
   Type,
@@ -28,6 +30,8 @@ export const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
   phone: Phone,
   formula: Sigma,
   files: Paperclip,
+  relation: ArrowUpRight,
+  rollup: SquareSigma,
 };
 
 export function PropertyIcon({ type, size = 13 }: { type: PropertyType; size?: number }) {

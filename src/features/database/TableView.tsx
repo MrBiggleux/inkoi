@@ -172,7 +172,21 @@ export function TableView() {
               <AddPropertyMenu
                 anchor={addMenu.anchor}
                 onClose={addMenu.close}
-                onAdd={(type) => change((d) => addProperty(d, type)[0])}
+                onAdd={(type) =>
+                  change(
+                    (d) =>
+                      addProperty(d, type, undefined, {
+                        // Relation : vers la base elle-même d'abord (réglable ensuite).
+                        ...(type === 'relation' && { relation: {} }),
+                        ...(type === 'rollup' && {
+                          rollup: {
+                            relationId: d.properties.find((p) => p.type === 'relation')?.id ?? '',
+                            fn: 'count' as const,
+                          },
+                        }),
+                      })[0],
+                  )
+                }
               />
             </th>
           </tr>

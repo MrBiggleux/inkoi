@@ -197,6 +197,8 @@ export const PROPERTY_KEYS: Record<PropertyType, MessageKey> = {
   phone: 'database.propertyTypes.phone',
   formula: 'database.propertyTypes.formula',
   files: 'database.propertyTypes.files',
+  relation: 'database.propertyTypes.relation',
+  rollup: 'database.propertyTypes.rollup',
 };
 
 /** Noms des types de propriétés, dans la langue courante à chaque lecture. */
@@ -206,6 +208,7 @@ export function addProperty(
   db: DatabaseContent,
   type: PropertyType,
   name = t(PROPERTY_KEYS[type]),
+  { relation, rollup }: Pick<Property, 'relation' | 'rollup'> = {},
 ): [DatabaseContent, Property] {
   const property: Property = {
     id: uid(),
@@ -215,6 +218,8 @@ export function addProperty(
     ...(type === 'number' && { numberFormat: 'number' as const }),
     ...(type === 'formula' && { formula: '' }),
     ...(type === 'date' && { reminder: 'none' as const }),
+    ...(type === 'relation' && relation && { relation }),
+    ...(type === 'rollup' && rollup && { rollup }),
   };
   return [{ ...db, properties: [...db.properties, property] }, property];
 }
@@ -289,7 +294,12 @@ function convertValues(
           : null;
         break;
       case 'formula':
+      case 'rollup':
         value = null;
+        break;
+      case 'relation':
+        // Les lignes liées ne se devinent pas d'un texte : seule une relation reste une relation.
+        value = before.type === 'relation' ? (row.cells[before.id] ?? []) : [];
         break;
       case 'files':
         // Les adresses d'un texte deviennent des fichiers ; le reste est abandonné.
@@ -303,6 +313,34 @@ function convertValues(
   return {
     rows,
     options: after.type === 'select' || after.type === 'multiSelect' ? options : after.options,
+  };
+}
+
+/**
+ * Change la base liée d'une relation (#128 ; vide : la base elle-même) : les lignes liées d'avant n'ont plus de sens, elles
+ * sont retirées, et les cumuls qui suivent cette relation reviennent au comptage.
+ */
+export function retargetRelation(
+  db: DatabaseContent,
+  propertyId: string,
+  databaseId: string,
+): DatabaseContent {
+  const property = db.properties.find((p) => p.id === propertyId);
+  if (!property || property.type !== 'relation') return db;
+  if ((property.relation?.databaseId ?? '') === databaseId) return db;
+  return {
+    ...db,
+    properties: db.properties.map((p) =>
+      p.id === propertyId
+        ? { ...p, relation: databaseId ? { databaseId } : {} }
+        : p.type === 'rollup' && p.rollup?.relationId === propertyId
+          ? { ...p, rollup: { relationId: propertyId, fn: 'count' as const } }
+          : p,
+    ),
+    rows: db.rows.map((r) =>
+      r.cells[propertyId] === undefined ? r : { ...r, cells: { ...r.cells, [propertyId]: [] } },
+    ),
+    views: db.views.map((v) => (v.dependency === propertyId ? { ...v, dependency: undefined } : v)),
   };
 }
 
@@ -320,6 +358,7 @@ export function deleteProperty(db: DatabaseContent, propertyId: string): Databas
       ...v,
       groupBy: v.groupBy === propertyId ? undefined : v.groupBy,
       dateProperty: v.dateProperty === propertyId ? undefined : v.dateProperty,
+      dependency: v.dependency === propertyId ? undefined : v.dependency,
       filters: v.filters && filtersWithout(v.filters, propertyId),
       sorts: v.sorts?.filter((s) => s.propertyId !== propertyId),
     })),
@@ -705,7 +744,7 @@ export const AGGREGATE_KEYS: Record<AggregateKind, MessageKey> = {
 export const AGGREGATE_LABELS: Record<AggregateKind, string> = translatedLabels(AGGREGATE_KEYS);
 
 export function aggregatesFor(property: Property): AggregateKind[] {
-  if (property.type === 'number' || property.type === 'formula')
+  if (property.type === 'number' || property.type === 'formula' || property.type === 'rollup')
     return ['none', 'count', 'sum', 'average', 'min', 'max'];
   if (property.type === 'checkbox') return ['none', 'count', 'checked'];
   return ['none', 'count', 'filled'];
@@ -825,7 +864,7 @@ export function importCsvInto(db: DatabaseContent, text: string): [DatabaseConte
     const cells: Record<string, CellValue> = {};
     columns.forEach((property, i) => {
       const raw = line[i]?.trim() ?? '';
-      if (!raw || property.type === 'formula') return;
+      if (!raw || ['formula', 'rollup', 'relation'].includes(property.type)) return;
       cells[property.id] = csvValue(
         property,
         raw,

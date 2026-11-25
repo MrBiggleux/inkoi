@@ -10,6 +10,8 @@ import { DatePicker } from './DatePicker';
 import type { CellValue, Property, Row } from './model';
 import { OptionPicker, Tag } from './OptionPicker';
 import { FilesCell } from './FilesCell';
+import { RelationCell } from './RelationCell';
+import { useRelationVersion } from './relations';
 import { setCell } from './ops';
 import { useDatabase } from './context';
 import { cellText, cellValue, formatDate } from './values';
@@ -139,6 +141,12 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
         />
       );
 
+    case 'relation':
+      return <RelationCell row={row} property={property} readOnly={readOnly} />;
+
+    case 'rollup':
+      return <RollupCell row={row} property={property} />;
+
     case 'formula': {
       const result = cellValue(db, row, property);
       return (
@@ -219,4 +227,11 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
       );
     }
   }
+}
+
+/** Cumul (#128) : calculé sur les lignes liées, suit les changements de la base liée. */
+function RollupCell({ row, property }: { row: Row; property: Property }) {
+  const { db } = useDatabase();
+  useRelationVersion((s) => s.version);
+  return <span className="cell-text number">{cellText(db, row, property)}</span>;
 }

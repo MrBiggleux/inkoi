@@ -119,7 +119,7 @@ function CardContent({ row, group, sub }: { row: Row; group: Property; sub?: Pro
 }
 
 function hasValue(row: Row, property: Property) {
-  if (property.type === 'formula') return true;
+  if (property.type === 'formula' || property.type === 'rollup') return true;
   const v = row.cells[property.id];
   return (
     v !== null && v !== undefined && v !== '' && v !== false && !(Array.isArray(v) && !v.length)

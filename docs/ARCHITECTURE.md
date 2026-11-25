@@ -198,8 +198,15 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   barre récapitulative par groupe) et `scale` (`day`, `week`, `month`). Colonnes des tâches figées à
   gauche, frise virtualisée (`@tanstack/react-virtual`), vue chargée par `React.lazy`. Une barre se
   glisse ou s'étire au pointeur (jours entiers, heure des dates gardée) ou au clavier (flèches,
-  Maj : fin, Alt : début) ; une tâche sans date se planifie d'un clic. Les dépendances entre
-  tâches attendent la propriété Relation (#128).
+  Maj : fin, Alt : début) ; une tâche sans date se planifie d'un clic. Dépendances (#128) : `view.dependency`
+  désigne une relation de la base vers elle-même (« dépend de ») ; flèches en équerre (`dependencyLinks`, conflit en
+  pointillés), et `rescheduleSuccessors` repousse les tâches suivantes qui commenceraient trop tôt, en cascade.
+- **Relations et cumuls** (`relations.ts`, #128) : une propriété `relation` garde les identifiants des lignes liées ;
+  `relation.databaseId` vide désigne la base elle-même (survit à une copie, un import, un modèle). Un `rollup` compte
+  les lignes liées ou en fait la somme, la moyenne, le min, le max. Les bases liées sont lues par
+  `useRelatedDatabases` et rangées dans un registre que `cellValue` / `cellText` consultent (affichage, filtres, tris,
+  exports) ; une version (`useRelationVersion`) redessine ce qui en dépend. Le cœur indexe chaque base liée dans
+  `links` (`kind = relation`) et refuse les requêtes sur ces propriétés calculées (`UnsupportedQuery`).
 - Tableur (`features/spreadsheet/model.ts`) : cellules non vides indexées par référence (`B7`), saisie brute
   (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage.
 - Portfolio (`features/portfolio/`, #232) : `content` = `PortfolioContent` versionné

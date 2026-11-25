@@ -70,6 +70,8 @@ export const database = {
     phone: 'Téléphone',
     formula: 'Formule',
     files: 'Fichiers et médias',
+    relation: 'Relation',
+    rollup: 'Cumul',
   },
   colors: {
     gray: 'Gris',
@@ -178,6 +180,26 @@ export const database = {
     inAWeek: 'Dans une semaine',
     reminderFor: 'Rappel pour « {name} »',
     clear: 'Effacer la date',
+  },
+  /** Relations entre bases et cumuls (#128). */
+  relation: {
+    target: 'Base liée',
+    self: 'Cette base (dépendances)',
+    hint: 'Changer de base retire les lignes liées. Vers cette base, une relation sert aussi de dépendance dans la chronologie.',
+    search: 'Chercher une ligne…',
+    none: 'Aucune ligne trouvée.',
+    loading: 'Base liée en cours de lecture…',
+    open: 'Ouvrir la ligne liée',
+    edit: 'Modifier les lignes liées de « {name} »',
+  },
+  rollup: {
+    relation: 'Relation',
+    choose: 'Choisir une relation',
+    property: 'Propriété',
+    count: 'Nombre de lignes liées',
+    calculate: 'Calcul',
+    noRelation:
+      'Ajoutez d’abord une propriété Relation : le cumul se calcule sur ses lignes liées.',
   },
   optionPicker: {
     searchTag: 'Chercher ou créer une étiquette…',
@@ -323,6 +345,7 @@ export const database = {
     none: 'Aucune',
     noEnd: 'Aucune (jalons)',
     scale: 'Échelle',
+    dependency: 'Dépend de',
     scales: { day: 'Jours', week: 'Semaines', month: 'Mois' },
     today: "Aujourd'hui",
     task: 'Tâche',

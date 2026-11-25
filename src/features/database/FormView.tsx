@@ -17,7 +17,7 @@ const emptyDraft = (): Row => {
 /**
  * Vue Formulaire (reprise des formulaires de Notion) : les propriétés visibles de la vue, à
  * remplir, puis « Envoyer » ajoute une ligne à la base. Le brouillon reste hors de la base tant
- * qu'il n'est pas envoyé ; les propriétés calculées (formules) ne sont pas demandées.
+ * qu'il n'est pas envoyé ; les propriétés calculées (formules, cumuls) ne sont pas demandées.
  */
 export function FormView() {
   const base = useDatabase();
@@ -27,7 +27,11 @@ export function FormView() {
   const [sent, setSent] = useState<string | null>(null);
   const title = titleProperty(db);
   const fields = db.properties.filter(
-    (p) => p.type !== 'formula' && p.id !== title?.id && !view.hidden?.includes(p.id),
+    (p) =>
+      p.type !== 'formula' &&
+      p.type !== 'rollup' &&
+      p.id !== title?.id &&
+      !view.hidden?.includes(p.id),
   );
 
   // Astuce React : un contexte imbriqué « prête » le brouillon aux cellules comme s'il était

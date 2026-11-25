@@ -32,7 +32,14 @@ export type PropertyType =
   | 'email'
   | 'phone'
   | 'formula'
-  | 'files';
+  | 'files'
+  /** Lignes d'une base (une autre, ou celle-ci) : identifiants des lignes liées (#128). */
+  | 'relation'
+  /** Calcul sur les lignes liées par une relation (non stocké) (#128). */
+  | 'rollup';
+
+/** Calcul d'un cumul : nombre de lignes liées, ou somme, moyenne, min, max d'une propriété. */
+export type RollupFn = 'count' | 'sum' | 'average' | 'min' | 'max';
 
 export interface SelectOption {
   id: string;
@@ -59,6 +66,13 @@ export interface Property {
   /** Les dates incluent l'heure. */
   withTime?: boolean;
   reminder?: ReminderOffset;
+  /**
+   * Relation : base liée (identifiant de sa page). Absente ou vide : la base elle-même
+   * (dépendances), ce qui survit à une copie, un import ou un modèle.
+   */
+  relation?: { databaseId?: string };
+  /** Cumul : relation suivie, propriété cumulée de la base liée (absente : compter) et calcul. */
+  rollup?: { relationId: string; propertyId?: string; fn: RollupFn };
 }
 
 /**
@@ -70,7 +84,8 @@ export interface Property {
  * - date : ISO local `YYYY-MM-DD` ou `YYYY-MM-DDTHH:mm`
  * - checkbox : boolean
  * - files : fichiers (`FileRef[]`)
- * - formula : non stockée (calculée)
+ * - relation : identifiants des lignes liées (string[])
+ * - formula, rollup : non stockées (calculées)
  */
 export type CellValue = string | number | boolean | string[] | FileRef[] | null;
 
@@ -195,6 +210,8 @@ export interface View {
   endProperty?: string;
   /** Chronologie : propriété `number` d'avancement (pourcentage, ou nombre sur 100). */
   progressProperty?: string;
+  /** Chronologie : relation vers la même base qui donne les tâches précédentes (« dépend de »). */
+  dependency?: string;
   /** Chronologie : échelle affichée. */
   scale?: TimelineScale;
   /** Calendrier : évènements Google Agenda en surimpression (lecture seule). */

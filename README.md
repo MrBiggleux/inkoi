@@ -82,11 +82,11 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 🔗 **Aperçus de liens** : coller une adresse dans une ligne vide crée une carte enrichie (titre, description, image,
   vignette vidéo — Open Graph, Twitter Cards, oEmbed YouTube / Vimeo / Spotify…), commande `/Aperçu de lien`,
   carte au survol des liens du texte (ouvrir, copier, modifier, convertir en aperçu), `Ctrl/⌘ + clic` pour ouvrir
-- 🗃️ **Bases de données** : propriétés typées (texte, nombre, **monnaie**, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias**, **formule**),
+- 🗃️ **Bases de données** : propriétés typées (texte, nombre, **monnaie**, sélection, étiquettes, date, case, lien, e-mail, téléphone, **fichiers et médias**, **formule**, **relation** vers une autre base ou la même, **cumul** : nombre, somme, moyenne, min, max des lignes liées),
   vues **tableau** (agrégats en pied de colonne), **kanban** (colonnes, couleurs, glisser-déposer au doigt ou à la souris, groupes repliables qui traversent les
   colonnes),
   **calendrier**, **chronologie** (Gantt façon Microsoft Project : barres à glisser et étirer, jalons, avancement,
-  regroupement par phase ; modèle « Planning de projet »), **galerie**, **liste** et **blog** (image de carte tirée de la
+  regroupement par phase, **dépendances** fléchées qui décalent les tâches suivantes ; modèle « Planning de projet »), **galerie**, **liste** et **blog** (image de carte tirée de la
   couverture, d'une propriété Fichiers ou du contenu ; groupes repliables) et **formulaire** (une ligne ajoutée par envoi) ; groupes sur toute propriété (sélection, étiquettes, case, texte, lien, nombre ; groupes vides masquables), onglets des vues à glisser, avec un menu contextuel (renommer, dupliquer, déplacer) ; filtres « et » / « ou » en groupes, dates relatives (« aujourd'hui », « il y a une semaine ») et périodes, tris, recherche, fiche détaillée avec un contenu riche comme un document (commande « / », cases à cocher, ticket Jira ; pleine page ; aperçu sur la carte du kanban ; navigation, « Nouvelle ligne » / `Ctrl + Entrée`),
   import/export CSV
 - ⏰ **Tâches et rappels** : échéances avec heure, rappels (à l'heure, 5 min… 1 jour avant), notification système, panneau des échéances

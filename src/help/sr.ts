@@ -169,7 +169,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon, **fajlovi i mediji** ili **formula**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem. **Filteri** se kombinuju sa „i“ ili „ili“, mogu se složiti u **grupe**, a datum može biti relativan („danas“, „pre nedelju dana“) ili period („ove nedelje“, „protekli mesec“). Prikaz **Obrazac** pokazuje svojstva za popunjavanje: „Pošalji“ dodaje red. Kanban, galerija i lista se **grupišu** po bilo kom svojstvu: izbor, oznake (kartica u svakoj svojoj grupi), polje za potvrdu, tekst, veza, broj; „Sakrij prazne grupe“ u **Poljima**. **Kartice prikaza** se prevlače radi promene redosleda; desni klik (ili „…“) za preimenovanje, dupliranje, pomeranje ili brisanje prikaza.',
+          text: 'Svaka kolona ima **tip**: tekst, broj, izbor, oznake, datum, polje za potvrdu, veza, e-pošta, telefon, **fajlovi i mediji**, **formula**, **relacija** ili **zbir**. Baza se može prikazati na više načina, svaki sa svojim filterima i sortiranjem. **Filteri** se kombinuju sa „i“ ili „ili“, mogu se složiti u **grupe**, a datum može biti relativan („danas“, „pre nedelju dana“) ili period („ove nedelje“, „protekli mesec“). Prikaz **Obrazac** pokazuje svojstva za popunjavanje: „Pošalji“ dodaje red. Kanban, galerija i lista se **grupišu** po bilo kom svojstvu: izbor, oznake (kartica u svakoj svojoj grupi), polje za potvrdu, tekst, veza, broj; „Sakrij prazne grupe“ u **Poljima**. **Kartice prikaza** se prevlače radi promene redosleda; desni klik (ili „…“) za preimenovanje, dupliranje, pomeranje ili brisanje prikaza.',
         },
         {
           type: 'table',
@@ -193,6 +193,8 @@ export const sr: HelpContent = {
             'Red se otvara u svojoj **kartici**: njen sadržaj se piše kao dokument, sa celom komandom „/” (polja za potvrdu, Jira zadatak…), a kartica može da se otvori preko cele strane (Escape vraća na tabelu). Kartica na kanbanu prikazuje napredak polja i povezane zadatke; {key:submit} prelazi na novi red.',
             'Galerija, lista, blog i tabla prikazuju **sliku** na svakoj kartici (meni Polja): naslovnu sliku reda, prvu sliku svojstva Fajlovi ili sadržaja. Galerija, lista i blog se **grupišu** po izboru, u sklopive grupe.',
             '**Kanban** se može podeliti i na **grupe** (meni Polja › Grupe): sekcija koja se skuplja za svaku opciju drugog izbora, preko svih kolona. „Nova kartica“ u ćeliji dobija njenu kolonu i grupu; kartica prevučena iz jedne ćelije u drugu menja oboje.',
+            '**Relacija** povezuje svaki red sa redovima druge baze (ili iste): kartice na koje se klikće, izbor sa pretragom. **Zbir** broji povezane redove ili daje zbir, prosek, minimum ili maksimum nekog njihovog svojstva.',
+            'Na **vremenskoj liniji**, relacija baze ka samoj sebi postaje „**Zavisi od**”: strelice spajaju zadatke, crvene isprekidane ako sledeći počinje prerano, a produžavanje ili pomeranje zadatka odlaže one koji od njega zavise.',
             '**Uvoz i izvoz CSV-a** iz trake s alatkama.',
             'Postojeća baza može se prikazati i **u dokumentu** (`/Prikaz baze`).',
           ],

@@ -2,6 +2,7 @@ import { isoDate, parseLocalDate } from '@/lib/time';
 import type { DatabaseContent, Property, Row, SelectOption, TimelineScale, View } from './model';
 import { isRowDone } from './agenda';
 import { groupRows, setCell } from './ops';
+import { isSelfRelation, relationIds } from './relations';
 
 /*
  * Vue Chronologie (Gantt, façon Microsoft Project) : fonctions pures, testées. Une ligne est
@@ -197,6 +198,88 @@ export function timelineItems(db: DatabaseContent, view: View, rows: Row[]): Tim
         ...items,
       ];
     });
+}
+
+/* ── Dépendances entre tâches (#128) ─────────────────────────────────────── */
+
+/** Premier jour où une tâche qui suit `span` peut commencer : le lendemain de sa fin (jalon : le jour même). */
+const earliestAfter = (span: Span): Date => (span.milestone ? span.start : addDays(span.end, 1));
+
+/** Relation de la vue qui donne les tâches précédentes, si elle vise bien la même base. */
+export function dependencyProperty(
+  db: DatabaseContent,
+  view: View,
+  pageId: string,
+): Property | undefined {
+  return db.properties.find(
+    (p) => p.id === view.dependency && p.type === 'relation' && isSelfRelation(p, pageId),
+  );
+}
+
+/** Lien entre deux tâches de la frise : indices des lignes, et si la suivante commence trop tôt. */
+export interface DependencyLink {
+  from: number;
+  to: number;
+  /** La tâche suivante commence avant la fin de la précédente. */
+  conflict: boolean;
+}
+
+/** Flèches de la chronologie : de chaque tâche précédente datée vers la tâche qui en dépend. */
+export function dependencyLinks(items: TimelineItem[], dependency: string): DependencyLink[] {
+  const index = new Map<string, number>();
+  items.forEach((item, i) => {
+    if (item.kind === 'row' && item.span) index.set(item.row.id, i);
+  });
+  const links: DependencyLink[] = [];
+  items.forEach((item, to) => {
+    if (item.kind !== 'row' || !item.span) return;
+    for (const id of relationIds(item.row.cells[dependency])) {
+      const from = index.get(id);
+      const before = from === undefined ? null : items[from];
+      if (from === undefined || before?.kind !== 'row' || !before.span || from === to) continue;
+      links.push({ from, to, conflict: item.span.start < earliestAfter(before.span) });
+    }
+  });
+  return links;
+}
+
+/**
+ * Après le déplacement ou l'allongement d'une tâche, décale d'autant les tâches qui en dépendent
+ * et commenceraient trop tôt (durée gardée), puis les leurs, comme Microsoft Project. Rien
+ * n'est avancé : une tâche suivante déjà plus tard ne bouge pas. Une boucle de dépendances
+ * s'arrête d'elle-même (nombre de passes borné).
+ */
+export function rescheduleSuccessors(
+  db: DatabaseContent,
+  view: View,
+  rowId: string,
+  dependency: string | undefined,
+): DatabaseContent {
+  if (!dependency || !view.dateProperty) return db;
+  const successors = new Map<string, string[]>();
+  for (const row of db.rows)
+    for (const id of relationIds(row.cells[dependency]))
+      successors.set(id, [...(successors.get(id) ?? []), row.id]);
+  let next = db;
+  const queue = [rowId];
+  for (let pass = 0; queue.length && pass < db.rows.length * 4; pass++) {
+    const id = queue.shift()!;
+    const before = next.rows.find((r) => r.id === id);
+    const span = before && spanOf(before, view);
+    if (!span) continue;
+    for (const after of successors.get(id) ?? []) {
+      if (after === rowId) continue;
+      const row = next.rows.find((r) => r.id === after);
+      const own = row && spanOf(row, view);
+      if (!own) continue;
+      const delay = daysBetween(own.start, earliestAfter(span));
+      if (delay > 0) {
+        next = shiftRow(next, view, after, delay, 'move');
+        queue.push(after);
+      }
+    }
+  }
+  return next;
 }
 
 /** Numéro de semaine ISO 8601. */

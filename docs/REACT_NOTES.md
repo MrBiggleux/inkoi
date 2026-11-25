@@ -289,3 +289,9 @@ identifiant (`findTask`) au lieu de garder sa position.
   propre jalon change. Le modèle reste immuable : `update` reçoit le projet et en rend un nouveau, comme un reducer.
   C'est l'équivalent d'un `ChangeDetectionStrategy.OnPush` d'Angular avec des `@Input` immuables, la fonction de
   mise à jour jouant le rôle d'un `@Output` dont l'émetteur ne change pas.
+- **Un registre hors de React, et un numéro de version pour le suivre** (`features/database/relations.ts`, #128) : les
+  bases liées sont rangées dans une `Map` de module, lue par des fonctions pures (`cellValue`, `cellText`) appelées
+  partout, y compris hors des composants (exports, tris). Pour que l'affichage suive, un store Zustand minuscule ne
+  garde qu'un compteur incrémenté à chaque arrivée d'une base ; les cellules de relation s'y abonnent par un sélecteur
+  étroit, et la liste des lignes visibles le met dans les dépendances de son `useMemo`. C'est le principe d'un `Signal`
+  d'Angular qui ne porte qu'une version : les données restent ailleurs, seul le « quelque chose a changé » circule.

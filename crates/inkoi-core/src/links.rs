@@ -25,6 +25,24 @@ pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static s
     match kind {
         PageKind::Document => visit(content, &mut links),
         PageKind::Database => {
+            // Relations (#128) : la base cite chaque base liée (une seule ligne par base).
+            for property in content
+                .get("properties")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if property.get("type").and_then(Value::as_str) != Some("relation") {
+                    continue;
+                }
+                let target = property
+                    .get("relation")
+                    .and_then(|r| r.get("databaseId"))
+                    .and_then(Value::as_str);
+                if let Some(target) = target.filter(|t| !t.is_empty()) {
+                    links.insert((target.to_owned(), RELATION_LINK));
+                }
+            }
             for row in content.get("rows").and_then(Value::as_array).into_iter().flatten() {
                 if let Some(row_content) = row.get("content") {
                     visit(row_content, &mut links);
@@ -43,6 +61,9 @@ pub fn extract(kind: &PageKind, content: &Value) -> BTreeSet<(String, &'static s
     }
     links
 }
+
+/// Genre de lien d'une base vers une base liée par une propriété Relation (`links.kind`, #128).
+pub const RELATION_LINK: &str = "relation";
 
 /// Genre de lien d'une page rattachée à un projet (`links.kind`).
 pub const PROJECT_LINK: &str = "projectLink";
@@ -254,6 +275,46 @@ mod tests {
             extract(&PageKind::Document, &content),
             BTreeSet::from([("annexe".to_owned(), "pageMention")])
         );
+    }
+
+    #[test]
+    fn database_relations_are_indexed() {
+        let content = |targets: &[&str]| {
+            json!({
+                "properties": targets
+                    .iter()
+                    .map(|t| json!({ "id": t, "type": "relation", "relation": { "databaseId": t } }))
+                    .chain([json!({ "id": "x", "type": "relation" }), json!({ "id": "n", "type": "number" })])
+                    .collect::<Vec<_>>(),
+                "rows": [],
+                "views": [],
+            })
+        };
+        assert_eq!(
+            extract(&PageKind::Database, &content(&["taches", "taches", "equipe"])),
+            BTreeSet::from([
+                ("equipe".to_owned(), RELATION_LINK),
+                ("taches".to_owned(), RELATION_LINK)
+            ])
+        );
+        // Base enregistrée : la base liée la voit dans ses rétroliens, et plus quand la relation part.
+        let store = SqliteStore::open_in_memory().unwrap();
+        let new = |title: &str| {
+            store
+                .create_page(NewPage {
+                    parent_id: None,
+                    title: title.into(),
+                    icon: None,
+                    kind: PageKind::Database,
+                })
+                .unwrap()
+                .id
+        };
+        let (projects, tasks) = (new("Projets"), new("Tâches"));
+        write(&store, &projects, content(&[&tasks]));
+        assert_eq!(store.backlinks(&tasks).unwrap(), std::slice::from_ref(&projects));
+        write(&store, &projects, content(&[]));
+        assert!(store.backlinks(&tasks).unwrap().is_empty());
     }
 
     #[test]

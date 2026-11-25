@@ -168,7 +168,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone, **files & media** or **formula**. A database can be shown in several ways, each with its own filters and sorts. **Filters** combine with “and” or “or”, can be put in **groups**, and a date can be relative (“today”, “one week ago”) or a period (“this week”, “the past month”). The **Form** view shows the properties to fill in: “Submit” adds a row. Board, gallery and list can be **grouped** by any property: select, tags (a card in each of its groups), checkbox, text, link, number; “Hide empty groups” in **Fields**. **View tabs** can be dragged to reorder them; right-click (or “…”) to rename, duplicate, move or delete a view.',
+          text: 'Each column has a **type**: text, number, select, tags, date, checkbox, link, e-mail, phone, **files & media**, **formula**, **relation** or **rollup**. A database can be shown in several ways, each with its own filters and sorts. **Filters** combine with “and” or “or”, can be put in **groups**, and a date can be relative (“today”, “one week ago”) or a period (“this week”, “the past month”). The **Form** view shows the properties to fill in: “Submit” adds a row. Board, gallery and list can be **grouped** by any property: select, tags (a card in each of its groups), checkbox, text, link, number; “Hide empty groups” in **Fields**. **View tabs** can be dragged to reorder them; right-click (or “…”) to rename, duplicate, move or delete a view.',
         },
         {
           type: 'table',
@@ -189,6 +189,8 @@ export const en: HelpContent = {
             'A row opens in its **card**: its content is written like a document, with the whole “/” command (checkboxes, Jira issue…), and the card can open as a full page (Escape goes back to the table). The kanban card shows checkbox progress and linked issues; {key:submit} moves on to a new row.',
             'Gallery, list, blog and board show an **image** per card (Fields menu): the row cover, the first image of a Files property or of the content. Gallery, list and blog can be **grouped** by a select, in collapsible groups.',
             'The **board** can also be split into **groups** (Fields menu › Groups): a collapsible section for each option of a second select, across all columns. “New card” in a cell gets its column and its group; a card dragged from one cell to another changes both.',
+            'A **relation** links each row to rows of another database (or the same one): clickable chips, a picker with search. A **rollup** counts the related rows, or gives the sum, average, min or max of one of their properties.',
+            'In the **timeline**, a relation of the database to itself becomes “**Depends on**”: arrows join the tasks, dashed red when the next one starts too early, and lengthening or delaying a task pushes back the ones that depend on it.',
             '**CSV import and export** from the toolbar.',
             'An existing database can also be shown **in a document** (`/Database view`).',
           ],
