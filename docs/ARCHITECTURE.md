@@ -897,6 +897,15 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   `owner/repo#n`, compte choisi par l'hôte) ; une adresse ou une référence collée dans une ligne vide devient un bloc.
   Un clic ouvre l'issue dans la vue Issues (`reveal`). Pièces communes à la vue et au bloc : `IssueBits.tsx` et
   `github.css`, pour que l'éditeur n'embarque pas la vue.
+- **Projets GitHub** (C3.5) : onglet « Projets » de la vue GitHub (`useUiStore.githubTab`, onglets
+  `GitHubTabs.tsx`), vue `features/github/GitHubProjects.tsx` chargée à la demande, état dans
+  `store/githubProjects.ts`, règles pures dans `features/github/projectsModel.ts` (colonnes d'un champ à choix
+  unique ou itération, déplacement, filtre façon GitHub). Projets par `account_projects` (compte et organisations, une
+  requête) et `projects` (dépôt ouvert dans les issues), tableau par `project_board` (champs, vues enregistrées,
+  `values` de chaque élément), lectures gardées (C3.2). Déplacement par `move_project_item` (option ou
+  `iterationId`), affiché tout de suite et mis en file sans réseau ; ajout par `add_to_project` (identifiant global de
+  l'issue, lu par `issue`). Kanban avec dnd-kit (souris, doigt, clavier) et menu « Déplacer vers » ; liste
+  virtualisée, regroupée par le champ de la vue. Sans portée `read:project`, la vue l'explique.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

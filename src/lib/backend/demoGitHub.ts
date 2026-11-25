@@ -15,6 +15,7 @@ import type {
 import { GITHUB_LABEL_COLORS as COLORS } from '../../features/theme/contentColors';
 import type { FlushReport, GitHubRead, GitHubWrite, OutboxChoice, OutboxItem } from '../types';
 import { BackendError } from './errors';
+import { createDemoProjects } from './demoGitHubProjects';
 
 /*
  * GitHub simulé pour le moteur de démonstration (`demo.ts`), mêmes règles que le connecteur du
@@ -45,6 +46,11 @@ export const GITHUB_DEMO_ACTIONS: ActionSpec[] = [
   'update_issue',
   'comment_issue',
   'issue_snapshots',
+  'projects',
+  'account_projects',
+  'project_board',
+  'move_project_item',
+  'add_to_project',
 ].map(action);
 
 /* ── Dépôt simulé (C3.2) : quelques issues, pour la lecture hors ligne et la file ── */
@@ -59,7 +65,7 @@ const label = (name: keyof typeof COLORS) => LABELS.find((l) => l.name === name)
 const ME = { login: 'camille-demo', avatarUrl: null };
 const ZOE = { login: 'zoe-demo', avatarUrl: null };
 
-interface DemoIssue {
+export interface DemoIssue {
   issue: Issue;
   body: string;
   comments: IssueComment[];
@@ -248,6 +254,7 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
   const flows = new Map<string, { host: string; name: string; cancelled: boolean }>();
   let nextFlow = 1;
   const issues = demoIssues();
+  const projects = createDemoProjects(issues, REPO);
   // Hors ligne (C3.2) : réponses gardées et modifications en attente, comme `inkoi_core::offline`.
   const cache = new Map<string, { value: unknown; fetchedAt: string }>();
   let outbox: OutboxItem[] = [];
@@ -521,9 +528,12 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
         entry.issue.comments = entry.comments.length;
         return comment;
       }
-      default:
+      default: {
         account(input.accountId);
-        throw new BackendError('connectorActionNotFound', name);
+        const value = projects.invoke(name, input);
+        if (value === undefined) throw new BackendError('connectorActionNotFound', name);
+        return value;
+      }
     }
   }
 

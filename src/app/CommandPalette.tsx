@@ -8,6 +8,7 @@ import {
   House,
   LayoutTemplate,
   CircleDot,
+  SquareKanban,
   LibraryBig,
   ListTree,
   Tag,
@@ -304,7 +305,14 @@ function PaletteContent() {
         label: t('github.issues.heading'),
         hint: t('shell.commandPalette.hints.display'),
         icon: <CircleDot size={16} />,
-        run: () => useUiStore.getState().showGitHub(),
+        run: () => useUiStore.getState().showGitHub('issues'),
+      },
+      {
+        id: 'githubProjects',
+        label: t('github.projects.heading'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <SquareKanban size={16} />,
+        run: () => useUiStore.getState().showGitHub('projects'),
       },
       {
         // Distinct de la commande « Apparence » des réglages : deux entrées, deux clés.

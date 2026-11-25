@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountCheck, GitHubAccount } from './github';
 import { hostName, isDotcom, newTokenUrl, scopeStatus, webUrl } from './github';
+import type { ProjectBoard, ProjectSummary } from '@bestiaire/connectors';
+import { moveInput } from '@/features/github/projectsModel';
 import { createDemoGitHub } from './backend/demoGitHub';
 
 const check = (patch: Partial<AccountCheck>): AccountCheck => ({
@@ -171,5 +173,51 @@ describe('Issues de la démo (C3.3), comme la recherche du kit', () => {
     expect(filtered.items.every((i) => i.milestone === 'v1.1')).toBe(true);
     const searched = (await github.invoke('issues', { repo, search: 'accents' })) as List;
     expect(searched.items.map((i) => i.number)).toEqual([11]);
+  });
+});
+
+describe('Projects de la démo (C3.5), mêmes formes que le kit', () => {
+  it('projets du compte et du dépôt, tableau, déplacement par itération, ajout', async () => {
+    const github = createDemoGitHub(() => Promise.resolve());
+    github.setConfig({
+      accounts: [
+        { id: 'moi', name: '', host: 'github.com', auth: { type: 'pat', token: 'gho_x' } },
+      ],
+    });
+    const mine = (await github.invoke('account_projects', {})) as ProjectSummary[];
+    expect(mine.map((p) => [p.id, p.closed])).toEqual([
+      ['PVT_carnet', false],
+      ['PVT_acme', false],
+      ['PVT_old', true],
+    ]);
+    const ofRepo = (await github.invoke('projects', {
+      repo: 'camille-demo/carnet',
+    })) as ProjectSummary[];
+    expect(ofRepo.map((p) => p.linked)).toEqual([true]);
+
+    const read = async () =>
+      (await github.invoke('project_board', { projectId: 'PVT_carnet' })) as ProjectBoard;
+    const board = await read();
+    expect(board.views.map((v) => v.layout)).toEqual(['board', 'board', 'table']);
+    expect(board.items.length).toBeGreaterThan(20);
+    const item = board.items.find((i) => i.kind === 'issue')!;
+    await github.invoke('move_project_item', {
+      ...moveInput(board, item.id, 'PVTIF_sprint', 'it_12'),
+    });
+    const moved = (await read()).items.find((i) => i.id === item.id)!;
+    expect(moved.values.PVTIF_sprint).toBe('it_12');
+    expect(moved.iteration).toBe('Sprint 12');
+
+    const added = (await github.invoke('add_to_project', {
+      projectId: 'PVT_acme',
+      contentId: 'I_demo11',
+    })) as { itemId: string };
+    const again = (await github.invoke('add_to_project', {
+      projectId: 'PVT_acme',
+      contentId: 'I_demo11',
+    })) as { itemId: string };
+    expect(again.itemId).toBe(added.itemId);
+    const acme = (await github.invoke('project_board', { projectId: 'PVT_acme' })) as ProjectBoard;
+    expect(acme.items.some((i) => i.number === 11)).toBe(true);
   });
 });
