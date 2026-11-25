@@ -61,7 +61,17 @@ Base : 5000 pages, document de 2000 blocs, carnet de 50000 tracés, base de 2000
 | Base de 20 000 lignes : filtre et deux tris (cœur, #97)                | 69.3 à 106.3 |  66.4 à 70.2 |        100 | ⚠️ à froid | clés de tri calculées une fois                                            |
 | Tableau de bord : 6 widgets sur la base de 20 000 lignes (cœur, C6.1)  |         80.2 |         86.1 |        200 | ✅         | lignes lues une fois pour tous (une requête par widget : ≈ 6 × 42 ms)     |
 | Tableau de bord : 6 widgets agrégés sur 20 000 lignes (cœur, C6.2)     |  85.6 à 98.0 | 84.8 à 112.0 |        200 | ✅         | somme, moyenne par statut, mois, lieux, liste, frise : une seule lecture  |
+| Version d'un document de 2 000 blocs (cœur, V1.1) : première, suivante |         13.3 |          7.7 |         50 | ✅         | froid : première version ; chaud : après un bloc modifié                  |
+| Version de la base de 20 000 lignes (cœur, V1.1) : première, suivante  |        186.6 |         29.2 |   300 / 30 | ✅         | une seule ligne nouvelle ; suivante à la limite de la cible               |
+| Aperçu d'une version d'un document de 2 000 blocs (cœur, V1.1)         |          7.8 |          5.8 |        200 | ✅         | contenu réassemblé depuis ses morceaux                                    |
+| Liste des versions d'une page (cœur, V1.1)                             |          0.1 |          0.0 |         16 | ✅         | sans contenu                                                              |
 | Agenda (méthode actuelle : lire bases et documents)                    |        241.9 |        252.1 |          — |            | tâches matérialisées à venir (B2)                                         |
+
+Versions des pages (V1.1, 25 novembre 2026, dernier passage dans le tableau) : en cours d'optimisation, manifeste
+binaire, petits morceaux rangés sans compression, empreinte BLAKE3 et paires ligne / contenu hachées sans copie ont fait
+passer la version suivante de la base de 64,7 à 29,2 ms et la première de 558,6 à 186,6 ms. La version
+suivante de la base reste à la limite de sa cible sur cette machine (sans instructions SHA du processeur).
+Place prise : 9,8 Mo pour deux versions du document et deux de la base de 20 000 lignes.
 
 Widgets agrégés (C6.2, 25 novembre 2026, deux passages) : la machine était ce jour-là plus lente d'environ 25 %
 (filtre « contient » à 52 ms, widgets de C6.1 remesurés à 93,5 à 97,8 ms) ; regrouper, agréger et trier ne coûtent

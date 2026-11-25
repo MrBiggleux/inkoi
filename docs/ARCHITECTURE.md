@@ -249,6 +249,15 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
       masters et héritage des cellules, pouces → 96 px, origine en bas à gauche, groupes, `Connects`). Correspondance
       de formes par mots-clés (`shapeFromName`), teintes par `nearestHue`, fusion par `mergeImported` (identifiants
       neufs, côtés face à face). Lecteurs chargés à la demande ; l'import passe par l'historique (Ctrl+Z).
+- **Historique des versions** (V1.1, ADR 0018, `crates/inkoi-core/src/versions.rs`) : une version est un instantané
+  complet de la page **telle qu'elle est stockée**, découpé en morceaux rangés par leur empreinte (BLAKE3, 16
+  octets) dans `version_chunks` (par page ; petits morceaux tels quels, les autres en deflate) ; `page_versions`
+  garde le manifeste binaire (découpage, empreintes), le titre, l'icône, les métadonnées et l'origine. Document :
+  un bloc de premier niveau par morceau ; base : une ligne et son contenu riche ; carnet : une page et ses tracés ;
+  le reste : le contenu entier. Une entrée du journal est versionnée scellée (ses versions d'avant sont scellées à
+  leur tour, et rouvertes si elle revient en clair). Ni la recherche, ni les tâches, ni les liens, ni l'IA, ni le
+  serveur MCP ne lisent ces tables. À la corbeille, une page garde ses versions ; supprimée pour de bon, elle les
+  emporte. Commandes `versions_list`, `versions_get`, `versions_create`, `versions_label`, `versions_delete`.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

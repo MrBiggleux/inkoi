@@ -37,6 +37,7 @@ pub mod trash;
 pub mod tree;
 #[cfg(test)]
 mod ts_export;
+pub mod versions;
 pub mod writing;
 pub mod ydiagram;
 pub mod ydoc;

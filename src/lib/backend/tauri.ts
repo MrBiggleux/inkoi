@@ -80,6 +80,16 @@ export const tauriBackend: Backend = {
   bookCancel: (opId) => invoke('books_cancel', { opId }),
   writingStats: (scopeId, days) => invoke('writing_stats', { scopeId, days }),
   dashboardRun: (widgets, today) => invoke('dashboard_run', { widgets, today: today ?? null }),
+  listVersions: (pageId) => invoke('versions_list', { pageId }),
+  getVersion: (id) => invoke('versions_get', { id }),
+  createVersion: (pageId, options) =>
+    invoke('versions_create', {
+      pageId,
+      origin: options?.origin ?? null,
+      label: options?.label ?? null,
+    }),
+  labelVersion: (id, label) => invoke('versions_label', { id, label }),
+  deleteVersion: (id) => invoke('versions_delete', { id }),
   searchPages: (query, limit, spaceId) =>
     invoke('pages_search', { query, limit, spaceId: spaceId ?? null }),
   async getDocState(id) {

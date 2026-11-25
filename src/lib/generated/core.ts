@@ -189,6 +189,36 @@ export type SummaryColumn = { id: string, name: string, kind: string, };
 
 export type WidgetResult = { id: string, count?: number, total?: number, value?: number, groups?: Array<SummaryGroup>, rows?: Array<SummaryRow>, columns?: Array<SummaryColumn>, aggregated?: SummaryColumn, grouped?: SummaryColumn, error?: string, };
 
+export type VersionOrigin = "auto" | "manual" | "before-restore" | "before-ai" | "before-import" | "before-sync" | "before-convert";
+
+export type VersionSummary = { id: string, pageId: string, createdAt: string, origin: VersionOrigin, 
+/**
+ * Nom donné par l'utilisateur ; une version nommée est épinglée.
+ */
+label: string | null, pinned: boolean, kind: PageKind, 
+/**
+ * Titre stocké (vide pour une entrée scellée du journal : il est chiffré dans la version).
+ */
+title: string, icon: string | null, 
+/**
+ * Taille du contenu de la version, non compressé (octets).
+ */
+bytes: number, 
+/**
+ * Entrée du journal : ne s'ouvre que journal déverrouillé.
+ */
+sealed: boolean, };
+
+export type PageVersion = { summary: VersionSummary, page: Page, 
+/**
+ * Épinglage, étiquettes, apparence et description de la page à ce moment.
+ */
+meta: PageMeta | null, 
+/**
+ * Espace de la page à ce moment.
+ */
+spaceId: string | null, };
+
 export type WritingDay = { day: string, words: number, };
 
 export type WritingStats = { today: number, days: Array<WritingDay>, 

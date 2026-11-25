@@ -52,6 +52,9 @@ import type {
   Space,
   SpacePatch,
   TrashEntry,
+  PageVersion,
+  VersionOrigin,
+  VersionSummary,
   WidgetResult,
 } from '../types';
 
@@ -196,6 +199,27 @@ export interface Backend {
     widgets: { id: string; query?: unknown }[],
     today?: string | null,
   ): Promise<WidgetResult[]>;
+  /*
+   * Historique des versions (V1.1, ADR 0018) : instantanés complets rangés par le cœur, morceaux
+   * partagés d'une version à l'autre. Une entrée du journal : liste lisible, contenu ouvert
+   * seulement journal déverrouillé (`journalLocked`).
+   */
+  /** Versions d'une page, la plus récente d'abord, sans leur contenu. */
+  listVersions(pageId: string): Promise<VersionSummary[]>;
+  /** Une version complète, contenu réassemblé. */
+  getVersion(id: string): Promise<PageVersion>;
+  /**
+   * Enregistre l'état actuel d'une page ; rend la dernière version si rien n'a changé. Un nom
+   * l'épingle.
+   */
+  createVersion(
+    pageId: string,
+    options?: { origin?: VersionOrigin; label?: string | null },
+  ): Promise<VersionSummary>;
+  /** Nomme une version (et l'épingle) ; `null` retire son nom. */
+  labelVersion(id: string, label: string | null): Promise<VersionSummary>;
+  /** Supprime une version (ses morceaux qu'aucune autre n'utilise partent avec elle). */
+  deleteVersion(id: string): Promise<void>;
   /**
    * État Yjs d'un document (#101) : mises à jour en base64, à appliquer dans l'ordre. Un document
    * qui n'en a pas encore est amorcé par le moteur depuis son contenu (liste vide : l'éditeur

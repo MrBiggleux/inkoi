@@ -277,15 +277,22 @@ impl SqliteStore {
 
     /// Supprime pour de bon une entrée de la corbeille.
     pub fn trash_delete(&self, id: &str) -> Result<()> {
-        match self.conn.execute("DELETE FROM trash WHERE page_id = ?1", [id])? {
-            0 => Err(CoreError::PageNotFound(id.to_owned())),
-            _ => Ok(()),
-        }
+        self.transaction(
+            |s| match s.conn.execute("DELETE FROM trash WHERE page_id = ?1", [id])? {
+                0 => Err(CoreError::PageNotFound(id.to_owned())),
+                // Supprimée pour de bon : ses versions partent avec elle (ADR 0018 §3).
+                _ => s.drop_orphan_versions().map(|_| ()),
+            },
+        )
     }
 
     /// Vide la corbeille ; renvoie le nombre d'entrées supprimées.
     pub fn trash_empty(&self) -> Result<usize> {
-        Ok(self.conn.execute("DELETE FROM trash", [])?)
+        self.transaction(|s| {
+            let removed = s.conn.execute("DELETE FROM trash", [])?;
+            s.drop_orphan_versions()?;
+            Ok(removed)
+        })
     }
 
     /// Délai de conservation choisi (jours ; 0 : jamais vidée automatiquement).
@@ -304,7 +311,13 @@ impl SqliteStore {
             return Ok(0);
         }
         let limit = (now - Duration::days(days)).to_rfc3339();
-        Ok(self.conn.execute("DELETE FROM trash WHERE deleted_at < ?1", [limit])?)
+        self.transaction(|s| {
+            let removed = s.conn.execute("DELETE FROM trash WHERE deleted_at < ?1", [&limit])?;
+            if removed > 0 {
+                s.drop_orphan_versions()?;
+            }
+            Ok(removed)
+        })
     }
 }
 

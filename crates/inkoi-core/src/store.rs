@@ -116,6 +116,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::tasks::MIGRATION_DETAILS,
     // Connecteurs hors ligne (C3.2) : réponses gardées et modifications en attente, locales.
     crate::offline::MIGRATION,
+    // Historique des versions des pages (V1.1, ADR 0018) : versions et morceaux dédupliqués.
+    crate::versions::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.
@@ -804,10 +806,11 @@ impl SqliteStore {
 
     /// Supprime la page et, par cascade, toutes ses sous-pages.
     pub fn delete_page(&self, id: &str) -> Result<()> {
-        match self.conn.execute("DELETE FROM pages WHERE id = ?1", [id])? {
+        self.transaction(|s| match s.conn.execute("DELETE FROM pages WHERE id = ?1", [id])? {
             0 => Err(CoreError::PageNotFound(id.to_owned())),
-            _ => Ok(()),
-        }
+            // Supprimée pour de bon, sous-pages comprises : leurs versions partent avec elles.
+            _ => s.drop_orphan_versions().map(|_| ()),
+        })
     }
 
     /// Exécute `f` dans une transaction : tout est enregistré, ou rien.
@@ -933,6 +936,8 @@ impl SqliteStore {
             params![id, parent, Utc::now().to_rfc3339()],
         )?;
         self.conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+        // Supprimée sur un autre appareil : ses versions locales partent avec elle (ADR 0018).
+        self.drop_page_versions(id)?;
         Ok(children)
     }
 

@@ -67,6 +67,11 @@ pub enum ErrorCode {
     SpaceNotEmpty,
     /// Le dernier espace ne se supprime pas.
     LastSpace,
+    /* Versions des pages (V1.1, ADR 0018) */
+    /// `subject` : l'identifiant de la version.
+    VersionNotFound,
+    /// Version abîmée, jamais remplacée ; `detail` : la raison.
+    VersionCorrupt,
     /* Journal verrouillable (#111) */
     /// Entrée lue ou écrite journal verrouillé ; `subject` : la page (vide : le journal).
     JournalLocked,
@@ -338,6 +343,8 @@ impl From<CoreError> for Error {
             CoreError::SpaceNotFound(id) => err!(SpaceNotFound, id),
             CoreError::SpaceNotEmpty(id) => err!(SpaceNotEmpty, id),
             CoreError::LastSpace => err!(LastSpace),
+            CoreError::VersionNotFound(id) => err!(VersionNotFound, id),
+            CoreError::VersionCorrupt(reason) => err!(VersionCorrupt).detail(reason),
         }
     }
 }

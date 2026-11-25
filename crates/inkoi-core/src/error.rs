@@ -57,6 +57,12 @@ pub enum CoreError {
     /// Le dernier espace ne se supprime pas.
     #[error("le dernier espace ne peut pas être supprimé")]
     LastSpace,
+    /// Version d'une page inconnue (V1.1, ADR 0018).
+    #[error("version introuvable : {0}")]
+    VersionNotFound(String),
+    /// Version abîmée (morceau manquant ou illisible) : jamais remplacée.
+    #[error("version illisible : {0}")]
+    VersionCorrupt(String),
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

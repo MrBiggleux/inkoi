@@ -26,6 +26,8 @@ export const errors = {
   spaceNotFound: 'Espace introuvable',
   spaceNotEmpty: 'Cet espace contient encore des pages : déplacez-les ou supprimez-les d’abord',
   lastSpace: 'Le dernier espace ne peut pas être supprimé',
+  versionNotFound: 'Version introuvable : elle a peut-être été supprimée',
+  versionCorrupt: 'Version illisible : rien n’a été modifié',
   pathNotAllowed: 'Emplacement non autorisé : choisissez-le dans la boîte de dialogue',
   invalidAttachment: 'Pièce jointe introuvable',
   io: 'Lecture ou écriture du fichier impossible',

@@ -568,6 +568,50 @@ pub async fn dashboard_run(
     db::read(&state, move |s| s.run_widgets(&widgets, today.as_deref())).await
 }
 
+/// Versions d'une page (V1.1, ADR 0018), la plus récente d'abord, sans leur contenu.
+#[tauri::command]
+pub async fn versions_list(
+    state: State<'_, AppState>,
+    page_id: String,
+) -> CmdResult<Vec<inkoi_core::versions::VersionSummary>> {
+    db::read(&state, move |s| s.list_versions(&page_id)).await
+}
+
+/// Une version complète, contenu réassemblé ; entrée du journal : journal déverrouillé.
+#[tauri::command]
+pub async fn versions_get(state: State<'_, AppState>, id: String) -> CmdResult<inkoi_core::versions::PageVersion> {
+    db::read(&state, move |s| s.get_version(&id)).await
+}
+
+/// Enregistre l'état actuel d'une page ; rend la dernière version si rien n'a changé. Un nom
+/// l'épingle (jamais purgée seule).
+#[tauri::command]
+pub async fn versions_create(
+    state: State<'_, AppState>,
+    page_id: String,
+    origin: Option<inkoi_core::versions::VersionOrigin>,
+    label: Option<String>,
+) -> CmdResult<inkoi_core::versions::VersionSummary> {
+    let origin = origin.unwrap_or(inkoi_core::versions::VersionOrigin::Manual);
+    write(&state, move |s| s.create_version(&page_id, origin, label.as_deref())).await
+}
+
+/// Nomme une version (et l'épingle), ou retire son nom.
+#[tauri::command]
+pub async fn versions_label(
+    state: State<'_, AppState>,
+    id: String,
+    label: Option<String>,
+) -> CmdResult<inkoi_core::versions::VersionSummary> {
+    write(&state, move |s| s.label_version(&id, label.as_deref())).await
+}
+
+/// Supprime une version et ses morceaux qu'aucune autre n'utilise.
+#[tauri::command]
+pub async fn versions_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    write(&state, move |s| s.delete_version(&id)).await
+}
+
 /// État Yjs d'un document pour l'éditeur (#101), en base64. Amorcé depuis le contenu de la page
 /// la première fois (écriture : passe par l'écrivain).
 #[derive(serde::Serialize)]

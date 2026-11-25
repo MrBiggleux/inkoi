@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-versions-create"
+description = "Enables the versions_create command without any pre-configured scope."
+commands.allow = ["versions_create"]
+
+[[permission]]
+identifier = "deny-versions-create"
+description = "Denies the versions_create command without any pre-configured scope."
+commands.deny = ["versions_create"]

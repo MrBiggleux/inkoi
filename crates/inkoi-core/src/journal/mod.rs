@@ -465,6 +465,18 @@ impl SqliteStore {
             for id in &ids {
                 s.journal_unseal_now(id)?;
             }
+            // Versions scellées restantes (page sortie du journal, à la corbeille) : ouvertes tant
+            // que les clés sont là ; celles d'une clé inconnue ne pourraient plus jamais l'être.
+            let others: Vec<String> = {
+                let mut stmt = s
+                    .conn
+                    .prepare("SELECT DISTINCT page_id FROM page_versions WHERE sealed = 1")?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            for id in &others {
+                s.unseal_versions(id, true)?;
+            }
             s.conn.execute("DELETE FROM journal_keys", [])?;
             Ok(())
         })?;
@@ -476,7 +488,7 @@ impl SqliteStore {
     // Lecture
 
     /// Ouvre un contenu scellé : `Ok(None)` si sa clé n'est pas ouverte.
-    fn journal_open_plain(&self, schema: u16, content: &Value) -> Result<Option<Plain>> {
+    pub(crate) fn journal_open_plain(&self, schema: u16, content: &Value) -> Result<Option<Plain>> {
         let (key_id, entry, data) = sealed_parts(content)?;
         let opened = self.journal.read();
         let Some(key) = opened.keys.get(&key_id) else {
@@ -637,7 +649,7 @@ impl SqliteStore {
     // Écriture
 
     /// Scelle `plain` pour la page `id` avec la clé principale.
-    fn journal_seal_plain(&self, id: &str, schema: u16, plain: &Plain) -> Result<Value> {
+    pub(crate) fn journal_seal_plain(&self, id: &str, schema: u16, plain: &Plain) -> Result<Value> {
         let opened = self.journal.read();
         let key_id = opened
             .primary
@@ -720,6 +732,8 @@ impl SqliteStore {
         };
         self.journal_write_sealed(&page, meta)?;
         self.put_page_meta(&clear_meta(id, raw.pinned, &date))?;
+        // Ses versions d'avant, en clair, sont scellées à leur tour (ADR 0018 §1).
+        self.seal_versions(id)?;
         self.resync_page(id)?;
         Ok(())
     }
@@ -749,6 +763,8 @@ impl SqliteStore {
             appearance: meta.appearance,
             description: meta.description,
         })?;
+        // Ses versions scellées reviennent en clair (ADR 0018 §1).
+        self.unseal_versions(id, false)?;
         self.journal.write().heads.remove(id);
         self.resync_page(id)?;
         Ok(())

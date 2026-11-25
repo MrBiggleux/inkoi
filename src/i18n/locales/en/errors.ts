@@ -21,6 +21,8 @@ export const errors: Messages['errors'] = {
   spaceNotFound: 'Space not found',
   spaceNotEmpty: 'This space still contains pages: move or delete them first',
   lastSpace: 'The last space cannot be deleted',
+  versionNotFound: 'Version not found: it may have been deleted',
+  versionCorrupt: 'Unreadable version: nothing was changed',
   pathNotAllowed: 'Location not allowed: choose it in the dialog',
   invalidAttachment: 'Attachment not found',
   io: 'Cannot read or write the file',

@@ -730,6 +730,96 @@ fn run(dir: &Path) {
     );
     store.delete_page(&dashboard).expect("nettoyage");
 
+    // Versions des pages (V1.1, ADR 0018) : première version, puis la suivante après une seule
+    // modification (un seul morceau nouveau). Mesurées une fois chacune : la seconde dépend de la
+    // première.
+    let timed = |f: &mut dyn FnMut()| {
+        let start = Instant::now();
+        f();
+        start.elapsed().as_secs_f64() * 1e3
+    };
+    use inkoi_core::versions::VersionOrigin;
+    let mut doc_version = None;
+    let first = timed(&mut || {
+        doc_version = Some(
+            store
+                .create_version(&marks.heavy_document, VersionOrigin::Manual, None)
+                .expect("version du document"),
+        )
+    });
+    let mut doc = store.get_page(&marks.heavy_document).expect("document").content;
+    doc["content"][1_000] =
+        serde_json::json!({ "type": "paragraph", "content": [{ "type": "text", "text": "Bloc modifié" }] });
+    store
+        .update_page(
+            &marks.heavy_document,
+            PagePatch {
+                content: Some(doc),
+                ..Default::default()
+            },
+        )
+        .expect("document modifié");
+    let next = timed(&mut || {
+        store
+            .create_version(&marks.heavy_document, VersionOrigin::Auto, None)
+            .expect("version suivante");
+    });
+    add(
+        "Version d'un document de 2 000 blocs (cœur), puis la suivante",
+        (first, next),
+        Some(50.0),
+        "froid : première version ; chaud : après un bloc modifié (V1.1)",
+    );
+    let doc_version = doc_version.expect("version");
+    let (cold, warm, read) = twice(|| store.get_version(&doc_version.id).expect("aperçu"));
+    add(
+        "Aperçu d'une version d'un document de 2 000 blocs (cœur)",
+        (cold, warm),
+        Some(200.0),
+        "contenu réassemblé depuis ses morceaux (V1.1)",
+    );
+    assert_eq!(read.page.content["content"].as_array().map(Vec::len), Some(2_000));
+    let (cold, warm, list) = twice(|| store.list_versions(&marks.heavy_document).expect("liste"));
+    add(
+        "Liste des versions d'une page (cœur)",
+        (cold, warm),
+        Some(16.0),
+        "sans contenu, index (page_id, created_at) (V1.1)",
+    );
+    assert_eq!(list.len(), 2);
+    let first = timed(&mut || {
+        store
+            .create_version(&marks.heavy_database, VersionOrigin::Manual, None)
+            .expect("version de la base");
+    });
+    let mut cell = database.content.clone();
+    cell["rows"][5_000]["cells"]["title"] = Value::String("Cellule de la version".into());
+    store
+        .update_page(
+            &marks.heavy_database,
+            PagePatch {
+                content: Some(cell),
+                ..Default::default()
+            },
+        )
+        .expect("base modifiée");
+    let next = timed(&mut || {
+        store
+            .create_version(&marks.heavy_database, VersionOrigin::Auto, None)
+            .expect("version suivante de la base");
+    });
+    add(
+        "Version de la base de 20 000 lignes (cœur), puis la suivante",
+        (first, next),
+        Some(300.0),
+        "froid : première (cible 300 ms) ; chaud : après une cellule (cible 30 ms) (V1.1)",
+    );
+    let size = store.versions_size().expect("place des versions");
+    println!(
+        "Versions : {:.1} Mo (compressés) pour le document et la base",
+        size as f64 / 1e6
+    );
+
     // Enregistrer une cellule : seule la ligne changée est réécrite (avant : tout le JSON).
     let mut edited = database.content.clone();
     let mut flip = false;

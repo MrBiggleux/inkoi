@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use inkoi_core::versions::VersionOrigin;
 use inkoi_core::{CoreError, Database, NewPage, PageKind, PageMetaPatch, PagePatch, SqliteStore};
 use serde_json::{json, Value};
 use tempfile::TempDir;
@@ -102,8 +103,10 @@ fn a_locked_journal_leaves_no_readable_text_in_the_database_files() {
         let store = SqliteStore::open(&path).unwrap();
         let other = page(&store, "Courses", doc("pommes et poires"));
         let id = entry(&store, "2026-11-22");
-        // Avant le verrouillage : tout est en clair (et cherchable).
+        // Avant le verrouillage : tout est en clair (et cherchable). Une version est prise en clair.
         assert!(!store.search("Kyoto", 10).unwrap().is_empty());
+        let before = store.create_version(&id, VersionOrigin::Manual, Some("avant")).unwrap();
+        assert!(!before.sealed);
 
         let words = store.journal_enable(PHRASE, "fr").unwrap();
         assert_eq!(words.split(' ').count(), 24);
@@ -139,8 +142,32 @@ fn a_locked_journal_leaves_no_readable_text_in_the_database_files() {
             .unwrap();
         assert_eq!(store.get_page(&id).unwrap().content, content);
 
+        // Versions : celle d'avant le scellement est scellée à son tour, une nouvelle l'est d'emblée ;
+        // ouvertes, elles se relisent en clair.
+        let after = store.create_version(&id, VersionOrigin::Manual, None).unwrap();
+        let versions = store.list_versions(&id).unwrap();
+        assert_eq!(versions.len(), 2);
+        assert!(versions.iter().all(|v| v.sealed && v.title.is_empty()));
+        let old = store.get_version(&before.id).unwrap();
+        assert_eq!(old.page.title, "Mardi secret");
+        assert_eq!(old.page.content, diary("Rendez-vous avec Camille, voyage à Kyoto"));
+        assert_eq!(old.summary.label.as_deref(), Some("avant"));
+        assert!(store
+            .get_version(&after.id)
+            .unwrap()
+            .page
+            .content
+            .to_string()
+            .contains("Kyoto en avril"));
+
         store.journal_lock().unwrap();
         assert!(matches!(store.get_page(&id), Err(CoreError::JournalLocked(_))));
+        // Verrouillé : la liste des versions se lit (dates), leur contenu non.
+        assert_eq!(store.list_versions(&id).unwrap().len(), 2);
+        assert!(matches!(
+            store.get_version(&before.id),
+            Err(CoreError::JournalLocked(_))
+        ));
         let listed = store.list_pages().unwrap();
         assert_eq!(listed.iter().find(|p| p.id == id).unwrap().title, "");
         let meta = store.page_meta(&id).unwrap();
@@ -183,6 +210,13 @@ fn a_locked_journal_leaves_no_readable_text_in_the_database_files() {
     assert_eq!(store.page_meta(&id).unwrap().tags, ["intime"]);
     assert_eq!(store.search("Kyoto", 10).unwrap().len(), 1);
     assert_eq!(store.get_page(&other).unwrap().title, "Courses");
+    // Ses versions aussi, métadonnées comprises : rien n'est perdu avec la clé.
+    let versions = store.list_versions(&id).unwrap();
+    assert_eq!(versions.len(), 2);
+    assert!(versions.iter().all(|v| !v.sealed && v.title == "Mardi secret"));
+    let old = store.get_version(&versions[1].id).unwrap();
+    assert_eq!(old.page.content, diary("Rendez-vous avec Camille, voyage à Kyoto"));
+    assert_eq!(old.meta.unwrap().tags, ["intime"]);
 }
 
 #[test]

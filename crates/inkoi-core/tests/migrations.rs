@@ -331,3 +331,20 @@ fn v0_1_database_stays_writable() {
     let left: Vec<_> = store.list_pages().unwrap().into_iter().map(|p| p.id).collect();
     assert_eq!(left, ["vierge"]);
 }
+
+/// Historique des versions (V1.1) : sur une base v0.1 migrée, chaque page se versionne et sa
+/// version se relit identique à la page.
+#[test]
+fn v0_1_pages_can_be_versioned_after_migration() {
+    let (_dir, path) = copy_fixture();
+    let store = SqliteStore::open(&path).unwrap();
+    for summary in store.list_pages().unwrap() {
+        let page = store.get_page(&summary.id).unwrap();
+        let version = store
+            .create_version(&page.id, inkoi_core::versions::VersionOrigin::Manual, None)
+            .unwrap();
+        let read = store.get_version(&version.id).unwrap();
+        assert_eq!(read.page.content, page.content, "{}", page.title);
+        assert_eq!((read.page.title, read.page.kind), (page.title, page.kind));
+    }
+}

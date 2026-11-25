@@ -24,6 +24,8 @@ import {
   type TrashEntry,
   type BookContent,
   type WidgetResult,
+  type PageVersion,
+  type VersionSummary,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
 import { DEMO_MANUSCRIPT, DEMO_PARAGRAPHS } from './demoManuscript';
@@ -1080,6 +1082,11 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     return typeof date === 'string' && pages.get(id)?.kind === 'document' ? date : null;
   };
   const closed = (id: string) => journal.enabled && !journal.unlocked && entryDate(id) !== null;
+  // Versions des pages (V1.1) : `key` compare deux états pour ne pas en garder deux identiques.
+  const versions: (PageVersion & { key: string })[] = [];
+  /** Entrée du journal fermée : la version se liste sans son titre, comme dans le cœur. */
+  const visibleVersion = (summary: VersionSummary): VersionSummary =>
+    summary.sealed && closed(summary.pageId) ? { ...summary, title: '', icon: null } : summary;
   const journalStatus = (): JournalStatus => ({
     enabled: journal.enabled,
     unlocked: journal.enabled && journal.unlocked,
@@ -1520,6 +1527,74 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         }
       }
       return results;
+    },
+
+    /*
+     * Versions des pages (V1.1, ADR 0018) : copies gardées en mémoire, mêmes règles visibles que
+     * le cœur (la plus récente d'abord, pas deux versions identiques de suite, une version nommée
+     * est épinglée, une entrée du journal fermée se liste mais ne s'ouvre pas).
+     */
+    async listVersions(pageId) {
+      return versions
+        .filter((v) => v.summary.pageId === pageId)
+        .map((v) => structuredClone(visibleVersion(v.summary)))
+        .reverse();
+    },
+
+    async getVersion(id) {
+      const version = versions.find((v) => v.summary.id === id);
+      if (!version) throw new BackendError('versionNotFound', id);
+      if (version.summary.sealed && closed(version.summary.pageId))
+        throw new BackendError('journalLocked', version.summary.pageId);
+      return structuredClone({ ...version, summary: visibleVersion(version.summary) });
+    },
+
+    async createVersion(pageId, options) {
+      const page = await getPage(pageId);
+      const meta = structuredClone(metas.get(pageId) ?? null);
+      const spaceId = spaceOf(pageId);
+      const label = options?.label?.trim() || null;
+      const key = JSON.stringify([page.title, page.icon, page.cover, page.content, meta, spaceId]);
+      const last = [...versions].reverse().find((v) => v.summary.pageId === pageId);
+      if (last && last.key === key) {
+        if (label) Object.assign(last.summary, { label, pinned: true });
+        return structuredClone(visibleVersion(last.summary));
+      }
+      const summary: VersionSummary = {
+        id: crypto.randomUUID(),
+        pageId,
+        createdAt: new Date().toISOString(),
+        origin: options?.origin ?? 'manual',
+        label,
+        pinned: label !== null,
+        kind: page.kind,
+        title: page.title,
+        icon: page.icon,
+        bytes: JSON.stringify(page.content ?? null).length,
+        sealed: journal.enabled && entryDate(pageId) !== null,
+      };
+      versions.push({
+        key,
+        summary,
+        page: { ...page, parentId: null, cover: page.cover ?? null },
+        meta,
+        spaceId,
+      });
+      return structuredClone(visibleVersion(summary));
+    },
+
+    async labelVersion(id, label) {
+      const version = versions.find((v) => v.summary.id === id);
+      if (!version) throw new BackendError('versionNotFound', id);
+      const name = label?.trim() || null;
+      Object.assign(version.summary, { label: name, pinned: name !== null });
+      return structuredClone(visibleVersion(version.summary));
+    },
+
+    async deleteVersion(id) {
+      const index = versions.findIndex((v) => v.summary.id === id);
+      if (index < 0) throw new BackendError('versionNotFound', id);
+      versions.splice(index, 1);
     },
 
     async searchPages(query, limit = 50, spaceId = null) {

@@ -28,6 +28,11 @@ export type SummaryGroup = Core.SummaryGroup;
 export type SummaryRow = Core.SummaryRow;
 export type SummaryColumn = Core.SummaryColumn;
 
+/** Historique des versions des pages (V1.1, ADR 0018). */
+export type VersionOrigin = Core.VersionOrigin;
+export type VersionSummary = Core.VersionSummary;
+export type PageVersion = Core.PageVersion;
+
 /** Projets Livre (L1.2, ADR 0016) : mise en page, rôles des parties et plan. */
 export type BookContent = Core.BookContent;
 export type BookRole = Core.BookRole;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-versions-get"
+description = "Enables the versions_get command without any pre-configured scope."
+commands.allow = ["versions_get"]
+
+[[permission]]
+identifier = "deny-versions-get"
+description = "Denies the versions_get command without any pre-configured scope."
+commands.deny = ["versions_get"]

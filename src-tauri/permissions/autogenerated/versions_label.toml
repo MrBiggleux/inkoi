@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-versions-label"
+description = "Enables the versions_label command without any pre-configured scope."
+commands.allow = ["versions_label"]
+
+[[permission]]
+identifier = "deny-versions-label"
+description = "Denies the versions_label command without any pre-configured scope."
+commands.deny = ["versions_label"]

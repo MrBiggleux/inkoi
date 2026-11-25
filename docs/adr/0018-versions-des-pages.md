@@ -167,3 +167,24 @@ Mesures ajoutées à `examples/perf` et à `docs/PERFORMANCE.md`.
    (historique local, V1.1 à V1.5) sort d'abord ; l'étape 2 suit en V1.6.
 3. **Phase** : phase 7, juste après les widgets des tableaux de bord (C6.2), déjà engagés ; la suite des tableaux
    de bord passe après V1.1 à V1.4.
+
+## Mise en œuvre
+
+### V1.1 : versions dans le cœur (25 novembre 2026)
+
+`crates/inkoi-core/src/versions.rs`, migration après sauvegarde, testée sur la base v0.1 réelle. Écarts assumés
+par rapport au §1, sans effet sur ce que l'on voit :
+
+- **Morceaux rangés par page** (`version_chunks (page_id, hash, data)`) plutôt que comptés (`refs`) : créer une version
+  n'écrit que ses morceaux nouveaux, sans toucher aux autres ; supprimer une version retire ceux qu'aucune autre version
+  de la page n'utilise. Deux pages ne partagent donc pas un morceau identique ; la place gagnée serait faible.
+- **Empreinte BLAKE3** (16 octets) plutôt que SHA-256 : aussi sûre pour cet usage, et plus rapide sur un
+  processeur sans instructions SHA (version suivante de la base de 20 000 lignes sous 30 ms).
+- **Manifeste binaire** (format, découpage, empreintes) sans compression ; **petits morceaux** (moins de 512 octets)
+  rangés tels quels, les autres en deflate.
+- **Forme stockée** : la version garde la page telle qu'elle est en base. Une entrée du journal est donc versionnée
+  scellée. Quand une entrée est scellée, ses versions d'avant le sont à leur tour ; quand elle revient en clair (ou que
+  le verrouillage est retiré), ses versions sont rouvertes, métadonnées comprises : aucun texte lisible ne reste dans la
+  base, et rien n'est perdu avec la clé.
+- Une page supprimée pour de bon emporte ses versions : après une suppression définitive de la corbeille, une
+  suppression directe, ou une suppression reçue d'un autre appareil.
