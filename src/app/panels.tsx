@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   CornerDownRight,
   Files,
+  History,
   NotebookPen,
   ListTree,
   MessagesSquare,
@@ -30,6 +31,7 @@ import {
   JournalPanel,
   OutlinePanel,
   TagsPanel,
+  VersionsPanel,
 } from './lazyPanels';
 
 /**
@@ -89,6 +91,15 @@ export function useDockValue(): DockContextValue {
         title: t('panels.backlinks.title'),
         icon: CornerDownRight,
         render: () => <BacklinksPanel />,
+      },
+      versions: {
+        title: t('versions.panel.title'),
+        icon: History,
+        render: () => (
+          <Suspense fallback={null}>
+            <VersionsPanel />
+          </Suspense>
+        ),
       },
       appearance: {
         title: t('panels.appearance.title'),

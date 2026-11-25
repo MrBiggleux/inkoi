@@ -41,6 +41,7 @@ export const shortcuts = {
     home: 'Accueil',
     switchSpace: 'Changer d’espace',
     journal: 'Page du jour (journal)',
+    saveVersion: 'Enregistrer une version de la page',
     settings: 'Réglages',
     uiLarger: "Agrandir le texte de l'interface",
     uiSmaller: "Réduire le texte de l'interface",

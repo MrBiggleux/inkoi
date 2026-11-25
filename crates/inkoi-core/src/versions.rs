@@ -138,6 +138,9 @@ pub struct VersionSummary {
     pub bytes: u64,
     /// Entrée du journal : ne s'ouvre que journal déverrouillé.
     pub sealed: bool,
+    /// Nombre de morceaux : blocs de premier niveau (document), lignes (base), pages (carnet) ;
+    /// 0 pour un contenu gardé entier.
+    pub parts: u32,
 }
 
 /// Une version complète : la page telle qu'elle était (contenu assemblé) et ses métadonnées.
@@ -388,12 +391,25 @@ fn version_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
             icon: row.get(8)?,
             bytes: row.get::<_, i64>(9)?.max(0) as u64,
             sealed: row.get(10)?,
+            parts: 0,
         },
         schema: row.get(11)?,
         meta: row.get(12)?,
         manifest: row.get(13)?,
         hash: row.get(14)?,
     })
+    .map(|mut row: Row| {
+        row.summary.parts = parts_of(&row.manifest);
+        row
+    })
+}
+
+/// Nombre de morceaux d'un manifeste, lu sans le décoder (format 1 : 2 octets, coquille, morceaux).
+fn parts_of(manifest: &[u8]) -> u32 {
+    match manifest {
+        [1, 1..=3, ..] if manifest.len() >= 18 => ((manifest.len() - 18) / 16) as u32,
+        _ => 0,
+    }
 }
 
 fn manifest_of(row: &Row) -> Result<Manifest> {
@@ -501,6 +517,11 @@ impl SqliteStore {
             icon,
             bytes,
             sealed,
+            parts: if manifest.layout == Layout::Whole {
+                0
+            } else {
+                manifest.parts.len() as u32
+            },
         };
         self.conn.execute(
             "INSERT INTO page_versions (id, page_id, created_at, origin, label, pinned, kind, schema, title, icon,
@@ -1075,6 +1096,8 @@ mod tests {
         let first = store.create_version(&id, VersionOrigin::Manual, None).unwrap();
         // Coquille + 50 lignes.
         assert_eq!(chunks(&store, &id), 51);
+        assert_eq!(first.parts, 50);
+        assert_eq!(store.list_versions(&id).unwrap()[0].parts, 50);
 
         let mut edited = before.clone();
         edited["rows"][10]["cells"]["n"] = json!(1000);
@@ -1099,6 +1122,7 @@ mod tests {
         let stored = store.get_page(&id).unwrap().content;
         let version = store.create_version(&id, VersionOrigin::Manual, None).unwrap();
         assert_eq!(chunks(&store, &id), 3);
+        assert_eq!((version.parts, store.list_versions(&id).unwrap()[0].parts), (2, 2));
         assert_eq!(store.get_version(&version.id).unwrap().page.content, stored);
     }
 
@@ -1122,6 +1146,7 @@ mod tests {
             .unwrap();
         let version = store.create_version(&id, VersionOrigin::BeforeImport, None).unwrap();
         assert_eq!(chunks(&store, &id), 1);
+        assert_eq!(version.parts, 0);
         let read = store.get_version(&version.id).unwrap();
         assert_eq!(read.page.content, json!({ "widgets": [{ "id": "w" }] }));
         assert_eq!(read.meta.unwrap().tags, ["travail"]);

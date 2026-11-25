@@ -1,0 +1,65 @@
+import type { Messages } from '../../index';
+
+/** Version history (V1.3, ADR 0018 §5): panel, preview and version names. */
+export const versions: Messages['versions'] = {
+  panel: {
+    title: 'Versions',
+    noPage: 'Open a page to see its versions.',
+    empty:
+      'No versions yet. Inkoi keeps one while you edit the page; save one yourself with {keys}.',
+    loading: 'Reading versions…',
+    failed: 'The versions could not be read.',
+    list: 'Page versions',
+    save: 'Save a version…',
+    today: 'Today',
+    yesterday: 'Yesterday',
+    locked: 'Journal locked: only the dates of its versions are visible.',
+    open: 'Open the version from {time}',
+    pinned: 'Named: never removed by retention',
+  },
+  origins: {
+    auto: 'Automatic',
+    manual: 'Saved',
+    'before-restore': 'Before a restore',
+    'before-ai': 'Before AI',
+    'before-import': 'Before an import',
+    'before-sync': 'Before a sync',
+    'before-convert': 'Before a conversion',
+  },
+  parts: {
+    blocks: { one: '{count} block', other: '{count} blocks' },
+    rows: { one: '{count} row', other: '{count} rows' },
+    pages: { one: '{count} page', other: '{count} pages' },
+  },
+  preview: {
+    label: 'Version preview',
+    heading: 'Version from {date}',
+    readOnly: 'Read only: the page is not changed.',
+    older: 'Older version',
+    newer: 'Newer version',
+    name: 'Name…',
+    rename: 'Rename…',
+    delete: 'Delete',
+    deleteTitle: 'Delete this version?',
+    deleteMessage: 'The version from {date} will be deleted. The page itself does not change.',
+    deleted: 'Version deleted.',
+    close: 'Close',
+    frame: 'Version content',
+    loading: 'Reading the version…',
+    failed: 'This version could not be read.',
+    unavailable:
+      'No preview for this kind of page: the version keeps its content, which a restore will bring back.',
+    truncated: 'Preview limited to the first {shown} rows of {count}.',
+  },
+  dialog: {
+    saveTitle: 'Save a version',
+    nameTitle: 'Name the version',
+    name: 'Name',
+    placeholder: 'E.g. before the review',
+    hint: 'Optional. A named version is never removed by automatic retention.',
+    cancel: 'Cancel',
+    save: 'Save',
+    saved: 'Version saved.',
+    named: 'Version named.',
+  },
+};

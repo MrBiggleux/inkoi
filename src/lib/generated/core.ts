@@ -207,7 +207,12 @@ bytes: number,
 /**
  * Entrée du journal : ne s'ouvre que journal déverrouillé.
  */
-sealed: boolean, };
+sealed: boolean, 
+/**
+ * Nombre de morceaux : blocs de premier niveau (document), lignes (base), pages (carnet) ;
+ * 0 pour un contenu gardé entier.
+ */
+parts: number, };
 
 export type PageVersion = { summary: VersionSummary, page: Page, 
 /**

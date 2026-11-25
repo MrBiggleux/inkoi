@@ -112,6 +112,8 @@ export const shell: Messages['shell'] = {
     export: 'Export…',
     print: 'Print',
     saveTemplate: 'Save as template',
+    versions: 'Version history',
+    saveVersion: 'Save a version…',
     delete: 'Delete',
   },
   newPageMenu: {
@@ -204,6 +206,7 @@ export const shell: Messages['shell'] = {
     newKind: 'New: {kind}',
     hints: {
       create: 'Create',
+      page: 'Page',
       panel: 'Panel',
       display: 'View',
       settings: 'Settings',
@@ -215,6 +218,8 @@ export const shell: Messages['shell'] = {
       outline: 'Show the outline',
       indexPanel: 'Show the document index',
       backlinks: 'Show the backlinks',
+      versions: 'Version history',
+      saveVersion: 'Save a version…',
       tagsPanel: 'Show the tags',
       focus: 'Focus mode: the page only',
       templates: 'Browse templates',

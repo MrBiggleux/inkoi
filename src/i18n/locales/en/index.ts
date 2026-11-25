@@ -43,6 +43,7 @@ import { templates } from './templates';
 import { trash } from './trash';
 import { updates } from './updates';
 import { voice } from './voice';
+import { versions } from './versions';
 
 export const en: Messages = {
   common,
@@ -79,6 +80,7 @@ export const en: Messages = {
   templates,
   updates,
   voice,
+  versions,
   dock,
   panels,
   home,

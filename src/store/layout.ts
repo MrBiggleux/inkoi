@@ -20,6 +20,7 @@ export const PANEL_IDS = [
   'outline',
   'index',
   'backlinks',
+  'versions',
   'appearance',
   'insert',
   'format',
@@ -47,6 +48,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
         'outline',
         'index',
         'backlinks',
+        'versions',
         'tags',
         'appearance',
         'insert',
@@ -58,7 +60,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     footer: [],
   },
   // Assistant (#7) : fermé tant qu'on ne l'ouvre pas (menu Panneaux, palette), IA ou non.
-  hidden: ['assistant', 'insert', 'format', 'index'],
+  // Versions (V1.3) : ouvert par le menu de la page, la palette ou le menu Panneaux.
+  hidden: ['assistant', 'insert', 'format', 'index', 'versions'],
   collapsed: ['right'],
 };
 
@@ -101,6 +104,7 @@ export function seedLayout(side: 'left' | 'right', width: number) {
             'tags',
             'outline',
             'backlinks',
+            'versions',
             'appearance',
             'insert',
             'format',
@@ -108,7 +112,16 @@ export function seedLayout(side: 'left' | 'right', width: number) {
           ]),
         ],
       },
-      hidden: ['outline', 'backlinks', 'tags', 'appearance', 'insert', 'format', 'assistant'],
+      hidden: [
+        'outline',
+        'backlinks',
+        'versions',
+        'tags',
+        'appearance',
+        'insert',
+        'format',
+        'assistant',
+      ],
       collapsed: [],
     },
     { right: width },

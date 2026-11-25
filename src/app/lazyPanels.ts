@@ -20,6 +20,10 @@ export const JournalPanel = lazy(() =>
 export const TagsPanel = lazy(() =>
   import('@/features/tags/TagsPanel').then((m) => ({ default: m.TagsPanel })),
 );
+// Versions (V1.3) : la liste n'est lue qu'une fois le panneau ouvert.
+export const VersionsPanel = lazy(() =>
+  import('@/features/versions/VersionsPanel').then((m) => ({ default: m.VersionsPanel })),
+);
 export const FormatPanel = lazy(() =>
   import('@/features/panels/FormatPanel').then((m) => ({ default: m.FormatPanel })),
 );

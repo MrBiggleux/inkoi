@@ -121,6 +121,10 @@ export const sr: HelpContent = {
           type: 'p',
           text: '**Istorija verzija**: Inkoi čuva ranije stanje vaših stranica pri prvoj izmeni u sesiji, zatim najviše na svakih 10 minuta, i pre rizične radnje („Formatiraj“, „Prevedi stranicu“, pregled prihvaćen odjednom, uvoz preko stranice, sinhronizacija koja uklanja mnogo). Podešavanja › Podaci određuju koliko dugo se te verzije čuvaju i koliko prostora mogu da zauzmu.',
         },
+        {
+          type: 'p',
+          text: 'Panel **Verzije** (meni stranice › „Istorija verzija“) ih prikazuje po danima, sa poreklom i veličinom; ↑ ↓ prelaze s jedne na drugu. Verzija se otvara kao **pregled**, samo za čitanje, umesto stranice; Esc ga zatvara. „Sačuvaj verziju…“ ({key:saveVersion}) odmah čuva jednu, sa nazivom ako želite: imenovana verzija se nikad ne uklanja sama. Zaključan dnevnik: vide se samo datumi njegovih verzija.',
+        },
       ],
     },
     documents: {

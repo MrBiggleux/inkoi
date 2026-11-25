@@ -26,6 +26,7 @@ import {
   type WidgetResult,
   type PageVersion,
   type VersionSummary,
+  type VersionOrigin,
   type VersionPolicy,
 } from '../types';
 import { DEMO_NOTION_ITEMS, demoNotionPages } from './demoNotion';
@@ -1088,6 +1089,64 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   /** Entrée du journal fermée : la version se liste sans son titre, comme dans le cœur. */
   const visibleVersion = (summary: VersionSummary): VersionSummary =>
     summary.sealed && closed(summary.pageId) ? { ...summary, title: '', icon: null } : summary;
+  /** Morceaux d'une version, comme le manifeste du cœur : blocs, lignes ou pages. */
+  const versionParts = (kind: PageKind, content: unknown): number => {
+    const list = (key: string) => {
+      const value = (content as Record<string, unknown> | null)?.[key];
+      return Array.isArray(value) ? value.length : 0;
+    };
+    if (kind === 'document') return list('content');
+    if (kind === 'database') return list('rows');
+    if (kind === 'notebook') return list('pages');
+    return 0;
+  };
+  /**
+   * Démonstration (V1.3) : un document reçoit, à la première lecture de ses versions, un petit
+   * historique déjà là (états plus courts de la page), pour voir le panneau sans attendre.
+   */
+  const seededHistories = new Set<string>();
+  const seedHistory = (pageId: string) => {
+    if (seededHistories.has(pageId)) return;
+    seededHistories.add(pageId);
+    const page = pages.get(pageId);
+    const blocks = (page?.content as { content?: unknown[] } | null)?.content;
+    if (!page || page.kind !== 'document' || entryDate(pageId) !== null) return;
+    if (!Array.isArray(blocks) || blocks.length < 4) return;
+    if (versions.some((v) => v.summary.pageId === pageId)) return;
+    const hour = 3_600_000;
+    const steps: [number, VersionOrigin, string | null, number][] = [
+      [3 * 24 * hour, 'auto', null, 3],
+      [26 * hour, 'manual', 'Première relecture', 2],
+      [5 * hour, 'before-ai', null, 1],
+      [hour / 2, 'auto', null, 0],
+    ];
+    steps.forEach(([ago, origin, label, drop], i) => {
+      const content = {
+        ...(page.content as object),
+        content: blocks.slice(0, blocks.length - drop),
+      };
+      versions.push({
+        key: `seed:${i}`,
+        summary: {
+          id: crypto.randomUUID(),
+          pageId,
+          createdAt: new Date(Date.now() - ago).toISOString(),
+          origin,
+          label,
+          pinned: label !== null,
+          kind: page.kind,
+          title: page.title,
+          icon: page.icon,
+          bytes: JSON.stringify(content).length,
+          sealed: false,
+          parts: blocks.length - drop,
+        },
+        page: { ...structuredClone(page), parentId: null, cover: page.cover ?? null, content },
+        meta: structuredClone(metas.get(pageId) ?? null),
+        spaceId: spaceOf(pageId),
+      });
+    });
+  };
   const journalStatus = (): JournalStatus => ({
     enabled: journal.enabled,
     unlocked: journal.enabled && journal.unlocked,
@@ -1536,6 +1595,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
      * est épinglée, une entrée du journal fermée se liste mais ne s'ouvre pas).
      */
     async listVersions(pageId) {
+      seedHistory(pageId);
       return versions
         .filter((v) => v.summary.pageId === pageId)
         .map((v) => structuredClone(visibleVersion(v.summary)))
@@ -1573,6 +1633,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         icon: page.icon,
         bytes: JSON.stringify(page.content ?? null).length,
         sealed: journal.enabled && entryDate(pageId) !== null,
+        parts: versionParts(page.kind, page.content),
       };
       versions.push({
         key,

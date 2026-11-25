@@ -121,6 +121,10 @@ export const en: HelpContent = {
           type: 'p',
           text: '**Version history**: Inkoi keeps the earlier state of your pages at the first change of a session, then at most every 10 minutes, and before a risky operation (“Format”, “Translate the page”, a review accepted all at once, an import over a page, a sync that removes a lot). Settings › Data sets how long these versions are kept and how much space they may take.',
         },
+        {
+          type: 'p',
+          text: 'The **Versions** panel (page menu › “Version history”) lists them by day, with their origin and size; ↑ ↓ move from one to the next. A version opens as a read-only **preview** in place of the page; Esc closes it. “Save a version…” ({key:saveVersion}) keeps one right away, with a name if you like: a named version is never removed on its own. Locked journal: only the dates of its versions are visible.',
+        },
       ],
     },
     documents: {

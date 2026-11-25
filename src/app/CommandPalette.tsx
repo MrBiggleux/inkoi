@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   CircleHelp,
   Layers,
+  History,
   CornerDownRight,
   FileUp,
   House,
@@ -26,6 +27,7 @@ import {
   PanelLeft,
   PanelsTopLeft,
   Plug,
+  Save,
   Search,
   Settings,
   Sparkles,
@@ -391,6 +393,24 @@ function PaletteContent() {
         hint: t('shell.commandPalette.hints.panel'),
         icon: <CornerDownRight size={16} />,
         run: () => useLayout.getState().show('backlinks'),
+      },
+      {
+        id: 'versions',
+        label: t('shell.commandPalette.commands.versions'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <History size={16} />,
+        run: () => useLayout.getState().show('versions'),
+      },
+      {
+        id: 'saveVersion',
+        label: t('shell.commandPalette.commands.saveVersion'),
+        hint: t('shell.commandPalette.hints.page'),
+        icon: <Save size={16} />,
+        shortcut: 'saveVersion',
+        run: () => {
+          const pageId = useWorkspace.getState().currentId;
+          if (pageId) useUiStore.getState().setDialog({ type: 'version', pageId });
+        },
       },
       {
         id: 'tagsPanel',

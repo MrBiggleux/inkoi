@@ -101,6 +101,10 @@ const SettingsDialog = lazy(() =>
   import('@/features/settings/SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
 );
 // Mise à jour disponible (#72) : chargée à la première ouverture de sa fenêtre.
+// Versions (V1.3) : enregistrer ou nommer une version.
+const VersionDialog = lazy(() =>
+  import('@/features/versions/VersionDialog').then((m) => ({ default: m.VersionDialog })),
+);
 const UpdateDialog = lazy(() => import('@/features/updates/UpdateDialog'));
 const SaveTemplateDialog = lazy(() =>
   import('@/features/templates/SaveTemplateDialog').then((m) => ({
@@ -228,6 +232,10 @@ export function App() {
     setFocus(!on);
   });
   useShortcut('settings', () => openSettings());
+  useShortcut('saveVersion', () => {
+    const pageId = useWorkspace.getState().currentId;
+    if (pageId) useUiStore.getState().setDialog({ type: 'version', pageId });
+  });
   useShortcut('help', () => useHelp.getState().show());
   // Onglets (#292).
   useShortcut('nextTab', () => useTabs.getState().cycle(1));
@@ -353,6 +361,14 @@ export function App() {
           {dialog?.type === 'export' && <ExportDialog pageId={dialog.pageId} />}
           {dialog?.type === 'saveTemplate' && <SaveTemplateDialog pageId={dialog.pageId} />}
           {dialog?.type === 'cover' && <CoverEditor pageId={dialog.pageId} />}
+          {dialog?.type === 'version' && (
+            <VersionDialog
+              key={dialog.versionId ?? dialog.pageId}
+              pageId={dialog.pageId}
+              versionId={dialog.versionId}
+              label={dialog.label}
+            />
+          )}
           {decorPicker && <DecorPicker />}
         </Suspense>
         {/* Suspense à part : le chargement de l'aide ne masque pas une autre fenêtre. Montée dès

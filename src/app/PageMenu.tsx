@@ -14,6 +14,8 @@ import {
   Eye,
   Download,
   FolderInput,
+  History,
+  Save,
   LayoutTemplate,
   Paintbrush,
   Palette,
@@ -323,6 +325,21 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
           />
         </>
       )}
+      <MenuSeparator />
+      {/* Versions (V1.3, ADR 0018) : l'historique s'ouvre à côté de la page ouverte. */}
+      <MenuItem
+        icon={<History size={15} />}
+        label={t('shell.pageMenu.versions')}
+        onClick={run(() => {
+          void useWorkspace.getState().open(page.id);
+          useLayout.getState().show('versions');
+        })}
+      />
+      <MenuItem
+        icon={<Save size={15} />}
+        label={t('shell.pageMenu.saveVersion')}
+        onClick={run(() => setDialog({ type: 'version', pageId: page.id }))}
+      />
       <MenuSeparator />
       <MenuItem
         icon={<Trash2 size={15} />}

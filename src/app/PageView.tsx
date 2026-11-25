@@ -16,6 +16,7 @@ import { useCoverRequest } from '@/store/coverRequest';
 import { useLibrary } from '@/store/library';
 import { useUpdates } from '@/store/updates';
 import { useUiStore } from '@/store/ui';
+import { useVersions } from '@/store/versions';
 import { useWorkspace } from '@/store/workspace';
 import { BookPartNav } from '@/features/book/BookPartNav';
 import { PageTags } from '@/features/tags/PageTags';
@@ -45,6 +46,10 @@ const DashboardView = lazy(() =>
 );
 const ProjectView = lazy(() =>
   import('@/features/project/ProjectView').then((m) => ({ default: m.ProjectView })),
+);
+// Aperçu d'une version (V1.3) : chargé à la première ouverture.
+const VersionPreview = lazy(() =>
+  import('@/features/versions/VersionPreview').then((m) => ({ default: m.VersionPreview })),
 );
 const FolderView = lazy(() => import('@/features/folders/FolderView'));
 const BookView = lazy(() =>
@@ -218,6 +223,15 @@ export function PageView() {
   // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page.
   const { scroller, restore } = usePageViewMemory(currentId, page?.id ?? null);
 
+  // Version ouverte en aperçu (V1.3) : elle prend la place de la page, qui n'est pas démontée
+  // de la mémoire mais n'a plus d'éditeur ouvert ; une autre page la ferme.
+  const preview = useVersions((s) => s.preview);
+  const previewing = !!preview && preview.pageId === currentId;
+  useEffect(() => {
+    const open = useVersions.getState().preview;
+    if (open && open.pageId !== currentId) useVersions.getState().closePreview();
+  }, [currentId]);
+
   const titleOnCover = !!page?.cover?.title;
   const wide =
     page?.kind === 'database' ||
@@ -237,6 +251,15 @@ export function PageView() {
           ([k]) => k !== 'data-look-sheet' && k !== 'data-look-backdrop',
         ),
       );
+
+  if (previewing)
+    return (
+      <div className="page-scroll">
+        <Suspense fallback={<div className="loading-bar" />}>
+          <VersionPreview pageId={preview.pageId} versionId={preview.versionId} />
+        </Suspense>
+      </div>
+    );
 
   return (
     <div

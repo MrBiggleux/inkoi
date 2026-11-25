@@ -308,3 +308,8 @@ identifiant (`findTask`) au lieu de garder sa position.
   fonction de nettoyage déconnecte l'observateur. Le graphique du tableur, lui, reçoit simplement `height` en prop :
   le composant réutilisé reste « bête », c'est son parent qui sait où il est posé. Côté Angular, c'est l'équivalent
   d'une directive qui écoute la taille de son hôte et pousse la valeur dans un `@Input`.
+- **Un `iframe` en `srcDoc` pour un aperçu vraiment en lecture seule** (`features/versions/VersionPreview.tsx`, V1.3) :
+  plutôt que d'ouvrir l'éditeur avec `editable: false` (dont les extensions pourraient encore écrire), l'aperçu d'une
+  version rend le HTML de l'export dans `<iframe sandbox="" srcDoc={html}>`. `sandbox` vide coupe scripts, formulaires
+  et accès au parent : l'équivalent d'un composant Angular sans aucune liaison vers l'application. Le cadre est
+  chargé par `React.lazy` avec l'export, qui ne pèse donc rien tant qu'on n'ouvre pas de version.

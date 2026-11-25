@@ -262,6 +262,9 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   et avant un import, une proposition de l'IA ou une synchronisation qui réduit la page ; tâche de fond
   (`src-tauri/src/versions.rs`) qui éclaircit (heure, jour, semaine, horizon) et tient le budget du réglage
   `versions.retention` (versions nommées toujours gardées). Commande `versions_usage`.
+  Interface (V1.3, `src/features/versions/`) : panneau Versions (liste virtualisée par jour), aperçu en lecture seule
+  rendu par l'export HTML dans un `iframe` isolé (`sandbox` vide) à la place de la page (`store/versions.ts`), fenêtre
+  « Enregistrer une version… » (raccourci `saveVersion`).
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

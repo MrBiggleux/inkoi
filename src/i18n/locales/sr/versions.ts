@@ -1,0 +1,65 @@
+import type { Messages } from '../../index';
+
+/** Istorija verzija (V1.3, ADR 0018 §5): panel, pregled i nazivi verzija. */
+export const versions: Messages['versions'] = {
+  panel: {
+    title: 'Verzije',
+    noPage: 'Otvorite stranicu da biste videli njene verzije.',
+    empty:
+      'Još nema verzija. Inkoi čuva jednu dok menjate stranicu; sačuvajte je i sami pomoću {keys}.',
+    loading: 'Čitanje verzija…',
+    failed: 'Verzije nisu mogle da se pročitaju.',
+    list: 'Verzije stranice',
+    save: 'Sačuvaj verziju…',
+    today: 'Danas',
+    yesterday: 'Juče',
+    locked: 'Dnevnik je zaključan: vide se samo datumi njegovih verzija.',
+    open: 'Otvori verziju od {time}',
+    pinned: 'Imenovana: čuvanje je nikad ne uklanja',
+  },
+  origins: {
+    auto: 'Automatska',
+    manual: 'Sačuvana',
+    'before-restore': 'Pre vraćanja',
+    'before-ai': 'Pre VI',
+    'before-import': 'Pre uvoza',
+    'before-sync': 'Pre sinhronizacije',
+    'before-convert': 'Pre pretvaranja',
+  },
+  parts: {
+    blocks: { one: '{count} blok', few: '{count} bloka', other: '{count} blokova' },
+    rows: { one: '{count} red', few: '{count} reda', other: '{count} redova' },
+    pages: { one: '{count} stranica', few: '{count} stranice', other: '{count} stranica' },
+  },
+  preview: {
+    label: 'Pregled verzije',
+    heading: 'Verzija od {date}',
+    readOnly: 'Samo za čitanje: stranica se ne menja.',
+    older: 'Starija verzija',
+    newer: 'Novija verzija',
+    name: 'Imenuj…',
+    rename: 'Preimenuj…',
+    delete: 'Obriši',
+    deleteTitle: 'Obrisati ovu verziju?',
+    deleteMessage: 'Verzija od {date} biće obrisana. Sama stranica se ne menja.',
+    deleted: 'Verzija je obrisana.',
+    close: 'Zatvori',
+    frame: 'Sadržaj verzije',
+    loading: 'Čitanje verzije…',
+    failed: 'Ova verzija nije mogla da se pročita.',
+    unavailable:
+      'Nema pregleda za ovu vrstu stranice: verzija čuva svoj sadržaj, koji će vraćanje postaviti nazad.',
+    truncated: 'Pregled je ograničen na prvih {shown} redova od {count}.',
+  },
+  dialog: {
+    saveTitle: 'Sačuvaj verziju',
+    nameTitle: 'Imenuj verziju',
+    name: 'Naziv',
+    placeholder: 'Npr. pre lekture',
+    hint: 'Nije obavezno. Automatsko čuvanje nikad ne uklanja imenovanu verziju.',
+    cancel: 'Otkaži',
+    save: 'Sačuvaj',
+    saved: 'Verzija je sačuvana.',
+    named: 'Verzija je imenovana.',
+  },
+};

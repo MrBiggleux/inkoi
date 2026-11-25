@@ -1,0 +1,188 @@
+/* Historique des versions (V1.3, ADR 0018 §5). Couleurs : jetons du thème seulement. */
+.versions-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.versions-save {
+  margin: 8px 8px 4px;
+  min-height: 44px;
+  justify-content: center;
+}
+.versions-locked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 12px;
+  font-size: 0.75rem;
+}
+.versions-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+.versions-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.versions-day {
+  margin: 0;
+  padding: 10px 8px 4px;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.versions-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 2px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration),
+    border-color var(--motion-duration);
+}
+.versions-entry:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.versions-entry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.versions-entry.open {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.versions-entry:disabled {
+  cursor: default;
+  color: var(--text-muted);
+}
+.versions-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+.versions-entry.open .versions-icon {
+  color: var(--accent);
+}
+.versions-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.versions-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.versions-line time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.versions-label {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.versions-pin {
+  flex: none;
+  color: var(--accent);
+}
+.versions-details {
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Aperçu, à la place de la page. */
+.version-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 1000px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px 24px 24px;
+}
+.version-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+}
+.version-bar-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  color: var(--accent);
+}
+.version-bar-title h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+}
+.version-bar-title h2:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.version-bar-title p {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+}
+.version-bar-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.version-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.version-bar-actions .btn,
+.version-bar-actions .icon-btn {
+  min-height: 44px;
+}
+.version-bar-actions .icon-btn {
+  width: 44px;
+}
+.version-truncated {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.version-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}

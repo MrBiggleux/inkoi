@@ -6,8 +6,12 @@ export type SettingsTab =
   'general' | 'shortcuts' | 'appearance' | 'sync' | 'ai' | 'connectors' | 'imports' | 'data';
 /** Boîte de dialogue ouverte sur une page. */
 export type PageDialog = {
-  type: 'move' | 'export' | 'saveTemplate' | 'cover';
+  type: 'move' | 'export' | 'saveTemplate' | 'cover' | 'version';
   pageId: string;
+  /** Version à nommer (`version`, V1.3) ; sans elle, une nouvelle version est enregistrée. */
+  versionId?: string;
+  /** Nom actuel de cette version. */
+  label?: string | null;
   /** « Déplacer vers… » de plusieurs pages (sélection de l'arbre, E1.1), `pageId` en tête. */
   pageIds?: string[];
 };

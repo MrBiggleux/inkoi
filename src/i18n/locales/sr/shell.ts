@@ -114,6 +114,8 @@ export const shell: Messages['shell'] = {
     export: 'Izvezi…',
     print: 'Odštampaj',
     saveTemplate: 'Sačuvaj kao šablon',
+    versions: 'Istorija verzija',
+    saveVersion: 'Sačuvaj verziju…',
     delete: 'Obriši',
   },
   newPageMenu: {
@@ -227,6 +229,7 @@ export const shell: Messages['shell'] = {
     newKind: 'Novo: {kind}',
     hints: {
       create: 'Napravi',
+      page: 'Stranica',
       panel: 'Panel',
       display: 'Prikaz',
       settings: 'Podešavanja',
@@ -238,6 +241,8 @@ export const shell: Messages['shell'] = {
       outline: 'Prikaži sadržaj',
       indexPanel: 'Prikaži indeks dokumenta',
       backlinks: 'Prikaži povratne veze',
+      versions: 'Istorija verzija',
+      saveVersion: 'Sačuvaj verziju…',
       tagsPanel: 'Prikaži oznake',
       focus: 'Režim fokusa: samo stranica',
       templates: 'Pregledaj šablone',

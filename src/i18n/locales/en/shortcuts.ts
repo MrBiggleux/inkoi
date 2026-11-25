@@ -42,6 +42,7 @@ export const shortcuts: Messages['shortcuts'] = {
     home: 'Home',
     switchSpace: 'Switch space',
     journal: 'Daily page (journal)',
+    saveVersion: 'Save a version of the page',
     settings: 'Settings',
     uiLarger: 'Larger interface text',
     uiSmaller: 'Smaller interface text',

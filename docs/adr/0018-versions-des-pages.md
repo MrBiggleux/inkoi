@@ -203,3 +203,20 @@ par rapport au §1, sans effet sur ce que l'on voit :
   par semaine au-delà, rien après l'horizon (un an par défaut, ou « toujours »). Les versions nommées ne sont jamais
   retirées. Au-delà du budget (1 Go par défaut), les plus anciennes partent ; si les versions nommées suffisent à
   le dépasser, Réglages › Données le signale. Réglage `versions.retention` ; commande `versions_usage`.
+
+### V1.3 : panneau Versions, aperçu et versions nommées (25 novembre 2026)
+
+`src/features/versions/`, `src/store/versions.ts`.
+
+- **Panneau Versions** (dock, à côté des Rétroliens ; menu de la page « Historique des versions », palette) : liste
+  virtualisée groupée par jour, avec l'heure, l'origine (icône et texte), le nom et un résumé de taille (blocs, lignes
+  ou pages : nombre de morceaux du manifeste, champ `parts` de `VersionSummary`, lu sans décoder les morceaux). ↑ ↓,
+  Début et Fin passent d'une version à l'autre. Journal verrouillé : l'heure seulement, la version ne s'ouvre pas.
+- **Aperçu** à la place de la page : rendu par l'export HTML dans un cadre isolé (`sandbox` vide, ni script ni
+  éditeur), donc rien ne peut réécrire la page ; une base n'y montre que ses 500 premières lignes. Les pages sans
+  export (dossier, portfolio, livre, tableau de bord, projet) montrent un message. Barre : version plus ancienne ou
+  plus récente, « Nommer », « Supprimer » (confirmé), « Fermer » (ou Échap). « Restaurer » et « Restaurer comme
+  copie » arrivent avec V1.4, « Comparer » avec V1.5.
+- **« Enregistrer une version… »** (menu de la page, palette, raccourci `saveVersion`, Ctrl+Alt+S) : les sauvegardes
+  en attente partent d'abord, puis la version est créée, avec un nom facultatif (nommée, elle est épinglée).
+- Une seule machine pour l'instant (étape 1) : l'appareil n'est pas affiché.

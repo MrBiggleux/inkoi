@@ -122,6 +122,10 @@ export const fr: HelpContent = {
           type: 'p',
           text: '**Historique des versions** : Inkoi garde l’état d’avant de vos pages à la première modification d’une séance, puis au plus toutes les 10 minutes, et avant une opération risquée (« Mettre en forme », « Traduire la page », relecture acceptée en bloc, import par-dessus une page, synchronisation qui retire beaucoup). Réglages › Données règle combien de temps garder ces versions et la place qu’elles peuvent prendre.',
         },
+        {
+          type: 'p',
+          text: 'Le panneau **Versions** (menu de la page › « Historique des versions ») les liste par jour, avec leur origine et leur taille ; ↑ ↓ passent de l’une à l’autre. Une version s’ouvre en **aperçu**, en lecture seule, à la place de la page ; Échap le ferme. « Enregistrer une version… » ({key:saveVersion}) en garde une tout de suite, avec un nom si vous voulez : une version nommée n’est jamais retirée seule. Journal verrouillé : seules les dates de ses versions sont visibles.',
+        },
       ],
     },
     documents: {

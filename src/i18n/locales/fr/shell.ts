@@ -115,6 +115,8 @@ export const shell = {
     export: 'Exporter…',
     print: 'Imprimer',
     saveTemplate: 'Enregistrer comme modèle',
+    versions: 'Historique des versions',
+    saveVersion: 'Enregistrer une version…',
     delete: 'Supprimer',
   },
   newPageMenu: {
@@ -213,6 +215,7 @@ export const shell = {
     newKind: 'Nouveau : {kind}',
     hints: {
       create: 'Créer',
+      page: 'Page',
       panel: 'Panneau',
       display: 'Affichage',
       settings: 'Réglages',
@@ -224,6 +227,8 @@ export const shell = {
       outline: 'Afficher le sommaire',
       indexPanel: 'Afficher l’index du document',
       backlinks: 'Afficher les rétroliens',
+      versions: 'Historique des versions',
+      saveVersion: 'Enregistrer une version…',
       tagsPanel: 'Afficher les étiquettes',
       focus: 'Mode focus : la page seule',
       templates: 'Parcourir les modèles',

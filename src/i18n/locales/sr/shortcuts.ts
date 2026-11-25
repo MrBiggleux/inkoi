@@ -42,6 +42,7 @@ export const shortcuts: Messages['shortcuts'] = {
     home: 'Početna',
     switchSpace: 'Promeni prostor',
     journal: 'Stranica dana (dnevnik)',
+    saveVersion: 'Sačuvaj verziju stranice',
     settings: 'Podešavanja',
     uiLarger: 'Veći tekst interfejsa',
     uiSmaller: 'Manji tekst interfejsa',

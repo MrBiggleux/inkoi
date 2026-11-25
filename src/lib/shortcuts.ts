@@ -92,6 +92,8 @@ const DEFS = {
   switchSpace: { combo: { mod: true, shift: true, key: 'K' } },
   /** Journal (#110) : ouvre la page du jour, ou la crée. */
   journal: { combo: { mod: true, alt: true, key: 'J' } },
+  /** Versions (V1.3) : enregistre une version de la page ouverte, avec un nom si on veut. */
+  saveVersion: { combo: { mod: true, alt: true, key: 'S' } },
   uiLarger: { combo: { mod: true, key: '+' }, aliases: [{ mod: true, key: '=' }] },
   uiSmaller: { combo: { mod: true, key: '-' } },
   uiReset: { combo: { mod: true, key: '0' } },
@@ -211,6 +213,7 @@ export const SHORTCUT_GROUPS: {
       'home',
       'switchSpace',
       'journal',
+      'saveVersion',
       'settings',
       'uiLarger',
       'uiSmaller',
