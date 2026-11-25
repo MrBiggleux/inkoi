@@ -115,7 +115,66 @@ function demoIssues(): Map<number, DemoIssue> {
     make(10, 'Mode sombre pour l’éditeur', [label('design')], '', 4),
     make(9, 'Guide de démarrage', [label('documentation')], 'Trois pages, avec captures.', 6),
     make(8, 'Plantage à l’ouverture d’un vieux carnet', [label('bug')], '', 9, 'closed'),
+    ...generated(now),
   ]);
+}
+
+/* Un millier d'issues générées (C3.3), pour la liste virtualisée : mêmes règles, données
+   inventées, toujours les mêmes d'un lancement à l'autre. */
+const SUBJECTS = [
+  'Export PDF',
+  'Recherche',
+  'Carnet',
+  'Synchronisation',
+  'Tableau',
+  'Chronologie',
+  'Journal',
+  'Étiquettes',
+  'Import Notion',
+  'Diagramme',
+];
+const PROBLEMS = [
+  'lenteur à l’ouverture',
+  'plantage au démarrage',
+  'amélioration demandée',
+  'traduction manquante',
+  'raccourci clavier',
+  'accessibilité au clavier',
+  'documentation à compléter',
+];
+const MILESTONES = ['v1.0', 'v1.1', 'v2.0'];
+const LABEL_NAMES = Object.keys(COLORS) as (keyof typeof COLORS)[];
+
+function generated(now: number): [number, DemoIssue][] {
+  return Array.from({ length: 1000 }, (_, i): [number, DemoIssue] => {
+    const number = 13 + i;
+    const title = `${SUBJECTS[(i * 7) % SUBJECTS.length]} : ${PROBLEMS[i % PROBLEMS.length]}`;
+    const closed = i % 3 === 2;
+    const days = 10 + i * 0.4;
+    return [
+      number,
+      {
+        issue: {
+          id: `I_demo${number}`,
+          number,
+          title,
+          state: closed ? 'closed' : 'open',
+          stateReason: closed ? (i % 9 === 8 ? 'not-planned' : 'completed') : null,
+          author: i % 2 ? ME : ZOE,
+          labels: i % 4 === 3 ? [] : [label(LABEL_NAMES[i % LABEL_NAMES.length])],
+          assignees: i % 5 === 0 ? [] : [i % 2 ? ME : ZOE],
+          comments: i % 6,
+          milestone: i % 4 === 0 ? null : MILESTONES[i % MILESTONES.length],
+          url: `https://github.com/${REPO}/issues/${number}`,
+          createdAt: Math.round(now - days * 86_400 - 86_400),
+          updatedAt: Math.round(now - days * 86_400),
+          closedAt: closed ? Math.round(now - days * 86_400) : null,
+        },
+        body: `${title}.`,
+        comments: [],
+      },
+    ];
+  });
 }
 
 const QUEUED = [
@@ -324,12 +383,65 @@ export function createDemoGitHub(wait: (ms: number) => Promise<unknown>) {
       }
       case 'issues': {
         account(input.accountId);
+        // Comme la recherche de GitHub (kit) : filtres, plus récentes d'abord, 50 par défaut,
+        // 1 000 au plus (`limit`).
         const state = String(input.state ?? 'open');
-        const items = [...issues.values()]
+        const labels = ((input.labels as string[] | undefined) ?? []).map((l) => l.toLowerCase());
+        const assignee = typeof input.assignee === 'string' ? input.assignee.toLowerCase() : null;
+        const milestone = typeof input.milestone === 'string' ? input.milestone : null;
+        const words = String(input.search ?? '')
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean);
+        const matching = [...issues.values()]
+          .filter(({ issue, body }) => {
+            if (state !== 'all' && issue.state !== state) return false;
+            const names = issue.labels.map((l) => l.name.toLowerCase());
+            if (!labels.every((l) => names.includes(l))) return false;
+            if (assignee && !issue.assignees.some((a) => a.login.toLowerCase() === assignee))
+              return false;
+            if (milestone && issue.milestone !== milestone) return false;
+            const text = `${issue.title} ${body}`.toLowerCase();
+            return words.every((w) => text.includes(w));
+          })
           .map((e) => e.issue)
-          .filter((i) => state === 'all' || i.state === state);
-        const list: IssueList = { items, total: items.length, viewer: ME.login };
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+        const limit = Math.min(1000, Math.max(1, Number(input.limit ?? 50) || 50));
+        const list: IssueList = {
+          items: matching.slice(0, limit),
+          total: matching.length,
+          viewer: ME.login,
+        };
         return list;
+      }
+      case 'repositories': {
+        account(input.accountId);
+        const repo = (fullName: string, description: string, pushedDaysAgo: number) => {
+          const [owner, name] = fullName.split('/');
+          return {
+            fullName,
+            name,
+            owner,
+            description,
+            httpsUrl: `https://github.com/${fullName}.git`,
+            sshUrl: null,
+            webUrl: `https://github.com/${fullName}`,
+            private: false,
+            fork: false,
+            archived: false,
+            defaultBranch: 'main',
+            language: 'TypeScript',
+            pushedAt: Math.floor(Date.now() / 1000) - pushedDaysAgo * 86_400,
+          };
+        };
+        return {
+          items: [
+            repo(REPO, 'Carnet de notes de démonstration', 1),
+            repo('camille-demo/site', 'Site personnel', 12),
+            repo('camille-demo/recettes', 'Livre de recettes', 40),
+          ],
+          truncated: false,
+        };
       }
       case 'issue': {
         account(input.accountId);

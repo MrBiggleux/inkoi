@@ -368,7 +368,7 @@ export const sr: HelpContent = {
       summary:
         'Jira, Confluence, GitHub, Google kalendar, Notion, OneNote i webhookovi, podrazumevano isključeni.',
       keywords:
-        'konektor jira tiket confluence stranica github nalog opseg enterprise van mreže sukob čekanje google kalendar notion webhook token cloud data center lokalna mreža zscaler praćenje',
+        'konektor jira tiket confluence stranica github nalog opseg enterprise van mreže sukob čekanje issue oznaka prekretnica google kalendar notion webhook token cloud data center lokalna mreža zscaler praćenje',
       blocks: [
         {
           type: 'p',
@@ -379,7 +379,8 @@ export const sr: HelpContent = {
           items: [
             '**Jira** (Cloud ili na sopstvenom serveru): `/Jira tiket`, ili nalepi ključ (`PROJ-123`) ili adresu; `/Jira lista`, `/Moji Jira tiketi`, `/Jira tabla`; obaveštenje o novim dodelama.',
             '**Confluence**: omiljene i praćene stranice, kartica nalepljene stranice, obaveštenje kad je neko drugi izmeni.',
-            '**GitHub** (github.com ili GitHub Enterprise Server, više naloga): **Prijavi se preko GitHuba** kodom koji uneseš na GitHub stranici kada aplikacija to nudi, ili **ličnim pristupnim tokenom** (veza **Napravi token** već popunjava opsege `repo`, `read:org` i `project`). **Testiraj** prikazuje nalog, ograničenje zahteva i **opsege koji nedostaju**; token sa preciznim dozvolama ne otkriva svoja prava. Issues, table i pull requestovi dolaze uskoro.',
+            '**GitHub** (github.com ili GitHub Enterprise Server, više naloga): **Prijavi se preko GitHuba** kodom koji uneseš na GitHub stranici kada aplikacija to nudi, ili **ličnim pristupnim tokenom** (veza **Napravi token** već popunjava opsege `repo`, `read:org` i `project`). **Testiraj** prikazuje nalog, ograničenje zahteva i **opsege koji nedostaju**; token sa preciznim dozvolama ne otkriva svoja prava. Table i pull requestovi dolaze uskoro.',
+            '**GitHub issues** (dugme panela Stranice ili paleta komandi): izaberi repozitorijum, pa filtriraj po stanju, oznakama, osobi, prekretnici ili tekstu; do 1.000 issue-a teče glatko (↑ / ↓ za prelazak sa jednog na drugi). Otvoreni issue menja se pored liste: naslov i opis, zatvaranje (završen ili neplaniran) i ponovno otvaranje, oznake, dodeljene osobe, komentari ({key:submit}). **Novi issue** pravi novi. Bez mreže sve ostaje čitljivo, a svaka izmena čeka, označena „čeka“.',
             '**GitHub van mreže**: ono što je pročitano ostaje dostupno bez mreže (sa svojim datumom). Izmene napravljene bez mreže čekaju u **Izmene van mreže** (Podešavanja › Konektori › GitHub) i šalju se same kada se mreža vrati. Ako je neko u međuvremenu promenio ista polja na GitHubu, GitHub zadržava svoju verziju, a tvoja ti se **ponovo predlaže**: primeni je ipak, objavi je kao komentar ili odustani.',
             '**Google kalendar** (samo čitanje): događaji u kalendaru baza i panelu zadataka, sa svojim podsetnicima.',
             '**Notion**: uvoz stranica i baza podeljenih sa tvojom integracijom.',

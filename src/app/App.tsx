@@ -88,6 +88,7 @@ const CoverEditor = lazy(() => import('@/features/library/CoverEditor'));
 // Bibliothèque (#84) : chargée à sa première ouverture.
 const Library = lazy(() => import('@/features/library/Library'));
 const Home = lazy(() => import('@/features/home/Home'));
+const GitHubIssues = lazy(() => import('@/features/github/GitHubIssues'));
 const BookFlight = lazy(() => import('@/features/library/BookFlight'));
 const DecorPicker = lazy(() => import('@/features/decor/DecorPicker'));
 // Réglages : chargés à leur première ouverture (connecteurs, IA, synchronisation… pèsent lourd).
@@ -305,6 +306,10 @@ export function App() {
                 ) : loaded && view === 'home' ? (
                   <Suspense fallback={<div className="loading-bar" />}>
                     <Home />
+                  </Suspense>
+                ) : loaded && view === 'github' ? (
+                  <Suspense fallback={<div className="loading-bar" />}>
+                    <GitHubIssues />
                   </Suspense>
                 ) : (
                   loaded && (

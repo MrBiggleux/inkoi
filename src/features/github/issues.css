@@ -1,0 +1,369 @@
+/* Issues GitHub (C3.3) : jetons de thème seulement. La couleur d'une étiquette vient de GitHub
+   (donnée du service) et n'est posée que sur un point, par la variable locale --label-color. */
+
+.gh-issues {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px clamp(16px, 3vw, 40px) 16px;
+  overflow: hidden;
+}
+
+.gh-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.gh-head h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 0 0;
+  font-family: var(--font-content);
+  font-size: 1.6rem;
+}
+.gh-head .spacer,
+.gh-filters .spacer,
+.gh-detail-head .spacer {
+  flex: 1;
+}
+.gh-repo {
+  width: min(320px, 100%);
+}
+
+.gh-offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn);
+  font-size: 0.8rem;
+}
+
+.gh-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gh-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: min(280px, 100%);
+  color: var(--text-faint);
+}
+.gh-search .input {
+  flex: 1;
+}
+.gh-filters .btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.gh-count {
+  font-size: 0.8rem;
+}
+
+.gh-split {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(300px, 2fr) minmax(320px, 3fr);
+  gap: 14px;
+  min-height: 0;
+}
+.gh-list-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.gh-error {
+  padding: 8px 12px;
+}
+
+/* Liste virtualisée : seules les lignes visibles sont dans le DOM. */
+.gh-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+.gh-list:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.gh-list-inner {
+  position: relative;
+  width: 100%;
+}
+.gh-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0 12px;
+  border-bottom: var(--border-line);
+  cursor: pointer;
+}
+.gh-row:hover {
+  background: var(--bg-hover);
+}
+.gh-row.selected {
+  background: var(--accent-soft);
+}
+.gh-row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.gh-row-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.gh-row-people,
+.gh-row-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.gh-state.open {
+  flex: none;
+  color: var(--ok);
+}
+.gh-state.closed {
+  flex: none;
+  color: var(--accent);
+}
+.gh-state.not-planned {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.gh-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: var(--border-line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.gh-label-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--label-color, var(--text-faint));
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.gh-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warn);
+  font-size: 0.75rem;
+}
+
+/* Issue ouverte. */
+.gh-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 18px;
+  overflow-y: auto;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.gh-detail.empty {
+  align-items: center;
+  justify-content: center;
+}
+.gh-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.gh-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  font-weight: 600;
+}
+.gh-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.gh-detail-title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+.gh-body {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+.gh-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gh-edit-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.gh-edit-body,
+.gh-comment-form textarea,
+.gh-new textarea {
+  min-height: 80px;
+  resize: vertical;
+  font: inherit;
+}
+
+.gh-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: var(--border-line);
+  border-bottom: var(--border-line);
+}
+.gh-field {
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.gh-field-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-faint);
+  font-size: 0.8rem;
+}
+.gh-field-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.gh-state-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gh-comments-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+}
+.gh-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gh-comments li {
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+}
+.gh-comments li.pending {
+  border-style: dashed;
+}
+.gh-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+}
+.gh-comment-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.gh-comment-form textarea {
+  width: 100%;
+}
+
+.gh-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-faint);
+}
+.gh-picker .option-list .menu-item {
+  gap: 8px;
+}
+
+.gh-new {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gh-new .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+}
+
+/* Écran étroit : la liste au-dessus de l'issue ouverte. */
+@media (max-width: 900px) {
+  .gh-split {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(240px, 1fr) auto;
+    overflow-y: auto;
+  }
+  .gh-field {
+    grid-template-columns: 1fr auto;
+  }
+  .gh-field-name {
+    grid-column: 1 / -1;
+  }
+}

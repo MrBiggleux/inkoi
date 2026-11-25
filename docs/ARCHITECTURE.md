@@ -884,6 +884,12 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
     compte retiré) reste en échec, visible, jusqu'au choix de l'utilisateur : jamais perdue ;
   - le réseau perdu pendant un rejeu l'arrête : ce qui n'est pas parti reste entier dans la file. Un compte
     retiré perd ses réponses gardées, pas ses modifications en attente.
+- **Issues GitHub** (C3.3) : vue principale `view: 'github'` (`features/github/GitHubIssues.tsx`, chargée à la
+  demande), état dans `store/githubIssues.ts`, règles pures dans `features/github/issuesModel.ts`. Liste lue par
+  l'action `issues` du kit, paginée par curseurs (100 par requête, 1 000 au plus, `IssueQuery.limit`, filtres
+  `assignee` et `milestone`) ; liste virtualisée (`@tanstack/react-virtual`, lignes en `memo`). Lectures par
+  `githubRead`, écritures par `githubWrite` avec la `base` de l'issue affichée : sans réseau, cache et file (C3.2) ;
+  la modification s'affiche tout de suite (`applyPatch`), la liste et l'issue sont relues après un rejeu.
 - **Jeton partagé** : le manifeste de Confluence déclare `credentialsFrom: "jira"` ; `connectors_set_config` passe
   alors `tokenFrom` à `bestiaire_connectors::credentials::borrow_tokens`, sans identifiant écrit en dur.
 

@@ -1,4 +1,12 @@
-import { ChevronRight, House, LibraryBig, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import {
+  ChevronRight,
+  CircleDot,
+  House,
+  LibraryBig,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { SmartFolderList } from '@/features/smartFolders/SmartFolderList';
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import {
@@ -21,6 +29,7 @@ import type { PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { toast } from '@/store/toasts';
 import { playSound } from '@/store/sounds';
+import { useGitHub } from '@/lib/github';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { useHasSpaces, useSpaces } from '@/store/spaces';
@@ -286,6 +295,8 @@ const KEY_MOVES: Record<string, KeyMove> = {
 
 export function PagesPanel() {
   const t = useT();
+  // Issues GitHub (C3.3) : le bouton n'apparaît qu'une fois le connecteur activé et un compte ajouté.
+  const githubReady = useGitHub((s) => s.enabled && s.accounts.length > 0);
   const allPages = useWorkspace((s) => s.pages);
   // Espaces (E1.4) : l'arbre ne montre que l'espace affiché. Une sous-page a toujours l'espace
   // de son parent (règle du cœur) : filtrer garde des branches entières. Un seul espace : rien
@@ -647,6 +658,17 @@ export function PagesPanel() {
         >
           <LibraryBig size={15} />
         </button>
+        {githubReady && (
+          <button
+            type="button"
+            className="icon-btn small"
+            title={t('github.issues.heading')}
+            aria-label={t('github.issues.heading')}
+            onClick={() => useUiStore.getState().showGitHub()}
+          >
+            <CircleDot size={15} />
+          </button>
+        )}
         <button
           className="icon-btn small"
           title={t('shell.pagesPanel.newPage')}

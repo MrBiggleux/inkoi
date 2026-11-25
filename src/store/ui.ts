@@ -14,11 +14,13 @@ export type PageDialog = {
 
 interface UiState {
   /** Vue principale : la page ouverte, la bibliothèque (#84) ou l'accueil (#88). */
-  view: 'page' | 'library' | 'home';
+  view: 'page' | 'library' | 'home' | 'github';
   /** Ouvre la bibliothèque (une page ouverte ensuite la remplace). */
   showLibrary: () => void;
   /** Ouvre l'accueil (une page ouverte ensuite le remplace). */
   showHome: () => void;
+  /** Issues GitHub (C3.3). */
+  showGitHub: () => void;
   paletteOpen: boolean;
   templatesOpen: boolean;
   /** Fenêtre des réglages ouverte. */
@@ -74,6 +76,10 @@ export const useUiStore = create<UiState>((set) => ({
   showHome: () => {
     closeDrawers();
     set({ view: 'home', paletteOpen: false });
+  },
+  showGitHub: () => {
+    closeDrawers();
+    set({ view: 'github', paletteOpen: false });
   },
   paletteOpen: false,
   templatesOpen: false,

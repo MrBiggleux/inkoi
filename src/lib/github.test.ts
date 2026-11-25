@@ -139,3 +139,37 @@ describe('GitHub de la démo hors ligne (C3.2), même règle que le cœur', () =
     }
   });
 });
+
+describe('Issues de la démo (C3.3), comme la recherche du kit', () => {
+  it('1 000 au plus, plus récentes d’abord, filtres cumulés', async () => {
+    const github = createDemoGitHub(() => Promise.resolve());
+    github.setConfig({
+      accounts: [
+        { id: 'moi', name: '', host: 'github.com', auth: { type: 'pat', token: 'gho_x' } },
+      ],
+    });
+    type List = {
+      items: { number: number; updatedAt: number; milestone: string | null }[];
+      total: number;
+    };
+    const repo = 'camille-demo/carnet';
+    const all = (await github.invoke('issues', { repo, state: 'all', limit: 1000 })) as List;
+    expect(all.items).toHaveLength(1000);
+    expect(all.total).toBeGreaterThan(1000);
+    expect(all.items[0].updatedAt).toBeGreaterThanOrEqual(all.items[999].updatedAt);
+    // Sans limite : 50, comme le kit.
+    expect(((await github.invoke('issues', { repo })) as List).items).toHaveLength(50);
+    const filtered = (await github.invoke('issues', {
+      repo,
+      state: 'all',
+      labels: ['documentation'],
+      assignee: 'zoe-demo',
+      milestone: 'v1.1',
+      limit: 1000,
+    })) as List;
+    expect(filtered.items.length).toBeGreaterThan(0);
+    expect(filtered.items.every((i) => i.milestone === 'v1.1')).toBe(true);
+    const searched = (await github.invoke('issues', { repo, search: 'accents' })) as List;
+    expect(searched.items.map((i) => i.number)).toEqual([11]);
+  });
+});

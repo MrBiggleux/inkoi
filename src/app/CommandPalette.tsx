@@ -7,6 +7,7 @@ import {
   FileUp,
   House,
   LayoutTemplate,
+  CircleDot,
   LibraryBig,
   ListTree,
   Tag,
@@ -297,6 +298,13 @@ function PaletteContent() {
         icon: <LibraryBig size={16} />,
         shortcut: 'library',
         run: () => useUiStore.getState().showLibrary(),
+      },
+      {
+        id: 'githubIssues',
+        label: t('github.issues.heading'),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <CircleDot size={16} />,
+        run: () => useUiStore.getState().showGitHub(),
       },
       {
         // Distinct de la commande « Apparence » des réglages : deux entrées, deux clés.

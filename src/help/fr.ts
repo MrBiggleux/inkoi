@@ -368,7 +368,7 @@ export const fr: HelpContent = {
       summary:
         'Jira, Confluence, GitHub, Google Agenda, Notion, OneNote et webhooks, désactivés par défaut.',
       keywords:
-        'connecteur jira ticket confluence page github compte portée enterprise hors ligne conflit attente google agenda notion onenote microsoft webhook jeton cloud data center réseau local zscaler suivi',
+        'connecteur jira ticket confluence page github compte portée enterprise hors ligne conflit attente issue étiquette jalon google agenda notion onenote microsoft webhook jeton cloud data center réseau local zscaler suivi',
       blocks: [
         {
           type: 'p',
@@ -379,7 +379,8 @@ export const fr: HelpContent = {
           items: [
             '**Jira** (Cloud ou auto-hébergé) : `/Ticket Jira`, ou collez une clé (`PROJ-123`) ou une adresse ; `/Liste Jira`, `/Mes tickets Jira`, `/Tableau Jira` ; notification des nouvelles assignations.',
             '**Confluence** : pages favorites et suivies, carte d’une page collée, notification quand quelqu’un d’autre la modifie.',
-            '**GitHub** (github.com ou GitHub Enterprise Server, plusieurs comptes) : **Se connecter avec GitHub** par un code à entrer sur la page de GitHub quand l’application le propose, ou un **jeton d’accès personnel** (le lien **Créer un jeton** pré-remplit les portées `repo`, `read:org` et `project`). **Tester** affiche le compte, la limite de requêtes et les **portées manquantes** ; un jeton à granularité fine ne dit pas ses droits. Issues, tableaux et pull requests suivront.',
+            '**GitHub** (github.com ou GitHub Enterprise Server, plusieurs comptes) : **Se connecter avec GitHub** par un code à entrer sur la page de GitHub quand l’application le propose, ou un **jeton d’accès personnel** (le lien **Créer un jeton** pré-remplit les portées `repo`, `read:org` et `project`). **Tester** affiche le compte, la limite de requêtes et les **portées manquantes** ; un jeton à granularité fine ne dit pas ses droits. Les tableaux et les pull requests suivront.',
+            '**Issues GitHub** (bouton du panneau Pages ou palette de commandes) : choisissez un dépôt, puis filtrez par état, étiquettes, personne, jalon ou texte ; jusqu’à 1 000 issues défilent dans une liste fluide (↑ / ↓ pour passer de l’une à l’autre). L’issue ouverte se modifie à côté : titre et description, fermeture (terminée ou non prévue) et réouverture, étiquettes, personnes assignées, commentaires ({key:submit}). **Nouvelle issue** en crée une. Sans réseau, tout reste lisible et chaque modification attend, marquée « en attente ».',
             '**GitHub hors ligne** : ce qui a été lu reste consultable sans réseau (avec sa date). Les modifications faites sans réseau attendent dans **Modifications hors ligne** (Réglages › Connecteurs › GitHub) et partent d’elles-mêmes au retour du réseau. Si quelqu’un a changé les mêmes champs sur GitHub entre-temps, GitHub garde sa version et la vôtre vous est **proposée de nouveau** : l’appliquer quand même, la publier en commentaire ou l’abandonner.',
             '**Google Agenda** (lecture seule) : évènements dans le calendrier des bases et le panneau Tâches, avec leurs rappels.',
             '**Notion** : import des pages et des bases partagées avec votre intégration.',
