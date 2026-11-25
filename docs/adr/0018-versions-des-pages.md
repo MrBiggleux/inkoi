@@ -220,3 +220,20 @@ par rapport au §1, sans effet sur ce que l'on voit :
 - **« Enregistrer une version… »** (menu de la page, palette, raccourci `saveVersion`, Ctrl+Alt+S) : les sauvegardes
   en attente partent d'abord, puis la version est créée, avec un nom facultatif (nommée, elle est épinglée).
 - Une seule machine pour l'instant (étape 1) : l'appareil n'est pas affiché.
+
+### V1.4 : restaurer sans perte (25 novembre 2026)
+
+`crates/inkoi-core/src/versions/restore.rs`, commandes `versions_restore` et `versions_restore_copy`.
+
+- **Restaurer** : version `before-restore` de l'état courant, puis la version est écrite par `update_page` (titre,
+  icône, couverture, contenu), le chemin d'écriture habituel : état Yjs aligné bloc par bloc pour un document, un
+  carnet ou un diagramme (les autres appareils reçoivent une mise à jour Yjs et la fusionnent, sans copie en
+  conflit), lignes d'une base écrites par leur identifiant (contenus riches et relations gardés), index (recherche,
+  tâches, liens) mis à jour, entrée du journal rescellée. Étiquettes, apparence et description de la version
+  reviennent aussi ; l'épinglage reste celui d'aujourd'hui. Une page qui a changé de type depuis refuse
+  (`versionKindChanged`) : elle se restaure comme copie.
+- **Restaurer comme copie** : nouvelle page juste après l'originale (même parent, même espace ; à la racine de son
+  espace si l'originale est à la corbeille), titre donné par l'interface (« {titre} (version du {date}) »). Une
+  entrée du journal ne se copie pas (`versionSealed`) : la copie sortirait du journal, en clair.
+- **Interface** : boutons « Restaurer » et « Restaurer comme copie » de l'aperçu, sans confirmation (rien n'est
+  perdu) ; la notification propose « Annuler », qui restaure la version gardée juste avant.

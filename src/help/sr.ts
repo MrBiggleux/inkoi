@@ -125,6 +125,10 @@ export const sr: HelpContent = {
           type: 'p',
           text: 'Panel **Verzije** (meni stranice › „Istorija verzija“) ih prikazuje po danima, sa poreklom i veličinom; ↑ ↓ prelaze s jedne na drugu. Verzija se otvara kao **pregled**, samo za čitanje, umesto stranice; Esc ga zatvara. „Sačuvaj verziju…“ ({key:saveVersion}) odmah čuva jednu, sa nazivom ako želite: imenovana verzija se nikad ne uklanja sama. Zaključan dnevnik: vide se samo datumi njegovih verzija.',
         },
+        {
+          type: 'p',
+          text: '**Vrati** vraća stranicu u stanje verzije: trenutno stanje se najpre čuva u istoriji, a „Poništi“ u obaveštenju ga odmah vraća; na vašim drugim uređajima vraćanje stiže kao obična izmena. „Vrati kao kopiju“ pravi novu stranicu odmah posle originala, ne dirajući ga (ne za unos iz dnevnika).',
+        },
       ],
     },
     documents: {

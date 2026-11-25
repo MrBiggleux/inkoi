@@ -91,6 +91,8 @@ export const tauriBackend: Backend = {
   labelVersion: (id, label) => invoke('versions_label', { id, label }),
   deleteVersion: (id) => invoke('versions_delete', { id }),
   versionsUsage: () => invoke('versions_usage'),
+  restoreVersion: (id) => invoke('versions_restore', { id }),
+  restoreVersionAsCopy: (id, title = null) => invoke('versions_restore_copy', { id, title }),
   searchPages: (query, limit, spaceId) =>
     invoke('pages_search', { query, limit, spaceId: spaceId ?? null }),
   async getDocState(id) {

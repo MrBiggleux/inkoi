@@ -237,6 +237,8 @@ pub fn run() {
             commands::versions_label,
             commands::versions_delete,
             commands::versions_usage,
+            commands::versions_restore,
+            commands::versions_restore_copy,
             commands::pages_doc_state,
             commands::pages_save_doc,
             commands::rows_content_get,

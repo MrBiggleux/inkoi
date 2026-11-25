@@ -618,6 +618,19 @@ pub async fn versions_delete(state: State<'_, AppState>, id: String) -> CmdResul
     write(&state, move |s| s.delete_version(&id)).await
 }
 
+/// Restaure une version (V1.4, ADR 0018 §4) : l'état courant est gardé d'abord (`before-restore`),
+/// puis la version est écrite comme une modification ordinaire.
+#[tauri::command]
+pub async fn versions_restore(state: State<'_, AppState>, id: String) -> CmdResult<Page> {
+    write(&state, move |s| s.restore_version(&id)).await
+}
+
+/// Crée une nouvelle page avec le contenu d'une version, juste après l'originale.
+#[tauri::command]
+pub async fn versions_restore_copy(state: State<'_, AppState>, id: String, title: Option<String>) -> CmdResult<Page> {
+    write(&state, move |s| s.restore_version_as_copy(&id, title.as_deref())).await
+}
+
 /// État Yjs d'un document pour l'éditeur (#101), en base64. Amorcé depuis le contenu de la page
 /// la première fois (écriture : passe par l'écrivain).
 #[derive(serde::Serialize)]

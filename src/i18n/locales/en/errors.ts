@@ -23,6 +23,8 @@ export const errors: Messages['errors'] = {
   lastSpace: 'The last space cannot be deleted',
   versionNotFound: 'Version not found: it may have been deleted',
   versionCorrupt: 'Unreadable version: nothing was changed',
+  versionKindChanged: 'This page has changed type since this version: restore it as a copy',
+  versionSealed: 'A version of a journal entry cannot be copied out of the journal',
   pathNotAllowed: 'Location not allowed: choose it in the dialog',
   invalidAttachment: 'Attachment not found',
   io: 'Cannot read or write the file',

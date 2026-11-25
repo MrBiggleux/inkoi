@@ -26,6 +26,8 @@ const COMMANDS: &[&str] = &[
     "versions_label",
     "versions_delete",
     "versions_usage",
+    "versions_restore",
+    "versions_restore_copy",
     "pages_doc_state",
     "pages_save_doc",
     "rows_content_get",

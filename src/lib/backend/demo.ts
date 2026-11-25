@@ -16,6 +16,7 @@ import {
   DEFAULT_TRASH_RETENTION_DAYS,
   TRASH_RETENTION_KEY,
   type Page,
+  type PageCover,
   type PageKind,
   type JournalStatus,
   type PageMeta,
@@ -1661,6 +1662,64 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         policy: { horizonDays: 365, budgetMb: 1024, ...saved },
         budgetReachedAt: null,
       };
+    },
+
+    /** Restauration (V1.4) : mêmes règles visibles que le cœur (`versions/restore.rs`). */
+    async restoreVersion(id) {
+      const version = await this.getVersion(id);
+      const pageId = version.summary.pageId;
+      const current = await getPage(pageId);
+      if (current.kind !== version.page.kind) throw new BackendError('versionKindChanged', pageId);
+      await this.createVersion(pageId, { origin: 'before-restore' });
+      const restored = await this.updatePage(pageId, {
+        title: version.page.title,
+        icon: version.page.icon,
+        cover: (version.page.cover as PageCover | null) ?? null,
+        content: version.page.content,
+      });
+      if (version.meta) {
+        const { tags, appearance, description } = version.meta;
+        await this.updatePageMeta(pageId, { tags, appearance, description });
+      }
+      return restored;
+    },
+
+    async restoreVersionAsCopy(id, title = null) {
+      const version = await this.getVersion(id);
+      const pageId = version.summary.pageId;
+      if (version.summary.sealed) throw new BackendError('versionSealed', pageId);
+      const original = pages.get(pageId);
+      const created = await this.createPage(
+        {
+          parentId: original?.parentId ?? null,
+          title: title ?? version.page.title,
+          icon: version.page.icon,
+          kind: version.page.kind,
+        },
+        original ? spaceOf(pageId) : (version.spaceId ?? undefined),
+      );
+      // Une copie part sans historique (pas d'historique de démonstration non plus).
+      seededHistories.add(created.id);
+      // Juste après l'originale, avant la page sœur suivante.
+      const siblings = [...pages.values()]
+        .filter((p) => p.parentId === (original?.parentId ?? null) && p.id !== created.id)
+        .map((p) => p.position)
+        .filter((position) => original && position > original.position);
+      const position = original
+        ? siblings.length
+          ? (original.position + Math.min(...siblings)) / 2
+          : original.position + 1
+        : undefined;
+      const copy = await this.updatePage(created.id, {
+        content: version.page.content,
+        cover: (version.page.cover as PageCover | null) ?? null,
+        ...(position !== undefined && { position }),
+      });
+      if (version.meta) {
+        const { tags, appearance, description } = version.meta;
+        await this.updatePageMeta(copy.id, { tags, appearance, description });
+      }
+      return copy;
     },
 
     async deleteVersion(id) {

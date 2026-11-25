@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Eye, Pencil, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Eye, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { JournalUnlockForm } from '@/features/journal/JournalLock';
@@ -9,6 +9,7 @@ import type { Page, PageKind, PageVersion, VersionSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useVersions } from '@/store/versions';
+import { restoreVersion, restoreVersionAsCopy } from './actions';
 import { ORIGIN_ICONS } from './origins';
 import { neighbour, previewContent, PREVIEW_ROWS } from './model';
 import './versions.css';
@@ -53,6 +54,7 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
   const nonce = useVersions((s) => s.nonce);
   const [shown, setShown] = useState<{ id: string; value: Shown } | null>(null);
   const [list, setList] = useState<VersionSummary[]>([]);
+  const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -123,6 +125,24 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
     useVersions.getState().changed();
   };
 
+  // Restaurer (V1.4) : rien n'est perdu, l'état courant est gardé d'abord ; pas de confirmation,
+  // « Annuler » dans la notification suffit.
+  const ready = value.state === 'ready' && !busy;
+  const restore = async () => {
+    setBusy(true);
+    if (!(await restoreVersion(pageId, versionId))) setBusy(false);
+  };
+  const copy = async () => {
+    if (value.state !== 'ready') return;
+    setBusy(true);
+    const title = t('versions.restore.copyTitle', {
+      title: value.version.page.title || t('common.untitled'),
+      date,
+    });
+    if (!(await restoreVersionAsCopy(versionId, title))) setBusy(false);
+  };
+  const sealed = !!summary?.sealed;
+
   const Icon = summary ? ORIGIN_ICONS[summary.origin] : Eye;
   return (
     <section
@@ -170,6 +190,19 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
           >
             <ChevronRight size={18} />
           </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => void restore()}
+            disabled={!ready}
+          >
+            <RotateCcw size={15} aria-hidden /> {t('versions.restore.restore')}
+          </button>
+          {!sealed && (
+            <button type="button" className="btn" onClick={() => void copy()} disabled={!ready}>
+              <Copy size={15} aria-hidden /> {t('versions.restore.copy')}
+            </button>
+          )}
           <button type="button" className="btn" onClick={rename} disabled={!summary}>
             <Pencil size={15} aria-hidden />{' '}
             {summary?.label ? t('versions.preview.rename') : t('versions.preview.name')}
@@ -182,7 +215,7 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
           >
             <Trash2 size={15} aria-hidden /> {t('versions.preview.delete')}
           </button>
-          <button type="button" className="btn primary" onClick={close}>
+          <button type="button" className="btn" onClick={close}>
             <X size={15} aria-hidden /> {t('versions.preview.close')}
           </button>
         </div>

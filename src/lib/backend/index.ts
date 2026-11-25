@@ -227,6 +227,13 @@ export interface Backend {
    */
   versionsUsage(): Promise<VersionsUsage>;
   /**
+   * Restaure une version (V1.4) : l'état courant est gardé d'abord (`before-restore`), puis la
+   * version est écrite comme une modification ordinaire. Rend la page restaurée.
+   */
+  restoreVersion(id: string): Promise<Page>;
+  /** Nouvelle page avec le contenu de la version, juste après l'originale. */
+  restoreVersionAsCopy(id: string, title?: string | null): Promise<Page>;
+  /**
    * État Yjs d'un document (#101) : mises à jour en base64, à appliquer dans l'ordre. Un document
    * qui n'en a pas encore est amorcé par le moteur depuis son contenu (liste vide : l'éditeur
    * l'amorce lui-même). `awaiting` : page reçue d'un appareil qui l'édite en Yjs avant son

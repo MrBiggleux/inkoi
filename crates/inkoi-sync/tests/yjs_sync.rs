@@ -322,3 +322,43 @@ fn reading_the_derived_content_needs_no_editor() {
     let quiet = b.sync(root);
     assert_eq!((quiet.sent, quiet.docs_sent), (0, 0));
 }
+
+#[test]
+fn a_restore_reaches_the_other_device_and_merges_with_its_edits() {
+    use inkoi_core::versions::VersionOrigin;
+    let (folder, devices) = setup(2);
+    let (a, b) = (&devices[0], &devices[1]);
+    let root = folder.path();
+    let id = a.create_doc("Plan", &["Intro"]);
+    a.type_paragraph(&id, "Partie 1");
+    a.sync(root);
+    b.sync(root);
+    let version = a
+        .store
+        .lock()
+        .unwrap()
+        .create_version(&id, VersionOrigin::Manual, None)
+        .unwrap();
+    a.type_paragraph(&id, "Brouillon à jeter");
+    a.sync(root);
+    b.sync(root);
+    assert_eq!(b.texts(&id), ["Intro", "Partie 1", "Brouillon à jeter"]);
+
+    // A restaure pendant que B écrit ailleurs dans le document, sans passage entre les deux.
+    a.store.lock().unwrap().restore_version(&version.id).unwrap();
+    b.type_paragraph(&id, "Note de la tablette");
+    let ra = a.sync(root);
+    let rb = b.sync(root);
+    a.sync(root);
+    b.sync(root);
+    assert!(ra.conflicts.is_empty() && rb.conflicts.is_empty());
+    assert!(a.titles().iter().all(|t| !t.ends_with(CONFLICT_SUFFIX)));
+    assert_eq!(a.texts(&id), b.texts(&id));
+    let texts = a.texts(&id);
+    assert!(!texts.contains(&"Brouillon à jeter".to_owned()), "{texts:?}");
+    assert!(
+        texts.starts_with(&["Intro".to_owned(), "Partie 1".to_owned()])
+            && texts.contains(&"Note de la tablette".to_owned()),
+        "{texts:?}"
+    );
+}

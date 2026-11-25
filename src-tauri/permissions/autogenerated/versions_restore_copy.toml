@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-versions-restore-copy"
+description = "Enables the versions_restore_copy command without any pre-configured scope."
+commands.allow = ["versions_restore_copy"]
+
+[[permission]]
+identifier = "deny-versions-restore-copy"
+description = "Denies the versions_restore_copy command without any pre-configured scope."
+commands.deny = ["versions_restore_copy"]

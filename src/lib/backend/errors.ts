@@ -24,6 +24,8 @@ export type ErrorCode =
   /* Versions des pages (V1.1, ADR 0018) */
   | 'versionNotFound'
   | 'versionCorrupt'
+  | 'versionKindChanged'
+  | 'versionSealed'
   /* Journal verrouillable (#111) */
   | 'journalLocked'
   | 'journalWrongPassphrase'

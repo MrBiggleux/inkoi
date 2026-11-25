@@ -72,6 +72,10 @@ pub enum ErrorCode {
     VersionNotFound,
     /// Version abîmée, jamais remplacée ; `detail` : la raison.
     VersionCorrupt,
+    /// La page a changé de type depuis la version : à restaurer comme copie ; `subject` : la page.
+    VersionKindChanged,
+    /// Une entrée du journal ne se copie pas hors du journal ; `subject` : la page.
+    VersionSealed,
     /* Journal verrouillable (#111) */
     /// Entrée lue ou écrite journal verrouillé ; `subject` : la page (vide : le journal).
     JournalLocked,
@@ -345,6 +349,8 @@ impl From<CoreError> for Error {
             CoreError::LastSpace => err!(LastSpace),
             CoreError::VersionNotFound(id) => err!(VersionNotFound, id),
             CoreError::VersionCorrupt(reason) => err!(VersionCorrupt).detail(reason),
+            CoreError::VersionKindChanged(id) => err!(VersionKindChanged, id),
+            CoreError::VersionSealed(id) => err!(VersionSealed, id),
         }
     }
 }

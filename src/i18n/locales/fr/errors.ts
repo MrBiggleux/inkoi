@@ -28,6 +28,8 @@ export const errors = {
   lastSpace: 'Le dernier espace ne peut pas être supprimé',
   versionNotFound: 'Version introuvable : elle a peut-être été supprimée',
   versionCorrupt: 'Version illisible : rien n’a été modifié',
+  versionKindChanged: 'Cette page a changé de type depuis cette version : restaurez-la comme copie',
+  versionSealed: 'Une version d’une entrée du journal ne se copie pas hors du journal',
   pathNotAllowed: 'Emplacement non autorisé : choisissez-le dans la boîte de dialogue',
   invalidAttachment: 'Pièce jointe introuvable',
   io: 'Lecture ou écriture du fichier impossible',

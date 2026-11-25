@@ -126,6 +126,10 @@ export const fr: HelpContent = {
           type: 'p',
           text: 'Le panneau **Versions** (menu de la page › « Historique des versions ») les liste par jour, avec leur origine et leur taille ; ↑ ↓ passent de l’une à l’autre. Une version s’ouvre en **aperçu**, en lecture seule, à la place de la page ; Échap le ferme. « Enregistrer une version… » ({key:saveVersion}) en garde une tout de suite, avec un nom si vous voulez : une version nommée n’est jamais retirée seule. Journal verrouillé : seules les dates de ses versions sont visibles.',
         },
+        {
+          type: 'p',
+          text: '**Restaurer** remet la page dans l’état de la version : l’état d’avant est d’abord gardé dans l’historique, et « Annuler » dans la notification le remet aussitôt ; sur vos autres appareils, la restauration arrive comme une modification ordinaire. « Restaurer comme copie » crée une nouvelle page juste après l’originale, sans la toucher (pas pour une entrée du journal).',
+        },
       ],
     },
     documents: {

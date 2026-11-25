@@ -38,6 +38,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod restore;
 mod retention;
 pub use retention::{VersionPolicy, VersionsUsage, AUTO_EVERY_MINUTES};
 

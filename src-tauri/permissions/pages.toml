@@ -34,6 +34,8 @@ permissions = [
   "allow-versions-label",
   "allow-versions-delete",
   "allow-versions-usage",
+  "allow-versions-restore",
+  "allow-versions-restore-copy",
   "allow-pages-doc-state",
   "allow-pages-save-doc",
   "allow-rows-content-get",

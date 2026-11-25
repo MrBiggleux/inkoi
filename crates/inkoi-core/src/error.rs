@@ -63,6 +63,12 @@ pub enum CoreError {
     /// Version abîmée (morceau manquant ou illisible) : jamais remplacée.
     #[error("version illisible : {0}")]
     VersionCorrupt(String),
+    /// La page a changé de type depuis la version (V1.4) : elle se restaure comme copie.
+    #[error("la page a changé de type depuis cette version : {0}")]
+    VersionKindChanged(String),
+    /// Une version d'une entrée du journal ne se copie pas hors du journal (V1.4).
+    #[error("une entrée du journal ne se copie pas : {0}")]
+    VersionSealed(String),
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

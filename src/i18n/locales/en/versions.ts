@@ -51,6 +51,14 @@ export const versions: Messages['versions'] = {
       'No preview for this kind of page: the version keeps its content, which a restore will bring back.',
     truncated: 'Preview limited to the first {shown} rows of {count}.',
   },
+  restore: {
+    restore: 'Restore',
+    copy: 'Restore as a copy',
+    copyTitle: '{title} (version from {date})',
+    done: 'Version restored. The previous state is kept in the history.',
+    undo: 'Undo',
+    copied: 'Copy created next to the page.',
+  },
   dialog: {
     saveTitle: 'Save a version',
     nameTitle: 'Name the version',

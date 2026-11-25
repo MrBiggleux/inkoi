@@ -125,6 +125,10 @@ export const en: HelpContent = {
           type: 'p',
           text: 'The **Versions** panel (page menu › “Version history”) lists them by day, with their origin and size; ↑ ↓ move from one to the next. A version opens as a read-only **preview** in place of the page; Esc closes it. “Save a version…” ({key:saveVersion}) keeps one right away, with a name if you like: a named version is never removed on its own. Locked journal: only the dates of its versions are visible.',
         },
+        {
+          type: 'p',
+          text: '**Restore** puts the page back as the version was: the current state is first kept in the history, and “Undo” in the notification brings it back at once; on your other devices, the restore arrives as an ordinary change. “Restore as a copy” creates a new page right after the original, without touching it (not for a journal entry).',
+        },
       ],
     },
     documents: {

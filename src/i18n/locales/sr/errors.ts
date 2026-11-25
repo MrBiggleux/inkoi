@@ -24,6 +24,8 @@ export const errors: Messages['errors'] = {
   lastSpace: 'Poslednji prostor ne može da se obriše',
   versionNotFound: 'Verzija nije pronađena: možda je obrisana',
   versionCorrupt: 'Nečitljiva verzija: ništa nije izmenjeno',
+  versionKindChanged: 'Ova stranica je promenila vrstu od ove verzije: vratite je kao kopiju',
+  versionSealed: 'Verzija unosa iz dnevnika ne može da se kopira van dnevnika',
   pathNotAllowed: 'Lokacija nije dozvoljena: izaberite je u dijalogu',
   invalidAttachment: 'Prilog nije pronađen',
   io: 'Čitanje ili upis datoteke nije moguće',

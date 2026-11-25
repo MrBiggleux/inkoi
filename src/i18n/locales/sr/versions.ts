@@ -51,6 +51,14 @@ export const versions: Messages['versions'] = {
       'Nema pregleda za ovu vrstu stranice: verzija čuva svoj sadržaj, koji će vraćanje postaviti nazad.',
     truncated: 'Pregled je ograničen na prvih {shown} redova od {count}.',
   },
+  restore: {
+    restore: 'Vrati',
+    copy: 'Vrati kao kopiju',
+    copyTitle: '{title} (verzija od {date})',
+    done: 'Verzija je vraćena. Prethodno stanje je sačuvano u istoriji.',
+    undo: 'Poništi',
+    copied: 'Kopija je napravljena pored stranice.',
+  },
   dialog: {
     saveTitle: 'Sačuvaj verziju',
     nameTitle: 'Imenuj verziju',

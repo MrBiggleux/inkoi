@@ -265,6 +265,8 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   Interface (V1.3, `src/features/versions/`) : panneau Versions (liste virtualisée par jour), aperçu en lecture seule
   rendu par l'export HTML dans un `iframe` isolé (`sandbox` vide) à la place de la page (`store/versions.ts`), fenêtre
   « Enregistrer une version… » (raccourci `saveVersion`).
+  Restauration (V1.4, `versions/restore.rs`) : version `before-restore`, puis écriture par `update_page` (Yjs aligné
+  bloc par bloc, lignes par identifiant, index) ; « Restaurer comme copie » crée une page juste après l'originale.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

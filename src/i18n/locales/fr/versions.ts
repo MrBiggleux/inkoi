@@ -49,6 +49,14 @@ export const versions = {
       'Pas d’aperçu pour ce type de page : la version garde son contenu, que la restauration remettra en place.',
     truncated: 'Aperçu limité aux {shown} premières lignes sur {count}.',
   },
+  restore: {
+    restore: 'Restaurer',
+    copy: 'Restaurer comme copie',
+    copyTitle: '{title} (version du {date})',
+    done: 'Version restaurée. L’état d’avant est gardé dans l’historique.',
+    undo: 'Annuler',
+    copied: 'Copie créée à côté de la page.',
+  },
   dialog: {
     saveTitle: 'Enregistrer une version',
     nameTitle: 'Nommer la version',
