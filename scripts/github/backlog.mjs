@@ -665,7 +665,7 @@ export const epiques = [
     objectif:
       "Revenir à une version antérieure de n'importe quelle page (documents, carnets, diagrammes, bases…) : versions automatiques et nommées, aperçu, comparaison et restauration sans perte, journal verrouillé respecté.",
     criteres: [
-      "Rien ne s'implémente avant l'acceptation de l'ADR 0018",
+      "Conforme à l'ADR 0018 (accepté le 25 novembre 2026)",
       "Restaurer ne fait jamais disparaître l'état courant : une version d'avant restauration est toujours créée",
       'Une version d’une entrée scellée du journal reste scellée ; ni l’IA ni le serveur MCP ne voient les versions',
       'Créer une version ne se voit pas à la frappe (2 000 blocs, 20 000 lignes) ; place prise bornée par la conservation',
@@ -3511,7 +3511,8 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     titre: 'feat(sync): versions nommées dans le coffre',
     taille: 'M',
     dependances: ['V1.3'],
-    contexte: 'Étape 2 de l’ADR 0018 §6, selon la décision prise à son acceptation.',
+    contexte:
+      'Étape 2 de l’ADR 0018 §6 : décidée à l’acceptation, après la première livraison (V1.1 à V1.5).',
     aFaire: [
       'Fichiers scellés `devices/<appareil>/versions/<nom>/<id>.enc`, écrits une fois ; format du coffre décidé (2 ou 3)',
       '`docs/SYNC-FORMAT.md` à jour ; test sur deux appareils',

@@ -1,6 +1,6 @@
 # 0018. Historique des versions des pages
 
-- Statut : **proposé** (25 novembre 2026).
+- Statut : **accepté** (25 novembre 2026 ; proposé le même jour).
 - Épique : V1 « Historique des versions » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
 
 ## Constat
@@ -41,7 +41,7 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0003, 0005, 0007, 0012) :
 | Effet sur le coffre    | Tous les appareils doivent couper le ramasse-miettes  | Aucun (local), coffre en option                     | Aucun (local)                                       |
 | Complexité             | Faible pour Yjs, nulle pour le reste                  | Moyenne                                             | Élevée                                              |
 
-## Choix proposé : option B
+## Décision : option B
 
 Chaque version est un **instantané complet** de la page, découpé en **morceaux** rangés par leur empreinte.
 Deux versions qui partagent un bloc, une ligne de base ou une page de carnet ne le stockent qu'une fois.
@@ -134,7 +134,7 @@ l'interface. Une page mise à la corbeille garde ses versions ; supprimée défi
 
 - **Étape 1 : historique local.** Chaque appareil garde ses versions ; le coffre ne change pas. Une mise à jour
   reçue d'un autre appareil peut créer une version `before-sync` : on peut annuler ce qu'un autre appareil a fait.
-- **Étape 2 (question ouverte) : versions nommées dans le coffre.** Les épingler sur un appareil les rendrait
+- **Étape 2 : versions nommées dans le coffre** (après la première livraison, V1.6). Les épingler sur un appareil les rendrait
   disponibles partout. Fichiers scellés `devices/<appareil>/versions/<nom>/<id>.enc`, écrits une fois. Format du
   coffre à décider : 2 si les anciens appareils ignorent ce dossier (§ 10 « Fichiers étrangers »), 3 sinon.
 
@@ -158,8 +158,12 @@ Mesures ajoutées à `examples/perf` et à `docs/PERFORMANCE.md`.
 - Le journal verrouillé, l'IA et le serveur MCP ignorent les versions : seule la page courante est vue.
 - Ce n'est pas un système de branches : pas de fusion entre deux versions, ni de comparaison entre deux appareils.
 
-## Questions ouvertes (à trancher à l'acceptation)
+## Décisions prises à l'acceptation
 
-1. Durées par défaut : 24 h / 7 j / 30 j / hebdomadaire jusqu'à 1 an, budget de 1 Go ?
-2. Les versions nommées voyagent-elles dans le coffre (étape 2), et dès la première livraison ?
-3. Phase : en tête de la phase 7, avant la suite des tableaux de bord, ou juste après ?
+1. **Conservation** : les durées proposées sont retenues par défaut (tout sur 24 h, une par heure sur 7 jours,
+   une par jour sur 30 jours, une par semaine jusqu'à 1 an) avec un budget de 1 Go ; les deux restent réglables
+   par appareil.
+2. **Coffre** : les versions nommées voyageront dans le coffre, mais pas dans la première livraison. L'étape 1
+   (historique local, V1.1 à V1.5) sort d'abord ; l'étape 2 suit en V1.6.
+3. **Phase** : phase 7, juste après les widgets des tableaux de bord (C6.2), déjà engagés ; la suite des tableaux
+   de bord passe après V1.1 à V1.4.

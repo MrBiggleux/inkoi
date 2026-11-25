@@ -575,10 +575,11 @@ dépendent pas de l'ADR 0017 ; les trois suivantes ont suivi son acceptation le 
   recherche dans l'espace puis partout, filtres de la bibliothèque et des tâches.
 - `feat(sync): espaces dans le coffre` (S, E1.3). Espaces scellés, fusion par espace.
 
-### Historique des versions (ADR 0018, proposé)
+### Historique des versions (ADR 0018, accepté)
 
 **V1. Historique des versions** : revenir à une version antérieure de n'importe quelle page, sans rien perdre.
-Ajoutée le 25 novembre 2026 à la demande de l'auteur ; rien ne s'implémente avant l'acceptation de l'ADR 0018.
+Ajoutée le 25 novembre 2026 à la demande de l'auteur ; ADR 0018 accepté le même jour (conservation par défaut
+24 h / 7 j / 30 j / 1 an et 1 Go, versions nommées dans le coffre après la première livraison).
 
 - `feat(core): versions des pages, instantanés dédupliqués et migration` (L). Tables `page_versions` et
   `version_chunks`, découpage par bloc, ligne ou page de carnet, entrées du journal scellées.
@@ -591,7 +592,7 @@ Ajoutée le 25 novembre 2026 à la demande de l'auteur ; rien ne s'implémente a
   ou différence ligne à ligne, « Restaurer comme copie ».
 - `feat(ui): comparer deux versions` (L, V1.3). Documents (blocs et mots), bases (lignes et colonnes), carnets,
   diagrammes.
-- `feat(sync): versions nommées dans le coffre` (M, V1.3). Selon la décision sur l'étape 2 de l'ADR.
+- `feat(sync): versions nommées dans le coffre` (M, V1.3). Étape 2 de l'ADR, après la première livraison.
 
 ### Plus tard
 
