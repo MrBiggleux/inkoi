@@ -23,7 +23,13 @@ export function LabelChip({ label }: { label: IssueLabel }) {
 }
 
 /** Icône de l'état : ouverte, terminée, non prévue. */
-export function StateIcon({ issue, size = 16 }: { issue: Issue; size?: number }) {
+export function StateIcon({
+  issue,
+  size = 16,
+}: {
+  issue: Pick<Issue, 'state' | 'stateReason'>;
+  size?: number;
+}) {
   if (issue.state === 'open')
     return <CircleDot size={size} className="gh-state open" aria-hidden />;
   if (issue.stateReason === 'not-planned')

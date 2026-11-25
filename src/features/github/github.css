@@ -150,3 +150,76 @@
     padding-right: 0;
   }
 }
+
+/* Onglets de la vue GitHub (C3.5) : issues, projets. */
+.gh-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 8px;
+}
+.gh-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-content);
+  font-size: 1.35rem;
+  cursor: pointer;
+  transition:
+    color var(--motion-duration),
+    border-color var(--motion-duration);
+}
+.gh-tab:hover {
+  color: var(--text);
+}
+.gh-tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+.gh-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Pastille d'une colonne de projet : couleur nommée de GitHub → teinte du thème. */
+.gh-column-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot, var(--hue-gray));
+}
+.gh-column-dot.none {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+.gh-column-dot[data-hue='gray'] {
+  --dot: var(--hue-gray);
+}
+.gh-column-dot[data-hue='blue'] {
+  --dot: var(--hue-blue);
+}
+.gh-column-dot[data-hue='green'] {
+  --dot: var(--hue-green);
+}
+.gh-column-dot[data-hue='yellow'] {
+  --dot: var(--hue-yellow);
+}
+.gh-column-dot[data-hue='orange'] {
+  --dot: var(--hue-orange);
+}
+.gh-column-dot[data-hue='red'] {
+  --dot: var(--hue-red);
+}
+.gh-column-dot[data-hue='pink'] {
+  --dot: var(--hue-pink);
+}
+.gh-column-dot[data-hue='purple'] {
+  --dot: var(--hue-purple);
+}

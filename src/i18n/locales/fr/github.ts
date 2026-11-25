@@ -154,4 +154,48 @@ export const github = {
     pickerSearch: 'Filtrer…',
     pickerEmpty: 'Rien à proposer.',
   },
+
+  /** Tableau GitHub Projects (C3.5) : vue `GitHubProjects`, colonnes, liste, ajout. */
+  projects: {
+    heading: 'Projets GitHub',
+    setupTitle: 'Connectez GitHub pour voir vos projets',
+    project: 'Projet',
+    choose: 'Choisir un projet…',
+    closed: 'fermé',
+    chooseTitle: 'Choisissez un projet',
+    chooseHint:
+      'Les projets de votre compte, de vos organisations et du dépôt ouvert dans les issues.',
+    none: 'Aucun projet',
+    noneHint: 'Ce compte et ses organisations n’ont pas encore de projet GitHub.',
+    scopeTitle: 'Projects n’est pas accessible avec ce jeton',
+    scopeHint:
+      'Il manque la portée « read:project » (« project » pour déplacer des cartes) : créez un nouveau jeton avec cette portée, ou reconnectez le compte, dans Réglages › Connecteurs.',
+    offline: 'Hors ligne : tableau du {date}',
+    views: 'Vues enregistrées',
+    layout: { board: 'Colonnes', table: 'Liste' },
+    columnsBy: 'Champ des colonnes',
+    columnsByField: 'Par {field}',
+    filter: 'Filtrer le projet',
+    filterPlaceholder: 'Filtrer : label:bug assignee:… status:…',
+    filterHelp:
+      'Comme sur GitHub : label:, assignee:, repo:, is:open, is:pr, no:status, <champ>:valeur (valeurs séparées par des virgules, « - » pour exclure) et mots du titre.',
+    count: { one: '{n} élément', other: '{n} éléments' },
+    empty: 'Aucun élément ne correspond.',
+    noValue: 'Sans {field}',
+    roadmapNote: 'Vue chronologie de GitHub : affichée ici en liste.',
+    truncated: 'Seuls les 500 premiers éléments du projet sont affichés.',
+    add: 'Ajouter une issue',
+    addTitle: 'Ajouter une issue à « {project} »',
+    addLabel: 'Issue à ajouter',
+    added: 'Issue ajoutée au projet.',
+    open: 'Ouvrir dans les issues',
+    moveTo: 'Déplacer vers',
+    draft: 'Brouillon',
+    redacted: 'Élément inaccessible avec ce compte',
+    iteration: 'Itération',
+    card: 'carte déplaçable',
+    columnLabel: '{name} ({count})',
+    dragHelp:
+      'Espace pour prendre la carte, flèches pour changer de colonne, Espace pour la poser, Échap pour annuler. Entrée l’ouvre, la touche Menu propose « Déplacer vers ».',
+  },
 };

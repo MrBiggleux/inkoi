@@ -166,6 +166,9 @@ pub enum ErrorCode {
     ConnectorPullRequestNotFound,
     /// GitHub : portée ou permission absente du jeton ; `subject` : la portée.
     ConnectorMissingScope,
+    /// Contenu plus gros que la limite (artefact de GitHub Actions…) ; `subject` : ce qui était
+    /// lu, `detail` : la limite en octets.
+    ConnectorTooLarge,
     /// GitHub : organisation protégée par SAML, jeton à y autoriser ; `subject` : l'hôte,
     /// `detail` : l'adresse d'autorisation.
     ConnectorSsoRequired,
@@ -396,6 +399,7 @@ impl From<ConnectorError> for Error {
             ConnectorCode::KeyringUnavailable => KeyringUnavailable,
             ConnectorCode::PullRequestNotFound => ConnectorPullRequestNotFound,
             ConnectorCode::MissingScope => ConnectorMissingScope,
+            ConnectorCode::TooLarge => ConnectorTooLarge,
             ConnectorCode::SsoRequired => ConnectorSsoRequired,
             ConnectorCode::OwnPullRequest => ConnectorOwnPullRequest,
             ConnectorCode::DeviceCodeExpired => ConnectorDeviceCodeExpired,

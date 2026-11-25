@@ -1,4 +1,4 @@
-import { CircleDot, Plus, RefreshCw, Search, Settings, Tag, WifiOff, X } from 'lucide-react';
+import { Plus, RefreshCw, Search, Settings, Tag, WifiOff, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Combobox, Select } from '@/bestiaire/Select';
 import { EmptyState } from '@/components/Illustration';
@@ -8,6 +8,7 @@ import { describeError, useLocale, useT } from '@/i18n';
 import { useGitHub } from '@/lib/github';
 import { useGitHubIssues } from '@/store/githubIssues';
 import { useUiStore } from '@/store/ui';
+import { GitHubTabs } from './GitHubTabs';
 import { IssueDetailPane } from './IssueDetailPane';
 import { IssueList } from './IssueList';
 import { hasFilters, parseRepo, pendingNumbers } from './issuesModel';
@@ -110,9 +111,7 @@ export default function GitHubIssues() {
   return (
     <div className="gh-issues">
       <header className="gh-head">
-        <h1>
-          <CircleDot size={20} aria-hidden /> {t('github.issues.heading')}
-        </h1>
+        <GitHubTabs current="issues" />
         {accounts.length > 1 && (
           <Select
             className="setting-select"

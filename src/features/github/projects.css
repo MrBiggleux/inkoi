@@ -1,0 +1,230 @@
+/* Tableau GitHub Projects (C3.5) : jetons de thème seulement. */
+
+.gh-project-picker {
+  min-width: min(320px, 100%);
+}
+.gh-views {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-right: 8px;
+  border-right: var(--border-line);
+}
+.gh-view {
+  min-height: 32px;
+  padding: 0 10px;
+  border: var(--border-line);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.gh-view.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.gh-project-filter {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+.gh-project-note {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+/* Colonnes (Kanban). */
+.gh-project-board {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+  padding-bottom: 8px;
+  overflow-x: auto;
+}
+.gh-project-column {
+  display: flex;
+  flex: 0 0 290px;
+  flex-direction: column;
+  min-height: 0;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-hover);
+  transition: border-color var(--motion-duration);
+}
+.gh-project-column.over {
+  border-color: var(--accent);
+}
+.gh-project-column-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.gh-project-column-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-project-column-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 60px;
+  padding: 4px 8px 10px;
+  overflow-y: auto;
+}
+.gh-project-empty {
+  margin: 8px 4px;
+  text-align: center;
+}
+.gh-project-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text);
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+}
+.gh-project-card:hover {
+  border-color: var(--border-strong);
+}
+.gh-project-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gh-project-card.dragging {
+  opacity: 0.4;
+}
+.gh-project-card.pending {
+  border-style: dashed;
+}
+.gh-project-card.overlay {
+  box-shadow: var(--shadow-md);
+  cursor: grabbing;
+}
+.gh-project-card .gh-card-head {
+  padding-right: 0;
+}
+.gh-project-card-title {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.gh-project-card .gh-card-head .gh-project-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.gh-project-chip {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+.gh-pr.open,
+.gh-pr.draft {
+  color: var(--ok);
+}
+.gh-pr.merged {
+  color: var(--accent);
+}
+.gh-pr.closed {
+  color: var(--text-faint);
+}
+
+/* Liste. */
+.gh-project-table {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.gh-project-table-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.gh-project-row {
+  display: grid;
+  grid-template-columns:
+    minmax(220px, 3fr) minmax(110px, 1fr) minmax(90px, 1fr) minmax(110px, 1fr)
+    minmax(110px, 1.2fr) minmax(110px, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 12px;
+  font-size: 0.85rem;
+}
+.gh-project-row.head {
+  height: 36px;
+  border-bottom: var(--border-line);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.gh-project-line,
+.gh-project-group {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.gh-project-line .gh-project-row {
+  border-bottom: var(--border-line);
+}
+.gh-project-row:not(.head):hover {
+  background: var(--bg-hover);
+}
+.gh-project-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.gh-project-group {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--bg-hover);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.gh-project-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gh-project-cell.title .gh-project-card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gh-project-cell.labels {
+  gap: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-tab,
+  .gh-project-column {
+    transition: none;
+  }
+}

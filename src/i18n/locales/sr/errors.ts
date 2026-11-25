@@ -72,6 +72,7 @@ export const errors: Messages['errors'] = {
   connectorApi: '{subject} je vratio grešku',
   connectorPullRequestNotFound: 'Pull request {subject} nije pronađen ili nije vidljiv ovom nalogu',
   connectorMissingScope: 'Token nema potreban opseg ({subject}): napravite novi sa tim opsegom',
+  connectorTooLarge: '{subject} premašuje dozvoljenu veličinu',
   connectorSsoRequired:
     'Organizacija je zaštićena SAML-om ({subject}): odobrite token za ovu organizaciju na GitHub-u',
   connectorOwnPullRequest: 'Ne možete odobriti niti tražiti izmene na sopstvenom pull requestu',

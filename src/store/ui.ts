@@ -12,6 +12,9 @@ export type PageDialog = {
   pageIds?: string[];
 };
 
+/** Onglet de la vue GitHub. */
+export type GitHubTab = 'issues' | 'projects';
+
 interface UiState {
   /** Vue principale : la page ouverte, la bibliothèque (#84) ou l'accueil (#88). */
   view: 'page' | 'library' | 'home' | 'github';
@@ -19,8 +22,10 @@ interface UiState {
   showLibrary: () => void;
   /** Ouvre l'accueil (une page ouverte ensuite le remplace). */
   showHome: () => void;
-  /** Issues GitHub (C3.3). */
-  showGitHub: () => void;
+  /** Vue GitHub : issues (C3.3) ou projets (C3.5). */
+  showGitHub: (tab?: GitHubTab) => void;
+  /** Onglet de la vue GitHub, gardé d'une ouverture à l'autre. */
+  githubTab: GitHubTab;
   paletteOpen: boolean;
   templatesOpen: boolean;
   /** Fenêtre des réglages ouverte. */
@@ -77,10 +82,11 @@ export const useUiStore = create<UiState>((set) => ({
     closeDrawers();
     set({ view: 'home', paletteOpen: false });
   },
-  showGitHub: () => {
+  showGitHub: (tab) => {
     closeDrawers();
-    set({ view: 'github', paletteOpen: false });
+    set((s) => ({ view: 'github', paletteOpen: false, githubTab: tab ?? s.githubTab }));
   },
+  githubTab: 'issues',
   paletteOpen: false,
   templatesOpen: false,
   settingsOpen: false,

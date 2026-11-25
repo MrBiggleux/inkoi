@@ -73,6 +73,7 @@ export const errors: Messages['errors'] = {
   connectorPullRequestNotFound: 'Pull request {subject} not found or not visible to this account',
   connectorMissingScope:
     'The token lacks the required scope ({subject}): create a new one with this scope',
+  connectorTooLarge: '{subject} is larger than allowed',
   connectorSsoRequired:
     'Organization protected by SAML ({subject}): authorize the token for this organization on GitHub',
   connectorOwnPullRequest: 'You cannot approve or request changes on your own pull request',

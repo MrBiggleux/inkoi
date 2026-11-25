@@ -17,14 +17,6 @@
   align-items: center;
   gap: 10px;
 }
-.gh-head h1 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 8px 0 0;
-  font-family: var(--font-content);
-  font-size: 1.6rem;
-}
 .gh-head .spacer,
 .gh-filters .spacer,
 .gh-detail-head .spacer {

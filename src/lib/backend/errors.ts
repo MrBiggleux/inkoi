@@ -75,6 +75,7 @@ export type ErrorCode =
   | 'connectorPullRequestNotFound'
   | 'connectorMissingScope'
   | 'connectorSsoRequired'
+  | 'connectorTooLarge'
   | 'connectorOwnPullRequest'
   | 'connectorDeviceCodeExpired'
   | 'connectorAuthorizationDenied'

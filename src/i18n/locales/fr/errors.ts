@@ -78,6 +78,7 @@ export const errors = {
   connectorPullRequestNotFound: 'Pull request {subject} introuvable ou invisible pour ce compte',
   connectorMissingScope:
     'Le jeton n’a pas la portée nécessaire ({subject}) : créez-en un nouveau avec cette portée',
+  connectorTooLarge: '{subject} dépasse la taille autorisée',
   connectorSsoRequired:
     'Organisation protégée par SAML ({subject}) : autorisez le jeton pour cette organisation sur GitHub',
   connectorOwnPullRequest:
