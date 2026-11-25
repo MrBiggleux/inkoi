@@ -1,0 +1,93 @@
+/* Réglages du client MCP (C4b.2). */
+.mcp-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mcp-servers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mcp-server {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.mcp-server-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mcp-server-head .spacer {
+  flex: 1;
+}
+.mcp-server-name {
+  font-weight: 600;
+}
+.mcp-server-kind {
+  font-size: 0.8rem;
+}
+.mcp-server-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.mcp-server-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mcp-result {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.mcp-result.ok {
+  color: var(--ok);
+}
+.mcp-result.ko {
+  color: var(--error);
+}
+.mcp-tools ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 0.8rem;
+}
+.mcp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mcp-form .mono {
+  font-family: ui-monospace, monospace;
+}
+.mcp-env {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+}
+.mcp-env-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.mcp-env-row .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+}

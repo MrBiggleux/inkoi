@@ -25,6 +25,8 @@ export interface AiToolSpec {
   inputSchema: Record<string, unknown>;
   /** Écriture : confirmation obligatoire. */
   write: boolean;
+  /** Outil d'un serveur MCP (C4b.2) : serveur et nom d'origine. */
+  mcp?: { server: string; tool: string };
 }
 
 export interface AiTools {

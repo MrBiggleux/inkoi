@@ -31,6 +31,7 @@ import { createDemoGoogleCalendar } from './demoGoogleCalendar';
 import type { Reply } from '@bestiaire/ai';
 import type { ToolLogEntry, ToolOutcome } from '../ai/tools';
 import { demoToolCatalog, demoToolReply } from './demoAiTools';
+import { createDemoMcp, MCP_CONNECTOR } from './demoMcp';
 import { createDemoGitHub, GITHUB_DEMO_ACTIONS } from './demoGitHub';
 import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
@@ -789,6 +790,7 @@ const CONNECTORS: ConnectorInfo[] = [
     actions: [],
     enabled: true,
   },
+  MCP_CONNECTOR,
   {
     id: 'webhook',
     name: 'Webhook',
@@ -911,6 +913,16 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       throw new BackendError('connectorDisabled', 'github');
   };
   const aiRuns = new Map<string, { cancelled: boolean }>();
+  /** Client MCP simulé (C4b.2). */
+  const mcp = createDemoMcp();
+  /** Outils proposables : connecteurs activés, puis outils des serveurs MCP. */
+  const toolCatalog = () =>
+    demoToolCatalog(
+      connectors,
+      connectors.some((c) => c.id === 'mcp' && c.enabled)
+        ? (mcp.catalog() as Parameters<typeof demoToolCatalog>[1])
+        : [],
+    );
   /** Journal des actions des outils de l'IA (C4b.1), comme le réglage `ai.toolLog` du cœur. */
   let toolLog: ToolLogEntry[] = [];
   // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
@@ -2092,15 +2104,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       const config = aiConfig();
       return {
         supported: !!config && config.provider !== 'copilot',
-        tools: demoToolCatalog(connectors),
+        tools: toolCatalog(),
       };
     },
     /* Un tour de conversation simulé (C4b.1) : appels d'outils GitHub, ou réponse ordinaire. */
     async aiConverse(request, onText): Promise<Reply> {
       const config = aiConfig();
       if (!config) throw new BackendError('aiNotConfigured');
-      const tools =
-        request.tools && config.provider !== 'copilot' ? demoToolCatalog(connectors) : [];
+      const tools = request.tools && config.provider !== 'copilot' ? toolCatalog() : [];
       const reply =
         demoToolReply(request.messages, tools) ??
         ({
@@ -2132,7 +2143,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     /* Même règle que le cœur (`ai_tools::authorize`) : une écriture sans accord est bloquée. */
     async aiToolRun(name, input, decision) {
-      const spec = demoToolCatalog(connectors).find((t) => t.name === name);
+      const spec = toolCatalog().find((t) => t.name === name);
       if (!spec) throw new BackendError('aiToolUnknown', name);
       const outcome: ToolOutcome =
         decision === 'refused' ? 'refused' : spec.write && decision === 'auto' ? 'blocked' : 'run';
@@ -2156,7 +2167,13 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         return { outcome, value: null };
       }
       try {
-        const value = await this.invokeConnector(spec.connector, spec.action, input);
+        const value = spec.mcp
+          ? await this.invokeConnector('mcp', 'call', {
+              server: spec.mcp.server,
+              tool: spec.mcp.tool,
+              arguments: input,
+            })
+          : await this.invokeConnector(spec.connector, spec.action, input);
         entry.ok = true;
         return { outcome, value };
       } catch (error) {
@@ -2291,9 +2308,11 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (id === 'confluence') return structuredClone(confluenceConfig) as T;
       if (id === 'notion') return { hasToken: notion.hasToken } as T;
       if (id === 'onenote') return structuredClone(onenote.config) as T;
+      if (id === 'mcp') return mcp.config() as T;
       return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
     },
     async setConnectorConfig<T>(id: string, config: T) {
+      if (id === 'mcp') return mcp.setConfig(config as Parameters<typeof mcp.setConfig>[0]) as T;
       if (id === 'github') return github.setConfig(config as GitHubConfig) as T;
       if (id === 'google-calendar')
         return googleCalendar.setConfig(config as GoogleCalendarConfig) as T;
@@ -2341,6 +2360,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (!connector.enabled) throw new BackendError('connectorDisabled', id);
       await wait(150);
       if (id === 'webhook') return { status: 200 } as T;
+      if (id === 'mcp')
+        return structuredClone(mcp.invoke(action, (input ?? {}) as Record<string, unknown>)) as T;
       if (id === 'github')
         return structuredClone(
           await github.invoke(action, (input ?? {}) as Record<string, unknown>),

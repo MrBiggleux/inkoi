@@ -19,6 +19,7 @@ export const connectors: Messages['connectors'] = {
     writePages: 'Izmena stranica',
   },
   network: {
+    mcp: 'Pristup mreži: samo HTTP MCP serveri koje dodate; stdio serveri su programi pokrenuti na ovom uređaju',
     jira: 'Pristup mreži: samo vaši Jira sajtovi',
     googleCalendar: 'Pristup mreži: samo Google (Google Kalendar API, prijava, iCal adrese)',
     confluence: 'Pristup mreži: samo vaši Confluence sajtovi',
@@ -84,4 +85,42 @@ export const connectors: Messages['connectors'] = {
   enableToShow: 'Uključite {product} konektor da biste prikazali {what}.',
   addSiteToShow:
     'Dodajte svoj {product} sajt (Cloud ili sopstveni server) da biste prikazali {what}.',
+  mcp: {
+    intro:
+      'Povežite MCP (Model Context Protocol) servere: njihovi alati se nude Asistentu kada je „Alati konektora” uključeno, a svaki poziv čeka vašu saglasnost. Stdio server je program pokrenut na ovom uređaju: dodajte samo one kojima verujete.',
+    empty: 'Još nema servera.',
+    add: 'Dodaj server',
+    addTitle: 'Dodaj MCP server',
+    editTitle: 'Izmeni MCP server',
+    name: 'Naziv',
+    namePlaceholder: 'Moj server',
+    transport: 'Vrsta',
+    stdio: 'Lokalni program (stdio)',
+    http: 'Udaljeni server (HTTP)',
+    command: 'Komanda',
+    args: 'Argumenti (jedan po redu)',
+    env: 'Promenljive okruženja',
+    envHint:
+      'Njihove vrednosti se čuvaju u sistemskom privesku za ključeve i više se ne prikazuju.',
+    envName: 'Naziv promenljive',
+    envValue: 'Vrednost',
+    addEnv: 'Dodaj promenljivu',
+    removeEnv: 'Ukloni promenljivu {name}',
+    url: 'Adresa',
+    token: 'Token (šalje se kao Authorization: Bearer)',
+    tokenOptional: 'Opciono',
+    secretSaved: 'Sačuvano (ostavite prazno da ga zadržite)',
+    confirmHint:
+      'Svaki poziv alata ovog servera od strane Asistenta biće vam zatražen i zabeležen u dnevniku akcija.',
+    save: 'Sačuvaj',
+    enabled: 'Server {name} uključen',
+    test: 'Testiraj',
+    testing: 'Povezivanje…',
+    toolsFound: { one: '{count} alat', few: '{count} alata', other: '{count} alata' },
+    edit: 'Izmeni',
+    remove: 'Ukloni',
+    removeTitle: 'Ukloniti server {name}?',
+    removeMessage:
+      'Njegove tajne se brišu iz priveska za ključeve; Asistent više neće videti njegove alate.',
+  },
 };

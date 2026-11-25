@@ -931,6 +931,18 @@ réexportent et gardent l'état, le collage et les demandes groupées). `crates/
   chemin que `connectors_invoke`, journal `ai.toolLog` de 200 entrées), `ai_tool_log(_clear)`. Boucle de conversation pure
   (`lib/ai/tools.ts`, `runToolConversation`) : lectures automatiques, accord demandé pour chaque écriture (carte
   `ConfirmWrite`), six tours au plus. La garde du journal verrouillé s'applique avant l'envoi.
+- **Client MCP** (C4b.2) : connecteur `mcp` (`crates/inkoi-connectors/src/mcp/`). Réglages `{ servers: [{ id, name,
+enabled, transport }] }`, transport stdio (`command`, `args`, `env: [{ id, secret }]`) ou HTTP (`url`, `token`) ; secrets
+  au trousseau par les champs `secret` / `token` (`credentials`), gardés quand l'interface les renvoie vides (`merge`),
+  jamais rendus (`public` : `hasToken`, `hasSecret`). `protocol.rs` : JSON-RPC 2.0, `initialize` (2025-06-18, aucune
+  capacité cliente : le serveur ne peut rien demander d'autre qu'un `ping`), `tools/list` paginé, lecture des résultats.
+  `session.rs` : flux ligne à ligne générique (stdio, ou mémoire dans les tests), processus lancé sans shell
+  (`kill_on_drop`, `cmd /C` sous Windows pour `npx`), fin de `stderr` gardée pour expliquer un échec, 16 Mo par message.
+  `http.rs` : Streamable HTTP (réponses JSON ou SSE, `Mcp-Session-Id`, `DELETE` en fin de session). Une session par
+  action ; liste des outils gardée dix minutes (`catalog`). Outils proposés à l'IA par `ai_tools::mcp_catalog`
+  (`mcp__<serveur>__<outil>`, **toujours des écritures**) et appelés par l'action `call`. Essai de bout en bout :
+  `tests/mcp_stdio.rs` lance le serveur de référence `examples/mcp_reference_server.rs` ; contre un serveur réel :
+  `cargo run -p inkoi-connectors --example mcp_probe -- stdio npx -y @modelcontextprotocol/server-everything`.
 - **Statistiques GitHub** (C3.9) : onglet « Statistiques » (`GitHubStats.tsx`, chargé à la demande), état dans
   `store/githubStats.ts`, règles pures dans `features/github/statsModel.ts` (échelle, barres, mémoire du dépôt et de la
   période), graphique `WeekChart.tsx` (SVG, séries `--series-1` / `--series-2`, survol et flèches, tableau des

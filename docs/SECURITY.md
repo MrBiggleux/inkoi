@@ -76,3 +76,15 @@ l'utilisateur coche « Outils des connecteurs » (désactivé par défaut, non d
 - **Données envoyées** : les résultats des lectures partent au fournisseur d'IA choisi, comme le reste de la
   discussion. Les pages ne sont pas des outils : seule la page jointe sur accord est envoyée, jamais un journal
   verrouillé.
+
+### Serveurs MCP (C4b.2)
+
+- **Outils toujours confirmés** : un outil d'un serveur MCP est une écriture pour Inkoi, quoi qu'il annonce
+  (`ai_tools::mcp_catalog`) ; il ne part qu'après « Autoriser », et chaque appel est journalisé.
+- **Programmes locaux (stdio)** : lancés sur l'appareil avec les droits de l'utilisateur, sans interpréteur de commandes
+  (aucun argument n'est interprété), arrêtés en fin de session. Inkoi ne lance que les commandes saisies dans les
+  réglages ; l'aide et l'écran de réglages rappellent de n'ajouter que des serveurs de confiance.
+- **Secrets** : jeton HTTP et valeurs des variables d'environnement au trousseau du système, jamais en base ni rendus à
+  l'interface.
+- **Aucune capacité cliente** : Inkoi ne déclare ni échantillonnage, ni racines, ni questions ; un serveur ne peut donc
+  ni faire appeler un modèle, ni lire des fichiers par Inkoi. Ses demandes reçoivent « méthode inconnue » (sauf `ping`).

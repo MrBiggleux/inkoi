@@ -33,3 +33,47 @@ describe('Outils de l’IA dans la démo (C4b.1), même règle que le cœur', ()
     expect(await demo.aiToolLog()).toEqual([]);
   });
 });
+
+describe('Outils MCP dans la démo (C4b.2)', () => {
+  it('outils des serveurs activés, toujours des écritures, appel par le connecteur', async () => {
+    const demo = createDemoBackend();
+    await demo.setSetting('ai.provider', { provider: 'local', model: 'demo' });
+    expect((await demo.aiTools()).tools.some((t) => t.connector === 'mcp')).toBe(false);
+    await demo.setConnectorEnabled('mcp', true);
+    const tools = (await demo.aiTools()).tools.filter((t) => t.connector === 'mcp');
+    expect(tools.map((t) => t.name)).toEqual([
+      'mcp__reference__echo',
+      'mcp__reference__add',
+      'mcp__reference__now',
+    ]);
+    expect(tools.every((t) => t.write)).toBe(true);
+    await expect(
+      demo.aiToolRun('mcp__reference__add', { a: 2, b: 3 }, 'auto'),
+    ).rejects.toMatchObject({ code: 'aiToolNotConfirmed' });
+    const done = await demo.aiToolRun('mcp__reference__add', { a: 2, b: 3 }, 'confirmed');
+    expect(done.value).toMatchObject({ isError: false, text: '5' });
+
+    // Secrets : gardés quand ils reviennent vides, jamais rendus.
+    await demo.setConnectorConfig('mcp', {
+      servers: [
+        {
+          id: 'h',
+          name: 'Distant',
+          enabled: true,
+          transport: { type: 'http', url: 'https://mcp.exemple.fr/mcp', token: 'jeton' },
+        },
+      ],
+    });
+    const shown = await demo.setConnectorConfig('mcp', {
+      servers: [
+        {
+          id: 'h',
+          name: 'Distant',
+          enabled: true,
+          transport: { type: 'http', url: 'https://mcp.exemple.fr/mcp', token: '' },
+        },
+      ],
+    });
+    expect(shown).toMatchObject({ servers: [{ transport: { token: '', hasToken: true } }] });
+  });
+});

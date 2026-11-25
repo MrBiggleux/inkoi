@@ -11,8 +11,10 @@
 use bestiaire_ai::{Message, Reply, Request, StreamEvent, Tool};
 use chrono::{SecondsFormat, Utc};
 use inkoi_connectors::ai_tools::{
-    abbreviate, authorize, catalog, push_log, read_log, Decision, Outcome, ToolLogEntry, ToolSpec, LOG_TEXT,
+    abbreviate, authorize, catalog, mcp_catalog, push_log, read_log, Decision, Outcome, ToolLogEntry, ToolSpec,
+    LOG_TEXT,
 };
+use inkoi_connectors::mcp::{ServerTools, MCP};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, State};
@@ -34,8 +36,18 @@ pub struct AiTools {
     pub tools: Vec<ToolSpec>,
 }
 
+/// Outils proposables : actions des connecteurs activés, puis outils des serveurs MCP (C4b.2 ;
+/// un serveur injoignable n'en donne simplement aucun).
 async fn current_tools(state: &AppState) -> Vec<ToolSpec> {
-    catalog(&state.connectors.read().await.list())
+    let list = state.connectors.read().await.list();
+    let mut tools = catalog(&list);
+    if list.iter().any(|c| c.enabled && c.manifest.id == MCP) {
+        if let Ok(value) = invoke_connector(state, MCP.into(), "catalog".into(), json!({})).await {
+            let servers: Vec<ServerTools> = serde_json::from_value(value).unwrap_or_default();
+            tools.extend(mcp_catalog(&servers));
+        }
+    }
+    tools
 }
 
 #[tauri::command]
@@ -180,7 +192,14 @@ pub async fn ai_tool_run(
             })
         }
         Outcome::Run => {
-            let result = invoke_connector(&state, tool.connector.clone(), tool.action.clone(), input).await;
+            let result = match &tool.mcp {
+                // Outil d'un serveur MCP : par l'action `call` du connecteur.
+                Some(target) => {
+                    let call = json!({ "server": target.server, "tool": target.tool, "arguments": input });
+                    invoke_connector(&state, MCP.into(), "call".into(), call).await
+                }
+                None => invoke_connector(&state, tool.connector.clone(), tool.action.clone(), input).await,
+            };
             entry.ok = result.is_ok();
             entry.error = result.as_ref().err().map(|e| format!("{:?}", e.code));
             log(&state, entry).await?;

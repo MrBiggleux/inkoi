@@ -12,6 +12,7 @@ pub mod ai_tools;
 pub mod github;
 pub mod github_offline;
 pub mod google_calendar;
+pub mod mcp;
 pub mod notion;
 pub mod oauth;
 pub mod onenote;
@@ -43,6 +44,7 @@ pub fn registry(client: &ClientConfig) -> ConnectorRegistry {
     registry.register(Arc::new(InkoiGitHub::new(client.clone())));
     registry.register(Arc::new(GoogleCalendarConnector::new()));
     registry.register(Arc::new(NotionConnector::new()));
+    registry.register(Arc::new(mcp::McpConnector::new()));
     registry
 }
 
@@ -101,7 +103,15 @@ mod tests {
         let ids: Vec<_> = registry.list().into_iter().map(|c| c.manifest.id).collect();
         assert_eq!(
             ids,
-            ["confluence", "github", "google-calendar", "jira", "notion", "webhook"]
+            [
+                "confluence",
+                "github",
+                "google-calendar",
+                "jira",
+                "mcp",
+                "notion",
+                "webhook"
+            ]
         );
         // Tous désactivés par défaut.
         assert!(registry.list().iter().all(|c| !c.enabled));

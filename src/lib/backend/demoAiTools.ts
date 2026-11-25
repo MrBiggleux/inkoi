@@ -46,26 +46,62 @@ const GITHUB_READS = new Set([
 const isRead = (connector: string, action: string) =>
   connector === 'github' && GITHUB_READS.has(action);
 
-export function demoToolCatalog(connectors: readonly ConnectorInfo[]): AiToolSpec[] {
-  return connectors
-    .filter((c) => c.enabled)
-    .flatMap((c) =>
-      c.actions
-        .filter((a) => !HIDDEN.has(a.id))
-        .map((a) => {
-          const write = !isRead(c.id, a.id);
-          return {
-            name: `${c.id}__${a.id}`,
-            connector: c.id,
-            connectorName: c.name,
-            action: a.id,
-            title: a.title,
-            description: `${c.name} — ${a.title} : ${a.description}${write ? " (écriture : l'utilisateur doit la confirmer)" : ''}`,
-            inputSchema: a.inputSchema as Record<string, unknown>,
-            write,
-          };
-        }),
-    );
+/** Outils d'un serveur MCP (action `catalog` du connecteur). */
+export interface DemoServerTools {
+  server: string;
+  serverName: string;
+  tools: {
+    name: string;
+    title?: string;
+    description: string;
+    inputSchema: Record<string, unknown>;
+  }[];
+}
+
+/** Nom d'outil MCP (`ai_tools::mcp_tool_name`) : `mcp__<serveur>__<outil>`, 64 caractères. */
+export const mcpToolName = (server: string, tool: string) =>
+  `mcp__${server}__${tool.replace(/[^A-Za-z0-9_-]/g, '_')}`.slice(0, 64);
+
+export function demoToolCatalog(
+  connectors: readonly ConnectorInfo[],
+  mcpServers: readonly DemoServerTools[] = [],
+): AiToolSpec[] {
+  // Outils MCP : toujours des écritures (`ai_tools::mcp_catalog`).
+  const mcpTools: AiToolSpec[] = mcpServers.flatMap((s) =>
+    s.tools.map((tool) => ({
+      name: mcpToolName(s.server, tool.name),
+      connector: 'mcp',
+      connectorName: s.serverName,
+      action: tool.name,
+      title: tool.title ?? tool.name,
+      description: `${s.serverName} (MCP) — ${tool.title ?? tool.name} : ${tool.description} (l'utilisateur doit confirmer chaque appel)`,
+      inputSchema: tool.inputSchema,
+      write: true,
+      mcp: { server: s.server, tool: tool.name },
+    })),
+  );
+  return [
+    ...connectors
+      .filter((c) => c.enabled && c.id !== 'mcp')
+      .flatMap((c) =>
+        c.actions
+          .filter((a) => !HIDDEN.has(a.id))
+          .map((a) => {
+            const write = !isRead(c.id, a.id);
+            return {
+              name: `${c.id}__${a.id}`,
+              connector: c.id,
+              connectorName: c.name,
+              action: a.id,
+              title: a.title,
+              description: `${c.name} — ${a.title} : ${a.description}${write ? " (écriture : l'utilisateur doit la confirmer)" : ''}`,
+              inputSchema: a.inputSchema as Record<string, unknown>,
+              write,
+            };
+          }),
+      ),
+    ...mcpTools,
+  ];
 }
 
 const REPO = 'camille-demo/carnet';
@@ -91,6 +127,10 @@ export function demoToolReply(
           ? "D'accord, je n'ai rien publié. Dites-moi si vous voulez changer le texte."
           : `L'action n'a pas abouti : ${result.content}`,
       );
+    if (result.name.startsWith('mcp__')) {
+      const out = JSON.parse(result.content) as { text?: string };
+      return reply(`Le serveur MCP a répondu : **${out.text ?? ''}**`);
+    }
     if (result.name === 'github__comment_issue') {
       const url = (JSON.parse(result.content) as { url?: string }).url;
       return reply(
@@ -110,6 +150,29 @@ export function demoToolReply(
   }
   const question = textOf(last).split('---\n').pop() ?? '';
   const has = (name: string) => tools.some((t) => t.name === name);
+  // Outil MCP : « echo … » ou « additionne a et b » vers le premier serveur qui l'a.
+  const mcpEcho = tools.find((t) => t.mcp?.tool === 'echo');
+  const mcpAdd = tools.find((t) => t.mcp?.tool === 'add');
+  const numbers = /(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/.exec(question);
+  if (mcpAdd && /additionn|somme|\badd\b/i.test(question) && numbers)
+    return reply('Je demande le calcul au serveur MCP ; il partira après votre accord.', [
+      {
+        id: `demo-${Date.now()}`,
+        name: mcpAdd.name,
+        arguments: {
+          a: Number(numbers[1].replace(',', '.')),
+          b: Number(numbers[2].replace(',', '.')),
+        },
+      },
+    ]);
+  if (mcpEcho && /\b(echo|mcp)\b/i.test(question))
+    return reply("J'envoie le message au serveur MCP ; il partira après votre accord.", [
+      {
+        id: `demo-${Date.now()}`,
+        name: mcpEcho.name,
+        arguments: { message: question.replace(/.*?\b(echo|mcp)\b\s*:?\s*/i, '') || 'Bonjour' },
+      },
+    ]);
   const comment = /comment\w*\s.*#(\d+)/i.exec(question);
   if (comment && has('github__comment_issue'))
     return reply('Je prépare le commentaire ; il partira après votre accord.', [

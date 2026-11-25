@@ -12,6 +12,8 @@
 //!   gardé, [`MAX_LOG`] entrées au plus, les plus récentes d'abord.
 
 use bestiaire_connectors::ConnectorInfo;
+
+use crate::mcp::{ServerTools, MCP};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -97,6 +99,80 @@ pub struct ToolSpec {
     pub input_schema: Value,
     /// Écriture : jamais sans la confirmation de l'utilisateur.
     pub write: bool,
+    /// Outil d'un serveur MCP (C4b.2) : l'appel passe par l'action `call` du connecteur `mcp`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp: Option<McpTarget>,
+}
+
+/// Serveur et nom d'origine d'un outil MCP.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct McpTarget {
+    pub server: String,
+    pub tool: String,
+}
+
+/// Longueur maximale d'un nom d'outil chez les fournisseurs.
+pub const MAX_NAME: usize = 64;
+
+/// Nom d'outil d'un outil MCP : `mcp__<serveur>__<outil>`, caractères hors `[A-Za-z0-9_-]`
+/// remplacés, 64 caractères au plus.
+pub fn mcp_tool_name(server: &str, tool: &str) -> String {
+    let clean: String = tool
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let name = format!("{MCP}{SEPARATOR}{server}{SEPARATOR}{clean}");
+    name.chars().take(MAX_NAME).collect()
+}
+
+/// Outils des serveurs MCP : **toujours des écritures** (le client ne peut pas savoir ce que fait
+/// l'outil d'un serveur tiers), noms rendus uniques.
+pub fn mcp_catalog(servers: &[ServerTools]) -> Vec<ToolSpec> {
+    let mut seen = std::collections::HashSet::new();
+    servers
+        .iter()
+        .flat_map(|s| s.tools.iter().map(move |t| (s, t)))
+        .filter_map(|(server, tool)| {
+            let mut name = mcp_tool_name(&server.server, &tool.name);
+            let mut n = 2;
+            while !seen.insert(name.clone()) {
+                let suffix = format!("_{n}");
+                name = mcp_tool_name(&server.server, &tool.name)
+                    .chars()
+                    .take(MAX_NAME - suffix.len())
+                    .collect::<String>()
+                    + &suffix;
+                n += 1;
+                if n > 99 {
+                    return None;
+                }
+            }
+            let title = tool.title.clone().unwrap_or_else(|| tool.name.clone());
+            Some(ToolSpec {
+                name,
+                connector: MCP.into(),
+                connector_name: server.server_name.clone(),
+                action: tool.name.clone(),
+                description: format!(
+                    "{} (MCP) — {title} : {} (l'utilisateur doit confirmer chaque appel)",
+                    server.server_name, tool.description
+                ),
+                title,
+                input_schema: tool.input_schema.clone(),
+                write: true,
+                mcp: Some(McpTarget {
+                    server: server.server.clone(),
+                    tool: tool.name.clone(),
+                }),
+            })
+        })
+        .collect()
 }
 
 /// Nom d'outil d'une action.
@@ -121,7 +197,9 @@ pub fn is_read(connector: &str, action: &str) -> bool {
 pub fn catalog(connectors: &[ConnectorInfo]) -> Vec<ToolSpec> {
     connectors
         .iter()
-        .filter(|c| c.enabled)
+        // Le connecteur MCP n'expose pas ses actions génériques : ses outils viennent des serveurs
+        // ([`mcp_catalog`]).
+        .filter(|c| c.enabled && c.manifest.id != MCP)
         .flat_map(|c| {
             let manifest = &c.manifest;
             manifest
@@ -143,6 +221,7 @@ pub fn catalog(connectors: &[ConnectorInfo]) -> Vec<ToolSpec> {
                         description,
                         input_schema: a.input_schema.clone(),
                         write,
+                        mcp: None,
                     }
                 })
         })
@@ -256,6 +335,38 @@ mod tests {
             Some(("google-calendar", "events"))
         );
         assert_eq!(split_name("issues"), None);
+    }
+
+    #[test]
+    fn mcp_tools_are_always_writes_with_safe_unique_names() {
+        use crate::mcp::protocol::McpTool;
+        let tool = |name: &str| McpTool {
+            name: name.into(),
+            title: None,
+            description: "d".into(),
+            input_schema: json!({ "type": "object" }),
+        };
+        let servers = [ServerTools {
+            server: "fs".into(),
+            server_name: "Fichiers".into(),
+            tools: vec![tool("read.file"), tool("read_file"), tool(&"x".repeat(80))],
+            error: None,
+        }];
+        let tools = mcp_catalog(&servers);
+        let names: Vec<_> = tools.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names[0], "mcp__fs__read_file");
+        assert_eq!(names[1], "mcp__fs__read_file_2");
+        assert_eq!(names[2].len(), MAX_NAME);
+        assert!(tools.iter().all(|t| t.write));
+        assert_eq!(
+            tools[0].mcp,
+            Some(McpTarget {
+                server: "fs".into(),
+                tool: "read.file".into()
+            })
+        );
+        // Les actions génériques du connecteur MCP ne sont pas des outils.
+        assert!(catalog(&[info("mcp", true, &["call", "catalog"])]).is_empty());
     }
 
     #[test]

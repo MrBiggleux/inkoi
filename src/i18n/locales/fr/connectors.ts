@@ -23,6 +23,7 @@ export const connectors = {
   },
   /** Permission réseau quand les hôtes viennent des réglages de l'utilisateur. */
   network: {
+    mcp: 'Accès réseau : uniquement les serveurs MCP HTTP que vous ajoutez ; les serveurs stdio sont des programmes lancés sur cet appareil',
     jira: 'Accès réseau : uniquement vos sites Jira',
     googleCalendar:
       'Accès réseau : uniquement Google (API Google Agenda, connexion, adresses iCal)',
@@ -88,4 +89,41 @@ export const connectors = {
     'Dernière version enregistrée : {product} se met à jour dans l’application de bureau et mobile.',
   enableToShow: 'Activez le connecteur {product} pour afficher {what}.',
   addSiteToShow: 'Ajoutez votre site {product} (Cloud ou auto-hébergé) pour afficher {what}.',
+  /** Client MCP (C4b.2) : `McpSettings`. */
+  mcp: {
+    intro:
+      "Branchez des serveurs MCP (Model Context Protocol) : leurs outils sont proposés à l'Assistant quand « Outils des connecteurs » est coché, et chaque appel attend votre accord. Un serveur stdio est un programme lancé sur cet appareil : n'ajoutez que ceux en qui vous avez confiance.",
+    empty: 'Aucun serveur pour le moment.',
+    add: 'Ajouter un serveur',
+    addTitle: 'Ajouter un serveur MCP',
+    editTitle: 'Modifier le serveur MCP',
+    name: 'Nom',
+    namePlaceholder: 'Mon serveur',
+    transport: 'Type',
+    stdio: 'Programme local (stdio)',
+    http: 'Serveur distant (HTTP)',
+    command: 'Commande',
+    args: 'Arguments (un par ligne)',
+    env: "Variables d'environnement",
+    envHint: 'Leurs valeurs sont rangées dans le trousseau du système, jamais réaffichées.',
+    envName: 'Nom de la variable',
+    envValue: 'Valeur',
+    addEnv: 'Ajouter une variable',
+    removeEnv: 'Retirer la variable {name}',
+    url: 'Adresse',
+    token: 'Jeton (envoyé en Authorization: Bearer)',
+    tokenOptional: 'Facultatif',
+    secretSaved: 'Enregistré (laisser vide pour le garder)',
+    confirmHint:
+      "Chaque appel d'un outil de ce serveur par l'Assistant vous sera demandé et noté dans le journal des actions.",
+    save: 'Enregistrer',
+    enabled: 'Serveur {name} activé',
+    test: 'Tester',
+    testing: 'Connexion…',
+    toolsFound: { one: '{count} outil', other: '{count} outils' },
+    edit: 'Modifier',
+    remove: 'Retirer',
+    removeTitle: 'Retirer le serveur {name} ?',
+    removeMessage: "Ses secrets sont effacés du trousseau ; l'Assistant ne verra plus ses outils.",
+  },
 };

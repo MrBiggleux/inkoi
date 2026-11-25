@@ -4,12 +4,14 @@ import { useConfluence } from '@/lib/confluence';
 import { GITHUB, useGitHub } from '@/lib/github';
 import { GOOGLE_CALENDAR, useGoogleCalendar } from '@/lib/googleCalendar';
 import { useJira } from '@/lib/jira';
+import { MCP, useMcp } from '@/lib/mcp';
 import { useNotion } from '@/lib/notion';
 import { ONENOTE, useOneNote } from '@/lib/onenote';
 import { ConfluenceSettings } from './ConfluenceSettings';
 import { GitHubSettings } from './GitHubSettings';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { JiraSettings } from './JiraSettings';
+import { McpSettings } from './McpSettings';
 import { NotionSettings } from './NotionSettings';
 import { OneNoteSettings } from './OneNoteSettings';
 
@@ -67,6 +69,13 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
     load: () => useNotion.getState().load(),
     get network() {
       return t('connectors.network.notion');
+    },
+  },
+  [MCP]: {
+    Settings: McpSettings,
+    load: () => useMcp.getState().load(),
+    get network() {
+      return t('connectors.network.mcp');
     },
   },
   [ONENOTE]: {
