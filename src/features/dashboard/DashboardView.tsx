@@ -11,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   StickyNote,
+  Ticket,
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
@@ -48,7 +49,8 @@ import {
   type Widget,
   type WidgetType,
 } from './model';
-import { WidgetDialog } from './WidgetDialog';
+import type { JiraSnapshot } from './jira';
+import { WidgetDialog, type DraftWidget } from './WidgetDialog';
 import { ChartBody, ListBody, MetricBody, TimelineBody } from './widgets';
 import './dashboard.css';
 
@@ -57,6 +59,10 @@ import './dashboard.css';
 const GitHubBody = lazy(() => import('./GitHubWidget').then((m) => ({ default: m.GitHubBody })));
 const GitHubWidgetDialog = lazy(() =>
   import('./GitHubWidgetDialog').then((m) => ({ default: m.GitHubWidgetDialog })),
+);
+const JiraBody = lazy(() => import('./JiraWidget').then((m) => ({ default: m.JiraBody })));
+const JiraWidgetDialog = lazy(() =>
+  import('./JiraWidgetDialog').then((m) => ({ default: m.JiraWidgetDialog })),
 );
 
 const ICONS: Record<WidgetType, LucideIcon> = {
@@ -67,6 +73,7 @@ const ICONS: Record<WidgetType, LucideIcon> = {
   count: Hash,
   note: StickyNote,
   github: GitPullRequest,
+  jira: Ticket,
 };
 
 const KNOWN = new Set<string>(WIDGET_TYPES);
@@ -141,8 +148,17 @@ function Board({
   useEffect(() => {
     void run();
   }, [key, run]);
-  // Rafraîchir relit aussi GitHub : les widgets GitHub suivent ce compteur.
+  // Rafraîchir relit aussi GitHub et Jira : leurs widgets suivent ce compteur.
   const [nonce, setNonce] = useState(0);
+  // Dernier résultat Jira gardé dans son widget (C6.5) : relu hors ligne.
+  const cacheJira = useCallback(
+    (id: string, last: JiraSnapshot) =>
+      commit((c) => {
+        const widget = c.widgets.find((w) => w.id === id);
+        return widget ? updateWidget(c, id, { view: { ...widget.view, last } }) : c;
+      }),
+    [commit],
+  );
   const refresh = useCallback(() => {
     setNonce((n) => n + 1);
     void run();
@@ -314,6 +330,7 @@ function Board({
               result={results.get(widget.id)}
               running={running}
               nonce={nonce}
+              onCache={cacheJira}
               onKeyDown={onKeyDown}
               onEdit={setEditing}
               onRemove={remove}
@@ -335,11 +352,10 @@ function Board({
       <div className="sr-only" role="status" aria-live="polite">
         {live}
       </div>
-      {editing &&
-      (editing === 'github' || (typeof editing !== 'string' && editing.view.type === 'github')) ? (
+      {editing && (
         <Suspense fallback={null}>
-          <GitHubWidgetDialog
-            initial={typeof editing === 'string' ? null : editing}
+          <EditDialog
+            editing={editing}
             onClose={() => setEditing(null)}
             onSave={(widget, isNew) => {
               commit((c) => (isNew ? addWidget(c, widget) : updateWidget(c, widget.id!, widget)));
@@ -347,18 +363,34 @@ function Board({
             }}
           />
         </Suspense>
-      ) : editing ? (
-        <WidgetDialog
-          initial={typeof editing === 'string' ? null : editing}
-          kind={typeof editing === 'string' ? editing : null}
-          onClose={() => setEditing(null)}
-          onSave={(widget, isNew) => {
-            commit((c) => (isNew ? addWidget(c, widget) : updateWidget(c, widget.id!, widget)));
-            setEditing(null);
-          }}
-        />
-      ) : null}
+      )}
     </div>
+  );
+}
+
+/** Fenêtre de réglage d'un widget : celle de son type (GitHub et Jira ont la leur). */
+function EditDialog({
+  editing,
+  onClose,
+  onSave,
+}: {
+  editing: Widget | WidgetType;
+  onClose: () => void;
+  onSave: (widget: DraftWidget, isNew: boolean) => void;
+}) {
+  const initial = typeof editing === 'string' ? null : editing;
+  const type = typeof editing === 'string' ? editing : editing.view.type;
+  if (type === 'github')
+    return <GitHubWidgetDialog initial={initial} onClose={onClose} onSave={onSave} />;
+  if (type === 'jira')
+    return <JiraWidgetDialog initial={initial} onClose={onClose} onSave={onSave} />;
+  return (
+    <WidgetDialog
+      initial={initial}
+      kind={typeof editing === 'string' ? editing : null}
+      onClose={onClose}
+      onSave={onSave}
+    />
   );
 }
 
@@ -368,6 +400,7 @@ const WidgetCard = memo(function WidgetCard({
   result,
   running,
   nonce,
+  onCache,
   onKeyDown,
   onEdit,
   onRemove,
@@ -377,6 +410,7 @@ const WidgetCard = memo(function WidgetCard({
   result: WidgetResult | undefined;
   running: boolean;
   nonce: number;
+  onCache: (id: string, last: JiraSnapshot) => void;
   onKeyDown: (event: KeyboardEvent, widget: Widget) => void;
   onEdit: (widget: Widget) => void;
   onRemove: (widget: Widget) => void;
@@ -429,7 +463,13 @@ const WidgetCard = memo(function WidgetCard({
         </button>
       </header>
       <div className="dashboard-widget-body">
-        <WidgetBody widget={widget} result={result} running={running} nonce={nonce} />
+        <WidgetBody
+          widget={widget}
+          result={result}
+          running={running}
+          nonce={nonce}
+          onCache={onCache}
+        />
       </div>
       <span
         className="dashboard-resize"
@@ -448,11 +488,13 @@ function WidgetBody({
   result,
   running,
   nonce,
+  onCache,
 }: {
   widget: Widget;
   result: WidgetResult | undefined;
   running: boolean;
   nonce: number;
+  onCache: (id: string, last: JiraSnapshot) => void;
 }) {
   const t = useT();
   const type = widget.view.type;
@@ -463,6 +505,13 @@ function WidgetBody({
     return (
       <Suspense fallback={<p className="faint">{t('dashboard.computing')}</p>}>
         <GitHubBody widget={widget} nonce={nonce} />
+      </Suspense>
+    );
+  }
+  if (type === 'jira') {
+    return (
+      <Suspense fallback={<p className="faint">{t('dashboard.computing')}</p>}>
+        <JiraBody widget={widget} nonce={nonce} onCache={onCache} />
       </Suspense>
     );
   }

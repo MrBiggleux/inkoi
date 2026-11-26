@@ -1,4 +1,4 @@
-/** Tableau de bord (C6.1 à C6.3) : grille de widgets, requêtes calculées par le cœur. */
+/** Tableau de bord (C6.1 à C6.5) : grille de widgets, requêtes calculées par le cœur. */
 export const dashboard = {
   label: 'Tableau de bord',
   add: 'Ajouter un widget',
@@ -31,6 +31,7 @@ export const dashboard = {
     count: 'Nombre de lignes',
     note: 'Note',
     github: 'GitHub',
+    jira: 'Jira',
   },
   errors: {
     pageNotFound: "La base n'existe plus.",
@@ -139,6 +140,44 @@ export const dashboard = {
     layouts: { list: 'Liste', board: 'Kanban' },
     noProject: 'Aucun projet ouvert pour ce compte.',
     limit: 'Éléments affichés',
+  },
+  jira: {
+    notReady: 'Jira n’est pas connecté.',
+    connect: 'Configurer Jira',
+    missing: {
+      filter: 'Choisissez un filtre dans les réglages du widget.',
+      jql: 'Saisissez une requête JQL dans les réglages du widget.',
+      board: 'Choisissez un tableau dans les réglages du widget.',
+    },
+    stale: 'Hors ligne : résultat {when}',
+    issues: { one: 'ticket', other: 'tickets' },
+    none: 'Aucun ticket.',
+    open: 'Ouvrir dans Jira',
+    columns: 'Colonnes du tableau',
+    titlePlaceholder: 'Mes tickets',
+    source: 'Tickets',
+    sources: {
+      mine: 'Mes tickets en cours',
+      filter: 'Filtre enregistré',
+      jql: 'Requête JQL',
+      board: 'Tableau d’un projet',
+    },
+    filter: 'Filtre',
+    chooseFilter: 'Choisir un filtre',
+    project: 'Projet (facultatif)',
+    findBoards: 'Chercher',
+    board: 'Tableau',
+    chooseBoard: 'Choisir un tableau',
+    noBoard: 'Aucun tableau trouvé.',
+    display: 'Affichage',
+    displays: { list: 'Liste', chart: 'Graphique' },
+    groups: {
+      status: 'Statut',
+      priority: 'Priorité',
+      assignee: 'Personne assignée',
+      type: 'Type',
+    },
+    limit: 'Tickets affichés',
   },
   editor: {
     addTitle: 'Nouveau widget',

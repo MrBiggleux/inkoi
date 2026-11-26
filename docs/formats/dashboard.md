@@ -1,4 +1,4 @@
-# Format d'une page Tableau de bord (C6.1 à C6.3)
+# Format d'une page Tableau de bord (C6.1 à C6.5)
 
 Une page Tableau de bord (`kind: "dashboard"`, schéma 1) range des **widgets** sur une grille de 12
 colonnes. Chaque widget porte sa **requête** (quelles données) et son **rendu** (comment les montrer) ;
@@ -128,3 +128,27 @@ même base.
 
 Cible (ADR 0007) : 6 widgets sur la base de 20 000 lignes en moins de 200 ms ; mesuré à 80 à 86 ms
 pour des comptages, à 85 à 112 ms pour des widgets agrégés, regroupés et triés (`docs/PERFORMANCE.md`).
+
+### Widget Jira (`jira`)
+
+Aucune `query`. Jira n'a pas de cache dans le cœur : comme les blocs Jira de l'éditeur, le
+dernier résultat est gardé **dans le widget** (`view.last`), résumé : compteurs et premiers
+tickets compactés (sans description). Il s'affiche hors ligne avec son âge ; il est relu au bout
+de dix minutes, quand la source change ou sur « Actualiser ».
+
+| Champ de `view` | Sens                                                                       |
+| --------------- | -------------------------------------------------------------------------- |
+| `source`        | `mine` (mes tickets en cours), `filter`, `jql` ou `board`.                 |
+| `siteId`        | Site Jira ; absent : le premier site.                                      |
+| `filterId`      | Filtre enregistré (`filter`), avec `filterName` pour l'affichage.          |
+| `jql`           | Requête JQL (`jql`).                                                       |
+| `boardId`       | Tableau (`board`), avec `boardName`.                                       |
+| `display`       | `list` ou `chart`.                                                         |
+| `groupBy`       | `status`, `priority`, `assignee` ou `type` (graphique).                    |
+| `chart`         | `bar` ou `donut`.                                                          |
+| `limit`         | Tickets montrés et gardés (1 à 50, 8 par défaut).                          |
+| `last`          | `{ key, fetchedAt, total, truncated, groups, columns?, sprint?, issues }`. |
+
+`last.key` résume le site et la source : un résultat obtenu avec d'autres réglages est ignoré.
+Les compteurs portent sur 500 tickets au plus (`truncated` s'il en restait). Lecture et résumé :
+`src/features/dashboard/jira.ts`.

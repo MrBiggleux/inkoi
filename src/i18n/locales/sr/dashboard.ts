@@ -1,6 +1,6 @@
 import type { Messages } from '../../index';
 
-/** Kontrolna tabla (C6.1–C6.3): mreža vidžeta, upite računa jezgro. */
+/** Kontrolna tabla (C6.1–C6.5): mreža vidžeta, upite računa jezgro. */
 export const dashboard: Messages['dashboard'] = {
   label: 'Kontrolna tabla',
   add: 'Dodaj vidžet',
@@ -33,6 +33,7 @@ export const dashboard: Messages['dashboard'] = {
     count: 'Broj redova',
     note: 'Beleška',
     github: 'GitHub',
+    jira: 'Jira',
   },
   errors: {
     pageNotFound: 'Baza više ne postoji.',
@@ -145,6 +146,44 @@ export const dashboard: Messages['dashboard'] = {
     layouts: { list: 'Lista', board: 'Kanban' },
     noProject: 'Nema otvorenih projekata za ovaj nalog.',
     limit: 'Prikazane stavke',
+  },
+  jira: {
+    notReady: 'Jira nije povezan.',
+    connect: 'Podesi Jiru',
+    missing: {
+      filter: 'Izaberite filter u podešavanjima vidžeta.',
+      jql: 'Unesite JQL upit u podešavanjima vidžeta.',
+      board: 'Izaberite tablu u podešavanjima vidžeta.',
+    },
+    stale: 'Van mreže: rezultat {when}',
+    issues: { one: 'tiket', few: 'tiketa', other: 'tiketa' },
+    none: 'Nema tiketa.',
+    open: 'Otvori u Jiri',
+    columns: 'Kolone table',
+    titlePlaceholder: 'Moji tiketi',
+    source: 'Tiketi',
+    sources: {
+      mine: 'Moji otvoreni tiketi',
+      filter: 'Sačuvani filter',
+      jql: 'JQL upit',
+      board: 'Tabla projekta',
+    },
+    filter: 'Filter',
+    chooseFilter: 'Izaberite filter',
+    project: 'Projekat (neobavezno)',
+    findBoards: 'Traži',
+    board: 'Tabla',
+    chooseBoard: 'Izaberite tablu',
+    noBoard: 'Nijedna tabla nije pronađena.',
+    display: 'Prikaz',
+    displays: { list: 'Lista', chart: 'Grafikon' },
+    groups: {
+      status: 'Status',
+      priority: 'Prioritet',
+      assignee: 'Dodeljena osoba',
+      type: 'Tip',
+    },
+    limit: 'Prikazani tiketi',
   },
   editor: {
     addTitle: 'Novi vidžet',

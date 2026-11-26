@@ -472,3 +472,48 @@
 [data-palette^='contraste'] .dashboard-gh-col {
   outline: 1px solid var(--text);
 }
+
+/* Widget Jira (C6.5) : tickets (type, clé, résumé, statut) et colonnes d'un tableau. */
+.dashboard-gh .link-btn.dashboard-jira-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: start;
+}
+.dashboard-jira-key {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-jira-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dashboard-jira-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-jira-columns li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-size: 0.8125rem;
+}
+.dashboard-jira-columns strong {
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-jira-find {
+  align-items: end;
+}
+[data-palette^='contraste'] .dashboard-jira-columns li {
+  outline: 1px solid var(--text);
+}

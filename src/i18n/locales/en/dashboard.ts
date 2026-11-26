@@ -1,6 +1,6 @@
 import type { Messages } from '../../index';
 
-/** Dashboard (C6.1–C6.3): grid of widgets, queries computed by the core. */
+/** Dashboard (C6.1–C6.5): grid of widgets, queries computed by the core. */
 export const dashboard: Messages['dashboard'] = {
   label: 'Dashboard',
   add: 'Add a widget',
@@ -33,6 +33,7 @@ export const dashboard: Messages['dashboard'] = {
     count: 'Number of rows',
     note: 'Note',
     github: 'GitHub',
+    jira: 'Jira',
   },
   errors: {
     pageNotFound: 'The database no longer exists.',
@@ -141,6 +142,44 @@ export const dashboard: Messages['dashboard'] = {
     layouts: { list: 'List', board: 'Board' },
     noProject: 'No open project for this account.',
     limit: 'Items shown',
+  },
+  jira: {
+    notReady: 'Jira is not connected.',
+    connect: 'Set up Jira',
+    missing: {
+      filter: "Pick a filter in the widget's settings.",
+      jql: "Enter a JQL query in the widget's settings.",
+      board: "Pick a board in the widget's settings.",
+    },
+    stale: 'Offline: result {when}',
+    issues: { one: 'issue', other: 'issues' },
+    none: 'No issues.',
+    open: 'Open in Jira',
+    columns: 'Board columns',
+    titlePlaceholder: 'My issues',
+    source: 'Issues',
+    sources: {
+      mine: 'My open issues',
+      filter: 'Saved filter',
+      jql: 'JQL query',
+      board: "A project's board",
+    },
+    filter: 'Filter',
+    chooseFilter: 'Choose a filter',
+    project: 'Project (optional)',
+    findBoards: 'Search',
+    board: 'Board',
+    chooseBoard: 'Choose a board',
+    noBoard: 'No board found.',
+    display: 'Display',
+    displays: { list: 'List', chart: 'Chart' },
+    groups: {
+      status: 'Status',
+      priority: 'Priority',
+      assignee: 'Assignee',
+      type: 'Type',
+    },
+    limit: 'Issues shown',
   },
   editor: {
     addTitle: 'New widget',
