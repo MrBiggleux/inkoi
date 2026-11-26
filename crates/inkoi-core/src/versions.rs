@@ -40,7 +40,9 @@ use serde_json::{json, Value};
 
 mod restore;
 mod retention;
+mod transfer;
 pub use retention::{VersionPolicy, VersionsUsage, AUTO_EVERY_MINUTES};
+pub use transfer::{NamedVersion, VersionRecord, VERSIONS_SYNC_KEY, VERSION_RECORD_FORMAT};
 
 use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind, PageMeta};

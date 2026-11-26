@@ -256,3 +256,16 @@ aucune nouvelle commande.
   annoncé (`role="status"`), le texte ajouté ou retiré est encadré pour le lecteur d'écran ; en contraste élevé les
   fonds teintés s'effacent, en couleurs forcées le trait suit `CanvasText`. Couleurs : jetons `--ok` et `--error`.
 - Restaurer un seul bloc ou une seule ligne reste pour plus tard.
+
+### V1.6 : versions nommées dans le coffre (26 novembre 2026)
+
+`crates/inkoi-core/src/versions/transfer.rs`, `crates/inkoi-sync/src/versions.rs`, `docs/SYNC-FORMAT.md` § 11.
+
+- **Format du coffre : 2, inchangé.** Un appareil plus ancien ignore le nouveau dossier
+  `devices/<appareil>/versions/` : il n'en lit rien et n'y écrit rien, et le signale seulement dans ses « fichiers
+  étrangers » (lecture seule) jusqu'à sa mise à jour. Le format 3 l'aurait obligé à refuser tout le coffre.
+- **Ce qui part** : les versions nommées (épinglées) de l'appareil, sauf celles d'une entrée scellée du journal, telles
+  qu'elles sont rangées (ligne et morceaux déjà compressés, vérifiés à l'arrivée) : aucune version n'est réassemblée,
+  deux appareils gardent le même identifiant et la même date. Fichier écrit une fois, réécrit si le nom change,
+  retiré si le nom est retiré ou la version supprimée ; reçue, une version reste sur l'appareil.
+- **Pas de migration** : le suivi (versions publiées, reçues) est un réglage local, `sync.versions`.

@@ -5,6 +5,7 @@ import { useToasts } from './toasts';
 import { useLibrary } from './library';
 import { settleWrites, useWorkspace } from './workspace';
 import { useSpaces } from './spaces';
+import { useVersions } from './versions';
 import { describeError, t } from '@/i18n';
 
 /** Hors service, non configurée, coffre verrouillé, à jour, en cours, en erreur. */
@@ -70,6 +71,8 @@ export const useSync = create<SyncState>((set, get) => ({
       set({ status: next, phase: phaseOf(next) });
       // Espaces reçus d'un autre appareil (E1.5) : relus avant l'arbre, qui les filtre.
       if (report.spacesChanged) await useSpaces.getState().load();
+      // Versions nommées reçues (V1.6) : le panneau Versions relit sa liste.
+      if (report.versionsReceived) useVersions.getState().changed();
       if (report.changed.length) {
         refreshing = true;
         await useWorkspace

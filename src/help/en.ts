@@ -123,7 +123,7 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: 'The **Versions** panel (page menu › “Version history”) lists them by day, with their origin and size; ↑ ↓ move from one to the next. A version opens as a read-only **preview** in place of the page; Esc closes it. “Save a version…” ({key:saveVersion}) keeps one right away, with a name if you like: a named version is never removed on its own. Locked journal: only the dates of its versions are visible.',
+          text: 'The **Versions** panel (page menu › “Version history”) lists them by day, with their origin and size; ↑ ↓ move from one to the next. A version opens as a read-only **preview** in place of the page; Esc closes it. “Save a version…” ({key:saveVersion}) keeps one right away, with a name if you like: a named version is never removed on its own. Locked journal: only the dates of its versions are visible. With sync, a named version also appears on your other devices (except journal ones); automatic versions stay on the device.',
         },
         {
           type: 'p',

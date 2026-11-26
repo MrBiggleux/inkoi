@@ -269,6 +269,8 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   bloc par bloc, lignes par identifiant, index) ; « Restaurer comme copie » crée une page juste après l'originale.
   Comparaison (V1.5, `features/versions/compare.ts`) : version contre page actuelle, dans l'interface (blocs, mots,
   lignes et colonnes, pages de carnet, formes), chaque changement écrit et pas seulement coloré.
+  Versions nommées dans le coffre (V1.6, `versions/transfer.rs`, `inkoi-sync/src/versions.rs`) : publiées telles
+  qu'elles sont rangées, reçues après les pages ; format du coffre inchangé (SYNC-FORMAT § 11).
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

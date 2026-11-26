@@ -124,7 +124,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'p',
-          text: 'Le panneau **Versions** (menu de la page › « Historique des versions ») les liste par jour, avec leur origine et leur taille ; ↑ ↓ passent de l’une à l’autre. Une version s’ouvre en **aperçu**, en lecture seule, à la place de la page ; Échap le ferme. « Enregistrer une version… » ({key:saveVersion}) en garde une tout de suite, avec un nom si vous voulez : une version nommée n’est jamais retirée seule. Journal verrouillé : seules les dates de ses versions sont visibles.',
+          text: 'Le panneau **Versions** (menu de la page › « Historique des versions ») les liste par jour, avec leur origine et leur taille ; ↑ ↓ passent de l’une à l’autre. Une version s’ouvre en **aperçu**, en lecture seule, à la place de la page ; Échap le ferme. « Enregistrer une version… » ({key:saveVersion}) en garde une tout de suite, avec un nom si vous voulez : une version nommée n’est jamais retirée seule. Journal verrouillé : seules les dates de ses versions sont visibles. Avec la synchronisation, une version nommée apparaît aussi sur vos autres appareils (sauf celles du journal) ; les versions automatiques restent sur l’appareil.',
         },
         {
           type: 'p',

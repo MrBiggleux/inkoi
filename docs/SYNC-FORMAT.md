@@ -18,6 +18,7 @@ devices/<appareil>/spaces.enc                    espaces de l'appareil et suppre
 devices/<appareil>/pages/<nom>.enc               dernière version de chaque page, format 1 (§ 4)
 devices/<appareil>/docs/<nom>/<seq>.enc          journal Yjs : une mise à jour (§ 5)
 devices/<appareil>/docs/<nom>/s<seq>.enc         journal Yjs : instantané des mises à jour 1..=seq (§ 5)
+devices/<appareil>/versions/<page>/<nom>.enc      versions nommées (§ 11)
 attachments/<nom>.enc                            pièces jointes, écrites une fois (§ 6)
 ```
 
@@ -372,8 +373,29 @@ En rejoignant, deux façons de traiter ce que l'appareil contient déjà :
 
 `inkoi_sync::foreign_files` liste ce que le coffre contient hors de ses noms attendus (§ Vue d'ensemble) : en-tête,
 `devices/<32 hex>/` avec `device.enc`, `spaces.enc`, `journal-keys.enc`, `pages/<32 hex>.enc` et
-`docs/<32 hex>/<seq>.enc` ou `s<seq>.enc`, `attachments/<32 hex>.enc`. Les fichiers cachés (temporaires d'Inkoi,
+`docs/<32 hex>/<seq>.enc` ou `s<seq>.enc`, `versions/<32 hex>/<32 hex>.enc` (§ 11), `attachments/<32 hex>.enc`. Les fichiers cachés (temporaires d'Inkoi,
 `.DS_Store`, dossiers de service des outils) et `desktop.ini` / `Thumbs.db` sont ignorés. Le reste est le plus souvent
 une copie en conflit d'un outil de synchronisation (« (1) », « conflicted copy », « .sync-conflict-… ») : Inkoi ne la
 lit pas (son nom ne correspond à aucun objet), mais la signale dans les réglages, au choix du dossier et à l'ouverture
 du tableau de bord (`sync_check_folder`, lecture seule ; rien n'est supprimé).
+
+## 11. Versions nommées (V1.6, ADR 0018 §6)
+
+`devices/<appareil>/versions/<page>/<nom>.enc` (nature `version`) : une version nommée de la page, telle qu'elle est
+rangée dans la base (`VersionRecord`, `format` 1) : identifiant, page, date, origine, nom, type, schéma, titre,
+icône, métadonnées (couverture, espace, `page_meta`), manifeste binaire (base64), empreinte, taille, et ses morceaux
+déjà compressés (empreinte BLAKE3 en hexadécimal, données en base64). `<page>` = `file_name("page", id)`, `<nom>` =
+`file_name("version", id)`.
+
+- **Publier** : chaque version nommée de l'appareil a son fichier, écrit une fois, réécrit seulement si son nom
+  change, retiré si son nom est retiré ou la version supprimée (l'appareil n'écrit que dans son dossier). Les
+  versions d'une entrée scellée du journal ne partent pas ; celles reçues d'un autre appareil ne sont pas
+  republiées. Suivi : réglage local `sync.versions`, oublié avec l'état de synchronisation (nouveau coffre).
+- **Recevoir** : après l'application des pages, les fichiers des autres appareils sont lus quand leur empreinte
+  (date, taille) change. Chaque morceau est vérifié (BLAKE3 de son texte) ; un enregistrement abîmé n'écrit rien.
+  Une version déjà là n'est pas dupliquée (même identifiant), son nom suit. Une version dont la page n'est pas
+  encore arrivée est relue au passage suivant. Retirée du coffre par son auteur, elle reste sur l'appareil qui l'a
+  reçue. Un `format` plus récent est laissé de côté (compté dans `newer`).
+- **Format du coffre** : inchangé (2). Un appareil resté sur une version d'avant n'ouvre ni ne lit ces fichiers ;
+  il signale seulement le dossier `versions` dans ses « fichiers étrangers » (§ 10, lecture seule), jusqu'à sa mise
+  à jour. Passer au format 3 l'aurait obligé à refuser tout le coffre.

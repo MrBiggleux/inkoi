@@ -39,6 +39,10 @@ export interface SyncReport {
   migrated: number | null;
   /** Espaces créés, renommés ou supprimés par un autre appareil (E1.5) : à relire. */
   spacesChanged?: boolean;
+  /** Versions nommées publiées par cet appareil (V1.6). */
+  versionsSent?: number;
+  /** Versions nommées reçues d'un autre appareil (ou renommées là-bas) : le panneau les relit. */
+  versionsReceived?: number;
   devices: SyncDevice[];
 }
 

@@ -123,7 +123,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'p',
-          text: 'Panel **Verzije** (meni stranice › „Istorija verzija“) ih prikazuje po danima, sa poreklom i veličinom; ↑ ↓ prelaze s jedne na drugu. Verzija se otvara kao **pregled**, samo za čitanje, umesto stranice; Esc ga zatvara. „Sačuvaj verziju…“ ({key:saveVersion}) odmah čuva jednu, sa nazivom ako želite: imenovana verzija se nikad ne uklanja sama. Zaključan dnevnik: vide se samo datumi njegovih verzija.',
+          text: 'Panel **Verzije** (meni stranice › „Istorija verzija“) ih prikazuje po danima, sa poreklom i veličinom; ↑ ↓ prelaze s jedne na drugu. Verzija se otvara kao **pregled**, samo za čitanje, umesto stranice; Esc ga zatvara. „Sačuvaj verziju…“ ({key:saveVersion}) odmah čuva jednu, sa nazivom ako želite: imenovana verzija se nikad ne uklanja sama. Zaključan dnevnik: vide se samo datumi njegovih verzija. Uz sinhronizaciju, imenovana verzija se pojavljuje i na vašim drugim uređajima (osim verzija iz dnevnika); automatske verzije ostaju na uređaju.',
         },
         {
           type: 'p',

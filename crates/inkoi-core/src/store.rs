@@ -1006,6 +1006,11 @@ impl SqliteStore {
     pub fn clear_sync_state(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM sync_pages; DELETE FROM sync_files;")?;
+        // Versions nommées (V1.6) : republiées dans le prochain coffre.
+        self.conn.execute(
+            "DELETE FROM settings WHERE key = ?1",
+            [crate::versions::VERSIONS_SYNC_KEY],
+        )?;
         // Documents en Yjs (#101) : tout sera republié dans le prochain coffre.
         self.clear_doc_sync_state()
     }

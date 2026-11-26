@@ -187,6 +187,10 @@ pub struct SyncReport {
     pub migrated: Option<usize>,
     /// Espaces créés, renommés ou supprimés par un autre appareil (E1.5) : à relire.
     pub spaces_changed: bool,
+    /// Versions nommées publiées par cet appareil (V1.6) : écrites ou réécrites.
+    pub versions_sent: usize,
+    /// Versions nommées reçues d'un autre appareil (ou renommées là-bas).
+    pub versions_received: usize,
     pub devices: Vec<DeviceInfo>,
 }
 
@@ -405,6 +409,9 @@ fn pass(store: &Mutex<SqliteStore>, db: Option<&Database>, options: &SyncOptions
 
     // 5. Application.
     lock()?.transaction(|store| apply(store, &locals, &plan, &mut report))?;
+
+    // 6. Versions nommées (V1.6) : après les pages, dont elles ont besoin pour être rangées.
+    crate::versions::sync_versions(store, options, &mut report)?;
 
     write_device_info(options, &mut report)?;
     Ok(report)
@@ -1212,7 +1219,7 @@ pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn stamp_of(meta: &std::fs::Metadata) -> String {
+pub(crate) fn stamp_of(meta: &std::fs::Metadata) -> String {
     let modified = meta
         .modified()
         .ok()

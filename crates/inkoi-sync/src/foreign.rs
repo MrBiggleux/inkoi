@@ -22,6 +22,7 @@ use crate::engine::{
     RENAMED_HEADER_FILE, SPACES_FILE,
 };
 use crate::journal::{parse_name, DOCS_DIR};
+use crate::versions::VERSIONS_DIR;
 
 /// Nombre de chemins gardés pour l'affichage ; le total compte tout.
 pub const FOREIGN_SAMPLE: usize = 20;
@@ -100,7 +101,7 @@ pub fn foreign_files(root: &Path) -> ForeignFiles {
         for (name, is_dir) in entries(&dir) {
             let expected = match name.as_str() {
                 DEVICE_FILE | SPACES_FILE | JOURNAL_KEYS_FILE => !is_dir,
-                PAGES_DIR | DOCS_DIR => is_dir,
+                PAGES_DIR | DOCS_DIR | VERSIONS_DIR => is_dir,
                 _ => false,
             };
             if !expected {
@@ -110,6 +111,18 @@ pub fn foreign_files(root: &Path) -> ForeignFiles {
         for (name, is_dir) in entries(&dir.join(PAGES_DIR)) {
             if is_dir || !is_sealed_object(&name) {
                 found.push(format!("{base}/{PAGES_DIR}/{name}"));
+            }
+        }
+        // Versions nommées (V1.6) : versions/<page>/<version>.enc.
+        for (page, is_dir) in entries(&dir.join(VERSIONS_DIR)) {
+            if !is_dir || !is_object_name(&page) {
+                found.push(format!("{base}/{VERSIONS_DIR}/{page}"));
+                continue;
+            }
+            for (name, is_dir) in entries(&dir.join(VERSIONS_DIR).join(&page)) {
+                if is_dir || !is_sealed_object(&name) {
+                    found.push(format!("{base}/{VERSIONS_DIR}/{page}/{name}"));
+                }
             }
         }
         for (doc, is_dir) in entries(&dir.join(DOCS_DIR)) {
@@ -153,6 +166,7 @@ mod tests {
         touch(&base.join(PAGES_DIR).join(format!("{object}.enc")));
         touch(&base.join(DOCS_DIR).join(object).join("000000000000002a.enc"));
         touch(&base.join(DOCS_DIR).join(object).join("s000000000000002a.enc"));
+        touch(&base.join(VERSIONS_DIR).join(object).join(format!("{object}.enc")));
         // Temporaires d'Inkoi, fichiers du système et dossiers de service : ignorés.
         touch(&base.join(PAGES_DIR).join(format!(".{object}.enc.1234.tmp")));
         touch(&root.join(".DS_Store"));
