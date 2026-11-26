@@ -181,6 +181,29 @@ export const dashboard: Messages['dashboard'] = {
     },
     limit: 'Issues shown',
   },
+  ai: {
+    open: 'Suggest with AI',
+    title: 'Dashboard suggested by AI',
+    wish: 'What do you want to track? (optional)',
+    wishPlaceholder: 'Revenue signed each month, overdue deals…',
+    sample: 'Sample rows sent',
+    noSample: 'None (schema only)',
+    sampleRows: { one: '{count} row', other: '{count} rows' },
+    sentSchema:
+      'Only the name of the database, of the view and its properties go to {provider}: no rows.',
+    sentSample:
+      'The name of the database, its properties and the chosen sample rows go to {provider}, nothing else.',
+    showPrompt: 'Show the text sent',
+    running: 'AI is preparing its suggestion… ({count} characters received)',
+    propose: 'Suggest',
+    stop: 'Stop',
+    back: 'Edit the request',
+    add: { one: 'Add {count} widget', other: 'Add {count} widgets' },
+    added: { one: '{count} widget added', other: '{count} widgets added' },
+    review:
+      'Here is the suggestion, computed on your database. Nothing is added until you confirm: check the widgets to keep.',
+    unreadable: 'The AI answer is unreadable or has no usable widget: try again.',
+  },
   editor: {
     addTitle: 'New widget',
     editTitle: 'Edit the widget',

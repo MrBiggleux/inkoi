@@ -517,3 +517,95 @@
 [data-palette^='contraste'] .dashboard-jira-columns li {
   outline: 1px solid var(--text);
 }
+
+/* Tableau de bord proposé par l'IA (C6.4) : texte envoyé, puis widgets proposés à cocher. */
+.dashboard-ai-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.dashboard-ai-prompt summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.dashboard-ai-prompt pre {
+  max-height: 220px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--bg-elev-2);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dashboard-ai-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-ai-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  opacity: 0.6;
+  transition:
+    opacity 150ms ease,
+    border-color 150ms ease;
+}
+.dashboard-ai-list > li.kept {
+  border-color: var(--accent);
+  opacity: 1;
+}
+.dashboard-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.dashboard-ai-head input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.dashboard-ai-head .faint {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+.dashboard-ai-reason {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.dashboard-ai-preview {
+  height: 180px;
+  overflow: hidden;
+}
+.dashboard-ai-preview.view-metric,
+.dashboard-ai-preview.view-count {
+  height: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-ai-list > li {
+    transition: none;
+  }
+}
+[data-palette^='contraste'] .dashboard-ai-list > li {
+  opacity: 1;
+}

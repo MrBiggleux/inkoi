@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Sparkles,
   StickyNote,
   Ticket,
   Trash2,
@@ -31,6 +32,7 @@ import { askConfirm } from '@/bestiaire/confirm';
 import { describeError, useT, type MessageKey } from '@/i18n';
 import { backend } from '@/lib/backend';
 import type { Page, WidgetResult } from '@/lib/types';
+import { useAi } from '@/store/ai';
 import { toast } from '@/store/toasts';
 import { usePageSaver } from '@/store/workspace';
 import {
@@ -59,6 +61,9 @@ import './dashboard.css';
 const GitHubBody = lazy(() => import('./GitHubWidget').then((m) => ({ default: m.GitHubBody })));
 const GitHubWidgetDialog = lazy(() =>
   import('./GitHubWidgetDialog').then((m) => ({ default: m.GitHubWidgetDialog })),
+);
+const AiDashboardDialog = lazy(() =>
+  import('./AiDashboardDialog').then((m) => ({ default: m.AiDashboardDialog })),
 );
 const JiraBody = lazy(() => import('./JiraWidget').then((m) => ({ default: m.JiraBody })));
 const JiraWidgetDialog = lazy(() =>
@@ -165,6 +170,13 @@ function Board({
   }, [run]);
 
   const [editing, setEditing] = useState<Widget | WidgetType | null>(null);
+  // Proposition de l'IA (C6.4) : seulement quand un fournisseur est choisi (IA désactivée sinon).
+  const aiReady = useAi((s) => !!s.config?.provider);
+  const aiLoaded = useAi((s) => s.config !== undefined);
+  useEffect(() => {
+    if (!aiLoaded) void useAi.getState().load();
+  }, [aiLoaded]);
+  const [proposing, setProposing] = useState(false);
   const [live, setLive] = useState('');
   const grid = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -295,6 +307,11 @@ function Board({
           );
         })}
         <span className="spacer" />
+        {aiReady && (
+          <button type="button" className="btn" onClick={() => setProposing(true)}>
+            <Sparkles size={15} aria-hidden /> {t('dashboard.ai.open')}
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn"
@@ -352,6 +369,17 @@ function Board({
       <div className="sr-only" role="status" aria-live="polite">
         {live}
       </div>
+      {proposing && (
+        <Suspense fallback={null}>
+          <AiDashboardDialog
+            onClose={() => setProposing(false)}
+            onAdd={(widgets) => {
+              commit((c) => widgets.reduce((next, widget) => addWidget(next, widget), c));
+              announce(t('dashboard.ai.added', { count: widgets.length }));
+            }}
+          />
+        </Suspense>
+      )}
       {editing && (
         <Suspense fallback={null}>
           <EditDialog

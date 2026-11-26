@@ -179,6 +179,29 @@ export const dashboard = {
     },
     limit: 'Tickets affichés',
   },
+  ai: {
+    open: 'Proposer avec l’IA',
+    title: 'Tableau de bord proposé par l’IA',
+    wish: 'Que voulez-vous suivre ? (facultatif)',
+    wishPlaceholder: 'Le chiffre signé chaque mois, les affaires en retard…',
+    sample: 'Lignes d’exemple envoyées',
+    noSample: 'Aucune (schéma seulement)',
+    sampleRows: { one: '{count} ligne', other: '{count} lignes' },
+    sentSchema:
+      'Seuls le nom de la base, celui de la vue et ses propriétés partent chez {provider} : aucune ligne.',
+    sentSample:
+      'Le nom de la base, ses propriétés et les lignes d’exemple choisies partent chez {provider}, rien d’autre.',
+    showPrompt: 'Voir le texte envoyé',
+    running: 'L’IA prépare sa proposition… ({count} caractères reçus)',
+    propose: 'Proposer',
+    stop: 'Arrêter',
+    back: 'Modifier la demande',
+    add: { one: 'Ajouter {count} widget', other: 'Ajouter {count} widgets' },
+    added: { one: '{count} widget ajouté', other: '{count} widgets ajoutés' },
+    review:
+      'Voici la proposition, calculée sur votre base. Rien n’est ajouté tant que vous n’avez pas validé : cochez les widgets à garder.',
+    unreadable: 'Réponse de l’IA illisible ou sans widget utilisable : réessayez.',
+  },
   editor: {
     addTitle: 'Nouveau widget',
     editTitle: 'Modifier le widget',

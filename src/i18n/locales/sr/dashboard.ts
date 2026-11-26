@@ -185,6 +185,36 @@ export const dashboard: Messages['dashboard'] = {
     },
     limit: 'Prikazani tiketi',
   },
+  ai: {
+    open: 'Predloži uz AI',
+    title: 'Kontrolna tabla koju predlaže AI',
+    wish: 'Šta želite da pratite? (neobavezno)',
+    wishPlaceholder: 'Ugovoreni iznos svakog meseca, poslovi koji kasne…',
+    sample: 'Poslati primeri redova',
+    noSample: 'Nijedan (samo šema)',
+    sampleRows: { one: '{count} red', few: '{count} reda', other: '{count} redova' },
+    sentSchema: 'Samo ime baze, ime prikaza i njegova svojstva idu ka {provider}: nijedan red.',
+    sentSample:
+      'Ime baze, njena svojstva i izabrani primeri redova idu ka {provider}, ništa drugo.',
+    showPrompt: 'Prikaži poslati tekst',
+    running: 'AI priprema predlog… (primljeno znakova: {count})',
+    propose: 'Predloži',
+    stop: 'Zaustavi',
+    back: 'Izmeni zahtev',
+    add: {
+      one: 'Dodaj {count} vidžet',
+      few: 'Dodaj {count} vidžeta',
+      other: 'Dodaj {count} vidžeta',
+    },
+    added: {
+      one: 'Dodat {count} vidžet',
+      few: 'Dodata {count} vidžeta',
+      other: 'Dodato {count} vidžeta',
+    },
+    review:
+      'Evo predloga, izračunatog na vašoj bazi. Ništa se ne dodaje dok ne potvrdite: označite vidžete koje zadržavate.',
+    unreadable: 'Odgovor AI je nečitljiv ili bez upotrebljivog vidžeta: pokušajte ponovo.',
+  },
   editor: {
     addTitle: 'Novi vidžet',
     editTitle: 'Izmeni vidžet',

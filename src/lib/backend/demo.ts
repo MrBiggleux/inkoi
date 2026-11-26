@@ -403,6 +403,7 @@ export function simulateAnswer(request: AiRequest): string {
   const parts = sentences(text);
   if (/^Traduis en /.test(prompt)) return simulateTranslation(prompt, text);
   if (/^Donne la définition/.test(prompt)) return simulateDefinition(prompt);
+  if (/^Propose de \d+ à \d+ widgets/.test(prompt)) return simulateDashboard(prompt);
   const diagram = simulateDiagram(prompt);
   if (diagram !== null) return diagram;
   if (/^Mets en forme/.test(prompt)) return simulateFormat(text);
@@ -420,6 +421,58 @@ export function simulateAnswer(request: AiRequest): string {
     return 'Pour la suite, nous fixerons les prochaines étapes et nous ferons un point la semaine prochaine.';
   // Améliorer, reformuler, consigne libre : phrases nettoyées, majuscule et point final.
   return parts.map((s) => capitalize(/[.!?…]$/.test(s) ? s : `${s}.`)).join(' ');
+}
+
+/**
+ * Tableau de bord proposé (C6.4) : des widgets tirés des propriétés envoyées (la ligne JSON qui
+ * suit « Propriétés »), comme le ferait un modèle.
+ */
+function simulateDashboard(prompt: string): string {
+  const line = prompt.split('\n').find((l) => l.startsWith('[{'));
+  const props = (line ? JSON.parse(line) : []) as {
+    id: string;
+    name: string;
+    type: string;
+    computed?: boolean;
+  }[];
+  const usable = props.filter((p) => !p.computed);
+  const number = usable.find((p) => p.type === 'number');
+  const select = usable.find((p) => p.type === 'select' || p.type === 'multiSelect');
+  const date = usable.find((p) => p.type === 'date');
+  const widgets: unknown[] = [
+    { type: 'count', title: 'Lignes', reason: 'Le volume de la base, d’un coup d’œil.' },
+  ];
+  if (number)
+    widgets.push({
+      type: 'metric',
+      title: `Total ${number.name.toLowerCase()}`,
+      reason: `La somme de « ${number.name} » résume l’ensemble.`,
+      aggregate: { op: 'sum', property: number.id },
+    });
+  if (select)
+    widgets.push({
+      type: 'chart',
+      title: `Par ${select.name.toLowerCase()}`,
+      reason: `La répartition par « ${select.name} » montre où en sont les lignes.`,
+      aggregate: { op: 'count' },
+      groupBy: { property: select.id },
+      chart: 'donut',
+    });
+  if (date)
+    widgets.push({
+      type: 'timeline',
+      title: 'À venir',
+      reason: `Les dates de « ${date.name} » sur une frise, avec aujourd’hui.`,
+      date: date.id,
+    });
+  widgets.push({
+    type: 'list',
+    title: number ? `Plus grands ${number.name.toLowerCase()}` : 'Dernières lignes',
+    reason: 'Les lignes qui comptent le plus.',
+    rows: { limit: 5, properties: [number?.id, select?.id].filter(Boolean) },
+    ...(number ? { sort: { property: number.id, direction: 'desc' } } : {}),
+  });
+  return JSON.stringify({ widgets });
 }
 
 /* ── Jira simulé ─────────────────────────────────────────────────────────── */

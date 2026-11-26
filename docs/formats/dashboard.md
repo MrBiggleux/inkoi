@@ -152,3 +152,18 @@ de dix minutes, quand la source change ou sur « Actualiser ».
 `last.key` résume le site et la source : un résultat obtenu avec d'autres réglages est ignoré.
 Les compteurs portent sur 500 tickets au plus (`truncated` s'il en restait). Lecture et résumé :
 `src/features/dashboard/jira.ts`.
+
+## Proposition de l'IA (C6.4)
+
+« Proposer avec l'IA » ne change pas le format : les widgets retenus sont des widgets ordinaires
+(`count`, `metric`, `chart`, `list`, `timeline`) avec leur requête, ajoutés comme à la main.
+
+- **Envoyé** : le nom de la base, celui de la vue choisie et ses propriétés (identifiant, nom,
+  type, noms des options d'une liste ; les propriétés calculées sont marquées) ; des lignes
+  d'exemple (texte affiché) seulement si l'utilisateur en choisit 5 ou 20. Le texte se lit avant
+  l'envoi. Jamais toute la base, jamais une page du journal.
+- **Reçu** : `{"widgets":[…]}`, relu contre le schéma (`readProposals`,
+  `src/features/dashboard/aiProposal.ts`) : propriété inconnue, somme d'un texte, regroupement
+  d'une propriété calculée ou type inconnu, le widget est écarté. Six widgets au plus.
+- **Aperçu** : les widgets proposés sont calculés par le cœur (`dashboardRun`) avant d'être
+  ajoutés ; seuls ceux que l'utilisateur coche rejoignent le tableau.

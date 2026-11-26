@@ -3,14 +3,14 @@
  * calcul (indicateur), le regroupement et la forme (graphique), le tri et les colonnes (liste) ou
  * la date (frise). Les champs inconnus d'une version plus récente sont gardés.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { Select } from '@/bestiaire/Select';
 import type { Property } from '@/features/database/model';
 import { useT, type MessageKey } from '@/i18n';
-import { backend } from '@/lib/backend';
 import type { PageSummary } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
+import { useBase } from './useBase';
 import {
   AGGREGATE_OPS,
   BUCKETS,
@@ -39,40 +39,6 @@ const SIZES: Record<WidgetType, [number, number]> = {
   github: [4, 3],
   jira: [5, 3],
 };
-
-interface BaseInfo {
-  views: { id: string; name: string }[];
-  properties: Property[];
-}
-
-/** Vues et propriétés d'une base, pour les choix de la fenêtre. */
-function useBase(pageId: string): BaseInfo {
-  const [info, setInfo] = useState<BaseInfo>({ views: [], properties: [] });
-  useEffect(() => {
-    if (!pageId) return;
-    let alive = true;
-    void backend
-      .getPage(pageId)
-      .then((page) => {
-        const content = (page.content ?? {}) as {
-          views?: { id?: unknown; name?: unknown }[];
-          properties?: Property[];
-        };
-        if (!alive) return;
-        setInfo({
-          views: (Array.isArray(content.views) ? content.views : [])
-            .filter((v) => typeof v.id === 'string')
-            .map((v) => ({ id: v.id as string, name: String(v.name ?? '') })),
-          properties: Array.isArray(content.properties) ? content.properties : [],
-        });
-      })
-      .catch(() => alive && setInfo({ views: [], properties: [] }));
-    return () => {
-      alive = false;
-    };
-  }, [pageId]);
-  return pageId ? info : { views: [], properties: [] };
-}
 
 export type DraftWidget = Omit<Widget, 'x' | 'y'> & { id?: string; x?: number; y?: number };
 
