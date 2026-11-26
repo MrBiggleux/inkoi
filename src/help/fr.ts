@@ -361,6 +361,7 @@ export const fr: HelpContent = {
             'Les chiffres sont calculés par le cœur, les lignes de chaque base lues une seule fois pour tous les widgets ; **Actualiser** les recalcule après des changements dans vos bases.',
             '**Souris, doigt ou stylet** : la poignée du titre déplace un widget, le coin inférieur droit le redimensionne ; les autres widgets s’écartent, puis tout remonte.',
             '**Clavier** : Tab sélectionne un widget ; flèches pour le déplacer, Maj + flèches pour le redimensionner, Entrée pour le modifier, Suppr pour le retirer. La position est annoncée aux lecteurs d’écran.',
+            '**GitHub** : vos dépôts, une liste de pull requests (les vôtres, relectures demandées, assignées), les issues ouvertes d’un dépôt avec l’avancement d’un **jalon**, les statistiques d’une personne (commits par semaine, PR fusionnées et relues) ou un **projet** en liste ou en Kanban. Il faut un compte GitHub connecté (Réglages › Connecteurs). Les données passent par le cache GitHub : hors ligne, le widget montre le dernier résultat et sa date. **Actualiser** relit GitHub ; chaque élément s’ouvre sur GitHub, et **Ouvrir dans GitHub** mène à l’onglet complet.',
             'Une base supprimée, une vue disparue ou un filtre impossible à calculer (formule, relation) s’affiche dans le widget, sans bloquer les autres.',
             'En contraste élevé, les graphiques prennent des contours et des traits plus épais ; leurs valeurs sont aussi lues aux lecteurs d’écran sous forme de tableau.',
           ],

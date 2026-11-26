@@ -2,6 +2,7 @@ import {
   ChartColumn,
   Gauge,
   GanttChart,
+  GitPullRequest,
   Grip,
   Hash,
   List,
@@ -14,7 +15,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -49,6 +52,13 @@ import { WidgetDialog } from './WidgetDialog';
 import { ChartBody, ListBody, MetricBody, TimelineBody } from './widgets';
 import './dashboard.css';
 
+// Astuce React : `lazy` attend un module dont l'export par défaut est le composant ; `.then`
+// adapte un export nommé. Le widget GitHub (et son graphique) ne se charge qu'à son premier usage.
+const GitHubBody = lazy(() => import('./GitHubWidget').then((m) => ({ default: m.GitHubBody })));
+const GitHubWidgetDialog = lazy(() =>
+  import('./GitHubWidgetDialog').then((m) => ({ default: m.GitHubWidgetDialog })),
+);
+
 const ICONS: Record<WidgetType, LucideIcon> = {
   metric: Gauge,
   chart: ChartColumn,
@@ -56,6 +66,7 @@ const ICONS: Record<WidgetType, LucideIcon> = {
   timeline: GanttChart,
   count: Hash,
   note: StickyNote,
+  github: GitPullRequest,
 };
 
 const KNOWN = new Set<string>(WIDGET_TYPES);
@@ -130,6 +141,12 @@ function Board({
   useEffect(() => {
     void run();
   }, [key, run]);
+  // Rafraîchir relit aussi GitHub : les widgets GitHub suivent ce compteur.
+  const [nonce, setNonce] = useState(0);
+  const refresh = useCallback(() => {
+    setNonce((n) => n + 1);
+    void run();
+  }, [run]);
 
   const [editing, setEditing] = useState<Widget | WidgetType | null>(null);
   const [live, setLive] = useState('');
@@ -267,7 +284,7 @@ function Board({
           className="icon-btn"
           aria-label={t('dashboard.refresh')}
           data-tip={t('dashboard.refresh')}
-          onClick={() => void run()}
+          onClick={refresh}
           disabled={running}
         >
           <RefreshCw size={16} aria-hidden className={running ? 'spinning' : undefined} />
@@ -296,6 +313,7 @@ function Board({
               widget={widget}
               result={results.get(widget.id)}
               running={running}
+              nonce={nonce}
               onKeyDown={onKeyDown}
               onEdit={setEditing}
               onRemove={remove}
@@ -317,7 +335,19 @@ function Board({
       <div className="sr-only" role="status" aria-live="polite">
         {live}
       </div>
-      {editing && (
+      {editing &&
+      (editing === 'github' || (typeof editing !== 'string' && editing.view.type === 'github')) ? (
+        <Suspense fallback={null}>
+          <GitHubWidgetDialog
+            initial={typeof editing === 'string' ? null : editing}
+            onClose={() => setEditing(null)}
+            onSave={(widget, isNew) => {
+              commit((c) => (isNew ? addWidget(c, widget) : updateWidget(c, widget.id!, widget)));
+              setEditing(null);
+            }}
+          />
+        </Suspense>
+      ) : editing ? (
         <WidgetDialog
           initial={typeof editing === 'string' ? null : editing}
           kind={typeof editing === 'string' ? editing : null}
@@ -327,7 +357,7 @@ function Board({
             setEditing(null);
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -337,6 +367,7 @@ const WidgetCard = memo(function WidgetCard({
   widget,
   result,
   running,
+  nonce,
   onKeyDown,
   onEdit,
   onRemove,
@@ -345,6 +376,7 @@ const WidgetCard = memo(function WidgetCard({
   widget: Widget;
   result: WidgetResult | undefined;
   running: boolean;
+  nonce: number;
   onKeyDown: (event: KeyboardEvent, widget: Widget) => void;
   onEdit: (widget: Widget) => void;
   onRemove: (widget: Widget) => void;
@@ -397,7 +429,7 @@ const WidgetCard = memo(function WidgetCard({
         </button>
       </header>
       <div className="dashboard-widget-body">
-        <WidgetBody widget={widget} result={result} running={running} />
+        <WidgetBody widget={widget} result={result} running={running} nonce={nonce} />
       </div>
       <span
         className="dashboard-resize"
@@ -415,15 +447,24 @@ function WidgetBody({
   widget,
   result,
   running,
+  nonce,
 }: {
   widget: Widget;
   result: WidgetResult | undefined;
   running: boolean;
+  nonce: number;
 }) {
   const t = useT();
   const type = widget.view.type;
   if (type === 'note') {
     return <p className="dashboard-note">{String(widget.view.text ?? '')}</p>;
+  }
+  if (type === 'github') {
+    return (
+      <Suspense fallback={<p className="faint">{t('dashboard.computing')}</p>}>
+        <GitHubBody widget={widget} nonce={nonce} />
+      </Suspense>
+    );
   }
   if (!KNOWN.has(type)) {
     return <p className="faint">{t('dashboard.newer')}</p>;

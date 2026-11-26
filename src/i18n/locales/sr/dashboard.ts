@@ -1,6 +1,6 @@
 import type { Messages } from '../../index';
 
-/** Kontrolna tabla (C6.1, C6.2): mreža vidžeta, upite računa jezgro. */
+/** Kontrolna tabla (C6.1–C6.3): mreža vidžeta, upite računa jezgro. */
 export const dashboard: Messages['dashboard'] = {
   label: 'Kontrolna tabla',
   add: 'Dodaj vidžet',
@@ -32,6 +32,7 @@ export const dashboard: Messages['dashboard'] = {
     timeline: 'Vremenska linija',
     count: 'Broj redova',
     note: 'Beleška',
+    github: 'GitHub',
   },
   errors: {
     pageNotFound: 'Baza više ne postoji.',
@@ -83,6 +84,67 @@ export const dashboard: Messages['dashboard'] = {
     label: 'Vremenska linija „{title}”',
     today: 'Danas',
     noDate: 'Nema redova sa datumom.',
+  },
+  github: {
+    noAccount: 'Nijedan GitHub nalog nije povezan.',
+    connect: 'Poveži nalog',
+    missing: {
+      repo: 'Izaberite repozitorijum (vlasnik/ime) u podešavanjima vidžeta.',
+      project: 'Izaberite projekat u podešavanjima vidžeta.',
+    },
+    offline: 'Van mreže: podaci od {date}',
+    open: 'Otvori u GitHubu',
+    openOnGitHub: 'Otvori na GitHubu',
+    repos: { one: 'repozitorijum', few: 'repozitorijuma', other: 'repozitorijuma' },
+    repoStats: '★ {stars} · {issues} issues · {pulls} PR',
+    lists: {
+      authored: {
+        one: 'PR koji ste otvorili',
+        few: 'PR koja ste otvorili',
+        other: 'PR koje ste otvorili',
+      },
+      reviewRequested: { one: 'PR za pregled', few: 'PR za pregled', other: 'PR za pregled' },
+      assigned: { one: 'dodeljen PR', few: 'dodeljena PR', other: 'dodeljenih PR' },
+    },
+    openIssues: { one: 'otvoren issue', few: 'otvorena issue', other: 'otvorenih issues' },
+    milestone: '{milestone}: {done} % ({closed} od {total})',
+    progress: 'Napredak prekretnice {milestone}',
+    computing: 'GitHub računa ovu statistiku: pokušajte ponovo za trenutak.',
+    commits: { one: 'komit', few: 'komita', other: 'komita' },
+    counts: '{merged} spojenih PR · {reviewed} pregledanih · {closed} zatvorenih issues',
+    weekly: 'Komiti po nedeljama: {login}',
+    items: { one: 'stavka u {project}', few: 'stavke u {project}', other: 'stavki u {project}' },
+    noStatus: 'Bez statusa',
+    account: 'Nalog',
+    source: 'Sadržaj',
+    sources: {
+      repos: 'Repozitorijumi',
+      pulls: 'Pull requests',
+      issues: 'Issues i prekretnica repozitorijuma',
+      stats: 'Statistika osobe',
+      project: 'Projekat',
+    },
+    list: 'Lista',
+    listNames: {
+      authored: 'Moji PR',
+      reviewRequested: 'Zahtevi za pregled',
+      assigned: 'Dodeljeni meni',
+    },
+    repo: 'Repozitorijum',
+    repoPlaceholder: 'vlasnik/repozitorijum',
+    repoFormat: 'Očekivani oblik: vlasnik/repozitorijum.',
+    milestoneField: 'Prekretnica (neobavezno)',
+    milestonePlaceholder: 'v1.0',
+    login: 'Osoba (neobavezno)',
+    loginPlaceholder: 'Vi, podrazumevano',
+    weeks: 'Period',
+    weeksCount: { one: '{count} nedelja', few: '{count} nedelje', other: '{count} nedelja' },
+    project: 'Projekat',
+    chooseProject: 'Izaberite projekat',
+    layout: 'Prikaz',
+    layouts: { list: 'Lista', board: 'Kanban' },
+    noProject: 'Nema otvorenih projekata za ovaj nalog.',
+    limit: 'Prikazane stavke',
   },
   editor: {
     addTitle: 'Novi vidžet',

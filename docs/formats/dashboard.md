@@ -1,4 +1,4 @@
-# Format d'une page Tableau de bord (C6.1, C6.2)
+# Format d'une page Tableau de bord (C6.1 à C6.3)
 
 Une page Tableau de bord (`kind: "dashboard"`, schéma 1) range des **widgets** sur une grille de 12
 colonnes. Chaque widget porte sa **requête** (quelles données) et son **rendu** (comment les montrer) ;
@@ -61,7 +61,30 @@ est ramenée dedans à la lecture. Ordre de tabulation : lignes, puis colonnes.
 | `list`     | Les lignes de `query.rows` (titre et colonnes), dans l'ordre de `query.sorts`.          |
 | `timeline` | Les lignes datées par `view.propertyId`, triées par date, avec le repère d'aujourd'hui. |
 | `note`     | Le texte `view.text`, sans requête.                                                     |
+| `github`   | Données GitHub (C6.3), sans requête : voir « Widget GitHub » ci-dessous.                |
 | autre      | Rendu d'une version plus récente : conservé, signalé, jamais réécrit.                   |
+
+### Widget GitHub (`github`)
+
+Aucune `query` : le widget lit GitHub par `githubRead` (cache C3.2 : hors ligne, la dernière
+réponse gardée s'affiche avec sa date). Un nombre fixe de lectures par widget, jamais une par
+élément.
+
+| Champ de `view` | Sens                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `source`        | `repos`, `pulls`, `issues`, `stats` ou `project`.                                        |
+| `accountId`     | Compte GitHub (identifiant du réglage) ; absent : le premier compte.                     |
+| `repo`          | `propriétaire/nom` (`issues`, `stats`).                                                  |
+| `list`          | `authored`, `reviewRequested` ou `assigned` (`pulls`).                                   |
+| `milestone`     | Titre d'un jalon (`issues`) : avancement = fermées / (ouvertes + fermées).               |
+| `login`         | Personne suivie (`stats`) ; absente : le compte connecté.                                |
+| `weeks`         | 4, 12, 26 ou 52 (`stats`).                                                               |
+| `projectId`     | Projet GitHub (`project`) ; `layout` : `list` ou `board` (colonnes du champ « Status »). |
+| `limit`         | Éléments montrés (1 à 50, 8 par défaut).                                                 |
+
+Lectures : `repository_overview`, `pull_request_lists`, `issues` (ouvertes, plus les fermées
+du jalon), `contributor_stats`, `project_board`. Une valeur inattendue reprend sa valeur par
+défaut (`readGitHubView`, `src/features/dashboard/github.ts`).
 
 ## Requête (`query`)
 

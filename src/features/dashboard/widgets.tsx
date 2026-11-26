@@ -2,7 +2,7 @@
  * Rendus des widgets de C6.2 : indicateur, graphique, liste filtrée et frise. Les chiffres viennent
  * du cœur (`dashboard_run`) ; ici, seulement la mise en forme et le dessin.
  */
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Chart } from '@/features/spreadsheet/Chart';
 import { formatDate } from '@/features/database/values';
 import { localToday } from '@/features/database/relativeDates';
@@ -11,6 +11,7 @@ import type { WidgetResult } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
 import { cellDisplay, chartData, formatNumber, timelineItems, type TimelineItem } from './format';
 import type { AggregateOp, ChartKind, Widget } from './model';
+import { useHeight } from './useHeight';
 
 interface BodyProps {
   widget: Widget;
@@ -65,22 +66,6 @@ export function MetricBody({ widget, result }: BodyProps) {
       <BaseLink widget={widget} />
     </div>
   );
-}
-
-/** Taille de la zone d'un widget, suivie au redimensionnement. */
-function useHeight<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [height, setHeight] = useState(160);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setHeight(Math.max(120, Math.floor(entry.contentRect.height))),
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, height] as const;
 }
 
 /** Graphique (barres, courbes, aires, anneau) d'un regroupement, dessiné par le graphique du tableur. */

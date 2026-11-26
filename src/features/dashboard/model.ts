@@ -16,7 +16,7 @@ export const CHART_KINDS: readonly ChartKind[] = ['bar', 'line', 'area', 'donut'
 
 /**
  * Rendu d'un widget : nombre de lignes (C6.1), note, indicateur, graphique, liste filtrée ou frise
- * (C6.2). Un type inconnu (version plus récente) est gardé tel quel.
+ * (C6.2), widget GitHub (C6.3). Un type inconnu (version plus récente) est gardé tel quel.
  */
 export type WidgetView =
   | { type: 'count' }
@@ -25,10 +25,19 @@ export type WidgetView =
   | { type: 'chart'; chart: ChartKind }
   | { type: 'list' }
   | { type: 'timeline'; propertyId: string }
+  | { type: 'github'; source: string; [key: string]: unknown }
   | { type: string; [key: string]: unknown };
 
 /** Types de widget que l'on peut ajouter, dans l'ordre de la barre d'outils. */
-export const WIDGET_TYPES = ['metric', 'chart', 'list', 'timeline', 'count', 'note'] as const;
+export const WIDGET_TYPES = [
+  'metric',
+  'chart',
+  'list',
+  'timeline',
+  'count',
+  'note',
+  'github',
+] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export type AggregateOp = 'count' | 'sum' | 'avg' | 'min' | 'max';

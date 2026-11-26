@@ -180,7 +180,8 @@ function generated(now: number): [number, DemoIssue][] {
           labels: i % 4 === 3 ? [] : [label(LABEL_NAMES[i % LABEL_NAMES.length])],
           assignees: i % 5 === 0 ? [] : [i % 2 ? ME : ZOE],
           comments: i % 6,
-          milestone: i % 4 === 0 ? null : MILESTONES[i % MILESTONES.length],
+          // Jalon indépendant de l'état : chaque jalon a des issues ouvertes et fermées.
+          milestone: i % 4 === 0 ? null : MILESTONES[Math.floor(i / 3) % MILESTONES.length],
           url: `https://github.com/${REPO}/issues/${number}`,
           createdAt: Math.round(now - days * 86_400 - 86_400),
           updatedAt: Math.round(now - days * 86_400),

@@ -35,6 +35,8 @@ const SIZES: Record<WidgetType, [number, number]> = {
   timeline: [4, 4],
   count: [3, 2],
   note: [4, 2],
+  // Widget GitHub : sa propre fenêtre (GitHubWidgetDialog), taille selon la source.
+  github: [4, 3],
 };
 
 interface BaseInfo {

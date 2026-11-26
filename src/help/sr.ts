@@ -361,6 +361,7 @@ export const sr: HelpContent = {
             'Brojeve računa jezgro, a redovi svake baze čitaju se samo jednom za sve vidžete; **Osveži** ih ponovo računa posle izmena u vašim bazama.',
             '**Miš, prst ili olovka**: ručica naslova pomera vidžet, donji desni ugao menja veličinu; ostali vidžeti se pomere, pa se sve vrati nagore.',
             '**Tastatura**: Tab bira vidžet; strelice ga pomeraju, Shift + strelice menjaju veličinu, Enter ga menja, Delete ga uklanja. Položaj se najavljuje čitačima ekrana.',
+            '**GitHub**: vaši repozitorijumi, lista pull requestova (vaši, zahtevi za pregled, dodeljeni), otvoreni issues repozitorijuma sa napretkom **prekretnice**, statistika osobe (komiti po nedeljama, spojeni i pregledani PR) ili **projekat** kao lista ili Kanban. Potreban je povezan GitHub nalog (Podešavanja › Konektori). Podaci idu kroz GitHub keš: van mreže, vidžet prikazuje poslednji rezultat i njegov datum. **Osveži** ponovo čita GitHub; svaka stavka se otvara na GitHubu, a **Otvori u GitHubu** vodi do celog taba.',
             'Obrisana baza, nestali prikaz ili filter koji ne može da se izračuna (formula, relacija) prikazuje se u vidžetu, bez blokiranja ostalih.',
             'U visokom kontrastu grafikoni dobijaju obrise i deblje linije; njihove vrednosti čitači ekrana čitaju i kao tabelu.',
           ],
