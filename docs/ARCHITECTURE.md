@@ -267,6 +267,8 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   « Enregistrer une version… » (raccourci `saveVersion`).
   Restauration (V1.4, `versions/restore.rs`) : version `before-restore`, puis écriture par `update_page` (Yjs aligné
   bloc par bloc, lignes par identifiant, index) ; « Restaurer comme copie » crée une page juste après l'originale.
+  Comparaison (V1.5, `features/versions/compare.ts`) : version contre page actuelle, dans l'interface (blocs, mots,
+  lignes et colonnes, pages de carnet, formes), chaque changement écrit et pas seulement coloré.
 - Le cœur Rust empêche de déplacer une page dans sa propre descendance (même règle côté IndexedDB).
 
 ## Formules

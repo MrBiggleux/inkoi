@@ -186,3 +186,112 @@
   border-radius: var(--radius);
   background: var(--bg-elev);
 }
+
+/* Comparaison (V1.5) : chaque changement porte son libellé écrit ; la couleur ne fait qu'aider. */
+.version-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.version-compare-summary {
+  margin: 0;
+  font-weight: 600;
+}
+.version-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.version-change {
+  --tone: var(--accent);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--tone);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 8%, var(--bg-elev));
+}
+.version-change.added {
+  --tone: var(--ok);
+}
+.version-change.removed {
+  --tone: var(--error);
+}
+.version-change.removed .version-change-body > span {
+  text-decoration: line-through;
+}
+.version-change-badge {
+  flex: none;
+  min-width: 72px;
+  color: var(--tone);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.version-change-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.version-change ins,
+.version-compare ins {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--ok);
+}
+.version-change del,
+.version-compare del {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--error) 18%, transparent);
+  color: var(--text);
+  text-decoration: line-through;
+  text-decoration-color: var(--error);
+}
+.version-same {
+  padding: 2px 13px;
+  font-size: 0.8125rem;
+}
+.version-compare-cell {
+  font-size: 0.875rem;
+}
+.version-thumbs {
+  display: flex;
+  gap: 8px;
+}
+.version-thumb {
+  width: 96px;
+  height: calc(96px * 1.414);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.version-thumb.empty {
+  display: block;
+  border-style: dashed;
+}
+/* Contraste élevé et couleurs forcées : le fond teinté s'efface, les traits et libellés restent. */
+[data-palette^='contraste'] .version-change,
+[data-palette^='contraste'] .version-compare ins,
+[data-palette^='contraste'] .version-compare del {
+  background: none;
+}
+@media (forced-colors: active) {
+  .version-change {
+    border-left-color: CanvasText;
+  }
+}

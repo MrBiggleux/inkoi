@@ -129,6 +129,10 @@ export const sr: HelpContent = {
           type: 'p',
           text: '**Vrati** vraća stranicu u stanje verzije: trenutno stanje se najpre čuva u istoriji, a „Poništi“ u obaveštenju ga odmah vraća; na vašim drugim uređajima vraćanje stiže kao obična izmena. „Vrati kao kopiju“ pravi novu stranicu odmah posle originala, ne dirajući ga (ne za unos iz dnevnika).',
         },
+        {
+          type: 'p',
+          text: '**Uporedi sa stranicom** prikazuje šta se promenilo od verzije: dodati, uklonjeni ili izmenjeni blokovi (izmenjene reči istaknute), redovi i kolone baze, stranice beležnice sa sličicama jedna pored druge, oblici dijagrama. Svaka izmena je napisana („Dodato“, „Uklonjeno“, „Izmenjeno“), a ne samo obojena; čitač ekrana najavljuje dodati ili uklonjeni tekst.',
+        },
       ],
     },
     documents: {

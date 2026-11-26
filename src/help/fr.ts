@@ -130,6 +130,10 @@ export const fr: HelpContent = {
           type: 'p',
           text: '**Restaurer** remet la page dans l’état de la version : l’état d’avant est d’abord gardé dans l’historique, et « Annuler » dans la notification le remet aussitôt ; sur vos autres appareils, la restauration arrive comme une modification ordinaire. « Restaurer comme copie » crée une nouvelle page juste après l’originale, sans la toucher (pas pour une entrée du journal).',
         },
+        {
+          type: 'p',
+          text: '**Comparer avec la page** montre ce qui a changé depuis la version : blocs ajoutés, retirés ou modifiés (mots changés surlignés), lignes et colonnes d’une base, pages d’un carnet avec leurs miniatures côte à côte, formes d’un diagramme. Chaque changement est écrit (« Ajouté », « Retiré », « Modifié ») et pas seulement coloré ; le lecteur d’écran annonce le texte ajouté ou retiré.',
+        },
       ],
     },
     documents: {

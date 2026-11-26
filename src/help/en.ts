@@ -129,6 +129,10 @@ export const en: HelpContent = {
           type: 'p',
           text: '**Restore** puts the page back as the version was: the current state is first kept in the history, and “Undo” in the notification brings it back at once; on your other devices, the restore arrives as an ordinary change. “Restore as a copy” creates a new page right after the original, without touching it (not for a journal entry).',
         },
+        {
+          type: 'p',
+          text: '**Compare with the page** shows what has changed since the version: blocks added, removed or changed (changed words highlighted), rows and columns of a database, notebook pages with their thumbnails side by side, shapes of a diagram. Each change is written out (“Added”, “Removed”, “Changed”), not only coloured; screen readers announce the added or removed text.',
+        },
       ],
     },
     documents: {

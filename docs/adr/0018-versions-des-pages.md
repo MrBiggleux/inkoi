@@ -237,3 +237,22 @@ par rapport au §1, sans effet sur ce que l'on voit :
   entrée du journal ne se copie pas (`versionSealed`) : la copie sortirait du journal, en clair.
 - **Interface** : boutons « Restaurer » et « Restaurer comme copie » de l'aperçu, sans confirmation (rien n'est
   perdu) ; la notification propose « Annuler », qui restaure la version gardée juste avant.
+
+### V1.5 : comparer deux versions (25 novembre 2026)
+
+`src/features/versions/compare.ts` (modèle pur, testé) et `CompareView.tsx`, bouton « Comparer avec la page » de
+l'aperçu. La version est comparée à la page actuelle (complète : lignes et tracés compris), dans l'interface :
+aucune nouvelle commande.
+
+- **Documents** : blocs de premier niveau comparés par diff de séquence (préfixe et suffixe communs, puis plus longue
+  sous-suite commune ; au-delà de 4 millions de cases, le milieu est montré retiré puis ajouté). Un bloc ajouté est
+  rapproché du bloc retiré le plus semblable (même type, au moins 40 % de mots communs, sans croiser l'ordre) : c'est
+  alors un bloc modifié, mots changés en `ins` / `del`. Les blocs inchangés sont regroupés (« 12 blocs inchangés »).
+- **Bases** : lignes par identifiant (ajoutées, retirées, modifiées avec les colonnes changées, valeurs avant et
+  après, contenu de fiche modifié), colonnes ajoutées, retirées ou renommées.
+- **Carnets** : pages par identifiant, nombre de tracés, miniatures SVG côte à côte (en image, sans script).
+- **Diagrammes** : formes et liaisons ajoutées, retirées ou modifiées. **Autres types** : parties du contenu changées.
+- **Accessibilité** : chaque changement porte son libellé écrit (« Ajouté », « Retiré », « Modifié »), le résumé est
+  annoncé (`role="status"`), le texte ajouté ou retiré est encadré pour le lecteur d'écran ; en contraste élevé les
+  fonds teintés s'effacent, en couleurs forcées le trait suit `CanvasText`. Couleurs : jetons `--ok` et `--error`.
+- Restaurer un seul bloc ou une seule ligne reste pour plus tard.

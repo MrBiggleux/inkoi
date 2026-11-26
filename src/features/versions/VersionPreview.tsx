@@ -1,4 +1,14 @@
-import { ChevronLeft, ChevronRight, Copy, Eye, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Eye,
+  GitCompareArrows,
+  Pencil,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { JournalUnlockForm } from '@/features/journal/JournalLock';
@@ -10,6 +20,7 @@ import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useVersions } from '@/store/versions';
 import { restoreVersion, restoreVersionAsCopy } from './actions';
+import { CompareView } from './CompareView';
 import { ORIGIN_ICONS } from './origins';
 import { neighbour, previewContent, PREVIEW_ROWS } from './model';
 import './versions.css';
@@ -55,6 +66,8 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
   const [shown, setShown] = useState<{ id: string; value: Shown } | null>(null);
   const [list, setList] = useState<VersionSummary[]>([]);
   const [busy, setBusy] = useState(false);
+  // Comparer (V1.5) : le mode reste choisi en passant d'une version à l'autre.
+  const [comparing, setComparing] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -198,6 +211,16 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
           >
             <RotateCcw size={15} aria-hidden /> {t('versions.restore.restore')}
           </button>
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={comparing}
+            onClick={() => setComparing((on) => !on)}
+            disabled={value.state !== 'ready'}
+          >
+            {comparing ? <Eye size={15} aria-hidden /> : <GitCompareArrows size={15} aria-hidden />}{' '}
+            {comparing ? t('versions.compare.back') : t('versions.compare.button')}
+          </button>
           {!sealed && (
             <button type="button" className="btn" onClick={() => void copy()} disabled={!ready}>
               <Copy size={15} aria-hidden /> {t('versions.restore.copy')}
@@ -230,6 +253,8 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
         <p className="page-failure-box" role="alert">
           {t('versions.preview.failed')}
         </p>
+      ) : comparing ? (
+        <CompareView version={value.version} />
       ) : value.html === null ? (
         <p className="page-failure-box">{t('versions.preview.unavailable')}</p>
       ) : (
