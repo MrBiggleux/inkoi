@@ -410,7 +410,7 @@ export const sr: HelpContent = {
     connectors: {
       title: 'Konektori',
       summary:
-        'Jira, Confluence, GitHub, Google kalendar, Notion, OneNote i webhookovi, podrazumevano isključeni.',
+        'Jira, Confluence, GitHub, Google kalendar, Notion, Craft, OneNote i webhookovi, podrazumevano isključeni.',
       keywords:
         'konektor jira tiket confluence stranica github nalog opseg enterprise van mreže sukob čekanje issue oznaka prekretnica google kalendar notion webhook token cloud data center lokalna mreža zscaler praćenje',
       blocks: [
@@ -434,6 +434,7 @@ export const sr: HelpContent = {
             '**GitHub van mreže**: ono što je pročitano ostaje dostupno bez mreže (sa svojim datumom). Izmene napravljene bez mreže čekaju u **Izmene van mreže** (Podešavanja › Konektori › GitHub) i šalju se same kada se mreža vrati. Ako je neko u međuvremenu promenio ista polja na GitHubu, GitHub zadržava svoju verziju, a tvoja ti se **ponovo predlaže**: primeni je ipak, objavi je kao komentar ili odustani.',
             '**Google kalendar** (samo čitanje): događaji u kalendaru baza i panelu zadataka, sa svojim podsetnicima.',
             '**Notion**: uvoz stranica i baza podeljenih sa tvojom integracijom.',
+            '**Craft**: direktan uvoz prostora preko Craft Connect API-ja, bez izvoza. U Craftu, kartica „Imagine”, napravi API vezu, pa nalepi njenu adresu (i token ako ga ima) u konektor; ostaju u sistemskom privesku. Označi dokumente: njihove podstranice idu za njima, kao kod izvoza (okviri, isticanje, polja za potvrdu). Samo čitanje, brzinom koju Craft dozvoljava, može da se prekine; već uvezen dokument se ne prepisuje.',
             '**OneNote**: uvoz odeljaka tvojih beležnica (beležnica → fascikla, odeljci i stranice po redu, podstranice, polja „Za uraditi“, tabele, slike, prilozi, mastilo kao crtež). Registruj aplikaciju u Microsoft Entra (uputstvo je u konektoru), nalepi njen ID, prijavi se u pregledaču pa označi odeljke. Samo čitanje; već uvezena stranica ostaje kakva jeste.',
             '**Webhook**: šalje zahtev ka n8n, Zapier, Make…',
           ],

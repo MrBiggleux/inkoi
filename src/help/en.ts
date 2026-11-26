@@ -403,7 +403,7 @@ export const en: HelpContent = {
     connectors: {
       title: 'Connectors',
       summary:
-        'Jira, Confluence, GitHub, Google Calendar, Notion, OneNote and webhooks, disabled by default.',
+        'Jira, Confluence, GitHub, Google Calendar, Notion, Craft, OneNote and webhooks, disabled by default.',
       keywords:
         'connector jira issue confluence page github account scope enterprise offline conflict queue issue label milestone google calendar notion webhook token cloud data center local network zscaler watch',
       blocks: [
@@ -427,6 +427,7 @@ export const en: HelpContent = {
             '**GitHub offline**: what was read stays available without a network (with its date). Changes made without a network wait in **Offline changes** (Settings › Connectors › GitHub) and are sent by themselves when it comes back. If someone changed the same fields on GitHub meanwhile, GitHub keeps its version and yours is **offered to you again**: apply it anyway, post it as a comment or discard it.',
             '**Google Calendar** (read only): events in the database calendar and the Tasks panel, with their reminders.',
             '**Notion**: import of the pages and databases shared with your integration.',
+            '**Craft**: direct import of a space through the Craft Connect API, without an export. In Craft, “Imagine” tab, create an API connection, then paste its URL (and its token if it has one) in the connector; they stay in the system keychain. Check the documents: their sub-pages follow, as with an export (callouts, highlights, checkboxes). Read only, at the rate Craft allows, can be stopped; a document already imported is not rewritten.',
             '**OneNote**: import of sections of your notebooks (notebook → folder, sections and pages in their order, subpages, “To Do” boxes, tables, images, attachments, ink as a drawing). Register an application in Microsoft Entra (guide in the connector), paste its ID, sign in in the browser then check the sections. Read-only; a page already imported is left as it is.',
             '**Webhook**: sends a request to n8n, Zapier, Make…',
           ],

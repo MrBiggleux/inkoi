@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { t } from '@/i18n';
 import { useConfluence } from '@/lib/confluence';
+import { CRAFT, useCraft } from '@/lib/craft';
 import { GITHUB, useGitHub } from '@/lib/github';
 import { GOOGLE_CALENDAR, useGoogleCalendar } from '@/lib/googleCalendar';
 import { useJira } from '@/lib/jira';
@@ -8,6 +9,7 @@ import { MCP, useMcp } from '@/lib/mcp';
 import { useNotion } from '@/lib/notion';
 import { ONENOTE, useOneNote } from '@/lib/onenote';
 import { ConfluenceSettings } from './ConfluenceSettings';
+import { CraftSettings } from './CraftSettings';
 import { GitHubSettings } from './GitHubSettings';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { JiraSettings } from './JiraSettings';
@@ -71,6 +73,13 @@ export const CONNECTOR_UI: Record<string, ConnectorUi> = {
       return t('connectors.network.notion');
     },
   },
+  [CRAFT]: {
+    Settings: CraftSettings,
+    load: () => useCraft.getState().load(),
+    get network() {
+      return t('connectors.network.craft');
+    },
+  },
   [MCP]: {
     Settings: McpSettings,
     load: () => useMcp.getState().load(),
@@ -103,6 +112,7 @@ export function useConfiguredConnectors(): Record<string, boolean> {
   );
   const confluence = useConfluence((s) => !s.loaded || s.sites.length > 0);
   const notion = useNotion((s) => !s.loaded || s.hasToken);
+  const craft = useCraft((s) => !s.loaded || s.hasLink);
   const onenote = useOneNote((s) => !s.loaded || s.config.connected);
   const github = useGitHub((s) => !s.loaded || s.accounts.length > 0);
   return {
@@ -111,6 +121,7 @@ export function useConfiguredConnectors(): Record<string, boolean> {
     [GOOGLE_CALENDAR]: googleCalendar,
     [GITHUB]: github,
     notion,
+    [CRAFT]: craft,
     [ONENOTE]: onenote,
   };
 }

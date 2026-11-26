@@ -11,6 +11,7 @@ import type { ArchiveManifest, ImportReport } from '../archive';
 import type { ConnectorInfo } from '../connectors';
 import type { McpServerInfo } from '../mcpServer';
 import type { LinkPreview } from '../links';
+import type { CraftImportRequest, CraftProgress } from '../craft';
 import type { NotionImportRequest, NotionProgress } from '../notion';
 import type { NotionReport } from '../notionImport';
 import type { OneNoteImportRequest, OneNoteProgress } from '../onenote';
@@ -515,6 +516,16 @@ export interface Backend {
   ): Promise<NotionReport>;
   /** Interrompt l'import `opId` : rien n'est écrit. */
   notionCancel(opId: string): Promise<void>;
+  /**
+   * Importe des documents d'un espace Craft par l'API Craft Connect (connecteur `craft`, #326) :
+   * lecture au débit permis par Craft, `onProgress` après chaque document, puis conversion et
+   * écriture en une transaction. Interrompu (`craftCancel`) ou en échec : rien n'est écrit.
+   */
+  craftImport(
+    request: CraftImportRequest,
+    onProgress: (progress: CraftProgress) => void,
+  ): Promise<NotionReport>;
+  craftCancel(opId: string): Promise<void>;
   /**
    * Importe des sections OneNote (connecteur `onenote`, #299) : lecture par Microsoft Graph,
    * `onProgress` après chaque page, puis écriture en une transaction (rien n'est écrasé).

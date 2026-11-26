@@ -1,4 +1,4 @@
-import { NotebookTabs, Plug, type LucideIcon } from 'lucide-react';
+import { NotebookTabs, PenTool, Plug, type LucideIcon } from 'lucide-react';
 import confluenceLogo from '@/assets/connectors/confluence.svg';
 import githubLogo from '@/assets/connectors/github.svg';
 import googleCalendarLogo from '@/assets/connectors/google-calendar.svg';
@@ -35,6 +35,7 @@ export type Hue = (typeof HUES)[number];
  */
 const ICONS: Record<string, { icon: LucideIcon; hue: Hue }> = {
   onenote: { icon: NotebookTabs, hue: 'purple' },
+  craft: { icon: PenTool, hue: 'blue' },
 };
 
 /** Teinte stable d'un connecteur inconnu : la même à chaque affichage. */

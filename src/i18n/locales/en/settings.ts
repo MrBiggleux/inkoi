@@ -133,6 +133,7 @@ export const settings: Messages['settings'] = {
     pdfReport: 'PDF import',
     onenoteHint:
       'Your OneNote notebooks, section by section, with ink: from the Microsoft connector (account required).',
+    craftApi: 'From the Craft API (no export)',
     onenoteOpen: 'Open the OneNote connector',
     markdownTitle: 'Markdown and text',
     markdownHint:

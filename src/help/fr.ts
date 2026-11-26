@@ -410,7 +410,7 @@ export const fr: HelpContent = {
     connectors: {
       title: 'Connecteurs',
       summary:
-        'Jira, Confluence, GitHub, Google Agenda, Notion, OneNote et webhooks, désactivés par défaut.',
+        'Jira, Confluence, GitHub, Google Agenda, Notion, Craft, OneNote et webhooks, désactivés par défaut.',
       keywords:
         'connecteur jira ticket confluence page github compte portée enterprise hors ligne conflit attente issue étiquette jalon google agenda notion onenote microsoft webhook jeton cloud data center réseau local zscaler suivi',
       blocks: [
@@ -434,6 +434,7 @@ export const fr: HelpContent = {
             '**GitHub hors ligne** : ce qui a été lu reste consultable sans réseau (avec sa date). Les modifications faites sans réseau attendent dans **Modifications hors ligne** (Réglages › Connecteurs › GitHub) et partent d’elles-mêmes au retour du réseau. Si quelqu’un a changé les mêmes champs sur GitHub entre-temps, GitHub garde sa version et la vôtre vous est **proposée de nouveau** : l’appliquer quand même, la publier en commentaire ou l’abandonner.',
             '**Google Agenda** (lecture seule) : évènements dans le calendrier des bases et le panneau Tâches, avec leurs rappels.',
             '**Notion** : import des pages et des bases partagées avec votre intégration.',
+            '**Craft** : import direct d’un espace par l’API Craft Connect, sans export. Dans Craft, onglet « Imagine », créez une connexion API, puis collez son adresse (et son jeton s’il y en a un) dans le connecteur ; ils restent dans le trousseau du système. Cochez les documents : leurs sous-pages suivent, comme pour un export (encadrés, surlignage, cases à cocher). Lecture seule, au débit permis par Craft, interruptible ; un document déjà importé n’est pas réécrit.',
             '**OneNote** : import de sections de vos carnets (carnet → dossier, sections et pages dans leur ordre, sous-pages, cases « À faire », tableaux, images, pièces jointes, encre en dessin). Inscrivez une application dans Microsoft Entra (guide dans le connecteur), collez son identifiant, connectez-vous dans le navigateur puis cochez les sections. Lecture seule ; une page déjà importée est laissée telle quelle.',
             '**Webhook** : envoie une requête vers n8n, Zapier, Make…',
           ],

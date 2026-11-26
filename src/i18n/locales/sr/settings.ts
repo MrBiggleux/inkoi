@@ -132,6 +132,7 @@ export const settings: Messages['settings'] = {
     pdfReport: 'Uvoz PDF-ova',
     onenoteHint:
       'Vaše OneNote sveske, odeljak po odeljak, sa mastilom: preko Microsoft konektora (potreban nalog).',
+    craftApi: 'Iz Craft API-ja (bez izvoza)',
     onenoteOpen: 'Otvori OneNote konektor',
     markdownTitle: 'Markdown i tekst',
     markdownHint:

@@ -142,6 +142,7 @@ export const settings = {
     pdfReport: 'Import de PDF',
     onenoteHint:
       'Vos carnets OneNote, section par section, avec l’encre : depuis le connecteur Microsoft (compte requis).',
+    craftApi: 'Depuis l’API Craft (sans export)',
     onenoteOpen: 'Ouvrir le connecteur OneNote',
     markdownTitle: 'Markdown et texte',
     markdownHint:

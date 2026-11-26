@@ -26,6 +26,7 @@ import { writing } from './writing';
 import { notices } from './notices';
 import { smartFolders } from './smartFolders';
 import { spaces } from './spaces';
+import { craft } from './craft';
 import { notion } from './notion';
 import { onenote } from './onenote';
 import { pages } from './pages';
@@ -67,6 +68,7 @@ export const sr: Messages = {
   googleCalendar,
   ink,
   jira,
+  craft,
   notion,
   onenote,
   notices,

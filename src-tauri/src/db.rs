@@ -69,6 +69,7 @@ mod tests {
         "ai_cancel",
         "ai_copilot_login_cancel",
         "attachments_path",
+        "craft_cancel",
         "notion_cancel",
         "updates_install",
     ];
@@ -84,6 +85,7 @@ mod tests {
             include_str!("books.rs"),
             include_str!("manuscript.rs"),
             include_str!("commands.rs"),
+            include_str!("craft.rs"),
             include_str!("data.rs"),
             include_str!("notion.rs"),
             include_str!("recordings.rs"),

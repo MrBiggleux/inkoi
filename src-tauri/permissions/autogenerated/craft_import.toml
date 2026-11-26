@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-craft-import"
+description = "Enables the craft_import command without any pre-configured scope."
+commands.allow = ["craft_import"]
+
+[[permission]]
+identifier = "deny-craft-import"
+description = "Denies the craft_import command without any pre-configured scope."
+commands.deny = ["craft_import"]

@@ -504,6 +504,15 @@ Inkoi/attachments/<nom>.enc               pièces jointes (écrites une fois)
 Le format de chaque fichier (trames, étiquettes, règles de lecture) est décrit dans [SYNC-FORMAT.md](SYNC-FORMAT.md),
 tenu à jour à chaque changement de format.
 
+- **Craft Connect** (#326, connecteur `craft` d'`inkoi_connectors`, commandes `craft_import` / `craft_cancel`) : lit un
+  espace par l'API, sans export. Adresse de la connexion API (champ `secret`) et jeton éventuel (`token`) au
+  trousseau ; l'interface ne reçoit que `hasLink` et `hasToken`. `GET /documents` (lecture tolérante :
+  `items`, `rootBlockId`, état de suppression), puis `GET /blocks?id=…` en `text/markdown`, une requête toutes les
+  0,65 s (100 par minute et par espace au plus chez Craft), reprise sur `429` (`Retry-After`), annulable.
+  `inkoi_core::craft::connect` range chaque document comme un export : les sous-pages `<page>` / `<card>`
+  deviennent `X/<id>.md` liés depuis `X.md`, puis `plan_connect` suit le chemin de l'export (mêmes conversions,
+  identifiants tirés des identifiants Craft, rien n'est réécrit au second import). Rien n'est écrit avant la fin de
+  la lecture ; conversion et écriture hors du fil de l'interface, en une transaction.
 - **Chiffrement** : clé de 32 octets dérivée de la phrase secrète (Argon2id, 64 Mio, 3 passes), sous-clés HMAC-SHA256
   pour le chiffrement et les noms. Chaque fichier est compressé puis scellé avec XChaCha20-Poly1305 (nonce aléatoire,
   nature du fichier authentifiée) ; les noms sont un HMAC de l'identifiant. Le stockage ne voit ni titres, ni contenu,

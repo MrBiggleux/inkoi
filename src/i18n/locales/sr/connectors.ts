@@ -25,6 +25,7 @@ export const connectors: Messages['connectors'] = {
     confluence: 'Pristup mreži: samo vaši Confluence sajtovi',
     github: 'Pristup mreži: github.com i njegov API, ili vaši GitHub Enterprise serveri',
     notion: 'Pristup mreži: api.notion.com i fajlovi koje hostuje Notion, samo za čitanje',
+    craft: 'Pristup mreži: connect.craft.do (Craft Connect API), samo čitanje',
     onenote: 'Pristup mreži: Microsoft prijava i Microsoft Graph (OneNote), samo čitanje',
   },
   site: {

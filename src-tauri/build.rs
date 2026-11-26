@@ -113,6 +113,9 @@ const COMMANDS: &[&str] = &[
     // Import depuis Notion (connecteur `notion`)
     "notion_import",
     "notion_cancel",
+    // Import depuis Craft par l'API Craft Connect (connecteur `craft`, #326)
+    "craft_import",
+    "craft_cancel",
     // Import depuis OneNote (connecteur `onenote`, #299)
     "onenote_import",
     "onenote_cancel",

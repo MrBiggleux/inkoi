@@ -26,6 +26,7 @@ const ALLOWED_FILES: Record<string, string> = {
   'lib/backend/demoGitHubStats.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoAiTools.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoMcp.ts': 'données simulées du moteur de démonstration',
+  'lib/backend/demoCraft.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoOneNote.ts': 'données simulées du moteur de démonstration',
   'lib/backend/demoManuscript.ts': 'données simulées du moteur de démonstration',
   'features/export/test-fixtures.ts': 'contenu des tests des exports',

@@ -508,3 +508,54 @@ fn grosse_image_reduite_et_incorporee() {
     assert_eq!((shrunk.width(), shrunk.height()), (2000, 1200));
     assert!(find(&content, "attachment").is_empty(), "{content}");
 }
+
+#[test]
+fn documents_craft_connect() {
+    use connect::ConnectDocument;
+    let documents = vec![
+        ConnectDocument {
+            id: "DOC-1".into(),
+            title: "Projet Atlas".into(),
+            markdown: "Voir la suite.\n\n<page id=\"P-1\"><pageTitle>Lancement</pageTitle><content>\n  Un point ==important==.\n  <callout>Attention</callout>\n</content></page>\n<page id=\"P-2\"><pageTitle>Budget</pageTitle><content>Chiffres</content></page>\n".into(),
+        },
+        ConnectDocument {
+            id: "DOC-2".into(),
+            title: "Notes".into(),
+            markdown: "- [ ] à faire".into(),
+        },
+    ];
+    let store = SqliteStore::open_in_memory().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let report = plan_connect(&documents, &HashSet::new())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé de Craft")
+        .unwrap();
+    assert_eq!(report.pages, 4, "{report:#?}");
+    let pages = store.list_pages().unwrap();
+    let by_title = |title: &str| {
+        let summary = pages
+            .iter()
+            .find(|p| p.title == title)
+            .unwrap_or_else(|| panic!("{title} absent"));
+        store.get_page(&summary.id).unwrap()
+    };
+    let folder = report.folder_id.clone().unwrap();
+    let atlas = by_title("Projet Atlas");
+    assert_eq!(atlas.parent_id.as_deref(), Some(folder.as_str()));
+    let (lancement, budget) = (by_title("Lancement"), by_title("Budget"));
+    assert_eq!(lancement.parent_id.as_deref(), Some(atlas.id.as_str()));
+    assert!(lancement.position < budget.position);
+    assert!(lancement.content.to_string().contains("highlight"));
+    assert_eq!(text_of(find(&lancement.content, "callout")[0]), "Attention");
+    assert_eq!(by_title("Notes").parent_id.as_deref(), Some(folder.as_str()));
+    // Identifiant annoncé à l'interface = identifiant de la page écrite.
+    assert_eq!(connect_page_id("DOC-1").as_deref(), Some(atlas.id.as_str()));
+    assert_eq!(connect_page_id("??"), None);
+
+    // Mêmes documents, mêmes pages : un second import n'écrit rien.
+    let again = plan_connect(&documents, &pages.iter().map(|p| p.id.clone()).collect())
+        .unwrap()
+        .commit(&store, dir.path(), "Importé de Craft")
+        .unwrap();
+    assert_eq!((again.pages, again.skipped), (0, 4));
+}

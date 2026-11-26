@@ -25,6 +25,7 @@ export const connectors: Messages['connectors'] = {
     confluence: 'Network access: only your Confluence sites',
     github: 'Network access: github.com and its API, or your GitHub Enterprise servers',
     notion: 'Network access: api.notion.com and files hosted by Notion, read-only',
+    craft: 'Network access: connect.craft.do (Craft Connect API), read only',
     onenote: 'Network access: Microsoft sign-in and Microsoft Graph (OneNote), read-only',
   },
   site: {

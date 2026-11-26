@@ -332,6 +332,22 @@ export const tauriBackend: Backend = {
     }
   },
   notionCancel: (opId) => invoke('notion_cancel', { opId }),
+  async craftImport(request, onProgress) {
+    // Avancement par l'événement `inkoi://craft-progress` (src-tauri/src/craft.rs).
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<{ opId: string; done: number; pending: number; title: string }>(
+      'inkoi://craft-progress',
+      ({ payload: { opId, ...progress } }) => {
+        if (opId === request.opId) onProgress(progress);
+      },
+    );
+    try {
+      return await invoke('craft_import', { request });
+    } finally {
+      unlisten();
+    }
+  },
+  craftCancel: (opId) => invoke('craft_cancel', { opId }),
   async onenoteImport(request, onProgress) {
     // Avancement par l'évènement `inkoi://onenote-progress` (src-tauri/src/onenote.rs).
     const { listen } = await import('@tauri-apps/api/event');

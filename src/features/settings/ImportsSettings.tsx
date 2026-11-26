@@ -174,6 +174,9 @@ export function ImportsSettings() {
         >
           <Package size={15} aria-hidden /> {label('craft', t('settings.data.craftImport'))}
         </button>
+        <button className="btn" onClick={() => useUiStore.getState().openSettings('connectors')}>
+          <Plug size={15} aria-hidden /> {t('settings.imports.craftApi')}
+        </button>
       </Source>
       <Source
         icon="🔮"

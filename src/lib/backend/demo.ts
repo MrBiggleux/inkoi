@@ -842,6 +842,15 @@ const CONNECTORS: ConnectorInfo[] = [
     enabled: true,
   },
   {
+    id: 'craft',
+    name: 'Craft',
+    version: '1.0.0',
+    description: 'Importe les documents d’un espace Craft par l’API Craft Connect (lecture seule).',
+    permissions: [{ kind: 'network', hosts: ['connect.craft.do'] }],
+    actions: [],
+    enabled: true,
+  },
+  {
     id: 'onenote',
     name: 'OneNote',
     version: '1.0.0',
@@ -956,6 +965,14 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
   const confluence: ConfluenceDemo = { pages: structuredClone(DEMO_PAGES), checks: 0 };
   // Jeton Notion « au trousseau » simulé : seule sa présence compte.
   const notion = { hasToken: false, runs: new Map<string, { cancelled: boolean }>() };
+  // Craft Connect (#326) : adresse de l'API et jeton simulés (jamais rendus, comme le cœur).
+  const craft = {
+    hasLink: false,
+    hasToken: false,
+    runs: new Map<string, { cancelled: boolean }>(),
+    /** Document Craft → page créée à l'import (le cœur tire l'identifiant de celui de Craft). */
+    imported: new Map<string, string>(),
+  };
   // OneNote (#299) : identifiant d'application et compte simulés.
   const onenote = {
     config: {
@@ -2643,6 +2660,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (id === 'github') return github.config() as T;
       if (id === 'confluence') return structuredClone(confluenceConfig) as T;
       if (id === 'notion') return { hasToken: notion.hasToken } as T;
+      if (id === 'craft') return { hasLink: craft.hasLink, hasToken: craft.hasToken } as T;
       if (id === 'onenote') return structuredClone(onenote.config) as T;
       if (id === 'mcp') return mcp.config() as T;
       return (id === 'jira' ? structuredClone(jiraConfig) : null) as T | null;
@@ -2660,6 +2678,36 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         if (clientId.toLowerCase() !== onenote.config.clientId)
           onenote.config = { clientId: clientId.toLowerCase(), account: null, connected: false };
         return structuredClone(onenote.config) as T;
+      }
+      if (id === 'craft') {
+        // Comme `inkoi_connectors::craft::configure` : adresse https de Craft, vides gardés.
+        const { secret, token, forget } = config as {
+          secret?: string;
+          token?: string | null;
+          forget?: boolean;
+        };
+        if (forget) Object.assign(craft, { hasLink: false, hasToken: false });
+        else {
+          if (secret?.trim()) {
+            let host = '';
+            try {
+              const url = new URL(secret.trim());
+              host = url.protocol === 'https:' ? url.hostname : '';
+            } catch {
+              /* adresse illisible */
+            }
+            if (host !== 'connect.craft.do' && !host.endsWith('.craft.do'))
+              throw new BackendError(
+                'invalidInput',
+                undefined,
+                'l’adresse de l’API doit être une adresse https de Craft (connect.craft.do)',
+              );
+            craft.hasLink = true;
+          }
+          if (token === null) craft.hasToken = false;
+          else if (token?.trim()) craft.hasToken = true;
+        }
+        return { hasLink: craft.hasLink, hasToken: craft.hasToken } as T;
       }
       if (id === 'notion') {
         const { token, forget } = config as { token?: string; forget?: boolean };
@@ -2734,6 +2782,17 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         if (!onenote.config.connected)
           throw new BackendError('connectorFailed', undefined, 'OneNote n’est pas connecté');
         return structuredClone({ nodes: DEMO_ONENOTE_NODES }) as T;
+      }
+      if (id === 'craft') {
+        if (!craft.hasLink)
+          throw new BackendError('connectorFailed', undefined, 'aucune connexion Craft');
+        await wait(300);
+        const { demoCraftDocuments } = await import('./demoCraft');
+        const items = demoCraftDocuments().map((doc) => ({
+          ...doc,
+          pageId: craft.imported.get(doc.id) ?? null,
+        }));
+        return (action === 'test' ? { documents: items.length } : { items }) as T;
       }
       if (id === 'notion') {
         if (!notion.hasToken)
@@ -2843,6 +2902,48 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
     async notionCancel(opId) {
       const run = notion.runs.get(opId);
+      if (run) run.cancelled = true;
+    },
+
+    /* Craft Connect simulé (#326) : un document lu à la fois, puis le convertisseur des exports
+       Craft, comme `src-tauri/src/craft.rs`. */
+    async craftImport(request, onProgress) {
+      if (!connectors.find((c) => c.id === 'craft')?.enabled)
+        throw new BackendError('connectorDisabled', 'craft');
+      if (!craft.hasLink)
+        throw new BackendError('connectorFailed', undefined, 'aucune connexion Craft');
+      const run = { cancelled: false };
+      craft.runs.set(request.opId, run);
+      try {
+        for (const [index, doc] of request.documents.entries()) {
+          onProgress({ done: index, pending: request.documents.length - index, title: doc.title });
+          await wait(650); // Débit de l'API : une requête toutes les 0,65 s.
+          if (run.cancelled) throw new BackendError('cancelled');
+        }
+        onProgress({ done: request.documents.length, pending: 0, title: '' });
+        const { demoCraftExport } = await import('./demoCraft');
+        // Comme le cœur : un document déjà importé n'est pas réécrit.
+        const chosen = request.documents.filter((d) => !pages.has(craft.imported.get(d.id) ?? ''));
+        const converted = readNotionExport(
+          demoCraftExport(chosen.map((d) => d.id)),
+          new Set(pages.keys()),
+          'craft',
+        );
+        const report = await writeConverted(this, converted, request.folderTitle, '✏️');
+        report.skipped += request.documents.length - chosen.length;
+        for (const doc of chosen) {
+          const page = [...pages.values()].find(
+            (p) => p.parentId === report.folderId && p.title === doc.title,
+          );
+          if (page) craft.imported.set(doc.id, page.id);
+        }
+        return report;
+      } finally {
+        craft.runs.delete(request.opId);
+      }
+    },
+    async craftCancel(opId) {
+      const run = craft.runs.get(opId);
       if (run) run.cancelled = true;
     },
 

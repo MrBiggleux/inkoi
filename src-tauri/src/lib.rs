@@ -8,6 +8,7 @@ mod ai_tools;
 mod background;
 mod books;
 mod commands;
+mod craft;
 mod data;
 mod db;
 mod github;
@@ -32,7 +33,8 @@ use std::sync::Arc;
 use bestiaire_net::{AppIdentity, ClientConfig};
 use bestiaire_secrets::{KeyringStore, SecretStore};
 use inkoi_connectors::{
-    google_calendar, ConnectorRegistry, GoogleCalendarConnector, Host, NotionConnector, OneNoteConnector,
+    craft::CraftConnector, google_calendar, ConnectorRegistry, GoogleCalendarConnector, Host, NotionConnector,
+    OneNoteConnector,
 };
 use inkoi_core::Database;
 use tauri::Manager;
@@ -60,6 +62,8 @@ pub struct AppState {
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
     /// Le connecteur Notion, aussi inscrit au registre : ses imports passent par `notion.rs`.
     pub notion: Arc<NotionConnector>,
+    /// Le connecteur Craft (#326), aussi inscrit au registre : ses imports passent par `craft.rs`.
+    pub craft: Arc<CraftConnector>,
     /// Le connecteur OneNote (#299), aussi inscrit au registre : ses imports passent par `onenote.rs`.
     pub onenote: Arc<OneNoteConnector>,
     pub sync: sync::SyncHandle,
@@ -149,6 +153,8 @@ pub fn run() {
             let mut connectors = inkoi_connectors::registry(&connector_client());
             let notion = Arc::new(NotionConnector::new());
             connectors.register(notion.clone());
+            let craft = Arc::new(CraftConnector::new());
+            connectors.register(craft.clone());
             let onenote = Arc::new(OneNoteConnector::new());
             connectors.register(onenote.clone());
             // Gardé à part pour `restore` : `configure` ne reprend pas le compte connecté.
@@ -198,6 +204,7 @@ pub fn run() {
                 db,
                 connectors: tokio::sync::RwLock::new(connectors),
                 notion,
+                craft,
                 onenote,
                 save_targets: save_targets::SaveTargets::default(),
                 sync_folders: save_targets::SaveTargets::default(),
@@ -334,6 +341,8 @@ pub fn run() {
             shell::shell_stop,
             notion::notion_import,
             notion::notion_cancel,
+            craft::craft_import,
+            craft::craft_cancel,
             onenote::onenote_import,
             onenote::onenote_cancel,
             recipes::recipes_fetch,

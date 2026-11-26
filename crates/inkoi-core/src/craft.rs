@@ -32,6 +32,8 @@ use crate::notion::markdown::{self, file_name};
 use crate::notion::{IssueCode, NotionError, NotionReport, Result};
 use crate::{obsidian, PageKind, FIRST_SCHEMA};
 
+pub mod connect;
+
 /// Origine d'un import Markdown : le même lecteur, quelques règles propres à chacune.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flavor {
@@ -619,6 +621,26 @@ pub fn plan_markdown(name: &str, text: &[u8], existing: &HashSet<String>) -> Res
     std::io::Write::write_all(&mut zip, text)?;
     let buffer = zip.finish()?.into_inner();
     plan(std::io::Cursor::new(buffer), existing)
+}
+
+/// Documents lus par l'API Craft Connect (#326) : rangés comme un export ([`connect::files_of`]),
+/// puis lus par le même chemin. Les identifiants Craft font les chemins, donc les pages.
+pub fn plan_connect(documents: &[connect::ConnectDocument], existing: &HashSet<String>) -> Result<Plan> {
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (path, text) in connect::files_of(documents) {
+        zip.start_file(path, zip::write::SimpleFileOptions::default())?;
+        std::io::Write::write_all(&mut zip, text.as_bytes())?;
+    }
+    let buffer = zip.finish()?.into_inner();
+    plan(std::io::Cursor::new(buffer), existing)
+}
+
+/// Identifiant de page d'un document Craft Connect une fois importé : le même qu'à l'import, pour
+/// marquer dans la liste les documents déjà là. `None` : identifiant inutilisable (l'import en
+/// tire un autre de sa place).
+pub fn connect_page_id(document_id: &str) -> Option<String> {
+    let id = connect::safe_id(document_id);
+    (!id.is_empty()).then(|| page_id(Flavor::Craft, &format!("{id}.md")))
 }
 
 /// Nœud qui range le dossier `dir` (document ou dossier) ou le plus proche de ses parents.
