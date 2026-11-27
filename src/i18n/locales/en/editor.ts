@@ -35,6 +35,7 @@ export const editor: Messages['editor'] = {
       dates: 'Dates and mentions',
       media: 'Media',
       layout: 'Layout',
+      recent: 'Recent',
       advanced: 'Advanced',
       databases: 'Databases',
       connectors: 'Connectors',
@@ -43,6 +44,10 @@ export const editor: Messages['editor'] = {
       sheetChart: {
         title: 'Spreadsheet chart',
         hint: 'A chart from a spreadsheet, kept up to date with its data',
+      },
+      ai: {
+        title: 'Ask AI',
+        hint: 'Write an outline, a list, a table; summarize or continue the page',
       },
       portfolio: { title: 'Portfolio', hint: 'The images, videos and links of a portfolio' },
       text: { title: 'Text', hint: 'Plain paragraph' },

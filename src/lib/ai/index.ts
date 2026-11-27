@@ -184,6 +184,35 @@ export function runAiInstruction(
   );
 }
 
+/** Actions de la commande « / IA » sur la page : la page (ou le texte avant le curseur) en contexte. */
+export const PAGE_PROMPTS = {
+  summarize:
+    'Résume la page fournie en contexte en quelques points clés (liste à puces), dans sa langue.',
+  continue:
+    'Poursuis le texte fourni en contexte (il s’arrête là où la suite doit commencer), de façon naturelle, dans le même ton et la même langue. Réponds uniquement avec la suite.',
+} as const;
+
+/**
+ * Écriture demandée depuis la commande « / IA » (#21) : la consigne seule, ou avec un contexte que
+ * l'utilisateur a choisi d'envoyer (la page, le texte avant le curseur).
+ */
+export function runAiWrite(
+  instruction: string,
+  context: string | null,
+  onText: (chunk: string) => void,
+): AiRun {
+  return startCompletion(
+    {
+      system: `${WRITER} Réponds uniquement avec le texte demandé, prêt à être inséré dans la page, dans la langue de la consigne.`,
+      prompt: context?.trim()
+        ? `${instruction}\n\nContexte (contenu de la page) :\n---\n${context}`
+        : instruction,
+      maxTokens: 4096,
+    },
+    onText,
+  );
+}
+
 /**
  * Réponse prête à insérer : raisonnement retiré, et bloc de code Markdown autour du texte enlevé
  * (certains modèles l'ajoutent malgré la consigne).

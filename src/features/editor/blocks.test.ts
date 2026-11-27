@@ -10,6 +10,7 @@ const { columnWidths, resizeColumns } = await import('./blocks');
 const { pageChoices } = await import('./pageLinks');
 const { linkedPageIds } = await import('./backlinks');
 const { filterItems } = await import('./slashCommands');
+const { useAi } = await import('@/store/ai');
 const { useJira } = await import('@/lib/jira');
 
 describe('colonnes', () => {
@@ -80,7 +81,8 @@ describe('menu « / »', () => {
 
   it('commandes de priorité 2', () => {
     const titles = (q: string) => filterItems(q).map((i) => i.title);
-    expect(titles('sommaire')).toEqual(['Table des matières', 'Sommaire des pages']);
+    // Un titre qui commence par la saisie passe devant un mot-clé (#21).
+    expect(titles('sommaire')).toEqual(['Sommaire des pages', 'Table des matières']);
     expect(titles('latex')).toEqual(['Équation', 'Équation en ligne']);
     expect(titles('mermaid')).toEqual(['Diagramme Mermaid']);
     expect(titles('figma')).toEqual(['Intégration']);
@@ -88,6 +90,16 @@ describe('menu « / »', () => {
     expect(titles('rappel')).toContain('Rappel');
     expect(titles('croquis')).toEqual(['Dessin']);
     expect(titles('emoji')).toEqual(['Emoji']);
+  });
+
+  it('un mot qui commence par la saisie passe devant (#21)', () => {
+    const titles = filterItems('tab').map((i) => i.title);
+    expect(titles[0]).toBe('Tableau');
+    // « Demander à l'IA » n'apparaît qu'avec l'IA activée.
+    expect(filterItems('ia').map((i) => i.title)).not.toContain('Demander à l’IA');
+    useAi.setState({ config: { provider: 'ollama' } as never });
+    expect(filterItems('ia')[0].title).toBe('Demander à l’IA');
+    useAi.setState({ config: null });
   });
 
   it("commandes d'un connecteur masquées quand il est désactivé", () => {

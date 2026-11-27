@@ -1,0 +1,46 @@
+/* Invite « / IA » (#21), ouverte au curseur. */
+.ai-slash {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(440px, calc(100vw - 24px));
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+.ai-slash-field {
+  width: 100%;
+  resize: vertical;
+  min-height: 56px;
+}
+.ai-slash-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-slash-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.ai-slash-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ai-slash-note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+@media (pointer: coarse) {
+  .ai-slash .chip,
+  .ai-slash .menu-item,
+  .ai-slash-check {
+    min-height: 44px;
+  }
+}

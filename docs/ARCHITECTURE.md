@@ -772,6 +772,10 @@ Le bouton gomme des stylets (Surface Pen, Wacom) est reconnu via `event.buttons 
   (`insertAfterSelection`). Réponses rendues par `MarkdownText` (nœuds React seulement, aucun HTML injecté).
 - **Mes actions** : réglage `ai.actions` (`usePersonalActions`, autorisé dans `settings_access.rs`), gérées dans
   Réglages › IA, proposées dans l'Assistant et dans le menu IA de la sélection.
+- **Commande « / IA »** (#21) : élément `ai` de `slashCommands.tsx` (proposé si `useAi` a une configuration), qui ouvre
+  `AiSlashPrompt` par le store `useAiPrompt` ; `runAiWrite` (`lib/ai`) n'ajoute le contenu de la page que sur
+  demande (case ou `PAGE_PROMPTS`). Les commandes « / » récentes sont gardées en local
+  (`slashRecents.ts`, clé `notylus.slash.recents`, cinq au plus).
 
 ### Actions d'écriture (#104)
 

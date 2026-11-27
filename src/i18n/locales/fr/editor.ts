@@ -43,6 +43,7 @@ export const editor = {
       dates: 'Dates et mentions',
       media: 'Médias',
       layout: 'Mise en page',
+      recent: 'Récents',
       advanced: 'Avancé',
       databases: 'Bases de données',
       connectors: 'Connecteurs',
@@ -51,6 +52,10 @@ export const editor = {
       sheetChart: {
         title: 'Graphique de tableur',
         hint: 'Un graphique d’un tableur, à jour avec ses données',
+      },
+      ai: {
+        title: 'Demander à l’IA',
+        hint: 'Écrire un plan, une liste, un tableau ; résumer ou poursuivre la page',
       },
       portfolio: { title: 'Portfolio', hint: "Les images, vidéos et liens d'un portfolio" },
       text: { title: 'Texte', hint: 'Paragraphe simple' },

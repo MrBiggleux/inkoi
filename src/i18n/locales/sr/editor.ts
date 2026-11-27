@@ -35,6 +35,7 @@ export const editor: Messages['editor'] = {
       dates: 'Datumi i pominjanja',
       media: 'Mediji',
       layout: 'Raspored',
+      recent: 'Nedavno',
       advanced: 'Napredno',
       databases: 'Baze podataka',
       connectors: 'Konektori',
@@ -43,6 +44,10 @@ export const editor: Messages['editor'] = {
       sheetChart: {
         title: 'Grafikon iz tabele',
         hint: 'Grafikon iz tabele, ažuran sa njenim podacima',
+      },
+      ai: {
+        title: 'Pitajte AI',
+        hint: 'Napišite plan, listu, tabelu; sažmite ili nastavite stranicu',
       },
       portfolio: { title: 'Portfolio', hint: 'Slike, video snimci i linkovi iz portfolija' },
       text: { title: 'Tekst', hint: 'Običan pasus' },

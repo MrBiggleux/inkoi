@@ -48,3 +48,19 @@ export const useAiMenu = create<{ nonce: number; open: () => void }>((set, get) 
   nonce: 0,
   open: () => set({ nonce: get().nonce + 1 }),
 }));
+
+/**
+ * Invite « / IA » (#21) : ouverte au curseur par la commande du menu « / ». `pos` : position dans
+ * le document où la réponse sera insérée ; `at` : coin de la fenêtre à l'écran.
+ */
+export const useAiPrompt = create<{
+  at: { left: number; top: number } | null;
+  pos: number;
+  open: (pos: number, at: { left: number; top: number }) => void;
+  close: () => void;
+}>((set) => ({
+  at: null,
+  pos: 0,
+  open: (pos, at) => set({ pos, at }),
+  close: () => set({ at: null }),
+}));

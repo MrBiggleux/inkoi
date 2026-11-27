@@ -105,6 +105,25 @@ export const ai: Messages['ai'] = {
     remove: 'Delete “{name}”',
     empty: 'No actions yet.',
   },
+  slash: {
+    title: 'Ask AI',
+    placeholder: 'What should be written? For example: an agenda for a kick-off meeting',
+    withPage: 'With the page content',
+    write: 'Write',
+    insert: 'Insert',
+    retry: 'Try again',
+    summarizePage: 'Summarize the page',
+    continuePage: 'Continue the page',
+    privacy:
+      'Only the instruction is sent, unless you tick the box or choose an action on the page.',
+    starters: {
+      label: 'Instruction ideas',
+      outline: 'An outline for ',
+      ideas: 'A list of ideas for ',
+      table: 'A table comparing ',
+      email: 'An email to ',
+    },
+  },
   menu: {
     trigger: 'AI',
     writing: 'Writing',
@@ -165,6 +184,8 @@ export const ai: Messages['ai'] = {
       selection:
         'Select some text: “AI” button of the formatting bar (improve, summarise, translate, free instruction…).',
       block: 'Block handle (⋮⋮): “AI” on this block.',
+      slash:
+        '“/” command in a page: “Ask AI” writes at the cursor (outline, list, table…), summarizes or continues the page.',
       page: 'Page ··· menu: translate or format the whole page.',
       assistant:
         'Assistant button (sparkles) in the title bar: chat, with the open page as context if you agree.',

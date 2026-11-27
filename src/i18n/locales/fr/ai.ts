@@ -115,6 +115,26 @@ export const ai = {
     remove: 'Supprimer « {name} »',
     empty: 'Aucune action pour l’instant.',
   },
+  /** Commande « / IA » (#21) : écrire à l'endroit du curseur. */
+  slash: {
+    title: 'Demander à l’IA',
+    placeholder: 'Que faut-il écrire ? Par exemple : un plan de réunion de lancement',
+    withPage: 'Avec le contenu de la page',
+    write: 'Écrire',
+    insert: 'Insérer',
+    retry: 'Réessayer',
+    summarizePage: 'Résumer la page',
+    continuePage: 'Poursuivre la page',
+    privacy:
+      'Seule la consigne part, sauf si vous cochez la case ou choisissez une action sur la page.',
+    starters: {
+      label: 'Idées de consignes',
+      outline: 'Un plan pour ',
+      ideas: 'Une liste d’idées pour ',
+      table: 'Un tableau qui compare ',
+      email: 'Un e-mail pour ',
+    },
+  },
   menu: {
     trigger: 'IA',
     writing: 'Rédaction',
@@ -177,6 +197,8 @@ export const ai = {
       selection:
         'Sélectionnez du texte : bouton « IA » de la barre de mise en forme (améliorer, résumer, traduire, consigne libre…).',
       block: 'Poignée d’un bloc (⋮⋮) : « IA » sur ce bloc.',
+      slash:
+        'Commande « / » dans une page : « Demander à l’IA » écrit au curseur (plan, liste, tableau…), résume ou poursuit la page.',
       page: 'Menu ··· de la page : traduire ou mettre en forme toute la page.',
       assistant:
         'Bouton Assistant (étincelles) de la barre de titre : discussion, avec la page ouverte en contexte sur accord.',

@@ -110,6 +110,24 @@ export const ai: Messages['ai'] = {
     remove: 'Obriši „{name}”',
     empty: 'Još nema radnji.',
   },
+  slash: {
+    title: 'Pitajte AI',
+    placeholder: 'Šta treba napisati? Na primer: plan sastanka za početak projekta',
+    withPage: 'Sa sadržajem stranice',
+    write: 'Napiši',
+    insert: 'Umetni',
+    retry: 'Pokušaj ponovo',
+    summarizePage: 'Sažmi stranicu',
+    continuePage: 'Nastavi stranicu',
+    privacy: 'Šalje se samo uputstvo, osim ako označite polje ili izaberete radnju na stranici.',
+    starters: {
+      label: 'Ideje za uputstva',
+      outline: 'Plan za ',
+      ideas: 'Lista ideja za ',
+      table: 'Tabela koja poredi ',
+      email: 'Imejl za ',
+    },
+  },
   menu: {
     trigger: 'AI',
     writing: 'Pisanje',
@@ -170,6 +188,8 @@ export const ai: Messages['ai'] = {
       selection:
         'Izaberi tekst: dugme „AI” na traci za formatiranje (poboljšaj, sažmi, prevedi, slobodna uputstva…).',
       block: 'Ručica bloka (⋮⋮): „AI” na tom bloku.',
+      slash:
+        'Komanda „/” na stranici: „Pitajte AI” piše na mestu kursora (plan, lista, tabela…), sažima ili nastavlja stranicu.',
       page: 'Meni ··· stranice: prevedi ili formatiraj celu stranicu.',
       assistant:
         'Dugme Asistent (iskrice) na naslovnoj traci: razgovor, uz otvorenu stranicu kao kontekst ako se složiš.',

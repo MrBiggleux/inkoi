@@ -193,6 +193,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   l'IA ») ; texte envoyé en Markdown, réponse au fil de l'eau (bouton Arrêter) insérée en vrais blocs. Sur toute la
   page (menu de la page) : **Traduire la page** et **Mettre en forme**, structure gardée, blocs enrichis laissés
   tels quels, un seul « Annuler ».
+- ✨ **Commande « / IA »** : écrire au curseur sur une consigne (plan, idées, tableau, courriel…), résumer ou poursuivre
+  la page ; rien de la page ne part sans le demander. Les cinq dernières commandes « / » s'affichent en tête du menu
+  (« Récents »).
 - 💬 **Assistant** (panneau ancrable, palette « Discussion avec l'IA ») : discussion en flux, page ouverte jointe
   seulement sur accord (jamais un journal verrouillé), réponse insérée en blocs d'un clic ; **Mes actions** :
   consignes enregistrées (Réglages › IA), proposées dans l'Assistant et dans le menu IA de la sélection ; **Outils des connecteurs**

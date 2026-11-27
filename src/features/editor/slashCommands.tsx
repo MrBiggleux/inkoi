@@ -15,6 +15,8 @@ import { createSubpage } from './pageLinks';
 import { presetAttrs } from './callouts';
 import { ingredientsNode, stepsNode } from '@/features/recipes/RecipeBlocks';
 import { trackerNode } from '@/features/journal/trackers';
+import { useAi, useAiPrompt } from '@/store/ai';
+import { recentSlashIds, recordSlashUse, withRecents } from './slashRecents';
 
 /** Identifiant d'une commande : ses textes sont sous `editor.slash.items.<id>`. */
 export type SlashId = keyof Messages['editor']['slash']['items'];
@@ -492,6 +494,29 @@ const GROUPS: [SlashGroup, Spec[]][] = [
     'advanced',
     [
       {
+        id: 'ai',
+        icon: '✨',
+        keywords: [
+          'ia',
+          'ai',
+          'intelligence',
+          'assistant',
+          'rédiger',
+          'write',
+          'résumer',
+          'summarize',
+          'générer',
+          'generate',
+        ],
+        // Invite au curseur (`AiSlashPrompt`), seulement quand l'IA est activée dans les réglages.
+        available: () => !!useAi.getState().config,
+        run: (e, r) => {
+          e.chain().focus().deleteRange(r).run();
+          const at = e.view.coordsAtPos(r.from);
+          useAiPrompt.getState().open(r.from, { left: at.left, top: at.bottom + 6 });
+        },
+      },
+      {
         id: 'code',
         icon: '</>',
         keywords: ['code', 'pre', 'programme', 'syntaxe'],
@@ -742,11 +767,22 @@ export function slashItems(): SlashItem[] {
 /** Commandes correspondant à la saisie (titre ou mot-clé, sans accents ni casse) et disponibles. */
 export function filterItems(query: string): SlashItem[] {
   const q = normalize(query);
-  return slashItems().filter(
+  const matches = slashItems().filter(
     (item) =>
       (item.available?.() ?? true) &&
       [item.title, ...item.keywords].some((k) => normalize(k).includes(q)),
   );
+  if (!q) return matches;
+  // Classement (tri stable : l'ordre des groupes est gardé à égalité) : le titre commence par la
+  // saisie (« /tab » : « Tableau ») ; puis un mot-clé ou un mot du titre (« Graphique de tableur ») ;
+  // puis tout le reste, qui ne fait que la contenir (« /ia » : « dépliant »).
+  const rank = (item: SlashItem) => {
+    if (normalize(item.title).startsWith(q)) return 0;
+    const words = [item.title, ...item.keywords].flatMap((k) => normalize(k).split(/[\s-]+/));
+    return words.some((word) => word.startsWith(q)) ? 1 : 2;
+  };
+  const ranks = new Map(matches.map((item) => [item, rank(item)]));
+  return [...matches].sort((a, b) => ranks.get(a)! - ranks.get(b)!);
 }
 
 /** Menu « / » pour insérer des blocs, à la Notion / Craft. */
@@ -766,8 +802,13 @@ export const SlashCommands = Extension.create({
           const query = state.doc.textBetween(range.from, range.to).slice(1);
           return !query.includes(' ') || filterItems(query).length > 0;
         },
-        items: ({ query }) => filterItems(query),
-        command: ({ editor, range, props }) => props.run(editor, range),
+        // Les commandes récentes remontent (#21) : groupe « Récents » sans saisie, en tête sinon.
+        items: ({ query }) =>
+          withRecents(filterItems(query), query, recentSlashIds(), t('editor.slash.groups.recent')),
+        command: ({ editor, range, props }) => {
+          recordSlashUse(props.key.replace(/^recent:/, ''));
+          props.run(editor, range);
+        },
         render: floatingMenu<SlashItem>(() => t('editor.slash.empty')),
       }),
     ];

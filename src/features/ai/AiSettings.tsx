@@ -448,6 +448,7 @@ export function AiSettings() {
             <ul>
               <li>{t('ai.settings.where.selection')}</li>
               <li>{t('ai.settings.where.block')}</li>
+              <li>{t('ai.settings.where.slash')}</li>
               <li>{t('ai.settings.where.page')}</li>
               <li>{t('ai.settings.where.assistant')}</li>
             </ul>
