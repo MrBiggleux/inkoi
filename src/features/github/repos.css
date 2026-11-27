@@ -48,7 +48,7 @@
   gap: 4px;
   max-width: 100%;
   overflow: hidden;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 .gh-repo-full {
@@ -58,7 +58,7 @@
 .gh-repo-description {
   max-width: 100%;
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -71,14 +71,14 @@
   border: var(--border-line);
   border-radius: 999px;
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .gh-repo-meta {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 14px;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 .gh-repo-language {
   display: inline-flex;

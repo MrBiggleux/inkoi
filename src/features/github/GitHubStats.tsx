@@ -130,28 +130,6 @@ export default function GitHubStats() {
             onChange={(id) => void useGitHubStats.getState().setAccount(id)}
           />
         )}
-        <span className="spacer" />
-        {offline && fetchedAt && (
-          <span className="gh-offline" role="status">
-            <WifiOff size={14} aria-hidden />
-            {t('github.stats.offline', {
-              date: new Date(fetchedAt).toLocaleString(locale, {
-                dateStyle: 'short',
-                timeStyle: 'short',
-              }),
-            })}
-          </span>
-        )}
-        <button
-          type="button"
-          className="icon-btn"
-          disabled={loading || !isRepoName(repo)}
-          title={t('github.issues.refresh')}
-          aria-label={t('github.issues.refresh')}
-          onClick={() => void useGitHubStats.getState().reload()}
-        >
-          <RefreshCw size={15} className={loading ? 'spin' : undefined} />
-        </button>
       </header>
 
       <div className="gh-filters" role="group" aria-label={t('github.stats.filters')}>
@@ -199,6 +177,29 @@ export default function GitHubStats() {
             })}
           </span>
         )}
+        {/* Actualiser : au bout de la barre des filtres, comme sur les autres onglets. */}
+        <span className="spacer" />
+        {offline && fetchedAt && (
+          <span className="gh-offline" role="status">
+            <WifiOff size={14} aria-hidden />
+            {t('github.stats.offline', {
+              date: new Date(fetchedAt).toLocaleString(locale, {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              }),
+            })}
+          </span>
+        )}
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={loading || !isRepoName(repo)}
+          title={t('github.issues.refresh')}
+          aria-label={t('github.issues.refresh')}
+          onClick={() => void useGitHubStats.getState().reload()}
+        >
+          <RefreshCw size={15} className={loading ? 'spin' : undefined} />
+        </button>
       </div>
 
       {error != null && <p className="jira-test ko gh-error">{describeError(error)}</p>}

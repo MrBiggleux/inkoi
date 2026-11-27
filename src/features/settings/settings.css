@@ -251,8 +251,6 @@
   margin: 20px 0 8px;
   color: var(--text-muted);
   font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .import-source {
   display: flex;

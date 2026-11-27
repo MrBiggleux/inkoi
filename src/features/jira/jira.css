@@ -216,8 +216,6 @@
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .jira-results > p.faint {
   margin: 6px;
@@ -459,8 +457,6 @@
   color: var(--text-muted);
   font-size: 0.7188rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
   cursor: pointer;
 }
 .jira-row-head button:hover {
@@ -525,8 +521,6 @@
   color: var(--text-muted);
   font-size: 0.7188rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
 }
 .jira-board-card {
   position: relative;

@@ -33,13 +33,13 @@
   font-weight: 600;
 }
 .mcp-server-kind {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 .mcp-server-summary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 .mcp-server-actions {
@@ -49,7 +49,7 @@
 }
 .mcp-result {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 .mcp-result.ok {
   color: var(--ok);
@@ -62,7 +62,7 @@
   padding-left: 18px;
   max-height: 180px;
   overflow-y: auto;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 .mcp-form {
   display: flex;

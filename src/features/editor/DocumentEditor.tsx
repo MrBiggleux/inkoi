@@ -274,6 +274,9 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
         onPaste={(event) => pasteIntoEditor(editor, event)}
         shouldShow={({ editor, state, from, to }) => {
           const { selection } = state;
+          // Le menu se met à jour avec un délai : la page a pu changer entre-temps, et lire
+          // `editor.view` d'un éditeur démonté lève une erreur.
+          if (editor.isDestroyed) return false;
           if (!editor.isEditable || selection.empty || selection instanceof NodeSelection)
             return false;
           // Saisie dans un bloc spécial (calcul, recherche Jira, légende…) : pas de mise en forme.

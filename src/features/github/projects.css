@@ -10,28 +10,13 @@
   padding-right: 8px;
   border-right: var(--border-line);
 }
-.gh-view {
-  min-height: 32px;
-  padding: 0 10px;
-  border: var(--border-line);
-  border-radius: 999px;
-  background: var(--bg-elev);
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  cursor: pointer;
-}
-.gh-view.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-}
 .gh-project-filter {
   flex: 1 1 240px;
   max-width: 420px;
 }
 .gh-project-note {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 /* Colonnes (Kanban). */
@@ -62,7 +47,7 @@
   gap: 8px;
   padding: 10px 12px 6px;
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 .gh-project-column-name {
   flex: 1;
@@ -119,7 +104,7 @@
 }
 .gh-project-card-title {
   overflow: hidden;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 500;
   text-overflow: ellipsis;
 }
@@ -133,7 +118,7 @@
   border-radius: 999px;
   background: var(--bg-hover);
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.6875rem;
   line-height: 1.6;
 }
 .gh-pr.open,
@@ -171,7 +156,7 @@
   gap: 12px;
   height: 100%;
   padding: 0 12px;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
 }
 .gh-project-row.head {
   height: 36px;
@@ -202,7 +187,7 @@
   align-items: center;
   padding: 0 12px;
   background: var(--bg-hover);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .gh-project-cell {

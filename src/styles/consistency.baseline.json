@@ -1,0 +1,244 @@
+{
+  "bestiaire/bestiaire.css": {
+    "fontSize": 2,
+    "fontWeight": 1,
+    "motion": 2,
+    "border": 2
+  },
+  "bestiaire/dock.css": {
+    "border": 5,
+    "motion": 6,
+    "fontSize": 2,
+    "fontWeight": 1
+  },
+  "components/color-picker.css": {
+    "radius": 1,
+    "motion": 1,
+    "fontSize": 2
+  },
+  "components/link-card.css": {
+    "motion": 3,
+    "fontSize": 1,
+    "radius": 2,
+    "border": 1
+  },
+  "features/ai/chat.css": {
+    "fontSize": 3
+  },
+  "features/ai/definition.css": {
+    "fontSize": 3
+  },
+  "features/appearance/appearance.css": {
+    "radius": 2,
+    "fontWeight": 1
+  },
+  "features/book/book.css": {
+    "border": 5,
+    "fontSize": 4,
+    "radius": 3
+  },
+  "features/book/reader.css": {
+    "fontSize": 5,
+    "motion": 1
+  },
+  "features/commands/commands.css": {
+    "fontSize": 1
+  },
+  "features/confluence/confluence.css": {
+    "motion": 1,
+    "fontSize": 4,
+    "radius": 2
+  },
+  "features/connectors/connectors.css": {
+    "fontSize": 1
+  },
+  "features/connectors/googleCalendar.css": {
+    "border": 1
+  },
+  "features/connectors/notion.css": {
+    "motion": 1
+  },
+  "features/cover/cover.css": {
+    "fontSize": 3,
+    "motion": 1
+  },
+  "features/dashboard/dashboard.css": {
+    "motion": 3,
+    "border": 2,
+    "radius": 5
+  },
+  "features/database/database.css": {
+    "motion": 3,
+    "radius": 8,
+    "fontSize": 4,
+    "border": 1
+  },
+  "features/database/timeline.css": {
+    "border": 3,
+    "fontSize": 3,
+    "radius": 1
+  },
+  "features/decor/decor.css": {
+    "radius": 1
+  },
+  "features/diagram/diagram.css": {
+    "fontWeight": 4,
+    "motion": 2,
+    "border": 1
+  },
+  "features/diagram/diagramAi.css": {
+    "radius": 6,
+    "motion": 2,
+    "border": 3
+  },
+  "features/editor/blocks.css": {
+    "motion": 1,
+    "radius": 1,
+    "fontSize": 1,
+    "border": 1
+  },
+  "features/editor/editor.css": {
+    "fontWeight": 4,
+    "radius": 15,
+    "fontSize": 7,
+    "motion": 9,
+    "border": 9
+  },
+  "features/editor/media.css": {
+    "motion": 1,
+    "radius": 2
+  },
+  "features/editor/rich.css": {
+    "radius": 1
+  },
+  "features/editor/tracker.css": {
+    "fontSize": 4,
+    "border": 1,
+    "radius": 1
+  },
+  "features/folders/folders.css": {
+    "radius": 5
+  },
+  "features/googleCalendar/googleCalendar.css": {
+    "radius": 1
+  },
+  "features/help/help.css": {
+    "border": 8,
+    "fontSize": 9,
+    "motion": 4,
+    "fontWeight": 1,
+    "radius": 2,
+    "uppercase": 1
+  },
+  "features/home/home.css": {
+    "uppercase": 1,
+    "fontSize": 1,
+    "radius": 3
+  },
+  "features/icons/icons.css": {
+    "fontSize": 2
+  },
+  "features/ink/notebook.css": {
+    "border": 2,
+    "motion": 2,
+    "radius": 7,
+    "fontSize": 2
+  },
+  "features/jira/jira.css": {
+    "motion": 1,
+    "fontSize": 11,
+    "radius": 1,
+    "border": 2
+  },
+  "features/journal/journal.css": {
+    "radius": 5,
+    "motion": 3,
+    "border": 2,
+    "fontSize": 1
+  },
+  "features/library/library.css": {
+    "radius": 3,
+    "fontSize": 3,
+    "border": 2,
+    "fontWeight": 1
+  },
+  "features/manuscript/manuscript.css": {
+    "border": 3,
+    "radius": 3,
+    "fontSize": 2
+  },
+  "features/panels/panels.css": {
+    "fontSize": 5,
+    "fontWeight": 2,
+    "border": 1
+  },
+  "features/portfolio/portfolio.css": {
+    "motion": 1,
+    "fontWeight": 2
+  },
+  "features/quicknote/quicknote.css": {
+    "fontSize": 1
+  },
+  "features/recipes/recipes.css": {
+    "motion": 1
+  },
+  "features/settings/settings.css": {
+    "fontSize": 2,
+    "radius": 1
+  },
+  "features/smartFolders/smartFolders.css": {
+    "border": 1
+  },
+  "features/spreadsheet/chart.css": {
+    "motion": 1,
+    "radius": 1,
+    "border": 1
+  },
+  "features/spreadsheet/sheet.css": {
+    "border": 4,
+    "motion": 2,
+    "fontSize": 1,
+    "radius": 2
+  },
+  "features/sync/sync.css": {
+    "fontSize": 5
+  },
+  "features/tags/tags.css": {
+    "radius": 1,
+    "fontSize": 1,
+    "border": 1
+  },
+  "features/templates/templates.css": {
+    "motion": 1,
+    "fontSize": 2,
+    "radius": 12,
+    "border": 1
+  },
+  "features/updates/updates.css": {
+    "fontSize": 2,
+    "border": 1,
+    "radius": 1
+  },
+  "features/versions/versions.css": {
+    "border": 4,
+    "radius": 2
+  },
+  "features/voice/voice.css": {
+    "radius": 1
+  },
+  "features/writing/writing.css": {
+    "motion": 1,
+    "fontSize": 6
+  },
+  "styles/base.css": {
+    "radius": 6,
+    "motion": 4,
+    "border": 2
+  },
+  "styles/shell.css": {
+    "border": 8,
+    "radius": 7,
+    "motion": 5,
+    "fontSize": 6
+  }
+}

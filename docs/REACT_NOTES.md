@@ -313,3 +313,15 @@ identifiant (`findTask`) au lieu de garder sa position.
   version rend le HTML de l'export dans `<iframe sandbox="" srcDoc={html}>`. `sandbox` vide coupe scripts, formulaires
   et accès au parent : l'équivalent d'un composant Angular sans aucune liaison vers l'application. Le cadre est
   chargé par `React.lazy` avec l'export, qui ne pèse donc rien tant qu'on n'ouvre pas de version.
+- **Un écouteur global qui appelle toujours la dernière fonction** (`features/database/RowDrawer.tsx`) : la fiche
+  d'une ligne écoute Échap sur le document, pour se fermer même quand le focus est ailleurs. L'écouteur est posé une
+  fois par ouverture (`useEffect` qui dépend de `open`), mais `close` est recréée à chaque rendu : on la range dans
+  une `ref`, mise à jour par un effet sans dépendances, et l'écouteur appelle `closeRef.current()`. Sans cela, il
+  faudrait soit se réabonner à chaque rendu, soit accepter une fonction périmée. C'est l'équivalent d'un
+  `@HostListener('document:keydown')` d'Angular, dont la méthode lit toujours l'état courant du composant.
+- **`AnimatePresence mode="wait"` retarde ce qui arrive** (`app/PageView.tsx`) : dans ce mode, Motion ne monte le
+  nouvel élément qu'après la fin de l'animation `exit` de l'ancien. Avec une sortie de 200 ms, chaque ouverture de
+  page affichait donc 200 ms de vide avant même de monter la suite (mesuré : contenu monté à 250 ms et opaque à
+  390 ms). La sortie est maintenant immédiate (`exit={{ opacity: 0, transition: { duration: 0 } }}`) et seule l'entrée
+  s'anime : contenu monté à 35 ms, opaque à 175 ms. Côté Angular, c'est comme un `:leave` qui bloquerait le `:enter`
+  du `router-outlet`.

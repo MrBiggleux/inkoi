@@ -32,7 +32,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: var(--control-h);
   padding: 0 10px;
   border: none;
   border-radius: var(--radius-sm);
@@ -280,6 +280,14 @@ tr:hover .open-row {
 .cell-date {
   flex-wrap: wrap;
   cursor: pointer;
+}
+/*
+ * Cellule en lecture seule (carte du kanban, galerie) : un bouton désactivé avale le clic, sans
+ * le transmettre à la carte ; il laisse donc passer le pointeur, et la carte s'ouvre où qu'on clique.
+ */
+.cell-tags:disabled,
+.cell-date:disabled {
+  pointer-events: none;
 }
 .cell-text.title {
   font-weight: 500;
@@ -746,7 +754,6 @@ tr:hover .cell-placeholder,
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  text-transform: uppercase;
 }
 .calendar-grid {
   border-top: var(--border-line);

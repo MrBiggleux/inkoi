@@ -100,7 +100,7 @@
   align-items: center;
   gap: 8px;
   width: 240px;
-  height: 30px;
+  height: var(--control-h);
   padding: 0 6px 0 10px;
   border: var(--border-line);
   border-radius: var(--radius-sm);
@@ -1079,8 +1079,6 @@
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 /* Résultat dans le contenu (#5) : titre de la page et extrait, passages trouvés surlignés. */
 .palette li button.palette-hit {
@@ -1316,8 +1314,6 @@
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
 }
 .syntax-preview {
   margin: 0 0 12px;

@@ -20,18 +20,22 @@
  * alors posés en ligne sur <html>, sauf en contraste élevé.
  */
 
-/* Papeterie claire : fond crème, encre bleu nuit (direction visuelle par défaut, DESIGN §2 A). */
+/*
+ * Papeterie claire : fond crème, encre bleu nuit (direction visuelle par défaut, DESIGN §2 A).
+ * Bordures et surfaces secondaires pâles : la carte est portée par son ombre (plus bas), pas par
+ * un trait (docs/UI.md §7).
+ */
 :root,
 [data-palette='papeterie-clair'] {
   --bg: #f3eee4;
   --bg-elev: #fbf8f2;
-  --bg-elev-2: #ebe4d6;
-  --bg-hover: #e4dccb;
+  --bg-elev-2: #f0eadd;
+  --bg-hover: #ebe4d5;
   --text: #2b2620;
   --text-muted: #5f564a;
   --text-faint: #6a6154;
-  --border: #ddd3c1;
-  --border-strong: #c4b79f;
+  --border: #e6ddcd;
+  --border-strong: #d3c7b1;
   --accent: #3f5170;
   --on-accent: #fbf8f2;
   --error: #a8321d;
@@ -331,6 +335,19 @@
 }
 [data-shadow='none'] {
   --shadow: none;
+}
+
+/*
+ * Papeterie claire : ombres en deux couches, plus larges et plus pâles que celles de la famille
+ * (docs/UI.md §7). Placées après elles, à spécificité égale, pour les remplacer.
+ */
+[data-palette='papeterie-clair'] {
+  --shadow-sm: 0 1px 2px rgb(43 38 32 / 0.05), 0 3px 10px -4px rgb(43 38 32 / 0.1);
+  --shadow-md: 0 2px 4px rgb(43 38 32 / 0.04), 0 12px 30px -12px rgb(43 38 32 / 0.18);
+  --shadow-lg: 0 4px 8px rgb(43 38 32 / 0.05), 0 20px 44px -16px rgb(43 38 32 / 0.24);
+}
+[data-palette='papeterie-clair'][data-shadow='soft'] {
+  --shadow: 0 4px 10px rgb(43 38 32 / 0.04), 0 28px 64px -24px rgb(43 38 32 / 0.26);
 }
 
 /*

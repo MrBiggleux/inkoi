@@ -34,8 +34,6 @@
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
 }
 .toc-block nav {
   display: grid;

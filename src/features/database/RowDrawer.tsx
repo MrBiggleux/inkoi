@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, Copy, Maximize2, Minimize2, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { backend } from '@/lib/backend';
 import { relativeTime } from '@/lib/time';
 import { useUiStore } from '@/store/ui';
@@ -36,6 +36,32 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
     setExpanded(false);
     setOpenRow(null);
   };
+  /*
+   * Échap quand le focus est hors de la fiche (carte cliquée, titre validé par Entrée : le focus
+   * retombe sur la page) : la fiche se ferme quand même. Dans la fiche, `onKeyDown` s'en charge.
+   *
+   * Astuce React : l'écouteur est posé une fois par fiche ouverte ; il lit `close` par une `ref`
+   * mise à jour dans un effet, pour toujours appeler la version du dernier rendu sans se réabonner.
+   */
+  const drawer = useRef<HTMLElement>(null);
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  const open = !!row;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (drawer.current?.contains(e.target as Node)) return;
+      // Une liste, un menu ou une fenêtre ouverte par-dessus se ferme d'abord (comme `Modal`).
+      if (document.querySelector('.select-popover, .popover, .context-menu, [aria-modal="true"]'))
+        return;
+      closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
   /** Copie la ligne juste après elle, contenu riche compris. */
   const duplicate = async (sourceId: string) => {
     const content = await backend.getRowContent(pageId, sourceId);
@@ -100,6 +126,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
             onClick={close}
           />
           <motion.aside
+            ref={drawer}
             key={row.id}
             className={`drawer row-drawer${expanded ? ' row-drawer-full' : ''}`}
             initial={{ x: 40, opacity: 0 }}

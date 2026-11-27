@@ -150,6 +150,13 @@ const Card = memo(function Card({
       {...attributes}
       {...listeners}
       onClick={() => openRow(row.id)}
+      onKeyDown={(event) => {
+        // dnd-kit d'abord (Espace saisit et dépose la carte), puis Entrée ouvre la fiche.
+        listeners?.onKeyDown?.(event);
+        if (event.key !== 'Enter' || isDragging || event.target !== event.currentTarget) return;
+        event.preventDefault();
+        openRow(row.id);
+      }}
     >
       <CardContent row={row} group={group} sub={sub} />
     </div>
@@ -693,6 +700,8 @@ export function BoardView() {
     useSensor(KeyboardSensor, {
       coordinateGetter: boardKeyboardCoordinates,
       scrollBehavior: scrollBehavior(),
+      // Espace saisit la carte (Entrée aussi par défaut) : Entrée reste libre pour ouvrir la fiche.
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
     }),
   );
   // Carte à refocaliser après un glisser au clavier : déposée ailleurs, elle change de

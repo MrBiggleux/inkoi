@@ -30,7 +30,7 @@ export function IssueInInkoi({ repo, number }: { repo: string; number: number })
             <button
               key={page.id}
               type="button"
-              className="gh-linked-page"
+              className="chip"
               onClick={() => void useWorkspace.getState().open(page.id)}
             >
               <PageIcon kind={page.kind} icon={page.icon} size={14} />

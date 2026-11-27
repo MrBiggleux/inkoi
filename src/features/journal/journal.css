@@ -34,7 +34,6 @@
   font-size: 0.6875rem;
   color: var(--text-faint);
   text-align: center;
-  text-transform: uppercase;
 }
 .journal-week [role='gridcell'] {
   display: grid;
@@ -93,8 +92,6 @@
   margin: 4px 0 6px;
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 .journal-memories ul {
@@ -473,8 +470,6 @@
   margin: 0;
   font-size: 0.75rem;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .journal-bujo-buttons {
   display: grid;

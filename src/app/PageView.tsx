@@ -286,7 +286,10 @@ export function PageView() {
               className={`page page-${page.kind}${wide ? ' wide' : ''}${page.cover ? ' has-cover' : ''}${titleOnCover ? ' title-on-cover' : ''}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
+              // Sortie immédiate : en mode « wait », la page suivante n'est montée qu'après la
+              // sortie de celle-ci ; une sortie animée retardait donc chaque ouverture de sa durée
+              // (≈ 200 ms de vide, mesuré). Seule l'entrée s'anime.
+              exit={{ opacity: 0, transition: { duration: 0 } }}
             >
               {!titleOnCover && <PageHeader page={page} onCoverChange={changeCover} />}
               {/* Titre sur la couverture : la description ouvre la page, sous le bandeau. */}

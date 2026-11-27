@@ -104,8 +104,6 @@
   margin: 4px 0;
   color: var(--text-muted);
   font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .insert-item {
   display: flex;
@@ -177,8 +175,6 @@
   color: var(--text-muted);
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .format-tools {
   display: flex;

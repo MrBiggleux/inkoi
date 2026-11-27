@@ -10,6 +10,7 @@ d'abord : Tauri 2 + React 19 / TypeScript (Vite) + cœur Rust (SQLite). Applicat
 - [docs/ROADMAP.md](docs/ROADMAP.md) ;
 - [docs/AUDIT.md](docs/AUDIT.md) ;
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ;
+- [docs/UI.md](docs/UI.md), avant de toucher à un écran ou à une feuille de style ;
 - les décisions de [docs/adr/](docs/adr/) (0001 à 0015 acceptées le 28 octobre 2026, 0016 le 22 novembre 2026, 0017 le 23 novembre 2026, 0018 le 25 novembre 2026). Une
   nouvelle décision au statut « proposé » ne s'implémente pas avant d'être acceptée.
 
@@ -70,6 +71,32 @@ garde ses textes.
   pages ou imprimées (texte, encre, papier, couverture, exports), toutes dans
   `src/features/theme/contentColors.ts`. Un test refuse toute autre couleur. L'apparence par objet
   s'applique en variables locales et s'efface devant le contraste élevé.
+- **Cohérence visuelle** : un écran s'écrit avec les valeurs du système, détaillées dans
+  [docs/UI.md](docs/UI.md), jamais avec des valeurs propres à lui. Le thème de l'utilisateur règle
+  arrondis, bordures, densité, vitesse des animations et taille du texte : une valeur en dur lui
+  échappe.
+  - Tailles de texte : l'échelle de docs/UI.md en `rem` (`0.75`, `0.8125`, `0.875`…), pas de
+    `0.8rem` ni de `0.85rem`. Graisses : 400, 500, 600, 700.
+  - Arrondis : `var(--radius)`, `var(--radius-sm)`, `999px`, `50%`. Bordures : `var(--border-line)`.
+    Durées : `var(--motion-duration)` et `var(--ease)`. Ombres : `var(--shadow-sm | -md | -lg)`,
+    `var(--shadow)`. Gouttières de page : multiples de `var(--space)`.
+  - Commandes : les classes de `src/styles/base.css` (`.btn`, `.icon-btn`, `.input`, `.chip`,
+    `.segmented`, `.tag`, `.switch`) et leurs variantes (`.small`, `.primary`, `.ghost`). Pas de
+    bouton, de champ ni de hauteur de commande propre à une fonctionnalité ; un seul `.primary`
+    par zone.
+  - Motifs : une carte, une barre d'outils ou un en-tête de section reprend le modèle d'un écran
+    voisin (docs/UI.md §3). En-têtes en bas de casse, jamais en capitales ; pas de phrase d'aide
+    ni de liste de raccourcis affichée en permanence.
+  - Garde-fou : `src/styles/consistency.test.ts` compte par fichier les valeurs hors système
+    (`consistency.baseline.json`) ; le compte ne peut que baisser. Corriger le CSS, ne pas relever
+    la référence ; un fichier nettoyé abaisse la sienne (ce test lancé avec `UI_BASELINE=write`).
+    Nettoyer l'écran que l'on touche, sans grande passe.
+  - Avant de rendre un écran : captures à 1 280 px et à 390 px, en clair et en sombre, comparées à
+    un écran voisin (docs/UI.md §5). Les captures de travail restent hors du dépôt.
+- **Comportements** (docs/UI.md §4) : le focus ne retombe jamais sur `<body>` (après une création,
+  il est dans le champ à remplir) ; Échap ferme ce qui est ouvert où que soit le focus ; une carte
+  cliquable s'ouvre où que l'on clique, et au clavier ; un texte trop long finit par des points de
+  suspension.
 - **Listes et fenêtres** : `Select` (choix dans une liste) ou `Combobox` (texte libre + suggestions) de
   `src/bestiaire/Select.tsx`, `Modal` de `src/bestiaire/Modal.tsx` (focus piégé, Échap) et `askConfirm`
   (`src/bestiaire/confirm.ts`). ESLint refuse `<select>`, `<datalist>`, `confirm()`, `alert()` et `prompt()`.
@@ -104,7 +131,9 @@ méthode dans [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
   - lignes en `memo` avec des props stables ;
   - sélecteurs Zustand étroits ;
   - vues lourdes chargées par `React.lazy` ;
-  - encre : seul le tracé en cours est redessiné.
+  - encre : seul le tracé en cours est redessiné ;
+  - une animation ne retarde jamais le contenu : pas de sortie animée avant de monter la suite
+    (`AnimatePresence mode="wait"` avec `exit` animé coûtait 200 ms à chaque ouverture de page).
 
 ## Vérifications
 

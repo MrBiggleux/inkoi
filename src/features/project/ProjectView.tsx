@@ -163,12 +163,13 @@ function Summary({ project, commit }: { project: ProjectContent; commit: Commit 
 
   return (
     <section className="project-summary">
-      <div className="project-status" role="group" aria-label={t('project.status.label')}>
+      {/* Choix exclusif du système (`.segmented`) ; seule la couleur de l'état choisi est propre au projet. */}
+      <div className="segmented project-status" role="group" aria-label={t('project.status.label')}>
         {PROJECT_STATUSES.map((status) => (
           <button
             key={status}
             type="button"
-            className={`project-status-btn is-${status}`}
+            className={`is-${status}${project.status === status ? ' active' : ''}`}
             aria-pressed={project.status === status}
             onClick={() => commit((p) => ({ ...p, status }))}
           >
@@ -372,7 +373,7 @@ const MilestoneRow = memo(function MilestoneRow({
       <span className="project-row-actions">
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn small"
           disabled={first}
           title={t('project.milestones.moveUp')}
           aria-label={t('project.milestones.moveUp')}
@@ -382,7 +383,7 @@ const MilestoneRow = memo(function MilestoneRow({
         </button>
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn small"
           disabled={last}
           title={t('project.milestones.moveDown')}
           aria-label={t('project.milestones.moveDown')}
@@ -392,7 +393,7 @@ const MilestoneRow = memo(function MilestoneRow({
         </button>
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn small"
           title={t('project.milestones.remove')}
           aria-label={t('project.milestones.remove')}
           onClick={() => commit((p) => removeMilestone(p, id))}
@@ -555,7 +556,7 @@ function Mentions({ projectId, known }: { projectId: string; known: Set<string> 
           <li key={p.id}>
             <button
               type="button"
-              className="project-chip"
+              className="chip"
               onClick={() => useWorkspace.getState().open(p.id)}
             >
               <PageIcon kind={p.kind} icon={p.icon} size={14} />

@@ -77,6 +77,16 @@ const LAST_PAGE_KEY = 'ui.lastPage';
 // et deux chargements concurrents créeraient deux pages d'accueil.
 let loading: Promise<void> | null = null;
 
+/** Page vierge qui vient d'être créée et ouverte : son en-tête prend le focus, une seule fois. */
+let untitledCreation: string | null = null;
+
+/** Vrai, une fois, pour la page vierge tout juste créée : l'en-tête met alors le focus sur le titre. */
+export function takeTitleFocus(pageId: string): boolean {
+  if (untitledCreation !== pageId) return false;
+  untitledCreation = null;
+  return true;
+}
+
 // Écritures en cours, attendues avant une synchronisation.
 const writes = new Set<Promise<unknown>>();
 
@@ -158,6 +168,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     };
     if (Object.keys(patch).length) page = await backend.updatePage(page.id, patch);
     set({ pages: [...get().pages, toSummary(page, created.spaceId)] });
+    // Page vierge que l'on ouvre : son titre prendra le focus, pour la nommer sans clic.
+    if (open && !init.title) untitledCreation = page.id;
     if (open) get().open(page.id);
     return { ...page, spaceId: created.spaceId };
   },

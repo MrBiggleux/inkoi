@@ -314,8 +314,6 @@
   border-bottom: 1px dashed var(--border-strong);
   color: var(--text-faint);
   font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   user-select: none;
 }
 .prose div[data-type='page-break']::after {
@@ -700,8 +698,6 @@
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .calc-help section > h4:not(:first-child) {
   margin-top: 12px;
@@ -1088,8 +1084,6 @@
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .tc-grid {
   display: grid;
@@ -1154,8 +1148,6 @@
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .slash-entry:first-child .slash-group {
   margin-top: 2px;
@@ -1309,8 +1301,6 @@ body.block-dragging * {
   color: var(--text-faint);
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .block-colors {
   padding: 2px;
@@ -1939,8 +1929,6 @@ body.block-dragging * {
   margin: 0 0 8px;
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 .footnote-list ol {

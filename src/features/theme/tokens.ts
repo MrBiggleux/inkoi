@@ -225,17 +225,27 @@ const ECRITURE: Partial<Theme['typography']> = {
 };
 
 /**
+ * Papeterie : Literata, embarquée, pour le même rendu sur les trois systèmes (la pile `serif`
+ * donne Iowan, Palatino ou P052 selon la machine), et des titres moins gras (docs/UI.md §7).
+ */
+const PAPETERIE: Partial<Theme['typography']> = {
+  ...ECRITURE,
+  contentFont: 'literata',
+  headingWeight: 600,
+};
+
+/**
  * Thèmes de la galerie, dans l'ordre d'affichage. Plus de thèmes d'éditeurs de code : leurs
  * palettes ne servent plus qu'à colorer le code (`codeColors`, ADR 0010).
  */
 export const PRESETS: Theme[] = [
   preset('papeterie-clair', {
-    typography: ECRITURE as Theme['typography'],
-    shape: { radius: 6, borderWidth: 1, shadow: 'soft' },
+    typography: PAPETERIE as Theme['typography'],
+    shape: { radius: 12, borderWidth: 1, shadow: 'soft' },
   }),
   preset('papeterie-sombre', {
-    typography: ECRITURE as Theme['typography'],
-    shape: { radius: 6, borderWidth: 1, shadow: 'soft' },
+    typography: PAPETERIE as Theme['typography'],
+    shape: { radius: 12, borderWidth: 1, shadow: 'soft' },
   }),
   preset('lanterne-sombre', {
     typography: ECRITURE as Theme['typography'],

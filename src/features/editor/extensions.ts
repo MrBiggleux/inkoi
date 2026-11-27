@@ -3,7 +3,7 @@ import Highlight from '@tiptap/extension-highlight';
 import { TaskList } from '@tiptap/extension-list';
 import { RichTaskItem } from './richTask';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
-import { Placeholder, TrailingNode } from '@tiptap/extensions';
+import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import { InsertDrop } from './insertBlocks';
 import { DividerVariant, PageBreak } from './pageLayout';
@@ -61,6 +61,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     SearchFlash,
     // Recherche dans la page (barre du document).
     PageSearch,
+    // Le kit garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir
+    // continuer à écrire : son extension `trailingNode` suffit, ne pas l'ajouter une seconde fois.
     StarterKit.configure({
       document: false,
       italic: false,
@@ -100,8 +102,6 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     ...bulletJournalExtensions,
     // Fonction relue à chaque rendu des décorations : le texte suit la langue courante.
     Placeholder.configure({ placeholder: () => translate('editor.format.placeholder') }),
-    // Garde toujours un paragraphe après le dernier bloc (aperçu, calcul…) pour pouvoir continuer à écrire.
-    TrailingNode,
     Italic,
     CalcBlock,
     TrackerBlock,

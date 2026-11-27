@@ -398,3 +398,17 @@ clé primaire) ; les bases n'en font aucune.
 | Enregistrement d'une cellule (20 000 lignes) | 122 à 148 / 85 à 116      | 120 à 134 / 78 à 90       |   100 |
 
 Froid / chaud, en ms : aucune régression, les fourchettes se recouvrent.
+
+### Ouverture d'une page dans l'interface (27 novembre 2026)
+
+Build de production, moteur de démonstration, Chromium sans interface, 1 440 × 900 ; passage de « Tâches » (kanban) à
+« Contacts » (table), du clic au contenu monté puis pleinement opaque. Trois passages.
+
+| Ouverture d'une page                    | Contenu monté (ms) | Page opaque (ms) | Remarque                                    |
+| --------------------------------------- | -----------------: | ---------------: | ------------------------------------------- |
+| Avant : sortie animée (`mode="wait"`)   |          240 à 263 |        388 à 402 | 200 ms de sortie avant de monter la suite   |
+| Après : sortie immédiate, entrée animée |            22 à 46 |        167 à 185 | même animation d'entrée (200 ms)            |
+| « Réduire les animations » (inchangé)   |            25 à 32 |          35 à 36 | le rendu lui-même coûte une trentaine de ms |
+
+Démarrage sur le même build : arborescence visible en 776 ms, 2,2 Mo de JavaScript chargés avant le premier écran, dont
+634 Ko pour les trois langues (`i18n`), chargées ensemble alors qu'une seule sert.

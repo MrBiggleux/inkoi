@@ -213,7 +213,7 @@ export default function GitHubProjects() {
                     <button
                       key={v.id}
                       type="button"
-                      className={`gh-view${v.id === viewId ? ' active' : ''}`}
+                      className={`chip${v.id === viewId ? ' on' : ''}`}
                       aria-pressed={v.id === viewId}
                       onClick={() => store.selectView(v.id)}
                     >

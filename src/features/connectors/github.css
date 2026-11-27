@@ -1,6 +1,6 @@
 /* Réglages du connecteur GitHub (C3.1) : jetons de thème seulement. */
 .github-form .field small {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .github-device-start {
   display: flex;
@@ -93,7 +93,7 @@
   gap: 4px;
   margin: 6px 0 0;
   padding: 0;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   list-style: none;
 }
 .github-outbox-diff li {

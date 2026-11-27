@@ -8,7 +8,7 @@
   gap: 6px;
   margin: 0;
   color: var(--warn);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 .gh-state.open {
@@ -32,7 +32,7 @@
   border: var(--border-line);
   border-radius: 999px;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.6875rem;
   line-height: 1.6;
   white-space: nowrap;
 }
@@ -110,7 +110,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 .gh-card-comments {
   display: inline-flex;
@@ -143,7 +143,7 @@
   border-radius: var(--radius);
   color: var(--text-muted);
   font-family: var(--font-ui);
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
 }
 @media (hover: none) {
   .gh-card-head {
@@ -155,7 +155,11 @@
 .gh-tabs {
   display: inline-flex;
   gap: 4px;
+  max-width: 100%;
   margin-right: 8px;
+  /* Écran étroit : les onglets défilent sur une ligne au lieu d'être coupés. */
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .gh-tab {
   display: inline-flex;
@@ -168,7 +172,8 @@
   background: none;
   color: var(--text-muted);
   font-family: var(--font-content);
-  font-size: 1.35rem;
+  font-size: 1.25rem;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     color var(--motion-duration),
@@ -183,7 +188,8 @@
 }
 .gh-tab:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  /* Vers l'intérieur : la barre défilante couperait un contour extérieur. */
+  outline-offset: -2px;
 }
 
 /* Pastille d'une colonne de projet : couleur nommée de GitHub → teinte du thème. */
@@ -285,7 +291,7 @@
   white-space: nowrap;
 }
 .gh-pull-meta {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 .gh-pull-badges {
   display: inline-flex;
@@ -301,7 +307,7 @@
   border: var(--border-line);
   border-radius: 999px;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.6875rem;
   line-height: 1.7;
   white-space: nowrap;
 }
@@ -319,7 +325,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 /* Bloc « Pull requests GitHub » de l'éditeur (C3.8). */

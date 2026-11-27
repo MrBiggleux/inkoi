@@ -1,5 +1,5 @@
 import { AlignLeft, ImagePlus, MoreHorizontal, Tag } from 'lucide-react';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { isImageIcon } from '@/lib/pageIcon';
 import { kindInfo } from '@/components/kinds';
@@ -11,7 +11,7 @@ import { useDebouncedCallback } from '@/lib/hooks';
 import { relativeTime } from '@/lib/time';
 import type { Page, PageCover } from '@/lib/types';
 import { useLibrary } from '@/store/library';
-import { useWorkspace } from '@/store/workspace';
+import { takeTitleFocus, useWorkspace } from '@/store/workspace';
 import { IconPicker } from '@/features/icons/IconPicker';
 import { editDescription } from '@/store/descriptionEditor';
 import { PageTags } from '@/features/tags/PageTags';
@@ -51,6 +51,11 @@ export function PageHeader({
     (value: string) => void update(page.id, { title: value }),
     400,
   );
+  // Page vierge tout juste créée : le curseur attend dans le titre, on la nomme sans clic.
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (takeTitleFocus(page.id)) titleInput.current?.focus();
+  }, [page.id]);
 
   const chooseIcon = (value: string | null) => {
     setIcon(value);
@@ -121,12 +126,23 @@ export function PageHeader({
         {summary && <PageMenu page={summary} anchor={menu.anchor} onClose={menu.close} />}
       </div>
       <input
+        ref={titleInput}
         className="page-title"
         value={title}
         placeholder={t('common.untitled')}
         onChange={(e) => {
           setTitle(e.target.value);
           saveTitle(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          // Entrée ou flèche bas : du titre au texte de la page (document), comme sur une feuille.
+          if ((e.key !== 'Enter' && e.key !== 'ArrowDown') || e.nativeEvent.isComposing) return;
+          const editor = e.currentTarget
+            .closest('.page-scroll')
+            ?.querySelector<HTMLElement>('.page .editor-shell .ProseMirror');
+          if (!editor) return;
+          e.preventDefault();
+          editor.focus();
         }}
       />
       {/* Titre sur la couverture : la description passe sous la couverture (PageView). */}

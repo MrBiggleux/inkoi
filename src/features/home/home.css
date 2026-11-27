@@ -6,8 +6,14 @@
 .home {
   position: absolute;
   inset: 0;
-  padding: 28px clamp(16px, 4vw, 56px) 48px;
+  /* Même bord gauche que les pages (`.page-scroll`) : gouttière en multiples de `--space`. */
+  padding: calc(var(--space) * 3.5) calc(var(--space) * 4) calc(var(--space) * 6);
   overflow-y: auto;
+}
+@media (max-width: 720px) {
+  .home {
+    padding-inline: calc(var(--space) * 2);
+  }
 }
 .home-head {
   display: flex;
@@ -31,6 +37,7 @@
   margin: 2px 0 0;
   font-family: var(--font-content);
   font-size: 2.25rem;
+  font-weight: var(--heading-weight);
   letter-spacing: -0.01em;
 }
 .home-head .btn.on {

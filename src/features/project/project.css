@@ -1,8 +1,11 @@
-/* Page Projet (C2.1) : vue d'ensemble, jalons, pages par rôle, tâches. Jetons du thème seulement. */
+/*
+ * Page Projet (C2.1) : vue d'ensemble, jalons, pages par rôle, tâches. Jetons du thème et valeurs
+ * du système seulement (docs/UI.md) : arrondis, bordures et durées suivent les réglages du thème.
+ */
 .project {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   padding-bottom: 48px;
 }
 .project-label {
@@ -15,54 +18,24 @@
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 14px 24px;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  gap: 12px 24px;
+  padding: 16px;
+  border: var(--border-line);
+  border-radius: var(--radius);
   background: var(--bg-elev);
-  box-shadow: var(--shadow-sm);
 }
+/* État : le choix exclusif du système ; l'état choisi prend la couleur de son sens. */
 .project-status {
-  display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--bg-hover);
 }
-.project-status-btn {
-  min-height: 36px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-.project-status-btn:hover {
-  color: var(--text);
-}
-.project-status-btn[aria-pressed='true'] {
-  background: var(--bg-elev);
-  color: var(--text);
-  box-shadow: var(--shadow-sm);
-}
-.project-status-btn[aria-pressed='true'].is-active {
+.project-status button.active.is-active {
   color: var(--accent-strong);
 }
-.project-status-btn[aria-pressed='true'].is-done {
+.project-status button.active.is-done {
   color: var(--ok);
 }
-.project-status-btn[aria-pressed='true'].is-paused {
+.project-status button.active.is-paused {
   color: var(--warn);
-}
-.project-status-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 .project-dates {
   display: flex;
@@ -76,14 +49,11 @@
   flex-direction: column;
   gap: 4px;
 }
-.project-date .input {
-  min-height: 36px;
-}
 .project-countdown {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: var(--control-h);
   padding: 0 12px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -112,7 +82,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.4s ease;
+  transition: width calc(var(--motion-duration) * 2) var(--ease);
 }
 .project-progress-text {
   font-size: 0.875rem;
@@ -128,9 +98,9 @@
   width: 100%;
   min-height: 56px;
   padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: var(--bg-hover);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
   color: var(--text);
   font: inherit;
   font-size: 1rem;
@@ -147,7 +117,7 @@
 .project-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
   align-items: start;
 }
 @media (max-width: 900px) {
@@ -164,15 +134,15 @@
 .project-column {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .project-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  padding: 12px 16px;
+  border: var(--border-line);
+  border-radius: var(--radius);
   background: var(--bg-elev);
 }
 .project-card-head {
@@ -219,7 +189,7 @@
   gap: 8px;
   min-height: 44px;
   padding-left: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .project-milestone:hover,
 .project-milestone:focus-within {
@@ -249,13 +219,15 @@
 .project-milestone-title {
   flex: 1;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--control-h);
   padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
+  /* Titre plus long que sa place (colonne étroite) : points de suspension, pas une coupe nette. */
+  text-overflow: ellipsis;
 }
 .project-milestone-title:focus-visible {
   border-color: var(--border-strong);
@@ -269,7 +241,6 @@
 .project-milestone-date {
   flex: none;
   width: 9.5em;
-  min-height: 32px;
 }
 .project-late {
   flex: none;
@@ -292,6 +263,31 @@
     opacity: 1;
   }
 }
+/* Colonne étroite (téléphone) : le titre garde sa ligne, la date et les actions passent dessous. */
+@media (max-width: 560px) {
+  .project-milestone {
+    flex-wrap: wrap;
+    padding-block: 4px;
+  }
+  .project-milestone-title {
+    flex-basis: calc(100% - 40px);
+  }
+  /* Sous le titre, à droite du trait de la frise. */
+  .project-milestone-date {
+    margin-left: 26px;
+  }
+  .project-milestone .project-row-actions {
+    margin-left: auto;
+  }
+}
+/* Au doigt : zones de toucher de 44 px. */
+@media (pointer: coarse) {
+  .project-status button,
+  .project-row-actions .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .project-add {
   display: flex;
   align-items: center;
@@ -300,17 +296,14 @@
 }
 .project-add .input {
   flex: 1;
-  min-height: 36px;
 }
 
 /* Pages par rôle. */
 .project-group h3 {
   margin: 6px 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .project-pages {
   display: grid;
@@ -326,12 +319,12 @@
   gap: 4px;
   min-height: 52px;
   padding-right: 4px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
   background: var(--bg);
   transition:
-    border-color 0.15s ease,
-    transform 0.15s ease;
+    border-color var(--motion-duration) var(--ease),
+    transform var(--motion-duration) var(--ease);
 }
 .project-page:hover {
   border-color: var(--border-strong);
@@ -346,7 +339,7 @@
   min-height: 44px;
   padding: 6px 10px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -380,23 +373,6 @@
   padding: 0;
   list-style: none;
 }
-.project-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-.project-chip:hover {
-  background: var(--bg-hover);
-}
 
 /* Tâches datées. */
 .project-tasks {
@@ -411,7 +387,7 @@
   align-items: center;
   gap: 10px;
   min-height: 40px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-line);
 }
 .project-tasks li:last-child {
   border-bottom: none;
@@ -425,7 +401,7 @@
 .project-task-title {
   flex: 1;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--control-h);
   overflow: hidden;
   border: none;
   background: transparent;
@@ -452,12 +428,8 @@
   margin: 0;
 }
 
+/* Les transitions sont coupées par base.css ; le survol ne déplace pas non plus la carte. */
 @media (prefers-reduced-motion: reduce) {
-  .project-status-btn,
-  .project-bar > span,
-  .project-page {
-    transition: none;
-  }
   .project-page:hover {
     transform: none;
   }
