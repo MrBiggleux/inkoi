@@ -66,12 +66,12 @@ export function InsertPanel() {
       <nav className="insert-groups" aria-label={t('panels.insert.title')} onKeyDown={move}>
         {groups.map(([group, items]) => (
           <section key={group} aria-label={group}>
-            <h4>{group}</h4>
+            <h4 className="panel-heading">{group}</h4>
             {items.map((item) => (
               <div key={item.key}>
                 <button
                   type="button"
-                  className="insert-item"
+                  className="panel-action insert-item"
                   draggable
                   aria-expanded={item.key === 'table' ? grid : undefined}
                   onDragStart={(e) => {
@@ -80,10 +80,10 @@ export function InsertPanel() {
                   }}
                   onClick={() => insert(item.key)}
                 >
-                  <span className="insert-icon" aria-hidden>
+                  <span className="panel-action-icon" aria-hidden>
                     {item.key === 'table' ? <Table2 size={16} /> : item.icon}
                   </span>
-                  <span className="insert-text">
+                  <span className="panel-action-text">
                     <strong>{item.title}</strong>
                     {item.hint && <span>{item.hint}</span>}
                   </span>

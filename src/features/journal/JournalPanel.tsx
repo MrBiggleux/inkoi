@@ -212,15 +212,11 @@ export function JournalPanel() {
           </div>
         ))}
       </div>
-      <button
-        type="button"
-        className="btn journal-today"
-        onClick={() => void openJournalDay(today)}
-      >
-        <PenLine size={15} aria-hidden /> {t('journal.today')}
-      </button>
+      <JournalActions today={today} written={entries.has(today)} />
       <section className="journal-memories" aria-labelledby="journal-memories">
-        <h3 id="journal-memories">{t('journal.onThisDay')}</h3>
+        <h3 id="journal-memories" className="panel-heading">
+          {t('journal.onThisDay')}
+        </h3>
         {memories.length === 0 ? (
           <p className="journal-empty">{t('journal.onThisDayEmpty')}</p>
         ) : (
@@ -239,32 +235,77 @@ export function JournalPanel() {
           </ul>
         )}
       </section>
-      <BulletJournalLinks />
       <JournalSpace />
     </div>
   );
 }
 
-/** Bullet journal (#114) : l'index et les logs du moment, créés au premier clic. */
-function BulletJournalLinks() {
+/**
+ * « Ajouter au journal » : l'entrée du jour et les registres du bullet journal (#114), créés au
+ * premier clic, puis l'index. Mêmes lignes que le panneau Insérer (`.panel-action`, shell.css) :
+ * icône, titre, précision, sur toute la largeur du panneau.
+ */
+function JournalActions({ today, written }: { today: string; written: boolean }) {
   const t = useT();
+  const locale = useLocale();
+  // Astuce React : un tableau de descriptions rendu par `map` plutôt que cinq boutons recopiés ;
+  // ajouter une action, c'est ajouter une ligne de données.
+  const date = dayDate(today);
+  const actions = [
+    {
+      key: 'entry',
+      icon: <PenLine size={16} />,
+      title: t('journal.add.entry'),
+      hint: written
+        ? t('journal.add.entryWritten')
+        : date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }),
+      run: () => void openJournalDay(today),
+    },
+    {
+      key: 'daily',
+      icon: <ListTodo size={16} />,
+      title: t('journal.bujo.dailyToday'),
+      hint: t('journal.add.dailyHint'),
+      run: () => void openTodayLog('daily'),
+    },
+    {
+      key: 'monthly',
+      icon: <CalendarDays size={16} />,
+      title: t('journal.bujo.monthlyNow'),
+      hint: date.toLocaleDateString(locale, { month: 'long', year: 'numeric' }),
+      run: () => void openTodayLog('monthly'),
+    },
+    {
+      key: 'future',
+      icon: <Telescope size={16} />,
+      title: t('journal.bujo.future'),
+      hint: t('journal.add.futureHint'),
+      run: () => void openTodayLog('future'),
+    },
+    {
+      key: 'index',
+      icon: <BookOpenCheck size={16} />,
+      title: t('journal.bujo.index'),
+      hint: t('journal.add.indexHint'),
+      run: () => void openLog(INDEX_LOG),
+    },
+  ];
   return (
-    <section className="journal-bujo" aria-labelledby="journal-bujo">
-      <h3 id="journal-bujo">{t('journal.bujo.title')}</h3>
-      <div className="journal-bujo-buttons">
-        <button type="button" className="btn ghost" onClick={() => void openLog(INDEX_LOG)}>
-          <BookOpenCheck size={15} aria-hidden /> {t('journal.bujo.index')}
+    <section className="journal-actions" aria-labelledby="journal-actions">
+      <h3 id="journal-actions" className="panel-heading">
+        {t('journal.add.title')}
+      </h3>
+      {actions.map((action) => (
+        <button key={action.key} type="button" className="panel-action" onClick={action.run}>
+          <span className="panel-action-icon" aria-hidden>
+            {action.icon}
+          </span>
+          <span className="panel-action-text">
+            <strong>{action.title}</strong>
+            <span>{action.hint}</span>
+          </span>
         </button>
-        <button type="button" className="btn ghost" onClick={() => void openTodayLog('future')}>
-          <Telescope size={15} aria-hidden /> {t('journal.bujo.future')}
-        </button>
-        <button type="button" className="btn ghost" onClick={() => void openTodayLog('monthly')}>
-          <CalendarDays size={15} aria-hidden /> {t('journal.bujo.monthlyNow')}
-        </button>
-        <button type="button" className="btn ghost" onClick={() => void openTodayLog('daily')}>
-          <ListTodo size={15} aria-hidden /> {t('journal.bujo.dailyToday')}
-        </button>
-      </div>
+      ))}
     </section>
   );
 }

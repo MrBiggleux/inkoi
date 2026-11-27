@@ -9,6 +9,14 @@ export const journal: Messages['journal'] = {
   calendar: 'Kalendar dnevnika',
   dayWritten: '{date}, unos napisan',
   dayEmpty: '{date}, još nema unosa',
+  add: {
+    title: 'Dodaj u dnevnik',
+    entry: 'Današnji unos',
+    entryWritten: 'Već započet: otvorite ga ponovo',
+    dailyHint: 'Zadaci, događaji, beleške',
+    futureHint: 'Meseci koji dolaze',
+    indexHint: 'Svi planovi',
+  },
   onThisDay: 'Na današnji dan',
   onThisDayEmpty: 'Ništa na ovaj datum prethodnih godina.',
   yearsAgo: {

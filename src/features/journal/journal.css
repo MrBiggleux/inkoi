@@ -84,15 +84,9 @@
   background: var(--on-accent);
 }
 
-.journal-today {
-  align-self: flex-start;
-}
-
-.journal-memories h3 {
-  margin: 4px 0 6px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--text-muted);
+.journal-actions {
+  display: flex;
+  flex-direction: column;
 }
 .journal-memories ul {
   margin: 0;
@@ -461,34 +455,12 @@
   margin: 10px 0 0;
   color: var(--text-muted);
 }
-.journal-bujo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.journal-bujo h3 {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-.journal-bujo-buttons {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
-}
-.journal-bujo-buttons .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 @media (pointer: coarse) {
   .bujo-crumb,
   .bujo-link,
   .bujo-day,
   .bujo-steps .icon-btn,
-  .bujo-actions .btn,
-  .journal-bujo-buttons .btn {
+  .bujo-actions .btn {
     min-width: 44px;
     min-height: 44px;
   }

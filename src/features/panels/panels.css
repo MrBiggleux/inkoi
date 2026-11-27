@@ -100,66 +100,9 @@
   flex-direction: column;
   gap: 10px;
 }
-.insert-groups h4 {
-  margin: 4px 0;
-  color: var(--text-muted);
-  font-size: 0.6875rem;
-}
+/* Lignes : `.panel-action` (shell.css), commune avec le panneau Journal ; ici, on les glisse. */
 .insert-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 4px 8px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
   cursor: grab;
-}
-.insert-item:hover,
-.insert-item:focus-visible {
-  background: var(--bg-hover);
-}
-.insert-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.insert-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  overflow: hidden;
-  border: var(--border-line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev);
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-.insert-icon > * {
-  max-width: 22px;
-  max-height: 22px;
-}
-.insert-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 0.8125rem;
-}
-.insert-text strong {
-  font-weight: 600;
-}
-.insert-text span {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Panneau Format (issue 317). Couleurs : jetons du thème ; nuances du texte en variable locale. */
