@@ -2,8 +2,8 @@
  * Analyse syntaxique : jetons → arbre. Priorités Excel, de la plus faible à la plus forte :
  * comparaisons, &, + -, * /, ^, % (suffixe), signe (- unaire : -2^2 = 4 comme Excel).
  */
-import { normalizeRef } from './refs';
-import { FormulaSyntaxError, type Token, tokenize } from './tokenizer';
+import { colToLetters, lettersToCol, normalizeRef } from './refs';
+import { COLUMN, FormulaSyntaxError, ROW, type Token, tokenize } from './tokenizer';
 import type { ErrorCode } from './values';
 
 export type BinaryOp = '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<>' | '<' | '>' | '<=' | '>=';
@@ -17,7 +17,11 @@ export type Node =
   | { kind: 'empty' }
   /** `sheet` : feuille nommée dans la référence (`Feuille2!A1`) ; absente, celle de la formule. */
   | { kind: 'ref'; ref: string; sheet?: string }
-  | { kind: 'range'; from: string; to: string; sheet?: string }
+  /**
+   * `whole` : colonnes (`A:C`) ou lignes (`2:5`) entières ; `from` / `to` vont jusqu'au bout de
+   * la feuille, et l'évaluation s'arrête à sa zone remplie.
+   */
+  | { kind: 'range'; from: string; to: string; sheet?: string; whole?: 'cols' | 'rows' }
   | { kind: 'name'; name: string }
   | { kind: 'unary'; op: '-' | '+'; arg: Node }
   | { kind: 'percent'; arg: Node }
@@ -33,6 +37,10 @@ const LEVELS: string[][] = [
 ];
 const TRUE_NAMES = new Set(['TRUE', 'VRAI']);
 const FALSE_NAMES = new Set(['FALSE', 'FAUX']);
+
+/** Dernière ligne et dernière colonne d'une feuille, comme Excel (index à partir de 0). */
+export const MAX_ROW = 1_048_575;
+export const MAX_COL = 16_383;
 
 class Parser {
   private i = 0;
@@ -90,6 +98,8 @@ class Parser {
     const t = this.next();
     switch (t.type) {
       case 'number':
+        if (t.sheet !== undefined || (ROW.test(t.value) && this.peek()?.type === ':'))
+          return this.wholeRange(t, 'rows');
         return { kind: 'num', value: Number(t.value) };
       case 'string':
         return { kind: 'str', value: t.value };
@@ -98,6 +108,12 @@ class Parser {
       case 'ref':
         return this.refOrRange(t);
       case 'name': {
+        if (this.peek()?.type === ':' && COLUMN.test(t.value)) return this.wholeRange(t, 'cols');
+        if (t.sheet !== undefined) {
+          if (ROW.test(t.value) && this.peek()?.type === ':') return this.wholeRange(t, 'rows');
+          throw new FormulaSyntaxError('Plage attendue après le nom de la feuille');
+        }
+        if (ROW.test(t.value) && this.peek()?.type === ':') return this.wholeRange(t, 'rows');
         const upper = t.value.toUpperCase();
         if (TRUE_NAMES.has(upper)) return { kind: 'bool', value: true };
         if (FALSE_NAMES.has(upper)) return { kind: 'bool', value: false };
@@ -130,6 +146,35 @@ class Parser {
     const from = normalizeRef(t.value);
     const to = normalizeRef(end.value);
     return from && to ? { kind: 'range', from, to, ...sheet } : { kind: 'err', code: '#REF!' };
+  }
+
+  /** Colonnes (`A:C`) ou lignes (`2:5`) entières, éventuellement d'une autre feuille. */
+  private wholeRange(t: Token, whole: 'cols' | 'rows'): Node {
+    if (this.next().type !== ':') throw new FormulaSyntaxError('Plage invalide');
+    const end = this.next();
+    const pattern = whole === 'cols' ? COLUMN : ROW;
+    if ((end.type !== 'name' && end.type !== 'number') || !pattern.test(end.value))
+      throw new FormulaSyntaxError('Plage invalide');
+    if (end.sheet !== undefined && !sameSheet(end.sheet, t.sheet))
+      return { kind: 'err', code: '#REF!' };
+    const sheet = t.sheet === undefined ? {} : { sheet: t.sheet };
+    const strip = (v: string) => v.replace('$', '');
+    let from: string;
+    let to: string;
+    if (whole === 'cols') {
+      const [a, b] = [lettersToCol(strip(t.value)), lettersToCol(strip(end.value))].sort(
+        (x, y) => x - y,
+      );
+      if (a < 0 || b > MAX_COL) return { kind: 'err', code: '#REF!' };
+      from = `${colToLetters(a)}1`;
+      to = `${colToLetters(b)}${MAX_ROW + 1}`;
+    } else {
+      const [a, b] = [Number(strip(t.value)), Number(strip(end.value))].sort((x, y) => x - y);
+      if (a < 1 || b > MAX_ROW + 1) return { kind: 'err', code: '#REF!' };
+      from = `A${a}`;
+      to = `${colToLetters(MAX_COL)}${b}`;
+    }
+    return { kind: 'range', from, to, whole, ...sheet };
   }
 
   private call(name: string): Node {

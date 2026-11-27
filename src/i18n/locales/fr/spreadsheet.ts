@@ -18,6 +18,7 @@ export const spreadsheet = {
     number: 'Nombre (2 déc.)',
     currency: 'Monétaire €',
     percent: 'Pourcentage',
+    date: 'Date',
   },
   insertChart: 'Graphique à partir de la sélection',
   addRows: { one: '{count} ligne', other: '{count} lignes' },
@@ -45,6 +46,11 @@ export const spreadsheet = {
       taken: 'Une autre feuille porte déjà ce nom.',
     },
     switchHint: 'Feuille précédente ou suivante : {previous} / {next}',
+  },
+  /** Poignée de recopie (coin de la sélection). */
+  fill: {
+    handle:
+      'Glisser pour recopier (suites, dates, formules) ; {down} vers le bas, {right} vers la droite',
   },
   /** Insertion et suppression de lignes et de colonnes (références mises à jour). */
   structure: {
@@ -136,6 +142,14 @@ export const spreadsheet = {
     GAUCHE: "Premiers caractères d'un texte.",
     DROITE: "Derniers caractères d'un texte.",
     STXT: "Extrait une partie d'un texte (début à 1).",
+    DATE: "Date d'une année, d'un mois et d'un jour.",
+    DATEVAL: 'Convertit une date écrite en date.',
+    ANNEE: "Année d'une date.",
+    MOIS: "Mois d'une date (1 à 12).",
+    JOUR: "Jour du mois d'une date.",
+    JOURSEM: 'Jour de la semaine (1 = dimanche par défaut).',
+    MOIS_DECALER: 'Même jour, quelques mois plus tôt ou plus tard.',
+    FIN_MOIS: 'Dernier jour du mois, quelques mois plus tôt ou plus tard.',
     AUJOURDHUI: 'Date du jour (AAAA-MM-JJ).',
     MAINTENANT: 'Date et heure actuelles (AAAA-MM-JJTHH:mm).',
     JOURS: 'Nombre de jours entre deux dates.',

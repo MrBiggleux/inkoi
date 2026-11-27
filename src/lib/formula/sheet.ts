@@ -64,10 +64,16 @@ export function evaluateWorkbook(sheets: WorkbookSheet[]): Record<string, Formul
     sheet === undefined ? home : (byName.get(sheet.toLocaleLowerCase()) ?? -1);
 
   const raw = new Map<string, string>();
+  // Zone remplie de chaque feuille, pour les plages entières (`A:A`).
+  const extents = sheets.map(() => ({ rows: 0, cols: 0 }));
   sheets.forEach((s, i) => {
     for (const [key, input] of Object.entries(s.cells)) {
       const ref = normalizeRef(key);
-      if (ref) raw.set(keyOf(i, ref), input);
+      if (!ref) continue;
+      raw.set(keyOf(i, ref), input);
+      const pos = parseRef(ref) as { col: number; row: number };
+      extents[i].rows = Math.max(extents[i].rows, pos.row + 1);
+      extents[i].cols = Math.max(extents[i].cols, pos.col + 1);
     }
   });
 
@@ -171,6 +177,7 @@ export function evaluateWorkbook(sheets: WorkbookSheet[]): Record<string, Formul
             ? fail('#REF!', `Feuille inconnue : ${sheet}`)
             : compute(keyOf(target, ref));
         },
+        extent: (sheet?: string) => extents[sheetOf(home, sheet)] ?? { rows: 0, cols: 0 },
       };
       path.push(key);
       onPath.add(key);

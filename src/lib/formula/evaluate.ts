@@ -5,7 +5,7 @@
 import { type Arg, type FnEnv, lookupFunction, power, scalar } from './functions';
 import { cleanFloat } from './numbers';
 import { type BinaryOp, type Node, parse } from './parser';
-import { expandRange, normalizeRef, rangeBounds } from './refs';
+import { expandRange, normalizeRef, rangeBounds, toRef } from './refs';
 import { FormulaSyntaxError, tokenize } from './tokenizer';
 import {
   compareValues,
@@ -34,13 +34,32 @@ function readCell(ref: string, ctx: EvalContext, sheet?: string): FormulaValue {
   return ctx.getCell(ref, sheet) ?? null;
 }
 
-function readRange(from: string, to: string, ctx: EvalContext, sheet?: string): Arg {
+function readRange(
+  from: string,
+  to: string,
+  ctx: EvalContext,
+  sheet?: string,
+  whole?: 'cols' | 'rows',
+): Arg {
   const b = rangeBounds(from, to);
   if (!b) return fail('#REF!');
+  if (whole) {
+    // Plage entière : seulement la partie remplie de la feuille.
+    const extent = ctx.extent?.(sheet) ?? { rows: 0, cols: 0 };
+    if (whole === 'cols') b.row1 = Math.min(b.row1, extent.rows - 1);
+    else b.col1 = Math.min(b.col1, extent.cols - 1);
+    if (b.row1 < b.row0 || b.col1 < b.col0) return [];
+  }
   if ((b.col1 - b.col0 + 1) * (b.row1 - b.row0 + 1) > MAX_RANGE_CELLS)
     return fail('#REF!', 'Plage trop grande');
   if (!ctx.getCell) return fail('#REF!', "Aucune cellule n'est accessible ici");
-  return expandRange(`${from}:${to}`).map((row) => row.map((ref) => readCell(ref, ctx, sheet)));
+  const rows: FormulaValue[][] = [];
+  for (let r = b.row0; r <= b.row1; r++) {
+    const row: FormulaValue[] = [];
+    for (let c = b.col0; c <= b.col1; c++) row.push(readCell(toRef(c, r), ctx, sheet));
+    rows.push(row);
+  }
+  return rows;
 }
 
 const finite = (n: number): FormulaValue => (Number.isFinite(n) ? cleanFloat(n) : fail('#NUM!'));
@@ -102,7 +121,7 @@ function evalNode(node: Node, env: FnEnv): Arg {
     case 'ref':
       return [[readCell(node.ref, env.ctx, node.sheet)]];
     case 'range':
-      return readRange(node.from, node.to, env.ctx, node.sheet);
+      return readRange(node.from, node.to, env.ctx, node.sheet, node.whole);
     case 'name':
       return fail('#NAME?', `Nom inconnu : ${node.name}`);
     case 'unary': {

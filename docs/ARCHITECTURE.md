@@ -284,7 +284,11 @@ nombres à virgule. Classeur : `evaluateWorkbook` calcule toutes les feuilles en
 `Feuille2!A1` et `'Ventes 2026'!B2:B9`, cycles entre feuilles, feuille inconnue → `#REF!`). Changements de
 structure : `rewriteFormula` (`rewrite.ts`) réécrit les références d'une formule après une insertion ou une
 suppression de lignes ou de colonnes, ou le renommage ou la suppression d'une feuille, comme Excel (cellule
-supprimée → `#REF!`, plage rétrécie), sans toucher au reste du texte. Le même moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
+supprimée → `#REF!`, plage rétrécie), sans toucher au reste du texte. `offsetFormula` décale les références relatives d'une formule recopiée (poignée de
+recopie, Ctrl+D / Ctrl+R) ou collée ; les références `$` restent fixes. Plages entières (`A:A`, `2:5`) bornées à
+l'étendue remplie de la feuille (`EvalContext.extent`). Dates (`dates.ts`) : numéros de série d'Excel (jours depuis le
+30/12/1899), une date écrite (`2026-11-27`, `27/11/2026`) convertie par `toNumber` dès qu'un calcul en a besoin, format
+de cellule « Date » (`formatValue`, langue de l'interface). Le même moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
 de calcul des documents.
 
 ## Rappels

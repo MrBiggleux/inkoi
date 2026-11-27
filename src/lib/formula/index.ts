@@ -7,7 +7,8 @@ export { formatValue, type ValueFormat } from './format';
 export { FUNCTIONS_HELP, localizeFormula } from './functions';
 export { normalizeInline } from './inline';
 export { colToLetters, expandRange, lettersToCol, parseRef, toRef } from './refs';
-export { quoteSheet, rewriteFormula, type StructureEdit } from './rewrite';
+export { offsetFormula, quoteSheet, rewriteFormula, type StructureEdit } from './rewrite';
+export { formatDate, parseDate, partsOf as dateParts, serialOf } from './dates';
 export { evaluateSheet, evaluateWorkbook, type WorkbookSheet } from './sheet';
 export {
   type ErrorCode,

@@ -145,6 +145,9 @@ const DEFS = {
   /** Tableur : feuille précédente ou suivante du classeur (Ctrl+Page change d'onglet). */
   sheetPrev: { combo: { alt: true, key: 'PageUp' } },
   sheetNext: { combo: { alt: true, key: 'PageDown' } },
+  /** Tableur : recopier vers le bas ou vers la droite (comme Excel). */
+  fillDown: { combo: { mod: true, key: 'D' } },
+  fillRight: { combo: { mod: true, key: 'R' } },
   /** Terme de l'index du livre (L1.7), comme « Marquer l'entrée » de Word. */
   indexTerm: { combo: { alt: true, shift: true, key: 'X' } },
   /** Carnets (#2) : zoom sous le pointeur. */
@@ -270,7 +273,7 @@ export const SHORTCUT_GROUPS: {
     ],
   },
   { id: 'book', names: ['indexTerm', 'bookPrevPart', 'bookNextPart'] },
-  { id: 'spreadsheet', names: ['sheetPrev', 'sheetNext'] },
+  { id: 'spreadsheet', names: ['sheetPrev', 'sheetNext', 'fillDown', 'fillRight'] },
   { id: 'notebook', names: ['notebookZoom'] },
   {
     id: 'mindmap',

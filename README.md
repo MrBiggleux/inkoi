@@ -114,7 +114,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   formats monétaire / pourcentage, copier-coller avec Excel, annulation, graphiques (barres, courbes, aires, anneau),
   **classeurs de plusieurs feuilles** (onglets à renommer, déplacer, supprimer ; formules entre feuilles `=Ventes!B3`),
   **insertion et suppression de lignes et de colonnes** avec les références mises à jour comme dans Excel (`#REF!`
-  pour une cellule supprimée, plage rétrécie)
+  pour une cellule supprimée, plage rétrécie), **poignée de recopie** (suites de nombres, de dates, « Semaine 1, 2… »,
+  formules aux références relatives ; `$` pour figer), Ctrl+D / Ctrl+R, collage qui décale les références,
+  **dates** calculables (`=A1+7`, `DATE`, `ANNEE`, `MOIS`, `JOUR`, `JOURSEM`, `FIN.MOIS`, `MOIS.DECALER`, format
+  « Date ») et **plages entières** (`=SOMME(B:B)`)
 - ✍️ **Carnets manuscrits** de plusieurs pages (miniatures pour aller, insérer, réordonner, supprimer ; zoom Ctrl +
   molette, pincer ou boutons ; papier par page) ; **lasso** pour déplacer, redimensionner, pivoter, recolorer, dupliquer
   et copier des tracés d'une page à l'autre : pression du stylet, événements regroupés, bouton gomme, gomme par tracé ou par zone, surligneur sous l'encre (4 couleurs),

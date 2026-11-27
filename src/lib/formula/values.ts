@@ -2,6 +2,7 @@
  * Valeurs du moteur de formules : erreurs, coercitions « à la Excel »
  * et lecture des saisies brutes (formats français).
  */
+import { parseDate } from './dates';
 import { cleanFloat, formatAuto } from './numbers';
 
 export type ErrorCode =
@@ -38,6 +39,11 @@ export interface EvalContext {
    * (`Feuille2!A1`), absente pour la feuille de la formule.
    */
   getCell?: (ref: string, sheet?: string) => FormulaValue;
+  /**
+   * Zone remplie d'une feuille (nombre de lignes et de colonnes depuis A1) : les plages entières
+   * (`A:A`, `2:5`) s'y arrêtent.
+   */
+  extent?: (sheet?: string) => { rows: number; cols: number };
   /** Valeur d'une propriété — bases de données : `prop("Prix")`. */
   getProp?: (name: string) => FormulaValue;
   now?: () => Date;
@@ -83,13 +89,16 @@ export function parseLiteral(input: string): FormulaValue {
   return parseNumber(s) ?? input;
 }
 
-/** Coercition numérique : booléen → 0/1, vide → 0, texte numérique → nombre, sinon #VALUE!. */
+/**
+ * Coercition numérique : booléen → 0/1, vide → 0, texte numérique → nombre, date écrite
+ * (`2026-11-27`, `27/11/2026`) → son numéro de série (`dates.ts`), sinon #VALUE!.
+ */
 export function toNumber(v: FormulaValue): number | FormulaError {
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (v === null) return 0;
   if (isError(v)) return v;
-  const n = v.trim() === '' ? null : parseNumber(v);
+  const n = v.trim() === '' ? null : (parseNumber(v) ?? parseDate(v));
   return n ?? fail('#VALUE!', `« ${v} » n'est pas un nombre`);
 }
 

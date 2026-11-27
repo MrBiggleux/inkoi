@@ -2,6 +2,7 @@
  * Bibliothèque de fonctions. Chaque fonction a ses noms anglais et français
  * (insensibles à la casse et aux accents) et une aide pour l'autocomplétion.
  */
+import { partsOf, parseDate, serialOf, weekdayOf } from './dates';
 import { cleanFloat, type RoundMode, roundTo } from './numbers';
 import type { Node } from './parser';
 import {
@@ -150,22 +151,20 @@ const isoDate = (d: Date): string =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const now = (env: FnEnv): Date => env.ctx.now?.() ?? new Date();
 
-/** Numéro de jour (depuis 1970) d'une date ISO « AAAA-MM-JJ » ou française « JJ/MM/AAAA ». */
+/** Numéro de série d'une date : nombre (déjà un numéro), ou date écrite (`dates.ts`). */
 function dayNumber(v: FormulaValue): number | FormulaError {
   if (typeof v === 'number') return Math.floor(v);
   if (isError(v)) return v;
-  const s = typeof v === 'string' ? v.trim() : '';
-  let y: number, m: number, d: number;
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s);
-  const fr = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  else if (fr) [d, m, y] = [Number(fr[1]), Number(fr[2]), Number(fr[3])];
-  else return fail('#VALUE!', `« ${String(v ?? '')} » n'est pas une date`);
-  const t = Date.UTC(y, m - 1, d);
-  const date = new Date(t);
-  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d)
-    return fail('#VALUE!', 'Date invalide');
-  return t / 86_400_000;
+  const serial = typeof v === 'string' ? parseDate(v) : null;
+  return serial === null
+    ? fail('#VALUE!', `« ${String(v ?? '')} » n'est pas une date`)
+    : Math.floor(serial);
+}
+
+/** Entier d'un argument (année, mois, nombre de mois…). */
+function integer(a: Arg): number | FormulaError {
+  const n = toNumber(scalar(a));
+  return isError(n) ? n : Math.trunc(n);
 }
 
 // --- Critères de NB.SI / SOMME.SI ----------------------------------------------
@@ -660,6 +659,108 @@ const DEFS: FnDef[] = [
       if (isError(end)) return end;
       const start = dayNumber(scalar(args[1]));
       return isError(start) ? start : end - start;
+    },
+  },
+  {
+    names: ['DATE'],
+    params: 'année; mois; jour',
+    description: 'Date (numéro de série) ; mois et jours au-delà des bornes reportés.',
+    min: 3,
+    max: 3,
+    fn: (args) => {
+      const [y, m, d] = args.map(integer);
+      for (const v of [y, m, d]) if (isError(v)) return v;
+      return serialOf(y as number, m as number, d as number);
+    },
+  },
+  {
+    names: ['DATEVAL', 'DATEVALUE'],
+    params: '"texte"',
+    description: 'Numéro de série d’une date écrite (AAAA-MM-JJ ou JJ/MM/AAAA).',
+    min: 1,
+    max: 1,
+    fn: (args) => dayNumber(scalar(args[0])),
+  },
+  {
+    names: ['ANNEE', 'YEAR'],
+    params: 'date',
+    description: 'Année d’une date.',
+    min: 1,
+    max: 1,
+    fn: (args) => {
+      const n = dayNumber(scalar(args[0]));
+      return isError(n) ? n : partsOf(n).year;
+    },
+  },
+  {
+    names: ['MOIS', 'MONTH'],
+    params: 'date',
+    description: 'Mois d’une date (1 à 12).',
+    min: 1,
+    max: 1,
+    fn: (args) => {
+      const n = dayNumber(scalar(args[0]));
+      return isError(n) ? n : partsOf(n).month;
+    },
+  },
+  {
+    names: ['JOUR', 'DAY'],
+    params: 'date',
+    description: 'Jour du mois d’une date (1 à 31).',
+    min: 1,
+    max: 1,
+    fn: (args) => {
+      const n = dayNumber(scalar(args[0]));
+      return isError(n) ? n : partsOf(n).day;
+    },
+  },
+  {
+    names: ['JOURSEM', 'WEEKDAY'],
+    params: 'date; [type]',
+    description: 'Jour de la semaine : 1 = dimanche (type 1), ou 1 = lundi (type 2).',
+    min: 1,
+    max: 2,
+    fn: (args) => {
+      const n = dayNumber(scalar(args[0]));
+      if (isError(n)) return n;
+      const kind = args.length > 1 && scalar(args[1]) !== null ? integer(args[1]) : 1;
+      if (isError(kind)) return kind;
+      const day = weekdayOf(n);
+      if (kind === 1) return day + 1;
+      if (kind === 2) return day === 0 ? 7 : day;
+      if (kind === 3) return day === 0 ? 6 : day - 1;
+      return fail('#NUM!', 'Type 1, 2 ou 3');
+    },
+  },
+  {
+    names: ['MOIS.DECALER', 'EDATE'],
+    params: 'date; mois',
+    description: 'Même jour, quelques mois plus tard (ou plus tôt) ; fin de mois ramenée.',
+    min: 2,
+    max: 2,
+    fn: (args) => {
+      const n = dayNumber(scalar(args[0]));
+      if (isError(n)) return n;
+      const months = integer(args[1]);
+      if (isError(months)) return months;
+      const { year, month, day } = partsOf(n);
+      const last = partsOf(serialOf(year, month + months + 1, 0)).day;
+      return serialOf(year, month + months, Math.min(day, last));
+    },
+  },
+  {
+    names: ['FIN.MOIS', 'EOMONTH'],
+    params: 'date; mois',
+    description: 'Dernier jour du mois, quelques mois plus tard (0 : ce mois-ci).',
+    min: 2,
+    max: 2,
+    fn: (args) => {
+      const n = dayNumber(scalar(args[0]));
+      if (isError(n)) return n;
+      const months = integer(args[1]);
+      if (isError(months)) return months;
+      const { year, month } = partsOf(n);
+      return serialOf(year, month + months + 1, 0);
     },
   },
   // Bases de données

@@ -24,6 +24,7 @@ import { Segmented } from '@/components/ui';
 import {
   colToLetters,
   formatValue,
+  parseRef,
   FUNCTIONS_HELP,
   isError,
   referencedCells,
@@ -43,11 +44,13 @@ import {
   clearValues,
   deleteChart,
   formatSelection,
+  fillRange,
   pasteTsv,
   selectionRange,
   setCells,
   toTsv,
   updateChart,
+  type Bounds,
   type CellPos,
   type Selection,
 } from './ops';
@@ -77,6 +80,7 @@ const NUMBER_FORMAT_KEYS: Record<NonNullable<SheetCell['format']>, MessageKey> =
   number: 'spreadsheet.numberFormats.number',
   currency: 'spreadsheet.numberFormats.currency',
   percent: 'spreadsheet.numberFormats.percent',
+  date: 'spreadsheet.numberFormats.date',
 };
 const numberFormatOptions = (t: Translate) =>
   (Object.keys(NUMBER_FORMAT_KEYS) as NonNullable<SheetCell['format']>[]).map((value) => ({
@@ -147,6 +151,10 @@ export function SpreadsheetView({ page }: { page: Page }) {
   const [editing, setEditing] = useState<{ ref: string; value: string } | null>(null);
   const [resizing, setResizing] = useState<{ col: number; width: number } | null>(null);
   const dragging = useRef(false);
+  /** Dernière copie faite dans la grille : collée, ses formules suivent le déplacement. */
+  const copied = useRef<{ text: string; from: CellPos; cut: boolean } | null>(null);
+  /** Zone visée par la poignée de recopie, pendant le glisser. */
+  const [fillTarget, setFillTarget] = useState<Bounds | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const save = usePageSaver<WorkbookContent>(page, 500);
@@ -241,6 +249,8 @@ export function SpreadsheetView({ page }: { page: Page }) {
       e.preventDefault();
       action();
     };
+    if (matchesShortcut(e, 'fillDown')) return run(() => fillFromEdge('down'));
+    if (matchesShortcut(e, 'fillRight')) return run(() => fillFromEdge('right'));
     if (matchesShortcut(e, 'sheetPrev')) return run(() => showSheet(workbook.active - 1));
     if (matchesShortcut(e, 'sheetNext')) return run(() => showSheet(workbook.active + 1));
     if (isMenuKey(e))
@@ -315,7 +325,62 @@ export function SpreadsheetView({ page }: { page: Page }) {
     const value = values[ref];
     const cell = sheet.cells[ref];
     if (value === undefined || value === null) return '';
-    return formatValue(value, cell?.format ?? 'auto');
+    return formatValue(value, cell?.format ?? 'auto', locale);
+  };
+
+  /**
+   * Ctrl+D / Ctrl+R, comme Excel : la première ligne (ou colonne) de la sélection recopiée dans
+   * le reste, sans suite ; une seule ligne sélectionnée reprend celle du dessus.
+   */
+  const fillFromEdge = (direction: 'down' | 'right') => {
+    const down = direction === 'down';
+    const single = down ? b.top === b.bottom : b.left === b.right;
+    if (single && (down ? b.top === 0 : b.left === 0)) return;
+    const source = down
+      ? { ...b, top: single ? b.top - 1 : b.top, bottom: single ? b.top - 1 : b.top }
+      : { ...b, left: single ? b.left - 1 : b.left, right: single ? b.left - 1 : b.left };
+    const target = down ? { ...b, top: source.top } : { ...b, left: source.left };
+    change((s) => fillRange(s, source, target, true));
+  };
+
+  /** Poignée de recopie : glisser vers le bas, le haut, la droite ou la gauche. */
+  const startFill = (event: ReactPointerEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const source = b;
+    let target: Bounds | null = null;
+    const onMove = (e: PointerEvent) => {
+      const cell = (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest(
+        'td[data-ref]',
+      );
+      const pos = cell && parseRef(cell.getAttribute('data-ref') ?? '');
+      if (!pos) return;
+      const down = pos.row - source.bottom;
+      const up = source.top - pos.row;
+      const right = pos.col - source.right;
+      const left = source.left - pos.col;
+      const vertical = Math.max(down, up);
+      const horizontal = Math.max(right, left);
+      if (vertical <= 0 && horizontal <= 0) target = null;
+      else if (vertical >= horizontal)
+        target = down > 0 ? { ...source, bottom: pos.row } : { ...source, top: pos.row };
+      else target = right > 0 ? { ...source, right: pos.col } : { ...source, left: pos.col };
+      setFillTarget(target);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setFillTarget(null);
+      if (!target) return;
+      const done = target;
+      change((s) => fillRange(s, source, done));
+      setSelection({
+        anchor: { col: done.left, row: done.top },
+        focus: { col: done.right, row: done.bottom },
+      });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
   };
 
   /** Lignes et colonnes de la sélection : insertion avant ou après, suppression. */
@@ -512,21 +577,30 @@ export function SpreadsheetView({ page }: { page: Page }) {
         onCopy={(e) => {
           if (editing) return;
           e.preventDefault();
-          e.clipboardData.setData('text/plain', toTsv(sheet, selection));
+          const text = toTsv(sheet, selection);
+          e.clipboardData.setData('text/plain', text);
+          copied.current = { text, from: { col: b.left, row: b.top }, cut: false };
         }}
         onCut={(e) => {
           if (editing) return;
           e.preventDefault();
-          e.clipboardData.setData('text/plain', toTsv(sheet, selection));
+          const text = toTsv(sheet, selection);
+          e.clipboardData.setData('text/plain', text);
+          // Couper puis coller déplace : les formules gardent leurs références.
+          copied.current = { text, from: { col: b.left, row: b.top }, cut: true };
           change((s) => clearValues(s, selection));
         }}
         onPaste={(e) => {
           if (editing) return;
           e.preventDefault();
+          const text = e.clipboardData.getData('text/plain');
+          const memo = copied.current;
+          const ours = memo && !memo.cut && memo.text === text.replace(/\r/g, '');
           const [next, pasted] = pasteTsv(
             sheet,
             { col: b.left, row: b.top },
-            e.clipboardData.getData('text/plain'),
+            text,
+            ours ? memo.from : undefined,
           );
           change(() => next);
           setSelection(pasted);
@@ -621,6 +695,13 @@ export function SpreadsheetView({ page }: { page: Page }) {
                       className={[
                         selected && 'selected',
                         isActive && 'active',
+                        fillTarget &&
+                          !selected &&
+                          c >= fillTarget.left &&
+                          c <= fillTarget.right &&
+                          r >= fillTarget.top &&
+                          r <= fillTarget.bottom &&
+                          'fill-preview',
                         highlighted.has(ref) && 'referenced',
                         isError(value) && 'error',
                         cell?.v.startsWith('=') && 'formula',
@@ -671,6 +752,16 @@ export function SpreadsheetView({ page }: { page: Page }) {
                         <span title={isError(value) ? errorTitle(t, locale, value) : undefined}>
                           {display(ref)}
                         </span>
+                      )}
+                      {c === b.right && r === b.bottom && !editing && (
+                        <span
+                          className="fill-handle"
+                          title={t('spreadsheet.fill.handle', {
+                            down: shortcutText('fillDown', t),
+                            right: shortcutText('fillRight', t),
+                          })}
+                          onPointerDown={startFill}
+                        />
                       )}
                     </td>
                   );

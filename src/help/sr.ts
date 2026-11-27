@@ -239,6 +239,8 @@ export const sr: HelpContent = {
             'Formati valute i procenta; kopiranje i lepljenje sa Excelom.',
             '**Grafikoni**: stubci, linije, površine ili prsten, iz opsega.',
             "**Listovi**: dugme + ispod mreže dodaje list; dvoklik ili {key:rename} na njegovoj kartici ga preimenuje, desni klik ga pomera ili briše, {key:sheetPrev} i {key:sheetNext} prelaze s jednog na drugi. Formula može da čita drugi list: `=Prodaja!B3`, `=SUM('Prodaja 2026'!B2:B13)`.",
+            '**Popunjavanje**: prevlačenje malog kvadrata u uglu izbora nastavlja niz (1, 2, 3…; Nedelja 1, Nedelja 2…; datum dan po dan) ili kopira ostalo; {key:fillDown} i {key:fillRight} kopiraju prvi red ili kolonu izbora. Reference kopirane ili nalepljene formule prate, osim onih označenih sa `$` (`$B$1` ostaje fiksna).',
+            '**Datumi**: upisan datum (`27/11/2026`, `2026-11-27`) može da se računa: `=A1+7`, `=TODAY()+30`, `DATE`, `YEAR`, `MONTH`, `DAY`, `WEEKDAY`, `EOMONTH`, `EDATE`. Format „Datum” prikazuje rezultat kao datum. **Celi opsezi**: `=SUM(B:B)`, `=AVERAGE(2:2)`.',
             '**Redovi i kolone**: meni „Redovi i kolone”, desni klik na zaglavlje ili taster Meni u mreži umeću iznad, ispod, levo ili desno, ili brišu. Formule prate, kao u Excelu: obrisana ćelija postaje `#REF!`, opseg se sužava.',
           ],
         },

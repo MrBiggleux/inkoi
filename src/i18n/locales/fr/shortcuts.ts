@@ -27,6 +27,8 @@ export const shortcuts = {
     bookNextPart: 'Partie suivante du livre',
     sheetPrev: 'Tableur : feuille précédente',
     sheetNext: 'Tableur : feuille suivante',
+    fillDown: 'Tableur : recopier vers le bas',
+    fillRight: 'Tableur : recopier vers la droite',
     bulletTask: 'Bullet journal : tâche •',
     bulletEvent: 'Bullet journal : événement ○',
     bulletNote: 'Bullet journal : note –',

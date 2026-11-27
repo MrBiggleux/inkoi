@@ -28,6 +28,8 @@ export const shortcuts: Messages['shortcuts'] = {
     bookNextPart: 'Sledeći deo knjige',
     sheetPrev: 'Tabela: prethodni list',
     sheetNext: 'Tabela: sledeći list',
+    fillDown: 'Tabela: popuni nadole',
+    fillRight: 'Tabela: popuni udesno',
     bulletTask: 'Bullet journal: zadatak •',
     bulletEvent: 'Bullet journal: događaj ○',
     bulletNote: 'Bullet journal: beleška –',

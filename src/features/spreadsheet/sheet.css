@@ -308,3 +308,36 @@
     transition: none;
   }
 }
+
+/* Poignée de recopie : petit carré au coin de la sélection. */
+.sheet-grid td {
+  position: relative;
+}
+.fill-handle {
+  position: absolute;
+  /* Dans la cellule : elle coupe ce qui dépasse (`overflow: hidden`). */
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--bg);
+  background: var(--accent);
+  cursor: crosshair;
+  touch-action: none;
+}
+.fill-handle::before {
+  /* Zone de prise plus grande que le carré visible, vers l'intérieur de la cellule. */
+  content: '';
+  position: absolute;
+  inset: -8px 0 0 -8px;
+}
+@media (pointer: coarse) {
+  .fill-handle::before {
+    inset: -18px 0 0 -36px;
+  }
+}
+.sheet-grid td.fill-preview {
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
+}

@@ -1,4 +1,4 @@
-import { t } from '@/i18n';
+import { currentLocale, t } from '@/i18n';
 import { colToLetters, formatValue, isError, parseRef, type FormulaValue } from '@/lib/formula';
 import type { Page } from '@/lib/types';
 import type { DatabaseContent, Property } from '@/features/database/model';
@@ -79,7 +79,9 @@ function sheetTable(sheet: SheetContent, values: Record<string, FormulaValue>): 
     if (!pos) continue;
     const cell = sheet.cells[ref];
     const value = values[ref];
-    const text = isError(value) ? value.code : formatValue(value ?? null, cell.format);
+    const text = isError(value)
+      ? value.code
+      : formatValue(value ?? null, cell.format, currentLocale());
     if (text === '') continue;
     (grid[pos.row] ??= [])[pos.col] = text;
     (cells[pos.row] ??= [])[pos.col] = cell;

@@ -12,7 +12,7 @@ export interface SheetCell {
   italic?: boolean;
   align?: 'left' | 'center' | 'right';
   /** Format d'affichage des nombres. */
-  format?: 'auto' | 'number' | 'currency' | 'percent';
+  format?: 'auto' | 'number' | 'currency' | 'percent' | 'date';
   color?: string;
   fill?: string;
 }

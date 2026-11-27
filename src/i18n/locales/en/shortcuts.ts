@@ -28,6 +28,8 @@ export const shortcuts: Messages['shortcuts'] = {
     bookNextPart: 'Next part of the book',
     sheetPrev: 'Spreadsheet: previous sheet',
     sheetNext: 'Spreadsheet: next sheet',
+    fillDown: 'Spreadsheet: fill down',
+    fillRight: 'Spreadsheet: fill right',
     bulletTask: 'Bullet journal: task •',
     bulletEvent: 'Bullet journal: event ○',
     bulletNote: 'Bullet journal: note –',

@@ -1,12 +1,17 @@
 /** Opérations pures sur une feuille (immutables). */
 import {
   colToLetters,
+  dateParts,
   expandRange,
   isError,
+  offsetFormula,
+  parseDate,
   parseRef,
   toRef,
   type FormulaValue,
 } from '@/lib/formula';
+import { cleanFloat } from '@/lib/formula/numbers';
+import { parseNumber } from '@/lib/formula/values';
 import type { ChartSpec, SheetCell, SheetContent } from './model';
 import { EMPTY_SHEET } from './model';
 import { t } from '@/i18n';
@@ -115,11 +120,15 @@ export function toTsv(sheet: SheetContent, selection: Selection): string {
   return lines.join('\n');
 }
 
-/** Colle un texte tabulé à partir d'une cellule. */
+/**
+ * Colle un texte tabulé à partir d'une cellule. `from` : cellule d'origine d'une copie faite dans
+ * Inkoi ; les références relatives des formules suivent alors le déplacement, comme dans Excel.
+ */
 export function pasteTsv(
   sheet: SheetContent,
   at: CellPos,
   text: string,
+  from?: CellPos,
 ): [SheetContent, Selection] {
   const lines = text.replace(/\r/g, '').replace(/\n$/, '').split('\n');
   const patch: Record<string, Partial<SheetCell>> = {};
@@ -127,7 +136,12 @@ export function pasteTsv(
   lines.forEach((line, r) => {
     const values = line.split('\t');
     width = Math.max(width, values.length);
-    values.forEach((v, c) => (patch[toRef(at.col + c, at.row + r)] = { v }));
+    values.forEach(
+      (v, c) =>
+        (patch[toRef(at.col + c, at.row + r)] = {
+          v: from ? offsetFormula(v, at.col - from.col, at.row - from.row) : v,
+        }),
+    );
   });
   const focus = { col: at.col + width - 1, row: at.row + lines.length - 1 };
   return [setCells(sheet, patch), { anchor: at, focus }];
@@ -189,3 +203,124 @@ export function chartData(range: string, values: Record<string, FormulaValue>): 
 }
 
 export { colToLetters };
+
+export type Bounds = ReturnType<typeof bounds>;
+
+/** Une date écrite (`27/11/2026`, `2026-11-27`) : son numéro de série et sa forme. */
+function writtenDate(v: string): { serial: number; iso: boolean } | null {
+  const serial = /^\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{4})\s*$/.test(v)
+    ? parseDate(v)
+    : null;
+  return serial === null ? null : { serial, iso: v.includes('-') };
+}
+
+function writeDate(serial: number, iso: boolean): string {
+  const { year, month, day } = dateParts(serial);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return iso ? `${year}-${two(month)}-${two(day)}` : `${two(day)}/${two(month)}/${year}`;
+}
+
+/** Texte terminé par un nombre (« Semaine 3 », « T1 ») : le préfixe et le nombre. */
+const NUMBERED = /^(.*?)(\d+)$/;
+
+/**
+ * Valeurs d'une ligne (ou colonne) recopiée : `source` est la saisie des cellules d'origine,
+ * `at` la position voulue comptée depuis la première d'entre elles (négative avant elle).
+ * Comme la poignée de recopie d'Excel : une suite de nombres continue son pas, un nombre seul
+ * est recopié ; un texte qui finit par un nombre et une date avancent de un ; une formule
+ * décale ses références relatives ; le reste se répète. `copy` : recopie sans suite (Ctrl+D).
+ */
+export function fillValue(source: string[], at: number, axis: 'row' | 'col', copy = false): string {
+  const k = source.length;
+  const index = ((at % k) + k) % k;
+  const base = source[index];
+  const shift = at - index;
+  if (base.trimStart().startsWith('=')) {
+    return axis === 'row' ? offsetFormula(base, 0, shift) : offsetFormula(base, shift, 0);
+  }
+  if (copy || base.trim() === '') return base;
+
+  const numbers = source.map((v) => (v.trim() === '' ? null : parseNumber(v)));
+  if (numbers.every((n) => n !== null)) {
+    if (k === 1) return base;
+    const step = (numbers[1] as number) - (numbers[0] as number);
+    const arithmetic = numbers.every(
+      (n, i) => Math.abs((n as number) - (numbers[0] as number) - step * i) < 1e-9,
+    );
+    if (!arithmetic) return base;
+    return formatNumberLike(cleanFloat((numbers[0] as number) + step * at), source[0]);
+  }
+
+  const dates = source.map(writtenDate);
+  if (dates.every((d) => d !== null)) {
+    const first = dates[0]!;
+    const step = k === 1 ? 1 : dates[1]!.serial - first.serial;
+    const arithmetic = dates.every((d, i) => d!.serial - first.serial === step * i);
+    return arithmetic ? writeDate(first.serial + step * at, first.iso) : base;
+  }
+
+  const numbered = source.map((v) => NUMBERED.exec(v));
+  if (numbered.every((m) => m !== null) && numbered.every((m) => m![1] === numbered[0]![1])) {
+    const values = numbered.map((m) => Number(m![2]));
+    const step = k === 1 ? 1 : values[1] - values[0];
+    if (values.every((v, i) => v - values[0] === step * i)) {
+      const n = values[0] + step * at;
+      if (n >= 0) return `${numbered[0]![1]}${n}`;
+    }
+  }
+  return base;
+}
+
+/** Nombre écrit comme l'original (virgule décimale si l'original en a une). */
+function formatNumberLike(n: number, like: string): string {
+  const text = String(n);
+  return like.includes(',') || (!like.includes('.') && text.includes('.'))
+    ? text.replace('.', ',')
+    : text;
+}
+
+/**
+ * Recopie la zone `source` dans `target` (qui la contient et la prolonge d'un seul côté) :
+ * valeurs et formules par `fillValue`, mise en forme recopiée.
+ */
+export function fillRange(
+  sheet: SheetContent,
+  source: Bounds,
+  target: Bounds,
+  copy = false,
+): SheetContent {
+  const vertical = target.top !== source.top || target.bottom !== source.bottom;
+  const patch: Record<string, Partial<SheetCell> | null> = {};
+  if (vertical) {
+    for (let col = source.left; col <= source.right; col++) {
+      const cells = [];
+      for (let row = source.top; row <= source.bottom; row++)
+        cells.push(sheet.cells[toRef(col, row)]);
+      const values = cells.map((c) => c?.v ?? '');
+      for (let row = target.top; row <= target.bottom; row++) {
+        if (row >= source.top && row <= source.bottom) continue;
+        const at = row - source.top;
+        const k = cells.length;
+        const model = cells[((at % k) + k) % k];
+        const v = fillValue(values, at, 'row', copy);
+        patch[toRef(col, row)] = model || v ? { ...model, v } : null;
+      }
+    }
+  } else {
+    for (let row = source.top; row <= source.bottom; row++) {
+      const cells = [];
+      for (let col = source.left; col <= source.right; col++)
+        cells.push(sheet.cells[toRef(col, row)]);
+      const values = cells.map((c) => c?.v ?? '');
+      for (let col = target.left; col <= target.right; col++) {
+        if (col >= source.left && col <= source.right) continue;
+        const at = col - source.left;
+        const k = cells.length;
+        const model = cells[((at % k) + k) % k];
+        const v = fillValue(values, at, 'col', copy);
+        patch[toRef(col, row)] = model || v ? { ...model, v } : null;
+      }
+    }
+  }
+  return setCells(sheet, patch);
+}

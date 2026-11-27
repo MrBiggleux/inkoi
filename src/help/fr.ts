@@ -238,6 +238,8 @@ export const fr: HelpContent = {
             'Formats monétaire et pourcentage ; copier-coller avec Excel.',
             '**Graphiques** : barres, courbes, aires ou anneau, à partir d’une plage.',
             "**Feuilles** : le bouton + sous la grille ajoute une feuille ; un double-clic ou {key:rename} sur son onglet la renomme, le clic droit la déplace ou la supprime, {key:sheetPrev} et {key:sheetNext} passent de l’une à l’autre. Une formule lit une autre feuille : `=Ventes!B3`, `=SOMME('Ventes 2026'!B2:B13)`.",
+            '**Recopie** : glisser le petit carré au coin de la sélection prolonge une suite (1, 2, 3… ; Semaine 1, Semaine 2… ; une date jour après jour) ou recopie le reste ; {key:fillDown} et {key:fillRight} recopient la première ligne ou colonne de la sélection. Les références d’une formule recopiée ou collée suivent, sauf celles marquées `$` (`$B$1` reste fixe).',
+            '**Dates** : une date écrite (`27/11/2026`, `2026-11-27`) se calcule : `=A1+7`, `=AUJOURDHUI()+30`, `DATE`, `ANNEE`, `MOIS`, `JOUR`, `JOURSEM`, `FIN.MOIS`, `MOIS.DECALER`. Le format « Date » affiche un résultat en date. **Plages entières** : `=SOMME(B:B)`, `=MOYENNE(2:2)`.',
             '**Lignes et colonnes** : menu « Lignes et colonnes », clic droit sur un en-tête ou touche Menu dans la grille pour insérer au-dessus, en dessous, à gauche ou à droite, ou supprimer. Les formules suivent, comme dans Excel : une cellule supprimée devient `#REF!`, une plage rétrécit.',
           ],
         },

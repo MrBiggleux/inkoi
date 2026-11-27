@@ -24,6 +24,10 @@ const NUMBER = /(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/y;
 const IDENT = /[A-Za-z_$À-ɏ][\w.$À-ɏ]*/y;
 const ERROR = /#(?:DIV\/0!|REF!|NAME\?|VALUE!|CYCLE!|ERROR!|N\/A|NUM!)/iy;
 const REF = /^\$?[A-Za-z]{1,3}\$?\d+$/;
+/** Colonne seule (`A`, `$C`) ou ligne seule (`12`, `$4`) d'une plage entière (`A:C`, `2:5`). */
+export const COLUMN = /^\$?[A-Za-z]{1,3}$/;
+export const ROW = /^\$?\d+$/;
+const AFTER_SHEET = /\$?[A-Za-z]{1,3}\$?\d+|\$?[A-Za-z]{1,3}|\$?\d+/y;
 const TWO_CHAR_OPS = new Set(['<=', '>=', '<>']);
 const ONE_CHAR_OPS = new Set(['+', '-', '*', '/', '^', '&', '%', '=', '<', '>']);
 
@@ -31,6 +35,10 @@ function match(re: RegExp, src: string, at: number): string | null {
   re.lastIndex = at;
   return re.exec(src)?.[0] ?? null;
 }
+
+/** Type du jeton qui suit un nom de feuille : cellule, colonne ou ligne d'une plage entière. */
+const refType = (text: string): TokenType =>
+  REF.test(text) ? 'ref' : COLUMN.test(text) ? 'name' : 'number';
 
 /**
  * Découpe `src` en jetons. En mode tolérant (surlignage pendant la saisie),
@@ -89,10 +97,10 @@ export function tokenize(src: string, tolerant = false): Token[] {
           sheet += src[j++];
         }
       }
-      const ref = src[j + 1] === '!' ? match(IDENT, src, j + 2) : null;
-      if (!ref || !REF.test(ref)) return stop('Référence attendue après le nom de la feuille');
+      const ref = src[j + 1] === '!' ? match(AFTER_SHEET, src, j + 2) : null;
+      if (!ref) return stop('Référence attendue après le nom de la feuille');
       i = j + 2 + ref.length;
-      push({ type: 'ref', value: ref, sheet, pos: start }, i);
+      push({ type: refType(ref), value: ref, sheet, pos: start }, i);
       continue;
     }
     const ident = match(IDENT, src, i);
@@ -100,10 +108,10 @@ export function tokenize(src: string, tolerant = false): Token[] {
       i += ident.length;
       if (src[i] === '!') {
         // Feuille sans espace : Feuille2!A1.
-        const ref = match(IDENT, src, i + 1);
-        if (!ref || !REF.test(ref)) return stop('Référence attendue après le nom de la feuille');
+        const ref = match(AFTER_SHEET, src, i + 1);
+        if (!ref) return stop('Référence attendue après le nom de la feuille');
         i += 1 + ref.length;
-        push({ type: 'ref', value: ref, sheet: ident, pos: start }, i);
+        push({ type: refType(ref), value: ref, sheet: ident, pos: start }, i);
         continue;
       }
       let k = i;
