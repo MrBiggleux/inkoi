@@ -135,6 +135,12 @@ export const settings: Messages['settings'] = {
       'Your OneNote notebooks, section by section, with ink: from the Microsoft connector (account required).',
     craftApi: 'From the Craft API (no export)',
     onenoteOpen: 'Open the OneNote connector',
+    xlsxTitle: 'Excel, LibreOffice, Numbers',
+    xlsxHint:
+      '.xlsx workbooks: one spreadsheet per file, with its sheets, formulas, formats, colors and conditional formatting rules.',
+    xlsxFiles: 'Choose workbooks',
+    xlsxFolderTitle: 'Imported workbooks — {date}',
+    xlsxReport: 'Workbook import',
     markdownTitle: 'Markdown and text',
     markdownHint:
       '.md or .txt files, a ZIP or a whole folder: one document per file, folders kept.',

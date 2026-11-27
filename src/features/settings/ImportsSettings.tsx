@@ -1,4 +1,12 @@
-import { FileText, FileUp, FolderOpen, Notebook, Package, Plug } from 'lucide-react';
+import {
+  FileSpreadsheet,
+  FileText,
+  FileUp,
+  FolderOpen,
+  Notebook,
+  Package,
+  Plug,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import notionLogo from '@/assets/connectors/notion.svg';
 import { openManuscript } from '@/features/manuscript/open';
@@ -18,7 +26,7 @@ import { NotionReportDialog } from './NotionReportDialog';
  * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
  * origine. Applications (Notion, Craft, Obsidian, Evernote, Google Keep, Google Docs, Apple Notes,
  * Goodnotes, OneNote, Word) puis fichiers (Markdown, texte,
- * notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
+ * classeurs Excel, notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
  * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
  * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
  */
@@ -33,7 +41,8 @@ const datedTitle = (key: MessageKey) =>
     }),
   });
 
-type Busy = 'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep' | 'docs' | 'pdf';
+type Busy =
+  'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep' | 'docs' | 'pdf' | 'xlsx';
 
 /** Une origine d'import : nom, phrase d'accroche, boutons et marche à suivre repliable. */
 function Source({
@@ -123,6 +132,20 @@ export function ImportsSettings() {
       <FileUp size={15} aria-hidden /> {label('pdf', t('settings.imports.pdfImport'))}
     </button>
   );
+
+  // Classeurs Excel (#20) : un tableur par fichier, lu dans l'interface (`xlsx.ts`).
+  const workbooks = () =>
+    run(
+      'xlsx',
+      async () => {
+        const files = await pickFiles(
+          '.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+        const { importXlsxFiles } = await import('@/features/spreadsheet/importXlsx');
+        return importXlsxFiles(files, datedTitle('settings.imports.xlsxFolderTitle'));
+      },
+      t('settings.imports.xlsxReport'),
+    );
 
   const keep = (folder: boolean) =>
     run(
@@ -306,6 +329,15 @@ export function ImportsSettings() {
             <FolderOpen size={15} aria-hidden /> {t('settings.imports.markdownFolderPick')}
           </button>
         )}
+      </Source>
+      <Source
+        icon={<FileSpreadsheet size={20} />}
+        title={t('settings.imports.xlsxTitle')}
+        hint={t('settings.imports.xlsxHint')}
+      >
+        <button className="btn" disabled={busy !== null} onClick={() => void workbooks()}>
+          <FileUp size={15} aria-hidden /> {label('xlsx', t('settings.imports.xlsxFiles'))}
+        </button>
       </Source>
       <DictaphoneImport />
       <p className="hint">{t('settings.imports.rule')}</p>

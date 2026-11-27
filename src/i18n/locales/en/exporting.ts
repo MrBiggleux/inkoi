@@ -10,6 +10,10 @@ export const exporting: Messages['exporting'] = {
     docx: { label: 'Word (.docx)', description: 'Editable in Word, LibreOffice, Pages' },
     markdown: { label: 'Markdown', description: 'Structured plain text (Obsidian, GitHub…)' },
     html: { label: 'Web page (HTML)', description: 'Standalone page, readable in a browser' },
+    xlsx: {
+      label: 'Excel (.xlsx)',
+      description: 'Sheets, formulas, formats and colors, for Excel, LibreOffice or Numbers',
+    },
     csv: { label: 'CSV (spreadsheet)', description: 'Opens in Excel or LibreOffice Calc' },
     svg: {
       label: 'Vector image (SVG)',

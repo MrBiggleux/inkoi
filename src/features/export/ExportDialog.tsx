@@ -27,6 +27,7 @@ const FORMAT_ICONS: Record<ExportFormat, LucideIcon> = {
   markdown: FileCode2,
   html: FileCode2,
   csv: FileSpreadsheet,
+  xlsx: FileSpreadsheet,
   svg: FileImage,
   png: ImageIcon,
 };

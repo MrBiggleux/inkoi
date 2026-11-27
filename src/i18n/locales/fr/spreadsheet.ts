@@ -52,6 +52,16 @@ export const spreadsheet = {
     handle:
       'Glisser pour recopier (suites, dates, formules) ; {down} vers le bas, {right} vers la droite',
   },
+  /** Classeurs Excel (.xlsx) : import et export. */
+  xlsx: {
+    truncated:
+      '{file} : feuilles tronquées ({sheets}) ; Inkoi en garde {rows} lignes et {cols} colonnes au plus.',
+    errors: {
+      invalid: 'Ce fichier n’est pas un classeur Excel (.xlsx) lisible.',
+      tooLarge: 'Classeur trop volumineux une fois décompressé.',
+      empty: 'Aucune feuille de calcul dans ce classeur.',
+    },
+  },
   /** Couleurs des cellules (barre d'outils). */
   colors: {
     text: 'Couleur du texte',

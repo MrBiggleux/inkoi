@@ -44,6 +44,15 @@ export const spreadsheet: Messages['spreadsheet'] = {
   fill: {
     handle: 'Prevucite za popunjavanje (nizovi, datumi, formule); {down} nadole, {right} udesno',
   },
+  xlsx: {
+    truncated:
+      '{file}: listovi skraćeni ({sheets}); Inkoi zadržava najviše {rows} redova i {cols} kolona.',
+    errors: {
+      invalid: 'Ova datoteka nije čitljiva Excel radna sveska (.xlsx).',
+      tooLarge: 'Radna sveska je prevelika kada se raspakuje.',
+      empty: 'U ovoj radnoj svesci nema radnih listova.',
+    },
+  },
   colors: {
     text: 'Boja teksta',
     fill: 'Boja pozadine',

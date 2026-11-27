@@ -144,6 +144,12 @@ export const settings = {
       'Vos carnets OneNote, section par section, avec l’encre : depuis le connecteur Microsoft (compte requis).',
     craftApi: 'Depuis l’API Craft (sans export)',
     onenoteOpen: 'Ouvrir le connecteur OneNote',
+    xlsxTitle: 'Excel, LibreOffice, Numbers',
+    xlsxHint:
+      'Des classeurs .xlsx : un tableur par fichier, avec ses feuilles, formules, formats, couleurs et règles de mise en forme conditionnelle.',
+    xlsxFiles: 'Choisir des classeurs',
+    xlsxFolderTitle: 'Classeurs importés — {date}',
+    xlsxReport: 'Import de classeurs',
     markdownTitle: 'Markdown et texte',
     markdownHint:
       'Des fichiers .md ou .txt, un ZIP ou tout un dossier : un document par fichier, les dossiers gardés.',

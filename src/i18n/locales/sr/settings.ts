@@ -134,6 +134,12 @@ export const settings: Messages['settings'] = {
       'Vaše OneNote sveske, odeljak po odeljak, sa mastilom: preko Microsoft konektora (potreban nalog).',
     craftApi: 'Iz Craft API-ja (bez izvoza)',
     onenoteOpen: 'Otvori OneNote konektor',
+    xlsxTitle: 'Excel, LibreOffice, Numbers',
+    xlsxHint:
+      'Radne sveske .xlsx: jedna tabela po datoteci, sa listovima, formulama, formatima, bojama i pravilima uslovnog formatiranja.',
+    xlsxFiles: 'Izaberite radne sveske',
+    xlsxFolderTitle: 'Uvezene radne sveske — {date}',
+    xlsxReport: 'Uvoz radnih svezaka',
     markdownTitle: 'Markdown i tekst',
     markdownHint:
       'Datoteke .md ili .txt, ZIP ili cela fascikla: jedan dokument po datoteci, fascikle se čuvaju.',

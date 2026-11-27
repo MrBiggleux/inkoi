@@ -13,6 +13,10 @@ export const exporting: Messages['exporting'] = {
       label: 'Veb stranica (HTML)',
       description: 'Samostalna stranica, čita se u pregledaču',
     },
+    xlsx: {
+      label: 'Excel (.xlsx)',
+      description: 'Listovi, formule, formati i boje, za Excel, LibreOffice ili Numbers',
+    },
     csv: { label: 'CSV (tabela)', description: 'Otvara se u Excelu ili LibreOffice Calcu' },
     svg: {
       label: 'Vektorska slika (SVG)',

@@ -294,7 +294,12 @@ feuille (`SheetContent.rules`, première règle prioritaire, formules relatives 
 `offsetFormula`) ; `sheetLooks` (`workbook.ts`) sert à la grille comme aux exports, les plages des règles suivent les
 changements de structure (`rewriteRules`). Couleurs des cellules et des règles : couleurs de contenu
 (`SHEET_FILLS`, `SHEET_RULE_STYLES`… dans `contentColors.ts`), posées en variables locales et effacées en contraste
-élevé. Le même moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
+élevé. Classeurs Excel : `src/features/spreadsheet/xlsx.ts` écrit et lit le format `.xlsx` avec fflate et le
+DOMParser, sans autre dépendance (feuilles, valeurs et formules avec leur valeur calculée, styles, formats, largeurs,
+mise en forme conditionnelle ; chaînes et formules partagées à la lecture, bornes contre les bombes zip et les
+feuilles géantes) ; `src/lib/formula/excel.ts` traduit les formules (noms anglais et virgules pour Excel, langue de
+l'interface à l'import). Testé sur un fichier réenregistré par LibreOffice (`fixtures/libreoffice.xlsx`). Le même
+moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
 de calcul des documents.
 
 ## Rappels

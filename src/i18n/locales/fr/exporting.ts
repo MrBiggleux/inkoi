@@ -12,6 +12,10 @@ export const exporting = {
     docx: { label: 'Word (.docx)', description: 'Modifiable dans Word, LibreOffice, Pages' },
     markdown: { label: 'Markdown', description: 'Texte brut structuré (Obsidian, GitHub…)' },
     html: { label: 'Page web (HTML)', description: 'Page autonome, lisible dans un navigateur' },
+    xlsx: {
+      label: 'Excel (.xlsx)',
+      description: 'Feuilles, formules, formats et couleurs, pour Excel, LibreOffice ou Numbers',
+    },
     csv: { label: 'CSV (tableur)', description: 'Ouvrable dans Excel ou LibreOffice Calc' },
     svg: {
       label: 'Image vectorielle (SVG)',

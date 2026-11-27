@@ -44,6 +44,15 @@ export const spreadsheet: Messages['spreadsheet'] = {
   fill: {
     handle: 'Drag to fill (series, dates, formulas); {down} fills down, {right} fills right',
   },
+  xlsx: {
+    truncated:
+      '{file}: sheets truncated ({sheets}); Inkoi keeps at most {rows} rows and {cols} columns.',
+    errors: {
+      invalid: 'This file is not a readable Excel workbook (.xlsx).',
+      tooLarge: 'Workbook too large once decompressed.',
+      empty: 'No worksheet in this workbook.',
+    },
+  },
   colors: {
     text: 'Text color',
     fill: 'Fill color',

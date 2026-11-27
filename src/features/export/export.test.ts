@@ -26,7 +26,14 @@ describe('exportFormatsFor', () => {
     expect(exportFormatsFor('document')).toEqual(['pdf', 'docx', 'markdown', 'html']);
     expect(exportFormatsFor('notebook')).toEqual(['pdf', 'svg']);
     expect(exportFormatsFor('database')).toEqual(['pdf', 'docx', 'markdown', 'html', 'csv']);
-    expect(exportFormatsFor('spreadsheet')).toEqual(['pdf', 'docx', 'markdown', 'html', 'csv']);
+    expect(exportFormatsFor('spreadsheet')).toEqual([
+      'xlsx',
+      'pdf',
+      'docx',
+      'markdown',
+      'html',
+      'csv',
+    ]);
     expect(exportFormatsFor('folder')).toEqual([]);
   });
 

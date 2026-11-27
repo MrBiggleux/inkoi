@@ -13,7 +13,7 @@ import { databaseDocument, pageTable, pageTables } from './table';
 
 export { printPage } from './print';
 
-export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'csv' | 'svg' | 'png';
+export type ExportFormat = 'pdf' | 'docx' | 'markdown' | 'html' | 'csv' | 'xlsx' | 'svg' | 'png';
 
 /** Format d'export ; son libellé est un accesseur, traduit dans la langue courante à chaque lecture. */
 function formatInfo(id: ExportFormat, extension: string, mime: string) {
@@ -39,6 +39,11 @@ export const FORMAT_LABELS: Record<
   markdown: formatInfo('markdown', 'md', 'text/markdown;charset=utf-8'),
   html: formatInfo('html', 'html', 'text/html;charset=utf-8'),
   csv: formatInfo('csv', 'csv', 'text/csv;charset=utf-8'),
+  xlsx: formatInfo(
+    'xlsx',
+    'xlsx',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ),
   svg: formatInfo('svg', 'svg', 'image/svg+xml'),
   png: formatInfo('png', 'png', 'image/png'),
 };
@@ -47,7 +52,8 @@ const FORMATS: Record<PageKind, ExportFormat[]> = {
   document: ['pdf', 'docx', 'markdown', 'html'],
   notebook: ['pdf', 'svg'],
   database: ['pdf', 'docx', 'markdown', 'html', 'csv'],
-  spreadsheet: ['pdf', 'docx', 'markdown', 'html', 'csv'],
+  // Classeur Excel (#20) : feuilles, formules, formats, couleurs et règles conditionnelles.
+  spreadsheet: ['xlsx', 'pdf', 'docx', 'markdown', 'html', 'csv'],
   folder: [],
   // Diagrammes (#124) : image vectorielle, image et PDF, aux couleurs d'impression.
   diagram: ['svg', 'png', 'pdf'],
@@ -101,6 +107,17 @@ async function render(
       );
     case 'csv':
       return text(tableToCsv(pageTable(page)));
+    case 'xlsx': {
+      // Chargé à la demande : seul l'export d'un tableur en a besoin.
+      const [{ workbookToXlsx }, { readWorkbook }] = await Promise.all([
+        import('@/features/spreadsheet/xlsx'),
+        import('@/features/spreadsheet/workbook'),
+      ]);
+      const workbook = readWorkbook(page.content, (n) =>
+        t('spreadsheet.sheets.defaultName', { n }),
+      );
+      return new Blob([workbookToXlsx(workbook) as Uint8Array<ArrayBuffer>], { type: mime });
+    }
     case 'png': {
       const [{ pageDiagramSvg }, { svgToPng }, { DIAGRAM_PRINT }] = await Promise.all([
         import('@/features/diagram/svg'),
