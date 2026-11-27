@@ -15,8 +15,9 @@ export type Node =
   | { kind: 'err'; code: ErrorCode }
   /** Argument omis : « ARRONDI(A1;) ». */
   | { kind: 'empty' }
-  | { kind: 'ref'; ref: string }
-  | { kind: 'range'; from: string; to: string }
+  /** `sheet` : feuille nommée dans la référence (`Feuille2!A1`) ; absente, celle de la formule. */
+  | { kind: 'ref'; ref: string; sheet?: string }
+  | { kind: 'range'; from: string; to: string; sheet?: string }
   | { kind: 'name'; name: string }
   | { kind: 'unary'; op: '-' | '+'; arg: Node }
   | { kind: 'percent'; arg: Node }
@@ -115,16 +116,20 @@ class Parser {
   }
 
   private refOrRange(t: Token): Node {
+    const sheet = t.sheet === undefined ? {} : { sheet: t.sheet };
     if (this.peek()?.type !== ':') {
       const ref = normalizeRef(t.value);
-      return ref ? { kind: 'ref', ref } : { kind: 'err', code: '#REF!' };
+      return ref ? { kind: 'ref', ref, ...sheet } : { kind: 'err', code: '#REF!' };
     }
     this.i++;
     const end = this.next();
     if (end.type !== 'ref') throw new FormulaSyntaxError('Plage invalide');
+    // `Feuille2!A1:Feuille2!B3` est permis ; une plage à cheval sur deux feuilles ne l'est pas.
+    if (end.sheet !== undefined && !sameSheet(end.sheet, t.sheet))
+      return { kind: 'err', code: '#REF!' };
     const from = normalizeRef(t.value);
     const to = normalizeRef(end.value);
-    return from && to ? { kind: 'range', from, to } : { kind: 'err', code: '#REF!' };
+    return from && to ? { kind: 'range', from, to, ...sheet } : { kind: 'err', code: '#REF!' };
   }
 
   private call(name: string): Node {
@@ -142,6 +147,11 @@ class Parser {
       if (t.type !== 'sep') throw new FormulaSyntaxError('« ; » ou « ) » attendu');
     }
   }
+}
+
+/** Deux noms de feuille désignent-ils la même ? (sans tenir compte de la casse, comme Excel) */
+export function sameSheet(a: string | undefined, b: string | undefined): boolean {
+  return a !== undefined && b !== undefined && a.toLocaleLowerCase() === b.toLocaleLowerCase();
 }
 
 /** Analyse une formule (sans « = »). Lève FormulaSyntaxError si elle est mal formée. */

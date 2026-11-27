@@ -224,7 +224,7 @@ export const fr: HelpContent = {
       summary:
         'Des cellules, des formules en français ou en anglais, des formats et des graphiques.',
       keywords:
-        'tableur cellule formule somme moyenne si fonction graphique format excel copier coller',
+        'tableur cellule formule somme moyenne si fonction graphique format excel copier coller feuille classeur onglet ligne colonne insérer supprimer',
       blocks: [
         {
           type: 'p',
@@ -237,6 +237,8 @@ export const fr: HelpContent = {
             '{key:undo} annule, {key:redo} rétablit ; {key:bold} et {key:italic} mettent en forme.',
             'Formats monétaire et pourcentage ; copier-coller avec Excel.',
             '**Graphiques** : barres, courbes, aires ou anneau, à partir d’une plage.',
+            "**Feuilles** : le bouton + sous la grille ajoute une feuille ; un double-clic ou {key:rename} sur son onglet la renomme, le clic droit la déplace ou la supprime, {key:sheetPrev} et {key:sheetNext} passent de l’une à l’autre. Une formule lit une autre feuille : `=Ventes!B3`, `=SOMME('Ventes 2026'!B2:B13)`.",
+            '**Lignes et colonnes** : menu « Lignes et colonnes », clic droit sur un en-tête ou touche Menu dans la grille pour insérer au-dessus, en dessous, à gauche ou à droite, ou supprimer. Les formules suivent, comme dans Excel : une cellule supprimée devient `#REF!`, une plage rétrécit.',
           ],
         },
       ],

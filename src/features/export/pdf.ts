@@ -46,7 +46,7 @@ import {
   printPixels,
 } from './pdfImages';
 import { notebookSvgBodies, type ImageData, type NotebookSvgOptions } from './svg';
-import type { TableData } from './table';
+import { sectionsOf, type TableData, type Tables } from './table';
 import { solidOf, type PrintLook } from './printLook';
 import { PRINT } from '@/features/theme/contentColors';
 
@@ -813,8 +813,18 @@ export async function docToPdfBlob(
   return blob!;
 }
 
-export function tableToPdfDefinition(heading: string, table: TableData): TDocumentDefinitions {
-  return baseDefinition(heading, [tableToPdf(table)], isWideTable(table));
+/** Page faite d'un tableau, ou de plusieurs feuilles (un titre par feuille). */
+export function tableToPdfDefinition(heading: string, tables: Tables): TDocumentDefinitions {
+  const sections = sectionsOf(tables);
+  const content: Content[] = sections.flatMap((s) => [
+    ...(s.name ? [{ text: s.name, style: 'h2' } as Content] : []),
+    tableToPdf(s.table),
+  ]);
+  return baseDefinition(
+    heading,
+    content,
+    sections.some((s) => isWideTable(s.table)),
+  );
 }
 
 /**

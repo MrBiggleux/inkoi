@@ -208,7 +208,10 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
   exports) ; une version (`useRelationVersion`) redessine ce qui en dépend. Le cœur indexe chaque base liée dans
   `links` (`kind = relation`) et refuse les requêtes sur ces propriétés calculées (`UnsupportedQuery`).
 - Tableur (`features/spreadsheet/model.ts`) : cellules non vides indexées par référence (`B7`), saisie brute
-  (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage.
+  (`=SOMME(B2:B6)`) + mise en forme, graphiques décrits par une plage. Classeur (#20) : la première feuille reste à
+  la racine du contenu (une page d'une seule feuille garde exactement l'ancien format), les suivantes dans `sheets`,
+  chacune avec `id` et `name` ; `activeSheet` garde la feuille affichée. Opérations pures dans
+  `features/spreadsheet/workbook.ts` (feuilles, lignes et colonnes, testées).
 - Portfolio (`features/portfolio/`, #232) : `content` = `PortfolioContent` versionné
   (`docs/formats/portfolio.md`) : éléments image, vidéo, lien, fichier, note. Fichiers locaux en
   pièces jointes (images avec une vignette JPEG de 640 px à part, `media.ts`), donc dans l'export
@@ -277,7 +280,11 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
 
 `src/lib/formula/` : tokeniseur, analyseur (précédence Excel), évaluateur et calcul d'une feuille avec résolution des
 dépendances et détection des cycles (`#CYCLE!`). Noms de fonctions français et anglais, séparateur `;` ou `,`,
-nombres à virgule. Le même moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
+nombres à virgule. Classeur : `evaluateWorkbook` calcule toutes les feuilles ensemble (références
+`Feuille2!A1` et `'Ventes 2026'!B2:B9`, cycles entre feuilles, feuille inconnue → `#REF!`). Changements de
+structure : `rewriteFormula` (`rewrite.ts`) réécrit les références d'une formule après une insertion ou une
+suppression de lignes ou de colonnes, ou le renommage ou la suppression d'une feuille, comme Excel (cellule
+supprimée → `#REF!`, plage rétrécie), sans toucher au reste du texte. Le même moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
 de calcul des documents.
 
 ## Rappels

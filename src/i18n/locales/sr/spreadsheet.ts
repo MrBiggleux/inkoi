@@ -19,6 +19,60 @@ export const spreadsheet: Messages['spreadsheet'] = {
   addRows: { one: '{count} red', few: '{count} reda', other: '{count} redova' },
   addColumn: 'Kolona',
   formulaPlaceholder: 'Vrednost ili formula, npr. =SUM(B2:B10)',
+  sheets: {
+    defaultName: 'List{n}',
+    listLabel: 'Listovi radne sveske',
+    add: 'Novi list',
+    options: 'Opcije lista {name}',
+    rename: 'Preimenuj',
+    renameLabel: 'Naziv lista',
+    moveLeft: 'Pomeri ulevo',
+    moveRight: 'Pomeri udesno',
+    delete: 'Obriši list',
+    deleteTitle: 'Obrisati list „{name}”?',
+    deleteMessage:
+      'Njegove ćelije i grafikoni biće obrisani. Formule drugih listova koje ga navode prikazaće #REF!. „Opozovi” ga vraća.',
+    nameProblems: {
+      empty: 'Dajte naziv listu.',
+      tooLong: 'Najviše 31 znak.',
+      forbidden: 'Nedozvoljeni znaci: [ ] : * ? / \\ i apostrof na početku ili na kraju.',
+      taken: 'Drugi list već ima ovaj naziv.',
+    },
+    switchHint: 'Prethodni ili sledeći list: {previous} / {next}',
+  },
+  structure: {
+    menu: 'Redovi i kolone',
+    insertRowsAbove: {
+      one: 'Umetni {count} red iznad',
+      few: 'Umetni {count} reda iznad',
+      other: 'Umetni {count} redova iznad',
+    },
+    insertRowsBelow: {
+      one: 'Umetni {count} red ispod',
+      few: 'Umetni {count} reda ispod',
+      other: 'Umetni {count} redova ispod',
+    },
+    deleteRows: {
+      one: 'Obriši {count} red',
+      few: 'Obriši {count} reda',
+      other: 'Obriši {count} redova',
+    },
+    insertColsLeft: {
+      one: 'Umetni {count} kolonu levo',
+      few: 'Umetni {count} kolone levo',
+      other: 'Umetni {count} kolona levo',
+    },
+    insertColsRight: {
+      one: 'Umetni {count} kolonu desno',
+      few: 'Umetni {count} kolone desno',
+      other: 'Umetni {count} kolona desno',
+    },
+    deleteCols: {
+      one: 'Obriši {count} kolonu',
+      few: 'Obriši {count} kolone',
+      other: 'Obriši {count} kolona',
+    },
+  },
   chart: {
     label: 'Grafikon',
     defaultTitle: 'Grafikon',

@@ -220,7 +220,8 @@ export const en: HelpContent = {
     spreadsheet: {
       title: 'Spreadsheet',
       summary: 'Cells, formulas in French or English, formats and charts.',
-      keywords: 'spreadsheet cell formula sum average if function chart format excel copy paste',
+      keywords:
+        'spreadsheet cell formula sum average if function chart format excel copy paste sheet workbook tab row column insert delete',
       blocks: [
         {
           type: 'p',
@@ -233,6 +234,8 @@ export const en: HelpContent = {
             '{key:undo} undoes, {key:redo} redoes; {key:bold} and {key:italic} format.',
             'Currency and percentage formats; copy and paste with Excel.',
             '**Charts**: bars, lines, areas or donut, from a range.',
+            "**Sheets**: the + button below the grid adds a sheet; double-click or {key:rename} on its tab renames it, right-click moves or deletes it, {key:sheetPrev} and {key:sheetNext} switch between them. A formula can read another sheet: `=Sales!B3`, `=SUM('Sales 2026'!B2:B13)`.",
+            '**Rows and columns**: the “Rows and columns” menu, a right-click on a header or the Menu key in the grid insert above, below, left or right, or delete. Formulas follow, as in Excel: a deleted cell becomes `#REF!`, a range shrinks.',
           ],
         },
       ],

@@ -34,7 +34,7 @@ import {
 import { isDividerVariant } from '@/features/editor/pageLayout';
 import { dividerCss, lookCss, type PrintLook } from './printLook';
 import { notebookSvgBodies, type ImageData } from './svg';
-import { databaseDocument, pageTable, type TableData } from './table';
+import { databaseDocument, pageTables, sectionsOf, type TableData, type Tables } from './table';
 import { PRINT } from '@/features/theme/contentColors';
 import { FONT_STACKS, type FontStack } from '@/features/theme/tokens';
 
@@ -377,8 +377,13 @@ export function docToHtml(heading: string, content: unknown, look?: PrintLook): 
   );
 }
 
-export function tablePageToHtml(heading: string, table: TableData): string {
-  return htmlDocument(heading, `<h1>${escapeHtml(heading)}</h1>\n${tableToHtml(table)}`);
+/** Page faite d'un tableau, ou de plusieurs feuilles (un titre par feuille). */
+export function tablePageToHtml(heading: string, tables: Tables): string {
+  const sections = sectionsOf(tables);
+  const body = sections
+    .map((s) => `${s.name ? `<h2>${escapeHtml(s.name)}</h2>\n` : ''}${tableToHtml(s.table)}`)
+    .join('\n');
+  return htmlDocument(heading, `<h1>${escapeHtml(heading)}</h1>\n${body}`);
 }
 
 /** Carnet : chaque page dessinée occupe une feuille A4 (pas de titre, comme à l'écran). */
@@ -406,10 +411,10 @@ export function pageToHtml(page: Page, images?: ImageData): string {
     case 'database': {
       // Fiches avec un contenu (#163) : le tableau puis chaque fiche.
       const document = databaseDocument(page);
-      return document ? docToHtml(heading, document) : tablePageToHtml(heading, pageTable(page));
+      return document ? docToHtml(heading, document) : tablePageToHtml(heading, pageTables(page));
     }
     case 'spreadsheet':
-      return tablePageToHtml(heading, pageTable(page));
+      return tablePageToHtml(heading, pageTables(page));
     // Diagramme (#124) : imprimé comme un document qui ne contient que lui (bloc diagramme).
     case 'diagram':
       return docToHtml(heading, {

@@ -1,9 +1,10 @@
 import { t } from '@/i18n';
-import { colToLetters, evaluateSheet, formatValue, isError, parseRef } from '@/lib/formula';
+import { colToLetters, formatValue, isError, parseRef, type FormulaValue } from '@/lib/formula';
 import type { Page } from '@/lib/types';
 import type { DatabaseContent, Property } from '@/features/database/model';
 import { cellText, titleProperty } from '@/features/database/values';
 import type { SheetCell, SheetContent } from '@/features/spreadsheet/model';
+import { readWorkbook, workbookValues } from '@/features/spreadsheet/workbook';
 
 export type CellAlign = 'left' | 'center' | 'right';
 
@@ -16,6 +17,21 @@ export interface TableData {
   /** Alignement par cellule (`rows`). */
   align?: CellAlign[][];
 }
+
+/** Tableau nommé : une feuille d'un classeur (`name` vide : tableau seul, sans titre). */
+export interface TableSection {
+  name: string;
+  table: TableData;
+}
+
+/** Un tableau, ou plusieurs (feuilles d'un classeur), à exporter dans une même page. */
+export type Tables = TableData | TableSection[];
+
+export const sectionsOf = (tables: Tables): TableSection[] =>
+  Array.isArray(tables) ? tables : [{ name: '', table: tables }];
+
+/** Premier tableau (CSV : un seul tableau par fichier). */
+export const firstTable = (tables: Tables): TableData => sectionsOf(tables)[0].table;
 
 function propertyAlign(property: Property): CellAlign {
   if (property.type === 'number' || property.type === 'formula' || property.type === 'rollup')
@@ -46,25 +62,13 @@ export function databaseTable(content: unknown): TableData {
   };
 }
 
-function readSheet(content: unknown): SheetContent {
-  const sheet = content as Partial<SheetContent> | null;
-  return {
-    cells: sheet?.cells ?? {},
-    rows: sheet?.rows ?? 0,
-    cols: sheet?.cols ?? 0,
-    charts: sheet?.charts ?? [],
-  };
-}
-
 /**
- * Plage utilisée depuis A1 jusqu'à la dernière cellule non vide (lignes/colonnes vides finales retirées).
- * La première ligne sert d'en-tête.
+ * Plage utilisée d'une feuille, depuis A1 jusqu'à la dernière cellule non vide (lignes/colonnes
+ * vides finales retirées). La première ligne sert d'en-tête.
  */
-export function spreadsheetTable(content: unknown): TableData {
-  const sheet = readSheet(content);
+function sheetTable(sheet: SheetContent, values: Record<string, FormulaValue>): TableData {
   const raw: Record<string, string> = {};
   for (const [ref, cell] of Object.entries(sheet.cells)) if (cell?.v) raw[ref] = cell.v;
-  const values = evaluateSheet(raw);
 
   const grid: string[][] = [];
   const cells: (SheetCell | undefined)[][] = [];
@@ -109,6 +113,24 @@ export function spreadsheetTable(content: unknown): TableData {
 }
 
 /**
+ * Feuilles d'un classeur, chacune en tableau, valeurs calculées sur tout le classeur (formules
+ * entre feuilles comprises). Une seule feuille : un tableau sans titre, comme avant.
+ */
+export function spreadsheetTables(content: unknown): TableSection[] {
+  const workbook = readWorkbook(content, (n) => t('spreadsheet.sheets.defaultName', { n }));
+  const values = workbookValues(workbook);
+  const single = workbook.sheets.length === 1;
+  return workbook.sheets.map((sheet, i) => ({
+    name: single ? '' : sheet.name,
+    table: sheetTable(sheet, values[i]),
+  }));
+}
+
+/** Première feuille d'un classeur. */
+export const spreadsheetTable = (content: unknown): TableData =>
+  spreadsheetTables(content)[0].table;
+
+/**
  * Base dont des lignes ont un contenu riche (#163, `rows[i].content`, joint par
  * `withRowContents`) : un document fait du tableau puis, pour chaque fiche, son titre et son
  * contenu. `null` sans contenu de ligne (le tableau seul s'exporte comme avant).
@@ -137,4 +159,9 @@ export function pageTable(page: Page): TableData {
   if (page.kind === 'database') return databaseTable(page.content);
   if (page.kind === 'spreadsheet') return spreadsheetTable(page.content);
   throw new Error(t('exporting.noTable', { kind: page.kind }));
+}
+
+/** Tous les tableaux d'une page : la base, ou chaque feuille du classeur. */
+export function pageTables(page: Page): Tables {
+  return page.kind === 'spreadsheet' ? spreadsheetTables(page.content) : pageTable(page);
 }

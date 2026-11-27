@@ -23,6 +23,51 @@ export const spreadsheet = {
   addRows: { one: '{count} ligne', other: '{count} lignes' },
   addColumn: 'Colonne',
   formulaPlaceholder: 'Valeur ou formule, ex. =SOMME(B2:B10)',
+  /** Feuilles du classeur (onglets sous la grille). */
+  sheets: {
+    /** Nom d'une nouvelle feuille, cité par les formules (`Feuille2!A1`). */
+    defaultName: 'Feuille{n}',
+    listLabel: 'Feuilles du classeur',
+    add: 'Nouvelle feuille',
+    options: 'Options de la feuille {name}',
+    rename: 'Renommer',
+    renameLabel: 'Nom de la feuille',
+    moveLeft: 'Déplacer vers la gauche',
+    moveRight: 'Déplacer vers la droite',
+    delete: 'Supprimer la feuille',
+    deleteTitle: 'Supprimer la feuille « {name} » ?',
+    deleteMessage:
+      'Ses cellules et ses graphiques seront supprimés. Les formules des autres feuilles qui la citent afficheront #REF!. « Annuler » la rétablit.',
+    nameProblems: {
+      empty: 'Donnez un nom à la feuille.',
+      tooLong: '31 caractères au plus.',
+      forbidden: 'Caractères refusés : [ ] : * ? / \\ et une apostrophe au début ou à la fin.',
+      taken: 'Une autre feuille porte déjà ce nom.',
+    },
+    switchHint: 'Feuille précédente ou suivante : {previous} / {next}',
+  },
+  /** Insertion et suppression de lignes et de colonnes (références mises à jour). */
+  structure: {
+    menu: 'Lignes et colonnes',
+    insertRowsAbove: {
+      one: 'Insérer {count} ligne au-dessus',
+      other: 'Insérer {count} lignes au-dessus',
+    },
+    insertRowsBelow: {
+      one: 'Insérer {count} ligne en dessous',
+      other: 'Insérer {count} lignes en dessous',
+    },
+    deleteRows: { one: 'Supprimer {count} ligne', other: 'Supprimer {count} lignes' },
+    insertColsLeft: {
+      one: 'Insérer {count} colonne à gauche',
+      other: 'Insérer {count} colonnes à gauche',
+    },
+    insertColsRight: {
+      one: 'Insérer {count} colonne à droite',
+      other: 'Insérer {count} colonnes à droite',
+    },
+    deleteCols: { one: 'Supprimer {count} colonne', other: 'Supprimer {count} colonnes' },
+  },
   chart: {
     label: 'Graphique',
     /** Titre d'un nouveau graphique. */

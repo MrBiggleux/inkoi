@@ -1,7 +1,8 @@
 /**
- * Calcul d'une feuille complète : dépendances, cycles et mémoïsation.
- * Les cellules sont d'abord ordonnées (dépendances d'abord) pour limiter la récursion,
- * puis évaluées à la demande ; un cycle rencontré marque toutes ses cellules #CYCLE!.
+ * Calcul d'une feuille ou d'un classeur complet : dépendances (entre feuilles comprises),
+ * cycles et mémoïsation. Les cellules sont d'abord ordonnées (dépendances d'abord) pour limiter
+ * la récursion, puis évaluées à la demande ; un cycle rencontré marque toutes ses cellules
+ * #CYCLE!. Une référence vers une feuille absente du classeur vaut #REF!.
  */
 import { evaluateAst, stripEquals, toFormulaError } from './evaluate';
 import { type Node, parse } from './parser';
@@ -10,18 +11,18 @@ import { fail, type FormulaValue, parseLiteral } from './values';
 
 type Parsed = { ast: Node | null; error: FormulaValue };
 
-/** Appelle `onRef` / `onRange` pour chaque référence de l'arbre. */
+/** Appelle `onRef` / `onRange` pour chaque référence de l'arbre (avec sa feuille éventuelle). */
 function visitRefs(
   node: Node,
-  onRef: (ref: string) => void,
-  onRange: (from: string, to: string) => void,
+  onRef: (ref: string, sheet?: string) => void,
+  onRange: (from: string, to: string, sheet?: string) => void,
 ): void {
   switch (node.kind) {
     case 'ref':
-      onRef(node.ref);
+      onRef(node.ref, node.sheet);
       break;
     case 'range':
-      onRange(node.from, node.to);
+      onRange(node.from, node.to, node.sheet);
       break;
     case 'unary':
     case 'percent':
@@ -39,51 +40,85 @@ function visitRefs(
   }
 }
 
-/** Calcule toutes les cellules d'une feuille (saisies brutes, clés « A1 »). */
-export function evaluateSheet(cells: Record<string, string>): Record<string, FormulaValue> {
+/** Une feuille d'un classeur : son nom (cité dans `Feuille2!A1`) et ses saisies brutes. */
+export interface WorkbookSheet {
+  name: string;
+  cells: Record<string, string>;
+}
+
+/** Clé interne d'une cellule : rang de la feuille et référence (« 1!B3 »). */
+const keyOf = (sheet: number, ref: string) => `${sheet}!${ref}`;
+
+/**
+ * Calcule toutes les cellules d'un classeur. Renvoie, pour chaque feuille (dans l'ordre), ses
+ * valeurs par référence.
+ */
+export function evaluateWorkbook(sheets: WorkbookSheet[]): Record<string, FormulaValue>[] {
+  const byName = new Map<string, number>();
+  sheets.forEach((s, i) => {
+    const name = s.name.toLocaleLowerCase();
+    if (!byName.has(name)) byName.set(name, i);
+  });
+  /** Rang de la feuille citée (`undefined` : celle de la formule ; -1 : inconnue). */
+  const sheetOf = (home: number, sheet?: string) =>
+    sheet === undefined ? home : (byName.get(sheet.toLocaleLowerCase()) ?? -1);
+
   const raw = new Map<string, string>();
-  for (const [key, input] of Object.entries(cells)) {
-    const ref = normalizeRef(key);
-    if (ref) raw.set(ref, input);
-  }
+  sheets.forEach((s, i) => {
+    for (const [key, input] of Object.entries(s.cells)) {
+      const ref = normalizeRef(key);
+      if (ref) raw.set(keyOf(i, ref), input);
+    }
+  });
 
   // Analyse des formules (une seule fois).
-  const formulas = new Map<string, Parsed>();
-  for (const [ref, input] of raw) {
+  const formulas = new Map<string, Parsed & { sheet: number }>();
+  for (const [key, input] of raw) {
     if (!input.trimStart().startsWith('=')) continue;
+    const sheet = Number(key.slice(0, key.indexOf('!')));
     const body = stripEquals(input);
     try {
-      formulas.set(ref, { ast: body.trim() === '' ? null : parse(body), error: null });
+      formulas.set(key, { ast: body.trim() === '' ? null : parse(body), error: null, sheet });
     } catch (e) {
-      formulas.set(ref, { ast: null, error: toFormulaError(e) });
+      formulas.set(key, { ast: null, error: toFormulaError(e), sheet });
     }
   }
 
   // Graphe statique des dépendances entre formules.
-  const coords = [...formulas.keys()].map((ref) => ({
-    ref,
-    pos: parseRef(ref) as { col: number; row: number },
+  const coords = [...formulas.entries()].map(([key, { sheet }]) => ({
+    key,
+    sheet,
+    pos: parseRef(key.slice(key.indexOf('!') + 1)) as { col: number; row: number },
   }));
   const graph = new Map<string, string[]>();
-  for (const [ref, { ast }] of formulas) {
+  for (const [key, { ast, sheet: home }] of formulas) {
     const deps: string[] = [];
     if (ast) {
       visitRefs(
         ast,
-        (r) => {
-          if (formulas.has(r)) deps.push(r);
+        (r, sheet) => {
+          const dep = keyOf(sheetOf(home, sheet), r);
+          if (formulas.has(dep)) deps.push(dep);
         },
-        (from, to) => {
+        (from, to, sheet) => {
           const b = rangeBounds(from, to);
-          if (!b) return;
+          const target = sheetOf(home, sheet);
+          if (!b || target < 0) return;
           for (const c of coords) {
             const { col, row } = c.pos;
-            if (col >= b.col0 && col <= b.col1 && row >= b.row0 && row <= b.row1) deps.push(c.ref);
+            if (
+              c.sheet === target &&
+              col >= b.col0 &&
+              col <= b.col1 &&
+              row >= b.row0 &&
+              row <= b.row1
+            )
+              deps.push(c.key);
           }
         },
       );
     }
-    graph.set(ref, deps);
+    graph.set(key, deps);
   }
 
   // Ordre topologique itératif (les arcs retour des cycles sont ignorés ici).
@@ -114,39 +149,55 @@ export function evaluateSheet(cells: Record<string, string>): Record<string, For
   const path: string[] = [];
   const onPath = new Set<string>();
   const inCycle = new Set<string>();
-  const ctx = { getCell: (ref: string) => compute(ref) };
 
-  function compute(ref: string): FormulaValue {
-    if (memo.has(ref)) return memo.get(ref) as FormulaValue;
-    if (onPath.has(ref)) {
-      for (let i = path.lastIndexOf(ref); i < path.length; i++) inCycle.add(path[i]);
+  function compute(key: string): FormulaValue {
+    if (memo.has(key)) return memo.get(key) as FormulaValue;
+    if (onPath.has(key)) {
+      for (let i = path.lastIndexOf(key); i < path.length; i++) inCycle.add(path[i]);
       return fail('#CYCLE!');
     }
-    const input = raw.get(ref);
+    const input = raw.get(key);
     if (input === undefined) return null;
-    const parsed = formulas.get(ref);
+    const parsed = formulas.get(key);
     let value: FormulaValue;
     if (!parsed) value = parseLiteral(input);
     else if (!parsed.ast) value = parsed.error;
     else {
-      path.push(ref);
-      onPath.add(ref);
+      const home = parsed.sheet;
+      const ctx = {
+        getCell: (ref: string, sheet?: string) => {
+          const target = sheetOf(home, sheet);
+          return target < 0
+            ? fail('#REF!', `Feuille inconnue : ${sheet}`)
+            : compute(keyOf(target, ref));
+        },
+      };
+      path.push(key);
+      onPath.add(key);
       try {
         value = evaluateAst(parsed.ast, ctx);
       } catch (e) {
         value = toFormulaError(e);
       } finally {
         path.pop();
-        onPath.delete(ref);
+        onPath.delete(key);
       }
-      if (inCycle.has(ref)) value = fail('#CYCLE!');
+      if (inCycle.has(key)) value = fail('#CYCLE!');
     }
-    memo.set(ref, value);
+    memo.set(key, value);
     return value;
   }
 
-  for (const ref of order) compute(ref);
-  const out: Record<string, FormulaValue> = {};
-  for (const ref of raw.keys()) out[ref] = compute(ref);
+  for (const key of order) compute(key);
+  const out: Record<string, FormulaValue>[] = sheets.map(() => ({}));
+  for (const key of raw.keys()) {
+    const at = key.indexOf('!');
+    out[Number(key.slice(0, at))][key.slice(at + 1)] = compute(key);
+  }
   return out;
+}
+
+/** Calcule toutes les cellules d'une feuille seule (saisies brutes, clés « A1 »). */
+export function evaluateSheet(cells: Record<string, string>): Record<string, FormulaValue> {
+  return evaluateWorkbook([{ name: '', cells }])[0];
 }

@@ -4,8 +4,10 @@ import {
   AlignRight,
   BarChart3,
   Bold,
+  ChevronDown,
   Italic,
   Plus,
+  Rows3,
   Redo2,
   Trash2,
   Undo2,
@@ -21,7 +23,6 @@ import {
 import { Segmented } from '@/components/ui';
 import {
   colToLetters,
-  evaluateSheet,
   formatValue,
   FUNCTIONS_HELP,
   isError,
@@ -34,7 +35,7 @@ import { uid } from '@/lib/id';
 import type { Page } from '@/lib/types';
 import { usePageSaver } from '@/store/workspace';
 import { Chart } from './Chart';
-import type { ChartType, SheetCell, SheetContent } from './model';
+import type { ChartType, SheetCell, SheetContent, Workbook, WorkbookContent } from './model';
 import {
   addChart,
   bounds,
@@ -43,8 +44,6 @@ import {
   deleteChart,
   formatSelection,
   pasteTsv,
-  rawCells,
-  readSheet,
   selectionRange,
   setCells,
   toTsv,
@@ -52,7 +51,23 @@ import {
   type CellPos,
   type Selection,
 } from './ops';
+import { SheetTabs } from './SheetTabs';
+import {
+  activeSheet,
+  readWorkbook,
+  shiftStructure,
+  withActive,
+  workbookContent,
+  workbookValues,
+} from './workbook';
 import './sheet.css';
+import {
+  openMenu,
+  openMenuBelow,
+  isMenuKey,
+  openMenuFrom,
+  type MenuItem,
+} from '@/bestiaire/contextMenu';
 import { Select } from '@/bestiaire/Select';
 import { useLocale, useT, type MessageKey, type Translate } from '@/i18n';
 import { matchesShortcut, shortcutText } from '@/lib/shortcuts';
@@ -123,47 +138,71 @@ const single = (pos: CellPos): Selection => ({ anchor: pos, focus: pos });
 export function SpreadsheetView({ page }: { page: Page }) {
   const t = useT();
   const locale = useLocale();
-  const [sheet, setSheet] = useState<SheetContent>(() => readSheet(page.content));
-  const sheetRef = useRef(sheet);
-  const history = useRef<{ undo: SheetContent[]; redo: SheetContent[] }>({ undo: [], redo: [] });
+  const defaultName = useCallback((n: number) => t('spreadsheet.sheets.defaultName', { n }), [t]);
+  const [workbook, setWorkbook] = useState<Workbook>(() => readWorkbook(page.content, defaultName));
+  const bookRef = useRef(workbook);
+  const sheet = activeSheet(workbook);
+  const history = useRef<{ undo: Workbook[]; redo: Workbook[] }>({ undo: [], redo: [] });
   const [selection, setSelection] = useState<Selection>(single({ col: 0, row: 0 }));
   const [editing, setEditing] = useState<{ ref: string; value: string } | null>(null);
   const [resizing, setResizing] = useState<{ col: number; width: number } | null>(null);
   const dragging = useRef(false);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const save = usePageSaver<SheetContent>(page, 500);
+  const save = usePageSaver<WorkbookContent>(page, 500);
 
   const commit = useCallback(
-    (next: SheetContent, record = true) => {
-      if (next === sheetRef.current) return;
+    (next: Workbook, record = true) => {
+      if (next === bookRef.current) return;
       if (record)
         history.current = {
-          undo: [...history.current.undo.slice(-HISTORY), sheetRef.current],
+          undo: [...history.current.undo.slice(-HISTORY), bookRef.current],
           redo: [],
         };
-      sheetRef.current = next;
-      setSheet(next);
-      save(next);
+      // Autre feuille affichée (annuler, rétablir, onglets) : la sélection repart de A1.
+      if (next.sheets[next.active]?.id !== activeSheet(bookRef.current).id) {
+        setSelection(single({ col: 0, row: 0 }));
+        setEditing(null);
+      }
+      bookRef.current = next;
+      setWorkbook(next);
+      save(workbookContent(next));
     },
     [save],
   );
-  const change = (fn: (s: SheetContent) => SheetContent) => commit(fn(sheetRef.current));
+  /** Modifie la feuille active. */
+  const change = (fn: (s: SheetContent) => SheetContent) => {
+    const book = bookRef.current;
+    const next = fn(activeSheet(book));
+    if (next !== activeSheet(book)) commit(withActive(book, next));
+  };
+  /** Modifie le classeur (feuilles, structure). */
+  const changeBook = (fn: (w: Workbook) => Workbook) => commit(fn(bookRef.current));
 
   const undo = () => {
     const previous = history.current.undo.pop();
     if (!previous) return;
-    history.current.redo.push(sheetRef.current);
+    history.current.redo.push(bookRef.current);
     commit(previous, false);
   };
   const redo = () => {
     const next = history.current.redo.pop();
     if (!next) return;
-    history.current.undo.push(sheetRef.current);
+    history.current.undo.push(bookRef.current);
     commit(next, false);
   };
+  /** Feuille affichée : pas d'entrée dans l'historique, mais enregistrée avec la page. */
+  const showSheet = (index: number) => {
+    const book = bookRef.current;
+    if (index < 0 || index >= book.sheets.length || index === book.active) return;
+    commit({ ...book, active: index }, false);
+    gridRef.current?.focus();
+  };
 
-  const values = useMemo(() => evaluateSheet(rawCells(sheet)), [sheet]);
+  // astuce React : un seul calcul pour tout le classeur, refait seulement quand il change ; les
+  // formules d'une feuille peuvent lire les autres (`Ventes!B3`).
+  const allValues = useMemo(() => workbookValues(workbook), [workbook]);
+  const values = allValues[workbook.active];
   const active = selection.focus;
   const activeRef = toRef(active.col, active.row);
   const activeCell = sheet.cells[activeRef];
@@ -202,6 +241,10 @@ export function SpreadsheetView({ page }: { page: Page }) {
       e.preventDefault();
       action();
     };
+    if (matchesShortcut(e, 'sheetPrev')) return run(() => showSheet(workbook.active - 1));
+    if (matchesShortcut(e, 'sheetNext')) return run(() => showSheet(workbook.active + 1));
+    if (isMenuKey(e))
+      return run(() => gridRef.current && openMenuFrom(gridRef.current, structureItems()));
     if (matchesShortcut(e, 'undo')) return run(undo);
     if (matchesShortcut(e, 'redo')) return run(redo);
     if (matchesShortcut(e, 'bold')) return run(() => toggleFormat('bold'));
@@ -273,6 +316,56 @@ export function SpreadsheetView({ page }: { page: Page }) {
     const cell = sheet.cells[ref];
     if (value === undefined || value === null) return '';
     return formatValue(value, cell?.format ?? 'auto');
+  };
+
+  /** Lignes et colonnes de la sélection : insertion avant ou après, suppression. */
+  const structureItems = (area = b, only?: 'rows' | 'cols'): MenuItem[] => {
+    const rows = area.bottom - area.top + 1;
+    const cols = area.right - area.left + 1;
+    const shift = (kind: 'rows' | 'cols', at: number, count: number) => () => {
+      changeBook((w) => shiftStructure(w, kind, at, count));
+      if (count < 0) {
+        // La sélection reste sur la première ligne (ou colonne) qui suit, dans la feuille.
+        const left = Math.min(area.left, sheet.cols - 1 - (kind === 'cols' ? -count : 0));
+        const top = Math.min(area.top, sheet.rows - 1 - (kind === 'rows' ? -count : 0));
+        setSelection(single({ col: Math.max(0, left), row: Math.max(0, top) }));
+      }
+    };
+    const rowItems: MenuItem[] = [
+      {
+        label: t('spreadsheet.structure.insertRowsAbove', { count: rows }),
+        onClick: shift('rows', area.top, rows),
+      },
+      {
+        label: t('spreadsheet.structure.insertRowsBelow', { count: rows }),
+        onClick: shift('rows', area.bottom + 1, rows),
+      },
+      {
+        label: t('spreadsheet.structure.deleteRows', { count: rows }),
+        danger: true,
+        disabled: rows >= sheet.rows,
+        onClick: shift('rows', area.top, -rows),
+      },
+    ];
+    const colItems: MenuItem[] = [
+      {
+        label: t('spreadsheet.structure.insertColsLeft', { count: cols }),
+        onClick: shift('cols', area.left, cols),
+      },
+      {
+        label: t('spreadsheet.structure.insertColsRight', { count: cols }),
+        onClick: shift('cols', area.right + 1, cols),
+      },
+      {
+        label: t('spreadsheet.structure.deleteCols', { count: cols }),
+        danger: true,
+        disabled: cols >= sheet.cols,
+        onClick: shift('cols', area.left, -cols),
+      },
+    ];
+    if (only === 'rows') return rowItems;
+    if (only === 'cols') return colItems;
+    return [...rowItems, '-', ...colItems];
   };
 
   const startResize = (col: number, event: ReactPointerEvent) => {
@@ -348,6 +441,13 @@ export function SpreadsheetView({ page }: { page: Page }) {
         <span className="toolbar-sep" />
         <button className="btn small" onClick={insertChart} title={t('spreadsheet.insertChart')}>
           <BarChart3 size={14} /> {t('spreadsheet.chart.label')}
+        </button>
+        <button
+          className="btn small"
+          aria-haspopup="menu"
+          onClick={(e) => openMenuBelow(e.currentTarget, structureItems())}
+        >
+          <Rows3 size={14} /> {t('spreadsheet.structure.menu')} <ChevronDown size={12} />
         </button>
         <span className="spacer" />
         <button
@@ -428,7 +528,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
             { col: b.left, row: b.top },
             e.clipboardData.getData('text/plain'),
           );
-          commit(next);
+          change(() => next);
           setSelection(pasted);
         }}
         onPointerUp={() => (dragging.current = false)}
@@ -453,6 +553,18 @@ export function SpreadsheetView({ page }: { page: Page }) {
                       focus: { col: c, row: sheet.rows - 1 },
                     })
                   }
+                  onContextMenu={(e) => {
+                    // Clic droit hors de la sélection : la colonne seule.
+                    const inside = c >= b.left && c <= b.right;
+                    const area = inside
+                      ? { ...b, top: 0, bottom: sheet.rows - 1 }
+                      : { left: c, right: c, top: 0, bottom: sheet.rows - 1 };
+                    setSelection({
+                      anchor: { col: area.left, row: 0 },
+                      focus: { col: area.right, row: sheet.rows - 1 },
+                    });
+                    openMenu(e, structureItems(area, 'cols'));
+                  }}
                 >
                   {colToLetters(c)}
                   <span
@@ -475,6 +587,17 @@ export function SpreadsheetView({ page }: { page: Page }) {
                       focus: { col: sheet.cols - 1, row: r },
                     })
                   }
+                  onContextMenu={(e) => {
+                    const inside = r >= b.top && r <= b.bottom;
+                    const area = inside
+                      ? { ...b, left: 0, right: sheet.cols - 1 }
+                      : { top: r, bottom: r, left: 0, right: sheet.cols - 1 };
+                    setSelection({
+                      anchor: { col: 0, row: area.top },
+                      focus: { col: sheet.cols - 1, row: area.bottom },
+                    });
+                    openMenu(e, structureItems(area, 'rows'));
+                  }}
                 >
                   {r + 1}
                 </th>
@@ -557,6 +680,13 @@ export function SpreadsheetView({ page }: { page: Page }) {
           </tbody>
         </table>
       </div>
+
+      <SheetTabs
+        workbook={workbook}
+        defaultName={defaultName}
+        onShow={showSheet}
+        onChange={changeBook}
+      />
 
       {sheet.charts.length > 0 && (
         <div className="sheet-charts">

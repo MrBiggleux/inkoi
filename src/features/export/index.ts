@@ -9,7 +9,7 @@ import { printLook, type PrintLook } from './printLook';
 import { docToMarkdown, tablePageToMarkdown } from './markdown';
 import { notebookImageData, notebookPdfImageData, notebookPdfPages } from './notebookImages';
 import { notebookToSvg } from './svg';
-import { databaseDocument, pageTable } from './table';
+import { databaseDocument, pageTable, pageTables } from './table';
 
 export { printPage } from './print';
 
@@ -90,13 +90,13 @@ async function render(
     case 'markdown':
       return text(
         tabular
-          ? tablePageToMarkdown(heading, pageTable(page))
+          ? tablePageToMarkdown(heading, pageTables(page))
           : docToMarkdown(heading, page.content),
       );
     case 'html':
       return text(
         tabular
-          ? tablePageToHtml(heading, pageTable(page))
+          ? tablePageToHtml(heading, pageTables(page))
           : docToHtml(heading, page.content, look),
       );
     case 'csv':
@@ -126,7 +126,7 @@ async function render(
     }
     case 'docx': {
       const { docToDocx, docxBlob, tableToDocx } = await import('./docx');
-      if (tabular) return docxBlob(tableToDocx(heading, pageTable(page)));
+      if (tabular) return docxBlob(tableToDocx(heading, pageTables(page)));
       // Dessins (#10) : rendus en PNG, que Word sait afficher.
       const { rasterizeDrawings } = await import('./rasterize');
       return docxBlob(docToDocx(heading, await rasterizeDrawings(page.content)));
@@ -147,7 +147,7 @@ async function render(
               await pdf.notebookPdfImages(await notebookImageData(page.content)),
             )
           : tabular
-            ? pdf.tableToPdfDefinition(heading, pageTable(page))
+            ? pdf.tableToPdfDefinition(heading, pageTables(page))
             : null;
       // Document : notes de bas de page mises en place en plusieurs passes (L1.1).
       return definition ? pdf.pdfBlob(definition) : pdf.docToPdfBlob(heading, page.content, look);

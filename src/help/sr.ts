@@ -225,7 +225,7 @@ export const sr: HelpContent = {
       title: 'Tabela',
       summary: 'Ćelije, formule na francuskom ili engleskom, formati i grafikoni.',
       keywords:
-        'tabela ćelija formula zbir prosek ako funkcija grafikon format excel kopiraj nalepi',
+        'tabela ćelija formula zbir prosek ako funkcija grafikon format excel kopiraj nalepi list radna sveska red kolona umetni obriši',
       blocks: [
         {
           type: 'p',
@@ -238,6 +238,8 @@ export const sr: HelpContent = {
             '{key:undo} poništava, {key:redo} vraća; {key:bold} i {key:italic} oblikuju.',
             'Formati valute i procenta; kopiranje i lepljenje sa Excelom.',
             '**Grafikoni**: stubci, linije, površine ili prsten, iz opsega.',
+            "**Listovi**: dugme + ispod mreže dodaje list; dvoklik ili {key:rename} na njegovoj kartici ga preimenuje, desni klik ga pomera ili briše, {key:sheetPrev} i {key:sheetNext} prelaze s jednog na drugi. Formula može da čita drugi list: `=Prodaja!B3`, `=SUM('Prodaja 2026'!B2:B13)`.",
+            '**Redovi i kolone**: meni „Redovi i kolone”, desni klik na zaglavlje ili taster Meni u mreži umeću iznad, ispod, levo ili desno, ili brišu. Formule prate, kao u Excelu: obrisana ćelija postaje `#REF!`, opseg se sužava.',
           ],
         },
       ],

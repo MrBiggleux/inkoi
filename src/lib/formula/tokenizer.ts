@@ -10,6 +10,10 @@ export interface Token {
   value: string;
   /** Position du jeton dans la source (pour les messages). */
   pos: number;
+  /** Fin du jeton dans la source (exclue) : réécriture des références. */
+  end: number;
+  /** Feuille d'une référence qualifiée (`Feuille2!A1`, `'Ventes 2026'!B3`). */
+  sheet?: string;
 }
 
 /** Erreur de syntaxe : convertie en #ERROR! par l'évaluateur. */
@@ -34,6 +38,7 @@ function match(re: RegExp, src: string, at: number): string | null {
  */
 export function tokenize(src: string, tolerant = false): Token[] {
   const tokens: Token[] = [];
+  const push = (token: Omit<Token, 'end'>, end: number) => tokens.push({ ...token, end });
   const stop = (message: string): Token[] => {
     if (tolerant) return tokens;
     throw new FormulaSyntaxError(message);
@@ -60,41 +65,69 @@ export function tokenize(src: string, tolerant = false): Token[] {
           value += src[j++];
         }
       }
-      tokens.push({ type: 'string', value, pos: start });
+      push({ type: 'string', value, pos: start }, j + 1);
       i = j + 1;
       continue;
     }
     const num = match(NUMBER, src, i);
     if (num) {
-      tokens.push({ type: 'number', value: num, pos: start });
       i += num.length;
+      push({ type: 'number', value: num, pos: start }, i);
+      continue;
+    }
+    if (ch === "'") {
+      // Feuille entre apostrophes : 'Ventes 2026'!A1 ('' représente une apostrophe).
+      let sheet = '';
+      let j = i + 1;
+      for (;;) {
+        if (j >= src.length) return stop('Nom de feuille non terminé : apostrophe manquante');
+        if (src[j] === "'") {
+          if (src[j + 1] !== "'") break;
+          sheet += "'";
+          j += 2;
+        } else {
+          sheet += src[j++];
+        }
+      }
+      const ref = src[j + 1] === '!' ? match(IDENT, src, j + 2) : null;
+      if (!ref || !REF.test(ref)) return stop('Référence attendue après le nom de la feuille');
+      i = j + 2 + ref.length;
+      push({ type: 'ref', value: ref, sheet, pos: start }, i);
       continue;
     }
     const ident = match(IDENT, src, i);
     if (ident) {
       i += ident.length;
+      if (src[i] === '!') {
+        // Feuille sans espace : Feuille2!A1.
+        const ref = match(IDENT, src, i + 1);
+        if (!ref || !REF.test(ref)) return stop('Référence attendue après le nom de la feuille');
+        i += 1 + ref.length;
+        push({ type: 'ref', value: ref, sheet: ident, pos: start }, i);
+        continue;
+      }
       let k = i;
       while (k < src.length && /\s/.test(src[k])) k++;
       const type = src[k] === '(' ? 'func' : REF.test(ident) ? 'ref' : 'name';
-      tokens.push({ type, value: ident, pos: start });
+      push({ type, value: ident, pos: start }, i);
       continue;
     }
     const err = match(ERROR, src, i);
     if (err) {
-      tokens.push({ type: 'error', value: err.toUpperCase(), pos: start });
       i += err.length;
+      push({ type: 'error', value: err.toUpperCase(), pos: start }, i);
       continue;
     }
     const two = src.slice(i, i + 2);
     if (TWO_CHAR_OPS.has(two)) {
-      tokens.push({ type: 'op', value: two, pos: start });
       i += 2;
+      push({ type: 'op', value: two, pos: start }, i);
       continue;
     }
-    if (ONE_CHAR_OPS.has(ch)) tokens.push({ type: 'op', value: ch, pos: start });
+    if (ONE_CHAR_OPS.has(ch)) push({ type: 'op', value: ch, pos: start }, i + 1);
     else if (ch === '(' || ch === ')' || ch === ':')
-      tokens.push({ type: ch, value: ch, pos: start });
-    else if (ch === ',' || ch === ';') tokens.push({ type: 'sep', value: ch, pos: start });
+      push({ type: ch, value: ch, pos: start }, i + 1);
+    else if (ch === ',' || ch === ';') push({ type: 'sep', value: ch, pos: start }, i + 1);
     else return stop(`Caractère inattendu « ${ch} »`);
     i++;
   }

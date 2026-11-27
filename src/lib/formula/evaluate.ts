@@ -29,18 +29,18 @@ export function stripEquals(expr: string): string {
   return t.startsWith('=') ? t.slice(1) : t;
 }
 
-function readCell(ref: string, ctx: EvalContext): FormulaValue {
+function readCell(ref: string, ctx: EvalContext, sheet?: string): FormulaValue {
   if (!ctx.getCell) return fail('#REF!', "Aucune cellule n'est accessible ici");
-  return ctx.getCell(ref) ?? null;
+  return ctx.getCell(ref, sheet) ?? null;
 }
 
-function readRange(from: string, to: string, ctx: EvalContext): Arg {
+function readRange(from: string, to: string, ctx: EvalContext, sheet?: string): Arg {
   const b = rangeBounds(from, to);
   if (!b) return fail('#REF!');
   if ((b.col1 - b.col0 + 1) * (b.row1 - b.row0 + 1) > MAX_RANGE_CELLS)
     return fail('#REF!', 'Plage trop grande');
   if (!ctx.getCell) return fail('#REF!', "Aucune cellule n'est accessible ici");
-  return expandRange(`${from}:${to}`).map((row) => row.map((ref) => readCell(ref, ctx)));
+  return expandRange(`${from}:${to}`).map((row) => row.map((ref) => readCell(ref, ctx, sheet)));
 }
 
 const finite = (n: number): FormulaValue => (Number.isFinite(n) ? cleanFloat(n) : fail('#NUM!'));
@@ -100,9 +100,9 @@ function evalNode(node: Node, env: FnEnv): Arg {
       return null;
     // Une référence seule se comporte comme une plage 1×1 (les agrégats ignorent alors le texte).
     case 'ref':
-      return [[readCell(node.ref, env.ctx)]];
+      return [[readCell(node.ref, env.ctx, node.sheet)]];
     case 'range':
-      return readRange(node.from, node.to, env.ctx);
+      return readRange(node.from, node.to, env.ctx, node.sheet);
     case 'name':
       return fail('#NAME?', `Nom inconnu : ${node.name}`);
     case 'unary': {

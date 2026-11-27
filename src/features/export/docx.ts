@@ -56,7 +56,7 @@ import {
   footnotesOf,
   type ExportFootnote,
 } from './prosemirror';
-import type { TableData } from './table';
+import { sectionsOf, type TableData, type Tables } from './table';
 import { PRINT } from '@/features/theme/contentColors';
 
 // Couleurs sans « # » (format attendu par docx).
@@ -684,10 +684,18 @@ export function docToDocx(heading: string, content: unknown): Document {
   return buildDocument(heading, body, numbering, false, footnotesOf(blocks));
 }
 
-export function tableToDocx(heading: string, table: TableData): Document {
-  const landscape = isWideTable(table);
+/** Document fait d'un tableau, ou de plusieurs feuilles (un titre par feuille). */
+export function tableToDocx(heading: string, tables: Tables): Document {
+  const sections = sectionsOf(tables);
+  const landscape = sections.some((s) => isWideTable(s.table));
   const contentWidth = (landscape ? PAGE.height : PAGE.width) - 2 * PAGE.margin;
-  return buildDocument(heading, tableBlocks(table, contentWidth), new Numbering(), landscape);
+  const blocks = sections.flatMap((s) => [
+    ...(s.name
+      ? [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(s.name)] })]
+      : []),
+    ...tableBlocks(s.table, contentWidth),
+  ]);
+  return buildDocument(heading, blocks, new Numbering(), landscape);
 }
 
 export async function docxBlob(document: Document): Promise<Blob> {

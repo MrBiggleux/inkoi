@@ -33,8 +33,11 @@ export class FormulaError {
 export type FormulaValue = number | string | boolean | null | FormulaError;
 
 export interface EvalContext {
-  /** Valeur d'une cellule (`A1`) — tableur. */
-  getCell?: (ref: string) => FormulaValue;
+  /**
+   * Valeur d'une cellule (`A1`) — tableur ; `sheet` : feuille nommée dans la référence
+   * (`Feuille2!A1`), absente pour la feuille de la formule.
+   */
+  getCell?: (ref: string, sheet?: string) => FormulaValue;
   /** Valeur d'une propriété — bases de données : `prop("Prix")`. */
   getProp?: (name: string) => FormulaValue;
   now?: () => Date;

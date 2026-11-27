@@ -1,4 +1,4 @@
-import type { TableData } from './table';
+import { sectionsOf, type TableData, type Tables } from './table';
 import { bulletPrefix, readBullet } from '@/features/journal/bullets';
 import {
   calcText,
@@ -244,7 +244,11 @@ export function tableToMarkdown(table: TableData): string {
   return [line(table.headers), separator, ...table.rows.map(line)].join('\n');
 }
 
-export function tablePageToMarkdown(heading: string, table: TableData): string {
-  const body = tableToMarkdown(table);
-  return `# ${escapeMarkdown(heading)}\n${body ? `\n${body}\n` : ''}`;
+/** Page faite d'un tableau, ou de plusieurs feuilles (un titre par feuille). */
+export function tablePageToMarkdown(heading: string, tables: Tables): string {
+  const parts = sectionsOf(tables).map((s) => {
+    const body = tableToMarkdown(s.table);
+    return `${s.name ? `\n## ${escapeMarkdown(s.name)}\n` : ''}${body ? `\n${body}\n` : ''}`;
+  });
+  return `# ${escapeMarkdown(heading)}\n${parts.join('')}`;
 }

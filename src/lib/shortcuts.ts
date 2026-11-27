@@ -142,6 +142,9 @@ const DEFS = {
   /** Partie précédente ou suivante d'un livre, depuis une de ses pages. */
   bookPrevPart: { combo: { alt: true, key: 'PageUp' } },
   bookNextPart: { combo: { alt: true, key: 'PageDown' } },
+  /** Tableur : feuille précédente ou suivante du classeur (Ctrl+Page change d'onglet). */
+  sheetPrev: { combo: { alt: true, key: 'PageUp' } },
+  sheetNext: { combo: { alt: true, key: 'PageDown' } },
   /** Terme de l'index du livre (L1.7), comme « Marquer l'entrée » de Word. */
   indexTerm: { combo: { alt: true, shift: true, key: 'X' } },
   /** Carnets (#2) : zoom sous le pointeur. */
@@ -198,7 +201,17 @@ export const SHORTCUTS: Record<ShortcutName, ShortcutDef> = DEFS;
 
 /** Groupes de la liste des raccourcis (réglages, aide), dans l'ordre d'affichage. */
 export const SHORTCUT_GROUPS: {
-  id: 'app' | 'editing' | 'tasks' | 'book' | 'notebook' | 'mindmap' | 'board' | 'tree' | 'tabs';
+  id:
+    | 'app'
+    | 'editing'
+    | 'tasks'
+    | 'book'
+    | 'spreadsheet'
+    | 'notebook'
+    | 'mindmap'
+    | 'board'
+    | 'tree'
+    | 'tabs';
   names: ShortcutName[];
 }[] = [
   {
@@ -257,6 +270,7 @@ export const SHORTCUT_GROUPS: {
     ],
   },
   { id: 'book', names: ['indexTerm', 'bookPrevPart', 'bookNextPart'] },
+  { id: 'spreadsheet', names: ['sheetPrev', 'sheetNext'] },
   { id: 'notebook', names: ['notebookZoom'] },
   {
     id: 'mindmap',
