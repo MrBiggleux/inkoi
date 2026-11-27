@@ -7,6 +7,7 @@ import Collaboration from '@tiptap/extension-collaboration';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Bold, Highlighter, Italic as ItalicIcon, Tags } from 'lucide-react';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { AiSelectionMenu } from '@/features/ai/AiSelectionMenu';
@@ -38,7 +39,7 @@ import { Backlinks } from './pageLinks';
 import { EditorLinkHover, LinkButton } from './LinkTools';
 import { TextColorMenu } from './TextColorMenu';
 import { TaskDetailsHost } from './richTask';
-import { useSearchTarget } from '@/store/searchTarget';
+import { useSearchTarget, type BlockTarget } from '@/store/searchTarget';
 import { flashBlock } from './searchFlash';
 import './editor.css';
 import './rich.css';
@@ -230,25 +231,24 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
     };
   }, [editor]);
 
-  // Résultat de recherche (#5) : le bloc trouvé est sélectionné, montré et mis en valeur, une
-  // fois la vue de l'éditeur montée (évènement `create` de Tiptap).
+  // Résultat de recherche (#5) ou bloc cité (#21) : le bloc est sélectionné, montré et mis en
+  // valeur, une fois la vue de l'éditeur montée (évènement `create` de Tiptap).
   useEffect(() => {
     if (!editor) return;
-    const index = useSearchTarget.getState().peek(page.id);
-    if (index === null) return;
+    const target = useSearchTarget.getState().peek(page.id);
+    if (target === null) return;
     let timer = 0;
     const show = () => {
       if (editor.isDestroyed) return;
       useSearchTarget.getState().done();
-      if (index >= editor.state.doc.childCount) return;
-      let pos = 0;
-      for (let i = 0; i < index; i++) pos += editor.state.doc.child(i).nodeSize;
+      const range = blockRange(editor.state.doc, target);
+      if (!range) return;
       editor
         .chain()
-        .focus(pos + 1)
+        .focus(range.from + 1)
         .scrollIntoView()
         .run();
-      timer = flashBlock(editor.view, pos, pos + editor.state.doc.child(index).nodeSize);
+      timer = flashBlock(editor.view, range.from, range.to);
     };
     if (editor.isInitialized) show();
     else editor.on('create', show);
@@ -355,4 +355,21 @@ function CollaborativeEditor({ page, doc }: { page: Page; doc: LoadedDoc }) {
       <Backlinks pageId={page.id} />
     </>
   );
+}
+
+/** Étendue du bloc visé : rang au premier niveau, ou identifiant de bloc (n'importe où). */
+function blockRange(doc: PMNode, target: BlockTarget): { from: number; to: number } | null {
+  if ('index' in target) {
+    if (target.index >= doc.childCount) return null;
+    let pos = 0;
+    for (let i = 0; i < target.index; i++) pos += doc.child(i).nodeSize;
+    return { from: pos, to: pos + doc.child(target.index).nodeSize };
+  }
+  let range: { from: number; to: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (range) return false;
+    if (node.attrs.blockId === target.blockId) range = { from: pos, to: pos + node.nodeSize };
+    return !range;
+  });
+  return range;
 }

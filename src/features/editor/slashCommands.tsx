@@ -251,6 +251,18 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         keywords: ['lien', 'page', 'mention', 'link', '[['],
         run: (e, r) => e.chain().focus().deleteRange(r).insertContent('[[').run(),
       },
+      {
+        id: 'blockRef',
+        icon: '❝',
+        keywords: ['citation', 'citer', 'bloc', 'reference', 'quote', 'cite', 'block', '^'],
+        run: (e, r) => insertBlock(e, r, { type: 'blockRef', attrs: { mode: 'quote' } }),
+      },
+      {
+        id: 'syncedBlock',
+        icon: '🔁',
+        keywords: ['synchronise', 'synced', 'bloc', 'transclusion', 'embed', 'reutiliser', 'reuse'],
+        run: (e, r) => insertBlock(e, r, { type: 'blockRef', attrs: { mode: 'synced' } }),
+      },
     ],
   ],
   [

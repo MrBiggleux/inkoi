@@ -41,6 +41,14 @@ export const editor: Messages['editor'] = {
       connectors: 'Konektori',
     },
     items: {
+      blockRef: {
+        title: 'Citat bloka',
+        hint: 'Citirajte blok sa druge stranice, uz izvor',
+      },
+      syncedBlock: {
+        title: 'Sinhronizovani blok',
+        hint: 'Isti blok na dva mesta, menja se na svojoj stranici',
+      },
       sheetChart: {
         title: 'Grafikon iz tabele',
         hint: 'Grafikon iz tabele, ažuran sa njenim podacima',
@@ -716,5 +724,31 @@ export const editor: Messages['editor'] = {
     empty: 'bez ocene',
     total: 'Ukupno',
     average: 'Pros.',
+  },
+  blockRef: {
+    choosePage: 'Stranica bloka za citiranje',
+    searchPage: 'Potražite stranicu',
+    noPage: 'Nijedna stranica nije pronađena.',
+    chooseBlock: 'Blok za citiranje u „{title}”',
+    searchBlock: 'Filtrirajte blokove',
+    noBlock: 'Ova stranica još nema blok za citiranje.',
+    otherPage: 'Izaberite drugu stranicu',
+    loading: 'Učitavanje…',
+    open: 'Otvorite stranicu na tom mestu',
+    syncedFrom: 'Sinhronizovano sa „{title}”',
+    showQuote: 'Prikaži kao citat',
+    showSynced: 'Prikaži ceo blok',
+    missing: 'Citirani blok više nije u „{title}”.',
+    deleted: 'Obrisana stranica',
+    locked: 'Unos zaključanog dnevnika: ovde se ne prikazuje.',
+    chooseAgain: 'Izaberite drugi blok',
+    types: {
+      image: 'Slika',
+      table: 'Tabela',
+      code: 'Kod',
+      callout: 'Okvir',
+      diagram: 'Dijagram',
+      drawing: 'Crtež',
+    },
   },
 };

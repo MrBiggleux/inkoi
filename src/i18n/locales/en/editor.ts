@@ -41,6 +41,14 @@ export const editor: Messages['editor'] = {
       connectors: 'Connectors',
     },
     items: {
+      blockRef: {
+        title: 'Block quote',
+        hint: 'Quote a block from another page, with its source',
+      },
+      syncedBlock: {
+        title: 'Synced block',
+        hint: 'The same block in two places, edited in its page',
+      },
       sheetChart: {
         title: 'Spreadsheet chart',
         hint: 'A chart from a spreadsheet, kept up to date with its data',
@@ -697,5 +705,31 @@ export const editor: Messages['editor'] = {
     empty: 'not rated',
     total: 'Total',
     average: 'Avg.',
+  },
+  blockRef: {
+    choosePage: 'Page of the block to quote',
+    searchPage: 'Search for a page',
+    noPage: 'No page found.',
+    chooseBlock: 'Block to quote in “{title}”',
+    searchBlock: 'Filter blocks',
+    noBlock: 'This page has no block to quote yet.',
+    otherPage: 'Choose another page',
+    loading: 'Loading…',
+    open: 'Open the page at this spot',
+    syncedFrom: 'Synced with “{title}”',
+    showQuote: 'Show as a quote',
+    showSynced: 'Show the whole block',
+    missing: 'The quoted block is no longer in “{title}”.',
+    deleted: 'Deleted page',
+    locked: 'Entry of a locked journal: it is not shown here.',
+    chooseAgain: 'Choose another block',
+    types: {
+      image: 'Image',
+      table: 'Table',
+      code: 'Code',
+      callout: 'Callout',
+      diagram: 'Diagram',
+      drawing: 'Drawing',
+    },
   },
 };

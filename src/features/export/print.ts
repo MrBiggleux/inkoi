@@ -3,6 +3,7 @@ import type { Page } from '@/lib/types';
 import { pageToHtml } from './html';
 import { notebookImageData } from './notebookImages';
 import { withPageTrees } from './pageTrees';
+import { withBlockRefs } from './blockRefs';
 import { withSheetCharts } from './sheetCharts';
 
 /**
@@ -14,7 +15,10 @@ export async function printPage(
   { size = 'A4' }: { size?: 'A4' | 'A5' } = {},
 ): Promise<void> {
   const images = page.kind === 'notebook' ? await notebookImageData(page.content) : undefined;
-  const exported = pageToHtml(await withSheetCharts(withPageTrees(page)), images);
+  const exported = pageToHtml(
+    await withBlockRefs(await withSheetCharts(withPageTrees(page))),
+    images,
+  );
   const html = size === 'A4' ? exported : exported.replaceAll('size: A4', `size: ${size}`);
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');

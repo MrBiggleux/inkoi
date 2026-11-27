@@ -3,11 +3,16 @@ import type { SearchHit } from '@/lib/searchText';
 import { useUiStore } from './ui';
 import { useWorkspace } from './workspace';
 
+/**
+ * Bloc d'un document à montrer dès que son éditeur est prêt : par son rang au premier niveau
+ * (`bN` de la recherche) ou par son identifiant (bloc cité, #21).
+ */
+export type BlockTarget = { index: number } | { blockId: string };
+
 interface SearchTarget {
-  /** Bloc d'un document à montrer dès que son éditeur est prêt (`bN`). */
-  target: { pageId: string; index: number } | null;
+  target: ({ pageId: string } & BlockTarget) | null;
   /** Cible de cette page, sans la retirer. */
-  peek: (pageId: string) => number | null;
+  peek: (pageId: string) => BlockTarget | null;
   /** La cible a été montrée : retirée. */
   done: () => void;
 }
@@ -18,7 +23,8 @@ export const useSearchTarget = create<SearchTarget>((set, get) => ({
   // monte chaque effet deux fois ; une cible retirée au premier passage serait perdue.
   peek(pageId) {
     const target = get().target;
-    return target && target.pageId === pageId ? target.index : null;
+    if (!target || target.pageId !== pageId) return null;
+    return 'blockId' in target ? { blockId: target.blockId } : { index: target.index };
   },
   done() {
     set({ target: null });
@@ -37,4 +43,10 @@ export function openSearchHit(hit: SearchHit) {
   useWorkspace.getState().open(hit.pageId);
   if (hit.block.startsWith('r:'))
     useUiStore.getState().setOpenRow({ pageId: hit.pageId, rowId: hit.block.slice(2) });
+}
+
+/** Ouvre une page sur un bloc cité (#21) : il est sélectionné, montré et mis en valeur. */
+export function openBlock(pageId: string, blockId: string) {
+  useSearchTarget.setState({ target: { pageId, blockId } });
+  useWorkspace.getState().open(pageId);
 }

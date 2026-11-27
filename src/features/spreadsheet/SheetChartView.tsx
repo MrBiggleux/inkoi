@@ -79,7 +79,7 @@ export function SheetChartView({ node, updateAttributes, editor, selected }: Rea
 
   if (!pageId)
     return (
-      <NodeViewWrapper className="sheet-embed empty" contentEditable={false}>
+      <NodeViewWrapper className="sheet-embed picking" contentEditable={false}>
         <SpreadsheetPicker onPick={(id) => updateAttributes({ pageId: id, chartId: null })} />
       </NodeViewWrapper>
     );

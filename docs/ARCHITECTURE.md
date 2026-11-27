@@ -122,6 +122,15 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   pages liées sont lus en direct dans l'arborescence ; l'attribut `title` n'est qu'une copie pour l'export. Les
   rétroliens viennent de l'index `links` du cœur (#96, voir plus bas). L'attribut global `background` (`data-bg`)
   colore le fond d'un bloc.
+- **Citation de bloc et bloc synchronisé** (#21) : nœud `blockRef` (`pageId`, `blockId`, `mode` `quote` ou `synced`,
+  `editor/blockRef.tsx`), vue `BlockRefView` (choix de la page puis du bloc ; contenu rendu par un éditeur en lecture
+  seule, `CitedContent`, chargé à la demande). Les blocs citables (`CITABLE` de `blockRefs.ts`, fonctions pures et
+  testées) portent un attribut global `blockId`, posé à la première citation : dans la page source par
+  `updateContent` (comme les cases cochées du panneau Tâches), jamais recopié par Entrée, une copie ou un doublon
+  (l'extension `BlockIds` garde l'original). Le contenu n'est jamais copié : relu dans la page source (révision,
+  `updatedAt`), et résolu à l'export par `withBlockRefs` (`export/blockRefs.ts`). Le cœur compte `blockRef` parmi les
+  liens (`LINK_NODES`) : la page citée l'affiche dans ses rétroliens. Les entrées d'un journal verrouillé ne sont ni
+  proposées, ni affichées, ni exportées. `openBlock` (`store/searchTarget.ts`) ouvre la source sur le bloc.
 - Blocs avancés : `tableOfContents` (calculé en direct, `headingsOf`), `mathInline` / `mathBlock` (attribut `latex`,
   rendu KaTeX), `mermaid` (attribut `code`, bibliothèque chargée à la demande, rendus en file), `embed` (adresse
   d'origine ; `lib/embed.ts` en déduit l'adresse du lecteur, et la CSP `frame-src` n'autorise que ces services),

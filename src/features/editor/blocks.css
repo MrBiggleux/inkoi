@@ -418,3 +418,109 @@
 .table-menu button.danger:hover {
   color: var(--error);
 }
+
+/* Citation de bloc et bloc synchronisé (#21). Le bloc cité garde le rendu du texte (police de la
+   page) ; la source et les actions, celui de l'interface. */
+.block-ref {
+  margin: 8px 0;
+}
+.block-ref.quote {
+  padding-inline-start: calc(var(--space) * 2);
+  border-inline-start: 3px solid var(--accent);
+}
+.block-ref.synced {
+  padding: 4px 10px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+}
+.block-ref.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.block-ref-content .ProseMirror {
+  outline: none;
+}
+.block-ref-content .ProseMirror > :last-child {
+  margin-bottom: 0;
+}
+.block-ref-content .ProseMirror > :first-child {
+  margin-top: 0;
+}
+.block-ref-source,
+.block-ref.picking,
+.block-ref-missing {
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: start;
+}
+.block-ref-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.block-ref-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.block-ref-link:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.block-ref-link:disabled {
+  cursor: default;
+}
+.block-ref-missing {
+  margin: 6px 0;
+}
+/* Choix de la page puis du bloc : carte de l'interface, comme le graphique de tableur. */
+.block-ref.picking {
+  padding: 10px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.block-ref-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.block-ref-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-muted);
+}
+.block-ref-choices {
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.block-ref-choices .menu-item {
+  width: 100%;
+  text-align: start;
+}
+.block-ref-choice-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .block-ref-link,
+  .block-ref-choices .menu-item {
+    min-height: 44px;
+  }
+}

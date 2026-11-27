@@ -40,6 +40,7 @@ import { DiagramBlock } from './diagramBlock';
 import { PageContext, pageLinkExtensions } from './pageLinks';
 import { PortfolioEmbed } from './portfolioEmbed';
 import { SheetChart } from './sheetChart';
+import { blockRefExtensions } from './blockRef';
 import { SearchFlash } from './searchFlash';
 import { PageSearch } from './pageSearch';
 import { SlashCommands } from './slashCommands';
@@ -52,9 +53,15 @@ import { PageTreeBlock } from './pageTree';
  *
  * `collaborative` : le document est un `Y.Doc` (extension Collaboration ajoutée par l'éditeur),
  * l'historique de ProseMirror est alors remplacé par celui de Yjs.
+ * `readOnly` : contenu montré sans édition (bloc cité, #21) ; ni paragraphe ajouté en fin de
+ * document, ni texte d'invite, ni menu « / ».
  */
-export function documentExtensions(pageId: string, collaborative = false): AnyExtension[] {
-  return [
+export function documentExtensions(
+  pageId: string,
+  collaborative = false,
+  readOnly = false,
+): AnyExtension[] {
+  const extensions: AnyExtension[] = [
     // Document avec ses décorations (#91, attribut du nœud racine).
     DecoratedDocument,
     // Bloc ouvert depuis la recherche, mis en valeur (#5).
@@ -72,6 +79,7 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
       // Les liens s'ouvrent par Ctrl/⌘ + clic ou depuis leur carte d'aperçu ; le collage d'une
       // adresse est géré par LinkPreviewBlock (aperçu enrichi dans une ligne vide).
       dropcursor: { class: 'drop-cursor', width: 2 },
+      ...(readOnly && { trailingNode: false as const }),
       // Remplacé par le bloc coloré (codeBlock.tsx).
       codeBlock: false,
       link: {
@@ -142,6 +150,8 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     DatabaseInline,
     PortfolioEmbed,
     SheetChart,
+    // Citation de bloc et bloc synchronisé (#21), avec l'identifiant stable des blocs cités.
+    ...blockRefExtensions,
     ...mentionExtensions,
     EmojiSuggest,
     BlockColor,
@@ -152,4 +162,6 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     InsertDrop,
     SlashCommands,
   ];
+  const editingOnly = new Set(['trailingNode', 'placeholder', 'slashCommands']);
+  return readOnly ? extensions.filter((e) => !editingOnly.has(e.name)) : extensions;
 }

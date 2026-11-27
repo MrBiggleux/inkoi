@@ -49,6 +49,14 @@ export const editor = {
       connectors: 'Connecteurs',
     },
     items: {
+      blockRef: {
+        title: 'Citation de bloc',
+        hint: 'Citer un bloc d’une autre page, avec sa source',
+      },
+      syncedBlock: {
+        title: 'Bloc synchronisé',
+        hint: 'Le même bloc à deux endroits, modifié dans sa page',
+      },
       sheetChart: {
         title: 'Graphique de tableur',
         hint: 'Un graphique d’un tableur, à jour avec ses données',
@@ -750,5 +758,31 @@ export const editor = {
     empty: 'non notée',
     total: 'Total',
     average: 'Moy.',
+  },
+  blockRef: {
+    choosePage: 'Page du bloc à citer',
+    searchPage: 'Chercher une page',
+    noPage: 'Aucune page trouvée.',
+    chooseBlock: 'Bloc à citer dans « {title} »',
+    searchBlock: 'Filtrer les blocs',
+    noBlock: 'Cette page n’a pas encore de bloc à citer.',
+    otherPage: 'Choisir une autre page',
+    loading: 'Chargement…',
+    open: 'Ouvrir la page à cet endroit',
+    syncedFrom: 'Synchronisé avec « {title} »',
+    showQuote: 'Afficher en citation',
+    showSynced: 'Afficher le bloc entier',
+    missing: 'Le bloc cité n’est plus dans « {title} ».',
+    deleted: 'Page supprimée',
+    locked: 'Entrée d’un journal verrouillé : elle n’est pas montrée ici.',
+    chooseAgain: 'Choisir un autre bloc',
+    types: {
+      image: 'Image',
+      table: 'Tableau',
+      code: 'Code',
+      callout: 'Encadré',
+      diagram: 'Diagramme',
+      drawing: 'Dessin',
+    },
   },
 };

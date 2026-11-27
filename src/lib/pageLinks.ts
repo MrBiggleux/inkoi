@@ -16,7 +16,11 @@ export function linkedPageIds(content: unknown): Set<string> {
       attrs?: { pageId?: unknown; content?: unknown };
       content?: unknown;
     };
-    if ((n.type === 'pageMention' || n.type === 'pageLink') && typeof n.attrs?.pageId === 'string')
+    // Citation de bloc et bloc synchronisé (#21) : la page citée compte, comme dans le cœur.
+    if (
+      (n.type === 'pageMention' || n.type === 'pageLink' || n.type === 'blockRef') &&
+      typeof n.attrs?.pageId === 'string'
+    )
       ids.add(n.attrs.pageId);
     // Note de bas de page (L1.1) : ses mentions sont dans son attribut `content`, comme le cœur.
     if (n.type === 'footnote') visit(n.attrs?.content);

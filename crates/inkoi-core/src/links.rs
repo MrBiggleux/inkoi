@@ -14,8 +14,9 @@ use crate::error::Result;
 use crate::model::PageKind;
 use crate::store::SqliteStore;
 
-/// Nœuds d'un document qui citent une page : mention en ligne (`[[`) et bloc « page ».
-pub const LINK_NODES: [&str; 2] = ["pageMention", "pageLink"];
+/// Nœuds d'un document qui citent une page : mention en ligne (`[[`), bloc « page », et citation
+/// de bloc ou bloc synchronisé (`blockRef`, #21 : la page citée affiche alors ses rétroliens).
+pub const LINK_NODES: [&str; 3] = ["pageMention", "pageLink", "blockRef"];
 
 /// Liens d'un contenu : (page citée, type de nœud), sans doublon. Les documents en ont, les
 /// bases dans le contenu riche de leurs lignes (#163) : la base cite alors la page, et les
@@ -300,6 +301,18 @@ mod tests {
             ]
         );
         assert!(extract(&PageKind::Notebook, &content).is_empty());
+    }
+
+    #[test]
+    fn extract_counts_block_quotes_as_links() {
+        let content = json!({ "type": "doc", "content": [
+            { "type": "blockRef", "attrs": { "pageId": "a", "blockId": "x1y2z3", "mode": "quote" } },
+            { "type": "blockRef", "attrs": { "pageId": "a", "blockId": "q9w8e7", "mode": "synced" } },
+            // Citation pas encore choisie : aucune page.
+            { "type": "blockRef", "attrs": { "pageId": null, "blockId": null } },
+        ]});
+        let links: Vec<_> = extract(&PageKind::Document, &content).into_iter().collect();
+        assert_eq!(links, [("a".to_owned(), "blockRef")]);
     }
 
     #[test]
