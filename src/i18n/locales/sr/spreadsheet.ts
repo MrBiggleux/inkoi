@@ -44,6 +44,16 @@ export const spreadsheet: Messages['spreadsheet'] = {
   fill: {
     handle: 'Prevucite za popunjavanje (nizovi, datumi, formule); {down} nadole, {right} udesno',
   },
+  embed: {
+    chooseSheet: 'Izaberite tabelu čiji će grafikon biti prikazan',
+    noSpreadsheet: 'Još nema tabela: napravite jednu, pa grafikon iz njene trake alatki.',
+    noCharts: 'Ova tabela još nema grafikon: dodajte ga iz njene trake alatki.',
+    missing: 'Ovaj grafikon više ne postoji u tabeli.',
+    deleted: 'Tabela je obrisana',
+    openPage: 'Otvori tabelu',
+    chart: 'Prikazani grafikon',
+    exported: 'Grafikon „{title}” (podaci iz tabele)',
+  },
   xlsx: {
     truncated:
       '{file}: listovi skraćeni ({sheets}); Inkoi zadržava najviše {rows} redova i {cols} kolona.',

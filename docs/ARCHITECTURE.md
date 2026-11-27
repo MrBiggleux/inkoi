@@ -298,7 +298,10 @@ changements de structure (`rewriteRules`). Couleurs des cellules et des règles 
 DOMParser, sans autre dépendance (feuilles, valeurs et formules avec leur valeur calculée, styles, formats, largeurs,
 mise en forme conditionnelle ; chaînes et formules partagées à la lecture, bornes contre les bombes zip et les
 feuilles géantes) ; `src/lib/formula/excel.ts` traduit les formules (noms anglais et virgules pour Excel, langue de
-l'interface à l'import). Testé sur un fichier réenregistré par LibreOffice (`fixtures/libreoffice.xlsx`). Le même
+l'interface à l'import). Testé sur un fichier réenregistré par LibreOffice (`fixtures/libreoffice.xlsx`). Graphique d'un tableur dans un document : bloc
+`sheetChart` (`editor/sheetChart.tsx`, vue `spreadsheet/SheetChartView.tsx`) qui ne garde que `pageId` et `chartId` ;
+les données sont recalculées depuis le tableur (`embed.ts`) à l'affichage, et à l'export par `withSheetCharts`
+(`export/sheetCharts.ts`), qui les rend en tableau. Le même
 moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
 de calcul des documents.
 

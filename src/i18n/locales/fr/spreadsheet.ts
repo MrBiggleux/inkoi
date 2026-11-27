@@ -52,6 +52,18 @@ export const spreadsheet = {
     handle:
       'Glisser pour recopier (suites, dates, formules) ; {down} vers le bas, {right} vers la droite',
   },
+  /** Graphique d'un tableur dans un document (bloc « / »). */
+  embed: {
+    chooseSheet: 'Choisissez le tableur dont le graphique sera affiché',
+    noSpreadsheet:
+      'Aucun tableur pour le moment : créez-en un, puis un graphique dans sa barre d’outils.',
+    noCharts: 'Ce tableur n’a pas encore de graphique : ajoutez-en un depuis sa barre d’outils.',
+    missing: 'Ce graphique n’existe plus dans le tableur.',
+    deleted: 'Tableur supprimé',
+    openPage: 'Ouvrir le tableur',
+    chart: 'Graphique affiché',
+    exported: 'Graphique « {title} » (données du tableur)',
+  },
   /** Classeurs Excel (.xlsx) : import et export. */
   xlsx: {
     truncated:

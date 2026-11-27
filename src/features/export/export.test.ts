@@ -921,3 +921,27 @@ describe('bullet journal (#113)', () => {
     expect(html).toContain('<li class="task done"><span class="box" aria-hidden="true">–</span>');
   });
 });
+
+describe('graphique de tableur dans un document (#20)', () => {
+  const doc = (resolved: unknown) => ({
+    type: 'doc',
+    content: [{ type: 'sheetChart', attrs: { pageId: 'p', chartId: 'c', resolved } }],
+  });
+
+  it('exporte le titre et les données du graphique en tableau', () => {
+    const md = docToMarkdown(
+      'Rapport',
+      doc({
+        title: 'CA mensuel',
+        data: { labels: ['Janvier', 'Février'], series: [{ name: 'CA', values: [10, 20.5] }] },
+      }),
+    );
+    expect(md).toContain('CA mensuel');
+    expect(md).toContain('| Janvier | 10 |');
+    expect(md).toContain('| Février | 20,5 |');
+  });
+
+  it('un graphique introuvable ne laisse rien', () => {
+    expect(docToMarkdown('Rapport', doc(null))).not.toContain('|');
+  });
+});

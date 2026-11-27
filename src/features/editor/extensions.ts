@@ -39,6 +39,7 @@ import { MermaidBlock } from './mermaid';
 import { DiagramBlock } from './diagramBlock';
 import { PageContext, pageLinkExtensions } from './pageLinks';
 import { PortfolioEmbed } from './portfolioEmbed';
+import { SheetChart } from './sheetChart';
 import { SearchFlash } from './searchFlash';
 import { PageSearch } from './pageSearch';
 import { SlashCommands } from './slashCommands';
@@ -140,6 +141,7 @@ export function documentExtensions(pageId: string, collaborative = false): AnyEx
     DrawingBlock,
     DatabaseInline,
     PortfolioEmbed,
+    SheetChart,
     ...mentionExtensions,
     EmojiSuggest,
     BlockColor,

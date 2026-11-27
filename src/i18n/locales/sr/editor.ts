@@ -40,6 +40,10 @@ export const editor: Messages['editor'] = {
       connectors: 'Konektori',
     },
     items: {
+      sheetChart: {
+        title: 'Grafikon iz tabele',
+        hint: 'Grafikon iz tabele, ažuran sa njenim podacima',
+      },
       portfolio: { title: 'Portfolio', hint: 'Slike, video snimci i linkovi iz portfolija' },
       text: { title: 'Tekst', hint: 'Običan pasus' },
       heading1: { title: 'Naslov 1', hint: 'Veliki naslov odeljka' },

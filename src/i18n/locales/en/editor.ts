@@ -40,6 +40,10 @@ export const editor: Messages['editor'] = {
       connectors: 'Connectors',
     },
     items: {
+      sheetChart: {
+        title: 'Spreadsheet chart',
+        hint: 'A chart from a spreadsheet, kept up to date with its data',
+      },
       portfolio: { title: 'Portfolio', hint: 'The images, videos and links of a portfolio' },
       text: { title: 'Text', hint: 'Plain paragraph' },
       heading1: { title: 'Heading 1', hint: 'Large section heading' },

@@ -514,3 +514,72 @@
     min-width: 44px;
   }
 }
+
+/* Graphique d'un tableur dans un document (#20, bloc `sheetChart`). */
+.sheet-embed {
+  /* Bloc d'interface : la police et l'alignement de l'application, pas ceux du texte. */
+  font-family: var(--font-ui);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: start;
+  margin: 8px 0;
+  padding: 10px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.sheet-embed.is-selected {
+  outline: 2px solid var(--accent);
+}
+.sheet-embed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.sheet-embed-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sheet-embed-title:hover {
+  background: var(--bg-hover);
+}
+.sheet-embed-chart {
+  margin: 0;
+}
+.sheet-embed-chart figcaption {
+  margin: 0 6px 6px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.sheet-embed-picker p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.sheet-embed-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sheet-embed-missing {
+  margin: 8px 6px;
+}
+@media (pointer: coarse) {
+  .sheet-embed-title,
+  .sheet-embed-choices .btn {
+    min-height: 44px;
+  }
+}

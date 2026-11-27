@@ -44,6 +44,16 @@ export const spreadsheet: Messages['spreadsheet'] = {
   fill: {
     handle: 'Drag to fill (series, dates, formulas); {down} fills down, {right} fills right',
   },
+  embed: {
+    chooseSheet: 'Choose the spreadsheet whose chart will be shown',
+    noSpreadsheet: 'No spreadsheet yet: create one, then a chart from its toolbar.',
+    noCharts: 'This spreadsheet has no chart yet: add one from its toolbar.',
+    missing: 'This chart no longer exists in the spreadsheet.',
+    deleted: 'Spreadsheet deleted',
+    openPage: 'Open the spreadsheet',
+    chart: 'Chart shown',
+    exported: 'Chart “{title}” (spreadsheet data)',
+  },
   xlsx: {
     truncated:
       '{file}: sheets truncated ({sheets}); Inkoi keeps at most {rows} rows and {cols} columns.',

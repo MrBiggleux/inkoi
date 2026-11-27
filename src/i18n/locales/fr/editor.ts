@@ -48,6 +48,10 @@ export const editor = {
       connectors: 'Connecteurs',
     },
     items: {
+      sheetChart: {
+        title: 'Graphique de tableur',
+        hint: 'Un graphique d’un tableur, à jour avec ses données',
+      },
       portfolio: { title: 'Portfolio', hint: "Les images, vidéos et liens d'un portfolio" },
       text: { title: 'Texte', hint: 'Paragraphe simple' },
       heading1: { title: 'Titre 1', hint: 'Grand titre de section' },

@@ -410,6 +410,12 @@ const GROUPS: [SlashGroup, Spec[]][] = [
         ],
         run: (e, r) => insertBlock(e, r, { type: 'portfolioView' }),
       },
+      {
+        id: 'sheetChart',
+        icon: '📊',
+        keywords: ['graphique', 'chart', 'tableur', 'spreadsheet', 'excel', 'courbe', 'barres'],
+        run: (e, r) => insertBlock(e, r, { type: 'sheetChart' }),
+      },
     ],
   ],
   [

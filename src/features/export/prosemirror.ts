@@ -12,6 +12,7 @@ import { readTracker, trackerTable } from '@/features/journal/trackers';
 import { ingredientLine, readIngredients } from '@/features/recipes/ingredients';
 import { readSteps } from '@/features/recipes/steps';
 import { currentLocale } from '@/i18n';
+import type { ResolvedChart } from './sheetCharts';
 import type { TableData } from './table';
 
 /** Nœud ProseMirror / TipTap tel que sérialisé en JSON. */
@@ -384,6 +385,32 @@ function simplify(node: PMNode): PMNode[] {
       return inner();
     case 'table':
       return [{ type: 'dataTable', attrs: { table: docTable(node) } }];
+    case 'sheetChart': {
+      // Graphique de tableur (#20) : son titre, puis ses données en tableau (lues dans le tableur
+      // par `withSheetCharts` au moment de l'export).
+      const resolved = node.attrs?.resolved as ResolvedChart | null | undefined;
+      if (!resolved) return [];
+      const { labels, series } = resolved.data;
+      const table: TableData = {
+        headers: ['', ...series.map((s) => s.name)],
+        rows: labels.map((label, i) => [
+          label,
+          ...series.map((s) => (s.values[i] === null ? '' : formatValue(s.values[i]))),
+        ]),
+        align: labels.map(() => ['left', ...series.map(() => 'right' as const)]),
+      };
+      return [
+        {
+          type: 'paragraph',
+          content: [
+            textNode(t('spreadsheet.embed.exported', { title: resolved.title }), [
+              { type: 'italic' },
+            ]),
+          ],
+        },
+        { type: 'dataTable', attrs: { table } },
+      ];
+    }
     case 'jiraList':
     case 'jiraBoard':
       return jiraCollection(node);
