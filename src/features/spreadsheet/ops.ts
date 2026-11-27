@@ -69,6 +69,10 @@ export function setCells(
     const current = cells[ref];
     const next: SheetCell | null =
       change === null ? null : { ...current, ...change, v: change.v ?? current?.v ?? '' };
+    // Une mise en forme retirée (`fill: undefined`) ne laisse pas de clé vide.
+    if (next)
+      for (const key of Object.keys(next) as (keyof SheetCell)[])
+        if (next[key] === undefined) delete next[key];
     // Une cellule sans valeur ni mise en forme disparaît : le stockage reste compact.
     if (!next || (next.v === '' && Object.keys(next).length === 1)) delete cells[ref];
     else cells[ref] = next;

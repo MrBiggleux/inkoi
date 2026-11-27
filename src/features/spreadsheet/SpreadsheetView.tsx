@@ -6,6 +6,7 @@ import {
   Bold,
   ChevronDown,
   Italic,
+  ListFilter,
   Plus,
   Rows3,
   Redo2,
@@ -35,7 +36,9 @@ import {
 import { uid } from '@/lib/id';
 import type { Page } from '@/lib/types';
 import { usePageSaver } from '@/store/workspace';
+import { CellColorMenu } from './CellColorMenu';
 import { Chart } from './Chart';
+import { inkOn, type CellLook } from './conditional';
 import type { ChartType, SheetCell, SheetContent, Workbook, WorkbookContent } from './model';
 import {
   addChart,
@@ -54,10 +57,12 @@ import {
   type CellPos,
   type Selection,
 } from './ops';
+import { RulesDialog } from './RulesDialog';
 import { SheetTabs } from './SheetTabs';
 import {
   activeSheet,
   readWorkbook,
+  sheetLooks,
   shiftStructure,
   withActive,
   workbookContent,
@@ -139,6 +144,24 @@ function functionDescription(t: Translate, f: (typeof FUNCTIONS_HELP)[number]): 
 
 const single = (pos: CellPos): Selection => ({ anchor: pos, focus: pos });
 
+/**
+ * Couleurs d'une cellule en variables locales (couleurs de contenu : choisies, ou données par une
+ * règle conditionnelle, qui l'emporte) ; `sheet.css` les applique, sauf en contraste élevé. Un
+ * fond sans couleur de texte reçoit l'encre la plus lisible.
+ */
+function cellColors(cell: SheetCell | undefined, look: CellLook | undefined) {
+  const fill = look?.fill ?? cell?.fill;
+  const ink = look?.color ?? cell?.color ?? (fill ? inkOn(fill) : undefined);
+  const vars: Record<string, string> = {};
+  if (fill) vars['--cell-fill'] = fill;
+  if (ink) vars['--cell-ink'] = ink;
+  if (look?.bar) {
+    vars['--cell-bar'] = look.bar.color;
+    vars['--cell-bar-size'] = `${Math.round(look.bar.ratio * 100)}%`;
+  }
+  return vars;
+}
+
 export function SpreadsheetView({ page }: { page: Page }) {
   const t = useT();
   const locale = useLocale();
@@ -156,6 +179,7 @@ export function SpreadsheetView({ page }: { page: Page }) {
   /** Zone visée par la poignée de recopie, pendant le glisser. */
   const [fillTarget, setFillTarget] = useState<Bounds | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const save = usePageSaver<WorkbookContent>(page, 500);
 
@@ -211,6 +235,12 @@ export function SpreadsheetView({ page }: { page: Page }) {
   // formules d'une feuille peuvent lire les autres (`Ventes!B3`).
   const allValues = useMemo(() => workbookValues(workbook), [workbook]);
   const values = allValues[workbook.active];
+  // Mise en forme conditionnelle : recalculée avec les valeurs ; les formules des règles lisent
+  // tout le classeur (`Ventes!B3`).
+  const looks = useMemo(
+    () => sheetLooks(workbook, allValues, workbook.active),
+    [workbook, allValues],
+  );
   const active = selection.focus;
   const activeRef = toRef(active.col, active.row);
   const activeCell = sheet.cells[activeRef];
@@ -503,6 +533,25 @@ export function SpreadsheetView({ page }: { page: Page }) {
           aria-label={t('spreadsheet.numberFormat')}
           options={numberFormatOptions(t)}
         />
+        <CellColorMenu
+          target="text"
+          value={activeCell?.color}
+          onChange={(color) => setFormat({ color })}
+        />
+        <CellColorMenu
+          target="fill"
+          value={activeCell?.fill}
+          onChange={(fill) => setFormat({ fill })}
+        />
+        <button
+          className={`icon-btn${sheet.rules?.length ? ' active' : ''}`}
+          onClick={() => setRulesOpen(true)}
+          title={t('spreadsheet.rules.menu')}
+          aria-label={t('spreadsheet.rules.menu')}
+          aria-haspopup="dialog"
+        >
+          <ListFilter size={15} />
+        </button>
         <span className="toolbar-sep" />
         <button className="btn small" onClick={insertChart} title={t('spreadsheet.insertChart')}>
           <BarChart3 size={14} /> {t('spreadsheet.chart.label')}
@@ -705,13 +754,15 @@ export function SpreadsheetView({ page }: { page: Page }) {
                         highlighted.has(ref) && 'referenced',
                         isError(value) && 'error',
                         cell?.v.startsWith('=') && 'formula',
+                        (cell?.fill || cell?.color || looks.has(ref)) && 'tinted',
                       ]
                         .filter(Boolean)
                         .join(' ')}
                       style={{
                         textAlign: align,
-                        fontWeight: cell?.bold ? 700 : undefined,
+                        fontWeight: cell?.bold || looks.get(ref)?.bold ? 700 : undefined,
                         fontStyle: cell?.italic ? 'italic' : undefined,
+                        ...cellColors(cell, looks.get(ref)),
                       }}
                       onPointerDown={(e) => {
                         if (editing && editing.ref !== ref) finishEdit();
@@ -771,6 +822,19 @@ export function SpreadsheetView({ page }: { page: Page }) {
           </tbody>
         </table>
       </div>
+
+      <RulesDialog
+        open={rulesOpen}
+        onClose={() => {
+          setRulesOpen(false);
+          gridRef.current?.focus();
+        }}
+        rules={sheet.rules ?? []}
+        selection={selectionRange(selection)}
+        rows={sheet.rows}
+        cols={sheet.cols}
+        onChange={(rules) => change((s) => ({ ...s, rules }))}
+      />
 
       <SheetTabs
         workbook={workbook}

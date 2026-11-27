@@ -14,7 +14,12 @@ import type {
   TagColor,
   View,
 } from '@/features/database/model';
-import type { ChartSpec, SheetCell, SheetContent } from '@/features/spreadsheet/model';
+import type {
+  ChartSpec,
+  ConditionalRule,
+  SheetCell,
+  SheetContent,
+} from '@/features/spreadsheet/model';
 import { toRef } from '@/lib/formula';
 import { uid } from '@/lib/id';
 import { isoDate, isoDateTime } from '@/lib/time';
@@ -278,6 +283,8 @@ export function sheet(
     formats?: Record<string, SheetCell['format']>;
     charts?: Omit<ChartSpec, 'id'>[];
     widths?: Record<number, number>;
+    /** Mise en forme conditionnelle (#20). */
+    rules?: Omit<ConditionalRule, 'id'>[];
   } = {},
 ): SheetContent {
   const cells: Record<string, SheetCell> = {};
@@ -299,6 +306,7 @@ export function sheet(
     cols: Math.max(10, ...grid.map((l) => l.length + 2)),
     colWidths: options.widths ?? {},
     charts: (options.charts ?? []).map((c) => ({ ...c, id: uid() })),
+    ...(options.rules && { rules: options.rules.map((r) => ({ ...r, id: uid() })) }),
   };
 }
 

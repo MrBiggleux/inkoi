@@ -509,12 +509,17 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
     ];
   }
   const colWidth = Math.floor(contentWidth / width);
-  const cell = (text: string, opts: { header?: boolean; bold?: boolean; align?: string }) =>
+  const cell = (
+    text: string,
+    opts: { header?: boolean; bold?: boolean; align?: string; fill?: string; ink?: string },
+  ) =>
     new TableCell({
       borders: CELL_BORDERS,
       shading: opts.header
         ? { type: ShadingType.CLEAR, color: 'auto', fill: HEADER_FILL }
-        : undefined,
+        : opts.fill
+          ? { type: ShadingType.CLEAR, color: 'auto', fill: word(opts.fill) }
+          : undefined,
       margins: { top: 60, bottom: 60, left: 100, right: 100 },
       width: { size: colWidth, type: WidthType.DXA },
       children: text.split(/\r?\n/).map(
@@ -532,7 +537,7 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
                 text: line,
                 size: SIZE.table,
                 bold: opts.header || opts.bold || undefined,
-                color: opts.header ? HEADER_TEXT : undefined,
+                color: opts.header ? HEADER_TEXT : opts.ink ? word(opts.ink) : undefined,
               }),
             ],
           }),
@@ -550,7 +555,12 @@ function tableBlocks(table: TableData, contentWidth: number): Block[] {
       new TableRow({
         cantSplit: true,
         children: Array.from({ length: width }, (_, c) =>
-          cell(row[c] ?? '', { bold: table.bold?.[r]?.[c], align: table.align?.[r]?.[c] }),
+          cell(row[c] ?? '', {
+            bold: table.bold?.[r]?.[c],
+            align: table.align?.[r]?.[c],
+            fill: table.fill?.[r]?.[c],
+            ink: table.ink?.[r]?.[c],
+          }),
         ),
       }),
   );

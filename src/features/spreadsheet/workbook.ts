@@ -12,7 +12,16 @@ import {
   type StructureEdit,
 } from '@/lib/formula';
 import { uid } from '@/lib/id';
-import type { ChartSpec, Sheet, SheetCell, SheetContent, Workbook, WorkbookContent } from './model';
+import { conditionalLooks, type CellLook } from './conditional';
+import type {
+  ChartSpec,
+  ConditionalRule,
+  Sheet,
+  SheetCell,
+  SheetContent,
+  Workbook,
+  WorkbookContent,
+} from './model';
 import { EMPTY_SHEET } from './model';
 
 /** Caractères refusés dans un nom de feuille (ceux d'Excel). */
@@ -28,6 +37,7 @@ function readOne(content: Partial<SheetContent> | null | undefined, name: string
     cols: Math.max(content?.cols ?? EMPTY_SHEET.cols, 1),
     colWidths: content?.colWidths ?? {},
     charts: content?.charts ?? [],
+    ...(content?.rules?.length ? { rules: content.rules } : {}),
   };
 }
 
@@ -72,6 +82,25 @@ export function workbookValues(workbook: Workbook): Record<string, FormulaValue>
 }
 
 export const activeSheet = (workbook: Workbook): Sheet => workbook.sheets[workbook.active];
+
+/**
+ * Mise en forme conditionnelle d'une feuille (`index`), à partir des valeurs de tout le classeur
+ * (`workbookValues`) : les formules des règles peuvent lire les autres feuilles.
+ */
+export function sheetLooks(
+  workbook: Workbook,
+  values: Record<string, FormulaValue>[],
+  index: number,
+): Map<string, CellLook> {
+  const sheet = workbook.sheets[index];
+  if (!sheet.rules?.length) return new Map();
+  const byName = new Map(workbook.sheets.map((s, i) => [s.name.toLocaleLowerCase(), i]));
+  const getCell = (ref: string, name?: string): FormulaValue => {
+    const at = name === undefined ? index : byName.get(name.toLocaleLowerCase());
+    return at === undefined ? null : (values[at][ref] ?? null);
+  };
+  return conditionalLooks(sheet, values[index], { getCell });
+}
 
 /** Remplace la feuille active (après une modification de ses cellules). */
 export function withActive(workbook: Workbook, sheet: SheetContent): Workbook {
@@ -123,15 +152,52 @@ function rewriteAll(
   homeName: (sheet: Sheet) => string = (s) => s.name,
 ): Sheet[] {
   return sheets.map((sheet) => {
+    const home = homeName(sheet);
     let changed = false;
     const cells: Record<string, SheetCell> = {};
     for (const [ref, cell] of Object.entries(sheet.cells)) {
-      const v = rewriteFormula(cell.v, homeName(sheet), edit);
+      const v = rewriteFormula(cell.v, home, edit);
       if (v !== cell.v) changed = true;
       cells[ref] = v === cell.v ? cell : { ...cell, v };
     }
-    return changed ? { ...sheet, cells } : sheet;
+    const rules = sheet.rules && rewriteRules(sheet.rules, home, edit);
+    if (rules !== sheet.rules) changed = true;
+    return changed ? { ...sheet, cells, ...(rules ? { rules } : {}) } : sheet;
   });
+}
+
+/**
+ * Règles de mise en forme conditionnelle d'une feuille après un changement de structure : leur
+ * plage et leurs formules suivent, comme les cellules ; une règle dont la plage disparaît est
+ * retirée.
+ */
+function rewriteRules(
+  rules: ConditionalRule[],
+  home: string,
+  edit: StructureEdit,
+): ConditionalRule[] {
+  let changed = false;
+  const next: ConditionalRule[] = [];
+  for (const rule of rules) {
+    const range = rewriteFormula(`=${rule.range}`, home, edit).slice(1);
+    if (range.includes('#REF!')) {
+      changed = true;
+      continue;
+    }
+    const formula = (v?: string) => (v?.trim().startsWith('=') ? rewriteFormula(v, home, edit) : v);
+    const updated = { ...rule, range, value: formula(rule.value), value2: formula(rule.value2) };
+    if (rule.kind === 'formula' && rule.value && !rule.value.trim().startsWith('='))
+      updated.value = rewriteFormula(`=${rule.value}`, home, edit).slice(1);
+    if (
+      updated.range !== rule.range ||
+      updated.value !== rule.value ||
+      updated.value2 !== rule.value2
+    ) {
+      changed = true;
+      next.push(updated);
+    } else next.push(rule);
+  }
+  return changed ? next : rules;
 }
 
 /** Renomme une feuille, et toutes les formules qui la citent. */

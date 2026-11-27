@@ -503,7 +503,13 @@ export function tableToPdf(table: TableData): Content {
       const alignment = table.align?.[r]?.[c] ?? 'left';
       if (text === '✓')
         return { svg: CHECK_SVG, width: 9, height: 9, alignment: 'center', margin: [0, 2, 0, 0] };
-      return { text: pdfText(text), bold: table.bold?.[r]?.[c] || undefined, alignment };
+      return {
+        text: pdfText(text),
+        bold: table.bold?.[r]?.[c] || undefined,
+        alignment,
+        fillColor: table.fill?.[r]?.[c],
+        color: table.ink?.[r]?.[c],
+      };
     }),
   );
   return {

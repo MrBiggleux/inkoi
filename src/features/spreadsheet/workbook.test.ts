@@ -147,3 +147,38 @@ describe('lignes et colonnes', () => {
     expect(s.charts[0].range).toBe('A1:B3');
   });
 });
+
+describe('mise en forme conditionnelle et structure', () => {
+  const withRules = () =>
+    readWorkbook(
+      {
+        cells: { A1: cell('1') },
+        rows: 10,
+        cols: 5,
+        charts: [],
+        rules: [
+          { id: 'a', range: 'B2:B5', kind: 'greater', value: '=$D$1' },
+          { id: 'b', range: 'C:C', kind: 'formula', value: 'C2>D2' },
+          { id: 'c', range: 'A3:A3', kind: 'empty' },
+        ],
+      },
+      name,
+    );
+
+  it('garde les règles à la lecture et à l’enregistrement', () => {
+    const wb = withRules();
+    expect(wb.sheets[0].rules).toHaveLength(3);
+    expect(workbookContent(wb).rules).toHaveLength(3);
+  });
+
+  it('les plages et formules suivent une insertion ; une plage supprimée retire sa règle', () => {
+    let wb = shiftStructure(withRules(), 'rows', 0, 1);
+    expect(wb.sheets[0].rules?.map((r) => r.range)).toEqual(['B3:B6', 'C:C', 'A4:A4']);
+    expect(wb.sheets[0].rules?.[0].value).toBe('=$D$2');
+    expect(wb.sheets[0].rules?.[1].value).toBe('C3>D3');
+    wb = shiftStructure(wb, 'rows', 3, -1);
+    expect(wb.sheets[0].rules?.map((r) => r.id)).toEqual(['a', 'b']);
+    wb = shiftStructure(wb, 'cols', 0, 1);
+    expect(wb.sheets[0].rules?.map((r) => r.range)).toEqual(['C3:C5', 'D:D']);
+  });
+});

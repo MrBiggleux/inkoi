@@ -364,3 +364,53 @@ export const DIAGRAM_PRINT = {
   note: '#fbf3d0',
   text: '#2b2620',
 } as const;
+
+/**
+ * Tableur (#20) : couleurs des cellules, enregistrées dans la page et reprises par les exports.
+ * Fonds doux (lisibles avec l'encre d'impression) puis fonds soutenus (texte blanc).
+ */
+export const SHEET_FILLS = [
+  '#f6d3cf',
+  '#fbe3c8',
+  '#fbf0c4',
+  '#d6ecd9',
+  '#d3e4f5',
+  '#e3dbf3',
+  '#f3d6e6',
+  '#e6e3df',
+  '#b2443a',
+  '#a65a24',
+  '#80630f',
+  '#3a7a52',
+  '#3d659c',
+  '#6f55a8',
+];
+
+/** Encres des cellules : celles du texte des documents, plus le noir d'impression. */
+export const SHEET_INKS = [PRINT_INK, ...TEXT_COLORS.map((c) => c.color)];
+
+/** Encres posées sur un fond de cellule sans couleur de texte choisie : la plus lisible. */
+export const SHEET_ON_FILL = { dark: PRINT_INK, light: '#ffffff' } as const;
+
+/**
+ * Styles proposés par la mise en forme conditionnelle, comme ceux d'Excel : fond doux et texte
+ * foncé de la même teinte (contraste 4,5:1 au moins, vérifié par un test).
+ */
+export type SheetRuleStyleId = 'red' | 'yellow' | 'green' | 'blue' | 'gray';
+export const SHEET_RULE_STYLES: { id: SheetRuleStyleId; fill: string; color: string }[] = [
+  { id: 'red', fill: '#f6d3cf', color: '#8f2a20' },
+  { id: 'yellow', fill: '#fbf0c4', color: '#6b5310' },
+  { id: 'green', fill: '#d6ecd9', color: '#235c37' },
+  { id: 'blue', fill: '#d3e4f5', color: '#24497a' },
+  { id: 'gray', fill: '#e6e3df', color: '#3d3934' },
+];
+
+/** Échelles de couleurs (du plus petit au plus grand) et couleur des barres de données. */
+export type SheetScaleId = 'redGreen' | 'greenRed' | 'whiteBlue' | 'whiteOrange';
+export const SHEET_SCALES: { id: SheetScaleId; low: string; high: string }[] = [
+  { id: 'redGreen', low: '#f2a79e', high: '#9fd3ad' },
+  { id: 'greenRed', low: '#9fd3ad', high: '#f2a79e' },
+  { id: 'whiteBlue', low: '#ffffff', high: '#8fb6e3' },
+  { id: 'whiteOrange', low: '#ffffff', high: '#f3b27a' },
+];
+export const SHEET_BAR_COLORS = ['#7fa7d9', '#8cc59c', '#f0a46c', '#e78f86', '#b29de0'];

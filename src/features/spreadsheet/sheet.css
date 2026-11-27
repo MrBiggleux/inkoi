@@ -341,3 +341,176 @@
   outline: 1px dashed var(--accent);
   outline-offset: -2px;
 }
+
+/*
+ * Couleurs des cellules (#20) : couleurs de contenu en variables locales (`--cell-fill`,
+ * `--cell-ink`, barres de données `--cell-bar` et `--cell-bar-size`), posées par la vue ; elles
+ * s'effacent en contraste élevé.
+ */
+.sheet-grid td.tinted {
+  background-color: var(--cell-fill, transparent);
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--cell-bar, transparent) 75%, transparent) var(--cell-bar-size, 0%),
+    transparent var(--cell-bar-size, 0%)
+  );
+  color: var(--cell-ink, inherit);
+}
+.sheet-grid td.tinted.selected {
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.sheet-grid td.tinted.selected.active,
+.sheet-grid td.tinted.active {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    inset 0 0 0 999px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+[data-palette^='contraste'] .sheet-grid td.tinted {
+  background-color: transparent;
+  background-image: none;
+  color: inherit;
+}
+@media (forced-colors: active) {
+  .sheet-grid td.tinted {
+    background-image: none;
+  }
+}
+
+.cell-color-btn {
+  position: relative;
+}
+.cell-color-bar {
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cell-color, transparent);
+}
+.cell-color-popover {
+  padding: 8px;
+}
+.cell-color-none {
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+/* Fenêtre des règles de mise en forme conditionnelle. */
+.rules,
+.rule-editor {
+  padding: 4px 20px 20px;
+}
+.rules .hint {
+  margin: 0 0 12px;
+}
+.rules-empty {
+  color: var(--text-muted);
+  padding: 16px 0;
+  text-align: center;
+}
+.rules-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rules-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.rule-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rule-text code {
+  margin-right: 6px;
+}
+.rule-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  background: var(--rule-fill, transparent);
+  color: var(--rule-ink, inherit);
+}
+.rule-preview.scale {
+  background: linear-gradient(to right, var(--rule-low), var(--rule-high));
+}
+.rule-preview.bars {
+  background: linear-gradient(to right, var(--rule-bar) 65%, transparent 65%);
+}
+[data-palette^='contraste'] .rule-preview {
+  background: transparent;
+  color: inherit;
+}
+.rule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rule-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+}
+.rule-values .field {
+  flex: 1 1 160px;
+}
+.rule-values .hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+.rule-editor .hint.error {
+  color: var(--error);
+}
+.rule-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rule-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev);
+  color: var(--text);
+  cursor: pointer;
+}
+.rule-choice.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.rule-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+@media (pointer: coarse) {
+  .rule-choice,
+  .rules-list .icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

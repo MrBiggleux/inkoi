@@ -288,7 +288,13 @@ supprimée → `#REF!`, plage rétrécie), sans toucher au reste du texte. `offs
 recopie, Ctrl+D / Ctrl+R) ou collée ; les références `$` restent fixes. Plages entières (`A:A`, `2:5`) bornées à
 l'étendue remplie de la feuille (`EvalContext.extent`). Dates (`dates.ts`) : numéros de série d'Excel (jours depuis le
 30/12/1899), une date écrite (`2026-11-27`, `27/11/2026`) convertie par `toNumber` dès qu'un calcul en a besoin, format
-de cellule « Date » (`formatValue`, langue de l'interface). Le même moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
+de cellule « Date » (`formatValue`, langue de l'interface). Mise en forme conditionnelle du tableur :
+`src/features/spreadsheet/conditional.ts` (module pur) calcule l'apparence de chaque cellule à partir des règles de la
+feuille (`SheetContent.rules`, première règle prioritaire, formules relatives au coin de la plage par
+`offsetFormula`) ; `sheetLooks` (`workbook.ts`) sert à la grille comme aux exports, les plages des règles suivent les
+changements de structure (`rewriteRules`). Couleurs des cellules et des règles : couleurs de contenu
+(`SHEET_FILLS`, `SHEET_RULE_STYLES`… dans `contentColors.ts`), posées en variables locales et effacées en contraste
+élevé. Le même moteur sert au tableur, aux propriétés « Formule » des bases (`prop("Prix")`) et aux blocs
 de calcul des documents.
 
 ## Rappels

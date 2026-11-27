@@ -1,10 +1,12 @@
 import { currentLocale, t } from '@/i18n';
 import { colToLetters, formatValue, isError, parseRef, type FormulaValue } from '@/lib/formula';
+import { solidHex } from '@/lib/color';
 import type { Page } from '@/lib/types';
 import type { DatabaseContent, Property } from '@/features/database/model';
 import { cellText, titleProperty } from '@/features/database/values';
 import type { SheetCell, SheetContent } from '@/features/spreadsheet/model';
-import { readWorkbook, workbookValues } from '@/features/spreadsheet/workbook';
+import { inkOn, type CellLook } from '@/features/spreadsheet/conditional';
+import { readWorkbook, sheetLooks, workbookValues } from '@/features/spreadsheet/workbook';
 
 export type CellAlign = 'left' | 'center' | 'right';
 
@@ -16,6 +18,9 @@ export interface TableData {
   bold?: boolean[][];
   /** Alignement par cellule (`rows`). */
   align?: CellAlign[][];
+  /** Couleurs par cellule (`rows`, tableur) : fond et texte, couleurs de contenu `#rrggbb`. */
+  fill?: (string | undefined)[][];
+  ink?: (string | undefined)[][];
 }
 
 /** Tableau nommé : une feuille d'un classeur (`name` vide : tableau seul, sans titre). */
@@ -66,7 +71,11 @@ export function databaseTable(content: unknown): TableData {
  * Plage utilisée d'une feuille, depuis A1 jusqu'à la dernière cellule non vide (lignes/colonnes
  * vides finales retirées). La première ligne sert d'en-tête.
  */
-function sheetTable(sheet: SheetContent, values: Record<string, FormulaValue>): TableData {
+function sheetTable(
+  sheet: SheetContent,
+  values: Record<string, FormulaValue>,
+  looks: Map<string, CellLook> = new Map(),
+): TableData {
   const raw: Record<string, string> = {};
   for (const [ref, cell] of Object.entries(sheet.cells)) if (cell?.v) raw[ref] = cell.v;
 
@@ -92,15 +101,30 @@ function sheetTable(sheet: SheetContent, values: Record<string, FormulaValue>): 
   const rows: string[][] = [];
   const bold: boolean[][] = [];
   const align: CellAlign[][] = [];
+  const fill: (string | undefined)[][] = [];
+  const ink: (string | undefined)[][] = [];
+  let colored = false;
   for (let r = 0; r <= lastRow; r++) {
     const row: string[] = [];
     const rowBold: boolean[] = [];
     const rowAlign: CellAlign[] = [];
+    const rowFill: (string | undefined)[] = [];
+    const rowInk: (string | undefined)[] = [];
     for (let c = 0; c <= lastCol; c++) {
       const text = grid[r]?.[c] ?? '';
-      const cell = cells[r]?.[c];
+      const cell = cells[r]?.[c] ?? sheet.cells[`${colToLetters(c)}${r + 1}`];
+      // Mise en forme conditionnelle d'abord, comme à l'écran (barres de données non exportées).
+      const look = looks.get(`${colToLetters(c)}${r + 1}`);
+      // Ramenées à `#rrggbb` (toute autre écriture est ignorée) : sûres dans un style HTML.
+      const background = solidHex(look?.fill ?? cell?.fill ?? null) ?? undefined;
+      const color =
+        solidHex(look?.color ?? cell?.color ?? null) ??
+        (background ? inkOn(background) : undefined);
+      if (background || color) colored = true;
+      rowFill.push(background);
+      rowInk.push(color);
       row.push(text);
-      rowBold.push(!!cell?.bold);
+      rowBold.push(!!cell?.bold || !!look?.bold);
       rowAlign.push(
         cell?.align ??
           (typeof values[`${colToLetters(c)}${r + 1}`] === 'number' ? 'right' : 'left'),
@@ -109,9 +133,17 @@ function sheetTable(sheet: SheetContent, values: Record<string, FormulaValue>): 
     rows.push(row);
     bold.push(rowBold);
     align.push(rowAlign);
+    fill.push(rowFill);
+    ink.push(rowInk);
   }
   const [headers = [], ...body] = rows;
-  return { headers, rows: body, bold: bold.slice(1), align: align.slice(1) };
+  return {
+    headers,
+    rows: body,
+    bold: bold.slice(1),
+    align: align.slice(1),
+    ...(colored ? { fill: fill.slice(1), ink: ink.slice(1) } : {}),
+  };
 }
 
 /**
@@ -124,7 +156,7 @@ export function spreadsheetTables(content: unknown): TableSection[] {
   const single = workbook.sheets.length === 1;
   return workbook.sheets.map((sheet, i) => ({
     name: single ? '' : sheet.name,
-    table: sheetTable(sheet, values[i]),
+    table: sheetTable(sheet, values[i], sheetLooks(workbook, values, i)),
   }));
 }
 

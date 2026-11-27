@@ -11,7 +11,7 @@ import { shapeDef } from '@/features/diagram/library';
 import type { DiagramEdge, DiagramHue, DiagramNode, ShapeKind } from '@/features/diagram/model';
 import { emptyPortfolio } from '@/features/portfolio/ops';
 import { outlineToMindmap, type OutlineItem } from '@/features/diagram/diagramAi';
-import { INKS } from '@/features/theme/contentColors';
+import { INKS, SHEET_BAR_COLORS, SHEET_RULE_STYLES } from '@/features/theme/contentColors';
 import { uid } from '@/lib/id';
 import { trackerSheets } from '@/features/journal/trackerSheets';
 import type { BookRole } from '@/lib/types';
@@ -1054,6 +1054,17 @@ const budgetTemplate = template({
           formats: { B: 'currency', C: 'currency', D: 'currency', E: 'percent' },
           widths: { 0: 140, 4: 130 },
           charts: [{ type: 'bar', title: t('samples.budget.chart'), range: 'A1:C7' }],
+          // Dépassements en rouge, parts du réel en barres de données.
+          rules: [
+            {
+              range: 'D2:D7',
+              kind: 'less',
+              value: '0',
+              fill: SHEET_RULE_STYLES[0].fill,
+              color: SHEET_RULE_STYLES[0].color,
+            },
+            { range: 'E2:E7', kind: 'bars', bar: SHEET_BAR_COLORS[0] },
+          ],
         },
       ),
     };

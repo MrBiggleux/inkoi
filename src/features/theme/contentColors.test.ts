@@ -9,6 +9,9 @@ import {
   PAGE_ON_ACCENT,
   PAGE_TEXTS,
   PAPER_PALETTES,
+  SHEET_FILLS,
+  SHEET_ON_FILL,
+  SHEET_RULE_STYLES,
   TEXT_COLORS,
 } from './contentColors';
 
@@ -153,5 +156,20 @@ describe('apparence par objet (#89)', () => {
         expect(contrast(accent[side], PAGE_ON_ACCENT[side])).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+});
+
+describe('couleurs du tableur (#20)', () => {
+  it('chaque style de règle se lit sur son fond (4,5:1)', () => {
+    for (const style of SHEET_RULE_STYLES)
+      expect(contrast(style.color, style.fill), style.id).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('chaque fond proposé a une encre lisible (4,5:1)', () => {
+    for (const fill of SHEET_FILLS)
+      expect(
+        Math.max(contrast(SHEET_ON_FILL.dark, fill), contrast(SHEET_ON_FILL.light, fill)),
+        fill,
+      ).toBeGreaterThanOrEqual(4.5);
   });
 });

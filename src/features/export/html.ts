@@ -232,8 +232,21 @@ export function tableToHtml(table: TableData): string {
   if (table.headers.length === 0 && table.rows.length === 0)
     return `<p class="muted">${escapeHtml(t('exporting.emptyTable'))}</p>`;
   const width = Math.max(table.headers.length, ...table.rows.map((r) => r.length));
-  const cell = (tag: 'th' | 'td', text: string, bold?: boolean, align?: string) => {
-    const style = align && align !== 'left' ? ` style="text-align:${align}"` : '';
+  const cell = (
+    tag: 'th' | 'td',
+    text: string,
+    bold?: boolean,
+    align?: string,
+    fill?: string,
+    ink?: string,
+  ) => {
+    // Couleurs de contenu du tableur, déjà ramenées à `#rrggbb` par `sheetTable`.
+    const rules = [
+      align && align !== 'left' ? `text-align:${align}` : '',
+      fill ? `background:${fill}` : '',
+      ink ? `color:${ink}` : '',
+    ].filter(Boolean);
+    const style = rules.length ? ` style="${rules.join(';')}"` : '';
     const content = escapeHtml(text).replace(/\r?\n/g, '<br>');
     return `<${tag}${style}>${bold ? `<strong>${content}</strong>` : content}</${tag}>`;
   };
@@ -244,7 +257,14 @@ export function tableToHtml(table: TableData): string {
     .map(
       (row, r) =>
         `<tr>${Array.from({ length: width }, (_, c) =>
-          cell('td', row[c] ?? '', table.bold?.[r]?.[c], table.align?.[r]?.[c]),
+          cell(
+            'td',
+            row[c] ?? '',
+            table.bold?.[r]?.[c],
+            table.align?.[r]?.[c],
+            table.fill?.[r]?.[c],
+            table.ink?.[r]?.[c],
+          ),
         ).join('')}</tr>`,
     )
     .join('\n');

@@ -13,8 +13,50 @@ export interface SheetCell {
   align?: 'left' | 'center' | 'right';
   /** Format d'affichage des nombres. */
   format?: 'auto' | 'number' | 'currency' | 'percent' | 'date';
+  /** Couleur du texte (couleur de contenu, `contentColors.ts`). */
   color?: string;
+  /** Couleur de fond. */
   fill?: string;
+}
+
+/**
+ * Condition d'une règle de mise en forme conditionnelle, comme Excel : comparaison avec une ou
+ * deux valeurs (un nombre, un texte ou une formule `=$B$1`), texte contenu, cellule vide,
+ * formule vraie pour la cellule (`=B2>C2`, références relatives au coin de la plage), échelle
+ * de couleurs ou barres de données.
+ */
+export type RuleKind =
+  | 'greater'
+  | 'greaterOrEqual'
+  | 'less'
+  | 'lessOrEqual'
+  | 'between'
+  | 'equal'
+  | 'notEqual'
+  | 'contains'
+  | 'empty'
+  | 'notEmpty'
+  | 'formula'
+  | 'scale'
+  | 'bars';
+
+export interface ConditionalRule {
+  id: string;
+  /** Plage visée : `B2:B9`, `B:B`, `C4`. */
+  range: string;
+  kind: RuleKind;
+  value?: string;
+  /** Seconde borne (`between`). */
+  value2?: string;
+  /** Style appliqué quand la condition est vraie (couleurs de contenu). */
+  fill?: string;
+  color?: string;
+  bold?: boolean;
+  /** Échelle : couleurs du plus petit et du plus grand nombre de la plage. */
+  low?: string;
+  high?: string;
+  /** Barres de données : leur couleur. */
+  bar?: string;
 }
 
 export type ChartType = 'bar' | 'line' | 'area' | 'pie';
@@ -39,6 +81,8 @@ export interface SheetContent {
   /** Largeur des colonnes en px, par index (0 = A). */
   colWidths?: Record<number, number>;
   charts: ChartSpec[];
+  /** Mise en forme conditionnelle, par ordre de priorité (la première l'emporte). */
+  rules?: ConditionalRule[];
 }
 
 /** Contenu enregistré : la première feuille à la racine, les suivantes dans `sheets`. */

@@ -35,3 +35,36 @@ describe('export d’un classeur', () => {
     expect(tablePageToMarkdown('P', tables)).not.toContain('##');
   });
 });
+
+describe('couleurs des cellules à l’export (#20)', () => {
+  const content = {
+    cells: {
+      A1: { v: 'Poste' },
+      B1: { v: 'Montant' },
+      A2: { v: 'Loyer', fill: '#d3e4f5' },
+      B2: { v: '950' },
+      A3: { v: 'Sorties' },
+      B3: { v: '40' },
+    },
+    rows: 10,
+    cols: 5,
+    charts: [],
+    rules: [
+      { id: 'r', range: 'B2:B3', kind: 'greater', value: '100', fill: '#f6d3cf', color: '#8f2a20' },
+    ],
+  };
+
+  it('reprend le fond choisi, la règle conditionnelle et une encre lisible', () => {
+    const [{ table }] = spreadsheetTables(content);
+    expect(table.fill?.[0]).toEqual(['#d3e4f5', '#f6d3cf']);
+    expect(table.ink?.[0]).toEqual(['#2b2620', '#8f2a20']);
+    expect(table.fill?.[1]).toEqual([undefined, undefined]);
+    const html = tablePageToHtml('Budget', spreadsheetTables(content));
+    expect(html).toContain('background:#f6d3cf;color:#8f2a20');
+  });
+
+  it('pas de couleurs : pas de tableaux de couleurs', () => {
+    const [{ table }] = spreadsheetTables({ cells: { A1: { v: 'x' }, A2: { v: 'y' } } });
+    expect(table.fill).toBeUndefined();
+  });
+});
