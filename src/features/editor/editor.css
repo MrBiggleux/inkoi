@@ -2161,6 +2161,17 @@ body.block-dragging * {
     display: none;
   }
 }
+/*
+ * Barre étroite (téléphone) : les outils tiennent sur une ligne qui défile, au lieu de cinq
+ * rangées qui prenaient un tiers de l'écran. Les menus s'ouvrent hors de la barre (portails).
+ */
+@container (max-width: 560px) {
+  .doc-bar-format {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
 @media (pointer: coarse) {
   .doc-bar-tool {
     width: 44px;

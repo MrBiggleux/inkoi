@@ -46,6 +46,7 @@ Avant d'écrire une classe, chercher la sienne dans `styles/base.css` et `src/be
 | Menu, popover         | `Menu` (`src/bestiaire/Menu.tsx`), `.popover`, `.menu-item`            |       — |
 | Fenêtre, confirmation | `Modal`, `askConfirm`                                                  |       — |
 | Réglage en ligne      | `.section`, `.setting`, `.field`                                       |       — |
+| Section d'un panneau  | `.panel-heading` (titre), `.panel-action` (icône, titre, précision)    |      44 |
 
 - **Pas de nouvelle hauteur de commande.** L'audit relevait des barres mêlant 22, 23, 26, 28, 30, 32, 34, 35 et 36 px
   selon l'écran : c'est ce qui donne l'impression de commandes mal alignées. Une commande prend `var(--control-h)`
@@ -87,6 +88,9 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
 - **Une carte s'ouvre aussi au clavier** (Entrée), même quand elle se déplace (Espace saisit et dépose).
 - **Un texte trop long se termine par des points de suspension** (`text-overflow: ellipsis`), jamais par une coupe
   nette.
+- **Un choix en ligne se parcourt au clavier** (choix d'une page, d'un bloc) : le focus arrive dans son champ, les
+  flèches passent du champ à la liste, Entrée prend le premier choix, Échap revient d'un pas ou retire le bloc vide.
+  Une fois le choix fait, le focus revient au texte.
 - **Une animation ne retarde pas le contenu.** Pas de sortie animée avant de monter la suite
   (`AnimatePresence mode="wait"` avec `exit` animé) : l'entrée s'anime, la sortie est immédiate.
 

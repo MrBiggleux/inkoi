@@ -1,7 +1,7 @@
 /** Vue des blocs « Citation de bloc » et « Bloc synchronisé » (#21, nœud : `blockRef.tsx`). */
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react';
 import { ArrowLeft, ExternalLink, Quote, RefreshCw } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { isLockedJournal } from '@/features/ai/chat';
 import { describeError, useT, type MessageKey } from '@/i18n';
@@ -33,13 +33,39 @@ const TYPE_LABELS: Partial<Record<string, MessageKey>> = {
   drawing: 'editor.blockRef.types.drawing',
 };
 
+/**
+ * Clavier d'un choix (docs/UI.md §4) : les flèches passent du champ à la liste et d'un choix à
+ * l'autre, Échap revient d'un pas (`onEscape` : étape précédente, ou abandon du bloc).
+ */
+function pickerKeys(event: KeyboardEvent<HTMLDivElement>, onEscape: () => void) {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    onEscape();
+    return;
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('input, .menu-item')];
+  const next =
+    stops[
+      stops.indexOf(document.activeElement as HTMLElement) + (event.key === 'ArrowDown' ? 1 : -1)
+    ];
+  if (!next) return;
+  event.preventDefault();
+  event.stopPropagation();
+  next.focus();
+}
+
 /** Pages proposées : documents, sauf la page en cours et les entrées d'un journal verrouillé. */
 function PagePicker({
   currentId,
   onPick,
+  onCancel,
 }: {
   currentId: string | null;
   onPick: (id: string) => void;
+  /** Échap : le bloc, encore vide, est retiré. */
+  onCancel: () => void;
 }) {
   const t = useT();
   const pages = useWorkspace((s) => s.pages);
@@ -59,7 +85,7 @@ function PagePicker({
       .slice(0, 8);
   }, [pages, metas, query, currentId, t]);
   return (
-    <div className="block-ref-picker">
+    <div className="block-ref-picker" onKeyDown={(e) => pickerKeys(e, onCancel)}>
       <p className="block-ref-step">{t('editor.blockRef.choosePage')}</p>
       <input
         className="input"
@@ -120,8 +146,15 @@ function BlockPicker({
     const key = TYPE_LABELS[b.type];
     return b.text || (key ? t(key) : '');
   };
+  // Le focus suit l'étape : dans le filtre, ou sur le premier bloc quand la page en a peu.
+  // Astuce React : `autoFocus` ne vaut que pour un champ ; une `ref` et un effet au montage
+  // donnent le focus à n'importe quel élément.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    root.current?.querySelector<HTMLElement>('input, .menu-item')?.focus();
+  }, []);
   return (
-    <div className="block-ref-picker">
+    <div ref={root} className="block-ref-picker" onKeyDown={(e) => pickerKeys(e, onBack)}>
       <div className="block-ref-step">
         <button
           type="button"
@@ -137,11 +170,17 @@ function BlockPicker({
       {blocks.length > 8 && (
         <input
           className="input"
-          autoFocus
           value={query}
           placeholder={t('editor.blockRef.searchBlock')}
           aria-label={t('editor.blockRef.searchBlock')}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // Comme le choix de la page : Entrée prend le premier bloc affiché.
+            if (e.key === 'Enter' && shown[0]) {
+              e.preventDefault();
+              onPick(shown[0]);
+            }
+          }}
         />
       )}
       {shown.length === 0 ? (
@@ -166,7 +205,13 @@ function BlockPicker({
   );
 }
 
-export function BlockRefView({ node, updateAttributes, editor, selected }: ReactNodeViewProps) {
+export function BlockRefView({
+  node,
+  updateAttributes,
+  deleteNode,
+  editor,
+  selected,
+}: ReactNodeViewProps) {
   const t = useT();
   const pageId = node.attrs.pageId as string | null;
   const blockId = node.attrs.blockId as string | null;
@@ -213,6 +258,8 @@ export function BlockRefView({ node, updateAttributes, editor, selected }: React
         setContent(result.content);
       }
       updateAttributes({ blockId: result.blockId });
+      // Le choix se referme : le focus revient au texte, il ne retombe pas sur la page.
+      editor.commands.focus();
     } catch (error) {
       toast(describeError(error), 'error');
     } finally {
@@ -226,6 +273,10 @@ export function BlockRefView({ node, updateAttributes, editor, selected }: React
         <PagePicker
           currentId={currentPageId(editor)}
           onPick={(id) => updateAttributes({ pageId: id, blockId: null })}
+          onCancel={() => {
+            deleteNode();
+            editor.commands.focus();
+          }}
         />
       </NodeViewWrapper>
     );

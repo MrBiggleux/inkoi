@@ -423,6 +423,7 @@
    page) ; la source et les actions, celui de l'interface. */
 .block-ref {
   margin: 8px 0;
+  container: block-ref / inline-size;
 }
 .block-ref.quote {
   padding-inline-start: calc(var(--space) * 2);
@@ -430,7 +431,7 @@
 }
 .block-ref.synced {
   padding: 4px 10px;
-  border: 1px dashed var(--accent);
+  border: var(--border-width) dashed var(--accent);
   border-radius: var(--radius);
 }
 .block-ref.is-selected {
@@ -456,23 +457,31 @@
 }
 .block-ref-source {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   color: var(--text-muted);
+}
+.block-ref-source > svg {
+  flex: none;
 }
 .block-ref-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  /* Titre long ou colonne étroite : le lien rétrécit et son texte passe à la ligne, à gauche. */
+  min-width: 0;
+  min-height: var(--control-h);
   padding: 0 6px;
   border: none;
   border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
+  text-align: start;
   cursor: pointer;
+}
+.block-ref-link > * {
+  flex: none;
 }
 .block-ref-link:hover:not(:disabled) {
   background: var(--bg-hover);
@@ -517,6 +526,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/*
+ * Bloc étroit (téléphone, colonne) : l'icône et la source gardent leur ligne, l'action passe
+ * dessous, à droite. Mesuré sur le bloc lui-même (requête de conteneur), pas sur la fenêtre.
+ */
+@container block-ref (max-width: 420px) {
+  .block-ref-source {
+    flex-wrap: wrap;
+  }
+  .block-ref-link {
+    flex: 1 1 calc(100% - 24px);
+  }
+  .block-ref-source .spacer {
+    display: none;
+  }
+  .block-ref-source .btn {
+    margin-inline-start: auto;
+  }
 }
 @media (pointer: coarse) {
   .block-ref-link,
