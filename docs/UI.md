@@ -100,7 +100,10 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   l'ombre qui porte la carte.
 - **Barre d'outils d'une vue.** Reprendre celle d'un écran du même genre (`.db-toolbar` pour une vue de données,
   `.doc-bar` pour un éditeur) : vues ou outils à gauche, actions à droite, une ligne. Pas de sixième modèle. Ce qui ne
-  tient pas sur une ligne à 1 100 px passe dans un menu « … », il ne passe pas à la ligne.
+  tient pas sur une ligne à 1 100 px passe dans un menu « … », il ne passe pas à la ligne. Seule exception, la barre
+  d'une base (`.db-toolbar`), qui a des onglets en nombre libre : réglée sur sa propre largeur (requête de conteneur),
+  elle met ses onglets au-dessus et ses actions dessous quand ils ne tiennent pas côte à côte, panneaux ouverts ou
+  écran étroit.
 - **En-tête de section.** Bas de casse, `0.75rem` / `600`, `var(--text-muted)`. **Jamais de capitales**
   (`text-transform: uppercase`) : DESIGN §3 proscrit les en-têtes d'outil de développeur. Dans un panneau,
   `.panel-heading` ; une section repliable reprend `.info-heading` / `.info-toggle` (`panels.css`).

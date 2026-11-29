@@ -12,12 +12,18 @@
   padding: 6px 0;
   border-bottom: var(--border-line);
   background: var(--bg);
+  /* La barre se règle sur sa propre largeur : un panneau ouvert la réduit autant qu'une fenêtre
+     étroite. */
+  container-type: inline-size;
 }
 .view-tabs {
   display: flex;
   align-items: center;
   gap: 2px;
-  flex: 1;
+  /* Largeur de base : celle de tous les onglets. S'ils ne tiennent pas à côté des actions, la
+     barre passe sur deux rangées (onglets, puis actions) au lieu de les rogner. Plus larges que
+     la barre à eux seuls, ils défilent. */
+  flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -66,7 +72,12 @@
 .db-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
+  /* Seules sur leur rangée, elles restent à droite ; plus larges qu'elle, elles passent à la
+     ligne plutôt que de sortir de la page. */
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 .db-actions .btn.on {
   color: var(--accent-strong);
@@ -74,6 +85,34 @@
 }
 .db-search {
   width: 200px;
+}
+/*
+ * Barre étroite (téléphone, ou page entre deux panneaux ouverts) : les onglets au-dessus, les
+ * actions dessous, sur une rangée qui défile. Seuil en `rem` : il suit la taille du texte de
+ * l'interface. La marge intérieure garde la place de l'anneau de focus, que le défilement
+ * rognerait en haut et en bas.
+ */
+@container (max-width: 41rem) {
+  .db-actions {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin-block: -4px;
+    padding-block: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .db-actions > * {
+    flex: none;
+  }
+  /* À droite tant qu'elles tiennent ; trop larges, la marge s'efface et la rangée défile depuis
+     la première action. */
+  .db-actions > :first-child {
+    margin-left: auto;
+  }
+  .db-search {
+    width: 140px;
+  }
 }
 .db-empty {
   padding: 16px 4px;
@@ -926,18 +965,6 @@ tr:hover .cell-placeholder,
 @media (max-width: 720px) {
   .db-toolbar {
     top: calc(var(--space) * -3);
-  }
-  .db-actions {
-    flex: 1 1 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .db-actions .btn {
-    flex: none;
-  }
-  .db-search {
-    width: 140px;
-    flex: none;
   }
   .day {
     min-height: 74px;
