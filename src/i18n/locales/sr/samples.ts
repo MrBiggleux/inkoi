@@ -558,6 +558,36 @@ export const samples: Messages['samples'] = {
     },
     folder: 'Demo',
     byStatus: 'Po statusu',
+    notes: {
+      title: 'Beležnica',
+      props: {
+        name: 'Beleška',
+        tag: 'Oznaka',
+        date: 'Datum',
+        end: 'Kraj',
+        summary: 'Sažetak',
+        related: 'Vidi još',
+      },
+      tags: { reading: 'Čitanje', travel: 'Putovanja', home: 'Kuća' },
+      byTag: 'Po oznaci',
+      rows: {
+        reading: 'Preporuke za čitanje',
+        travel: 'Ideje za putovanje',
+        garden: 'Plan bašte',
+        shopping: 'Spisak za kupovinu',
+        club: 'Zapisnik foto-kluba',
+        plain: 'Korisni brojevi',
+      },
+      summaries: {
+        reading: 'Tri romana i jedan esej koje preporučuje Sara.',
+        travel: 'Lisabon u proleće, ili Jura vozom.',
+        garden: 'Paradajz na jugu, začinsko bilje pored vrata.',
+        shopping: 'Subotnja pijaca i prodavnica.',
+        club: 'Izlet meseca: kej u svitanje.',
+        plain: 'Red bez ikone i bez naslovne slike.',
+      },
+      body: 'Ovaj red se otvara kao stranica: naslovna slika, ikona, naslov, svojstva, pa ovaj tekst.',
+    },
     /** Livre d'exemple (L1.2). */
     book: {
       title: 'Svetionik u magli',

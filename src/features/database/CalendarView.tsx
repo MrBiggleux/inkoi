@@ -30,6 +30,7 @@ import { useDatabase } from './context';
 import type { Property, Row } from './model';
 import { addProperty, addRow, setCell, updateView } from './ops';
 import { isRowDone } from './agenda';
+import { RowIcon } from './RowIcon';
 import { titleProperty } from './values';
 import { Select } from '@/bestiaire/Select';
 import { useLocale, useT } from '@/i18n';
@@ -115,6 +116,7 @@ function EventChip({ row, property }: { row: Row; property: Property }) {
       }}
     >
       {value.includes('T') && <span className="event-time">{value.slice(11, 16)}</span>}
+      <RowIcon icon={row.icon} size={12} />
       <span>{String(row.cells[title.id] ?? '') || t('database.untitled')}</span>
     </button>
   );

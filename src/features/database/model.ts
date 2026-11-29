@@ -1,4 +1,5 @@
 import type { RowPreview } from '@/lib/rowContent';
+import type { CoverHeight } from '@/lib/types';
 /**
  * Modèle d'une base de données (page de type `database`).
  * Tout est stocké dans le contenu JSON de la page : propriétés (colonnes),
@@ -99,6 +100,20 @@ export interface FileRef {
   mime?: string;
 }
 
+/**
+ * Couverture d'une ligne, à côté de son image (ADR 0021). Avec une image (`Row.cover`) : sa
+ * position et la hauteur du bandeau. Sans image : un dégradé ou une couleur (`type`, `value`),
+ * comme la couverture d'une page (`PageCover`).
+ */
+export interface RowCoverLook {
+  type?: 'gradient' | 'color';
+  /** Identifiant du dégradé, ou couleur. */
+  value?: string;
+  /** Position verticale de l'image, de 0 (haut) à 100 (bas). */
+  y?: number;
+  height?: CoverHeight;
+}
+
 export interface Row {
   id: string;
   cells: Record<string, CellValue>;
@@ -109,8 +124,19 @@ export interface Row {
    * voyage pas avec la base, la fiche le charge à son ouverture.
    */
   preview?: RowPreview | null;
-  /** Image de couverture de la ligne (pièce jointe ou adresse), reprise de Notion (#288). */
+  /**
+   * Icône de la ligne (ADR 0021) : un emoji, ou une image (pièce jointe, adresse `https:`). Une
+   * image choisie ici est toujours une pièce jointe, jamais une `data:` (ADR 0020).
+   */
+  icon?: string | null;
+  /**
+   * Image de couverture de la ligne : pièce jointe ou adresse (#288). Toujours une chaîne : les
+   * versions d'avant l'ADR 0021 la lisent telle quelle (cartes, photo d'une recette, livre de
+   * recettes). Le reste de la couverture est dans `coverLook` ; se lit par `rowCover`.
+   */
   cover?: string | null;
+  /** Ce que la couverture ajoute à son image, ou ce qui la remplace (ADR 0021). */
+  coverLook?: RowCoverLook | null;
   /** Contenu riche à enregistrer avec la ligne (copie d'une ligne seulement). */
   content?: unknown;
   createdAt: string;

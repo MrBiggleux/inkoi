@@ -25,14 +25,20 @@ export function gradientName(t: Translate, gradient: { id: string; name: string 
 export const isSafeImage = (url: string) =>
   /^https:\/\//i.test(url) || /^data:image\/(png|jpe?g|gif|webp|avif);/i.test(url);
 
-/** Style CSS d'une couverture ; une valeur inconnue ou douteuse donne un fond neutre. */
-export function coverStyle(cover: PageCover): CSSProperties {
-  if (cover.type === 'image' && isSafeImage(cover.value)) {
-    return {
-      backgroundImage: `url(${JSON.stringify(cover.value)})`,
-      backgroundSize: 'cover',
-      backgroundPosition: `center ${cover.y ?? 50}%`,
-    };
+/**
+ * Style CSS d'une couverture ; une valeur inconnue ou douteuse donne un fond neutre.
+ * `image` : adresse de l'image déjà résolue par le moteur (pièce jointe d'une ligne de base,
+ * ADR 0021), `null` tant qu'elle ne l'est pas ; sans elle, `cover.value`, qui doit être sûre.
+ */
+export function coverStyle(cover: PageCover, image?: string | null): CSSProperties {
+  if (cover.type === 'image') {
+    const url = image !== undefined ? image : isSafeImage(cover.value) ? cover.value : null;
+    if (url)
+      return {
+        backgroundImage: `url(${JSON.stringify(url)})`,
+        backgroundSize: 'cover',
+        backgroundPosition: `center ${cover.y ?? 50}%`,
+      };
   }
   if (cover.type === 'gradient') {
     const gradient = GRADIENTS.find((g) => g.id === cover.value);

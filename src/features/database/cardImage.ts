@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { backend } from '@/lib/backend';
 import { fileRefs, isImageFile } from './files';
 import type { CardImageSource, DatabaseContent, Row, View } from './model';
+import { rowCover, rowCoverImage } from './rowLook';
+import type { PageCover } from '@/lib/types';
 
 /**
  * Image d'une carte (#288). Couverture et propriétés Fichiers sont dans la ligne ; la première
@@ -28,13 +30,23 @@ export function cardImageInRow(
     if (!property) return null;
     return fileRefs(row.cells[property.id]).find(isImageFile)?.ref ?? null;
   }
-  if (row.cover) return row.cover;
+  const cover = rowCoverImage(row);
+  if (cover) return cover;
   for (const property of db.properties) {
     if (property.type !== 'files') continue;
     const image = fileRefs(row.cells[property.id]).find(isImageFile);
     if (image) return image.ref;
   }
   return undefined;
+}
+
+/**
+ * Couverture de la ligne à montrer sur sa carte (ADR 0021), quand la vue prend son image
+ * « automatiquement » : la couverture passe avant les fichiers et le contenu, quelle que soit sa
+ * forme. Une image porte sa position ; un dégradé ou une couleur remplit le cadre.
+ */
+export function cardCoverInRow(view: View, row: Row): PageCover | null {
+  return cardImageSource(view) === 'auto' ? rowCover(row) : null;
 }
 
 interface Node {

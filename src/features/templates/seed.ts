@@ -5,16 +5,19 @@ import {
   leaveRequestFlow,
   retroBoard,
 } from '@/features/diagram/samples';
-import { inspirationSample } from '@/features/portfolio/samples';
+import { artworkSvg, ink, inspirationSample } from '@/features/portfolio/samples';
 import { demoDashboard, linkDemoDashboard } from '@/features/dashboard/samples';
 import { attachedImagesSample } from '@/features/editor/samples';
-import type { DatabaseContent } from '@/features/database/model';
+import type { DatabaseContent, Row } from '@/features/database/model';
+import { VIEW_KEYS } from '@/features/database/ops';
+import { COVER_COLORS } from '@/features/theme/contentColors';
+import { backend } from '@/lib/backend';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
 import { uid } from '@/lib/id';
 import { useLanguageStore } from '@/store/language';
-import { b, calc, doc, h, p, todos, type TemplatePage, indexed } from './builders';
+import { b, calc, database, doc, h, p, todos, type TemplatePage, indexed } from './builders';
 import { BOOK_ROLE_KEY } from '@/lib/book';
 import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
@@ -45,6 +48,122 @@ function withGroupedTable(page: TemplatePage): TemplatePage {
       ],
     },
   };
+}
+
+/**
+ * Démo : « Carnet de notes », une base dont les lignes s'ouvrent comme des pages (ADR 0021).
+ * Plusieurs lignes ont une icône et une couverture (dégradé, couleur ; l'image et l'icône en image
+ * sont des pièces jointes, posées par `attachDemoNotebook`), une ligne n'a ni l'une ni l'autre, et
+ * chaque sorte de vue y est, pour voir l'icône devant le titre partout. Aucun modèle ne change.
+ */
+function demoNotebook(): TemplatePage {
+  const n = <K extends string>(group: 'props' | 'tags' | 'rows' | 'summaries', key: K) =>
+    t(`samples.demo.notes.${group}.${key}` as Parameters<typeof t>[0]);
+  const P = {
+    name: n('props', 'name'),
+    tag: n('props', 'tag'),
+    date: n('props', 'date'),
+    end: n('props', 'end'),
+    summary: n('props', 'summary'),
+    related: n('props', 'related'),
+  };
+  const day = (offset: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return isoDate(d);
+  };
+  const note = (
+    key: 'reading' | 'travel' | 'garden' | 'shopping' | 'club' | 'plain',
+    tag: 'reading' | 'travel' | 'home',
+    from: number,
+    related?: 'reading' | 'travel' | 'garden',
+  ) => ({
+    [P.name]: n('rows', key),
+    [P.tag]: n('tags', tag),
+    [P.date]: day(from),
+    [P.end]: day(from + 3),
+    [P.summary]: n('summaries', key),
+    ...(related && { [P.related]: [n('rows', related)] }),
+  });
+  const content = database(
+    [
+      { name: P.name, type: 'title' },
+      {
+        name: P.tag,
+        type: 'select',
+        options: [
+          `${n('tags', 'reading')}:purple`,
+          `${n('tags', 'travel')}:blue`,
+          `${n('tags', 'home')}:green`,
+        ],
+      },
+      { name: P.date, type: 'date' },
+      { name: P.end, type: 'date' },
+      { name: P.summary, type: 'text' },
+      { name: P.related, type: 'relation' },
+    ],
+    [
+      note('reading', 'reading', -2, 'travel'),
+      note('travel', 'travel', 1),
+      note('garden', 'home', 3, 'reading'),
+      note('shopping', 'home', 0, 'garden'),
+      note('club', 'travel', 5),
+      note('plain', 'home', 7),
+    ],
+    [
+      { name: t(VIEW_KEYS.table), type: 'table' },
+      { name: t(VIEW_KEYS.gallery), type: 'gallery' },
+      { name: t(VIEW_KEYS.list), type: 'list' },
+      { name: t('samples.demo.notes.byTag'), type: 'board', by: P.tag },
+      { name: t(VIEW_KEYS.blog), type: 'blog' },
+      { name: t(VIEW_KEYS.calendar), type: 'calendar', by: P.date },
+      { name: t(VIEW_KEYS.timeline), type: 'timeline', by: P.date, end: P.end },
+    ],
+  );
+  // Kanban : la couverture des lignes sur les cartes (elle n'y est pas affichée par défaut).
+  for (const view of content.views) if (view.type === 'board') view.card = { image: 'auto' };
+  const body = doc(p(t('samples.demo.notes.body')));
+  const looks: Partial<Row>[] = [
+    { icon: '📚', coverLook: { type: 'gradient', value: 'aurore' }, content: body },
+    { icon: '🧭', coverLook: { type: 'color', value: COVER_COLORS[2], height: 'small' } },
+    { icon: '🌱', content: body },
+    { icon: '🛒' },
+    { coverLook: { type: 'gradient', value: 'menthe' } },
+    {},
+  ];
+  content.rows = content.rows.map((row, i) => ({ ...row, ...looks[i] }));
+  return { kind: 'database', title: t('samples.demo.notes.title'), icon: '🗒️', content };
+}
+
+/**
+ * Démo : l'image de couverture du « Plan du potager » et l'icône en image du « Compte rendu du
+ * club photo », enregistrées en pièces jointes comme le fait la fiche (ADR 0020 et 0021) : une
+ * illustration dessinée pour Inkoi, sans ressource extérieure.
+ */
+async function attachDemoNotebook(): Promise<void> {
+  const summary = (await backend.listPages()).find(
+    (page) => page.kind === 'database' && page.title === t('samples.demo.notes.title'),
+  );
+  if (!summary) return;
+  const content = (await backend.getPage(summary.id)).content as DatabaseContent;
+  const save = (name: string, svg: string) =>
+    backend.saveAttachment(new Blob([svg], { type: 'image/svg+xml' }), name);
+  const cover = await save('potager.svg', artworkSvg(ink('green'), ink('yellow'), 960, 420, 'sun'));
+  const icon = await save(
+    'club-photo.svg',
+    artworkSvg(ink('blue'), ink('purple'), 128, 128, 'grid'),
+  );
+  const titleId = content.properties.find((property) => property.type === 'title')?.id ?? '';
+  const titled = (key: 'garden' | 'club') => (row: Row) =>
+    row.cells[titleId] === t(`samples.demo.notes.rows.${key}`);
+  const rows = content.rows.map((row) =>
+    titled('garden')(row)
+      ? { ...row, cover, coverLook: { y: 60 } }
+      : titled('club')(row)
+        ? { ...row, icon }
+        : row,
+  );
+  await backend.updatePage(summary.id, { content: { ...content, rows } });
 }
 
 /**
@@ -185,6 +304,7 @@ function demoExamples(): TemplatePage {
         const page = TEMPLATES.find((t) => t.id === id)!.build();
         return id === 'crm' ? withGroupedTable(page) : page;
       }),
+      demoNotebook(),
     ]
       .map((page, i) => ({ ...page, tags: demoTags[i] }))
       // Projet (C2.1) : ses pages rattachées sont posées après la création (`linkDemoProject`).
@@ -280,5 +400,6 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
   if (demo) {
     await linkDemoProject();
     await linkDemoDashboard();
+    await attachDemoNotebook();
   }
 }

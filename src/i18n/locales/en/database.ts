@@ -308,6 +308,9 @@ export const database: Messages['database'] = {
     tasksProgress: '{done} of {total} checkboxes ticked',
     ticketStatus: '{key}: {status}',
     dates: 'Created {created} · edited {updated}',
+    addIcon: 'Add icon',
+    iconTitle: 'Row icon',
+    removeIcon: 'Remove icon',
   },
   views: {
     table: 'Table',

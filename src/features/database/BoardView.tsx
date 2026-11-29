@@ -35,7 +35,7 @@ import {
 import { Popover, useAnchor } from '@/components/Popover';
 import { Cell } from './Cell';
 import { CardCover } from './CardCover';
-import { cardImageInRow, cardImageSource } from './cardImage';
+import { cardCoverInRow, cardImageInRow, cardImageSource } from './cardImage';
 import { useDatabase } from './context';
 import { boardSections, type BoardColumns, type BoardSection } from './board';
 import { GroupToggle } from './GroupToggle';
@@ -65,6 +65,7 @@ import {
   updateProperty,
   updateView,
 } from './ops';
+import { RowIcon } from './RowIcon';
 import { titleProperty } from './values';
 import { scrollBehavior } from '@/lib/motion';
 import { askConfirm } from '@/bestiaire/confirm';
@@ -107,6 +108,7 @@ function CardContent({ row, group, sub }: { row: Row; group: Property; sub?: Pro
       {/* Automatique : sans image (couverture, fichier, contenu), pas de zone vide. */}
       {source !== 'none' && <CardCover row={row} view={view} hideEmpty={source === 'auto'} />}
       <div className="card-title">
+        <RowIcon icon={row.icon} />
         {String(row.cells[title.id] ?? '') || (
           <span className="faint">{t('database.untitled')}</span>
         )}
@@ -221,7 +223,8 @@ function CardList({
   // Image estimée : toujours en mode choisi ; en automatique, seulement si la ligne en porte une
   // (couverture, fichier). Une image trouvée dans le contenu agrandit ensuite la carte mesurée.
   const cover = (row: Row) =>
-    source === 'none' || (source === 'auto' && !cardImageInRow(db, view, row))
+    source === 'none' ||
+    (source === 'auto' && !cardImageInRow(db, view, row) && !cardCoverInRow(view, row))
       ? 0
       : CARD_COVER_HEIGHT;
   // Propriétés que `CardContent` peut afficher ; une carte n'en montre que les valeurs renseignées.

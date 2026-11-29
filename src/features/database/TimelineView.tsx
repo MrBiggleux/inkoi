@@ -39,6 +39,7 @@ import {
 } from './timeline';
 import { titleProperty } from './values';
 import { isSelfRelation } from './relations';
+import { RowIcon } from './RowIcon';
 import { RowTickets } from './RowPreviewBadges';
 import './timeline.css';
 import { scrollBehavior } from '@/lib/motion';
@@ -49,6 +50,8 @@ const HEADER_HEIGHT = 52;
 interface BarProps {
   rowId: string;
   title: string;
+  /** Icône de la ligne (ADR 0021), devant son titre. */
+  icon?: string | null;
   span: Span;
   /** Jours entre le début de la frise et le début de la tâche. */
   offset: number;
@@ -73,6 +76,7 @@ interface BarProps {
 const Bar = memo(function Bar({
   rowId,
   title,
+  icon,
   span,
   offset,
   dayWidth,
@@ -154,7 +158,12 @@ const Bar = memo(function Bar({
       {!span.milestone && canResize && (
         <span className="timeline-handle start" data-handle="start" aria-hidden />
       )}
-      {!span.milestone && <span className="timeline-bar-label">{title}</span>}
+      {!span.milestone && (
+        <span className="timeline-bar-label">
+          <RowIcon icon={icon} size={12} />
+          {title}
+        </span>
+      )}
       {!span.milestone && canResize && (
         <span className="timeline-handle end" data-handle="end" aria-hidden />
       )}
@@ -377,6 +386,7 @@ export function TimelineView() {
               className="timeline-name link-like"
               onClick={() => openRow(row.id)}
             >
+              <RowIcon icon={row.icon} size={14} />
               {name}
             </button>
             {/* Élément de roadmap relié à une issue (C3.6) : son état, gardé hors ligne. */}
@@ -410,6 +420,7 @@ export function TimelineView() {
             <Bar
               rowId={row.id}
               title={name}
+              icon={row.icon}
               span={span}
               offset={daysBetween(range.start, span.start)}
               dayWidth={dayWidth}

@@ -4,7 +4,8 @@ import type { PortfolioContent, PortfolioItem } from './model';
 import { emptyPortfolio } from './ops';
 
 /** Couleur de contenu par son identifiant stable (le nom visible dépend de la langue). */
-const ink = (id: (typeof TEXT_COLORS)[number]['id']) => TEXT_COLORS.find((c) => c.id === id)!.color;
+export const ink = (id: (typeof TEXT_COLORS)[number]['id']) =>
+  TEXT_COLORS.find((c) => c.id === id)!.color;
 
 /**
  * Illustration abstraite pour la démo, en SVG (aucun fichier ni ressource extérieure) : un

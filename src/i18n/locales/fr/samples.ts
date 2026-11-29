@@ -565,6 +565,37 @@ export const samples = {
     folder: 'Démo',
     /** Vue Tableau regroupée de la base « Contacts » de la démo. */
     byStatus: 'Par statut',
+    /** Base « Carnet de notes » de la démo : des lignes avec icône et couverture (ADR 0021). */
+    notes: {
+      title: 'Carnet de notes',
+      props: {
+        name: 'Note',
+        tag: 'Étiquette',
+        date: 'Date',
+        end: 'Fin',
+        summary: 'Résumé',
+        related: 'Voir aussi',
+      },
+      tags: { reading: 'Lecture', travel: 'Voyage', home: 'Maison' },
+      byTag: 'Par étiquette',
+      rows: {
+        reading: 'Recommandations de lecture',
+        travel: 'Idées de voyage',
+        garden: 'Plan du potager',
+        shopping: 'Liste de courses',
+        club: 'Compte rendu du club photo',
+        plain: 'Numéros utiles',
+      },
+      summaries: {
+        reading: 'Trois romans et un essai conseillés par Sarah.',
+        travel: 'Lisbonne au printemps, ou le Jura en train.',
+        garden: 'Tomates au sud, aromatiques près de la porte.',
+        shopping: 'Marché du samedi et épicerie.',
+        club: 'Sortie du mois : les quais au lever du jour.',
+        plain: 'Une ligne sans icône ni couverture.',
+      },
+      body: 'Cette ligne s’ouvre comme une page : une couverture, une icône, un titre, ses propriétés, puis ce texte.',
+    },
     /** Livre d'exemple (L1.2). */
     book: {
       title: 'Le Phare des brumes',

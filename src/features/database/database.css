@@ -923,16 +923,6 @@ tr:hover .cell-placeholder,
 .row-drawer {
   width: min(520px, 100vw);
 }
-.row-title {
-  width: 100%;
-  margin-bottom: 14px;
-  padding: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 1.5rem;
-  font-weight: 700;
-}
 .row-props {
   display: flex;
   flex-direction: column;
@@ -1523,4 +1513,45 @@ tr:hover .cell-placeholder,
 .db-table .relation-chip {
   flex: 0 1 auto;
   min-width: 0;
+}
+
+/* --- Ligne ouverte comme une page (ADR 0021) --------------------------------------- */
+
+/*
+ * Fiche : l'en-tête d'une page (couverture, icône, titre), avec ses classes (`.page-cover`,
+ * `.page-icon`, `.page-title`). Seules les distances changent : le tiroir n'a pas les gouttières
+ * d'une page. Comme dans une page, la tuile de l'icône est posée 8 px sous le bandeau, le titre
+ * 6 px sous la tuile.
+ */
+.row-drawer .page-cover {
+  /* Pleine largeur du tiroir : annule sa marge intérieure de 18 px (`.drawer-body`, shell.css). */
+  margin: -10px -18px 8px;
+}
+.row-sheet.has-cover .page-icon {
+  box-shadow: var(--shadow-md);
+}
+.row-drawer .cover-actions {
+  right: 12px;
+}
+.row-head {
+  margin-bottom: 12px;
+}
+/* Boutons « Ajouter une icône » et « Ajouter une couverture » : leur texte part du bord du contenu. */
+.row-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin-left: -8px;
+}
+.row-head .page-icon + .row-head-actions {
+  margin-left: 0;
+}
+@media (pointer: coarse) {
+  .row-head .add-cover,
+  .row-drawer .cover-actions button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
 }

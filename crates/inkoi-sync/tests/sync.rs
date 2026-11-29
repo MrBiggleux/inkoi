@@ -609,6 +609,68 @@ fn row_content_of_a_database_travels_with_it() {
 }
 
 #[test]
+fn row_icon_and_cover_survive_an_edit_on_another_device() {
+    // Icône et couverture d'une ligne (ADR 0021) : des champs du JSON de la ligne. L'autre
+    // appareil les reçoit, modifie une cellule sans les connaître, et les renvoie intacts : son
+    // cœur réécrit la ligne telle qu'il l'a lue (c'est aussi le cas d'une version d'avant le lot).
+    let (folder, devices) = setup(&["a", "b"]);
+    let (a, b) = (&devices[0], &devices[1]);
+    let look = |row: &serde_json::Value| (row["icon"].clone(), row["cover"].clone(), row["coverLook"].clone());
+    let rows = json!([
+        {
+            "id": "r1", "cells": { "t": "Potager" }, "icon": "🌱",
+            "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg", "coverLook": { "y": 60, "height": "large" },
+            "createdAt": "2026-11-29", "updatedAt": "2026-11-29"
+        },
+        {
+            "id": "r2", "cells": { "t": "Lecture" }, "icon": "7c1d9a52-4e0b-4f6a-8d2e-5b3c1a9f0e44.png",
+            "coverLook": { "type": "gradient", "value": "aurore" },
+            "createdAt": "2026-11-29", "updatedAt": "2026-11-29"
+        }
+    ]);
+    let id = {
+        let store = a.store.lock().unwrap();
+        let page = store
+            .create_page(inkoi_core::NewPage {
+                parent_id: None,
+                title: "Carnet".into(),
+                icon: None,
+                kind: PageKind::Database,
+            })
+            .unwrap();
+        store
+            .update_page(
+                &page.id,
+                PagePatch {
+                    content: Some(json!({
+                        "properties": [{ "id": "t", "name": "Note", "type": "title" }],
+                        "rows": rows,
+                        "views": []
+                    })),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        page.id
+    };
+    a.sync(folder.path());
+    b.sync(folder.path());
+    let received = b.page(&id).unwrap().content;
+    assert_eq!(received["rows"], rows);
+
+    // Là-bas : une cellule changée, la base réécrite comme le fait l'interface.
+    let mut edited = received;
+    edited["rows"][0]["cells"]["t"] = json!("Potager d'été");
+    b.edit(&id, edited);
+    b.sync(folder.path());
+    a.sync(folder.path());
+    let back = a.page(&id).unwrap().content;
+    assert_eq!(back["rows"][0]["cells"]["t"], json!("Potager d'été"));
+    assert_eq!(look(&back["rows"][0]), look(&rows[0]));
+    assert_eq!(look(&back["rows"][1]), look(&rows[1]));
+}
+
+#[test]
 fn pages_of_a_notebook_travel_with_it() {
     // Carnet de plusieurs pages (#2) : pages rangées à part, mais toutes dans la version publiée.
     let (folder, devices) = setup(&["a", "b"]);

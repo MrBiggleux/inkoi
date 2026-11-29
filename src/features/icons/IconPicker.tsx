@@ -81,9 +81,15 @@ function moveInGrid(e: KeyboardEvent<HTMLElement>) {
 export function IconPicker({
   current,
   onPick,
+  label,
+  removeLabel,
 }: {
   current: string | null;
   onPick: (icon: string | null) => void;
+  /** Nom du sélecteur ; par défaut, celui de l'icône d'une page. */
+  label?: string;
+  /** Bouton qui retire l'icône ; par défaut, « Utiliser l'icône du type » (page). */
+  removeLabel?: string;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -136,7 +142,7 @@ export function IconPicker({
   };
 
   return (
-    <div className="icon-picker" role="group" aria-label={t('shell.pageHeader.iconTitle')}>
+    <div className="icon-picker" role="group" aria-label={label ?? t('shell.pageHeader.iconTitle')}>
       <div className="icon-picker-tabs" role="tablist">
         {(['emoji', 'custom'] as const).map((id) => (
           <button
@@ -152,7 +158,7 @@ export function IconPicker({
         <span className="spacer" />
         {current && (
           <button className="btn small ghost" onClick={() => onPick(null)}>
-            {t('shell.pageHeader.useKindIcon')}
+            {removeLabel ?? t('shell.pageHeader.useKindIcon')}
           </button>
         )}
       </div>

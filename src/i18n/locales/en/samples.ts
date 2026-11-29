@@ -560,6 +560,36 @@ export const samples: Messages['samples'] = {
     },
     folder: 'Demo',
     byStatus: 'By status',
+    notes: {
+      title: 'Notebook',
+      props: {
+        name: 'Note',
+        tag: 'Tag',
+        date: 'Date',
+        end: 'End',
+        summary: 'Summary',
+        related: 'See also',
+      },
+      tags: { reading: 'Reading', travel: 'Travel', home: 'Home' },
+      byTag: 'By tag',
+      rows: {
+        reading: 'Reading recommendations',
+        travel: 'Travel ideas',
+        garden: 'Vegetable garden plan',
+        shopping: 'Shopping list',
+        club: 'Photo club minutes',
+        plain: 'Useful numbers',
+      },
+      summaries: {
+        reading: 'Three novels and an essay recommended by Sarah.',
+        travel: 'Lisbon in spring, or the Jura by train.',
+        garden: 'Tomatoes facing south, herbs by the door.',
+        shopping: 'Saturday market and the grocery shop.',
+        club: 'Outing of the month: the quays at sunrise.',
+        plain: 'A row with no icon and no cover.',
+      },
+      body: 'This row opens like a page: a cover, an icon, a title, its properties, then this text.',
+    },
     /** Livre d'exemple (L1.2). */
     book: {
       title: 'The Lighthouse in the Mist',

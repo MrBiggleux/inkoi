@@ -3,6 +3,7 @@
  * nouvelle copie (immutabilité, comme attendu par React).
  */
 import { isError, parseLiteral, toNumber, type FormulaValue } from '@/lib/formula';
+import type { PageCover } from '@/lib/types';
 import { uid } from '@/lib/id';
 import type {
   AggregateKind,
@@ -21,6 +22,7 @@ import type {
 } from './model';
 import { isFilterGroup, TAG_COLORS } from './model';
 import { localToday, period, resolveDate } from './relativeDates';
+import { rowLookOf, withRowCover, withRowIcon } from './rowLook';
 import { cellText, cellValue, compareNatural, titleProperty } from './values';
 import { t, type MessageKey } from '@/i18n';
 import { translatedLabels } from './labels';
@@ -128,17 +130,39 @@ export const deleteRow = (db: DatabaseContent, rowId: string): DatabaseContent =
 });
 
 /**
- * Copie une ligne juste après elle (cellules et aperçu). Son contenu riche (#163) est copié par
- * l'appelant (`stageContent` de la vue).
+ * Copie une ligne juste après elle : cellules, icône, couverture et aperçu. Son contenu riche (#163)
+ * est copié par l'appelant (`stageContent` de la vue).
  */
 export function duplicateRow(db: DatabaseContent, rowId: string): DatabaseContent {
   const index = db.rows.findIndex((r) => r.id === rowId);
   if (index < 0) return db;
-  const [next, created] = addRow(db, structuredClone(db.rows[index].cells), index + 1);
-  const { preview } = db.rows[index];
-  if (!preview) return next;
-  return { ...next, rows: next.rows.map((r) => (r.id === created.id ? { ...r, preview } : r)) };
+  const source = db.rows[index];
+  const [next, created] = addRow(db, structuredClone(source.cells), index + 1);
+  const kept = { ...rowLookOf(source), ...(source.preview ? { preview: source.preview } : {}) };
+  if (!Object.keys(kept).length) return next;
+  return { ...next, rows: next.rows.map((r) => (r.id === created.id ? { ...r, ...kept } : r)) };
 }
+
+/** Réécrit une ligne ; la base n'est pas copiée si la ligne ne change pas. */
+function changeRow(db: DatabaseContent, rowId: string, change: (row: Row) => Row): DatabaseContent {
+  let changed = false;
+  const rows = db.rows.map((r) => {
+    if (r.id !== rowId) return r;
+    const next = change(r);
+    if (next === r) return r;
+    changed = true;
+    return { ...next, updatedAt: now() };
+  });
+  return changed ? { ...db, rows } : db;
+}
+
+/** Icône d'une ligne (ADR 0021) : un emoji ou une image en pièce jointe ; `null` la retire. */
+export const setRowIcon = (db: DatabaseContent, rowId: string, icon: string | null) =>
+  changeRow(db, rowId, (row) => withRowIcon(row, icon));
+
+/** Couverture d'une ligne (ADR 0021), sous la forme d'une couverture de page ; `null` la retire. */
+export const setRowCover = (db: DatabaseContent, rowId: string, cover: PageCover | null) =>
+  changeRow(db, rowId, (row) => withRowCover(row, cover));
 
 /** Aperçu d'une ligne mis à jour après l'enregistrement de son contenu (affichage seulement). */
 export function setRowPreview(

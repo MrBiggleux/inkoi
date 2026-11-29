@@ -35,10 +35,21 @@ interface CoverPickerProps {
   onClose: () => void;
   onPick: (cover: Cover | null) => void;
   current: Cover | null;
+  /**
+   * Range l'image importée et rend ce que la couverture en garde. Par défaut, une `data:` réduite,
+   * gardée avec la page ; une ligne de base l'enregistre en pièce jointe (ADR 0020 et 0021).
+   */
+  saveImage?: (file: Blob) => Promise<string>;
 }
 
 /** Choix d'une couverture : dégradés et couleurs, image importée ou lien vers une image. */
-export function CoverPicker({ anchor, onClose, onPick, current }: CoverPickerProps) {
+export function CoverPicker({
+  anchor,
+  onClose,
+  onPick,
+  current,
+  saveImage = imageToDataUrl,
+}: CoverPickerProps) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('gallery');
   const [url, setUrl] = useState(
@@ -59,7 +70,7 @@ export function CoverPicker({ anchor, onClose, onPick, current }: CoverPickerPro
     if (!file.type.startsWith('image/')) return toast(t('cover.notAnImage'), 'error');
     setBusy(true);
     try {
-      pick({ type: 'image', value: await imageToDataUrl(file), y: 50 });
+      pick({ type: 'image', value: await saveImage(file), y: 50 });
     } catch {
       toast(t('cover.unreadable'), 'error');
     } finally {
@@ -193,11 +204,13 @@ function CoverLayout({
   onClose,
   cover,
   onChange,
+  titleOption,
 }: {
   anchor: HTMLElement | null;
   onClose: () => void;
   cover: Cover;
   onChange: (cover: Cover) => void;
+  titleOption: boolean;
 }) {
   const t = useT();
   return (
@@ -215,36 +228,48 @@ function CoverLayout({
           onChange={(height) => onChange({ ...cover, height })}
         />
       </div>
-      <div className="cover-layout-row">
-        <span>
-          {t('cover.titleOn')}
-          <small className="faint">{t('cover.titleOnHint')}</small>
-        </span>
-        <Switch
-          on={!!cover.title}
-          label={t('cover.titleOn')}
-          onChange={(title) => onChange({ ...cover, title })}
-        />
-      </div>
+      {titleOption && (
+        <div className="cover-layout-row">
+          <span>
+            {t('cover.titleOn')}
+            <small className="faint">{t('cover.titleOnHint')}</small>
+          </span>
+          <Switch
+            on={!!cover.title}
+            label={t('cover.titleOn')}
+            onChange={(title) => onChange({ ...cover, title })}
+          />
+        </div>
+      )}
     </Popover>
   );
 }
 
 /**
  * Bandeau de couverture en haut de la page, avec changement, repositionnement et disposition.
- * `children` : l'en-tête de la page quand le titre est posé sur la couverture.
+ * `children` : l'en-tête de la page quand le titre est posé sur la couverture. Sert aussi à la
+ * fiche d'une ligne de base (ADR 0021), dont l'image est une pièce jointe.
  */
 export function PageCover({
   cover,
   onChange,
   children,
   wide = false,
+  imageUrl,
+  saveImage,
+  titleOption = true,
 }: {
   cover: Cover;
   onChange: (cover: Cover | null) => void;
   children?: ReactNode;
   /** Page pleine largeur (base, tableur, dossier) : l'en-tête posé dessus suit cette largeur. */
   wide?: boolean;
+  /** Adresse résolue de l'image (pièce jointe), `null` en attendant ; absente : `cover.value`. */
+  imageUrl?: string | null;
+  /** Rangement d'une image importée (`CoverPicker`). */
+  saveImage?: (file: Blob) => Promise<string>;
+  /** Proposer « Titre sur la couverture » ; la fiche d'une ligne ne l'a pas. */
+  titleOption?: boolean;
 }) {
   const t = useT();
   const picker = useAnchor();
@@ -262,6 +287,12 @@ export function PageCover({
   const stop = () => {
     drag.current = null;
     setDraftY(null);
+  };
+  // Un choix fermé rend le focus au bouton qui l'a ouvert, au lieu de le laisser sur <body>.
+  const closing = (popover: typeof picker) => () => {
+    const button = popover.anchor;
+    popover.close();
+    button?.focus();
   };
 
   // Échap annule où que soit le focus (docs/UI.md §4).
@@ -319,7 +350,7 @@ export function PageCover({
     <motion.div
       ref={banner}
       className={`page-cover height-${coverHeight(cover)}${titleOn ? ' title-on' : ''}${wide ? ' wide' : ''}${repositioning ? ' repositioning' : ''}`}
-      style={coverStyle(repositioning ? { ...cover, y: draftY } : cover)}
+      style={coverStyle(repositioning ? { ...cover, y: draftY } : cover, imageUrl)}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       onPointerDown={onPointerDown}
@@ -377,15 +408,17 @@ export function PageCover({
       )}
       <CoverPicker
         anchor={picker.anchor}
-        onClose={picker.close}
+        onClose={closing(picker)}
         onPick={onChange}
         current={cover}
+        saveImage={saveImage}
       />
       <CoverLayout
         anchor={layout.anchor}
-        onClose={layout.close}
+        onClose={closing(layout)}
         cover={cover}
         onChange={onChange}
+        titleOption={titleOption}
       />
     </motion.div>
   );

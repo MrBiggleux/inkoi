@@ -1,11 +1,12 @@
 import { AlignLeft, ChevronRight, ImagePlus, MoreHorizontal, Tag } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { IconTile, PageTitleField } from '@/components/PageHead';
 import { PageIcon } from '@/components/PageIcon';
 import { isImageIcon } from '@/lib/pageIcon';
 import { kindInfo } from '@/components/kinds';
 import { CoverPicker } from '@/features/cover/PageCover';
-import { Popover, useAnchor } from '@/components/Popover';
+import { useAnchor } from '@/components/Popover';
 import { folderPalette, folderSettings } from '@/features/folders/model';
 import { useT } from '@/i18n';
 import { useDebouncedCallback } from '@/lib/hooks';
@@ -13,35 +14,13 @@ import { relativeTime } from '@/lib/time';
 import type { Page, PageCover, PageSummary } from '@/lib/types';
 import { useLibrary } from '@/store/library';
 import { ancestorsOf, takeTitleFocus, useWorkspace } from '@/store/workspace';
-import { IconPicker } from '@/features/icons/IconPicker';
 import { editDescription } from '@/store/descriptionEditor';
 import { PageTags } from '@/features/tags/PageTags';
 import { useTagUi } from '@/features/tags/store';
 import { PageDescription } from './PageDescription';
 import { PageMenu } from './PageMenu';
-import { oneLine } from './pageTitle';
 
 const NO_PARENTS: PageSummary[] = [];
-
-/**
- * Le curseur est-il sur la dernière ligne affichée du titre ? Lu dans la réplique du champ, qui
- * passe à la ligne aux mêmes endroits : une zone de texte ne dit pas où est son curseur à l'écran.
- */
-function onLastLine(replica: HTMLElement | null, offset: number): boolean {
-  const text = replica?.firstChild;
-  if (!text || text.nodeType !== Node.TEXT_NODE || !text.textContent) return true;
-  const length = text.textContent.length;
-  const lineTop = (at: number) => {
-    const start = Math.max(0, Math.min(at, length - 1));
-    const range = document.createRange();
-    range.setStart(text, start);
-    range.setEnd(text, start + 1);
-    // Sans moteur de mise en page (tests), pas de rectangles : une seule ligne.
-    const rects = range.getClientRects?.();
-    return rects?.length ? rects[rects.length - 1].top : 0;
-  };
-  return lineTop(offset) >= lineTop(length - 1) - 1;
-}
 
 /**
  * Fil d'Ariane (ADR 0019 §2) : les pages parentes, au-dessus du titre. Il a quitté la barre de
@@ -103,7 +82,6 @@ export function PageHeader({
     page.kind === 'folder' ? folderPalette(page.id, folderSettings(folderAppearance)) : undefined;
   const hasDescription = useLibrary((s) => !!s.metas.get(page.id)?.description);
   const hasTags = useLibrary((s) => !!s.metas.get(page.id)?.tags.length);
-  const picker = useAnchor();
   const menu = useAnchor();
   const coverPicker = useAnchor();
   // En-tête étroit : « Ajouter une couverture » passe par le menu de la page ; le choix s'ouvre
@@ -115,7 +93,6 @@ export function PageHeader({
   );
   // Page vierge tout juste créée : le curseur attend dans le titre, on la nomme sans clic.
   const titleInput = useRef<HTMLTextAreaElement>(null);
-  const titleReplica = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeTitleFocus(page.id)) titleInput.current?.focus();
   }, [page.id]);
@@ -130,7 +107,6 @@ export function PageHeader({
 
   const chooseIcon = (value: string | null) => {
     setIcon(value);
-    picker.close();
     void update(page.id, { icon: value });
   };
 
@@ -138,8 +114,11 @@ export function PageHeader({
     <header className={`page-header${onCover ? ' on-cover' : ''}`}>
       <Breadcrumb pageId={page.id} />
       <div className="page-header-top">
-        <button
-          className={`page-icon${tint ? ' folder-tile' : ''}`}
+        <IconTile
+          current={icon}
+          onPick={chooseIcon}
+          label={t('shell.pageHeader.changeIcon')}
+          className={tint ? 'folder-tile' : ''}
           style={
             tint &&
             ({
@@ -148,8 +127,6 @@ export function PageHeader({
               '--book-ink': tint.ink,
             } as CSSProperties)
           }
-          onClick={picker.toggle}
-          aria-label={t('shell.pageHeader.changeIcon')}
         >
           {isImageIcon(icon) ? (
             <PageIcon kind={page.kind} icon={icon} size={40} />
@@ -158,7 +135,7 @@ export function PageHeader({
           ) : (
             <PageIcon kind={page.kind} size={30} />
           )}
-        </button>
+        </IconTile>
         <div className="page-meta">
           <span className={`kind-pill kind-${page.kind}`}>
             <PageIcon kind={page.kind} size={12} />
@@ -210,55 +187,25 @@ export function PageHeader({
           />
         )}
       </div>
-      {/*
-        Titre : un champ d'une seule ligne de texte, mais qui passe à la ligne à l'écran et grandit
-        avec son contenu, pour rester entier quand la page est étroite. La réplique invisible,
-        superposée dans la même case de grille, lui donne sa hauteur (shell.css).
-        Astuce React : c'est le pendant d'un `cdkTextareaAutosize` d'Angular, sans mesure en
-        JavaScript : la grille CSS suit seule la largeur de la page.
-      */}
-      <div className="page-title-box">
-        <div ref={titleReplica} className="page-title page-title-replica" aria-hidden>
-          {title || t('common.untitled')}
-        </div>
-        <textarea
-          ref={titleInput}
-          className="page-title"
-          rows={1}
-          value={title}
-          placeholder={t('common.untitled')}
-          onChange={(e) => {
-            const value = oneLine(e.target.value);
-            setTitle(value);
-            saveTitle(value);
-          }}
-          onKeyDown={(e) => {
-            if ((e.key !== 'Enter' && e.key !== 'ArrowDown') || e.nativeEvent.isComposing) return;
-            // Flèche bas dans un titre sur plusieurs lignes : d'abord la ligne suivante du titre.
-            if (
-              e.key === 'ArrowDown' &&
-              title &&
-              !onLastLine(titleReplica.current, e.currentTarget.selectionStart)
-            )
-              return;
-            // Entrée ou flèche bas : du titre au texte de la page (document), comme sur une
-            // feuille. Entrée n'insère jamais de saut de ligne, quel que soit le type de page.
-            const editor = e.currentTarget
-              .closest('.page-scroll')
-              ?.querySelector<HTMLElement>('.page .editor-shell .ProseMirror');
-            if (e.key === 'Enter') e.preventDefault();
-            if (!editor) return;
-            e.preventDefault();
-            editor.focus();
-          }}
-        />
-      </div>
+      {/* Titre : champ partagé avec la fiche d'une ligne de base (`PageTitleField`). */}
+      <PageTitleField
+        inputRef={titleInput}
+        value={title}
+        placeholder={t('common.untitled')}
+        onChange={(value) => {
+          setTitle(value);
+          saveTitle(value);
+        }}
+        // Entrée ou flèche bas : du titre au texte de la page (document).
+        editorOf={(field) =>
+          field
+            .closest('.page-scroll')
+            ?.querySelector<HTMLElement>('.page .editor-shell .ProseMirror')
+        }
+      />
       {/* Titre sur la couverture : la description passe sous la couverture (PageView). */}
       {!onCover && <PageTags pageId={page.id} />}
       {!onCover && <PageDescription pageId={page.id} />}
-      <Popover anchor={picker.anchor} onClose={picker.close} className="icon-picker-popover">
-        <IconPicker current={icon} onPick={chooseIcon} />
-      </Popover>
     </header>
   );
 }

@@ -205,7 +205,10 @@ function IngredientsView({ node, updateAttributes, editor }: NodeViewProps) {
  * Lu dans la page au clic : le bloc ne connaît ni sa fiche ni sa page.
  */
 function recipeTitle(dom: HTMLElement): string {
-  const row = dom.closest('.row-drawer')?.querySelector<HTMLInputElement>('.row-title');
+  // Le titre de la fiche est celui d'une page (`RowHead`, ADR 0021) : un champ `.page-title`.
+  const row = dom
+    .closest('.row-drawer')
+    ?.querySelector<HTMLTextAreaElement>('.row-head textarea.page-title');
   if (row) return row.value.trim();
   const { pages, currentId } = useWorkspace.getState();
   return pages.find((p) => p.id === currentId)?.title ?? '';

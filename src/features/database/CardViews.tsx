@@ -16,6 +16,7 @@ import { GroupToggle } from './GroupToggle';
 import { groupCells, groupKey, groupProperty, viewGroups } from './groups';
 import type { DatabaseContent, Property, Row, SelectOption, View } from './model';
 import { addRow } from './ops';
+import { RowIcon } from './RowIcon';
 import { RowPreviewBadges } from './RowPreviewBadges';
 import { useScrollVirtualizer } from './scrollVirtualizer';
 import { cellText, formatDate, titleProperty } from './values';
@@ -90,7 +91,12 @@ function shownProperties(db: DatabaseContent, view: View, row: Row, skip: (strin
 function RowTitle({ db, row }: { db: DatabaseContent; row: Row }) {
   const t = useT();
   const title = String(row.cells[titleProperty(db).id] ?? '');
-  return <>{title || <span className="faint">{t('database.untitled')}</span>}</>;
+  return (
+    <>
+      <RowIcon icon={row.icon} />
+      {title || <span className="faint">{t('database.untitled')}</span>}
+    </>
+  );
 }
 
 const GalleryCard = memo(function GalleryCard({

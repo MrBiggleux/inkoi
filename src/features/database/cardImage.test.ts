@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardImageInRow, cardImageSource, firstImage } from './cardImage';
+import { cardCoverInRow, cardImageInRow, cardImageSource, firstImage } from './cardImage';
 import { fileNames, fileRefs, isImageFile } from './files';
 import type { DatabaseContent, Row, View } from './model';
 import { urlFiles } from './ops';
@@ -68,6 +68,26 @@ describe('image d’une carte', () => {
       cardImageInRow(db, view(), row({ g: [{ ref: 'd.pdf', name: 'd.pdf' }], f: [photo] })),
     ).toBe('p.jpg');
     expect(cardImageInRow(db, view(), row({}))).toBeUndefined();
+  });
+
+  it('couverture d’une ligne (ADR 0021) : la carte la montre, quelle que soit sa forme', () => {
+    const photo = { ref: 'p.jpg', name: 'p.jpg' };
+    // Image et son allure : la même image qu'avant, avec sa position.
+    const image: Row = { ...row({ f: [photo] }, 'c.png'), coverLook: { y: 30 } };
+    expect(cardImageInRow(db, view(), image)).toBe('c.png');
+    expect(cardCoverInRow(view(), image)).toEqual({ type: 'image', value: 'c.png', y: 30 });
+    // Dégradé : il remplit le cadre de la carte ; la photo d'une recette, elle, se cherche plus loin.
+    const gradient: Row = {
+      ...row({ f: [photo] }),
+      coverLook: { type: 'gradient', value: 'aurore' },
+    };
+    expect(cardCoverInRow(view(), gradient)).toEqual({ type: 'gradient', value: 'aurore' });
+    expect(cardImageInRow(db, view(), gradient)).toBe('p.jpg');
+    // Une vue qui ne prend pas la couverture (aucune image, propriété choisie, kanban par défaut).
+    expect(cardCoverInRow(view({ card: { image: 'none' } }), gradient)).toBeNull();
+    expect(cardCoverInRow(view({ card: { image: 'content' } }), image)).toBeNull();
+    expect(cardCoverInRow(view({ type: 'board' }), image)).toBeNull();
+    expect(cardCoverInRow(view(), row({}))).toBeNull();
   });
 
   it('propriété choisie, aucune, contenu', () => {

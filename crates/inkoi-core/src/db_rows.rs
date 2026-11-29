@@ -1018,6 +1018,93 @@ mod tests {
         assert_eq!(store.row_content(&id, "r1").unwrap(), Some(doc("Gardé")));
     }
 
+    /// Lignes de l'ADR 0021 : une icône, une image de couverture et son allure, un dégradé seul,
+    /// une ligne sans rien ; et, pour ce que d'autres versions pourraient écrire, une couverture
+    /// en objet et un champ inconnu.
+    fn rows_with_a_look() -> Vec<Value> {
+        let mut image = row("a", "Image");
+        image["icon"] = json!("🦊");
+        image["cover"] = json!("3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg");
+        image["coverLook"] = json!({ "y": 30, "height": "large" });
+        let mut gradient = row("b", "Dégradé");
+        gradient["icon"] = json!("7c1d9a52-4e0b-4f6a-8d2e-5b3c1a9f0e44.png");
+        gradient["coverLook"] = json!({ "type": "gradient", "value": "aurore" });
+        let mut other = row("d", "Autre version");
+        other["cover"] = json!({ "type": "color", "value": "#3f5170", "height": "small" });
+        other["futur"] = json!({ "lot": "R1.2", "id": "pas celui de la ligne" });
+        vec![image, gradient, row("c", "Sans rien"), other]
+    }
+
+    /// Icône et couverture d'une ligne (ADR 0021) : des champs du JSON `data`, que le cœur ne
+    /// lit pas et garde tels quels dans tous ses chemins. C'est aussi ce que fait le cœur d'un
+    /// appareil resté sur une version d'avant : ce code n'a pas changé avec le lot R1.1.
+    #[test]
+    fn row_icon_and_cover_are_kept_on_every_path() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let id = base(&store);
+        let rows = rows_with_a_look();
+        let full = content(rows.clone());
+        write(&store, &id, full.clone());
+        // Lecture : la page entière, et celle qu'ouvre l'interface (aperçu à la place du contenu).
+        assert_eq!(store.get_page(&id).unwrap().content, full);
+        let mut light = store.get_page(&id).unwrap().content;
+        light_rows(&mut light);
+        assert_eq!(light, full);
+        // Une ligne sans icône ni couverture est rangée sans une clé de plus.
+        let stored: Vec<Value> = store
+            .stored_rows(&id)
+            .unwrap()
+            .iter()
+            .map(|data| serde_json::from_str(data).unwrap())
+            .collect();
+        assert_eq!(stored, rows);
+        assert_eq!(stored[2], row("c", "Sans rien"));
+
+        // Cellule modifiée, telle que l'interface la renvoie : les autres champs de la ligne restent.
+        let mut edited = rows.clone();
+        edited[0]["cells"]["t"] = json!("Image renommée");
+        edited[0]["updatedAt"] = json!("2026-11-29");
+        write(&store, &id, content(edited.clone()));
+        assert_eq!(store.get_page(&id).unwrap().content["rows"], json!(edited));
+
+        // Lignes déplacées, une ligne insérée au milieu, une ligne retirée.
+        edited.swap(0, 3);
+        edited.insert(1, row("e", "Nouvelle"));
+        edited.remove(3);
+        write(&store, &id, content(edited.clone()));
+        assert_eq!(store.get_page(&id).unwrap().content["rows"], json!(edited));
+
+        // Contenu riche enregistré par la fiche : la ligne elle-même n'est pas touchée.
+        store.set_row_content(&id, "a", Some(doc("Détail"))).unwrap();
+        let mut light = store.get_page(&id).unwrap().content;
+        light_rows(&mut light);
+        let mut with_preview = edited.clone();
+        let at = with_preview.iter().position(|r| r["id"] == "a").unwrap();
+        with_preview[at]["preview"] = json!({ "text": "Détail" });
+        assert_eq!(light["rows"], json!(with_preview));
+        // La base renvoyée par l'interface (aperçu compris) puis relue : rien de perdu.
+        write(&store, &id, light);
+        let mut expected = edited.clone();
+        expected[at]["content"] = doc("Détail");
+        assert_eq!(store.get_page(&id).unwrap().content["rows"], json!(expected));
+
+        // Version enregistrée, base vidée de ses icônes, puis version restaurée.
+        let version = store
+            .create_version(&id, crate::versions::VersionOrigin::Manual, None)
+            .unwrap();
+        write(&store, &id, content(vec![row("a", "Sans icône")]));
+        store.restore_version(&version.id).unwrap();
+        assert_eq!(store.get_page(&id).unwrap().content["rows"], json!(expected));
+
+        // Corbeille aller-retour, puis réception par un autre appareil (synchronisation, archive).
+        store.trash_page(&id).unwrap();
+        store.trash_restore(&id, None).unwrap();
+        assert_eq!(store.get_page(&id).unwrap().content["rows"], json!(expected));
+        let other = SqliteStore::open_in_memory().unwrap();
+        other.import_page(&store.get_page(&id).unwrap()).unwrap();
+        assert_eq!(other.get_page(&id).unwrap().content["rows"], json!(expected));
+    }
+
     #[test]
     fn unusual_rows_stay_in_the_content() {
         let store = SqliteStore::open_in_memory().unwrap();

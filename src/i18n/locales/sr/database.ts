@@ -312,6 +312,9 @@ export const database: Messages['database'] = {
     tasksProgress: 'Označeno {done} od {total}',
     ticketStatus: '{key}: {status}',
     dates: 'Napravljeno {created} · izmenjeno {updated}',
+    addIcon: 'Dodaj ikonu',
+    iconTitle: 'Ikona reda',
+    removeIcon: 'Ukloni ikonu',
   },
   views: {
     table: 'Tabela',

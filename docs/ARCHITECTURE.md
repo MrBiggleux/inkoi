@@ -205,6 +205,43 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     (`core.rowNotes`, en transaction, après la sauvegarde) et à la réception d'une ligne d'une version plus ancienne.
     Fiche : `RowDrawer` + `RowContentEditor` (l'éditeur des documents, chargé à la demande), en pleine page au besoin ;
     exports : le tableau puis une section par fiche (`databaseDocument`), contenu lu par `withRowContents`.
+  - **Ligne ouverte comme une page** ([ADR 0021](adr/0021-lignes-ouvertes-comme-des-pages.md), lot R1.1) : une ligne a
+    une icône et une couverture, sans changer de stockage. Ce sont trois champs optionnels du JSON `data` de sa ligne,
+    que le cœur ne lit pas et garde tels quels dans tous ses chemins (lecture, cellule modifiée, lignes déplacées,
+    contenu de la fiche, versions, corbeille, synchronisation, archive : `row_icon_and_cover_are_kept_on_every_path`) ;
+    aucune migration, et une ligne qui ne les a pas ne porte aucune clé de plus.
+    - `icon` : un emoji, ou une image (pièce jointe, adresse `https:`).
+    - `cover` : l'image de couverture (pièce jointe ou adresse), **toujours une chaîne**, comme avant l'ADR.
+    - `coverLook` : avec une image, sa position et la hauteur du bandeau (`{ y, height }`) ; sans image, le dégradé
+      ou la couleur (`{ type: "gradient" | "color", value, height }`).
+
+    La couverture d'une page est un objet (`PageCover`) ; celle d'une ligne garde sa chaîne pour les appareils restés
+    sur une version d'avant, qui lisent `cover` comme une image : un objet à cet endroit leur ferait perdre l'image
+    des cartes et la photo d'une recette, et refuser le livre de recettes (le cœur y attend une chaîne). `rowLook.ts`
+    porte la seule lecture (`rowCover`, qui rend un `PageCover` : cartes, fiche, recettes) et l'écriture
+    (`withRowCover`, `withRowIcon`, opérations `setRowCover` et `setRowIcon`) ; une couverture de page trouvée dans
+    `cover` se lit aussi, sans jamais être écrite. Copier une ligne copie son icône et sa couverture. Un ancien
+    appareil garde ces champs quand il modifie une cellule, déplace une ligne ou change une propriété (l'interface
+    recopie la ligne, le cœur réécrit son JSON) ; seule sa copie d'une ligne les perd.
+    - **Images** (`rowImages.ts`) : une image choisie pour la couverture ou l'icône est enregistrée en pièce jointe
+      (ADR 0020), jamais en `data:` dans la ligne, relue en entier à chaque ouverture de la base. Une `data:` déjà
+      là (recettes d'exemple, anciens imports) reste lue.
+    - **Fiche** (`RowHead.tsx`) : de haut en bas, couverture, icône, titre, propriétés, contenu, avec les composants
+      de l'en-tête d'une page : `PageCover` (qui reçoit l'adresse résolue de la pièce jointe et le rangement de
+      l'image ; pas d'option « titre sur la couverture »), `IconTile` et `PageTitleField`
+      (`components/PageHead.tsx`, extraits de `PageHeader`). Le titre s'écrit dans la base en quittant le champ, et à
+      la fermeture de la fiche s'il est en attente ; Entrée mène au contenu, comme dans une page. Échap ferme la
+      fiche depuis son contenu aussi : ProseMirror annule toujours le comportement par défaut de la touche, la fiche
+      regarde donc si un menu de l'éditeur (`.slash-anchor`) était ouvert quand elle a été pressée, au lieu de se
+      fier à `defaultPrevented`. Recette (D7.4) : sa photo ne s'affiche plus si elle est la couverture, déjà en
+      bandeau.
+    - **Vues** (`RowIcon.tsx`) : l'icône devant le titre dans le tableau, la liste, le kanban, la galerie, le blog,
+      le calendrier, la chronologie et les pastilles de relation ; rien n'est rendu pour une ligne sans icône. Les
+      cartes montrent la couverture quelle que soit sa forme (`cardCoverInRow`).
+    - **Recherche** : un résultat trouvé dans une ligne porte `row` (`SearchRow` : titre et icône, lus par
+      `search_row` pour les seuls résultats gardés, un par base au plus) ; la palette l'affiche comme une page, sa
+      base en précision.
+
   - **Filtres et tris** : mêmes règles dans les vues (`visibleRows`) et dans le cœur (`database.rs`, `query_rows` :
     SQLite ne sort que les cellules utiles), vérifiées par la suite de cas partagée
     `crates/inkoi-core/tests/fixtures/database_queries.json`. Tri par clés calculées une fois par ligne, texte comparé

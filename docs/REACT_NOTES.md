@@ -120,6 +120,12 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Champ non contrôlé avec `key`** (`portfolio/Viewer.tsx`) : `defaultValue` + `onBlur` enregistre le titre sans
   état React ; `key={item.id}` recrée le champ quand on passe à l'élément suivant, ce qui remet la valeur à jour.
   Plus simple qu'un `useState` resynchronisé par un `useEffect`, et sans rendu à chaque frappe.
+- **Écrire en quittant, et au démontage** (`database/RowHead.tsx`) : le titre d'une fiche vit dans un `useState`
+  pendant la frappe et n'est écrit dans la base qu'à la perte du focus (`onBlur`), car chaque écriture recalcule les
+  lignes visibles. Un champ démonté ne reçoit pas toujours `blur` : le nettoyage d'un effet sans dépendance
+  (`useEffect(() => { return () => écrire(); }, [])`) écrit ce qui reste. Il lit la dernière valeur dans une `ref` mise à jour
+  après chaque rendu, sans quoi il verrait celle du premier. C'est le `ngOnDestroy` d'Angular, avec la contrainte
+  des fermetures en plus.
 - **Enfants reçus en `children`** (`app/AppShell.tsx`) : le conteneur de la coque s'abonne à la teinte de la page,
   mais la barre de titre, les panneaux et la page sont créés par `App` et lui arrivent en `children`. Quand la teinte
   change, seul `AppShell` est rendu de nouveau : React retrouve les mêmes éléments et saute leurs sous-arbres. C'est

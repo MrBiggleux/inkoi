@@ -238,6 +238,40 @@ Chaque changement de la base (vue, groupe replié, ligne créée) est suivi, ava
 127 ms qui commence 500 ms plus tard : l'enregistrement différé de la base (`usePageSaver`) par le moteur de
 démonstration, hors du rendu.
 
+Lignes ouvertes comme des pages (ADR 0021, lot R1.1, 29 novembre 2026) : même méthode et même base de 20 000 lignes,
+trois passages alternés avant et après sur la même machine, puis la même base avec une icône sur chacune des 20 000
+lignes. Une ligne sans icône ne rend rien de plus ; une icône est un élément en ligne dans la cellule du titre, et
+la ligne garde sa hauteur.
+
+| Opération                                      | Avant                       | Après, sans icône           | Après, une icône par ligne  |
+| ---------------------------------------------- | --------------------------- | --------------------------- | --------------------------- |
+| Ouverture de la page (clic au tableau dessiné) | 378 à 410, puis 87 à 134 ms | 383 à 403, puis 84 à 118 ms | 394 à 404, puis 93 à 123 ms |
+| Lignes montées                                 | 17                          | 17                          | 17                          |
+| Défilement, 120 images d'un cran de 300 px     | 16,7 ms, aucune > 20        | 16,7 ms, aucune > 20        | 16,7 ms, aucune > 20        |
+| Saut en bas de la base                         | 25 à 32 ms                  | 29 à 36 ms                  | 27 à 35 ms                  |
+| Passage à la vue regroupée par une sélection   | 63 à 127 ms                 | 64 à 125 ms                 | 78 à 123 ms                 |
+| Passage à la vue regroupée par des étiquettes  | 77 à 96 ms                  | 79 à 81 ms                  | 79 à 92 ms                  |
+
+Les fourchettes se recouvrent : pas de régression mesurable, et aucune tâche longue pendant le défilement.
+
+Cœur, `cargo run --release -p inkoi-core --example perf`, quatre passages alternés avec `main` : un résultat de
+recherche trouvé dans une ligne porte désormais le titre et l'icône de cette ligne (`search_row`), lus dans `db_rows`
+pour les seuls résultats gardés, un par base au plus. La lecture parcourt les lignes de la base trouvée (`instr` sur
+l'identifiant, puis `json_extract` sur les rares lignes qui le citent) : environ 4 ms pour la base de 20 000 lignes.
+
+| Opération (froid / chaud, ms)                                | Avant (`main`)            | Après                     | Cible |
+| ------------------------------------------------------------ | ------------------------- | ------------------------- | ----: |
+| Recherche dans le contenu (FTS5, 50 résultats)               | 16,8 à 17,5 / 7,7 à 8,1   | 19,8 à 21,0 / 11,5 à 12,1 |    50 |
+| Recherche dans un espace                                     | 10,5 à 10,9 / 8,4 à 9,3   | 13,8 à 15,5 / 12,0 à 14,1 |    50 |
+| Recherche pendant la frappe (préfixe)                        | 8,0 à 8,4 / 7,9 à 8,2     | 11,7 à 12,3 / 11,7 à 12,4 |    50 |
+| Recherche d'une ligne de la base de 20 000 lignes (nouvelle) | —                         | 9,9 à 11,0 / 7,2 à 7,8    |    50 |
+| Ouverture de la base de 20 000 lignes (lecture)              | 29,3 à 30,4 / 23,6 à 25,1 | 29,8 à 34,1 / 24,5 à 34,8 |     — |
+| Enregistrement d'une cellule de la base de 20 000 lignes     | 39,9 à 41,6 / 32,1 à 33,5 | 39,9 à 43,9 / 32,0 à 36,1 |   100 |
+
+La recherche coûte donc 3 à 4 ms de plus quand la base de 20 000 lignes est parmi les résultats, et reste quatre fois
+sous la cible. Une table d'index des lignes par identifiant l'éviterait, au prix d'une migration : non retenu pour ce
+lot, qui ne change pas le stockage. Lecture et écriture de la base : inchangées (le cœur ne lit pas ces champs).
+
 ### Kanban et arbre des pages virtualisés (audit, lot 5)
 
 Moteur de démonstration, Chromium sans écran (Playwright, fenêtre de 1 400 × 900), même machine, 21 novembre 2026.

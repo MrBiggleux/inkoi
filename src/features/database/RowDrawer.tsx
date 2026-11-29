@@ -8,7 +8,9 @@ import { Cell } from './Cell';
 import { useDatabase } from './context';
 import type { CellValue } from './model';
 import { PropertyIcon } from './icons';
-import { addRow, deleteRow, duplicateRow, setCell } from './ops';
+import { addRow, deleteRow, duplicateRow } from './ops';
+import { RowHead } from './RowHead';
+import { rowCover } from './rowLook';
 import { titleProperty } from './values';
 import { readRowLayout } from '@/features/recipes/model';
 import { RecipeChips, RecipePhoto, RecipePrintButton } from '@/features/recipes/RecipeParts';
@@ -32,6 +34,7 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
   const title = titleProperty(db);
   // Fiche mise en page (D7.4) : livre de recettes.
   const layout = readRowLayout(db);
+  const cover = row ? rowCover(row) : null;
   const close = () => {
     setExpanded(false);
     setOpenRow(null);
@@ -44,6 +47,8 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
    * mise à jour dans un effet, pour toujours appeler la version du dernier rendu sans se réabonner.
    */
   const drawer = useRef<HTMLElement>(null);
+  // Un menu de l'éditeur était-il ouvert quand Échap a été pressée ? (voir `onKeyDownCapture`)
+  const editorMenu = useRef(false);
   const closeRef = useRef(close);
   useEffect(() => {
     closeRef.current = close;
@@ -54,8 +59,13 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (drawer.current?.contains(e.target as Node)) return;
-      // Une liste, un menu ou une fenêtre ouverte par-dessus se ferme d'abord (comme `Modal`).
-      if (document.querySelector('.select-popover, .popover, .context-menu, [aria-modal="true"]'))
+      // Une liste, un menu ou une fenêtre ouverte par-dessus se ferme d'abord (comme `Modal`) ;
+      // de même, le repositionnement de la couverture s'annule avant que la fiche se ferme.
+      if (
+        document.querySelector(
+          '.select-popover, .popover, .context-menu, [aria-modal="true"], .page-cover.repositioning',
+        )
+      )
         return;
       closeRef.current();
     };
@@ -132,10 +142,24 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
             initial={{ x: 40, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}
+            onKeyDownCapture={(e) => {
+              // Lu avant l'éditeur : son menu (commande « / », mention, emoji) se ferme en
+              // traitant la touche, et n'est plus là quand elle remonte jusqu'ici.
+              if (e.key === 'Escape')
+                editorMenu.current = !!document.querySelector('.slash-anchor');
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
-                // Un menu de l'éditeur (commande « / »…) se ferme d'abord.
-                if (e.defaultPrevented) return;
+                /*
+                 * Un menu de l'éditeur se ferme d'abord. Dans le texte du contenu, ProseMirror
+                 * annule toujours le comportement par défaut d'Échap (`captureKeyDown`) :
+                 * `defaultPrevented` n'y dit donc rien, et la fiche ne se fermait jamais depuis
+                 * son contenu. On s'y fie ailleurs (champ d'un bloc, liste ouverte).
+                 */
+                const inText = (e.target as Element).classList?.contains('ProseMirror');
+                if (inText ? editorMenu.current : e.defaultPrevented) return;
+                // Couverture en cours de repositionnement : Échap l'annule (`PageCover`).
+                if (e.currentTarget.querySelector('.page-cover.repositioning')) return;
                 if (expanded) setExpanded(false);
                 else close();
               }
@@ -207,18 +231,15 @@ export function RowDrawer({ rowId }: { rowId: string | null }) {
                 <X size={16} />
               </button>
             </header>
-            <div className={`drawer-body${layout ? ' recipe-sheet' : ''}`}>
-              {layout && <RecipePhoto pageId={pageId} db={db} row={row} />}
-              <input
-                className="row-title"
-                autoFocus={!row.cells[title.id]}
-                placeholder={t('database.untitled')}
-                defaultValue={String(row.cells[title.id] ?? '')}
-                onBlur={(e) =>
-                  change((d) => setCell(d, row.id, title.id, e.target.value.trim() || null))
-                }
-                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-              />
+            <div
+              className={`drawer-body row-sheet${layout ? ' recipe-sheet' : ''}${cover ? ' has-cover' : ''}`}
+            >
+              {/* En-tête d'une page (ADR 0021) : couverture, icône, titre. */}
+              <RowHead row={row} />
+              {/* Recette : sa photo, sauf si c'est la couverture, déjà en bandeau au-dessus. */}
+              {layout && cover?.type !== 'image' && (
+                <RecipePhoto pageId={pageId} db={db} row={row} />
+              )}
               {layout && <RecipeChips db={db} row={row} />}
               {/* Recette : les propriétés se replient sous les pastilles, la recette d'abord. */}
               {layout ? (

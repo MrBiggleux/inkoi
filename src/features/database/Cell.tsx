@@ -11,6 +11,7 @@ import type { CellValue, Property, Row } from './model';
 import { OptionPicker, Tag } from './OptionPicker';
 import { FilesCell } from './FilesCell';
 import { RelationCell } from './RelationCell';
+import { RowIcon } from './RowIcon';
 import { useRelationVersion } from './relations';
 import { setCell } from './ops';
 import { useDatabase } from './context';
@@ -208,6 +209,8 @@ export function Cell({ row, property, variant = 'table', autoEdit = false }: Cel
           onKeyDown={(e) => e.key === 'Enter' && setEditing(true)}
         >
           {isWeb && <Favicon src={faviconOf(href)} size={13} />}
+          {/* Icône de la ligne devant son titre (ADR 0021) ; rien sans icône. */}
+          {property.type === 'title' && <RowIcon icon={row.icon} />}
           {text ? (
             isWeb ? (
               <LinkHover url={href}>

@@ -45,6 +45,7 @@ import { openSpaceDialog } from '@/features/spaces/dialogs';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PageIcon } from '@/components/PageIcon';
+import { RowIcon } from '@/features/database/RowIcon';
 import { KIND_INFO, kindInfo } from '@/components/kinds';
 import { useActiveEditor } from '@/features/editor/activeEditor';
 import { useFindUi } from '@/features/editor/findUi';
@@ -670,12 +671,20 @@ function PaletteContent() {
         const page = pages.find((p) => p.id === hit.pageId);
         if (!page || !hit.block) return [];
         const elsewhere = hasSpaces && hit.spaceId !== current;
+        // Ligne d'une base (ADR 0021) : le résultat porte son titre et son icône, comme une page,
+        // et sa base en précision. Une ligne sans icône garde celle de sa base.
+        const base = page.title || t('common.untitled');
+        const place = [hit.row && base, elsewhere && spaceLabel(hit.spaceId)].filter(Boolean);
         return [
           {
             id: `hit:${hit.pageId}:${hit.block}`,
-            label: page.title || t('common.untitled'),
-            hint: elsewhere ? spaceLabel(hit.spaceId) : '',
-            icon: <PageIcon kind={page.kind} icon={page.icon} size={16} />,
+            label: hit.row ? hit.row.title || t('common.untitled') : base,
+            hint: place.join(' · '),
+            icon: hit.row?.icon ? (
+              <RowIcon icon={hit.row.icon} size={16} />
+            ) : (
+              <PageIcon kind={page.kind} icon={page.icon} size={16} />
+            ),
             snippet: hit.snippet,
             elsewhere,
             run: () => openSearchHit(hit),

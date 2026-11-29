@@ -11,6 +11,21 @@ import { kindInfo } from './kinds';
  */
 const EMOJI_SCALE = isMac ? 0.8 : 1;
 
+/** Image d'une icône (page, ou ligne de base dont l'image est une pièce jointe déjà résolue). */
+export function IconImage({ src, size }: { src: string; size: number }) {
+  return (
+    <img
+      className="page-icon-img"
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
 /** Icône d'une page : son émoji ou son image s'il y en a une, sinon l'icône colorée de son type. */
 export function PageIcon({
   kind,
@@ -21,19 +36,7 @@ export function PageIcon({
   icon?: string | null;
   size?: number;
 }) {
-  if (isImageIcon(icon)) {
-    return (
-      <img
-        className="page-icon-img"
-        src={icon}
-        alt=""
-        width={size}
-        height={size}
-        draggable={false}
-        style={{ width: size, height: size }}
-      />
-    );
-  }
+  if (isImageIcon(icon)) return <IconImage src={icon} size={size} />;
   if (icon) {
     const box = size + 2;
     return (

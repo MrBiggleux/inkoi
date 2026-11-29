@@ -15,6 +15,7 @@ import {
   toggleRelation,
   useRelationVersion,
 } from './relations';
+import { RowIcon } from './RowIcon';
 
 const normalize = (s: string) =>
   s
@@ -69,6 +70,7 @@ export function RelationCell({
             }}
           >
             <ArrowUpRight size={11} aria-hidden />
+            <RowIcon icon={r.icon} size={12} />
             {(target && rowTitle(target, r)) || t('database.untitled')}
           </button>
         ))}
@@ -127,7 +129,7 @@ function RelationPicker({
     const q = normalize(query.trim());
     return target.rows
       .filter((r) => !(self && r.id === rowId))
-      .map((r) => ({ id: r.id, title: rowTitle(target, r) }))
+      .map((r) => ({ id: r.id, title: rowTitle(target, r), icon: r.icon }))
       .filter((r) => !q || normalize(r.title).includes(q))
       .slice(0, PICKER_LIMIT);
   }, [target, query, self, rowId]);
@@ -156,7 +158,10 @@ function RelationPicker({
             className="menu-item"
             onClick={() => toggle(c.id)}
           >
-            <span className="label">{c.title || t('database.untitled')}</span>
+            <span className="label">
+              <RowIcon icon={c.icon} />
+              {c.title || t('database.untitled')}
+            </span>
             <span className="spacer" />
             {selected.has(c.id) && <Check size={14} />}
           </button>

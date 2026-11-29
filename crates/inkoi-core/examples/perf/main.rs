@@ -466,6 +466,27 @@ fn run(dir: &Path) {
         Some(50.0),
         "dernier mot en début de mot",
     );
+    // Ligne d'une base (ADR 0021) : le résultat porte le titre et l'icône de sa ligne, lus dans
+    // la base de 20 000 lignes. On cherche le titre de sa dernière ligne, la plus loin à lire.
+    let last_title = store.get_page(&marks.heavy_database).expect("base").content["rows"]
+        .as_array()
+        .and_then(|rows| rows.last())
+        .and_then(|row| row["cells"]["title"].as_str())
+        .unwrap_or_default()
+        .to_owned();
+    let (cold, warm, found) = twice(|| store.search(&last_title, 50).expect("recherche"));
+    assert!(
+        found
+            .iter()
+            .any(|hit| hit.page_id == marks.heavy_database && hit.row.is_some()),
+        "la ligne trouvée dans la base de référence porte son titre"
+    );
+    add(
+        "Recherche d'une ligne de la base de 20 000 lignes (titre et icône de la ligne)",
+        (cold, warm),
+        Some(50.0),
+        "ADR 0021 : une lecture par base trouvée, `instr` avant `json_extract`",
+    );
     add(
         "Recherche en relisant toutes les pages (avant #5)",
         full_scan,

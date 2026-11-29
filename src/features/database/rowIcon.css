@@ -1,0 +1,39 @@
+/*
+ * Icône d'une ligne de base devant son titre (ADR 0021), dans toutes les vues, les pastilles de
+ * relation et la recherche. Feuille à part, chargée par `RowIcon` : la palette de commandes
+ * l'affiche sans qu'aucune base ait été ouverte. Une ligne sans icône ne rend rien : aucune place
+ * n'est réservée.
+ */
+.row-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  /* Pas plus haute que le texte : la case de l'emoji (18 px) déborde sans agrandir la ligne, et
+     un titre garde la même hauteur avec ou sans icône. */
+  height: 1em;
+  margin-right: 6px;
+  /* Centre de la case sur le milieu de la ligne de texte : un emoji et une image ont des lignes
+     de base différentes, leur milieu est le même. `middle` vise le milieu des minuscules, un
+     pixel sous celui du texte. */
+  position: relative;
+  top: -1px;
+  vertical-align: middle;
+}
+/* Rangée flexible (cellule du tableau, évènement, pastille) : son propre écart suffit presque. */
+.cell-text .row-icon,
+.event-chip .row-icon,
+.relation-chip .row-icon {
+  top: 0;
+  margin-right: 2px;
+}
+/* Palette de commandes : l'icône occupe seule sa case. */
+.palette-icon .row-icon {
+  top: 0;
+  margin-right: 0;
+}
+/* Pièce jointe pas encore lue : la case garde sa place, le titre ne saute pas. */
+.row-icon-wait {
+  display: inline-block;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+}

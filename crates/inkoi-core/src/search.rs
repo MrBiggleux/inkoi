@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -319,6 +319,21 @@ pub struct SearchHit {
     pub block: String,
     /// Extrait, passages trouvés entre [`MARK_START`] et [`MARK_END`].
     pub snippet: String,
+    /// Ligne trouvée (`r:<id>`, ADR 0021) : son titre et son icône, pour l'afficher comme une
+    /// page. Absente pour un autre passage, ou pour une ligne gardée dans le JSON de la base.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<SearchRow>,
+}
+
+/// Ligne d'une base dans un résultat de recherche (ADR 0021).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchRow {
+    /// Titre de la ligne (`''` sans titre).
+    pub title: String,
+    /// Icône de la ligne : emoji, pièce jointe ou adresse.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// Requête FTS5 à partir d'une saisie libre : chaque mot entre guillemets (aucun opérateur
@@ -555,6 +570,7 @@ impl SqliteStore {
                 block: r.get(1)?,
                 snippet: r.get(2)?,
                 space_id: r.get(3)?,
+                row: None,
             })
         })?;
         let mut seen = HashSet::new();
@@ -568,7 +584,54 @@ impl SqliteStore {
                 }
             }
         }
+        // Lignes trouvées : leur titre et leur icône (ADR 0021). Un seul résultat par page, donc
+        // au plus une lecture par base, sur les résultats gardés seulement.
+        for hit in &mut hits {
+            if let Some(row_id) = hit.block.strip_prefix("r:") {
+                hit.row = self.search_row(&hit.page_id, row_id)?;
+            }
+        }
         Ok(hits)
+    }
+
+    /// Titre et icône d'une ligne rangée dans `db_rows`.
+    fn search_row(&self, page_id: &str, row_id: &str) -> Result<Option<SearchRow>> {
+        // `instr` écarte les autres lignes sans analyser leur JSON : `json_extract` ne lit que
+        // les rares lignes qui citent cet identifiant (la ligne, ou une relation vers elle).
+        let needle = format!("\"id\":{}", Value::from(row_id));
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT d.data, json_extract(p.content, '$.properties')
+             FROM db_rows d JOIN pages p ON p.id = d.page_id
+             WHERE d.page_id = ?1 AND instr(d.data, ?3) > 0 AND json_extract(d.data, '$.id') = ?2
+             LIMIT 1",
+        )?;
+        let found: Option<(String, Option<String>)> = stmt
+            .query_row(params![page_id, row_id, needle], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let Some((data, properties)) = found else {
+            return Ok(None);
+        };
+        let row: Value = serde_json::from_str(&data).unwrap_or(Value::Null);
+        let properties: Value = properties
+            .and_then(|p| serde_json::from_str(&p).ok())
+            .unwrap_or(Value::Null);
+        // Même règle que l'interface (`titleProperty`) : la première propriété `title`, sinon la première.
+        let properties = properties.as_array().map_or(&[][..], Vec::as_slice);
+        let title = properties
+            .iter()
+            .find(|p| p.get("type").and_then(Value::as_str) == Some("title"))
+            .or_else(|| properties.first())
+            .and_then(|p| p.get("id"))
+            .and_then(Value::as_str)
+            .and_then(|id| row.get("cells")?.get(id)?.as_str())
+            .unwrap_or_default()
+            .to_owned();
+        let icon = row
+            .get("icon")
+            .and_then(Value::as_str)
+            .filter(|icon| !icon.is_empty())
+            .map(str::to_owned);
+        Ok(Some(SearchRow { title, icon }))
     }
 }
 
@@ -772,6 +835,71 @@ mod tests {
     }
 
     /// Base au schéma 9 : la migration n° 10 indexe titres et contenus existants.
+    /// Ligne trouvée (ADR 0021) : le résultat porte son titre et son icône ; une ligne sans icône
+    /// n'en porte pas, et un passage d'un document n'a pas de ligne.
+    #[test]
+    fn a_row_hit_carries_its_title_and_icon() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let row = |id: &str, name: &str, note: &str| json!({ "id": id, "cells": { "n": note, "t": name }, "createdAt": "2026-11-29", "updatedAt": "2026-11-29" });
+        let mut fox = row("r1", "Recommandations de lecture", "romans conseillés par Sarah");
+        fox["icon"] = json!("🦊");
+        // Une relation vers `r1` cite son identifiant sans être la ligne cherchée.
+        let mut linked = row("r2", "Idées de voyage", "Lisbonne au printemps");
+        linked["cells"]["rel"] = json!(["r1"]);
+        let odd = row("a\"b", "Guillemets", "identifiant échappé dans le JSON");
+        let base = page(
+            &store,
+            "Carnet",
+            PageKind::Database,
+            json!({
+                "properties": [
+                    { "id": "n", "name": "Résumé", "type": "text" },
+                    { "id": "t", "name": "Note", "type": "title" },
+                    { "id": "rel", "name": "Voir aussi", "type": "relation" }
+                ],
+                "rows": [linked, fox, odd],
+                "views": []
+            }),
+        );
+        let hit = &store.search("Sarah", 10).unwrap()[0];
+        assert_eq!((hit.page_id.as_str(), hit.block.as_str()), (base.as_str(), "r:r1"));
+        assert_eq!(
+            hit.row,
+            Some(SearchRow {
+                title: "Recommandations de lecture".into(),
+                icon: Some("🦊".into())
+            })
+        );
+        let plain = &store.search("Lisbonne", 10).unwrap()[0];
+        assert_eq!(
+            plain.row,
+            Some(SearchRow {
+                title: "Idées de voyage".into(),
+                icon: None
+            })
+        );
+        assert_eq!(
+            store.search("échappé", 10).unwrap()[0]
+                .row
+                .as_ref()
+                .map(|r| r.title.as_str()),
+            Some("Guillemets")
+        );
+        // Une ligne sans icône n'ajoute pas de clé ; un résultat sans ligne non plus.
+        let sent = serde_json::to_value(plain).unwrap();
+        assert_eq!(sent["row"], json!({ "title": "Idées de voyage" }));
+        let doc = page(
+            &store,
+            "Note",
+            PageKind::Document,
+            json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Lisbonne encore" }] }] }),
+        );
+        let hits = store.search("encore", 10).unwrap();
+        assert_eq!(hits[0].page_id, doc);
+        assert_eq!(hits[0].row, None);
+        assert!(serde_json::to_value(&hits[0]).unwrap().get("row").is_none());
+    }
+
     #[test]
     fn migration_indexes_existing_pages() {
         use crate::store::{migrate, MIGRATIONS};

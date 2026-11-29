@@ -318,6 +318,10 @@ export const database = {
     tasksProgress: '{done} case(s) cochée(s) sur {total}',
     ticketStatus: '{key} : {status}',
     dates: 'Créée {created} · modifiée {updated}',
+    /** En-tête de page de la fiche (ADR 0021) : icône de la ligne. */
+    addIcon: 'Ajouter une icône',
+    iconTitle: 'Icône de la ligne',
+    removeIcon: "Retirer l'icône",
   },
   views: {
     table: 'Tableau',

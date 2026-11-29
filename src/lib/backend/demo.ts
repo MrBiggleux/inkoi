@@ -1864,6 +1864,25 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     },
 
     async searchPages(query, limit = 50, spaceId = null) {
+      // Ligne trouvée (ADR 0021) : son titre et son icône, comme `search_row` du cœur.
+      const searchRow = (page: Page, block: string) => {
+        if (!block.startsWith('r:')) return {};
+        const base = page.content as {
+          properties?: { id: string; type: string }[];
+          rows?: { id?: string; icon?: unknown; cells?: Record<string, unknown> }[];
+        };
+        const found = base.rows?.find((r) => r.id === block.slice(2));
+        if (!found) return {};
+        const properties = base.properties ?? [];
+        const titleId = (properties.find((p) => p.type === 'title') ?? properties[0])?.id ?? '';
+        const title = found.cells?.[titleId];
+        return {
+          row: {
+            title: typeof title === 'string' ? title : '',
+            ...(typeof found.icon === 'string' && found.icon ? { icon: found.icon } : {}),
+          },
+        };
+      };
       // Même découpage que l'index du cœur (#5), sans classement fin : le titre d'abord, puis
       // les blocs dans l'ordre. Le dernier mot peut n'être qu'un début de mot, comme en FTS5.
       const words = foldText(query)
@@ -1895,6 +1914,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
             spaceId: space,
             block: hit.block,
             snippet: snippet(hit.text),
+            ...searchRow(page, hit.block),
           });
         if (hits.length >= limit) break;
       }

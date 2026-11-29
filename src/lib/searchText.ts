@@ -24,6 +24,11 @@ export interface SearchHit {
   block: string;
   /** Extrait, passages trouvés entre `MARK_START` et `MARK_END`. */
   snippet: string;
+  /**
+   * Ligne trouvée (`r:<id>`, ADR 0021) : son titre et son icône, pour l'afficher comme une page.
+   * Absente pour un autre passage.
+   */
+  row?: { title: string; icon?: string };
 }
 
 export const MARK_START = '\u0001';

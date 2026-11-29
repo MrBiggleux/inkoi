@@ -577,6 +577,59 @@ mod tests {
 
     /// Espaces (E1.3) : recréés avec leurs pages, chacun dans son dossier d'import ; une archive
     /// d'avant les espaces va dans l'espace demandé.
+    /// Icône et couverture d'une ligne de base (ADR 0021) : des champs de la ligne, qui font
+    /// l'aller-retour avec elle ; son image de couverture est une pièce jointe de l'archive.
+    #[test]
+    fn icone_et_couverture_d_une_ligne_dans_l_archive() {
+        let source = SqliteStore::open_in_memory().unwrap();
+        let base = source
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Carnet".into(),
+                icon: None,
+                kind: PageKind::Database,
+            })
+            .unwrap();
+        let content = json!({
+            "properties": [{ "id": "t", "name": "Note", "type": "title" }],
+            "rows": [
+                {
+                    "id": "r1", "cells": { "t": "Potager" }, "icon": "🌱",
+                    "cover": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg", "coverLook": { "y": 60 },
+                    "createdAt": "2026-11-29", "updatedAt": "2026-11-29"
+                },
+                {
+                    "id": "r2", "cells": { "t": "Lecture" },
+                    "coverLook": { "type": "gradient", "value": "aurore", "height": "small" },
+                    "createdAt": "2026-11-29", "updatedAt": "2026-11-29"
+                },
+                { "id": "r3", "cells": { "t": "Sans rien" }, "createdAt": "2026-11-29", "updatedAt": "2026-11-29" }
+            ],
+            "views": []
+        });
+        source
+            .update_page(
+                &base.id,
+                crate::PagePatch {
+                    content: Some(content.clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let files = temp_dir("lignes");
+        std::fs::write(files.join("3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg"), b"image").unwrap();
+        let mut archive = Cursor::new(Vec::new());
+        let manifest = export(&source, &[], &files, "Inkoi test", &mut archive).unwrap();
+        assert_eq!((manifest.pages, manifest.attachments), (1, 1));
+
+        let target = SqliteStore::open_in_memory().unwrap();
+        let target_files = temp_dir("lignes-cible");
+        archive.set_position(0);
+        import(&target, &target_files, &|_| false, "Données importées", None, archive).unwrap();
+        assert_eq!(target.get_page(&base.id).unwrap().content, content);
+        assert!(target_files.join("3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.jpg").exists());
+    }
+
     #[test]
     fn les_espaces_voyagent_dans_l_archive() {
         let source = SqliteStore::open_in_memory().unwrap();
