@@ -94,6 +94,8 @@ flowchart LR
   D5 --> Q1
   B1 --> M1[M1 Images des documents]
   B3 --> M1
+  B2 --> R1[R1 Lignes ouvertes comme des pages]
+  I1 --> R1
 ```
 
 ## 3. Règles de découpage
@@ -156,6 +158,7 @@ flowchart LR
 | I1   | Coque immersive                                                  | 2     | ui, a11y              | 0019             |
 | Q1   | Capture d'idées                                                  | 4     | ui, core              | —                |
 | M1   | Images des documents                                             | 3     | core, editor, storage | 0020             |
+| R1   | Lignes ouvertes comme des pages                                  | 3     | ui, core, editor      | 0021             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -659,6 +662,22 @@ téléchargées).
   téléchargées, plus de limite de 2 Mio.
 - `feat(core): alléger les pages et avertir de leur poids` (M, M1.2). Action « Alléger les pages », avertissement
   au-delà de 2 Mo, mesure de performance.
+
+### Lignes ouvertes comme des pages (ADR 0021, accepté)
+
+**R1. Lignes ouvertes comme des pages** : une ligne de base a l'allure et l'adresse d'une page, sans changer
+son stockage. Ajoutée le 29 novembre 2026, après la comparaison d'une base importée de Notion (icône perdue,
+couverture absente de la fiche, ni onglet ni lien vers la ligne) ; ADR 0021 accepté le même jour (ouverture en
+volet par défaut, favoris et récents plus tard, versions de la base).
+
+- `feat(database): icône, couverture et en-tête de page pour une ligne` (M). Champs `icon` et `cover`, fiche
+  avec l'en-tête d'une page, icône dans les vues.
+- `feat(database): ouvrir une ligne en pleine page et dans un onglet` (L, R1.1). Pleine page dans la coque,
+  onglet `{ pageId, rowId }`, panneau de droite actif sur la ligne.
+- `feat(editor): mentions, liens et rétroliens vers une ligne` (L, R1.2). `[[` vers une ligne, table `links`,
+  rétroliens par ligne.
+- `feat(core): tâches du contenu d'une ligne dans la vue Tâches` (M). Cases à cocher du contenu d'une ligne.
+- `feat(import): icône et liens des lignes à l'import Notion` (M, R1.1, R1.3). API et export ZIP.
 
 ### Plus tard
 

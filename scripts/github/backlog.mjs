@@ -723,6 +723,23 @@ export const epiques = [
     ],
     dependances: ['B1', 'B3'],
   },
+  {
+    cle: 'R1',
+    titre: 'Lignes ouvertes comme des pages',
+    phase: 3,
+    domaines: ['ui', 'core', 'editor'],
+    priorite: 'high',
+    adr: ['0021'],
+    objectif:
+      "Donner à une ligne de base l'allure et l'adresse d'une page, sans changer son stockage : icône, couverture et en-tête de page dans la fiche, ouverture en pleine page ou dans un onglet, liens vers la ligne, tâches de son contenu.",
+    criteres: [
+      "Conforme à l'ADR 0021 (accepté le 29 novembre 2026)",
+      'Aucune perte : une ligne existante se relit telle quelle, sans migration de `db_rows`',
+      'Base de 20 000 lignes : ouverture du tableau et défilement inchangés (mesure avant / après)',
+      'Une ligne se désigne partout par le couple base et ligne ; elle n’entre pas dans `pages`',
+    ],
+    dependances: ['B2', 'I1'],
+  },
 ];
 
 /**
@@ -3890,6 +3907,109 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Un appareil qui reçoit la page allégée garde sa version d’avant',
     ],
     domaines: ['core', 'storage'],
+  },
+  {
+    cle: 'R1.1',
+    epique: 'R1',
+    titre: 'feat(database): icône, couverture et en-tête de page pour une ligne',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'Une ligne de base n’a pas d’icône, sa couverture ne sert qu’aux cartes, et sa fiche montre le titre dans un champ de saisie (ADR 0021, constat, §2 et §3).',
+    aFaire: [
+      '`Row.icon` (emoji ou image, comme une page) et `Row.cover` à la forme d’une couverture de page (`PageCover`), l’ancienne chaîne restant lue ; une image passe par une pièce jointe (ADR 0020)',
+      'Fiche : couverture, icône et titre avec les composants de l’en-tête d’une page, puis propriétés et contenu ; la mise en page « recette » reste une variante',
+      'Icône devant le titre dans les vues (tableau, liste, kanban, galerie, calendrier, chronologie), les relations et la recherche',
+      'Moteur de démonstration : une base dont des lignes ont icône et couverture',
+      'Vérifier ce que fait un appareil resté sur une version antérieure quand il réécrit une ligne qui porte ces champs, et le noter dans l’issue',
+    ],
+    criteres: [
+      'Aucune migration SQL ; une ligne sans icône ni couverture est inchangée',
+      'Base de 20 000 lignes : ouverture et défilement du tableau inchangés (mesure avant / après)',
+      'Choix de l’icône et de la couverture au clavier ; focus jamais sur `<body>`',
+    ],
+    domaines: ['ui', 'core'],
+  },
+  {
+    cle: 'R1.2',
+    epique: 'R1',
+    titre: 'feat(database): ouvrir une ligne en pleine page et dans un onglet',
+    taille: 'L',
+    dependances: ['R1.1'],
+    contexte:
+      'La fiche agrandie est un calque qui masque la barre de titre, les onglets et le panneau de droite ; un onglet ne désigne qu’une page (ADR 0021 §1 et §4).',
+    aFaire: [
+      'Pleine page sur la surface de la page, dans la coque : fil d’Ariane « base › ligne », précédent et suivant gardés ; le calque actuel disparaît',
+      '`Tab` devient `{ pageId, rowId? }` : onglet à l’icône et au titre de la ligne, restauré au lancement ; fermer l’onglet de la base ne ferme pas celui d’une ligne',
+      'Menu de la fiche : ouvrir en pleine page, ouvrir dans un onglet ; le volet reste l’ouverture par défaut',
+      'Panneau de droite : Insérer et Format agissent sur le contenu de la ligne ouverte, Infos montre son sommaire',
+      'Une ligne supprimée ou une base fermée ailleurs : l’onglet se ferme sans erreur',
+    ],
+    criteres: [
+      'Échap ferme le volet où que soit le focus ; en pleine page, le fil d’Ariane ramène à la base',
+      'Captures à 1 280 px et à 390 px, en clair et en sombre, comparées à une page ; la coque suit la teinte de la base',
+      'Ouvrir une ligne ne charge son contenu qu’à la demande, comme aujourd’hui',
+    ],
+    domaines: ['ui', 'editor'],
+  },
+  {
+    cle: 'R1.3',
+    epique: 'R1',
+    titre: 'feat(editor): mentions, liens et rétroliens vers une ligne',
+    taille: 'L',
+    dependances: ['R1.2'],
+    contexte:
+      'Une mention ne vise qu’une page, et les liens écrits dans le contenu d’une ligne sont attribués à sa base (ADR 0021 §5).',
+    aFaire: [
+      'Mention `[[` et bloc « page » : attribut `rowId` ; affichage de l’icône et du titre de la ligne, ouverture de la ligne ; `[[` propose les lignes par l’index de recherche',
+      'Table `links` : la cible peut être une ligne, et la source garde la ligne qui porte le lien ; changement additif, en transaction, après la sauvegarde automatique',
+      'Rétroliens d’une ligne dans l’onglet Infos ; rétroliens d’une page : la ligne qui la cite est nommée',
+      '« Copier le lien » d’une ligne ; une ligne supprimée laisse une mention lisible, sans erreur',
+    ],
+    criteres: [
+      'Les liens existants sont conservés et relus (test sur une base réelle d’avant le lot)',
+      'Les index restent calculés par le cœur (ADR 0006) ; aucun parcours de toutes les pages',
+      'Le moteur de démonstration fait de même',
+    ],
+    domaines: ['editor', 'core'],
+  },
+  {
+    cle: 'R1.4',
+    epique: 'R1',
+    titre: 'feat(core): tâches du contenu d’une ligne dans la vue Tâches',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'La vue Tâches reçoit les dates des cellules d’une base, mais pas les cases à cocher écrites dans le contenu d’une ligne (ADR 0021 §5).',
+    aFaire: [
+      'Extraction par le cœur des cases à cocher du contenu des lignes, à l’écriture, avec la ligne pour source',
+      'Vue Tâches : la tâche nomme sa base et sa ligne, et ouvre la fiche à l’endroit de la case',
+      'Cocher depuis la vue Tâches met à jour le contenu de la ligne',
+    ],
+    criteres: [
+      'Base de 20 000 lignes : enregistrer une ligne ne relit pas le contenu des autres',
+      'Tests du cœur : ajout, coche, suppression de la ligne, suppression de la base',
+    ],
+    domaines: ['core', 'ui'],
+  },
+  {
+    cle: 'R1.5',
+    epique: 'R1',
+    titre: 'feat(import): icône et liens des lignes à l’import Notion',
+    taille: 'M',
+    dependances: ['R1.1', 'R1.3'],
+    contexte:
+      'L’import par l’API perd l’icône d’une ligne et renvoie vers la base tout lien qui visait une ligne ; l’import par l’export fait d’une ligne qui a un corps un document à part (ADR 0021 §6).',
+    aFaire: [
+      'API : icône de la ligne gardée (image hébergée par Notion rangée en pièce jointe) ; un lien vers une ligne mène à la ligne',
+      'Export ZIP : le corps d’une ligne va dans la ligne, comme par l’API ; icône tirée du titre',
+      'Réimport ({{C10.3}}) : les documents créés par un import précédent ne sont ni déplacés ni supprimés',
+    ],
+    criteres: [
+      'Une base Notion importée affiche ses lignes avec icône, couverture et contenu',
+      'Tests des deux importeurs à jour ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['connectors', 'core'],
   },
 ];
 
