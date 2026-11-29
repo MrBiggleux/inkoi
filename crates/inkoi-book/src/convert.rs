@@ -3,26 +3,46 @@
 //! Le livre rend le texte et sa structure : paragraphes, titres, listes, citations, code,
 //! tableaux, images, notes de bas de page. Un bloc que le livre ne sait pas dessiner (base
 //! intégrée, diagramme, carte Jira…) devient un paragraphe de son texte : **aucun mot n'est
-//! perdu**. Les images incorporées (`data:`) sont décodées et rangées dans les fichiers virtuels
-//! du livre ; une image à une adresse réseau n'est pas téléchargée (son texte de remplacement
-//! reste).
+//! perdu**. Les images vont dans les fichiers virtuels du livre : celles rangées en pièces jointes
+//! (ADR 0020) sont lues par le lecteur de pièces jointes, les images incorporées (`data:`) sont
+//! décodées ; une image à une adresse réseau n'est pas téléchargée (son texte de remplacement
+//! reste), comme une pièce jointe absente du disque.
+
+use std::collections::HashMap;
 
 use base64::Engine;
 use serde_json::Value;
 
 use crate::model::{Align, Block, Inline};
 
+/// Lecteur de pièces jointes : octets d'un fichier par son identifiant, `None` s'il est absent.
+/// La commande le branche sur le dossier des pièces jointes ; rien n'est lu ailleurs.
+pub type ReadAttachment<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
+
 /// Images du livre : fichiers virtuels du `World` (chemin, octets).
 #[derive(Debug, Default)]
 pub struct Assets {
     pub files: Vec<(String, Vec<u8>)>,
+    /// Pièces jointes déjà demandées (identifiant → chemin virtuel, `None` si illisible) : une
+    /// image citée par plusieurs pages n'est lue et rangée qu'une fois.
+    attachments: HashMap<String, Option<String>>,
+}
+
+/// SVG : du XML dont la racine est `<svg` (après un prologue, un commentaire ou un `DOCTYPE`).
+fn is_svg(bytes: &[u8]) -> bool {
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(2048)]);
+    let head = head.trim_start_matches('\u{feff}').trim_start();
+    head.starts_with("<svg")
+        || (["<?xml", "<!--", "<!DOCTYPE", "<!doctype"]
+            .iter()
+            .any(|p| head.starts_with(p))
+            && head.contains("<svg"))
 }
 
 /// Au-delà, une image incorporée est ignorée (un document abîmé ne remplit pas la mémoire).
 const MAX_IMAGE_BYTES: usize = 40 * 1024 * 1024;
 
 impl Assets {
-    /// Décode une image `data:image/…;base64,…` et renvoie son chemin virtuel.
     /// Range une image déjà lue (pièce jointe) ; son format est reconnu à ses premiers octets.
     pub fn add_bytes(&mut self, bytes: Vec<u8>) -> Option<String> {
         let extension = match bytes.as_slice() {
@@ -30,6 +50,7 @@ impl Assets {
             [0xFF, 0xD8, 0xFF, ..] => "jpg",
             [b'G', b'I', b'F', b'8', ..] => "gif",
             [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+            bytes if is_svg(bytes) => "svg",
             _ => return None,
         };
         if bytes.len() > MAX_IMAGE_BYTES {
@@ -40,6 +61,22 @@ impl Assets {
         Some(path)
     }
 
+    /// Range l'image d'une pièce jointe, lue par `read` ; `None` si le fichier est absent ou
+    /// n'est pas une image. Un identifiant qui n'en a pas la forme n'est jamais lu (même règle
+    /// que le cœur et que l'éditeur : il ne devient pas un chemin).
+    pub fn add_attachment(&mut self, id: &str, read: ReadAttachment<'_>) -> Option<String> {
+        if let Some(path) = self.attachments.get(id) {
+            return path.clone();
+        }
+        let path = inkoi_core::is_attachment_id(id)
+            .then(|| read(id))
+            .flatten()
+            .and_then(|bytes| self.add_bytes(bytes));
+        self.attachments.insert(id.to_owned(), path.clone());
+        path
+    }
+
+    /// Décode une image `data:image/…;base64,…` et renvoie son chemin virtuel.
     pub fn add_data_url(&mut self, src: &str) -> Option<String> {
         let rest = src.strip_prefix("data:")?;
         let (meta, data) = rest.split_once(',')?;
@@ -242,24 +279,25 @@ pub fn inlines(nodes: &[Value]) -> Vec<Inline> {
     out
 }
 
-/// Blocs d'un document (`{ type: "doc", content: [...] }`).
-pub fn document(content: &Value, assets: &mut Assets) -> Vec<Block> {
-    blocks(children(content), assets)
+/// Blocs d'un document (`{ type: "doc", content: [...] }`). `read` lit les images rangées en
+/// pièces jointes.
+pub fn document(content: &Value, assets: &mut Assets, read: ReadAttachment<'_>) -> Vec<Block> {
+    blocks(children(content), assets, read)
 }
 
-pub(crate) fn blocks(nodes: &[Value], assets: &mut Assets) -> Vec<Block> {
+pub(crate) fn blocks(nodes: &[Value], assets: &mut Assets, read: ReadAttachment<'_>) -> Vec<Block> {
     let mut out = Vec::new();
     for node in nodes {
-        block(node, assets, &mut out);
+        block(node, assets, read, &mut out);
     }
     out
 }
 
-fn list_items(node: &Value, assets: &mut Assets) -> Vec<Vec<Block>> {
+fn list_items(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>) -> Vec<Vec<Block>> {
     children(node)
         .iter()
         .map(|item| {
-            let mut content = blocks(children(item), assets);
+            let mut content = blocks(children(item), assets, read);
             // Case à cocher d'une liste de tâches : ☐ / ☑ devant le texte.
             if kind(item) == "taskItem" {
                 let mark = if attr(item, "checked").and_then(Value::as_bool).unwrap_or(false) {
@@ -277,7 +315,7 @@ fn list_items(node: &Value, assets: &mut Assets) -> Vec<Vec<Block>> {
         .collect()
 }
 
-fn block(node: &Value, assets: &mut Assets, out: &mut Vec<Block>) {
+fn block(node: &Value, assets: &mut Assets, read: ReadAttachment<'_>, out: &mut Vec<Block>) {
     match kind(node) {
         "paragraph" => out.push(Block::Paragraph {
             inlines: inlines(children(node)),
@@ -296,17 +334,17 @@ fn block(node: &Value, assets: &mut Assets, out: &mut Vec<Block>) {
         "bulletList" | "taskList" | "bulletLog" => out.push(Block::List {
             ordered: false,
             start: None,
-            items: list_items(node, assets),
+            items: list_items(node, assets, read),
         }),
         "orderedList" => out.push(Block::List {
             ordered: true,
             start: attr(node, "start")
                 .and_then(Value::as_u64)
                 .map(|s| s.min(u32::MAX as u64) as u32),
-            items: list_items(node, assets),
+            items: list_items(node, assets, read),
         }),
         "blockquote" => out.push(Block::Quote {
-            blocks: blocks(children(node), assets),
+            blocks: blocks(children(node), assets, read),
         }),
         "codeBlock" => out.push(Block::Code {
             text: children(node)
@@ -320,12 +358,16 @@ fn block(node: &Value, assets: &mut Assets, out: &mut Vec<Block>) {
         "horizontalRule" => out.push(Block::Rule),
         "pageBreak" => out.push(Block::PageBreak),
         "image" => {
-            let src = attr_str(node, "src").unwrap_or_default();
+            // Mêmes règles que l'éditeur (`imageSource.ts`, ADR 0020) : la pièce jointe d'abord,
+            // l'adresse en secours (`data:` ; une adresse réseau n'est pas téléchargée).
+            let path = attr_str(node, "attachment")
+                .and_then(|id| assets.add_attachment(id, read))
+                .or_else(|| attr_str(node, "src").and_then(|src| assets.add_data_url(src)));
             let width = attr(node, "width")
                 .and_then(Value::as_f64)
                 .map_or(1.0, |w| (w / 100.0).clamp(0.1, 1.0));
             out.push(Block::Image {
-                path: assets.add_data_url(src),
+                path,
                 width,
                 caption: attr_str(node, "caption")
                     .map(|c| vec![Inline::text(c)])
@@ -346,14 +388,14 @@ fn block(node: &Value, assets: &mut Assets, out: &mut Vec<Block>) {
                     .map(|row| {
                         children(row)
                             .iter()
-                            .map(|cell| blocks(children(cell), assets))
+                            .map(|cell| blocks(children(cell), assets, read))
                             .collect()
                     })
                     .collect(),
             });
         }
         // Conteneurs : leur contenu, dans l'ordre (encadré, dépliant, colonnes).
-        "callout" | "columns" | "column" | "detailsContent" => out.extend(blocks(children(node), assets)),
+        "callout" | "columns" | "column" | "detailsContent" => out.extend(blocks(children(node), assets, read)),
         "details" => {
             for child in children(node) {
                 if kind(child) == "detailsSummary" {
@@ -374,7 +416,7 @@ fn block(node: &Value, assets: &mut Assets, out: &mut Vec<Block>) {
                         });
                     }
                 } else {
-                    block(child, assets, out);
+                    block(child, assets, read, out);
                 }
             }
         }
@@ -412,7 +454,7 @@ mod tests {
                 { "type": "text", "text": "le grand phare", "marks": [named] },
             ]}
         ]});
-        let blocks = document(&doc, &mut Assets::default());
+        let blocks = document(&doc, &mut Assets::default(), &|_| None);
         let Block::Paragraph { inlines, .. } = &blocks[0] else {
             panic!("{blocks:?}")
         };
@@ -444,7 +486,7 @@ mod tests {
                 { "type": "pageMention", "attrs": { "title": "Chapitre 2" } }
             ]}
         ]});
-        let blocks = document(&doc, &mut Assets::default());
+        let blocks = document(&doc, &mut Assets::default(), &|_| None);
         let Block::Paragraph { inlines, align, indent } = &blocks[0] else {
             panic!("{blocks:?}")
         };
@@ -491,7 +533,7 @@ mod tests {
             ]},
             { "type": "pageBreak" }
         ]});
-        let blocks = document(&doc, &mut Assets::default());
+        let blocks = document(&doc, &mut Assets::default(), &|_| None);
         assert!(matches!(blocks[0], Block::Heading { level: 3, .. }));
         assert!(matches!(&blocks[1], Block::List { ordered: true, start: Some(3), items } if items.len() == 1));
         let Block::List { items, .. } = &blocks[2] else {
@@ -519,7 +561,7 @@ mod tests {
             { "type": "image", "attrs": { "src": "data:text/html;base64,PHA+" } }
         ]});
         let mut assets = Assets::default();
-        let blocks = document(&doc, &mut assets);
+        let blocks = document(&doc, &mut assets, &|_| None);
         assert_eq!(assets.files.len(), 1);
         assert_eq!(assets.files[0].0, "/images/0.png");
         assert!(
@@ -527,5 +569,58 @@ mod tests {
         );
         assert!(matches!(&blocks[1], Block::Image { path: None, alt, .. } if alt == "Ailleurs"));
         assert!(matches!(&blocks[2], Block::Image { path: None, .. }));
+    }
+
+    #[test]
+    fn images_in_attachments_are_read_first_and_an_invalid_id_is_never_read() {
+        let png = base64::engine::general_purpose::STANDARD.encode([0x89, b'P', b'N', b'G']);
+        let embedded = format!("data:image/png;base64,{png}");
+        let doc = json!({ "type": "doc", "content": [
+            // Pièce jointe lisible : elle passe avant l'adresse.
+            { "type": "image", "attrs": { "attachment": "a1.jpg", "src": embedded, "width": 40, "caption": "Le phare" } },
+            // Citée une seconde fois, dans une liste : même fichier, lu une seule fois.
+            { "type": "bulletList", "content": [{ "type": "listItem", "content": [
+                { "type": "image", "attrs": { "attachment": "a1.jpg" } }
+            ]}]},
+            // Absente du disque : l'adresse en secours, sinon le texte de remplacement.
+            { "type": "image", "attrs": { "attachment": "absente.png", "src": embedded } },
+            { "type": "image", "attrs": { "attachment": "absente.png", "alt": "Photo perdue" } },
+            // Identifiant qui n'en a pas la forme : jamais lu.
+            { "type": "image", "attrs": { "attachment": "../secret.png", "alt": "Piège" } },
+            // Fichier qui n'est pas une image, puis un SVG.
+            { "type": "image", "attrs": { "attachment": "notes.pdf", "alt": "Pas une image" } },
+            { "type": "image", "attrs": { "attachment": "dessin.svg" } }
+        ]});
+        let asked = std::cell::RefCell::new(Vec::new());
+        let read = |id: &str| {
+            asked.borrow_mut().push(id.to_owned());
+            match id {
+                "a1.jpg" => Some(vec![0xFF, 0xD8, 0xFF, 0xE0]),
+                "notes.pdf" => Some(b"%PDF-1.7".to_vec()),
+                "dessin.svg" => Some(b"<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_vec()),
+                _ => None,
+            }
+        };
+        let mut assets = Assets::default();
+        let blocks = document(&doc, &mut assets, &read);
+        let path = |block: &Block| match block {
+            Block::Image { path, .. } => path.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert!(matches!(&blocks[0], Block::Image { path: Some(p), width, caption, .. }
+                if p == "/images/0.jpg" && (*width - 0.4).abs() < 1e-9 && caption == &[Inline::text("Le phare")]));
+        let Block::List { items, .. } = &blocks[1] else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(path(&items[0][0]).as_deref(), Some("/images/0.jpg"));
+        assert_eq!(path(&blocks[2]).as_deref(), Some("/images/1.png"));
+        assert!(matches!(&blocks[3], Block::Image { path: None, alt, .. } if alt == "Photo perdue"));
+        assert!(matches!(&blocks[4], Block::Image { path: None, alt, .. } if alt == "Piège"));
+        assert!(matches!(&blocks[5], Block::Image { path: None, alt, .. } if alt == "Pas une image"));
+        assert_eq!(path(&blocks[6]).as_deref(), Some("/images/2.svg"));
+        let files: Vec<&str> = assets.files.iter().map(|(p, _)| p.as_str()).collect();
+        assert_eq!(files, ["/images/0.jpg", "/images/1.png", "/images/2.svg"]);
+        // Chaque pièce jointe demandée une fois, l'identifiant refusé jamais.
+        assert_eq!(*asked.borrow(), ["a1.jpg", "absente.png", "notes.pdf", "dessin.svg"]);
     }
 }

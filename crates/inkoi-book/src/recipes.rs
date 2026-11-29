@@ -9,15 +9,16 @@
 //!   colonnes (ingrédients et étapes) gardées côte à côte.
 //!
 //! L'interface prépare chaque fiche (pastilles calculées, blocs Ingrédients et Étapes déjà mis en
-//! listes) ; ici, rien n'est lu dans la base. Les photos sont des images incorporées (`data:`)
-//! ou des pièces jointes, lues par `read_attachment`.
+//! listes) ; ici, rien n'est lu dans la base. Les photos, comme les images du contenu des fiches
+//! (ADR 0020), sont des images incorporées (`data:`) ou des pièces jointes, lues par
+//! `read_attachment`.
 
 use inkoi_core::book::BookRole;
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::assemble::families;
-use crate::convert::{self, Assets};
+use crate::convert::{self, Assets, ReadAttachment};
 use crate::model::{Block, Book, Inline, Labels, Layout, LayoutStyle, Part};
 
 /// Format des pages.
@@ -113,25 +114,25 @@ fn layout(format: RecipeFormat) -> Layout {
 }
 
 /// Image d'une photo : incorporée, ou pièce jointe lue sur le disque.
-fn photo(src: &str, assets: &mut Assets, read_attachment: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<String> {
+fn photo(src: &str, assets: &mut Assets, read_attachment: ReadAttachment<'_>) -> Option<String> {
     if src.starts_with("data:") {
         assets.add_data_url(src)
     } else if src.starts_with("http:") || src.starts_with("https:") {
         // Une adresse réseau n'est jamais téléchargée à l'export.
         None
     } else {
-        read_attachment(src).and_then(|bytes| assets.add_bytes(bytes))
+        assets.add_attachment(src, read_attachment)
     }
 }
 
 /// Contenu d'une fiche : les colonnes du premier niveau restent côte à côte.
-fn recipe_blocks(content: &Value, assets: &mut Assets) -> Vec<Block> {
+fn recipe_blocks(content: &Value, assets: &mut Assets, read_attachment: ReadAttachment<'_>) -> Vec<Block> {
     let mut out = Vec::new();
     for node in convert::children(content) {
         if convert::kind(node) == "columns" {
             let columns: Vec<Vec<Block>> = convert::children(node)
                 .iter()
-                .map(|column| convert::blocks(convert::children(column), assets))
+                .map(|column| convert::blocks(convert::children(column), assets, read_attachment))
                 .collect();
             let widths: Vec<f64> = convert::attr(node, "widths")
                 .and_then(Value::as_array)
@@ -142,14 +143,14 @@ fn recipe_blocks(content: &Value, assets: &mut Assets) -> Vec<Block> {
                 out.push(Block::Columns { widths, columns });
             }
         } else {
-            out.extend(convert::blocks(std::slice::from_ref(node), assets));
+            out.extend(convert::blocks(std::slice::from_ref(node), assets, read_attachment));
         }
     }
     out
 }
 
 /// Construit le livre de recettes. `read_attachment` lit une pièce jointe par son identifiant.
-pub fn assemble_recipes(request: &RecipeBook, read_attachment: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Book, Assets) {
+pub fn assemble_recipes(request: &RecipeBook, read_attachment: ReadAttachment<'_>) -> (Book, Assets) {
     let mut assets = Assets::default();
     let mut parts = Vec::new();
     let part = |role, title: &str, depth, blocks| Part {
@@ -222,7 +223,7 @@ pub fn assemble_recipes(request: &RecipeBook, read_attachment: &dyn Fn(&str) -> 
                     indent: 0,
                 });
             }
-            blocks.extend(recipe_blocks(&recipe.content, &mut assets));
+            blocks.extend(recipe_blocks(&recipe.content, &mut assets, read_attachment));
             parts.push(Part {
                 id: recipe.id.clone(),
                 role: BookRole::Chapter,

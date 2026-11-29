@@ -45,13 +45,16 @@ async function previewHtml(version: PageVersion): Promise<{ html: string | null;
   const { page } = version;
   if (!PREVIEWABLE.has(page.kind)) return { html: null, total: 0 };
   const { content, total } = previewContent(page.kind, page.content);
-  const [{ pageToHtml }, images] = await Promise.all([
+  // Images en pièces jointes (ADR 0020) : incorporées dans l'aperçu, que le cadre isolé ne
+  // pourrait pas aller chercher. Une version cite ses pièces jointes, jamais supprimées.
+  const [{ pageToHtml }, images, shown] = await Promise.all([
     import('@/features/export/html'),
     page.kind === 'notebook'
       ? import('@/features/export/notebookImages').then((m) => m.notebookImageData(content))
       : Promise.resolve(undefined),
+    import('@/features/export/images').then((m) => m.withPageImages({ ...page, content } as Page)),
   ]);
-  return { html: pageToHtml({ ...page, content } as Page, images), total };
+  return { html: pageToHtml(shown, images), total };
 }
 
 /**

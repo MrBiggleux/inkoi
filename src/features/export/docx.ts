@@ -28,13 +28,12 @@ import {
   type ParagraphChild,
   FootnoteReferenceRun,
 } from 'docx';
+import { imageLabel, imageParts, isEmbeddableImage } from './images';
 import {
   calcParts,
   linkPreviewParts,
   children,
   docBlocks,
-  imageParts,
-  isEmbeddableImage,
   hasMark,
   headingLevel,
   highlightColor,
@@ -444,7 +443,10 @@ function blockToDocx(node: PMNode, ctx: Context, numbering: Numbering): Block[] 
 /** Largeur utile de la page, en pixels (1 px = 15 twips). */
 const CONTENT_PX = (PAGE.width - 2 * PAGE.margin) / 15;
 
-/** Image intégrée (PNG, JPEG) à sa largeur relative, légende dessous ; lien pour une image distante. */
+/**
+ * Image intégrée (PNG, JPEG) à sa largeur relative, légende dessous ; lien pour une image
+ * distante, texte de remplacement pour une pièce jointe absente.
+ */
 function imageBlocks(node: PMNode): Block[] {
   const image = imageParts(node);
   if (!image) return [];
@@ -459,9 +461,18 @@ function imageBlocks(node: PMNode): Block[] {
         }),
       ]
     : [];
+  if (image.src === null) {
+    return [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text: imageLabel(image), color: MUTED })],
+      }),
+      ...caption,
+    ];
+  }
   if (!isEmbeddableImage(image.src)) {
     const href = safeHref(image.src);
-    const label = new TextRun({ text: `🖼 ${image.alt || t('exporting.image')}`, color: ACCENT });
+    const label = new TextRun({ text: imageLabel(image), color: ACCENT });
     return [
       new Paragraph({
         children: [href ? new ExternalHyperlink({ link: href, children: [label] }) : label],

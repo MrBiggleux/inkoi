@@ -21,7 +21,6 @@ import {
   linkPreviewParts,
   children,
   docBlocks,
-  imageParts,
   hasMark,
   headingLevel,
   highlightColor,
@@ -38,6 +37,7 @@ import {
   plainText,
   type ExportFootnote,
 } from './prosemirror';
+import { imageLabel, imageParts } from './images';
 import {
   isPdfSafeImage,
   pdfReadyImage,
@@ -426,6 +426,17 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
             },
           ]
         : [];
+      // Pièce jointe absente ou illisible : son texte de remplacement, la légende gardée.
+      if (image.src === null)
+        return {
+          stack: [
+            { text: pdfText(imageLabel(image)), color: MUTED, alignment: 'center' },
+            ...caption,
+          ],
+          margin: [0, 4, 0, 10],
+          // Deux lignes : la légende ne part pas seule sur la page suivante.
+          unbreakable: true,
+        };
       // Dessin ou diagramme : SVG, que pdfmake sait tracer.
       if (image.src.startsWith('data:image/svg+xml;base64,')) {
         // Base64 de l'UTF-8 : les textes accentués d'un diagramme reviennent intacts.
@@ -445,7 +456,7 @@ export function blockToPdf(node: PMNode, depth = 0): Content {
         return {
           stack: [
             {
-              text: pdfText(`🖼 ${image.alt || t('exporting.image')}`),
+              text: pdfText(imageLabel(image)),
               link: safeHref(image.src) ?? undefined,
               color: ACCENT,
             },

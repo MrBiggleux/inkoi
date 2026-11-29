@@ -174,8 +174,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   - Pièce jointe absente (inconnue du moteur, fichier pas encore synchronisé) : le bloc reste, avec son texte de
     remplacement et sa légende, et dit « Image introuvable sur cet appareil ».
   - HTML (presse-papiers, glisser d'un bloc) : `<img data-attachment="…">` sans `src`.
-  - Recherche : seule la légende est indexée, comme avant. Exports : ils ne lisent pas encore une image en pièce
-    jointe (lot M1.2) ; l'aperçu d'une version, qui passe par l'export HTML, non plus.
+  - Recherche : seule la légende est indexée, comme avant. Exports, impression, aperçu d'une version, lecteur de
+    livre et livre (PDF, EPUB) : ils lisent l'image de la pièce jointe (lot M1.2, section « Export »).
   - **Appareil resté sur une version d'avant** (test `imageAttachment.test.ts`) : son schéma ne connaît pas
     `attachment`. La page s'y ouvre sans erreur, le bloc image paraît vide, et une frappe loin de l'image ne touche
     pas l'état Yjs. Mais modifier le bloc image ou un bloc voisin retire l'attribut de l'état Yjs, et la perte se
@@ -451,6 +451,28 @@ Avant l'export, `simplify()` (`prosemirror.ts`) ramène les blocs riches à des 
 savent écrire : encadré → citation avec emoji, dépliant → titre ou paragraphe gras + contenu, colonnes mises à plat,
 tableau → `TableData` (même rendu que les bases), lien de page → « 📄 Titre », pièce jointe → « 📎 nom (taille) ».
 Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
+
+Images des documents (`export/images.ts`, ADR 0020 §3) : un seul lecteur pour tous les formats, que l'image soit une
+`data:`, une adresse `https:` ou une pièce jointe. Il applique les règles de l'éditeur (`imageSource.ts`, jamais
+recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jamais lu.
+
+- **Avant le format**, `withAttachmentImages(contenu)` lit les pièces jointes citées et les met dans le contenu en
+  `data:` : après lui, une image en pièce jointe est une image incorporée, et tout ce qui suit la traite comme telle
+  (préparation du PDF, intégration dans Word, filtre du HTML). Chaque pièce jointe est lue une fois, quatre de front
+  au plus, par son adresse (`resolveAttachmentUrl` puis `fetch` : `asset:` dans l'application, `blob:` en démo ;
+  aucune commande de plus) et encodée par le navigateur (`FileReader`), hors du fil de l'interface. Seul un fichier
+  de type image est repris (type servi, sinon extension de l'identifiant, `imageTypeOfId`).
+- **Dans le format**, `imageParts(nœud)` dit quoi écrire : l'adresse, la légende, la largeur et les proportions ; ou,
+  pour une pièce jointe restée telle quelle (absente du disque, illisible, pas une image), `src: null` : le format
+  écrit alors le texte de remplacement (`imageLabel`, « 🖼 texte ») et la légende, et l'export continue. Un export
+  appelé sans la lecture préalable rend ce même texte : jamais un chemin.
+- Markdown et HTML restent des fichiers seuls : l'image y est incorporée telle qu'elle est enregistrée. Word n'intègre
+  que le PNG et le JPEG : `redraw` redessine les autres images (WebP, GIF, SVG) en PNG sur un canevas. Le PDF passe
+  ensuite par `preparePdfImages`, comme pour une `data:`.
+- Appelants : `exportPage` (après les blocs cités d'autres pages et la mise en document d'une base), l'impression et
+  l'aperçu d'une version (`withPageImages`, qui lit aussi le contenu des fiches d'une base), le lecteur de livre, et
+  la page jointe à une discussion avec l'IA (même Markdown qu'avant : une image y part en `data:` dans le début de
+  page envoyé, `PAGE_CHARS`). `export/notebookImages.ts` partage la conversion (`rasterDataUrl`).
 
 - **Recherche plein texte** (`crates/inkoi-core/src/search.rs`, #5, migration n° 10) : `search_text (page_id, block, text)`,
   une ligne par titre (bloc `''`, tenue par des déclencheurs sur `pages`), par bloc de premier niveau d'un document
@@ -778,8 +800,9 @@ le contenu de la page : l'index, les relations, les tâches, la recherche et les
   Étapes mis en listes, colonnes gardées ; catégories dans l'ordre des options de la propriété Sélection du livre.
 - `inkoi_book::recipes::assemble_recipes` en fait un livre au modèle neutre : couverture (photo), page de titre,
   sommaire, une partie par catégorie, une fiche par recette (photo recadrée `max_height`, pastilles, contenu, colonnes
-  `Block::Columns` côte à côte). Les photos sont incorporées (`data:`) ou lues dans les pièces jointes (identifiant
-  vérifié) ; une adresse réseau n'est jamais téléchargée.
+  `Block::Columns` côte à côte). Les photos, et les images du contenu des fiches (ADR 0020), sont incorporées
+  (`data:`) ou lues dans les pièces jointes (identifiant vérifié, `Assets::add_attachment`) ; une adresse réseau
+  n'est jamais téléchargée.
 - Même gabarit `book.typ` que les livres, allure `recipes` (`Layout.style`) : texte aligné à gauche, une fiche par page
   (A4, A5), ou deux par page en A4 paysage (`twoUp` : fiches en deux colonnes, une par colonne). Commande
   `books_export_recipes`, hors du fil de l'interface. Mesure : `cargo run --release -p inkoi-book --example recipes --
@@ -2012,7 +2035,7 @@ Lecture du livre : `features/book/BookPartNav.tsx` (bandeau en tête de chaque p
 `bookPrevPart` / `bookNextPart`) et `BookReader.tsx` (mode lecture, chargé à la demande par `App`, store
 `bookReader`). Le lecteur virtualise les parties (hauteur estimée d'après les mots, puis mesurée), lit chacune à son
 approche par `getPage` et la rend par l'export HTML (`blocksToHtml`, texte échappé, aucun script ; ancres des notes
-préfixées par partie, `reader.ts`). Il ne lit ni couverture, ni table des matières, ni index ; la dernière partie
+préfixées par partie, `reader.ts` ; images en pièces jointes lues par `withAttachmentImages`, ADR 0020). Il ne lit ni couverture, ni table des matières, ni index ; la dernière partie
 lue et la taille du texte restent sur l'appareil. Plan partagé : `useBookOutline`.
 
 Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, sans Tauri.
@@ -2022,6 +2045,12 @@ Export PDF (L1.5, Typst retenu par le spike L1.4) : crate `crates/inkoi-book`, s
   traduit les documents : un bloc que le livre ne sait pas dessiner devient son texte, une image incorporée (`data:`)
   un fichier virtuel, une image à une adresse réseau n'est pas téléchargée. Une page illisible ou scellée garde son
   titre, jamais son contenu.
+- Images en pièces jointes (ADR 0020) : `assemble` reçoit le lecteur de pièces jointes qui sert aux recettes
+  (`ReadAttachment`, branché par `books.rs` sur le dossier des pièces jointes, identifiant vérifié par
+  `is_attachment_id`). `Assets::add_attachment` lit le fichier, reconnaît son format à ses premiers octets (PNG, JPEG,
+  GIF, WebP, SVG) et le range dans les fichiers virtuels, une seule fois par identifiant. Mêmes règles que l'éditeur :
+  pièce jointe d'abord, `data:` en secours, identifiant invalide jamais lu. Une pièce jointe absente du disque laisse
+  son texte de remplacement et sa légende, dans le PDF comme dans l'EPUB, sans interrompre l'export.
 - `compose` passe le modèle **en JSON** au gabarit fixe `book.typ` : le texte de l'auteur n'est jamais interprété
   comme du code Typst. Le `World` n'expose que le gabarit, `/book.json` et `/images/…` (aucun fichier, aucun paquet,
   aucun réseau). Polices : Literata, Fraunces et Inter intégrées (`fonts/`, OFL, `build.py`), puis celles du système

@@ -7,7 +7,7 @@ use inkoi_core::content::PageContent;
 use inkoi_core::model::PageKind;
 use inkoi_core::SqliteStore;
 
-use crate::convert::{self, Assets};
+use crate::convert::{self, Assets, ReadAttachment};
 use crate::model::{Book, Labels, Layout, LayoutStyle, Part};
 use crate::{BookError, Result};
 
@@ -119,11 +119,13 @@ pub struct AssembleOptions {
 /// Avancement de l'assemblage : parties lues sur le total.
 pub type Progress<'a> = &'a dyn Fn(usize, usize);
 
-/// Construit le livre `book_id`. `cancelled` est consulté entre deux parties.
+/// Construit le livre `book_id`. `read_attachment` lit les images des documents rangées en
+/// pièces jointes (ADR 0020) ; `cancelled` est consulté entre deux parties.
 pub fn assemble(
     store: &SqliteStore,
     book_id: &str,
     options: &AssembleOptions,
+    read_attachment: ReadAttachment<'_>,
     progress: Progress<'_>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Book, Assets)> {
@@ -147,7 +149,7 @@ pub fn assemble(
         // Une page illisible (quarantaine) ou scellée (journal verrouillé) n'entre pas dans le
         // livre : on garde son titre, jamais son contenu.
         let blocks = match store.get_page(&part.id) {
-            Ok(p) if p.kind == PageKind::Document => convert::document(&p.content, &mut assets),
+            Ok(p) if p.kind == PageKind::Document => convert::document(&p.content, &mut assets, read_attachment),
             _ => Vec::new(),
         };
         parts.push(Part {
@@ -266,6 +268,7 @@ mod tests {
             &store,
             &book,
             &options(),
+            &|_| None,
             &|d, t| seen.borrow_mut().push((d, t)),
             &|| false,
         )
@@ -303,18 +306,115 @@ mod tests {
         let book = page(&store, PageKind::Book, None, "Livre", json!({}));
         page(&store, PageKind::Document, Some(&book), "Un", doc("a"));
         assert!(matches!(
-            assemble(&store, &book, &options(), &|_, _| {}, &|| true),
+            assemble(&store, &book, &options(), &|_| None, &|_, _| {}, &|| true),
             Err(BookError::Cancelled)
         ));
         let other = page(&store, PageKind::Document, None, "Note", doc("a"));
         assert!(matches!(
-            assemble(&store, &other, &options(), &|_, _| {}, &|| false),
+            assemble(&store, &other, &options(), &|_| None, &|_, _| {}, &|| false),
             Err(BookError::NotABook(_))
         ));
         // Langue absente : celle de l'interface ; défauts du cœur.
-        let (b, _) = assemble(&store, &book, &options(), &|_, _| {}, &|| false).unwrap();
+        let (b, _) = assemble(&store, &book, &options(), &|_| None, &|_, _| {}, &|| false).unwrap();
         assert_eq!(b.language, "en");
         assert_eq!((b.layout.width, b.layout.height, b.layout.size), (148.0, 210.0, 11.0));
         assert_eq!(b.layout.body_fonts, ["Literata"]);
+    }
+
+    /// PNG de 2 × 2 pixels : un vrai fichier, que Typst décode.
+    const PNG: &str =
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGM8UWHDwMDAxMDAwMDAAAAShgGAk/JDYAAAAABJRU5ErkJggg==";
+
+    /// Livre d'un chapitre : une image en pièce jointe (lisible), une autre absente du disque.
+    fn book_with_attached_images(store: &SqliteStore) -> String {
+        let book = page(store, PageKind::Book, None, "Le Phare", json!({}));
+        let text = |t: &str| json!({ "type": "paragraph", "content": [{ "type": "text", "text": t }] });
+        page(
+            store,
+            PageKind::Document,
+            Some(&book),
+            "Chapitre 1",
+            json!({ "type": "doc", "content": [
+                text("Avant la photo."),
+                { "type": "image", "attrs": {
+                    "attachment": "3f2b8c1e-0000-4000-8000-000000000001.png",
+                    "alt": "Le phare", "caption": "Au large", "width": 60, "ratio": 1
+                }},
+                { "type": "image", "attrs": {
+                    "attachment": "3f2b8c1e-0000-4000-8000-000000000002.png",
+                    "alt": "Photo perdue", "caption": "Jamais retrouvée"
+                }},
+                text("Après la photo.")
+            ]}),
+        );
+        book
+    }
+
+    fn read_png(id: &str) -> Option<Vec<u8>> {
+        use base64::Engine;
+        (id == "3f2b8c1e-0000-4000-8000-000000000001.png")
+            .then(|| base64::engine::general_purpose::STANDARD.decode(PNG).unwrap())
+    }
+
+    #[test]
+    fn typst_draws_an_image_kept_as_an_attachment() {
+        use crate::compose::{compose, Output};
+        let store = SqliteStore::open_in_memory().unwrap();
+        let book = book_with_attached_images(&store);
+        let assembled = || assemble(&store, &book, &options(), &read_png, &|_, _| {}, &|| false).unwrap();
+        let (model, assets) = assembled();
+        // L'image lue devient un fichier du livre ; l'absente garde son texte et sa légende.
+        assert_eq!(assets.files.len(), 1);
+        assert_eq!(assets.files[0].0, "/images/0.png");
+        let blocks = &model.parts[0].blocks;
+        assert!(
+            matches!(&blocks[1], Block::Image { path: Some(p), width, caption, alt, .. }
+                if p == "/images/0.png" && (*width - 0.6).abs() < 1e-9
+                    && caption == &[Inline::text("Au large")] && alt == "Le phare")
+        );
+        assert!(matches!(&blocks[2], Block::Image { path: None, caption, alt, .. }
+                if alt == "Photo perdue" && caption == &[Inline::text("Jamais retrouvée")]));
+        // Le PDF est complet malgré la pièce jointe absente, et l'image est dessinée.
+        let composed = compose(&model, assets, Output::Pdf, "livre").unwrap();
+        assert!(composed.pdf.is_some_and(|pdf| pdf.starts_with(b"%PDF")));
+        let (model, assets) = assembled();
+        let preview = compose(&model, assets, Output::Preview(12), "livre").unwrap();
+        let images: usize = preview.previews.iter().map(|svg| svg.matches("<image").count()).sum();
+        assert_eq!(images, 1, "une seule image dessinée");
+    }
+
+    #[test]
+    fn the_epub_carries_an_image_kept_as_an_attachment() {
+        use std::io::Read;
+        let store = SqliteStore::open_in_memory().unwrap();
+        let book = book_with_attached_images(&store);
+        let (model, assets) = assemble(&store, &book, &options(), &read_png, &|_, _| {}, &|| false).unwrap();
+        let bytes = crate::epub::epub(&model, assets, "livre", chrono::Utc::now()).unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut read = |name: &str| {
+            let mut data = Vec::new();
+            zip.by_name(name)
+                .unwrap_or_else(|e| panic!("{name} : {e}"))
+                .read_to_end(&mut data)
+                .unwrap();
+            data
+        };
+        // Le fichier de la pièce jointe, tel quel, déclaré dans le manifeste.
+        assert_eq!(
+            read("OEBPS/images/0.png"),
+            read_png("3f2b8c1e-0000-4000-8000-000000000001.png").unwrap()
+        );
+        let opf = String::from_utf8(read("OEBPS/content.opf")).unwrap();
+        assert!(opf.contains("href=\"images/0.png\" media-type=\"image/png\""), "{opf}");
+        let chapter = String::from_utf8(read("OEBPS/text/part-001.xhtml")).unwrap();
+        assert!(
+            chapter.contains("<img src=\"../images/0.png\" alt=\"Le phare\" style=\"width: 60%\"/>"),
+            "{chapter}"
+        );
+        assert!(chapter.contains("<figcaption>Au large</figcaption>"));
+        // Pièce jointe absente : son texte de remplacement et sa légende, le reste du chapitre intact.
+        assert!(chapter.contains("<p class=\"missing\">Photo perdue</p>"));
+        assert!(chapter.contains("<figcaption>Jamais retrouvée</figcaption>"));
+        assert!(chapter.contains("Après la photo."));
     }
 }

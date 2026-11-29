@@ -1,6 +1,6 @@
 import type { AiConfig, AiRequest, AiText } from '../ai/types';
 import { buildArchive, readArchive, withoutSecrets, type ImportReport } from '../archive';
-import { newAttachmentId } from '../attachmentId';
+import { imageTypeOfId, newAttachmentId } from '../attachmentId';
 import type { ConfluenceConfig, ConfluencePage, ConfluenceSite } from '../confluence';
 import type { ConnectorInfo } from '../connectors';
 import type { GitHubConfig } from '../github';
@@ -893,19 +893,6 @@ const stripPage = ({
   createdAt: _createdAt,
   ...summary
 }: Page): Omit<PageSummary, 'spaceId'> => summary;
-
-/** Types des images servies par `attachmentUrl`, par extension d'identifiant. */
-const IMAGE_TYPES: Record<string, string | undefined> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  avif: 'image/avif',
-  bmp: 'image/bmp',
-  svg: 'image/svg+xml',
-};
-const extensionOfId = (id: string) => (id.includes('.') ? id.slice(id.lastIndexOf('.') + 1) : '');
 
 export interface DemoOptions {
   /** Choix d'un fichier ; remplacé dans les tests. */
@@ -2502,7 +2489,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       if (!found) throw new BackendError('invalidAttachment', id);
       // Une image venue d'une archive ou d'un import n'a pas de type : il se lit sur l'extension
       // de l'identifiant, comme le fait le protocole `asset:` (sans lui, un SVG ne s'affiche pas).
-      const type = found.data.type || IMAGE_TYPES[extensionOfId(id)];
+      const type = found.data.type || imageTypeOfId(id);
       found.url ??= URL.createObjectURL(
         type && type !== found.data.type ? new Blob([found.data], { type }) : found.data,
       );

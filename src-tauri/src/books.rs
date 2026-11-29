@@ -71,8 +71,20 @@ fn book_error(e: BookError) -> Error {
     }
 }
 
+/// Lecteur de pièces jointes des livres : octets du fichier `id` du dossier des pièces jointes,
+/// `None` s'il est absent. L'identifiant est vérifié : jamais un chemin hors de ce dossier.
+fn attachment_reader(app: &AppHandle) -> CmdResult<impl Fn(&str) -> Option<Vec<u8>> + Send + 'static> {
+    let attachments = crate::commands::attachments_dir(app)?;
+    Ok(move |id: &str| {
+        inkoi_core::is_attachment_id(id)
+            .then(|| std::fs::read(attachments.join(id)).ok())
+            .flatten()
+    })
+}
+
 /// Assemble le livre puis le rend par `render` (composition Typst ou EPUB), hors du fil de
-/// l'interface, avec l'avancement et l'annulation de `op_id`.
+/// l'interface, avec l'avancement et l'annulation de `op_id`. Les images des documents rangées en
+/// pièces jointes (ADR 0020) sont lues sur le disque pendant l'assemblage.
 async fn run<T: Send + 'static>(
     app: AppHandle,
     state: &AppState,
@@ -106,6 +118,7 @@ async fn run<T: Send + 'static>(
             );
         }
     };
+    let read_attachment = attachment_reader(&app)?;
     let assembled = {
         let (app, op_id, book_id, emit) = (app.clone(), op_id.clone(), book_id.clone(), emit.clone());
         db::read(state, move |store| {
@@ -114,6 +127,7 @@ async fn run<T: Send + 'static>(
                 store,
                 &book_id,
                 &options,
+                &read_attachment,
                 &|done, total| emit("assemble", done, total),
                 &cancelled,
             ))
@@ -197,14 +211,8 @@ pub async fn books_export_recipes(
     app: AppHandle,
     request: inkoi_book::recipes::RecipeBook,
 ) -> CmdResult<tauri::ipc::Response> {
-    let attachments = crate::commands::attachments_dir(&app)?;
+    let read = attachment_reader(&app)?;
     let pdf = db::blocking(app, move |_| {
-        let read = |id: &str| {
-            // Identifiant vérifié : jamais un chemin hors du dossier des pièces jointes.
-            inkoi_core::is_attachment_id(id)
-                .then(|| std::fs::read(attachments.join(id)).ok())
-                .flatten()
-        };
         let (book, assets) = inkoi_book::recipes::assemble_recipes(&request, &read);
         let composed = compose(&book, assets, Output::Pdf, "recettes").map_err(book_error)?;
         composed.pdf.ok_or(err!(Internal))

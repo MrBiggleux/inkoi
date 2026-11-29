@@ -124,6 +124,10 @@
   max-width: 100%;
   height: auto;
 }
+/* Image dont la pièce jointe manque sur cet appareil : son texte de remplacement (export HTML). */
+.book-reader-body .missing-image {
+  color: var(--text-muted);
+}
 .book-reader-body .footnotes {
   margin-top: 2em;
   color: var(--text-muted);

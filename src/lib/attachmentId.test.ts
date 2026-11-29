@@ -1,7 +1,12 @@
 // Identifiants et chemins des pièces jointes, mêmes règles que le cœur (`is_attachment_id`,
 // `new_attachment_id`).
 import { describe, expect, it, vi } from 'vitest';
-import { attachmentPathResolver, isAttachmentId, newAttachmentId } from './attachmentId';
+import {
+  attachmentPathResolver,
+  imageTypeOfId,
+  isAttachmentId,
+  newAttachmentId,
+} from './attachmentId';
 
 const refuse = (id: string) => new Error(`invalidAttachment : ${id}`);
 
@@ -13,6 +18,16 @@ describe('identifiants de pièces jointes', () => {
       expect(isAttachmentId(bad), bad).toBe(false);
     expect(isAttachmentId('a'.repeat(64))).toBe(true);
     expect(isAttachmentId('a'.repeat(65))).toBe(false);
+  });
+
+  it("type d'image lu sur l'extension de l'identifiant", () => {
+    expect(imageTypeOfId('3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.png')).toBe('image/png');
+    expect(imageTypeOfId('photo.JPG')).toBe('image/jpeg');
+    expect(imageTypeOfId('dessin.svg')).toBe('image/svg+xml');
+    // Ni un fichier d'un autre type, ni un identifiant sans extension.
+    expect(imageTypeOfId('notes.pdf')).toBeNull();
+    expect(imageTypeOfId('3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11')).toBeNull();
+    expect(imageTypeOfId('png')).toBeNull();
   });
 
   it('nouvel identifiant : `uuid.ext`, extension assainie, comme `new_attachment_id`', () => {

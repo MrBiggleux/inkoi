@@ -1,11 +1,11 @@
 import { sectionsOf, type TableData, type Tables } from './table';
 import { bulletPrefix, readBullet } from '@/features/journal/bullets';
+import { imageLabel, imageParts } from './images';
 import {
   calcText,
   linkPreviewParts,
   children,
   docBlocks,
-  imageParts,
   hasMark,
   headingLevel,
   isChecked,
@@ -190,8 +190,11 @@ export function blockToMarkdown(node: PMNode): string {
     case 'image': {
       const image = imageParts(node);
       if (!image) return '';
+      const caption = image.caption ? `\n*${escapeMarkdown(image.caption)}*` : '';
+      // Pièce jointe absente ou illisible : son texte de remplacement, la légende gardée.
+      if (image.src === null) return `${escapeMarkdown(imageLabel(image))}${caption}`;
       const alt = image.alt.replace(/[[\]]/g, '');
-      return `![${alt}](${image.src.replace(/[()\s]/g, encodeURIComponent)})${image.caption ? `\n*${escapeMarkdown(image.caption)}*` : ''}`;
+      return `![${alt}](${image.src.replace(/[()\s]/g, encodeURIComponent)})${caption}`;
     }
     case 'text':
     case 'hardBreak':

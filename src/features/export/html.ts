@@ -6,6 +6,7 @@ import type { Page } from '@/lib/types';
 import { bulletPrefix, readBullet } from '@/features/journal/bullets';
 import { escapeHtml } from './escape';
 import { pageHeading } from './filename';
+import { imageLabel, imageParts } from './images';
 import {
   blockAlign,
   blockFont,
@@ -16,7 +17,6 @@ import {
   linkPreviewParts,
   children,
   docBlocks,
-  imageParts,
   hasMark,
   headingLevel,
   highlightColor,
@@ -187,9 +187,13 @@ export function blockToHtml(node: PMNode): string {
       return tableToHtml(node.attrs?.table as TableData);
     case 'image': {
       const image = imageParts(node);
-      // Seules les images intégrées ou en https sont reprises (pas de `javascript:`…).
-      if (!image || !/^(data:image\/|https:\/\/)/i.test(image.src)) return '';
+      if (!image) return '';
       const caption = image.caption ? `<figcaption>${escapeHtml(image.caption)}</figcaption>` : '';
+      // Pièce jointe absente ou illisible : son texte de remplacement, la légende gardée.
+      if (image.src === null)
+        return `<figure style="width: ${image.width}%"><div class="missing-image">${escapeHtml(imageLabel(image))}</div>${caption}</figure>`;
+      // Seules les images intégrées ou en https sont reprises (pas de `javascript:`…).
+      if (!/^(data:image\/|https:\/\/)/i.test(image.src)) return '';
       return `<figure style="width: ${image.width}%"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}">${caption}</figure>`;
     }
     case 'text':
@@ -331,6 +335,7 @@ p.caption { color: ${PRINT.muted}; font-size: 0.85em; }
 .calc code { font-size: 0.95em; }
 figure { margin: 1.2em auto; max-width: 100%; }
 figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.missing-image { padding: 1.4em 1em; border: 1px dashed #c9c6d6; border-radius: 8px; color: #6b7080; text-align: center; }
 figure.code { margin: 1em 0; }
 figure.code figcaption { text-align: left; }
 .code-title { margin-bottom: 4px; color: #6b7080; font-size: 0.85em; font-weight: 600; }

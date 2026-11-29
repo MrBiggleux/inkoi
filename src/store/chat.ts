@@ -9,6 +9,7 @@ import {
   type ChatPage,
   type PersonalAction,
 } from '@/features/ai/chat';
+import { withAttachmentImages } from '@/features/export/images';
 import { docToMarkdown } from '@/features/export/markdown';
 import { describeError, t } from '@/i18n';
 import { backend } from '@/lib/backend';
@@ -92,7 +93,10 @@ export const useChat = create<ChatStore>((set, get) => ({
       const target = get().includePage ? sharablePage() : 'none';
       if (typeof target === 'object') {
         const full = await backend.getPage(target.id);
-        page = { title: target.title, markdown: docToMarkdown(target.title, full.content) };
+        // Même Markdown que l'export : une image en pièce jointe y est incorporée, comme une
+        // image `data:` l'a toujours été (ADR 0020). `chatRequest` ne garde que le début.
+        const content = await withAttachmentImages(full.content);
+        page = { title: target.title, markdown: docToMarkdown(target.title, content) };
       }
       const request = chatRequest(history, page);
       const tools = get().toolsOn ? get().tools : null;

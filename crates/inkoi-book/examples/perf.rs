@@ -167,17 +167,17 @@ fn main() {
         },
     };
     let t0 = Instant::now();
-    let (model, assets) = assemble(&store, &book, &options, &|_, _| {}, &|| false).unwrap();
+    let (model, assets) = assemble(&store, &book, &options, &|_| None, &|_, _| {}, &|| false).unwrap();
     let t_assemble = t0.elapsed();
     let t1 = Instant::now();
     let composed = compose(&model, assets, Output::Pdf, &book).unwrap();
     let t_pdf = t1.elapsed();
     let t2 = Instant::now();
-    let (model, assets) = assemble(&store, &book, &options, &|_, _| {}, &|| false).unwrap();
+    let (model, assets) = assemble(&store, &book, &options, &|_| None, &|_, _| {}, &|| false).unwrap();
     let preview = compose(&model, assets, Output::Preview(4), &book).unwrap();
     let t_preview = t2.elapsed();
     let t3 = Instant::now();
-    let (model, assets) = assemble(&store, &book, &options, &|_, _| {}, &|| false).unwrap();
+    let (model, assets) = assemble(&store, &book, &options, &|_| None, &|_, _| {}, &|| false).unwrap();
     let epub = inkoi_book::epub::epub(&model, assets, &book, chrono::Utc::now()).unwrap();
     let t_epub = t3.elapsed();
     let pdf = composed.pdf.unwrap();

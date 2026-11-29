@@ -1,6 +1,7 @@
 import { t } from '@/i18n';
 import type { Page } from '@/lib/types';
 import { pageToHtml } from './html';
+import { withPageImages } from './images';
 import { notebookImageData } from './notebookImages';
 import { withPageTrees } from './pageTrees';
 import { withBlockRefs } from './blockRefs';
@@ -15,8 +16,9 @@ export async function printPage(
   { size = 'A4' }: { size?: 'A4' | 'A5' } = {},
 ): Promise<void> {
   const images = page.kind === 'notebook' ? await notebookImageData(page.content) : undefined;
+  // Images en pièces jointes (ADR 0020) : incorporées, après les blocs cités d'autres pages.
   const exported = pageToHtml(
-    await withBlockRefs(await withSheetCharts(withPageTrees(page))),
+    await withPageImages(await withBlockRefs(await withSheetCharts(withPageTrees(page)))),
     images,
   );
   const html = size === 'A4' ? exported : exported.replaceAll('size: A4', `size: ${size}`);

@@ -5,6 +5,7 @@ import { withBlockRefs } from './blockRefs';
 import { withSheetCharts } from './sheetCharts';
 import { tableToCsv } from './csv';
 import { exportFilename, pageHeading } from './filename';
+import { withAttachmentImages } from './images';
 import type { PageLook } from '@/features/appearance/model';
 import { docToHtml, tablePageToHtml } from './html';
 import { printLook, type PrintLook } from './printLook';
@@ -93,6 +94,14 @@ async function render(
   const document = format === 'csv' ? null : databaseDocument(page);
   if (document) page = { ...page, content: document };
   const tabular = !document && (page.kind === 'database' || page.kind === 'spreadsheet');
+  // Images en pièces jointes (ADR 0020) : lues et incorporées, après les blocs cités d'autres
+  // pages et le contenu des fiches. Word n'intègre que le PNG et le JPEG : le reste est redessiné.
+  const rich = format === 'markdown' || format === 'html' || format === 'docx' || format === 'pdf';
+  if (rich && !tabular && (page.kind === 'document' || document))
+    page = {
+      ...page,
+      content: await withAttachmentImages(page.content, { redraw: format === 'docx' }),
+    };
 
   switch (format) {
     case 'markdown':

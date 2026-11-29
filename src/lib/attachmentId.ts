@@ -12,6 +12,25 @@ export const isAttachmentId = (id: string) =>
   !id.includes('..') &&
   /^[A-Za-z0-9.-]+$/.test(id);
 
+/** Types des images, par extension d'identifiant (celle du vrai fichier). */
+const IMAGE_TYPES: Record<string, string | undefined> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
+};
+
+/**
+ * Type d'image d'une pièce jointe, lu sur l'extension de son identifiant comme le fait le
+ * protocole `asset:` ; `null` si ce n'est pas une image.
+ */
+export const imageTypeOfId = (id: string): string | null =>
+  (id.includes('.') && IMAGE_TYPES[id.slice(id.lastIndexOf('.') + 1).toLowerCase()]) || null;
+
 /**
  * Identifiant d'une nouvelle pièce jointe : `uuid.ext`, l'extension du nom d'origine réduite à
  * ses lettres et chiffres ASCII (8 au plus, en minuscules), ou `uuid` seul sans extension.

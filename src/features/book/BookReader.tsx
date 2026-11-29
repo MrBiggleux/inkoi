@@ -3,6 +3,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Minus, PenLine, Plus } from 'lucid
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { blocksToHtml, footnotesToHtml } from '@/features/export/html';
+import { withAttachmentImages } from '@/features/export/images';
 import { docBlocks } from '@/features/export/prosemirror';
 import { useLocale, useT } from '@/i18n';
 import { backend } from '@/lib/backend';
@@ -74,8 +75,10 @@ function Reader({ bookId }: { bookId: string }) {
       loading.current.add(part.id);
       backend
         .getPage(part.id)
-        .then((page) => {
-          const blocks = docBlocks(page.content);
+        // Images en pièces jointes (ADR 0020) : lues comme pour un export.
+        .then((page) => withAttachmentImages(page.content))
+        .then((content) => {
+          const blocks = docBlocks(content);
           const body = blocksToHtml(blocks) + footnotesToHtml(blocks);
           setHtml((map) => new Map(map).set(part.id, prefixAnchors(body, `p${item.index}`)));
         })

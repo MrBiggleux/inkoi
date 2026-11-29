@@ -339,7 +339,8 @@ function confluenceCard(node: PMNode): PMNode[] {
 /**
  * Ramène les blocs propres à l'éditeur à ceux que tous les formats savent rendre : un encadré
  * devient une citation, un bloc dépliant son titre suivi du contenu, des colonnes leur contenu
- * à la suite… Seuls les tableaux (`dataTable`) et les images ont un rendu dédié par format.
+ * à la suite… Seuls les tableaux (`dataTable`) et les images (`images.ts`) ont un rendu dédié
+ * par format.
  */
 function simplify(node: PMNode): PMNode[] {
   const inner = () => children(node).flatMap(simplify);
@@ -637,24 +638,6 @@ function simplify(node: PMNode): PMNode[] {
       return node.content ? [{ ...node, content: inner() }] : [node];
   }
 }
-
-/** Image du document : adresse, texte alternatif, légende, largeur (%) et proportions. */
-export function imageParts(
-  node: PMNode,
-): { src: string; alt: string; caption: string; width: number; ratio: number | null } | null {
-  const src = typeof node.attrs?.src === 'string' ? node.attrs.src : '';
-  if (!src) return null;
-  return {
-    src,
-    alt: String(node.attrs?.alt ?? ''),
-    caption: String(node.attrs?.caption ?? ''),
-    width: Math.min(100, Math.max(10, Number(node.attrs?.width) || 100)),
-    ratio: Number(node.attrs?.ratio) || null,
-  };
-}
-
-/** Image intégrée (`data:`) dans un format lisible par Word et pdfmake. */
-export const isEmbeddableImage = (src: string) => /^data:image\/(png|jpe?g);base64,/i.test(src);
 
 export const children = (node: PMNode): PMNode[] => node.content ?? [];
 
