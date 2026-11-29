@@ -1,5 +1,5 @@
 import { Check, ExternalLink, LogIn, LogOut, Plus, RefreshCw, Trash2, X } from 'lucide-react';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { askConfirm } from '@/bestiaire/confirm';
 import { Select } from '@/bestiaire/Select';
 import { Setting, Switch } from '@/components/ui';
@@ -8,6 +8,7 @@ import {
   isGoogleClientId,
   isGoogleFeedUrl,
   useGoogleCalendar,
+  type GoogleCalendarAccount,
   type GoogleCalendarFeed,
 } from '@/lib/googleCalendar';
 import { openExternal } from '@/lib/links';
@@ -72,98 +73,124 @@ function ClientGuide({ open }: { open: boolean }) {
   );
 }
 
-/** Identifiant client OAuth, puis connexion au compte. */
-function AccountSection() {
+/** Attente du retour du navigateur, avec de quoi annuler. */
+function Waiting({ onCancel, testUsers }: { onCancel: () => void; testUsers?: boolean }) {
   const t = useT();
-  const config = useGoogleCalendar((s) => s.config);
-  const connecting = useGoogleCalendar((s) => s.connecting);
-  const { save, connect, cancelConnect, disconnect, refreshCalendars } =
-    useGoogleCalendar.getState();
-  const [clientId, setClientId] = useState(config.client.id);
-  const [secret, setSecret] = useState('');
-  const [saving, setSaving] = useState(false);
+  return (
+    <>
+      <span className="gcal-waiting" role="status">
+        <RefreshCw size={13} className="spin" aria-hidden /> {t('googleCalendar.account.waiting')}
+      </span>
+      {/* Le bouton cliqué a disparu : le focus passe ici plutôt que de retomber sur <body>. */}
+      <button className="btn ghost small" type="button" autoFocus onClick={onCancel}>
+        <X size={13} aria-hidden /> {t('connectors.cancel')}
+      </button>
+      {testUsers && (
+        <p className="hint gcal-test-users">
+          {t('googleCalendar.account.testUsersBefore')}
+          <Link href={CONSOLE.audience}>{t('googleCalendar.guide.audienceLink')}</Link>
+          {t('googleCalendar.account.testUsersAfter')}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Un compte connecté : son état, ses actions et ses agendas à cocher. */
+function AccountCard({
+  account,
+  others,
+  busy,
+  onReconnect,
+  onDisconnect,
+}: {
+  account: GoogleCalendarAccount;
+  /** Les autres comptes : un agenda coché chez l'un d'eux n'apparaît qu'une fois. */
+  others: GoogleCalendarAccount[];
+  /** Une connexion est en cours : pas de seconde page de consentement. */
+  busy: boolean;
+  onReconnect: (account: GoogleCalendarAccount) => void;
+  onDisconnect: (account: GoogleCalendarAccount) => void;
+}) {
+  const t = useT();
+  const { selectCalendar, refreshCalendars } = useGoogleCalendar.getState();
   const [reading, setReading] = useState(false);
-  const saved = !!config.client.id && clientId.trim() === config.client.id && !secret;
+  const name = account.email ?? t('googleCalendar.account.connectedAccount');
+  const hint = account.hasToken
+    ? t('googleCalendar.account.readOnly')
+    : t('googleCalendar.account.reconnectHint');
 
-  const saveClient = async () => {
-    setSaving(true);
-    try {
-      await save({ client: { id: clientId.trim(), secret } });
-      setSecret('');
-    } catch (e) {
-      toast(describeError(e), 'error');
-    } finally {
-      setSaving(false);
-    }
+  const reload = () => {
+    setReading(true);
+    refreshCalendars(account.id)
+      .catch((e: unknown) => toast(describeError(e), 'error'))
+      .finally(() => setReading(false));
   };
 
-  const start = async () => {
-    try {
-      await connect();
-      toast(t('googleCalendar.account.connected'), 'success');
-    } catch (e) {
-      toast(describeError(e), 'error');
-    }
-  };
-
-  const stop = async () => {
-    const ok = await askConfirm({
-      title: t('googleCalendar.account.disconnectTitle'),
-      message: t('googleCalendar.account.disconnectMessage'),
-      confirmLabel: t('googleCalendar.account.disconnect'),
-      danger: true,
-    });
-    if (!ok) return;
-    try {
-      const revoked = await disconnect();
-      if (!revoked) toast(t('googleCalendar.account.notRevoked'), 'error');
-    } catch (e) {
-      toast(describeError(e), 'error');
-    }
-  };
-
-  if (config.connected)
-    return (
-      <section className="gcal-section" aria-labelledby="gcal-account">
-        <h4 id="gcal-account">{t('googleCalendar.account.title')}</h4>
-        <div className="jira-site-row">
-          <div className="grow">
-            <strong>{config.account?.email ?? t('googleCalendar.account.connectedAccount')}</strong>
-            <small>{t('googleCalendar.account.readOnly')}</small>
-          </div>
-          <button className="btn small" onClick={() => void stop()}>
-            <LogOut size={13} aria-hidden /> {t('googleCalendar.account.disconnect')}
-          </button>
+  return (
+    <div className="gcal-account" role="group" aria-label={name}>
+      <div className="gcal-account-head">
+        <div className="grow">
+          <span className="gcal-account-name">
+            <strong title={name}>{name}</strong>
+            {!account.hasToken && (
+              <span className="tag" data-color="orange">
+                {t('googleCalendar.account.reconnectTag')}
+              </span>
+            )}
+          </span>
+          <small className={account.hasToken ? undefined : 'wrap'}>{hint}</small>
         </div>
-        <div className="gcal-calendars-head">
-          <h5>{t('googleCalendar.account.calendars')}</h5>
+        <div className="gcal-account-actions">
+          {account.hasToken ? (
+            <button
+              className="icon-btn"
+              title={t('googleCalendar.account.reload')}
+              aria-label={t('googleCalendar.account.reloadLabel', { account: name })}
+              disabled={reading}
+              onClick={reload}
+            >
+              <RefreshCw size={14} className={reading ? 'spin' : ''} aria-hidden />
+            </button>
+          ) : (
+            <button
+              className="btn small"
+              aria-label={t('googleCalendar.account.reconnectLabel', { account: name })}
+              disabled={busy}
+              onClick={() => onReconnect(account)}
+            >
+              <LogIn size={13} aria-hidden /> {t('googleCalendar.account.reconnect')}
+            </button>
+          )}
           <button
-            className="btn ghost small"
-            disabled={reading}
-            onClick={() => {
-              setReading(true);
-              refreshCalendars()
-                .catch((e: unknown) => toast(describeError(e), 'error'))
-                .finally(() => setReading(false));
-            }}
+            className="icon-btn"
+            title={t('googleCalendar.account.disconnect')}
+            aria-label={t('googleCalendar.account.disconnectLabel', { account: name })}
+            onClick={() => onDisconnect(account)}
           >
-            <RefreshCw size={13} className={reading ? 'spin' : ''} aria-hidden />{' '}
-            {t('googleCalendar.account.reload')}
+            <LogOut size={14} aria-hidden />
           </button>
         </div>
-        <ul className="gcal-calendars">
-          {config.calendars.map((calendar) => (
+      </div>
+      <ul
+        className="gcal-calendars"
+        aria-label={t('googleCalendar.account.calendars', { account: name })}
+      >
+        {account.calendars.map((calendar) => {
+          // Coché aussi dans un autre compte : il n'est lu et affiché qu'une fois.
+          const shared = others.find((other) =>
+            other.calendars.some((c) => c.id === calendar.id && c.selected),
+          );
+          return (
             <li key={calendar.id}>
               <label className="gcal-calendar">
                 <input
                   type="checkbox"
                   checked={calendar.selected}
                   onChange={(e) =>
-                    void save({
-                      calendars: config.calendars.map((c) =>
-                        c.id === calendar.id ? { ...c, selected: e.target.checked } : c,
-                      ),
-                    }).catch((error: unknown) => toast(describeError(error), 'error'))
+                    void selectCalendar(account.id, calendar.id, e.target.checked).catch(
+                      (error: unknown) => toast(describeError(error), 'error'),
+                    )
                   }
                 />
                 {/* Couleur de l'agenda, donnée par Google : variable locale, effacée en
@@ -177,10 +204,130 @@ function AccountSection() {
                 {calendar.primary && (
                   <small className="faint">{t('googleCalendar.account.primary')}</small>
                 )}
+                {shared && (
+                  <small className="faint">
+                    {t('googleCalendar.account.alsoIn', {
+                      account: shared.email ?? t('googleCalendar.account.connectedAccount'),
+                    })}
+                  </small>
+                )}
               </label>
             </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Comptes Google : l'identifiant client OAuth tant qu'aucun compte n'est connecté, puis la liste
+ * des comptes, chacun avec ses agendas. Tous les comptes passent par le même client.
+ */
+function AccountsSection() {
+  const t = useT();
+  const config = useGoogleCalendar((s) => s.config);
+  const connecting = useGoogleCalendar((s) => s.connecting);
+  const { save, connect, cancelConnect, disconnect } = useGoogleCalendar.getState();
+  const [clientId, setClientId] = useState(config.client.id);
+  const [secret, setSecret] = useState('');
+  const [saving, setSaving] = useState(false);
+  const saved = !!config.client.id && clientId.trim() === config.client.id && !secret;
+  const accounts = config.accounts;
+
+  /*
+   * Le bouton qui avait le focus peut disparaître : « Annuler » à la fin d'une connexion,
+   * « Reconnecter » une fois le compte reconnecté, la ligne d'un compte déconnecté. Le focus
+   * revient alors sur le bouton de connexion (ou le champ de l'identifiant s'il est encore
+   * inactif), jamais sur <body>.
+   *
+   * Astuce React : un `useRef` garde une valeur d'un rendu à l'autre sans redessiner, comme un
+   * champ privé d'un composant Angular ; `mounted` évite ici de prendre le focus à l'ouverture.
+   */
+  const connectButton = useRef<HTMLButtonElement>(null);
+  const clientField = useRef<HTMLInputElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (connecting) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const button = connectButton.current;
+    (button && !button.disabled ? button : clientField.current)?.focus();
+  }, [connecting, accounts.length]);
+
+  const saveClient = async () => {
+    setSaving(true);
+    try {
+      await save({ client: { id: clientId.trim(), secret } });
+      setSecret('');
+    } catch (e) {
+      toast(describeError(e), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const start = async (accountId?: string) => {
+    try {
+      const account = await connect(accountId);
+      toast(
+        t('googleCalendar.account.connected', {
+          account: account?.email ?? t('googleCalendar.account.connectedAccount'),
+        }),
+        'success',
+      );
+    } catch (e) {
+      toast(describeError(e), 'error');
+    }
+  };
+
+  const stop = async (account: GoogleCalendarAccount) => {
+    const ok = await askConfirm({
+      title: t('googleCalendar.account.disconnectTitle', {
+        account: account.email ?? t('googleCalendar.account.connectedAccount'),
+      }),
+      message: t('googleCalendar.account.disconnectMessage'),
+      confirmLabel: t('googleCalendar.account.disconnect'),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const revoked = await disconnect(account.id);
+      if (!revoked) toast(t('googleCalendar.account.notRevoked'), 'error');
+    } catch (e) {
+      toast(describeError(e), 'error');
+    }
+  };
+
+  if (accounts.length > 0)
+    return (
+      <section className="gcal-section" aria-labelledby="gcal-account">
+        <h4 id="gcal-account">{t('googleCalendar.account.title')}</h4>
+        <div className="gcal-accounts">
+          {accounts.map((account) => (
+            <AccountCard
+              key={account.id}
+              account={account}
+              others={accounts.filter((a) => a.id !== account.id)}
+              busy={connecting}
+              onReconnect={(a) => void start(a.id)}
+              onDisconnect={(a) => void stop(a)}
+            />
           ))}
-        </ul>
+        </div>
+        <div className="row gcal-add">
+          {connecting ? (
+            <Waiting onCancel={() => void cancelConnect()} testUsers />
+          ) : (
+            <button ref={connectButton} className="btn small" onClick={() => void start()}>
+              <Plus size={13} aria-hidden /> {t('googleCalendar.account.add')}
+            </button>
+          )}
+        </div>
       </section>
     );
 
@@ -198,6 +345,7 @@ function AccountSection() {
         <label className="field full">
           <span>{t('googleCalendar.account.clientId')}</span>
           <input
+            ref={clientField}
             className="input mono"
             required
             spellCheck={false}
@@ -233,21 +381,10 @@ function AccountSection() {
             </button>
           )}
           {connecting ? (
-            <>
-              <span className="gcal-waiting" role="status">
-                <RefreshCw size={13} className="spin" aria-hidden />{' '}
-                {t('googleCalendar.account.waiting')}
-              </span>
-              <button
-                className="btn ghost small"
-                type="button"
-                onClick={() => void cancelConnect()}
-              >
-                <X size={13} aria-hidden /> {t('connectors.cancel')}
-              </button>
-            </>
+            <Waiting onCancel={() => void cancelConnect()} />
           ) : (
             <button
+              ref={connectButton}
               className="btn primary small"
               type="button"
               disabled={!saved}
@@ -356,9 +493,11 @@ function FeedsSection() {
           </div>
         </form>
       ) : (
-        <button className="btn small gcal-add" onClick={() => setAdding(true)}>
-          <Plus size={13} aria-hidden /> {t('googleCalendar.feeds.add')}
-        </button>
+        <div className="row gcal-add">
+          <button className="btn small" onClick={() => setAdding(true)}>
+            <Plus size={13} aria-hidden /> {t('googleCalendar.feeds.add')}
+          </button>
+        </div>
       )}
     </section>
   );
@@ -436,13 +575,15 @@ function WatchSection() {
 
 /** Réglages du connecteur Google Agenda (lecture seule). */
 export function GoogleCalendarSettings() {
-  const hasSources = useGoogleCalendar((s) => s.config.connected || s.config.feeds.length > 0);
+  const hasSources = useGoogleCalendar(
+    (s) => s.config.accounts.length > 0 || s.config.feeds.length > 0,
+  );
   const clientId = useGoogleCalendar((s) => s.config.client.id);
   return (
     <div className="gcal-settings">
       {/* Astuce React : changer `key` remonte le composant, ce qui réinitialise ses `useState`
           (ici le champ de l'identifiant, une fois les réglages relus). */}
-      <AccountSection key={clientId} />
+      <AccountsSection key={clientId} />
       <FeedsSection />
       {hasSources && <WatchSection />}
     </div>

@@ -10,6 +10,19 @@ import { currentLocale, t } from '@/i18n';
 /** Rappels les plus lointains permis par Google : 4 semaines. */
 export const MAX_REMINDER_DAYS = 28;
 
+/**
+ * Agenda d'un évènement, pour une infobulle ou une notification. Avec plusieurs comptes, deux
+ * agendas peuvent porter le même nom : le compte suit, sauf pour l'agenda principal, qui porte
+ * déjà son adresse.
+ */
+export const eventSourceLabel = (event: GoogleEvent, severalAccounts: boolean) =>
+  severalAccounts &&
+  event.accountEmail &&
+  event.accountEmail !== event.calendarId &&
+  event.accountEmail !== event.calendarName
+    ? `${event.calendarName} · ${event.accountEmail}`
+    : event.calendarName;
+
 /** Début ou fin d'un évènement : une date seule vaut minuit, heure locale. */
 export const eventInstant = (value: string) => parseLocalDate(value);
 

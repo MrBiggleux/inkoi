@@ -4,6 +4,7 @@ import {
   dueGoogleReminders,
   eventDays,
   eventsByDay,
+  eventSourceLabel,
   eventTimeLabel,
   googleReminderKey,
   reminderLabel,
@@ -17,6 +18,8 @@ function event(patch: Partial<GoogleEvent>): GoogleEvent {
   return {
     id: 'google:moi@gmail.com:a',
     source: 'google',
+    accountId: 'account-1',
+    accountEmail: 'moi@gmail.com',
     calendarId: 'moi@gmail.com',
     calendarName: 'Moi',
     color: null,
@@ -33,6 +36,24 @@ function event(patch: Partial<GoogleEvent>): GoogleEvent {
 }
 
 describe('évènements Google Agenda', () => {
+  it('agenda affiché : le compte suit quand plusieurs comptes sont connectés', () => {
+    const shared = event({
+      calendarId: 'famille@group.calendar.google.com',
+      calendarName: 'Famille',
+    });
+    expect(eventSourceLabel(shared, false)).toBe('Famille');
+    expect(eventSourceLabel(shared, true)).toBe('Famille · moi@gmail.com');
+    // L'agenda principal porte déjà l'adresse du compte ; une adresse iCal n'a pas de compte.
+    expect(eventSourceLabel(event({}), true)).toBe('Moi');
+    const feed = event({
+      source: 'ical',
+      accountId: null,
+      accountEmail: null,
+      calendarName: 'Chorale',
+    });
+    expect(eventSourceLabel(feed, true)).toBe('Chorale');
+  });
+
   it('jours couverts : fin exclusive, journées entières et plusieurs jours', () => {
     expect(eventDays(event({}))).toEqual(['2026-11-02']);
     expect(eventDays(event({ allDay: true, start: '2026-11-11', end: '2026-11-12' }))).toEqual([

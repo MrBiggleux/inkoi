@@ -3,7 +3,7 @@
 .gcal-section + .gcal-section {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: var(--border-line);
 }
 .gcal-section h4 {
   margin: 0 0 6px;
@@ -44,22 +44,74 @@
   color: var(--text-muted);
   font-size: 0.75rem;
 }
-.gcal-calendars-head {
+/* Comptes : une carte compacte par compte, son en-tête puis ses agendas. */
+.gcal-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.gcal-account {
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+}
+.gcal-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  font-size: 0.8125rem;
+}
+/* Écran étroit : les actions passent sous l'adresse au lieu de l'écraser (un compte à
+   reconnecter, dont le bouton est large) ; deux icônes tiennent encore à côté d'elle. */
+.gcal-account-head .grow {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.gcal-account-name {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
+  gap: 8px;
+  min-width: 0;
 }
-.gcal-calendars-head h5 {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+.gcal-account-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gcal-account-name .tag {
+  flex: none;
+}
+.gcal-account-head small {
+  display: block;
+  overflow: hidden;
+  color: var(--text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Compte à reconnecter : l'explication se lit en entier. */
+.gcal-account-head small.wrap {
+  white-space: normal;
+}
+.gcal-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
 }
 .gcal-calendars {
-  margin: 4px 0 0;
-  padding: 0;
+  margin: 0;
+  padding: 0 2px 2px;
+  border-top: var(--border-line);
   list-style: none;
+}
+.gcal-calendar small {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .gcal-calendar {
   display: flex;
@@ -83,8 +135,21 @@
   accent-color: var(--accent);
 }
 .gcal-add {
+  flex-wrap: wrap;
   margin-top: 10px;
+}
+.gcal-test-users {
+  flex-basis: 100%;
+  margin: 0;
 }
 .gcal-settings {
   margin-top: 12px;
+}
+/* Écran tactile : zones de toucher de 44 px pour les actions d'un compte et les ajouts. */
+@media (pointer: coarse) {
+  .gcal-account-actions :is(.icon-btn, .btn),
+  .gcal-add .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

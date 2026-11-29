@@ -45,9 +45,6 @@
   "features/connectors/connectors.css": {
     "fontSize": 1
   },
-  "features/connectors/googleCalendar.css": {
-    "border": 1
-  },
   "features/connectors/notion.css": {
     "motion": 1
   },

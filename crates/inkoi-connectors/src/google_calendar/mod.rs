@@ -1,14 +1,21 @@
-//! Connecteur Google Agenda, en lecture seule : agendas du compte (OAuth 2.0 de bureau, PKCE,
-//! portée `calendar.readonly`) ou adresses iCal secrètes, sans compte.
+//! Connecteur Google Agenda, en lecture seule : agendas d'un ou de plusieurs comptes (OAuth 2.0
+//! de bureau, PKCE, portée `calendar.readonly`) ou adresses iCal secrètes, sans compte.
 //!
 //! - **Identifiant client** : fourni par l'utilisateur (son projet Google Cloud, type
-//!   « Application de bureau ») ; aucun identifiant n'est livré avec Inkoi.
-//! - **Jetons** : le jeton d'actualisation et le code secret du client sont rangés au
-//!   trousseau par l'application (`take_updates`), le jeton d'accès ne vit qu'en mémoire et se
-//!   renouvelle seul. La déconnexion le révoque chez Google.
+//!   « Application de bureau ») ; aucun identifiant n'est livré avec Inkoi. Tous les comptes
+//!   passent par ce même client.
+//! - **Comptes** : chacun a un identifiant stable, son jeton d'actualisation et ses agendas
+//!   cochés. Reconnecter une adresse déjà présente remplace son jeton. Un accès retiré chez
+//!   Google ne touche que ce compte : il reste dans la liste, à reconnecter, et les autres
+//!   continuent.
+//! - **Jetons** : les jetons d'actualisation et le code secret du client sont rangés au
+//!   trousseau par l'application (`take_updates`), le jeton d'accès de chaque compte ne vit
+//!   qu'en mémoire et se renouvelle seul. La déconnexion révoque celui du compte chez Google.
 //! - **Synchronisation** : une requête `events.list` par agenda (plus ses pages éventuelles),
 //!   d'abord complète depuis un mois en arrière, puis incrémentale (`syncToken`) ; `410 Gone`
-//!   relance une synchronisation complète. Les évènements sont gardés en cache
+//!   relance une synchronisation complète. Les comptes sont lus en parallèle. Un agenda coché
+//!   dans plusieurs comptes n'est lu qu'une fois, par celui qui tient son cache ; s'il ne le
+//!   peut plus, un autre le relit en entier. Les évènements sont gardés en cache
 //!   (`connectors.cache.google-calendar`) et lus hors ligne par l'action `events`.
 
 mod config;
@@ -16,17 +23,22 @@ mod events;
 mod ical;
 mod oauth;
 
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use futures_util::future::{join, join_all};
 use reqwest::{StatusCode, Url};
 use serde_json::{json, Value};
 use tokio::sync::Notify;
 
-pub use config::{normalize_feed_url, Account, CalendarChoice, Feed, GoogleCalendarConfig, OAuthClient};
-pub use events::{Cache, CachedEvent, CalendarEvent};
+pub use config::{
+    migrate_legacy, normalize_feed_url, Account, CalendarChoice, Feed, GoogleCalendarConfig, OAuthClient,
+    LEGACY_ACCOUNT_ID,
+};
+pub use events::{Cache, CachedEvent, CalendarCache, CalendarEvent};
 pub use oauth::{Endpoints, SCOPE};
 
 use crate::{
@@ -51,6 +63,10 @@ fn failed(message: impl Into<String>) -> Error {
     Error::failed(message.into())
 }
 
+fn unknown_account(id: &str) -> Error {
+    invalid_input(format!("`accountId` : compte inconnu ({id})"))
+}
+
 fn action(id: &str, title: &str, description: &str, input_schema: Value) -> ActionSpec {
     ActionSpec {
         id: id.into(),
@@ -65,6 +81,80 @@ struct AccessToken {
     expires: Instant,
 }
 
+impl AccessToken {
+    fn new(tokens: &oauth::Tokens) -> Self {
+        Self {
+            token: tokens.access_token.clone(),
+            // Une minute de marge avant l'expiration annoncée (une heure en général).
+            expires: Instant::now() + Duration::from_secs(tokens.expires_in.unwrap_or(3600).saturating_sub(60)),
+        }
+    }
+}
+
+/// Jeton d'accès d'un compte, renouvelé sous son propre verrou : un compte lent ou injoignable
+/// ne fait pas attendre les autres.
+type AccessSlot = Arc<tokio::sync::Mutex<Option<AccessToken>>>;
+
+/// Qui signe une requête : un compte de la liste (jeton renouvelé au besoin), ou le jeton
+/// d'accès tout juste reçu d'une connexion, avant de savoir de quel compte il s'agit.
+#[derive(Clone, Copy)]
+enum Auth<'a> {
+    Account(&'a str),
+    Token(&'a str),
+}
+
+/// Échec d'une lecture chez Google, selon ce qu'il touche.
+#[derive(Debug)]
+enum Failure {
+    /// Le compte lui-même : jeton refusé ou absent (`reconnect`), ou Google injoignable.
+    /// Inutile d'insister sur ses autres agendas.
+    Account {
+        reconnect: bool,
+        error: Error,
+    },
+    /// L'agenda n'existe plus pour ce compte (`404`) : un autre compte qui l'affiche le relit.
+    Lost(Error),
+    Other(Error),
+}
+
+impl Failure {
+    fn into_error(self) -> Error {
+        match self {
+            Failure::Account { error, .. } | Failure::Lost(error) | Failure::Other(error) => error,
+        }
+    }
+
+    fn of_status(status: StatusCode, body: &Value) -> Self {
+        let error = api_error(status, body);
+        if status == StatusCode::NOT_FOUND {
+            Failure::Lost(error)
+        } else {
+            Failure::Other(error)
+        }
+    }
+}
+
+type Fetched<T> = std::result::Result<T, Failure>;
+
+/// Agenda à lire pendant une synchronisation, et les comptes qui peuvent le faire : le premier
+/// essaie, les suivants prennent le relais s'il ne le peut plus.
+struct Job {
+    calendar_id: String,
+    name: String,
+    candidates: VecDeque<String>,
+}
+
+/// Ce qu'un compte n'a pas pu lire pendant une synchronisation.
+#[derive(Default)]
+struct AccountOutcome {
+    /// Échec du compte lui-même, et s'il est à reconnecter.
+    account: Option<(bool, Error)>,
+    /// Agendas non lus à cause de cet échec.
+    unread: Vec<Job>,
+    /// Agendas en échec pour une raison qui leur est propre.
+    failed: Vec<(Job, Failure)>,
+}
+
 #[derive(Default)]
 struct Dirty {
     config: bool,
@@ -77,7 +167,8 @@ pub struct GoogleCalendarConnector {
     endpoints: Endpoints,
     config: RwLock<GoogleCalendarConfig>,
     cache: RwLock<Cache>,
-    access: tokio::sync::Mutex<Option<AccessToken>>,
+    /// Jetons d'accès en mémoire, un par compte (par identifiant).
+    access: Mutex<HashMap<String, AccessSlot>>,
     host: RwLock<Option<Arc<dyn Host>>>,
     dirty: Mutex<Dirty>,
     /// Une seule synchronisation à la fois (interrogation périodique et bouton).
@@ -95,6 +186,7 @@ impl Default for GoogleCalendarConnector {
 impl GoogleCalendarConnector {
     pub fn new() -> Self {
         let window = json!({ "type": "string", "format": "date-time" });
+        let account = |description: &str| json!({ "type": "string", "description": description });
         Self {
             manifest: ConnectorManifest {
                 id: ID.into(),
@@ -111,9 +203,12 @@ impl GoogleCalendarConnector {
                 actions: vec![
                     action(
                         "connect",
-                        "Se connecter",
-                        "Ouvre la page de consentement de Google dans le navigateur et attend son retour",
-                        json!({ "type": "object", "properties": {} }),
+                        "Ajouter un compte",
+                        "Ouvre la page de consentement de Google dans le navigateur et attend son retour ; \
+                         une adresse déjà connectée garde sa place, avec un nouveau jeton",
+                        json!({ "type": "object", "properties": {
+                            "accountId": account("Compte à reconnecter, proposé d'emblée par Google ; sans ce champ, Google fait choisir le compte")
+                        } }),
                     ),
                     action(
                         "cancel_connect",
@@ -123,20 +218,24 @@ impl GoogleCalendarConnector {
                     ),
                     action(
                         "disconnect",
-                        "Se déconnecter",
-                        "Révoque l'accès chez Google et oublie le compte et son cache",
-                        json!({ "type": "object", "properties": {} }),
+                        "Déconnecter un compte",
+                        "Révoque l'accès de ce compte chez Google et l'oublie, avec le cache de ses agendas",
+                        json!({ "type": "object", "required": ["accountId"], "properties": {
+                            "accountId": account("Compte à déconnecter")
+                        } }),
                     ),
                     action(
                         "calendars",
                         "Agendas",
-                        "Relit la liste des agendas du compte (`calendarList`)",
-                        json!({ "type": "object", "properties": {} }),
+                        "Relit la liste des agendas d'un compte (`calendarList`), ou de tous les comptes connectés",
+                        json!({ "type": "object", "properties": {
+                            "accountId": account("Compte à relire ; tous les comptes connectés sans ce champ")
+                        } }),
                     ),
                     action(
                         "sync",
                         "Synchroniser",
-                        "Met à jour le cache : une requête par agenda, incrémentale après la première",
+                        "Met à jour le cache : une requête par agenda, incrémentale après la première, les comptes en parallèle",
                         json!({ "type": "object", "properties": {} }),
                     ),
                     action(
@@ -156,7 +255,7 @@ impl GoogleCalendarConnector {
             endpoints: Endpoints::default(),
             config: RwLock::default(),
             cache: RwLock::default(),
-            access: tokio::sync::Mutex::default(),
+            access: Mutex::default(),
             host: RwLock::default(),
             dirty: Mutex::default(),
             syncing: tokio::sync::Mutex::default(),
@@ -168,13 +267,20 @@ impl GoogleCalendarConnector {
         self.config.read().map(|c| c.clone()).unwrap_or_default()
     }
 
-    fn update_config(&self, change: impl FnOnce(&mut GoogleCalendarConfig)) {
-        if let Ok(mut config) = self.config.write() {
-            change(&mut config);
+    /// Modifie les réglages ; ils ne sont à réenregistrer que s'ils ont changé.
+    fn update_config<R>(&self, change: impl FnOnce(&mut GoogleCalendarConfig) -> R) -> Option<R> {
+        let (result, changed) = {
+            let mut config = self.config.write().ok()?;
+            let before = config.clone();
+            let result = change(&mut config);
+            (result, *config != before)
+        };
+        if changed {
+            if let Ok(mut dirty) = self.dirty.lock() {
+                dirty.config = true;
+            }
         }
-        if let Ok(mut dirty) = self.dirty.lock() {
-            dirty.config = true;
-        }
+        Some(result)
     }
 
     fn update_cache(&self, change: impl FnOnce(&mut Cache) -> bool) {
@@ -186,74 +292,116 @@ impl GoogleCalendarConnector {
         }
     }
 
-    /// Jeton d'accès valable, renouvelé si besoin. Un jeton d'actualisation révoqué déconnecte.
-    async fn access_token(&self) -> Result<String> {
-        let mut access = self.access.lock().await;
+    /// Oublie le cache des agendas que plus aucun compte n'affiche et des adresses iCal
+    /// retirées.
+    fn prune_cache(&self) {
+        let config = self.config_snapshot();
+        self.update_cache(|cache| {
+            let before = (cache.calendars.len(), cache.feeds.len());
+            cache.calendars.retain(|id, _| config.shows_calendar(id));
+            cache.feeds.retain(|id, _| config.feeds.iter().any(|f| f.id == *id));
+            before != (cache.calendars.len(), cache.feeds.len())
+        });
+    }
+
+    fn access_slot(&self, account_id: &str) -> AccessSlot {
+        self.access
+            .lock()
+            .map(|mut slots| slots.entry(account_id.to_owned()).or_default().clone())
+            .unwrap_or_default()
+    }
+
+    /// Oublie les jetons d'accès des comptes qui ne sont plus connectés.
+    fn forget_access(&self, keep: impl Fn(&str) -> bool) {
+        if let Ok(mut slots) = self.access.lock() {
+            slots.retain(|id, _| keep(id));
+        }
+    }
+
+    /// Jeton d'accès valable d'un compte, renouvelé si besoin. Un jeton d'actualisation refusé
+    /// met ce compte, et lui seul, à reconnecter.
+    async fn access_token(&self, account_id: &str) -> Fetched<String> {
+        let slot = self.access_slot(account_id);
+        let mut access = slot.lock().await;
         if let Some(current) = access.as_ref().filter(|a| a.expires > Instant::now()) {
             return Ok(current.token.clone());
         }
         let config = self.config_snapshot();
-        let refresh_token = config
-            .account
-            .as_ref()
-            .map(|a| a.token.clone())
-            .filter(|t| !t.is_empty())
-            .ok_or_else(|| {
-                failed("Google Agenda n'est pas connecté : connectez votre compte dans Réglages → Connecteurs")
-            })?;
-        match oauth::refresh(&self.http, &self.endpoints, &config.client, &refresh_token).await {
+        // Compte déconnecté pendant une synchronisation : ses agendas passent aux autres.
+        let account = config.account(account_id).ok_or_else(|| Failure::Account {
+            reconnect: true,
+            error: failed("compte déconnecté entre-temps"),
+        })?;
+        if !account.connected() {
+            return Err(Failure::Account {
+                reconnect: true,
+                error: failed(format!(
+                    "{} n'est plus connecté à Google Agenda : reconnectez ce compte dans Réglages → Connecteurs",
+                    account.label()
+                )),
+            });
+        }
+        match oauth::refresh(&self.http, &self.endpoints, &config.client, &account.token).await {
             Ok(tokens) => {
                 let token = tokens.access_token.clone();
-                *access = Some(AccessToken {
-                    token: tokens.access_token,
-                    // Une minute de marge avant l'expiration annoncée (une heure en général).
-                    expires: Instant::now() + Duration::from_secs(tokens.expires_in.unwrap_or(3600).saturating_sub(60)),
-                });
+                *access = Some(AccessToken::new(&tokens));
                 Ok(token)
             }
             Err(oauth::RefreshError::Revoked) => {
-                self.forget_account();
-                Err(failed(
-                    "l'accès à Google Agenda a été retiré ou a expiré : reconnectez votre compte",
-                ))
+                *access = None;
+                self.require_reconnect(account_id, &account.token);
+                Err(Failure::Account {
+                    reconnect: true,
+                    error: failed(format!(
+                        "l'accès de {} à Google Agenda a été retiré ou a expiré : reconnectez ce compte",
+                        account.label()
+                    )),
+                })
             }
-            Err(oauth::RefreshError::Other(e)) => Err(e),
+            Err(oauth::RefreshError::Other(error)) => Err(Failure::Account {
+                reconnect: false,
+                error,
+            }),
         }
     }
 
-    /// Oublie le compte et ses agendas en cache (les adresses iCal restent).
-    fn forget_account(&self) {
-        self.update_config(|c| {
-            c.account = None;
-            c.calendars.clear();
-        });
-        self.update_cache(|cache| {
-            let had = !cache.calendars.is_empty();
-            cache.calendars.clear();
-            had
+    /// Jeton d'actualisation refusé par Google : le compte reste dans la liste, sans jeton,
+    /// avec ses agendas cochés et leur cache. Rien ne change si le compte a été reconnecté
+    /// entre-temps (autre jeton).
+    fn require_reconnect(&self, account_id: &str, refused: &str) {
+        self.update_config(|config| {
+            if let Some(account) = config.account_mut(account_id).filter(|a| a.token == refused) {
+                account.token.clear();
+            }
         });
     }
 
-    /// GET authentifié sur l'API ; un `401` renouvelle le jeton une fois.
-    async fn api(&self, url: Url) -> Result<(StatusCode, Value)> {
+    /// GET authentifié sur l'API ; pour un compte, un `401` renouvelle le jeton une fois.
+    async fn api(&self, auth: Auth<'_>, url: Url) -> Fetched<(StatusCode, Value)> {
         for attempt in 0..2 {
-            let token = self.access_token().await?;
+            let token = match auth {
+                Auth::Account(id) => self.access_token(id).await?,
+                Auth::Token(token) => token.to_owned(),
+            };
             let response = self
                 .http
                 .get(url.clone())
                 .bearer_auth(&token)
                 .send()
                 .await
-                .map_err(|e| failed(format!("Google injoignable : {e}")))?;
+                .map_err(|e| Failure::Account {
+                    reconnect: false,
+                    error: failed(format!("Google injoignable : {e}")),
+                })?;
             let status = response.status();
             let body: Value = response.json().await.unwrap_or(Value::Null);
-            if status == StatusCode::UNAUTHORIZED && attempt == 0 {
-                *self.access.lock().await = None;
+            if let (StatusCode::UNAUTHORIZED, 0, Auth::Account(id)) = (status, attempt, auth) {
+                *self.access_slot(id).lock().await = None;
                 continue;
             }
             return Ok((status, body));
         }
-        Err(failed("Google refuse le jeton d'accès"))
+        Err(Failure::Other(failed("Google refuse le jeton d'accès")))
     }
 
     fn api_url(&self, segments: &[&str]) -> Result<Url> {
@@ -264,19 +412,19 @@ impl GoogleCalendarConnector {
         Ok(url)
     }
 
-    /// Agendas du compte (`calendarList`), toutes pages.
-    async fn fetch_calendars(&self) -> Result<Vec<CalendarChoice>> {
+    /// Agendas d'un compte (`calendarList`), toutes pages.
+    async fn fetch_calendars(&self, auth: Auth<'_>) -> Fetched<Vec<CalendarChoice>> {
         let mut calendars = Vec::new();
         let mut page: Option<String> = None;
         for _ in 0..MAX_PAGES {
-            let mut url = self.api_url(&["users", "me", "calendarList"])?;
+            let mut url = self.api_url(&["users", "me", "calendarList"]).map_err(Failure::Other)?;
             url.query_pairs_mut().append_pair("maxResults", "250");
             if let Some(page) = &page {
                 url.query_pairs_mut().append_pair("pageToken", page);
             }
-            let (status, body) = self.api(url).await?;
+            let (status, body) = self.api(auth, url).await?;
             if !status.is_success() {
-                return Err(api_error(status, &body));
+                return Err(Failure::Other(api_error(status, &body)));
             }
             for item in body["items"].as_array().into_iter().flatten() {
                 let Some(id) = item["id"].as_str() else {
@@ -305,9 +453,10 @@ impl GoogleCalendarConnector {
         Ok(calendars)
     }
 
-    /// Relit les réglages enregistrés, au lancement de l'application : le compte connecté et ses
-    /// agendas sont repris (voir [`GoogleCalendarConfig::restore`]). Les saisies de l'interface
-    /// passent par `configure`, qui ne les accepte pas. Rien n'est marqué à réenregistrer.
+    /// Relit les réglages enregistrés, au lancement de l'application : les comptes connectés et
+    /// leurs agendas sont repris (voir [`GoogleCalendarConfig::restore`]). Les saisies de
+    /// l'interface passent par `configure`, qui ne les accepte pas. Rien n'est marqué à
+    /// réenregistrer.
     pub fn restore(&self, saved: Value) -> Result<Value> {
         let next = GoogleCalendarConfig::restore(saved)?;
         let mut current = self
@@ -318,32 +467,70 @@ impl GoogleCalendarConnector {
         Ok(current.redacted())
     }
 
-    /// Relit la liste des agendas en gardant les choix de l'utilisateur.
-    pub async fn refresh_calendars(&self) -> Result<Value> {
-        let fetched = self.fetch_calendars().await?;
-        self.update_config(|config| {
-            let previous = std::mem::take(&mut config.calendars);
-            config.calendars = fetched
-                .into_iter()
-                .map(|mut calendar| {
-                    if let Some(old) = previous.iter().find(|c| c.id == calendar.id) {
-                        calendar.selected = old.selected;
-                    }
-                    calendar
-                })
-                .collect();
-        });
-        Ok(self.config_snapshot().redacted())
+    /// Relit la liste des agendas en gardant les choix de l'utilisateur : celle d'un compte,
+    /// ou de tous les comptes connectés (en parallèle). Pour un seul compte, son échec est
+    /// celui de l'action ; pour tous, les comptes joignables sont relus malgré les autres.
+    pub async fn refresh_calendars(&self, account_id: Option<&str>) -> Result<Value> {
+        let config = self.config_snapshot();
+        let ids: Vec<String> = match account_id {
+            Some(id) => vec![config.account(id).ok_or_else(|| unknown_account(id))?.id.clone()],
+            None => config
+                .accounts
+                .iter()
+                .filter(|a| a.connected())
+                .map(|a| a.id.clone())
+                .collect(),
+        };
+        let fetched = join_all(
+            ids.iter()
+                .map(|id| async move { (id, self.fetch_calendars(Auth::Account(id)).await) }),
+        )
+        .await;
+        let mut first_error = None;
+        let mut read = 0;
+        for (id, calendars) in fetched {
+            match calendars {
+                Ok(calendars) => {
+                    read += 1;
+                    self.update_config(|config| {
+                        if let Some(account) = config.account_mut(id) {
+                            // Adresse encore inconnue (connexion interrompue d'une ancienne
+                            // version) : la liste la donne, et une reconnexion la reconnaîtra.
+                            if account.email.is_none() {
+                                account.email = calendars.iter().find(|c| c.primary).map(|c| c.id.clone());
+                            }
+                            account.set_calendars(calendars);
+                        }
+                    });
+                }
+                Err(failure) => first_error = first_error.or(Some(failure.into_error())),
+            }
+        }
+        // Agendas disparus d'un compte : leur cache part si plus personne ne les affiche.
+        self.prune_cache();
+        match first_error {
+            Some(error) if account_id.is_some() || read == 0 => Err(error),
+            _ => Ok(self.config_snapshot().redacted()),
+        }
     }
 
     /// Connexion OAuth : page de consentement dans le navigateur, retour sur la boucle locale.
-    pub async fn connect(&self) -> Result<Value> {
+    ///
+    /// Le compte obtenu est reconnu à son adresse (identifiant de son agenda principal) : une
+    /// adresse déjà dans la liste garde son identifiant et ses agendas cochés, seul son jeton
+    /// est remplacé ; une autre devient un nouveau compte. `account_id` : compte à reconnecter,
+    /// que Google propose d'emblée (l'utilisateur peut en choisir un autre).
+    pub async fn connect(&self, account_id: Option<&str>) -> Result<Value> {
         let config = self.config_snapshot();
         if config.client.id.is_empty() {
             return Err(failed(
                 "indiquez d'abord l'identifiant client OAuth de votre projet Google Cloud",
             ));
         }
+        let requested = match account_id {
+            Some(id) => Some(config.account(id).ok_or_else(|| unknown_account(id))?),
+            None => None,
+        };
         let host = self
             .host
             .read()
@@ -353,7 +540,14 @@ impl GoogleCalendarConnector {
         let loopback = oauth::Loopback::bind().await?;
         let redirect = loopback.redirect_uri()?;
         let pkce = oauth::Pkce::new();
-        let url = oauth::authorization_url(&self.endpoints, &config.client.id, &redirect, &pkce, &loopback.state);
+        let url = oauth::authorization_url(
+            &self.endpoints,
+            &config.client.id,
+            &redirect,
+            &pkce,
+            &loopback.state,
+            requested.and_then(|a| a.email.as_deref()),
+        );
 
         let cancel = Arc::new(Notify::new());
         if let Ok(mut connecting) = self.connecting.lock() {
@@ -386,32 +580,55 @@ impl GoogleCalendarConnector {
             .refresh_token
             .clone()
             .ok_or_else(|| failed("Google n'a pas fourni de jeton d'actualisation : recommencez la connexion"))?;
-        *self.access.lock().await = Some(AccessToken {
-            token: tokens.access_token,
-            expires: Instant::now() + Duration::from_secs(tokens.expires_in.unwrap_or(3600).saturating_sub(60)),
-        });
-        self.update_config(|c| {
-            c.account = Some(Account {
-                email: None,
-                token: refresh_token,
-            });
-            c.calendars.clear();
-        });
-        // Un nouveau compte : le cache de l'ancien ne vaut plus.
-        self.update_cache(|cache| {
-            let had = !cache.calendars.is_empty();
-            cache.calendars.clear();
-            had
-        });
-        let calendars = self.fetch_calendars().await?;
+        // La liste des agendas dit de quel compte il s'agit ; rien n'est enregistré avant.
+        let calendars = self
+            .fetch_calendars(Auth::Token(&tokens.access_token))
+            .await
+            .map_err(Failure::into_error)?;
         let email = calendars.iter().find(|c| c.primary).map(|c| c.id.clone());
-        self.update_config(|c| {
-            if let Some(account) = c.account.as_mut() {
+
+        let adopted = self.update_config(|current| {
+            // Autre client enregistré pendant l'attente dans le navigateur : ce jeton ne
+            // vaudrait pas pour lui.
+            if current.client.id != config.client.id {
+                return None;
+            }
+            let known = email
+                .as_deref()
+                .and_then(|email| current.account_by_email(email))
+                // Adresse inconnue de Google comme de nous : le compte demandé, s'il y en a un.
+                .or_else(|| {
+                    account_id
+                        .filter(|_| email.is_none())
+                        .and_then(|id| current.account(id))
+                })
+                .map(|a| a.id.clone());
+            let id = match known {
+                Some(id) => id,
+                None => {
+                    let id = current.free_account_id();
+                    current.accounts.push(Account {
+                        id: id.clone(),
+                        ..Account::default()
+                    });
+                    id
+                }
+            };
+            let account = current.account_mut(&id)?;
+            account.token = refresh_token;
+            if email.is_some() {
                 account.email = email;
             }
-            c.calendars = calendars;
+            account.set_calendars(calendars);
+            Some(id)
         });
-        Ok(self.config_snapshot().redacted())
+        let id = adopted
+            .flatten()
+            .ok_or_else(|| failed("l'identifiant client a changé pendant la connexion : recommencez"))?;
+        *self.access_slot(&id).lock().await = Some(AccessToken::new(&tokens));
+        let mut config = self.config_snapshot().redacted();
+        config["connectedAccountId"] = Value::String(id);
+        Ok(config)
     }
 
     pub fn cancel_connect(&self) {
@@ -420,35 +637,44 @@ impl GoogleCalendarConnector {
         }
     }
 
-    /// Révoque le jeton chez Google, puis oublie le compte (même si Google est injoignable :
-    /// l'accès peut aussi être retiré depuis le compte Google).
-    pub async fn disconnect(&self) -> Result<Value> {
-        let token = self
+    /// Révoque le jeton d'un compte chez Google, puis l'oublie (même si Google est
+    /// injoignable : l'accès peut aussi être retiré depuis le compte Google). Les autres
+    /// comptes ne sont pas touchés ; le cache des agendas que lui seul affichait part, celui
+    /// d'un agenda qu'un autre compte affiche aussi sera relu par cet autre compte.
+    pub async fn disconnect(&self, account_id: &str) -> Result<Value> {
+        let account = self
             .config_snapshot()
-            .account
-            .map(|a| a.token)
-            .filter(|t| !t.is_empty());
-        let revoked = match &token {
-            Some(token) => oauth::revoke(&self.http, &self.endpoints, token).await.is_ok(),
-            None => true,
+            .account(account_id)
+            .cloned()
+            .ok_or_else(|| unknown_account(account_id))?;
+        let revoked = match account.connected() {
+            true => oauth::revoke(&self.http, &self.endpoints, &account.token).await.is_ok(),
+            // Compte à reconnecter : plus de jeton à révoquer.
+            false => true,
         };
-        *self.access.lock().await = None;
-        self.forget_account();
+        self.forget_access(|id| id != account_id);
+        self.update_config(|config| config.accounts.retain(|a| a.id != account_id));
+        self.prune_cache();
         let mut config = self.config_snapshot().redacted();
         config["revoked"] = Value::Bool(revoked);
         Ok(config)
     }
 
-    /// Synchronise un agenda : complète la première fois, incrémentale ensuite.
-    async fn sync_calendar(&self, id: &str, now: DateTime<Utc>) -> Result<()> {
+    /// Synchronise un agenda depuis un compte : complète la première fois, incrémentale
+    /// ensuite. Un cache lu par un autre compte (déconnecté, ou qui n'a plus cet agenda) est
+    /// refait en entier ; il n'est remplacé qu'une fois la relecture réussie.
+    async fn sync_calendar(&self, account_id: &str, id: &str, now: DateTime<Utc>) -> Fetched<()> {
         let previous = self.cache.read().ok().and_then(|c| c.calendars.get(id).cloned());
-        let mut entry = previous.clone().unwrap_or_default();
+        let mut entry = previous
+            .clone()
+            .filter(|p| p.account == account_id)
+            .unwrap_or_else(|| CalendarCache::empty(account_id));
         'attempt: for _ in 0..2 {
             let full = entry.sync_token.is_none();
             let mut events = if full { Vec::new() } else { entry.events.clone() };
             let mut page: Option<String> = None;
             for _ in 0..MAX_PAGES {
-                let mut url = self.api_url(&["calendars", id, "events"])?;
+                let mut url = self.api_url(&["calendars", id, "events"]).map_err(Failure::Other)?;
                 {
                     let mut query = url.query_pairs_mut();
                     query
@@ -462,14 +688,14 @@ impl GoogleCalendarConnector {
                         query.append_pair("pageToken", page);
                     }
                 }
-                let (status, body) = self.api(url).await?;
+                let (status, body) = self.api(Auth::Account(account_id), url).await?;
                 if status == StatusCode::GONE {
                     // Jeton de synchronisation périmé : on repart d'un cache vide.
-                    entry = Default::default();
+                    entry = CalendarCache::empty(account_id);
                     continue 'attempt;
                 }
                 if !status.is_success() {
-                    return Err(api_error(status, &body));
+                    return Err(Failure::of_status(status, &body));
                 }
                 let items = body["items"].as_array().map(Vec::as_slice).unwrap_or_default();
                 events::apply(&mut events, items);
@@ -545,54 +771,177 @@ impl GoogleCalendarConnector {
         Ok(())
     }
 
-    /// Met à jour le cache de tous les agendas affichés et de toutes les adresses iCal.
-    pub async fn sync(&self, now: DateTime<Utc>) -> Result<Value> {
-        let _running = self.syncing.lock().await;
-        let config = self.config_snapshot();
-        let mut errors = Vec::new();
-        if config.connected() {
-            for calendar in config.selected_calendars() {
-                if let Err(e) = self.sync_calendar(&calendar.id, now).await {
-                    errors.push(json!({ "calendar": calendar.name, "message": message(e) }));
-                    // Compte déconnecté (accès révoqué) : inutile d'insister sur les suivants.
-                    if !self.config_snapshot().connected() {
-                        break;
+    /// Agendas à lire, chacun une seule fois même s'il est coché dans plusieurs comptes, avec
+    /// les comptes connectés qui l'affichent : celui qui tient déjà son cache d'abord (sa
+    /// synchronisation reste incrémentale), puis les autres dans l'ordre de la liste.
+    fn plan(&self, config: &GoogleCalendarConfig) -> Vec<Job> {
+        let mut jobs: Vec<Job> = Vec::new();
+        for account in config.accounts.iter().filter(|a| a.connected()) {
+            for calendar in account.selected_calendars() {
+                match jobs.iter_mut().find(|j| j.calendar_id == calendar.id) {
+                    Some(job) => job.candidates.push_back(account.id.clone()),
+                    None => jobs.push(Job {
+                        calendar_id: calendar.id.clone(),
+                        name: calendar.name.clone(),
+                        candidates: VecDeque::from([account.id.clone()]),
+                    }),
+                }
+            }
+        }
+        if let Ok(cache) = self.cache.read() {
+            for job in &mut jobs {
+                let reader = cache.calendars.get(&job.calendar_id).map(|c| c.account.as_str());
+                if let Some(position) = job.candidates.iter().position(|c| Some(c.as_str()) == reader) {
+                    if let Some(reader) = job.candidates.remove(position) {
+                        job.candidates.push_front(reader);
                     }
                 }
             }
         }
-        for feed in &config.feeds {
-            if let Err(e) = self.sync_feed(feed, now).await {
+        jobs
+    }
+
+    /// Lit les agendas confiés à un compte, l'un après l'autre. Si le compte lui-même est en
+    /// cause (à reconnecter, Google injoignable), ses agendas restants ne sont pas essayés.
+    async fn sync_account(&self, account_id: String, jobs: Vec<Job>, now: DateTime<Utc>) -> (String, AccountOutcome) {
+        let mut outcome = AccountOutcome::default();
+        let mut jobs = jobs.into_iter();
+        while let Some(job) = jobs.next() {
+            match self.sync_calendar(&account_id, &job.calendar_id, now).await {
+                Ok(()) => {}
+                Err(Failure::Account { reconnect, error }) => {
+                    outcome.account = Some((reconnect, error));
+                    outcome.unread.push(job);
+                    outcome.unread.extend(jobs);
+                    break;
+                }
+                Err(failure) => outcome.failed.push((job, failure)),
+            }
+        }
+        (account_id, outcome)
+    }
+
+    /// Lit tous les agendas prévus, les comptes en parallèle. Un agenda qu'un compte ne peut
+    /// plus lire (compte à reconnecter, agenda qui n'existe plus pour lui) passe au compte
+    /// suivant qui l'affiche, au tour d'après. Renvoie les erreurs du rapport.
+    async fn sync_accounts(&self, config: &GoogleCalendarConfig, mut jobs: Vec<Job>, now: DateTime<Utc>) -> Vec<Value> {
+        let label = |id: &str| config.account(id).map_or(id, Account::label).to_owned();
+        let mut errors = Vec::new();
+        // Chaque tour retire au moins un compte à chaque agenda repris : la boucle s'arrête.
+        while !jobs.is_empty() {
+            let mut batches: BTreeMap<String, Vec<Job>> = BTreeMap::new();
+            for job in jobs.drain(..) {
+                if let Some(account) = job.candidates.front().cloned() {
+                    batches.entry(account).or_default().push(job);
+                }
+            }
+            let outcomes = join_all(
+                batches
+                    .into_iter()
+                    .map(|(account, jobs)| self.sync_account(account, jobs, now)),
+            )
+            .await;
+            for (account_id, outcome) in outcomes {
+                if let Some((reconnect, error)) = outcome.account {
+                    // Une ligne pour le compte, pas une par agenda.
+                    errors.push(json!({
+                        "calendar": label(&account_id),
+                        "accountId": account_id,
+                        "message": message(error),
+                    }));
+                    if reconnect {
+                        jobs.extend(outcome.unread.into_iter().filter_map(next_candidate));
+                    }
+                }
+                for (job, failure) in outcome.failed {
+                    let lost = matches!(failure, Failure::Lost(_));
+                    let (name, error) = (job.name.clone(), failure.into_error());
+                    match next_candidate(job).filter(|_| lost) {
+                        Some(job) => jobs.push(job),
+                        None => errors.push(json!({
+                            "calendar": name,
+                            "accountId": account_id,
+                            "message": message(error),
+                        })),
+                    }
+                }
+            }
+        }
+        errors
+    }
+
+    /// Met à jour le cache de tous les agendas affichés et de toutes les adresses iCal. Les
+    /// comptes et les adresses sont lus en parallèle : l'échec ou la lenteur de l'un ne retient
+    /// pas les autres.
+    pub async fn sync(&self, now: DateTime<Utc>) -> Result<Value> {
+        let _running = self.syncing.lock().await;
+        let config = self.config_snapshot();
+        let jobs = self.plan(&config);
+        let feeds = join_all(
+            config
+                .feeds
+                .iter()
+                .map(|feed| async move { (feed, self.sync_feed(feed, now).await) }),
+        );
+        let (mut errors, feeds) = join(self.sync_accounts(&config, jobs, now), feeds).await;
+        for (feed, result) in feeds {
+            if let Err(e) = result {
                 errors.push(json!({ "calendar": feed.name, "message": message(e) }));
             }
         }
         // Agendas décochés ou retirés : leur cache part.
-        let config = self.config_snapshot();
+        self.prune_cache();
         let ok = errors.is_empty();
-        self.update_cache(|cache| {
-            let before = (cache.calendars.len(), cache.feeds.len());
-            cache
-                .calendars
-                .retain(|id, _| config.selected_calendars().any(|c| c.id == *id));
-            cache.feeds.retain(|id, _| config.feeds.iter().any(|f| f.id == *id));
-            let removed = before != (cache.calendars.len(), cache.feeds.len());
-            if ok {
+        if ok {
+            self.update_cache(|cache| {
                 cache.last_sync = Some(now.to_rfc3339());
-            }
-            removed || ok
-        });
+                true
+            });
+        }
+        let config = self.config_snapshot();
         let last_sync = self.cache.read().ok().and_then(|c| c.last_sync.clone());
-        Ok(json!({ "lastSync": last_sync, "errors": errors, "connected": config.connected() }))
+        // Comptes sans jeton : ils ne sont pas lus, et l'interface dit lesquels reconnecter.
+        let reconnect: Vec<&str> = config
+            .accounts
+            .iter()
+            .filter(|a| !a.connected())
+            .map(|a| a.id.as_str())
+            .collect();
+        Ok(json!({
+            "lastSync": last_sync,
+            "errors": errors,
+            "connected": config.connected(),
+            "reconnect": reconnect,
+        }))
     }
 
-    /// Évènements du cache qui chevauchent `[from, to)`, du plus tôt au plus tard.
+    /// Évènements du cache qui chevauchent `[from, to)`, du plus tôt au plus tard. Un agenda
+    /// coché dans plusieurs comptes n'y figure qu'une fois, sous le compte qui l'a lu (sinon le
+    /// premier de la liste). Le cache d'un compte à reconnecter reste lisible.
     pub fn events(&self, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<CalendarEvent> {
         let config = self.config_snapshot();
         let Ok(cache) = self.cache.read() else {
             return Vec::new();
         };
+        let mut shown: Vec<(&Account, &CalendarChoice)> = Vec::new();
+        for account in &config.accounts {
+            for calendar in account.selected_calendars() {
+                match shown.iter_mut().find(|(_, c)| c.id == calendar.id) {
+                    Some(slot) => {
+                        if cache
+                            .calendars
+                            .get(&calendar.id)
+                            .is_some_and(|c| c.account == account.id)
+                        {
+                            *slot = (account, calendar);
+                        }
+                    }
+                    None => shown.push((account, calendar)),
+                }
+            }
+        }
         let mut out = Vec::new();
-        for calendar in config.selected_calendars() {
+        for (account, calendar) in shown {
             let Some(entry) = cache.calendars.get(&calendar.id) else {
                 continue;
             };
@@ -603,6 +952,7 @@ impl GoogleCalendarConnector {
                     .unwrap_or_else(|| entry.default_reminders.clone());
                 out.push(resolved(
                     "google",
+                    Some(account),
                     &calendar.id,
                     &calendar.name,
                     calendar.color.clone(),
@@ -617,7 +967,7 @@ impl GoogleCalendarConnector {
             };
             for event in entry.events.iter().filter(|e| events::overlaps(e, from, to)) {
                 let reminders = event.reminders.clone().unwrap_or_default();
-                out.push(resolved("ical", &feed.id, &feed.name, None, event, reminders));
+                out.push(resolved("ical", None, &feed.id, &feed.name, None, event, reminders));
             }
         }
         out.sort_by_cached_key(|e| (events::instant(&e.start), e.id.clone()));
@@ -625,8 +975,15 @@ impl GoogleCalendarConnector {
     }
 }
 
+/// L'agenda passe au compte suivant qui l'affiche, s'il en reste un.
+fn next_candidate(mut job: Job) -> Option<Job> {
+    job.candidates.pop_front();
+    (!job.candidates.is_empty()).then_some(job)
+}
+
 fn resolved(
     source: &'static str,
+    account: Option<&Account>,
     calendar_id: &str,
     calendar_name: &str,
     color: Option<String>,
@@ -636,6 +993,8 @@ fn resolved(
     CalendarEvent {
         id: format!("{source}:{calendar_id}:{}", event.id),
         source,
+        account_id: account.map(|a| a.id.clone()),
+        account_email: account.and_then(|a| a.email.clone()),
         calendar_id: calendar_id.to_owned(),
         calendar_name: calendar_name.to_owned(),
         color,
@@ -675,6 +1034,11 @@ fn api_error(status: StatusCode, body: &Value) -> Error {
     })
 }
 
+/// Champ `accountId` d'une action, s'il est donné.
+fn account_input(input: &Value) -> Option<&str> {
+    input["accountId"].as_str().filter(|id| !id.is_empty())
+}
+
 fn parse_instant(input: &Value, name: &str) -> Result<Option<DateTime<Utc>>> {
     match input[name].as_str() {
         None => Ok(None),
@@ -701,12 +1065,8 @@ impl Connector for GoogleCalendarConnector {
             .map_err(|_| failed("configuration Google Agenda indisponible"))?;
         let next = GoogleCalendarConfig::from_input(input, &current)?;
         let stored = serde_json::to_value(&next).map_err(|e| failed(e.to_string()))?;
-        if !next.connected() {
-            // Autre client : le jeton d'accès de l'ancien ne doit plus servir.
-            if let Ok(mut access) = self.access.try_lock() {
-                *access = None;
-            }
-        }
+        // Autre client : les jetons d'accès obtenus avec l'ancien ne doivent plus servir.
+        self.forget_access(|id| next.account(id).is_some_and(Account::connected));
         *current = next;
         Ok(stored)
     }
@@ -744,13 +1104,16 @@ impl Connector for GoogleCalendarConnector {
 
     async fn invoke(&self, action: &str, input: Value) -> Result<Value> {
         let value = match action {
-            "connect" => self.connect().await?,
+            "connect" => self.connect(account_input(&input)).await?,
             "cancel_connect" => {
                 self.cancel_connect();
                 Value::Null
             }
-            "disconnect" => self.disconnect().await?,
-            "calendars" => self.refresh_calendars().await?,
+            "disconnect" => {
+                let id = account_input(&input).ok_or_else(|| invalid_input("`accountId` : compte à déconnecter"))?;
+                self.disconnect(id).await?
+            }
+            "calendars" => self.refresh_calendars(account_input(&input)).await?,
             "sync" => self.sync(Utc::now()).await?,
             "events" => {
                 let now = Utc::now();

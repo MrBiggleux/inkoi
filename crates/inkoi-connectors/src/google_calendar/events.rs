@@ -1,9 +1,10 @@
 //! Évènements gardés en cache local et lus dans une fenêtre de dates.
 //!
 //! Google renvoie les évènements dans `events.list` (`singleEvents=true` : chaque occurrence
-//! d'un évènement récurrent est un évènement). Le cache garde par agenda le `nextSyncToken`
-//! et les évènements ; une synchronisation incrémentale n'apporte que les changements, dont les
-//! suppressions (`status: "cancelled"`).
+//! d'un évènement récurrent est un évènement). Le cache garde par agenda le `nextSyncToken`,
+//! les évènements et le compte qui les a lus ; une synchronisation incrémentale n'apporte que
+//! les changements, dont les suppressions (`status: "cancelled"`). Un agenda visible depuis
+//! plusieurs comptes n'a qu'une entrée : il n'est lu et affiché qu'une fois.
 
 use std::collections::BTreeMap;
 
@@ -38,10 +39,18 @@ pub struct CachedEvent {
     pub tentative: bool,
 }
 
-/// Cache d'un agenda du compte Google.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+fn legacy_account() -> String {
+    super::config::LEGACY_ACCOUNT_ID.to_owned()
+}
+
+/// Cache d'un agenda, lu par l'un des comptes qui l'affichent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarCache {
+    /// Compte qui a lu ces évènements : le `syncToken` n'est rejoué qu'avec lui. Un cache
+    /// d'une version à un seul compte ne le dit pas : c'est le compte repris de cette version.
+    #[serde(default = "legacy_account")]
+    pub account: String,
     #[serde(default)]
     pub sync_token: Option<String>,
     /// Rappels par défaut de l'agenda (`defaultReminders`, méthode `popup`).
@@ -49,6 +58,18 @@ pub struct CalendarCache {
     pub default_reminders: Vec<u32>,
     #[serde(default)]
     pub events: Vec<CachedEvent>,
+}
+
+impl CalendarCache {
+    /// Cache vide, à remplir par une synchronisation complète depuis ce compte.
+    pub fn empty(account: &str) -> Self {
+        Self {
+            account: account.to_owned(),
+            sync_token: None,
+            default_reminders: Vec::new(),
+            events: Vec::new(),
+        }
+    }
 }
 
 /// Cache d'une adresse iCal : le fichier est relu en entier, sauf s'il n'a pas changé (ETag).
@@ -78,8 +99,14 @@ pub struct Cache {
 #[serde(rename_all = "camelCase")]
 pub struct CalendarEvent {
     /// Unique entre agendas : `google:<agenda>:<évènement>` ou `ical:<adresse>:<évènement>`.
+    /// Le compte n'y figure pas : l'identifiant, donc la clé des rappels, reste le même quel
+    /// que soit le compte qui lit l'agenda.
     pub id: String,
     pub source: &'static str,
+    /// Compte qui affiche l'agenda (identifiant et adresse), pour l'affichage ; `None` pour
+    /// une adresse iCal.
+    pub account_id: Option<String>,
+    pub account_email: Option<String>,
     pub calendar_id: String,
     pub calendar_name: String,
     pub color: Option<String>,

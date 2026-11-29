@@ -13,10 +13,15 @@ import { documentAgendaItems, setBulletDone, setMentionDone } from '@/features/e
 import { setTaskDone } from '@/features/editor/taskDetails';
 import { logDay } from '@/lib/tasks';
 import { useLibrary } from './library';
-import { dueGoogleReminders, reminderLabel } from '@/features/googleCalendar/agenda';
+import {
+  dueGoogleReminders,
+  eventSourceLabel,
+  reminderLabel,
+} from '@/features/googleCalendar/agenda';
 import { currentLocale, t } from '@/i18n';
 import { notify } from '@/lib/notify';
 import { backend } from '@/lib/backend';
+import { useGoogleCalendar } from '@/lib/googleCalendar';
 import { openExternal } from '@/lib/links';
 import { isDemo } from '@/lib/platform';
 import { useLanguageStore } from './language';
@@ -202,10 +207,15 @@ export function startReminderLoop(): () => void {
     const watch = useGoogleCalendarWatch.getState();
     const google = watch.settings.reminders ? dueGoogleReminders(watch.upcoming, now, fired) : [];
     if (due.length === 0 && google.length === 0) return;
+    // Plusieurs comptes : la notification dit aussi de quel compte vient l'agenda.
+    const severalAccounts = useGoogleCalendar.getState().config.accounts.length > 1;
     for (const { event, key } of google) {
       fired.add(key);
       const when = reminderLabel(event, now);
-      void notify(t('notices.reminder', { title: event.title }), `${event.calendarName} · ${when}`);
+      void notify(
+        t('notices.reminder', { title: event.title }),
+        `${eventSourceLabel(event, severalAccounts)} · ${when}`,
+      );
       const url = event.url;
       useToasts.getState().push(
         {

@@ -17,29 +17,44 @@ export const googleCalendar = {
     consentMiddle:
       " : type d'utilisateurs « Externe », votre adresse comme adresse d'assistance. Puis, dans ",
     audienceLink: 'Audience',
-    audienceAfter: ', ajoutez votre adresse Gmail parmi les utilisateurs test.',
+    audienceAfter:
+      ', ajoutez parmi les utilisateurs test l’adresse de chaque compte Google à connecter.',
     clientLink: 'Créez un client OAuth',
     clientMiddle: ' de type ',
     clientType: 'Application de bureau',
     clientAfter: '.',
     copy: "Copiez l'identifiant client et le code secret du client ci-dessous.",
     testing:
-      "Tant que l'application reste « En test », Google demande de se reconnecter tous les 7 jours. Pour l'éviter, publiez-la (Audience → « Publier l'application ») : Google affichera alors « Application non validée » à la connexion ; c'est votre propre projet, vous pouvez continuer (« Paramètres avancés »). Seule la lecture des agendas est demandée.",
+      "Tant que l'application reste « En test », seuls les comptes ajoutés aux utilisateurs test peuvent se connecter, et Google demande de se reconnecter tous les 7 jours. Pour l'éviter, publiez-la (Audience → « Publier l'application ») : Google affichera alors « Application non validée » à la connexion ; c'est votre propre projet, vous pouvez continuer (« Paramètres avancés »). Seule la lecture des agendas est demandée.",
   },
   account: {
-    title: 'Compte Google',
-    connected: 'Google Agenda est connecté',
-    disconnectTitle: 'Déconnecter Google Agenda ?',
+    title: 'Comptes Google',
+    connected: '{account} est connecté à Google Agenda',
+    disconnectTitle: 'Déconnecter {account} ?',
     disconnectMessage:
-      'L’accès est révoqué chez Google, et les évènements gardés pour la lecture hors ligne sont effacés. Les adresses iCal restent.',
+      'L’accès de ce compte est révoqué chez Google, et les évènements de ses agendas gardés pour la lecture hors ligne sont effacés. Les autres comptes et les adresses iCal restent.',
     disconnect: 'Déconnecter',
+    disconnectLabel: 'Déconnecter {account}',
     notRevoked:
       'Compte oublié, mais Google n’a pas pu être joint : retirez l’accès dans votre compte Google (Sécurité → Applications tierces).',
     connectedAccount: 'Compte connecté',
     readOnly: 'Lecture seule des agendas · jeton gardé dans le trousseau du système',
-    calendars: 'Agendas affichés',
-    reload: 'Relire la liste',
+    reconnectTag: 'À reconnecter',
+    reconnectHint:
+      'Accès retiré ou expiré chez Google. Ses agendas cochés sont gardés ; les autres comptes continuent.',
+    reconnect: 'Reconnecter',
+    reconnectLabel: 'Reconnecter {account}',
+    reconnectNotice:
+      'Google Agenda : {account} est à reconnecter (Réglages → Connecteurs). Les autres comptes continuent.',
+    calendars: 'Agendas de {account}',
+    reload: 'Relire la liste des agendas',
+    reloadLabel: 'Relire la liste des agendas de {account}',
     primary: 'principal',
+    alsoIn: 'aussi dans {account}',
+    add: 'Ajouter un compte',
+    testUsersBefore:
+      'Accès refusé par Google ? Si votre projet est « En test », ajoutez ce compte dans ',
+    testUsersAfter: ' → utilisateurs test.',
     clientId: 'Identifiant client',
     clientSecret: 'Code secret du client',
     secretSaved: 'Enregistré — laisser vide pour le garder',

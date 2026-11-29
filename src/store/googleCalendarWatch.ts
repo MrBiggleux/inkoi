@@ -3,6 +3,7 @@ import { describeError, t } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { MAX_REMINDER_DAYS } from '@/features/googleCalendar/agenda';
 import {
+  accountsToReconnect,
   googleCalendarEvents,
   hasGoogleSources,
   sourcesKey,
@@ -10,6 +11,7 @@ import {
   useGoogleCalendar,
   type GoogleEvent,
 } from '@/lib/googleCalendar';
+import { toast } from './toasts';
 
 const SETTINGS_KEY = 'googleCalendar.watch';
 /** La boucle se réveille chaque minute et n'interroge Google qu'à la fréquence choisie. */
@@ -108,8 +110,22 @@ export const useGoogleCalendarWatch = create<GoogleCalendarWatchState>((set, get
             .map((e) => t('common.labelled', { label: e.calendar, value: e.message }))
             .join(' · ') || null,
       });
-      // Accès retiré chez Google : les réglages montrent aussitôt le compte déconnecté.
-      if (!report.connected && config.connected) await useGoogleCalendar.getState().load();
+      // Accès d'un compte retiré chez Google : les réglages le montrent aussitôt « à
+      // reconnecter », et un message dit lequel, une seule fois. Les autres comptes continuent.
+      const known = new Set(accountsToReconnect(config).map((a) => a.id));
+      const lost = (report.reconnect ?? []).filter((id) => !known.has(id));
+      if (lost.length > 0 || report.connected !== config.connected) {
+        await useGoogleCalendar.getState().load();
+        for (const id of lost) {
+          const account = config.accounts.find((a) => a.id === id);
+          toast(
+            t('googleCalendar.account.reconnectNotice', {
+              account: account?.email ?? t('googleCalendar.account.connectedAccount'),
+            }),
+            'error',
+          );
+        }
+      }
     } catch (e) {
       set({ error: describeError(e) });
     } finally {

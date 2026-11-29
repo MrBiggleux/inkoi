@@ -3145,6 +3145,31 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     ],
   },
   {
+    cle: 'C9.3',
+    epique: 'C9',
+    titre: 'feat(google-agenda): plusieurs comptes Google',
+    taille: 'M',
+    dependances: ['C9.1', 'C9.2'],
+    contexte:
+      "L'auteur a plusieurs comptes Google (personnel, travail) et veut voir leurs agendas ensemble. Le connecteur ne gardait qu'un compte : en connecter un autre remplaçait le premier.",
+    aFaire: [
+      'Réglages : `accounts`, une liste ; chaque compte a un identifiant stable, son adresse, son jeton et ses agendas cochés ; un seul client OAuth pour tous',
+      '`connect` ajoute un compte (Google fait choisir lequel) ; reconnecter une adresse déjà présente remplace son jeton, sans doublon ; `disconnect` et `calendars` prennent un `accountId`',
+      "Un jeton d'accès en mémoire par compte ; les comptes se synchronisent en parallèle, l'échec de l'un ne retient pas les autres",
+      "Accès retiré chez Google : seul ce compte passe « à reconnecter », l'interface dit lequel, les autres continuent",
+      "Un agenda visible depuis plusieurs comptes n'apparaît qu'une fois (cache par `calendarId`, qui retient le compte qui l'a lu) ; si ce compte ne peut plus le lire, un autre le relit",
+      "Reprise sans perte d'une installation à un seul compte : réglages passés à la nouvelle forme, jeton déplacé au trousseau (nouvelle clé écrite avant que l'ancienne soit effacée), cache gardé",
+      'Réglages : liste des comptes (ajouter, reconnecter, déconnecter avec confirmation, relire ses agendas), agendas rangés par compte',
+      'Moteur démo : deux comptes simulés, dont un agenda partagé',
+    ],
+    criteres: [
+      "L'identifiant d'un évènement ne change pas (`google:<agenda>:<évènement>`) : un rappel déjà vu ne ressonne pas",
+      "Après la mise à jour, le compte déjà connecté l'est toujours, sans reconnexion ; trousseau indisponible ce jour-là : rien n'est perdu, la reprise se refait au lancement suivant",
+      "L'interface ne reçoit que `hasToken` pour chaque compte, jamais un jeton ({{F5.1}})",
+      'Aucune requête par évènement ; aucun appel à Google dans les tests',
+    ],
+  },
+  {
     cle: 'C10.1',
     numero: 200,
     epique: 'C10',

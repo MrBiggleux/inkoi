@@ -228,8 +228,8 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   cours où vous êtes mentionné ; connecteur **Confluence** (Cloud ou auto-hébergé, sites Jira Cloud repris avec leur
   jeton) : `/Pages Confluence favorites` et `/Pages Confluence suivies`, collage d'une adresse de page pour une carte
   (espace, dernier auteur, date), suivi d'une page (dans Inkoi, ou aussi dans Confluence après confirmation) et
-  notification quand quelqu'un d'autre la modifie ; connecteur **Google Agenda** en lecture seule (compte Google par
-  OAuth avec votre propre identifiant client, ou adresse iCal secrète), agendas au choix, synchronisation
+  notification quand quelqu'un d'autre la modifie ; connecteur **Google Agenda** en lecture seule (un ou plusieurs comptes Google
+  par OAuth avec votre propre identifiant client, ou adresse iCal secrète), agendas au choix, synchronisation
   incrémentale espacée et cache lisible hors ligne, évènements dans la vue calendrier des bases (bascule « Afficher
   Google Agenda ») et le panneau des tâches, et leurs rappels ; les commandes `/` d'un connecteur n'apparaissent que
   s'il est activé ; connecteur **GitHub** (github.com ou GitHub Enterprise Server, plusieurs comptes) : connexion

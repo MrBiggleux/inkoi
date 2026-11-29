@@ -4,6 +4,7 @@ import type { GoogleCalendarConfig } from '@/lib/googleCalendar';
 const settings = new Map<string, unknown>();
 const invokeConnector = vi.fn();
 const getConnectorConfig = vi.fn();
+const toast = vi.fn();
 
 vi.mock('@/lib/backend', () => ({
   backend: {
@@ -20,15 +21,25 @@ vi.mock('@/lib/connectors', () => ({
   setConnectorConfig: vi.fn(),
 }));
 
+vi.mock('./toasts', () => ({ toast: (...args: unknown[]) => toast(...args) }));
+
 const { useGoogleCalendar } = await import('@/lib/googleCalendar');
 const { useGoogleCalendarWatch } = await import('./googleCalendarWatch');
 
 const connected: GoogleCalendarConfig = {
   client: { id: '1-a.apps.googleusercontent.com', secret: '' },
-  account: { email: 'moi@gmail.com', hasToken: true },
-  calendars: [],
+  accounts: [
+    { id: 'account-1', email: 'moi@gmail.com', hasToken: true, calendars: [] },
+    { id: 'account-2', email: 'travail@gmail.com', hasToken: true, calendars: [] },
+  ],
   feeds: [],
   connected: true,
+};
+
+/** Les mêmes réglages, l'accès du second compte retiré chez Google. */
+const secondRevoked: GoogleCalendarConfig = {
+  ...connected,
+  accounts: connected.accounts.map((a) => (a.id === 'account-2' ? { ...a, hasToken: false } : a)),
 };
 
 describe('synchronisation de Google Agenda', () => {
@@ -36,6 +47,7 @@ describe('synchronisation de Google Agenda', () => {
     settings.clear();
     invokeConnector.mockReset();
     getConnectorConfig.mockReset();
+    toast.mockReset();
     getConnectorConfig.mockResolvedValue(connected);
     useGoogleCalendarWatch.setState({ syncing: false, error: null, version: 0, lastAttempt: null });
     await useGoogleCalendar.getState().load();
@@ -56,6 +68,7 @@ describe('synchronisation de Google Agenda', () => {
       lastSync: '2026-10-30T12:00:00Z',
       errors: [],
       connected: true,
+      reconnect: [],
     });
     await useGoogleCalendarWatch.getState().sync();
     expect(invokeConnector).toHaveBeenCalledWith('google-calendar', 'sync', {});
@@ -64,22 +77,60 @@ describe('synchronisation de Google Agenda', () => {
       error: null,
       version: 1,
     });
+    // Tout va bien : les réglages ne sont pas relus, aucun message.
+    expect(getConnectorConfig).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
   });
 
-  it('accès retiré chez Google : erreur affichée et réglages relus', async () => {
+  it('accès d’un compte retiré chez Google : ce compte est nommé, les autres restent', async () => {
     invokeConnector.mockResolvedValue({
       lastSync: null,
-      errors: [{ calendar: 'Moi', message: 'reconnectez votre compte' }],
-      connected: false,
+      errors: [
+        { calendar: 'travail@gmail.com', accountId: 'account-2', message: 'reconnectez ce compte' },
+      ],
+      connected: true,
+      reconnect: ['account-2'],
     });
-    getConnectorConfig.mockResolvedValue({ ...connected, account: null, connected: false });
+    getConnectorConfig.mockResolvedValue(secondRevoked);
     await useGoogleCalendarWatch.getState().sync();
-    expect(useGoogleCalendarWatch.getState().error).toBe('Moi : reconnectez votre compte');
-    expect(useGoogleCalendar.getState().config.connected).toBe(false);
+    expect(useGoogleCalendarWatch.getState().error).toBe(
+      'travail@gmail.com : reconnectez ce compte',
+    );
+    // Les réglages relus montrent le compte « à reconnecter » ; l'autre est toujours connecté.
+    const { config } = useGoogleCalendar.getState();
+    expect(config.accounts.map((a) => a.hasToken)).toEqual([true, false]);
+    expect(config.connected).toBe(true);
+    // Un message dit lequel, une seule fois.
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0][0]).toContain('travail@gmail.com');
+
+    // Synchronisations suivantes : le compte est toujours à reconnecter, sans nouveau message.
+    invokeConnector.mockResolvedValue({
+      lastSync: '2026-10-30T12:15:00Z',
+      errors: [],
+      connected: true,
+      reconnect: ['account-2'],
+    });
+    await useGoogleCalendarWatch.getState().sync();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(useGoogleCalendarWatch.getState().error).toBeNull();
+  });
+
+  it('comptes tous à reconnecter : le cache reste lisible', async () => {
+    const none: GoogleCalendarConfig = {
+      ...connected,
+      accounts: connected.accounts.map((a) => ({ ...a, hasToken: false })),
+      connected: false,
+    };
+    getConnectorConfig.mockResolvedValue(none);
+    await useGoogleCalendar.getState().load();
+    invokeConnector.mockResolvedValue({ events: [], lastSync: '2026-10-30T12:00:00Z' });
+    await useGoogleCalendarWatch.getState().loadUpcoming();
+    expect(invokeConnector).toHaveBeenCalledWith('google-calendar', 'events', expect.anything());
   });
 
   it('rien à lire : aucune requête', async () => {
-    getConnectorConfig.mockResolvedValue({ ...connected, account: null, connected: false });
+    getConnectorConfig.mockResolvedValue({ ...connected, accounts: [], connected: false });
     await useGoogleCalendar.getState().load();
     await useGoogleCalendarWatch.getState().sync();
     expect(invokeConnector).not.toHaveBeenCalled();

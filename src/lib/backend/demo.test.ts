@@ -225,10 +225,16 @@ describe('moteur de démonstration', () => {
     });
   });
 
-  it('Google Agenda simulé : compte, agendas, évènements, connexion annulée', async () => {
+  it('Google Agenda simulé : comptes, agendas, évènements, connexion annulée', async () => {
     const demo = createDemoBackend();
     const config = await demo.getConnectorConfig<GoogleCalendarConfig>('google-calendar');
-    expect(config).toMatchObject({ connected: true, account: { hasToken: true } });
+    expect(config).toMatchObject({
+      connected: true,
+      accounts: [
+        { id: 'account-1', hasToken: true },
+        { id: 'account-2', hasToken: true },
+      ],
+    });
     // Jamais de jeton ni de secret, seulement des booléens.
     expect(JSON.stringify(config)).not.toMatch(/token":"[^"]|secret":"[^"]/);
 
@@ -242,22 +248,103 @@ describe('moteur de démonstration', () => {
     const { events } = await read();
     expect(events.some((e) => e.allDay && e.title === 'Séminaire à Lyon')).toBe(true);
     expect(events.find((e) => e.title === 'Appel avec le client Acme')?.reminders).toEqual([5]);
+    // Chaque évènement dit quel compte l'affiche.
+    expect(events.find((e) => e.title === 'Dentiste')).toMatchObject({
+      accountId: 'account-1',
+      accountEmail: 'camille.martin@gmail.com',
+    });
+    expect(events.find((e) => e.title === 'Devis de la librairie')?.accountId).toBe('account-2');
     // Identifiants stables d'une lecture à l'autre (rappels sans doublon).
     expect((await read()).events.map((e) => e.id)).toEqual(events.map((e) => e.id));
 
-    // Un agenda décoché disparaît.
-    await demo.setConnectorConfig('google-calendar', {
-      ...config,
-      calendars: config!.calendars.map((c) => ({ ...c, selected: c.primary })),
-    });
-    expect((await read()).events.every((e) => e.calendarName === 'Camille')).toBe(true);
+    // Un agenda décoché disparaît ; les autres comptes ne bougent pas.
+    const selectOnly = (accountId: string, keep: (primary: boolean) => boolean) =>
+      demo.setConnectorConfig<GoogleCalendarConfig>('google-calendar', {
+        ...config,
+        accounts: [
+          {
+            id: accountId,
+            calendars: config!.accounts
+              .find((a) => a.id === accountId)!
+              .calendars.map((c) => ({ id: c.id, selected: keep(c.primary) })),
+          },
+        ],
+      } as unknown as GoogleCalendarConfig);
+    await selectOnly('account-1', (primary) => primary);
+    const personal = (await read()).events.filter((e) => e.accountId === 'account-1');
+    expect(personal.every((e) => e.calendarName === 'Camille')).toBe(true);
+    expect((await read()).events.some((e) => e.accountId === 'account-2')).toBe(true);
+  });
 
-    // Déconnexion, puis connexion annulée.
-    expect(await demo.invokeConnector('google-calendar', 'disconnect', {})).toMatchObject({
-      connected: false,
-      revoked: true,
+  it('Google Agenda simulé : un agenda vu de deux comptes n’apparaît qu’une fois', async () => {
+    const demo = createDemoBackend();
+    const config = await demo.getConnectorConfig<GoogleCalendarConfig>('google-calendar');
+    const family = 'famille@group.calendar.google.com';
+    expect(config!.accounts.map((a) => a.calendars.some((c) => c.id === family))).toEqual([
+      true,
+      true,
+    ]);
+    const read = async () =>
+      (
+        await demo.invokeConnector<{ events: GoogleEvent[] }>('google-calendar', 'events', {
+          from: new Date(Date.now() - 86_400_000).toISOString(),
+          to: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+        })
+      ).events.filter((e) => e.calendarId === family);
+    const before = await read();
+    // Coché aussi dans le second compte : mêmes évènements, mêmes identifiants, une seule fois.
+    const both = await demo.setConnectorConfig<GoogleCalendarConfig>('google-calendar', {
+      ...config,
+      accounts: [{ id: 'account-2', calendars: [{ id: family, selected: true }] }],
+    } as unknown as GoogleCalendarConfig);
+    expect(both!.accounts[1].calendars.find((c) => c.id === family)?.selected).toBe(true);
+    const shared = await read();
+    expect(shared.map((e) => e.id)).toEqual(before.map((e) => e.id));
+    expect(new Set(shared.map((e) => e.id)).size).toBe(shared.length);
+    expect(shared.every((e) => e.accountId === 'account-1')).toBe(true);
+
+    // Le premier compte déconnecté : le second l'affiche toujours, sous son nom.
+    await demo.invokeConnector('google-calendar', 'disconnect', { accountId: 'account-1' });
+    const after = await read();
+    expect(after.map((e) => e.id)).toEqual(before.map((e) => e.id));
+    expect(after.every((e) => e.accountId === 'account-2')).toBe(true);
+  });
+
+  it('Google Agenda simulé : ajouter, reconnecter et déconnecter un compte', async () => {
+    const demo = createDemoBackend();
+    type Reply = GoogleCalendarConfig;
+    // Un troisième compte s'ajoute, les deux premiers restent.
+    const added = await demo.invokeConnector<Reply>('google-calendar', 'connect', {});
+    expect(added.connectedAccountId).toBe('account-3');
+    expect(added.accounts.map((a) => a.id)).toEqual(['account-1', 'account-2', 'account-3']);
+    // Une adresse déjà connectée ne fait pas de doublon.
+    const again = await demo.invokeConnector<Reply>('google-calendar', 'connect', {
+      accountId: 'account-2',
     });
-    expect((await read()).events).toEqual([]);
+    expect(again.connectedAccountId).toBe('account-2');
+    expect(again.accounts).toHaveLength(3);
+
+    // La déconnexion demande un compte, et ne touche que lui.
+    await expect(demo.invokeConnector('google-calendar', 'disconnect', {})).rejects.toMatchObject({
+      code: 'invalidInput',
+    });
+    const less = await demo.invokeConnector<Reply>('google-calendar', 'disconnect', {
+      accountId: 'account-2',
+    });
+    expect(less).toMatchObject({ connected: true, revoked: true });
+    expect(less.accounts.map((a) => a.id)).toEqual(['account-1', 'account-3']);
+    for (const accountId of ['account-1', 'account-3'])
+      await demo.invokeConnector('google-calendar', 'disconnect', { accountId });
+    const config = await demo.getConnectorConfig<Reply>('google-calendar');
+    expect(config).toMatchObject({ connected: false, accounts: [] });
+    const { events } = await demo.invokeConnector<{ events: GoogleEvent[] }>(
+      'google-calendar',
+      'events',
+      {},
+    );
+    expect(events).toEqual([]);
+
+    // Connexion annulée, puis réglages refusés.
     const connecting = demo.invokeConnector('google-calendar', 'connect', {});
     await demo.invokeConnector('google-calendar', 'cancel_connect', {});
     await expect(connecting).rejects.toMatchObject({ code: 'connectorFailed' });

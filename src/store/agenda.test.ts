@@ -26,6 +26,8 @@ const soon = (): GoogleEvent => {
   return {
     id: 'google:moi@gmail.com:appel',
     source: 'google',
+    accountId: 'account-1',
+    accountEmail: 'moi@gmail.com',
     calendarId: 'moi@gmail.com',
     calendarName: 'Moi',
     color: null,

@@ -28,21 +28,40 @@ export interface GoogleCalendarFeed {
   hasSecret?: boolean;
 }
 
+/** Compte Google connecté, avec ses agendas. */
+export interface GoogleCalendarAccount {
+  /** Identifiant stable (`account-1`…), à passer aux actions `connect`, `disconnect`, `calendars`. */
+  id: string;
+  email: string | null;
+  /** `false` : compte à reconnecter (accès retiré chez Google, ou jeton illisible au trousseau). */
+  hasToken: boolean;
+  calendars: GoogleCalendarChoice[];
+}
+
 /** Réglages tels que l'interface les reçoit : aucun jeton, seulement des booléens. */
 export interface GoogleCalendarConfig {
+  /** Client OAuth, le même pour tous les comptes. */
   client: { id: string; secret: string; hasSecret?: boolean };
-  account: { email: string | null; hasToken: boolean } | null;
-  calendars: GoogleCalendarChoice[];
+  accounts: GoogleCalendarAccount[];
   feeds: GoogleCalendarFeed[];
+  /** Au moins un compte a son jeton. */
   connected: boolean;
   /** Réponse de `disconnect` : le jeton a bien été révoqué chez Google. */
   revoked?: boolean;
+  /** Réponse de `connect` : le compte ajouté, ou celui dont le jeton vient d'être remplacé. */
+  connectedAccountId?: string;
 }
 
 export interface GoogleEvent {
-  /** Unique entre agendas, stable d'une synchronisation à l'autre. */
+  /**
+   * Unique entre agendas, stable d'une synchronisation à l'autre et quel que soit le compte qui
+   * lit l'agenda (`google:<agenda>:<évènement>`) : la clé des rappels en dépend.
+   */
   id: string;
   source: 'google' | 'ical';
+  /** Compte qui affiche l'agenda ; `null` pour une adresse iCal. */
+  accountId: string | null;
+  accountEmail: string | null;
   calendarId: string;
   calendarName: string;
   color: string | null;
@@ -61,17 +80,27 @@ export interface GoogleEvent {
 
 export interface GoogleSyncReport {
   lastSync: string | null;
-  errors: { calendar: string; message: string }[];
+  /** `calendar` : l'agenda en échec, ou l'adresse du compte quand c'est lui qui est en cause. */
+  errors: { calendar: string; accountId?: string; message: string }[];
   connected: boolean;
+  /** Comptes sans jeton : ils ne sont plus lus tant qu'ils ne sont pas reconnectés. */
+  reconnect: string[];
 }
 
 const EMPTY: GoogleCalendarConfig = {
   client: { id: '', secret: '' },
-  account: null,
-  calendars: [],
+  accounts: [],
   feeds: [],
   connected: false,
 };
+
+/** Réglages reçus du moteur, complétés : une liste absente vaut une liste vide. */
+const read = (config: GoogleCalendarConfig | null | undefined): GoogleCalendarConfig => ({
+  ...EMPTY,
+  ...config,
+  accounts: (config?.accounts ?? []).map((a) => ({ ...a, calendars: a.calendars ?? [] })),
+  feeds: config?.feeds ?? [],
+});
 
 interface GoogleCalendarState {
   /** Connecteur disponible (application ou démo) et activé. */
@@ -81,15 +110,22 @@ interface GoogleCalendarState {
   /** Connexion OAuth en cours (navigateur ouvert). */
   connecting: boolean;
   load: () => Promise<void>;
-  /** Enregistre l'identifiant client, les agendas cochés et les adresses iCal. */
+  /** Enregistre l'identifiant client, les agendas cochés de chaque compte et les adresses iCal. */
   save: (
-    patch: Partial<Pick<GoogleCalendarConfig, 'client' | 'calendars' | 'feeds'>>,
+    patch: Partial<Pick<GoogleCalendarConfig, 'client' | 'accounts' | 'feeds'>>,
   ) => Promise<void>;
-  connect: () => Promise<void>;
+  /** Coche ou décoche un agenda d'un compte. */
+  selectCalendar: (accountId: string, calendarId: string, selected: boolean) => Promise<void>;
+  /**
+   * Ajoute un compte (Google fait choisir lequel), ou reconnecte `accountId`. Une adresse déjà
+   * dans la liste garde sa place : son jeton est remplacé. Renvoie le compte obtenu.
+   */
+  connect: (accountId?: string) => Promise<GoogleCalendarAccount | null>;
   cancelConnect: () => Promise<void>;
-  /** Révoque l'accès ; renvoie `false` si Google n'a pas pu être joint. */
-  disconnect: () => Promise<boolean>;
-  refreshCalendars: () => Promise<void>;
+  /** Révoque l'accès de ce compte ; renvoie `false` si Google n'a pas pu être joint. */
+  disconnect: (accountId: string) => Promise<boolean>;
+  /** Relit la liste des agendas d'un compte. */
+  refreshCalendars: (accountId: string) => Promise<void>;
 }
 
 /**
@@ -113,7 +149,7 @@ export const useGoogleCalendar = create<GoogleCalendarState>((set, get) => ({
     ]);
     set({
       enabled: connectors.some((c) => c.id === GOOGLE_CALENDAR && c.enabled),
-      config: config ?? EMPTY,
+      config: read(config),
       loaded: true,
     });
   },
@@ -123,17 +159,42 @@ export const useGoogleCalendar = create<GoogleCalendarState>((set, get) => ({
     const next = { ...current, ...patch };
     const config = await setConnectorConfig<GoogleCalendarConfig>(GOOGLE_CALENDAR, {
       ...next,
-      // Les cases cochées seulement : le cœur garde le reste de la liste venue de Google.
-      calendars: next.calendars.map(({ id, selected }) => ({ id, selected })),
-    } as GoogleCalendarConfig);
-    set({ config: config ?? EMPTY });
+      // Les cases cochées seulement : le cœur garde les comptes et leurs listes, venus de Google.
+      accounts: next.accounts.map(({ id, calendars }) => ({
+        id,
+        calendars: calendars.map(({ id, selected }) => ({ id, selected })),
+      })),
+    } as unknown as GoogleCalendarConfig);
+    set({ config: read(config) });
   },
 
-  async connect() {
+  async selectCalendar(accountId, calendarId, selected) {
+    await get().save({
+      accounts: get().config.accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              calendars: account.calendars.map((c) =>
+                c.id === calendarId ? { ...c, selected } : c,
+              ),
+            }
+          : account,
+      ),
+    });
+  },
+
+  async connect(accountId) {
     set({ connecting: true });
     try {
-      const config = await invokeConnector<GoogleCalendarConfig>(GOOGLE_CALENDAR, 'connect', {});
+      const config = read(
+        await invokeConnector<GoogleCalendarConfig>(
+          GOOGLE_CALENDAR,
+          'connect',
+          accountId ? { accountId } : {},
+        ),
+      );
       set({ config });
+      return config.accounts.find((a) => a.id === config.connectedAccountId) ?? null;
     } finally {
       set({ connecting: false });
     }
@@ -143,26 +204,40 @@ export const useGoogleCalendar = create<GoogleCalendarState>((set, get) => ({
     await invokeConnector(GOOGLE_CALENDAR, 'cancel_connect', {});
   },
 
-  async disconnect() {
-    const config = await invokeConnector<GoogleCalendarConfig>(GOOGLE_CALENDAR, 'disconnect', {});
+  async disconnect(accountId) {
+    const config = read(
+      await invokeConnector<GoogleCalendarConfig>(GOOGLE_CALENDAR, 'disconnect', { accountId }),
+    );
     set({ config });
     return config.revoked !== false;
   },
 
-  async refreshCalendars() {
-    set({ config: await invokeConnector<GoogleCalendarConfig>(GOOGLE_CALENDAR, 'calendars', {}) });
+  async refreshCalendars(accountId) {
+    const config = await invokeConnector<GoogleCalendarConfig>(GOOGLE_CALENDAR, 'calendars', {
+      accountId,
+    });
+    set({ config: read(config) });
   },
 }));
 
-/** Le connecteur a quelque chose à lire : un compte connecté ou une adresse iCal. */
+/**
+ * Le connecteur a quelque chose à lire : un compte ou une adresse iCal. Un compte à reconnecter
+ * compte encore : ses évènements déjà en cache restent lisibles.
+ */
 export const hasGoogleSources = (config: GoogleCalendarConfig) =>
-  config.connected || config.feeds.length > 0;
+  config.accounts.length > 0 || config.feeds.length > 0;
+
+/** Comptes sans jeton, à reconnecter. */
+export const accountsToReconnect = (config: GoogleCalendarConfig) =>
+  config.accounts.filter((a) => !a.hasToken);
 
 /** Ce qui est synchronisé : un changement relance la synchronisation sans attendre. */
 export const sourcesKey = (config: GoogleCalendarConfig) =>
   [
-    config.connected,
-    ...config.calendars.filter((c) => c.selected).map((c) => c.id),
+    ...config.accounts.flatMap((account) => [
+      `${account.id}:${account.hasToken}`,
+      ...account.calendars.filter((c) => c.selected).map((c) => `${account.id}/${c.id}`),
+    ]),
     ...config.feeds.map((f) => f.id),
   ].join('|');
 

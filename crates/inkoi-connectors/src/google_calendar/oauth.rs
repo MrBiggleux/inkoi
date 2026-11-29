@@ -49,19 +49,37 @@ const GOOGLE: Service = Service {
 };
 
 /// Adresse de la page de consentement, ouverte dans le navigateur du système.
-pub fn authorization_url(endpoints: &Endpoints, client_id: &str, redirect: &str, pkce: &Pkce, state: &str) -> String {
+///
+/// `login_hint` : adresse d'un compte à reconnecter, que Google propose d'emblée. Sans elle,
+/// Google fait choisir le compte (`select_account`) : c'est ce qui permet d'en ajouter un autre
+/// que celui de la session du navigateur.
+pub fn authorization_url(
+    endpoints: &Endpoints,
+    client_id: &str,
+    redirect: &str,
+    pkce: &Pkce,
+    state: &str,
+    login_hint: Option<&str>,
+) -> String {
     let mut url = Url::parse(&endpoints.auth).expect("adresse d'autorisation valide");
-    url.query_pairs_mut()
-        .append_pair("client_id", client_id)
-        .append_pair("redirect_uri", redirect)
-        .append_pair("response_type", "code")
-        .append_pair("scope", SCOPE)
-        .append_pair("code_challenge", &pkce.challenge)
-        .append_pair("code_challenge_method", "S256")
-        .append_pair("state", state)
-        // Jeton d'actualisation à chaque connexion, même si l'accès a déjà été accordé.
-        .append_pair("access_type", "offline")
-        .append_pair("prompt", "consent");
+    {
+        let mut query = url.query_pairs_mut();
+        query
+            .append_pair("client_id", client_id)
+            .append_pair("redirect_uri", redirect)
+            .append_pair("response_type", "code")
+            .append_pair("scope", SCOPE)
+            .append_pair("code_challenge", &pkce.challenge)
+            .append_pair("code_challenge_method", "S256")
+            .append_pair("state", state)
+            // Jeton d'actualisation à chaque connexion (`consent`), même si l'accès a déjà été
+            // accordé.
+            .append_pair("access_type", "offline");
+        match login_hint {
+            Some(email) => query.append_pair("prompt", "consent").append_pair("login_hint", email),
+            None => query.append_pair("prompt", "select_account consent"),
+        };
+    }
     url.into()
 }
 
@@ -219,6 +237,7 @@ mod tests {
             "http://127.0.0.1:4242",
             &pkce,
             "etat",
+            None,
         );
         let url = Url::parse(&url).unwrap();
         assert_eq!(url.host_str(), Some("accounts.google.com"));
@@ -229,5 +248,21 @@ mod tests {
         assert_eq!(pairs["code_challenge"], pkce.challenge);
         assert_eq!(pairs["state"], "etat");
         assert!(!url.as_str().contains(&pkce.verifier));
+        // Ajout d'un compte : Google fait choisir lequel, et redonne un jeton d'actualisation.
+        assert_eq!(pairs["prompt"], "select_account consent");
+        assert!(!pairs.contains_key("login_hint"));
+
+        // Reconnexion d'un compte de la liste : il est proposé d'emblée.
+        let url = authorization_url(
+            &Endpoints::default(),
+            "1-a.apps.googleusercontent.com",
+            "http://127.0.0.1:4242",
+            &pkce,
+            "etat",
+            Some("camille@gmail.com"),
+        );
+        let pairs: std::collections::HashMap<_, _> = Url::parse(&url).unwrap().query_pairs().into_owned().collect();
+        assert_eq!(pairs["prompt"], "consent");
+        assert_eq!(pairs["login_hint"], "camille@gmail.com");
     }
 }

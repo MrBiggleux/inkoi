@@ -309,6 +309,10 @@ parallèle, sur le modèle de Jira)
 - `feat(google-agenda): évènements dans le calendrier et l'agenda, et leurs rappels` (M).
   Surimpression dans la vue calendrier, panneau des échéances, rappels des évènements sans
   doublon ; Google Tasks à l'étude (les rappels de Google Assistant n'ont pas d'API) (#199).
+- `feat(google-agenda): plusieurs comptes Google` (M, après C9.1, C9.2). Comptes en liste avec
+  un seul client OAuth, synchronisés en parallèle ; un accès retiré ne touche que son compte ;
+  un agenda vu de plusieurs comptes n'apparaît qu'une fois ; reprise sans perte ni reconnexion
+  d'une installation à un seul compte.
 
 **C10. Import depuis Notion** (ajoutée le 30 octobre 2026 à la demande de l'auteur)
 

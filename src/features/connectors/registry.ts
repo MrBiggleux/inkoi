@@ -108,7 +108,7 @@ export function useConfiguredConnectors(): Record<string, boolean> {
   // Tant que les réglages ne sont pas lus, rien n'est déclaré « à configurer ».
   const jira = useJira((s) => !s.loaded || s.sites.length > 0);
   const googleCalendar = useGoogleCalendar(
-    (s) => !s.loaded || s.config.connected || s.config.feeds.length > 0,
+    (s) => !s.loaded || s.config.accounts.length > 0 || s.config.feeds.length > 0,
   );
   const confluence = useConfluence((s) => !s.loaded || s.sites.length > 0);
   const notion = useNotion((s) => !s.loaded || s.hasToken);

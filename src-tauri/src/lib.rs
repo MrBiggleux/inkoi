@@ -157,7 +157,7 @@ pub fn run() {
             connectors.register(craft.clone());
             let onenote = Arc::new(OneNoteConnector::new());
             connectors.register(onenote.clone());
-            // Gardé à part pour `restore` : `configure` ne reprend pas le compte connecté.
+            // Gardé à part pour `restore` : `configure` ne reprend pas les comptes connectés.
             let google_calendar_connector = Arc::new(GoogleCalendarConnector::new());
             connectors.register(google_calendar_connector.clone());
             for info in connectors.list() {
@@ -174,7 +174,9 @@ pub fn run() {
                         onenote.restore(saved.clone());
                     }
                     let _ = if info.manifest.id == google_calendar::ID {
-                        // Google Agenda : compte et agendas repris par `restore` seulement.
+                        // Google Agenda : comptes et agendas repris par `restore` seulement
+                        // (réglages d'une version à un seul compte déjà passés à la nouvelle
+                        // forme par `secrets::connector_config`).
                         google_calendar_connector.restore(saved)
                     } else {
                         connector.configure(saved)

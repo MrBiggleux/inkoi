@@ -10,7 +10,12 @@ import {
 } from '@dnd-kit/core';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { eventDays, eventsByDay, eventTimeLabel } from '@/features/googleCalendar/agenda';
+import {
+  eventDays,
+  eventsByDay,
+  eventSourceLabel,
+  eventTimeLabel,
+} from '@/features/googleCalendar/agenda';
 import '@/features/googleCalendar/googleCalendar.css';
 import {
   googleCalendarEvents,
@@ -127,17 +132,22 @@ const GoogleChip = memo(function GoogleChip({ event, day }: { event: GoogleEvent
   const t = useT();
   const first = eventDays(event)[0] === day;
   const label = eventTimeLabel(event, day);
+  // Plusieurs comptes : l'infobulle dit aussi de quel compte vient l'agenda.
+  const source = eventSourceLabel(
+    event,
+    useGoogleCalendar((s) => s.config.accounts.length > 1),
+  );
   const url = event.url;
   return (
     <button
       type="button"
       className={`event-chip gcal-chip${event.allDay ? ' all-day' : ''}${first ? '' : ' continued'}${event.tentative ? ' tentative' : ''}`}
       style={{ '--gcal-color': event.color ?? undefined } as CSSProperties}
-      title={`${event.title} · ${label} · ${event.calendarName}`}
+      title={`${event.title} · ${label} · ${source}`}
       aria-label={t('database.calendar.googleEvent', {
         title: event.title,
         when: label,
-        calendar: event.calendarName,
+        calendar: source,
       })}
       disabled={!url}
       onDoubleClick={(e) => e.stopPropagation()}

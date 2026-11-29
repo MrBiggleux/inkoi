@@ -12,10 +12,15 @@
 //!   `settings` : copie au trousseau d'abord, puis réécriture de la base en transaction, puis
 //!   purge du fichier. Si le trousseau est indisponible, rien n'est effacé : l'application
 //!   continue de lire les anciennes valeurs et réessaie au lancement suivant.
+//! - **Google Agenda à plusieurs comptes** (C9.3) : les réglages d'une version à un seul compte
+//!   prennent la nouvelle forme, puis le jeton passe de `…:account/token` à la clé du compte
+//!   (`…:accounts/account-1/token`), la nouvelle écrite avant que l'ancienne soit effacée
+//!   ([`connector_config`]).
 
 use bestiaire_ai::{Ai, Provider};
 use bestiaire_secrets::SecretStore;
-use inkoi_connectors::credentials::{fill_secrets, secret_entries, strip_secrets};
+use inkoi_connectors::credentials::{fill_secrets, secret_entries, secret_key, strip_secrets};
+use inkoi_connectors::google_calendar;
 use inkoi_core::SqliteStore;
 use serde_json::{Map, Value};
 
@@ -125,15 +130,92 @@ pub fn save_ai(incoming: Value, ai: &Ai) -> Result<Value> {
     Ok(Value::Object(config))
 }
 
+/// Google Agenda (C9.3) : `true` tant que le jeton d'une version à un seul compte attend encore
+/// sous son ancienne clé ([`GOOGLE_LEGACY_TOKEN`]).
+const GOOGLE_LEGACY_TOKEN_PENDING: &str = "connectors.google-calendar.legacyToken";
+/// Chemin du jeton du compte unique, avant les comptes en liste.
+const GOOGLE_LEGACY_TOKEN: &str = "account/token";
+
 /// Configuration d'un connecteur relue au lancement, secrets compris.
 pub fn connector_config(store: &SqliteStore, id: &str, secrets: &dyn SecretStore) -> Option<Value> {
-    let mut value = store
-        .get_setting(&format!("{CONNECTOR_CONFIG_PREFIX}{id}"))
-        .ok()
-        .flatten()?;
+    let key = format!("{CONNECTOR_CONFIG_PREFIX}{id}");
+    let mut value = store.get_setting(&key).ok().flatten()?;
+    let google = id == google_calendar::ID;
+    let reshaped = google && reshape_google_calendar(store, &key, &mut value);
     // Trousseau indisponible : la configuration reste utilisable sans ses secrets.
     let _ = fill_secrets(id, &mut value, secrets);
+    if google {
+        adopt_google_legacy_token(store, &mut value, secrets, reshaped);
+    }
     Some(value)
+}
+
+/// Google Agenda, premier temps du passage à plusieurs comptes : les réglages d'une version à
+/// un seul compte (`account` et `calendars` à la racine) prennent la forme à plusieurs comptes,
+/// le compte devenant `accounts[0]` avec ses agendas cochés. Le trousseau n'est pas touché :
+/// cette étape réussit même s'il est indisponible, et un enregistrement fait ensuite ne peut
+/// plus effacer l'ancienne clé, que la base ne cite plus. Renvoie `true` si un compte a été
+/// repris (son jeton reste à déplacer).
+fn reshape_google_calendar(store: &SqliteStore, key: &str, config: &mut Value) -> bool {
+    let had_account = config.get("account").is_some_and(Value::is_object);
+    if !google_calendar::migrate_legacy(config) {
+        return false;
+    }
+    // La forme et la marque ensemble : sans la marque, le jeton ne serait jamais repris.
+    let saved = store.transaction(|s| {
+        s.set_setting(key, config)?;
+        if had_account {
+            s.set_setting(GOOGLE_LEGACY_TOKEN_PENDING, &Value::Bool(true))?;
+        }
+        Ok(())
+    });
+    if let Err(e) = saved {
+        // La base garde l'ancienne forme : tout recommence au lancement suivant.
+        eprintln!("réglages de Google Agenda : nouvelle forme non enregistrée ({e})");
+    }
+    had_account
+}
+
+/// Google Agenda, second temps : le jeton de la version à un seul compte passe de son ancienne
+/// clé à celle du compte repris. La nouvelle clé est écrite d'abord ; l'ancienne n'est effacée
+/// qu'ensuite, et la marque levée en dernier. Trousseau indisponible à l'une de ces étapes :
+/// rien n'est perdu, la marque reste et l'essai recommence au lancement suivant (le compte est
+/// « à reconnecter » le temps de la session).
+///
+/// Si le compte a entre-temps été reconnecté (il a un jeton sous sa nouvelle clé) ou
+/// déconnecté, l'ancien jeton ne sert plus : sa clé est seulement effacée.
+fn adopt_google_legacy_token(store: &SqliteStore, config: &mut Value, secrets: &dyn SecretStore, reshaped: bool) {
+    let pending = reshaped || store.get_setting(GOOGLE_LEGACY_TOKEN_PENDING).ok().flatten() == Some(Value::Bool(true));
+    if !pending {
+        return;
+    }
+    let id = google_calendar::ID;
+    let legacy_key = secret_key(id, GOOGLE_LEGACY_TOKEN);
+    let Ok(legacy) = secrets.get(&legacy_key) else {
+        return;
+    };
+    if let Some(token) = legacy {
+        let account = config["accounts"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .find(|a| a["id"] == google_calendar::LEGACY_ACCOUNT_ID && a["token"] == "");
+        if let Some(account) = account {
+            let new_key = secret_key(id, &format!("accounts/{}/token", google_calendar::LEGACY_ACCOUNT_ID));
+            let written = secrets.set(&new_key, &token).is_ok();
+            // Utilisable dès cette session, même si l'écriture est à refaire.
+            account["token"] = Value::String(token);
+            if !written {
+                return;
+            }
+        }
+        if secrets.delete(&legacy_key).is_err() {
+            return;
+        }
+    }
+    if let Err(e) = store.set_setting(GOOGLE_LEGACY_TOKEN_PENDING, &Value::Bool(false)) {
+        eprintln!("réglages de Google Agenda : fin de la reprise du jeton non enregistrée ({e})");
+    }
 }
 
 /// Enregistre la configuration d'un connecteur : secrets au trousseau (ceux qui ont disparu
@@ -343,42 +425,302 @@ mod tests {
         assert_eq!(connector_config(&store, "github", &secrets).unwrap(), github);
     }
 
+    const GOOGLE: &str = "connectors.config.google-calendar";
+    const GOOGLE_OLD_KEY: &str = "connector:google-calendar:account/token";
+    const GOOGLE_NEW_KEY: &str = "connector:google-calendar:accounts/account-1/token";
+    const GOOGLE_CLIENT_KEY: &str = "connector:google-calendar:client/secret";
+
     #[test]
     fn secrets_de_google_agenda_au_trousseau() {
         let store = SqliteStore::open_in_memory().unwrap();
         let secrets = MemoryStore::default();
         let config = json!({
             "client": { "id": "42-x.apps.googleusercontent.com", "secret": "GOCSPX-x" },
-            "account": { "email": "moi@gmail.com", "token": "1//refresh" },
-            "calendars": [],
+            "accounts": [
+                { "id": "account-1", "email": "moi@gmail.com", "token": "1//refresh", "calendars": [] },
+                { "id": "account-2", "email": "travail@gmail.com", "token": "1//travail", "calendars": [] }
+            ],
             "feeds": [{ "id": "feed-1", "name": "Famille", "secret": "https://calendar.google.com/calendar/ical/x/private-y/basic.ics" }]
         });
         save_connector_config(&store, "google-calendar", &config, &secrets).unwrap();
+        // Un jeton par compte, sous l'identifiant du compte.
         assert_eq!(
             secrets.keys(),
             [
-                "connector:google-calendar:account/token",
-                "connector:google-calendar:client/secret",
+                GOOGLE_NEW_KEY,
+                "connector:google-calendar:accounts/account-2/token",
+                GOOGLE_CLIENT_KEY,
                 "connector:google-calendar:feeds/feed-1/secret",
             ]
         );
-        let raw = store
-            .get_setting("connectors.config.google-calendar")
-            .unwrap()
-            .unwrap()
-            .to_string();
-        for secret in ["GOCSPX-x", "1//refresh", "private-y"] {
+        let raw = store.get_setting(GOOGLE).unwrap().unwrap().to_string();
+        for secret in ["GOCSPX-x", "1//refresh", "1//travail", "private-y"] {
             assert!(!raw.contains(secret), "{secret}");
         }
         assert_eq!(connector_config(&store, "google-calendar", &secrets).unwrap(), config);
-        // Déconnexion : le compte disparaît, son jeton aussi.
+        // Déconnexion du premier compte : son jeton part, celui de l'autre reste à sa place.
         let mut disconnected = config.clone();
-        disconnected["account"] = Value::Null;
+        disconnected["accounts"].as_array_mut().unwrap().remove(0);
         save_connector_config(&store, "google-calendar", &disconnected, &secrets).unwrap();
-        assert!(secrets
-            .get("connector:google-calendar:account/token")
-            .unwrap()
-            .is_none());
+        assert!(secrets.get(GOOGLE_NEW_KEY).unwrap().is_none());
+        assert_eq!(
+            secrets
+                .get("connector:google-calendar:accounts/account-2/token")
+                .unwrap()
+                .as_deref(),
+            Some("1//travail")
+        );
+        // Accès retiré chez Google : le compte reste, sans jeton au trousseau.
+        let mut revoked = disconnected.clone();
+        revoked["accounts"][0]["token"] = json!("");
+        save_connector_config(&store, "google-calendar", &revoked, &secrets).unwrap();
+        assert_eq!(
+            secrets.keys(),
+            [GOOGLE_CLIENT_KEY, "connector:google-calendar:feeds/feed-1/secret"]
+        );
+        assert_eq!(connector_config(&store, "google-calendar", &secrets).unwrap(), revoked);
+    }
+
+    /// Trousseau qui peut tomber : indisponible en entier, ou seulement en écriture.
+    #[derive(Default)]
+    struct Flaky {
+        inner: MemoryStore,
+        down: std::sync::atomic::AtomicBool,
+        read_only: std::sync::atomic::AtomicBool,
+    }
+
+    impl Flaky {
+        fn set_down(&self, down: bool) {
+            self.down.store(down, std::sync::atomic::Ordering::SeqCst);
+        }
+        fn set_read_only(&self, read_only: bool) {
+            self.read_only.store(read_only, std::sync::atomic::Ordering::SeqCst);
+        }
+        fn check(&self, write: bool) -> bestiaire_secrets::Result<()> {
+            let order = std::sync::atomic::Ordering::SeqCst;
+            if self.down.load(order) || (write && self.read_only.load(order)) {
+                return Err(bestiaire_secrets::SecretError::Unavailable("test".into()));
+            }
+            Ok(())
+        }
+    }
+
+    impl SecretStore for Flaky {
+        fn get(&self, key: &str) -> bestiaire_secrets::Result<Option<String>> {
+            self.check(false)?;
+            self.inner.get(key)
+        }
+        fn set(&self, key: &str, value: &str) -> bestiaire_secrets::Result<()> {
+            self.check(true)?;
+            self.inner.set(key, value)
+        }
+        fn delete(&self, key: &str) -> bestiaire_secrets::Result<()> {
+            self.check(true)?;
+            self.inner.delete(key)
+        }
+    }
+
+    /// Installation d'une version à un seul compte, telle qu'elle est en base et au trousseau.
+    fn google_single_account(store: &SqliteStore, secrets: &dyn SecretStore) {
+        let legacy = json!({
+            "client": { "id": "42-x.apps.googleusercontent.com", "secret": "" },
+            "account": { "email": "moi@gmail.com", "token": "" },
+            "calendars": [
+                { "id": "moi@gmail.com", "name": "Moi", "color": "#9fe1e7", "selected": true, "primary": true },
+                { "id": "famille@group.calendar.google.com", "name": "Famille", "color": null, "selected": false, "primary": false }
+            ],
+            "feeds": [{ "id": "feed-1", "name": "Famille", "secret": "" }]
+        });
+        store.set_setting(GOOGLE, &legacy).unwrap();
+        secrets.set(GOOGLE_OLD_KEY, "1//refresh").unwrap();
+        secrets.set(GOOGLE_CLIENT_KEY, "GOCSPX-x").unwrap();
+        secrets
+            .set(
+                "connector:google-calendar:feeds/feed-1/secret",
+                "https://calendar.google.com/calendar/ical/x/private-y/basic.ics",
+            )
+            .unwrap();
+    }
+
+    fn google_pending(store: &SqliteStore) -> bool {
+        store.get_setting(GOOGLE_LEGACY_TOKEN_PENDING).unwrap() == Some(json!(true))
+    }
+
+    #[test]
+    fn google_agenda_passe_a_plusieurs_comptes_sans_reconnexion() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let secrets = MemoryStore::default();
+        google_single_account(&store, &secrets);
+
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        // Le compte est le premier de la liste, avec son jeton et ses agendas cochés.
+        assert!(loaded.get("account").is_none() && loaded.get("calendars").is_none());
+        let account = &loaded["accounts"][0];
+        assert_eq!(account["id"], "account-1");
+        assert_eq!(account["email"], "moi@gmail.com");
+        assert_eq!(account["token"], "1//refresh");
+        assert_eq!(account["calendars"][0]["selected"], true);
+        assert_eq!(account["calendars"][1]["selected"], false);
+        assert_eq!(loaded["client"]["secret"], "GOCSPX-x");
+        assert!(loaded["feeds"][0]["secret"].as_str().unwrap().contains("private-y"));
+        // Le jeton a changé de clé ; les autres secrets n'ont pas bougé.
+        assert_eq!(secrets.get(GOOGLE_NEW_KEY).unwrap().as_deref(), Some("1//refresh"));
+        assert_eq!(
+            secrets.keys(),
+            [
+                GOOGLE_NEW_KEY,
+                GOOGLE_CLIENT_KEY,
+                "connector:google-calendar:feeds/feed-1/secret"
+            ]
+        );
+        // La base a la nouvelle forme, toujours sans secret, et la reprise est finie.
+        let raw = store.get_setting(GOOGLE).unwrap().unwrap();
+        assert_eq!(raw["accounts"][0]["id"], "account-1");
+        assert_eq!(raw["accounts"][0]["token"], "");
+        assert!(raw.get("account").is_none());
+        assert!(!raw.to_string().contains("1//refresh"));
+        assert!(!google_pending(&store));
+        // Le connecteur relit ces réglages : le compte est connecté.
+        let restored = google_calendar::GoogleCalendarConfig::restore(loaded.clone()).unwrap();
+        assert!(restored.connected());
+
+        // Lancements suivants (déjà à plusieurs comptes) : rien ne change, nulle part.
+        let keys = secrets.keys();
+        assert_eq!(connector_config(&store, "google-calendar", &secrets).unwrap(), loaded);
+        assert_eq!(store.get_setting(GOOGLE).unwrap().unwrap(), raw);
+        assert_eq!(secrets.keys(), keys);
+        // Et un enregistrement ordinaire garde le jeton à sa nouvelle place.
+        save_connector_config(&store, "google-calendar", &loaded, &secrets).unwrap();
+        assert_eq!(secrets.keys(), keys);
+    }
+
+    #[test]
+    fn google_agenda_trousseau_indisponible_a_la_bascule_rien_n_est_perdu() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let secrets = Flaky::default();
+        google_single_account(&store, &secrets);
+        let before = secrets.inner.keys();
+
+        // Lancement avec le trousseau verrouillé : le compte arrive sans jeton, rien n'est
+        // écrit ni effacé au trousseau, et la reprise reste à faire.
+        secrets.set_down(true);
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        assert_eq!(loaded["accounts"][0]["id"], "account-1");
+        assert_eq!(loaded["accounts"][0]["token"], "");
+        assert_eq!(loaded["accounts"][0]["calendars"][0]["selected"], true);
+        assert_eq!(secrets.inner.keys(), before);
+        assert!(google_pending(&store));
+        let restored = google_calendar::GoogleCalendarConfig::restore(loaded.clone()).unwrap();
+        assert_eq!(
+            restored.accounts.len(),
+            1,
+            "le compte reste dans la liste, à reconnecter"
+        );
+        assert!(!restored.connected());
+
+        // Le trousseau revient en cours de session et l'utilisateur change un réglage (une
+        // case décochée) : l'ancienne clé, que la base ne cite plus, n'est pas effacée. (Les
+        // secrets que la base cite et que la session n'a pas pu lire suivent la règle commune à
+        // tous les connecteurs, « un secret vide est effacé » : ce test ne la couvre pas.)
+        secrets.set_down(false);
+        let mut edited = serde_json::to_value(&restored).unwrap();
+        edited["accounts"][0]["calendars"][0]["selected"] = json!(false);
+        save_connector_config(&store, "google-calendar", &edited, &secrets).unwrap();
+        assert_eq!(secrets.get(GOOGLE_OLD_KEY).unwrap().as_deref(), Some("1//refresh"));
+        assert!(google_pending(&store));
+
+        // Lancement suivant : la bascule se refait, sans reconnexion, case décochée gardée.
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert_eq!(loaded["accounts"][0]["calendars"][0]["selected"], false);
+        assert_eq!(secrets.get(GOOGLE_NEW_KEY).unwrap().as_deref(), Some("1//refresh"));
+        assert!(secrets.get(GOOGLE_OLD_KEY).unwrap().is_none());
+        assert!(!google_pending(&store));
+    }
+
+    #[test]
+    fn google_agenda_l_ancienne_cle_n_est_effacee_qu_apres_la_nouvelle() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let secrets = Flaky::default();
+        google_single_account(&store, &secrets);
+
+        // Trousseau lisible mais pas inscriptible : le jeton sert pour la session, l'ancienne
+        // clé reste (la nouvelle n'a pas pu être écrite), la reprise reste à faire.
+        secrets.set_read_only(true);
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert_eq!(
+            secrets.inner.get(GOOGLE_OLD_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert!(secrets.inner.get(GOOGLE_NEW_KEY).unwrap().is_none());
+        assert!(google_pending(&store));
+
+        secrets.set_read_only(false);
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert_eq!(
+            secrets.inner.get(GOOGLE_NEW_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert!(secrets.inner.get(GOOGLE_OLD_KEY).unwrap().is_none());
+        assert!(!google_pending(&store));
+    }
+
+    #[test]
+    fn google_agenda_compte_reconnecte_avant_la_reprise_du_jeton() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let secrets = Flaky::default();
+        google_single_account(&store, &secrets);
+        secrets.set_down(true);
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        secrets.set_down(false);
+
+        // L'utilisateur reconnecte le compte dans la session : nouveau jeton, nouvelle clé.
+        let mut reconnected = loaded.clone();
+        reconnected["accounts"][0]["token"] = json!("1//nouveau");
+        save_connector_config(&store, "google-calendar", &reconnected, &secrets).unwrap();
+        // Lancement suivant : le nouveau jeton n'est pas écrasé par l'ancien, qui est effacé.
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//nouveau");
+        assert_eq!(secrets.get(GOOGLE_NEW_KEY).unwrap().as_deref(), Some("1//nouveau"));
+        assert!(secrets.get(GOOGLE_OLD_KEY).unwrap().is_none());
+        assert!(!google_pending(&store));
+    }
+
+    #[test]
+    fn google_agenda_sans_compte_ou_jamais_regle() {
+        // Jamais réglé : rien à relire, rien d'écrit.
+        let store = SqliteStore::open_in_memory().unwrap();
+        let secrets = MemoryStore::default();
+        assert!(connector_config(&store, "google-calendar", &secrets).is_none());
+        assert!(store.get_setting(GOOGLE).unwrap().is_none());
+        assert!(store.get_setting(GOOGLE_LEGACY_TOKEN_PENDING).unwrap().is_none());
+
+        // Version à un seul compte, sans compte connecté (adresses iCal seulement).
+        let legacy = json!({
+            "client": { "id": "", "secret": "" }, "account": null, "calendars": [],
+            "feeds": [{ "id": "feed-1", "name": "Famille", "secret": "" }]
+        });
+        store.set_setting(GOOGLE, &legacy).unwrap();
+        secrets
+            .set(
+                "connector:google-calendar:feeds/feed-1/secret",
+                "https://calendar.google.com/calendar/ical/x/private-y/basic.ics",
+            )
+            .unwrap();
+        let loaded = connector_config(&store, "google-calendar", &secrets).unwrap();
+        assert_eq!(loaded["accounts"], json!([]));
+        assert!(loaded.get("account").is_none());
+        assert!(loaded["feeds"][0]["secret"].as_str().unwrap().contains("private-y"));
+        assert_eq!(secrets.keys(), ["connector:google-calendar:feeds/feed-1/secret"]);
+        // Aucun jeton à reprendre.
+        assert!(store.get_setting(GOOGLE_LEGACY_TOKEN_PENDING).unwrap().is_none());
+        assert_eq!(store.get_setting(GOOGLE).unwrap().unwrap()["accounts"], json!([]));
+
+        // Les autres connecteurs ne sont pas concernés.
+        save_connector_config(&store, "jira", &jira("jeton"), &secrets).unwrap();
+        assert_eq!(connector_config(&store, "jira", &secrets).unwrap(), jira("jeton"));
     }
 
     #[test]

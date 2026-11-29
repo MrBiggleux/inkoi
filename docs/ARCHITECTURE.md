@@ -1159,10 +1159,35 @@ purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'e
   connecteurs par l'application, `tauri-plugin-opener`), Google revient sur `http://127.0.0.1:<port>` (port éphémère),
   avec PKCE (S256) et un `state` vérifié, portée `calendar.readonly`. L'identifiant client est celui de l'utilisateur
   (son projet Google Cloud, type « Application de bureau », guide pas à pas dans les réglages) : aucun identifiant
-  n'est livré. Le jeton d'actualisation et le code secret du client vont au trousseau
-  (`connector:google-calendar:account/token`, `…:client/secret`) ; le jeton d'accès ne vit qu'en mémoire et se
-  renouvelle seul. Un renouvellement refusé (`invalid_grant` : accès retiré, projet « en test » expiré après 7 jours)
-  oublie le compte ; la déconnexion révoque le jeton (`/revoke`).
+  n'est livré. Tant que ce projet est « En test », seuls les comptes déclarés comme utilisateurs test (100 au plus)
+  peuvent se connecter, et leur autorisation expire après 7 jours : le guide le dit, et l'attente d'une connexion
+  renvoie à la page « Audience » du projet.
+- **Plusieurs comptes** (C9.3) : `accounts`, une liste ; chaque compte a un identifiant stable (`account-1`,
+  `account-2`…), son adresse (identifiant de son agenda principal), son jeton d'actualisation et ses agendas cochés.
+  Un seul client OAuth pour tous. `connect` ajoute un compte (`prompt=select_account consent` : Google fait choisir
+  lequel) ; avec `accountId`, il reconnecte ce compte (`login_hint`). Le compte obtenu est reconnu à son adresse :
+  une adresse déjà dans la liste garde son identifiant et ses cases, seul son jeton est remplacé (pas de doublon, et
+  l'ancien jeton n'est pas révoqué : chez Google, révoquer un jeton retire l'accès du compte entier). `disconnect`
+  et `calendars` prennent un `accountId` (`calendars` sans lui relit tous les comptes : c'est la forme qu'appelle
+  l'outil de l'IA). Les jetons d'actualisation et le code secret du client vont au trousseau
+  (`connector:google-calendar:accounts/<id>/token`, `…:client/secret`) ; le jeton d'accès de chaque compte ne vit
+  qu'en mémoire et se renouvelle seul, sous son propre verrou. Un renouvellement refusé (`invalid_grant` : accès
+  retiré, projet « en test » expiré après 7 jours) ne touche que ce compte : il reste dans la liste, sans jeton
+  (`hasToken: false`, « À reconnecter » dans les réglages, un message à la découverte), avec ses agendas cochés et
+  leur cache ; les autres comptes continuent. La déconnexion révoque le jeton du compte (`/revoke`) et oublie le
+  cache des agendas que lui seul affichait. Changer d'identifiant client déconnecte tous les comptes.
+- **Reprise d'une version à un seul compte** : ces versions gardaient `account` et `calendars` à la racine des
+  réglages, et le jeton sous `…:account/token`. Au lancement (`secrets::connector_config`), en deux temps. D'abord la
+  forme, sans toucher au trousseau : le compte devient `accounts[0]` (`account-1`, agendas cochés compris,
+  `google_calendar::migrate_legacy`), réécrit en base dans la même transaction que la marque
+  `connectors.google-calendar.legacyToken`. Ensuite le jeton : lu sous l'ancienne clé, écrit sous
+  `…:accounts/account-1/token`, et l'ancienne clé n'est effacée qu'après ; la marque est levée en dernier. Trousseau
+  indisponible : rien n'y est écrit ni effacé, le compte paraît « à reconnecter » le temps de la session, et la
+  reprise recommence au lancement suivant (un enregistrement fait entre-temps ne peut plus effacer l'ancienne clé,
+  que la base ne cite plus). Si le compte a été reconnecté ou déconnecté entre-temps, l'ancienne clé est seulement
+  effacée. Le cache d'une version à un seul compte ne dit pas quel compte l'a lu : c'est `account-1`, et la
+  synchronisation reprend avec le même `syncToken`. Ces réglages restent propres à chaque appareil : ils ne partent
+  ni dans le coffre ni dans l'archive.
 - **Sans compte** : adresse iCal secrète d'un agenda (`calendar.google.com/calendar/ical/…`, seul hôte admis), au
   trousseau comme un mot de passe (`…:feeds/<id>/secret`), relue seulement si son `ETag` change. Lecteur iCalendar
   maison (`ical.rs`) : récurrences courantes, exceptions, rappels `VALARM` ; une heure avec `TZID` est lue dans le
@@ -1170,12 +1195,24 @@ purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'e
 - **Synchronisation** (`sync`) : par agenda coché, `events.list` avec `singleEvents=true` ; la première fois depuis un
   mois en arrière (`timeMin`), puis par `syncToken` (incompatible avec `timeMin`), qui n'apporte que les changements
   et les suppressions ; `410 Gone` relance une synchronisation complète. Une requête par agenda (plus ses pages de
-  2 500 évènements), jamais une par évènement. Interrogation espacée côté interface (`store/googleCalendarWatch.ts`,
-  15 minutes par défaut, réglable et désactivable), suspendue hors ligne et fenêtre cachée.
+  2 500 évènements), jamais une par évènement. Les comptes et les adresses iCal sont lus en parallèle (les agendas
+  d'un même compte à la suite) : un compte lent ou en panne ne retient pas les autres, et son échec fait une seule
+  ligne du rapport, à son nom. Le rapport liste aussi les comptes sans jeton (`reconnect`), qui ne sont plus
+  interrogés. Interrogation espacée côté interface (`store/googleCalendarWatch.ts`, 15 minutes par défaut, réglable
+  et désactivable), suspendue hors ligne et fenêtre cachée.
+- **Un agenda, une fois** : un agenda coché dans plusieurs comptes (agenda partagé) n'a qu'une entrée de cache, par
+  `calendarId` : il n'est lu et affiché qu'une fois. L'entrée retient le compte qui l'a lu (`account`), seul à
+  rejouer son `syncToken`. Si ce compte ne peut plus le lire (déconnecté, à reconnecter, agenda décoché ou `404`
+  pour lui), le compte suivant qui l'affiche le relit en entier, dans la même synchronisation ; l'ancien cache n'est
+  remplacé qu'une fois cette relecture réussie. Une panne passagère ne change pas de compte. L'identifiant d'un
+  évènement reste `google:<calendarId>:<eventId>`, sans le compte : la clé des rappels ne bouge pas, quel que soit
+  le compte qui lit. Chaque évènement renvoyé porte `accountId` et `accountEmail`, pour l'affichage (infobulle du
+  calendrier et du panneau, notification du rappel quand il y a plusieurs comptes).
 - **Cache** : évènements et jetons de synchronisation dans le réglage `connectors.cache.google-calendar` (illisible par
   l'interface), écrit seulement s'il a changé ; `events` lit une fenêtre de dates dans ce cache sans requête réseau, ce
-  qui suffit hors ligne. Un connecteur signale ce qu'il a changé de lui-même pendant une action (`take_updates` :
-  compte connecté ou révoqué, cache), et `connectors_invoke` l'enregistre (secrets au trousseau).
+  qui suffit hors ligne, y compris pour un compte à reconnecter. Un connecteur signale ce qu'il a changé de lui-même
+  pendant une action (`take_updates` : compte connecté ou à reconnecter, cache), et `connectors_invoke` l'enregistre
+  (secrets au trousseau).
 - **Rappels** : ceux de l'évènement (`reminders.overrides`, méthode `popup`), sinon les `defaultReminders` de
   l'agenda (voir « Rappels » ci-dessus). Les « Rappels » de Google Assistant ou Keep n'ont pas d'API publique.
 - **Google Tasks** (étude, #199) : pas encore repris. L'API demanderait une seconde portée (`tasks.readonly`), donc

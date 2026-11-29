@@ -172,10 +172,17 @@ identifiant (`findTask`) au lieu de garder sa position.
 - **`inert`** (React 19) : un panneau replié reste monté (la saisie en cours est gardée) mais sort
   du clavier et des lecteurs d'écran, sans `tabIndex={-1}` sur chaque champ
   (`ConnectorsSettings.tsx`).
-- **`key` pour réinitialiser un formulaire** : `<AccountSection key={clientId} />`
+- **`key` pour réinitialiser un formulaire** : `<AccountsSection key={clientId} />`
   (`GoogleCalendarSettings.tsx`) remonte le formulaire quand l'identifiant client enregistré
   change, ce qui remet ses `useState` à la valeur relue. Plus simple qu'un `useEffect` qui recopie
   la valeur dans l'état local, l'équivalent d'un `ngOnChanges` qu'on n'a pas à écrire.
+- **Rattraper le focus quand son bouton disparaît** : dans la même section, « Annuler » disparaît
+  à la fin d'une connexion et la ligne d'un compte quand on le déconnecte ; le navigateur rend
+  alors le focus à `<body>`. Un `useEffect` qui dépend de ce qui fait disparaître ces boutons
+  (`connecting`, nombre de comptes) regarde `document.activeElement` après le rendu et, s'il est
+  retombé sur `<body>`, le pose sur « Ajouter un compte » (un `useRef`). Un autre `useRef`
+  (`mounted`) saute le premier passage, pour ne pas prendre le focus à l'ouverture. En Angular,
+  ce serait un `ngAfterViewChecked` avec un `@ViewChild`.
 - **`children` comme emplacement** : `<PageCover>{titleOn && <PageHeader … onCover />}</PageCover>`
   (`PageView.tsx`) pose l'en-tête de la page dans la couverture sans que celle-ci le connaisse :
   c'est la projection de contenu d'Angular (`<ng-content>`), en plus simple.

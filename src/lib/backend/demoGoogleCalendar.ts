@@ -1,4 +1,5 @@
 import type {
+  GoogleCalendarAccount,
   GoogleCalendarChoice,
   GoogleCalendarConfig,
   GoogleCalendarFeed,
@@ -8,9 +9,10 @@ import { GOOGLE_CALENDAR_COLORS as COLORS } from '../../features/theme/contentCo
 import { BackendError } from './errors';
 
 /*
- * Google Agenda simulé pour le moteur de démonstration (`demo.ts`) : un compte « connecté »,
- * trois agendas et des évènements placés autour d'aujourd'hui, pour que le calendrier et les
- * rappels aient toujours quelque chose à montrer. Aucune requête ne part vers Google.
+ * Google Agenda simulé pour le moteur de démonstration (`demo.ts`) : deux comptes « connectés »
+ * (personnel et travail), leurs agendas, dont un agenda partagé visible des deux, et des
+ * évènements placés autour d'aujourd'hui, pour que le calendrier et les rappels aient toujours
+ * quelque chose à montrer. Aucune requête ne part vers Google.
  *
  * Chargé avec `demo.ts` : n'importe que des types, `errors.ts` et des constantes sans dépendance
  * vers `backend` (scripts/check-bundle.mjs).
@@ -43,6 +45,43 @@ const CALENDARS: GoogleCalendarChoice[] = [
   },
 ];
 
+/** Agendas du compte de travail ; il voit aussi « Famille », partagé avec lui. */
+const WORK_CALENDARS: GoogleCalendarChoice[] = [
+  {
+    id: 'camille@atelier-martin.example',
+    name: 'Atelier Martin',
+    color: COLORS.grape,
+    selected: true,
+    primary: true,
+  },
+  {
+    id: 'equipe@group.calendar.google.com',
+    name: 'Équipe',
+    color: COLORS.banana,
+    selected: true,
+    primary: false,
+  },
+  { ...CALENDARS[1], selected: false },
+];
+
+/** Agendas d'un troisième compte, que « Ajouter un compte » connecte dans la démo. */
+const CLUB_CALENDARS: GoogleCalendarChoice[] = [
+  {
+    id: 'camille@chorale-des-quais.example',
+    name: 'Chorale des quais',
+    color: COLORS.flamingo,
+    selected: true,
+    primary: true,
+  },
+];
+
+/** Comptes que la démo sait « connecter », dans l'ordre ; les deux premiers le sont d'emblée. */
+const ACCOUNTS: GoogleCalendarAccount[] = [
+  { id: 'account-1', email: CALENDARS[0].id, hasToken: true, calendars: CALENDARS },
+  { id: 'account-2', email: WORK_CALENDARS[0].id, hasToken: true, calendars: WORK_CALENDARS },
+  { id: 'account-3', email: CLUB_CALENDARS[0].id, hasToken: true, calendars: CLUB_CALENDARS },
+];
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -66,6 +105,9 @@ function event(
   return {
     id: `${source}:${calendar.id}:${id}`,
     source,
+    // Le compte qui affiche l'agenda est posé à la lecture (`events`).
+    accountId: null,
+    accountEmail: null,
     calendarId: calendar.id,
     calendarName: calendar.name,
     color: calendar.color,
@@ -105,6 +147,8 @@ export function demoGoogleEvents(
   started = new Date(),
 ): GoogleEvent[] {
   const [me, family, holidays] = CALENDARS;
+  const [work, team] = WORK_CALENDARS;
+  const [club] = CLUB_CALENDARS;
   // Un rendez-vous 6 minutes après le lancement de la démo, avec un rappel 5 minutes avant : un
   // rappel Google Agenda sonne ainsi peu après le chargement, une seule fois (heure fixe).
   const soon = new Date(started.getTime() + 6 * 60_000);
@@ -120,6 +164,12 @@ export function demoGoogleEvents(
     event(me, 'revue', 'Revue de sprint', at(2, 10), 60, { tentative: true }),
     allDay(me, 'seminaire', 'Séminaire à Lyon', at(3, 0), 3),
     event(family, 'anniv', 'Anniversaire de Noah', at(5, 19), 180, { reminders: [1440] }),
+    // Compte de travail.
+    event(work, 'devis', 'Devis de la librairie', at(0, 15), 60, { location: 'Atelier' }),
+    event(work, 'livraison', 'Livraison des présentoirs', at(2, 8, 30), 90),
+    event(team, 'atelier', 'Atelier d’équipe', at(4, 14), 120, { reminders: [30] }),
+    // Troisième compte, une fois ajouté.
+    event(club, 'repetition', 'Répétition générale', at(6, 20), 120, { reminders: [60] }),
   ];
   // Cours de piano chaque mercredi à 18 h (occurrences d'une série, comme `singleEvents`).
   const wednesday = at((3 - new Date().getDay() + 7) % 7, 18);
@@ -171,8 +221,7 @@ export function createDemoGoogleCalendar() {
   const state = {
     clientId: '123456789-demo.apps.googleusercontent.com',
     hasSecret: true,
-    connected: true,
-    calendars: CALENDARS.map((c) => ({ ...c })),
+    accounts: structuredClone(ACCOUNTS.slice(0, 2)),
     feeds: [] as GoogleCalendarFeed[],
     lastSync: null as string | null,
     connecting: null as { cancelled: boolean } | null,
@@ -181,17 +230,30 @@ export function createDemoGoogleCalendar() {
 
   const config = (): GoogleCalendarConfig => ({
     client: { id: state.clientId, secret: '', hasSecret: state.hasSecret },
-    account: state.connected ? { email: CALENDARS[0].id, hasToken: true } : null,
-    calendars: state.connected ? structuredClone(state.calendars) : [],
+    accounts: structuredClone(state.accounts),
     feeds: state.feeds.map((f) => ({ ...f, secret: '', hasSecret: true })),
-    connected: state.connected,
+    connected: state.accounts.some((a) => a.hasToken),
   });
 
-  const selected = () =>
-    new Set([
-      ...(state.connected ? state.calendars.filter((c) => c.selected).map((c) => c.id) : []),
-      ...state.feeds.map((f) => f.id),
-    ]);
+  const account = (input: Record<string, unknown>) => {
+    const id = typeof input.accountId === 'string' ? input.accountId : '';
+    const found = state.accounts.find((a) => a.id === id);
+    if (!found) throw new BackendError('invalidInput', undefined, '`accountId` : compte inconnu');
+    return found;
+  };
+
+  /**
+   * Agendas affichés : un agenda coché dans plusieurs comptes n'y est qu'une fois, sous le
+   * premier compte qui l'affiche (comme le cœur, qui ne le lit qu'une fois).
+   */
+  const shown = () => {
+    const calendars = new Map<string, { account: GoogleCalendarAccount; name: string }>();
+    for (const account of state.accounts)
+      for (const calendar of account.calendars)
+        if (calendar.selected && !calendars.has(calendar.id))
+          calendars.set(calendar.id, { account, name: calendar.name });
+    return calendars;
+  };
 
   return {
     config,
@@ -201,15 +263,19 @@ export function createDemoGoogleCalendar() {
       if (clientId && !clientId.endsWith('.apps.googleusercontent.com'))
         throw new BackendError('invalidInput', undefined, 'identifiant client inattendu');
       if (clientId !== state.clientId) {
-        // Comme le cœur : un autre client déconnecte le compte.
-        state.connected = false;
+        // Comme le cœur : un autre client déconnecte tous les comptes.
+        state.accounts = [];
         state.hasSecret = false;
       }
       state.clientId = clientId;
       if (input.client?.secret) state.hasSecret = true;
-      for (const choice of input.calendars ?? []) {
-        const calendar = state.calendars.find((c) => c.id === choice.id);
-        if (calendar) calendar.selected = choice.selected;
+      // L'interface ne change que les cases : un compte ou un agenda inconnu est ignoré.
+      for (const sent of input.accounts ?? []) {
+        const known = state.accounts.find((a) => a.id === sent.id);
+        for (const choice of sent.calendars ?? []) {
+          const calendar = known?.calendars.find((c) => c.id === choice.id);
+          if (calendar) calendar.selected = choice.selected;
+        }
       }
       state.feeds = (input.feeds ?? []).map((feed, index) => {
         const old = state.feeds.find((f) => f.id && f.id === feed.id);
@@ -232,29 +298,45 @@ export function createDemoGoogleCalendar() {
         case 'connect': {
           if (!state.clientId)
             throw new BackendError('connectorFailed', ID, 'indiquez d’abord l’identifiant client');
+          // Reconnexion d'un compte de la liste, sinon le premier compte simulé pas encore là ;
+          // tous déjà là : Google « rend » le premier, dont le jeton est remplacé (pas de doublon).
+          const requested = input.accountId ? account(input) : null;
           // La démo « revient » du navigateur d'elle-même, sauf si l'on annule.
           const run = { cancelled: false };
           state.connecting = run;
           for (let i = 0; i < 15 && !run.cancelled; i++) await wait(100);
           state.connecting = null;
           if (run.cancelled) throw new BackendError('connectorFailed', ID, 'connexion annulée');
-          state.connected = true;
-          return config();
+          const next =
+            requested ??
+            ACCOUNTS.find((a) => !state.accounts.some((known) => known.email === a.email)) ??
+            ACCOUNTS[0];
+          const known = state.accounts.find((a) => a.email === next.email);
+          if (known) known.hasToken = true;
+          else state.accounts.push(structuredClone({ ...next, hasToken: true }));
+          return { ...config(), connectedAccountId: (known ?? next).id };
         }
         case 'cancel_connect':
           if (state.connecting) state.connecting.cancelled = true;
           return null;
-        case 'disconnect':
-          state.connected = false;
+        case 'disconnect': {
+          const gone = account(input);
+          state.accounts = state.accounts.filter((a) => a !== gone);
           return { ...config(), revoked: true };
+        }
         case 'calendars':
-          if (!state.connected)
-            throw new BackendError('connectorFailed', ID, 'compte non connecté');
+          // Un compte, ou tous (outil de l'IA) : la liste simulée ne change pas.
+          if (input.accountId) account(input);
           return config();
         case 'sync':
           await wait(300);
           state.lastSync = new Date().toISOString();
-          return { lastSync: state.lastSync, errors: [], connected: state.connected };
+          return {
+            lastSync: state.lastSync,
+            errors: [],
+            connected: state.accounts.some((a) => a.hasToken),
+            reconnect: state.accounts.filter((a) => !a.hasToken).map((a) => a.id),
+          };
         case 'events': {
           const from = new Date(
             String(input.from ?? new Date(Date.now() - 86_400_000).toISOString()),
@@ -262,13 +344,27 @@ export function createDemoGoogleCalendar() {
           const to = new Date(
             String(input.to ?? new Date(from.getTime() + 31 * 86_400_000).toISOString()),
           );
-          const shown = selected();
+          const calendars = shown();
+          const feeds = new Set(state.feeds.map((f) => f.id));
           const instant = (value: string) =>
             new Date(value.length === 10 ? `${value}T00:00:00` : value).getTime();
           const events = demoGoogleEvents(state.feeds, state.started)
-            .filter((e) => shown.has(e.calendarId))
+            .filter((e) =>
+              e.source === 'ical' ? feeds.has(e.calendarId) : calendars.has(e.calendarId),
+            )
             .filter((e) => instant(e.start) < to.getTime() && instant(e.end) > from.getTime())
-            .sort((a, b) => instant(a.start) - instant(b.start));
+            .sort((a, b) => instant(a.start) - instant(b.start))
+            .map((e) => {
+              const source = e.source === 'google' ? calendars.get(e.calendarId) : undefined;
+              return source
+                ? {
+                    ...e,
+                    calendarName: source.name,
+                    accountId: source.account.id,
+                    accountEmail: source.account.email,
+                  }
+                : e;
+            });
           return { events, lastSync: state.lastSync };
         }
         default:

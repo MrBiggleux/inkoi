@@ -231,12 +231,15 @@ export const PRINT = {
 /**
  * Couleurs d'agenda telles que Google Agenda les renvoie (`backgroundColor` de `calendarList`) :
  * données venues du service, comme les couleurs enregistrées dans les pages. Le moteur de
- * démonstration en prend trois pour ses agendas simulés.
+ * démonstration en prend quelques-unes pour les agendas de ses comptes simulés.
  */
 export const GOOGLE_CALENDAR_COLORS = {
   peacock: '#4986e7',
   basil: '#16a765',
   tomato: '#f83a22',
+  grape: '#a47ae2',
+  banana: '#fad165',
+  flamingo: '#f691b2',
 };
 
 /**

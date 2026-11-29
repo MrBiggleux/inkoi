@@ -35,6 +35,7 @@ import {
 import '@/features/googleCalendar/googleCalendar.css';
 import { useT } from '@/i18n';
 import { StatusPill, TypeIcon } from '@/features/jira/JiraCard';
+import { useGoogleCalendar } from '@/lib/googleCalendar';
 import { openExternal } from '@/lib/links';
 import type { JiraIssue } from '@/lib/jira';
 import { useGoogleCalendarWatch } from '@/store/googleCalendarWatch';
@@ -161,6 +162,8 @@ export function AgendaPanel() {
   // Google Agenda : évènements du cache (lisibles hors ligne), du jour et des 7 prochains jours.
   const googleEvents = useGoogleCalendarWatch((s) => s.upcoming);
   const googleOn = useGoogleCalendarWatch((s) => s.settings.agenda);
+  // Plusieurs comptes Google : l'infobulle de l'agenda dit de quel compte il vient.
+  const severalGoogleAccounts = useGoogleCalendar((s) => s.config.accounts.length > 1);
   const googleGroups = useMemo(
     () => (googleOn ? upcomingGroups(googleEvents, new Date()) : []),
     [googleEvents, googleOn],
@@ -381,7 +384,14 @@ export function AgendaPanel() {
                         {event.reminders.length > 0 && (
                           <Bell size={11} aria-label={t('shell.agendaPanel.reminder')} />
                         )}
-                        <span className="agenda-source">{event.calendarName}</span>
+                        <span
+                          className="agenda-source"
+                          title={
+                            severalGoogleAccounts ? (event.accountEmail ?? undefined) : undefined
+                          }
+                        >
+                          {event.calendarName}
+                        </span>
                       </span>
                     </>
                   );
