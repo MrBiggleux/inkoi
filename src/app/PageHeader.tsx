@@ -85,6 +85,9 @@ export function PageHeader({
   const picker = useAnchor();
   const menu = useAnchor();
   const coverPicker = useAnchor();
+  // En-tête étroit : « Ajouter une couverture » passe par le menu de la page ; le choix s'ouvre
+  // alors sous le bouton du menu, seul repère resté à l'écran.
+  const menuButton = useRef<HTMLButtonElement>(null);
   const saveTitle = useDebouncedCallback(
     (value: string) => void update(page.id, { title: value }),
     400,
@@ -94,6 +97,14 @@ export function PageHeader({
   useEffect(() => {
     if (takeTitleFocus(page.id)) titleInput.current?.focus();
   }, [page.id]);
+
+  const addCoverFromMenu = () => {
+    const button = menuButton.current;
+    if (!button) return;
+    // Le menu vient de se fermer : le focus revient sur son bouton, pas sur `<body>`.
+    button.focus();
+    coverPicker.open({ currentTarget: button });
+  };
 
   const chooseIcon = (value: string | null) => {
     setIcon(value);
@@ -129,7 +140,7 @@ export function PageHeader({
         <div className="page-meta">
           <span className={`kind-pill kind-${page.kind}`}>
             <PageIcon kind={page.kind} size={12} />
-            {kindInfo(page.kind).label}
+            <span className="kind-pill-label">{kindInfo(page.kind).label}</span>
           </span>
           {summary && (
             <span className="faint">
@@ -159,10 +170,23 @@ export function PageHeader({
           onPick={onCoverChange}
           current={null}
         />
-        <button className="icon-btn" title={t('shell.pageHeader.actions')} onClick={menu.toggle}>
+        <button
+          ref={menuButton}
+          className="icon-btn"
+          title={t('shell.pageHeader.actions')}
+          aria-label={t('shell.pageHeader.actions')}
+          onClick={menu.toggle}
+        >
           <MoreHorizontal size={17} />
         </button>
-        {summary && <PageMenu page={summary} anchor={menu.anchor} onClose={menu.close} />}
+        {summary && (
+          <PageMenu
+            page={summary}
+            anchor={menu.anchor}
+            onClose={menu.close}
+            onAddCover={page.cover ? undefined : addCoverFromMenu}
+          />
+        )}
       </div>
       <input
         ref={titleInput}

@@ -136,7 +136,9 @@ export function TemplateBrowser() {
                     </strong>
                     <p>{t.description}</p>
                     <div className="tpl-chips">
-                      <span className={`kind-pill kind-${t.kind}`}>{KIND_INFO[t.kind].label}</span>
+                      <span className={`kind-pill kind-${t.kind}`}>
+                        <span className="kind-pill-label">{KIND_INFO[t.kind].label}</span>
+                      </span>
                       {t.features
                         .filter((f) => !normalize(KIND_INFO[t.kind].label).includes(normalize(f)))
                         .map((f) => (
@@ -176,7 +178,9 @@ export function TemplateBrowser() {
                     </strong>
                     <p>{t.description || tr('templates.personal')}</p>
                     <div className="tpl-chips">
-                      <span className={`kind-pill kind-${t.kind}`}>{KIND_INFO[t.kind].label}</span>
+                      <span className={`kind-pill kind-${t.kind}`}>
+                        <span className="kind-pill-label">{KIND_INFO[t.kind].label}</span>
+                      </span>
                       <span className="spacer" />
                       <button
                         className="icon-btn small"

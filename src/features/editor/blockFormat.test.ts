@@ -11,11 +11,16 @@ import {
 import { documentExtensions } from './extensions';
 import { pageLinksAround, setPageDisplay } from './pageDisplay';
 
-let editor: Editor | null = null;
-afterEach(() => editor?.destroy());
+// Tous les éditeurs ouverts par un test sont détruits, pas seulement le dernier : deux tests en
+// ouvrent deux (l'original et sa copie). Un éditeur oublié garde la minuterie de 20 ms de
+// l'observateur de ProseMirror, qui lit `document` : déclenchée après la fin de l'environnement
+// jsdom, elle faisait échouer la suite par intermittence (« document is not defined »).
+const editors: Editor[] = [];
+afterEach(() => editors.splice(0).forEach((editor) => editor.destroy()));
 
 const open = (content: Record<string, unknown>) => {
-  editor = new Editor({ extensions: documentExtensions('page'), content });
+  const editor = new Editor({ extensions: documentExtensions('page'), content });
+  editors.push(editor);
   return editor;
 };
 type Json = { type?: string; attrs?: Record<string, unknown>; content?: Json[] };

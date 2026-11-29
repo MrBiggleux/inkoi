@@ -15,6 +15,7 @@ import {
   Download,
   FolderInput,
   History,
+  ImagePlus,
   Save,
   LayoutTemplate,
   Paintbrush,
@@ -70,10 +71,15 @@ interface PageMenuProps {
   onClose: () => void;
   onRename?: () => void;
   tree?: TreeMenuActions;
+  /**
+   * En-tête d'une page sans couverture : ouvre le choix de la couverture. Quand l'en-tête est
+   * étroit, ses boutons « Ajouter… » quittent la rangée (shell.css) et restent ici.
+   */
+  onAddCover?: () => void;
 }
 
 /** Actions sur une page : partagé entre l'arborescence et l'en-tête de page. */
-export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProps) {
+export function PageMenu({ page, anchor, onClose, onRename, tree, onAddCover }: PageMenuProps) {
   const t = useT();
   const { duplicate, remove, restore } = useWorkspace.getState();
   const currentId = useWorkspace((s) => s.currentId);
@@ -257,6 +263,9 @@ export function PageMenu({ page, anchor, onClose, onRename, tree }: PageMenuProp
           useTagUi.getState().edit(page.id);
         })}
       />
+      {onAddCover && (
+        <MenuItem icon={<ImagePlus size={15} />} label={t('cover.add')} onClick={run(onAddCover)} />
+      )}
       {page.kind !== 'folder' && (
         <MenuItem
           icon={<Pin size={15} />}

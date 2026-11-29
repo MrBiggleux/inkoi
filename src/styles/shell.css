@@ -18,6 +18,9 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* La coque tient dans la fenêtre : rien de ce qu'elle contient ne rend le document défilable
+     (`clip` ne crée pas de zone de défilement, au contraire de `hidden`). */
+  overflow: clip;
   background: var(--shell-elev, var(--bg-elev));
 }
 /* Contraste élevé, couleurs forcées : les zones gardent des séparations visibles. */
@@ -127,8 +130,14 @@
 
 /* --- Barre de titre ------------------------------------------------------------ */
 
-/* Seule barre du haut : marque, onglets des pages, recherche, « Nouveau » et boutons. */
+/*
+ * Seule barre du haut : marque, onglets des pages, recherche, « Nouveau » et boutons.
+ * `--titlebar-control` est la hauteur de ses commandes, `--titlebar-air` l'espace qui les sépare
+ * du bord de la fenêtre : il vaut aussi pour chaque rangée quand la barre passe sur deux lignes.
+ */
 .titlebar {
+  --titlebar-control: var(--control-h);
+  --titlebar-air: calc((var(--titlebar-height) - var(--titlebar-control)) / 2);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -299,6 +308,11 @@
   padding: 0 6px 0 14px;
 }
 .tree-scroll {
+  /* Bloc de référence de ce qu'il contient en position absolue (le mode d'emploi `.sr-only`, posé
+     après l'arbre) : sans cela, un arbre plus haut que le panneau le poussait sous la fenêtre, le
+     document devenait défilable et l'application entière se décalait à la première ligne amenée
+     dans la vue. */
+  position: relative;
   flex: 1;
   overflow-y: auto;
   padding: 0 6px 12px;
@@ -767,10 +781,11 @@
   color: var(--text);
 }
 /* Au doigt : commandes de la barre, onglets et bouton de fermeture de 44 px, toujours visible ;
-   la barre grandit d'autant, pour que ses commandes ne touchent pas le bord de la fenêtre. */
+   la barre grandit d'autant et garde le même air qu'à la souris autour de ses commandes. */
 @media (pointer: coarse) {
   .titlebar {
-    --titlebar-height: calc(44px + var(--space));
+    --titlebar-control: 44px;
+    --titlebar-height: calc(44px + var(--space) * 1.5);
   }
   .titlebar :is(.icon-btn, .btn, .search-trigger, .update-badge) {
     min-width: 44px;
@@ -984,6 +999,27 @@
   align-items: center;
   gap: 10px;
   margin-bottom: 6px;
+  /* La rangée se règle sur sa propre largeur : un panneau ouvert la réduit autant qu'une fenêtre
+     étroite. */
+  container-type: inline-size;
+}
+/*
+ * En-tête étroit : icône, pastille, boutons « Ajouter… » et menu ne tiennent plus sur une ligne
+ * (les boutons gardent leur place même masqués), et le menu sortait de la page. Les boutons
+ * quittent la rangée et restent dans le menu « … » : ce qui ne tient pas passe dans un menu, pas à
+ * la ligne (docs/UI.md §3). Seuil en `rem` : il suit la taille du texte de l'interface.
+ */
+@container (max-width: 36rem) {
+  .page-header-top > .add-cover {
+    display: none;
+  }
+}
+/* Au doigt, le menu de la page est le seul accès à ces actions : zone de toucher de 44 px. */
+@media (pointer: coarse) {
+  .page-header-top > .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 /* Dossier (#86) : tuile de sa couleur (variables posées par l'en-tête, `contentColors.ts`). */
 .page-icon.folder-tile {
@@ -1005,6 +1041,8 @@
 }
 .page-icon {
   display: grid;
+  /* Tuile de taille fixe : à l'étroit, ce sont les boutons « Ajouter… » qui cèdent la place. */
+  flex: none;
   place-items: center;
   width: 52px;
   height: 52px;
@@ -1027,19 +1065,36 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+  max-width: 100%;
   font-size: 0.75rem;
 }
+/*
+ * Pastille du type : toujours sur une ligne. L'en-tête réserve la place de ses boutons « Ajouter… »
+ * même masqués : sans cela, la pastille se coupait en deux alors que rien ne la gênait. À l'étroit
+ * pour de bon, son texte finit par des points de suspension.
+ */
 .kind-pill {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 5px;
   width: fit-content;
+  max-width: 100%;
   height: 20px;
   padding: 0 8px;
   border-radius: 999px;
   background: color-mix(in srgb, currentColor 14%, transparent);
   font-size: 0.6875rem;
   font-weight: 600;
+  white-space: nowrap;
+}
+.kind-pill > :not(.kind-pill-label) {
+  flex: none;
+}
+.kind-pill-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .page-title {
   width: 100%;
@@ -1705,17 +1760,25 @@
      affichée dès qu'il y a deux onglets ou un onglet épinglé. Les boutons restent à droite. */
   .titlebar {
     flex-wrap: wrap;
+    row-gap: 0;
     height: auto;
     min-height: var(--titlebar-height);
+  }
+  /* La première rangée garde la hauteur de la barre : une ligne qui passe à la ligne n'a que la
+     hauteur de son contenu, et ses commandes toucheraient le bord de la fenêtre. */
+  .titlebar > :not(.tab-bar) {
+    margin-block: var(--titlebar-air);
   }
   .titlebar .brand {
     margin-right: auto;
   }
+  /* Rangée des onglets : sous les commandes, avec le même air en dessous. */
   .tab-bar {
     flex: none;
     order: 1;
+    align-items: flex-start;
     width: 100%;
-    height: var(--titlebar-height);
+    height: calc(var(--titlebar-control) + var(--titlebar-air));
   }
   .tab-bar.lone {
     display: none;
@@ -1739,6 +1802,20 @@
 @media (max-width: 720px) and (pointer: coarse) {
   .titlebar .hide-touch-narrow {
     display: none;
+  }
+  /* « Nouveau », réduit à son icône, serait un bloc plein de 44 px : il garde son visuel à la
+     hauteur des commandes, dans une zone de toucher de 44 px. */
+  .titlebar .new-btn {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    margin-inline: calc((44px - var(--control-h)) / 2);
+  }
+  /* La zone part du bord intérieur du bouton : sa bordure s'ajoute au débord. */
+  .titlebar .new-btn::after {
+    content: '';
+    position: absolute;
+    inset: calc((var(--control-h) - 44px) / 2 - var(--border-width));
   }
 }
 

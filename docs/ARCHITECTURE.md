@@ -1222,7 +1222,18 @@ groupes d'onglets.
   l'emplacement de la barre du document (`ToolbarSlot`) est au-dessus, sur la coque.
 - **Zones de clic** : lignes de l'arbre, onglets des pages et des panneaux (`--dock-tab-height`,
   `--dock-head-height`) et commandes des barres à `--control-h` ; 44 px au doigt, barre de titre comprise. Sur un
-  écran étroit au doigt, l'aide et le thème quittent la barre (ils restent dans la palette de commandes).
+  écran étroit au doigt, l'aide et le thème quittent la barre (ils restent dans la palette de commandes) et
+  « Nouveau », réduit à son icône, garde son visuel à `--control-h` dans une zone de toucher de 44 px.
+- **Air de la barre de titre** : `--titlebar-control` (hauteur de ses commandes) et `--titlebar-air` (ce qui les
+  sépare du bord) valent pour chaque rangée ; sur deux lignes, la première garde donc la hauteur de la barre.
+- **En-tête de page à l'étroit** : `.page-header-top` est un conteneur de requête (`container-type: inline-size`),
+  parce qu'un panneau ouvert le réduit autant qu'une fenêtre étroite. Sous 36 rem, ses boutons « Ajouter… »
+  (étiquette, description, couverture) quittent la rangée et restent dans le menu de la page (`PageMenu` ;
+  `onAddCover` pour la couverture, propre à l'en-tête) : la rangée ne déborde plus et le bouton « … » reste dans la
+  page. La tuile de l'icône et la pastille du type ne rétrécissent pas.
+- **La coque ne défile jamais** : `.app` est en `overflow: clip`, et `.tree-scroll` est le bloc de référence de son
+  mode d'emploi `.sr-only`. Un élément en position absolue échappe au défilement d'un ancêtre non positionné : posé
+  après un arbre plus haut que son panneau, il rendait le document défilable et décalait toute l'application.
 
 - **Panneaux** : `store/layout.ts` (`PANEL_IDS`, `DEFAULT_DOCKING`, store `inkoi.layout` du stockage local) et
   `app/panels.tsx` (registre, textes du dock). Pages et Tâches à gauche ; Sommaire (`features/panels/OutlinePanel`,
