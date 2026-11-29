@@ -2,6 +2,9 @@
 
 - Statut : **accepté** (28 octobre 2026)
 - Décision soumise : n° 7 (direction visuelle), pour la partie technique
+- Modifié par l'ADR [0019](0019-coque-immersive.md) (29 novembre 2026) : les palettes ne sont plus tenues à
+  la famille du Bestiaire, et l'apparence d'une page peut teinter la coque. Les jetons, les tests de
+  contraste et la règle du contraste élevé restent ceux d'ici.
 
 ## Contexte
 

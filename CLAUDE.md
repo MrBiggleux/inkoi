@@ -11,7 +11,7 @@ d'abord : Tauri 2 + React 19 / TypeScript (Vite) + cœur Rust (SQLite). Applicat
 - [docs/AUDIT.md](docs/AUDIT.md) ;
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ;
 - [docs/UI.md](docs/UI.md), avant de toucher à un écran ou à une feuille de style ;
-- les décisions de [docs/adr/](docs/adr/) (0001 à 0015 acceptées le 28 octobre 2026, 0016 le 22 novembre 2026, 0017 le 23 novembre 2026, 0018 le 25 novembre 2026). Une
+- les décisions de [docs/adr/](docs/adr/) (0001 à 0015 acceptées le 28 octobre 2026, 0016 le 22 novembre 2026, 0017 le 23 novembre 2026, 0018 le 25 novembre 2026, 0019 le 29 novembre 2026). Une
   nouvelle décision au statut « proposé » ne s'implémente pas avant d'être acceptée.
 
 **Nom** : **Inkoi** depuis #75 (ADR 0015), anciennement Notylus. Tout ce que l'on voit ou tape porte

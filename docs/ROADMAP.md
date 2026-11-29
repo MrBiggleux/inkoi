@@ -87,6 +87,8 @@ flowchart LR
   B3 --> L1
   D1 --> E1[E1 Espaces et arborescence]
   B2 --> E1
+  D1 --> I1[I1 Coque immersive]
+  D4 --> I1
 ```
 
 ## 3. Règles de découpage
@@ -146,6 +148,7 @@ flowchart LR
 | L1   | Projets Livre                                                    | 4     | editor, core    | 0016             |
 | E1   | Espaces et arborescence                                          | 4     | ui, core        | 0017             |
 | V1   | Historique des versions                                          | 7     | core, storage   | 0018             |
+| I1   | Coque immersive                                                  | 2     | ui, a11y        | 0019             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -593,6 +596,24 @@ Ajoutée le 25 novembre 2026 à la demande de l'auteur ; ADR 0018 accepté le m�
 - `feat(ui): comparer deux versions` (L, V1.3). Documents (blocs et mots), bases (lignes et colonnes), carnets,
   diagrammes.
 - `feat(sync): versions nommées dans le coffre` (M, V1.3). Étape 2 de l'ADR, après la première livraison.
+
+### Coque immersive (ADR 0019, accepté)
+
+**I1. Coque immersive** : une interface où l'on écrit sans voir un outil. Ajoutée le 29 novembre 2026 à la
+demande de l'auteur, après l'étude de Craft et de PrivacyNotes ; ADR 0019 accepté le même jour (« L'interface
+suit la page » activé par défaut, barre de mise en forme masquée pour tous, Papeterie par défaut jusqu'au
+dernier lot).
+
+- `feat(ui): l'interface suit le style de la page` (M). Teintes de coque déclarées et testées, variables locales
+  sur la coque, réglage global, ignoré en contraste élevé.
+- `feat(ui): coque calme, onglets dans la barre de titre et zones sans traits` (L, I1.1). Une seule barre, zones
+  distinguées par leur teinte, contenu sur une surface arrondie.
+- `feat(editor): barre de mise en forme en option et panneau de droite à quatre onglets` (M, I1.2). Barre
+  flottante, commandes « / » et onglet Format à sa place ; Insérer, Format, Style, Infos par défaut.
+- `feat(ui): galerie de styles de page, familles et styles de saison` (L, I1.1). Une vingtaine de styles en quatre
+  familles, arrière-plans à motif en CSS, styles de saison en tête.
+- `feat(ui): palettes propres à Inkoi, halos et documentation visuelle` (M, I1.2). Paires claire et sombre,
+  halos, DESIGN et UI réécrits.
 
 ### Plus tard
 

@@ -672,6 +672,23 @@ export const epiques = [
     ],
     dependances: ['B1', 'B2', 'B3', 'D5'],
   },
+  {
+    cle: 'I1',
+    titre: 'Coque immersive',
+    phase: 2,
+    domaines: ['ui', 'a11y'],
+    priorite: 'high',
+    adr: ['0019'],
+    objectif:
+      "Une interface où l'on écrit sans voir un outil : la coque prend la teinte de la page ouverte, une seule barre en haut, aucune barre de mise en forme permanente, une galerie de styles de page et des palettes propres à Inkoi.",
+    criteres: [
+      "Conforme à l'ADR 0019 (accepté le 29 novembre 2026)",
+      'Texte à 4,5:1 sur chaque teinte de coque (7:1 en contraste élevé), vérifié par les tests ; en contraste élevé ou en couleurs forcées, la coque garde la palette de l’application',
+      'Les panneaux ancrables, le mode focus, le CSS libre et toutes les fonctions du README restent',
+      'Captures à 1 280 px et à 390 px, en clair et en sombre, à chaque lot ; les comptes de `consistency.baseline.json` baissent',
+    ],
+    dependances: ['D1', 'D4', 'F4'],
+  },
 ];
 
 /**
@@ -3521,6 +3538,105 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Une version nommée sur un appareil apparaît sur l’autre ; un appareil plus ancien n’est pas gêné',
     ],
     domaines: ['storage'],
+  },
+  {
+    cle: 'I1.1',
+    epique: 'I1',
+    titre: "feat(ui): l'interface suit le style de la page",
+    taille: 'M',
+    dependances: [],
+    contexte:
+      "L'apparence d'une page s'arrête à son conteneur : autour d'une page bleue ou sombre, la barre latérale, les onglets et les panneaux gardent la palette de l'application (ADR 0019, constat et §1).",
+    aFaire: [
+      'Teinte de coque déclarée pour chaque arrière-plan et chaque fond de page dans `contentColors.ts`, en clair et en sombre, avec le texte, le texte atténué et l’accent posés dessus',
+      'Variables locales sur le conteneur de la coque (`.app`), jamais sur `:root` ; fenêtres modales et réglages à la palette de l’application',
+      'Réglage « L’interface suit la page », activé par défaut (Réglages › Apparence et panneau Apparence), dans les trois langues',
+      'Ignoré en contraste élevé et en couleurs forcées ; page sans apparence, Accueil, Bibliothèque et arrière-plan en image : palette de l’application',
+      'Styles toujours sombres sous un thème clair : vérifier qu’un `data-kind` local suffit, sinon ne teinter la coque que sous un thème sombre',
+    ],
+    criteres: [
+      '`contentColors.test.ts` vérifie chaque paire aux seuils de `themes.test.ts`',
+      'Changement de teinte en `var(--motion-duration)` au plus, sans retarder le contenu ; rien ne bouge avec « réduire les animations »',
+    ],
+    domaines: ['ui', 'a11y'],
+  },
+  {
+    cle: 'I1.2',
+    epique: 'I1',
+    titre: 'feat(ui): coque calme, onglets dans la barre de titre et zones sans traits',
+    taille: 'L',
+    dependances: ['I1.1'],
+    contexte:
+      "Trois barres s'empilent au-dessus du texte et un trait sépare chaque zone (ADR 0019 §2).",
+    aFaire: [
+      'Onglets dans la barre de titre ; fil d’Ariane dans l’en-tête de la page',
+      'Zones distinguées par leur teinte : les traits du dock passent par une variable que la coque règle, sans règle propre à Inkoi dans `src/bestiaire/`',
+      'Contenu sur une surface arrondie (multiple de `var(--radius)`) ; lignes de l’arbre et commandes de la coque à `var(--control-h)` au moins, 44 px au toucher',
+    ],
+    criteres: [
+      'Aucune régression des onglets, du glisser-déposer des panneaux ni du mode focus',
+      'Comptes de `shell.css` et de `dock.css` en baisse dans `consistency.baseline.json`',
+    ],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'I1.3',
+    epique: 'I1',
+    titre: 'feat(editor): barre de mise en forme en option et panneau de droite à quatre onglets',
+    taille: 'M',
+    dependances: ['I1.2'],
+    contexte:
+      'La barre du document occupe deux lignes à 1 280 px, et l’Apparence est le sixième de neuf panneaux repliés (ADR 0019 §2).',
+    aFaire: [
+      'Barre de mise en forme masquée par défaut ; option « Afficher la barre de mise en forme » ; barre flottante sur la sélection, commandes « / » et onglet Format à sa place',
+      'Compteurs (mots, signes, temps de lecture) dans l’onglet Infos',
+      '`DEFAULT_DOCKING` : Insérer, Format, Style (panneau Apparence) et Infos (sommaire, rétroliens, étiquettes, versions) ; autres panneaux dans le menu Panneaux',
+      'Une disposition déjà personnalisée n’est pas touchée',
+    ],
+    criteres: [
+      'Toute commande de la barre reste atteignable au clavier sans elle',
+      'Raccourcis et aide à jour dans les trois langues',
+    ],
+    domaines: ['editor', 'ui'],
+  },
+  {
+    cle: 'I1.4',
+    epique: 'I1',
+    titre: 'feat(ui): galerie de styles de page, familles et styles de saison',
+    taille: 'L',
+    dependances: ['I1.1'],
+    contexte:
+      'Sept préréglages et dix arrière-plans aujourd’hui ; la maquette en propose vingt-deux, en quatre familles (ADR 0019 §4).',
+    aFaire: [
+      '`LOOK_PRESETS` : une vingtaine de styles en quatre familles (saisons et fêtes, clairs, sombres, matières), noms dans les trois langues',
+      'Arrière-plans à motif (lumières, neige, confettis, kraft, lin) en dégradés CSS, sans image, déclarés dans `contentColors.ts` en clair et en sombre',
+      'Styles de saison en tête selon la date : fonction pure et testée',
+      'Vignettes « petite feuille sur son arrière-plan », avec la police et le séparateur du style ; galerie utilisable au clavier',
+    ],
+    criteres: [
+      'Contrastes de chaque style vérifiés par `contentColors.test.ts`',
+      'Aucune migration : une apparence enregistrée reste valide',
+    ],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'I1.5',
+    epique: 'I1',
+    titre: 'feat(ui): palettes propres à Inkoi, halos et documentation visuelle',
+    taille: 'M',
+    dependances: ['I1.2'],
+    contexte: 'Les palettes ne sont plus tenues à la famille du Bestiaire (ADR 0019 §3).',
+    aFaire: [
+      'Paires claire et sombre propres à Inkoi dans `themes.css` ; Papeterie reste la palette par défaut jusqu’à ce lot',
+      'Halos : deux dégradés radiaux dérivés de l’accent sur le fond de l’application, absents en contraste élevé, coupés par un réglage de « Formes »',
+      '`themes.test.ts` mis à jour avec la palette par défaut',
+      'DESIGN §2 et §3, UI §3 et §7 et la section « Cohérence visuelle » de CLAUDE.md réécrits ; README à jour',
+    ],
+    criteres: [
+      'Chaque palette passe les tests de contraste de `themes.test.ts`',
+      'Un thème personnel ou un pack existant s’ouvre sans changement',
+    ],
+    domaines: ['ui', 'a11y'],
   },
 ];
 

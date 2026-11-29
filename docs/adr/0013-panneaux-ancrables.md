@@ -1,6 +1,8 @@
 # 0013. Panneaux ancrables
 
 - Statut : **accepté** (28 octobre 2026)
+- Modifié par l'ADR [0019](0019-coque-immersive.md) (29 novembre 2026) : la disposition par défaut passe à
+  un panneau de droite à quatre onglets (Insérer, Format, Style, Infos). Les panneaux ancrables restent.
 
 ## Contexte
 
