@@ -116,7 +116,8 @@ export function App() {
   const t = useT();
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
-  const loadTheme = useThemeStore((s) => s.load);
+  // Déjà lancée avant le premier rendu (`firstPaint.ts`) : attendue ici, pas relue.
+  const loadTheme = useThemeStore((s) => s.loadOnce);
   const syncWithSystem = useThemeStore((s) => s.syncWithSystem);
   const loadWorkspace = useWorkspace((s) => s.load);
   // Prêt quand l'espace de travail et le réglage de l'accueil sont lus : pas de page affichée

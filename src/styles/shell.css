@@ -8,7 +8,9 @@
  *   (`bestiaire/dock.css`), qui garde ses traits et ses tailles sans elles ; celles du sélecteur
  *   d'onglets du panneau de droite sont réglées plus bas (`.dock-right`) ;
  * - `--shell-gutter` : gouttière autour de la surface, en multiples de `--space` (« Densité »).
- * Le fond est celui des barres et des panneaux, ou la teinte de la page (`--shell-elev`, §1).
+ * Le fond est celui des barres et des panneaux, ou la teinte de la page (`--shell-elev`, §1), sous
+ * les halos de l'accent (`--halos`, themes.css, §3) : la barre de titre et les panneaux, posés
+ * dessus, n'ont plus de fond à eux.
  */
 .app {
   --zone-line: var(--border-width) solid transparent;
@@ -22,7 +24,12 @@
   /* La coque tient dans la fenêtre : rien de ce qu'elle contient ne rend le document défilable
      (`clip` ne crée pas de zone de défilement, au contraire de `hidden`). */
   overflow: clip;
-  background: var(--shell-elev, var(--bg-elev));
+  background: var(--halos, none), var(--shell-elev, var(--bg-elev));
+}
+/* Zones de la coque : transparentes, pour laisser voir les halos d'un bord à l'autre. Un panneau
+   ouvert en tiroir par-dessus la page (écran étroit, `bestiaire/dock.css`) garde son fond. */
+.app :is(.titlebar, .dock-workspace:not(.narrow) .dock, .dock-bottom, .dock-footer) {
+  background: transparent;
 }
 /* Contraste élevé, couleurs forcées : les zones gardent des séparations visibles, et l'onglet
    affiché d'un panneau est souligné comme celui d'une page (`.tab.active`). */
@@ -88,6 +95,8 @@
   --shell-muted: var(--shell-muted-light);
   --shell-accent: var(--shell-accent-light);
   --shell-on-accent: var(--shell-on-accent-light);
+  /* Les halos du fond suivent l'accent de la teinte (themes.css). */
+  --halo-accent: var(--shell-accent);
   /* Jetons dérivés de l'accent, aux proportions de leur famille (themes.css). */
   --shell-accent-soft: color-mix(in srgb, var(--shell-accent-light) 14%, transparent);
   --shell-accent-strong: color-mix(in srgb, var(--shell-accent-light) 85%, black);

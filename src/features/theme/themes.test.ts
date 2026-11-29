@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import css from '../../styles/themes.css?raw';
-import { CODE_COLORS, HIGH_CONTRAST_PALETTES, PALETTES, paletteInfo } from './palettes';
+import {
+  CODE_COLORS,
+  DEFAULT_PALETTE,
+  HIGH_CONTRAST_PALETTES,
+  LEGACY_DEFAULT_PALETTE,
+  PALETTES,
+  paletteInfo,
+} from './palettes';
 
 /** Variables `#rrggbb` d'un bloc de themes.css (`[data-palette='…']`, coloration du code…). */
 function variables(selector: string): Record<string, string> {
@@ -106,9 +113,26 @@ describe('palettes (ADR 0010)', () => {
     },
   );
 
-  it('accents d’Inkoi : encre de Chine sur Papeterie et Lanterne', () => {
+  it('palette par défaut : Koï, vermillon, et sa nuit abricot (ADR 0019 §3)', () => {
+    expect(DEFAULT_PALETTE).toBe('koi-clair');
+    expect(palette(DEFAULT_PALETTE)['accent']).toBe('#b0401d');
+    expect(palette(paletteInfo(DEFAULT_PALETTE).pair)['accent']).toBe('#f3a56f');
+    // Ses couleurs sont aussi celles de `:root`, avant que le thème soit appliqué.
+    expect(css).toContain(`:root,\n[data-palette='${DEFAULT_PALETTE}'] {`);
+    expect(css.match(/:root,\n\[data-palette=/g)).toHaveLength(1);
+  });
+
+  it('palettes reprises de la suite : accents encre de Chine inchangés', () => {
+    // Papeterie reste le thème des profils d'avant l'ADR 0019 (`startingTheme`).
+    expect(LEGACY_DEFAULT_PALETTE).toBe('papeterie-clair');
     expect(palette('papeterie-clair')['accent']).toBe('#3f5170');
+    expect(palette('papeterie-sombre')['accent']).toBe('#b7c4de');
     expect(palette('lanterne-sombre')['accent']).toBe('#a9b8d4');
+  });
+
+  it('chaque palette ordinaire a une palette associée ordinaire (style toujours sombre)', () => {
+    for (const p of PALETTES.filter((p) => !p.highContrast))
+      expect(paletteInfo(p.pair).highContrast, p.id).toBeFalsy();
   });
 });
 
@@ -135,15 +159,22 @@ describe('couleurs forcées', () => {
 describe('jetons de famille', () => {
   const famille = (kind: 'light' | 'dark') =>
     variables(kind === 'light' ? ":root,\n[data-kind='light']" : "[data-kind='dark']");
-  const FONDS = { light: palette('papeterie-clair'), dark: palette('papeterie-sombre') };
+  // Sur chaque palette ordinaire de la famille (le contraste élevé a ses propres règles d'écran).
+  const ordinaires = (kind: 'light' | 'dark') =>
+    PALETTES.filter((p) => p.kind === kind && !p.highContrast);
 
   it.each(['light', 'dark'] as const)('%s : teintes et types de page lisibles (3:1)', (kind) => {
     const v = famille(kind);
     const teintes = Object.entries(v).filter(([n]) => /^(hue|kind)-/.test(n));
     expect(teintes).toHaveLength(16);
-    for (const [name, color] of teintes)
-      for (const bg of ['bg', 'bg-elev'])
-        expect(contrast(color, FONDS[kind][bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(3);
+    expect(ordinaires(kind).length).toBeGreaterThanOrEqual(5);
+    for (const { id } of ordinaires(kind))
+      for (const [name, color] of teintes)
+        for (const bg of ['bg', 'bg-elev'])
+          expect(
+            contrast(color, palette(id)[bg]),
+            `${id} : ${name} / ${bg}`,
+          ).toBeGreaterThanOrEqual(3);
   });
 
   it.each(['light', 'dark'] as const)('%s : huit séries de graphiques', (kind) => {

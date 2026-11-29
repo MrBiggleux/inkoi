@@ -1,12 +1,14 @@
 /**
  * Système de thèmes : bien plus que fond + accent.
- * Un thème choisit une palette du Bestiaire (styles/themes.css, ADR 0010) et décrit
+ * Un thème choisit une palette (styles/themes.css, ADR 0010 et 0019) et décrit
  * typographie, formes, densité, animations et disposition, plus d'éventuelles couleurs
  * personnalisées. Il est sérialisable en JSON (export / import / partage).
  */
 import {
+  DEFAULT_PALETTE,
   isCodeColorsId,
   isPaletteId,
+  LEGACY_DEFAULT_PALETTE,
   paletteInfo,
   type CodeColorsId,
   type PaletteId,
@@ -74,7 +76,7 @@ export interface Theme {
   /** Identifiant du préréglage, ou `custom` pour un thème personnel. */
   id: string;
   name: string;
-  /** Palette du Bestiaire (styles/themes.css) : couleurs de base du thème. */
+  /** Palette (styles/themes.css) : couleurs de base du thème. */
   palette: PaletteId;
   /** Famille de la palette, gardée pour les composants qui n'ont besoin que d'elle. */
   dark: boolean;
@@ -102,6 +104,11 @@ export interface Theme {
     radius: number;
     borderWidth: number;
     shadow: Shadow;
+    /**
+     * Halos (ADR 0019 §3) : deux lueurs de l'accent sur le fond de l'application. Absents en
+     * contraste élevé, quel que soit ce réglage (styles/themes.css).
+     */
+    halos: boolean;
   };
   density: Density;
   motion: {
@@ -182,7 +189,7 @@ const base: Omit<Theme, 'id' | 'name' | 'palette' | 'dark'> = {
     headingWeight: 700,
     headingScale: 1.25,
   },
-  shape: { radius: 8, borderWidth: 1, shadow: 'soft' },
+  shape: { radius: 8, borderWidth: 1, shadow: 'soft', halos: true },
   density: 'comfortable',
   motion: { enabled: true, duration: 1 },
   layout: {
@@ -201,12 +208,17 @@ const base: Omit<Theme, 'id' | 'name' | 'palette' | 'dark'> = {
  */
 function preset(
   palette: PaletteId,
-  overrides: Partial<Pick<Theme, 'typography' | 'shape' | 'density'>> = {},
+  overrides: {
+    typography?: Partial<Theme['typography']>;
+    shape?: Partial<Theme['shape']>;
+    density?: Density;
+  } = {},
 ): Theme {
   return {
     ...base,
     ...overrides,
     typography: { ...base.typography, ...overrides.typography },
+    shape: { ...base.shape, ...overrides.shape },
     id: palette,
     get name() {
       return t(`appearance.presets.${palette}`);
@@ -225,8 +237,9 @@ const ECRITURE: Partial<Theme['typography']> = {
 };
 
 /**
- * Papeterie : Literata, embarquée, pour le même rendu sur les trois systèmes (la pile `serif`
- * donne Iowan, Palatino ou P052 selon la machine), et des titres moins gras (docs/UI.md §7).
+ * Papeterie et Koï : Literata, embarquée, pour le même rendu sur les trois systèmes (la pile
+ * `serif` donne Iowan, Palatino ou P052 selon la machine), et des titres moins gras
+ * (docs/UI.md §7).
  */
 const PAPETERIE: Partial<Theme['typography']> = {
   ...ECRITURE,
@@ -234,41 +247,50 @@ const PAPETERIE: Partial<Theme['typography']> = {
   headingWeight: 600,
 };
 
+/** Pivoine et Figue : Fraunces, embarquée, pour des titres plus ronds. */
+const PIVOINE: Partial<Theme['typography']> = {
+  ...ECRITURE,
+  contentFont: 'fraunces',
+  headingWeight: 600,
+};
+
+/** Palettes propres à Inkoi (ADR 0019 §3) : des angles plus ronds que ceux de la suite. */
+const ROND: Partial<Theme['shape']> = { radius: 14 };
+
 /**
- * Thèmes de la galerie, dans l'ordre d'affichage. Plus de thèmes d'éditeurs de code : leurs
- * palettes ne servent plus qu'à colorer le code (`codeColors`, ADR 0010).
+ * Thèmes de la galerie, dans l'ordre d'affichage : ceux d'Inkoi, puis ceux repris de la suite.
+ * Plus de thèmes d'éditeurs de code : leurs palettes ne servent plus qu'à colorer le code
+ * (`codeColors`, ADR 0010).
  */
 export const PRESETS: Theme[] = [
-  preset('papeterie-clair', {
-    typography: PAPETERIE as Theme['typography'],
-    shape: { radius: 12, borderWidth: 1, shadow: 'soft' },
-  }),
-  preset('papeterie-sombre', {
-    typography: PAPETERIE as Theme['typography'],
-    shape: { radius: 12, borderWidth: 1, shadow: 'soft' },
-  }),
-  preset('lanterne-sombre', {
-    typography: ECRITURE as Theme['typography'],
-    shape: { radius: 10, borderWidth: 1, shadow: 'strong' },
-  }),
-  preset('lanterne-clair', {
-    typography: ECRITURE as Theme['typography'],
-    shape: { radius: 10, borderWidth: 1, shadow: 'soft' },
-  }),
-  preset('brume', {
-    typography: { contentFont: 'humanist' } as Theme['typography'],
-    shape: { radius: 12, borderWidth: 1, shadow: 'soft' },
-  }),
+  preset('koi-clair', { typography: PAPETERIE, shape: ROND }),
+  preset('koi-sombre', { typography: PAPETERIE, shape: ROND }),
+  preset('pivoine', { typography: PIVOINE, shape: ROND }),
+  preset('figue', { typography: PIVOINE, shape: ROND }),
+  preset('nenuphar', { typography: { contentFont: 'humanist' }, shape: ROND }),
+  preset('etang', { typography: { contentFont: 'humanist' }, shape: ROND }),
+  preset('papeterie-clair', { typography: PAPETERIE, shape: { radius: 12 } }),
+  preset('papeterie-sombre', { typography: PAPETERIE, shape: { radius: 12 } }),
+  preset('lanterne-sombre', { typography: ECRITURE, shape: { radius: 10, shadow: 'strong' } }),
+  preset('lanterne-clair', { typography: ECRITURE, shape: { radius: 10 } }),
+  preset('brume', { typography: { contentFont: 'humanist' }, shape: { radius: 12 } }),
   preset('ardoise'),
-  preset('contraste-clair', {
-    shape: { radius: 6, borderWidth: 2, shadow: 'none' },
-  }),
-  preset('contraste-sombre', {
-    shape: { radius: 6, borderWidth: 2, shadow: 'none' },
-  }),
+  preset('contraste-clair', { shape: { radius: 6, borderWidth: 2, shadow: 'none' } }),
+  preset('contraste-sombre', { shape: { radius: 6, borderWidth: 2, shadow: 'none' } }),
 ];
 
-export const DEFAULT_THEME = PRESETS[0];
+const presetOf = (palette: PaletteId) => PRESETS.find((p) => p.palette === palette)!;
+
+/** Thème d'un profil neuf (ADR 0019 §3). */
+export const DEFAULT_THEME = presetOf(DEFAULT_PALETTE);
+
+/**
+ * Thème à prendre quand aucun n'est enregistré. Un profil qui a déjà servi avait Papeterie, le
+ * thème par défaut d'alors, sans l'avoir choisi : il le garde, pour ne pas changer de couleurs à
+ * une mise à jour. Un profil neuf prend le thème par défaut.
+ */
+export const startingTheme = (knownProfile: boolean): Theme =>
+  knownProfile ? presetOf(LEGACY_DEFAULT_PALETTE) : DEFAULT_THEME;
 
 /**
  * Applique un thème en gardant la disposition de la barre latérale et la taille du texte de

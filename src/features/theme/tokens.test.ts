@@ -9,6 +9,7 @@ import {
   pairedTheme,
   parseTheme,
   SIDEBAR_WIDTH,
+  startingTheme,
   stepUiScale,
   themeColorVars,
   themeToCssVars,
@@ -40,8 +41,8 @@ describe('variables CSS', () => {
 });
 
 describe('préréglages', () => {
-  it('Papeterie par défaut, une palette par préréglage, aucun thème d’éditeur de code', () => {
-    expect(DEFAULT_THEME.palette).toBe('papeterie-clair');
+  it('Koï par défaut, une palette par préréglage, aucun thème d’éditeur de code', () => {
+    expect(DEFAULT_THEME.palette).toBe('koi-clair');
     expect(PRESETS.map((p) => p.palette).sort()).toEqual(PALETTES.map((p) => p.id).sort());
     expect(PRESETS.map((p) => p.name).join(' ')).not.toMatch(
       /Darcula|One Dark|Nord|Solarized|GitHub|IntelliJ/,
@@ -55,6 +56,18 @@ describe('préréglages', () => {
     }
   });
 
+  it('profil neuf : Koï ; profil qui a déjà servi sans thème enregistré : Papeterie', () => {
+    expect(startingTheme(false)).toBe(DEFAULT_THEME);
+    expect(startingTheme(true).id).toBe('papeterie-clair');
+    // Papeterie reste le préréglage d'avant l'ADR 0019, à la valeur près.
+    expect(startingTheme(true)).toMatchObject({
+      palette: 'papeterie-clair',
+      dark: false,
+      typography: { contentFont: 'literata', headingWeight: 600 },
+      shape: { radius: 12, borderWidth: 1, shadow: 'soft' },
+    });
+  });
+
   it('un thème personnel garde ses réglages en changeant de luminosité, pas ses couleurs', () => {
     const perso = {
       ...DEFAULT_THEME,
@@ -63,7 +76,7 @@ describe('préréglages', () => {
       typography: { ...DEFAULT_THEME.typography, baseSize: 20 },
     };
     const sombre = pairedTheme(perso);
-    expect(sombre.palette).toBe('papeterie-sombre');
+    expect(sombre.palette).toBe('koi-sombre');
     expect(sombre.dark).toBe(true);
     expect(sombre.typography.baseSize).toBe(20);
     expect(sombre.colors).toBeUndefined();
@@ -88,6 +101,28 @@ describe('parseTheme', () => {
     );
     expect(theme.colors).toEqual({ accent: '#ff0066' });
     expect('hack' in theme).toBe(false);
+  });
+
+  it('thème enregistré avant les halos : il s’ouvre tel quel, halos affichés', () => {
+    const { halos: _halos, ...shape } = PRESETS.find((p) => p.palette === 'brume')!.shape;
+    const saved = {
+      id: 'custom',
+      name: 'Le mien',
+      palette: 'brume',
+      shape: { ...shape, radius: 4 },
+    };
+    const theme = parseTheme(saved);
+    expect(theme).toMatchObject({ id: 'custom', name: 'Le mien', palette: 'brume' });
+    expect(theme.shape).toEqual({ ...shape, radius: 4, halos: true });
+    // Le réglage coupé se relit coupé.
+    expect(parseTheme({ ...saved, shape: { ...shape, halos: false } }).shape.halos).toBe(false);
+  });
+
+  it('thème noté par sa palette seule (premier lancement) : le préréglage entier', () => {
+    for (const palette of ['koi-clair', 'papeterie-clair'] as const)
+      expect(parseTheme({ id: palette, palette })).toEqual(
+        PRESETS.find((p) => p.palette === palette),
+      );
   });
 
   it('palette inconnue ou entrée illisible : thème par défaut', () => {

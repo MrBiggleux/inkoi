@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { firstTheme, readBootAppearance, writeBootAppearance } from '@/features/theme/boot';
 import { HIGH_CONTRAST_PALETTES, paletteInfo } from '@/features/theme/palettes';
 import {
   clampSidebarWidth,
@@ -6,6 +7,7 @@ import {
   keepSidebarLayout,
   pairedTheme,
   parseTheme,
+  startingTheme,
   themeColorVars,
   themeToCssVars,
   type Theme,
@@ -29,6 +31,12 @@ const PERSONAL_KEY = 'ui.themes';
 const FOLLOW_PAGE_KEY = 'ui.followPage';
 /** « Afficher la barre de mise en forme » (ADR 0019 §2). */
 const FORMAT_BAR_KEY = 'ui.formatBar';
+/**
+ * Réglages qu'un profil qui a déjà servi a forcément : les nouveautés vues (`store/onboarding.ts`,
+ * écrit au premier lancement) ou, avant elles, la dernière page ouverte (`store/workspace.ts`).
+ * Ils ne comptent que si aucun thème n'est enregistré.
+ */
+const KNOWN_PROFILE_KEYS = ['ui.onboarding', 'ui.lastPage'] as const;
 
 interface ThemeState {
   theme: Theme;
@@ -54,7 +62,13 @@ interface ThemeState {
   loaded: boolean;
   /** Thèmes personnels enregistrés (#92), dans l'ordre de la liste. */
   personal: Theme[];
+  /** Lit les réglages ; rejoint une lecture en cours au lieu d'en lancer une seconde. */
   load: () => Promise<void>;
+  /**
+   * Au démarrage d'une fenêtre : attend la lecture lancée avant le premier rendu
+   * (`app/firstPaint.ts`), sans relire ce qui vient de l'être.
+   */
+  loadOnce: () => Promise<void>;
   /** Enregistre le thème actif comme thème personnel, et le garde actif (ses retouches suivent). */
   savePersonal: (name: string) => void;
   renamePersonal: (id: string, name: string) => void;
@@ -79,6 +93,20 @@ interface ThemeState {
   syncWithSystem: (systemDark: boolean) => void;
 }
 
+/** Le système est en sombre (faux là où `matchMedia` n'existe pas : jsdom). */
+const systemDark = () =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+/**
+ * Copie de l'apparence gardée par le lancement précédent (`features/theme/boot.ts`), lue une fois
+ * au chargement du module : le magasin démarre sur le thème du profil, pas sur celui par défaut.
+ */
+const boot = readBootAppearance();
+
+/** Lecture des réglages en cours : un second appel la rejoint au lieu de relire. */
+let loading: Promise<void> | null = null;
+
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let personalTimer: ReturnType<typeof setTimeout> | undefined;
 const savePersonalList = (list: Theme[]) => {
@@ -86,36 +114,67 @@ const savePersonalList = (list: Theme[]) => {
   personalTimer = setTimeout(() => void backend.setSetting(PERSONAL_KEY, list), 300);
 };
 
+/** Lit les réglages du thème et les pose dans le magasin (`load`). */
+async function readSettings(
+  set: (partial: Partial<ThemeState>) => void,
+  get: () => ThemeState,
+): Promise<void> {
+  const [saved, follow, contrast, personal, followPage, formatBar, ...signs] = await Promise.all([
+    backend.getSetting<unknown>(THEME_KEY),
+    backend.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
+    backend.getSetting<boolean>(SYSTEM_CONTRAST_KEY),
+    backend.getSetting<unknown>(PERSONAL_KEY),
+    backend.getSetting<boolean>(FOLLOW_PAGE_KEY),
+    backend.getSetting<boolean>(FORMAT_BAR_KEY),
+    // Lus dans la même volée que le thème, avant que le reste du démarrage n'écrive les siens.
+    ...KNOWN_PROFILE_KEYS.map((key) => backend.getSetting<unknown>(key)),
+  ]);
+  // Aucun thème enregistré : un profil neuf prend la palette par défaut, un profil qui a déjà
+  // servi garde Papeterie, qu'il avait sans l'avoir choisie (ADR 0019 §3). Le choix est noté
+  // aussitôt, palette seule : le profil, connu dès le prochain lancement, ne change plus de
+  // couleurs, et le reste du préréglage continue de suivre l'application.
+  let theme = saved ? parseTheme(saved) : null;
+  // Le moteur n'a pas tout alors que cette fenêtre en a gardé une copie (réglages remis à zéro,
+  // moteur de démonstration qui repart de rien) : on garde ce que l'on voyait, thème et suivi du
+  // système, plutôt que de revenir aux valeurs par défaut.
+  const copy = theme && follow !== null && contrast !== null ? null : readBootAppearance();
+  if (!theme) {
+    theme = copy ? copy.theme : startingTheme(signs.some((value) => value !== null));
+    void backend.setSetting(THEME_KEY, copy ? theme : { id: theme.id, palette: theme.palette });
+  }
+  set({
+    personal: readPersonalThemes(personal),
+    theme,
+    followSystem: follow ?? copy?.followSystem ?? true,
+    systemContrast: contrast ?? copy?.systemContrast ?? true,
+    // Activé par défaut (décision prise à l'acceptation de l'ADR 0019).
+    followPage: followPage ?? true,
+    // Masquée par défaut, pour tous (même décision) : seul un choix explicite la rétablit.
+    formatBar: formatBar === true,
+    loaded: true,
+  });
+  get().syncWithSystem(systemDark());
+}
+
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  theme: DEFAULT_THEME,
+  theme: boot ? firstTheme(boot, systemDark()) : DEFAULT_THEME,
   personal: [],
-  followSystem: true,
-  systemContrast: true,
+  followSystem: boot?.followSystem ?? true,
+  systemContrast: boot?.systemContrast ?? true,
   followPage: true,
   formatBar: false,
   loaded: false,
 
-  async load() {
-    const [saved, follow, contrast, personal, followPage, formatBar] = await Promise.all([
-      backend.getSetting<unknown>(THEME_KEY),
-      backend.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
-      backend.getSetting<boolean>(SYSTEM_CONTRAST_KEY),
-      backend.getSetting<unknown>(PERSONAL_KEY),
-      backend.getSetting<boolean>(FOLLOW_PAGE_KEY),
-      backend.getSetting<boolean>(FORMAT_BAR_KEY),
-    ]);
-    set({
-      personal: readPersonalThemes(personal),
-      ...(saved ? { theme: parseTheme(saved) } : {}),
-      followSystem: follow ?? true,
-      systemContrast: contrast ?? true,
-      // Activé par défaut (décision prise à l'acceptation de l'ADR 0019).
-      followPage: followPage ?? true,
-      // Masquée par défaut, pour tous (même décision) : seul un choix explicite la rétablit.
-      formatBar: formatBar === true,
-      loaded: true,
+  load() {
+    // `main.tsx` lance la lecture avant le premier rendu, `App` la demande à son tour : une seule.
+    loading ??= readSettings(set, get).finally(() => {
+      loading = null;
     });
-    get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
+    return loading;
+  },
+
+  loadOnce() {
+    return get().loaded ? Promise.resolve() : get().load();
   },
 
   setTheme(next) {
@@ -251,6 +310,25 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   },
 }));
 
+// Copie pour la première image du prochain lancement (`features/theme/boot.ts`) : tenue à jour dès
+// que les réglages sont lus, jamais avant, pour ne pas y noter le thème par défaut d'un profil
+// dont on ne sait encore rien.
+useThemeStore.subscribe((state, previous) => {
+  if (!state.loaded) return;
+  if (
+    previous.loaded &&
+    state.theme === previous.theme &&
+    state.followSystem === previous.followSystem &&
+    state.systemContrast === previous.systemContrast
+  )
+    return;
+  writeBootAppearance({
+    theme: state.theme,
+    followSystem: state.followSystem,
+    systemContrast: state.systemContrast,
+  });
+});
+
 /** Contraste demandé par le système, au moment d'appliquer le thème. */
 export interface SystemContrast {
   /** Palette à contraste élevé (`prefers-contrast: more` ou couleurs forcées). */
@@ -292,6 +370,8 @@ export function applyTheme(
   root.dataset.sidebarSide = theme.layout.sidebarSide;
   root.dataset.density = theme.density;
   root.dataset.shadow = theme.shape.shadow;
+  // Halos (ADR 0019 §3) : dessinés par styles/themes.css, jamais en contraste élevé.
+  root.dataset.halos = theme.shape.halos ? 'on' : 'off';
   root.dataset.motion = theme.motion.enabled ? 'on' : 'off';
   root.style.colorScheme = kind;
   document

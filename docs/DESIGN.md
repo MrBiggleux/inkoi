@@ -1,10 +1,12 @@
-# Design : critique de l'interface actuelle et pistes visuelles
+# Design : critique de l'interface d'origine et direction visuelle
 
-> Statut : **validé le 28 octobre 2026**. Piste retenue : **A « Papeterie » par défaut + C
-> « Lanterne » comme thème identitaire, structure en bento de B** (voir §2, recommandation).
-> Les maquettes sont dans [`design/maquettes/`](design/maquettes/) : un seul gabarit HTML piloté
-> par des jetons, ouvert avec `index.html?piste=a|b|c&kind=light|dark#bibliotheque`. Les captures
-> sont dans `design/maquettes/captures/`.
+> Statut : **validé le 28 octobre 2026**, puis **modifié par l'[ADR 0019](adr/0019-coque-immersive.md) « Coque
+> immersive »** (29 novembre 2026, cinq lots livrés). Le §1 est la critique de la v0.1, gardée telle quelle. Les §2
+> et §3 décrivent l'interface d'aujourd'hui : coque immersive, une seule barre, zones sans traits, panneau de droite
+> à quatre onglets, galerie de styles, palettes propres à Inkoi.
+> Les maquettes des trois pistes d'origine sont dans [`design/maquettes/`](design/maquettes/) : un seul gabarit HTML
+> piloté par des jetons, ouvert avec `index.html?piste=a|b|c&kind=light|dark#bibliotheque`, captures dans
+> `design/maquettes/captures/`. La maquette de la coque immersive est citée en tête de l'ADR 0019.
 
 ## 1. Critique de l'interface actuelle (v0.1)
 
@@ -67,124 +69,125 @@ La sobriété des listes et des bases, le kanban, le navigateur de modèles et l
 l'éditeur de thème. Il faut les réorganiser : l'éditeur de thème devient un mode avancé
 par-dessus les palettes du Bestiaire (ADR 0010).
 
-## 2. Trois pistes de direction visuelle
+## 2. Direction visuelle
 
-Chaque piste est dessinée sur les **quatre écrans demandés** : bibliothèque de carnets, dossier,
-accueil et page de journal. Elle existe **en clair et en sombre**. Les trois partagent le même
-HTML : seules les variables CSS changent, plus quelques règles par piste. Cela prouve qu'une
-piste reste un **thème** du Bestiaire (`data-kind` + palette), pas une refonte du code.
+### D'où l'on vient : trois pistes (28 octobre 2026)
 
-Éléments communs aux trois pistes :
+Trois pistes ont été dessinées sur les mêmes écrans (bibliothèque de carnets, dossier, accueil, page de journal), en
+clair et en sombre, avec le même HTML : seules les variables CSS changeaient. Une direction visuelle est donc un
+**thème** (`data-kind` + palette), pas une refonte du code, et c'est encore vrai.
 
-- **Bibliothèque en étagère** : carnets en couverture (couleur, motif lin, pointillés, vagues,
-  carreaux, image importée ou couverture dessinée au stylet), tranche, élastique ou marque-page,
-  cadenas pour le journal verrouillé. Les pages et documents récents s'affichent en miniatures de
-  leur contenu.
-- **Dossiers en pochettes de couleur** avec onglet, bannière d'image, icône, tampon, vue grille
-  ou liste, épinglés en premier. Les **dossiers intelligents** (filtres enregistrés) apparaissent
-  dans la barre latérale.
-- **Accueil en « bento »** de widgets choisis par l'utilisateur : page du jour, citation du jour,
-  tâches du jour (avec les signes du bullet journal •, ×, >), récents en tranches de livres,
-  grille d'habitudes, souvenir « il y a un an ».
-- **Page de journal** : date en grand, humeur, météo saisie à la main, photos en polaroïds, texte
-  au clavier et encre au stylet sur la même page, washi tape décoratif, calendrier et « ce
-  jour-là » dans la barre latérale, état du verrou visible, rappel de confidentialité.
-- **Coque allégée** : une barre étroite à gauche, une barre latérale contextuelle et un contenu
-  qui respire. La recherche n'apparaît qu'une fois.
+| Piste           | Inspiration                                 | Ce qu'il en reste                                                         | Capture                                                  |
+| --------------- | ------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------- |
+| A « Papeterie » | papeterie japonaise, Moleskine              | palettes Papeterie, titres en sérif, matières (lin, pointillé), étagère   | ![](design/maquettes/captures/a-light-bibliotheque.webp) |
+| B « Studio »    | Craft, Things, Arc                          | accueil en bento, grands arrondis, sobriété des écrans projet et tableaux | ![](design/maquettes/captures/b-light-accueil.webp)      |
+| C « Lanterne »  | le site du Bestiaire (`#0c0e14`, or, halos) | palettes Lanterne, variante sombre de la suite                            | ![](design/maquettes/captures/c-dark-bibliotheque.webp)  |
 
-### Piste A : « Papeterie »
+Retenu alors : **A par défaut, C en thème identitaire, la structure en bento de B**. Les éléments communs aux trois
+pistes sont livrés et restent la base des écrans :
 
-| Bibliothèque                                             | Dossier                                             |
-| -------------------------------------------------------- | --------------------------------------------------- |
-| ![](design/maquettes/captures/a-light-bibliotheque.webp) | ![](design/maquettes/captures/a-light-dossier.webp) |
-| **Accueil**                                              | **Journal**                                         |
-| ![](design/maquettes/captures/a-light-accueil.webp)      | ![](design/maquettes/captures/a-light-journal.webp) |
+- **bibliothèque en étagère** : carnets en couverture (couleur, motif, image, dessin au stylet), tranche, élastique,
+  cadenas du journal verrouillé ; pages et documents récents en miniatures ;
+- **dossiers en pochettes de couleur**, dossiers intelligents dans la barre latérale ;
+- **accueil en « bento »** de widgets choisis : page du jour, citation, tâches du jour, récents, habitudes, souvenir ;
+- **page de journal** : date en grand, humeur, météo, photos, texte et encre sur la même page, washi, verrou visible.
 
-Inspiration : papeterie japonaise, carnets Moleskine et Traveler's Notebook.
+### Où l'on en est : la coque immersive (29 novembre 2026)
 
-- **Couleurs** : fond crème, encre bleu nuit, accent terre cuite. En sombre, indigo d'encre (`a-dark-*`).
-- **Typographie** : titres en serif à l'ancienne, interface en sans-serif, écriture manuscrite
-  pour le journal.
-- **Formes** : petits arrondis, étagère en bois, étiquettes collées sur les couvertures,
-  matières (lin, papier pointillé).
-- **Pour** : la plus chaleureuse ; colle à la demande « carnets et dossiers élégants » ; idéale
-  pour le journal, le bullet journal et le stylet.
-- **Contre** : moins naturelle pour les écrans « projet », roadmap et tableaux de bord ; risque
-  de pastiche si les matières sont trop appuyées.
+Constat de l'auteur après usage : l'interface donnait « l'impression d'avoir un Visual Studio pour écrire des notes ».
+L'ADR 0019 y répond sans changer d'ossature technique : Inkoi garde les jetons et le kit de la suite, mais **s'éloigne
+de son thème commun**. Cinq choses font l'interface d'aujourd'hui.
 
-### Piste B : « Studio »
+1. **La page d'abord, une seule barre.** La barre de titre porte la marque, les onglets des pages, la recherche,
+   « Nouveau » et les boutons. Il n'y a ni barre d'onglets à part, ni barre de mise en forme permanente : la barre
+   flottante de la sélection, le menu « / », l'onglet Format et les raccourcis la remplacent, et une option la
+   rétablit. Le fil d'Ariane est dans l'en-tête de la page.
+2. **Des zones sans traits.** Barre de titre, barre latérale et panneaux sont posés sur le fond de la fenêtre, sans
+   bordure entre eux : ils se distinguent par leur teinte. Le contenu (page, accueil, bibliothèque) est une **surface
+   arrondie** posée dans la fenêtre, avec une gouttière autour. Les traits reviennent en contraste élevé.
+3. **Un panneau de droite à quatre onglets** : Insérer, Format, Style, Infos, en sélecteur segmenté. Les autres
+   panneaux (tâches, journal, assistant…) restent ancrables et se rouvrent par le menu Panneaux : la puissance est
+   là, elle ne s'impose pas.
+4. **L'interface suit la page.** Une page qui a un fond ou un arrière-plan teinte la coque : barre de titre, onglets
+   et panneaux en prennent la couleur, en clair comme en sombre. Une **galerie de 23 styles** (saisons et fêtes,
+   clairs, sombres, matières) habille une page d'un clic, les styles de saison en tête à leur période ; un style
+   « toujours sombre » garde la page, et la coque avec elle, sombres sous un thème clair. L'Accueil, la Bibliothèque,
+   les fenêtres et les réglages gardent la palette de l'application.
+5. **Des palettes propres à Inkoi et des halos.** Trois paires claire et sombre, plus chaleureuses et plus
+   lumineuses que le bleu ardoise de la suite ; deux lueurs discrètes de l'accent aux coins du fond de la fenêtre.
 
-| Bibliothèque                                             | Dossier                                             |
-| -------------------------------------------------------- | --------------------------------------------------- |
-| ![](design/maquettes/captures/b-light-bibliotheque.webp) | ![](design/maquettes/captures/b-light-dossier.webp) |
-| **Accueil**                                              | **Journal**                                         |
-| ![](design/maquettes/captures/b-light-accueil.webp)      | ![](design/maquettes/captures/b-light-journal.webp) |
+### Palettes
 
-Inspiration : Craft, Things, Arc. Une application moderne et lumineuse.
+Toutes dans `src/styles/themes.css`, seule source des couleurs de l'interface ; la liste, les familles et les paires
+sont dans `src/features/theme/palettes.ts`. Chaque palette claire a sa palette sombre associée : la bascule clair /
+sombre, le suivi du système et le style « toujours sombre » d'une page passent de l'une à l'autre.
 
-- **Couleurs** : gris très clair, couleurs vives en aplat ou en dégradé, accent indigo.
-- **Typographie** : sans-serif seul, titres serrés.
-- **Formes** : grands arrondis (16 px), surfaces en verre dépoli, ombres douces, aucune étagère.
-- **Pour** : la plus polyvalente ; à l'aise pour les projets, les diagrammes et les tableaux de
-  bord ; la plus simple à rendre accessible.
-- **Contre** : la moins « carnet » ; on retombe vite dans le générique si la personnalisation
-  par carnet n'est pas là.
+| Paire                     | Claire (accent)                | Sombre (accent)               | Caractère                                                 | Texte des pages      |
+| ------------------------- | ------------------------------ | ----------------------------- | --------------------------------------------------------- | -------------------- |
+| **Koï**, par défaut       | Koï (`#b0401d`, vermillon)     | Koï de nuit (`#f3a56f`)       | ivoire chaud, encre brune, la couleur de la carpe         | Literata             |
+| **Pivoine** et **Figue**  | Pivoine (`#a8325a`, framboise) | Figue (`#eea5bd`)             | rose poudré, aubergine le soir                            | Fraunces             |
+| **Nénuphar** et **Étang** | Nénuphar (`#1b6a5c`)           | Étang (`#8fd6c0`)             | vert d'eau très clair, eau profonde le soir               | sans sérif humaniste |
+| Papeterie                 | Papeterie (`#3f5170`)          | Papeterie de nuit (`#b7c4de`) | crème et encre bleu nuit (piste A)                        | Literata             |
+| Lanterne                  | Lanterne de jour (`#34466a`)   | Lanterne (`#a9b8d4`)          | la nuit du site du Bestiaire (piste C)                    | sérif du système     |
+| Brume et Ardoise          | Brume (`#2e5d7d`)              | Ardoise (`#9db8d6`)           | gris-bleu aéré, graphite neutre                           | sans sérif           |
+| Contraste élevé           | clair                          | sombre                        | texte à 7:1 ; prises d'office quand le système le demande | celui du thème       |
 
-### Piste C : « Lanterne » (l'identité du Bestiaire)
+- **Koï est la palette d'un profil neuf.** Un profil qui a déjà servi garde le thème qu'il avait, Papeterie
+  comprise : une mise à jour ne change jamais les couleurs de quelqu'un ([UI](UI.md) §7).
+- Dans les palettes d'Inkoi, les barres et les cartes sont presque blanches (`--bg-elev`), la surface de contenu à
+  peine teintée (`--bg`), l'accent franc, les angles plus ronds (14 px). Les palettes de la suite sont gardées
+  telles quelles.
+- **Pas de thèmes d'éditeurs de code** dans la galerie (ADR 0010) : leurs palettes ne servent qu'à colorer les blocs
+  de code.
+- Chaque palette passe les tests de contraste (`themes.test.ts`) : texte à 4,5:1 sur ses trois fonds, états et
+  coloration du code compris, et les couleurs de contenu se lisent sur chacune (`contentColors.test.ts`).
 
-| Bibliothèque                                            | Dossier                                            |
-| ------------------------------------------------------- | -------------------------------------------------- |
-| ![](design/maquettes/captures/c-dark-bibliotheque.webp) | ![](design/maquettes/captures/c-dark-dossier.webp) |
-| **Accueil**                                             | **Journal**                                        |
-| ![](design/maquettes/captures/c-dark-accueil.webp)      | ![](design/maquettes/captures/c-dark-journal.webp) |
+### Halos
 
-Inspiration : le site du Bestiaire (fond `#0c0e14`, or `#f6c65b`, halos violet, sarcelle et
-braise), lanternes, dorure à chaud.
+Deux dégradés radiaux, dérivés de l'accent, aux coins opposés du fond de la fenêtre (en haut à gauche, en bas à
+droite). Ils donnent de la profondeur à la coque sans rien ajouter à lire.
 
-- **Couleurs** : sombre d'abord, couvertures en tons de pierres précieuses avec un filet doré.
-  En clair, parchemin `#f6f3ec` et or brun, comme le site (`c-light-*`).
-- **Typographie** : serif italique pour les étiquettes et les titres.
-- **Pour** : la plus reconnaissable dans la suite ; continuité directe avec le site et les
-  autres applications ; élégante le soir.
-- **Contre** : le sombre d'abord convient moins à l'écriture de jour et au papier ; l'or demande
-  un contrôle strict des contrastes (texte sur or ≥ 7:1 en contraste élevé).
+- Déclarés dans `themes.css` (`--halos`), peints par la coque ; la surface de contenu, opaque, les recouvre.
+- Autour d'une page qui teinte la coque, ils prennent **l'accent de cette teinte**, en plus pâle.
+- **Absents en contraste élevé et en couleurs forcées** ; coupés par le réglage « Halos » (Réglages › Apparence ›
+  Formes et densité).
+- Jamais au détriment de la lecture : l'accent est fondu dans un voile (blanc en clair, noir en sombre) avant
+  d'être posé, et `halos.test.ts` vérifie que, là où le halo est le plus fort, texte, accent, états et code gardent
+  leurs seuils sur chaque palette et sur chaque teinte de coque.
 
-### Retenu : A + C, avec la structure de B
+## 3. Principes de design
 
-Retenir la **piste A « Papeterie » comme direction par défaut** pour la bibliothèque, les
-carnets, le journal et l'accueil. Livrer la **piste C comme thème « Lanterne »** de la famille
-Bestiaire, qui en est la variante sombre identitaire. Reprendre de la piste B la **structure en
-bento** de l'accueil et la sobriété des écrans « Projet » et « Tableau de bord ».
-
-Techniquement, c'est un seul système. Les palettes du Bestiaire (`data-kind`, `data-palette`)
-s'appliquent à toute l'application, puis une **apparence par carnet, dossier ou page** (police,
-papier, accent, couverture) se superpose localement. Voir ADR 0010.
-
-## 3. Principes de design pour la suite
-
-0. **Grand public d'abord, puissant ensuite.** Inkoi doit ressembler à une belle application
-   d'écriture, pas à un IDE. Les codes visuels des outils de développement (thèmes Darcula ou
-   One Dark, barre d'activité, panneaux gris, en-têtes en capitales) sont proscrits de
-   l'interface par défaut. La puissance (panneaux, raccourcis, CSS libre, coloration du code)
+0. **Grand public d'abord, puissant ensuite.** Inkoi doit ressembler à une belle application d'écriture, pas à un
+   IDE. Les codes visuels des outils de développement (thèmes Darcula ou One Dark, barre d'activité, panneaux gris
+   séparés par des traits, barres d'outils empilées, en-têtes en capitales) sont proscrits de l'interface par
+   défaut. La puissance (panneaux ancrables, raccourcis, CSS libre, coloration du code, barre de mise en forme)
    reste accessible, sans s'imposer.
 
-1. **Un objet a l'air de ce qu'il est.** Un carnet a une couverture et des pages. Un dossier est
-   une pochette. Un diagramme montre un aperçu de ses nœuds. Un tableau de bord montre ses
-   indicateurs.
-2. **Une intention avant une valeur.** Les réglages proposent « Papier chaud », « Encre bleue »
-   ou « Couverture en lin », et l'éditeur de jetons reste accessible en mode avancé.
-3. **Personnaliser au bon niveau.** On règle le thème global une fois. L'apparence d'un carnet,
-   d'un dossier ou d'une page s'ajuste depuis l'objet lui-même (menu « Apparence »).
-4. **Le mouvement explique.** L'ouverture d'un carnet se fait depuis sa couverture (transition
-   d'élément partagé Motion `layoutId`). Le feuilletage suit le geste. Glisser une page affiche
-   une ombre et un emplacement de dépôt. Tout est coupé par « réduire les animations ».
+1. **Un objet a l'air de ce qu'il est.** Un carnet a une couverture et des pages. Un dossier est une pochette. Un
+   diagramme montre un aperçu de ses nœuds. Un tableau de bord montre ses indicateurs.
+2. **Une intention avant une valeur.** Les réglages proposent un thème, un style de page, « Papier chaud » ou
+   « Couverture en lin » ; l'éditeur de jetons reste accessible en mode avancé.
+3. **Personnaliser au bon niveau.** On choisit le thème de l'application une fois. Le style d'un carnet, d'un
+   dossier ou d'une page se règle depuis l'objet lui-même (onglet Style), et c'est lui qui teinte la coque quand on
+   l'ouvre.
+4. **Le mouvement explique.** L'ouverture d'un carnet se fait depuis sa couverture. Le feuilletage suit le geste.
+   Glisser une page affiche une ombre et un emplacement de dépôt. Le changement de teinte de la coque est un fondu
+   court. Tout est coupé par « réduire les animations », et une animation ne retarde jamais le contenu.
 5. **Des états vides illustrés** avec une action principale, jamais une page blanche.
-6. **Aucune couleur en dur.** Tout passe par les jetons, y compris les couvertures, les
-   autocollants recolorables et les papiers (`paper.ts` lit les variables du thème).
-7. **Le clavier et le stylet sont des citoyens de première classe** : chaque action a un raccourci
-   nommé (`shortcuts.ts`), et chaque outil d'encre est accessible au stylet sans passer par une
-   barre d'outils lointaine.
+6. **Aucune couleur en dur.** Tout passe par les jetons des palettes, y compris les halos ; les couleurs de contenu
+   (encres, papiers, couvertures, styles de page, teintes de coque) sont réunies dans `contentColors.ts`, avec leurs
+   contrastes testés.
+7. **Le clavier et le stylet sont des citoyens de première classe** : chaque action a un raccourci nommé
+   (`shortcuts.ts`), et chaque outil d'encre est accessible au stylet sans passer par une barre d'outils lointaine.
 8. **Des sons discrets, facultatifs et désactivés par défaut** : page tournée, case cochée.
+9. **La teinte sépare, pas le trait.** Entre deux zones de la coque, pas de bordure : un écart de teinte, un
+   arrondi, une ombre légère sous ce qui se soulève. Un trait ne revient que pour une raison de lecture (tableau,
+   champ, contraste élevé).
+10. **La coque s'efface devant la page.** Elle en prend la teinte, n'empile pas de barres au-dessus du texte et
+    ne garde ouverts que quatre onglets à droite. Ce que l'on écrit reste la surface la plus calme de la fenêtre.
+11. **Le décor ne coûte rien à la lecture.** Halos, motifs et arrière-plans sont des dégradés CSS sans image ; aucun
+    ne passe derrière un texte au point d'en baisser le contraste sous les seuils, et tous disparaissent en
+    contraste élevé.
 
 ## 4. Écrans à concevoir en phase 2 (après validation de la piste)
 

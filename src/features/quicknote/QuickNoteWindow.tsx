@@ -16,7 +16,8 @@ export default function QuickNoteWindow() {
 
   useEffect(() => {
     void useLanguageStore.getState().load();
-    void useThemeStore.getState().load();
+    // Thème : déjà posé et en cours de lecture avant le premier rendu (`app/firstPaint.ts`).
+    void useThemeStore.getState().loadOnce();
   }, []);
   useEffect(() => {
     document.documentElement.lang = language;

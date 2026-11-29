@@ -517,6 +517,14 @@ export function ThemeEditor() {
             onChange={(v) => patch('shape', { shadow: v })}
           />
         </Setting>
+        {/* Halos (ADR 0019 §3) : lueurs de l'accent sur le fond de la coque (themes.css). */}
+        <Setting title={t('appearance.shape.halos')} desc={t('appearance.shape.halosDesc')}>
+          <Switch
+            on={shape.halos}
+            label={t('appearance.shape.halos')}
+            onChange={(v) => patch('shape', { halos: v })}
+          />
+        </Setting>
         <Setting title={t('appearance.shape.density')}>
           <Select
             className="setting-select"

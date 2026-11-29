@@ -1,8 +1,10 @@
 # Règles d'interface : cohérence visuelle
 
-> Complète [DESIGN.md](DESIGN.md) (direction visuelle) et l'[ADR 0010](adr/0010-themes-et-apparence.md) (palettes).
-> DESIGN dit **à quoi** l'application doit ressembler ; ce document dit **avec quelles valeurs** on l'écrit, pour que
-> deux écrans faits à deux moments restent de la même famille. Écrit après l'audit du 27 novembre 2026 (§6).
+> Complète [DESIGN.md](DESIGN.md) (direction visuelle), l'[ADR 0010](adr/0010-themes-et-apparence.md) (palettes) et
+> l'[ADR 0019](adr/0019-coque-immersive.md) (coque immersive). DESIGN dit **à quoi** l'application doit ressembler ;
+> ce document dit **avec quelles valeurs** on l'écrit, pour que deux écrans faits à deux moments restent de la même
+> famille. Écrit après l'audit du 27 novembre 2026 (§6) ; §3 et §7 réécrits le 29 novembre 2026, la coque immersive
+> livrée.
 
 Le thème est un contrat avec l'utilisateur : il règle les arrondis, l'épaisseur des bordures, la densité, la vitesse
 des animations et la taille du texte. **Une valeur écrite en dur dans une feuille de style casse ce contrat** : la
@@ -60,15 +62,51 @@ Avant d'écrire une classe, chercher la sienne dans `styles/base.css` et `src/be
 
 ## 3. Les motifs d'écran
 
+### La coque
+
+La fenêtre est un fond (`.app`) sur lequel sont posées des **zones** (barre de titre, panneaux, barre du document) et
+une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
+
+- **Zone de la coque.** Pas de fond à elle, pas de trait : `background: transparent`, `border: var(--zone-line)`
+  (transparent, il garde sa place et redevient `--border-line` en contraste élevé). Jamais `--border-line` ni
+  `background: var(--bg-elev)` sur une zone : le premier ramène les traits, le second recouvre les halos et la teinte
+  de la page. Seule exception : un panneau ouvert en tiroir par-dessus la page (écran étroit) garde son fond.
+- **Fond de la fenêtre.** `var(--shell-elev, var(--bg-elev))` sous `var(--halos)`. Rien d'autre ne peint ce fond.
+- **Surface de contenu.** `background: var(--bg)`, `border-radius: calc(var(--radius) * 1.5)`, gouttière
+  `var(--shell-gutter)` (un multiple de `--space`). Une vue plein écran (accueil, bibliothèque, GitHub) est rendue
+  dedans, sans arrondi ni gouttière à elle.
+- **Une seule barre.** La barre de titre porte les onglets des pages. Une page n'ajoute pas de barre au-dessus de
+  son contenu : ses commandes vont dans son en-tête, dans le menu de la page, dans un onglet du panneau de droite ou
+  dans la palette. La barre de mise en forme du document est une option, masquée par défaut.
+- **Panneau de droite.** Quatre onglets par défaut (Insérer, Format, Style, Infos), en sélecteur segmenté : piste
+  `--bg-elev-2`, onglet affiché `--bg`, réglés par les variables du kit (`--dock-tab-*`, `--dock-tabs-*`) sur
+  `.app .dock-right`. Aucune règle propre à Inkoi dans `src/bestiaire/dock.css`. Un nouveau panneau s'ajoute au menu
+  Panneaux, fermé par défaut, pas aux quatre onglets.
+- **Teinte de la page.** Quand la page ouverte teinte la coque, les zones redéfinissent les jetons de la palette
+  (`--bg`, `--text`, `--accent`…) : une zone écrite avec les jetons suit sans règle de plus. `.app` ne porte que les
+  variables `--shell-*` ; un jeton composé à partir d'un autre (`--border-line`, `--accent-soft`) se recompose dans la
+  zone. Une nouvelle zone s'ajoute à la liste `:is(.titlebar, .dock, .doc-toolbar-slot)`.
+- **Halos.** Déclarés dans `themes.css`, jamais redessinés ailleurs. Un élément de la coque qui a besoin d'un fond
+  opaque (champ, onglet affiché, ligne survolée) prend un jeton de fond ; il ne « perce » pas le halo par un dégradé
+  à lui.
+- **Hauteurs.** Lignes de l'arbre et commandes de la coque à `var(--control-h)` au moins, 44 px au doigt.
+
+### Dans la page
+
 - **Carte.** `border: var(--border-line)`, `border-radius: var(--radius)`, `background: var(--bg-elev)`. Trois
   niveaux, pas plus : à plat (contenu posé dans la page), `--shadow-sm` (carte que l'on déplace ou que l'on ouvre :
   kanban, widget, galerie), `--shadow` (flottant : popover, fenêtre). Marge intérieure `12px 16px` ; `10px 12px` pour
-  une carte compacte dans une liste.
-- **Barre d'outils d'une page.** Reprendre celle d'un écran du même genre (`.db-toolbar` pour une vue de données,
+  une carte compacte dans une liste. Dans les palettes claires d'Inkoi et dans Papeterie, la bordure est pâle : c'est
+  l'ombre qui porte la carte.
+- **Barre d'outils d'une vue.** Reprendre celle d'un écran du même genre (`.db-toolbar` pour une vue de données,
   `.doc-bar` pour un éditeur) : vues ou outils à gauche, actions à droite, une ligne. Pas de sixième modèle. Ce qui ne
   tient pas sur une ligne à 1 100 px passe dans un menu « … », il ne passe pas à la ligne.
 - **En-tête de section.** Bas de casse, `0.75rem` / `600`, `var(--text-muted)`. **Jamais de capitales**
-  (`text-transform: uppercase`) : DESIGN §3 proscrit les en-têtes d'outil de développeur.
+  (`text-transform: uppercase`) : DESIGN §3 proscrit les en-têtes d'outil de développeur. Dans un panneau,
+  `.panel-heading` ; une section repliable reprend `.info-heading` / `.info-toggle` (`panels.css`).
+- **Vignette d'un style ou d'un thème.** Un aperçu qui porte les attributs ou les variables de ce qu'il montre
+  (`data-palette` et `data-kind` pour un thème, l'apparence pour un style de page) : ses couleurs viennent de
+  `themes.css` ou de `contentColors.ts`, jamais d'une copie.
 - **Aide.** Pas de phrase d'aide ni de liste de raccourcis affichée en permanence dans la page : `title`, infobulle,
   état vide ou aide (F1).
 - **Alignement.** Le bord gauche du contenu est le même d'un écran à l'autre : celui de `.page-scroll`. Une vue plein
@@ -142,19 +180,70 @@ du projet est un `.segmented`, ses pastilles et celles de GitHub des `.chip`) ; 
 bas de casse (il reste deux `::first-letter`, légitimes) ; pages, accueil, bibliothèque et GitHub partagent le même
 bord gauche. Restent surtout `editor.css`, `shell.css` et `help.css`.
 
-## 7. Papeterie adoucie
+## 7. Palettes, préréglages et halos
 
-Le préréglage par défaut a été adouci le 27 novembre 2026, à la demande de l'auteur. Ce sont des réglages de thème
-et de palette, pas des règles d'écran : un écran qui suit les §1 à §3 en hérite sans rien faire.
+Ce sont des réglages de thème et de palette, pas des règles d'écran : un écran qui suit les §1 à §3 en hérite sans
+rien faire. Les palettes et leur caractère sont décrits dans [DESIGN](DESIGN.md) §2.
 
-| Levier               | Avant                                  | Maintenant                                                          | Où                                      |
-| -------------------- | -------------------------------------- | ------------------------------------------------------------------- | --------------------------------------- |
-| Arrondis             | 6 px (commandes 4 px)                  | 12 px (commandes 7 px)                                              | `PRESETS`, `features/theme/tokens.ts`   |
-| Titres et texte      | pile `serif` du système, graisse 650   | Literata embarquée, graisse 600 : même rendu sur les trois systèmes | `PAPETERIE`, même fichier               |
-| Bordures et surfaces | `--border`, `--border-strong` soutenus | plus pâles, comme `--bg-elev-2` et `--bg-hover`                     | palette `papeterie-clair`, `themes.css` |
-| Ombres               | une couche                             | deux couches, plus larges et plus pâles                             | fin de `themes.css`                     |
-| Commandes            | 30 px                                  | 32 px (`--control-h`), tous thèmes                                  | `styles/base.css`                       |
-| Sur-titres           | capitales espacées                     | bas de casse, tous thèmes                                           | 19 feuilles                             |
+### Ce que règle un préréglage
 
-Un thème déjà choisi garde sa copie du préréglage : seuls un nouveau profil, ou le thème « Papeterie » choisi de
-nouveau dans Réglages › Apparence, prennent les arrondis et la police.
+Un thème de la galerie (`PRESETS`, `features/theme/tokens.ts`) est une palette avec la typographie et les formes qui
+lui vont.
+
+| Préréglage                       | Arrondis | Texte des pages             | Ombres                   |
+| -------------------------------- | -------- | --------------------------- | ------------------------ |
+| Koï, Koï de nuit                 | 14 px    | Literata, titres en 600     | douces                   |
+| Pivoine, Figue                   | 14 px    | Fraunces, titres en 600     | douces                   |
+| Nénuphar, Étang                  | 14 px    | sans sérif humaniste        | douces                   |
+| Papeterie, Papeterie de nuit     | 12 px    | Literata, titres en 600     | douces                   |
+| Lanterne, Lanterne de jour       | 10 px    | sérif du système            | marquées, douces de jour |
+| Brume, Ardoise                   | 12, 8 px | sans sérif humaniste, Inter | douces                   |
+| Contraste élevé, clair et sombre | 6 px     | Inter, bordures de 2 px     | aucune                   |
+
+Les palettes claires d'Inkoi et Papeterie claire ont des bordures pâles et des ombres en deux couches, plus larges
+et plus pâles que celles de leur famille (fin de `themes.css`) : la carte est portée par son ombre, pas par un trait.
+Commandes à 32 px (`--control-h`) et sur-titres en bas de casse valent pour tous les thèmes.
+
+### Palette par défaut
+
+- **Koï** (`DEFAULT_PALETTE`, `features/theme/palettes.ts`) est le thème d'un **profil neuf** ; sa palette associée,
+  Koï de nuit, est prise si le système est en sombre.
+- **Une mise à jour ne change les couleurs de personne.** Un thème enregistré est gardé tel quel. Un profil qui a
+  déjà servi sans jamais enregistrer de thème avait Papeterie, le thème par défaut d'alors, sans l'avoir choisie : il
+  la garde (`startingTheme`). Le profil qui a servi se reconnaît aux réglages `ui.onboarding` ou `ui.lastPage`,
+  lus avec le thème (`store/theme.ts`) ; le choix est noté au premier lancement, palette seule, pour que le reste du
+  préréglage continue de suivre l'application.
+- **Le thème est là dès la première image** : une copie de l'apparence, lue avant le premier rendu, évite d'ouvrir
+  la fenêtre sur le thème par défaut ([ARCHITECTURE](ARCHITECTURE.md), « Première image »). Un réglage qui change
+  l'allure de la coque au démarrage se pose par ce chemin, pas dans un effet de `App`.
+- Un thème déjà enregistré en entier garde sa copie du préréglage : seul le thème choisi de nouveau dans Réglages ›
+  Apparence prend les arrondis et la police du jour.
+- Revenir à Papeterie par défaut : `DEFAULT_PALETTE = 'papeterie-clair'`, le sélecteur `:root` remis sur son bloc
+  dans `themes.css`, et les deux tests qui figent ce choix (`themes.test.ts`, `tokens.test.ts`).
+
+### Ajouter ou retoucher une palette
+
+1. Un bloc `[data-palette='…']` dans `themes.css`, avec **tous** les jetons d'une palette, et rien ailleurs.
+2. Une entrée dans `PALETTES` (`palettes.ts`) avec sa famille et sa **palette associée** de l'autre famille, elle
+   aussi ordinaire : le style « toujours sombre » d'une page la pose localement.
+3. Un préréglage dans `PRESETS` et son nom dans les trois langues (`appearance.presets.<id>`).
+4. Les tests disent le reste : `themes.test.ts` (texte à 4,5:1 sur `--bg`, `--bg-elev` et `--bg-elev-2`, états et
+   code compris, teintes des étiquettes à 3:1), `contentColors.test.ts` (couleurs de contenu et teintes de coque
+   lisibles avec elle), `halos.test.ts` (mêmes seuils sous le halo). Une palette claire dont un jeton de code est
+   trop clair, ou une palette sombre dont un jeton est trop foncé, échoue sur les teintes de coque : corriger la
+   palette, pas le test.
+5. Captures à 1 280 px et à 390 px sur l'Accueil, un document et les Réglages, halos affichés puis coupés.
+
+### Halos
+
+| Levier        | Valeur                                                                  | Où                               |
+| ------------- | ----------------------------------------------------------------------- | -------------------------------- |
+| Dessin        | deux `radial-gradient`, coins haut gauche et bas droit, sans se toucher | `--halos`, `themes.css`          |
+| Couleur       | l'accent, fondu dans un voile blanc (clair) ou noir (sombre)            | `--halo-veil`, `--halo-tone`     |
+| Force         | une opacité par halo et par famille                                     | `--halo-a`, `--halo-b`           |
+| Coque teintée | l'accent de la teinte, en plus pâle                                     | `--halo-accent`, `--halo-tint-*` |
+| Coupés        | réglage « Halos » (`shape.halos`), contraste élevé, couleurs forcées    | `data-halos`, `--halos: none`    |
+| Garde-fou     | seuils de contraste tenus là où le halo est entier                      | `features/theme/halos.test.ts`   |
+
+Renforcer un halo se fait par ces jetons, et le test dit jusqu'où : une coque teintée par sa page a des fonds déjà au
+plus près des seuils, d'où ses réglages à part.

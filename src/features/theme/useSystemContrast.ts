@@ -30,6 +30,16 @@ function useMedia(query: MediaQueryList | null) {
   );
 }
 
+/**
+ * Contraste demandé par le système à cet instant, hors de React : pour la première image, avant
+ * le premier rendu (`app/firstPaint.ts`). Même règle que `useSystemContrast`.
+ */
+export function currentSystemContrast(follow: boolean): SystemContrast {
+  const forced = forcedQuery?.matches ?? false;
+  const contrast = contrastQuery?.matches ?? false;
+  return { high: follow && (contrast || forced), forced: follow && forced };
+}
+
 /** Contraste élevé demandé par le système, si le réglage « Suivre le contraste » est actif. */
 export function useSystemContrast(): SystemContrast {
   const follow = useThemeStore((s) => s.systemContrast);

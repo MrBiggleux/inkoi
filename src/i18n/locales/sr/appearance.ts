@@ -55,6 +55,12 @@ export const appearance: Messages['appearance'] = {
     },
   },
   presets: {
+    'koi-clair': 'Koï',
+    'koi-sombre': 'Koï noću',
+    pivoine: 'Pivoine',
+    figue: 'Figue',
+    nenuphar: 'Nénuphar',
+    etang: 'Étang',
     'papeterie-clair': 'Papeterie',
     'papeterie-sombre': 'Papeterie noću',
     'lanterne-sombre': 'Lanterne',
@@ -173,6 +179,8 @@ export const appearance: Messages['appearance'] = {
       strong: 'Izražene',
       strongHint: 'Jasan reljef, da se površine dobro izdvoje',
     },
+    halos: 'Odsjaji',
+    halosDesc: 'Dva blaga odsjaja boje akcenta na pozadini aplikacije',
     density: 'Gustina',
     densities: {
       compact: 'Zbijena',

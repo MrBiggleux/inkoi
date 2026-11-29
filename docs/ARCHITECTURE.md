@@ -1157,20 +1157,73 @@ serveur MCP existant (Google Drive, GitHub, Slack…).
 
 ## Personnalisation de l'interface
 
-Les couleurs viennent des **palettes du Bestiaire** (ADR 0010), toutes dans `src/styles/themes.css` : Papeterie
-(par défaut), Lanterne, Brume, Ardoise, chacune en clair et en sombre, et deux palettes à contraste élevé. `data-palette`
+Les couleurs viennent des **palettes** (ADR 0010, modifié par l'ADR 0019 §3), toutes dans `src/styles/themes.css` :
+trois paires propres à Inkoi (Koï et Koï de nuit, Pivoine et Figue, Nénuphar et Étang), celles reprises de la suite
+(Papeterie, Lanterne, Brume, Ardoise, en clair et en sombre) et deux palettes à contraste élevé. `data-palette`
 et `data-kind`, posés sur `<html>` (et sur les aperçus des réglages), choisissent la palette ; la liste est dans
-`src/features/theme/palettes.ts`, et `themes.test.ts` vérifie les contrastes WCAG (texte à 4,5:1, 7:1 en contraste
-élevé). Les jetons portent les noms de la suite (`--bg`, `--bg-elev`, `--bg-elev-2`, `--text`, `--accent`, `--on-accent`,
-`--error`…) ; ceux de la v0.1 (`--color-*`) restent des alias pour le CSS personnalisé. La famille fournit aussi les
-ombres, voiles, teintes des étiquettes (`--hue-*`), types de page (`--kind-*`) et séries des graphiques.
+`src/features/theme/palettes.ts`, chaque palette y ayant sa palette associée de l'autre famille (`pair`), et
+`themes.test.ts` vérifie les contrastes WCAG (texte à 4,5:1, 7:1 en contraste élevé). Les jetons portent les noms de
+la suite (`--bg`, `--bg-elev`, `--bg-elev-2`, `--text`, `--accent`, `--on-accent`, `--error`…) ; ceux de la v0.1
+(`--color-*`) restent des alias pour le CSS personnalisé. La famille fournit aussi les ombres, voiles, teintes des
+étiquettes (`--hue-*`), types de page (`--kind-*`), séries des graphiques et force des halos.
+
+**Palette par défaut** : Koï (`DEFAULT_PALETTE`, dont le bloc porte aussi `:root`). Elle ne vaut que pour un profil
+neuf. Au chargement (`store/theme.ts`), un thème enregistré (`ui.theme`) est repris tel quel ; sans thème enregistré,
+`startingTheme` donne Koï à un profil neuf et **Papeterie à un profil qui a déjà servi**, qui l'avait comme thème par
+défaut sans l'avoir choisie : une mise à jour ne change pas ses couleurs. Le profil qui a servi se reconnaît à
+`ui.onboarding` (écrit au premier lancement par `store/onboarding.ts`) ou, avant les notes de version, à
+`ui.lastPage` ; ils sont lus dans la même volée que le thème, avant que le reste du démarrage ne les écrive. Le choix
+est noté aussitôt dans `ui.theme`, réduit à `{ id, palette }` : `parseTheme` complète le reste d'après le préréglage,
+qui continue donc de suivre l'application. Si la lecture se trompait, ce serait dans le sens sans dommage : un profil
+neuf pris pour un ancien reçoit Papeterie.
+
+**Première image** : le thème est un réglage du moteur, lu de façon asynchrone. Pour que la fenêtre ne s'ouvre pas
+sur le thème par défaut avant de changer de couleurs, `features/theme/boot.ts` garde une **copie de l'apparence** dans
+le stockage local (`inkoi.theme.boot` : le thème, « suivre le système » et « suivre le contraste du système », rien
+d'autre). Elle est écrite par `store/theme.ts` dès que les réglages sont lus puis à chaque changement, jamais avant
+(le thème par défaut d'un profil encore inconnu n'y est pas noté) ; illisible ou d'un autre format, elle est ignorée.
+`main.tsx` appelle `startAppearance` (`app/firstPaint.ts`) avant le premier rendu de React, dans la fenêtre principale
+comme dans celle de la note rapide, qui partagent ce stockage :
+
+- **copie présente** : le magasin a démarré dessus, et le thème est posé sur `<html>` de façon synchrone, avec le
+  thème associé si le système a changé de luminosité depuis et la palette de contraste si le système la demande
+  (`currentSystemContrast`). Palette, famille, arrondis, densité et taille du texte sont justes dès la première image ;
+- **pas de copie** (premier lancement, premier lancement après la mise à jour qui l'a introduite, stockage vidé) :
+  l'application est montée et charge son contenu, mais reste invisible sur le fond du système
+  (`data-boot='pending'`, `themes.css`) jusqu'à la lecture des réglages, 2 s au plus. Un profil resté sur Papeterie ou
+  sur un thème sombre ne voit donc pas le thème par défaut, même cette fois-là ; les transitions sont coupées pendant
+  l'attente pour que le thème du profil soit posé sans fondu.
+
+La lecture des réglages est lancée par `startAppearance`, avant le premier rendu ; `App` l'attend (`loadOnce`) au lieu
+de relire, et `load` rejoint une lecture en cours. Si le moteur n'a pas de thème alors qu'une copie existe (réglages
+remis à zéro ; moteur de démonstration, qui repart de rien à chaque rechargement), le thème et le suivi du système de
+la copie sont gardés. Avant que l'application ne démarre, la page vide du navigateur prend le fond du système
+(`:root:not([data-palette])`), pas celui de la palette par défaut. Reste : sous un thème d'une autre luminosité que
+le système, sans « suivre le système », cette page vide est de la luminosité du système le temps que le script se
+charge.
+
+**Halos** (ADR 0019 §3) : deux `radial-gradient` de l'accent aux coins opposés du fond de la fenêtre. `themes.css`
+les compose (`--halo-color`, `--halo-1`, `--halo-2`, `--halos`) sur `:root`, sur toute palette posée localement et
+sur une coque teintée, parce qu'une propriété personnalisée est calculée là où elle est déclarée : composée sur
+`:root` seulement, elle garderait l'accent de la racine. `shell.css` les peint sur `.app`
+(`background: var(--halos, none), var(--shell-elev, var(--bg-elev))`) ; barre de titre et panneaux n'ont plus de fond
+à eux, sauf un panneau ouvert en tiroir sur écran étroit. L'accent est fondu dans un voile (`--halo-veil`, blanc en
+clair, noir en sombre) à hauteur de `--halo-tone`, puis posé à `--halo-a` et `--halo-b` : le fond se teinte sans se
+rapprocher du texte. Autour d'une page qui teinte la coque, `--halo-accent` vaut l'accent de la teinte et les réglages
+plus pâles `--halo-tint-*` s'appliquent, ces fonds étant déjà au plus près des seuils. `--halos` vaut `none` avec le
+réglage « Halos » coupé (`shape.halos` du thème, `data-halos='off'`), en contraste élevé et en couleurs forcées, y
+compris là où ils seraient recomposés. `halos.test.ts` refait le calcul dans le pire des cas (le coin, halo entier)
+et vérifie texte, accent, états, code et teintes des étiquettes sur chaque palette et chaque teinte de coque, ainsi
+que l'absence de recouvrement des deux halos. Le dégradé change d'un coup avec la teinte, la couleur de fond en
+fondu : un dégradé ne s'anime pas.
 
 Les couleurs de contenu, enregistrées dans les pages ou imprimées (couleurs du texte, encres, papiers, couvertures,
 exports), ne suivent pas le thème : elles sont toutes dans `src/features/theme/contentColors.ts`.
 `contentColors.test.ts` refuse toute autre couleur en dur, dans le CSS comme dans le code.
 
-Un thème (`src/features/theme/tokens.ts`) est un objet JSON : sa palette, la typographie, les formes, la densité, les
-animations, la disposition et le CSS libre, convertis en variables CSS sur `:root`. Les couleurs ajustées dans l'éditeur
+Un thème (`src/features/theme/tokens.ts`) est un objet JSON : sa palette, la typographie, les formes (halos compris),
+la densité, les animations, la disposition et le CSS libre, convertis en variables CSS sur `:root`. Un thème
+enregistré avant un réglage (les halos, par exemple) le reçoit à sa valeur par défaut, sans rien perdre du reste. Les couleurs ajustées dans l'éditeur
 sont des surcharges posées en ligne par-dessus la palette, ignorées en contraste élevé. `parseTheme` complète les thèmes
 partiels et migre ceux de la v0.1 : les six anciens thèmes deviennent la palette la plus proche, un thème d'éditeur de
 code garde sa coloration du code.

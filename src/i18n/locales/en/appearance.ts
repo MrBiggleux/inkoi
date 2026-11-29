@@ -56,6 +56,12 @@ export const appearance: Messages['appearance'] = {
     },
   },
   presets: {
+    'koi-clair': 'Koï',
+    'koi-sombre': 'Koï by night',
+    pivoine: 'Pivoine',
+    figue: 'Figue',
+    nenuphar: 'Nénuphar',
+    etang: 'Étang',
     'papeterie-clair': 'Papeterie',
     'papeterie-sombre': 'Papeterie by night',
     'lanterne-sombre': 'Lanterne',
@@ -173,6 +179,8 @@ export const appearance: Messages['appearance'] = {
       strong: 'Strong',
       strongHint: 'Clear depth, to set surfaces apart',
     },
+    halos: 'Glows',
+    halosDesc: 'Two soft glows of the accent color on the application background',
     density: 'Density',
     densities: {
       compact: 'Compact',

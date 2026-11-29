@@ -1,9 +1,10 @@
 /*
- * Palettes d'Inkoi (ADR 0010, DESIGN §2) : seule source des couleurs de l'interface, aucun
- * autre CSS n'en contient (test : themes.test.ts). `data-palette` choisit la palette et
- * `data-kind` sa famille (clair ou sombre) ; les deux sont posés sur <html> par store/theme.ts,
- * et sur les aperçus des réglages, d'où des sélecteurs d'attribut plutôt que `:root`. La liste
- * des palettes (nom, famille, palette associée) est dans features/theme/palettes.ts.
+ * Palettes d'Inkoi (ADR 0010, modifié par l'ADR 0019 §3 ; DESIGN §2) : seule source des couleurs de
+ * l'interface, aucun autre CSS n'en contient (test : themes.test.ts). `data-palette` choisit la
+ * palette et `data-kind` sa famille (clair ou sombre) ; les deux sont posés sur <html> par
+ * store/theme.ts, sur les aperçus des réglages, et localement sur une page ou une coque au style
+ * toujours sombre, d'où des sélecteurs d'attribut plutôt que `:root`. La liste des palettes (nom,
+ * famille, palette associée) est dans features/theme/palettes.ts.
  *
  * Jetons d'une palette, aux noms de la suite (Gitsune) :
  *   --bg, --bg-elev, --bg-elev-2, --bg-hover   fond, panneaux et cartes, champs, survol
@@ -13,19 +14,191 @@
  *   --error, --ok, --warn                      états
  *   --syn-*                                    coloration du code « automatique »
  * Jetons d'une famille (clair, sombre) : ombres, voiles, médias, teintes des étiquettes et des
- * types de page, séries des graphiques. Les noms de la v0.1 (`--color-bg`…) restent des alias,
- * pour le CSS personnalisé des thèmes existants.
+ * types de page, séries des graphiques, force des halos. Les noms de la v0.1 (`--color-bg`…)
+ * restent des alias, pour le CSS personnalisé des thèmes existants.
  *
  * Un thème personnel peut remplacer les jetons d'une palette (éditeur de couleurs) : ils sont
  * alors posés en ligne sur <html>, sauf en contraste élevé.
  */
 
 /*
- * Papeterie claire : fond crème, encre bleu nuit (direction visuelle par défaut, DESIGN §2 A).
- * Bordures et surfaces secondaires pâles : la carte est portée par son ombre (plus bas), pas par
- * un trait (docs/UI.md §7).
+ * Palettes propres à Inkoi (ADR 0019 §3) : trois paires claire et sombre, plus chaleureuses et
+ * plus lumineuses que celles de la suite. Fonds presque blancs pour les barres et les cartes
+ * (`--bg-elev`), surface de contenu à peine teintée (`--bg`), accent franc. Comme pour Papeterie,
+ * bordures pâles : la carte est portée par son ombre (plus bas), pas par un trait.
+ */
+
+/*
+ * Koï : ivoire chaud, encre brune, accent vermillon, la couleur de la carpe. Palette par défaut
+ * d'un profil neuf (`DEFAULT_PALETTE`, palettes.ts), d'où `:root`.
  */
 :root,
+[data-palette='koi-clair'] {
+  --bg: #f8f0e7;
+  --bg-elev: #fffbf6;
+  --bg-elev-2: #f4e9de;
+  --bg-hover: #eddfd1;
+  --text: #2d2320;
+  --text-muted: #65554c;
+  --text-faint: #6f5e55;
+  --border: #ecdfd2;
+  --border-strong: #dac8b6;
+  --accent: #b0401d;
+  --on-accent: #fffbf6;
+  --error: #a62b35;
+  --ok: #3a6b46;
+  --warn: #8a5a00;
+  --syn-keyword: #a23b24;
+  --syn-string: #3a6b46;
+  --syn-number: #7d5a00;
+  --syn-comment: #6f5e55;
+  --syn-type: #1f6a6c;
+  --syn-function: #2f5a8a;
+  --syn-property: #7a3f6a;
+  --syn-constant: #a62b35;
+  --syn-link: #2a6a8e;
+}
+
+/* Koï de nuit : le bassin le soir, brun profond, accent abricot. */
+[data-palette='koi-sombre'] {
+  --bg: #1b1614;
+  --bg-elev: #231d1a;
+  --bg-elev-2: #2a2320;
+  --bg-hover: #332b27;
+  --text: #f1e6da;
+  --text-muted: #bcaea1;
+  --text-faint: #a99a8e;
+  --border: #3a312c;
+  --border-strong: #4d423b;
+  --accent: #f3a56f;
+  --on-accent: #1b1614;
+  --error: #ff8a94;
+  --ok: #8fc79a;
+  --warn: #e6bd62;
+  --syn-keyword: #f3a56f;
+  --syn-string: #9fcba3;
+  --syn-number: #e6c36e;
+  --syn-comment: #a99a8e;
+  --syn-type: #7fd0c4;
+  --syn-function: #9bbbe6;
+  --syn-property: #dba5cf;
+  --syn-constant: #ff9a8a;
+  --syn-link: #8fc6e0;
+}
+
+/* Pivoine : rose poudré, accent framboise. */
+[data-palette='pivoine'] {
+  --bg: #f9eef0;
+  --bg-elev: #fffafb;
+  --bg-elev-2: #f5e6ea;
+  --bg-hover: #eedce1;
+  --text: #2f2227;
+  --text-muted: #68525a;
+  --text-faint: #725b64;
+  --border: #eddde2;
+  --border-strong: #dcc5cd;
+  --accent: #a8325a;
+  --on-accent: #fffafb;
+  --error: #a8321d;
+  --ok: #3a6b4a;
+  --warn: #8a5a00;
+  --syn-keyword: #a8325a;
+  --syn-string: #3a6b4a;
+  --syn-number: #8a4a1f;
+  --syn-comment: #725b64;
+  --syn-type: #7a5a12;
+  --syn-function: #2f5a8a;
+  --syn-property: #6e4f8f;
+  --syn-constant: #a8321d;
+  --syn-link: #2a6a8e;
+}
+
+/* Figue : la nuit de Pivoine, aubergine, accent rose. */
+[data-palette='figue'] {
+  --bg: #1d161c;
+  --bg-elev: #261d25;
+  --bg-elev-2: #2d232c;
+  --bg-hover: #372b35;
+  --text: #f0e4ea;
+  --text-muted: #bfaeb7;
+  --text-faint: #ab9aa3;
+  --border: #3c303a;
+  --border-strong: #50424d;
+  --accent: #eea5bd;
+  --on-accent: #1d161c;
+  --error: #ff9477;
+  --ok: #8fc79a;
+  --warn: #e6bd62;
+  --syn-keyword: #eea5bd;
+  --syn-string: #9fcba3;
+  --syn-number: #e8b07c;
+  --syn-comment: #ab9aa3;
+  --syn-type: #e6c877;
+  --syn-function: #9fbdea;
+  --syn-property: #cbaaf0;
+  --syn-constant: #ff9a80;
+  --syn-link: #8fc6e0;
+}
+
+/* Nénuphar : vert d'eau très clair, accent vert profond. */
+[data-palette='nenuphar'] {
+  --bg: #edf4ee;
+  --bg-elev: #fafdf9;
+  --bg-elev-2: #e4eee6;
+  --bg-hover: #d9e6dc;
+  --text: #1d2a24;
+  --text-muted: #4b5f55;
+  --text-faint: #52675c;
+  --border: #d6e3d9;
+  --border-strong: #bdd0c2;
+  --accent: #1b6a5c;
+  --on-accent: #fafdf9;
+  --error: #a8321d;
+  --ok: #3f7030;
+  --warn: #8a5a00;
+  --syn-keyword: #6a4590;
+  --syn-string: #2f6b3f;
+  --syn-number: #8a4a1f;
+  --syn-comment: #52675c;
+  --syn-type: #7a5a00;
+  --syn-function: #1f5f8f;
+  --syn-property: #1b6a5c;
+  --syn-constant: #a8321d;
+  --syn-link: #2a6a8e;
+}
+
+/* Étang : la nuit de Nénuphar, eau profonde, accent vert d'eau. */
+[data-palette='etang'] {
+  --bg: #111a19;
+  --bg-elev: #172221;
+  --bg-elev-2: #1d2a28;
+  --bg-hover: #253431;
+  --text: #e3ede8;
+  --text-muted: #a7b8b0;
+  --text-faint: #94a69e;
+  --border: #283734;
+  --border-strong: #384b46;
+  --accent: #8fd6c0;
+  --on-accent: #111a19;
+  --error: #ff9482;
+  --ok: #9fd18f;
+  --warn: #e8c46a;
+  --syn-keyword: #c4b0f0;
+  --syn-string: #a3d39a;
+  --syn-number: #f0b07c;
+  --syn-comment: #94a69e;
+  --syn-type: #e8c46a;
+  --syn-function: #8fc0f0;
+  --syn-property: #8fd6c0;
+  --syn-constant: #ff9a88;
+  --syn-link: #86cfe0;
+}
+
+/*
+ * Papeterie claire : fond crème, encre bleu nuit (palette par défaut jusqu'à l'ADR 0019, gardée
+ * par les profils qui l'avaient ; DESIGN §2). Bordures et surfaces secondaires pâles : la carte
+ * est portée par son ombre (plus bas), pas par un trait (docs/UI.md §7).
+ */
 [data-palette='papeterie-clair'] {
   --bg: #f3eee4;
   --bg-elev: #fbf8f2;
@@ -256,6 +429,16 @@
   --shadow-md: 0 4px 14px rgb(43 38 32 / 0.14);
   --shadow-lg: 0 12px 30px rgb(43 38 32 / 0.18);
   --scrim: rgb(28 24 20 / 0.35);
+  /* Halos (plus bas) : voile, part de l'accent dans le voile, opacité de chaque halo ; puis les
+     mêmes réglages pour une coque teintée par sa page, plus pâles : ses fonds sont déjà au plus
+     près des seuils de contraste. */
+  --halo-veil: white;
+  --halo-tone: 28%;
+  --halo-a: 42%;
+  --halo-b: 32%;
+  --halo-tint-tone: 12%;
+  --halo-tint-a: 50%;
+  --halo-tint-b: 38%;
   /* Fond des logos de marque (connecteurs) : leurs couleurs sont prévues pour un fond clair. */
   --logo-plate: var(--bg);
   --hue-gray: #6f6a62;
@@ -292,6 +475,13 @@
   --shadow-md: 0 4px 14px rgb(0 0 0 / 0.45);
   --shadow-lg: 0 12px 30px rgb(0 0 0 / 0.55);
   --scrim: rgb(5 8 15 / 0.55);
+  --halo-veil: black;
+  --halo-tone: 40%;
+  --halo-a: 30%;
+  --halo-b: 22%;
+  --halo-tint-tone: 30%;
+  --halo-tint-a: 28%;
+  --halo-tint-b: 20%;
   --logo-plate: #f1eff4;
   --hue-gray: #a8a39a;
   --hue-brown: #c49a7a;
@@ -338,16 +528,68 @@
 }
 
 /*
- * Papeterie claire : ombres en deux couches, plus larges et plus pâles que celles de la famille
- * (docs/UI.md §7). Placées après elles, à spécificité égale, pour les remplacer.
+ * Palettes claires d'Inkoi et Papeterie claire : ombres en deux couches, plus larges et plus
+ * pâles que celles de la famille (docs/UI.md §7). Placées après elles, à spécificité égale, pour
+ * les remplacer.
  */
-[data-palette='papeterie-clair'] {
+:is(
+  [data-palette='koi-clair'],
+  [data-palette='pivoine'],
+  [data-palette='nenuphar'],
+  [data-palette='papeterie-clair']
+) {
   --shadow-sm: 0 1px 2px rgb(43 38 32 / 0.05), 0 3px 10px -4px rgb(43 38 32 / 0.1);
   --shadow-md: 0 2px 4px rgb(43 38 32 / 0.04), 0 12px 30px -12px rgb(43 38 32 / 0.18);
   --shadow-lg: 0 4px 8px rgb(43 38 32 / 0.05), 0 20px 44px -16px rgb(43 38 32 / 0.24);
 }
-[data-palette='papeterie-clair'][data-shadow='soft'] {
+:is(
+  [data-palette='koi-clair'],
+  [data-palette='pivoine'],
+  [data-palette='nenuphar'],
+  [data-palette='papeterie-clair']
+)[data-shadow='soft'] {
   --shadow: 0 4px 10px rgb(43 38 32 / 0.04), 0 28px 64px -24px rgb(43 38 32 / 0.26);
+}
+
+/*
+ * Halos (ADR 0019 §3) : deux lueurs de l'accent, aux coins opposés du fond de l'application. La
+ * coque les peint (`background` de `.app`, shell.css) ; ils sont composés ici, et recomposés là
+ * où l'accent change : une palette posée localement, ou une coque teintée par sa page, qui donne
+ * l'accent de sa teinte dans `--halo-accent`.
+ *
+ * L'accent est d'abord fondu dans un voile, blanc en clair et noir en sombre, puis posé à faible
+ * opacité : le fond prend la couleur de l'accent sans se rapprocher du texte. Dans le pire des
+ * cas (le coin, où le halo est entier), texte, états et code gardent leurs seuils sur chaque
+ * palette et sur chaque teinte de coque (test : halos.test.ts). Tailles en pourcentage de la
+ * fenêtre : le halo reste dans son coin sur un téléphone comme sur un grand écran.
+ */
+:root,
+[data-palette],
+[data-shell-tint] {
+  --halo-color: color-mix(
+    in srgb,
+    var(--halo-accent, var(--accent)) var(--halo-tone),
+    var(--halo-veil)
+  );
+  --halo-1: color-mix(in srgb, var(--halo-color) var(--halo-a), transparent);
+  --halo-2: color-mix(in srgb, var(--halo-color) var(--halo-b), transparent);
+  --halos:
+    radial-gradient(70% 64% at 0% 0%, var(--halo-1), transparent 62%),
+    radial-gradient(64% 64% at 100% 100%, var(--halo-2), transparent 62%);
+}
+/* Coque teintée par sa page : les réglages plus pâles de sa famille (après elle dans ce fichier,
+   à spécificité égale, la coque pouvant porter `data-kind`). */
+[data-shell-tint] {
+  --halo-tone: var(--halo-tint-tone);
+  --halo-a: var(--halo-tint-a);
+  --halo-b: var(--halo-tint-b);
+}
+/* Coupés par le réglage « Halos » (Formes), absents en contraste élevé et en couleurs forcées,
+   y compris là où ils seraient recomposés. */
+:is([data-halos='off'], [data-palette^='contraste'], [data-forced='on']),
+:is([data-halos='off'], [data-palette^='contraste'], [data-forced='on'])
+  :is([data-palette], [data-shell-tint]) {
+  --halos: none;
 }
 
 /*
@@ -527,6 +769,32 @@
   --syn-property: #8fbcbb;
   --syn-constant: #daa08e;
   --syn-link: #98b0cd;
+}
+
+/*
+ * Avant le thème : la page vide que le navigateur peint avant que l'application ne démarre (pas
+ * encore de `data-palette`), puis, sans copie de l'apparence, l'attente des réglages
+ * (`data-boot='pending'`, app/firstPaint.ts). Le thème du profil n'est pas encore connu : rien de
+ * l'application n'est montré, sur le fond du système, clair ou sombre comme lui. Ni la palette par
+ * défaut sous un autre thème, ni un éclair clair avant un thème sombre. `!important` : le thème
+ * pose `color-scheme` en ligne. Transitions coupées pendant l'attente : le thème du profil est
+ * posé juste avant de montrer, sans fondu depuis celui par défaut.
+ */
+:root:not([data-palette]),
+:root[data-boot='pending'] {
+  color-scheme: light dark !important;
+}
+:root:not([data-palette]) body,
+:root[data-boot='pending'] body {
+  background: Canvas;
+}
+:root[data-boot='pending'] #root {
+  visibility: hidden;
+}
+:root[data-boot='pending'] *,
+:root[data-boot='pending'] *::before,
+:root[data-boot='pending'] *::after {
+  transition: none !important;
 }
 
 /*

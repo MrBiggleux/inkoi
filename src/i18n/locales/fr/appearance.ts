@@ -63,6 +63,12 @@ export const appearance = {
   },
   /** Noms des préréglages, par palette (Papeterie, Lanterne, Brume, Ardoise : noms de la suite). */
   presets: {
+    'koi-clair': 'Koï',
+    'koi-sombre': 'Koï de nuit',
+    pivoine: 'Pivoine',
+    figue: 'Figue',
+    nenuphar: 'Nénuphar',
+    etang: 'Étang',
     'papeterie-clair': 'Papeterie',
     'papeterie-sombre': 'Papeterie de nuit',
     'lanterne-sombre': 'Lanterne',
@@ -182,6 +188,8 @@ export const appearance = {
       strong: 'Marquées',
       strongHint: 'Relief net, pour bien détacher les surfaces',
     },
+    halos: 'Halos',
+    halosDesc: 'Deux lueurs de la couleur d’accent sur le fond de l’application',
     density: 'Densité',
     densities: {
       compact: 'Compacte',

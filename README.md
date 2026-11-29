@@ -182,8 +182,11 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   (désactivable, préversions au choix), pastille dans la barre de titre, notes de la version, installateur vérifié
   par son empreinte SHA-256 et sa signature avant d'être lancé (une signature absente ou invalide est refusée),
   « Ignorer cette version »
-- 🎨 **Interface** : thèmes Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre, et deux thèmes à contraste
-  élevé (pris automatiquement quand le système le demande), suivi du thème système, coloration du code au choix
+- 🎨 **Interface** : thèmes propres à Inkoi (**Koï**, par défaut, **Pivoine** et **Nénuphar**, chacun avec sa nuit :
+  Koï de nuit, Figue, Étang) et thèmes Papeterie, Lanterne, Brume et Ardoise, en clair et en sombre ; un profil déjà
+  en service garde le thème qu'il avait ; deux thèmes à contraste élevé (pris automatiquement quand le système le
+  demande), **halos** de la couleur d'accent sur le fond de la fenêtre (réglage « Halos », absents en contraste
+  élevé), suivi du thème système, coloration du code au choix
   (automatique ou celle de Darcula / IntelliJ, GitHub, Solarized, One Dark, Nord), couleurs ajustables
   (sélecteur avec transparence et pipette), polices,
   densité, arrondis, ombres, disposition, vitesse des animations, CSS libre — export/import en JSON ; **mes thèmes**

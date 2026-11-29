@@ -1,9 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { startAppearance } from './app/firstPaint';
 import './styles/themes.css';
 import './styles/base.css';
 import './styles/shell.css';
+
+// Avant le premier rendu : la première image porte déjà le thème du profil, dans la fenêtre
+// principale comme dans celle de la note rapide.
+startAppearance();
 
 const root = createRoot(document.getElementById('root')!);
 

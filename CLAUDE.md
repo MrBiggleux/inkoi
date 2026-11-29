@@ -67,14 +67,16 @@ garde ses textes.
 - **Couleurs** : jamais de couleur en dur dans un composant ou un CSS de fonctionnalité. Elles
   passent par les jetons des palettes, définis seulement dans `src/styles/themes.css`
   (noms de la suite : `--bg`, `--bg-elev`, `--text`, `--accent`…, `data-palette` / `data-kind`,
-  contrastes testés, ADR 0010). Seule exception : les couleurs de contenu enregistrées dans les
+  contrastes testés, ADR 0010 et 0019). Seule exception : les couleurs de contenu enregistrées dans les
   pages ou imprimées (texte, encre, papier, couverture, exports), toutes dans
   `src/features/theme/contentColors.ts`. Un test refuse toute autre couleur. L'apparence par objet
   s'applique en variables locales et s'efface devant le contraste élevé.
 - **Cohérence visuelle** : un écran s'écrit avec les valeurs du système, détaillées dans
   [docs/UI.md](docs/UI.md), jamais avec des valeurs propres à lui. Le thème de l'utilisateur règle
-  arrondis, bordures, densité, vitesse des animations et taille du texte : une valeur en dur lui
-  échappe.
+  arrondis, bordures, densité, vitesse des animations, taille du texte et halos : une valeur en dur
+  lui échappe. L'interface est la **coque immersive** de l'ADR 0019 (docs/DESIGN.md §2) : une seule
+  barre, des zones sans traits, la page sur une surface arrondie, un panneau de droite à quatre
+  onglets, une coque qui prend la teinte de la page.
   - Tailles de texte : l'échelle de docs/UI.md en `rem` (`0.75`, `0.8125`, `0.875`…), pas de
     `0.8rem` ni de `0.85rem`. Graisses : 400, 500, 600, 700.
   - Arrondis : `var(--radius)`, `var(--radius-sm)`, `999px`, `50%`. Bordures : `var(--border-line)`.
@@ -84,6 +86,22 @@ garde ses textes.
     `.segmented`, `.tag`, `.switch`) et leurs variantes (`.small`, `.primary`, `.ghost`). Pas de
     bouton, de champ ni de hauteur de commande propre à une fonctionnalité ; un seul `.primary`
     par zone.
+  - Coque (docs/UI.md §3, `src/styles/shell.css`) : une zone de la coque (barre de titre, panneau,
+    barre du document) n'a ni fond à elle ni trait, elle prend `border: var(--zone-line)` et
+    laisse voir le fond de la fenêtre ; le contenu va sur la surface arrondie (`.main`). Pas de
+    barre de plus au-dessus d'une page : en-tête de la page, menu, onglet du panneau de droite ou
+    palette. Un nouveau panneau s'ajoute au menu Panneaux, pas aux quatre onglets. Aucune règle
+    propre à Inkoi dans `src/bestiaire/` : les variables du kit se règlent depuis `shell.css`.
+  - Teinte de la page : la coque suit la page par des variables locales (`--shell-*` sur `.app`,
+    jetons redéfinis dans les zones), jamais sur `:root`. Écrire une zone avec les jetons
+    (`--bg-elev`, `--text`, `--accent`…) suffit pour qu'elle suive ; une teinte se déclare dans
+    `contentColors.ts`, avec ses contrastes testés.
+  - Palettes et halos (docs/UI.md §7) : une palette est un bloc de `themes.css`, une entrée de
+    `palettes.ts` avec sa palette associée, un préréglage et un nom dans les trois langues ; Koï
+    est celle d'un profil neuf, et une mise à jour ne change jamais le thème d'un profil existant.
+    Les halos sont déclarés dans `themes.css`, absents en contraste élevé, et ne se redessinent pas
+    ailleurs. `themes.test.ts`, `contentColors.test.ts` et `halos.test.ts` tiennent les seuils :
+    corriger la couleur, jamais le test.
   - Motifs : une carte, une barre d'outils ou un en-tête de section reprend le modèle d'un écran
     voisin (docs/UI.md §3). En-têtes en bas de casse, jamais en capitales ; pas de phrase d'aide
     ni de liste de raccourcis affichée en permanence.
@@ -92,7 +110,8 @@ garde ses textes.
     la référence ; un fichier nettoyé abaisse la sienne (ce test lancé avec `UI_BASELINE=write`).
     Nettoyer l'écran que l'on touche, sans grande passe.
   - Avant de rendre un écran : captures à 1 280 px et à 390 px, en clair et en sombre, comparées à
-    un écran voisin (docs/UI.md §5). Les captures de travail restent hors du dépôt.
+    un écran voisin (docs/UI.md §5) ; un écran de la coque se regarde aussi autour d'une page qui
+    la teinte. Les captures de travail restent hors du dépôt.
 - **Comportements** (docs/UI.md §4) : le focus ne retombe jamais sur `<body>` (après une création,
   il est dans le champ à remplir) ; Échap ferme ce qui est ouvert où que soit le focus ; une carte
   cliquable s'ouvre où que l'on clique, et au clavier ; un texte trop long finit par des points de

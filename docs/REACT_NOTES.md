@@ -340,3 +340,10 @@ identifiant (`findTask`) au lieu de garder sa position.
   La date est donc lue par l'initialiseur de `useState(() => new Date())`, exécuté une seule fois au montage, puis
   passée à une fonction pure (`galleryFor(date)`), testée sans simuler l'horloge. Côté Angular, c'est la valeur lue
   dans le constructeur ou `ngOnInit`, puis passée à un `pipe` pur.
+- **Ce qui doit être juste à la première image se fait avant `createRoot().render()`** (`app/firstPaint.ts`,
+  appelé par `main.tsx`) : `useEffect` s'exécute après que le navigateur a peint. Le thème était posé sur `<html>`
+  par un effet de `App` : la première image partait donc sans lui, puis changeait. Il est maintenant posé de façon
+  synchrone avant le premier rendu, d'après une copie gardée dans le stockage local, et l'effet de `App` ne fait que
+  le reposer à l'identique. Côté Angular, c'est un `APP_INITIALIZER` synchrone plutôt qu'un `ngOnInit` du composant
+  racine. Un magasin Zustand peut aussi démarrer sur une valeur lue de façon synchrone : son état initial est une
+  expression ordinaire, calculée au chargement du module.

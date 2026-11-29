@@ -124,7 +124,7 @@ ancrables, les raccourcis, les règles de performance et toutes les fonctions du
 
 - L'ADR 0010 et l'ADR 0013 portent une note « modifié par 0019 ». DESIGN §2 et §3, UI §3 et §7 et la
   section « Cohérence visuelle » de CLAUDE.md sont réécrits avec le lot 5, quand la coque est livrée :
-  d'ici là, ils décrivent l'interface en place.
+  d'ici là, ils décrivent l'interface en place. **Fait au lot 5.**
 - `src/bestiaire/dock.css` reste générique : ses traits passent par une variable que la coque d'Inkoi
   règle, sans règle propre à Inkoi dans le kit.
 - Les feuilles touchées (`shell.css`, `editor.css`, `dock.css`) voient leur compte baisser dans
@@ -152,6 +152,13 @@ L'auteur a accepté l'ADR le 29 novembre 2026 avec les réponses proposées aux 
 1. « L'interface suit la page » est **activé par défaut**.
 2. La barre de mise en forme est **masquée pour tous**, avec une option pour la rétablir.
 3. **Papeterie reste la palette par défaut** pendant les lots 1 à 4.
+   - **Tranché au lot 5**, à la relecture de sa PR : **Koï**, l'une des trois paires propres à Inkoi (Koï et Koï de
+     nuit, Pivoine et Figue, Nénuphar et Étang), devient la palette d'un **profil neuf**. Un profil qui a déjà servi
+     garde son thème, Papeterie comprise s'il ne l'avait jamais changée : une mise à jour ne change pas ses couleurs.
+     Détail dans [ARCHITECTURE](../ARCHITECTURE.md), « Personnalisation de l'interface », et dans [UI](../UI.md) §7.
+   - **Halos** (§3), précisé au même lot : l'accent est fondu dans un voile avant d'être posé, et une coque teintée
+     par sa page a des halos plus pâles, pour tenir les seuils de contraste là où le halo est entier
+     (`halos.test.ts`).
 4. Styles toujours sombres (« Minuit », « Soir de fête ») sous un thème clair : la coque doit porter un
    `data-kind` local pour que les jetons dérivés suivent. Les règles de `themes.css` ciblent l'attribut
    sans le lier à `<html>`, ce qui devrait le permettre. **Reste à vérifier au lot 1** ; si ce n'est pas
