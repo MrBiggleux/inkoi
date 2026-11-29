@@ -98,7 +98,8 @@ export default defineConfig({
     css: { include: /themes\.css/ },
     // Interface en français pendant les tests, quelle que soit la langue de la machine.
     setupFiles: ['./src/test/setup.ts'],
-    // Le kit a ses propres tests, lancés dans son dépôt.
-    exclude: [...configDefaults.exclude, 'vendor/**'],
+    // Le kit a ses propres tests, lancés dans son dépôt. Les dossiers de travail des sessions
+    // Claude Code sont des copies du dépôt : leurs tests se lancent depuis chacun d'eux.
+    exclude: [...configDefaults.exclude, 'vendor/**', '.claude/worktrees/**'],
   },
 });

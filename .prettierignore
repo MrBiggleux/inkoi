@@ -19,3 +19,5 @@ crates/inkoi-sync/tests/fixtures/coffre-v1
 # Spikes : sorties générées (livres, PDF, paquets), jamais suivies.
 spikes/*/out
 spikes/*/node_modules
+# Dossiers de travail des sessions Claude Code : des copies du dépôt, vérifiées chacune de leur côté.
+.claude/worktrees

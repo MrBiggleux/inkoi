@@ -19,6 +19,8 @@ export default tseslint.config(
       'vendor',
       'src/lib/generated',
       'spikes/*/out',
+      // Dossiers de travail des sessions Claude Code : des copies du dépôt.
+      '.claude/worktrees',
     ],
   },
   {
