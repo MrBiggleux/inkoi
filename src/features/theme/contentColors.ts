@@ -277,20 +277,112 @@ export const PAGE_ACCENTS: { id: PageAccentId; light: string; dark: string }[] =
 /** Texte posé sur un accent de page (clair, puis sombre). */
 export const PAGE_ON_ACCENT = { light: '#ffffff', dark: '#16141a' } as const;
 
-/** Fonds d'une page : teintes douces, claire et sombre ; le texte du thème reste lisible dessus. */
+/**
+ * Teinte de coque (ADR 0019 §1) : couleurs que prennent la barre de titre, les onglets et les
+ * panneaux autour d'une page qui porte ce fond ou cet arrière-plan. Des aplats, même pour un
+ * dégradé, déclarés ici et jamais calculés à l'écran : trois fonds, du plus clair au plus soutenu
+ * (`bg`, `elev2`, `elev`), puis le texte, le texte atténué et l'accent posés dessus. Contrastes
+ * testés aux seuils des palettes (`contentColors.test.ts`) ; ignorée en contraste élevé.
+ */
+export interface ShellTint {
+  /** Onglet actif (`--bg`) : pour un fond de page, la couleur même de la page. */
+  bg: string;
+  /** Barres et panneaux (`--bg-elev`) : le ton le plus soutenu. */
+  elev: string;
+  /** Champs et onglets inactifs (`--bg-elev-2`), entre les deux. */
+  elev2: string;
+  text: string;
+  muted: string;
+  accent: string;
+}
+/** Les deux variantes d'une teinte de coque, choisies par la famille du thème (`data-kind`). */
+export interface ShellTints {
+  light: ShellTint;
+  dark: ShellTint;
+}
+
+/** Teinte de coque, dans l'ordre : `bg`, `elev`, `elev2`, `text`, `muted`, `accent`. */
+const tint = (
+  bg: string,
+  elev: string,
+  elev2: string,
+  text: string,
+  muted: string,
+  accent: string,
+): ShellTint => ({ bg, elev, elev2, text, muted, accent });
+
+/**
+ * Fonds d'une page : teintes douces, claire et sombre ; le texte du thème reste lisible dessus.
+ * `shell` : la teinte de la coque autour d'une page de ce fond, un ton plus soutenu qu'elle.
+ */
 export type PageBackgroundId = 'cream' | 'sand' | 'sage' | 'sky' | 'rose' | 'lavender';
-export const PAGE_BACKGROUNDS: { id: PageBackgroundId; light: string; dark: string }[] = [
-  { id: 'cream', light: '#fbf5e6', dark: '#26221c' },
-  { id: 'sand', light: '#f3ebde', dark: '#2a251f' },
-  { id: 'sage', light: '#edf2e8', dark: '#1e2520' },
-  { id: 'sky', light: '#eaf1f7', dark: '#1b212a' },
-  { id: 'rose', light: '#f7ebeb', dark: '#2a1f22' },
-  { id: 'lavender', light: '#f0ecf6', dark: '#221f2a' },
+export const PAGE_BACKGROUNDS: {
+  id: PageBackgroundId;
+  light: string;
+  dark: string;
+  shell: ShellTints;
+}[] = [
+  {
+    id: 'cream',
+    light: '#fbf5e6',
+    dark: '#26221c',
+    shell: {
+      light: tint('#fbf5e6', '#f4e9cf', '#f7efdb', '#2b261a', '#5d5645', '#723e06'),
+      dark: tint('#26221c', '#1d1a14', '#221e18', '#eae4da', '#b4ab9d', '#e9b993'),
+    },
+  },
+  {
+    id: 'sand',
+    light: '#f3ebde',
+    dark: '#2a251f',
+    shell: {
+      light: tint('#f3ebde', '#f3e4cc', '#f3e7d5', '#2c251a', '#5f5545', '#763a18'),
+      dark: tint('#2a251f', '#211c17', '#26211b', '#ebe3db', '#b5aa9e', '#edb69a'),
+    },
+  },
+  {
+    id: 'sage',
+    light: '#edf2e8',
+    dark: '#1e2520',
+    shell: {
+      light: tint('#edf2e8', '#dfe9d6', '#e6eddf', '#23291d', '#525a49', '#1d5b30'),
+      dark: tint('#1e2520', '#161c18', '#1a211c', '#dee7e0', '#a2b1a6', '#a2d2ab'),
+    },
+  },
+  {
+    id: 'sky',
+    light: '#eaf1f7',
+    dark: '#1b212a',
+    shell: {
+      light: tint('#eaf1f7', '#dae7f2', '#e2ecf5', '#1d2831', '#4a5965', '#1d4f7e'),
+      dark: tint('#1b212a', '#131921', '#171d26', '#dfe5ee', '#a4adbb', '#a0c8f4'),
+    },
+  },
+  {
+    id: 'rose',
+    light: '#f7ebeb',
+    dark: '#2a1f22',
+    shell: {
+      light: tint('#f7ebeb', '#f7e0e0', '#f7e6e6', '#302222', '#655151', '#773443'),
+      dark: tint('#2a1f22', '#21171a', '#261b1e', '#ede1e4', '#b9a7ac', '#f0b0bb'),
+    },
+  },
+  {
+    id: 'lavender',
+    light: '#f0ecf6',
+    dark: '#221f2a',
+    shell: {
+      light: tint('#f0ecf6', '#eae2f5', '#ede7f5', '#29242f', '#5a5364', '#593e76'),
+      dark: tint('#221f2a', '#1a1721', '#1e1b26', '#e5e3ed', '#aeaab9', '#cfb8ec'),
+    },
+  },
 ];
 
 /**
  * Arrière-plans d'une page en feuille (#315) : teinte unie ou dégradé, claire et sombre, posés
  * derrière la feuille (le texte est sur la feuille, jamais dessus). Valeurs CSS complètes.
+ * `shell` : la teinte de la coque autour de cet arrière-plan. En clair, elle est au moins aussi
+ * claire que lui, pour que les états et le code des palettes s'y lisent ; en sombre, plus soutenue.
  */
 export type PageBackdropId =
   | 'linen'
@@ -303,32 +395,101 @@ export type PageBackdropId =
   | 'lagoon'
   | 'orchard'
   | 'twilight';
-export const PAGE_BACKDROPS: { id: PageBackdropId; light: string; dark: string }[] = [
-  { id: 'linen', light: '#ede5d6', dark: '#1d1a16' },
-  { id: 'stone', light: '#e2e1dc', dark: '#1b1b1d' },
-  { id: 'moss', light: '#dbe4d3', dark: '#18201a' },
-  { id: 'mist', light: '#d9e4ee', dark: '#161c24' },
-  { id: 'clay', light: '#efd9cc', dark: '#241a16' },
-  { id: 'dusk', light: '#e2dbec', dark: '#1d1925' },
+export const PAGE_BACKDROPS: {
+  id: PageBackdropId;
+  light: string;
+  dark: string;
+  shell: ShellTints;
+}[] = [
+  {
+    id: 'linen',
+    light: '#ede5d6',
+    dark: '#1d1a16',
+    shell: {
+      light: tint('#f4f0e7', '#ede5d6', '#f0eadf', '#2c261a', '#5e5645', '#713f03'),
+      dark: tint('#1d1a16', '#15120e', '#191612', '#eae3db', '#b5ab9d', '#e8ba92'),
+    },
+  },
+  {
+    id: 'stone',
+    light: '#e2e1dc',
+    dark: '#1b1b1d',
+    shell: {
+      light: tint('#f1f0ed', '#e6e5e0', '#ebeae6', '#272622', '#585751', '#384e6e'),
+      dark: tint('#1b1b1d', '#131315', '#171719', '#e4e4e7', '#acacb1', '#b0c6e5'),
+    },
+  },
+  {
+    id: 'moss',
+    light: '#dbe4d3',
+    dark: '#18201a',
+    shell: {
+      light: tint('#edf2e9', '#dfe8d7', '#e6ede0', '#23291d', '#515a4a', '#215b2d'),
+      dark: tint('#18201a', '#101812', '#141c16', '#dee7e0', '#a3b1a6', '#a4d2a9'),
+    },
+  },
+  {
+    id: 'mist',
+    light: '#d9e4ee',
+    dark: '#161c24',
+    shell: {
+      light: tint('#ebf1f7', '#dbe6f0', '#e3ebf3', '#1e2831', '#4a5966', '#17507e'),
+      dark: tint('#161c24', '#0e141b', '#121820', '#dfe5ee', '#a3adba', '#9dc9f3'),
+    },
+  },
+  {
+    id: 'clay',
+    light: '#efd9cc',
+    dark: '#241a16',
+    shell: {
+      light: tint('#faede6', '#f7e1d3', '#f8e7dd', '#2f241c', '#645348', '#773822'),
+      dark: tint('#241a16', '#1b120e', '#201612', '#ede2dd', '#b9a8a2', '#efb4a0'),
+    },
+  },
+  {
+    id: 'dusk',
+    light: '#e2dbec',
+    dark: '#1d1925',
+    shell: {
+      light: tint('#f2eef8', '#e9e2f3', '#ede8f5', '#29242f', '#5a5364', '#573f78'),
+      dark: tint('#1d1925', '#15111c', '#191521', '#e6e3ed', '#aeaab9', '#cdb9ed'),
+    },
+  },
   {
     id: 'sunrise',
     light: 'linear-gradient(160deg, #f7d9c4 0%, #f3c6cf 55%, #dccdf0 100%)',
     dark: 'linear-gradient(160deg, #3a2622 0%, #352230 55%, #272539 100%)',
+    shell: {
+      light: tint('#fcede2', '#fbe0cd', '#fce6d7', '#2f241c', '#635348', '#78343f'),
+      dark: tint('#3a2622', '#311d19', '#35221e', '#eee1df', '#baa8a4', '#f0b1b7'),
+    },
   },
   {
     id: 'lagoon',
     light: 'linear-gradient(160deg, #cfe9e4 0%, #cddff2 100%)',
     dark: 'linear-gradient(160deg, #15302d 0%, #172437 100%)',
+    shell: {
+      light: tint('#e5f4f1', '#d0eae5', '#dbefeb', '#1a2a27', '#465c58', '#005b66'),
+      dark: tint('#15302d', '#0c2724', '#102b29', '#dbe8e6', '#9eb1ae', '#88d3db'),
+    },
   },
   {
     id: 'orchard',
     light: 'linear-gradient(160deg, #e4ecc8 0%, #f4e2bf 100%)',
     dark: 'linear-gradient(160deg, #262d17 0%, #33291a 100%)',
+    shell: {
+      light: tint('#eff3e3', '#e4ebcd', '#eaefd8', '#25281c', '#555947', '#35581e'),
+      dark: tint('#262d17', '#1d240e', '#222913', '#e3e6dc', '#a9afa0', '#afd09f'),
+    },
   },
   {
     id: 'twilight',
     light: 'linear-gradient(160deg, #d6d9f2 0%, #ecd3e6 100%)',
     dark: 'linear-gradient(160deg, #1d2140 0%, #33203a 100%)',
+    shell: {
+      light: tint('#edeffd', '#e0e3fc', '#e7e9fd', '#242531', '#535566', '#4f427c'),
+      dark: tint('#1d2140', '#151836', '#191d3b', '#e2e4ee', '#a8acbb', '#c4bcf1'),
+    },
   },
 ];
 

@@ -1340,6 +1340,31 @@ panneau : `store/coverRequest.ts`, appliquée par `PageView` qui tient la page o
 prend les variantes claires ; le HTML ajoute fond, feuille, police et séparateurs, le PDF dessine fond et feuille sous
 chaque page (`background` de pdfmake, première teinte d'un dégradé, image JPEG ou PNG intégrée) et ses séparateurs.
 
+**L'interface suit la page** (ADR 0019 §1, lot I1.1) : chaque fond (`PAGE_BACKGROUNDS`) et chaque arrière-plan
+(`PAGE_BACKDROPS`) déclare sa **teinte de coque** (`shell`, type `ShellTint`) en clair et en sombre : trois aplats, du
+plus clair au plus soutenu (`bg` pour l'onglet actif, `elev2` pour les champs et les onglets inactifs, `elev` pour les
+barres et les panneaux), puis le texte, le texte atténué et l'accent posés dessus. `shellTintOf`
+(`features/appearance/model.ts`) choisit la teinte : l'arrière-plan d'une feuille, sinon le fond de la page ; aucune
+pour une page sans fond ni arrière-plan, ni derrière une image. `shellAttributes` la pose en variables **locales**
+(`--shell-*-light`, `--shell-*-dark`) sur `.app` (`app/AppShell.tsx`), avec l'attribut `data-shell-tint` ; l'Accueil,
+la Bibliothèque et GitHub n'en portent pas. `shell.css` prend la variante de la famille du thème, puis redéfinit les
+jetons de la palette (`--bg`, `--bg-elev`, `--bg-elev-2`, `--bg-hover`, `--text`, `--text-muted`, `--text-faint`,
+`--border`, `--border-strong`, `--border-line`, `--accent`, `--on-accent` et les dérivés de l'accent) **sur les zones
+de la coque** (`.titlebar`, `.dock`, `.tab-bar`, `.doc-toolbar-slot`) : tout ce qu'elles contiennent suit sans règle
+de plus. La page n'en fait pas partie, elle garde la palette de l'application et son propre style, que le réglage
+soit actif ou non ; les fenêtres et les réglages, rendus hors de `.app`, aussi. Survol et bordures sont le texte de la
+teinte fondu dans ses barres (`color-mix`). Les états (`--error`, `--ok`, `--warn`), les teintes des étiquettes et des
+types de page et la coloration du code restent ceux de la palette : `contentColors.test.ts` vérifie qu'ils se lisent
+sur chaque teinte, aux seuils de `themes.test.ts` (ce qui impose des teintes claires au moins aussi claires que leur
+arrière-plan). Rien en contraste élevé ni en couleurs forcées (même garde que l'apparence par objet). Le changement de
+teinte est un fondu des couleurs des barres (`--motion-duration`), immédiat sans animations. Réglage « L'interface suit
+la page » : `ui.followPage` (`store/theme.ts`), activé par défaut, hors du thème comme « Suivre le système » (ni
+exporté, ni changé par un préréglage), dans Réglages › Apparence et dans le panneau Apparence. **Styles toujours
+sombres sous un thème clair** (question 4 de l'ADR) : un `data-kind` local sur `.app` ne suffit pas. Les jetons de
+famille suivent (teintes, ombres, voiles), mais les états et le code viennent de `data-palette`, `--shadow` de
+`data-shadow` et `color-scheme` de `<html>` ; et ce que porte `.app` vaut aussi pour la page qu'il contient. La
+variante suit donc la famille du thème : chaque teinte ayant ses deux variantes, toutes teintent sous tous les thèmes.
+
 **Panneau Insérer** (#316, `features/panels/InsertPanel.tsx`) : les commandes du menu « / » (`filterItems`), par
 groupes ; un clic ou Entrée lance la commande dans une ligne vide préparée par `prepareSlot` (`insertBlocks.ts` : la
 ligne vide du curseur, sinon une nouvelle ligne après son bloc) ; le bloc courant n'est jamais transformé. Glisser un

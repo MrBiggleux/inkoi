@@ -166,5 +166,9 @@ export const panels: Messages['panels'] = {
     },
     reset: 'Sve vrati na temu',
     contrast: 'Visok kontrast je uključen: akcenat i pozadina prate temu.',
+    shell: 'Interfejs',
+    followPage: 'Interfejs prati stranicu',
+    followPageHint:
+      'Za sve stranice: naslovna traka, kartice i paneli preuzimaju boje otvorene stranice.',
   },
 };

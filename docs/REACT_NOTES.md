@@ -120,6 +120,10 @@ Repères pour lire (et faire évoluer) le code d'Inkoi quand on vient d'Angular 
 - **Champ non contrôlé avec `key`** (`portfolio/Viewer.tsx`) : `defaultValue` + `onBlur` enregistre le titre sans
   état React ; `key={item.id}` recrée le champ quand on passe à l'élément suivant, ce qui remet la valeur à jour.
   Plus simple qu'un `useState` resynchronisé par un `useEffect`, et sans rendu à chaque frappe.
+- **Enfants reçus en `children`** (`app/AppShell.tsx`) : le conteneur de la coque s'abonne à la teinte de la page,
+  mais la barre de titre, les panneaux et la page sont créés par `App` et lui arrivent en `children`. Quand la teinte
+  change, seul `AppShell` est rendu de nouveau : React retrouve les mêmes éléments et saute leurs sous-arbres. C'est
+  la projection de contenu (`<ng-content>`) d'Angular, et un moyen d'éviter un `memo` sur chaque enfant.
 - **StrictMode** monte deux fois les composants en développement pour révéler les effets mal nettoyés : c'est
   voulu, pas un bug.
 

@@ -166,5 +166,10 @@ export const panels = {
     },
     reset: 'Tout rendre au thème',
     contrast: 'Contraste élevé actif : l’accent et le fond suivent le thème.',
+    /** Réglage de l'application repris ici (ADR 0019) : il vaut pour toutes les pages. */
+    shell: 'Interface',
+    followPage: 'L’interface suit la page',
+    followPageHint:
+      'Pour toutes les pages : la barre de titre, les onglets et les panneaux prennent les couleurs de la page ouverte.',
   },
 };

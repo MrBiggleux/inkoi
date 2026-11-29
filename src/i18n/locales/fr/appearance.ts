@@ -11,6 +11,9 @@ export const appearance = {
     followSystemDesc: 'Bascule entre le thème clair et le thème sombre associé',
     followContrast: 'Suivre le contraste élevé du système',
     followContrastDesc: 'Passe au thème à contraste élevé quand le système le demande',
+    followPage: 'L’interface suit la page',
+    followPageDesc:
+      'La barre de titre, les onglets et les panneaux prennent les couleurs de la page ouverte',
     share: 'Partager',
     shareDesc: 'Un thème seul (JSON), ou un pack : thèmes, styles de page et images',
     export: 'Exporter le thème',

@@ -193,6 +193,8 @@ export function ThemeEditor() {
     setFollowSystem,
     systemContrast,
     setSystemContrast,
+    followPage,
+    setFollowPage,
   } = useThemeStore();
   const shown = effectiveColors(theme);
   // Mode avancé : l'éditeur de couleurs et ses contrastes. Ouvert d'office pour un thème qui a
@@ -278,6 +280,17 @@ export function ThemeEditor() {
           desc={t('appearance.themes.followContrastDesc')}
         >
           <Switch on={systemContrast} onChange={setSystemContrast} />
+        </Setting>
+        {/* Coque immersive (ADR 0019) : réglage de l'application, hors du thème. */}
+        <Setting
+          title={t('appearance.themes.followPage')}
+          desc={t('appearance.themes.followPageDesc')}
+        >
+          <Switch
+            on={followPage}
+            label={t('appearance.themes.followPage')}
+            onChange={setFollowPage}
+          />
         </Setting>
         <Setting title={t('appearance.themes.share')} desc={t('appearance.themes.shareDesc')}>
           <div className="row">

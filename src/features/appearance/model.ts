@@ -10,6 +10,8 @@ import {
   type PageBackdropId,
   type PageBackgroundId,
   type PageTextId,
+  type ShellTint,
+  type ShellTints,
 } from '@/features/theme/contentColors';
 import {
   CONTENT_WIDTH,
@@ -169,6 +171,55 @@ export function lookAttributes(look: PageLook): {
     }
   }
   return { style: style as CSSProperties, data };
+}
+
+/**
+ * Teinte que la coque prend autour d'une page (ADR 0019 §1) : celle de l'arrière-plan d'une
+ * feuille, sinon celle du fond de la page. Aucune pour une page sans fond ni arrière-plan, ni
+ * derrière une image : la coque garde alors la palette de l'application. `sheet` : la page est
+ * affichée en feuille (un document seulement, comme dans `PageView`).
+ */
+export function shellTintOf(
+  look: PageLook,
+  sheet: boolean,
+): { id: string; tints: ShellTints } | null {
+  if (sheet && look.sheet) {
+    if (look.backdropImage) return null;
+    const backdrop = PAGE_BACKDROPS.find((b) => b.id === look.backdrop);
+    if (backdrop) return { id: `backdrop-${backdrop.id}`, tints: backdrop.shell };
+  }
+  const background = PAGE_BACKGROUNDS.find((b) => b.id === look.background);
+  return background ? { id: `background-${background.id}`, tints: background.shell } : null;
+}
+
+/** Jeton de `ShellTint` → nom de sa variable locale (`--shell-<nom>-light`, `-dark`). */
+const SHELL_VARS: Record<keyof ShellTint, string> = {
+  bg: 'bg',
+  elev: 'elev',
+  elev2: 'elev-2',
+  text: 'text',
+  muted: 'muted',
+  accent: 'accent',
+};
+
+/**
+ * Variables locales et attribut du conteneur de la coque (`.app`, lus par `shell.css`), jamais
+ * posés sur `:root`. Comme pour la page, les deux variantes : le CSS prend celle du thème
+ * (`data-kind`), et aucune en contraste élevé ni en couleurs forcées.
+ */
+export function shellAttributes(
+  look: PageLook,
+  sheet: boolean,
+): { style: CSSProperties; data: Record<string, string> } {
+  const shell = shellTintOf(look, sheet);
+  if (!shell) return { style: {}, data: {} };
+  const style: Record<string, string> = {};
+  for (const side of ['light', 'dark'] as const) {
+    for (const [key, name] of Object.entries(SHELL_VARS))
+      style[`--shell-${name}-${side}`] = shell.tints[side][key as keyof ShellTint];
+    style[`--shell-on-accent-${side}`] = PAGE_ON_ACCENT[side];
+  }
+  return { style: style as CSSProperties, data: { 'data-shell-tint': shell.id } };
 }
 
 /** Style de page enregistré (#92) : une apparence complète, nommée, à réappliquer en un clic. */

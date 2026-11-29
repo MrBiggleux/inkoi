@@ -21,6 +21,80 @@
   min-height: 0;
 }
 
+/* --- Coque immersive (ADR 0019 §1) --------------------------------------------- */
+
+/*
+ * « L'interface suit la page » : `.app` porte la teinte de la page ouverte en variables locales
+ * (`--shell-*-light`, `--shell-*-dark`, posées par `features/appearance/model.ts`), jamais
+ * `:root`. La variante suit la famille du thème, claire par défaut ; rien en contraste élevé ni
+ * en couleurs forcées, comme le reste de l'apparence par objet.
+ */
+:root:not([data-palette^='contraste']):not([data-forced='on']) .app[data-shell-tint] {
+  --shell-bg: var(--shell-bg-light);
+  --shell-elev: var(--shell-elev-light);
+  --shell-elev-2: var(--shell-elev-2-light);
+  --shell-text: var(--shell-text-light);
+  --shell-muted: var(--shell-muted-light);
+  --shell-accent: var(--shell-accent-light);
+  --shell-on-accent: var(--shell-on-accent-light);
+  /* Jetons dérivés de l'accent, aux proportions de leur famille (themes.css). */
+  --shell-accent-soft: color-mix(in srgb, var(--shell-accent-light) 14%, transparent);
+  --shell-accent-strong: color-mix(in srgb, var(--shell-accent-light) 85%, black);
+  --shell-selection: color-mix(in srgb, var(--shell-accent-light) 20%, transparent);
+}
+:root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
+  .app[data-shell-tint] {
+  --shell-bg: var(--shell-bg-dark);
+  --shell-elev: var(--shell-elev-dark);
+  --shell-elev-2: var(--shell-elev-2-dark);
+  --shell-text: var(--shell-text-dark);
+  --shell-muted: var(--shell-muted-dark);
+  --shell-accent: var(--shell-accent-dark);
+  --shell-on-accent: var(--shell-on-accent-dark);
+  --shell-accent-soft: color-mix(in srgb, var(--shell-accent-dark) 16%, transparent);
+  --shell-accent-strong: color-mix(in srgb, var(--shell-accent-dark) 80%, white);
+  --shell-selection: color-mix(in srgb, var(--shell-accent-dark) 30%, transparent);
+}
+/*
+ * Les zones de la coque (barre de titre, panneaux, onglets, barre du document) redéfinissent les
+ * jetons de la palette avec cette teinte : tout ce qu'elles contiennent suit, sans règle de plus.
+ * La page n'en fait pas partie : elle garde la palette de l'application et son propre style, que
+ * le réglage soit actif ou non. Les fenêtres et les réglages, rendus hors de `.app`, aussi.
+ * Survol et bordures : le texte de la teinte fondu dans ses barres, comme dans les palettes.
+ */
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .app[data-shell-tint]
+  :is(.titlebar, .dock, .page-area > .tab-bar, .doc-toolbar-slot) {
+  --bg: var(--shell-bg);
+  --bg-elev: var(--shell-elev);
+  --bg-elev-2: var(--shell-elev-2);
+  --bg-hover: color-mix(in srgb, var(--shell-text) 8%, var(--shell-elev));
+  --text: var(--shell-text);
+  --text-muted: var(--shell-muted);
+  --text-faint: var(--shell-muted);
+  --border: color-mix(in srgb, var(--shell-text) 11%, var(--shell-elev));
+  --border-strong: color-mix(in srgb, var(--shell-text) 20%, var(--shell-elev));
+  /* Recomposé ici : celui de `:root` garde la bordure de la palette. */
+  --border-line: var(--border-width) solid var(--border);
+  --accent: var(--shell-accent);
+  --on-accent: var(--shell-on-accent);
+  --accent-soft: var(--shell-accent-soft);
+  --accent-strong: var(--shell-accent-strong);
+  --selection: var(--shell-selection);
+  color: var(--text);
+}
+/*
+ * La teinte change en fondu, au plus `--motion-duration` : seules les couleurs s'animent, le
+ * contenu de la page n'attend rien. Sans animations (thème ou système), le changement est
+ * immédiat (base.css).
+ */
+.app :is(.titlebar, .dock, .page-area > .tab-bar, .doc-bar) {
+  transition:
+    background-color var(--motion-duration) var(--ease),
+    border-color var(--motion-duration) var(--ease),
+    color var(--motion-duration) var(--ease);
+}
+
 /* --- Barre de titre ------------------------------------------------------------ */
 
 .titlebar {
@@ -770,13 +844,15 @@
 /*
  * Page en feuille (issue 315) : une feuille délimitée (bords arrondis, ombre légère) posée au centre
  * d'un arrière-plan (teinte, dégradé ou image, `--look-backdrop-now`), en défilement continu.
+ * Sans arrière-plan choisi, la feuille repose sur la teinte de la coque quand celle-ci suit sa
+ * couleur (ADR 0019), sinon sur un fond de la palette.
  * Le contraste élevé l'efface : la page redevient pleine, sans fond ni ombre.
  */
 :root:not([data-palette^='contraste']):not([data-forced='on'])
   .page-scroll.page-look[data-look-sheet] {
   --sheet-pad: calc(var(--space) * 7);
   padding-top: calc(var(--space) * 4);
-  background: var(--look-backdrop-now, var(--bg-elev-2));
+  background: var(--look-backdrop-now, var(--shell-elev, var(--bg-elev-2)));
   background-position: center;
   background-size: cover;
   /* L'image reste en place pendant que la feuille défile. */

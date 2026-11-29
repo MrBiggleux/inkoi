@@ -9,6 +9,8 @@ export const appearance: Messages['appearance'] = {
     followSystemDesc: 'Prebacuje između svetle teme i odgovarajuće tamne teme',
     followContrast: 'Prati visok kontrast sistema',
     followContrastDesc: 'Prelazi na temu visokog kontrasta kada sistem to zatraži',
+    followPage: 'Interfejs prati stranicu',
+    followPageDesc: 'Naslovna traka, kartice i paneli preuzimaju boje otvorene stranice',
     share: 'Deli',
     shareDesc: 'Samo tema (JSON) ili paket: teme, stilovi stranica i slike',
     export: 'Izvezi temu',

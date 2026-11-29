@@ -25,6 +25,8 @@ const FOLLOW_SYSTEM_KEY = 'ui.followSystem';
 const SYSTEM_CONTRAST_KEY = 'ui.systemContrast';
 /** Thèmes personnels enregistrés (#92). */
 const PERSONAL_KEY = 'ui.themes';
+/** « L'interface suit la page » (ADR 0019). */
+const FOLLOW_PAGE_KEY = 'ui.followPage';
 
 interface ThemeState {
   theme: Theme;
@@ -35,6 +37,14 @@ interface ThemeState {
    * Windows) : la palette à contraste élevé de la famille remplace alors celle du thème.
    */
   systemContrast: boolean;
+  /**
+   * « L'interface suit la page » (ADR 0019 §1) : la coque prend la teinte de la page ouverte.
+   * Réglage de l'application, comme le suivi du système : ni exporté avec un thème, ni changé par
+   * un préréglage.
+   */
+  followPage: boolean;
+  /** Réglages lus (`load`) : d'ici là, la coque ne se teinte pas (pas d'éclair au démarrage). */
+  loaded: boolean;
   /** Thèmes personnels enregistrés (#92), dans l'ordre de la liste. */
   personal: Theme[];
   load: () => Promise<void>;
@@ -56,6 +66,7 @@ interface ThemeState {
   toggleDark: () => void;
   setFollowSystem: (follow: boolean) => void;
   setSystemContrast: (follow: boolean) => void;
+  setFollowPage: (follow: boolean) => void;
   /** Aligne le thème sur la préférence du système, si le suivi est actif. */
   syncWithSystem: (systemDark: boolean) => void;
 }
@@ -72,19 +83,25 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   personal: [],
   followSystem: true,
   systemContrast: true,
+  followPage: true,
+  loaded: false,
 
   async load() {
-    const [saved, follow, contrast, personal] = await Promise.all([
+    const [saved, follow, contrast, personal, followPage] = await Promise.all([
       backend.getSetting<unknown>(THEME_KEY),
       backend.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
       backend.getSetting<boolean>(SYSTEM_CONTRAST_KEY),
       backend.getSetting<unknown>(PERSONAL_KEY),
+      backend.getSetting<boolean>(FOLLOW_PAGE_KEY),
     ]);
     set({
       personal: readPersonalThemes(personal),
       ...(saved ? { theme: parseTheme(saved) } : {}),
       followSystem: follow ?? true,
       systemContrast: contrast ?? true,
+      // Activé par défaut (décision prise à l'acceptation de l'ADR 0019).
+      followPage: followPage ?? true,
+      loaded: true,
     });
     get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
   },
@@ -202,6 +219,11 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   setSystemContrast(systemContrast) {
     set({ systemContrast });
     void backend.setSetting(SYSTEM_CONTRAST_KEY, systemContrast);
+  },
+
+  setFollowPage(followPage) {
+    set({ followPage });
+    void backend.setSetting(FOLLOW_PAGE_KEY, followPage);
   },
 
   syncWithSystem(systemDark) {

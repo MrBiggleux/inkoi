@@ -164,5 +164,9 @@ export const panels: Messages['panels'] = {
     },
     reset: 'Reset everything to the theme',
     contrast: 'High contrast is on: accent and background follow the theme.',
+    shell: 'Interface',
+    followPage: 'The interface follows the page',
+    followPageHint:
+      'For every page: the title bar, tabs and panels take the colors of the open page.',
   },
 };

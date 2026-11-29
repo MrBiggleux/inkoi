@@ -260,6 +260,10 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - 📄 **Page en feuille** (panneau Apparence, document) : galerie « Tous les styles », page délimitée posée sur un
   arrière-plan (teinte, dégradé ou image), couleurs du document et du texte, séparateurs (trait, motif, tracé à la
   main), couverture et page large ; reprise par les exports HTML et PDF, effacée en contraste élevé
+- 🪟 **L'interface suit la page** (Réglages › Apparence et panneau Apparence, activé par défaut) : la barre de titre,
+  les onglets, la barre du document et les panneaux prennent la teinte du fond ou de l'arrière-plan de la page ouverte,
+  en clair comme en sombre ; la page, les fenêtres et les réglages gardent leurs couleurs ; sans effet en contraste
+  élevé, sur l'Accueil, dans la Bibliothèque ou derrière une image d'arrière-plan
 - ➕ **Panneau Insérer** (menu Panneaux, palette) : les blocs de la commande « / » par groupes, insérés d'un clic, avec
   Entrée ou glissés entre deux blocs ; **séparateurs décoratifs** (ligne fine, épaisse, pointillée, points espacés,
   style par défaut de la page), **saut de page** (vrai saut en PDF, Word et à l'impression), tableau choisi dans une

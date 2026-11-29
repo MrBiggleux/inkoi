@@ -9,6 +9,8 @@ export const appearance: Messages['appearance'] = {
     followSystemDesc: 'Switches between the light theme and its matching dark theme',
     followContrast: 'Follow the system high contrast',
     followContrastDesc: 'Switches to the high contrast theme when the system asks for it',
+    followPage: 'The interface follows the page',
+    followPageDesc: 'The title bar, tabs and panels take the colors of the open page',
     share: 'Share',
     shareDesc: 'A theme alone (JSON), or a pack: themes, page styles and images',
     export: 'Export theme',

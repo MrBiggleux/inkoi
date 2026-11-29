@@ -283,6 +283,8 @@ export function AppearancePanel() {
 
       <SavedStyles pageId={id} look={look} />
 
+      <ShellSetting />
+
       <button
         type="button"
         className="btn small"
@@ -292,6 +294,29 @@ export function AppearancePanel() {
         <RotateCcw size={13} aria-hidden /> {t('panels.appearance.reset')}
       </button>
     </div>
+  );
+}
+
+/**
+ * « L'interface suit la page » (ADR 0019 §1) : le réglage de Réglages › Apparence, repris ici
+ * parce qu'on le cherche en choisissant un style. Il vaut pour toutes les pages, d'où sa section à
+ * part et sa précision en infobulle.
+ */
+function ShellSetting() {
+  const t = useT();
+  const followPage = useThemeStore((s) => s.followPage);
+  return (
+    <fieldset className="look-field">
+      <legend>{t('panels.appearance.shell')}</legend>
+      <label className="look-check" title={t('panels.appearance.followPageHint')}>
+        <input
+          type="checkbox"
+          checked={followPage}
+          onChange={(e) => useThemeStore.getState().setFollowPage(e.target.checked)}
+        />
+        <span>{t('panels.appearance.followPage')}</span>
+      </label>
+    </fieldset>
   );
 }
 

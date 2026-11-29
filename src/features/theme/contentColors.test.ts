@@ -5,6 +5,7 @@ import {
   BOOK_COVERS,
   COVER_GRADIENTS,
   PAGE_ACCENTS,
+  PAGE_BACKDROPS,
   PAGE_BACKGROUNDS,
   PAGE_ON_ACCENT,
   PAGE_TEXTS,
@@ -155,6 +156,114 @@ describe('apparence par objet (#89)', () => {
           ).toBeGreaterThanOrEqual(4.5);
         expect(contrast(accent[side], PAGE_ON_ACCENT[side])).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+});
+
+describe('teintes de coque (ADR 0019)', () => {
+  const css = readFileSync(path.join(SRC, 'styles/themes.css'), 'utf8');
+  /** Variables `#rrggbb` d'un bloc de themes.css. */
+  const hexes = (body: string) =>
+    Object.fromEntries(
+      [...body.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]),
+    );
+  const kind = (bg: string) =>
+    contrast(bg, '#000000') > contrast(bg, '#ffffff') ? 'light' : 'dark';
+  // Palettes du thème, hors contraste élevé (la coque n'y est pas teintée) : leurs états et leur
+  // coloration du code restent ceux de l'application dans une coque teintée.
+  const palettes = [...css.matchAll(/\[data-palette='([^']+)'\]\s*\{([^}]*)\}/g)]
+    .map(([, name, body]) => ({ name, vars: hexes(body) }))
+    .filter((p) => p.vars.bg && !p.name.startsWith('contraste'));
+  // Jetons de famille : teintes des étiquettes et des types de page (icônes de l'arbre).
+  const family = {
+    light: hexes(/:root,\n\[data-kind='light'\] \{([^}]*)\}/.exec(css)?.[1] ?? ''),
+    dark: hexes(/\[data-kind='dark'\] \{([^}]*)\}/.exec(css)?.[1] ?? ''),
+  };
+  const tints = [
+    ...PAGE_BACKGROUNDS.map((b) => ({ ...b, name: `fond ${b.id}` })),
+    ...PAGE_BACKDROPS.map((b) => ({ ...b, name: `arrière-plan ${b.id}` })),
+  ].flatMap((source) =>
+    (['light', 'dark'] as const).map((side) => ({
+      name: `${source.name} (${side})`,
+      side,
+      tint: source.shell[side],
+    })),
+  );
+
+  it('chaque fond et chaque arrière-plan déclare des aplats, en clair et en sombre', () => {
+    expect(tints).toHaveLength((PAGE_BACKGROUNDS.length + PAGE_BACKDROPS.length) * 2);
+    for (const { name, side, tint } of tints) {
+      for (const [key, color] of Object.entries(tint))
+        expect(color, `${name} / ${key}`).toMatch(/^#[0-9a-f]{6}$/);
+      expect(kind(tint.elev), name).toBe(side);
+    }
+  });
+
+  it('trois fonds du plus clair au plus soutenu : onglet actif, champs, barres', () => {
+    const luminance = (color: string) => contrast(color, '#000000');
+    for (const { name, tint } of tints) {
+      expect(luminance(tint.bg), name).toBeGreaterThan(luminance(tint.elev2));
+      expect(luminance(tint.elev2), name).toBeGreaterThan(luminance(tint.elev));
+    }
+  });
+
+  it('l’onglet actif d’un fond de page a la couleur de la page', () => {
+    for (const background of PAGE_BACKGROUNDS)
+      for (const side of ['light', 'dark'] as const)
+        expect(background.shell[side].bg, `${background.id} (${side})`).toBe(background[side]);
+  });
+
+  // Mêmes seuils que les palettes (themes.test.ts) : texte à 4,5:1 sur chaque fond, accent à
+  // 4,5:1 sur le fond et les barres comme sous le texte posé dessus.
+  it('texte, texte atténué et accent lisibles (4,5:1) sur les fonds de la coque', () => {
+    for (const { name, side, tint } of tints) {
+      for (const [fond, bg] of Object.entries({ bg: tint.bg, elev: tint.elev, elev2: tint.elev2 }))
+        for (const text of ['text', 'muted'] as const)
+          expect(contrast(tint[text], bg), `${name} : ${text} / ${fond}`).toBeGreaterThanOrEqual(
+            4.5,
+          );
+      for (const fond of ['bg', 'elev'] as const)
+        expect(
+          contrast(tint.accent, tint[fond]),
+          `${name} : accent / ${fond}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(tint.accent, PAGE_ON_ACCENT[side]),
+        `${name} : texte sur l’accent`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('états et code de chaque palette lisibles sur les fonds de la coque', () => {
+    expect(palettes.length).toBeGreaterThan(3);
+    for (const { name, side, tint } of tints)
+      for (const palette of palettes.filter((p) => kind(p.vars.bg) === side))
+        for (const [fond, bg] of Object.entries({
+          bg: tint.bg,
+          elev: tint.elev,
+          elev2: tint.elev2,
+        }))
+          for (const [token, color] of Object.entries(palette.vars)) {
+            // Erreurs et code se lisent comme du texte ; états (icônes, pastilles) : 3:1.
+            const minimum = /^(syn-|error$)/.test(token) ? 4.5 : /^(ok|warn)$/.test(token) ? 3 : 0;
+            if (minimum)
+              expect(
+                contrast(color, bg),
+                `${name} : ${palette.name} ${token} / ${fond}`,
+              ).toBeGreaterThanOrEqual(minimum);
+          }
+  });
+
+  it('teintes et types de page lisibles (3:1) sur le fond et les barres de la coque', () => {
+    for (const { name, side, tint } of tints) {
+      const teintes = Object.entries(family[side]).filter(([n]) => /^(hue|kind)-/.test(n));
+      expect(teintes).toHaveLength(16);
+      for (const [token, color] of teintes)
+        for (const fond of ['bg', 'elev'] as const)
+          expect(
+            contrast(color, tint[fond]),
+            `${name} : ${token} / ${fond}`,
+          ).toBeGreaterThanOrEqual(3);
     }
   });
 });

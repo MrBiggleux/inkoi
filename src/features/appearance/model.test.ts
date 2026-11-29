@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PAGE_BACKDROPS } from '@/features/theme/contentColors';
 import { FONT_STACKS } from '@/features/theme/tokens';
 import {
   isBackdropImage,
@@ -7,6 +8,8 @@ import {
   lookAttributes,
   readLook,
   replaceLook,
+  shellAttributes,
+  shellTintOf,
   withLook,
 } from './model';
 
@@ -134,5 +137,61 @@ describe('page en feuille (#315)', () => {
     const patch = replaceLook(LOOK_PRESETS[0].look);
     expect(patch).toMatchObject({ sheet: true, paper: null, backdropImage: null });
     expect(Object.keys(patch).sort()).toEqual([...LOOK_KEYS].sort());
+  });
+});
+
+describe('teinte de la coque (ADR 0019)', () => {
+  it('aucune teinte sans fond ni arrière-plan : la coque garde la palette de l’application', () => {
+    expect(shellTintOf({}, true)).toBeNull();
+    expect(
+      shellTintOf({ font: 'serif', accent: 'teal', text: 'ink', paper: 'grid' }, true),
+    ).toBeNull();
+    expect(shellAttributes({ accent: 'teal' }, true)).toEqual({ style: {}, data: {} });
+  });
+
+  it('suit le fond de la page, et l’arrière-plan d’une feuille avant lui', () => {
+    expect(shellTintOf({ background: 'sky' }, false)?.id).toBe('background-sky');
+    expect(shellTintOf({ sheet: true, backdrop: 'lagoon', background: 'sky' }, true)?.id).toBe(
+      'backdrop-lagoon',
+    );
+    // Feuille sans arrière-plan choisi : la couleur de la feuille.
+    expect(shellTintOf({ sheet: true, background: 'rose' }, true)?.id).toBe('background-rose');
+    // Page qui ne s'affiche pas en feuille (carnet, base…) : son arrière-plan ne compte pas.
+    expect(shellTintOf({ sheet: true, backdrop: 'lagoon' }, false)).toBeNull();
+    expect(shellTintOf({ sheet: true, backdrop: 'lagoon', background: 'sky' }, false)?.id).toBe(
+      'background-sky',
+    );
+  });
+
+  it('aucune teinte derrière une image d’arrière-plan', () => {
+    const look = {
+      sheet: true,
+      backdrop: 'moss',
+      background: 'sage',
+      backdropImage: 'https://exemple.org/fond.jpg',
+    } as const;
+    expect(shellTintOf(look, true)).toBeNull();
+    // L'image n'est pas affichée hors de la feuille : le fond de la page compte de nouveau.
+    expect(shellTintOf(look, false)?.id).toBe('background-sage');
+  });
+
+  it('pose les deux variantes en variables locales, jamais les jetons eux-mêmes', () => {
+    const { style, data } = shellAttributes({ sheet: true, backdrop: 'lagoon' }, true);
+    const lagoon = PAGE_BACKDROPS.find((b) => b.id === 'lagoon')!.shell;
+    expect(data).toEqual({ 'data-shell-tint': 'backdrop-lagoon' });
+    expect(style).toMatchObject({
+      '--shell-bg-light': lagoon.light.bg,
+      '--shell-elev-dark': lagoon.dark.elev,
+      '--shell-elev-2-light': lagoon.light.elev2,
+      '--shell-accent-dark': lagoon.dark.accent,
+    });
+    expect(Object.keys(style)).toHaveLength(14);
+    for (const name of Object.keys(style))
+      expect(name).toMatch(/^--shell-[a-z0-9-]+-(light|dark)$/);
+  });
+
+  it('chaque préréglage de la galerie teinte la coque', () => {
+    for (const preset of LOOK_PRESETS)
+      expect(shellTintOf(preset.look, true), preset.id).not.toBeNull();
   });
 });

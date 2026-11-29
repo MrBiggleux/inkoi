@@ -45,6 +45,7 @@ import { RecoveryHost } from '@/features/voice/RecoveryHost';
 import { TrashDialog } from './TrashDialog';
 import { SpaceDialogs } from '@/features/spaces/SpaceDialogs';
 import { SmartFolderDialog } from '@/features/smartFolders/SmartFolderDialog';
+import { AppShell } from './AppShell';
 import { useDockValue } from './panels';
 import { PageView } from './PageView';
 import { TabBar } from './TabBar';
@@ -299,7 +300,7 @@ export function App() {
         {/* Panneaux ancrables (#82, ADR 0013) autour de la page ; le menu Panneaux est dans la
             barre de titre, d'où le contexte au-dessus d'elle. */}
         <DockProvider value={dock}>
-          <div className="app" key={journalGeneration}>
+          <AppShell key={journalGeneration}>
             <TitleBar />
             <DockLayout>
               <main className="main">
@@ -347,7 +348,7 @@ export function App() {
                 )}
               </main>
             </DockLayout>
-          </div>
+          </AppShell>
         </DockProvider>
         <CommandPalette />
         <Suspense fallback={null}>{settingsMounted && <SettingsDialog />}</Suspense>
