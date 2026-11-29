@@ -559,6 +559,7 @@ export const samples: Messages['samples'] = {
       meetings: 'Meetings',
     },
     folder: 'Demo',
+    byStatus: 'By status',
     /** Livre d'exemple (L1.2). */
     book: {
       title: 'The Lighthouse in the Mist',

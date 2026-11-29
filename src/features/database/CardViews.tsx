@@ -1,5 +1,5 @@
 import { keepsColumns } from './columns';
-import { ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import {
   memo,
   useMemo,
@@ -12,10 +12,10 @@ import { useT } from '@/i18n';
 import { Cell } from './Cell';
 import { CardCover } from './CardCover';
 import { useDatabase } from './context';
+import { GroupToggle } from './GroupToggle';
+import { groupCells, groupKey, groupProperty, viewGroups } from './groups';
 import type { DatabaseContent, Property, Row, SelectOption, View } from './model';
-import { Tag } from './OptionPicker';
-import { groupsOf, groupValue, isGroupable } from './groups';
-import { addRow, updateView } from './ops';
+import { addRow } from './ops';
 import { RowPreviewBadges } from './RowPreviewBadges';
 import { useScrollVirtualizer } from './scrollVirtualizer';
 import { cellText, formatDate, titleProperty } from './values';
@@ -27,8 +27,6 @@ import { cellText, formatDate, titleProperty } from './values';
  * chargent, au besoin, la première image de leur contenu).
  */
 
-const NONE = 'none';
-
 /** Largeur minimale des cartes de la galerie et hauteur de leur image, par taille. */
 const CARD_SIZES = {
   small: { width: 180, image: 110 },
@@ -36,20 +34,6 @@ const CARD_SIZES = {
   large: { width: 320, image: 200 },
 } as const;
 const GAP = 16;
-
-/** Lignes regroupées par la sélection de la vue (ou un seul groupe sans titre). */
-function useGroups(db: DatabaseContent, view: View, rows: Row[]) {
-  return useMemo(() => {
-    const property = db.properties.find((p) => p.id === view.groupBy && isGroupable(p));
-    if (!property) return { property: null, groups: [{ option: null, rows }] };
-    // « Sans … » seulement s'il a des lignes ; les autres aussi si les groupes vides sont masqués.
-    const hide = !!view.hideEmptyGroups;
-    return {
-      property,
-      groups: groupsOf(db, rows, property).filter((g) => g.rows.length || (g.option && !hide)),
-    };
-  }, [db, view.groupBy, view.hideEmptyGroups, rows]);
-}
 
 type Item =
   | { kind: 'group'; key: string; option: SelectOption | null; count: number; open: boolean }
@@ -64,7 +48,7 @@ function layoutItems(
 ): Item[] {
   const items: Item[] = [];
   for (const group of groups) {
-    const key = group.option?.id ?? NONE;
+    const key = groupKey(group.option);
     const open = !collapsed.has(key);
     if (grouped)
       items.push({ kind: 'group', key, option: group.option, count: group.rows.length, open });
@@ -152,12 +136,9 @@ function NewCard({ option, className }: { option: SelectOption | null; className
   const t = useT();
   const create = () => {
     let id = '';
-    const property = db.properties.find((p) => p.id === view.groupBy && isGroupable(p));
+    const property = groupProperty(db, view);
     change((d) => {
-      const [next, row] = addRow(
-        d,
-        property && option ? { [property.id]: groupValue(property, option.id) } : {},
-      );
+      const [next, row] = addRow(d, groupCells(property, option));
       id = row.id;
       return next;
     });
@@ -166,37 +147,6 @@ function NewCard({ option, className }: { option: SelectOption | null; className
   return (
     <button className={className} onClick={create}>
       <Plus size={14} /> {t('database.newPage')}
-    </button>
-  );
-}
-
-function GroupHeader({
-  item,
-  property,
-}: {
-  item: Extract<Item, { kind: 'group' }>;
-  property: Property;
-}) {
-  const { view, change } = useDatabase();
-  const t = useT();
-  const toggle = () =>
-    change((d) => {
-      const current = new Set(view.collapsed ?? []);
-      if (current.has(item.key)) current.delete(item.key);
-      else current.add(item.key);
-      return updateView(d, view.id, { collapsed: [...current] });
-    });
-  return (
-    <button className="card-group" aria-expanded={item.open} onClick={toggle}>
-      <ChevronRight size={14} className={item.open ? 'open' : ''} aria-hidden />
-      {item.option ? (
-        <Tag option={item.option} />
-      ) : (
-        <span className="faint">
-          {t('database.board.noValue', { name: property.name.toLowerCase() })}
-        </span>
-      )}
-      <span className="faint">{item.count}</span>
     </button>
   );
 }
@@ -214,7 +164,8 @@ function VirtualCards({
   renderRows: (item: Extract<Item, { kind: 'rows' }>, columns: number) => ReactNode;
 }) {
   const { db, view, rows } = useDatabase();
-  const { property, groups } = useGroups(db, view, rows);
+  // Mêmes groupes que le kanban et le tableau (`groups.ts`).
+  const { property, groups } = useMemo(() => viewGroups(db, view, rows), [db, view, rows]);
   const collapsed = useMemo(() => new Set(view.collapsed ?? []), [view.collapsed]);
   const [count, setCount] = useState(1);
   const items = useMemo(
@@ -245,7 +196,12 @@ function VirtualCards({
             style={style}
           >
             {item.kind === 'group' && property ? (
-              <GroupHeader item={item} property={property} />
+              <GroupToggle
+                property={property}
+                option={item.option}
+                count={item.count}
+                open={item.open}
+              />
             ) : item.kind === 'rows' ? (
               renderRows(item, count)
             ) : null}

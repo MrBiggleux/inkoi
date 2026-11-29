@@ -268,6 +268,7 @@ export const database = {
     searchPlaceholder: 'Rechercher…',
     filter: 'Filtrer',
     sort: 'Trier',
+    group: 'Grouper',
     fields: 'Champs',
     importCsv: 'Importer un CSV',
     new: 'Nouveau',
@@ -275,6 +276,8 @@ export const database = {
   },
   table: {
     addProperty: 'Ajouter une propriété',
+    /** Nom accessible de « Nouvelle ligne » à la fin d'un groupe du tableau. */
+    newRowIn: 'Nouvelle ligne dans « {name} »',
   },
   board: {
     /** En-tête de la colonne des cartes sans option (`name` en minuscules). */

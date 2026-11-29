@@ -219,6 +219,25 @@ Interface, base de 20 000 lignes en vue tableau, build de production (moteur de 
 Tableau virtualisé dans le défilement de la page (virtualiseur commun avec les vues en cartes), lignes, en-têtes et
 pieds en `memo`, recherche différée (`useDeferredValue`). Kanban et arbre des pages : voir le lot 5 ci-dessous.
 
+Tableau regroupé (29 novembre 2026) : même méthode (build de production, moteur de démonstration, Chromium sans écran,
+1 400 × 900, trois passages, deux séries après le changement), base de 20 000 lignes et 15 propriétés dont 2 formules,
+regroupée par une sélection (8 options, 400 lignes sans valeur) puis par des étiquettes (5 options, une ligne sur trois
+dans deux groupes : 26 500 lignes affichées). Les en-têtes de groupe sont des éléments du même virtualiseur.
+
+| Opération                                         | Avant (non regroupé) | Après, non regroupé  | Après, regroupé          |
+| ------------------------------------------------- | -------------------- | -------------------- | ------------------------ |
+| Ouverture de la page (clic au tableau dessiné)    | 397, 109, 116 ms     | 397, 123, 117 ms     | —                        |
+| Passage à la vue (onglet au tableau dessiné)      | 62 à 134 ms          | —                    | 76 à 135 ms              |
+| Défilement, 120 images d'un cran de 300 px        | 16,7 ms, aucune > 20 | 16,7 ms, aucune > 20 | 16,7 ms, aucune > 20     |
+| Saut en bas de la base                            | 31 à 45 ms           | 41 à 44 ms           | 34 à 43 ms               |
+| Éléments montés                                   | 17 lignes            | 17 lignes            | 17 à 19, dont un en-tête |
+| Replier ou déplier un groupe                      | —                    | —                    | 35 à 49 ms               |
+| « Nouvelle ligne » d'un groupe, au champ du titre | —                    | —                    | 37 à 38 ms               |
+
+Chaque changement de la base (vue, groupe replié, ligne créée) est suivi, avant comme après, d'une tâche de 53 à
+127 ms qui commence 500 ms plus tard : l'enregistrement différé de la base (`usePageSaver`) par le moteur de
+démonstration, hors du rendu.
+
 ### Kanban et arbre des pages virtualisés (audit, lot 5)
 
 Moteur de démonstration, Chromium sans écran (Playwright, fenêtre de 1 400 × 900), même machine, 21 novembre 2026.

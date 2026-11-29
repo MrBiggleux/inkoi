@@ -258,6 +258,31 @@ tr:hover .open-row {
   background: var(--bg-hover);
   color: var(--text);
 }
+/* Tableau regroupé : l'en-tête d'un groupe et sa « Nouvelle ligne » prennent toute la largeur. */
+.db-table tr.db-group td,
+.db-table tr.db-group-add td {
+  max-width: none;
+}
+.db-table tr.db-group td {
+  background: var(--bg-elev-2);
+}
+/* Le titre du groupe reste à l'écran quand le tableau défile en largeur. */
+.db-group-bar {
+  position: sticky;
+  left: 0;
+  display: flex;
+  width: max-content;
+  padding: 0 6px;
+}
+.db-table .add-row {
+  border-top: none;
+}
+/* Au doigt, « Nouvelle ligne » a la hauteur d'une zone de toucher. */
+@media (pointer: coarse) {
+  .add-row {
+    height: 44px;
+  }
+}
 
 /* --- Cellules -------------------------------------------------------------------- */
 

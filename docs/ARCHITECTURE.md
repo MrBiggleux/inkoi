@@ -190,12 +190,18 @@ data)`, une ligne JSON par ligne de la base. `pages.content` garde propriétés 
     résolues par `relativeDates.ts` et `resolve_date` / `period`, à partir du jour donné à la requête (`today`, sinon
     celui de l'appareil) ; mois ajoutés ramenés au dernier jour du mois. `atLeast` / `atMost` comparent la valeur d'un
     nombre (égalité d'un nombre Notion : les deux à la fois).
-- **Groupes** (`groups.ts`) : kanban (colonnes et sections), galerie et liste se groupent sur toute propriété de
+- **Groupes** (`groups.ts`) : kanban (colonnes et sections), galerie, liste, blog et tableau se groupent sur toute propriété de
   `GROUPABLE_TYPES` (sélection, étiquettes, case, texte, lien, e-mail, téléphone, nombre). `groupsOf` rend des groupes en
   forme d'options : les vraies pour une sélection ou des étiquettes (renommables, colorables, « Ajouter une colonne »),
   calculées sinon, leur identifiant portant la valeur (`groupValue`). Une ligne à plusieurs étiquettes est dans chacun de
   leurs groupes ; la déposer ailleurs remplace l'étiquette du groupe quitté (`movedValue`), d'où les identifiants
-  glissables « colonne|section|ligne » du kanban. `hideEmptyGroups` masque les groupes sans ligne. Onglets des vues :
+  glissables « colonne|section|ligne » du kanban. `hideEmptyGroups` masque les groupes sans ligne. Toutes les vues
+  passent par les mêmes fonctions : `groupProperty` (propriété de la vue), `shownGroups` / `viewGroups` (groupes
+  affichés, à partir des lignes visibles : filtres et recherche avant, tris gardés dans chaque groupe), `groupKey` et
+  `toggleGroup` (groupes repliés, `View.collapsed`), `groupCells` (valeur d'une ligne créée dans un groupe), et le
+  titre repliable `GroupToggle`. Le tableau regroupé met ses groupes à plat (`tableItems` : en-tête, lignes,
+  « Nouvelle ligne ») pour son virtualiseur ; une ligne à plusieurs étiquettes y a une clé par groupe
+  (`groupRowKey`). Non regroupé, il lit les lignes visibles telles quelles. Onglets des vues :
   glissés (dnd-kit, `moveView`), menu contextuel (renommer, `duplicateView`, déplacer, supprimer). Vue en ligne : le
   changement d'onglet se compare à la vue affichée par le bloc, et non à la vue active de la base.
 - **Formulaire** (`FormView.tsx`, vue `form`) : les propriétés visibles de la vue (sans les formules) à remplir dans un

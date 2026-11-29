@@ -557,6 +557,7 @@ export const samples: Messages['samples'] = {
       meetings: 'Sastanci',
     },
     folder: 'Demo',
+    byStatus: 'Po statusu',
     /** Livre d'exemple (L1.2). */
     book: {
       title: 'Svetionik u magli',

@@ -1,5 +1,5 @@
 import { Bell, Check, ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Favicon, LinkHover } from '@/components/LinkCard';
 import { useAnchor } from '@/components/Popover';
 import { isError } from '@/lib/formula';
@@ -23,6 +23,8 @@ interface CellProps {
   property: Property;
   /** `compact` : rendu en lecture seule pour les cartes du kanban. */
   variant?: 'table' | 'form' | 'compact';
+  /** Champ de texte ouvert en saisie dès l'affichage : le titre d'une ligne tout juste créée. */
+  autoEdit?: boolean;
 }
 
 const LINK_PREFIX: Partial<Record<Property['type'], (v: string) => string>> = {
@@ -54,10 +56,18 @@ export function DateBadge({
 }
 
 /** Affiche et modifie une cellule selon le type de sa propriété. */
-export function Cell({ row, property, variant = 'table' }: CellProps) {
+export function Cell({ row, property, variant = 'table', autoEdit = false }: CellProps) {
   const { db, change } = useDatabase();
   const t = useT();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(autoEdit);
+  // Saisie terminée au clavier (Entrée, Échap) : le focus revient à la cellule, pas à la page.
+  const textCell = useRef<HTMLSpanElement>(null);
+  const endedByKey = useRef(false);
+  useEffect(() => {
+    if (editing || !endedByKey.current) return;
+    endedByKey.current = false;
+    textCell.current?.focus();
+  }, [editing]);
   const picker = useAnchor();
   const value = row.cells[property.id] ?? null;
   const set = (next: CellValue) => change((d) => setCell(d, row.id, property.id, next));
@@ -178,8 +188,10 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
               } else set(raw || null);
             }}
             onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== 'Escape') return;
+              endedByKey.current = true;
               if (e.key === 'Enter') e.currentTarget.blur();
-              if (e.key === 'Escape') setEditing(false);
+              else setEditing(false);
             }}
           />
         );
@@ -189,6 +201,7 @@ export function Cell({ row, property, variant = 'table' }: CellProps) {
       const isWeb = property.type === 'url' && !!href;
       return (
         <span
+          ref={textCell}
           className={`cell-text${property.type === 'number' ? ' number' : ''}${property.type === 'title' ? ' title' : ''}`}
           onClick={() => !readOnly && setEditing(true)}
           tabIndex={readOnly ? undefined : 0}

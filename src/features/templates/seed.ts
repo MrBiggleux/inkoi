@@ -7,9 +7,11 @@ import {
 } from '@/features/diagram/samples';
 import { inspirationSample } from '@/features/portfolio/samples';
 import { demoDashboard, linkDemoDashboard } from '@/features/dashboard/samples';
+import type { DatabaseContent } from '@/features/database/model';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
 import { t } from '@/i18n';
 import { localizeFormula } from '@/lib/formula';
+import { uid } from '@/lib/id';
 import { useLanguageStore } from '@/store/language';
 import { b, calc, doc, h, p, todos, type TemplatePage, indexed } from './builders';
 import { BOOK_ROLE_KEY } from '@/lib/book';
@@ -17,6 +19,32 @@ import { tasksTemplate, TEMPLATES } from './catalog';
 import { createTree } from './instantiate';
 import { shortcutText } from '@/lib/shortcuts';
 import { isoDate } from '@/lib/time';
+
+/**
+ * Démo : « Contacts » gagne une vue Tableau regroupée par statut, avec le total de la première
+ * vue au pied. Le modèle « CRM » reste tel quel, et aucun profil existant ne change.
+ */
+function withGroupedTable(page: TemplatePage): TemplatePage {
+  const content = page.content as DatabaseContent;
+  const status = content.properties.find((p) => p.type === 'select');
+  if (!status) return page;
+  return {
+    ...page,
+    content: {
+      ...content,
+      views: [
+        ...content.views,
+        {
+          id: uid(),
+          name: t('samples.demo.byStatus'),
+          type: 'table',
+          groupBy: status.id,
+          aggregates: content.views[0]?.aggregates,
+        },
+      ],
+    },
+  };
+}
 
 /**
  * Pages de la démo (`npm run dev`, ADR 0002) : journal fictif, base, réunion, carnet et un suivi de
@@ -152,9 +180,10 @@ function demoExamples(): TemplatePage {
       whiteboard,
       architecture,
       inspirations,
-      ...['planning', 'journal', 'crm', 'reunion', 'cornell', 'recettes'].map((id) =>
-        TEMPLATES.find((t) => t.id === id)!.build(),
-      ),
+      ...['planning', 'journal', 'crm', 'reunion', 'cornell', 'recettes'].map((id) => {
+        const page = TEMPLATES.find((t) => t.id === id)!.build();
+        return id === 'crm' ? withGroupedTable(page) : page;
+      }),
     ]
       .map((page, i) => ({ ...page, tags: demoTags[i] }))
       // Projet (C2.1) : ses pages rattachées sont posées après la création (`linkDemoProject`).

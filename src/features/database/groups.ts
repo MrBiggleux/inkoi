@@ -6,13 +6,15 @@ import type {
   PropertyType,
   Row,
   SelectOption,
+  View,
 } from './model';
+import { updateView } from './ops';
 import { cellText, compareNatural } from './values';
 
 /**
- * Groupes d'une vue (colonnes et sections du kanban, groupes de la galerie et de la liste), sur
- * toute propriété qui s'y prête, comme dans Notion : sélection, étiquettes (une ligne dans chacun
- * de ses groupes), case à cocher, texte, lien, e-mail, téléphone, nombre.
+ * Groupes d'une vue (colonnes et sections du kanban, groupes de la galerie, de la liste, du blog
+ * et du tableau), sur toute propriété qui s'y prête, comme dans Notion : sélection, étiquettes (une
+ * ligne dans chacun de ses groupes), case à cocher, texte, lien, e-mail, téléphone, nombre.
  *
  * Chaque groupe garde la forme d'une option (`SelectOption`) pour l'affichage : les vraies options
  * pour une sélection ou des étiquettes, des options calculées sinon, dont l'identifiant porte la
@@ -134,4 +136,96 @@ export function groupsOf(db: DatabaseContent, rows: Row[], property: Property): 
     { option: null, rows: groups.get(null) ?? [] },
     ...options.map((option) => ({ option, rows: groups.get(option.id) ?? [] })),
   ];
+}
+
+/** Identifiant du groupe « Sans … » dans `View.collapsed`. */
+export const NO_GROUP = 'none';
+
+/** Identifiant d'un groupe dans `View.collapsed` : celui de son option, `none` pour « Sans … ». */
+export const groupKey = (option: SelectOption | null) => option?.id ?? NO_GROUP;
+
+/** Titre du groupe des lignes sans valeur : « Sans statut ». */
+export const noValueLabel = (property: Property) =>
+  t('database.board.noValue', { name: property.name.toLowerCase() });
+
+/** Propriété qui regroupe la vue ; aucune si elle est absente, supprimée ou ne s'y prête plus. */
+export function groupProperty(db: DatabaseContent, view: View): Property | undefined {
+  return view.groupBy
+    ? db.properties.find((p) => p.id === view.groupBy && isGroupable(p))
+    : undefined;
+}
+
+/**
+ * Groupes affichés d'une propriété : « Sans … » seulement s'il a des lignes ; les autres aussi,
+ * sauf si les groupes vides sont masqués.
+ */
+export function shownGroups(
+  db: DatabaseContent,
+  rows: Row[],
+  property: Property,
+  hideEmpty = false,
+): RowGroup[] {
+  return groupsOf(db, rows, property).filter(
+    (group) => group.rows.length > 0 || (group.option !== null && !hideEmpty),
+  );
+}
+
+/**
+ * Lignes d'une vue regroupées par sa propriété (galerie, liste, blog, tableau) : `rows` sont les
+ * lignes visibles, déjà filtrées et triées, donc triées aussi dans chaque groupe. Sans
+ * regroupement, un seul groupe sans titre.
+ */
+export function viewGroups(
+  db: DatabaseContent,
+  view: View,
+  rows: Row[],
+): { property: Property | null; groups: RowGroup[] } {
+  const property = groupProperty(db, view);
+  if (!property) return { property: null, groups: [{ option: null, rows }] };
+  return { property, groups: shownGroups(db, rows, property, !!view.hideEmptyGroups) };
+}
+
+/** Cellules d'une ligne créée dans un groupe : la valeur du groupe (rien pour « Sans … »). */
+export function groupCells(
+  property: Property | null | undefined,
+  option: SelectOption | null,
+): Record<string, CellValue> {
+  return property && option ? { [property.id]: groupValue(property, option.id) } : {};
+}
+
+/** Replie ou déplie le groupe `key` (voir `groupKey`) de la vue. */
+export function toggleGroup(db: DatabaseContent, viewId: string, key: string): DatabaseContent {
+  const view = db.views.find((v) => v.id === viewId);
+  if (!view) return db;
+  const collapsed = new Set(view.collapsed ?? []);
+  if (collapsed.has(key)) collapsed.delete(key);
+  else collapsed.add(key);
+  return updateView(db, viewId, { collapsed: [...collapsed] });
+}
+
+/** Élément d'un tableau regroupé : en-tête d'un groupe, ligne, ou « Nouvelle ligne » du groupe. */
+export type TableItem =
+  | { kind: 'group'; key: string; option: SelectOption | null; count: number; open: boolean }
+  | { kind: 'row'; key: string; row: Row }
+  | { kind: 'add'; key: string; option: SelectOption | null };
+
+/** Clé d'une ligne dans un groupe : une ligne à plusieurs étiquettes en a une par groupe. */
+export const groupRowKey = (option: SelectOption | null, rowId: string) =>
+  `r:${groupKey(option)}:${rowId}`;
+
+/**
+ * Éléments à faire défiler d'un tableau regroupé, à plat : l'en-tête de chaque groupe puis, s'il
+ * est déplié, ses lignes et sa ligne « Nouvelle ligne ». Un seul passage sur les lignes.
+ */
+export function tableItems(groups: RowGroup[], collapsed: ReadonlySet<string>): TableItem[] {
+  const items: TableItem[] = [];
+  for (const { option, rows } of groups) {
+    const id = groupKey(option);
+    const open = !collapsed.has(id);
+    items.push({ kind: 'group', key: `g:${id}`, option, count: rows.length, open });
+    if (!open) continue;
+    for (const row of rows) items.push({ kind: 'row', key: groupRowKey(option, row.id), row });
+    items.push({ kind: 'add', key: `a:${id}`, option });
+  }
+  return items;
 }

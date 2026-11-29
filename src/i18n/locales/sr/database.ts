@@ -261,6 +261,7 @@ export const database: Messages['database'] = {
     searchPlaceholder: 'Pretraži…',
     filter: 'Filtriraj',
     sort: 'Sortiraj',
+    group: 'Grupiši',
     fields: 'Polja',
     importCsv: 'Uvezi CSV',
     new: 'Novo',
@@ -272,6 +273,7 @@ export const database: Messages['database'] = {
   },
   table: {
     addProperty: 'Dodaj svojstvo',
+    newRowIn: 'Novi red u grupi „{name}”',
   },
   board: {
     noValue: 'Bez vrednosti: {name}',

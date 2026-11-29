@@ -33,6 +33,7 @@ import {
   MoreHorizontal,
   Newspaper,
   Plus,
+  Rows3,
   Search,
   ShoppingCart,
   Globe,
@@ -42,7 +43,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Popover, useAnchor } from '@/components/Popover';
 import { MenuItem, MenuSeparator } from '@/components/ui';
 import { readRowLayout } from '@/features/recipes/model';
@@ -57,7 +58,7 @@ import { cardImageSource } from './cardImage';
 import type { CardImageSource, CardOptions, DatabaseContent, View, ViewType } from './model';
 import { FiltersPopover } from './FiltersPopover';
 import { titleProperty } from './values';
-import { isGroupable } from './groups';
+import { groupProperty, isGroupable } from './groups';
 import {
   addRow,
   addView,
@@ -103,9 +104,23 @@ function ViewTab({ view, active, index }: { view: View; active: boolean; index: 
     change(fn);
     menu.close();
   };
+  // L'onglet de la vue affichée reste visible quand la barre manque de place : ses onglets
+  // défilent, et seule leur bande défile ici (jamais la page).
+  const tab = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const strip = tab.current?.parentElement;
+    if (!active || !tab.current || !strip) return;
+    const own = tab.current.getBoundingClientRect();
+    const bounds = strip.getBoundingClientRect();
+    if (own.left < bounds.left) strip.scrollLeft -= bounds.left - own.left;
+    else if (own.right > bounds.right) strip.scrollLeft += own.right - bounds.right;
+  }, [active]);
   return (
     <div
-      ref={setNodeRef}
+      ref={(el) => {
+        setNodeRef(el);
+        tab.current = el;
+      }}
       className={`view-tab${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
@@ -261,7 +276,6 @@ function CardSettings() {
   const files = db.properties.filter((p) => p.type === 'files');
   const source = cardImageSource(view);
   const imageValue = source === 'property' ? `property:${card.imageProperty ?? ''}` : source;
-  const groupables = db.properties.filter(isGroupable);
   const dates = db.properties.filter((p) => p.type === 'date');
   const texts = db.properties.filter((p) => p.type === 'text');
   return (
@@ -314,23 +328,7 @@ function CardSettings() {
           </label>
         </div>
       )}
-      {view.type !== 'board' && groupables.length > 0 && (
-        <label className="field padded-field">
-          <span>{t('database.cards.groupBy')}</span>
-          <Select
-            value={view.groupBy ?? ''}
-            aria-label={t('database.cards.groupBy')}
-            onChange={(groupBy) =>
-              change((d) => updateView(d, view.id, { groupBy: groupBy || undefined }))
-            }
-            options={[
-              { value: '', label: t('database.cards.noGroup') },
-              ...groupables.map((p) => ({ value: p.id, label: p.name })),
-            ]}
-          />
-        </label>
-      )}
-      {view.type !== 'board' && view.groupBy && <HideEmptyGroups />}
+      {view.type !== 'board' && <GroupBySetting />}
       {view.type === 'blog' && (
         <>
           <label className="field padded-field">
@@ -373,7 +371,66 @@ function CardSettings() {
   );
 }
 
-/** Réglage « Masquer les groupes vides » de la vue (kanban, galerie, liste). */
+/**
+ * « Regrouper par » d'une vue en lignes (galerie, liste, blog, tableau) : une propriété qui s'y
+ * prête ou aucune, puis « Masquer les groupes vides ».
+ */
+function GroupBySetting() {
+  const { db, view, change } = useDatabase();
+  const t = useT();
+  const groupables = db.properties.filter(isGroupable);
+  // Propriété supprimée ou qui ne se regroupe plus : la vue n'est pas regroupée.
+  const current = groupProperty(db, view);
+  if (!groupables.length) return null;
+  return (
+    <>
+      <label className="field padded-field">
+        <span>{t('database.cards.groupBy')}</span>
+        <Select
+          value={current?.id ?? ''}
+          aria-label={t('database.cards.groupBy')}
+          onChange={(groupBy) =>
+            change((d) => updateView(d, view.id, { groupBy: groupBy || undefined }))
+          }
+          options={[
+            { value: '', label: t('database.cards.noGroup') },
+            ...groupables.map((p) => ({ value: p.id, label: p.name })),
+          ]}
+        />
+      </label>
+      {current && <HideEmptyGroups />}
+    </>
+  );
+}
+
+/**
+ * Regroupement des lignes du tableau, ouvert par « Grouper ». Le focus entre dans la fenêtre à
+ * l'ouverture et revient au bouton à la fermeture : elle s'utilise au clavier seul.
+ */
+function GroupPopover({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    body.current?.querySelector<HTMLElement>('button, input')?.focus();
+  }, []);
+  return (
+    <Popover
+      anchor={anchor}
+      onClose={() => {
+        // Clic ailleurs : l'élément cliqué reprend le focus juste après.
+        anchor.focus();
+        onClose();
+      }}
+      className="fields-popover"
+      placement="bottom-end"
+    >
+      <div ref={body}>
+        <GroupBySetting />
+      </div>
+    </Popover>
+  );
+}
+
+/** Réglage « Masquer les groupes vides » de la vue (kanban, galerie, liste, tableau). */
 function HideEmptyGroups() {
   const { view, change } = useDatabase();
   const t = useT();
@@ -498,7 +555,10 @@ export function Toolbar({
   const addViewMenu = useAnchor();
   const filters = useAnchor();
   const sorts = useAnchor();
+  const group = useAnchor();
   const fields = useAnchor();
+  // Tableau : propriété qui regroupe les lignes (le kanban et les cartes le règlent dans « Champs »).
+  const grouped = view.type === 'table' ? groupProperty(db, view) : undefined;
   const [searching, setSearching] = useState(!!search);
   const [webImport, setWebImport] = useState(false);
   const [bookPdf, setBookPdf] = useState(false);
@@ -593,6 +653,15 @@ export function Toolbar({
           <ArrowDownUp size={14} /> {t('database.toolbar.sort')}
           {view.sorts?.length ? ` · ${view.sorts.length}` : ''}
         </button>
+        {view.type === 'table' && db.properties.some(isGroupable) && (
+          <button
+            className={`btn small ghost${grouped ? ' on' : ''}`}
+            title={grouped ? t('database.toolbar.groupBy', { name: grouped.name }) : undefined}
+            onClick={group.toggle}
+          >
+            <Rows3 size={14} /> {t('database.toolbar.group')}
+          </button>
+        )}
         <button className="btn small ghost" onClick={fields.toggle}>
           <Columns3 size={14} /> {t('database.toolbar.fields')}
         </button>
@@ -640,6 +709,7 @@ export function Toolbar({
       </div>
       {filters.anchor && <FiltersPopover anchor={filters.anchor} onClose={filters.close} />}
       {sorts.anchor && <SortsPopover anchor={sorts.anchor} onClose={sorts.close} />}
+      {group.anchor && <GroupPopover anchor={group.anchor} onClose={group.close} />}
       {fields.anchor && <FieldsPopover anchor={fields.anchor} onClose={fields.close} />}
       {webImport && <WebRecipeDialog open onClose={() => setWebImport(false)} />}
       {bookPdf && <RecipeBookDialog open onClose={() => setBookPdf(false)} />}

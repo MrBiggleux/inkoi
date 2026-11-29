@@ -21,7 +21,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
-import { CheckCircle2, ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
+import { CheckCircle2, MoreHorizontal, Plus } from 'lucide-react';
 import {
   memo,
   useCallback,
@@ -38,7 +38,17 @@ import { CardCover } from './CardCover';
 import { cardImageInRow, cardImageSource } from './cardImage';
 import { useDatabase } from './context';
 import { boardSections, type BoardColumns, type BoardSection } from './board';
-import { groupsOf, groupValue, hasOptions, isGroupable, movedValue } from './groups';
+import { GroupToggle } from './GroupToggle';
+import {
+  groupProperty,
+  groupValue,
+  hasOptions,
+  isGroupable,
+  movedValue,
+  NO_GROUP,
+  noValueLabel,
+  shownGroups,
+} from './groups';
 import { RowPreviewBadges } from './RowPreviewBadges';
 import type { CellValue, Property, Row, SelectOption } from './model';
 import { TAG_COLORS } from './model';
@@ -58,30 +68,25 @@ import {
 import { titleProperty } from './values';
 import { scrollBehavior } from '@/lib/motion';
 import { askConfirm } from '@/bestiaire/confirm';
-import { t as translate, useT } from '@/i18n';
+import { useT } from '@/i18n';
 import { Illustration } from '@/components/Illustration';
 
-/** En-tête de la colonne des cartes sans option : « Sans statut ». */
-const noValueLabel = (property: Property) =>
-  translate('database.board.noValue', { name: property.name.toLowerCase() });
-
-const NONE = 'none';
-const columnId = (option: SelectOption | null) => `col:${option?.id ?? NONE}`;
+const columnId = (option: SelectOption | null) => `col:${option?.id ?? NO_GROUP}`;
 /** Case du kanban groupé : une colonne dans une section (#301). */
 const cellId = (column: SelectOption | null, section: SelectOption | null) =>
-  `cell:${column?.id ?? NONE}:${section?.id ?? NONE}`;
+  `cell:${column?.id ?? NO_GROUP}:${section?.id ?? NO_GROUP}`;
 /**
  * Identifiant glissable d'une carte : colonne, section et ligne. Une carte à plusieurs étiquettes
  * est dans plusieurs colonnes ; on sait ainsi de laquelle elle part.
  */
 const dragId = (column: SelectOption | null, section: SelectOption | null, rowId: string) =>
-  `${column?.id ?? NONE}|${section?.id ?? NONE}|${rowId}`;
+  `${column?.id ?? NO_GROUP}|${section?.id ?? NO_GROUP}|${rowId}`;
 const parseDragId = (id: string) => {
   const [column, section, rowId] = id.split('|');
   return { column, section, rowId };
 };
 /** Clé de groupe → identifiant d'option (`null` : sans valeur). */
-const optionIdOf = (key: string) => (key === NONE ? null : key);
+const optionIdOf = (key: string) => (key === NO_GROUP ? null : key);
 
 /** Contenu d'une carte : titre puis propriétés visibles et renseignées. */
 function CardContent({ row, group, sub }: { row: Row; group: Property; sub?: Property }) {
@@ -537,36 +542,6 @@ function BoardCell({
   );
 }
 
-/** Titre repliable d'une section : option du groupe et nombre de cartes. */
-function SectionHeader({
-  sub,
-  section,
-  count,
-  open,
-}: {
-  sub: Property;
-  section: SelectOption | null;
-  count: number;
-  open: boolean;
-}) {
-  const { view, change } = useDatabase();
-  const key = section?.id ?? NONE;
-  const toggle = () =>
-    change((d) => {
-      const current = new Set(view.collapsed ?? []);
-      if (current.has(key)) current.delete(key);
-      else current.add(key);
-      return updateView(d, view.id, { collapsed: [...current] });
-    });
-  return (
-    <button className="card-group board-section-head" aria-expanded={open} onClick={toggle}>
-      <ChevronRight size={14} className={open ? 'open' : ''} aria-hidden />
-      {section ? <Tag option={section} /> : <span className="faint">{noValueLabel(sub)}</span>}
-      <span className="faint">{count}</span>
-    </button>
-  );
-}
-
 function GroupedBoard({
   group,
   sub,
@@ -596,10 +571,16 @@ function GroupedBoard({
         {hasOptions(group) && <AddColumnButton onClick={onAddColumn} />}
       </div>
       {sections.map((section) => {
-        const open = !collapsed.has(section.option?.id ?? NONE);
+        const open = !collapsed.has(section.option?.id ?? NO_GROUP);
         return (
-          <section key={section.option?.id ?? NONE} className="board-section">
-            <SectionHeader sub={sub} section={section.option} count={section.count} open={open} />
+          <section key={section.option?.id ?? NO_GROUP} className="board-section">
+            <GroupToggle
+              property={sub}
+              option={section.option}
+              count={section.count}
+              open={open}
+              className="board-section-head"
+            />
             {open && (
               <div className="board-row">
                 {columns.map((c, i) => (
@@ -650,7 +631,7 @@ function AddColumnButton({ onClick }: { onClick: () => void }) {
 
 /** Colonne (et section) d'une cible de dépôt : carte, colonne ou case du kanban groupé. */
 function placeOf(id: string): { column: string; section: string } {
-  if (id.startsWith('col:')) return { column: id.slice(4), section: NONE };
+  if (id.startsWith('col:')) return { column: id.slice(4), section: NO_GROUP };
   if (id.startsWith('cell:')) {
     const [, column, section] = id.split(':');
     return { column, section };
@@ -729,18 +710,15 @@ export function BoardView() {
     ...db.properties.filter((p) => p.type === 'select'),
     ...db.properties.filter((p) => p.type !== 'select' && p.type !== 'title' && isGroupable(p)),
   ];
-  const group = db.properties.find((p) => p.id === view.groupBy && isGroupable(p));
+  const group = groupProperty(db, view);
   const sub = db.properties.find(
     (p) => p.id === view.subGroupBy && p.id !== group?.id && isGroupable(p),
   );
   const hideEmpty = !!view.hideEmptyGroups;
   // Colonnes : « Sans … » seulement s'il a des cartes ; les autres aussi si les groupes vides
-  // sont masqués (#voir réglages de la vue).
+  // sont masqués (réglages de la vue). Mêmes groupes que les cartes et le tableau (`groups.ts`).
   const columns = useMemo(
-    () =>
-      group
-        ? groupsOf(db, rows, group).filter((c, i) => c.rows.length > 0 || (i > 0 && !hideEmpty))
-        : [],
+    () => (group ? shownGroups(db, rows, group, hideEmpty) : []),
     [db, rows, group, hideEmpty],
   );
   const sections = useMemo(
@@ -808,9 +786,10 @@ export function BoardView() {
       [col, overRowId] = [target.column, target.rowId];
       if (sub) sec = target.section;
     }
-    const c = columns.findIndex((x) => (x.option?.id ?? NONE) === col);
+    const c = columns.findIndex((x) => (x.option?.id ?? NO_GROUP) === col);
     if (c < 0 || col === undefined) return;
-    const s = sec === undefined ? -1 : sections.findIndex((x) => (x.option?.id ?? NONE) === sec);
+    const s =
+      sec === undefined ? -1 : sections.findIndex((x) => (x.option?.id ?? NO_GROUP) === sec);
     const target = sub && s >= 0 ? sections[s].cells[c] : columns[c].rows;
     let beforeId: string | null = null;
     if (overRowId) {
@@ -837,7 +816,8 @@ export function BoardView() {
         value: movedValue(sub, row.cells[sub.id], optionIdOf(from.section), optionIdOf(sec)),
       });
     change((d) => moveRow(d, row.id, beforeId, cells));
-    if (fromKeyboard(event)) setRefocus(`${col}|${sub ? (sec ?? from.section) : NONE}|${row.id}`);
+    if (fromKeyboard(event))
+      setRefocus(`${col}|${sub ? (sec ?? from.section) : NO_GROUP}|${row.id}`);
   };
 
   // Une colonne de plus : seulement pour une sélection ou des étiquettes (vraies options).

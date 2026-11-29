@@ -563,6 +563,8 @@ export const samples = {
       meetings: 'Réunions',
     },
     folder: 'Démo',
+    /** Vue Tableau regroupée de la base « Contacts » de la démo. */
+    byStatus: 'Par statut',
     /** Livre d'exemple (L1.2). */
     book: {
       title: 'Le Phare des brumes',

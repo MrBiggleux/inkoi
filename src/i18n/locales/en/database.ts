@@ -261,6 +261,7 @@ export const database: Messages['database'] = {
     searchPlaceholder: 'Search…',
     filter: 'Filter',
     sort: 'Sort',
+    group: 'Group',
     fields: 'Fields',
     importCsv: 'Import a CSV',
     new: 'New',
@@ -268,6 +269,7 @@ export const database: Messages['database'] = {
   },
   table: {
     addProperty: 'Add a property',
+    newRowIn: 'New row in “{name}”',
   },
   board: {
     noValue: 'No {name}',
