@@ -1,0 +1,164 @@
+# 0021. Une ligne de base s'ouvre comme une page
+
+- Statut : **accepté** (29 novembre 2026 ; proposé le même jour).
+- Épique : R1 « Lignes ouvertes comme des pages » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
+- Touche : le modèle d'une ligne de base, sa fiche, les onglets, les mentions et les liens, les tâches,
+  l'import Notion. Ne change ni le stockage des lignes ni le format du coffre. Lié aux ADR
+  [0003](0003-modele-de-domaine-relations-recherche.md), [0007](0007-cibles-de-performance.md),
+  [0018](0018-versions-des-pages.md), [0019](0019-coque-immersive.md) et
+  [0020](0020-images-en-pieces-jointes.md).
+
+## Constat
+
+Comparaison faite le 29 novembre 2026 sur la base « Carnet de notes simple », importée de Notion par l'API,
+ligne « Recommandations de lecture par Sarah ». Dans Notion, cette ligne est une page : une icône, un titre,
+ses propriétés, puis son contenu en blocs, ouverte en volet ou en pleine page. Dans Inkoi, elle s'ouvre dans
+une « fiche » : son contenu est bien là, mais l'icône a disparu, la couverture ne s'y voit pas, et rien ne
+permet de l'ouvrir dans un onglet ni de la citer.
+
+Ce que fait le code :
+
+| Sujet              | Aujourd'hui                                                                                                                                | Où                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| Stockage           | Un enregistrement de `db_rows` par ligne : `data` (identifiant, cellules, dates) et `content` (document), chargé à l'ouverture de la fiche | `crates/inkoi-core/src/db_rows.rs`            |
+| Modèle             | `Row` : `id`, `cells`, `cover` (une chaîne, pour les cartes), `preview`, dates. Ni icône, ni entrée dans `pages`                           | `src/features/database/model.ts:102`          |
+| Fiche              | Tiroir dans la page de la base : titre en champ de saisie, propriétés, contenu avec toute la commande « / »                                | `src/features/database/RowDrawer.tsx`         |
+| Fiche agrandie     | Un calque sur toute la fenêtre, qui masque la barre de titre, les onglets et le panneau de droite                                          | `RowDrawer.tsx:131` (`row-drawer-full`)       |
+| Onglets            | Un onglet désigne une page (`{ pageId }`) ; une ligne n'en a pas                                                                           | `src/features/tabs/model.ts`                  |
+| Panneau de droite  | Insérer et Format suivent l'éditeur du document ouvert ; l'éditeur d'une fiche ne s'y déclare pas                                          | `src/features/editor/activeEditor.ts`         |
+| Recherche          | Titre, cellules et contenu indexés (`r:<id>`) ; un résultat ouvre la fiche                                                                 | `search.rs`, `src/store/searchTarget.ts`      |
+| Mentions et liens  | Une mention vise une page (`pageId`) ; les liens écrits dans une ligne sont attribués à la base                                            | `pageLinks.tsx:248`, `links.rs`               |
+| Tâches             | Les dates des cellules y entrent ; les cases à cocher du contenu d'une ligne, non                                                          | `crates/inkoi-core/src/tasks.rs`              |
+| Versions           | La ligne et son contenu forment un morceau de la version de la base                                                                        | `crates/inkoi-core/src/versions.rs`           |
+| Import Notion, API | Le corps devient le contenu de la ligne, la couverture va dans `cover` ; l'icône est perdue ; un lien vers une ligne mène à la base        | `crates/inkoi-connectors/src/notion/fetch.rs` |
+| Import Notion, ZIP | Une ligne qui a un corps devient un document à part, enfant de la base, sans lien avec sa ligne                                            | `crates/inkoi-core/src/notion/export.rs`      |
+
+D'où vient ce modèle :
+
+- l'ADR 0003 a sorti les lignes du JSON de la page vers `db_rows`, pour tenir des bases de 20 000 lignes ;
+- le ticket #163 (B2.6) a donné à chaque ligne un contenu riche, rangé dans sa ligne et chargé à la demande,
+  plutôt qu'une page par ligne.
+
+Aucune décision n'a écarté l'idée qu'une ligne ait l'allure d'une page : elle n'a simplement pas été traitée.
+
+Contraintes qui s'appliquent (CLAUDE.md, ADR 0006, 0007 et 0019) :
+
+- **performances** : les cibles sont 5 000 pages et une base de 20 000 lignes ; l'arbre et les résumés
+  chargent toutes les pages ;
+- **aucune perte** : une ligne existante se relit telle quelle ;
+- **le cœur est la source de vérité** des liens, des tâches et de la recherche ;
+- **coque immersive** : pas de barre de plus, la page sur la surface arrondie, un panneau de droite à quatre
+  onglets.
+
+## Options
+
+|                                                      | A. Habiller la fiche | B. La ligne garde son stockage et s'ouvre comme une page | C. Chaque ligne devient une page (`pages`)                 |
+| ---------------------------------------------------- | -------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
+| Icône, couverture, en-tête de page                   | Oui                  | Oui                                                      | Oui                                                        |
+| Onglet, pleine page dans la coque, panneau de droite | Non                  | Oui                                                      | Oui                                                        |
+| Liens vers la ligne, rétroliens, tâches              | Non                  | Oui, par lots                                            | Oui, d'emblée                                              |
+| Étiquettes, apparence, versions et synchronisation   | Celles de la base    | Celles de la base                                        | Propres à chaque ligne                                     |
+| Stockage                                             | Inchangé             | Inchangé, deux champs en plus dans `data`                | Toutes les lignes migrées vers `pages`                     |
+| Base de 20 000 lignes                                | Inchangée            | Inchangée                                                | 20 000 pages de plus : arbre, résumés et coffre à revoir   |
+| Risque                                               | Faible               | Moyen, réparti en lots                                   | Élevé : migration, format du coffre, relations entre bases |
+
+## Décision : option B
+
+### 1. L'adresse d'une ligne
+
+- Une ligne se désigne par le couple base et ligne : `{ pageId, rowId }`. La recherche, l'ouverture d'une
+  fiche (`setOpenRow`) et les relations entre bases s'en servent déjà ; elle devient l'adresse unique, pour
+  les onglets, les mentions et les liens. `rowId` n'est unique que dans sa base.
+- Une ligne n'entre pas dans `pages` : l'arbre, les résumés et le format du coffre ne changent pas.
+
+### 2. Icône et couverture
+
+- `Row` gagne `icon`, sous les mêmes formes que l'icône d'une page (emoji ou image).
+- `cover` accepte la forme d'une couverture de page (`PageCover` : dégradé, couleur ou image, position,
+  hauteur). L'ancienne forme, une chaîne, reste lue. Une image passe par une pièce jointe (ADR 0020), jamais
+  par une `data:` rangée dans la ligne.
+- Ce sont des champs optionnels du JSON `data` : aucune migration SQL, une ligne qui ne les a pas ne change
+  pas.
+- L'icône s'affiche devant le titre dans toutes les vues, dans les relations et dans la recherche.
+
+### 3. La fiche a l'en-tête d'une page
+
+- De haut en bas : couverture, icône, titre dans la typographie des pages, propriétés, contenu.
+- Mêmes composants que l'en-tête d'une page (couverture, choix de l'icône, titre) : pas de second en-tête à
+  maintenir.
+- La mise en page « recette » (D7.4) reste une variante de la fiche.
+
+### 4. Trois façons d'ouvrir une ligne
+
+- **En volet**, comme aujourd'hui : le tiroir, par-dessus la base.
+- **En pleine page** : sur la surface de la page, dans la coque. La barre de titre, les onglets et le panneau
+  de droite restent ; un fil d'Ariane « base › ligne » ramène à la base ; précédent et suivant sont gardés. Le
+  calque actuel disparaît.
+- **Dans un onglet** : `Tab` devient `{ pageId, rowId? }`, et l'onglet porte l'icône et le titre de la ligne.
+  Fermer l'onglet de la base ne ferme pas celui d'une de ses lignes.
+- Le panneau de droite suit la ligne ouverte : Insérer et Format agissent sur son contenu, Infos montre son
+  sommaire et ses rétroliens.
+
+### 5. Liens, mentions et tâches
+
+- La mention (`[[`) et le bloc « page » acceptent un `rowId` : ils affichent l'icône et le titre de la ligne,
+  et l'ouvrent. La recherche de `[[` propose les lignes, que l'index connaît déjà.
+- Table `links` : la cible peut être une ligne, et un lien écrit dans le contenu d'une ligne garde cette ligne
+  pour source. Les rétroliens se lisent alors par ligne. Changement additif, en transaction ; la forme exacte
+  est fixée au lot.
+- Les cases à cocher du contenu d'une ligne entrent dans la vue Tâches, avec leur ligne pour source.
+- Ces index restent calculés par le cœur (ADR 0006).
+
+### 6. Import Notion
+
+- Par l'API : l'icône d'une ligne est gardée, et un lien vers une ligne mène à cette ligne.
+- Par l'export ZIP : le corps d'une ligne va dans la ligne, comme par l'API. Les documents créés par un import
+  précédent ne sont ni déplacés ni supprimés.
+
+### 7. Ce qui ne change pas
+
+- Le stockage des lignes, le chargement du contenu à la demande, le format du coffre et la synchronisation :
+  la ligne et son contenu voyagent avec la base.
+- Les versions : celles de la base, dont chaque ligne est un morceau.
+- Les étiquettes et l'apparence : celles de la base. Les propriétés de la base tiennent lieu d'étiquettes
+  pour une ligne.
+- Les sous-pages créées depuis une ligne : elles restent rangées sous la base.
+- Inkoi n'a pas de commentaires ; cet ADR n'en ajoute pas.
+
+## Conséquences
+
+- Écart assumé avec Notion : une ligne n'apparaît pas dans l'arbre des pages, et n'a ni versions ni
+  synchronisation à elle. En échange, une base de 20 000 lignes garde ses temps.
+- `Tab`, la mention et `links` apprennent ce qu'est une ligne : chaque endroit qui lit un `pageId` pour
+  ouvrir, citer ou lister doit accepter l'adresse complète.
+- Un appareil resté sur une version antérieure doit garder les champs qu'il ne connaît pas (`icon`, nouvelle
+  forme de `cover`) quand il réécrit une ligne. À vérifier au premier lot.
+- L'ADR 0003 (table `links`) et le ticket #163 sont complétés, pas contredits.
+- « Convertir une page en ligne », et l'inverse, devient possible plus tard : l'adresse et l'en-tête existent.
+
+## Découpage
+
+Une PR par lot. Les tickets sont dans `scripts/github/backlog.mjs` et dans la ROADMAP (épique R1).
+
+1. **R1.1** Icône et couverture d'une ligne : modèle, en-tête de page dans la fiche, icône dans les vues,
+   moteur de démonstration, comportement d'un ancien appareil.
+2. **R1.2** Ouverture en pleine page dans la coque et dans un onglet ; panneau de droite actif sur la ligne.
+3. **R1.3** Liens : mention et bloc « page » vers une ligne, rétroliens par ligne, lien à copier.
+4. **R1.4** Tâches du contenu d'une ligne dans la vue Tâches.
+5. **R1.5** Import Notion : icône et liens des lignes par l'API, corps des lignes par l'export.
+
+Le lot R1.1 se suffit à lui-même. Le lot R1.2 précède le lot R1.3 : un lien doit pouvoir ouvrir la ligne
+seule.
+
+## Décisions prises à l'acceptation
+
+L'auteur a accepté l'ADR le 29 novembre 2026 avec les réponses proposées aux questions restées ouvertes.
+
+1. Ouverture par défaut d'une ligne : **en volet**, comme aujourd'hui. Un réglage par vue pourra suivre.
+2. Favoris et pages récentes : **plus tard**, hors de cet ADR.
+3. Sous-pages d'une ligne : **rangées sous la base**.
+4. Versions : **l'historique de la base suffit**.
+5. Convertir une page en ligne et une ligne en page : **hors de cet ADR**.
+
+Reste à vérifier au lot R1.1 : ce que fait un appareil resté sur une version antérieure d'Inkoi quand il
+réécrit une ligne qui porte une icône ou une couverture au nouveau format.

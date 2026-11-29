@@ -706,6 +706,40 @@ export const epiques = [
     ],
     dependances: ['D3', 'B2', 'D5'],
   },
+  {
+    cle: 'M1',
+    titre: 'Images des documents',
+    phase: 3,
+    domaines: ['core', 'editor', 'storage'],
+    priorite: 'high',
+    adr: ['0020'],
+    objectif:
+      "Sortir les images du contenu des pages : le bloc image cite une pièce jointe, l'éditeur et les importeurs n'incorporent plus rien, les exports savent la lire, et les pages déjà lourdes s'allègent sur demande.",
+    criteres: [
+      "Conforme à l'ADR 0020 (accepté le 29 novembre 2026)",
+      'Aucune perte : une conversion se fait en transaction, après une version de la page ; aucune pièce jointe n’est supprimée',
+      'Aucun export ne perd une image qu’il rendait ; légende, largeur et texte de remplacement gardés',
+      'Enregistrer un document de 2 000 blocs et 50 images ne transmet plus les images',
+    ],
+    dependances: ['B1', 'B3'],
+  },
+  {
+    cle: 'R1',
+    titre: 'Lignes ouvertes comme des pages',
+    phase: 3,
+    domaines: ['ui', 'core', 'editor'],
+    priorite: 'high',
+    adr: ['0021'],
+    objectif:
+      "Donner à une ligne de base l'allure et l'adresse d'une page, sans changer son stockage : icône, couverture et en-tête de page dans la fiche, ouverture en pleine page ou dans un onglet, liens vers la ligne, tâches de son contenu.",
+    criteres: [
+      "Conforme à l'ADR 0021 (accepté le 29 novembre 2026)",
+      'Aucune perte : une ligne existante se relit telle quelle, sans migration de `db_rows`',
+      'Base de 20 000 lignes : ouverture du tableau et défilement inchangés (mesure avant / après)',
+      'Une ligne se désigne partout par le couple base et ligne ; elle n’entre pas dans `pages`',
+    ],
+    dependances: ['B2', 'I1'],
+  },
 ];
 
 /**
@@ -3775,6 +3809,207 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Aucune écriture possible hors de « Notes rapides »',
     ],
     domaines: ['core', 'ai'],
+  },
+  {
+    cle: 'M1.1',
+    epique: 'M1',
+    titre: 'feat(editor): le bloc image cite une pièce jointe',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'Un nœud `image` ne connaît qu’une `data:` ou une adresse `https:` : toute image d’un document est dans son contenu (ADR 0020, constat et §1).',
+    aFaire: [
+      'Attribut `attachment` sur le nœud `image`, validé comme les autres identifiants de pièce jointe ; `src` gardé pour une adresse `https:` et pour les `data:` déjà enregistrées',
+      'Rendu par l’adresse de la pièce jointe, avec le cache d’adresses existant ; légende, largeur, proportions et texte de remplacement inchangés',
+      'Moteur de démonstration : identifiants de pièces jointes avec leur extension, comme le cœur',
+      'Vérifier ce que fait un appareil resté sur une version antérieure quand il reçoit une page au nouveau format, et le noter dans l’issue : il ne doit pas perdre l’image en enregistrant',
+    ],
+    criteres: [
+      'Rien ne change pour une page existante ; aucune image nouvelle n’est encore écrite en pièce jointe (lots suivants)',
+      'Le schéma lu par les importeurs et celui de l’éditeur restent identiques (tests de schéma)',
+    ],
+    domaines: ['editor', 'core'],
+  },
+  {
+    cle: 'M1.2',
+    epique: 'M1',
+    titre: 'feat(export): les exports lisent une image en pièce jointe',
+    taille: 'M',
+    dependances: ['M1.1'],
+    contexte:
+      'Aucun export de document ne sait lire une pièce jointe : au mieux « 📎 nom », et le livre la laisse disparaître (ADR 0020 §3).',
+    aFaire: [
+      'Un seul lecteur d’image pour les exports de l’interface : `data:`, adresse `https:` ou pièce jointe',
+      'Markdown et HTML : image incorporée au moment de l’export ; Word et PDF : octets de la pièce jointe ; impression comprise',
+      'Livre (Typst, EPUB) : par le lecteur de pièces jointes qui sert déjà aux recettes',
+    ],
+    criteres: [
+      'Aucun export ne perd une image qu’il rendait ; un test par format avec une image en pièce jointe',
+      'Une pièce jointe absente du disque donne un export complet, avec le texte de remplacement à sa place',
+    ],
+    domaines: ['editor', 'core'],
+  },
+  {
+    cle: 'M1.3',
+    epique: 'M1',
+    titre: 'feat(editor): images ajoutées à la main en pièces jointes',
+    taille: 'S',
+    dependances: ['M1.2'],
+    contexte:
+      'Une image collée, déposée ou insérée par « / » finit toujours en `data:` dans le contenu, sans limite de poids (ADR 0020 §2).',
+    aFaire: [
+      'Commande « / », collage et glisser-déposer : image préparée, puis enregistrée en pièce jointe ; l’éditeur n’écrit plus de `data:`',
+      'Fichier d’origine gardé jusqu’à 5 Mio, réduit au-delà ; GIF et SVG enregistrés tels quels',
+      'Annuler et rétablir, copier-coller d’un bloc image entre deux pages, fonctionnement hors ligne',
+    ],
+    criteres: [
+      'Coller une image de 4 Mo n’alourdit pas le contenu de la page',
+      'Le focus et la légende se comportent comme avant',
+    ],
+    domaines: ['editor'],
+  },
+  {
+    cle: 'M1.4',
+    epique: 'M1',
+    titre: 'feat(import): images importées en pièces jointes',
+    taille: 'L',
+    dependances: ['M1.2'],
+    contexte:
+      'Les importeurs incorporent toute image de 2 Mio ou moins, et celles qu’ils ont pu réduire : une page importée de Craft pèse 22 Mo (ADR 0020, constat).',
+    aFaire: [
+      'Tous les importeurs (Notion par export et par API, Craft par export et par API, Markdown, Obsidian, Evernote, Keep, Word et Google Docs, OneNote) : une image devient une pièce jointe citée par le nœud image',
+      'La limite de 2 Mio disparaît ; fichier d’origine gardé jusqu’à 5 Mio, réduit au-delà',
+      'Images distantes d’un import par l’API : téléchargées dans les limites et les permissions du connecteur ; une image injoignable reste une adresse et figure au rapport',
+      'Identifiants stables pour le réimport Craft ({{C10.3}}) : pas de fichier en double',
+    ],
+    criteres: [
+      'Une page importée se relit hors ligne, images comprises',
+      'Tests des importeurs à jour ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['core', 'connectors'],
+  },
+  {
+    cle: 'M1.5',
+    epique: 'M1',
+    titre: 'feat(core): alléger les pages et avertir de leur poids',
+    taille: 'M',
+    dependances: ['M1.2'],
+    contexte:
+      'Les pages déjà importées gardent leurs images incorporées, et rien n’avertit du poids d’une page (ADR 0020 §4 et §5).',
+    aFaire: [
+      'Action « Alléger les pages » (Réglages › Données) : une page ou toutes, une page à la fois, en transaction, après une version « avant une conversion » ; deux images identiques donnent une seule pièce jointe',
+      'Interruptible et reprenable ; proposée seulement quand tous les appareils du coffre sont à jour, si {{M1.1}} montre que c’est nécessaire',
+      'Avertissement quand le contenu d’une page dépasse 2 Mo, avec l’action d’allègement',
+      'Mesure ajoutée à `examples/perf` et à `docs/PERFORMANCE.md` : enregistrer un document de 2 000 blocs et 50 images ; `docs/ARCHITECTURE.md` corrigé (mentions périmées des pièces jointes)',
+    ],
+    criteres: [
+      'Une page de 22 Mo passe sous 1 Mo sans perdre une image ni sa légende',
+      'Un appareil qui reçoit la page allégée garde sa version d’avant',
+    ],
+    domaines: ['core', 'storage'],
+  },
+  {
+    cle: 'R1.1',
+    epique: 'R1',
+    titre: 'feat(database): icône, couverture et en-tête de page pour une ligne',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'Une ligne de base n’a pas d’icône, sa couverture ne sert qu’aux cartes, et sa fiche montre le titre dans un champ de saisie (ADR 0021, constat, §2 et §3).',
+    aFaire: [
+      '`Row.icon` (emoji ou image, comme une page) et `Row.cover` à la forme d’une couverture de page (`PageCover`), l’ancienne chaîne restant lue ; une image passe par une pièce jointe (ADR 0020)',
+      'Fiche : couverture, icône et titre avec les composants de l’en-tête d’une page, puis propriétés et contenu ; la mise en page « recette » reste une variante',
+      'Icône devant le titre dans les vues (tableau, liste, kanban, galerie, calendrier, chronologie), les relations et la recherche',
+      'Moteur de démonstration : une base dont des lignes ont icône et couverture',
+      'Vérifier ce que fait un appareil resté sur une version antérieure quand il réécrit une ligne qui porte ces champs, et le noter dans l’issue',
+    ],
+    criteres: [
+      'Aucune migration SQL ; une ligne sans icône ni couverture est inchangée',
+      'Base de 20 000 lignes : ouverture et défilement du tableau inchangés (mesure avant / après)',
+      'Choix de l’icône et de la couverture au clavier ; focus jamais sur `<body>`',
+    ],
+    domaines: ['ui', 'core'],
+  },
+  {
+    cle: 'R1.2',
+    epique: 'R1',
+    titre: 'feat(database): ouvrir une ligne en pleine page et dans un onglet',
+    taille: 'L',
+    dependances: ['R1.1'],
+    contexte:
+      'La fiche agrandie est un calque qui masque la barre de titre, les onglets et le panneau de droite ; un onglet ne désigne qu’une page (ADR 0021 §1 et §4).',
+    aFaire: [
+      'Pleine page sur la surface de la page, dans la coque : fil d’Ariane « base › ligne », précédent et suivant gardés ; le calque actuel disparaît',
+      '`Tab` devient `{ pageId, rowId? }` : onglet à l’icône et au titre de la ligne, restauré au lancement ; fermer l’onglet de la base ne ferme pas celui d’une ligne',
+      'Menu de la fiche : ouvrir en pleine page, ouvrir dans un onglet ; le volet reste l’ouverture par défaut',
+      'Panneau de droite : Insérer et Format agissent sur le contenu de la ligne ouverte, Infos montre son sommaire',
+      'Une ligne supprimée ou une base fermée ailleurs : l’onglet se ferme sans erreur',
+    ],
+    criteres: [
+      'Échap ferme le volet où que soit le focus ; en pleine page, le fil d’Ariane ramène à la base',
+      'Captures à 1 280 px et à 390 px, en clair et en sombre, comparées à une page ; la coque suit la teinte de la base',
+      'Ouvrir une ligne ne charge son contenu qu’à la demande, comme aujourd’hui',
+    ],
+    domaines: ['ui', 'editor'],
+  },
+  {
+    cle: 'R1.3',
+    epique: 'R1',
+    titre: 'feat(editor): mentions, liens et rétroliens vers une ligne',
+    taille: 'L',
+    dependances: ['R1.2'],
+    contexte:
+      'Une mention ne vise qu’une page, et les liens écrits dans le contenu d’une ligne sont attribués à sa base (ADR 0021 §5).',
+    aFaire: [
+      'Mention `[[` et bloc « page » : attribut `rowId` ; affichage de l’icône et du titre de la ligne, ouverture de la ligne ; `[[` propose les lignes par l’index de recherche',
+      'Table `links` : la cible peut être une ligne, et la source garde la ligne qui porte le lien ; changement additif, en transaction, après la sauvegarde automatique',
+      'Rétroliens d’une ligne dans l’onglet Infos ; rétroliens d’une page : la ligne qui la cite est nommée',
+      '« Copier le lien » d’une ligne ; une ligne supprimée laisse une mention lisible, sans erreur',
+    ],
+    criteres: [
+      'Les liens existants sont conservés et relus (test sur une base réelle d’avant le lot)',
+      'Les index restent calculés par le cœur (ADR 0006) ; aucun parcours de toutes les pages',
+      'Le moteur de démonstration fait de même',
+    ],
+    domaines: ['editor', 'core'],
+  },
+  {
+    cle: 'R1.4',
+    epique: 'R1',
+    titre: 'feat(core): tâches du contenu d’une ligne dans la vue Tâches',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'La vue Tâches reçoit les dates des cellules d’une base, mais pas les cases à cocher écrites dans le contenu d’une ligne (ADR 0021 §5).',
+    aFaire: [
+      'Extraction par le cœur des cases à cocher du contenu des lignes, à l’écriture, avec la ligne pour source',
+      'Vue Tâches : la tâche nomme sa base et sa ligne, et ouvre la fiche à l’endroit de la case',
+      'Cocher depuis la vue Tâches met à jour le contenu de la ligne',
+    ],
+    criteres: [
+      'Base de 20 000 lignes : enregistrer une ligne ne relit pas le contenu des autres',
+      'Tests du cœur : ajout, coche, suppression de la ligne, suppression de la base',
+    ],
+    domaines: ['core', 'ui'],
+  },
+  {
+    cle: 'R1.5',
+    epique: 'R1',
+    titre: 'feat(import): icône et liens des lignes à l’import Notion',
+    taille: 'M',
+    dependances: ['R1.1', 'R1.3'],
+    contexte:
+      'L’import par l’API perd l’icône d’une ligne et renvoie vers la base tout lien qui visait une ligne ; l’import par l’export fait d’une ligne qui a un corps un document à part (ADR 0021 §6).',
+    aFaire: [
+      'API : icône de la ligne gardée (image hébergée par Notion rangée en pièce jointe) ; un lien vers une ligne mène à la ligne',
+      'Export ZIP : le corps d’une ligne va dans la ligne, comme par l’API ; icône tirée du titre',
+      'Réimport ({{C10.3}}) : les documents créés par un import précédent ne sont ni déplacés ni supprimés',
+    ],
+    criteres: [
+      'Une base Notion importée affiche ses lignes avec icône, couverture et contenu',
+      'Tests des deux importeurs à jour ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['connectors', 'core'],
   },
 ];
 
