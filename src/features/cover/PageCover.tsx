@@ -1,6 +1,15 @@
 import { ImageUp, LayoutPanelTop, Link2, Move, Palette, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { Select } from '@/bestiaire/Select';
 import { Popover, useAnchor } from '@/components/Popover';
 import { Switch } from '@/components/ui';
@@ -241,14 +250,46 @@ export function PageCover({
   const picker = useAnchor();
   const layout = useAnchor();
   const banner = useRef<HTMLDivElement>(null);
+  const repositionButton = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ startY: number; from: number } | null>(null);
   // Position en cours d'ajustement ; `null` hors repositionnement.
   const [draftY, setDraftY] = useState<number | null>(null);
   const repositioning = draftY !== null;
   const titleOn = !!cover.title && !!children;
 
-  const onPointerDown = (event: PointerEvent) => {
+  const clamp = (y: number) => Math.min(100, Math.max(0, y));
+  const onActions = (target: EventTarget) => !!(target as Element).closest?.('.cover-actions');
+  const stop = () => {
+    drag.current = null;
+    setDraftY(null);
+  };
+
+  // Échap annule où que soit le focus (docs/UI.md §4).
+  useEffect(() => {
     if (!repositioning) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      drag.current = null;
+      setDraftY(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [repositioning]);
+
+  // En sortant du repositionnement, ses deux boutons disparaissent : le focus revient sur
+  // « Repositionner » au lieu de retomber sur <body>.
+  // Astuce React : un effet lit `repositionButton.current` après le rendu, quand le bouton existe.
+  const wasRepositioning = useRef(false);
+  useEffect(() => {
+    if (wasRepositioning.current && !repositioning) repositionButton.current?.focus();
+    wasRepositioning.current = repositioning;
+  }, [repositioning]);
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (!repositioning || event.button !== 0) return;
+    // Un appui sur « Enregistrer » ou « Annuler » n'est pas un glissement : capturer le pointeur
+    // ici enverrait leur clic au bandeau, et aucun des deux ne répondrait.
+    if (onActions(event.target)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { startY: event.clientY, from: draftY };
   };
@@ -256,7 +297,22 @@ export function PageCover({
     if (!drag.current || !banner.current) return;
     // Glisser vers le bas fait descendre l'image, donc montre davantage son haut.
     const delta = ((event.clientY - drag.current.startY) / banner.current.clientHeight) * 100;
-    setDraftY(Math.min(100, Math.max(0, drag.current.from - delta)));
+    setDraftY(clamp(drag.current.from - delta));
+  };
+  const endDrag = () => {
+    drag.current = null;
+  };
+  // Glisser l'image ne retire pas le focus du bouton « Enregistrer ».
+  const onMouseDown = (event: MouseEvent) => {
+    if (repositioning && !onActions(event.target)) event.preventDefault();
+  };
+  // Au clavier, depuis les boutons : les flèches déplacent l'image, comme le glissement.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!repositioning) return;
+    const step = event.key === 'ArrowDown' ? -5 : event.key === 'ArrowUp' ? 5 : 0;
+    if (!step) return;
+    event.preventDefault();
+    setDraftY(clamp(draftY + step));
   };
 
   return (
@@ -268,7 +324,11 @@ export function PageCover({
       animate={{ opacity: 1 }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={() => (drag.current = null)}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
+      onMouseDown={onMouseDown}
+      onKeyDown={onKeyDown}
     >
       {/* Le titre posé sur la couverture s'efface pendant le repositionnement de l'image. */}
       {titleOn && !repositioning && <div className="cover-overlay">{children}</div>}
@@ -279,21 +339,24 @@ export function PageCover({
           </span>
           <div className="cover-actions visible">
             <button
+              autoFocus
               onClick={() => {
                 onChange({ ...cover, y: Math.round(draftY) });
-                setDraftY(null);
+                stop();
               }}
             >
               {t('cover.save')}
             </button>
-            <button onClick={() => setDraftY(null)}>{t('cover.cancel')}</button>
+            <button onClick={stop}>{t('cover.cancel')}</button>
           </div>
         </>
       ) : (
         <div className={`cover-actions${picker.anchor || layout.anchor ? ' visible' : ''}`}>
           <button onClick={picker.toggle}>{t('cover.change')}</button>
           {cover.type === 'image' && (
-            <button onClick={() => setDraftY(cover.y ?? 50)}>{t('cover.reposition')}</button>
+            <button ref={repositionButton} onClick={() => setDraftY(cover.y ?? 50)}>
+              {t('cover.reposition')}
+            </button>
           )}
           <button
             title={t('cover.layout')}
