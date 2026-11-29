@@ -25,6 +25,7 @@ import { shortcutText } from '@/lib/shortcuts';
 import { useAgenda } from '@/store/agenda';
 import { DEFAULT_SIZES, useLayout, type PanelId } from '@/store/layout';
 import { AgendaPanel } from './AgendaPanel';
+import { focusPage } from './focus';
 import { PagesPanel } from './PagesPanel';
 import {
   FormatPanel,
@@ -140,6 +141,8 @@ export function useDockValue(): DockContextValue {
       store: useLayout as unknown as LayoutStore,
       panels,
       defaultSizes: DEFAULT_SIZES,
+      // Zone refermée avec le focus : il va au texte du document, sinon à la surface de contenu.
+      focusPage,
       labels: {
         panels: t('dock.panels'),
         menu: t('dock.menu'),

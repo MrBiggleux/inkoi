@@ -45,6 +45,11 @@ export interface DockContextValue {
   labels: DockLabels;
   /** Taille par défaut de chaque zone (double-clic sur sa poignée). */
   defaultSizes: Record<Zone, number>;
+  /**
+   * Où poser le focus quand une zone disparaît avec lui et qu'il n'a nulle part où revenir (le
+   * texte de la page, par exemple). Sans elle : la zone de la page (`.dock-main`).
+   */
+  focusPage?: () => void;
 }
 
 const DockContext = createContext<DockContextValue | null>(null);
@@ -61,8 +66,8 @@ export function useDock() {
   return value;
 }
 
-/** Écran étroit (téléphone, tablette en portrait) : zones latérales en tiroirs. */
-const NARROW = '(max-width: 720px)';
+/** Écran étroit (téléphone, tablette en portrait, fenêtre rétrécie) : zones latérales en tiroirs. */
+export const NARROW = '(max-width: 720px)';
 const subscribeNarrow = (notify: () => void) => {
   const query = window.matchMedia(NARROW);
   query.addEventListener('change', notify);

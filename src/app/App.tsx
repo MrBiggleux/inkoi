@@ -7,7 +7,7 @@ import { KitLabels } from '@/bestiaire/kitLabels';
 import { ContextMenu } from '@/bestiaire/Menu';
 import { Toasts } from '@/components/Toasts';
 import { DockLayout } from '@/bestiaire/Dock';
-import { DockProvider } from '@/bestiaire/dockContext';
+import { DockProvider, NARROW } from '@/bestiaire/dockContext';
 import { stepUiScale } from '@/features/theme/tokens';
 import { useSystemContrast } from '@/features/theme/useSystemContrast';
 import { useShortcut } from '@/lib/hooks';
@@ -156,17 +156,13 @@ export function App() {
       const { sidebarSide, sidebarWidth } = useThemeStore.getState().theme.layout;
       seedLayout(sidebarSide, sidebarWidth);
       // Moins de 1 100 px : le panneau de droite, ouvert par défaut (ADR 0019 §2), se replie tant
-      // que la place manque, et revient avec elle. Après `seedLayout` (un repli marque la
-      // disposition comme enregistrée) et avant le repli des tiroirs, qu'il prendrait pour un geste.
+      // que la place manque, et revient avec elle. Écran étroit : la page d'abord, les panneaux
+      // s'ouvrent en tiroirs à la demande, au lancement comme quand la fenêtre rétrécit. Après
+      // `seedLayout` (un repli marque la disposition comme enregistrée).
       stopRoom = keepRoomForPage(
         window.matchMedia(`(max-width: ${TIGHT_WIDTH - 1}px)`),
-        isNarrowScreen,
+        window.matchMedia(NARROW),
       );
-      // Écran étroit : la page d'abord, les panneaux s'ouvrent en tiroirs à la demande.
-      if (isNarrowScreen()) {
-        useLayout.getState().collapse('left');
-        useLayout.getState().collapse('right');
-      }
     });
     void loadWorkspace().then(() => {
       void useAgenda.getState().loadAll();

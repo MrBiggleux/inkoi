@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { NARROW } from '@/bestiaire/dockContext';
 import { zoneOf } from '@/bestiaire/docking';
 import { useLayout } from './layout';
 
@@ -54,7 +55,7 @@ interface UiState {
 }
 
 export const isNarrowScreen = () =>
-  typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches;
+  typeof window !== 'undefined' && window.matchMedia(NARROW).matches;
 
 /** Sur petit écran, replie les zones latérales (tiroirs) qui recouvrent la page. */
 function closeDrawers() {

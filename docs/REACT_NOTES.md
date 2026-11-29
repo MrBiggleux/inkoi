@@ -360,3 +360,10 @@ identifiant (`findTask`) au lieu de garder sa position.
   le reposer à l'identique. Côté Angular, c'est un `APP_INITIALIZER` synchrone plutôt qu'un `ngOnInit` du composant
   racine. Un magasin Zustand peut aussi démarrer sur une valeur lue de façon synchrone : son état initial est une
   expression ordinaire, calculée au chargement du module.
+- **Lire le focus avant qu'un champ `autoFocus` ne le prenne** (`app/CommandPalette.tsx`) : pour rendre le focus à
+  la fermeture de la palette, il faut savoir qui l'avait avant son ouverture. Un effet (`useEffect`,
+  `useLayoutEffect`) arrive trop tard : React pose le focus d'un champ `autoFocus` au moment où il l'insère dans la
+  page, avant les effets du composant. L'élément est donc lu par l'initialiseur de `useState(() =>
+document.activeElement)`, exécuté pendant le premier rendu, quand la page n'a pas encore changé. Côté Angular, c'est
+  la différence entre le constructeur et `ngAfterViewInit`. Le focus est ensuite rendu dans le geste même qui ferme
+  (`holdFocus`, `app/focus.ts`), pas au démontage : `AnimatePresence` garde le composant monté le temps de sa sortie.

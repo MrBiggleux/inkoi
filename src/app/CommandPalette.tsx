@@ -43,7 +43,7 @@ import {
 } from 'lucide-react';
 import { openSpaceDialog } from '@/features/spaces/dialogs';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO, kindInfo } from '@/components/kinds';
 import { useActiveEditor } from '@/features/editor/activeEditor';
@@ -68,6 +68,7 @@ import { toggleSidebar, useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { spaceName, useHasSpaces, useSpaces } from '@/store/spaces';
 import type { PageSummary } from '@/lib/types';
+import { holdFocus, returnFocus } from './focus';
 
 interface Command {
   id: string;
@@ -189,6 +190,17 @@ function PaletteContent() {
   // Document ouvert : ses commandes (recherche, annuler, Markdown) restent atteignables sans la
   // barre de mise en forme. L'éditeur n'est importé qu'en type : la palette ne le charge pas.
   const editor = useActiveEditor((s) => s.editor);
+  // Élément qui avait le focus avant l'ouverture, pour le lui rendre à la fermeture (docs/UI.md §4).
+  // Astuce React : l'état initial est calculé au premier rendu, donc avant que le champ de
+  // recherche ne prenne le focus (`autoFocus`, posé à l'insertion dans la page) ; un effet le
+  // lirait trop tard.
+  const [origin] = useState(() => document.activeElement);
+  const box = useRef<HTMLDivElement>(null);
+  // Fermée sans passer par `close` (un raccourci ouvre les réglages, par exemple) : le champ de
+  // recherche disparaît avec le focus, qui est rendu ici s'il n'est pas déjà ailleurs.
+  useEffect(() => {
+    return () => returnFocus(origin);
+  }, [origin]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   // Résultats dans le contenu (#5), pour la requête `query` (une réponse arrivée trop tard pour
@@ -420,11 +432,7 @@ function PaletteContent() {
         ),
         hint: t('shell.commandPalette.hints.display'),
         icon: <PanelTop size={16} />,
-        run: () => {
-          useThemeStore.getState().setFormatBar(!formatBar);
-          // Le focus revient au texte, pas sur `<body>`.
-          editor?.commands.focus();
-        },
+        run: () => useThemeStore.getState().setFormatBar(!formatBar),
       },
       {
         // Distinct de la commande « Apparence » des réglages : deux entrées, deux clés.
@@ -712,12 +720,23 @@ function PaletteContent() {
     setSelected(0);
   };
 
+  /** Échap, clic sur le fond : la palette se ferme et le focus revient d'où il venait. */
+  const dismiss = () => {
+    close();
+    holdFocus(origin, box.current);
+  };
+
   const execute = (command: Command | undefined) => {
     if (!command) return;
     close();
     // Un passage trouvé n'est pas une commande à proposer de nouveau.
     if (!command.snippet) useRecentCommands.getState().use(command.id);
     command.run();
+    // Tout de suite, sans attendre la fin de l'animation de sortie : une fenêtre ouverte par la
+    // commande retient alors le bon élément à qui rendre le focus, et non le champ de recherche
+    // sur le point de disparaître. Une commande qui pose le focus elle-même (panneau, fenêtre,
+    // titre d'une page neuve) garde la main.
+    holdFocus(origin, box.current);
   };
 
   return (
@@ -726,9 +745,14 @@ function PaletteContent() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      onMouseDown={close}
+      onMouseDown={(e) => {
+        // Sans cela, le navigateur retire le focus après le clic sur le fond (rien à y cibler).
+        e.preventDefault();
+        dismiss();
+      }}
     >
       <motion.div
+        ref={box}
         className="palette"
         role="dialog"
         aria-label={t('shell.commandPalette.label')}
@@ -748,7 +772,7 @@ function PaletteContent() {
               setSelected(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') close();
+              if (e.key === 'Escape') dismiss();
               else if (e.key === 'ArrowDown')
                 setSelected((i) => Math.min(i + 1, results.length - 1));
               else if (e.key === 'ArrowUp') setSelected((i) => Math.max(i - 1, 0));

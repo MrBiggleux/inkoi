@@ -386,7 +386,12 @@ function Swatches<T extends string>({
           style={o.style}
           onClick={() => onChange(o.id)}
         >
-          {value === o.id && <Check size={14} aria-hidden />}
+          {value === o.id && (
+            // Sur un disque aux couleurs du panneau : lisible sur toute pastille (appearance.css).
+            <span className="look-swatch-mark" aria-hidden>
+              <Check size={13} />
+            </span>
+          )}
         </button>
       ))}
     </div>

@@ -202,16 +202,22 @@ export function resizeSidebar(width: number) {
 
 /**
  * Écran étroit (#82) : un seul tiroir à la fois. Quand une zone latérale s'ouvre alors que
- * l'autre l'était déjà, l'ancienne se replie. Renvoie l'arrêt de l'abonnement.
+ * l'autre l'était déjà, l'ancienne se replie. Deux zones déjà visibles ensemble (première
+ * disposition, fenêtre qui vient de rétrécir) ne sont pas un tiroir que l'on ouvre :
+ * `keepRoomForPage` les replie toutes les deux, en notant de les rendre. Renvoie l'arrêt de
+ * l'abonnement.
  */
 export function keepOneDrawer(isNarrow: () => boolean): () => void {
   return useLayout.subscribe((state, previous) => {
     if (!isNarrow()) return;
     const shown = (d: Docking<PanelId>, zone: Zone) => zoneVisible(d, zone);
-    const now = { left: shown(state.docking, 'left'), right: shown(state.docking, 'right') };
-    if (!now.left || !now.right) return;
-    const before = shown(previous.docking, 'left') ? 'left' : 'right';
-    state.collapse(before);
+    if (!shown(state.docking, 'left') || !shown(state.docking, 'right')) return;
+    const before = {
+      left: shown(previous.docking, 'left'),
+      right: shown(previous.docking, 'right'),
+    };
+    if (before.left === before.right) return;
+    state.collapse(before.left ? 'left' : 'right');
   });
 }
 
@@ -219,19 +225,43 @@ export function keepOneDrawer(isNarrow: () => boolean): () => void {
 export const TIGHT_WIDTH = 1100;
 /** La zone de droite a été repliée faute de place (et non par l'utilisateur). */
 const TIGHT_KEY = 'inkoi.layout.tight';
+/** Zones latérales repliées au passage en écran étroit (tiroirs), à rouvrir au retour. */
+const NARROW_KEY = 'inkoi.layout.narrow';
+
+const SIDES = ['left', 'right'] as const;
+type Side = (typeof SIDES)[number];
+/** Requête de largeur : ce que le suivi lit d'une `MediaQueryList`. */
+export interface WidthQuery {
+  matches: boolean;
+  addEventListener(type: 'change', listener: () => void): void;
+  removeEventListener(type: 'change', listener: () => void): void;
+}
+/** Sans requête d'écran étroit : jamais de tiroirs. */
+const NEVER: WidthQuery = { matches: false, addEventListener() {}, removeEventListener() {} };
+
+const foldedForDrawers = (): Side[] =>
+  (localStorage.getItem(NARROW_KEY) ?? '')
+    .split(',')
+    .filter((zone): zone is Side => zone === 'left' || zone === 'right');
 
 /**
- * Fenêtre de moins de 1 100 px (ADR 0019 §2) : entre la barre latérale et le panneau de droite,
- * ouvert par défaut, la page n'aurait plus que 500 px. La zone de droite se replie alors d'elle-même
- * (au lancement et quand la fenêtre rétrécit), et se rouvre quand la place revient, sauf si on l'a
- * ouverte ou repliée à la main entre-temps : ce choix-là est gardé. `tight` est la requête
- * `(max-width: 1099px)` ; sur un écran étroit (`narrow`, tiroirs), la zone de droite se replie
- * même seule. Renvoie l'arrêt du suivi.
+ * Garde de la place à la page quand la fenêtre rétrécit, et rend la disposition d'avant quand la
+ * place revient. Deux seuils, suivis au lancement comme en cours de route :
+ *
+ * - **Moins de 1 100 px** (`tight`, ADR 0019 §2) : entre la barre latérale et le panneau de droite,
+ *   ouvert par défaut, la page n'aurait plus que 500 px. La zone de droite se replie d'elle-même,
+ *   et se rouvre quand la place revient, sauf si on l'a ouverte ou repliée à la main entre-temps :
+ *   ce choix-là est gardé.
+ * - **Écran étroit** (`narrow`, 720 px : les zones latérales sont des tiroirs) : la page d'abord.
+ *   Un panneau ancré ne devient pas un tiroir ouvert par-dessus la page : les zones latérales
+ *   visibles se replient, et reviennent quand la fenêtre repasse au-dessus du seuil. Entre-temps,
+ *   ouvrir ou refermer un tiroir n'est pas un choix de disposition : rien n'en est retenu, sinon
+ *   qu'un tiroir ouvert au moment d'élargir reste ouvert.
+ *
+ * Ce qui a été replié ici est noté dans le stockage local, pour le rendre aussi après une relance.
+ * Renvoie l'arrêt du suivi.
  */
-export function keepRoomForPage(
-  tight: Pick<MediaQueryList, 'matches' | 'addEventListener' | 'removeEventListener'>,
-  narrow: () => boolean = () => false,
-): () => void {
+export function keepRoomForPage(tight: WidthQuery, narrow: WidthQuery = NEVER): () => void {
   // Changement fait ici, à ne pas prendre pour un geste de l'utilisateur.
   let own = false;
   const byUs = (change: () => void) => {
@@ -239,27 +269,49 @@ export function keepRoomForPage(
     change();
     own = false;
   };
+  const visible = (zone: Side) => zoneVisible(useLayout.getState().docking, zone);
+  const fold = (zone: Side) => byUs(() => useLayout.getState().collapse(zone));
+  const unfold = (zone: Side) => {
+    const { docking, toggleZone } = useLayout.getState();
+    if (docking.collapsed.includes(zone)) byUs(() => toggleZone(zone));
+  };
+  // Déjà en tiroirs : seul le passage du seuil (ou le lancement) replie les zones.
+  let drawers = false;
   const apply = () => {
-    const { docking, collapse, toggleZone } = useLayout.getState();
+    if (narrow.matches) {
+      if (drawers) return;
+      drawers = true;
+      const folded = SIDES.filter(visible);
+      folded.forEach(fold);
+      if (folded.length)
+        localStorage.setItem(NARROW_KEY, [...new Set([...foldedForDrawers(), ...folded])].join());
+      return;
+    }
+    drawers = false;
+    const back = foldedForDrawers();
+    localStorage.removeItem(NARROW_KEY);
+    back.forEach(unfold);
     if (tight.matches) {
-      if (!zoneVisible(docking, 'right')) return;
-      if (!zoneVisible(docking, 'left') && !narrow()) return;
-      byUs(() => collapse('right'));
+      if (!visible('right') || !visible('left')) return;
+      fold('right');
       localStorage.setItem(TIGHT_KEY, '1');
     } else if (localStorage.getItem(TIGHT_KEY)) {
       localStorage.removeItem(TIGHT_KEY);
-      if (docking.collapsed.includes('right')) byUs(() => toggleZone('right'));
+      unfold('right');
     }
   };
   const folded = (docking: Docking<PanelId>) => docking.collapsed.includes('right');
   const stop = useLayout.subscribe((state, previous) => {
-    if (!own && folded(state.docking) !== folded(previous.docking))
-      localStorage.removeItem(TIGHT_KEY);
+    // En tiroirs, ouvrir ou refermer la zone de droite n'est pas un choix de disposition.
+    if (own || narrow.matches) return;
+    if (folded(state.docking) !== folded(previous.docking)) localStorage.removeItem(TIGHT_KEY);
   });
   apply();
   tight.addEventListener('change', apply);
+  narrow.addEventListener('change', apply);
   return () => {
     stop();
     tight.removeEventListener('change', apply);
+    narrow.removeEventListener('change', apply);
   };
 }

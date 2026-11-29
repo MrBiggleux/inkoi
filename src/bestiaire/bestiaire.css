@@ -5,6 +5,13 @@
  * Couleurs : jetons de styles/themes.css seulement.
  */
 
+/* Focus posé par le code sur un conteneur de la page, faute d'un meilleur endroit (`focus.ts`,
+   `restFocus`) : ce n'est pas une commande, et un anneau autour de toute une page n'indiquerait
+   rien. Tab mène ensuite au premier élément de la page, qui a le sien. */
+[data-focus-rest]:focus {
+  outline: none;
+}
+
 .menu-sep {
   height: 1px;
   margin: 4px 6px;

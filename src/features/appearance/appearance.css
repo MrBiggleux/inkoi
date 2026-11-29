@@ -104,6 +104,21 @@
 .look-swatch[aria-checked='true'] {
   box-shadow: 0 0 0 2px var(--accent);
 }
+/* Coche de la pastille choisie, sur un disque aux couleurs du panneau. Posée à même la pastille,
+   avec la couleur du texte, elle disparaissait dès que les deux étaient de la même famille :
+   pastille sombre dans un panneau clair (page assombrie que l'interface ne suit pas), accent ou
+   texte clair d'un thème sombre. Le fond et le texte du panneau, eux, tiennent toujours leur
+   contraste (`themes.test.ts`, teintes de coque de `contentColors.test.ts`). */
+.look-swatch-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+}
 .look-swatch:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

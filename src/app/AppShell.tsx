@@ -43,7 +43,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Seulement autour d'une page qui teinte la coque : sans teinte, elle garde la palette.
   const tinted = !!shell?.data['data-shell-tint'];
   return (
-    <div className="app" style={shell?.style} {...shell?.data} {...(tinted ? mood : null)}>
+    // `data-shell` : la coque recompose toujours ses halos (themes.css), pour qu'ils passent en
+    // fondu avec sa teinte dans les deux sens.
+    <div
+      className="app"
+      data-shell=""
+      style={shell?.style}
+      {...shell?.data}
+      {...(tinted ? mood : null)}
+    >
       {children}
     </div>
   );

@@ -118,9 +118,15 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
 Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout nouvel écran.
 
 - **Le focus ne se perd pas.** Après une création, il est dans le champ à remplir (titre d'une page vierge) ; après la
-  fermeture d'un menu ou d'une fenêtre, il revient d'où il vient. Il ne retombe jamais sur `<body>`.
+  fermeture d'un menu ou d'une fenêtre, il revient d'où il vient. Il ne retombe jamais sur `<body>`. `Modal` et
+  `Menu` le rendent d'eux-mêmes ; ce qui se ferme autrement passe par `returnFocus` ou `holdFocus` (`app/focus.ts`,
+  comme la palette de commandes) : à l'élément d'origine, sinon à la page (`focusPage` : le texte du document, sinon
+  le conteneur défilant de la surface de contenu). Le dock fait de même quand une zone disparaît avec le focus.
 - **Échap ferme ce qui est ouvert, où que soit le focus** : un panneau à voile (fiche, tiroir) écoute le document,
-  pas seulement ses propres touches ; une liste ou un menu ouvert par-dessus se ferme d'abord.
+  pas seulement ses propres touches ; une liste ou un menu ouvert par-dessus se ferme d'abord. Un tiroir de panneaux
+  (écran étroit) se ferme ainsi, même depuis la page restée sous son voile.
+- **Un panneau ancré ne devient pas un tiroir ouvert.** Quand la fenêtre passe sous 720 px, les zones latérales se
+  replient ; elles reviennent quand elle repasse au-dessus (`keepRoomForPage`, `store/layout.ts`).
 - **Une carte cliquable s'ouvre où que l'on clique.** Un `<button disabled>` avale le clic sans le transmettre à son
   parent : dans une carte, un contenu en lecture seule laisse passer le pointeur (`pointer-events: none`).
 - **Une carte s'ouvre aussi au clavier** (Entrée), même quand elle se déplace (Espace saisit et dépose).
@@ -243,7 +249,13 @@ Commandes à 32 px (`--control-h`) et sur-titres en bas de casse valent pour tou
 | Force         | une opacité par halo et par famille                                     | `--halo-a`, `--halo-b`           |
 | Coque teintée | l'accent de la teinte, en plus pâle                                     | `--halo-accent`, `--halo-tint-*` |
 | Coupés        | réglage « Halos » (`shape.halos`), contraste élevé, couleurs forcées    | `data-halos`, `--halos: none`    |
+| Fondu         | avec la teinte de la coque, à la vitesse du thème                       | `@property`, `[data-shell]`      |
 | Garde-fou     | seuils de contraste tenus là où le halo est entier                      | `features/theme/halos.test.ts`   |
 
 Renforcer un halo se fait par ces jetons, et le test dit jusqu'où : une coque teintée par sa page a des fonds déjà au
 plus près des seuils, d'où ses réglages à part.
+
+Les deux couleurs des halos sont déclarées comme des couleurs (`@property`), pour passer de l'une à l'autre avec le
+fond de la coque. Ni elles ni `--halos` ne sont héritées : un élément qui peint des halos les compose lui-même, par
+la règle de `themes.css` (la coque porte `data-shell` pour cela). Hérités, ils feraient recalculer le style de toute
+la page à chaque image du fondu.

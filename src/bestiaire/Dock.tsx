@@ -6,7 +6,9 @@
 // - menus par le menu contextuel du kit (`contextMenu.ts`), ouverts aussi au clavier (Maj+F10,
 //   touche Menu) : un panneau se déplace sans souris ;
 // - poignées de zone réglables au clavier (flèches, Origine) ;
-// - pastille facultative sur un onglet (`badge`).
+// - pastille facultative sur un onglet (`badge`) ;
+// - tiroirs fermés par Échap où que soit le focus, et focus rendu quand une zone disparaît avec
+//   lui (`useDockFocus`).
 import {
   ArrowDownToLine,
   ArrowLeftToLine,
@@ -28,10 +30,12 @@ import {
 } from 'lucide-react';
 import {
   Fragment,
+  useEffect,
   useRef,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { isMenuKey, openMenu, openMenuBelow, openMenuFrom, type MenuItem } from './contextMenu';
 import {
@@ -49,6 +53,7 @@ import {
 import { beginDrag, useDrag, useDropSurface, useDropTarget } from './dockDrag';
 import { useDock, useNarrowScreen, type DockLabels } from './dockContext';
 import { GROUP_RATIO_LIMITS, type LayoutStore } from './dockLayout';
+import { focusLost, restFocus } from './focus';
 import './dock.css';
 
 /** Icône de chaque zone (menu d'un onglet, guides de dépôt). */
@@ -70,27 +75,33 @@ export function DockLayout({ children }: { children: ReactNode }) {
   const docking = store((s) => s.docking);
   const narrow = useNarrowScreen();
   const left = zoneVisible(docking, 'left');
-  const drawer = narrow && (left || zoneVisible(docking, 'right'));
+  // Écran étroit : un seul tiroir à la fois (celui de gauche d'abord).
+  const drawer =
+    focus || !narrow ? null : left ? 'left' : zoneVisible(docking, 'right') ? 'right' : null;
+  const closeDrawers = () => {
+    const { collapse } = store.getState();
+    collapse('left');
+    collapse('right');
+  };
+  const main = useRef<HTMLDivElement>(null);
+  useDockFocus(drawer, closeDrawers, main);
   return (
     <div className={`dock-workspace${focus ? ' focus' : ''}${narrow ? ' narrow' : ''}`}>
       <div className="dock-row">
         {!focus && <DockZone zone="left" />}
         <div className="dock-center">
-          <div className="dock-main">{children}</div>
+          <div ref={main} className="dock-main">
+            {children}
+          </div>
           {!focus && !narrow && <DockZone zone="bottom" />}
         </div>
-        {/* Écran étroit : un seul tiroir à la fois (celui de gauche d'abord). */}
         {!focus && !(narrow && left) && <DockZone zone="right" />}
-        {!focus && drawer && (
+        {drawer && (
           <button
             type="button"
             className="dock-backdrop"
             aria-label={labels.closeDrawer}
-            onClick={() => {
-              const { collapse } = store.getState();
-              collapse('left');
-              collapse('right');
-            }}
+            onClick={closeDrawers}
           />
         )}
       </div>
@@ -98,6 +109,118 @@ export function DockLayout({ children }: { children: ReactNode }) {
       <DockGuides />
     </div>
   );
+}
+
+/** Bouton ou lien pressé : celui qui ouvre un tiroir, même si le navigateur ne lui donne pas le focus. */
+const PRESSABLE = 'button, [role="button"], a[href]';
+
+/**
+ * Focus du dock : il ne retombe pas sur `<body>` quand une zone disparaît avec lui.
+ *
+ * - **Tiroir** (écran étroit) : Échap le referme où que soit le focus, et pas seulement depuis
+ *   l'intérieur du tiroir ; une liste, un popover, un menu ou une fenêtre ouverts par-dessus se
+ *   ferment d'abord. Refermé (Échap, fond, bouton, choix d'une page), il rend le focus à
+ *   l'élément qui l'avait à son ouverture : le bouton qui l'a ouvert, le plus souvent.
+ * - **Zone repliée ou fermée** alors que le focus y était (bouton de fermeture, raccourci, mode
+ *   focus, fenêtre rétrécie) : le focus va à la page.
+ *
+ * Sous macOS, WebKit ne donne pas le focus à un bouton cliqué : le bouton pressé juste avant
+ * l'ouverture est donc retenu à part, et sert quand le focus n'était nulle part.
+ */
+function useDockFocus(
+  drawer: Zone | null,
+  closeDrawers: () => void,
+  main: RefObject<HTMLDivElement | null>,
+) {
+  const { focusPage } = useDock();
+  // Astuce React : une ref garde ces repères d'un rendu à l'autre sans rien redessiner.
+  const track = useRef<{ inZone: boolean; pressed: Element | null; opener: Element | null }>({
+    inZone: false,
+    pressed: null,
+    opener: null,
+  });
+  const toPage = () => {
+    if (focusPage) focusPage();
+    if (focusLost() && main.current) restFocus(main.current);
+  };
+  // La dernière version des fonctions, sans relancer les effets à chaque rendu.
+  const latest = useRef({ closeDrawers, toPage });
+  useEffect(() => {
+    latest.current = { closeDrawers, toPage };
+  });
+
+  useEffect(() => {
+    const t = track.current;
+    const onFocus = (e: FocusEvent) => {
+      t.inZone = !!(e.target as Element | null)?.closest?.('.dock');
+    };
+    const onPress = (e: PointerEvent) => {
+      t.pressed = (e.target as Element | null)?.closest?.(PRESSABLE) ?? null;
+    };
+    // Une touche entre le clic et l'ouverture : le tiroir ne vient pas de ce bouton.
+    const onKey = () => {
+      t.pressed = null;
+    };
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('pointerdown', onPress, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('pointerdown', onPress, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!drawer) return;
+    const t = track.current;
+    const active = document.activeElement;
+    t.opener = active && active !== document.body ? active : t.pressed;
+    // Fenêtre qui passe sous le seuil : une zone ancrée est un tiroir le temps d'un rendu, avant
+    // que l'application ne la replie. Jamais affiché, ce tiroir-là n'a pas de focus à rendre.
+    let seen = false;
+    const frame = requestAnimationFrame(() => {
+      seen = true;
+    });
+    const onEscape = (e: KeyboardEvent, behind: boolean) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Le focus est resté dans la page, sous le voile (tiroir ouvert par un raccourci) : le
+      // tiroir, au-dessus, se ferme avant que la page ne traite la touche. Ailleurs, la touche
+      // est d'abord à sa cible (champ en cours de saisie, sélection de l'arbre, palette).
+      if (behind !== !!main.current?.contains(e.target as Node | null)) return;
+      // Une liste, un popover ou un menu ouvert se ferme seul d'abord (comme pour `Modal`).
+      if (document.querySelector('.select-popover, .popover, .context-menu')) return;
+      if ((e.target as Element | null)?.closest?.('[data-own-escape]')) return;
+      e.preventDefault();
+      if (behind) e.stopPropagation();
+      latest.current.closeDrawers();
+    };
+    const first = (e: KeyboardEvent) => onEscape(e, true);
+    const last = (e: KeyboardEvent) => onEscape(e, false);
+    document.addEventListener('keydown', first, true);
+    document.addEventListener('keydown', last);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', first, true);
+      document.removeEventListener('keydown', last);
+      // Tiroir refermé : le focus revient d'où il venait, sauf s'il est déjà parti ailleurs.
+      const { opener } = t;
+      t.opener = null;
+      if (!seen || !focusLost()) return;
+      t.inZone = false;
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+      if (focusLost()) latest.current.toPage();
+    };
+  }, [drawer, main]);
+
+  // Après chaque changement de disposition : une zone a-t-elle disparu avec le focus ?
+  useEffect(() => {
+    const t = track.current;
+    if (!t.inZone || !focusLost()) return;
+    t.inZone = false;
+    latest.current.toPage();
+  });
 }
 
 /**

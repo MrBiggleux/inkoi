@@ -183,6 +183,16 @@
     border-color var(--motion-duration) var(--ease),
     color var(--motion-duration) var(--ease);
 }
+/* Les halos du fond changent avec lui, par leurs deux couleurs (`@property`, themes.css) : sans
+   cela, le fond passait en fondu sous des halos déjà à leur nouvelle couleur. */
+.app {
+  transition:
+    background-color var(--motion-duration) var(--ease),
+    border-color var(--motion-duration) var(--ease),
+    color var(--motion-duration) var(--ease),
+    --halo-1 var(--motion-duration) var(--ease),
+    --halo-2 var(--motion-duration) var(--ease);
+}
 
 /*
  * Barre du document (`editor.css`) : posée sur la coque, entre la barre de titre et la surface de
@@ -885,6 +895,7 @@
   .page-look[data-look-accent] {
   --accent: var(--look-accent-light);
   --on-accent: var(--look-on-accent-light);
+  --accent-strong: color-mix(in srgb, var(--look-accent-light) 85%, black);
 }
 :root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
   .page-look[data-look-accent],
@@ -892,8 +903,11 @@
   .page-look[data-kind='dark'][data-look-accent] {
   --accent: var(--look-accent-dark);
   --on-accent: var(--look-on-accent-dark);
+  --accent-strong: color-mix(in srgb, var(--look-accent-dark) 80%, white);
 }
-/* Jetons dérivés de l'accent, recalculés ici (ceux de `:root` gardent l'accent du thème). */
+/* Jetons dérivés de l'accent, recalculés ici (ceux de `:root` gardent l'accent du thème).
+   L'accent fort l'est plus haut, aux proportions de sa famille (themes.css) : oublié, il laissait
+   les commandes actives d'une page à l'accent du thème sur un fond à l'accent de la page. */
 .page-look[data-look-accent] {
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --selection: color-mix(in srgb, var(--accent) 20%, transparent);

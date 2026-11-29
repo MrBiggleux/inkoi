@@ -562,7 +562,33 @@
  * cas (le coin, où le halo est entier), texte, états et code gardent leurs seuils sur chaque
  * palette et sur chaque teinte de coque (test : halos.test.ts). Tailles en pourcentage de la
  * fenêtre : le halo reste dans son coin sur un téléphone comme sur un grand écran.
+ *
+ * Fondu : la coque (`[data-shell]`) recompose toujours ses halos elle-même, teintée ou non, et
+ * fait passer leurs deux couleurs de l'une à l'autre en même temps que son fond (`transition` de
+ * `.app`, shell.css). Elles sont pour cela déclarées comme des couleurs (`@property`) : une
+ * variable ordinaire change d'un coup, et un dégradé ne s'interpole pas. Un moteur sans
+ * `@property` garde le changement immédiat.
+ *
+ * Aucune des trois variables n'est héritée : elles changent à chaque image du fondu, et une
+ * variable héritée ferait recalculer le style de toute la page avec elles (mesuré sur un document
+ * de 2 000 blocs : 64 ms de recalcul au lieu de 26 ms). Chaque élément qui peint des halos les
+ * compose donc lui-même, par cette règle.
  */
+@property --halo-1 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --halo-2 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --halos {
+  syntax: '*';
+  inherits: false;
+}
+[data-shell],
 :root,
 [data-palette],
 [data-shell-tint] {
@@ -588,7 +614,8 @@
    y compris là où ils seraient recomposés. */
 :is([data-halos='off'], [data-palette^='contraste'], [data-forced='on']),
 :is([data-halos='off'], [data-palette^='contraste'], [data-forced='on'])
-  :is([data-palette], [data-shell-tint]) {
+  :is([data-palette], [data-shell-tint]),
+:is([data-halos='off'], [data-palette^='contraste'], [data-forced='on']) [data-shell] {
   --halos: none;
 }
 
