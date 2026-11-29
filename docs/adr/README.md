@@ -25,3 +25,4 @@ statut **proposé** tant que l'auteur ne l'a pas validée ; elle passe alors à 
 | [0017](0017-espaces.md)                               | Espaces : plusieurs arborescences dans une même base                         | accepté             |
 | [0018](0018-versions-des-pages.md)                    | Historique des versions des pages : instantanés dédupliqués                  | accepté             |
 | [0019](0019-coque-immersive.md)                       | Coque immersive : l'interface suit la page, palettes propres à Inkoi         | accepté             |
+| [0020](0020-images-en-pieces-jointes.md)              | Images des documents : en pièces jointes, plus dans le contenu               | accepté             |

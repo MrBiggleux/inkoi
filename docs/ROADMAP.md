@@ -92,6 +92,8 @@ flowchart LR
   D3 --> Q1[Q1 Capture d'idées]
   B2 --> Q1
   D5 --> Q1
+  B1 --> M1[M1 Images des documents]
+  B3 --> M1
 ```
 
 ## 3. Règles de découpage
@@ -116,43 +118,44 @@ flowchart LR
 
 ## 4. Épiques
 
-| Code | Épique                                                           | Phase | Domaine         | ADR              |
-| ---- | ---------------------------------------------------------------- | ----- | --------------- | ---------------- |
-| F0   | Correctifs de sécurité immédiats                                 | 1     | core            | —                |
-| F1   | Outillage, CI et publication de la suite                         | 1     | ci              | 0011, 0014       |
-| F2   | Contrat interface ↔ moteur et mode démo                          | 1     | foundations     | 0002, 0004       |
-| F3   | Langues : FR, EN, serbe latin                                    | 1     | i18n            | 0001             |
-| F4   | Thèmes du Bestiaire et accessibilité                             | 1     | a11y, ui        | 0010             |
-| F5   | Trousseau et IA multi-fournisseurs                               | 1     | ai, foundations | 0001             |
-| F6   | Mises à jour, raccourcis, aide et notes de version               | 1     | foundations     | 0011             |
-| F7   | Renommage en Inkoi et entrée sur le site du Bestiaire            | 1     | ci, cross-repo  | 0011, 0015       |
-| D0   | Socle minimal du cœur : migrations sûres, métadonnées, corbeille | 2     | core            | 0003             |
-| D1   | Coque à panneaux ancrables et finitions                          | 2     | ui              | 0013             |
-| D2   | Bibliothèque de carnets et dossiers élégants                     | 2     | ui              | —                |
-| D3   | Accueil personnel                                                | 2     | ui              | —                |
-| D4   | Personnalisation par objet                                       | 2     | ui              | 0010             |
-| B1   | Modèle de domaine typé et performances                           | 3     | core            | 0003, 0006, 0007 |
-| B2   | Relations, tâches, recherche plein texte                         | 3     | core            | 0003             |
-| B3   | Synchronisation bloc par bloc                                    | 3     | storage         | 0005             |
-| C4a  | IA d'écriture                                                    | 3     | ai              | —                |
-| C5   | Carnets façon GoodNotes                                          | 4     | ink, mobile     | 0009             |
-| D5   | Journal intime                                                   | 4     | journal         | 0012             |
-| D6   | Bullet journal                                                   | 4     | journal         | —                |
-| D7   | Autres usages et refonte des modèles                             | 4     | ui              | —                |
-| C1   | Diagrammes                                                       | 5     | diagrams        | 0008             |
-| C2   | Projets, roadmap et relations entre bases                        | 6     | projects        | —                |
-| C3   | Connecteur GitHub                                                | 6     | github          | 0001             |
-| C4b  | Outils IA et MCP                                                 | 6     | ai, connectors  | —                |
-| C6   | Tableaux de bord                                                 | 7     | dashboards      | 0006             |
-| C7   | Connecteur Jira étendu                                           | 1     | connectors      | 0006, 0007       |
-| C8   | Connecteur Confluence                                            | 1     | connectors      | 0006, 0007       |
-| C9   | Connecteur Google Agenda                                         | 1     | connectors      | 0006, 0007       |
-| C10  | Import depuis Notion                                             | 1     | connectors      | 0006             |
-| L1   | Projets Livre                                                    | 4     | editor, core    | 0016             |
-| E1   | Espaces et arborescence                                          | 4     | ui, core        | 0017             |
-| V1   | Historique des versions                                          | 7     | core, storage   | 0018             |
-| I1   | Coque immersive                                                  | 2     | ui, a11y        | 0019             |
-| Q1   | Capture d'idées                                                  | 4     | ui, core        | —                |
+| Code | Épique                                                           | Phase | Domaine               | ADR              |
+| ---- | ---------------------------------------------------------------- | ----- | --------------------- | ---------------- |
+| F0   | Correctifs de sécurité immédiats                                 | 1     | core                  | —                |
+| F1   | Outillage, CI et publication de la suite                         | 1     | ci                    | 0011, 0014       |
+| F2   | Contrat interface ↔ moteur et mode démo                          | 1     | foundations           | 0002, 0004       |
+| F3   | Langues : FR, EN, serbe latin                                    | 1     | i18n                  | 0001             |
+| F4   | Thèmes du Bestiaire et accessibilité                             | 1     | a11y, ui              | 0010             |
+| F5   | Trousseau et IA multi-fournisseurs                               | 1     | ai, foundations       | 0001             |
+| F6   | Mises à jour, raccourcis, aide et notes de version               | 1     | foundations           | 0011             |
+| F7   | Renommage en Inkoi et entrée sur le site du Bestiaire            | 1     | ci, cross-repo        | 0011, 0015       |
+| D0   | Socle minimal du cœur : migrations sûres, métadonnées, corbeille | 2     | core                  | 0003             |
+| D1   | Coque à panneaux ancrables et finitions                          | 2     | ui                    | 0013             |
+| D2   | Bibliothèque de carnets et dossiers élégants                     | 2     | ui                    | —                |
+| D3   | Accueil personnel                                                | 2     | ui                    | —                |
+| D4   | Personnalisation par objet                                       | 2     | ui                    | 0010             |
+| B1   | Modèle de domaine typé et performances                           | 3     | core                  | 0003, 0006, 0007 |
+| B2   | Relations, tâches, recherche plein texte                         | 3     | core                  | 0003             |
+| B3   | Synchronisation bloc par bloc                                    | 3     | storage               | 0005             |
+| C4a  | IA d'écriture                                                    | 3     | ai                    | —                |
+| C5   | Carnets façon GoodNotes                                          | 4     | ink, mobile           | 0009             |
+| D5   | Journal intime                                                   | 4     | journal               | 0012             |
+| D6   | Bullet journal                                                   | 4     | journal               | —                |
+| D7   | Autres usages et refonte des modèles                             | 4     | ui                    | —                |
+| C1   | Diagrammes                                                       | 5     | diagrams              | 0008             |
+| C2   | Projets, roadmap et relations entre bases                        | 6     | projects              | —                |
+| C3   | Connecteur GitHub                                                | 6     | github                | 0001             |
+| C4b  | Outils IA et MCP                                                 | 6     | ai, connectors        | —                |
+| C6   | Tableaux de bord                                                 | 7     | dashboards            | 0006             |
+| C7   | Connecteur Jira étendu                                           | 1     | connectors            | 0006, 0007       |
+| C8   | Connecteur Confluence                                            | 1     | connectors            | 0006, 0007       |
+| C9   | Connecteur Google Agenda                                         | 1     | connectors            | 0006, 0007       |
+| C10  | Import depuis Notion                                             | 1     | connectors            | 0006             |
+| L1   | Projets Livre                                                    | 4     | editor, core          | 0016             |
+| E1   | Espaces et arborescence                                          | 4     | ui, core              | 0017             |
+| V1   | Historique des versions                                          | 7     | core, storage         | 0018             |
+| I1   | Coque immersive                                                  | 2     | ui, a11y              | 0019             |
+| Q1   | Capture d'idées                                                  | 4     | ui, core              | —                |
+| M1   | Images des documents                                             | 3     | core, editor, storage | 0020             |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -639,6 +642,23 @@ cinq issues sont indépendantes.
   garde-fous de `inkoi-links`.
 - `feat(core): ajouter une note rapide depuis une ligne de commande` (M). `inkoi --capture`, ajout seul dans
   « Notes rapides », désactivé par défaut ; le serveur MCP reste en lecture seule.
+
+### Images des documents (ADR 0020, accepté)
+
+**M1. Images des documents** : sortir les images du contenu des pages. Ajoutée le 29 novembre 2026, après la
+comparaison des pages importées de Craft (une page de 22 Mo, dont 22 d'images incorporées) ; ADR 0020 accepté le
+même jour (allègement des pages existantes à la demande, fichier d'origine gardé jusqu'à 5 Mio, images distantes
+téléchargées).
+
+- `feat(editor): le bloc image cite une pièce jointe` (M). Attribut `attachment` sur le nœud image, rendu,
+  moteur de démonstration, comportement d'un ancien appareil.
+- `feat(export): les exports lisent une image en pièce jointe` (M, M1.1). Markdown, HTML, Word, PDF et livre.
+- `feat(editor): images ajoutées à la main en pièces jointes` (S, M1.2). Commande « / », collage et
+  glisser-déposer.
+- `feat(import): images importées en pièces jointes` (L, M1.2). Tous les importeurs, images distantes
+  téléchargées, plus de limite de 2 Mio.
+- `feat(core): alléger les pages et avertir de leur poids` (M, M1.2). Action « Alléger les pages », avertissement
+  au-delà de 2 Mo, mesure de performance.
 
 ### Plus tard
 

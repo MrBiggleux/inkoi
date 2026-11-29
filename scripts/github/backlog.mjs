@@ -706,6 +706,23 @@ export const epiques = [
     ],
     dependances: ['D3', 'B2', 'D5'],
   },
+  {
+    cle: 'M1',
+    titre: 'Images des documents',
+    phase: 3,
+    domaines: ['core', 'editor', 'storage'],
+    priorite: 'high',
+    adr: ['0020'],
+    objectif:
+      "Sortir les images du contenu des pages : le bloc image cite une pièce jointe, l'éditeur et les importeurs n'incorporent plus rien, les exports savent la lire, et les pages déjà lourdes s'allègent sur demande.",
+    criteres: [
+      "Conforme à l'ADR 0020 (accepté le 29 novembre 2026)",
+      'Aucune perte : une conversion se fait en transaction, après une version de la page ; aucune pièce jointe n’est supprimée',
+      'Aucun export ne perd une image qu’il rendait ; légende, largeur et texte de remplacement gardés',
+      'Enregistrer un document de 2 000 blocs et 50 images ne transmet plus les images',
+    ],
+    dependances: ['B1', 'B3'],
+  },
 ];
 
 /**
@@ -3775,6 +3792,104 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Aucune écriture possible hors de « Notes rapides »',
     ],
     domaines: ['core', 'ai'],
+  },
+  {
+    cle: 'M1.1',
+    epique: 'M1',
+    titre: 'feat(editor): le bloc image cite une pièce jointe',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'Un nœud `image` ne connaît qu’une `data:` ou une adresse `https:` : toute image d’un document est dans son contenu (ADR 0020, constat et §1).',
+    aFaire: [
+      'Attribut `attachment` sur le nœud `image`, validé comme les autres identifiants de pièce jointe ; `src` gardé pour une adresse `https:` et pour les `data:` déjà enregistrées',
+      'Rendu par l’adresse de la pièce jointe, avec le cache d’adresses existant ; légende, largeur, proportions et texte de remplacement inchangés',
+      'Moteur de démonstration : identifiants de pièces jointes avec leur extension, comme le cœur',
+      'Vérifier ce que fait un appareil resté sur une version antérieure quand il reçoit une page au nouveau format, et le noter dans l’issue : il ne doit pas perdre l’image en enregistrant',
+    ],
+    criteres: [
+      'Rien ne change pour une page existante ; aucune image nouvelle n’est encore écrite en pièce jointe (lots suivants)',
+      'Le schéma lu par les importeurs et celui de l’éditeur restent identiques (tests de schéma)',
+    ],
+    domaines: ['editor', 'core'],
+  },
+  {
+    cle: 'M1.2',
+    epique: 'M1',
+    titre: 'feat(export): les exports lisent une image en pièce jointe',
+    taille: 'M',
+    dependances: ['M1.1'],
+    contexte:
+      'Aucun export de document ne sait lire une pièce jointe : au mieux « 📎 nom », et le livre la laisse disparaître (ADR 0020 §3).',
+    aFaire: [
+      'Un seul lecteur d’image pour les exports de l’interface : `data:`, adresse `https:` ou pièce jointe',
+      'Markdown et HTML : image incorporée au moment de l’export ; Word et PDF : octets de la pièce jointe ; impression comprise',
+      'Livre (Typst, EPUB) : par le lecteur de pièces jointes qui sert déjà aux recettes',
+    ],
+    criteres: [
+      'Aucun export ne perd une image qu’il rendait ; un test par format avec une image en pièce jointe',
+      'Une pièce jointe absente du disque donne un export complet, avec le texte de remplacement à sa place',
+    ],
+    domaines: ['editor', 'core'],
+  },
+  {
+    cle: 'M1.3',
+    epique: 'M1',
+    titre: 'feat(editor): images ajoutées à la main en pièces jointes',
+    taille: 'S',
+    dependances: ['M1.2'],
+    contexte:
+      'Une image collée, déposée ou insérée par « / » finit toujours en `data:` dans le contenu, sans limite de poids (ADR 0020 §2).',
+    aFaire: [
+      'Commande « / », collage et glisser-déposer : image préparée, puis enregistrée en pièce jointe ; l’éditeur n’écrit plus de `data:`',
+      'Fichier d’origine gardé jusqu’à 5 Mio, réduit au-delà ; GIF et SVG enregistrés tels quels',
+      'Annuler et rétablir, copier-coller d’un bloc image entre deux pages, fonctionnement hors ligne',
+    ],
+    criteres: [
+      'Coller une image de 4 Mo n’alourdit pas le contenu de la page',
+      'Le focus et la légende se comportent comme avant',
+    ],
+    domaines: ['editor'],
+  },
+  {
+    cle: 'M1.4',
+    epique: 'M1',
+    titre: 'feat(import): images importées en pièces jointes',
+    taille: 'L',
+    dependances: ['M1.2'],
+    contexte:
+      'Les importeurs incorporent toute image de 2 Mio ou moins, et celles qu’ils ont pu réduire : une page importée de Craft pèse 22 Mo (ADR 0020, constat).',
+    aFaire: [
+      'Tous les importeurs (Notion par export et par API, Craft par export et par API, Markdown, Obsidian, Evernote, Keep, Word et Google Docs, OneNote) : une image devient une pièce jointe citée par le nœud image',
+      'La limite de 2 Mio disparaît ; fichier d’origine gardé jusqu’à 5 Mio, réduit au-delà',
+      'Images distantes d’un import par l’API : téléchargées dans les limites et les permissions du connecteur ; une image injoignable reste une adresse et figure au rapport',
+      'Identifiants stables pour le réimport Craft ({{C10.3}}) : pas de fichier en double',
+    ],
+    criteres: [
+      'Une page importée se relit hors ligne, images comprises',
+      'Tests des importeurs à jour ; le moteur de démonstration fait de même',
+    ],
+    domaines: ['core', 'connectors'],
+  },
+  {
+    cle: 'M1.5',
+    epique: 'M1',
+    titre: 'feat(core): alléger les pages et avertir de leur poids',
+    taille: 'M',
+    dependances: ['M1.2'],
+    contexte:
+      'Les pages déjà importées gardent leurs images incorporées, et rien n’avertit du poids d’une page (ADR 0020 §4 et §5).',
+    aFaire: [
+      'Action « Alléger les pages » (Réglages › Données) : une page ou toutes, une page à la fois, en transaction, après une version « avant une conversion » ; deux images identiques donnent une seule pièce jointe',
+      'Interruptible et reprenable ; proposée seulement quand tous les appareils du coffre sont à jour, si {{M1.1}} montre que c’est nécessaire',
+      'Avertissement quand le contenu d’une page dépasse 2 Mo, avec l’action d’allègement',
+      'Mesure ajoutée à `examples/perf` et à `docs/PERFORMANCE.md` : enregistrer un document de 2 000 blocs et 50 images ; `docs/ARCHITECTURE.md` corrigé (mentions périmées des pièces jointes)',
+    ],
+    criteres: [
+      'Une page de 22 Mo passe sous 1 Mo sans perdre une image ni sa légende',
+      'Un appareil qui reçoit la page allégée garde sa version d’avant',
+    ],
+    domaines: ['core', 'storage'],
   },
 ];
 
