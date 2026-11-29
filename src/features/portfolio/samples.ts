@@ -10,7 +10,7 @@ const ink = (id: (typeof TEXT_COLORS)[number]['id']) => TEXT_COLORS.find((c) => 
  * Illustration abstraite pour la démo, en SVG (aucun fichier ni ressource extérieure) : un
  * dégradé et quelques formes aux couleurs de contenu d’Inkoi.
  */
-function artwork(
+export function artworkSvg(
   from: string,
   to: string,
   width: number,
@@ -32,9 +32,14 @@ function artwork(
             const y = Math.floor(i / 4) * (height / 4);
             return `<rect x="${x + 6}" y="${y + 6}" width="${width / 4 - 12}" height="${height / 4 - 12}" rx="10" fill="${i % 3 ? to : from}" opacity="${0.35 + (i % 4) * 0.15}"/>`;
           }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}" stop-opacity=".55"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/>${shapes}</svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}" stop-opacity=".55"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/>${shapes}</svg>`;
 }
+
+/** La même illustration en adresse `data:`, pour un `<img>` sans fichier. */
+export const svgDataUrl = (svg: string) =>
+  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+const artwork = (...args: Parameters<typeof artworkSvg>) => svgDataUrl(artworkSvg(...args));
 
 /**
  * Portfolio d'exemple de la démo : images, vidéo, liens et note, avec des étiquettes, écrits dans

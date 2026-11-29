@@ -1,6 +1,8 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type { ReminderNotice } from '../tasks';
 import type { TranscribeProgress } from '../transcribe';
+import { attachmentPathResolver } from '../attachmentId';
+import { BackendError } from './errors';
 import type { Backend, BookProgress } from './index';
 
 /**
@@ -19,6 +21,16 @@ async function transcribeEvents(
       onProgress({ phase: payload.phase, done: payload.done, total: payload.total });
   });
 }
+
+/**
+ * Chemin d'une pièce jointe à afficher. `attachments_path` est une commande synchrone (fil
+ * principal du moteur) : le dossier n'est demandé qu'une fois, pas à chaque image d'un document
+ * (ADR 0020).
+ */
+const attachmentPath = attachmentPathResolver(
+  (id) => invoke<string>('attachments_path', { id }),
+  (id) => new BackendError('invalidAttachment', id),
+);
 
 /** Avancement d'un aperçu ou d'un export de livre (`inkoi://book-progress`, L1.5). */
 async function bookEvents(
@@ -175,7 +187,7 @@ export const tauriBackend: Backend = {
   },
   transcribeCancel: (opId) => invoke('transcribe_cancel', { opId }),
   // Protocole `asset:` : le webview lit le fichier en continu (vidéos longues comprises).
-  attachmentUrl: async (id) => convertFileSrc(await invoke<string>('attachments_path', { id })),
+  attachmentUrl: async (id) => convertFileSrc(await attachmentPath(id)),
   async openAttachment(id) {
     const { openPath } = await import('@tauri-apps/plugin-opener');
     await openPath(await invoke<string>('attachments_path', { id }));

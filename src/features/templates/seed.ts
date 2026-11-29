@@ -7,6 +7,7 @@ import {
 } from '@/features/diagram/samples';
 import { inspirationSample } from '@/features/portfolio/samples';
 import { demoDashboard, linkDemoDashboard } from '@/features/dashboard/samples';
+import { attachedImagesSample } from '@/features/editor/samples';
 import type { DatabaseContent } from '@/features/database/model';
 import { demoProject, linkDemoProject } from '@/features/project/samples';
 import { t } from '@/i18n';
@@ -265,7 +266,16 @@ export async function seedWorkspace({ demo = false }: { demo?: boolean } = {}): 
       },
     };
   }
-  const roots = [welcome, tasksTemplate.build(), examples, ...(demo ? [demoExamples()] : [])];
+  const roots = [welcome, tasksTemplate.build(), examples];
+  if (demo) {
+    // Page d'essai des images en pièces jointes (ADR 0020), à la suite des exemples : ses
+    // illustrations sont enregistrées dans le moteur avant la page qui les cite.
+    const folder = demoExamples();
+    roots.push({
+      ...folder,
+      children: [...(folder.children ?? []), await attachedImagesSample()],
+    });
+  }
   for (const page of roots) await createTree(page, null);
   if (demo) {
     await linkDemoProject();

@@ -16,6 +16,7 @@ import {
   Files,
   FileText,
   FileVideo,
+  ImageOff,
   ImagePlus,
   Link2,
   Paperclip,
@@ -36,12 +37,14 @@ import {
 } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
 import { pickImageFile, prepareImage } from '@/lib/files';
+import { useAttachmentAddress } from '@/lib/useAttachmentUrl';
 import { toast } from '@/store/toasts';
 import { AudioPlayer } from '@/features/voice/AudioPlayer';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { TranscriptBlock } from '@/features/voice/transcript';
 import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
+import { imageAttachment, imageDisplay } from './imageSource';
 import './media.css';
 import { describeError, t as translate, useT } from '@/i18n';
 
@@ -173,11 +176,16 @@ function DropZone({
 
 function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
   const t = useT();
-  const src = node.attrs.src as string | null;
   const width = (node.attrs.width as number | null) ?? 100;
+  const alt = (node.attrs.alt as string | null) ?? '';
   const [busy, setBusy] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<number | null>(null);
+  // Image en pièce jointe (ADR 0020) : son adresse vient du cache de la séance, sans requête à
+  // chaque rendu. `unreadable` : adresse que le webview n'a pas pu lire (fichier absent du disque).
+  const address = useAttachmentAddress(imageAttachment(node.attrs));
+  const [unreadable, setUnreadable] = useState<string | null>(null);
+  const display = imageDisplay(node.attrs, address, !!address.url && unreadable === address.url);
 
   const load = async (file: File) => {
     if (!file.type.startsWith('image/')) return toast(t('editor.media.notImage'), 'error');
@@ -219,7 +227,7 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
     handle.addEventListener('pointerup', up, { once: true });
   };
 
-  if (!src) {
+  if (display.state === 'empty') {
     return (
       <NodeViewWrapper className="media-block">
         {busy ? (
@@ -231,23 +239,52 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
     );
   }
 
+  const shown = display.state === 'shown' ? display : null;
+  const sized = !!(draft ?? node.attrs.width);
   return (
     <NodeViewWrapper className={`media-block image-block${selected ? ' selected' : ''}`}>
       {/* Sans largeur choisie, l'image garde sa taille réelle (sans dépasser la colonne). */}
       <figure
         ref={frame}
-        className={(draft ?? node.attrs.width) ? 'sized' : ''}
-        style={(draft ?? node.attrs.width) ? { width: `${draft ?? width}%` } : undefined}
+        className={`${sized ? 'sized' : ''}${shown ? '' : ' unavailable'}`.trim()}
+        style={sized ? { width: `${draft ?? width}%` } : undefined}
         data-drag-handle
       >
-        <img src={src} alt={node.attrs.alt ?? ''} draggable={false} />
-        <span
-          className="image-resizer"
-          contentEditable={false}
-          title={t('editor.media.resize')}
-          onPointerDown={resize}
-          onDoubleClick={() => updateAttributes({ width: null })}
-        />
+        {shown ? (
+          <>
+            <img
+              src={shown.src}
+              alt={alt}
+              draggable={false}
+              onError={shown.from === 'attachment' ? () => setUnreadable(shown.src) : undefined}
+            />
+            <span
+              className="image-resizer"
+              contentEditable={false}
+              title={t('editor.media.resize')}
+              onPointerDown={resize}
+              onDoubleClick={() => updateAttributes({ width: null })}
+            />
+          </>
+        ) : (
+          // Pièce jointe pas encore lue (cadre vide, un instant) ou introuvable : le bloc reste,
+          // avec son texte de remplacement et sa légende ; rien n'est retiré du document.
+          <div
+            className="image-missing"
+            contentEditable={false}
+            aria-busy={display.state === 'pending' || undefined}
+          >
+            {display.state === 'missing' && (
+              <>
+                <ImageOff size={18} aria-hidden />
+                <span className="image-missing-text">
+                  {t('editor.media.imageMissing')}
+                  {alt && <span className="image-missing-alt">{alt}</span>}
+                </span>
+              </>
+            )}
+          </div>
+        )}
         {draft !== null && (
           <span className="image-size">{t('editor.media.widthPercent', { value: draft })}</span>
         )}
@@ -264,18 +301,36 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
   );
 }
 
-/** Image avec légende et largeur réglable ; stockée dans le document (réduite à l'import). */
+/**
+ * Image avec légende et largeur réglable. Elle cite une pièce jointe (`attachment`, ADR 0020) ou
+ * porte une adresse dans `src` : `https:`, ou `data:` pour les images enregistrées dans le
+ * document (réduites à l'import). Règles de lecture : `imageSource.ts`.
+ */
 export const ImageBlock = Image.extend({
   draggable: true,
 
   addAttributes() {
     return {
       ...this.parent?.(),
+      // Identifiant de la pièce jointe (`uuid.ext`). Gardé tel quel : sa forme est vérifiée à
+      // l'usage (`imageAttachment`), jamais en réécrivant le document.
+      attachment: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('data-attachment') || null,
+        renderHTML: (attrs) =>
+          attrs.attachment ? { 'data-attachment': attrs.attachment as string } : {},
+      },
       caption: { default: null, parseHTML: (el) => el.getAttribute('data-caption') },
       width: { default: null, parseHTML: (el) => Number(el.getAttribute('data-width')) || null },
       // Hauteur / largeur de l'image d'origine : sert à la dimensionner dans les exports Word et PDF.
       ratio: { default: null },
     };
+  },
+
+  parseHTML() {
+    // Une image en pièce jointe n'a pas de `src` : copier-coller et glisser d'un bloc entre deux
+    // pages la reconnaissent à `data-attachment`.
+    return [...(this.parent?.() ?? []), { tag: 'img[data-attachment]' }];
   },
 
   renderHTML({ node, HTMLAttributes }) {

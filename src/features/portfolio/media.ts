@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { attachmentUrl, saveAttachment } from '@/lib/attachments';
+import { saveAttachment } from '@/lib/attachments';
 import type { PortfolioItem } from './model';
 import { itemFromAttachment } from './ops';
 
@@ -56,23 +55,6 @@ export function pickFiles(): Promise<File[]> {
   });
 }
 
-// Adresses des pièces jointes, résolues une fois par session.
-const urls = new Map<string, Promise<string>>();
-
-/** Adresse affichable d'une pièce jointe (`asset:` dans l'application, `blob:` en démo). */
-export function useAttachmentUrl(id: string | undefined): string | null {
-  const [resolved, setResolved] = useState<{ id: string; url: string } | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    if (!urls.has(id)) urls.set(id, attachmentUrl(id));
-    urls.get(id)!.then(
-      (url) => !cancelled && setResolved({ id, url }),
-      () => urls.delete(id),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-  return id && resolved?.id === id ? resolved.url : null;
-}
+// Adresses des pièces jointes : cache de séance commun (`lib/useAttachmentUrl.ts`), réexporté
+// pour les écrans qui l'importent d'ici (carnets, bases, portfolio).
+export { useAttachmentUrl } from '@/lib/useAttachmentUrl';

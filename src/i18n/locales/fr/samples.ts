@@ -633,6 +633,25 @@ export const samples = {
       },
     },
     board: 'Rétrospective du sprint',
+    /** Page d'essai du bloc image qui cite une pièce jointe (ADR 0020). */
+    images: {
+      title: 'Images en pièces jointes',
+      intro:
+        'Page d’essai : le bloc image cite une pièce jointe au lieu de porter l’image dans le contenu de la page.',
+      attached: 'En pièce jointe, avec légende et largeur',
+      attachedAlt: 'Phare au crépuscule',
+      attachedCaption: 'Rangé en pièce jointe',
+      natural: 'En pièce jointe, à sa taille réelle',
+      naturalAlt: 'Vagues',
+      missing: 'Pièce jointe absente de cet appareil',
+      missingAlt: 'Carte du port',
+      missingCaption: 'La légende reste',
+      inline: 'Dans le contenu de la page',
+      inlineAlt: 'Mosaïque',
+      inlineCaption: 'Enregistrée dans la page',
+      outro:
+        'Légende, largeur et texte de remplacement se règlent comme pour une image du contenu.',
+    },
   },
 
   /** Diagramme d'exemple : demande de congés. */

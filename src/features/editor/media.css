@@ -61,6 +61,41 @@
     0 0 0 2px var(--accent),
     0 0 0 5px var(--accent-soft);
 }
+/* Image en pièce jointe pas encore lue (cadre vide, un instant) ou introuvable sur cet appareil. */
+.image-block figure.unavailable:not(.sized) {
+  width: 100%;
+}
+.image-missing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: calc(var(--space) * 7);
+  padding: 16px 18px;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+}
+.image-missing svg {
+  flex: none;
+}
+.image-missing-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.image-missing-alt {
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.image-block.selected .image-missing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
 .image-resizer {
   position: absolute;
   right: -6px;

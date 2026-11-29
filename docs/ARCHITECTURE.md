@@ -117,7 +117,8 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   avec identifiant stable ; durée lue dans le texte, `recipes/steps.ts` ; minuteurs hors document, `recipes/timers.ts`),
   `callout` (emoji, vide sans icône, teinte, `look` : fond et cadre par défaut, cadre, bordure gauche avec ou sans
   fond ; modèles Info, Astuce… dans `callouts.ts`, aussi en commandes « / »), `columns` > `column` (largeurs relatives dans
-  `widths`), tables TipTap, `image` (`data:` PNG/JPEG réduite à 1800 px, `width` en %, `caption`), `attachment`
+  `widths`), tables TipTap, `image` (pièce jointe citée par `attachment`, ou adresse dans `src` ; `width` en %,
+  `caption`, `ratio` ; voir « Images des documents » ci-dessous), `attachment`
   (référence `{ id, name, mime, size }`), `pageLink` (sous-page) et `pageMention` (`[[`, en ligne). Les titres des
   pages liées sont lus en direct dans l'arborescence ; l'attribut `title` n'est qu'une copie pour l'export. Les
   rétroliens viennent de l'index `links` du cœur (#96, voir plus bas). L'attribut global `background` (`data-bg`)
@@ -149,10 +150,33 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
 - `dragDropEnabled: false` (tauri.conf.json) : sinon Tauri capte tous les glisser-déposer du WebView pour ses
   événements de fichiers (sous macOS, WebKit ne reçoit alors plus ni `dragover` ni `drop`) ; les fichiers déposés
   depuis le Finder ou l'Explorateur arrivent ainsi dans l'éditeur par le glisser-déposer HTML5.
-- **Pièces jointes** : hors du JSON des pages. Sur desktop, commande `save_attachment` (corps binaire brut, nom dans
-  l'en-tête `x-name`) → `<données de l'app>/attachments/<uuid>.<ext>` ; lecture par le protocole `asset:` (portée
-  limitée à ce dossier, `convertFileSrc`), ouverture par l'application du système (`opener`, même portée). Navigateur :
-  magasin `attachments` d'IndexedDB (version 2) et URL `blob:`.
+- **Pièces jointes** : hors du JSON des pages. Dans l'application, commande `attachments_save` (corps binaire brut,
+  nom dans l'en-tête `x-name`) → `<données de l'app>/attachments/<uuid>.<ext>` ; lecture par le protocole `asset:`
+  (portée limitée à ce dossier, `convertFileSrc`), ouverture par l'application du système (`opener`, même portée).
+  Moteur de démonstration : en mémoire, mêmes identifiants `uuid.ext` (`lib/attachmentId.ts`, règles du cœur
+  `is_attachment_id` et `new_attachment_id`), adresses `blob:` dont le type se lit sur l'extension. Aucune pièce
+  jointe n'est supprimée.
+  - **Adresses** (`lib/useAttachmentUrl.ts`) : résolues une fois par séance et par identifiant, pour les carnets, le
+    portfolio, les bases et les images des documents ; une adresse connue est rendue dès le premier rendu.
+    `attachments_path` est une commande synchrone : `tauri.ts` ne l'appelle qu'une fois, pour le dossier, puis déduit
+    les autres chemins (`attachmentPathResolver`, qui vérifie l'identifiant comme le moteur). Un document de cinquante
+    images fait donc une demande, pas cinquante.
+- **Images des documents** (ADR 0020, `features/editor/media.tsx`, `imageSource.ts`) : le nœud `image` cite une pièce
+  jointe par `attachment` (son identifiant), ou porte une adresse dans `src` : `https:`, ou `data:` (PNG/JPEG réduite
+  à 1800 px) pour les images enregistrées dans le contenu. Un nœud porte l'un ou l'autre. Tant que les lots M1.3 et
+  M1.4 ne sont pas faits, l'éditeur et les importeurs écrivent encore des `data:`.
+  - Lecture, sans jamais réécrire le document : pièce jointe d'abord, `src` si elle manque (nœud qui porterait les
+    deux) ; un identifiant qui n'en a pas la forme reste dans le document et n'est jamais transformé en chemin.
+  - Pièce jointe absente (inconnue du moteur, fichier pas encore synchronisé) : le bloc reste, avec son texte de
+    remplacement et sa légende, et dit « Image introuvable sur cet appareil ».
+  - HTML (presse-papiers, glisser d'un bloc) : `<img data-attachment="…">` sans `src`.
+  - Recherche : seule la légende est indexée, comme avant. Exports : ils ne lisent pas encore une image en pièce
+    jointe (lot M1.2) ; l'aperçu d'une version, qui passe par l'export HTML, non plus.
+  - **Appareil resté sur une version d'avant** (test `imageAttachment.test.ts`) : son schéma ne connaît pas
+    `attachment`. La page s'y ouvre sans erreur, le bloc image paraît vide, et une frappe loin de l'image ne touche
+    pas l'état Yjs. Mais modifier le bloc image ou un bloc voisin retire l'attribut de l'état Yjs, et la perte se
+    propage aux autres appareils ; le fichier, lui, reste dans les pièces jointes. Aucune image ne doit donc être
+    écrite en pièce jointe (lots M1.3 à M1.5) sans garde-fou pour ces appareils.
 - **Markdown** (`features/editor/markdown.ts`, `@tiptap/markdown`) : le texte brut collé qui ressemble à du Markdown est
   interprété, sauf si le presse-papiers porte déjà du HTML mis en forme ou si le curseur est dans un bloc de code. La
   commande « Interpréter le Markdown » remplace les blocs sélectionnés par leur interprétation.

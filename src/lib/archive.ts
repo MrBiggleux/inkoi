@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { isAttachmentId } from './attachmentId';
 import { BackendError } from './backend/errors';
 import type { Page } from './types';
 
@@ -6,7 +7,8 @@ import type { Page } from './types';
  * Archive « toutes mes données », côté interface : même format que `inkoi_core::archive`
  * (Rust), qui l'importe dans l'application. Écrite par le moteur de démonstration et par la
  * récupération des données de l'ancienne version web (`legacyWeb.ts`). Ce module ne dépend que de
- * `fflate` et des erreurs : le moteur démo peut l'importer (scripts/check-bundle.mjs).
+ * `fflate`, des erreurs et de la règle des identifiants : le moteur démo peut l'importer
+ * (scripts/check-bundle.mjs).
  */
 
 export const ARCHIVE_FORMAT = 'notylus-archive';
@@ -60,13 +62,8 @@ export interface ArchiveContent {
 export const archiveFileName = (date = new Date()) =>
   `inkoi-${date.toISOString().slice(0, 10)}.zip`;
 
-/** Même règle que le cœur (`is_attachment_id`) : aucun chemin ne sort du dossier. */
-export const isAttachmentId = (id: string) =>
-  id.length > 0 &&
-  id.length <= 64 &&
-  !id.startsWith('.') &&
-  !id.includes('..') &&
-  /^[A-Za-z0-9.-]+$/.test(id);
+// Règle des identifiants de pièces jointes : `attachmentId.ts` (réexportée pour les appelants d'ici).
+export { isAttachmentId };
 
 /** Archive ZIP ; les réglages ne doivent contenir aucun secret (filtrés par l'appelant). */
 export function buildArchive(

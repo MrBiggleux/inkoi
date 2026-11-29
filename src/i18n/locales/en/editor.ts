@@ -409,6 +409,7 @@ export const editor: Messages['editor'] = {
     saving: 'Saving the file…',
     saveFailed: 'Unable to save the file: {error}',
     fileMissing: 'File not found on this device.',
+    imageMissing: 'Image not found on this device.',
     openRiskTitle: 'Open this file?',
     openRisk: {
       executable:

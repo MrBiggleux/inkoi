@@ -202,6 +202,26 @@ const INPUTS: Case[] = [
       ],
     },
   },
+  {
+    // ADR 0020 : le nœud image cite une pièce jointe (`attachment`), sans adresse.
+    name: 'image en pièce jointe',
+    input: {
+      type: 'doc',
+      content: [
+        {
+          type: 'image',
+          attrs: {
+            attachment: '3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.png',
+            alt: 'Phare',
+            caption: 'Le phare',
+            width: 60,
+            ratio: 0.625,
+          },
+        },
+        p(text('Après l’image')),
+      ],
+    },
+  },
 ];
 
 const schema = getSchema(documentExtensions('page', true));

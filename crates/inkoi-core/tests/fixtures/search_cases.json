@@ -42,7 +42,8 @@
         { "type": "diagram", "attrs": { "diagram": { "schema": 1, "mode": "flow", "nodes": [
           { "id": "a", "shape": "rounded", "x": 0, "y": 0, "width": 160, "height": 60, "text": "Valider la maquette" },
           { "id": "b", "shape": "rectangle", "x": 0, "y": 120, "width": 160, "height": 60, "text": "" }
-        ], "edges": [{ "id": "e", "source": "a", "target": "b", "label": "oui" }], "ink": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } } } }
+        ], "edges": [{ "id": "e", "source": "a", "target": "b", "label": "oui" }], "ink": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } } } },
+        { "type": "image", "attrs": { "attachment": "3f2a6c1e-0b7d-4c55-9a51-2d2f0c9a6b11.png", "alt": "Croquis", "caption": "Plan du jardin", "width": 60 } }
       ]
     },
     "expected": [
@@ -56,7 +57,8 @@
       { "block": "b8", "text": "Préparer la réunion envoyer le devis" },
       { "block": "b9", "text": "g de farine sel" },
       { "block": "b10", "text": "Cuire 12 min Servir chaud" },
-      { "block": "b11", "text": "Valider la maquette oui" }
+      { "block": "b11", "text": "Valider la maquette oui" },
+      { "block": "b12", "text": "Plan du jardin" }
     ]
   },
   "database": {

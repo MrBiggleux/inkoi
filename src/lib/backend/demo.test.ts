@@ -1,10 +1,12 @@
 // @vitest-environment node
 // fflate sous Node (un seul royaume pour `Uint8Array`, voir archive.test.ts) ; aucun test ici ne
 // touche au DOM.
+import { resolveObjectURL } from 'node:buffer';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { zipSync, type Zippable } from 'fflate';
 import { describe, expect, it } from 'vitest';
+import { isAttachmentId } from '../attachmentId';
 import type { GoogleCalendarConfig, GoogleEvent } from '../googleCalendar';
 import { createDemoBackend, DEMO_ISSUES, DEMO_PAGES, simulateAnswer } from './demo';
 
@@ -31,6 +33,31 @@ describe('moteur de démonstration', () => {
     await demo.deletePage(folder.id);
     expect(await demo.listPages()).toEqual([]);
     await expect(demo.getPage(child.id)).rejects.toMatchObject({ code: 'pageNotFound' });
+  });
+
+  it('pièces jointes : identifiant `uuid.ext` comme le cœur, image servie avec son type', async () => {
+    const demo = createDemoBackend();
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"/>';
+    // Sans type (comme un fichier venu d'une archive) : il se lit sur l'extension.
+    const id = await demo.saveAttachment(new Blob([svg]), 'Phare du soir.SVG');
+    expect(id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.svg$/);
+    expect(isAttachmentId(id)).toBe(true);
+    const url = await demo.attachmentUrl(id);
+    expect(url).toMatch(/^blob:/);
+    const served = resolveObjectURL(url)!;
+    expect(served.type).toBe('image/svg+xml');
+    expect(await served.text()).toBe(svg);
+    // La même adresse à chaque demande.
+    expect(await demo.attachmentUrl(id)).toBe(url);
+    // Un type déjà connu est gardé ; sans extension, l'identifiant est l'UUID seul.
+    const pdf = await demo.saveAttachment(new Blob(['%PDF'], { type: 'application/pdf' }), 'a.pdf');
+    expect(pdf.endsWith('.pdf')).toBe(true);
+    expect(resolveObjectURL(await demo.attachmentUrl(pdf))!.type).toBe('application/pdf');
+    expect(await demo.saveAttachment(new Blob(['x']), 'sans extension')).toMatch(/^[0-9a-f-]{36}$/);
+    // Pièce jointe inconnue : erreur du moteur, que le bloc image montre comme « introuvable ».
+    await expect(
+      demo.attachmentUrl('00000000-0000-4000-8000-000000000000.png'),
+    ).rejects.toMatchObject({ code: 'invalidAttachment' });
   });
 
   it('espaces (E1.3) : une sous-page suit son parent, un espace vide se supprime', async () => {

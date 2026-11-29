@@ -347,6 +347,12 @@ identifiant (`findTask`) au lieu de garder sa position.
   La date est donc lue par l'initialiseur de `useState(() => new Date())`, exécuté une seule fois au montage, puis
   passée à une fonction pure (`galleryFor(date)`), testée sans simuler l'horloge. Côté Angular, c'est la valeur lue
   dans le constructeur ou `ngOnInit`, puis passée à un `pipe` pur.
+- **Un cache partagé se lit par `useSyncExternalStore`, pas par un état** (`lib/useAttachmentUrl.ts`) : les adresses
+  des pièces jointes sont gardées dans une table du module, pour toute la séance. Avec `useState` + `useEffect`, un
+  composant remonté commence toujours vide, puis se redessine quand l'effet a répondu : une image déjà connue
+  clignoterait à chaque fois que ProseMirror recrée son bloc. `useSyncExternalStore(subscribe, lire)` lit la table
+  pendant le rendu et redessine quand elle change : l'adresse connue est là dès le premier rendu. Côté Angular, c'est
+  un service qui expose un `signal`, lu directement par le gabarit.
 - **Ce qui doit être juste à la première image se fait avant `createRoot().render()`** (`app/firstPaint.ts`,
   appelé par `main.tsx`) : `useEffect` s'exécute après que le navigateur a peint. Le thème était posé sur `<html>`
   par un effet de `App` : la première image partait donc sans lui, puis changeait. Il est maintenant posé de façon

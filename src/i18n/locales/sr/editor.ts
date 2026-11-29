@@ -422,6 +422,7 @@ export const editor: Messages['editor'] = {
     saving: 'Čuvanje fajla…',
     saveFailed: 'Fajl nije mogao da se sačuva: {error}',
     fileMissing: 'Fajl nije pronađen na ovom uređaju.',
+    imageMissing: 'Slika nije pronađena na ovom uređaju.',
     openRiskTitle: 'Otvoriti ovu datoteku?',
     openRisk: {
       executable:

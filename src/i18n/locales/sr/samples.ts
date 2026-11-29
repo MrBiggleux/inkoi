@@ -624,6 +624,23 @@ export const samples: Messages['samples'] = {
       },
     },
     board: 'Retrospektiva sprinta',
+    /** Probna stranica za blok slike koji navodi prilog (ADR 0020). */
+    images: {
+      title: 'Slike kao prilozi',
+      intro: 'Probna stranica: blok slike navodi prilog umesto da sliku čuva u sadržaju stranice.',
+      attached: 'Kao prilog, sa natpisom i širinom',
+      attachedAlt: 'Svetionik u sumrak',
+      attachedCaption: 'Sačuvano kao prilog',
+      natural: 'Kao prilog, u stvarnoj veličini',
+      naturalAlt: 'Talasi',
+      missing: 'Prilog nedostaje na ovom uređaju',
+      missingAlt: 'Mapa luke',
+      missingCaption: 'Natpis ostaje',
+      inline: 'U sadržaju stranice',
+      inlineAlt: 'Mozaik',
+      inlineCaption: 'Sačuvano u stranici',
+      outro: 'Natpis, širina i zamenski tekst podešavaju se kao za sliku u sadržaju.',
+    },
   },
 
   leaveFlow: {

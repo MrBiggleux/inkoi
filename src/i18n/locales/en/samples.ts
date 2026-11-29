@@ -627,6 +627,24 @@ export const samples: Messages['samples'] = {
       },
     },
     board: 'Sprint retrospective',
+    /** Test page for the image block that cites an attachment (ADR 0020). */
+    images: {
+      title: 'Images as attachments',
+      intro:
+        'Test page: the image block cites an attachment instead of carrying the image in the page content.',
+      attached: 'As an attachment, with a caption and a width',
+      attachedAlt: 'Lighthouse at dusk',
+      attachedCaption: 'Stored as an attachment',
+      natural: 'As an attachment, at its actual size',
+      naturalAlt: 'Waves',
+      missing: 'Attachment missing from this device',
+      missingAlt: 'Harbour map',
+      missingCaption: 'The caption stays',
+      inline: 'In the page content',
+      inlineAlt: 'Mosaic',
+      inlineCaption: 'Stored in the page',
+      outro: 'Caption, width and alt text work as they do for an image in the content.',
+    },
   },
 
   leaveFlow: {

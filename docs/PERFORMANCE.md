@@ -431,3 +431,26 @@ Build de production, moteur de démonstration, Chromium sans interface, 1 440 ×
 
 Démarrage sur le même build : arborescence visible en 776 ms, 2,2 Mo de JavaScript chargés avant le premier écran, dont
 634 Ko pour les trois langues (`i18n`), chargées ensemble alors qu'une seule sert.
+
+### Images des documents en pièces jointes (ADR 0020, lot M1.1, 29 novembre 2026)
+
+Build de production, moteur de démonstration, Chromium sans interface, 1 440 × 900 ; poste de l'auteur (macOS, Apple Silicon). Un document de
+2 000 blocs (titres, paragraphes, listes) et 50 photos JPEG de 1 600 × 1 000 (26 Mo en tout), ouvert depuis « Tâches » ;
+trois passages. Les mêmes images sont d'abord dans le contenu (`data:`, ce que l'éditeur et les importeurs écrivent
+encore), puis en pièces jointes citées par le nœud image.
+
+| Mesure                                                          |      50 images `data:` | 50 images en pièces jointes |
+| --------------------------------------------------------------- | ---------------------: | --------------------------: |
+| Contenu de la page (JSON envoyé au cœur à chaque pause)         |                35,3 Mo |                     0,79 Mo |
+| Ouverture : du clic aux 2 000 blocs montés et 50 images lues    | 571, puis 198 à 206 ms |      100, puis 107 à 109 ms |
+| Lire et sérialiser le contenu, à chaque enregistrement          |             21 à 22 ms |                1,2 à 1,3 ms |
+| Demandes d'adresse au moteur, première ouverture puis suivantes |                  0 / 0 |   50 / 0 (démo, en mémoire) |
+
+Dans l'application, l'adresse d'une pièce jointe passait par `attachments_path`, commande synchrone (fil principal du
+moteur), une fois par fichier : 50 appels pour ce document. Le dossier n'est plus demandé qu'une fois par séance
+(`attachmentPathResolver`, `lib/attachmentId.ts`) : 1 appel à la première image, puis aucun, y compris pour les
+carnets, les couvertures et les lecteurs de fichiers. Ce compte est établi par test (`attachmentId.test.ts`, moteur
+simulé) ; le temps d'un appel dans l'application n'a pas été mesuré.
+
+La mesure « enregistrer un document de 2 000 blocs et 50 images » du jeu de l'ADR 0007 (côté cœur) reste à ajouter
+au lot M1.5.

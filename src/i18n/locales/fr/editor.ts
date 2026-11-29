@@ -450,6 +450,7 @@ export const editor = {
     saving: 'Enregistrement du fichier…',
     saveFailed: "Impossible d'enregistrer le fichier : {error}",
     fileMissing: 'Fichier introuvable sur cet appareil.',
+    imageMissing: 'Image introuvable sur cet appareil.',
     openRiskTitle: 'Ouvrir ce fichier ?',
     openRisk: {
       executable:
