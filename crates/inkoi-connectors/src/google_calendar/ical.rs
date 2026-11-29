@@ -43,10 +43,12 @@ impl When {
         }
     }
 
-    fn instant(self) -> DateTime<Utc> {
+    /// Instant dans le fuseau `zone` : une journée entière y commence à minuit, comme une date
+    /// seule de l'API (`events::instant`), et une heure locale s'y lit telle quelle.
+    fn instant<Tz: TimeZone>(self, zone: &Tz) -> DateTime<Utc> {
         match self {
             When::Utc(t) => Utc.from_utc_datetime(&t),
-            other => Local
+            other => zone
                 .from_local_datetime(&other.naive())
                 .earliest()
                 .map(|t| t.with_timezone(&Utc))
@@ -54,11 +56,11 @@ impl When {
         }
     }
 
-    fn format(self) -> String {
+    fn format<Tz: TimeZone>(self, zone: &Tz) -> String {
         match self {
             When::Date(d) => d.format("%Y-%m-%d").to_string(),
             When::Utc(t) => format!("{}Z", t.format("%Y-%m-%dT%H:%M:%S")),
-            When::Local(t) => Local
+            When::Local(t) => zone
                 .from_local_datetime(&t)
                 .earliest()
                 .map(|t| t.to_rfc3339())
@@ -268,7 +270,7 @@ fn month_days(year: i32, month: u32, rule: &Rule, start: NaiveDate) -> Vec<Naive
 }
 
 /// Débuts des occurrences d'une récurrence jusqu'à `until` (inclus).
-fn occurrences(start: When, rule: &Rule, until: DateTime<Utc>) -> Vec<When> {
+fn occurrences<Tz: TimeZone>(start: When, rule: &Rule, until: DateTime<Utc>, zone: &Tz) -> Vec<When> {
     let base = start.naive();
     let time = base.time();
     let mut out = Vec::new();
@@ -314,7 +316,8 @@ fn occurrences(start: When, rule: &Rule, until: DateTime<Utc>) -> Vec<When> {
             if at.naive() < base {
                 continue;
             }
-            if rule.until.is_some_and(|u| at.instant() > u.instant()) || at.instant() > until {
+            let instant = at.instant(zone);
+            if rule.until.is_some_and(|u| instant > u.instant(zone)) || instant > until {
                 return out;
             }
             out.push(at);
@@ -345,7 +348,15 @@ struct RawEvent {
 }
 
 /// Évènements d'un fichier iCalendar qui chevauchent `[from, to)`, récurrences développées.
+///
+/// Une journée entière occupe le jour du fuseau de l'ordinateur, de minuit à minuit : elle se
+/// classe comme une date seule de l'API (`events::overlaps`).
 pub fn parse(text: &str, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<CachedEvent> {
+    parse_in(text, from, to, &Local)
+}
+
+/// `parse` dans un fuseau donné : les tests ne dépendent pas de celui de la machine.
+fn parse_in<Tz: TimeZone>(text: &str, from: DateTime<Utc>, to: DateTime<Utc>, zone: &Tz) -> Vec<CachedEvent> {
     let mut raw: Vec<RawEvent> = Vec::new();
     let mut current: Option<RawEvent> = None;
     let mut in_alarm = false;
@@ -400,7 +411,7 @@ pub fn parse(text: &str, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<CachedEv
                         prop.value
                             .split(',')
                             .filter_map(|v| parse_when(v, &prop))
-                            .map(When::instant),
+                            .map(|when| when.instant(zone)),
                     ),
                     "RECURRENCE-ID" => event.recurrence_id = parse_when(prop.value, &prop),
                     "STATUS" => {
@@ -419,7 +430,7 @@ pub fn parse(text: &str, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<CachedEv
         overridden
             .entry(event.uid.as_str())
             .or_default()
-            .insert(event.recurrence_id.unwrap().instant());
+            .insert(event.recurrence_id.unwrap().instant(zone));
     }
 
     let mut out = Vec::new();
@@ -438,18 +449,18 @@ pub fn parse(text: &str, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<CachedEv
             _ => Duration::zero(),
         };
         let starts = match (&event.rule, event.recurrence_id) {
-            (Some(rule), None) => occurrences(start, rule, to),
+            (Some(rule), None) => occurrences(start, rule, to, zone),
             _ => vec![start],
         };
         let skipped = overridden.get(event.uid.as_str());
         let recurring = event.rule.is_some() && event.recurrence_id.is_none();
         for at in starts {
-            let instant = at.instant();
+            let instant = at.instant(zone);
             if recurring && (event.exdates.contains(&instant) || skipped.is_some_and(|s| s.contains(&instant))) {
                 continue;
             }
             let end = at.with_naive(at.naive() + length);
-            let ends = end.instant();
+            let ends = end.instant(zone);
             if instant >= to || (ends <= from && !(ends == instant && instant >= from)) {
                 continue;
             }
@@ -467,8 +478,8 @@ pub fn parse(text: &str, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<CachedEv
                 title: event.summary.clone().unwrap_or_else(|| "(Sans titre)".into()),
                 location: event.location.clone(),
                 url: event.url.clone(),
-                start: at.format(),
-                end: end.format(),
+                start: at.format(zone),
+                end: end.format(zone),
                 all_day,
                 reminders: Some(reminders),
                 tentative: event.tentative,
@@ -481,6 +492,9 @@ pub fn parse(text: &str, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<CachedEv
 
 #[cfg(test)]
 mod tests {
+    use chrono::FixedOffset;
+
+    use super::super::events::overlaps;
     use super::*;
 
     fn at(s: &str) -> DateTime<Utc> {
@@ -499,9 +513,22 @@ SUMMARY:Armistice\r\nEND:VEVENT\r\n\
 BEGIN:VEVENT\r\nDTSTART:20261103T120000Z\r\nDURATION:PT30M\r\nUID:annule@google.com\r\nSTATUS:CANCELLED\r\n\
 SUMMARY:Annulé\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
+    /// Fuseaux fixes des tests : celui de la machine ne doit rien changer à leur résultat.
+    fn paris() -> FixedOffset {
+        FixedOffset::east_opt(3_600).unwrap()
+    }
+
+    fn los_angeles() -> FixedOffset {
+        FixedOffset::west_opt(8 * 3_600).unwrap()
+    }
+
+    fn titles(events: &[CachedEvent]) -> Vec<&str> {
+        events.iter().map(|e| e.title.as_str()).collect()
+    }
+
     #[test]
     fn recurrence_exceptions_et_rappels() {
-        let events = parse(FEED, at("2026-11-01T00:00:00Z"), at("2026-12-01T00:00:00Z"));
+        let events = parse_in(FEED, at("2026-11-01T00:00:00Z"), at("2026-12-01T00:00:00Z"), &Utc);
         let summary: Vec<_> = events.iter().map(|e| (e.start.as_str(), e.title.as_str())).collect();
         assert_eq!(
             summary,
@@ -519,14 +546,85 @@ SUMMARY:Annulé\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         assert_eq!(events[2].end, "2026-11-12");
         // Identifiants stables d'une lecture à l'autre (rappels sans doublon).
         assert_eq!(events[0].id, "hebdo@google.com/20261102T080000Z");
-        let again = parse(FEED, at("2026-11-01T00:00:00Z"), at("2026-12-01T00:00:00Z"));
+        let again = parse_in(FEED, at("2026-11-01T00:00:00Z"), at("2026-12-01T00:00:00Z"), &Utc);
         assert_eq!(events, again);
+        // Heures UTC et journée entière au milieu du mois : le fuseau n'y change rien.
+        for zone in [paris(), los_angeles()] {
+            let elsewhere = parse_in(FEED, at("2026-11-01T00:00:00Z"), at("2026-12-01T00:00:00Z"), &zone);
+            assert_eq!(events, elsewhere, "{zone}");
+        }
     }
 
     #[test]
     fn fenetre_bornee() {
-        let events = parse(FEED, at("2026-11-10T00:00:00Z"), at("2026-11-11T00:00:00Z"));
+        let events = parse_in(FEED, at("2026-11-10T00:00:00Z"), at("2026-11-11T00:00:00Z"), &Utc);
         assert!(events.is_empty(), "{events:?}");
+    }
+
+    /// Le 11 novembre d'une journée entière est celui du fuseau de l'ordinateur : à Paris il
+    /// commence le 10 à 23 h UTC, à Los Angeles le 11 à 8 h UTC.
+    #[test]
+    fn journee_entiere_dans_le_fuseau_de_l_ordinateur() {
+        let window = |from: &str, to: &str, zone: FixedOffset| parse_in(FEED, at(from), at(to), &zone);
+
+        // Paris : la dernière heure UTC du 10 novembre est déjà le 11.
+        assert!(window("2026-11-10T00:00:00Z", "2026-11-10T23:00:00Z", paris()).is_empty());
+        let events = window("2026-11-10T00:00:00Z", "2026-11-11T00:00:00Z", paris());
+        assert_eq!(titles(&events), ["Armistice"]);
+        assert_eq!(
+            (events[0].start.as_str(), events[0].end.as_str()),
+            ("2026-11-11", "2026-11-12")
+        );
+        assert_eq!(
+            titles(&window("2026-11-11T22:00:00Z", "2026-11-11T23:00:00Z", paris())),
+            ["Armistice"]
+        );
+        assert!(window("2026-11-11T23:00:00Z", "2026-11-12T23:00:00Z", paris()).is_empty());
+
+        // Los Angeles : le 11 novembre n'a pas commencé à minuit UTC, et dure jusqu'au 12 à 8 h UTC.
+        assert!(window("2026-11-10T00:00:00Z", "2026-11-11T08:00:00Z", los_angeles()).is_empty());
+        assert_eq!(
+            titles(&window("2026-11-12T00:00:00Z", "2026-11-12T08:00:00Z", los_angeles())),
+            ["Armistice"]
+        );
+        assert!(window("2026-11-12T08:00:00Z", "2026-11-13T00:00:00Z", los_angeles()).is_empty());
+    }
+
+    /// Le cache d'une adresse iCal est relu par `events::overlaps`, comme celui de l'API : les
+    /// deux doivent classer une journée entière de la même façon, quel que soit le fuseau de la
+    /// machine (le seul test qui le lit : il compare, sans rien supposer de lui).
+    #[test]
+    fn journee_entiere_classee_comme_par_l_api() {
+        let text = "BEGIN:VEVENT\nUID:ferie\nDTSTART;VALUE=DATE:20261111\nDTEND;VALUE=DATE:20261112\n\
+SUMMARY:Armistice\nEND:VEVENT\n";
+        let all = parse(text, at("2026-11-01T00:00:00Z"), at("2026-12-01T00:00:00Z"));
+        let [event] = all.as_slice() else { panic!("{all:?}") };
+        // Par quart d'heure, du 9 au 14 novembre : couvre tous les fuseaux, de UTC−12 à UTC+14.
+        let first = at("2026-11-09T00:00:00Z");
+        for quarter in 0..5 * 24 * 4 {
+            let from = first + Duration::minutes(15 * quarter);
+            let to = from + Duration::minutes(15);
+            assert_eq!(
+                !parse(text, from, to).is_empty(),
+                overlaps(event, from, to),
+                "de {from} à {to}"
+            );
+        }
+    }
+
+    /// Une heure flottante (sans `Z` ni `TZID`) est une heure du fuseau de l'ordinateur.
+    #[test]
+    fn heure_flottante_dans_le_fuseau_de_l_ordinateur() {
+        let text = "BEGIN:VEVENT\nUID:f\nDTSTART:20261105T090000\nDTEND:20261105T100000\nSUMMARY:Marché\nEND:VEVENT\n";
+        let (from, to) = (at("2026-11-05T08:00:00Z"), at("2026-11-05T09:00:00Z"));
+        let events = parse_in(text, from, to, &paris());
+        assert_eq!(titles(&events), ["Marché"]);
+        assert_eq!(
+            (events[0].start.as_str(), events[0].end.as_str()),
+            ("2026-11-05T09:00:00+01:00", "2026-11-05T10:00:00+01:00")
+        );
+        // À Los Angeles, 9 h tombe à 17 h UTC : hors de la fenêtre.
+        assert!(parse_in(text, from, to, &los_angeles()).is_empty());
     }
 
     #[test]
@@ -535,7 +633,7 @@ SUMMARY:Annulé\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 RRULE:FREQ=MONTHLY;BYDAY=2MO;UNTIL=20260430T000000Z\nSUMMARY:Club\nEND:VEVENT\n\
 BEGIN:VEVENT\nUID:y\nDTSTART;VALUE=DATE:20250315\nRRULE:FREQ=YEARLY\nSUMMARY:Anniversaire\nEND:VEVENT\n\
 BEGIN:VEVENT\nUID:d\nDTSTART:20260301T060000Z\nRRULE:FREQ=DAILY;INTERVAL=10;COUNT=3\nSUMMARY:Arrosage\nEND:VEVENT\n";
-        let events = parse(text, at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z"));
+        let events = parse_in(text, at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z"), &Utc);
         let starts = |title: &str| {
             events
                 .iter()
