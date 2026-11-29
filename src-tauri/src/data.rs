@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 use inkoi_core::archive::{self, ImportReport, Manifest};
 use inkoi_core::craft;
+use inkoi_core::import::reimport::Reimport;
 use inkoi_core::notion::{self, NotionReport};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -158,11 +159,15 @@ pub async fn data_import_notion(
 
 /// Importe un export Craft (#300) : ZIP d'un dossier ou d'un document en Markdown, ou document
 /// `.md` seul. Mêmes règles que l'import Notion (rien n'est écrasé, une transaction).
+///
+/// `reimport` : les pages déjà importées sont comparées une à une (par identifiant) et mises à
+/// jour, version d'avant gardée (`inkoi_core::import::reimport`) ; sans lui, elles sont ignorées.
 #[tauri::command]
 pub async fn data_import_craft(
     app: AppHandle,
     window: WebviewWindow,
     folder_title: String,
+    reimport: Option<Reimport>,
 ) -> CmdResult<Option<NotionReport>> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     window
@@ -183,7 +188,12 @@ pub async fn data_import_craft(
     let files = attachments_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<NotionReport>> {
         let state = app.state::<AppState>();
-        let existing: HashSet<String> = state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect();
+        // Réimport : tout est converti, puis comparé à la base page par page, sans la lire en
+        // entier. Sinon, les pages déjà là ne sont pas converties.
+        let existing: HashSet<String> = match reimport {
+            Some(_) => HashSet::new(),
+            None => state.db.read(|s| s.list_pages())?.into_iter().map(|p| p.id).collect(),
+        };
         let markdown = path
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"));
@@ -201,7 +211,10 @@ pub async fn data_import_craft(
             other => other.into(),
         })?;
         let store = db::writer(&state)?;
-        Ok(Some(plan.commit(&store, &files, &folder_title)?))
+        Ok(Some(match reimport {
+            Some(mode) => plan.commit_reimport(&store, &files, &folder_title, mode)?,
+            None => plan.commit(&store, &files, &folder_title)?,
+        }))
     })
     .await
     .map_err(|e| err!(Internal).detail(e))?

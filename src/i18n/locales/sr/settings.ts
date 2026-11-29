@@ -88,7 +88,14 @@ export const settings: Messages['settings'] = {
     filesTitle: 'Iz datoteka',
     howTo: 'Kako izvesti?',
     notionHint: 'Stranice, podstranice i baze podataka iz izvoza „Markdown & CSV”.',
-    craftHint: 'Prostori, fascikle i dokumenti izvezeni kao Markdown ili TextBundle.',
+    craftHint:
+      'Ceo prostor: preko Craft Connect API-ja, koji čuva podstranice. Markdown ili TextBundle izvoz ih prepisuje kao tekst u nadređenu stranicu.',
+    reimportUpdate: 'Ažuriraj već uvezene stranice',
+    reimportUpdateHint:
+      'Stranica koju niste menjali u Inkoiju dobija svoju verziju iz Crafta. Njeno mesto, oznake, izgled i veze ka njoj ostaju; prethodna verzija se čuva u istoriji.',
+    reimportReplace: 'Zameni i stranice izmenjene u Inkoiju',
+    reimportReplaceHint:
+      'Inače se zadržavaju i navode u izveštaju. Kada se zamene, njihova trenutna verzija ostaje u istoriji verzija.',
     obsidianHint: 'Ceo trezor: fascikle, beleške, veze [[…]] među beleškama, slike i prilozi.',
     obsidianHowTo:
       'Izaberite fasciklu svog trezora (onu koja sadrži skrivenu fasciklu .obsidian) ili ZIP te fascikle. Veze [[Beleška]], [[Beleška|tekst]] i ![[slika.png]] postaju veze ka stranicama i slike; YAML zaglavlje beleški se uklanja; podešavanja i korpa Obsidiana se zanemaruju. Veza ka nepostojećoj belešci zadržava svoj tekst.',
@@ -132,7 +139,7 @@ export const settings: Messages['settings'] = {
     pdfReport: 'Uvoz PDF-ova',
     onenoteHint:
       'Vaše OneNote sveske, odeljak po odeljak, sa mastilom: preko Microsoft konektora (potreban nalog).',
-    craftApi: 'Iz Craft API-ja (bez izvoza)',
+    craftApi: 'Preko Craft Connect API-ja',
     onenoteOpen: 'Otvori OneNote konektor',
     xlsxTitle: 'Excel, LibreOffice, Numbers',
     xlsxHint:
@@ -228,6 +235,28 @@ export const settings: Messages['settings'] = {
       few: '{count} stranice su već uvezene',
       other: '{count} stranica je već uvezeno',
     },
+    updated: {
+      one: '{count} stranica je ažurirana',
+      few: '{count} stranice su ažurirane',
+      other: '{count} stranica je ažurirano',
+    },
+    kept: {
+      one: '{count} stranica je zadržana (izmenjena u Inkoiju)',
+      few: '{count} stranice su zadržane (izmenjene u Inkoiju)',
+      other: '{count} stranica je zadržano (izmenjene u Inkoiju)',
+    },
+    unchanged: {
+      one: '{count} stranica je nepromenjena',
+      few: '{count} stranice su nepromenjene',
+      other: '{count} stranica je nepromenjeno',
+    },
+    upToDate: 'Sve je već ažurno: ništa nije ponovo upisano.',
+    versionsKept:
+      'Prethodna verzija svake ažurirane stranice je u njenoj istoriji (meni stranice › Istorija verzija).',
+    keptTitle: 'Zadržano kakvo jeste',
+    keptHint: 'Ništa nije obrisano ni prepisano: ove stranice i datoteke su ostale kakve su bile.',
+    alreadyThereUpdate:
+      'Ove stranice već postoje: nisu zamenjene. Da biste ih ažurirali, ponovite uvoz sa uključenim „Ažuriraj već uvezene stranice“.',
     nothing: 'Nema šta da se uveze.',
     alreadyThere:
       'Ove stranice već postoje: nisu zamenjene. Najpre ih obrišite da biste ih ponovo uvezli.',

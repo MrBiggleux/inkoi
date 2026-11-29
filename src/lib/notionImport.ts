@@ -27,7 +27,10 @@ export type ImportIssueCode =
   | 'orphanFile'
   | 'tooLarge'
   | 'unsupportedBlock'
-  | 'viewPartial';
+  | 'viewPartial'
+  | 'keptModified'
+  | 'missingInSource'
+  | 'attachmentDropped';
 
 export interface ImportIssue {
   /** Titre de la page concernée. */
@@ -44,12 +47,26 @@ export interface NotionReport {
   attachments: number;
   /** Pages déjà importées (même identifiant Notion), laissées telles quelles. */
   skipped: number;
-  /** Pages déjà importées mises à jour, après confirmation (connecteur). */
+  /** Pages déjà importées mises à jour, à la demande de l'utilisateur. */
   updated?: number;
+  /** Réimport : identifiants des pages mises à jour (celles qui sont ouvertes sont rechargées). */
+  updatedIds?: string[];
+  /** Réimport : pages gardées parce que modifiées dans Inkoi (nommées dans `issues`). */
+  kept?: number;
+  /** Réimport : pages déjà à jour, ni réécrites ni versionnées. */
+  unchanged?: number;
   folderId: string | null;
   issues: ImportIssue[];
   issuesOmitted: number;
 }
+
+/**
+ * Ce qu'un import fait des pages qu'il a déjà importées (miroir de
+ * `inkoi_core::import::reimport::Reimport`) : `update` met à jour celles qui n'ont pas été
+ * modifiées dans Inkoi, `replace` remplace aussi les autres ; dans les deux cas la version d'avant
+ * est gardée. Sans lui, une page déjà importée n'est pas réécrite.
+ */
+export type Reimport = 'update' | 'replace';
 
 const ISSUE_CODES: ImportIssueCode[] = [
   'htmlKept',
@@ -62,6 +79,9 @@ const ISSUE_CODES: ImportIssueCode[] = [
   'tooLarge',
   'unsupportedBlock',
   'viewPartial',
+  'keptModified',
+  'missingInSource',
+  'attachmentDropped',
 ];
 
 /**

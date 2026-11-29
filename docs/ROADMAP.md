@@ -312,6 +312,10 @@ parallèle, sur le modèle de Jira)
   d'intégration au trousseau, choix des pages, 3 requêtes par seconde au plus (#201).
 - `fix(notion): arborescence, ordre, icônes, fichiers et vues à l'import` (L). Retour de l'auteur
   après un import réel, le 20 novembre 2026 (#286).
+- `feat(import): réimporter met à jour les pages non modifiées` (L, après C10.1). Réglage « Mettre
+  à jour les pages déjà importées » pour Craft (export et API Craft Connect) : empreinte du contenu
+  importé, version « avant un import », page modifiée dans Inkoi gardée et nommée, rien de
+  supprimé ; libellés « Connexions » et « API Craft Connect ». Constat du 29 novembre 2026.
 
 ### Phase 2 — Refonte visuelle
 

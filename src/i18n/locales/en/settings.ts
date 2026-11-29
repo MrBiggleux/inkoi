@@ -89,7 +89,14 @@ export const settings: Messages['settings'] = {
     filesTitle: 'From files',
     howTo: 'How to export?',
     notionHint: 'Pages, subpages and databases from a “Markdown & CSV” export.',
-    craftHint: 'Spaces, folders and documents exported as Markdown or TextBundle.',
+    craftHint:
+      'A whole space: through the Craft Connect API, which keeps sub-pages. A Markdown or TextBundle export copies them as text into the parent page.',
+    reimportUpdate: 'Update pages already imported',
+    reimportUpdateHint:
+      'A page you have not changed in Inkoi takes its Craft version. Its place, tags, appearance and the links to it stay; its earlier version is kept in the history.',
+    reimportReplace: 'Also replace pages changed in Inkoi',
+    reimportReplaceHint:
+      'Otherwise they are kept and named in the report. When replaced, their current version stays in the version history.',
     obsidianHint:
       'A whole vault: folders, notes, [[…]] links between notes, images and attachments.',
     obsidianHowTo:
@@ -133,7 +140,7 @@ export const settings: Messages['settings'] = {
     pdfReport: 'PDF import',
     onenoteHint:
       'Your OneNote notebooks, section by section, with ink: from the Microsoft connector (account required).',
-    craftApi: 'From the Craft API (no export)',
+    craftApi: 'Through the Craft Connect API',
     onenoteOpen: 'Open the OneNote connector',
     xlsxTitle: 'Excel, LibreOffice, Numbers',
     xlsxHint:
@@ -209,6 +216,19 @@ export const settings: Messages['settings'] = {
     databases: { one: '{count} database ({rows})', other: '{count} databases ({rows})' },
     rows: { one: '{count} row', other: '{count} rows' },
     skipped: { one: '{count} page already imported', other: '{count} pages already imported' },
+    updated: { one: '{count} page updated', other: '{count} pages updated' },
+    kept: {
+      one: '{count} page kept (changed in Inkoi)',
+      other: '{count} pages kept (changed in Inkoi)',
+    },
+    unchanged: { one: '{count} page unchanged', other: '{count} pages unchanged' },
+    upToDate: 'Everything is already up to date: nothing was rewritten.',
+    versionsKept:
+      'The earlier version of each updated page is in its history (page menu › Version history).',
+    keptTitle: 'Kept as is',
+    keptHint: 'Nothing was deleted or overwritten: these pages and files stayed as they were.',
+    alreadyThereUpdate:
+      'These pages are already there: they were not replaced. To update them, run the import again with “Update pages already imported”.',
     nothing: 'Nothing to import.',
     alreadyThere:
       'These pages are already there: they were not replaced. Delete them first to import them again.',

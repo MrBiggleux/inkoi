@@ -348,3 +348,83 @@ fn v0_1_pages_can_be_versioned_after_migration() {
         assert_eq!((read.page.title, read.page.kind), (page.title, page.kind));
     }
 }
+
+/// Suivi des pages importées (réimport) : sur une base v0.1 migrée, aucune page n'a d'empreinte.
+/// Un réimport tient donc pour modifiée toute page réécrite depuis sa création, et ne la remplace
+/// que sur demande, version gardée.
+#[test]
+fn v0_1_pages_are_never_overwritten_by_a_reimport_unasked() {
+    use inkoi_core::import::reimport::{decide, Reimport};
+    use inkoi_core::import::{ImportFolder, ImportedPage};
+
+    let (_dir, path) = copy_fixture();
+    let before = raw_pages(&path);
+    let store = SqliteStore::open(&path).unwrap();
+    let tracked: i64 = {
+        let conn = Connection::open(&path).unwrap();
+        conn.query_row("SELECT count(*) FROM page_imports", [], |r| r.get(0))
+            .unwrap()
+    };
+    assert_eq!(tracked, 0);
+    for page in &before {
+        assert_eq!(store.import_fingerprint(&page.id).unwrap(), None, "{}", page.id);
+    }
+    // Un import qui retrouve la page « document » avec un autre contenu.
+    let original = store.get_page("document").unwrap();
+    assert_ne!(original.updated_at, original.created_at);
+    let incoming = || ImportedPage {
+        id: "document".into(),
+        parent_id: None,
+        title: "Document réimporté".into(),
+        icon: None,
+        cover: None,
+        kind: PageKind::Document,
+        content: json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Nouveau texte" }] },
+        ] }),
+        schema: inkoi_core::FIRST_SCHEMA,
+        position: 1.0,
+        created_at: None,
+        updated_at: None,
+    };
+    const FOLDER: ImportFolder<'static> = ImportFolder {
+        title: "Import",
+        icon: "📥",
+        space: None,
+    };
+    let run = |mode| {
+        let decided = decide(&store, vec![incoming()], mode).unwrap();
+        store.transaction(|s| decided.apply(s, FOLDER)).unwrap()
+    };
+    // Dans le doute, gardée : rien n'est écrit.
+    let kept = run(Reimport::Update);
+    assert_eq!(
+        (kept.updated.len(), kept.kept.as_slice(), kept.written.pages),
+        (0, [original.title.clone()].as_slice(), 0)
+    );
+    let untouched = store.get_page("document").unwrap();
+    assert_eq!(
+        (&untouched.content, untouched.updated_at),
+        (&original.content, original.updated_at)
+    );
+    assert!(store.list_versions("document").unwrap().is_empty());
+    // Remplacée sur demande : la version d'avant garde le contenu de la v0.1.
+    let replaced = run(Reimport::Replace);
+    assert_eq!(
+        (replaced.updated.as_slice(), replaced.kept.len()),
+        (["document".to_owned()].as_slice(), 0)
+    );
+    let page = store.get_page("document").unwrap();
+    assert_eq!(page.title, "Document réimporté");
+    assert_eq!(page.parent_id, original.parent_id);
+    let versions = store.list_versions("document").unwrap();
+    assert_eq!(versions.len(), 1);
+    assert_eq!(
+        store.get_version(&versions[0].id).unwrap().page.content,
+        original.content
+    );
+    // Suivie désormais : le même import ne change plus rien.
+    assert!(store.import_fingerprint("document").unwrap().is_some());
+    let again = run(Reimport::Update);
+    assert_eq!((again.updated.len(), again.unchanged, again.kept.len()), (0, 1, 0));
+}

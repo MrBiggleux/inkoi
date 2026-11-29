@@ -521,6 +521,37 @@ Les images `data:` PNG/JPEG sont incorporées dans Word et PDF.
     aux chemins et aux liens relatifs.
   - Le moteur démo convertit en TypeScript (`lib/notionImport.ts`, mêmes règles, Markdown simplifié), testé sur le
     même export fictif (`crates/inkoi-core/tests/fixtures/notion-export/`).
+- **Réimport depuis Craft** (`inkoi_core::import::reimport`, export et API Craft Connect) : un second import ne
+  réécrit une page déjà importée que si l'utilisateur le demande (`Reimport::Update`, paramètre `reimport` de
+  `data_import_craft` et de `craft_import`). Le plan convertit alors tout l'export, puis `Plan::commit_reimport`
+  compare chaque page à celle de la base **par son identifiant** (aucune lecture de toutes les pages) :
+  - **Empreinte** : l'import note dans `page_imports` (migration 22) l'empreinte BLAKE3 du titre et du contenu qu'il
+    écrit, et la page parente dans la source. Une page est « non modifiée dans Inkoi » tant que son empreinte
+    actuelle est celle-là. L'empreinte se calcule sur une forme canonique (`reimport::canonical`) : celle de
+    `ydoc::normalize`, sans les attributs que l'éditeur ajoute avec leur valeur par défaut, sans le titre recopié
+    des liens de page, sans l'état ouvert ou replié des blocs dépliants, sans les paragraphes vides de la fin. Une
+    page seulement ouverte, que l'éditeur a réenregistrée sous sa forme, garde donc son empreinte. La table des
+    valeurs par défaut (`import/editor_defaults.json`) est tenue identique au schéma de l'éditeur par
+    `src/features/editor/editorDefaults.test.ts`.
+  - **Décision** : page identique à la nouvelle conversion, inchangée (ni réécrite, ni versionnée) ; page non
+    modifiée, remplacée (titre et contenu, par `update_page` : état Yjs, liens, tâches et recherche suivent) après
+    une version `before-import` créée même là où les versions automatiques sont coupées ; page modifiée dans
+    Inkoi, gardée et nommée au rapport (`KeptModified`), que la source ait changé ou non, ou remplacée, version
+    gardée, avec `Reimport::Replace`.
+    Identifiant, place, icône choisie, étiquettes, apparence et liens entrants ne changent jamais. Entrée du
+    journal, page devenue d'un autre type, contenu illisible : jamais touchés.
+  - **Pages d'avant ce suivi** (sans empreinte) : tenues pour modifiées dès que `updated_at` diffère de
+    `created_at` (un import écrit les deux dates égales, toute écriture avance la seconde). La première mise à
+    jour, ou une page trouvée identique, leur donne une empreinte.
+  - **Rien n'est supprimé** : une sous-page que la source n'a plus (retrouvée par `source_parent`) et une pièce
+    jointe que la page ne cite plus sont signalées (`MissingInSource`, `AttachmentDropped`) et restent. Les pièces
+    jointes d'un import Craft ont un identifiant stable (chemin, taille et somme de contrôle de l'archive) : le
+    même fichier n'est pas copié deux fois, et seuls les fichiers des pages écrites sont copiés.
+  - **Rapport** : `pages` (créées), `updated` et `updatedIds` (l'interface recharge celles qui sont ouvertes),
+    `kept`, `unchanged` ; les remarques de conversion des pages non écrites sont retirées. Les imports Notion,
+    Markdown et Obsidian ne sont pas concernés : ni empreinte, ni identifiant stable de pièce jointe.
+  - Le suivi est local à l'appareil (ni synchronisé, ni dans l'archive) et suit la page à la corbeille ; supprimée
+    pour de bon, elle l'emporte (`drop_orphan_imports`).
 
 ## Synchronisation
 
@@ -545,8 +576,10 @@ tenu à jour à chaque changement de format.
   0,65 s (100 par minute et par espace au plus chez Craft), reprise sur `429` (`Retry-After`), annulable.
   `inkoi_core::craft::connect` range chaque document comme un export : les sous-pages `<page>` / `<card>`
   deviennent `X/<id>.md` liés depuis `X.md`, puis `plan_connect` suit le chemin de l'export (mêmes conversions,
-  identifiants tirés des identifiants Craft, rien n'est réécrit au second import). Rien n'est écrit avant la fin de
-  la lecture ; conversion et écriture hors du fil de l'interface, en une transaction.
+  identifiants tirés des identifiants Craft, rien n'est réécrit au second import, sauf réimport demandé : voir
+  « Réimport depuis Craft »). Rien n'est écrit avant la fin de la lecture ; conversion et écriture hors du fil de
+  l'interface, en une transaction. La connexion se crée dans Craft sous « Connexions » (« Connections » en
+  anglais ; l'onglet s'appelait « Imagine » en 2025).
 - **Chiffrement** : clé de 32 octets dérivée de la phrase secrète (Argon2id, 64 Mio, 3 passes), sous-clés HMAC-SHA256
   pour le chiffrement et les noms. Chaque fichier est compressé puis scellé avec XChaCha20-Poly1305 (nonce aléatoire,
   nature du fichier authentifiée) ; les noms sont un HMAC de l'identifiant. Le stockage ne voit ni titres, ni contenu,

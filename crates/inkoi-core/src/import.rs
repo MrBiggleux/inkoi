@@ -4,6 +4,11 @@
 //! laissée telle quelle, les pages racines de l'import arrivent dans un dossier créé pour
 //! l'occasion, tout est écrit dans une transaction (à ouvrir par l'appelant) et une pièce jointe
 //! déjà présente n'est jamais remplacée.
+//!
+//! Seule exception, à la demande de l'utilisateur : un réimport qui met à jour les pages déjà
+//! importées, version d'avant gardée ([`reimport`]).
+
+pub mod reimport;
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -79,17 +84,33 @@ pub(crate) fn parents_first(pages: Vec<ImportedPage>) -> Vec<ImportedPage> {
 /// Écrit les pages sans rien écraser. À appeler dans [`SqliteStore::transaction`] : tout est
 /// importé, ou rien.
 pub fn write_pages(store: &SqliteStore, pages: Vec<ImportedPage>, folder: ImportFolder<'_>) -> Result<Written> {
-    let existing: HashSet<String> = store.list_pages()?.into_iter().map(|p| p.id).collect();
+    write_pages_inner(store, pages, folder, false)
+}
+
+/// Comme [`write_pages`] ; `track` : l'empreinte de chaque page écrite est notée, pour qu'un
+/// réimport sache plus tard si elle a été modifiée ([`reimport`]).
+pub(crate) fn write_pages_inner(
+    store: &SqliteStore,
+    pages: Vec<ImportedPage>,
+    folder: ImportFolder<'_>,
+    track: bool,
+) -> Result<Written> {
     let mut written = Written::default();
     let mut imported: HashSet<String> = HashSet::new();
     let now = Utc::now();
     for page in parents_first(pages) {
-        if page.id.is_empty() || existing.contains(&page.id) || imported.contains(&page.id) {
+        // Déjà présente : par son identifiant, sans lire toutes les pages.
+        if page.id.is_empty() || imported.contains(&page.id) || store.page_exists(&page.id)? {
             written.skipped += 1;
             continue;
         }
         // Parent connu (importé à l'instant ou déjà dans la base) : gardé ; sinon, le dossier.
-        let parent_id = match page.parent_id.filter(|p| imported.contains(p) || existing.contains(p)) {
+        let known = match &page.parent_id {
+            Some(parent) => imported.contains(parent) || store.page_exists(parent)?,
+            None => false,
+        };
+        let source_parent = page.parent_id.clone();
+        let parent_id = match page.parent_id.filter(|_| known) {
             Some(parent) => parent,
             None => match &written.folder_id {
                 Some(id) => id.clone(),
@@ -108,6 +129,7 @@ pub fn write_pages(store: &SqliteStore, pages: Vec<ImportedPage>, folder: Import
                 }
             },
         };
+        let hash = (track && page.kind != PageKind::Folder).then(|| reimport::fingerprint(&page.title, &page.content));
         store.import_page(&Page {
             id: page.id.clone(),
             parent_id: Some(parent_id),
@@ -121,6 +143,9 @@ pub fn write_pages(store: &SqliteStore, pages: Vec<ImportedPage>, folder: Import
             created_at: page.created_at.unwrap_or(now),
             updated_at: page.updated_at.unwrap_or(now),
         })?;
+        if track {
+            store.record_import(&page.id, hash.as_ref(), source_parent.as_deref())?;
+        }
         imported.insert(page.id);
         written.pages += 1;
     }
@@ -218,6 +243,19 @@ pub fn new_attachment_id(original_name: &str) -> String {
         id.to_string()
     } else {
         format!("{id}.{extension}")
+    }
+}
+
+/// Identifiant d'une pièce jointe tiré de `key` (ce qui désigne le fichier dans sa source : son
+/// chemin, sa taille, sa somme de contrôle) : le même fichier, le même identifiant à chaque
+/// import, donc ni copie en double ni page différente pour un réimport de la même source.
+pub fn stable_attachment_id(key: &str, original_name: &str) -> String {
+    let random = new_attachment_id(original_name);
+    let extension = random.split_once('.').map(|(_, ext)| ext);
+    let id = uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, format!("inkoi-attachment:{key}").as_bytes());
+    match extension {
+        Some(extension) => format!("{id}.{extension}"),
+        None => id.to_string(),
     }
 }
 
@@ -331,6 +369,15 @@ mod tests {
         assert_eq!(std::fs::read(dir.join("a.png")).unwrap(), b"un");
         assert!(new_attachment_id("Mon fichier.PDF").ends_with(".pdf"));
         assert!(is_attachment_id(&new_attachment_id("sans extension")));
+        // Identifiant stable : le même fichier le retrouve, un fichier changé en reçoit un autre.
+        let stable = stable_attachment_id("craft:a/Plan.PDF:8:1234", "a/Plan.PDF");
+        assert_eq!(stable, stable_attachment_id("craft:a/Plan.PDF:8:1234", "a/Plan.PDF"));
+        assert_ne!(stable, stable_attachment_id("craft:a/Plan.PDF:9:5678", "a/Plan.PDF"));
+        assert!(stable.ends_with(".pdf") && is_attachment_id(&stable));
+        assert!(is_attachment_id(&stable_attachment_id(
+            "craft:sans extension:1:2",
+            "sans extension"
+        )));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

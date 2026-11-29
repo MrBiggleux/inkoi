@@ -1,0 +1,42 @@
+{
+  "nodes": {
+    "attachment": { "mime": "", "name": "", "record": false, "size": 0 },
+    "blockRef": { "mode": "quote" },
+    "bulletEntry": { "kind": "task", "mark": "none", "state": "open" },
+    "calc": { "expr": "" },
+    "callout": { "color": "blue", "emoji": "💡" },
+    "codeBlock": { "command": false },
+    "confluenceList": { "kind": "favourites" },
+    "confluencePage": { "reference": "", "status": "loading" },
+    "dateMention": { "date": "", "done": false, "reminder": "none" },
+    "details": { "open": false },
+    "drawing": { "height": 360, "paper": "blank", "strokes": [] },
+    "embed": { "url": "" },
+    "footnote": { "content": [] },
+    "githubIssue": { "offline": false, "reference": "", "status": "loading" },
+    "githubPullRequests": { "list": "review" },
+    "heading": { "level": 1 },
+    "ingredients": { "items": [] },
+    "jiraIssue": { "reference": "", "status": "loading" },
+    "jiraList": { "columns": ["key", "summary", "status", "assignee", "priority", "dueDate"] },
+    "linkPreview": { "status": "loading", "url": "" },
+    "mathBlock": { "latex": "" },
+    "mathInline": { "latex": "" },
+    "mermaid": { "code": "" },
+    "orderedList": { "start": 1 },
+    "pageLink": { "columns": 1, "display": "link", "title": "" },
+    "pageMention": { "title": "" },
+    "pageTree": { "depth": 2, "root": "self" },
+    "personMention": { "name": "" },
+    "portfolioView": { "limit": 12 },
+    "steps": { "items": [] },
+    "tableCell": { "colspan": 1, "rowspan": 1 },
+    "tableHeader": { "colspan": 1, "rowspan": 1 },
+    "taskItem": { "checked": false, "flagged": false, "reminder": "none" },
+    "tracker": { "kind": "habit", "marks": {}, "rows": [], "title": "" },
+    "transcript": { "language": "", "segments": [] }
+  },
+  "marks": {
+    "link": { "rel": "noopener noreferrer" }
+  }
+}

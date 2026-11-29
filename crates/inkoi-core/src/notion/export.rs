@@ -47,6 +47,8 @@ pub(crate) struct Entry {
     archive: usize,
     index: usize,
     pub(crate) size: u64,
+    /// Somme de contrôle annoncée par l'archive : dit, avec la taille, si un fichier a changé.
+    pub(crate) crc32: u32,
 }
 
 /// Fichiers de l'export, ZIP imbriqués mis à plat (une partie est copiée dans un fichier
@@ -161,6 +163,7 @@ impl Source {
                 archive,
                 index,
                 size: file.size(),
+                crc32: file.crc32(),
             };
             if matches!(extension(&name).as_str(), "zip" | "textpack") && depth < MAX_NESTING {
                 nested.push((name, entry));
@@ -561,6 +564,12 @@ pub struct Plan {
     folder_icon: &'static str,
     /// Métadonnées à poser sur les pages écrites : étiquettes, épingle (Evernote, Keep).
     meta: Vec<(String, crate::model::PageMetaPatch)>,
+    /// L'empreinte de chaque page écrite est notée (`crate::import::reimport`) : la source donne
+    /// des identifiants stables et peut être réimportée (Craft).
+    tracked: bool,
+    /// Page de chaque remarque du rapport (rang dans `report.issues`, identifiant de la page) :
+    /// un réimport ne garde que celles des pages qu'il écrit.
+    issue_pages: Vec<(usize, String)>,
 }
 
 impl Plan {
@@ -579,7 +588,17 @@ impl Plan {
             report,
             folder_icon,
             meta: Vec::new(),
+            tracked: false,
+            issue_pages: Vec::new(),
         }
+    }
+
+    /// Source aux identifiants stables, que l'on peut réimporter : l'empreinte des pages écrites
+    /// est notée. `issue_pages` : page de chaque remarque du rapport (rang, identifiant).
+    pub(crate) fn tracked(mut self, issue_pages: Vec<(usize, String)>) -> Self {
+        self.tracked = true;
+        self.issue_pages = issue_pages;
+        self
     }
 
     /// Métadonnées des pages (étiquettes, épingle), posées après leur écriture.
@@ -883,8 +902,9 @@ impl Plan {
             }
         }
         let pages = std::mem::take(&mut self.pages);
+        let tracked = self.tracked;
         let written = store.transaction(|s| {
-            import::write_pages(
+            import::write_pages_inner(
                 s,
                 pages,
                 ImportFolder {
@@ -892,6 +912,7 @@ impl Plan {
                     icon: self.folder_icon,
                     space: None,
                 },
+                tracked,
             )
         })?;
         report.pages = written.pages;
@@ -899,6 +920,68 @@ impl Plan {
         report.folder_id = written.folder_id;
         for (page, patch) in std::mem::take(&mut self.meta) {
             store.update_page_meta(&page, patch)?;
+        }
+        Ok(report)
+    }
+}
+
+impl Plan {
+    /// Comme [`Plan::commit`], pour un plan qui a tout converti (lu sans pages « déjà présentes ») :
+    /// les pages déjà dans la base sont comparées une à une et mises à jour selon `mode`
+    /// ([`crate::import::reimport`]), les autres sont créées. Seules les pièces jointes des pages
+    /// écrites sont copiées ; une page gardée ou inchangée n'apporte ni fichier ni remarque.
+    pub fn commit_reimport(
+        mut self,
+        store: &SqliteStore,
+        attachments_dir: &Path,
+        folder_title: &str,
+        mode: import::reimport::Reimport,
+    ) -> Result<NotionReport> {
+        let mut report = std::mem::take(&mut self.report);
+        let decided = import::reimport::decide(store, std::mem::take(&mut self.pages), mode)?;
+        let needed = decided.attachments();
+        for (path, id) in &self.attachments {
+            if needed.contains(id) && self.source.copy_to(path, attachments_dir, id)? {
+                report.attachments += 1;
+            }
+        }
+        let done = store.transaction(|s| {
+            decided.apply(
+                s,
+                ImportFolder {
+                    title: folder_title,
+                    icon: self.folder_icon,
+                    space: None,
+                },
+            )
+        })?;
+        // Remarques de conversion : celles des pages écrites, et celles qui ne sont à aucune page.
+        let owners: HashMap<usize, &String> = self.issue_pages.iter().map(|(i, id)| (*i, id)).collect();
+        let mut index = 0;
+        report.issues.retain(|_| {
+            let keep = owners.get(&index).is_none_or(|id| done.touched.contains(*id));
+            index += 1;
+            keep
+        });
+        report.pages = done.written.pages;
+        report.folder_id = done.written.folder_id;
+        report.updated = done.updated.len();
+        report.updated_ids = done.updated;
+        report.unchanged = done.unchanged;
+        report.kept = done.kept.len();
+        for title in &done.kept {
+            report.issue(title, IssueCode::KeptModified, String::new());
+        }
+        for (parent, title) in done.gone {
+            report.issue(&parent, IssueCode::MissingInSource, title);
+        }
+        for (page, name) in done.dropped {
+            report.issue(&page, IssueCode::AttachmentDropped, name);
+        }
+        for (page, patch) in std::mem::take(&mut self.meta) {
+            if done.touched.contains(&page) {
+                store.update_page_meta(&page, patch)?;
+            }
         }
         Ok(report)
     }

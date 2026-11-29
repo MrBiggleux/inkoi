@@ -75,5 +75,9 @@ export const notion: Messages['notion'] = {
     tooLarge: 'Text file too large, kept as an attachment',
     unsupportedBlock: 'Notion block with no equivalent: text kept',
     viewPartial: 'Database view partly imported (“or” filter, relative date) or with no equivalent',
+    keptModified: 'Page changed in Inkoi: kept as is',
+    missingInSource: 'Sub-page no longer in the source: kept in Inkoi',
+    attachmentDropped:
+      'Attachment the page no longer cites: the file stays, with the earlier version',
   },
 };

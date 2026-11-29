@@ -3,12 +3,12 @@ import type { Messages } from '../../index';
 export const craft: Messages['craft'] = {
   settings: {
     guideCreate:
-      'In Craft, open the “Imagine” tab and create an API connection for the space, or the documents, to import.',
-    guideCopy: 'Copy the API URL that Craft shows and paste it below.',
+      'In Craft, open “Connections” in the sidebar, click “Add Your First API Connection” and choose the space, or the documents, to import.',
+    guideCopy: 'Copy the Craft Connect API URL that Craft shows and paste it below.',
     guideToken:
       'If the connection is protected by a token, paste it too. URL and token stay in the system keychain.',
-    link: 'API URL',
-    replaceLink: 'Replace the API URL',
+    link: 'Craft Connect API URL',
+    replaceLink: 'Replace the Craft Connect API URL',
     linkSaved: 'URL saved (hidden)',
     token: 'Token (optional)',
     replaceToken: 'Replace the token',
@@ -27,7 +27,7 @@ export const craft: Messages['craft'] = {
     forgetConnection: 'Forget the connection',
     forgetTitle: 'Forget the Craft connection?',
     forgetMessage:
-      'The API URL and the token are removed from the keychain. Pages already imported stay in Inkoi.',
+      'The Craft Connect API URL and the token are removed from the keychain. Pages already imported stay in Inkoi.',
     forget: 'Forget',
   },
   import: {
@@ -35,7 +35,7 @@ export const craft: Messages['craft'] = {
     reportTitle: 'Import from Craft',
     loading: 'Reading the documents of the space…',
     chooseHint:
-      'Check the documents to import: their sub-pages follow. A document already imported is not rewritten.',
+      'Check the documents to import: their sub-pages follow. A document already imported is only rewritten if you ask for its update.',
     filter: 'Filter documents',
     listLabel: 'Documents of the Craft space',
     empty: 'No document in this connection.',

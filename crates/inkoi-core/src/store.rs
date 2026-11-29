@@ -118,6 +118,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     crate::offline::MIGRATION,
     // Historique des versions des pages (V1.1, ADR 0018) : versions et morceaux dédupliqués.
     crate::versions::MIGRATION,
+    // Suivi des pages importées (réimport) : empreinte de ce que l'import a écrit.
+    crate::import::reimport::MIGRATION,
 ];
 
 /// Nombre de sauvegardes d'avant migration gardées dans `backups/` ; les plus anciennes partent.

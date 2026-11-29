@@ -1,8 +1,10 @@
 //! Connecteur Craft (#326) : lit un espace Craft par l'API Craft Connect, sans passer par un
 //! export (l'export de dossier n'existe que dans l'application Mac).
 //!
-//! - **Connexion** : l'adresse de l'API, créée dans Craft (onglet « Imagine » › connexion API), et
-//!   un jeton Bearer si la connexion en demande un. Les deux donnent accès à l'espace : ils sont
+//! - **Connexion** : l'adresse de l'API Craft Connect, créée dans Craft (« Connexions » dans la
+//!   barre latérale, bouton « Ajoutez votre première connexion API » ; « Connections » et « Add
+//!   Your First API Connection » en anglais, l'onglet s'appelait « Imagine » en 2025), et un jeton
+//!   Bearer si la connexion en demande un. Les deux donnent accès à l'espace : ils sont
 //!   rangés au trousseau (champs `secret` et `token` des réglages, `src-tauri/src/secrets.rs`) ;
 //!   l'interface ne reçoit que `hasLink` et `hasToken`.
 //! - **Lecture seule** : `GET /documents`, puis `GET /blocks?id=…` en Markdown
@@ -12,7 +14,9 @@
 //!   requête toutes les [`MIN_INTERVAL`]), reprise sur `429` (en-tête `Retry-After`, sinon
 //!   attente croissante). Import annulable à tout moment.
 //! - **Conversion** : `inkoi_core::craft::plan_connect`, celle d'un export Craft ; les
-//!   identifiants Craft donnent des identifiants de page stables.
+//!   identifiants Craft donnent des identifiants de page stables. Un document déjà importé n'est
+//!   pas réécrit, sauf réimport demandé (`inkoi_core::import::reimport`) : il est alors relu comme
+//!   les autres, au même débit, et ses pages non modifiées dans Inkoi sont mises à jour.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,15 +51,15 @@ fn failed(message: impl Into<String>) -> Error {
 
 /// Adresse de l'API d'une connexion : HTTPS, chez Craft, sans paramètres ni fragment.
 pub fn parse_link(link: &str) -> Result<String> {
-    let url = Url::parse(link.trim()).map_err(|_| invalid_input("adresse de l'API Craft invalide"))?;
+    let url = Url::parse(link.trim()).map_err(|_| invalid_input("adresse de l'API Craft Connect invalide"))?;
     let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
     if url.scheme() != "https" || !(host == HOST || host.ends_with(".craft.do")) {
         return Err(invalid_input(
-            "l'adresse de l'API doit être une adresse https de Craft (connect.craft.do)",
+            "l'adresse de l'API Craft Connect doit être une adresse https de Craft (connect.craft.do)",
         ));
     }
     if url.query().is_some() || url.fragment().is_some() || !url.username().is_empty() {
-        return Err(invalid_input("adresse de l'API Craft invalide"));
+        return Err(invalid_input("adresse de l'API Craft Connect invalide"));
     }
     Ok(url.as_str().trim_end_matches('/').to_owned())
 }
@@ -228,7 +232,8 @@ fn error_of(status: StatusCode, body: &str) -> Error {
         .unwrap_or_default();
     failed(match status.as_u16() {
         401 | 403 => {
-            "accès refusé par Craft : vérifiez l'adresse de l'API et le jeton dans Réglages › Connecteurs".to_owned()
+            "accès refusé par Craft : vérifiez l'adresse de l'API Craft Connect et le jeton dans Réglages › Connecteurs"
+                .to_owned()
         }
         404 => "document ou connexion introuvable : la connexion API a peut-être été supprimée dans Craft".to_owned(),
         429 => "Craft limite les requêtes : réessayez dans un moment".to_owned(),
@@ -368,7 +373,7 @@ impl CraftConnector {
                     action(
                         "test",
                         "Tester la connexion",
-                        "Vérifie l'adresse de l'API et compte les documents",
+                        "Vérifie l'adresse de l'API Craft Connect et compte les documents",
                     ),
                     action("documents", "Documents", "Documents de l'espace (titre, date)"),
                 ],
@@ -399,9 +404,9 @@ impl CraftConnector {
 
     fn client_with(&self, cancel: Arc<AtomicBool>) -> Result<CraftClient> {
         let connection = self.connection();
-        let link = connection
-            .link
-            .ok_or_else(|| failed("aucune connexion Craft : collez l'adresse de l'API dans Réglages › Connecteurs"))?;
+        let link = connection.link.ok_or_else(|| {
+            failed("aucune connexion Craft : collez l'adresse de l'API Craft Connect dans Réglages › Connecteurs")
+        })?;
         Ok(CraftClient::new(self.http.clone(), link, connection.token, cancel))
     }
 

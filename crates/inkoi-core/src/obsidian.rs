@@ -139,7 +139,7 @@ fn convert_link(inner: &str, embed: bool, dir: &str, index: &VaultIndex) -> Stri
     };
     // Lien vers un titre de la même note : seulement le texte.
     let shown = match (alias, heading) {
-        (Some(alias), _) if !alias.is_empty() && !(embed && alias.chars().all(|c| c.is_ascii_digit() || c == 'x')) => {
+        (Some(alias), _) if !(alias.is_empty() || embed && alias.chars().all(|c| c.is_ascii_digit() || c == 'x')) => {
             alias.to_owned()
         }
         (_, Some(heading)) if file.trim().is_empty() => heading.to_owned(),

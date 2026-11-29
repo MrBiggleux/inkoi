@@ -97,7 +97,14 @@ export const settings = {
     filesTitle: 'Depuis des fichiers',
     howTo: 'Comment exporter ?',
     notionHint: 'Pages, sous-pages et bases de données d’un export « Markdown & CSV ».',
-    craftHint: 'Espaces, dossiers et documents exportés en Markdown ou TextBundle.',
+    craftHint:
+      'Un espace entier : par l’API Craft Connect, qui garde les sous-pages. Un export Markdown ou TextBundle les recopie en texte dans la page parente.',
+    reimportUpdate: 'Mettre à jour les pages déjà importées',
+    reimportUpdateHint:
+      'Une page que vous n’avez pas modifiée dans Inkoi prend sa version de Craft. Sa place, ses étiquettes, son apparence et les liens vers elle restent ; sa version d’avant est gardée dans l’historique.',
+    reimportReplace: 'Remplacer aussi les pages modifiées dans Inkoi',
+    reimportReplaceHint:
+      'Sans cela, elles sont gardées et nommées dans le rapport. Remplacées, leur version actuelle reste dans l’historique des versions.',
     obsidianHint:
       'Un coffre entier : dossiers, notes, liens [[…]] entre les notes, images et pièces jointes.',
     obsidianHowTo:
@@ -142,7 +149,7 @@ export const settings = {
     pdfReport: 'Import de PDF',
     onenoteHint:
       'Vos carnets OneNote, section par section, avec l’encre : depuis le connecteur Microsoft (compte requis).',
-    craftApi: 'Depuis l’API Craft (sans export)',
+    craftApi: 'Par l’API Craft Connect',
     onenoteOpen: 'Ouvrir le connecteur OneNote',
     xlsxTitle: 'Excel, LibreOffice, Numbers',
     xlsxHint:
@@ -219,6 +226,20 @@ export const settings = {
     databases: { one: '{count} base ({rows})', other: '{count} bases ({rows})' },
     rows: { one: '{count} ligne', other: '{count} lignes' },
     skipped: { one: '{count} page déjà importée', other: '{count} pages déjà importées' },
+    updated: { one: '{count} page mise à jour', other: '{count} pages mises à jour' },
+    kept: {
+      one: '{count} page gardée (modifiée dans Inkoi)',
+      other: '{count} pages gardées (modifiées dans Inkoi)',
+    },
+    unchanged: { one: '{count} page inchangée', other: '{count} pages inchangées' },
+    upToDate: 'Tout est déjà à jour : rien n’a été réécrit.',
+    versionsKept:
+      'La version d’avant de chaque page mise à jour est dans son historique (menu de la page › Historique des versions).',
+    keptTitle: 'Gardé tel quel',
+    keptHint:
+      'Rien n’a été supprimé ni écrasé : ces pages et ces fichiers sont restés comme ils étaient.',
+    alreadyThereUpdate:
+      'Ces pages sont déjà là : elles n’ont pas été remplacées. Pour les mettre à jour, relancez l’import avec « Mettre à jour les pages déjà importées ».',
     nothing: 'Rien à importer.',
     alreadyThere:
       "Ces pages sont déjà là : elles n'ont pas été remplacées. Supprimez-les d'abord pour les importer à nouveau.",

@@ -185,7 +185,8 @@ export const tauriBackend: Backend = {
   dataImport: (folderTitle, spaceId) =>
     invoke('data_import', { folderTitle, spaceId: spaceId ?? null }),
   dataImportNotion: (folderTitle) => invoke('data_import_notion', { folderTitle }),
-  dataImportCraft: (folderTitle) => invoke('data_import_craft', { folderTitle }),
+  dataImportCraft: (folderTitle, options) =>
+    invoke('data_import_craft', { folderTitle, reimport: options?.reimport ?? null }),
   dataImportEvernote: (folderTitle) => invoke('data_import_evernote', { folderTitle }),
   dataImportDocs: (folderTitle) => invoke('data_import_docs', { folderTitle }),
   dataImportKeep: (folderTitle, { archiveTitle, folder }) =>

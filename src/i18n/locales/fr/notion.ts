@@ -79,5 +79,9 @@ export const notion = {
     tooLarge: 'Fichier texte trop gros, gardé en pièce jointe',
     unsupportedBlock: 'Bloc Notion sans équivalent : texte gardé',
     viewPartial: 'Vue de base reprise en partie (filtre « ou », date relative) ou sans équivalent',
+    keptModified: 'Page modifiée dans Inkoi : gardée telle quelle',
+    missingInSource: 'Sous-page absente de la source : gardée dans Inkoi',
+    attachmentDropped:
+      'Pièce jointe que la page ne cite plus : le fichier reste, avec la version d’avant',
   },
 };

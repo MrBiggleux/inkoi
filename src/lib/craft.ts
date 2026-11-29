@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { backend } from './backend';
+import type { Reimport } from './notionImport';
 import {
   connectorsAvailable,
   getConnectorConfig,
@@ -30,6 +31,8 @@ export interface CraftImportRequest {
   opId: string;
   documents: { id: string; title: string }[];
   folderTitle: string;
+  /** Mettre à jour les pages déjà importées ; absent : elles ne sont pas réécrites. */
+  reimport?: Reimport;
 }
 
 export interface CraftProgress {

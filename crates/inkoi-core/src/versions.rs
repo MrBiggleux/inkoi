@@ -931,6 +931,8 @@ impl SqliteStore {
     /// Retire les versions des pages supprimées pour de bon : ni dans l'arbre, ni à la corbeille
     /// (sous-pages d'une branche comprises). Opération rare (après une suppression définitive).
     pub fn drop_orphan_versions(&self) -> Result<usize> {
+        // Le suivi de son import part aussi (`page_imports`).
+        self.drop_orphan_imports()?;
         let removed = self.conn.execute(
             "DELETE FROM page_versions
              WHERE page_id NOT IN (SELECT id FROM pages)

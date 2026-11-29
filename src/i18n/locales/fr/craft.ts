@@ -2,12 +2,12 @@
 export const craft = {
   settings: {
     guideCreate:
-      'Dans Craft, ouvrez l’onglet « Imagine » et créez une connexion API pour l’espace, ou les documents, à importer.',
-    guideCopy: 'Copiez l’adresse de l’API que Craft affiche et collez-la ci-dessous.',
+      'Dans Craft, ouvrez « Connexions » dans la barre latérale, cliquez sur « Ajoutez votre première connexion API » et choisissez l’espace, ou les documents, à importer.',
+    guideCopy: 'Copiez l’adresse de l’API Craft Connect que Craft affiche et collez-la ci-dessous.',
     guideToken:
       'Si la connexion est protégée par un jeton, collez-le aussi. Adresse et jeton restent dans le trousseau du système.',
-    link: 'Adresse de l’API',
-    replaceLink: 'Remplacer l’adresse de l’API',
+    link: 'Adresse de l’API Craft Connect',
+    replaceLink: 'Remplacer l’adresse de l’API Craft Connect',
     linkSaved: 'Adresse enregistrée (masquée)',
     token: 'Jeton (facultatif)',
     replaceToken: 'Remplacer le jeton',
@@ -26,7 +26,7 @@ export const craft = {
     forgetConnection: 'Oublier la connexion',
     forgetTitle: 'Oublier la connexion Craft ?',
     forgetMessage:
-      'L’adresse de l’API et le jeton sont retirés du trousseau. Les pages déjà importées restent dans Inkoi.',
+      'L’adresse de l’API Craft Connect et le jeton sont retirés du trousseau. Les pages déjà importées restent dans Inkoi.',
     forget: 'Oublier',
   },
   import: {
@@ -34,7 +34,7 @@ export const craft = {
     reportTitle: 'Import depuis Craft',
     loading: 'Lecture des documents de l’espace…',
     chooseHint:
-      'Cochez les documents à importer : leurs sous-pages suivent. Un document déjà importé n’est pas réécrit.',
+      'Cochez les documents à importer : leurs sous-pages suivent. Un document déjà importé n’est réécrit que si vous demandez sa mise à jour.',
     filter: 'Filtrer les documents',
     listLabel: 'Documents de l’espace Craft',
     empty: 'Aucun document dans cette connexion.',

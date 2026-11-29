@@ -10,6 +10,7 @@ import {
   zipMarkdown,
   type ConvertedExport,
   type NotionReport,
+  type Reimport,
 } from '../notionImport';
 import type { SyncStatus } from '../sync';
 import {
@@ -1242,27 +1243,65 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
   const aiConfig = () => (settings.get(AI_PROVIDER_KEY) as AiConfig | null | undefined) ?? null;
 
-  /** Écrit un export converti (Notion, Craft) sans rien écraser ; racines dans `folderTitle`. */
+  /**
+   * Empreinte de ce qu'un import a écrit dans une page (titre et contenu), comme `page_imports`
+   * dans le cœur : dit plus tard si la page a été modifiée dans Inkoi. Le cœur ignore en plus ce
+   * que l'éditeur ajoute de lui-même (`inkoi_core::import::reimport`).
+   */
+  const importHashes = new Map<string, string>();
+  const importHash = (title: string, content: unknown) => JSON.stringify([title, content]);
+
+  /**
+   * Écrit un export converti (Notion, Craft) sans rien écraser ; racines dans `folderTitle`.
+   * `reimport` (export converti en entier, sans pages « déjà présentes ») : une page déjà là est
+   * comparée à sa nouvelle conversion et mise à jour, version d'avant gardée, comme dans le cœur.
+   */
   async function writeConverted(
     backend: Backend,
     converted: ConvertedExport,
     folderTitle: string,
     icon: string,
+    reimport?: Reimport,
   ): Promise<NotionReport> {
     const report: NotionReport = { ...converted.report, pages: 0, folderId: null };
-    for (const a of converted.attachments)
-      if (!attachments.has(a.id)) {
-        attachments.set(a.id, {
-          name: a.name,
-          data: new Blob([a.data as Uint8Array<ArrayBuffer>]),
-        });
-        report.attachments++;
-      }
+    if (reimport) Object.assign(report, { updated: 0, updatedIds: [], kept: 0, unchanged: 0 });
     const ids = new Set(converted.pages.map((p) => p.id));
     const now = new Date().toISOString();
+    /** Pages écrites (créées ou mises à jour) : seules leurs pièces jointes sont gardées. */
+    const written: ConvertedExport['pages'] = [];
     for (const page of converted.pages) {
-      if (pages.has(page.id)) {
-        report.skipped++;
+      const current = pages.get(page.id);
+      if (current && (!reimport || page.kind !== 'document' || current.kind !== 'document')) {
+        if (!reimport) report.skipped++;
+        continue;
+      }
+      if (current) {
+        const [was, incoming] = [
+          importHash(current.title, current.content),
+          importHash(page.title, page.content),
+        ];
+        const recorded = importHashes.get(page.id);
+        // Sans empreinte : intacte seulement si rien ne l'a réécrite depuis sa création.
+        const untouched =
+          recorded !== undefined ? recorded === was : current.updatedAt === current.createdAt;
+        if (was === incoming) {
+          report.unchanged = (report.unchanged ?? 0) + 1;
+        } else if (untouched || reimport === 'replace') {
+          await backend.createVersion(page.id, { origin: 'before-import' });
+          pages.set(page.id, {
+            ...current,
+            title: page.title,
+            content: page.content,
+            updatedAt: now,
+          });
+          importHashes.set(page.id, incoming);
+          report.updated = (report.updated ?? 0) + 1;
+          report.updatedIds?.push(page.id);
+          written.push(page);
+        } else {
+          report.kept = (report.kept ?? 0) + 1;
+          report.issues.push({ page: current.title, code: 'keptModified', detail: '' });
+        }
         continue;
       }
       let parentId =
@@ -1283,8 +1322,20 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         createdAt: now,
         updatedAt: now,
       });
+      if (page.kind === 'document') importHashes.set(page.id, importHash(page.title, page.content));
+      written.push(page);
       report.pages++;
     }
+    // Réimport : les fichiers d'une page gardée ou inchangée ne sont pas copiés une seconde fois.
+    const cited = reimport ? JSON.stringify(written.map((p) => p.content)) : null;
+    for (const a of converted.attachments)
+      if (!attachments.has(a.id) && (cited === null || cited.includes(a.id))) {
+        attachments.set(a.id, {
+          name: a.name,
+          data: new Blob([a.data as Uint8Array<ArrayBuffer>]),
+        });
+        report.attachments++;
+      }
     return report;
   }
 
@@ -2240,15 +2291,18 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     async manuscriptDiscard() {},
 
     /* Export Craft : même convertisseur, format « craft » (#300). */
-    async dataImportCraft(folderTitle) {
+    async dataImportCraft(folderTitle, options) {
       const file = await pick('.zip,.md,.markdown,application/zip,text/markdown');
       if (!file) return null;
       let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
       // Pas un ZIP (« PK ») : un document Markdown seul.
       if (bytes[0] !== 0x50 || bytes[1] !== 0x4b)
         bytes = zipMarkdown(file instanceof File ? file.name : 'Document.md', bytes);
-      const converted = readNotionExport(bytes, new Set(pages.keys()), 'craft');
-      return writeConverted(this, converted, folderTitle, '✏️');
+      // Réimport : tout est converti, puis comparé page par page.
+      const reimport = options?.reimport;
+      const existing = reimport ? new Set<string>() : new Set(pages.keys());
+      const converted = readNotionExport(bytes, existing, 'craft');
+      return writeConverted(this, converted, folderTitle, '✏️', reimport);
     },
 
     /* Markdown, texte, Obsidian : le navigateur ne choisit qu'un fichier (ZIP ou note), lu par
@@ -2922,16 +2976,28 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         }
         onProgress({ done: request.documents.length, pending: 0, title: '' });
         const { demoCraftExport } = await import('./demoCraft');
-        // Comme le cœur : un document déjà importé n'est pas réécrit.
-        const chosen = request.documents.filter((d) => !pages.has(craft.imported.get(d.id) ?? ''));
+        // Comme le cœur : un document déjà importé n'est pas réécrit, sauf réimport demandé
+        // (tout est alors converti, puis comparé page par page).
+        const { reimport } = request;
+        const chosen = reimport
+          ? request.documents
+          : request.documents.filter((d) => !pages.has(craft.imported.get(d.id) ?? ''));
+        // Un document déjà importé a changé dans Craft depuis (`later` de l'espace simulé).
+        const again = new Set(
+          chosen.filter((d) => pages.has(craft.imported.get(d.id) ?? '')).map((d) => d.id),
+        );
         const converted = readNotionExport(
-          demoCraftExport(chosen.map((d) => d.id)),
-          new Set(pages.keys()),
+          demoCraftExport(
+            chosen.map((d) => d.id),
+            again,
+          ),
+          reimport ? new Set<string>() : new Set(pages.keys()),
           'craft',
         );
-        const report = await writeConverted(this, converted, request.folderTitle, '✏️');
+        const report = await writeConverted(this, converted, request.folderTitle, '✏️', reimport);
         report.skipped += request.documents.length - chosen.length;
-        for (const doc of chosen) {
+        // Documents arrivés dans le dossier d'accueil (aucun dossier : aucun document nouveau).
+        for (const doc of report.folderId ? chosen : []) {
           const page = [...pages.values()].find(
             (p) => p.parentId === report.folderId && p.title === doc.title,
           );

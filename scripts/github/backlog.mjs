@@ -3156,6 +3156,31 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     ],
   },
   {
+    cle: 'C10.3',
+    epique: 'C10',
+    titre: 'feat(import): réimporter met à jour les pages non modifiées',
+    taille: 'L',
+    dependances: ['C10.1'],
+    contexte:
+      "Un second import depuis Craft (export ou API Craft Connect) ne réécrit jamais une page déjà importée : pour profiter d'un convertisseur amélioré ou d'un document qui a changé dans Craft, il fallait supprimer l'ancien dossier, et perdre la place, les étiquettes et les liens des pages. Constat du 29 novembre 2026, en comparant un import du 23 novembre à ses originaux.",
+    aFaire: [
+      "Réglage « Mettre à jour les pages déjà importées », dans Réglages › Imports (export) et dans la fenêtre d'import par l'API Craft Connect ; sans lui, rien ne change",
+      "Cœur Rust (`import::reimport`) : empreinte du titre et du contenu importés, notée à l'import (table `page_imports`, migration après sauvegarde, testée sur la base v0.1) ; la forme que l'éditeur donne à une page seulement ouverte a la même empreinte",
+      'Page non modifiée dans Inkoi : remplacée après une version « avant un import » (ADR 0018), en gardant identifiant, place, étiquettes, apparence et liens entrants ; page identique : ni réécrite, ni versionnée',
+      'Page modifiée dans Inkoi : gardée et nommée au rapport ; second réglage « Remplacer aussi les pages modifiées dans Inkoi », version gardée',
+      "Page importée avant ce suivi : tenue pour modifiée dès qu'elle a été réécrite depuis sa création",
+      'Sous-page absente de la source, pièce jointe que la page ne cite plus : jamais supprimées, signalées au rapport ; pièces jointes à identifiant stable (pas de copie en double)',
+      "Rapport : pages créées, mises à jour, gardées parce que modifiées, inchangées ; par identifiants, sans lire toutes les pages ; import par l'API toujours en lecture seule, au même débit, annulable",
+      "Libellés : « Connexions » et « Ajoutez votre première connexion API » (l'onglet de Craft ne s'appelle plus « Imagine »), « API Craft Connect » partout, import par l'API présenté en premier pour un espace entier",
+      'Textes en trois langues, aide, moteur de démonstration (espace Craft simulé qui change entre deux imports)',
+    ],
+    criteres: [
+      "Import, modification d'une page dans Inkoi, réimport : la page modifiée est gardée, les autres sont mises à jour avec une version, un troisième import ne change rien (export et API)",
+      'Les imports Notion, Markdown et Obsidian gardent leur comportement',
+    ],
+    domaines: ['core', 'connectors'],
+  },
+  {
     cle: 'L1.1',
     epique: 'L1',
     titre: 'feat(editor): notes de bas de page',

@@ -89,5 +89,8 @@ export const notion: Messages['notion'] = {
     unsupportedBlock: 'Notion blok bez ekvivalenta: tekst zadržan',
     viewPartial:
       'Prikaz baze delimično preuzet (filter „ili“, relativni datum) ili bez ekvivalenta',
+    keptModified: 'Stranica izmenjena u Inkoiju: zadržana kakva jeste',
+    missingInSource: 'Podstranica više nije u izvoru: zadržana u Inkoiju',
+    attachmentDropped: 'Prilog koji stranica više ne navodi: datoteka ostaje, uz prethodnu verziju',
   },
 };

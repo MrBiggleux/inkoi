@@ -13,7 +13,7 @@ import type { McpServerInfo } from '../mcpServer';
 import type { LinkPreview } from '../links';
 import type { CraftImportRequest, CraftProgress } from '../craft';
 import type { NotionImportRequest, NotionProgress } from '../notion';
-import type { NotionReport } from '../notionImport';
+import type { NotionReport, Reimport } from '../notionImport';
 import type { OneNoteImportRequest, OneNoteProgress } from '../onenote';
 import { isTauri } from '../platform';
 import type { FinishedRecording, Recording } from '../recordings';
@@ -366,8 +366,13 @@ export interface Backend {
   /**
    * Importe un export Craft en Markdown (ZIP d'un dossier ou d'un document, ou `.md` seul), avec
    * la même règle et le même rapport que Notion (#300). `null` si l'utilisateur annule.
+   * `reimport` : les pages déjà importées sont mises à jour, version d'avant gardée (`update` :
+   * celles qui n'ont pas été modifiées dans Inkoi ; `replace` : les autres aussi).
    */
-  dataImportCraft(folderTitle: string): Promise<NotionReport | null>;
+  dataImportCraft(
+    folderTitle: string,
+    options?: { reimport?: Reimport },
+  ): Promise<NotionReport | null>;
   /**
    * Importe des notes Markdown ou texte (fichiers, ZIP ou dossier) ou un coffre Obsidian (dossier
    * ou ZIP : liens `[[…]]`, en-tête YAML retiré), avec la même règle et le même rapport.
@@ -520,6 +525,7 @@ export interface Backend {
    * Importe des documents d'un espace Craft par l'API Craft Connect (connecteur `craft`, #326) :
    * lecture au débit permis par Craft, `onProgress` après chaque document, puis conversion et
    * écriture en une transaction. Interrompu (`craftCancel`) ou en échec : rien n'est écrit.
+   * `request.reimport` : les pages déjà importées sont mises à jour, version d'avant gardée.
    */
   craftImport(
     request: CraftImportRequest,

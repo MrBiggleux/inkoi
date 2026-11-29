@@ -3,12 +3,12 @@ import type { Messages } from '../../index';
 export const craft: Messages['craft'] = {
   settings: {
     guideCreate:
-      'U Craftu otvorite karticu „Imagine” i napravite API vezu za prostor, ili dokumente, koje uvozite.',
-    guideCopy: 'Kopirajte adresu API-ja koju Craft prikazuje i nalepite je ispod.',
+      'U Craftu (njegov interfejs nije preveden na srpski) otvorite „Connections” u bočnoj traci, kliknite na „Add Your First API Connection” i izaberite prostor, ili dokumente, koje uvozite.',
+    guideCopy: 'Kopirajte adresu Craft Connect API-ja koju Craft prikazuje i nalepite je ispod.',
     guideToken:
       'Ako je veza zaštićena tokenom, nalepite i njega. Adresa i token ostaju u sistemskom privesku.',
-    link: 'Adresa API-ja',
-    replaceLink: 'Zameni adresu API-ja',
+    link: 'Adresa Craft Connect API-ja',
+    replaceLink: 'Zameni adresu Craft Connect API-ja',
     linkSaved: 'Adresa sačuvana (skrivena)',
     token: 'Token (neobavezno)',
     replaceToken: 'Zameni token',
@@ -28,7 +28,7 @@ export const craft: Messages['craft'] = {
     forgetConnection: 'Zaboravi vezu',
     forgetTitle: 'Zaboraviti vezu sa Craftom?',
     forgetMessage:
-      'Adresa API-ja i token se uklanjaju iz priveska. Već uvezene stranice ostaju u Inkoiju.',
+      'Adresa Craft Connect API-ja i token se uklanjaju iz priveska. Već uvezene stranice ostaju u Inkoiju.',
     forget: 'Zaboravi',
   },
   import: {
@@ -36,7 +36,7 @@ export const craft: Messages['craft'] = {
     reportTitle: 'Uvoz iz Crafta',
     loading: 'Čitanje dokumenata prostora…',
     chooseHint:
-      'Označite dokumente za uvoz: njihove podstranice idu za njima. Već uvezen dokument se ne prepisuje.',
+      'Označite dokumente za uvoz: njihove podstranice idu za njima. Već uvezen dokument se prepisuje samo ako zatražite njegovo ažuriranje.',
     filter: 'Filtriraj dokumente',
     listLabel: 'Dokumenti Craft prostora',
     empty: 'Nema dokumenata u ovoj vezi.',

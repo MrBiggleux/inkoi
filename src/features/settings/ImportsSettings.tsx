@@ -13,7 +13,12 @@ import { openManuscript } from '@/features/manuscript/open';
 import { DictaphoneImport } from '@/features/voice/DictaphoneImport';
 import { currentLocale, describeError, t as translate, useT, type MessageKey } from '@/i18n';
 import { backend } from '@/lib/backend';
-import { craftFolderTitle, notionFolderTitle, type NotionReport } from '@/lib/notionImport';
+import {
+  craftFolderTitle,
+  notionFolderTitle,
+  type NotionReport,
+  type Reimport,
+} from '@/lib/notionImport';
 import { pickFiles } from '@/lib/files';
 import { isDemo } from '@/lib/platform';
 import { importIntoCurrentSpace } from '@/store/spaces';
@@ -21,6 +26,7 @@ import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { NotionReportDialog } from './NotionReportDialog';
+import { ReimportOptions } from './ReimportOptions';
 
 /**
  * Réglages › Imports : toutes les façons de faire entrer des notes dans Inkoi, réunies par
@@ -29,6 +35,8 @@ import { NotionReportDialog } from './NotionReportDialog';
  * classeurs Excel, notes vocales). Même règle partout : rien n'est écrasé, les pages arrivent dans un dossier daté
  * de l'espace affiché, un second import ne crée pas de doublon, et un rapport dit ce qui n'a pas
  * été converti tel quel. Tout se passe sur l'appareil, sans compte (sauf OneNote, connecteur).
+ * Seule exception, à la demande : un second import depuis Craft peut mettre à jour les pages déjà
+ * importées, version d'avant gardée (`ReimportOptions`).
  */
 
 /** Dossier daté qui reçoit un import (`{date}` dans la langue de l'interface). */
@@ -44,18 +52,23 @@ const datedTitle = (key: MessageKey) =>
 type Busy =
   'notion' | 'craft' | 'obsidian' | 'markdown' | 'evernote' | 'keep' | 'docs' | 'pdf' | 'xlsx';
 
-/** Une origine d'import : nom, phrase d'accroche, boutons et marche à suivre repliable. */
+/**
+ * Une origine d'import : nom, phrase d'accroche, boutons, réglages éventuels de l'import
+ * (`options`) et marche à suivre repliable.
+ */
 function Source({
   icon,
   title,
   hint,
   howTo,
+  options,
   children,
 }: {
   icon: ReactNode;
   title: string;
   hint: string;
   howTo?: string;
+  options?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
@@ -68,6 +81,7 @@ function Source({
         <h4>{title}</h4>
         <p className="hint">{hint}</p>
         <div className="data-actions">{children}</div>
+        {options}
         {howTo && (
           <details className="import-howto">
             <summary>{t('settings.imports.howTo')}</summary>
@@ -83,16 +97,28 @@ export function ImportsSettings() {
   const t = useT();
   const [busy, setBusy] = useState<Busy | null>(null);
   // Rapport du dernier import (même forme pour toutes les origines), avec le titre de sa fenêtre.
-  const [report, setReport] = useState<{ report: NotionReport; title?: string } | null>(null);
+  const [report, setReport] = useState<{
+    report: NotionReport;
+    title?: string;
+    reimportable?: boolean;
+  } | null>(null);
+  // Second import depuis Craft : mettre à jour les pages déjà importées (rien par défaut).
+  const [reimport, setReimport] = useState<Reimport | undefined>(undefined);
 
-  const run = async (kind: Busy, task: () => Promise<NotionReport | null>, title?: string) => {
+  const run = async (
+    kind: Busy,
+    task: () => Promise<NotionReport | null>,
+    title?: string,
+    reimportable?: boolean,
+  ) => {
     setBusy(kind);
     try {
       const done = await task();
       if (!done) return;
       await importIntoCurrentSpace(done.folderId);
-      await useWorkspace.getState().refresh([]);
-      setReport({ report: done, title });
+      // Pages mises à jour par un réimport : celles qui sont ouvertes se rechargent.
+      await useWorkspace.getState().refresh(done.updatedIds ?? []);
+      setReport({ report: done, title, reimportable });
     } catch (error) {
       toast(describeError(error), 'error');
     } finally {
@@ -183,22 +209,27 @@ export function ImportsSettings() {
         title="Craft"
         hint={t('settings.imports.craftHint')}
         howTo={t('settings.data.craftHint')}
+        options={
+          <ReimportOptions value={reimport} onChange={setReimport} disabled={busy !== null} />
+        }
       >
+        {/* L'API d'abord : pour un espace entier, elle garde les sous-pages. */}
+        <button className="btn" onClick={() => useUiStore.getState().openSettings('connectors')}>
+          <Plug size={15} aria-hidden /> {t('settings.imports.craftApi')}
+        </button>
         <button
           className="btn"
           disabled={busy !== null}
           onClick={() =>
             void run(
               'craft',
-              () => backend.dataImportCraft(craftFolderTitle()),
+              () => backend.dataImportCraft(craftFolderTitle(), { reimport }),
               t('settings.data.craftReport'),
+              true,
             )
           }
         >
           <Package size={15} aria-hidden /> {label('craft', t('settings.data.craftImport'))}
-        </button>
-        <button className="btn" onClick={() => useUiStore.getState().openSettings('connectors')}>
-          <Plug size={15} aria-hidden /> {t('settings.imports.craftApi')}
         </button>
       </Source>
       <Source
@@ -346,6 +377,7 @@ export function ImportsSettings() {
         <NotionReportDialog
           title={report.title}
           report={report.report}
+          reimportable={report.reimportable}
           onClose={() => setReport(null)}
           onOpen={() =>
             report.report.folderId && useWorkspace.getState().open(report.report.folderId)

@@ -2,6 +2,7 @@ import { FileText, Loader2, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '@/bestiaire/Modal';
 import { NotionReportDialog } from '@/features/settings/NotionReportDialog';
+import { ReimportOptions } from '@/features/settings/ReimportOptions';
 import { describeError, useLocale, useT } from '@/i18n';
 import {
   cancelCraftImport,
@@ -11,7 +12,7 @@ import {
   type CraftDocument,
   type CraftProgress,
 } from '@/lib/craft';
-import { craftFolderTitle, type NotionReport } from '@/lib/notionImport';
+import { craftFolderTitle, type NotionReport, type Reimport } from '@/lib/notionImport';
 import { relativeTime } from '@/lib/time';
 import { importIntoCurrentSpace } from '@/store/spaces';
 import { toast } from '@/store/toasts';
@@ -29,8 +30,9 @@ const NONE: CraftDocument[] = [];
 
 /**
  * Choix des documents Craft à importer (liste à cases), puis import au débit permis par Craft,
- * avec progression, annulation et rapport. Un document déjà importé n'est pas réécrit : il
- * compte parmi les pages ignorées du rapport.
+ * avec progression, annulation et rapport. Un document déjà importé n'est pas réécrit (il compte
+ * parmi les pages ignorées du rapport), sauf si l'on demande sa mise à jour : les réglages du
+ * réimport n'apparaissent que si l'espace a des documents déjà importés.
  */
 export default function CraftImportDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -38,6 +40,8 @@ export default function CraftImportDialog({ onClose }: { onClose: () => void }) 
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
+  // Documents déjà importés : les mettre à jour (rien par défaut).
+  const [reimport, setReimport] = useState<Reimport | undefined>(undefined);
   const pages = useWorkspace((s) => s.pages);
   const imported = useMemo(() => new Set(pages.map((p) => p.id)), [pages]);
   const running = useRef<string | null>(null);
@@ -61,6 +65,10 @@ export default function CraftImportDialog({ onClose }: { onClose: () => void }) 
   }, []);
 
   const documents = phase.kind === 'choose' ? phase.documents : NONE;
+  const someImported = useMemo(
+    () => documents.some((d) => d.pageId !== null && imported.has(d.pageId)),
+    [documents, imported],
+  );
   const shown = useMemo(() => {
     const needle = filter.trim().toLocaleLowerCase(locale);
     const sorted = sortDocuments(documents, locale);
@@ -86,12 +94,13 @@ export default function CraftImportDialog({ onClose }: { onClose: () => void }) 
     setPhase({ kind: 'running', opId, progress: null, cancelling: false });
     try {
       const report = await importFromCraft(
-        { opId, documents: chosen, folderTitle: craftFolderTitle() },
+        { opId, documents: chosen, folderTitle: craftFolderTitle(), reimport },
         (progress) =>
           setPhase((current) => (current.kind === 'running' ? { ...current, progress } : current)),
       );
       await importIntoCurrentSpace(report.folderId);
-      await useWorkspace.getState().refresh([]);
+      // Pages mises à jour par un réimport : celles qui sont ouvertes se rechargent.
+      await useWorkspace.getState().refresh(report.updatedIds ?? []);
       setPhase({ kind: 'done', report });
     } catch (error) {
       toast(describeError(error), 'error');
@@ -119,6 +128,7 @@ export default function CraftImportDialog({ onClose }: { onClose: () => void }) 
       <NotionReportDialog
         report={phase.report}
         title={t('craft.import.reportTitle')}
+        reimportable
         onClose={onClose}
         onOpen={() => phase.report.folderId && useWorkspace.getState().open(phase.report.folderId)}
       />
@@ -239,6 +249,7 @@ export default function CraftImportDialog({ onClose }: { onClose: () => void }) 
                 ))}
               </ul>
             )}
+            {someImported && <ReimportOptions value={reimport} onChange={setReimport} />}
           </>
         )}
       </div>

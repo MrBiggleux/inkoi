@@ -44,6 +44,13 @@ pub enum IssueCode {
     /// Vue d'une base reprise en partie (filtre « ou », date relative) ou pas du tout (formulaire,
     /// graphique, carte) : la base garde ses autres vues.
     ViewPartial,
+    /// Réimport : page modifiée dans Inkoi depuis son import ; gardée telle quelle.
+    KeptModified,
+    /// Réimport : sous-page d'un import précédent absente de la source ; jamais supprimée.
+    MissingInSource,
+    /// Réimport : pièce jointe que la page mise à jour ne cite plus ; le fichier reste, avec la
+    /// version d'avant l'import.
+    AttachmentDropped,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -70,8 +77,15 @@ pub struct NotionReport {
     pub attachments: usize,
     /// Pages déjà importées (même identifiant Notion), laissées telles quelles.
     pub skipped: usize,
-    /// Pages déjà importées mises à jour, après confirmation (connecteur).
+    /// Pages déjà importées mises à jour, à la demande de l'utilisateur.
     pub updated: usize,
+    /// Réimport : identifiants des pages mises à jour (l'interface recharge celles qui sont
+    /// ouvertes).
+    pub updated_ids: Vec<String>,
+    /// Réimport : pages gardées parce que modifiées dans Inkoi (nommées dans `issues`).
+    pub kept: usize,
+    /// Réimport : pages déjà à jour, ni réécrites ni versionnées.
+    pub unchanged: usize,
     /// Dossier « Importé de Notion » qui reçoit les pages racines.
     pub folder_id: Option<String>,
     pub issues: Vec<ImportIssue>,

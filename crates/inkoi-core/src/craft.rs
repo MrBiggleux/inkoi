@@ -63,6 +63,25 @@ impl Flavor {
         }
     }
 
+    /// La source se réimporte (`crate::import::reimport`) : ses pièces jointes reçoivent un
+    /// identifiant stable et l'empreinte de chaque page écrite est notée. Craft seulement : les
+    /// imports Markdown et Obsidian gardent leur comportement.
+    fn reimportable(self) -> bool {
+        self == Flavor::Craft
+    }
+
+    /// Identifiant de la pièce jointe d'un fichier de la source : stable pour une source qui se
+    /// réimporte (même chemin, même taille, même somme de contrôle : même fichier), tiré au
+    /// hasard sinon.
+    fn attachment_id(self, path: &str, entry: &crate::notion::export::Entry) -> String {
+        if self.reimportable() {
+            let key = format!("{}:{path}:{}:{}", self.namespace(), entry.size, entry.crc32);
+            import::stable_attachment_id(&key, path)
+        } else {
+            import::new_attachment_id(path)
+        }
+    }
+
     /// Fichier qui devient un document (le texte brut seulement pour l'import Markdown).
     fn is_document(self, path: &str) -> bool {
         is_markdown(path) || (self == Flavor::Markdown && extension(path) == "txt")
@@ -190,6 +209,9 @@ struct PageAssets<'a> {
     /// Nom du document sans `.md` (son dossier de fichiers est `stem.assets/`).
     stem: String,
     title: String,
+    /// Identifiant de la page : ses remarques lui sont rattachées (`issue_pages`).
+    id: String,
+    issue_pages: &'a mut Vec<(usize, String)>,
     attachments: &'a mut BTreeMap<String, String>,
     report: &'a mut NotionReport,
     /// Fichiers cités (incorporés ou joints).
@@ -258,10 +280,12 @@ impl Assets for PageAssets<'_> {
         if kind.starts_with("image/") {
             self.issue(IssueCode::ImageAsAttachment, label.to_owned());
         }
+        let entry = self.source.files[&path];
+        let flavor = self.tree.flavor;
         let id = self
             .attachments
             .entry(path.clone())
-            .or_insert_with(|| import::new_attachment_id(&path))
+            .or_insert_with(|| flavor.attachment_id(&path, &entry))
             .clone();
         Some(FileBlock::Attachment {
             id,
@@ -272,7 +296,23 @@ impl Assets for PageAssets<'_> {
     }
 
     fn issue(&mut self, code: IssueCode, detail: String) {
-        self.report.issue(&self.title, code, detail);
+        issue_of(self.report, self.issue_pages, &self.id, &self.title, code, detail);
+    }
+}
+
+/// Ajoute une remarque au rapport et note la page qu'elle concerne.
+fn issue_of(
+    report: &mut NotionReport,
+    issue_pages: &mut Vec<(usize, String)>,
+    id: &str,
+    title: &str,
+    code: IssueCode,
+    detail: String,
+) {
+    let index = report.issues.len();
+    report.issue(title, code, detail);
+    if report.issues.len() > index {
+        issue_pages.push((index, id.to_owned()));
     }
 }
 
@@ -453,6 +493,7 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
     let mut report = NotionReport::default();
     let mut attachments = BTreeMap::new();
     let mut referenced = HashSet::new();
+    let mut issue_pages: Vec<(usize, String)> = Vec::new();
 
     for index in 0..tree.nodes.len() {
         if tree.nodes[index].folder || tree.nodes[index].existing {
@@ -460,7 +501,12 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
         }
         let path = tree.nodes[index].path.clone();
         let title = tree.nodes[index].title.clone();
+        let id = tree.nodes[index].id.clone();
+        let issues = report.issues.len();
         let raw = read_text(&mut source, &path, &title, &mut report)?;
+        if report.issues.len() > issues {
+            issue_pages.push((issues, id.clone()));
+        }
         let plain = extension(&path) == "txt";
         let text = match &vault {
             Some(vault) => highlights(&obsidian::prepare(&raw, &path, vault)),
@@ -473,6 +519,8 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
             dir: parent_dir(&path).to_owned(),
             stem: stem(&path).rsplit('/').next().unwrap_or_default().to_owned(),
             title: title.clone(),
+            id,
+            issue_pages: &mut issue_pages,
             attachments: &mut attachments,
             report: &mut report,
             referenced: &mut referenced,
@@ -519,11 +567,15 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
         if tree.nodes[index].existing {
             continue;
         }
-        let size = source.files[&path].size;
-        let id = import::new_attachment_id(&path);
+        let entry = source.files[&path];
+        let size = entry.size;
+        let id = flavor.attachment_id(&path, &entry);
         let block = b::attachment(&id, &file_name(&path), mime(&path), size);
-        report.issue(
-            &tree.nodes[index].title.clone(),
+        issue_of(
+            &mut report,
+            &mut issue_pages,
+            &tree.nodes[index].id,
+            &tree.nodes[index].title,
             IssueCode::OrphanFile,
             file_name(&path),
         );
@@ -596,7 +648,12 @@ pub fn plan_with<R: Read + Seek + 'static>(reader: R, existing: &HashSet<String>
     // Pièces jointes des pages écrites seulement.
     let used: HashSet<String> = pages.iter().flat_map(|p| attachment_ids(&p.content)).collect();
     attachments.retain(|_, id| used.contains(id));
-    Ok(Plan::new(source, pages, attachments, report, flavor.icon()))
+    let plan = Plan::new(source, pages, attachments, report, flavor.icon());
+    Ok(if flavor.reimportable() {
+        plan.tracked(issue_pages)
+    } else {
+        plan
+    })
 }
 
 /// Fichiers Markdown ou texte choisis un à un : réunis dans un ZIP en mémoire (à plat), puis
