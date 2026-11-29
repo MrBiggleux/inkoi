@@ -1391,13 +1391,44 @@ immédiate, rétablie si elle échoue (`useLibrary.setLook`, même chemin que le
 `PAGE_BACKDROPS`), `backdropImage` (image réduite à 1 600 px en `data:`, ou `https:` ; lue seulement si sûre,
 `isBackdropImage`), `text` (`PAGE_TEXTS`, ≥ 7:1 sur chaque fond, testé) et `divider` (`line`, `pattern`, `hand`).
 `PageView` enveloppe alors couverture et article dans `.page-sheet` (seulement pour un document) : l'arrière-plan reste
-sur `.page-scroll` (`--look-backdrop-now`, image fixe pendant le défilement), la feuille prend la couleur du document,
+sur `.page-scroll` (`--look-backdrop-now` ; attaché à la boîte du conteneur, il ne défile pas avec la feuille), la feuille prend la couleur du document,
 des bords arrondis et une ombre ; le contraste élevé efface feuille, arrière-plan et couleur du texte. Les séparateurs
 sont dessinés en CSS (`editor.css`, masque SVG pour le tracé à la main). Galerie « Tous les styles » : `LOOK_PRESETS`,
 appliqués par `replaceLook` (qui remplace toute l'apparence, comme un style enregistré). Couverture choisie depuis le
 panneau : `store/coverRequest.ts`, appliquée par `PageView` qui tient la page ouverte. Exports : `export/printLook.ts`
 prend les variantes claires ; le HTML ajoute fond, feuille, police et séparateurs, le PDF dessine fond et feuille sous
 chaque page (`background` de pdfmake, première teinte d'un dégradé, image JPEG ou PNG intégrée) et ses séparateurs.
+
+**Galerie de styles** (ADR 0019 §4, lot I1.4) : `LOOK_PRESETS` compte 23 styles, chacun avec sa famille (`light`,
+`dark`, `material`, `seasonal`) et, pour un style de saison, sa période (`season`, du jour au jour, qui peut passer
+le Nouvel An). `galleryFor(date)` (`features/appearance/gallery.ts`, pure et testée) range la galerie : les styles dont
+la période est en cours d'abord (la fête avant la saison qui la contient), puis les autres dans l'ordre du
+calendrier ; la famille « saisons et fêtes » ouvre la galerie tant qu'un de ses styles est de saison, sinon elle la
+ferme. `StyleGallery.tsx` l'affiche en familles repliables (état dans `inkoi.styleFamilies`, stockage local) ; la date
+est lue une fois à l'ouverture du panneau. Une vignette est une miniature de la page : l'arrière-plan peint à
+l'échelle de la page puis réduit de moitié, la feuille, « Aa » dans la police du style et son séparateur. Le style de
+la page porte `aria-current`, et son application est annoncée (`role="status"`). Les **arrière-plans à motif** sont
+des dégradés CSS sans image (`dot`, `glow`, `layers` de `contentColors.ts`) : un point est un calque répété sur sa
+propre tuile, des tuiles de tailles différentes donnant un semis sans répétition visible ; le premier `#rrggbb` de la
+valeur reste la couleur du fond, que l'export PDF reprend (`solidOf`). `shell.css` ne règle plus la position ni la
+taille de l'arrière-plan que pour une image (`data-look-backdrop='image'`).
+
+**Style toujours sombre** (ADR 0019 §4) : l'apparence a un réglage `mood` (`dark`, ou absent : la page suit le thème),
+posé par les styles de la famille « sombres », par quelques styles de fête et par « Ambiance » dans l'onglet Style.
+Sous un thème clair, `moodAttributes` (`features/appearance/model.ts`) donne au conteneur de la page
+(`.page-scroll.page-look`), et à celui de la coque quand elle est teintée par la page, la famille sombre **et la
+palette associée** à celle du thème (`data-kind`, `data-palette` = `pair` de `palettes.ts`), avec la coloration du code
+et l'ombre du thème (`data-code-colors`, `data-shadow`, pour leurs règles à deux attributs). Les règles de
+`themes.css` ciblant ces attributs où qu'ils soient, tous les jetons se redéfinissent d'eux-mêmes sur ce conteneur :
+états, code, teintes des étiquettes, ombres. `shell.css` y reprend ce que la racine avait déjà calculé (`color`,
+`--border-line`, `color-scheme`), choisit la variante sombre de l'apparence et de la teinte de coque, et donne à la
+page un fond même sans couleur de page. Les couleurs ANSI de `themes.css` sont recomposées sur `[data-palette]`. Les
+contrastes sont ceux déjà testés : une variante sombre sur une palette sombre ordinaire. Rien en contraste élevé ni en
+couleurs forcées (`moodAttributes` ne rend rien), ni sous un thème déjà sombre. Limite : les couleurs personnalisées
+d'un thème, posées en ligne sur `<html>`, ne valent que pour sa famille ; la page assombrie prend la palette associée
+telle quelle. Ce qui choisit ses couleurs hors du CSS lit `usePageDark` (`features/appearance/mood.ts` : le rendu
+Mermaid). Les fenêtres, les menus et les réglages, rendus hors de `.app`, gardent la palette de l'application.
+L'impression et les exports gardent la variante claire (`printLook.ts` ignore `mood`).
 
 **L'interface suit la page** (ADR 0019 §1, lot I1.1) : chaque fond (`PAGE_BACKGROUNDS`) et chaque arrière-plan
 (`PAGE_BACKDROPS`) déclare sa **teinte de coque** (`shell`, type `ShellTint`) en clair et en sombre : trois aplats, du

@@ -2,9 +2,16 @@ import { useSyncExternalStore } from 'react';
 import type { SystemContrast } from '@/store/theme';
 import { useThemeStore } from '@/store/theme';
 
-const contrastQuery = window.matchMedia('(prefers-contrast: more)');
+/**
+ * Media query du système, ou rien là où `matchMedia` n'existe pas (jsdom) : le module se charge
+ * alors quand même, et la requête vaut « non ». Il est importé par l'éditeur (ambiance d'une page,
+ * `features/appearance/mood.ts`), donc par ses tests.
+ */
+const query = (media: string) =>
+  typeof window.matchMedia === 'function' ? window.matchMedia(media) : null;
+const contrastQuery = query('(prefers-contrast: more)');
 /** Couleurs forcées : thème de contraste de Windows (le navigateur impose ses couleurs). */
-const forcedQuery = window.matchMedia('(forced-colors: active)');
+const forcedQuery = query('(forced-colors: active)');
 
 /**
  * Suit une media query.
@@ -13,13 +20,13 @@ const forcedQuery = window.matchMedia('(forced-colors: active)');
  * système) ; c'est l'équivalent d'un `fromEvent` RxJS côté Angular, sans `useEffect` ni état
  * en double.
  */
-function useMedia(query: MediaQueryList) {
+function useMedia(query: MediaQueryList | null) {
   return useSyncExternalStore(
     (notify) => {
-      query.addEventListener('change', notify);
-      return () => query.removeEventListener('change', notify);
+      query?.addEventListener('change', notify);
+      return () => query?.removeEventListener('change', notify);
     },
-    () => query.matches,
+    () => query?.matches ?? false,
   );
 }
 

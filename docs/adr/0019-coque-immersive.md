@@ -156,4 +156,11 @@ L'auteur a accepté l'ADR le 29 novembre 2026 avec les réponses proposées aux 
    `data-kind` local pour que les jetons dérivés suivent. Les règles de `themes.css` ciblent l'attribut
    sans le lier à `<html>`, ce qui devrait le permettre. **Reste à vérifier au lot 1** ; si ce n'est pas
    possible, ces styles ne teintent la coque que sous un thème sombre.
+   - **Vérifié au lot 1** : `data-kind` seul ne suffit pas, les états et la coloration du code venant de
+     `data-palette`.
+   - **Tranché au lot 4** : un style toujours sombre porte un réglage `mood` ; sous un thème clair, la page, et
+     la coque quand elle la suit, portent localement `data-kind` **et la palette associée** à celle du thème
+     (`pair`). Tous les jetons suivent, aux contrastes déjà testés. Rien en contraste élevé. Limite acceptée :
+     les couleurs personnalisées d'un thème ne valent que pour sa famille, la page assombrie prend la palette
+     associée telle quelle. Détail dans [ARCHITECTURE](../ARCHITECTURE.md), « Style toujours sombre ».
 5. Avec une image en arrière-plan, **la coque garde la palette de l'application**.

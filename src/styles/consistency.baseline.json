@@ -25,10 +25,6 @@
   "features/ai/definition.css": {
     "fontSize": 3
   },
-  "features/appearance/appearance.css": {
-    "radius": 2,
-    "fontWeight": 1
-  },
   "features/book/book.css": {
     "border": 5,
     "fontSize": 4,

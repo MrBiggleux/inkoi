@@ -268,6 +268,54 @@ describe('teintes de coque (ADR 0019)', () => {
   });
 });
 
+describe('arrière-plans à motif (ADR 0019 §4)', () => {
+  /** Calques d'une valeur `background`, coupée aux virgules hors parenthèses. */
+  const layersOf = (value: string) => {
+    const parts: string[] = [];
+    let depth = 0;
+    let start = 0;
+    [...value].forEach((char, i) => {
+      if (char === '(') depth++;
+      else if (char === ')') depth--;
+      else if (char === ',' && depth === 0) {
+        parts.push(value.slice(start, i).trim());
+        start = i + 1;
+      }
+    });
+    return [...parts, value.slice(start).trim()];
+  };
+  const variants = PAGE_BACKDROPS.flatMap((b) =>
+    (['light', 'dark'] as const).map((side) => ({ name: `${b.id} (${side})`, value: b[side] })),
+  );
+
+  it('des dégradés CSS, sans image', () => {
+    for (const { name, value } of variants) {
+      expect(value, name).not.toMatch(/url\(|image-set\(/);
+      for (const layer of layersOf(value))
+        expect(layer, name).toMatch(/^(#[0-9a-f]{6}$|(repeating-)?(linear|radial)-gradient\()/);
+    }
+  });
+
+  it('le fond est le dernier calque, et le premier #rrggbb de la valeur (repris par le PDF)', () => {
+    for (const { name, value } of variants) {
+      const layers = layersOf(value);
+      // Les calques du motif sont en rgba() : `solidOf` (export PDF) lit la couleur du fond.
+      for (const layer of layers.slice(0, -1)) expect(layer, name).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+      expect(layers.at(-1), name).toMatch(/#[0-9a-f]{6}\b/i);
+    }
+  });
+
+  it('un motif reste léger : dix calques au plus, chacun répété sur une tuile ou étendu à la page', () => {
+    for (const { name, value } of variants) {
+      const layers = layersOf(value);
+      expect(layers.length, name).toBeLessThanOrEqual(10);
+      // Un point (`circle at … px`) a toujours sa tuile : sans elle, il ne serait peint qu'une fois.
+      for (const layer of layers.filter((l) => /circle at \d/.test(l)))
+        expect(layer, name).toMatch(/\) 0 0 \/ \d+px \d+px$/);
+    }
+  });
+});
+
 describe('couleurs du tableur (#20)', () => {
   it('chaque style de règle se lit sur son fond (4,5:1)', () => {
     for (const style of SHEET_RULE_STYLES)

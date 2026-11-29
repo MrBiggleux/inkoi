@@ -11,6 +11,7 @@ import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
 import type { Page, PageCover as Cover } from '@/lib/types';
 import { lookAttributes, readLook } from '@/features/appearance/model';
+import { useMoodAttributes } from '@/features/appearance/mood';
 import { isReadOnlyPage } from '@/lib/pageKinds';
 import { useCoverRequest } from '@/store/coverRequest';
 import { useLibrary } from '@/store/library';
@@ -177,6 +178,8 @@ export function PageView() {
   );
   const pageLook = useMemo(() => readLook(appearance), [appearance]);
   const look = useMemo(() => lookAttributes(pageLook), [pageLook]);
+  // Style toujours sombre (ADR 0019 §4) : la page porte sa famille et la palette associée.
+  const mood = useMoodAttributes(pageLook);
   // Onglets (#292) : défilement et sélection retrouvés en revenant sur la page.
 
   useEffect(() => {
@@ -267,6 +270,7 @@ export function PageView() {
       className="page-scroll page-look"
       style={look.style}
       {...data}
+      {...mood}
       // Papier d'un document : traits portés par les blocs de texte (editor.css, #89).
       data-look-kind={page?.kind}
     >

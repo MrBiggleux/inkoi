@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_BACKDROPS } from '@/features/theme/contentColors';
 import { FONT_STACKS } from '@/features/theme/tokens';
+import { PALETTES } from '@/features/theme/palettes';
 import {
   isBackdropImage,
   LOOK_KEYS,
   LOOK_PRESETS,
   lookAttributes,
+  moodAttributes,
   readLook,
   replaceLook,
+  sameLook,
   shellAttributes,
   shellTintOf,
   withLook,
+  type PageLook,
 } from './model';
 
 describe('apparence par objet (#89)', () => {
@@ -193,5 +197,91 @@ describe('teinte de la coque (ADR 0019)', () => {
   it('chaque préréglage de la galerie teinte la coque', () => {
     for (const preset of LOOK_PRESETS)
       expect(shellTintOf(preset.look, true), preset.id).not.toBeNull();
+  });
+});
+
+describe('ambiance fixe : styles toujours sombres (ADR 0019 §4)', () => {
+  const theme = (palette: (typeof PALETTES)[number]['id']) =>
+    ({ palette, codeColors: 'github', shadow: 'soft' }) as const;
+
+  it('se lit et s’enregistre comme un réglage ; une valeur inconnue est ignorée', () => {
+    expect(readLook({ page: { mood: 'dark' } })).toEqual({ mood: 'dark' });
+    expect(readLook({ page: { mood: 'light' } })).toEqual({});
+    expect(readLook({ page: { mood: true } })).toEqual({});
+    expect(withLook({ page: { mood: 'dark', font: 'serif' } }, { mood: null })).toEqual({
+      page: { font: 'serif' },
+    });
+    // « Tout rendre au thème » et un style sans ambiance la retirent.
+    expect(replaceLook({})).toMatchObject({ mood: null });
+    expect(replaceLook(LOOK_PRESETS.find((p) => p.id === 'paper')!.look).mood).toBeNull();
+  });
+
+  it('une apparence d’avant ce réglage reste valide et suit le thème', () => {
+    const before = { page: { sheet: true, backdrop: 'twilight', background: 'lavender' } };
+    expect(readLook(before)).toEqual(before.page);
+    expect(moodAttributes(readLook(before), theme('papeterie-clair'), false)).toEqual({});
+  });
+
+  it('sous un thème clair : famille sombre et palette associée, avec les réglages de famille', () => {
+    expect(moodAttributes({ mood: 'dark' }, theme('papeterie-clair'), false)).toEqual({
+      'data-kind': 'dark',
+      'data-palette': 'papeterie-sombre',
+      'data-code-colors': 'github',
+      'data-shadow': 'soft',
+    });
+    expect(moodAttributes({ mood: 'dark' }, theme('brume'), false)['data-palette']).toBe('ardoise');
+    expect(moodAttributes({ mood: 'dark' }, theme('lanterne-clair'), false)['data-palette']).toBe(
+      'lanterne-sombre',
+    );
+  });
+
+  it('rien sous un thème déjà sombre, ni sans ambiance', () => {
+    for (const palette of PALETTES.filter((p) => p.kind === 'dark'))
+      expect(moodAttributes({ mood: 'dark' }, theme(palette.id), false), palette.id).toEqual({});
+    for (const palette of PALETTES)
+      expect(moodAttributes({ font: 'serif' }, theme(palette.id), false), palette.id).toEqual({});
+  });
+
+  it('rien en contraste élevé : demandé par le système, ou palette de contraste choisie', () => {
+    for (const palette of PALETTES) {
+      expect(moodAttributes({ mood: 'dark' }, theme(palette.id), true), palette.id).toEqual({});
+      if (palette.highContrast)
+        expect(moodAttributes({ mood: 'dark' }, theme(palette.id), false), palette.id).toEqual({});
+    }
+  });
+
+  it('la palette posée est toujours une palette sombre ordinaire, aux contrastes testés', () => {
+    for (const palette of PALETTES.filter((p) => p.kind === 'light' && !p.highContrast)) {
+      const pair = PALETTES.find(
+        (p) => p.id === moodAttributes({ mood: 'dark' }, theme(palette.id), false)['data-palette'],
+      );
+      expect(pair, palette.id).toMatchObject({ kind: 'dark' });
+      expect(pair?.highContrast, palette.id).toBeFalsy();
+    }
+  });
+
+  it('n’ajoute rien aux variables de l’apparence ni de la coque : les deux variantes restent posées', () => {
+    const look: PageLook = { sheet: true, backdrop: 'midnight', background: 'periwinkle' };
+    expect(lookAttributes({ ...look, mood: 'dark' })).toEqual(lookAttributes(look));
+    expect(shellAttributes({ ...look, mood: 'dark' }, true)).toEqual(shellAttributes(look, true));
+  });
+});
+
+describe('style appliqué (galerie)', () => {
+  it('reconnaît le style de la page, réglage par réglage', () => {
+    const midnight = LOOK_PRESETS.find((p) => p.id === 'midnight')!.look;
+    expect(sameLook(readLook({ page: midnight }), midnight)).toBe(true);
+    // Un réglage retouché, ajouté ou retiré : ce n'est plus ce style.
+    expect(sameLook({ ...midnight, font: 'serif' }, midnight)).toBe(false);
+    expect(sameLook({ ...midnight, paper: 'grid' }, midnight)).toBe(false);
+    const { mood: _mood, ...unpinned } = midnight;
+    expect(sameLook(unpinned, midnight)).toBe(false);
+    expect(sameLook({}, {})).toBe(true);
+  });
+
+  it('deux styles de la galerie ne donnent jamais la même apparence', () => {
+    for (const a of LOOK_PRESETS)
+      for (const b of LOOK_PRESETS)
+        if (a.id !== b.id) expect(sameLook(a.look, b.look), `${a.id} / ${b.id}`).toBe(false);
   });
 });

@@ -32,6 +32,25 @@ describe('apparence reprise dans les exports (#315)', () => {
     expect(solidOf('linear-gradient(160deg, #cfe9e4 0%, #cddff2 100%)')).toBe('#cfe9e4');
   });
 
+  it('un style toujours sombre s’imprime dans sa variante claire (ADR 0019 §4)', () => {
+    const midnight = { sheet: true, backdrop: 'midnight', background: 'periwinkle' } as const;
+    // L'ambiance ne change rien à l'export : mêmes couleurs avec et sans elle.
+    expect(printLook({ ...midnight, mood: 'dark' })).toEqual(printLook(midnight));
+    const look = printLook({ ...midnight, mood: 'dark' })!;
+    expect(look.paper).toBe(PAGE_BACKGROUNDS.find((b) => b.id === 'periwinkle')!.light);
+    expect(look.sheet?.backdrop).toBe(PAGE_BACKDROPS.find((b) => b.id === 'midnight')!.light);
+  });
+
+  it('PDF : un arrière-plan à motif donne la couleur de son fond, pas celle d’un point', () => {
+    const solid = (id: string) => solidOf(PAGE_BACKDROPS.find((b) => b.id === id)!.light);
+    // Les points du motif sont en rgba() : le premier `#rrggbb` est celui du dernier calque.
+    expect(solid('lights')).toBe('#dcecd8');
+    expect(solid('snow')).toBe('#bcd0e6');
+    expect(solid('confetti')).toBe('#fbe3ea');
+    expect(solid('kraft')).toBe('#d3b58a');
+    expect(solid('weave')).toBe('#e6dccb');
+  });
+
   it('HTML : feuille sur son arrière-plan, texte et séparateur', () => {
     const html = docToHtml(
       'Note',

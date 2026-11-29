@@ -257,9 +257,15 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   manuscrites : Caveat, Kalam, Patrick Hand, embarquées hors ligne, licence OFL), papier (lignes, points, quadrillage),
   accent, largeur et fond propres à une page, un carnet ou un dossier, synchronisés avec elle ; couleurs ignorées en
   contraste élevé
-- 📄 **Page en feuille** (onglet Style, document) : galerie « Tous les styles », page délimitée posée sur un
-  arrière-plan (teinte, dégradé ou image), couleurs du document et du texte, séparateurs (trait, motif, tracé à la
-  main), couverture et page large ; reprise par les exports HTML et PDF, effacée en contraste élevé
+- 📄 **Page en feuille** (onglet Style, document) : page délimitée posée sur un arrière-plan (teinte, dégradé, motif
+  ou image), couleurs du document et du texte, séparateurs (trait, motif, tracé à la main), couverture et page
+  large ; reprise par les exports HTML et PDF, effacée en contraste élevé
+- 🖼️ **Galerie de styles** (onglet Style, document) : 23 styles en quatre familles repliables (saisons et fêtes,
+  clairs, sombres, matières), chacun montré en vignette (une feuille sur son arrière-plan, avec sa police et son
+  séparateur) et appliqué en un clic ; les styles de saison passent en tête à leur période (Noël, Nouvel An,
+  printemps, automne, Halloween) ; arrière-plans à motif sans image (guirlande, neige, paillettes, confettis, kraft,
+  toile, ardoise, aquarelle). Les styles **toujours sombres** (« Minuit », « Soir de fête »…, ou le réglage
+  « Ambiance ») gardent la page sombre sous un thème clair, et l'interface avec elle quand elle suit la page
 - 🪟 **Coque calme** : une seule barre en haut, aucun trait entre les zones (elles se distinguent par leur teinte), la
   page sur une surface arrondie ; les séparations restent visibles en contraste élevé
 - 🧰 **Panneau de droite à quatre onglets**, ouvert par défaut : **Insérer**, **Format**, **Style** (l'apparence de la

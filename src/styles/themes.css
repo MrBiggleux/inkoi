@@ -353,9 +353,11 @@
 /*
  * Couleurs ANSI de la sortie des blocs de commande (#318, rendu de `@bestiaire/log-render`) :
  * tirées des jetons de chaque palette (texte, états, coloration du code), donc lisibles sur
- * tous les thèmes ; les variantes « vives » reprennent les mêmes tons.
+ * tous les thèmes ; les variantes « vives » reprennent les mêmes tons. Recomposées là où une
+ * palette est posée localement (aperçus, page au style toujours sombre, ADR 0019 §4).
  */
-:root {
+:root,
+[data-palette] {
   --ansi-black: var(--text-faint);
   --ansi-red: var(--error);
   --ansi-green: var(--ok);

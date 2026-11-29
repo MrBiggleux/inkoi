@@ -334,3 +334,9 @@ identifiant (`findTask`) au lieu de garder sa position.
   morceau n'est téléchargé que le jour où le composant est rendu : une section repliée ne monte pas son contenu
   (`{open && <Suspense>…</Suspense>}`), donc ne charge rien. Créer l'élément (`<VersionsPanel />` passé en `children`)
   ne suffit pas à le charger : il faut qu'il soit rendu. Côté Angular, c'est un `@defer (when open)` autour du contenu.
+- **Lire l'horloge une fois, hors du rendu** (`features/appearance/StyleGallery.tsx`) : la galerie de styles range
+  ses familles selon la date du jour. Un rendu doit rester pur (même entrée, même sortie) : appeler `new Date()` dans
+  le corps du composant donnerait un résultat différent d'un rendu à l'autre, ce que les règles de React interdisent.
+  La date est donc lue par l'initialiseur de `useState(() => new Date())`, exécuté une seule fois au montage, puis
+  passée à une fonction pure (`galleryFor(date)`), testée sans simuler l'horloge. Côté Angular, c'est la valeur lue
+  dans le constructeur ou `ngOnInit`, puis passée à un `pipe` pur.

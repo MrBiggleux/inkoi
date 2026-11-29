@@ -93,8 +93,12 @@
   --shell-accent-strong: color-mix(in srgb, var(--shell-accent-light) 85%, black);
   --shell-selection: color-mix(in srgb, var(--shell-accent-light) 20%, transparent);
 }
+/* Variante sombre : thème sombre, ou style toujours sombre sous un thème clair (§4), la coque
+   portant alors elle-même la famille sombre (`moodAttributes`). */
 :root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
-  .app[data-shell-tint] {
+  .app[data-shell-tint],
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .app[data-shell-tint][data-kind='dark'] {
   --shell-bg: var(--shell-bg-dark);
   --shell-elev: var(--shell-elev-dark);
   --shell-elev-2: var(--shell-elev-2-dark);
@@ -134,6 +138,29 @@
   --accent-strong: var(--shell-accent-strong);
   --selection: var(--shell-selection);
   color: var(--text);
+}
+/*
+ * Style toujours sombre (ADR 0019 §4) : sous un thème clair, le conteneur de la coque ou celui de
+ * la page porte la famille sombre et la palette associée à celle du thème (`data-kind`,
+ * `data-palette`, posés par `moodAttributes`) ; les jetons de `themes.css` s'y redéfinissent
+ * d'eux-mêmes. Restent à reprendre ici ce que la racine a déjà calculé et que ses descendants
+ * héritent tel quel : la couleur du texte, le trait composé de `base.css` et le rendu des
+ * commandes du système. Jamais en contraste élevé : ces attributs n'y sont pas posés.
+ */
+:is(.app, .page-scroll.page-look)[data-kind] {
+  --border-line: var(--border-width) solid var(--border);
+  color: var(--text);
+}
+:is(.app, .page-scroll.page-look)[data-kind='dark'] {
+  color-scheme: dark;
+}
+/*
+ * La page à l'ambiance fixe peint toujours son fond : sans couleur de page, celui de sa palette,
+ * pour ne pas laisser voir la surface claire de l'application sous un texte clair. Une feuille
+ * garde son arrière-plan (règle plus bas, plus précise).
+ */
+.page-scroll.page-look[data-kind] {
+  background-color: var(--look-bg-now, var(--bg));
 }
 /*
  * La teinte change en fondu, au plus `--motion-duration` : seules les couleurs s'animent, le
@@ -841,7 +868,9 @@
  * Apparence par objet (#89, ADR 0010 couche 3) : variables locales posées par la page
  * (`features/appearance/model.ts`). Police et largeur s'appliquent toujours ; papier aussi
  * (traits aux jetons du thème) ; accent et fond seulement hors contraste élevé, dans la variante
- * claire ou sombre du thème.
+ * claire ou sombre du thème. Une page au style toujours sombre porte elle-même `data-kind='dark'`
+ * (ADR 0019 §4) : le second sélecteur de chaque variante sombre, écrit après la variante claire
+ * et de même poids, l'emporte alors sous un thème clair.
  */
 :root[data-kind='light']:not([data-palette^='contraste']):not([data-forced='on'])
   .page-look[data-look-accent] {
@@ -849,7 +878,9 @@
   --on-accent: var(--look-on-accent-light);
 }
 :root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
-  .page-look[data-look-accent] {
+  .page-look[data-look-accent],
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-kind='dark'][data-look-accent] {
   --accent: var(--look-accent-dark);
   --on-accent: var(--look-on-accent-dark);
 }
@@ -862,7 +893,8 @@
   --look-bg-now: var(--look-bg-light);
   --look-backdrop-now: var(--look-backdrop-image, var(--look-backdrop-light));
 }
-:root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on']) .page-look {
+:root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on']) .page-look,
+:root:not([data-palette^='contraste']):not([data-forced='on']) .page-look[data-kind='dark'] {
   --look-bg-now: var(--look-bg-dark);
   --look-backdrop-now: var(--look-backdrop-image, var(--look-backdrop-dark));
 }
@@ -875,7 +907,9 @@
   --text: var(--look-text-light);
 }
 :root[data-kind='dark']:not([data-palette^='contraste']):not([data-forced='on'])
-  .page-look[data-look-text] {
+  .page-look[data-look-text],
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-look[data-kind='dark'][data-look-text] {
   --text: var(--look-text-dark);
 }
 .page-look[data-look-text] {
@@ -892,11 +926,17 @@
   .page-scroll.page-look[data-look-sheet] {
   --sheet-pad: calc(var(--space) * 7);
   padding-top: calc(var(--space) * 4);
+  /* Teinte, dégradé ou motif : la valeur complète, tuiles des motifs comprises. Elle ne défile
+     pas avec la feuille : un arrière-plan est attaché à la boîte du conteneur, pas à son contenu.
+     Pas de `background-attachment: fixed` : mesuré sur un document de 2 000 blocs, il triplait
+     le temps de rastérisation d'un motif pendant le défilement, pour le même rendu. */
   background: var(--look-backdrop-now, var(--shell-elev, var(--bg-elev-2)));
+}
+/* Image : centrée, à la taille de la page (un motif garde les tuiles de sa valeur). */
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .page-scroll.page-look[data-look-sheet][data-look-backdrop='image'] {
   background-position: center;
   background-size: cover;
-  /* L'image reste en place pendant que la feuille défile. */
-  background-attachment: fixed;
 }
 :root:not([data-palette^='contraste']):not([data-forced='on'])
   .page-look[data-look-sheet]

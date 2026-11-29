@@ -138,6 +138,10 @@
 }
 :root:not([data-palette^='contraste']):not([data-forced='on']) .tpl-preview[data-look-sheet] {
   background: var(--look-backdrop-now, var(--bg-elev-2));
+}
+/* Image : à la taille de l'aperçu (un arrière-plan à motif garde les tuiles de sa valeur). */
+:root:not([data-palette^='contraste']):not([data-forced='on'])
+  .tpl-preview[data-look-sheet][data-look-backdrop='image'] {
   background-size: cover;
 }
 .tpl-page {

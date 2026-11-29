@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { readLook, shellAttributes } from '@/features/appearance/model';
+import { useMoodAttributes } from '@/features/appearance/mood';
 import { useLibrary } from '@/store/library';
 import { useThemeStore } from '@/store/theme';
 import { useUiStore } from '@/store/ui';
@@ -11,6 +12,10 @@ import { useWorkspace } from '@/store/workspace';
  * `shell.css`, jamais `:root` : les fenêtres et les réglages, rendus à côté de lui, gardent la
  * palette de l'application. L'Accueil, la Bibliothèque, GitHub et une page sans fond ni
  * arrière-plan ne teintent rien ; le contraste élevé est écarté par le CSS.
+ *
+ * Style toujours sombre (§4) : sous un thème clair, la coque teintée porte aussi la famille sombre
+ * et la palette associée (`moodAttributes`), pour que ses états, son code et ses teintes suivent.
+ * Ce qu'elle contient suit avec elle, la page comprise, qui les porte de toute façon.
  *
  * Astuce React : ce composant reçoit ses enfants déjà créés par `App`. Quand la teinte change, lui
  * seul est rendu de nouveau : React retrouve les mêmes éléments `children` et ne redessine ni la
@@ -34,8 +39,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     () => (follow && onPage ? shellAttributes(look, sheet) : null),
     [follow, onPage, look, sheet],
   );
+  const mood = useMoodAttributes(look);
+  // Seulement autour d'une page qui teinte la coque : sans teinte, elle garde la palette.
+  const tinted = !!shell?.data['data-shell-tint'];
   return (
-    <div className="app" style={shell?.style} {...shell?.data}>
+    <div className="app" style={shell?.style} {...shell?.data} {...(tinted ? mood : null)}>
       {children}
     </div>
   );

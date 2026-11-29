@@ -1,5 +1,5 @@
 import { Check, ImagePlus, Plus, RotateCcw, Trash2, X } from 'lucide-react';
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { Select } from '@/bestiaire/Select';
 import { useAnchor } from '@/components/Popover';
 import { EmptyState } from '@/components/Illustration';
@@ -22,15 +22,18 @@ import { useWorkspace } from '@/store/workspace';
 import {
   DIVIDERS,
   FONTS,
-  LOOK_PRESETS,
+  LOOK_MOODS,
   PAPERS,
   readLook,
   replaceLook,
   WIDTHS,
   type Divider,
+  type LookMood,
   type PageLook,
   type Paper,
 } from './model';
+import { useMoodAttributes } from './mood';
+import { StyleGallery } from './StyleGallery';
 import './appearance.css';
 
 const THEME = 'theme';
@@ -40,8 +43,9 @@ const THEME = 'theme';
  * ouverte (document, carnet, dossier…). Chaque réglage s'applique aussitôt à cette page seule ;
  * « Thème » le rend au thème de l'application. Gardé dans `page_meta`, donc synchronisé.
  *
- * Style d'un document (#315) : galerie « Tous les styles », page en feuille sur un arrière-plan
- * (teinte, dégradé ou image), couleur du texte, séparateurs et couverture.
+ * Style d'un document (#315) : galerie « Tous les styles » (`StyleGallery`), page en feuille sur un
+ * arrière-plan (teinte, dégradé, motif ou image), couleur du texte, séparateurs et couverture.
+ * Ambiance (ADR 0019 §4) : « Toujours sombre » garde la page sombre sous un thème clair.
  */
 export function AppearancePanel() {
   const t = useT();
@@ -57,11 +61,14 @@ export function AppearancePanel() {
   useEffect(() => {
     if (!loaded) void useLibrary.getState().load();
   }, [loaded]);
+  const look = useMemo(() => readLook(appearance), [appearance]);
+  // Page assombrie par son ambiance sous un thème clair : les pastilles montrent la variante
+  // sombre, celle de la page, même quand la coque ne la suit pas.
+  const pinned = useMoodAttributes(look)['data-kind'];
 
   if (!page || view !== 'page')
     return <EmptyState kind="start" compact title={t('panels.appearance.noPage')} />;
 
-  const look = readLook(appearance);
   const set = useLibrary.getState().setLook;
   const id = page.id;
   const root = document.documentElement.dataset;
@@ -86,12 +93,14 @@ export function AppearancePanel() {
   ];
 
   return (
-    <div className="side-panel look-panel">
+    <div className="side-panel look-panel" data-mood={pinned}>
       <p className="hint">
         {t('panels.appearance.intro', { title: page.title || t('common.untitled') })}
       </p>
 
-      {isDocument && <PresetGallery onApply={(preset) => void set(id, replaceLook(preset))} />}
+      {isDocument && (
+        <StyleGallery look={look} onApply={(preset) => void set(id, replaceLook(preset))} />
+      )}
 
       {isDocument && (
         <fieldset className="look-field">
@@ -147,6 +156,27 @@ export function AppearancePanel() {
           />
         </fieldset>
       )}
+
+      <fieldset className="look-field">
+        <legend>{t('panels.appearance.mood')}</legend>
+        <div className="look-swatches" role="radiogroup" aria-label={t('panels.appearance.mood')}>
+          {([null, ...LOOK_MOODS] as (LookMood | null)[]).map((mood) => {
+            const on = (look.mood ?? null) === mood;
+            return (
+              <button
+                key={mood ?? THEME}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className={`chip${on ? ' on' : ''}`}
+                onClick={() => void set(id, { mood })}
+              >
+                {mood ? t(`panels.appearance.moods.${mood}`) : t('panels.appearance.theme')}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       <label className="look-field">
         <span>{t('panels.appearance.font')}</span>
@@ -426,59 +456,6 @@ function SavedStyles({ pageId, look }: { pageId: string; look: PageLook }) {
           <Plus size={13} aria-hidden /> {t('panels.appearance.styles.save')}
         </button>
       </form>
-    </fieldset>
-  );
-}
-
-/**
- * Galerie « Tous les styles » (#315) : préréglages complets, chacun montré en miniature (arrière-plan,
- * feuille, accent et police), appliqués en un clic.
- */
-function PresetGallery({ onApply }: { onApply: (look: PageLook) => void }) {
-  const t = useT();
-  return (
-    <fieldset className="look-field">
-      <legend>{t('panels.appearance.presets.title')}</legend>
-      <div className="look-presets">
-        {LOOK_PRESETS.map((preset) => {
-          const look: PageLook = preset.look;
-          const backdrop = PAGE_BACKDROPS.find((b) => b.id === look.backdrop);
-          const sheet = PAGE_BACKGROUNDS.find((b) => b.id === look.background);
-          const accent = PAGE_ACCENTS.find((a) => a.id === look.accent);
-          const text = PAGE_TEXTS.find((c) => c.id === look.text);
-          const vars: Record<string, string> = {};
-          const both = (name: string, value?: { light: string; dark: string }) => {
-            if (!value) return;
-            vars[`--${name}-light`] = value.light;
-            vars[`--${name}-dark`] = value.dark;
-          };
-          both('p-backdrop', backdrop);
-          both('p-sheet', sheet);
-          both('p-accent', accent);
-          both('p-text', text);
-          if (look.font) vars['--p-font'] = FONT_STACKS[look.font];
-          const name = t(`panels.appearance.presets.${preset.id}`);
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              className="look-preset"
-              data-sheet={look.sheet ? 'on' : undefined}
-              style={vars as CSSProperties}
-              aria-label={t('panels.appearance.presets.apply', { name })}
-              onClick={() => onApply(look)}
-            >
-              <span className="look-preset-sample" aria-hidden>
-                <span className="look-preset-sheet">
-                  <span className="look-preset-title">Aa</span>
-                  <span className="look-preset-rule" />
-                </span>
-              </span>
-              <span className="look-preset-name">{name}</span>
-            </button>
-          );
-        })}
-      </div>
     </fieldset>
   );
 }

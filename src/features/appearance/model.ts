@@ -13,11 +13,13 @@ import {
   type ShellTint,
   type ShellTints,
 } from '@/features/theme/contentColors';
+import { paletteInfo, type CodeColorsId, type PaletteId } from '@/features/theme/palettes';
 import {
   CONTENT_WIDTH,
   FONT_STACKS,
   type ContentWidth,
   type FontStack,
+  type Shadow,
 } from '@/features/theme/tokens';
 
 /**
@@ -40,6 +42,13 @@ export const FONTS = Object.keys(FONT_STACKS) as FontStack[];
 export const DIVIDERS = ['line', 'thick', 'dashed', 'dots', 'pattern', 'hand'] as const;
 export type Divider = (typeof DIVIDERS)[number];
 
+/**
+ * Ambiance fixe d'une page (ADR 0019 §4) : `dark`, la page reste sombre sous un thème clair
+ * (« Minuit », « Soir de fête »…). Sans réglage, elle suit la famille du thème.
+ */
+export const LOOK_MOODS = ['dark'] as const;
+export type LookMood = (typeof LOOK_MOODS)[number];
+
 export interface PageLook {
   font?: FontStack;
   paper?: Paper;
@@ -55,6 +64,8 @@ export interface PageLook {
   backdropImage?: string;
   text?: PageTextId;
   divider?: Divider;
+  /** Ambiance fixe : la page porte sa propre famille, quel que soit le thème. */
+  mood?: LookMood;
 }
 
 /** Clés de l'apparence, pour tout remettre au thème ou appliquer un style complet. */
@@ -69,6 +80,7 @@ export const LOOK_KEYS = [
   'backdropImage',
   'text',
   'divider',
+  'mood',
 ] as const satisfies readonly (keyof PageLook)[];
 
 /** Patch qui remplace toute l'apparence par `look` (un réglage absent revient au thème). */
@@ -109,6 +121,7 @@ export function readLook(appearance: unknown): PageLook {
     backdropImage: isBackdropImage(raw.backdropImage) ? raw.backdropImage : undefined,
     text: pick(raw.text, TEXT_IDS),
     divider: pick(raw.divider, DIVIDERS),
+    mood: pick(raw.mood, LOOK_MOODS),
   };
   return Object.fromEntries(Object.entries(look).filter(([, v]) => v !== undefined));
 }
@@ -222,6 +235,47 @@ export function shellAttributes(
   return { style: style as CSSProperties, data: { 'data-shell-tint': shell.id } };
 }
 
+/** Ce que l'ambiance lit du thème de l'application : sa palette et ses réglages de famille. */
+export interface MoodTheme {
+  palette: PaletteId;
+  codeColors: CodeColorsId;
+  shadow: Shadow;
+}
+
+/**
+ * Attributs d'une page à l'ambiance fixe (ADR 0019 §4), pour son conteneur et, quand l'interface
+ * suit la page, pour celui de la coque. Sous un thème de l'autre famille, ils portent localement
+ * la famille voulue (`data-kind`) **et la palette associée** à celle du thème (`data-palette`,
+ * `pair` de `palettes.ts`) : tous les jetons suivent alors, états et coloration du code compris,
+ * aux contrastes testés de cette palette. Les réglages liés à la famille (coloration du code,
+ * ombres) sont repris du thème pour que leurs règles à deux attributs s'appliquent aussi.
+ *
+ * Rien quand le thème est déjà de cette famille, ni en contraste élevé ou en couleurs forcées :
+ * la page suit alors le thème, comme pour le reste de l'apparence par objet.
+ *
+ * Limite : les couleurs personnalisées du thème, posées en ligne sur `<html>`, ne valent que pour
+ * sa famille ; la page à l'ambiance fixe prend la palette associée telle quelle.
+ */
+export function moodAttributes(
+  look: PageLook,
+  theme: MoodTheme,
+  highContrast: boolean,
+): Record<string, string> {
+  const palette = paletteInfo(theme.palette);
+  if (!look.mood || highContrast || palette.highContrast || palette.kind === look.mood) return {};
+  return {
+    'data-kind': look.mood,
+    'data-palette': palette.pair,
+    'data-code-colors': theme.codeColors,
+    'data-shadow': theme.shadow,
+  };
+}
+
+/** Deux apparences identiques, réglage par réglage (un style de la galerie est-il appliqué ?). */
+export function sameLook(a: PageLook, b: PageLook): boolean {
+  return LOOK_KEYS.every((key) => a[key] === b[key]);
+}
+
 /** Style de page enregistré (#92) : une apparence complète, nommée, à réappliquer en un clic. */
 export interface SavedLook {
   id: string;
@@ -250,12 +304,46 @@ export function readSavedLooks(value: unknown): SavedLook[] {
 }
 
 /**
- * Galerie « Tous les styles » (#315) : préréglages complets, appliqués en un clic (ils remplacent
- * toute l'apparence). Noms traduits : `panels.appearance.presets.<id>`.
+ * Familles de la galerie de styles (ADR 0019 §4), dans leur ordre hors saison. Noms traduits :
+ * `panels.appearance.families.<id>`.
+ */
+export const LOOK_FAMILIES = ['light', 'dark', 'material', 'seasonal'] as const;
+export type LookFamily = (typeof LOOK_FAMILIES)[number];
+
+/** Jour de l'année, sans l'année : `[mois, jour]`, le mois de 1 à 12. */
+export type MonthDay = readonly [month: number, day: number];
+
+/**
+ * Période d'un style de saison, bornes comprises ; elle peut passer le Nouvel An (du 27 décembre
+ * au 6 janvier). Elle ne sert qu'à ordonner la galerie (`gallery.ts`) : le style reste proposé
+ * toute l'année.
+ */
+export interface Season {
+  from: MonthDay;
+  to: MonthDay;
+}
+
+export interface LookPreset {
+  id: string;
+  family: LookFamily;
+  look: PageLook;
+  season?: Season;
+}
+
+/**
+ * Galerie « Tous les styles » (#315, ADR 0019 §4) : préréglages complets, appliqués en un clic (ils
+ * remplacent toute l'apparence), rangés par famille. Noms traduits : `panels.appearance.presets.<id>`.
+ * Les identifiants ne changent pas : ils nomment les styles dans les traductions et les tests, et
+ * une page ne garde que son apparence, jamais le nom du style qui l'a donnée.
+ *
+ * Un style « toujours sombre » (`mood: 'dark'`) garde sa variante sombre sous un thème clair
+ * (`moodAttributes`) ; les autres suivent la famille du thème.
  */
 export const LOOK_PRESETS = [
+  // --- Clairs. ---
   {
     id: 'paper',
+    family: 'light',
     look: {
       sheet: true,
       backdrop: 'linen',
@@ -266,11 +354,8 @@ export const LOOK_PRESETS = [
     },
   },
   {
-    id: 'studio',
-    look: { sheet: true, backdrop: 'stone', accent: 'ink', text: 'graphite', divider: 'line' },
-  },
-  {
     id: 'garden',
+    family: 'light',
     look: {
       sheet: true,
       backdrop: 'moss',
@@ -283,6 +368,7 @@ export const LOOK_PRESETS = [
   },
   {
     id: 'lagoon',
+    family: 'light',
     look: {
       sheet: true,
       backdrop: 'lagoon',
@@ -295,6 +381,7 @@ export const LOOK_PRESETS = [
   },
   {
     id: 'sunrise',
+    family: 'light',
     look: {
       sheet: true,
       backdrop: 'sunrise',
@@ -306,6 +393,7 @@ export const LOOK_PRESETS = [
   },
   {
     id: 'twilight',
+    family: 'light',
     look: {
       sheet: true,
       backdrop: 'twilight',
@@ -317,8 +405,240 @@ export const LOOK_PRESETS = [
     },
   },
   {
+    id: 'orchard',
+    family: 'light',
+    look: {
+      sheet: true,
+      backdrop: 'orchard',
+      background: 'cream',
+      accent: 'sage',
+      text: 'forest',
+      font: 'serif',
+      divider: 'dashed',
+    },
+  },
+  // --- Sombres : toujours sombres, quel que soit le thème. ---
+  {
+    id: 'midnight',
+    family: 'dark',
+    look: {
+      sheet: true,
+      backdrop: 'midnight',
+      background: 'periwinkle',
+      accent: 'plum',
+      text: 'ink',
+      font: 'literata',
+      divider: 'line',
+      mood: 'dark',
+    },
+  },
+  {
+    id: 'inkwell',
+    family: 'dark',
+    look: {
+      sheet: true,
+      backdrop: 'inkwell',
+      background: 'sky',
+      accent: 'ink',
+      text: 'ink',
+      font: 'inter',
+      divider: 'line',
+      mood: 'dark',
+    },
+  },
+  {
+    id: 'embers',
+    family: 'dark',
+    look: {
+      sheet: true,
+      backdrop: 'embers',
+      background: 'peach',
+      accent: 'terracotta',
+      text: 'walnut',
+      font: 'fraunces',
+      divider: 'hand',
+      mood: 'dark',
+    },
+  },
+  {
+    id: 'nightForest',
+    family: 'dark',
+    look: {
+      sheet: true,
+      backdrop: 'undergrowth',
+      background: 'mint',
+      accent: 'sage',
+      text: 'forest',
+      font: 'serif',
+      divider: 'hand',
+      mood: 'dark',
+    },
+  },
+  // --- Matières. ---
+  {
+    id: 'studio',
+    family: 'material',
+    look: { sheet: true, backdrop: 'stone', accent: 'ink', text: 'graphite', divider: 'line' },
+  },
+  {
     id: 'journal',
+    family: 'material',
     look: { paper: 'lined', background: 'cream', font: 'caveat', accent: 'terracotta' },
   },
-] as const satisfies readonly { id: string; look: PageLook }[];
+  {
+    id: 'kraft',
+    family: 'material',
+    look: {
+      sheet: true,
+      backdrop: 'kraft',
+      background: 'cream',
+      accent: 'terracotta',
+      text: 'walnut',
+      font: 'slab',
+      divider: 'dashed',
+    },
+  },
+  {
+    id: 'linen',
+    family: 'material',
+    look: {
+      sheet: true,
+      backdrop: 'weave',
+      background: 'sand',
+      accent: 'ink',
+      text: 'walnut',
+      font: 'serif',
+      divider: 'line',
+    },
+  },
+  {
+    id: 'slate',
+    family: 'material',
+    look: {
+      sheet: true,
+      backdrop: 'slate',
+      background: 'pearl',
+      accent: 'ink',
+      text: 'graphite',
+      font: 'inter',
+      divider: 'dots',
+      mood: 'dark',
+    },
+  },
+  {
+    id: 'watercolor',
+    family: 'material',
+    look: {
+      sheet: true,
+      backdrop: 'watercolor',
+      background: 'pearl',
+      accent: 'teal',
+      text: 'ink',
+      font: 'fraunces',
+      divider: 'hand',
+    },
+  },
+  // --- Saisons et fêtes : ceux du moment passent en tête (`gallery.ts`). ---
+  {
+    id: 'festive',
+    family: 'seasonal',
+    season: { from: [12, 1], to: [12, 26] },
+    look: {
+      sheet: true,
+      backdrop: 'lights',
+      background: 'mint',
+      accent: 'brass',
+      text: 'walnut',
+      font: 'fraunces',
+      divider: 'pattern',
+      mood: 'dark',
+    },
+  },
+  {
+    id: 'firstSnow',
+    family: 'seasonal',
+    season: { from: [12, 1], to: [2, 29] },
+    look: {
+      sheet: true,
+      backdrop: 'snow',
+      background: 'sky',
+      accent: 'ink',
+      text: 'ink',
+      font: 'geometric',
+      divider: 'dots',
+    },
+  },
+  {
+    id: 'newYear',
+    family: 'seasonal',
+    season: { from: [12, 27], to: [1, 6] },
+    look: {
+      sheet: true,
+      backdrop: 'glitter',
+      background: 'periwinkle',
+      accent: 'brass',
+      text: 'bronze',
+      font: 'fraunces',
+      divider: 'dots',
+      mood: 'dark',
+    },
+  },
+  {
+    id: 'spring',
+    family: 'seasonal',
+    season: { from: [3, 20], to: [6, 20] },
+    look: {
+      sheet: true,
+      backdrop: 'blossom',
+      background: 'mint',
+      accent: 'berry',
+      text: 'forest',
+      font: 'literata',
+      divider: 'hand',
+    },
+  },
+  {
+    id: 'cinnamon',
+    family: 'seasonal',
+    season: { from: [9, 22], to: [11, 30] },
+    look: {
+      sheet: true,
+      backdrop: 'cinnamon',
+      background: 'cream',
+      accent: 'terracotta',
+      text: 'walnut',
+      font: 'literata',
+      divider: 'hand',
+    },
+  },
+  {
+    id: 'pumpkin',
+    family: 'seasonal',
+    season: { from: [10, 15], to: [11, 2] },
+    look: {
+      sheet: true,
+      backdrop: 'pumpkin',
+      background: 'peach',
+      accent: 'brass',
+      text: 'walnut',
+      font: 'fraunces',
+      divider: 'thick',
+      mood: 'dark',
+    },
+  },
+  // Sans période : une fête qui tombe n'importe quel jour.
+  {
+    id: 'birthday',
+    family: 'seasonal',
+    look: {
+      sheet: true,
+      backdrop: 'confetti',
+      background: 'rose',
+      accent: 'berry',
+      text: 'plum',
+      font: 'fraunces',
+      divider: 'pattern',
+    },
+  },
+] as const satisfies readonly LookPreset[];
 export type LookPresetId = (typeof LOOK_PRESETS)[number]['id'];

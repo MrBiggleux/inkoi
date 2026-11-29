@@ -265,7 +265,7 @@ export const GITHUB_LANGUAGE_COLORS = {
  * sombre (choisie par `data-kind`), avec le texte posé dessus. Contrastes testés contre les fonds
  * de toutes les palettes (`contentColors.test.ts`) ; ignorés en contraste élevé.
  */
-export type PageAccentId = 'ink' | 'terracotta' | 'plum' | 'teal' | 'sage' | 'berry';
+export type PageAccentId = 'ink' | 'terracotta' | 'plum' | 'teal' | 'sage' | 'berry' | 'brass';
 export const PAGE_ACCENTS: { id: PageAccentId; light: string; dark: string }[] = [
   { id: 'ink', light: '#3f5170', dark: '#b7c4de' },
   { id: 'terracotta', light: '#a04e1d', dark: '#eaa47c' },
@@ -273,6 +273,8 @@ export const PAGE_ACCENTS: { id: PageAccentId; light: string; dark: string }[] =
   { id: 'teal', light: '#2c6669', dark: '#8fcac7' },
   { id: 'sage', light: '#46704c', dark: '#a9cfa9' },
   { id: 'berry', light: '#9c4457', dark: '#e8a3b1' },
+  // Laiton (ADR 0019 §4) : l'or des styles de fête, bruni en clair pour rester lisible.
+  { id: 'brass', light: '#775708', dark: '#e6c66e' },
 ];
 /** Texte posé sur un accent de page (clair, puis sombre). */
 export const PAGE_ON_ACCENT = { light: '#ffffff', dark: '#16141a' } as const;
@@ -315,7 +317,17 @@ const tint = (
  * Fonds d'une page : teintes douces, claire et sombre ; le texte du thème reste lisible dessus.
  * `shell` : la teinte de la coque autour d'une page de ce fond, un ton plus soutenu qu'elle.
  */
-export type PageBackgroundId = 'cream' | 'sand' | 'sage' | 'sky' | 'rose' | 'lavender';
+export type PageBackgroundId =
+  | 'cream'
+  | 'sand'
+  | 'sage'
+  | 'sky'
+  | 'rose'
+  | 'lavender'
+  | 'mint'
+  | 'periwinkle'
+  | 'peach'
+  | 'pearl';
 export const PAGE_BACKGROUNDS: {
   id: PageBackgroundId;
   light: string;
@@ -376,7 +388,61 @@ export const PAGE_BACKGROUNDS: {
       dark: tint('#221f2a', '#1a1721', '#1e1b26', '#e5e3ed', '#aeaab9', '#cfb8ec'),
     },
   },
+  // Galerie de styles (ADR 0019 §4) : quatre fonds nommés d'après leur variante claire ; leur
+  // variante sombre, plus teintée que les précédentes, porte les styles toujours sombres (vert
+  // sapin, indigo, brun de braise, ardoise).
+  {
+    id: 'mint',
+    light: '#eaf4ec',
+    dark: '#162a1d',
+    shell: {
+      light: tint('#eaf4ec', '#d1ead8', '#dfefe3', '#1a281e', '#46594a', '#1d7247'),
+      dark: tint('#162a1d', '#101e14', '#132419', '#dce5df', '#a3b2a8', '#81cf9b'),
+    },
+  },
+  {
+    id: 'periwinkle',
+    light: '#ecedf8',
+    dark: '#1f2138',
+    shell: {
+      light: tint('#ecedf8', '#e1e3f5', '#e7e8f6', '#1a1b28', '#464759', '#30307e'),
+      dark: tint('#1f2138', '#151628', '#1a1c31', '#dcdde5', '#a3a4b2', '#7886dd'),
+    },
+  },
+  {
+    id: 'peach',
+    light: '#fbeee4',
+    dark: '#2a1a13',
+    shell: {
+      light: tint('#fbeee4', '#f8dfd1', '#f8e7dd', '#281f1a', '#594d46', '#8f3c1e'),
+      dark: tint('#2a1a13', '#1c120c', '#241610', '#e5dfdc', '#b2a8a3', '#e99767'),
+    },
+  },
+  {
+    id: 'pearl',
+    light: '#f0f1f3',
+    dark: '#24262b',
+    shell: {
+      light: tint('#f0f1f3', '#e2e4e8', '#e9ebed', '#1a1f28', '#464c59', '#385275'),
+      dark: tint('#24262b', '#191a1e', '#1e2025', '#dcdfe5', '#a3a8b2', '#81a3cf'),
+    },
+  },
 ];
+
+/**
+ * Motifs d'arrière-plan (ADR 0019 §4) : des dégradés CSS, jamais une image. Un point est un
+ * calque répété sur sa propre tuile (`x`, `y` et rayon en px, tuile `w` × `h`) : des tuiles de
+ * tailles différentes donnent un semis qui ne se répète pas à l'œil, et le navigateur ne peint
+ * qu'une tuile par calque. Couleurs en `rgba()` : le premier `#rrggbb` d'un arrière-plan reste
+ * celui de son fond, repris tel quel par l'export PDF (`solidOf`).
+ */
+const dot = (x: number, y: number, r: number, color: string, w: number, h: number) =>
+  `radial-gradient(circle at ${x}px ${y}px, ${color} 0 ${r}px, transparent ${r + 1}px) 0 0 / ${w}px ${h}px`;
+/** Halo : comme `dot`, mais fondu du centre vers le bord (lumière floue). */
+const glow = (x: number, y: number, r: number, color: string, w: number, h: number) =>
+  `radial-gradient(circle at ${x}px ${y}px, ${color} 0, transparent ${r}px) 0 0 / ${w}px ${h}px`;
+/** Calques d'un arrière-plan, du dessus vers le fond (le dernier porte la couleur). */
+const layers = (...parts: string[]) => parts.join(', ');
 
 /**
  * Arrière-plans d'une page en feuille (#315) : teinte unie ou dégradé, claire et sombre, posés
@@ -394,7 +460,22 @@ export type PageBackdropId =
   | 'sunrise'
   | 'lagoon'
   | 'orchard'
-  | 'twilight';
+  | 'twilight'
+  | 'lights'
+  | 'snow'
+  | 'glitter'
+  | 'confetti'
+  | 'pumpkin'
+  | 'cinnamon'
+  | 'blossom'
+  | 'midnight'
+  | 'inkwell'
+  | 'embers'
+  | 'undergrowth'
+  | 'kraft'
+  | 'weave'
+  | 'slate'
+  | 'watercolor';
 export const PAGE_BACKDROPS: {
   id: PageBackdropId;
   light: string;
@@ -491,16 +572,277 @@ export const PAGE_BACKDROPS: {
       dark: tint('#1d2140', '#151836', '#191d3b', '#e2e4ee', '#a8acbb', '#c4bcf1'),
     },
   },
+  // --- Galerie de styles (ADR 0019 §4) : saisons et fêtes. ---
+  // Guirlande : lumières chaudes sur un vert sapin, nettes ou floues (halo sous le point).
+  {
+    id: 'lights',
+    light: layers(
+      dot(36, 34, 4, 'rgba(214, 160, 44, 0.75)', 250, 210),
+      dot(186, 128, 3, 'rgba(196, 84, 62, 0.7)', 310, 250),
+      dot(96, 150, 3, 'rgba(255, 255, 255, 0.95)', 190, 230),
+      dot(150, 40, 5, 'rgba(214, 160, 44, 0.5)', 280, 190),
+      dot(60, 240, 2, 'rgba(196, 84, 62, 0.55)', 220, 290),
+      'linear-gradient(160deg, #dcecd8 0%, #c9e0cd 100%)',
+    ),
+    dark: layers(
+      dot(36, 34, 4, 'rgba(246, 198, 91, 0.85)', 250, 210),
+      glow(36, 34, 18, 'rgba(246, 198, 91, 0.3)', 250, 210),
+      dot(186, 128, 3, 'rgba(240, 138, 115, 0.8)', 310, 250),
+      glow(186, 128, 15, 'rgba(240, 138, 115, 0.28)', 310, 250),
+      dot(96, 150, 3, 'rgba(255, 255, 255, 0.6)', 190, 230),
+      dot(150, 40, 5, 'rgba(246, 198, 91, 0.55)', 280, 190),
+      glow(150, 40, 20, 'rgba(246, 198, 91, 0.2)', 280, 190),
+      dot(60, 240, 2, 'rgba(255, 255, 255, 0.5)', 220, 290),
+      'linear-gradient(160deg, #1f4a31 0%, #12301f 100%)',
+    ),
+    shell: {
+      light: tint('#eef5f1', '#d5ebdd', '#e3f0e7', '#1a281f', '#46594c', '#8b3123'),
+      dark: tint('#16321f', '#102416', '#132b1b', '#dce5df', '#a3b2a8', '#e1bf70'),
+    },
+  },
+  // Neige : flocons de trois tailles sur un ciel d'hiver, de jour puis de nuit.
+  {
+    id: 'snow',
+    light: layers(
+      dot(30, 28, 3, 'rgba(255, 255, 255, 0.95)', 230, 200),
+      dot(150, 90, 2, 'rgba(255, 255, 255, 0.95)', 180, 240),
+      dot(90, 170, 3, 'rgba(255, 255, 255, 0.9)', 260, 220),
+      dot(200, 40, 2, 'rgba(255, 255, 255, 0.9)', 300, 170),
+      dot(60, 110, 1.5, 'rgba(255, 255, 255, 0.85)', 140, 160),
+      'linear-gradient(180deg, #bcd0e6 0%, #e3ecf5 100%)',
+    ),
+    dark: layers(
+      dot(30, 28, 3, 'rgba(255, 255, 255, 0.75)', 230, 200),
+      dot(150, 90, 2, 'rgba(255, 255, 255, 0.7)', 180, 240),
+      dot(90, 170, 3, 'rgba(255, 255, 255, 0.55)', 260, 220),
+      dot(200, 40, 2, 'rgba(255, 255, 255, 0.6)', 300, 170),
+      dot(60, 110, 1.5, 'rgba(255, 255, 255, 0.45)', 140, 160),
+      'linear-gradient(180deg, #16223a 0%, #0f1826 100%)',
+    ),
+    shell: {
+      light: tint('#eff4f8', '#dbe7f3', '#e7eef5', '#1a2128', '#464e59', '#274f86'),
+      dark: tint('#1f2d40', '#16202e', '#1b2737', '#dce0e5', '#a3aab2', '#6ca8e5'),
+    },
+  },
+  // Paillettes : éclats dorés, sur un champagne en clair et sur la nuit du réveillon en sombre.
+  {
+    id: 'glitter',
+    light: layers(
+      dot(24, 30, 2, 'rgba(184, 138, 36, 0.65)', 170, 150),
+      dot(120, 70, 3, 'rgba(184, 138, 36, 0.55)', 230, 190),
+      dot(70, 130, 1.5, 'rgba(255, 255, 255, 0.95)', 130, 170),
+      dot(190, 150, 2, 'rgba(184, 138, 36, 0.6)', 260, 210),
+      dot(150, 20, 1.5, 'rgba(255, 255, 255, 0.9)', 200, 120),
+      'linear-gradient(160deg, #f7ecd2 0%, #f0dfc4 100%)',
+    ),
+    dark: layers(
+      dot(24, 30, 2, 'rgba(243, 223, 168, 0.9)', 170, 150),
+      dot(120, 70, 3, 'rgba(243, 223, 168, 0.85)', 230, 190),
+      glow(120, 70, 13, 'rgba(243, 223, 168, 0.25)', 230, 190),
+      dot(70, 130, 1.5, 'rgba(243, 223, 168, 0.7)', 130, 170),
+      dot(190, 150, 2, 'rgba(243, 223, 168, 0.75)', 260, 210),
+      dot(150, 20, 1.5, 'rgba(255, 255, 255, 0.6)', 200, 120),
+      'linear-gradient(160deg, #2a2140 0%, #0f1020 100%)',
+    ),
+    shell: {
+      light: tint('#f8f3e9', '#f2e5c6', '#f4edda', '#28241a', '#595346', '#8c5a10'),
+      dark: tint('#2d2650', '#201c39', '#262144', '#dedce5', '#a6a3b2', '#e5c56c'),
+    },
+  },
+  // Confettis : quatre couleurs de fête sur un rose dragée.
+  {
+    id: 'confetti',
+    light: layers(
+      dot(28, 26, 4, 'rgba(240, 138, 115, 0.95)', 210, 180),
+      dot(140, 60, 3.5, 'rgba(246, 198, 91, 0.95)', 250, 200),
+      dot(80, 130, 4, 'rgba(143, 202, 199, 0.95)', 190, 220),
+      dot(190, 150, 3.5, 'rgba(205, 176, 220, 0.95)', 270, 190),
+      dot(110, 20, 3, 'rgba(246, 198, 91, 0.9)', 160, 240),
+      dot(40, 190, 3, 'rgba(205, 176, 220, 0.9)', 230, 260),
+      '#fbe3ea',
+    ),
+    dark: layers(
+      dot(28, 26, 4, 'rgba(240, 138, 115, 0.85)', 210, 180),
+      dot(140, 60, 3.5, 'rgba(246, 198, 91, 0.85)', 250, 200),
+      dot(80, 130, 4, 'rgba(143, 202, 199, 0.8)', 190, 220),
+      dot(190, 150, 3.5, 'rgba(205, 176, 220, 0.8)', 270, 190),
+      dot(110, 20, 3, 'rgba(246, 198, 91, 0.75)', 160, 240),
+      dot(40, 190, 3, 'rgba(205, 176, 220, 0.75)', 230, 260),
+      '#2c1c27',
+    ),
+    shell: {
+      light: tint('#fcf1f5', '#fadfe8', '#fae8ee', '#281a1f', '#59464c', '#86274f'),
+      dark: tint('#3d2431', '#2b1a22', '#35202a', '#e5dce0', '#b2a3ab', '#e56c94'),
+    },
+  },
+  {
+    id: 'pumpkin',
+    light: 'linear-gradient(160deg, #f9d7ac 0%, #f0b98c 100%)',
+    dark: 'linear-gradient(160deg, #c4682a 0%, #6b2c12 55%, #2e160c 100%)',
+    shell: {
+      light: tint('#fcf1e8', '#fde1c7', '#fbe9da', '#28211a', '#594e46', '#984116'),
+      dark: tint('#412616', '#2f1b10', '#382013', '#e5dfdc', '#b2a9a3', '#eea463'),
+    },
+  },
+  {
+    id: 'cinnamon',
+    light: 'linear-gradient(160deg, #d2a074 0%, #a8683c 100%)',
+    dark: 'linear-gradient(160deg, #4a2e1c 0%, #26150c 100%)',
+    shell: {
+      light: tint('#f9f3ed', '#f5e4d6', '#f7ece3', '#28201a', '#594e46', '#8f441e'),
+      dark: tint('#3c281a', '#2b1d13', '#342216', '#e5e0dc', '#b2a9a3', '#e1a170'),
+    },
+  },
+  {
+    id: 'blossom',
+    light: 'linear-gradient(160deg, #dff0c8 0%, #f8e6c8 60%, #f6d6de 100%)',
+    dark: 'linear-gradient(160deg, #26321a 0%, #33291a 60%, #36222b 100%)',
+    shell: {
+      light: tint('#f0f5e9', '#dbebc4', '#e6f0d9', '#22281a', '#515946', '#31723c'),
+      dark: tint('#252f1c', '#1b2214', '#202918', '#e0e5dc', '#abb2a3', '#91cb86'),
+    },
+  },
+  // --- Sombres : leur variante claire sert à l'impression et hors d'un style toujours sombre. ---
+  // Minuit : quelques étoiles sur un ciel indigo.
+  {
+    id: 'midnight',
+    light: layers(
+      dot(30, 24, 1.5, 'rgba(255, 255, 255, 0.95)', 190, 170),
+      dot(130, 80, 1, 'rgba(255, 255, 255, 0.95)', 150, 210),
+      dot(80, 140, 1.5, 'rgba(255, 255, 255, 0.9)', 240, 190),
+      dot(200, 40, 1, 'rgba(255, 255, 255, 0.9)', 270, 230),
+      'linear-gradient(160deg, #d3d8f3 0%, #c3c9ec 100%)',
+    ),
+    dark: layers(
+      dot(30, 24, 1.5, 'rgba(226, 228, 255, 0.85)', 190, 170),
+      dot(130, 80, 1, 'rgba(226, 228, 255, 0.8)', 150, 210),
+      dot(80, 140, 1.5, 'rgba(226, 228, 255, 0.6)', 240, 190),
+      glow(80, 140, 7, 'rgba(226, 228, 255, 0.22)', 240, 190),
+      dot(200, 40, 1, 'rgba(226, 228, 255, 0.7)', 270, 230),
+      'linear-gradient(160deg, #1a1f47 0%, #0c0e22 100%)',
+    ),
+    shell: {
+      light: tint('#f2f3fa', '#e2e4f7', '#eaecf8', '#1a1c28', '#464859', '#30307e'),
+      dark: tint('#222759', '#181c3f', '#1d214c', '#dcdde5', '#a3a5b2', '#8190df'),
+    },
+  },
+  {
+    id: 'inkwell',
+    light: 'linear-gradient(160deg, #d3dceb 0%, #bccadf 100%)',
+    dark: 'linear-gradient(160deg, #172437 0%, #0f1622 100%)',
+    shell: {
+      light: tint('#f1f4f7', '#e0e7f1', '#e9edf4', '#1a2028', '#464d59', '#2b4e82'),
+      dark: tint('#1c2c45', '#141f31', '#18253a', '#dce0e5', '#a3a9b2', '#70a1e1'),
+    },
+  },
+  // Braise : une lueur qui monte du bas de la page.
+  {
+    id: 'embers',
+    light: layers(
+      'radial-gradient(90% 70% at 50% 115%, rgba(240, 150, 100, 0.45), transparent 70%)',
+      'linear-gradient(160deg, #f6dccb 0%, #efc9b3 100%)',
+    ),
+    dark: layers(
+      'radial-gradient(90% 70% at 50% 115%, rgba(234, 120, 60, 0.38), transparent 70%)',
+      'linear-gradient(160deg, #3a2622 0%, #1d1210 100%)',
+    ),
+    shell: {
+      light: tint('#faf2ee', '#f8e2d9', '#f8eae5', '#281e1a', '#594b46', '#8b3723'),
+      dark: tint('#3e2621', '#2d1b18', '#35201c', '#e5dedc', '#b2a6a3', '#e99367'),
+    },
+  },
+  {
+    id: 'undergrowth',
+    light: 'linear-gradient(160deg, #cfe5d8 0%, #b9d6c4 100%)',
+    dark: 'linear-gradient(160deg, #15302d 0%, #101a14 100%)',
+    shell: {
+      light: tint('#eef5f2', '#d8eae1', '#e4f0ea', '#1a2821', '#46594f', '#2b714e'),
+      dark: tint('#173128', '#11221d', '#142a23', '#dce5e2', '#a3b2ad', '#86cb9d'),
+    },
+  },
+  // --- Matières. ---
+  // Kraft : fibres en biais sur un papier d'emballage.
+  {
+    id: 'kraft',
+    light: layers(
+      'repeating-linear-gradient(45deg, rgba(74, 52, 38, 0.06) 0 2px, transparent 2px 7px)',
+      '#d3b58a',
+    ),
+    dark: layers(
+      'repeating-linear-gradient(45deg, rgba(255, 236, 210, 0.04) 0 2px, transparent 2px 7px)',
+      '#3b2d1e',
+    ),
+    shell: {
+      light: tint('#f8f2ec', '#f2e4d1', '#f4ebdf', '#28221a', '#595046', '#8f481e'),
+      dark: tint('#352a1d', '#261d14', '#2e2419', '#e5e1dc', '#b2aba3', '#dca874'),
+    },
+  },
+  // Toile : trame de lin, fils de chaîne et de trame.
+  {
+    id: 'weave',
+    light: layers(
+      'repeating-linear-gradient(0deg, rgba(74, 52, 38, 0.07) 0 1px, transparent 1px 4px)',
+      'repeating-linear-gradient(90deg, rgba(74, 52, 38, 0.07) 0 1px, transparent 1px 4px)',
+      '#e6dccb',
+    ),
+    dark: layers(
+      'repeating-linear-gradient(0deg, rgba(255, 240, 220, 0.05) 0 1px, transparent 1px 4px)',
+      'repeating-linear-gradient(90deg, rgba(255, 240, 220, 0.05) 0 1px, transparent 1px 4px)',
+      '#27231c',
+    ),
+    shell: {
+      light: tint('#f6f3ef', '#ede5d9', '#f1ede5', '#28231a', '#595246', '#82572b'),
+      dark: tint('#302c24', '#231f1a', '#2a251f', '#e5e1dc', '#b2aca3', '#cfae81'),
+    },
+  },
+  // Ardoise : grain de craie sur la pierre.
+  {
+    id: 'slate',
+    light: layers(
+      'radial-gradient(rgba(60, 66, 80, 0.08) 1px, transparent 1px) 0 0 / 14px 14px',
+      'linear-gradient(160deg, #dfe1e5 0%, #cbced4 100%)',
+    ),
+    dark: layers(
+      'radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 14px 14px',
+      'linear-gradient(160deg, #3a3d44 0%, #23252a 100%)',
+    ),
+    shell: {
+      light: tint('#f3f4f5', '#e5e6ea', '#edeeef', '#1a1f28', '#464c59', '#3d5271'),
+      dark: tint('#2a2d31', '#1e1f23', '#24272b', '#dcdfe5', '#a3a8b2', '#86a6cb'),
+    },
+  },
+  // Aquarelle : trois lavis qui se fondent sur le papier.
+  {
+    id: 'watercolor',
+    light: layers(
+      'radial-gradient(60% 50% at 20% 20%, rgba(143, 202, 199, 0.7), transparent 70%)',
+      'radial-gradient(55% 50% at 80% 30%, rgba(232, 163, 177, 0.6), transparent 70%)',
+      'radial-gradient(60% 55% at 50% 90%, rgba(183, 196, 222, 0.7), transparent 70%)',
+      '#f4f1ec',
+    ),
+    dark: layers(
+      'radial-gradient(60% 50% at 20% 20%, rgba(80, 150, 148, 0.38), transparent 70%)',
+      'radial-gradient(55% 50% at 80% 30%, rgba(170, 90, 110, 0.32), transparent 70%)',
+      'radial-gradient(60% 55% at 50% 90%, rgba(100, 120, 170, 0.38), transparent 70%)',
+      '#1e2026',
+    ),
+    shell: {
+      light: tint('#f0f4f6', '#dde8ed', '#e6eef1', '#1a2428', '#465259', '#296f7c'),
+      dark: tint('#262c33', '#1b1f24', '#20252b', '#dce0e5', '#a3abb2', '#86cbcb'),
+    },
+  },
 ];
 
 /** Couleurs du texte d'une page (#315), claire et sombre : lisibles sur les fonds de page. */
-export type PageTextId = 'graphite' | 'ink' | 'walnut' | 'forest' | 'plum';
+export type PageTextId = 'graphite' | 'ink' | 'walnut' | 'forest' | 'plum' | 'bronze';
 export const PAGE_TEXTS: { id: PageTextId; light: string; dark: string }[] = [
   { id: 'graphite', light: '#33312d', dark: '#e4e1da' },
   { id: 'ink', light: '#24324f', dark: '#d3dcef' },
   { id: 'walnut', light: '#4a3426', dark: '#ecdccd' },
   { id: 'forest', light: '#25402c', dark: '#d2e5d4' },
   { id: 'plum', light: '#43294f', dark: '#e6d5ee' },
+  // Bronze (ADR 0019 §4) : le texte doré du Nouvel An, bronze foncé sur une page claire.
+  { id: 'bronze', light: '#4a380e', dark: '#f0dca4' },
 ];
 
 /**

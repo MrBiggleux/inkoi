@@ -2,7 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 import { Code2, Eye, Shapes, Workflow } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useThemeStore } from '@/store/theme';
+import { usePageDark } from '@/features/appearance/mood';
 import { t as translate, useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
 import { toast } from '@/store/toasts';
@@ -49,7 +49,8 @@ export function renderMermaid(code: string, dark: boolean): Promise<string> {
 
 function MermaidView({ node, updateAttributes, selected, editor, getPos }: ReactNodeViewProps) {
   const code = String(node.attrs.code ?? '');
-  const dark = useThemeStore((s) => s.theme.dark);
+  // Thème sombre, ou page au style toujours sombre sous un thème clair (ADR 0019 §4).
+  const dark = usePageDark();
   const [editing, setEditing] = useState(!code);
   const t = useT();
   const [draft, setDraft] = useState(() => code || mermaidSample());
