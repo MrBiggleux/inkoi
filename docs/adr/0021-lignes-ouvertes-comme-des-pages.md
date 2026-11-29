@@ -1,6 +1,7 @@
 # 0021. Une ligne de base s'ouvre comme une page
 
-- Statut : **accepté** (29 novembre 2026 ; proposé le même jour).
+- Statut : **accepté** (29 novembre 2026 ; proposé le même jour). Complété le même jour, après le lot R1.1 :
+  forme enregistrée de la couverture (§ 2).
 - Épique : R1 « Lignes ouvertes comme des pages » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
 - Touche : le modèle d'une ligne de base, sa fiche, les onglets, les mentions et les liens, les tâches,
   l'import Notion. Ne change ni le stockage des lignes ni le format du coffre. Lié aux ADR
@@ -74,11 +75,19 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0006, 0007 et 0019) :
 ### 2. Icône et couverture
 
 - `Row` gagne `icon`, sous les mêmes formes que l'icône d'une page (emoji ou image).
-- `cover` accepte la forme d'une couverture de page (`PageCover` : dégradé, couleur ou image, position,
-  hauteur). L'ancienne forme, une chaîne, reste lue. Une image passe par une pièce jointe (ADR 0020), jamais
-  par une `data:` rangée dans la ligne.
+- Une ligne a la couverture d'une page (`PageCover` : dégradé, couleur ou image, position, hauteur), rangée
+  dans deux champs :
+  - `cover` reste une chaîne, comme avant : l'image, pièce jointe ou adresse ;
+  - `coverLook` porte le reste : avec une image, sa position et la hauteur du bandeau ; sans image, le
+    dégradé ou la couleur.
+- Une seule lecture, `rowCover` (`src/features/database/rowLook.ts`), rend une couverture de page à partir
+  de ces deux champs : cartes, fiche, photo d'une recette et livre de recettes y passent. Une couverture de
+  page rangée dans `cover` est lue aussi, mais Inkoi ne l'écrit pas.
+- L'option « titre sur la couverture » d'une page n'est pas proposée pour une ligne.
+- Une image choisie pour la couverture ou pour l'icône passe par une pièce jointe (ADR 0020), jamais par une
+  `data:` rangée dans la ligne. Celle qu'une ligne porte déjà reste lue.
 - Ce sont des champs optionnels du JSON `data` : aucune migration SQL, une ligne qui ne les a pas ne change
-  pas.
+  pas, et retirer l'icône ou la couverture rend la ligne à sa forme d'origine.
 - L'icône s'affiche devant le titre dans toutes les vues, dans les relations et dans la recherche.
 
 ### 3. La fiche a l'en-tête d'une page
@@ -131,8 +140,10 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0006, 0007 et 0019) :
   synchronisation à elle. En échange, une base de 20 000 lignes garde ses temps.
 - `Tab`, la mention et `links` apprennent ce qu'est une ligne : chaque endroit qui lit un `pageId` pour
   ouvrir, citer ou lister doit accepter l'adresse complète.
-- Un appareil resté sur une version antérieure doit garder les champs qu'il ne connaît pas (`icon`, nouvelle
-  forme de `cover`) quand il réécrit une ligne. À vérifier au premier lot.
+- Un appareil resté sur une version antérieure garde les champs qu'il ne connaît pas (`icon`, `coverLook`)
+  quand il réécrit une ligne, et lit `cover` comme avant. Il n'affiche ni l'icône, ni le dégradé, ni la
+  position de l'image, et sa copie d'une ligne n'a ni icône ni couverture. Vérifié au lot R1.1 : voir
+  « Décision prise après le lot R1.1 ».
 - L'ADR 0003 (table `links`) et le ticket #163 sont complétés, pas contredits.
 - « Convertir une page en ligne », et l'inverse, devient possible plus tard : l'adresse et l'en-tête existent.
 
@@ -160,5 +171,21 @@ L'auteur a accepté l'ADR le 29 novembre 2026 avec les réponses proposées aux 
 4. Versions : **l'historique de la base suffit**.
 5. Convertir une page en ligne et une ligne en page : **hors de cet ADR**.
 
-Reste à vérifier au lot R1.1 : ce que fait un appareil resté sur une version antérieure d'Inkoi quand il
-réécrit une ligne qui porte une icône ou une couverture au nouveau format.
+## Décision prise après le lot R1.1
+
+Le lot R1.1 (#491) a vérifié le point laissé ouvert à l'acceptation, par une sonde sur le code d'avant le lot
+puis par des tests : ce que fait un appareil resté sur une version antérieure d'Inkoi devant une ligne qui
+porte une icône ou une couverture.
+
+- Il garde les champs qu'il ne connaît pas quand il modifie une cellule, déplace une ligne, change ou
+  supprime une propriété. La synchronisation, les versions, la corbeille et l'archive les gardent aussi : le
+  cœur ne lit pas ces champs.
+- Avec une couverture de page (un objet) dans `cover`, il ne plante pas, mais la carte perd son image, la
+  photo d'une recette ne s'affiche plus, et **le livre de recettes échoue** : le cœur y attend une chaîne.
+
+L'ADR prévoyait que `cover` prenne la forme d'une couverture de page. L'auteur a retenu le 29 novembre 2026
+la forme du § 2 : `cover` reste une chaîne, le reste va dans `coverLook`. Un ancien appareil lit alors
+`cover` exactement comme avant.
+
+Reste vrai sur un ancien appareil, sans correction possible depuis une version plus récente : sa copie d'une
+ligne n'a ni icône ni couverture.

@@ -3963,7 +3963,7 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     contexte:
       'Une ligne de base n’a pas d’icône, sa couverture ne sert qu’aux cartes, et sa fiche montre le titre dans un champ de saisie (ADR 0021, constat, §2 et §3).',
     aFaire: [
-      '`Row.icon` (emoji ou image, comme une page) et `Row.cover` à la forme d’une couverture de page (`PageCover`), l’ancienne chaîne restant lue ; une image passe par une pièce jointe (ADR 0020)',
+      '`Row.icon` (emoji ou image, comme une page) et couverture d’une page (`PageCover`) pour une ligne : `Row.cover` reste une chaîne (l’image), `Row.coverLook` porte la position, la hauteur, le dégradé ou la couleur ; une image passe par une pièce jointe (ADR 0020)',
       'Fiche : couverture, icône et titre avec les composants de l’en-tête d’une page, puis propriétés et contenu ; la mise en page « recette » reste une variante',
       'Icône devant le titre dans les vues (tableau, liste, kanban, galerie, calendrier, chronologie), les relations et la recherche',
       'Moteur de démonstration : une base dont des lignes ont icône et couverture',

@@ -678,8 +678,8 @@ son stockage. Ajoutée le 29 novembre 2026, après la comparaison d'une base imp
 couverture absente de la fiche, ni onglet ni lien vers la ligne) ; ADR 0021 accepté le même jour (ouverture en
 volet par défaut, favoris et récents plus tard, versions de la base).
 
-- `feat(database): icône, couverture et en-tête de page pour une ligne` (M). Champs `icon` et `cover`, fiche
-  avec l'en-tête d'une page, icône dans les vues.
+- `feat(database): icône, couverture et en-tête de page pour une ligne` (M). Champs `icon`, `cover` (resté
+  une chaîne) et `coverLook`, fiche avec l'en-tête d'une page, icône dans les vues.
 - `feat(database): ouvrir une ligne en pleine page et dans un onglet` (L, R1.1). Pleine page dans la coque,
   onglet `{ pageId, rowId }`, panneau de droite actif sur la ligne.
 - `feat(editor): mentions, liens et rétroliens vers une ligne` (L, R1.2). `[[` vers une ligne, table `links`,
