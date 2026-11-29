@@ -27,6 +27,8 @@ const SYSTEM_CONTRAST_KEY = 'ui.systemContrast';
 const PERSONAL_KEY = 'ui.themes';
 /** « L'interface suit la page » (ADR 0019). */
 const FOLLOW_PAGE_KEY = 'ui.followPage';
+/** « Afficher la barre de mise en forme » (ADR 0019 §2). */
+const FORMAT_BAR_KEY = 'ui.formatBar';
 
 interface ThemeState {
   theme: Theme;
@@ -43,6 +45,11 @@ interface ThemeState {
    * un préréglage.
    */
   followPage: boolean;
+  /**
+   * « Afficher la barre de mise en forme » (ADR 0019 §2) : la barre d'outils du document, masquée
+   * par défaut pour tous. Réglage de l'application, hors du thème comme `followPage`.
+   */
+  formatBar: boolean;
   /** Réglages lus (`load`) : d'ici là, la coque ne se teinte pas (pas d'éclair au démarrage). */
   loaded: boolean;
   /** Thèmes personnels enregistrés (#92), dans l'ordre de la liste. */
@@ -67,6 +74,7 @@ interface ThemeState {
   setFollowSystem: (follow: boolean) => void;
   setSystemContrast: (follow: boolean) => void;
   setFollowPage: (follow: boolean) => void;
+  setFormatBar: (shown: boolean) => void;
   /** Aligne le thème sur la préférence du système, si le suivi est actif. */
   syncWithSystem: (systemDark: boolean) => void;
 }
@@ -84,15 +92,17 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   followSystem: true,
   systemContrast: true,
   followPage: true,
+  formatBar: false,
   loaded: false,
 
   async load() {
-    const [saved, follow, contrast, personal, followPage] = await Promise.all([
+    const [saved, follow, contrast, personal, followPage, formatBar] = await Promise.all([
       backend.getSetting<unknown>(THEME_KEY),
       backend.getSetting<boolean>(FOLLOW_SYSTEM_KEY),
       backend.getSetting<boolean>(SYSTEM_CONTRAST_KEY),
       backend.getSetting<unknown>(PERSONAL_KEY),
       backend.getSetting<boolean>(FOLLOW_PAGE_KEY),
+      backend.getSetting<boolean>(FORMAT_BAR_KEY),
     ]);
     set({
       personal: readPersonalThemes(personal),
@@ -101,6 +111,8 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
       systemContrast: contrast ?? true,
       // Activé par défaut (décision prise à l'acceptation de l'ADR 0019).
       followPage: followPage ?? true,
+      // Masquée par défaut, pour tous (même décision) : seul un choix explicite la rétablit.
+      formatBar: formatBar === true,
       loaded: true,
     });
     get().syncWithSystem(window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -224,6 +236,11 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   setFollowPage(followPage) {
     set({ followPage });
     void backend.setSetting(FOLLOW_PAGE_KEY, followPage);
+  },
+
+  setFormatBar(formatBar) {
+    set({ formatBar });
+    void backend.setSetting(FORMAT_BAR_KEY, formatBar);
   },
 
   syncWithSystem(systemDark) {

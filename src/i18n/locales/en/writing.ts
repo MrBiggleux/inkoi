@@ -14,7 +14,11 @@ export const writing: Messages['writing'] = {
   chartLabel: 'Words written over the last {days} days: {words} in total',
   dayTitle: '{date}: {words} words',
   saveFailed: 'Goal not saved: {error}',
-  docStats: '{words} · {signs} characters · {minutes} min read',
-  words: { one: '{n} word', other: '{n} words' },
+  counts: {
+    label: 'Document counts',
+    words: { one: 'word', other: 'words' },
+    signs: { one: 'character', other: 'characters' },
+    reading: { one: 'min read', other: 'min read' },
+  },
   widgetToday: { one: 'word written today', other: 'words written today' },
 };

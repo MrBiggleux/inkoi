@@ -532,7 +532,7 @@ export const editor: Messages['editor'] = {
   },
 
   docBar: {
-    label: 'Document toolbar',
+    label: 'Formatting bar',
     undo: 'Undo',
     redo: 'Redo',
     underline: 'Underline',

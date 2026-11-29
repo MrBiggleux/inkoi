@@ -5,7 +5,8 @@
  * distinguent par leur teinte, et le contenu sur une surface arrondie posée dans la fenêtre.
  * - `--zone-line` : le trait d'une zone de la coque, transparent ici (il garde sa place) ;
  * - `--dock-line-color`, `--dock-head-height`, `--dock-tab-height` : variables du kit
- *   (`bestiaire/dock.css`), qui garde ses traits et ses tailles sans elles ;
+ *   (`bestiaire/dock.css`), qui garde ses traits et ses tailles sans elles ; celles du sélecteur
+ *   d'onglets du panneau de droite sont réglées plus bas (`.dock-right`) ;
  * - `--shell-gutter` : gouttière autour de la surface, en multiples de `--space` (« Densité »).
  * Le fond est celui des barres et des panneaux, ou la teinte de la page (`--shell-elev`, §1).
  */
@@ -23,10 +24,37 @@
   overflow: clip;
   background: var(--shell-elev, var(--bg-elev));
 }
-/* Contraste élevé, couleurs forcées : les zones gardent des séparations visibles. */
+/* Contraste élevé, couleurs forcées : les zones gardent des séparations visibles, et l'onglet
+   affiché d'un panneau est souligné comme celui d'une page (`.tab.active`). */
 :root:is([data-palette^='contraste'], [data-forced='on']) .app {
   --zone-line: var(--border-line);
   --dock-line-color: var(--border);
+  --dock-tab-active-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/*
+ * Panneau de droite (ADR 0019 §2) : ses onglets (Insérer, Format, Style, Infos) forment un sélecteur
+ * segmenté, comme sur la maquette : des noms sans icône qui se partagent la largeur, sur une piste
+ * teintée, l'onglet affiché plus clair. Parts égales (`1 1 0`) : avec un cinquième onglet
+ * (Assistant, Sommaire…), les noms courts restent entiers et les longs finissent par des points de
+ * suspension ; à largeur de contenu (`1 1 auto`), tous étaient rognés. Tout passe par les variables
+ * du kit ; un panneau ancré ailleurs reprend l'allure de sa nouvelle zone.
+ */
+.app .dock-right {
+  --dock-tab-flex: 1 1 0;
+  --dock-tab-min-width: 0;
+  --dock-tab-padding: 0 4px;
+  --dock-tab-icon: none;
+  --dock-tab-height: var(--control-h-sm);
+  --dock-tabs-padding: 3px;
+  --dock-tabs-bg: var(--bg-elev-2);
+  --dock-tab-active-bg: var(--bg);
+}
+@media (pointer: coarse) {
+  /* Onglets de 44 px dans un en-tête de 48 px : la piste s'affine pour y tenir. */
+  .app .dock-right {
+    --dock-tabs-padding: 2px;
+  }
 }
 
 /* Surface de contenu : la page, l'Accueil, la Bibliothèque ou GitHub, coins arrondis compris. */
@@ -1110,6 +1138,9 @@
   font-weight: var(--heading-weight);
   letter-spacing: -0.02em;
   line-height: 1.2;
+  /* Titre plus long que la page (plus étroite avec le panneau de droite ouvert) : points de
+     suspension hors saisie, au lieu d'une coupe nette (docs/UI.md §4). */
+  text-overflow: ellipsis;
 }
 .page-title::placeholder {
   color: var(--text-faint);

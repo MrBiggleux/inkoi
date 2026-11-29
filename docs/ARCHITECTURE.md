@@ -1219,7 +1219,8 @@ groupes d'onglets.
   reprennent la bordure de la palette : les séparations restent visibles.
 - **Surface de contenu** : `main.main`, arrondie (`calc(var(--radius) * 1.5)`), posée dans la fenêtre avec la
   gouttière `--shell-gutter` (`var(--space)`), fond `--bg`. La page, l'Accueil, la Bibliothèque et GitHub y défilent ;
-  l'emplacement de la barre du document (`ToolbarSlot`) est au-dessus, sur la coque.
+  l'emplacement de la barre de mise en forme (`ToolbarSlot`) est au-dessus, sur la coque : vide, donc sans hauteur,
+  tant que la barre est masquée et qu'aucune recherche n'est ouverte.
 - **Zones de clic** : lignes de l'arbre, onglets des pages et des panneaux (`--dock-tab-height`,
   `--dock-head-height`) et commandes des barres à `--control-h` ; 44 px au doigt, barre de titre comprise. Sur un
   écran étroit au doigt, l'aide et le thème quittent la barre (ils restent dans la palette de commandes) et
@@ -1236,9 +1237,30 @@ groupes d'onglets.
   après un arbre plus haut que son panneau, il rendait le document défilable et décalait toute l'application.
 
 - **Panneaux** : `store/layout.ts` (`PANEL_IDS`, `DEFAULT_DOCKING`, store `inkoi.layout` du stockage local) et
-  `app/panels.tsx` (registre, textes du dock). Pages et Tâches à gauche ; Sommaire (`features/panels/OutlinePanel`,
-  titres du document ouvert lus par `useActiveEditor`) et Rétroliens (`BacklinksPanel`, `editor/backlinks.ts`) dans la
-  zone de droite, repliée. Bibliothèque, IA et Propriétés viendront avec les fonctions qu'ils montrent.
+  `app/panels.tsx` (registre, textes du dock). Pages, Tâches et Journal à gauche ; à droite, un groupe **ouvert** à
+  quatre onglets (I1.3, ADR 0019 §2) : Insérer, Format, Style (`appearance`, le panneau Apparence sous un autre libellé)
+  et Infos. Sommaire (`features/panels/OutlinePanel`, titres du document ouvert lus par `useActiveEditor`), Index,
+  Rétroliens (`BacklinksPanel`, `editor/backlinks.ts`), Versions, Étiquettes et Assistant sont dans le même groupe,
+  fermés : le menu Panneaux, la palette ou leur bouton les ouvrent en onglet de plus.
+- **Onglet Infos** (`features/panels/InfoPanel.tsx`) : les compteurs du document en tête (`writing/DocumentStats`, mots,
+  signes, temps de lecture, recomptés 400 ms après la frappe), puis quatre sections repliables qui montent tels quels
+  les panneaux Sommaire, Rétroliens, Étiquettes et Versions. Chaque section n'est montée que dépliée, et les trois
+  panneaux lourds par `React.lazy` : rien n'est chargé pour une section fermée. Sections ouvertes gardées dans le
+  stockage local (`inkoi.infoSections`) ; l'état vide d'un panneau repris se réduit à sa phrase (`panels.css`).
+- **Onglets en sélecteur segmenté** : `shell.css` règle, pour la zone de droite, les variables du kit
+  `--dock-tab-flex`, `--dock-tab-min-width`, `--dock-tab-padding`, `--dock-tab-icon`, `--dock-tabs-padding`,
+  `--dock-tabs-bg` et `--dock-tab-active-bg` (`bestiaire/dock.css`, aspect d'origine sans elles) : quatre noms sans
+  icône qui se partagent la largeur, sur une piste teintée. Un panneau ancré ailleurs prend l'allure de sa zone.
+- **Disposition enregistrée par une version précédente** : `createLayoutStore` accepte `upgrade`, appelé sur ce qui a
+  été lu avant `normalizeDocking` ; `upgradeDocking` (`store/layout.ts`, testé) s'en sert. Une disposition qui ne
+  connaît pas l'onglet Infos et **n'a jamais été retouchée** (mêmes panneaux dans les mêmes groupes, mêmes panneaux
+  fermés ; l'onglet affiché, les tailles et le repli ne comptent pas) devient la nouvelle disposition d'origine, la
+  barre latérale gardée comme elle était : c'est le cas courant, `seedLayout` enregistrant la disposition dès le
+  premier lancement. Une disposition **personnalisée** n'est pas touchée : Infos y arrive fermé, dans le menu Panneaux.
+- **Moins de 1 100 px** (`keepRoomForPage`, `TIGHT_WIDTH`) : entre les deux zones latérales la page n'aurait plus que
+  500 px ; la zone de droite se replie d'elle-même, au lancement et quand la fenêtre rétrécit, et se rouvre quand la
+  place revient (marque `inkoi.layout.tight` du stockage local), sauf si on l'a ouverte ou repliée à la main
+  entre-temps. Lancé après `seedLayout` : un repli marque la disposition comme enregistrée.
 - **Déplacer** : glisser un onglet (évènements pointeur, guides façon Visual Studio), ou son menu (clic droit, Maj+F10,
   touche Menu) : ancrer à gauche, à droite, sous la page, tout en bas, séparer, fermer, replier, disposition d'origine.
   Poignées de zone et de groupe au clavier (flèches, Origine).
@@ -1389,7 +1411,7 @@ sur chaque teinte, aux seuils de `themes.test.ts` (ce qui impose des teintes cla
 arrière-plan). Rien en contraste élevé ni en couleurs forcées (même garde que l'apparence par objet). Le changement de
 teinte est un fondu des couleurs des barres (`--motion-duration`), immédiat sans animations. Réglage « L'interface suit
 la page » : `ui.followPage` (`store/theme.ts`), activé par défaut, hors du thème comme « Suivre le système » (ni
-exporté, ni changé par un préréglage), dans Réglages › Apparence et dans le panneau Apparence. **Styles toujours
+exporté, ni changé par un préréglage), dans Réglages › Apparence et dans l'onglet Style (panneau Apparence). **Styles toujours
 sombres sous un thème clair** (question 4 de l'ADR) : un `data-kind` local sur `.app` ne suffit pas. Les jetons de
 famille suivent (teintes, ombres, voiles), mais les états et le code viennent de `data-palette`, `--shadow` de
 `data-shadow` et `color-scheme` de `<html>` ; et ce que porte `.app` vaut aussi pour la page qu'il contient. La
@@ -1658,20 +1680,48 @@ transaction, non synchronisée). `save_doc`, chemin de l'éditeur seulement, rel
 archive n'y passent pas, une entrée scellée du journal jamais. `writing_stats` (commande du même nom) somme par jour
 `max(words - start, 0)` dans la branche d'un livre ou tout l'espace, et calcule la série. Objectifs dans le livre
 (`goalWords`, `dailyGoal` de `BookContent`), écrits par `features/book/saveBook.ts` champ par champ (la mise en page
-n'écrase pas les objectifs). Interface : `features/writing/` (panneau du livre, barre d'état du document recomptée
-400 ms après la frappe, widget `writing` de l'accueil) ; règles du moteur de démonstration dans `lib/writing.ts`.
+n'écrase pas les objectifs). Interface : `features/writing/` (panneau du livre, compteurs du document dans l'onglet
+Infos, recomptés 400 ms après la frappe, widget `writing` de l'accueil) ; règles du moteur de démonstration dans `lib/writing.ts`.
 
-**Barre d'outils du document** (`features/editor/DocumentToolbar.tsx`) : sur la coque, au-dessus de la surface de
-contenu, hors du défilement ; l'éditeur la rend par un portail dans l'emplacement `ToolbarSlot` posé par `App`
-(`toolbarSlot.tsx`, module léger du morceau principal). Toutes les commandes de mise en forme courantes (annuler,
-style et police, marques, couleur, lien, listes, citation, séparateur, retrait, alignement, Markdown, panneaux Insérer
-et Format), les compteurs (`DocumentStats`) et la **recherche dans la page** : `features/editor/pageSearch.ts`
+**Barre de mise en forme du document** (`features/editor/DocumentToolbar.tsx`) : sur la coque, au-dessus de la surface
+de contenu, hors du défilement ; l'éditeur la rend par un portail dans l'emplacement `ToolbarSlot` posé par `App`
+(`toolbarSlot.tsx`, module léger du morceau principal). **Masquée par défaut** (I1.3, ADR 0019 §2) : le réglage
+`ui.formatBar` (`formatBar` / `setFormatBar` de `store/theme.ts`, hors du thème comme `followPage`) la rétablit, depuis
+Réglages › Apparence ou la commande « Afficher la barre de mise en forme » de la palette. Elle réunit les commandes
+courantes (annuler, style et police, marques, couleur, lien, listes, citation, séparateur, retrait, alignement,
+Markdown, panneaux Insérer et Format) ; les compteurs sont passés dans l'onglet Infos. Sans elle, chaque commande garde
+un accès au clavier :
+
+| Commande                     | Accès sans la barre                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| Annuler, rétablir            | `undo`, `redo` ; palette                                                                    |
+| Style du texte, police       | onglet Format ; « / » (Texte, Titre 1 à 3) ; `paragraph`, `heading1` à `heading3`           |
+| Gras, italique               | barre flottante ; onglet Format ; `bold`, `italic`                                          |
+| Souligné, barré, code        | onglet Format ; `underline`, `strike`, `inlineCode`                                         |
+| Couleur du texte, surlignage | barre flottante ; onglet Format (couleur, surlignage)                                       |
+| Lien                         | barre flottante ; onglet Format (adresse saisie sur place)                                  |
+| Listes, cases à cocher       | onglet Format ; « / » ; `bulletList`, `orderedList`, `taskList` ; `-`, `1.`, `[ ]`          |
+| Bloc dépliant, citation      | onglet Format ; « / » ; `>` en début de ligne                                               |
+| Séparateur                   | « / » ; onglet Insérer ; `---`                                                              |
+| Retrait, alignement          | onglet Format ; Tab et Maj+Tab dans une liste ; `alignCenter`, `alignRight`, `alignJustify` |
+| Interpréter le Markdown      | palette ; menu du bloc                                                                      |
+| Recherche dans la page       | `findInPage` ; palette                                                                      |
+| Panneaux Insérer et Format   | onglets du panneau de droite ; menu Panneaux ; palette (le focus va à l'onglet)             |
+| Compteurs                    | onglet Infos                                                                                |
+
+Une commande de panneau de la palette pose le focus sur l'onglet affiché (`showPanel`, `CommandPalette.tsx`) : Tab mène
+ensuite à son contenu, au lieu de laisser le focus sur `<body>`. Les commandes de l'éditeur (recherche, annuler,
+rétablir, Markdown) n'apparaissent dans la palette qu'avec un document ouvert ; la palette n'importe l'éditeur qu'en
+type (`activeEditor.ts`, `findUi.ts`) et charge `markdown.ts` à la demande.
+
+**Recherche dans la page** : `features/editor/pageSearch.ts`
 (fonction pure `findMatches`, testée, sans casse ni accents, par bloc de texte et bornée à 1 000 occurrences ;
 greffon ProseMirror qui garde la requête, les occurrences en décorations et la courante, recalculées si le texte
 change). Remplacer passe par des transactions ordinaires (annulation, Yjs) ; « Tout remplacer » en une seule.
-Raccourci `findInPage` (la WebView n'a pas de recherche à elle) ; état d'ouverture dans le store `useFindUi`. La barre
-flottante de la sélection (`DocumentEditor`) est allégée : gras, italique, surligner, couleur, lien, terme d'index
-(livre) et IA.
+Raccourci `findInPage` (la WebView n'a pas de recherche à elle) ; état d'ouverture dans le store `useFindUi`
+(`findUi.ts`, module léger). Son champ s'ouvre dans l'emplacement de la barre, que celle-ci soit affichée ou non. La
+barre flottante de la sélection (`DocumentEditor`) est allégée : gras, italique, surligner, couleur, lien, terme
+d'index (livre) et IA.
 
 Lecture du livre : `features/book/BookPartNav.tsx` (bandeau en tête de chaque partie et cartes en bas, raccourcis
 `bookPrevPart` / `bookNextPart`) et `BookReader.tsx` (mode lecture, chargé à la demande par `App`, store

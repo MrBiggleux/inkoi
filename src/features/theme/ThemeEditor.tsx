@@ -195,6 +195,8 @@ export function ThemeEditor() {
     setSystemContrast,
     followPage,
     setFollowPage,
+    formatBar,
+    setFormatBar,
   } = useThemeStore();
   const shown = effectiveColors(theme);
   // Mode avancé : l'éditeur de couleurs et ses contrastes. Ouvert d'office pour un thème qui a
@@ -291,6 +293,13 @@ export function ThemeEditor() {
             label={t('appearance.themes.followPage')}
             onChange={setFollowPage}
           />
+        </Setting>
+        {/* Barre de mise en forme (ADR 0019 §2) : masquée par défaut, rétablie ici ou par la palette. */}
+        <Setting
+          title={t('appearance.themes.formatBar')}
+          desc={t('appearance.themes.formatBarDesc')}
+        >
+          <Switch on={formatBar} label={t('appearance.themes.formatBar')} onChange={setFormatBar} />
         </Setting>
         <Setting title={t('appearance.themes.share')} desc={t('appearance.themes.shareDesc')}>
           <div className="row">

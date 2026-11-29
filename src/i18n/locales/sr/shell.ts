@@ -248,6 +248,8 @@ export const shell: Messages['shell'] = {
       templates: 'Pregledaj šablone',
       agenda: 'Zadaci i podsetnici',
       sidebar: 'Prikaži / sakrij bočnu traku',
+      showFormatBar: 'Prikaži traku za oblikovanje',
+      hideFormatBar: 'Sakrij traku za oblikovanje',
       dark: 'Prebaci svetlo / tamno',
       settings: 'Otvori podešavanja',
       appearance: 'Prilagodi izgled',

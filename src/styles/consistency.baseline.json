@@ -96,8 +96,8 @@
   },
   "features/editor/editor.css": {
     "fontWeight": 4,
-    "radius": 15,
-    "fontSize": 7,
+    "radius": 13,
+    "fontSize": 6,
     "motion": 9,
     "border": 9
   },
@@ -225,7 +225,7 @@
   },
   "features/writing/writing.css": {
     "motion": 1,
-    "fontSize": 6
+    "fontSize": 5
   },
   "styles/base.css": {
     "radius": 6,

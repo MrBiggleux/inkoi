@@ -129,7 +129,12 @@
   flex-basis: 100%;
   margin: 4px 0 0;
 }
+/* Lien : les boutons de `LinkButton` (nus, habillés par leur hôte) prennent l'allure des outils. */
+.format-link {
+  display: contents;
+}
 .format-tool,
+.format-link > button,
 .format-style {
   display: inline-flex;
   align-items: center;
@@ -150,16 +155,19 @@
     border-color var(--motion-duration);
 }
 .format-tool:hover:not(:disabled),
+.format-link > button:hover,
 .format-style:hover {
   background: var(--bg-hover);
 }
 .format-tool:focus-visible,
+.format-link > button:focus-visible,
 .format-style:focus-visible,
 .format-panel .block-color-grid button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 .format-tool[aria-pressed='true'],
+.format-link > button.is-active,
 .format-style[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -167,6 +175,14 @@
 .format-tool:disabled {
   opacity: 0.45;
   cursor: default;
+}
+/* Adresse du lien, saisie sur place : toute la largeur du panneau, hauteur d'une commande au doigt. */
+.format-link .link-input {
+  flex-basis: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: var(--border-width) solid var(--accent);
+  border-radius: var(--radius-sm);
 }
 .format-sep {
   width: 1px;
@@ -218,6 +234,9 @@
 }
 .format-text-color {
   color: var(--swatch) !important;
+}
+.format-highlight {
+  background: var(--swatch) !important;
 }
 .format-panel .select-button,
 .format-panel .select {
@@ -294,4 +313,104 @@
 }
 .index-term-form .modal-footer {
   margin: 4px -18px -18px;
+}
+
+/* Onglet Infos (ADR 0019 §2) : compteurs du document, puis des sections repliables qui reprennent
+   les panneaux Sommaire, Rétroliens, Étiquettes et Versions. Couleurs : jetons du thème. */
+.info-panel {
+  gap: 4px;
+  padding: 8px;
+  overflow-y: auto;
+}
+.info-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+.info-heading {
+  margin: 0;
+}
+/* Titre de section (docs/UI.md §3 : bas de casse, 0.75rem / 600, atténué), ici un bouton. */
+.info-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration) var(--ease),
+    color var(--motion-duration) var(--ease);
+}
+.info-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.info-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.info-toggle svg {
+  flex: none;
+  transition: transform var(--motion-duration) var(--ease);
+}
+.info-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.info-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Panneaux repris en section : à la hauteur de leur contenu, dans les marges de l'onglet. */
+.info-body :is(.side-panel, .versions-panel) {
+  height: auto;
+}
+.info-body :is(.outline-panel, .backlinks-panel) {
+  padding: 0 0 4px;
+}
+.info-body .tags-panel {
+  padding: 4px 8px 8px;
+  overflow: visible;
+}
+/* La liste des versions est virtualisée : elle garde son propre défilement, borné. */
+.info-body .versions-scroll {
+  flex: none;
+  max-height: 40vh;
+  padding: 0;
+}
+.info-body .versions-save {
+  margin: 4px 0;
+}
+/* État vide d'une section : sa phrase seule, sans illustration (quatre dessins empilés sinon). */
+.info-body .empty {
+  align-items: flex-start;
+  padding: 2px 8px 8px;
+  text-align: start;
+  animation: none;
+}
+.info-body .empty .illustration {
+  display: none;
+}
+.info-body .empty-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.info-body .panel-empty {
+  padding: 2px 8px 8px;
+}
+@media (pointer: coarse) {
+  .info-toggle {
+    min-height: 44px;
+  }
 }

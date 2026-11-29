@@ -11,6 +11,9 @@ export const appearance: Messages['appearance'] = {
     followContrastDesc: 'Prelazi na temu visokog kontrasta kada sistem to zatraži',
     followPage: 'Interfejs prati stranicu',
     followPageDesc: 'Naslovna traka, kartice i paneli preuzimaju boje otvorene stranice',
+    formatBar: 'Prikaži traku za oblikovanje',
+    formatBarDesc:
+      'Iznad dokumenta. Kada je sakrivena, njene komande ostaju u plutajućoj traci izbora, meniju „/” i kartici Format',
     share: 'Deli',
     shareDesc: 'Samo tema (JSON) ili paket: teme, stilovi stranica i slike',
     export: 'Izvezi temu',

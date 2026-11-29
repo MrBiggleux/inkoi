@@ -6,8 +6,7 @@ export const panels: Messages['panels'] = {
   index: {
     title: 'Indeks',
     noDocument: 'Indeks prikazuje označene pojmove otvorenog dokumenta.',
-    empty:
-      'Nema označenih pojmova. Izaberite reč pa {keys}, ili dugme Indeks na traci za oblikovanje.',
+    empty: 'Nema označenih pojmova. Izaberite reč pa {keys}, ili dugme Indeks na plutajućoj traci.',
     hint: 'Pojmovi ovog dokumenta; stranica Indeks knjige okuplja pojmove svih njenih delova.',
     occurrence: 'Idi na pojavu {n} pojma „{term}”',
     edit: 'Izmeni „{term}”',
@@ -77,9 +76,10 @@ export const panels: Messages['panels'] = {
     empty: 'Nijedan blok ne odgovara.',
     noDocument: 'Otvorite dokument da biste u njega umetnuli blokove.',
   },
+  info: { title: 'Info' },
   appearance: {
-    title: 'Izgled',
-    menu: 'Izgled…',
+    title: 'Stil',
+    menu: 'Stil…',
     noPage: 'Otvori stranicu, svesku ili fasciklu da izabereš njen izgled.',
     intro: 'Samo za „{title}“. Podešavanje ostavljeno na „Tema“ prati temu aplikacije.',
     theme: 'Tema',

@@ -67,6 +67,31 @@ describe('disposition des panneaux (kit)', () => {
     expect(again.getState().docking.zones.left[0].panels).toEqual(['pages', 'outline', 'tasks']);
   });
 
+  it('laisse l’application reprendre une disposition enregistrée avant de la compléter', async () => {
+    const store = make();
+    store.getState().move('outline', { zone: 'left' });
+    const again = createLayoutStore({
+      name: NAME,
+      panels: IDS,
+      defaults: DEFAULTS,
+      sizes: SIZES,
+      minSizes: MIN,
+      // Version suivante de l'application : le sommaire revient à droite, fermé.
+      upgrade: (saved) => {
+        const docking = saved as Docking<Panel>;
+        return {
+          ...docking,
+          zones: { ...docking.zones, left: [group('left', ['pages', 'tasks'])] },
+          hidden: ['outline'],
+        };
+      },
+    });
+    await again.persist.rehydrate();
+    expect(again.getState().docking.zones.left[0].panels).toEqual(['pages', 'tasks']);
+    expect(again.getState().docking.zones.right[0].panels).toEqual(['outline']);
+    expect(again.getState().docking.hidden).toEqual(['outline']);
+  });
+
   it('prépare une première disposition, puis revient à celle d’origine', () => {
     const store = make();
     expect(store.getState().seeded).toBe(false);

@@ -18,8 +18,12 @@ export const writing: Messages['writing'] = {
   chartLabel: 'Reči napisane u poslednjih {days} dana: ukupno {words}',
   dayTitle: '{date}: {words} reči',
   saveFailed: 'Cilj nije sačuvan: {error}',
-  docStats: '{words} · {signs} znakova · {minutes} min čitanja',
-  words: { one: '{n} reč', few: '{n} reči', other: '{n} reči' },
+  counts: {
+    label: 'Brojači dokumenta',
+    words: { one: 'reč', few: 'reči', other: 'reči' },
+    signs: { one: 'znak', few: 'znaka', other: 'znakova' },
+    reading: { one: 'min čitanja', few: 'min čitanja', other: 'min čitanja' },
+  },
   widgetToday: {
     one: 'reč napisana danas',
     few: 'reči napisane danas',

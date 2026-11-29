@@ -3,6 +3,7 @@ import {
   CornerDownRight,
   Files,
   History,
+  Info,
   NotebookPen,
   ListTree,
   MessagesSquare,
@@ -18,6 +19,7 @@ import type { LayoutStore } from '@/bestiaire/dockLayout';
 import { AppearancePanel } from '@/features/appearance/AppearancePanel';
 import { ChatPanel } from '@/features/ai/ChatPanel';
 import { BacklinksPanel } from '@/features/panels/BacklinksPanel';
+import { InfoPanel } from '@/features/panels/InfoPanel';
 import { useT } from '@/i18n';
 import { shortcutText } from '@/lib/shortcuts';
 import { useAgenda } from '@/store/agenda';
@@ -124,6 +126,9 @@ export function useDockValue(): DockContextValue {
           </Suspense>
         ),
       },
+      // Infos (ADR 0019 §2) : compteurs, sommaire, rétroliens, étiquettes et versions en sections,
+      // chacune chargée quand on la déplie.
+      info: { title: t('panels.info.title'), icon: Info, render: () => <InfoPanel /> },
       assistant: {
         title: t('panels.assistant.title'),
         icon: MessagesSquare,

@@ -46,10 +46,10 @@ import {
   type TextStyleId,
 } from '@/features/editor/blockFormat';
 import type { FontStack } from '@/features/theme/tokens';
-import { DocumentStats } from '@/features/writing/DocumentStats';
 import { useT } from '@/i18n';
 import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import { useLayout } from '@/store/layout';
+import { useThemeStore } from '@/store/theme';
 import { LinkButton } from './LinkTools';
 import { interpretMarkdown } from './markdown';
 import {
@@ -65,11 +65,12 @@ import { TextColorMenu } from './TextColorMenu';
 import { useToolbarSlot } from './toolbarSlot';
 
 /**
- * Barre d'outils du document, en haut de la zone de contenu (sous les onglets, hors du
- * défilement), comme dans un traitement de texte : annuler, style et police, marques, couleur,
- * lien, listes, citation, séparateur, retrait, alignement, Markdown, panneaux Insérer et Format,
- * puis les compteurs et la recherche dans la page. La barre flottante, allégée, garde les gestes
- * rapides sur la sélection. Les boutons ne prennent pas le focus à l'éditeur : la sélection reste.
+ * Barre de mise en forme du document, sur la coque, au-dessus de la surface de contenu (hors du
+ * défilement). **Masquée par défaut** (ADR 0019 §2) : le réglage « Afficher la barre de mise en
+ * forme » (`formatBar`, Réglages › Apparence ou palette) la rétablit. Sans elle, chaque commande
+ * garde un autre accès : barre flottante de la sélection, menu « / », onglets Insérer et Format,
+ * raccourcis, palette. La recherche dans la page s'ouvre au même endroit, barre affichée ou non.
+ * Les boutons ne prennent pas le focus à l'éditeur : la sélection reste.
  */
 
 /** Le clic garde la sélection de l'éditeur (comme la barre flottante). */
@@ -309,7 +310,7 @@ function FormatTools({ editor }: { editor: Editor }) {
   );
 }
 
-/** Champ de recherche et de remplacement, au-dessus de la ligne principale. */
+/** Champ de recherche et de remplacement, sous les outils (ou seul, barre masquée). */
 function FindRow({ editor }: { editor: Editor }) {
   const t = useT();
   const token = useFindUi((s) => s.token);
@@ -471,6 +472,7 @@ function FindRow({ editor }: { editor: Editor }) {
 export function DocumentToolbar({ editor }: { editor: Editor }) {
   const t = useT();
   const slot = useToolbarSlot((s) => s.element);
+  const shown = useThemeStore((s) => s.formatBar);
   const finding = useFindUi((s) => s.editor === editor);
   // Page quittée pendant une recherche : rien ne reste ouvert pour la suivante.
   useEffect(() => {
@@ -478,32 +480,34 @@ export function DocumentToolbar({ editor }: { editor: Editor }) {
       if (useFindUi.getState().editor === editor) useFindUi.getState().close();
     };
   }, [editor]);
-  if (!slot) return null;
+  // Barre masquée et pas de recherche en cours : l'emplacement reste vide, sans hauteur.
+  if (!slot || (!shown && !finding)) return null;
   return createPortal(
     <div
       className="doc-bar"
       role="region"
-      aria-label={t('editor.docBar.label')}
+      aria-label={t(shown ? 'editor.docBar.label' : 'editor.docBar.find')}
       onMouseDown={keepFocus}
     >
-      <div className="doc-bar-row doc-bar-main">
-        <FormatTools editor={editor} />
-        <DocumentStats editor={editor} />
-        <button
-          type="button"
-          className="doc-bar-tool"
-          title={t('editor.docBar.findTitle', { keys: shortcutText('findInPage', t) })}
-          aria-label={t('editor.docBar.find')}
-          aria-pressed={finding}
-          onClick={() =>
-            finding
-              ? (useFindUi.getState().close(), closeSearch(editor))
-              : useFindUi.getState().open(editor)
-          }
-        >
-          <Search size={15} aria-hidden />
-        </button>
-      </div>
+      {shown && (
+        <div className="doc-bar-row doc-bar-main">
+          <FormatTools editor={editor} />
+          <button
+            type="button"
+            className="doc-bar-tool"
+            title={t('editor.docBar.findTitle', { keys: shortcutText('findInPage', t) })}
+            aria-label={t('editor.docBar.find')}
+            aria-pressed={finding}
+            onClick={() =>
+              finding
+                ? (useFindUi.getState().close(), closeSearch(editor))
+                : useFindUi.getState().open(editor)
+            }
+          >
+            <Search size={15} aria-hidden />
+          </button>
+        </div>
+      )}
       {finding && <FindRow editor={editor} />}
     </div>,
     slot,

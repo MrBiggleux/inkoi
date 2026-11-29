@@ -2,6 +2,8 @@ import {
   BookOpen,
   CalendarCheck,
   CircleHelp,
+  Hash,
+  Info,
   Layers,
   History,
   CornerDownRight,
@@ -26,7 +28,9 @@ import {
   Palette,
   PanelLeft,
   PanelsTopLeft,
+  PanelTop,
   Plug,
+  Redo2,
   Save,
   Search,
   Settings,
@@ -34,6 +38,7 @@ import {
   SquarePlus,
   Trash2,
   Type,
+  Undo2,
   Zap,
 } from 'lucide-react';
 import { openSpaceDialog } from '@/features/spaces/dialogs';
@@ -41,6 +46,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PageIcon } from '@/components/PageIcon';
 import { KIND_INFO, kindInfo } from '@/components/kinds';
+import { useActiveEditor } from '@/features/editor/activeEditor';
+import { useFindUi } from '@/features/editor/findUi';
 import { paletteInfo } from '@/features/theme/palettes';
 import { PRESETS } from '@/features/theme/tokens';
 import { backend } from '@/lib/backend';
@@ -51,7 +58,7 @@ import type { PageKind } from '@/lib/types';
 import { useHelp } from '@/store/help';
 import { openTodayLog } from '@/store/bulletJournal';
 import { openToday } from '@/store/journal';
-import { useLayout } from '@/store/layout';
+import { useLayout, type PanelId } from '@/store/layout';
 import { useRecentCommands } from '@/store/recentCommands';
 import { openSearchHit } from '@/store/searchTarget';
 import { openManuscript } from '@/features/manuscript/open';
@@ -92,6 +99,20 @@ function Snippet({ text }: { text: string }) {
         );
       })}
     </span>
+  );
+}
+
+/**
+ * Affiche un panneau et pose le focus sur son onglet (`data-panel-tab`, kit du dock) : Tab mène
+ * ensuite à son contenu. Sans cela, le focus retombait sur `<body>` à la fermeture de la palette,
+ * et les onglets Insérer, Format et Infos, qui tiennent lieu de barre de mise en forme (ADR 0019
+ * §2), n'étaient pas atteignables au clavier.
+ */
+function showPanel(panel: PanelId) {
+  useLayout.getState().show(panel);
+  // Après le rendu : la zone du panneau peut être repliée au moment de la commande.
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(`[data-panel-tab="${panel}"]`)?.focus(),
   );
 }
 
@@ -163,6 +184,11 @@ function PaletteContent() {
   );
   const { setPaletteOpen, openSettings, setTemplatesOpen, setTrashOpen } = useUiStore.getState();
   const { applyPreset, toggleDark } = useThemeStore.getState();
+  // Barre de mise en forme (ADR 0019 §2) : la commande dit ce qu'elle fera, afficher ou masquer.
+  const formatBar = useThemeStore((s) => s.formatBar);
+  // Document ouvert : ses commandes (recherche, annuler, Markdown) restent atteignables sans la
+  // barre de mise en forme. L'éditeur n'est importé qu'en type : la palette ne le charge pas.
+  const editor = useActiveEditor((s) => s.editor);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   // Résultats dans le contenu (#5), pour la requête `query` (une réponse arrivée trop tard pour
@@ -238,7 +264,7 @@ function PaletteContent() {
         label: t('shell.commandPalette.commands.agenda'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <CalendarCheck size={16} />,
-        run: () => useLayout.getState().show('tasks'),
+        run: () => showPanel('tasks'),
       },
       {
         id: 'home',
@@ -341,13 +367,72 @@ function PaletteContent() {
         icon: <BookMarked size={16} />,
         run: () => useUiStore.getState().showGitHub('repos'),
       },
+      ...(editor
+        ? [
+            {
+              // Recherche dans la page : s'ouvre au-dessus de la page, barre affichée ou non.
+              id: 'findInPage',
+              label: t('editor.docBar.find'),
+              hint: t('shell.commandPalette.hints.page'),
+              icon: <Search size={16} />,
+              shortcut: 'findInPage' as const,
+              run: () => useFindUi.getState().open(editor),
+            },
+          ]
+        : []),
+      ...(editor?.isEditable
+        ? [
+            {
+              id: 'undo',
+              label: t('editor.docBar.undo'),
+              hint: t('shell.commandPalette.hints.page'),
+              icon: <Undo2 size={16} />,
+              shortcut: 'undo' as const,
+              run: () => void editor.chain().focus().undo().run(),
+            },
+            {
+              id: 'redo',
+              label: t('editor.docBar.redo'),
+              hint: t('shell.commandPalette.hints.page'),
+              icon: <Redo2 size={16} />,
+              shortcut: 'redo' as const,
+              run: () => void editor.chain().focus().redo().run(),
+            },
+            {
+              // Blocs sélectionnés (ou celui du curseur) : leur Markdown devient de la mise en forme.
+              id: 'markdown',
+              label: t('editor.format.markdown'),
+              hint: t('shell.commandPalette.hints.page'),
+              icon: <Hash size={16} />,
+              run: () => {
+                editor.commands.focus();
+                void import('@/features/editor/markdown').then((m) => m.interpretMarkdown(editor));
+              },
+            },
+          ]
+        : []),
+      {
+        id: 'formatBar',
+        label: t(
+          formatBar
+            ? 'shell.commandPalette.commands.hideFormatBar'
+            : 'shell.commandPalette.commands.showFormatBar',
+        ),
+        hint: t('shell.commandPalette.hints.display'),
+        icon: <PanelTop size={16} />,
+        run: () => {
+          useThemeStore.getState().setFormatBar(!formatBar);
+          // Le focus revient au texte, pas sur `<body>`.
+          editor?.commands.focus();
+        },
+      },
       {
         // Distinct de la commande « Apparence » des réglages : deux entrées, deux clés.
         id: 'appearancePanel',
         label: t('panels.appearance.title'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <Paintbrush size={16} />,
-        run: () => useLayout.getState().show('appearance'),
+        run: () => showPanel('appearance'),
       },
       {
         // Panneau « Insérer » (#316) : blocs à insérer d'un clic ou à glisser dans la page.
@@ -355,7 +440,7 @@ function PaletteContent() {
         label: t('panels.insert.title'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <SquarePlus size={16} />,
-        run: () => useLayout.getState().show('insert'),
+        run: () => showPanel('insert'),
       },
       {
         // Panneau « Format » (#317) : style, alignement, décorations et cartes des blocs.
@@ -363,7 +448,15 @@ function PaletteContent() {
         label: t('panels.format.title'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <Type size={16} />,
-        run: () => useLayout.getState().show('format'),
+        run: () => showPanel('format'),
+      },
+      {
+        // Onglet « Infos » (ADR 0019 §2) : compteurs, sommaire, rétroliens, étiquettes, versions.
+        id: 'infoPanel',
+        label: t('panels.info.title'),
+        hint: t('shell.commandPalette.hints.panel'),
+        icon: <Info size={16} />,
+        run: () => showPanel('info'),
       },
       {
         // Discussion avec l'IA (#7) : le panneau s'ouvre même sans IA, pour la configurer.
@@ -371,35 +464,35 @@ function PaletteContent() {
         label: t('ai.chat.title'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <MessagesSquare size={16} />,
-        run: () => useLayout.getState().show('assistant'),
+        run: () => showPanel('assistant'),
       },
       {
         id: 'outline',
         label: t('shell.commandPalette.commands.outline'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <ListTree size={16} />,
-        run: () => useLayout.getState().show('outline'),
+        run: () => showPanel('outline'),
       },
       {
         id: 'indexPanel',
         label: t('shell.commandPalette.commands.indexPanel'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <Tags size={16} />,
-        run: () => useLayout.getState().show('index'),
+        run: () => showPanel('index'),
       },
       {
         id: 'backlinks',
         label: t('shell.commandPalette.commands.backlinks'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <CornerDownRight size={16} />,
-        run: () => useLayout.getState().show('backlinks'),
+        run: () => showPanel('backlinks'),
       },
       {
         id: 'versions',
         label: t('shell.commandPalette.commands.versions'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <History size={16} />,
-        run: () => useLayout.getState().show('versions'),
+        run: () => showPanel('versions'),
       },
       {
         id: 'saveVersion',
@@ -417,7 +510,7 @@ function PaletteContent() {
         label: t('shell.commandPalette.commands.tagsPanel'),
         hint: t('shell.commandPalette.hints.panel'),
         icon: <Tag size={16} />,
-        run: () => useLayout.getState().show('tags'),
+        run: () => showPanel('tags'),
       },
       {
         id: 'focus',
@@ -528,6 +621,8 @@ function PaletteContent() {
       toggleDark,
       setTemplatesOpen,
       setTrashOpen,
+      formatBar,
+      editor,
       t,
     ],
   );

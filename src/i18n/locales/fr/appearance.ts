@@ -14,6 +14,9 @@ export const appearance = {
     followPage: 'L’interface suit la page',
     followPageDesc:
       'La barre de titre, les onglets et les panneaux prennent les couleurs de la page ouverte',
+    formatBar: 'Afficher la barre de mise en forme',
+    formatBarDesc:
+      'Au-dessus du document. Masquée, ses commandes restent dans la barre flottante de la sélection, le menu « / » et l’onglet Format',
     share: 'Partager',
     shareDesc: 'Un thème seul (JSON), ou un pack : thèmes, styles de page et images',
     export: 'Exporter le thème',

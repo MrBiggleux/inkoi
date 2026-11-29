@@ -7,7 +7,14 @@
  * Variables que l'application règle sur un ancêtre du dock ; sans elles, l'aspect d'origine :
  * - `--dock-line-color` : traits entre les zones, sous les en-têtes et entre les groupes
  *   (`transparent` pour des zones distinguées par leur seule teinte) ;
- * - `--dock-head-height`, `--dock-tab-height` : en-tête d'un groupe, ses onglets et son bouton.
+ * - `--dock-head-height`, `--dock-tab-height` : en-tête d'un groupe, ses onglets et son bouton ;
+ * - `--dock-tab-flex`, `--dock-tab-min-width`, `--dock-tab-padding`, `--dock-tab-icon` : des onglets
+ *   qui se partagent l'en-tête (`1 1 0`, `0`), plus serrés, sans icône (`none`), comme un sélecteur
+ *   segmenté ; un nom trop long finit alors par des points de suspension ;
+ * - `--dock-tabs-padding`, `--dock-tabs-bg`, `--dock-tab-active-bg` : la piste de ce sélecteur et
+ *   le fond de l'onglet affiché ;
+ * - `--dock-tab-active-shadow` : marque de l'onglet affiché quand son fond ne suffit pas à le
+ *   distinguer (contraste élevé).
  */
 
 /* ── Espace de travail : zones latérales, page et zone du bas, puis « tout en bas » ── */
@@ -120,13 +127,18 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  padding: var(--dock-tabs-padding, 0);
+  background: var(--dock-tabs-bg, transparent);
 }
 .dock-tab {
   display: inline-flex;
+  flex: var(--dock-tab-flex, 0 1 auto);
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-width: var(--dock-tab-min-width, auto);
   height: var(--dock-tab-height, 26px);
-  padding: 0 9px;
+  padding: var(--dock-tab-padding, 0 9px);
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -142,7 +154,16 @@
 }
 .dock-tab.active {
   color: var(--text);
-  background: var(--bg-elev-2);
+  background: var(--dock-tab-active-bg, var(--bg-elev-2));
+  box-shadow: var(--dock-tab-active-shadow, none);
+}
+.dock-tab > svg {
+  display: var(--dock-tab-icon, block);
+  flex: none;
+}
+.dock-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dock-tab {
   touch-action: none;
@@ -158,7 +179,8 @@
 }
 .dock-tabs {
   position: relative;
-  border-radius: var(--radius-sm);
+  /* Autour d'une piste, l'arrondi suit celui des onglets qu'elle contient. */
+  border-radius: calc(var(--radius-sm) + var(--dock-tabs-padding, 0px));
   transition: box-shadow var(--motion-duration, 0.12s) ease;
 }
 .dock-tabs.drop {

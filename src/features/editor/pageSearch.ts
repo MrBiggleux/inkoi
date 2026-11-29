@@ -2,7 +2,10 @@ import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { create } from 'zustand';
+import { useFindUi } from './findUi';
+
+// Ouverture de la recherche : dans un module léger (`findUi.ts`), repris ici pour ses usages.
+export { useFindUi };
 
 /**
  * Recherche dans la page (barre de document) : les occurrences d'un texte, sans tenir compte de
@@ -64,20 +67,6 @@ export function findMatches(doc: PMNode, query: string): Match[] {
   });
   return matches;
 }
-
-/** Recherche ouverte (par éditeur) : le raccourci de `pageSearch` l'ouvre, la barre la montre. */
-export const useFindUi = create<{
-  editor: Editor | null;
-  /** Change à chaque ouverture, pour reprendre le focus même si la recherche est déjà ouverte. */
-  token: number;
-  open: (editor: Editor) => void;
-  close: () => void;
-}>((set) => ({
-  editor: null,
-  token: 0,
-  open: (editor) => set((s) => ({ editor, token: s.token + 1 })),
-  close: () => set({ editor: null }),
-}));
 
 // --- Greffon ------------------------------------------------------------------------------------
 

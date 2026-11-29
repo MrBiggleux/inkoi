@@ -195,7 +195,7 @@ export const ai = {
     where: {
       title: 'Où la trouver',
       selection:
-        'Sélectionnez du texte : bouton « IA » de la barre de mise en forme (améliorer, résumer, traduire, consigne libre…).',
+        'Sélectionnez du texte : bouton « IA » de la barre flottante (améliorer, résumer, traduire, consigne libre…).',
       block: 'Poignée d’un bloc (⋮⋮) : « IA » sur ce bloc.',
       slash:
         'Commande « / » dans une page : « Demander à l’IA » écrit au curseur (plan, liste, tableau…), résume ou poursuit la page.',

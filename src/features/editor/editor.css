@@ -2032,8 +2032,9 @@ body.block-dragging * {
   }
 }
 
-/* Barre d'outils du document : sur la coque, au-dessus de la surface de contenu, hors du défilement
-   (rendue dans `.doc-toolbar-slot` par un portail ; son trait du bas est réglé par `shell.css`). */
+/* Barre de mise en forme du document : sur la coque, au-dessus de la surface de contenu, hors du
+   défilement (rendue dans `.doc-toolbar-slot` par un portail ; son trait du bas est réglé par
+   `shell.css`). Masquée par défaut (ADR 0019 §2) : seule la recherche dans la page s'y ouvre alors. */
 .doc-bar {
   display: flex;
   flex-direction: column;
@@ -2042,7 +2043,7 @@ body.block-dragging * {
   border-bottom: var(--border-line);
   background: var(--bg-elev);
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   container-type: inline-size;
 }
 .doc-bar-row {
@@ -2053,9 +2054,9 @@ body.block-dragging * {
 }
 .doc-bar-main {
   align-items: flex-start;
-  min-height: 34px;
+  min-height: var(--control-h);
 }
-/* Place insuffisante : les outils passent à la ligne, les compteurs et la loupe restent à droite. */
+/* Place insuffisante : les outils passent à la ligne, la loupe reste à droite. */
 .doc-bar-format {
   display: flex;
   flex: 1;
@@ -2071,50 +2072,28 @@ body.block-dragging * {
 .doc-bar-link {
   display: contents;
 }
-.doc-bar-link > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.doc-bar-link > button:hover,
-.doc-bar-link > button.is-active {
-  background: var(--bg-hover);
-  color: var(--text);
-}
 .doc-bar-font {
   width: 120px;
-  height: 28px;
+  height: var(--control-h-sm);
 }
-.doc-bar .doc-stats {
-  flex-shrink: 0;
-  line-height: 28px;
-  margin: 0 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.doc-bar-tool {
+.doc-bar-tool,
+.doc-bar-link > button {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-muted);
   cursor: pointer;
 }
-.doc-bar-tool:hover:not(:disabled) {
+.doc-bar-tool:hover:not(:disabled),
+.doc-bar-link > button:hover,
+.doc-bar-link > button.is-active {
   background: var(--bg-hover);
   color: var(--text);
 }
@@ -2127,39 +2106,35 @@ body.block-dragging * {
   cursor: default;
 }
 .doc-bar-sep {
-  width: 1px;
+  width: var(--border-width);
   height: 16px;
   margin: 0 4px;
   background: var(--border);
 }
 .doc-bar-style {
   width: 130px;
-  height: 28px;
+  height: var(--control-h-sm);
 }
 .doc-bar-find {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-bottom: 4px;
-  padding-top: 4px;
+  padding: 4px 0;
+}
+/* Sous les outils, un trait les sépare de la recherche ; seule (barre masquée), elle n'en a pas. */
+.doc-bar-main + .doc-bar-find {
   border-top: var(--border-line);
 }
 .doc-bar-input {
   flex: 1;
   min-width: 80px;
-  height: 28px;
+  height: var(--control-h-sm);
 }
 .doc-bar-count {
   min-width: 70px;
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-/* Fenêtre étroite : les compteurs cèdent la place aux outils. */
-@container (max-width: 720px) {
-  .doc-bar .doc-stats {
-    display: none;
-  }
 }
 /*
  * Barre étroite (téléphone) : les outils tiennent sur une ligne qui défile, au lieu de cinq
@@ -2173,8 +2148,12 @@ body.block-dragging * {
   }
 }
 @media (pointer: coarse) {
-  .doc-bar-tool {
+  .doc-bar-tool,
+  .doc-bar-link > button {
     width: 44px;
+    height: 44px;
+  }
+  .doc-bar-input {
     height: 44px;
   }
 }

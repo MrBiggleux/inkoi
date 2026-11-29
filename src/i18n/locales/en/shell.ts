@@ -225,6 +225,8 @@ export const shell: Messages['shell'] = {
       templates: 'Browse templates',
       agenda: 'Tasks and reminders',
       sidebar: 'Show / hide the sidebar',
+      showFormatBar: 'Show the formatting bar',
+      hideFormatBar: 'Hide the formatting bar',
       dark: 'Toggle light / dark',
       settings: 'Open settings',
       appearance: 'Customize the appearance',

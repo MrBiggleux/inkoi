@@ -11,6 +11,9 @@ export const appearance: Messages['appearance'] = {
     followContrastDesc: 'Switches to the high contrast theme when the system asks for it',
     followPage: 'The interface follows the page',
     followPageDesc: 'The title bar, tabs and panels take the colors of the open page',
+    formatBar: 'Show the formatting bar',
+    formatBarDesc:
+      'Above the document. Hidden, its commands stay in the floating bar of the selection, the “/” menu and the Format tab',
     share: 'Share',
     shareDesc: 'A theme alone (JSON), or a pack: themes, page styles and images',
     export: 'Export theme',

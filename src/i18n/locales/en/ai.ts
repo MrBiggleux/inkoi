@@ -182,7 +182,7 @@ export const ai: Messages['ai'] = {
     where: {
       title: 'Where to find it',
       selection:
-        'Select some text: “AI” button of the formatting bar (improve, summarise, translate, free instruction…).',
+        'Select some text: “AI” button of the floating bar (improve, summarise, translate, free instruction…).',
       block: 'Block handle (⋮⋮): “AI” on this block.',
       slash:
         '“/” command in a page: “Ask AI” writes at the cursor (outline, list, table…), summarizes or continues the page.',

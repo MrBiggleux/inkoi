@@ -13,7 +13,12 @@ export const writing = {
   chartLabel: 'Mots écrits ces {days} derniers jours : {words} au total',
   dayTitle: '{date} : {words} mots',
   saveFailed: 'Objectif non enregistré : {error}',
-  docStats: '{words} · {signs} signes · {minutes} min de lecture',
-  words: { one: '{n} mot', other: '{n} mots' },
+  /** Compteurs du document, en tête de l'onglet Infos : le nombre est affiché au-dessus. */
+  counts: {
+    label: 'Compteurs du document',
+    words: { one: 'mot', other: 'mots' },
+    signs: { one: 'signe', other: 'signes' },
+    reading: { one: 'min de lecture', other: 'min de lecture' },
+  },
   widgetToday: { one: 'mot écrit aujourd’hui', other: 'mots écrits aujourd’hui' },
 };

@@ -109,6 +109,20 @@ const DEFS = {
   },
   bold: { combo: { mod: true, key: 'B' } },
   italic: { combo: { mod: true, key: 'I' } },
+  /**
+   * Mise en forme sans la barre (ADR 0019 §2) : raccourcis de TipTap, nommés ici pour être affichés
+   * (onglet Format, réglages, aide). Pas de citation : Ctrl+Maj+B y est pris par le gras.
+   */
+  underline: { combo: { mod: true, key: 'U' } },
+  strike: { combo: { mod: true, shift: true, key: 'S' } },
+  inlineCode: { combo: { mod: true, key: 'E' } },
+  paragraph: { combo: { mod: true, alt: true, key: '0' } },
+  heading1: { combo: { mod: true, alt: true, key: '1' } },
+  heading2: { combo: { mod: true, alt: true, key: '2' } },
+  heading3: { combo: { mod: true, alt: true, key: '3' } },
+  orderedList: { combo: { mod: true, shift: true, key: '7' } },
+  bulletList: { combo: { mod: true, shift: true, key: '8' } },
+  taskList: { combo: { mod: true, shift: true, key: '9' } },
   paste: { combo: { mod: true, key: 'V' } },
   duplicate: { combo: { mod: true, key: 'D' } },
   submit: { combo: { mod: true, key: 'Enter' } },
@@ -131,7 +145,7 @@ const DEFS = {
   bulletPriority: { combo: { mod: true, shift: true, key: 'P' } },
   // Pas Maj + I : les outils de développement de la WebView le prennent.
   bulletInspiration: { combo: { mod: true, shift: true, key: 'O' } },
-  /** Recherche (et remplacement) dans la page, dans la barre du document. */
+  /** Recherche (et remplacement) dans la page, au-dessus de la page (barre affichée ou non). */
   findInPage: { combo: { mod: true, key: 'F' } },
   /** Détails de la tâche au curseur : échéance, rappel, répétition, priorité, indicateur. */
   taskDetails: { combo: { mod: true, alt: true, key: 'T' } },
@@ -243,6 +257,16 @@ export const SHORTCUT_GROUPS: {
       'redo',
       'bold',
       'italic',
+      'underline',
+      'strike',
+      'inlineCode',
+      'paragraph',
+      'heading1',
+      'heading2',
+      'heading3',
+      'bulletList',
+      'orderedList',
+      'taskList',
       'paste',
       'duplicate',
       'submit',

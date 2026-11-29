@@ -253,26 +253,32 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
   type ; grille virtualisée et parcourue au clavier ; **éditeur de couverture** : teinte et motif, image importée,
   couverture dessinée au stylet ou dernière page du carnet (couvertures aux couleurs du thème en contraste élevé) ; un
   carnet s'ouvre comme un livre ; **dossiers** en pochettes de couleur, grille ou liste, tri et épinglés d'abord
-- 🎨 **Apparence par objet** (panneau Apparence, menu de la page) : police (dont Literata, Fraunces et trois
+- 🎨 **Apparence par objet** (onglet Style du panneau de droite, menu de la page) : police (dont Literata, Fraunces et trois
   manuscrites : Caveat, Kalam, Patrick Hand, embarquées hors ligne, licence OFL), papier (lignes, points, quadrillage),
   accent, largeur et fond propres à une page, un carnet ou un dossier, synchronisés avec elle ; couleurs ignorées en
   contraste élevé
-- 📄 **Page en feuille** (panneau Apparence, document) : galerie « Tous les styles », page délimitée posée sur un
+- 📄 **Page en feuille** (onglet Style, document) : galerie « Tous les styles », page délimitée posée sur un
   arrière-plan (teinte, dégradé ou image), couleurs du document et du texte, séparateurs (trait, motif, tracé à la
   main), couverture et page large ; reprise par les exports HTML et PDF, effacée en contraste élevé
 - 🪟 **Coque calme** : une seule barre en haut, aucun trait entre les zones (elles se distinguent par leur teinte), la
   page sur une surface arrondie ; les séparations restent visibles en contraste élevé
-- 🪟 **L'interface suit la page** (Réglages › Apparence et panneau Apparence, activé par défaut) : la barre de titre,
-  les onglets, la barre du document et les panneaux prennent la teinte du fond ou de l'arrière-plan de la page ouverte,
+- 🧰 **Panneau de droite à quatre onglets**, ouvert par défaut : **Insérer**, **Format**, **Style** (l'apparence de la
+  page) et **Infos** (mots, signes et temps de lecture du document, sommaire, rétroliens, étiquettes, versions, en
+  sections repliables) ; il se replie de lui-même sous 1 100 px de large. La **barre de mise en forme** du document est
+  masquée par défaut : la barre flottante de la sélection, le menu « / », l'onglet Format, les raccourcis et la palette
+  la remplacent, et « Afficher la barre de mise en forme » (Réglages › Apparence, ou la palette) la rétablit
+- 🪟 **L'interface suit la page** (Réglages › Apparence et onglet Style, activé par défaut) : la barre de titre,
+  les onglets, la barre de mise en forme et les panneaux prennent la teinte du fond ou de l'arrière-plan de la page ouverte,
   en clair comme en sombre ; la page, les fenêtres et les réglages gardent leurs couleurs ; sans effet en contraste
   élevé, sur l'Accueil, dans la Bibliothèque ou derrière une image d'arrière-plan
-- ➕ **Panneau Insérer** (menu Panneaux, palette) : les blocs de la commande « / » par groupes, insérés d'un clic, avec
+- ➕ **Onglet Insérer** (panneau de droite, menu Panneaux, palette) : les blocs de la commande « / » par groupes, insérés d'un clic, avec
   Entrée ou glissés entre deux blocs ; **séparateurs décoratifs** (ligne fine, épaisse, pointillée, points espacés,
   style par défaut de la page), **saut de page** (vrai saut en PDF, Word et à l'impression), tableau choisi dans une
   grille
-- 🅰️ **Panneau Format** (menu Panneaux, palette), façon Craft : styles Titre, Sous-titre, En-tête, Fort, Corps et
-  Légende, marques, listes et case à cocher, retrait, alignement (raccourcis nommés), décorations **Focus** et
-  **Bloc** sur un ou plusieurs blocs voisins, fond, couleur et police par bloc ; sous-pages en **lien** ou en
+- 🅰️ **Onglet Format** (panneau de droite, menu Panneaux, palette), façon Craft : styles Titre, Sous-titre, En-tête,
+  Fort, Corps et Légende, marques (dont souligné et surligner), lien, listes, case à cocher et citation, retrait,
+  alignement (raccourcis nommés), décorations **Focus** et **Bloc** sur un ou plusieurs blocs voisins, fond, couleur,
+  surlignage et police par bloc ; sous-pages en **lien** ou en
   **carte** (couverture, icône, extrait) en grille de 1 à 3 colonnes ; repris par les exports HTML, PDF et Word
 - 🌸 **Décorations** (commande « / Décoration », menu de la page, bouton du carnet) : autocollants, washi tapes et
   tampons aux teintes du thème, ou image importée (PNG, JPEG, WebP, SVG nettoyé de tout script), posés librement sur un
@@ -313,8 +319,9 @@ L'IA, désactivée par défaut, fonctionne avec **votre** clé (Claude, OpenAI, 
 - ¹ **Notes de bas de page** (commande « / », panneau Insérer ou raccourci) : numérotées seules, éditées dans une petite
   fenêtre (marques, liens, mentions), listées sous le document avec liens aller et retour, cherchées avec la page ;
   en bas de page en PDF, vraies notes en Word, `[^1]` en Markdown (import compris)
-- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Journal, Sommaire du document et
-  Rétroliens, en onglets que l'on glisse à gauche, à droite ou sous la page (guides de dépôt, ou au clavier par le menu
+- ⌨️ **Palette de commandes** (`Ctrl/⌘ + K`) et **panneaux ancrables** : Pages, Tâches, Journal, Insérer, Format, Style,
+  Infos, Sommaire du document, Index, Rétroliens, Versions, Étiquettes et Assistant, en onglets que l'on glisse à gauche,
+  à droite ou sous la page (guides de dépôt, ou au clavier par le menu
   de l'onglet), zones redimensionnables, disposition gardée ; barre latérale (`Ctrl/⌘ + \`), **mode focus**
   (`Ctrl/⌘ + Maj + F`, la page seule) et tiroirs sur petit écran
 

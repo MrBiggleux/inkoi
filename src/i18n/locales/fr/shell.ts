@@ -234,6 +234,8 @@ export const shell = {
       templates: 'Parcourir les modèles',
       agenda: 'Tâches et rappels',
       sidebar: 'Afficher / masquer la barre latérale',
+      showFormatBar: 'Afficher la barre de mise en forme',
+      hideFormatBar: 'Masquer la barre de mise en forme',
       dark: 'Basculer clair / sombre',
       settings: 'Ouvrir les réglages',
       appearance: "Personnaliser l'apparence",

@@ -547,7 +547,7 @@ export const editor: Messages['editor'] = {
   },
 
   docBar: {
-    label: 'Traka alata dokumenta',
+    label: 'Traka za oblikovanje',
     undo: 'Poništi',
     redo: 'Ponovi',
     underline: 'Podvučeno',

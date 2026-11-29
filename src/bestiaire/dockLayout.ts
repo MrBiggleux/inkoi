@@ -1,7 +1,8 @@
 // Repris de Loginu `src/store/layout.ts` (d1cbe0a) ; écarts : fabrique générique
 // (`createLayoutStore`, panneaux et disposition fournis par l'application, ADR 0001), sans le
 // partage du panneau Détail ni la reprise des anciennes versions de Loginu ; `toggleZone`
-// (bouton de la barre latérale) et `seeded` (première disposition, voir l'application).
+// (bouton de la barre latérale), `seeded` (première disposition, voir l'application) et `upgrade`
+// (reprise par l'application d'une disposition enregistrée par une de ses versions précédentes).
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
 import {
@@ -65,6 +66,12 @@ export interface LayoutOptions<P extends string> {
   defaults: Docking<P>;
   sizes: Record<Zone, number>;
   minSizes: Record<Zone, number>;
+  /**
+   * Reprise d'une disposition enregistrée par une version précédente de l'application, telle
+   * qu'elle a été lue (non vérifiée), avant d'être complétée par `normalizeDocking` : l'application
+   * y range elle-même les panneaux qu'elle a ajoutés ou déplacés depuis.
+   */
+  upgrade?: (saved: unknown) => unknown;
 }
 
 type Persisted<P extends string> = Pick<LayoutState<P>, 'sizes' | 'docking' | 'seeded'>;
@@ -140,7 +147,11 @@ export function createLayoutStore<P extends string>(options: LayoutOptions<P>): 
           return {
             ...current,
             sizes: { ...options.sizes, ...saved?.sizes },
-            docking: normalizeDocking(saved?.docking, defaults, panels),
+            docking: normalizeDocking(
+              saved?.docking && options.upgrade ? options.upgrade(saved.docking) : saved?.docking,
+              defaults,
+              panels,
+            ),
             seeded: saved?.seeded === true,
           };
         },

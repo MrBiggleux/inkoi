@@ -579,7 +579,7 @@ export const editor = {
 
   /** Barre du document : mise en forme, compteurs, recherche dans la page. */
   docBar: {
-    label: 'Barre d’outils du document',
+    label: 'Barre de mise en forme',
     undo: 'Annuler',
     redo: 'Rétablir',
     underline: 'Souligné',

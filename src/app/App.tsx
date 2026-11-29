@@ -19,7 +19,7 @@ import { openToday } from '@/store/journal';
 import { useJournalLock } from '@/store/journalLock';
 import { installJournalAiGuard } from '@/features/journal/aiGuard';
 import { useJournalAutoLock } from '@/features/journal/useAutoLock';
-import { keepOneDrawer, seedLayout, useLayout } from '@/store/layout';
+import { keepOneDrawer, keepRoomForPage, seedLayout, TIGHT_WIDTH, useLayout } from '@/store/layout';
 import { startInterfaceSounds, useSounds } from '@/store/sounds';
 import { greetAfterUpdate, useHelp } from '@/store/help';
 import { inviteToAi } from '@/features/ai/aiInvite';
@@ -147,10 +147,20 @@ export function App() {
     void useJournalLock.getState().load();
     installJournalAiGuard();
     void useLanguageStore.getState().load();
+    let stopped = false;
+    let stopRoom: (() => void) | undefined;
     // Première disposition des panneaux d'après la barre latérale du thème (avant #82).
     void loadTheme().then(() => {
+      if (stopped) return;
       const { sidebarSide, sidebarWidth } = useThemeStore.getState().theme.layout;
       seedLayout(sidebarSide, sidebarWidth);
+      // Moins de 1 100 px : le panneau de droite, ouvert par défaut (ADR 0019 §2), se replie tant
+      // que la place manque, et revient avec elle. Après `seedLayout` (un repli marque la
+      // disposition comme enregistrée) et avant le repli des tiroirs, qu'il prendrait pour un geste.
+      stopRoom = keepRoomForPage(
+        window.matchMedia(`(max-width: ${TIGHT_WIDTH - 1}px)`),
+        isNarrowScreen,
+      );
       // Écran étroit : la page d'abord, les panneaux s'ouvrent en tiroirs à la demande.
       if (isNarrowScreen()) {
         useLayout.getState().collapse('left');
@@ -190,7 +200,6 @@ export function App() {
     const stopGitHubOutbox = startGitHubOutbox();
     // Synchronisation automatique, une fois l'espace de travail chargé.
     let stopSync: (() => void) | undefined;
-    let stopped = false;
     void loadWorkspace().then(() => {
       if (!stopped) stopSync = startSyncLoop();
     });
@@ -199,6 +208,7 @@ export function App() {
       stopReminders();
       stopSounds();
       stopDrawers();
+      stopRoom?.();
       stopUpdates();
       stopFlights();
       stopJiraWatch();

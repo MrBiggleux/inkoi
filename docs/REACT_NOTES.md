@@ -329,3 +329,8 @@ identifiant (`findTask`) au lieu de garder sa position.
   390 ms). La sortie est maintenant immédiate (`exit={{ opacity: 0, transition: { duration: 0 } }}`) et seule l'entrée
   s'anime : contenu monté à 35 ms, opaque à 175 ms. Côté Angular, c'est comme un `:leave` qui bloquerait le `:enter`
   du `router-outlet`.
+- **`lazy` ne charge qu'au premier rendu** (`features/panels/InfoPanel.tsx`) : l'onglet Infos réunit quatre panneaux
+  en sections repliables. Chaque panneau lourd est déclaré par `lazy(() => import(…))` au niveau du module, mais son
+  morceau n'est téléchargé que le jour où le composant est rendu : une section repliée ne monte pas son contenu
+  (`{open && <Suspense>…</Suspense>}`), donc ne charge rien. Créer l'élément (`<VersionsPanel />` passé en `children`)
+  ne suffit pas à le charger : il faut qu'il soit rendu. Côté Angular, c'est un `@defer (when open)` autour du contenu.

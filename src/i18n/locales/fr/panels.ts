@@ -6,7 +6,7 @@ export const panels = {
     title: 'Index',
     noDocument: 'L’index montre les termes marqués du document ouvert.',
     empty:
-      'Aucun terme marqué. Sélectionnez un mot puis {keys}, ou le bouton Index de la barre de mise en forme.',
+      'Aucun terme marqué. Sélectionnez un mot puis {keys}, ou le bouton Index de la barre flottante.',
     hint: 'Termes de ce document ; la page Index du livre réunit ceux de toutes ses parties.',
     occurrence: 'Aller à l’occurrence {n} de « {term} »',
     edit: 'Modifier « {term} »',
@@ -76,9 +76,12 @@ export const panels = {
     empty: 'Aucun bloc ne correspond.',
     noDocument: 'Ouvrez un document pour y insérer des blocs.',
   },
+  /** Onglet « Infos » (ADR 0019 §2) : ses sections reprennent les titres des panneaux réunis. */
+  info: { title: 'Infos' },
+  /** Onglet « Style » (ADR 0019 §2) : l'apparence de la page ouverte. */
   appearance: {
-    title: 'Apparence',
-    menu: 'Apparence…',
+    title: 'Style',
+    menu: 'Style…',
     noPage: 'Ouvrez une page, un carnet ou un dossier pour choisir son apparence.',
     intro:
       'Pour « {title} » seulement. Un réglage laissé sur « Thème » suit le thème de l’application.',

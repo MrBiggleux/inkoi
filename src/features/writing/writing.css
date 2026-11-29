@@ -34,11 +34,38 @@
     transition: width 0.3s ease;
   }
 }
+/* Compteurs du document, en tête de l'onglet Infos : trois nombres, leur libellé dessous. */
 .doc-stats {
-  margin: 18px 0 0;
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 4px 8px 8px;
+}
+.doc-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  min-width: 0;
+}
+.doc-stat dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-stat dt {
+  overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.8rem;
-  text-align: right;
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .writing-panel {
   display: flex;

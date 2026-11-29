@@ -4,6 +4,7 @@ import {
   Ban,
   Bold,
   Code,
+  Highlighter,
   Italic,
   LayoutGrid,
   Link2,
@@ -14,12 +15,14 @@ import {
   ListIndentIncrease,
   ListOrdered,
   PanelLeft,
+  Quote,
   Square,
   Strikethrough,
   TextAlignCenter,
   TextAlignEnd,
   TextAlignJustify,
   TextAlignStart,
+  Underline,
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
@@ -43,17 +46,20 @@ import {
   type Decoration,
 } from '@/features/editor/blockFormat';
 import { textColorLabel, toneLabel } from '@/features/editor/colorLabels';
+import { LinkButton } from '@/features/editor/LinkTools';
 import { CARD_COLUMNS, pageLinksAround, setPageDisplay } from '@/features/editor/pageDisplay';
-import { TEXT_COLORS } from '@/features/theme/contentColors';
+import { TEXT_COLORS, translucent } from '@/features/theme/contentColors';
 import type { FontStack } from '@/features/theme/tokens';
 import { useT } from '@/i18n';
 import { shortcutText, type ShortcutName } from '@/lib/shortcuts';
 import './panels.css';
 
 /**
- * Panneau « Format » (#317), façon Craft : style du texte, marques, listes, retrait, alignement,
- * décorations Focus et Bloc, fond, couleur et police du bloc au curseur (ou des blocs
+ * Panneau « Format » (#317), façon Craft : style du texte, marques, lien, listes, citation, retrait,
+ * alignement, décorations Focus et Bloc, fond, couleur et police du bloc au curseur (ou des blocs
  * sélectionnés). Sur un bloc page : affichage en lien ou en carte, en grille de 1 à 3 colonnes.
+ * Depuis l'ADR 0019 §2, il tient lieu de barre de mise en forme (masquée par défaut) : tout ce
+ * qu'elle offrait pour le texte et les blocs est ici.
  * Tout se règle au clavier (Tab entre les boutons, Entrée ou Espace) ; l'éditeur garde la
  * sélection, chaque bouton lui rend le focus.
  */
@@ -71,8 +77,14 @@ function readState(editor: Editor) {
     ...formatState(editor),
     bold: editor.isActive('bold'),
     italic: editor.isActive('italic'),
+    underline: editor.isActive('underline'),
     strike: editor.isActive('strike'),
     code: editor.isActive('code'),
+    highlight: editor.isActive('highlight'),
+    highlightColor: (editor.getAttributes('highlight').color as string | undefined) ?? null,
+    // Lu par `LinkButton` à son rendu : suivi ici pour que le panneau se redessine avec lui.
+    link: editor.isActive('link'),
+    quote: editor.isActive('blockquote'),
     taskList: editor.isActive('taskList'),
     toggle: editor.isActive('details'),
     bulletList: editor.isActive('bulletList'),
@@ -120,6 +132,9 @@ function Format({ editor }: { editor: Editor }) {
   if (!s) return null;
   const run = (fn: () => unknown) => () => void fn();
   const chain = () => editor.chain().focus();
+  // Infobulle avec le raccourci de la même commande : sans la barre, c'est ici qu'on l'apprend.
+  const withKeys = (label: string, name: ShortcutName) =>
+    t('common.withShortcut', { label, keys: shortcutText(name, t) });
 
   return (
     <div className="side-panel format-panel">
@@ -142,34 +157,54 @@ function Format({ editor }: { editor: Editor }) {
       <Section title={t('panels.format.text')}>
         <Tool
           icon={Bold}
-          label={t('editor.format.bold')}
+          label={withKeys(t('editor.format.bold'), 'bold')}
           on={s.bold}
           run={run(() => chain().toggleBold().run())}
         />
         <Tool
           icon={Italic}
-          label={t('editor.format.italic')}
+          label={withKeys(t('editor.format.italic'), 'italic')}
           on={s.italic}
           run={run(() => chain().toggleItalic().run())}
         />
         <Tool
+          icon={Underline}
+          label={withKeys(t('editor.docBar.underline'), 'underline')}
+          on={s.underline}
+          run={run(() => chain().toggleUnderline().run())}
+        />
+        <Tool
           icon={Strikethrough}
-          label={t('editor.format.strike')}
+          label={withKeys(t('editor.format.strike'), 'strike')}
           on={s.strike}
           run={run(() => chain().toggleStrike().run())}
         />
         <Tool
           icon={Code}
-          label={t('editor.format.code')}
+          label={withKeys(t('editor.format.code'), 'inlineCode')}
           on={s.code}
           run={run(() => chain().toggleCode().run())}
         />
+        <Tool
+          icon={Highlighter}
+          label={t('editor.format.highlight')}
+          on={s.highlight}
+          run={run(() => chain().toggleHighlight().run())}
+        />
+        {/* Lien : le bouton de la barre flottante, avec la saisie de l'adresse sur place. Échap
+            (saisie abandonnée) rend le focus au texte au lieu de le laisser retomber sur la page. */}
+        <span
+          className="format-link"
+          onKeyDown={(e) => e.key === 'Escape' && editor.commands.focus()}
+        >
+          <LinkButton editor={editor} />
+        </span>
       </Section>
 
       <Section title={t('panels.format.blocks')}>
         <Tool
           icon={ListChecks}
-          label={t('panels.format.checkbox')}
+          label={withKeys(t('panels.format.checkbox'), 'taskList')}
           on={s.taskList}
           run={run(() => chain().toggleTaskList().run())}
         />
@@ -181,15 +216,21 @@ function Format({ editor }: { editor: Editor }) {
         />
         <Tool
           icon={List}
-          label={t('panels.format.bulletList')}
+          label={withKeys(t('panels.format.bulletList'), 'bulletList')}
           on={s.bulletList}
           run={run(() => chain().toggleBulletList().run())}
         />
         <Tool
           icon={ListOrdered}
-          label={t('panels.format.orderedList')}
+          label={withKeys(t('panels.format.orderedList'), 'orderedList')}
           on={s.orderedList}
           run={run(() => chain().toggleOrderedList().run())}
+        />
+        <Tool
+          icon={Quote}
+          label={t('editor.docBar.quote')}
+          on={s.quote}
+          run={run(() => chain().toggleBlockquote().run())}
         />
       </Section>
 
@@ -214,7 +255,7 @@ function Format({ editor }: { editor: Editor }) {
             <Tool
               key={align}
               icon={ALIGN_ICONS[align]}
-              label={shortcut ? `${label} (${shortcutText(shortcut, t)})` : label}
+              label={shortcut ? withKeys(label, shortcut) : label}
               on={s.align === align}
               run={run(() => setAlign(editor, align === 'left' ? null : align))}
             />
@@ -298,6 +339,43 @@ function Format({ editor }: { editor: Editor }) {
               A
             </button>
           ))}
+        </div>
+      </Section>
+
+      <Section title={t('editor.colors.highlight')}>
+        <div className="block-color-grid">
+          <button
+            type="button"
+            aria-pressed={!s.highlight}
+            title={t('editor.colors.none')}
+            aria-label={t('editor.colors.highlightNamed', {
+              color: t('editor.colors.none').toLowerCase(),
+            })}
+            onClick={run(() => chain().unsetHighlight().run())}
+          >
+            ∅
+          </button>
+          {TEXT_COLORS.map((c) => {
+            // Même teinte translucide que le menu de couleur de la barre flottante.
+            const color = translucent(c.color);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className="format-highlight"
+                // Couleur de contenu (contentColors.ts), posée en variable locale.
+                style={{ '--swatch': color } as React.CSSProperties}
+                aria-pressed={s.highlightColor === color}
+                title={textColorLabel(c.id)}
+                aria-label={t('editor.colors.highlightNamed', {
+                  color: textColorLabel(c.id).toLowerCase(),
+                })}
+                onClick={run(() => chain().setHighlight({ color }).run())}
+              >
+                A
+              </button>
+            );
+          })}
         </div>
       </Section>
 

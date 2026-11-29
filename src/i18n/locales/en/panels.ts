@@ -6,7 +6,7 @@ export const panels: Messages['panels'] = {
   index: {
     title: 'Index',
     noDocument: 'The index shows the marked terms of the open document.',
-    empty: 'No marked term. Select a word then {keys}, or the Index button of the formatting bar.',
+    empty: 'No marked term. Select a word then {keys}, or the Index button of the floating bar.',
     hint: 'Terms of this document; the book’s Index page gathers those of all its parts.',
     occurrence: 'Go to occurrence {n} of “{term}”',
     edit: 'Edit “{term}”',
@@ -75,9 +75,10 @@ export const panels: Messages['panels'] = {
     empty: 'No block matches.',
     noDocument: 'Open a document to insert blocks into it.',
   },
+  info: { title: 'Info' },
   appearance: {
-    title: 'Appearance',
-    menu: 'Appearance…',
+    title: 'Style',
+    menu: 'Style…',
     noPage: 'Open a page, a notebook or a folder to choose its appearance.',
     intro: 'For “{title}” only. A setting left on “Theme” follows the app theme.',
     theme: 'Theme',
