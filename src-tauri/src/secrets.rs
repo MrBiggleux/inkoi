@@ -16,9 +16,19 @@
 //!   prennent la nouvelle forme, puis le jeton passe de `…:account/token` à la clé du compte
 //!   (`…:accounts/account-1/token`), la nouvelle écrite avant que l'ancienne soit effacée
 //!   ([`connector_config`]).
+//! - **Aucun effacement à l'aveugle** : un secret que la session n'a pas pu lire n'est jamais
+//!   effacé. Un connecteur ne relit ses secrets qu'au lancement (`connector_config`) ; si le
+//!   trousseau ne répond pas à ce moment-là, il démarre sans eux, et un champ secret vide veut
+//!   dire « à effacer » à l'enregistrement (`save_connector_config`). Le trousseau de la session
+//!   (`session_store`) passe donc par `GuardedStore` : dès qu'une lecture a échoué, plus aucun
+//!   secret présent n'est effacé jusqu'à la fermeture, et l'enregistrement est refusé
+//!   (`KeyringUnavailable`) au lieu de détruire. Il faut relancer l'application, trousseau
+//!   accessible, pour relire les secrets.
+
+use std::sync::OnceLock;
 
 use bestiaire_ai::{Ai, Provider};
-use bestiaire_secrets::SecretStore;
+use bestiaire_secrets::{SecretError, SecretStore};
 use inkoi_connectors::credentials::{fill_secrets, secret_entries, secret_key, strip_secrets};
 use inkoi_connectors::google_calendar;
 use inkoi_core::SqliteStore;
@@ -35,7 +45,8 @@ pub const LEGACY_SERVICE: &str = "Notylus";
 /// Trousseau après le renommage (#75) : les secrets enregistrés sous l'ancien nom (`Notylus`)
 /// sont encore trouvés, puis recopiés sous le nouveau (`Inkoi`) et effacés de l'ancien à leur
 /// première lecture. On ne peut pas lister le trousseau : chaque secret passe donc au nouveau
-/// service quand il est lu, sans rien perdre s'il ne l'est jamais.
+/// service quand il est lu, sans rien perdre s'il ne l'est jamais. Un ancien service qui ne
+/// répond pas est une lecture en échec, jamais un secret absent.
 pub struct RenamedStore<C, L> {
     current: C,
     legacy: L,
@@ -52,7 +63,9 @@ impl<C: SecretStore, L: SecretStore> SecretStore for RenamedStore<C, L> {
         if let Some(value) = self.current.get(key)? {
             return Ok(Some(value));
         }
-        let Some(value) = self.legacy.get(key).ok().flatten() else {
+        // Ancien service illisible : il garde peut-être ce secret. L'erreur remonte, car le dire
+        // « absent » laisserait l'enregistrement suivant l'effacer (`GuardedStore`).
+        let Some(value) = self.legacy.get(key)? else {
             return Ok(None);
         };
         // Recopié d'abord : l'ancien n'est effacé que si le nouveau l'a bien reçu.
@@ -74,6 +87,65 @@ impl<C: SecretStore, L: SecretStore> SecretStore for RenamedStore<C, L> {
         let _ = self.legacy.delete(key);
         Ok(())
     }
+}
+
+/// Trousseau qui n'efface rien à l'aveugle : dès qu'une lecture a échoué (trousseau verrouillé,
+/// accès refusé), il refuse d'effacer un secret présent, jusqu'à la fermeture de l'application.
+///
+/// La session a pu démarrer sans des secrets qui existent : un connecteur relu au lancement
+/// sans ses jetons les rendrait vides au premier enregistrement de ses réglages, et un secret
+/// vide veut dire « à effacer ». Si le trousseau est revenu entre-temps, cet enregistrement
+/// détruirait ce que la session n'a jamais vu. La règle vaut pour tous les secrets, pas
+/// seulement pour celui dont la lecture a échoué : `fill_secrets` s'arrête à la première
+/// lecture en échec, les secrets suivants du connecteur n'ont pas été lus non plus.
+///
+/// Écrire reste permis (une valeur saisie remplace l'ancienne en connaissance de cause), et
+/// effacer une entrée absente aussi (rien à perdre). Rien ne lève la garde en cours de
+/// session : les connecteurs ne relisent leurs secrets qu'au lancement.
+pub struct GuardedStore<S> {
+    inner: S,
+    /// Première lecture en échec de la session (clé et cause), rendue à chaque refus.
+    unread: OnceLock<String>,
+}
+
+impl<S: SecretStore> GuardedStore<S> {
+    pub fn new(inner: S) -> Self {
+        Self {
+            inner,
+            unread: OnceLock::new(),
+        }
+    }
+}
+
+impl<S: SecretStore> SecretStore for GuardedStore<S> {
+    fn get(&self, key: &str) -> bestiaire_secrets::Result<Option<String>> {
+        let value = self.inner.get(key);
+        if let Err(SecretError::Unavailable(cause)) = &value {
+            self.unread.get_or_init(|| format!("{key} : {cause}"));
+        }
+        value
+    }
+
+    fn set(&self, key: &str, value: &str) -> bestiaire_secrets::Result<()> {
+        self.inner.set(key, value)
+    }
+
+    fn delete(&self, key: &str) -> bestiaire_secrets::Result<()> {
+        let Some(unread) = self.unread.get() else {
+            return self.inner.delete(key);
+        };
+        // Rien à cette clé : rien à perdre, et les réglages aux champs vides s'enregistrent.
+        if self.inner.get(key)?.is_none() {
+            return Ok(());
+        }
+        Err(SecretError::Unavailable(unread.clone()))
+    }
+}
+
+/// Trousseau d'une session de l'application : secrets de l'ancien service repris à leur
+/// lecture (`RenamedStore`), aucun effacement à l'aveugle (`GuardedStore`).
+pub fn session_store<C: SecretStore, L: SecretStore>(current: C, legacy: L) -> GuardedStore<RenamedStore<C, L>> {
+    GuardedStore::new(RenamedStore::new(current, legacy))
 }
 
 const CONNECTOR_CONFIG_PREFIX: &str = "connectors.config.";
@@ -142,7 +214,8 @@ pub fn connector_config(store: &SqliteStore, id: &str, secrets: &dyn SecretStore
     let mut value = store.get_setting(&key).ok().flatten()?;
     let google = id == google_calendar::ID;
     let reshaped = google && reshape_google_calendar(store, &key, &mut value);
-    // Trousseau indisponible : la configuration reste utilisable sans ses secrets.
+    // Trousseau indisponible : la configuration reste utilisable sans ses secrets. Le trousseau
+    // de la session retient l'échec et n'effacera pas ce qui n'a pas été lu (`GuardedStore`).
     let _ = fill_secrets(id, &mut value, secrets);
     if google {
         adopt_google_legacy_token(store, &mut value, secrets, reshaped);
@@ -156,6 +229,12 @@ pub fn connector_config(store: &SqliteStore, id: &str, secrets: &dyn SecretStore
 /// cette étape réussit même s'il est indisponible, et un enregistrement fait ensuite ne peut
 /// plus effacer l'ancienne clé, que la base ne cite plus. Renvoie `true` si un compte a été
 /// repris (son jeton reste à déplacer).
+///
+/// Si la base refuse l'écriture, elle garde l'ancienne forme, qui cite encore l'ancienne clé :
+/// la session travaille sur la nouvelle forme, et un enregistrement fait ensuite effacerait
+/// cette clé comme celle d'un élément disparu. Deux cas : le trousseau répond, et le jeton a
+/// déjà changé de clé dans la session ([`adopt_google_legacy_token`]) ; il ne répond pas, et
+/// le trousseau de la session refuse l'effacement (`GuardedStore`, une lecture a échoué).
 fn reshape_google_calendar(store: &SqliteStore, key: &str, config: &mut Value) -> bool {
     let had_account = config.get("account").is_some_and(Value::is_object);
     if !google_calendar::migrate_legacy(config) {
@@ -170,7 +249,7 @@ fn reshape_google_calendar(store: &SqliteStore, key: &str, config: &mut Value) -
         Ok(())
     });
     if let Err(e) = saved {
-        // La base garde l'ancienne forme : tout recommence au lancement suivant.
+        // La base garde l'ancienne forme, sans la marque : tout recommence au lancement suivant.
         eprintln!("réglages de Google Agenda : nouvelle forme non enregistrée ({e})");
     }
     had_account
@@ -182,8 +261,16 @@ fn reshape_google_calendar(store: &SqliteStore, key: &str, config: &mut Value) -
 /// rien n'est perdu, la marque reste et l'essai recommence au lancement suivant (le compte est
 /// « à reconnecter » le temps de la session).
 ///
-/// Si le compte a entre-temps été reconnecté (il a un jeton sous sa nouvelle clé) ou
-/// déconnecté, l'ancien jeton ne sert plus : sa clé est seulement effacée.
+/// Les deux clés sont lues ici, pour de bon : un jeton vide dans `config` peut être une clé que
+/// la relecture n'a pas pu lire, pas un jeton absent, et l'ancien jeton ne doit pas remplacer
+/// un jeton plus récent.
+///
+/// - Le compte a un jeton sous sa nouvelle clé (reconnecté entre-temps, ou reprise déjà écrite) :
+///   ce jeton reste, l'ancienne clé est seulement effacée.
+/// - Le compte a été déconnecté : l'ancien jeton ne sert plus, sa clé est seulement effacée.
+/// - Aucune des deux clés n'a de jeton alors que le compte attend le sien : la marque reste. Le
+///   trousseau a pu répondre « absent » à tort ; la reprise se fera quand l'ancienne clé se
+///   lira, ou se fermera quand le compte sera reconnecté ou déconnecté.
 fn adopt_google_legacy_token(store: &SqliteStore, config: &mut Value, secrets: &dyn SecretStore, reshaped: bool) {
     let pending = reshaped || store.get_setting(GOOGLE_LEGACY_TOKEN_PENDING).ok().flatten() == Some(Value::Bool(true));
     if !pending {
@@ -191,27 +278,37 @@ fn adopt_google_legacy_token(store: &SqliteStore, config: &mut Value, secrets: &
     }
     let id = google_calendar::ID;
     let legacy_key = secret_key(id, GOOGLE_LEGACY_TOKEN);
-    let Ok(legacy) = secrets.get(&legacy_key) else {
+    let new_key = secret_key(id, &format!("accounts/{}/token", google_calendar::LEGACY_ACCOUNT_ID));
+    let (Ok(legacy), Ok(current)) = (secrets.get(&legacy_key), secrets.get(&new_key)) else {
         return;
     };
-    if let Some(token) = legacy {
-        let account = config["accounts"]
-            .as_array_mut()
-            .into_iter()
-            .flatten()
-            .find(|a| a["id"] == google_calendar::LEGACY_ACCOUNT_ID && a["token"] == "");
-        if let Some(account) = account {
-            let new_key = secret_key(id, &format!("accounts/{}/token", google_calendar::LEGACY_ACCOUNT_ID));
-            let written = secrets.set(&new_key, &token).is_ok();
-            // Utilisable dès cette session, même si l'écriture est à refaire.
-            account["token"] = Value::String(token);
-            if !written {
-                return;
+    let account = config
+        .get_mut("accounts")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .find(|a| a["id"] == google_calendar::LEGACY_ACCOUNT_ID);
+    if let Some(account) = account {
+        match (current, &legacy) {
+            (Some(current), _) => {
+                // La relecture a pu s'arrêter avant ce jeton (autre secret illisible).
+                if account["token"] == "" {
+                    account["token"] = Value::String(current);
+                }
             }
+            (None, Some(token)) => {
+                let written = secrets.set(&new_key, token).is_ok();
+                // Utilisable dès cette session, même si l'écriture est à refaire.
+                account["token"] = Value::String(token.clone());
+                if !written {
+                    return;
+                }
+            }
+            (None, None) => return,
         }
-        if secrets.delete(&legacy_key).is_err() {
-            return;
-        }
+    }
+    if legacy.is_some() && secrets.delete(&legacy_key).is_err() {
+        return;
     }
     if let Err(e) = store.set_setting(GOOGLE_LEGACY_TOKEN_PENDING, &Value::Bool(false)) {
         eprintln!("réglages de Google Agenda : fin de la reprise du jeton non enregistrée ({e})");
@@ -220,14 +317,26 @@ fn adopt_google_legacy_token(store: &SqliteStore, config: &mut Value, secrets: &
 
 /// Enregistre la configuration d'un connecteur : secrets au trousseau (ceux qui ont disparu
 /// sont effacés), le reste en base.
+///
+/// Dans cet ordre :
+/// 1. les champs vidés sont effacés. Si le trousseau refuse (secrets que la session n'a pas pu
+///    lire, vides en mémoire : `GuardedStore`), l'enregistrement s'arrête avant d'avoir rien écrit ;
+/// 2. les secrets présents sont écrits ;
+/// 3. les clés que les réglages ne citent plus sont effacées, en dernier : un secret qui change
+///    de clé (identifiant d'un élément, forme des réglages) est écrit sous la nouvelle avant
+///    d'être effacé de l'ancienne.
 pub fn save_connector_config(store: &SqliteStore, id: &str, config: &Value, secrets: &dyn SecretStore) -> Result<()> {
     let key = format!("{CONNECTOR_CONFIG_PREFIX}{id}");
     let previous = store.get_setting(&key)?;
     let current = secret_entries(id, config);
     for (name, secret) in &current {
-        match secret {
-            Some(secret) => secrets.set(name, secret)?,
-            None => secrets.delete(name)?,
+        if secret.is_none() {
+            secrets.delete(name)?;
+        }
+    }
+    for (name, secret) in &current {
+        if let Some(secret) = secret {
+            secrets.set(name, secret)?;
         }
     }
     if let Some(previous) = &previous {
@@ -312,10 +421,12 @@ mod tests {
         assert_eq!(store.get("jira:site").unwrap(), None);
         assert_eq!(store.get("absent").unwrap(), None);
     }
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     use bestiaire_secrets::{MemoryStore, UnavailableStore};
     use serde_json::json;
+
+    use crate::error::ErrorCode;
 
     /// Service IA sur un trousseau de test.
     fn ai(secrets: Arc<dyn SecretStore>) -> Ai {
@@ -330,6 +441,9 @@ mod tests {
               "deployment": "server", "auth": { "type": "none" } }
         ]})
     }
+
+    /// Clé au trousseau du jeton du site « Acme » de [`jira`].
+    const ACME: &str = "connector:jira:sites/acme-0/auth/token";
 
     #[test]
     fn la_cle_d_ia_va_au_trousseau_et_jamais_en_base_ni_a_l_interface() {
@@ -481,12 +595,20 @@ mod tests {
         assert_eq!(connector_config(&store, "google-calendar", &secrets).unwrap(), revoked);
     }
 
-    /// Trousseau qui peut tomber : indisponible en entier, ou seulement en écriture.
+    /// Trousseau qui peut tomber puis revenir : indisponible en entier (verrouillé), seulement
+    /// en écriture, pour une seule entrée (accès refusé, puis accordé après une mise à jour), ou
+    /// qui répond « absent » au lieu d'une erreur.
     #[derive(Default)]
     struct Flaky {
         inner: MemoryStore,
         down: std::sync::atomic::AtomicBool,
         read_only: std::sync::atomic::AtomicBool,
+        /// Toute lecture répond « absent », sans erreur ; les entrées sont pourtant là.
+        hidden: std::sync::atomic::AtomicBool,
+        /// Entrée qui ne se lit pas (elle s'écrit et s'efface : le pire cas pour la garde).
+        unreadable: Mutex<Option<String>>,
+        /// Entrée qui ne s'écrit pas.
+        unwritable: Mutex<Option<String>>,
     }
 
     impl Flaky {
@@ -496,10 +618,27 @@ mod tests {
         fn set_read_only(&self, read_only: bool) {
             self.read_only.store(read_only, std::sync::atomic::Ordering::SeqCst);
         }
+        fn set_hidden(&self, hidden: bool) {
+            self.hidden.store(hidden, std::sync::atomic::Ordering::SeqCst);
+        }
+        fn set_unreadable(&self, key: Option<&str>) {
+            *self.unreadable.lock().unwrap() = key.map(str::to_owned);
+        }
+        fn set_unwritable(&self, key: Option<&str>) {
+            *self.unwritable.lock().unwrap() = key.map(str::to_owned);
+        }
+        /// Panne du trousseau entier (`write` : écriture ou effacement).
         fn check(&self, write: bool) -> bestiaire_secrets::Result<()> {
             let order = std::sync::atomic::Ordering::SeqCst;
             if self.down.load(order) || (write && self.read_only.load(order)) {
-                return Err(bestiaire_secrets::SecretError::Unavailable("test".into()));
+                return Err(SecretError::Unavailable("test".into()));
+            }
+            Ok(())
+        }
+        /// Refus propre à une entrée (`refused` : celle qui ne se lit pas, ou ne s'écrit pas).
+        fn check_entry(refused: &Mutex<Option<String>>, key: &str) -> bestiaire_secrets::Result<()> {
+            if refused.lock().unwrap().as_deref() == Some(key) {
+                return Err(SecretError::Unavailable("test".into()));
             }
             Ok(())
         }
@@ -508,15 +647,34 @@ mod tests {
     impl SecretStore for Flaky {
         fn get(&self, key: &str) -> bestiaire_secrets::Result<Option<String>> {
             self.check(false)?;
+            Self::check_entry(&self.unreadable, key)?;
+            if self.hidden.load(std::sync::atomic::Ordering::SeqCst) {
+                return Ok(None);
+            }
             self.inner.get(key)
         }
         fn set(&self, key: &str, value: &str) -> bestiaire_secrets::Result<()> {
             self.check(true)?;
+            Self::check_entry(&self.unwritable, key)?;
             self.inner.set(key, value)
         }
         fn delete(&self, key: &str) -> bestiaire_secrets::Result<()> {
             self.check(true)?;
             self.inner.delete(key)
+        }
+    }
+
+    /// Par référence : le test garde la main sur le trousseau (le faire tomber, regarder ce qu'il
+    /// contient) pendant que des sessions successives s'en servent (`session_store`).
+    impl SecretStore for &Flaky {
+        fn get(&self, key: &str) -> bestiaire_secrets::Result<Option<String>> {
+            (**self).get(key)
+        }
+        fn set(&self, key: &str, value: &str) -> bestiaire_secrets::Result<()> {
+            (**self).set(key, value)
+        }
+        fn delete(&self, key: &str) -> bestiaire_secrets::Result<()> {
+            (**self).delete(key)
         }
     }
 
@@ -619,9 +777,9 @@ mod tests {
         assert!(!restored.connected());
 
         // Le trousseau revient en cours de session et l'utilisateur change un réglage (une
-        // case décochée) : l'ancienne clé, que la base ne cite plus, n'est pas effacée. (Les
-        // secrets que la base cite et que la session n'a pas pu lire suivent la règle commune à
-        // tous les connecteurs, « un secret vide est effacé » : ce test ne la couvre pas.)
+        // case décochée) : l'ancienne clé, que la base ne cite plus, n'est pas effacée. (Ce
+        // test est sur le trousseau nu : les secrets que la base cite et que la session n'a pas
+        // pu lire sont protégés par le trousseau de la session, `GuardedStore`, test suivant.)
         secrets.set_down(false);
         let mut edited = serde_json::to_value(&restored).unwrap();
         edited["accounts"][0]["calendars"][0]["selected"] = json!(false);
@@ -636,6 +794,263 @@ mod tests {
         assert_eq!(secrets.get(GOOGLE_NEW_KEY).unwrap().as_deref(), Some("1//refresh"));
         assert!(secrets.get(GOOGLE_OLD_KEY).unwrap().is_none());
         assert!(!google_pending(&store));
+    }
+
+    /// Même bascule sur le trousseau de la session : l'enregistrement fait après le retour du
+    /// trousseau est refusé au lieu d'effacer les secrets que le lancement n'a pas pu lire (code
+    /// secret du client, adresse iCal), et la bascule se termine au lancement suivant.
+    #[test]
+    fn google_agenda_bascule_sans_trousseau_l_enregistrement_ne_detruit_rien() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        google_single_account(&store, &keyring);
+        let before = keyring.inner.keys();
+
+        keyring.set_down(true);
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        keyring.set_down(false);
+        let mut edited = loaded.clone();
+        edited["accounts"][0]["calendars"][0]["selected"] = json!(false);
+        let refused = save_connector_config(&store, "google-calendar", &edited, &session).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::KeyringUnavailable);
+        assert_eq!(keyring.inner.keys(), before);
+
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert_eq!(loaded["client"]["secret"], "GOCSPX-x");
+        assert!(loaded["feeds"][0]["secret"].as_str().unwrap().contains("private-y"));
+        assert!(!google_pending(&store));
+    }
+
+    /// Bascule dans une session où une autre lecture a échoué : le jeton sert sous sa nouvelle
+    /// clé, mais l'ancienne n'est pas effacée (la garde refuse) ; elle l'est au lancement suivant.
+    #[test]
+    fn google_agenda_bascule_apres_une_lecture_en_echec_l_ancienne_cle_attend() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        google_single_account(&store, &keyring);
+        save_connector_config(&store, "jira", &jira("jeton-acme"), &keyring).unwrap();
+
+        keyring.set_unreadable(Some(ACME));
+        let session = session_store(&keyring, &legacy);
+        connector_config(&store, "jira", &session).unwrap();
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert_eq!(
+            keyring.inner.get(GOOGLE_NEW_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert_eq!(
+            keyring.inner.get(GOOGLE_OLD_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert!(google_pending(&store));
+
+        keyring.set_unreadable(None);
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert!(keyring.inner.get(GOOGLE_OLD_KEY).unwrap().is_none());
+        assert!(!google_pending(&store));
+    }
+
+    /// Plusieurs comptes, une seule entrée illisible au lancement, quelle qu'elle soit : la
+    /// relecture s'arrête là, les secrets suivants ne sont pas lus non plus. Aucun enregistrement
+    /// fait une fois le trousseau revenu (réglages tels quels, case décochée, adresse iCal
+    /// ajoutée, compte retiré) n'efface un jeton, le code secret du client ou une adresse iCal.
+    #[test]
+    fn google_agenda_une_entree_illisible_la_connexion_n_est_pas_effacee() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        let feed = "https://calendar.google.com/calendar/ical/x/private-y/basic.ics";
+        let calendar =
+            json!({ "id": "moi@gmail.com", "name": "Moi", "color": null, "selected": true, "primary": true });
+        let config = json!({
+            "client": { "id": "42-x.apps.googleusercontent.com", "secret": "GOCSPX-x" },
+            "accounts": [
+                { "id": "account-1", "email": "moi@gmail.com", "token": "1//refresh", "calendars": [calendar] },
+                { "id": "account-2", "email": "travail@gmail.com", "token": "1//travail", "calendars": [] }
+            ],
+            "feeds": [{ "id": "feed-1", "name": "Famille", "secret": feed }]
+        });
+        save_connector_config(&store, "google-calendar", &config, &keyring).unwrap();
+        let before = keyring.inner.keys();
+        assert_eq!(before.len(), 4);
+        let in_base = store.get_setting(GOOGLE).unwrap();
+
+        for unreadable in &before {
+            keyring.set_unreadable(Some(unreadable));
+            let session = session_store(&keyring, &legacy);
+            let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+            keyring.set_unreadable(None);
+
+            let mut unchecked = loaded.clone();
+            unchecked["accounts"][0]["calendars"][0]["selected"] = json!(false);
+            let mut with_feed = loaded.clone();
+            with_feed["feeds"].as_array_mut().unwrap().push(json!({
+                "id": "feed-2", "name": "Sport",
+                "secret": "https://calendar.google.com/calendar/ical/z/private-w/basic.ics"
+            }));
+            let mut without_account = loaded.clone();
+            without_account["accounts"].as_array_mut().unwrap().remove(1);
+            for edited in [&loaded, &unchecked, &with_feed, &without_account] {
+                let refused = save_connector_config(&store, "google-calendar", edited, &session).unwrap_err();
+                assert_eq!(refused.code, ErrorCode::KeyringUnavailable, "{unreadable}");
+                assert_eq!(keyring.inner.keys(), before, "{unreadable}");
+                assert_eq!(store.get_setting(GOOGLE).unwrap(), in_base, "{unreadable}");
+            }
+        }
+
+        // Lancement suivant, tout se lit : la connexion est entière.
+        let session = session_store(&keyring, &legacy);
+        assert_eq!(connector_config(&store, "google-calendar", &session).unwrap(), config);
+    }
+
+    /// Compte reconnecté avant la fin de la reprise, puis sa nouvelle clé illisible à un
+    /// lancement où l'ancienne se lit : un jeton vide en mémoire n'est pas un jeton absent, le
+    /// nouveau jeton n'est pas remplacé par l'ancien.
+    #[test]
+    fn google_agenda_nouvelle_cle_illisible_le_nouveau_jeton_n_est_pas_remplace() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        google_single_account(&store, &keyring);
+        // Trousseau lisible mais pas inscriptible : la reprise reste à faire.
+        keyring.set_read_only(true);
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        keyring.set_read_only(false);
+        // Le compte reçoit un nouveau jeton dans la session, sous sa nouvelle clé.
+        let mut reconnected = loaded.clone();
+        reconnected["accounts"][0]["token"] = json!("1//nouveau");
+        save_connector_config(&store, "google-calendar", &reconnected, &session).unwrap();
+        assert_eq!(
+            keyring.inner.get(GOOGLE_OLD_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert!(google_pending(&store));
+
+        keyring.set_unreadable(Some(GOOGLE_NEW_KEY));
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(
+            keyring.inner.get(GOOGLE_NEW_KEY).unwrap().as_deref(),
+            Some("1//nouveau"),
+            "nouveau jeton remplacé par l'ancien"
+        );
+        assert_eq!(loaded["accounts"][0]["token"], "");
+        assert_eq!(
+            keyring.inner.get(GOOGLE_OLD_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert!(google_pending(&store));
+
+        // Lancement suivant, tout se lit : le nouveau jeton sert, l'ancien est effacé.
+        keyring.set_unreadable(None);
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//nouveau");
+        assert!(keyring.inner.get(GOOGLE_OLD_KEY).unwrap().is_none());
+        assert!(!google_pending(&store));
+    }
+
+    /// Trousseau qui répond « absent » au lieu d'une erreur : la marque de reprise n'est pas
+    /// levée tant que le compte attend son jeton, et la reprise se fait quand il répond juste.
+    #[test]
+    fn google_agenda_trousseau_qui_repond_absent_la_reprise_reste_a_faire() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        google_single_account(&store, &keyring);
+
+        keyring.set_hidden(true);
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "");
+        assert!(google_pending(&store), "marque de reprise levée");
+        // Encore « absent » au lancement suivant : toujours à faire.
+        let session = session_store(&keyring, &legacy);
+        connector_config(&store, "google-calendar", &session).unwrap();
+        assert!(google_pending(&store), "marque de reprise levée");
+
+        keyring.set_hidden(false);
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert_eq!(
+            keyring.inner.get(GOOGLE_NEW_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert!(keyring.inner.get(GOOGLE_OLD_KEY).unwrap().is_none());
+        assert!(!google_pending(&store));
+    }
+
+    /// Compte en attente de son jeton, puis déconnecté ou reconnecté : la marque est levée.
+    #[test]
+    fn google_agenda_reprise_close_quand_le_compte_n_attend_plus() {
+        for reconnect in [false, true] {
+            let store = SqliteStore::open_in_memory().unwrap();
+            let (keyring, legacy) = (Flaky::default(), Flaky::default());
+            google_single_account(&store, &keyring);
+            keyring.inner.delete(GOOGLE_OLD_KEY).unwrap();
+            let session = session_store(&keyring, &legacy);
+            let mut loaded = connector_config(&store, "google-calendar", &session).unwrap();
+            assert!(google_pending(&store));
+
+            if reconnect {
+                loaded["accounts"][0]["token"] = json!("1//nouveau");
+            } else {
+                loaded["accounts"] = json!([]);
+            }
+            save_connector_config(&store, "google-calendar", &loaded, &session).unwrap();
+            let session = session_store(&keyring, &legacy);
+            assert_eq!(connector_config(&store, "google-calendar", &session).unwrap(), loaded);
+            assert!(!google_pending(&store), "reconnecté : {reconnect}");
+        }
+    }
+
+    /// Double panne au lancement : la nouvelle forme ne s'enregistre pas (base en lecture seule)
+    /// et le trousseau est indisponible. La base cite encore `account/token` : l'enregistrement
+    /// fait une fois les deux revenus est refusé, la clé n'est pas effacée, et tout recommence
+    /// au lancement suivant.
+    #[test]
+    fn google_agenda_forme_non_enregistree_et_trousseau_indisponible_rien_n_est_efface() {
+        let dir = std::env::temp_dir().join(format!("inkoi-secrets-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("notylus.db");
+        let store = SqliteStore::open(&path).unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        google_single_account(&store, &keyring);
+        let in_base = store.get_setting(GOOGLE).unwrap();
+        let before = keyring.inner.keys();
+
+        keyring.set_down(true);
+        let session = session_store(&keyring, &legacy);
+        let loaded = {
+            let read_only = SqliteStore::open_reader(&path).unwrap();
+            connector_config(&read_only, "google-calendar", &session).unwrap()
+        };
+        assert_eq!(loaded["accounts"][0]["id"], "account-1");
+        assert_eq!(store.get_setting(GOOGLE).unwrap(), in_base);
+        assert!(!google_pending(&store));
+
+        keyring.set_down(false);
+        let refused = save_connector_config(&store, "google-calendar", &loaded, &session).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::KeyringUnavailable);
+        assert_eq!(keyring.inner.keys(), before);
+        assert_eq!(store.get_setting(GOOGLE).unwrap(), in_base);
+
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "google-calendar", &session).unwrap();
+        assert_eq!(loaded["accounts"][0]["token"], "1//refresh");
+        assert_eq!(
+            keyring.inner.get(GOOGLE_NEW_KEY).unwrap().as_deref(),
+            Some("1//refresh")
+        );
+        assert!(keyring.inner.get(GOOGLE_OLD_KEY).unwrap().is_none());
+        assert!(!google_pending(&store));
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -730,6 +1145,201 @@ mod tests {
         save_connector_config(&store, "jira", &jira("jeton-acme"), &secrets).unwrap();
         save_connector_config(&store, "jira", &json!({ "sites": [] }), &secrets).unwrap();
         assert!(secrets.keys().is_empty());
+    }
+
+    /// La garde seule : sans lecture en échec, elle laisse tout passer ; après, elle n'efface
+    /// plus aucun secret présent, même celui qu'elle avait pu lire, et dit quelle lecture a échoué.
+    #[test]
+    fn apres_une_lecture_en_echec_plus_aucun_secret_present_n_est_efface() {
+        let keyring = Flaky::default();
+        let guarded = GuardedStore::new(&keyring);
+        guarded.set("a", "1").unwrap();
+        guarded.set("b", "2").unwrap();
+        guarded.delete("a").unwrap();
+        assert_eq!(keyring.inner.keys(), ["b"]);
+
+        guarded.set("a", "1").unwrap();
+        keyring.set_unreadable(Some("b"));
+        assert!(guarded.get("b").is_err());
+        keyring.set_unreadable(None);
+        // Le trousseau répond de nouveau, mais la session ne sait pas ce qu'elle a manqué.
+        assert_eq!(guarded.get("b").unwrap().as_deref(), Some("2"));
+        for key in ["a", "b"] {
+            let SecretError::Unavailable(detail) = guarded.delete(key).unwrap_err();
+            assert_eq!(detail, "b : test");
+        }
+        assert_eq!(keyring.inner.keys(), ["a", "b"]);
+        // Écrire reste permis, effacer une entrée absente aussi.
+        guarded.set("b", "3").unwrap();
+        guarded.delete("absent").unwrap();
+        assert_eq!(keyring.inner.get("b").unwrap().as_deref(), Some("3"));
+        // Trousseau retombé : l'effacement échoue comme n'importe quel accès.
+        keyring.set_down(true);
+        assert!(guarded.delete("absent").is_err());
+    }
+
+    const BETA: &str = "connector:jira:sites/beta-1/auth/token";
+
+    fn site(id: &str, token: &str) -> Value {
+        json!({ "id": id, "name": id, "baseUrl": format!("https://{id}.atlassian.net"), "deployment": "cloud",
+                "auth": { "type": "basic", "username": "moi@acme.fr", "token": token } })
+    }
+
+    /// Le défaut d'origine : trousseau en panne au lancement, revenu ensuite. Enregistrer les
+    /// réglages relus sans leur jeton l'effaçait du trousseau.
+    #[test]
+    fn un_jeton_illisible_au_lancement_n_est_pas_efface_ensuite() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        save_connector_config(&store, "jira", &jira("jeton-acme"), &session_store(&keyring, &legacy)).unwrap();
+
+        // Lancement suivant, trousseau verrouillé : Jira démarre sans son jeton.
+        keyring.set_down(true);
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "jira", &session).unwrap();
+        assert_eq!(loaded, jira(""));
+
+        // Le trousseau revient en cours de session, puis les réglages sont enregistrés tels
+        // qu'ils ont été relus (`connectors_set_config`, `invoke_connector`).
+        keyring.set_down(false);
+        let saved = save_connector_config(&store, "jira", &loaded, &session);
+        assert_eq!(
+            keyring.inner.get(ACME).unwrap().as_deref(),
+            Some("jeton-acme"),
+            "jeton effacé"
+        );
+        assert_eq!(saved.unwrap_err().code, ErrorCode::KeyringUnavailable);
+
+        // Au lancement suivant, le jeton est retrouvé.
+        let session = session_store(&keyring, &legacy);
+        assert_eq!(connector_config(&store, "jira", &session).unwrap(), jira("jeton-acme"));
+    }
+
+    /// Une seule entrée refusée : `fill_secrets` s'arrête à la première lecture en échec, les
+    /// secrets suivants ne sont donc pas lus non plus. Aucun n'est effacé, et un enregistrement
+    /// refusé n'écrit rien, ni au trousseau ni en base.
+    #[test]
+    fn un_enregistrement_refuse_ne_change_rien() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        let config = json!({ "sites": [site("acme-0", "jeton-acme"), site("beta-1", "jeton-beta")] });
+        save_connector_config(&store, "jira", &config, &session_store(&keyring, &legacy)).unwrap();
+        let in_base = store.get_setting("connectors.config.jira").unwrap();
+
+        keyring.set_unreadable(Some(ACME));
+        let session = session_store(&keyring, &legacy);
+        let loaded = connector_config(&store, "jira", &session).unwrap();
+        keyring.set_unreadable(None);
+
+        // Réglages relus, plus un site ajouté avec son jeton.
+        let mut edited = loaded.clone();
+        edited["sites"]
+            .as_array_mut()
+            .unwrap()
+            .push(site("gamma-2", "jeton-gamma"));
+        // Puis tous les sites retirés.
+        for config in [&loaded, &edited, &json!({ "sites": [] })] {
+            let refused = save_connector_config(&store, "jira", config, &session).unwrap_err();
+            assert_eq!(refused.code, ErrorCode::KeyringUnavailable);
+            assert_eq!(keyring.inner.keys(), [ACME, BETA]);
+            assert_eq!(keyring.inner.get(BETA).unwrap().as_deref(), Some("jeton-beta"));
+            assert_eq!(store.get_setting("connectors.config.jira").unwrap(), in_base);
+        }
+    }
+
+    /// Un secret qui change de clé (identifiant d'un élément, forme des réglages) est écrit sous
+    /// la nouvelle avant d'être effacé de l'ancienne : une écriture en échec ne le perd pas.
+    #[test]
+    fn un_secret_qui_change_de_cle_est_ecrit_avant_d_etre_efface() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let keyring = Flaky::default();
+        let config = json!({ "sites": [site("acme-0", "jeton-acme")] });
+        save_connector_config(&store, "jira", &config, &keyring).unwrap();
+
+        let moved = json!({ "sites": [site("beta-1", "jeton-acme")] });
+        keyring.set_unwritable(Some(BETA));
+        assert!(save_connector_config(&store, "jira", &moved, &keyring).is_err());
+        assert_eq!(keyring.inner.get(ACME).unwrap().as_deref(), Some("jeton-acme"));
+        assert_eq!(connector_config(&store, "jira", &keyring).unwrap(), config);
+
+        keyring.set_unwritable(None);
+        save_connector_config(&store, "jira", &moved, &keyring).unwrap();
+        assert_eq!(keyring.inner.keys(), [BETA]);
+    }
+
+    /// Dans une session où le trousseau a toujours répondu, vider un jeton ou retirer un site
+    /// efface toujours le secret.
+    #[test]
+    fn un_effacement_voulu_marche_quand_le_trousseau_a_toujours_repondu() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        save_connector_config(&store, "jira", &jira("jeton-acme"), &session_store(&keyring, &legacy)).unwrap();
+
+        let session = session_store(&keyring, &legacy);
+        assert_eq!(connector_config(&store, "jira", &session).unwrap(), jira("jeton-acme"));
+        // Jeton vidé par l'utilisateur.
+        save_connector_config(&store, "jira", &jira(""), &session).unwrap();
+        assert!(keyring.inner.keys().is_empty());
+        // Site retiré.
+        save_connector_config(&store, "jira", &jira("autre-jeton"), &session).unwrap();
+        assert_eq!(keyring.inner.keys(), [ACME]);
+        save_connector_config(&store, "jira", &json!({ "sites": [] }), &session).unwrap();
+        assert!(keyring.inner.keys().is_empty());
+    }
+
+    /// Après une lecture en échec, seul l'effacement d'un secret présent est refusé : des
+    /// réglages dont les champs vides n'ont rien au trousseau s'enregistrent toujours.
+    #[test]
+    fn apres_une_panne_des_reglages_sans_secret_a_perdre_s_enregistrent() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        save_connector_config(&store, "jira", &jira("jeton-acme"), &session_store(&keyring, &legacy)).unwrap();
+        keyring.set_down(true);
+        let session = session_store(&keyring, &legacy);
+        connector_config(&store, "jira", &session).unwrap();
+        keyring.set_down(false);
+
+        // Google Agenda par adresse iCal seulement : ni compte ni code secret du client.
+        let feed = "https://calendar.google.com/calendar/ical/x/private-y/basic.ics";
+        let config = json!({
+            "client": { "id": "", "secret": "" },
+            "accounts": [],
+            "feeds": [{ "id": "feed-1", "name": "Famille", "secret": feed }]
+        });
+        save_connector_config(&store, "google-calendar", &config, &session).unwrap();
+        assert_eq!(
+            keyring.inner.keys(),
+            ["connector:google-calendar:feeds/feed-1/secret", ACME]
+        );
+        assert_eq!(connector_config(&store, "google-calendar", &session).unwrap(), config);
+    }
+
+    /// Ancien service (« Notylus ») illisible au lancement : son secret n'est pas « absent »,
+    /// et il n'est pas effacé quand le trousseau revient.
+    #[test]
+    fn ancien_service_illisible_son_secret_n_est_pas_efface() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let (keyring, legacy) = (Flaky::default(), Flaky::default());
+        store.set_setting("connectors.config.jira", &jira("")).unwrap();
+        legacy.inner.set(ACME, "jeton-notylus").unwrap();
+
+        legacy.set_down(true);
+        let session = session_store(&keyring, &legacy);
+        assert!(session.get(ACME).is_err());
+        let loaded = connector_config(&store, "jira", &session).unwrap();
+        assert_eq!(loaded, jira(""));
+        legacy.set_down(false);
+        let refused = save_connector_config(&store, "jira", &loaded, &session).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::KeyringUnavailable);
+
+        // Au lancement suivant, le jeton est retrouvé et passe sous le nouveau nom.
+        let session = session_store(&keyring, &legacy);
+        assert_eq!(
+            connector_config(&store, "jira", &session).unwrap(),
+            jira("jeton-notylus")
+        );
+        assert_eq!(keyring.inner.keys(), [ACME]);
+        assert!(legacy.inner.keys().is_empty());
     }
 
     #[test]

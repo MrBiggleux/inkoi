@@ -129,7 +129,7 @@ export const errors: Messages['errors'] = {
   noNotesToImport:
     'Nema beleški za uvoz: izaberite Markdown (.md) ili tekstualne (.txt) datoteke, ili fasciklu Obsidian trezora',
   keyringUnavailable:
-    'Sistemski privezak za ključeve nije dostupan: ključ nije sačuvan (otključajte ga ili instalirajte GNOME Keyring ili KWallet na Linuxu)',
+    'Sistemski privezak za ključeve nije dostupan ili nije mogao da se pročita od pokretanja Inkoi-ja: ništa nije sačuvano ni obrisano (otključajte ga ili instalirajte GNOME Keyring ili KWallet na Linuxu, pa ponovo pokrenite Inkoi)',
   notADocx: 'Ova datoteka nije Word dokument (.docx): u Word-u je sačuvajte u formatu .docx',
   bookCompose: 'Knjiga nije mogla da se složi (greška u Inkoi-ju, prijavite je)',
   interrupted: 'Dijalog je prekinut',

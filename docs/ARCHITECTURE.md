@@ -1183,6 +1183,26 @@ Les jetons sont rangés dans le trousseau du système (`connector:<id>:<chemin>`
 que `hasToken`. Les secrets en clair des versions précédentes sont déplacés au trousseau au lancement, puis la base est
 purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'essai recommence au lancement suivant.
 
+**Un secret que la session n'a pas pu lire n'est jamais effacé.** Un connecteur relit ses secrets une seule fois, au
+lancement (`secrets::connector_config`) ; si le trousseau ne répond pas (verrouillé, accès refusé après une mise à
+jour), il démarre sans eux. Or un champ secret vide veut dire « à effacer » à l'enregistrement des réglages
+(`secrets::save_connector_config`, appelé par `connectors_set_config` et `connectors_invoke`) : sans garde, le premier
+enregistrement après le retour du trousseau détruirait les jetons restés illisibles. Le trousseau de la session
+(`secrets::session_store`, dans `AppState::secrets`) est donc enveloppé par `GuardedStore` : dès qu'une lecture a
+échoué, il refuse jusqu'à la fermeture d'effacer un secret présent (écrire reste permis, effacer une entrée absente
+aussi). L'enregistrement est alors refusé avec `keyringUnavailable`, et le message demande de relancer Inkoi une fois
+le trousseau accessible : c'est au lancement suivant que les secrets sont relus. La règle vaut pour toute la session
+et pour tous les secrets, parce qu'une lecture en échec arrête la relecture d'un connecteur (`fill_secrets` du kit) :
+ses secrets suivants n'ont pas été lus non plus. Un ancien service (« Notylus », `RenamedStore`) illisible compte
+comme une lecture en échec, pas comme un secret absent. La garde ne voit que les erreurs : un trousseau qui répond
+« absent » pour une entrée qui existe ne se distingue pas d'une entrée absente.
+
+`save_connector_config` procède dans cet ordre : les champs vidés sont effacés d'abord (un refus de la garde, pour
+des secrets non lus donc vides en mémoire, arrête l'enregistrement avant d'avoir rien écrit, ni au trousseau ni en
+base) ; les secrets présents sont écrits ensuite ; les clés que les réglages ne citent plus sont effacées en dernier,
+pour qu'un secret qui change de clé (identifiant d'un élément, forme des réglages) soit écrit sous la nouvelle avant
+d'être effacé de l'ancienne.
+
 **Google Agenda** (`crates/inkoi-connectors/src/google_calendar`, épique #196), en lecture seule :
 
 - **Connexion** : OAuth 2.0 pour applications de bureau. Le navigateur du système s'ouvre (service `Host` donné aux
@@ -1221,8 +1241,12 @@ purgée (`VACUUM`) ; si le trousseau est indisponible, rien n'est effacé et l'e
   `…:accounts/account-1/token`, et l'ancienne clé n'est effacée qu'après ; la marque est levée en dernier. Trousseau
   indisponible : rien n'y est écrit ni effacé, le compte paraît « à reconnecter » le temps de la session, et la
   reprise recommence au lancement suivant (un enregistrement fait entre-temps ne peut plus effacer l'ancienne clé,
-  que la base ne cite plus). Si le compte a été reconnecté ou déconnecté entre-temps, l'ancienne clé est seulement
-  effacée. Le cache d'une version à un seul compte ne dit pas quel compte l'a lu : c'est `account-1`, et la
+  que la base ne cite plus ; si la base a refusé la nouvelle forme, elle la cite encore, et c'est la garde du
+  trousseau de la session qui refuse l'effacement). Les deux clés sont lues pour de bon, car un jeton vide en mémoire
+  peut être une clé illisible : si le compte a un jeton sous sa nouvelle clé (reconnecté entre-temps), ou s'il a été
+  déconnecté, l'ancienne clé est seulement effacée ; si la nouvelle clé ne se lit pas, rien n'est fait ; si aucune
+  des deux n'a de jeton alors que le compte attend le sien (trousseau qui répond « absent » à tort), la marque reste
+  jusqu'à ce que l'ancienne clé se lise ou que le compte soit reconnecté ou déconnecté. Le cache d'une version à un seul compte ne dit pas quel compte l'a lu : c'est `account-1`, et la
   synchronisation reprend avec le même `syncToken`. Ces réglages restent propres à chaque appareil : ils ne partent
   ni dans le coffre ni dans l'archive.
 - **Sans compte** : adresse iCal secrète d'un agenda (`calendar.google.com/calendar/ical/…`, seul hôte admis), au

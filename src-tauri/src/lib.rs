@@ -139,8 +139,9 @@ pub fn run() {
             if let Err(e) = store.trash_purge_expired(chrono::Utc::now()) {
                 eprintln!("vidage de la corbeille reporté : {e}");
             }
-            // Trousseau sous « Inkoi », les secrets de « Notylus » repris à leur lecture (#75).
-            let secrets: Arc<dyn SecretStore> = Arc::new(secrets::RenamedStore::new(
+            // Trousseau sous « Inkoi », les secrets de « Notylus » repris à leur lecture (#75) ;
+            // après une lecture en échec, plus aucun secret n'est effacé jusqu'à la fermeture.
+            let secrets: Arc<dyn SecretStore> = Arc::new(secrets::session_store(
                 KeyringStore::new(secrets::SERVICE),
                 KeyringStore::new(secrets::LEGACY_SERVICE),
             ));
