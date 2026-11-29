@@ -89,6 +89,9 @@ flowchart LR
   B2 --> E1
   D1 --> I1[I1 Coque immersive]
   D4 --> I1
+  D3 --> Q1[Q1 Capture d'idées]
+  B2 --> Q1
+  D5 --> Q1
 ```
 
 ## 3. Règles de découpage
@@ -149,6 +152,7 @@ flowchart LR
 | E1   | Espaces et arborescence                                          | 4     | ui, core        | 0017             |
 | V1   | Historique des versions                                          | 7     | core, storage   | 0018             |
 | I1   | Coque immersive                                                  | 2     | ui, a11y        | 0019             |
+| Q1   | Capture d'idées                                                  | 4     | ui, core        | —                |
 
 ## 5. Issues proposées (titres et résumés)
 
@@ -614,6 +618,23 @@ dernier lot).
   familles, arrière-plans à motif en CSS, styles de saison en tête.
 - `feat(ui): palettes propres à Inkoi, halos et documentation visuelle` (M, I1.2). Paires claire et sombre,
   halos, DESIGN et UI réécrits.
+
+### Capture d'idées
+
+**Q1. Capture d'idées** : jeter une idée dans Inkoi sans décider d'abord où elle va. Ajoutée le 29 novembre 2026
+à la demande de l'auteur, qui veut faire d'Inkoi son application à tout faire, après l'étude de PrivacyNotes. Les
+cinq issues sont indépendantes.
+
+- `feat(ui): widget « Capture » de l'accueil` (M). Un champ, une destination (journal du jour, tâche, note
+  rapide), le micro des notes vocales.
+- `feat(ui): créer depuis la palette avec « + »` (M). Le titre après `+`, le type dans la liste, la date d'une
+  tâche comprise dans la saisie.
+- `feat(ui): résumé du jour sur l'accueil` (S). Une ligne sous le bonjour : événements, tâches en retard, tâches
+  ouvertes, série d'écriture.
+- `feat(import): capturer une page web dans une note` (L). Titre, texte principal et images d'une page, avec les
+  garde-fous de `inkoi-links`.
+- `feat(core): ajouter une note rapide depuis une ligne de commande` (M). `inkoi --capture`, ajout seul dans
+  « Notes rapides », désactivé par défaut ; le serveur MCP reste en lecture seule.
 
 ### Plus tard
 

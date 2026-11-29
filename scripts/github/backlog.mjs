@@ -689,6 +689,23 @@ export const epiques = [
     ],
     dependances: ['D1', 'D4', 'F4'],
   },
+  {
+    cle: 'Q1',
+    titre: "Capture d'idées",
+    phase: 4,
+    domaines: ['ui', 'core'],
+    priorite: 'medium',
+    adr: [],
+    objectif:
+      "Jeter une idée dans Inkoi sans décider d'abord où elle va : un champ de capture sur l'accueil, la création depuis la palette, un résumé du jour, la capture d'une page web et l'ajout depuis un script.",
+    criteres: [
+      'Une idée s’écrit en trois gestes au plus depuis l’accueil ou la palette, au clavier seul',
+      'Une capture crée ou complète une page, jamais ne la remplace ; un journal verrouillé n’est ni lu ni écrit',
+      'Tout fonctionne hors ligne, sauf la capture d’une page web ; aucun service payant',
+      'Textes dans les trois langues ; aucun parcours de toutes les pages',
+    ],
+    dependances: ['D3', 'B2', 'D5'],
+  },
 ];
 
 /**
@@ -3637,6 +3654,102 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
       'Un thème personnel ou un pack existant s’ouvre sans changement',
     ],
     domaines: ['ui', 'a11y'],
+  },
+  {
+    cle: 'Q1.1',
+    epique: 'Q1',
+    titre: "feat(ui): widget « Capture » de l'accueil",
+    taille: 'M',
+    dependances: [],
+    contexte:
+      "L'accueil a huit widgets et aucun champ de saisie : pour noter une idée, il faut ouvrir la note rapide ou créer une page (étude de PrivacyNotes, 29 novembre 2026).",
+    aFaire: [
+      'Widget `capture` dans `WIDGET_TYPES` : un champ, une destination au choix (page du jour du journal, tâche, note rapide), validation par Entrée',
+      'Micro des notes vocales à côté du champ ; la dernière destination choisie est retenue',
+      'Journal verrouillé : la destination Journal propose de le déverrouiller, sans rien écrire avant',
+      'Après validation, le champ est vidé et garde le focus ; un lien discret ouvre ce qui vient d’être créé',
+    ],
+    criteres: [
+      'Utilisable au clavier seul, zones de toucher de 44 px, création annoncée au lecteur d’écran',
+      'Captures à 1 280 px et à 390 px, en clair et en sombre',
+    ],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'Q1.2',
+    epique: 'Q1',
+    titre: 'feat(ui): créer depuis la palette avec « + »',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'La palette crée des pages par type et lance des commandes, mais ne crée ni tâche ni entrée de journal à partir d’une phrase.',
+    aFaire: [
+      'Préfixe `+` : la suite de la saisie devient le titre, et la liste propose le type (tâche, note rapide, entrée de journal, page de chaque type)',
+      'Pour une tâche, date comprise dans la saisie (« demain 9h », « lundi ») avec `src/lib/naturalDate.ts`, affichée avant la validation',
+      'Raccourci « Ajout rapide » qui ouvre la palette sur `+`, nommé dans `shortcuts.ts` et dans l’aide',
+    ],
+    criteres: [
+      'Une tâche datée se crée sans quitter le clavier',
+      'Les commandes et la recherche de pages de la palette ne changent pas',
+    ],
+    domaines: ['ui'],
+  },
+  {
+    cle: 'Q1.3',
+    epique: 'Q1',
+    titre: "feat(ui): résumé du jour sur l'accueil",
+    taille: 'S',
+    dependances: [],
+    contexte: 'L’accueil salue, mais ne dit pas ce qui attend aujourd’hui.',
+    aFaire: [
+      'Une ligne sous le bonjour : événements du jour, tâches en retard, tâches ouvertes, série d’écriture',
+      'Chaque élément ouvre la vue correspondante ; un élément à zéro n’est pas affiché',
+      'Comptes tirés des index existants (tâches, agenda), sans parcourir les pages',
+    ],
+    criteres: [
+      'Ligne absente quand il n’y a rien à dire ; jamais de phrase d’aide à la place',
+      'Ouverture de l’accueil sans ralentissement mesurable sur le jeu de données de référence (ADR 0007)',
+    ],
+    domaines: ['ui', 'core'],
+  },
+  {
+    cle: 'Q1.4',
+    epique: 'Q1',
+    titre: 'feat(import): capturer une page web dans une note',
+    taille: 'L',
+    dependances: [],
+    contexte:
+      '`inkoi-links` lit l’en-tête d’une page web pour en faire un aperçu de lien ; il ne garde pas le texte d’un article.',
+    aFaire: [
+      'Lecture du corps de la page avec les garde-fous de `inkoi-links` : http(s), internet public seulement, délai et taille bornés',
+      'Extraction du titre, du texte principal et des images utiles, puis conversion en blocs par le cœur',
+      'Page créée avec sa source et sa date de capture ; images rangées en pièces jointes, pas dans le contenu de la page',
+      'Entrées : commande « / », palette et menu de création ; un échec est expliqué et ne crée rien à moitié',
+    ],
+    criteres: [
+      'Aucune requête sans geste de l’utilisateur ; aucune adresse de l’ordinateur ni du réseau local',
+      'Une page capturée se relit hors ligne',
+    ],
+    domaines: ['core', 'connectors'],
+  },
+  {
+    cle: 'Q1.5',
+    epique: 'Q1',
+    titre: 'feat(core): ajouter une note rapide depuis une ligne de commande',
+    taille: 'M',
+    dependances: [],
+    contexte:
+      'Le serveur MCP d’Inkoi est en lecture seule : un script ou un agent ne peut rien y déposer.',
+    aFaire: [
+      '`inkoi --capture` : lit l’entrée standard ou un fichier et crée une note dans « Notes rapides », avec un titre et des étiquettes en option',
+      'Ajout seul : ne modifie ni ne supprime aucune page ; désactivé par défaut, comme le serveur MCP, qui reste en lecture seule',
+      'À décider dans l’issue : passer par l’application quand elle est ouverte, sinon écrire par le cœur, sans conflit avec les documents ouverts',
+    ],
+    criteres: [
+      'Une note envoyée par un script apparaît sans redémarrer l’application',
+      'Aucune écriture possible hors de « Notes rapides »',
+    ],
+    domaines: ['core', 'ai'],
   },
 ];
 
