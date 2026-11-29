@@ -36,7 +36,7 @@ import {
   type AttachmentRef,
 } from '@/lib/attachments';
 import { backend } from '@/lib/backend';
-import { pickImageFile, prepareImage } from '@/lib/files';
+import { pickImageFile } from '@/lib/files';
 import { useAttachmentAddress } from '@/lib/useAttachmentUrl';
 import { toast } from '@/store/toasts';
 import { AudioPlayer } from '@/features/voice/AudioPlayer';
@@ -44,7 +44,9 @@ import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { TranscriptBlock } from '@/features/voice/transcript';
 import { TranscribeDialog } from '@/features/voice/TranscribeDialog';
 import { useWorkspace } from '@/store/workspace';
+import { imageClipboardPlugin } from './imageClipboard';
 import { imageAttachment, imageDisplay } from './imageSource';
+import { attachImage } from './imageUpload';
 import './media.css';
 import { describeError, t as translate, useT } from '@/i18n';
 
@@ -56,9 +58,27 @@ const stopDropZoneEvents = ({ event }: { event: Event }) =>
   /^(drag|drop)/.test(event.type) &&
   !!(event.target as HTMLElement | null)?.closest?.('.media-drop');
 
+/**
+ * Bloc image : en plus, la souris et le clavier dans un de ses champs (légende, adresse d'une
+ * image en ligne) sont pour ce champ. Sans cela, ProseMirror sélectionne le bloc au clic et
+ * reprend le focus : la saisie remplace alors le bloc par le texte tapé.
+ */
+const stopImageEvents = ({ event }: { event: Event }) =>
+  stopDropZoneEvents({ event }) ||
+  (!/^(drag|drop)/.test(event.type) &&
+    !!(event.target as HTMLElement | null)?.closest?.('input, textarea'));
+
 /** Fichiers venus du système (et non un bloc déplacé dans la page) ? */
 const carriesFiles = (event: Event) =>
   !!(event as globalThis.DragEvent).dataTransfer?.types.includes('Files');
+
+/**
+ * Touches d'un champ du bloc image : elles ne remontent pas à l'application (raccourcis), sauf
+ * Échap, qui ferme ce qui est ouvert où que soit le focus (docs/UI.md §4).
+ */
+const keepKeys = (event: { key: string; stopPropagation: () => void }) => {
+  if (event.key !== 'Escape') event.stopPropagation();
+};
 
 const IMAGE_URL = /^https:\/\/\S+\.(png|jpe?g|gif|webp|avif|svg)(\?\S*)?$/i;
 
@@ -140,7 +160,7 @@ function DropZone({
             placeholder="https://…/image.png"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => e.stopPropagation()}
+            onKeyDown={keepKeys}
           />
           <button className="btn small primary" type="submit">
             {t('editor.actions.insert')}
@@ -174,27 +194,45 @@ function DropZone({
 
 // --- Images -------------------------------------------------------------------------------------
 
-function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
+function ImageView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const t = useT();
   const width = (node.attrs.width as number | null) ?? 100;
   const alt = (node.attrs.alt as string | null) ?? '';
   const [busy, setBusy] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<number | null>(null);
+  // Légende en cours de saisie. Astuce React : le nœud ne revient au composant qu'au rendu
+  // suivant ; un champ tenu par lui seul est remis un instant à l'ancienne valeur, et le curseur
+  // saute en fin de champ à chaque frappe. Le champ garde donc sa valeur tant qu'il a le focus.
+  const [caption, setCaption] = useState<string | null>(null);
   // Image en pièce jointe (ADR 0020) : son adresse vient du cache de la séance, sans requête à
   // chaque rendu. `unreadable` : adresse que le webview n'a pas pu lire (fichier absent du disque).
   const address = useAttachmentAddress(imageAttachment(node.attrs));
   const [unreadable, setUnreadable] = useState<string | null>(null);
   const display = imageDisplay(node.attrs, address, !!address.url && unreadable === address.url);
 
+  /**
+   * Image choisie ou déposée dans le bloc : préparée, enregistrée en pièce jointe, puis citée par
+   * le nœud (ADR 0020 §2). Pendant ce temps le bloc reste, et un refus du moteur le laisse comme
+   * il était, zone d'import comprise.
+   */
+  /**
+   * La commande qui avait le focus (bouton « Importer », champ d'adresse) disparaît avec la zone
+   * d'import : il passe au bloc dans le document, pour ne pas retomber sur `<body>`.
+   */
+  const focusBlock = () => {
+    const pos = getPos();
+    if (typeof pos === 'number') editor.chain().setNodeSelection(pos).focus().run();
+  };
+
   const load = async (file: File) => {
     if (!file.type.startsWith('image/')) return toast(t('editor.media.notImage'), 'error');
+    focusBlock();
     setBusy(true);
     try {
-      const { src, ratio } = await prepareImage(file);
-      updateAttributes({ src, ratio, alt: file.name.replace(/\.[^.]+$/, '') });
-    } catch {
-      toast(t('editor.media.unreadableImage'), 'error');
+      updateAttributes(await attachImage(file));
+    } catch (error) {
+      toast(t('editor.media.saveFailed', { error: describeError(error) }), 'error');
     } finally {
       setBusy(false);
     }
@@ -231,9 +269,18 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
     return (
       <NodeViewWrapper className="media-block">
         {busy ? (
-          <div className="media-drop loading">{t('editor.media.preparingImage')}</div>
+          <div className="media-drop loading" role="status">
+            {t('editor.media.preparingImage')}
+          </div>
         ) : (
-          <DropZone kind="image" onFile={load} onUrl={(url) => updateAttributes({ src: url })} />
+          <DropZone
+            kind="image"
+            onFile={load}
+            onUrl={(url) => {
+              focusBlock();
+              updateAttributes({ src: url });
+            }}
+          />
         )}
       </NodeViewWrapper>
     );
@@ -291,10 +338,14 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
         <input
           className={`image-caption${node.attrs.caption ? ' filled' : ''}`}
           contentEditable={false}
-          value={node.attrs.caption ?? ''}
+          value={caption ?? node.attrs.caption ?? ''}
           placeholder={t('editor.media.caption')}
-          onChange={(e) => updateAttributes({ caption: e.target.value || null })}
-          onKeyDown={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            setCaption(e.target.value);
+            updateAttributes({ caption: e.target.value || null });
+          }}
+          onBlur={() => setCaption(null)}
+          onKeyDown={keepKeys}
         />
       </figure>
     </NodeViewWrapper>
@@ -304,7 +355,8 @@ function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
 /**
  * Image avec légende et largeur réglable. Elle cite une pièce jointe (`attachment`, ADR 0020) ou
  * porte une adresse dans `src` : `https:`, ou `data:` pour les images enregistrées dans le
- * document (réduites à l'import). Règles de lecture : `imageSource.ts`.
+ * document avant le lot M1.3, qui restent lues. Une image ajoutée à la main va toujours en pièce
+ * jointe (`imageUpload.ts`, `imageClipboard.ts`). Règles de lecture : `imageSource.ts`.
  */
 export const ImageBlock = Image.extend({
   draggable: true,
@@ -312,6 +364,15 @@ export const ImageBlock = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      // Une image copiée emporte son image en `data:` pour les autres applications
+      // (`imageClipboard.ts`) : relue ici, elle n'est que sa pièce jointe.
+      src: {
+        default: null,
+        parseHTML: (el) => {
+          const src = el.getAttribute('src');
+          return el.getAttribute('data-attachment') && /^data:/i.test(src ?? '') ? null : src;
+        },
+      },
       // Identifiant de la pièce jointe (`uuid.ext`). Gardé tel quel : sa forme est vérifiée à
       // l'usage (`imageAttachment`), jamais en réécrivant le document.
       attachment: {
@@ -344,7 +405,11 @@ export const ImageBlock = Image.extend({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(ImageView, { stopEvent: stopDropZoneEvents });
+    return ReactNodeViewRenderer(ImageView, { stopEvent: stopImageEvents });
+  },
+
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), imageClipboardPlugin()];
   },
 }).configure({ inline: false, allowBase64: true });
 
@@ -771,18 +836,24 @@ export const FileBoxBlock = Node.create({
 
 // --- Collage et glisser-déposer de fichiers -----------------------------------------------------
 
-/** Insère des fichiers : images dans le document, le reste en pièces jointes. */
+/**
+ * Insère des fichiers collés ou déposés. Tous vont en pièces jointes : une image est citée par un
+ * bloc image (ADR 0020 §2), le reste par un bloc fichier. Rien n'entre dans le document tant que
+ * les fichiers ne sont pas enregistrés ; un refus du moteur le dit et n'insère pas ce fichier.
+ *
+ * Les blocs entrent ensemble, dans l'ordre des fichiers et en un seul pas d'historique. Insérés
+ * un à un, chacun remplaçait le précédent, resté sélectionné : de plusieurs fichiers collés à la
+ * fois, seul le dernier restait.
+ */
 async function insertFiles(editor: Editor, files: File[], pos?: number) {
+  const nodes: { type: string; attrs: object }[] = [];
   for (const file of files) {
     try {
-      const node = file.type.startsWith('image/')
-        ? {
-            type: 'image',
-            attrs: { ...(await prepareImage(file)), alt: file.name.replace(/\.[^.]+$/, '') },
-          }
-        : { type: 'attachment', attrs: await saveAttachment(file) };
-      if (pos === undefined) editor.chain().focus().insertContent(node).run();
-      else editor.chain().focus().insertContentAt(pos, node).run();
+      nodes.push(
+        file.type.startsWith('image/')
+          ? { type: 'image', attrs: await attachImage(file) }
+          : { type: 'attachment', attrs: await saveAttachment(file) },
+      );
     } catch (e) {
       toast(
         translate('editor.media.insertFailed', { name: file.name, error: describeError(e) }),
@@ -790,6 +861,9 @@ async function insertFiles(editor: Editor, files: File[], pos?: number) {
       );
     }
   }
+  if (!nodes.length || editor.isDestroyed) return;
+  if (pos === undefined) editor.chain().focus().insertContent(nodes).run();
+  else editor.chain().focus().insertContentAt(pos, nodes).run();
 }
 
 export const FileDrop = FileHandler.configure({

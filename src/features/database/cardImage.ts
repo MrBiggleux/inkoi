@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { imageAttachment } from '@/features/editor/imageSource';
 import { backend } from '@/lib/backend';
 import { fileRefs, isImageFile } from './files';
 import type { CardImageSource, DatabaseContent, Row, View } from './model';
@@ -55,13 +56,20 @@ interface Node {
   content?: Node[];
 }
 
-/** Première image d'un document : bloc image, ou pièce jointe de type image. */
+/**
+ * Première image d'un document : bloc image, ou pièce jointe de type image. Un bloc image rend sa
+ * pièce jointe (ADR 0020) ou, sinon, son adresse ; mêmes règles que l'éditeur (`imageSource.ts`),
+ * un identifiant qui n'en a pas la forme n'étant jamais rendu.
+ */
 export function firstImage(content: unknown): string | null {
   const stack: Node[] = content && typeof content === 'object' ? [content as Node] : [];
   while (stack.length) {
     const node = stack.shift()!;
     const attrs = node.attrs ?? {};
-    if (node.type === 'image' && typeof attrs.src === 'string' && attrs.src) return attrs.src;
+    if (node.type === 'image') {
+      const image = imageAttachment(attrs) ?? (typeof attrs.src === 'string' && attrs.src);
+      if (image) return image;
+    }
     if (
       node.type === 'attachment' &&
       typeof attrs.id === 'string' &&

@@ -900,3 +900,53 @@ fn a_notebook_version_at_schema_1_is_converted_not_relabelled() {
     // L'autre version, au contenu différent, devient une copie.
     assert_eq!(conflict_copies(&a).len(), 1);
 }
+
+/// De l'éditeur au coffre (lot M1.3) : la mise à jour Yjs que `y-tiptap` écrit pour une image
+/// ajoutée à la main (suite partagée `ydoc_cases.json`, lue aussi par l'éditeur) est publiée au
+/// format 2 dès le premier passage. Un appareil resté sur une version d'avant ne la lit pas.
+#[test]
+fn the_first_image_added_in_the_editor_goes_out_in_journal_format_2() {
+    let fixture: Value = serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../inkoi-core/tests/fixtures/ydoc_cases.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let case = fixture["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "image en pièce jointe")
+        .expect("cas de l'image en pièce jointe");
+    let content = case["content"].clone();
+    let update = ydoc::from_base64(case["yjs"].as_str().unwrap()).unwrap();
+
+    let (folder, a, b) = setup();
+    let root = folder.path();
+    // Page vide ouverte dans l'éditeur, synchronisée, puis l'image y est ajoutée.
+    let id = a.create(PageKind::Document, Value::Null);
+    a.store.lock().unwrap().doc_state(&id).unwrap();
+    settle(root, &[&a, &b]);
+    let mut older = OlderDevice::new(3);
+    assert_eq!(older.pull(root, &a.vault, &id), 0);
+
+    a.store.lock().unwrap().save_doc(&id, &update, content.clone()).unwrap();
+    assert_eq!(a.page(&id).schema, ATTACHMENT_IMAGE_SCHEMA);
+    let report = a.sync(root);
+    assert_eq!(
+        (report.sent, report.docs_sent),
+        (0, 1),
+        "le journal seul, pas de version de page"
+    );
+    settle(root, &[&a, &b]);
+    // L'autre appareil à jour reçoit l'image et passe au schéma 2 de lui-même.
+    let received = b.page(&id);
+    assert_eq!(received.schema, ATTACHMENT_IMAGE_SCHEMA);
+    assert_eq!(ydoc::normalize(&received.content), ydoc::normalize(&content));
+    // L'ancien s'arrête devant le fichier : il n'a rien lu qui cite la pièce jointe.
+    assert_eq!(older.pull(root, &a.vault, &id), 1);
+    let attachment = content["content"][0]["attrs"]["attachment"].as_str().unwrap();
+    assert!(!older.content().to_string().contains(attachment), "{}", older.content());
+}

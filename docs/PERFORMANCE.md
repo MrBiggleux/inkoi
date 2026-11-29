@@ -489,6 +489,35 @@ simulé) ; le temps d'un appel dans l'application n'a pas été mesuré.
 La mesure « enregistrer un document de 2 000 blocs et 50 images » du jeu de l'ADR 0007 (côté cœur) reste à ajouter
 au lot M1.5.
 
+### Image ajoutée à la main en pièce jointe (ADR 0020 §2, lot M1.3, 29 novembre 2026)
+
+Poste de l'auteur (macOS, Apple M4 Pro). Une photo JPEG de 4,2 Mo (4 000 × 3 000) est collée dans un document de deux
+paragraphes, puis trois saisies suivent. Ce que l'éditeur envoie au moteur (`saveDoc` : mise à jour Yjs et contenu
+JSON) est relevé dans le moteur de démonstration (Chromium sans interface), sur `main` (commit `c872084`) puis sur
+la branche du lot. Ces appels sont ensuite rejoués dans le cœur (`save_doc`, build `--release`, base sur disque,
+médiane de 15 bases neuves, deux séries).
+
+| Mesure                                            | Avant (`data:` dans le contenu) | Après (pièce jointe citée) |
+| ------------------------------------------------- | ------------------------------: | -------------------------: |
+| Contenu JSON de la page après le collage          |              674 934 caractères |             815 caractères |
+| Mise à jour Yjs du collage                        |                  674 261 octets |                 147 octets |
+| `save_doc` du collage                             |                    2,3 à 2,5 ms |                    0,15 ms |
+| `save_doc` de chacune des trois saisies suivantes |                    2,5 à 5,5 ms |             0,17 à 0,18 ms |
+| Base SQLite après les six enregistrements         |                        1 548 Ko |                     236 Ko |
+| Du collage à l'image affichée (démo, un passage)  |                          289 ms |                     282 ms |
+
+- Avant, la photo était réduite à 1 800 px (505 Ko en JPEG) puis écrite deux fois : dans le contenu JSON, réécrit en
+  entier à chaque saisie, et dans l'état Yjs du document, publié tel quel vers le coffre. Après, le contenu ne porte
+  que l'identifiant de la pièce jointe : son poids ne dépend plus des images.
+- Le fichier d'origine est gardé (ADR 0020, décision 2) : 4 211 345 octets écrits une fois dans le dossier des
+  pièces jointes (0,4 ms pour l'écriture seule), là où la page portait 505 Ko. Le transport du fichier de l'interface
+  au cœur (corps binaire brut de `attachments_save`) n'est pas mesuré : l'application n'a pas été lancée.
+- Les exports, eux, lisent maintenant le fichier d'origine. Pour une page de cinq images ajoutées à la main (cette
+  photo, un PNG de 774 Ko, un GIF, un SVG et un petit JPEG ; un passage par format, démo) : Markdown et HTML passent
+  de 1,7 à 6,7 Mo, Word de 1,3 à 5,0 Mo (GIF et SVG y entrent, redessinés en PNG, là où ils manquaient), le PDF
+  reste à 0,5 Mo (il réduit déjà ses images). Durées : 63 et 58 ms (Markdown), 39 et 69 ms (HTML), 166 et 398 ms
+  (Word), 337 et 437 ms (PDF).
+
 ### Schéma 2 d'une page qui cite une image en pièce jointe (ADR 0020 §7, lot M1.6, 29 novembre 2026)
 
 Poste de l'auteur (macOS, Apple M4 Pro), build `--release`, jeu de référence généré par `--generate` ; quatre passages

@@ -401,7 +401,6 @@ export const editor: Messages['editor'] = {
     chooseFile: 'Choose a file',
     link: 'Link',
     notImage: 'This file is not an image.',
-    unreadableImage: 'Unable to read this image.',
     preparingImage: 'Preparing the image…',
     resize: 'Resize · double-click: full width',
     widthPercent: '{value}%',

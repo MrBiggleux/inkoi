@@ -201,13 +201,43 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
     images fait donc une demande, pas cinquante.
 - **Images des documents** (ADR 0020, `features/editor/media.tsx`, `imageSource.ts`) : le nœud `image` cite une pièce
   jointe par `attachment` (son identifiant), ou porte une adresse dans `src` : `https:`, ou `data:` (PNG/JPEG réduite
-  à 1800 px) pour les images enregistrées dans le contenu. Un nœud porte l'un ou l'autre. Tant que les lots M1.3 et
-  M1.4 ne sont pas faits, l'éditeur et les importeurs écrivent encore des `data:`.
+  à 1800 px) pour les images enregistrées dans le contenu avant l'ADR. Un nœud porte l'un ou l'autre. L'éditeur
+  n'écrit plus de `data:` (lot M1.3, ci-dessous) ; les importeurs en écrivent encore tant que le lot M1.4 n'est pas
+  fait, et celles d'une page existante restent lues telles quelles (le lot M1.5 les convertira).
+  - **Image ajoutée à la main** (lot M1.3 ; `imageUpload.ts`, `lib/files.ts`) : par la commande « / », par collage
+    ou par glisser-déposer, dans un document comme dans la fiche d'une ligne (mêmes extensions). L'image est
+    préparée (`prepareImage`), enregistrée en pièce jointe (`saveAttachment`), puis citée par le nœud ; rien n'entre
+    dans le document avant la fin de l'enregistrement, et un refus du moteur le dit sans rien y écrire. Le schéma 2
+    de la page ou de la base est posé par le cœur à l'écriture suivante, rien ne le demande ici.
+    - Préparation : le fichier d'origine est gardé jusqu'à 5 Mio (`IMAGE_KEEP_LIMIT`), sans être recompressé ;
+      au-delà il est réduit à 1 800 px de large, en JPEG pour une photo, en PNG sinon. GIF et SVG restent tels
+      quels. Un format que tous les appareils ne lisent pas (HEIC, TIFF) est converti de la même façon s'il se
+      décode ; une image qui ne se décode pas est gardée telle quelle, sans proportions. L'extension du fichier
+      enregistré vient du type de l'image, pas de son nom (une image collée s'appelle souvent « image »).
+    - Plusieurs fichiers collés ou déposés d'un coup entrent ensemble, dans l'ordre et en un pas d'historique
+      (`insertFiles`) ; une image va dans un bloc image, tout autre fichier dans un bloc fichier.
+    - Collage de HTML (`imageClipboard.ts`) : une image `data:` venue d'une page web ou d'un autre document est
+      enregistrée en pièce jointe avant d'entrer dans le document ; une adresse `https:` reste une adresse.
+    - Pendant l'enregistrement, le bloc reste (zone d'import remplacée par « Préparation de l'image… »,
+      `role="status"`) et le focus passe au bloc dans le document. Annuler retire la citation, pas le fichier :
+      rétablir retrouve l'image.
+    - Les champs du bloc (légende, adresse d'une image en ligne) gardent leur souris et leur clavier
+      (`stopImageEvents`) : sans cela ProseMirror sélectionne le bloc au clic, reprend le focus, et la saisie
+      remplace le bloc. Échap remonte, pour fermer ce qui est ouvert.
   - Lecture, sans jamais réécrire le document : pièce jointe d'abord, `src` si elle manque (nœud qui porterait les
     deux) ; un identifiant qui n'en a pas la forme reste dans le document et n'est jamais transformé en chemin.
   - Pièce jointe absente (inconnue du moteur, fichier pas encore synchronisé) : le bloc reste, avec son texte de
     remplacement et sa légende, et dit « Image introuvable sur cet appareil ».
-  - HTML (presse-papiers, glisser d'un bloc) : `<img data-attachment="…">` sans `src`.
+  - HTML (presse-papiers, glisser d'un bloc ; `imageClipboard.ts`) : `<img data-attachment="…">`. Une autre
+    application ne peut rien faire de cet identifiant : la copie emporte aussi l'image elle-même en
+    `src="data:…"`, telle que le document la portait avant l'ADR (1 800 px au plus, JPEG ou PNG ; GIF et SVG tels
+    quels). Le presse-papiers s'écrit sans attendre, l'image est donc lue à l'avance, dès qu'un bloc image entre
+    dans la sélection (huit par sélection, douze gardées) ; copiée avant d'avoir été lue, ou absente de l'appareil,
+    elle part sans `src`. Inkoi ne relit que `data-attachment` (règle `parseHTML` de `src`), et un bloc glissé dans
+    le même éditeur, que ProseMirror dépose sans repasser par le HTML, perd ce `src` au dépôt
+    (`withoutClipboardSources`) : le document ne reçoit jamais la `data:`.
+  - Première image d'un contenu (`features/database/cardImage.ts`, `firstImage` : carte d'une base, photo d'une
+    recette) : la pièce jointe d'un bloc image, sinon son adresse, avec les règles de `imageSource.ts`.
   - Recherche : seule la légende est indexée, comme avant. Exports, impression, aperçu d'une version, lecteur de
     livre et livre (PDF, EPUB) : ils lisent l'image de la pièce jointe (lot M1.2, section « Export »).
   - **Appareil resté sur une version d'avant** (test `imageAttachment.test.ts`) : son schéma ne connaît pas

@@ -442,7 +442,6 @@ export const editor = {
     chooseFile: 'Choisir un fichier',
     link: 'Lien',
     notImage: "Ce fichier n'est pas une image.",
-    unreadableImage: 'Impossible de lire cette image.',
     preparingImage: "Préparation de l'image…",
     resize: 'Redimensionner · double-clic : pleine largeur',
     widthPercent: '{value} %',

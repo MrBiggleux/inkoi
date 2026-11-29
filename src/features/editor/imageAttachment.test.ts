@@ -11,7 +11,7 @@ import Collaboration from '@tiptap/extension-collaboration';
 import Image from '@tiptap/extension-image';
 import { DOMParser, DOMSerializer, Node } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { DocAttrsSync, FRAGMENT, normalizePm, yDocToJson } from './collab';
 import { documentExtensions } from './extensions';
@@ -159,7 +159,8 @@ describe('nœud image : ce que le bloc montre', () => {
 });
 
 describe('nœud image : copier-coller et glisser d’un bloc entre deux pages', () => {
-  it.each(FORMS)('%s : le bloc collé dans une autre page garde ses attributs', (_, attrs) => {
+  /** Bloc image de `attrs` copié d'une page, puis collé dans une autre. */
+  function copyToOtherPage(attrs: Record<string, unknown>) {
     const source = editorWith(doc(paragraph('Avant'), image(attrs)));
     let at = -1;
     source.state.doc.descendants((node, pos) => {
@@ -172,16 +173,45 @@ describe('nœud image : copier-coller et glisser d’un bloc entre deux pages', 
     target.commands.focus('end');
     // jsdom n'a pas `ClipboardEvent` : l'évènement n'est lu que par les greffons de collage.
     target.view.pasteHTML(dom.innerHTML, new Event('paste') as ClipboardEvent);
-    const [pasted] = imagesOf(target.getJSON());
-    expect({ ...pasted, ratio: pasted.ratio === undefined ? undefined : Number(pasted.ratio) })
+    return { source, target };
+  }
+  const numbered = (pasted: Record<string, unknown>) => ({
+    ...pasted,
+    ratio: pasted.ratio === undefined ? undefined : Number(pasted.ratio),
+  });
+
+  it.each(FORMS.filter(([form]) => form !== 'data:'))(
+    '%s : le bloc collé dans une autre page garde ses attributs',
+    (_, attrs) => {
+      const { source, target } = copyToOtherPage(attrs);
+      const [pasted] = imagesOf(target.getJSON());
       // Chaque bloc collé reçoit son propre identifiant de bloc.
-      .toEqual({
+      expect(numbered(pasted)).toEqual({
         ...attrs,
         ratio: attrs.ratio,
         ...(pasted.blockId ? { blockId: pasted.blockId } : {}),
       });
-    // La page d'origine n'a pas changé.
-    expect(imagesOf(source.getJSON())).toHaveLength(1);
+      // La page d'origine n'a pas changé.
+      expect(imagesOf(source.getJSON())).toHaveLength(1);
+    },
+  );
+
+  // Lot M1.3 : l'éditeur n'écrit plus de `data:`. La copie d'un bloc d'avant devient une pièce
+  // jointe dans la page d'arrivée ; le bloc d'origine, lui, reste tel qu'il était.
+  it('data: : le bloc collé dans une autre page devient une pièce jointe, attributs gardés', async () => {
+    const [, attrs] = FORMS[0];
+    const { source, target } = copyToOtherPage(attrs);
+    await vi.waitFor(() => expect(imagesOf(target.getJSON())).toHaveLength(1));
+    const [pasted] = imagesOf(target.getJSON());
+    expect(pasted.src).toBeUndefined();
+    expect(imageAttachment(pasted)).toMatch(/\.png$/);
+    const { src: _src, ...kept } = attrs;
+    expect(numbered(pasted)).toEqual({
+      ...kept,
+      attachment: pasted.attachment,
+      ...(pasted.blockId ? { blockId: pasted.blockId } : {}),
+    });
+    expect(imagesOf(source.getJSON())).toEqual([expect.objectContaining({ src: attrs.src })]);
   });
 });
 

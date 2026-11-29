@@ -150,6 +150,20 @@ Un clic dessus écrit dans un petit store Zustand (`useTaskDetailsUi`) ; le comp
 directive et un composant. Piège : une position de document change à chaque frappe, on retrouve donc la tâche par son
 identifiant (`findTask`) au lieu de garder sa position.
 
+### Un champ de saisie dans un bloc de l'éditeur (`editor/media.tsx`, légende d'une image)
+
+Un bloc dessiné par React (`ReactNodeViewRenderer`) reçoit son nœud en propriété, mais avec un rendu de retard : la
+frappe modifie le document, qui redessine le bloc ensuite. Un champ tenu par la seule valeur du nœud
+(`value={node.attrs.caption}`) est donc d'abord remis à l'ancienne valeur, puis à la nouvelle, et le curseur saute en
+fin de champ à chaque frappe. Le champ garde sa valeur dans un état local tant qu'il a le focus
+(`value={caption ?? node.attrs.caption}`), rendu au nœud à la sortie. Côté Angular, c'est un `FormControl` local dont
+on pousse les valeurs vers le magasin, au lieu de lier le champ au magasin lui-même.
+
+Second piège : ProseMirror écoute la souris et le clavier sur tout le document, champs des blocs compris. Sans
+`stopEvent` qui les lui retire, un clic dans le champ sélectionne le bloc et rend le focus à l'éditeur, et la touche
+tapée remplace le bloc. Tiptap le fait par défaut ; un `stopEvent` écrit à la main (ici pour les fichiers déposés)
+doit le refaire.
+
 ## Notions qui arriveront avec la refonte (phase 1 et suivantes)
 
 - **`useSyncExternalStore`** : la bonne façon de s'abonner à une source extérieure à React

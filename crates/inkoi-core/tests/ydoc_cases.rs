@@ -75,3 +75,76 @@ fn shared_cases() {
         std::fs::write(FIXTURE, serde_json::to_string_pretty(&fixture).unwrap() + "\n").unwrap();
     }
 }
+
+/// De l'éditeur au cœur (ADR 0020 §2 et §7, lot M1.3) : ce que l'éditeur enregistre quand on y
+/// ajoute une image à la main, soit la mise à jour Yjs écrite par `y-tiptap` et son JSON, fait
+/// passer la page au schéma 2 et son journal au format 2. Le nœud du cas « image en pièce jointe »
+/// a la forme de celui que l'éditeur insère (`imageUpload.test.tsx` le vérifie).
+#[test]
+fn an_image_added_in_the_editor_raises_the_page_and_its_journal() {
+    use inkoi_core::ydoc::{ATTACHMENT_IMAGE_UPDATE_FORMAT, FIRST_UPDATE_FORMAT};
+    use inkoi_core::{NewPage, PagePatch, SqliteStore, ATTACHMENT_IMAGE_SCHEMA};
+
+    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(FIXTURE).unwrap()).unwrap();
+    let case = fixture["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "image en pièce jointe")
+        .expect("cas de l'image en pièce jointe");
+    let content = case["content"].clone();
+    let yjs = b64().decode(case["yjs"].as_str().unwrap()).unwrap();
+    let image = &content["content"][0];
+    assert_eq!(image["type"], "image");
+    assert!(image["attrs"]["attachment"].as_str().is_some_and(|id| !id.is_empty()));
+    assert!(image["attrs"]["src"].is_null(), "aucune adresse avec la pièce jointe");
+
+    let store = SqliteStore::open_in_memory().unwrap();
+    let new_page = |kind: PageKind| {
+        store
+            .create_page(NewPage {
+                parent_id: None,
+                title: "Carnet".into(),
+                icon: None,
+                kind,
+            })
+            .unwrap()
+    };
+    // Document : l'éditeur ouvre la page vide, puis enregistre sa saisie.
+    let page = new_page(PageKind::Document);
+    assert_eq!(page.schema, 1);
+    store.doc_state(&page.id).unwrap();
+    let before = store.doc_pushes().unwrap();
+    assert_eq!(before[0].format, FIRST_UPDATE_FORMAT);
+    store.save_doc(&page.id, &yjs, content.clone()).unwrap();
+    let saved = store.get_page(&page.id).unwrap();
+    assert_eq!(saved.schema, ATTACHMENT_IMAGE_SCHEMA);
+    assert_eq!(saved.content, content);
+    assert_eq!(
+        normalize(&store.doc_content(&page.id).unwrap().unwrap()),
+        normalize(&content),
+        "l'état Yjs porte l'image et sa pièce jointe"
+    );
+    let push = store.doc_pushes().unwrap().remove(0);
+    assert_eq!(push.format, ATTACHMENT_IMAGE_UPDATE_FORMAT);
+
+    // Fiche d'une ligne de base : le même contenu, enregistré par l'éditeur de la fiche.
+    let base = new_page(PageKind::Database);
+    store
+        .update_page(
+            &base.id,
+            PagePatch {
+                content: Some(serde_json::json!({
+                    "properties": [{ "id": "title", "name": "Nom", "type": "title" }],
+                    "rows": [{ "id": "r1", "cells": { "title": "Recette" } }],
+                    "views": [],
+                })),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(store.get_page(&base.id).unwrap().schema, 1);
+    store.set_row_content(&base.id, "r1", Some(content.clone())).unwrap();
+    assert_eq!(store.get_page(&base.id).unwrap().schema, ATTACHMENT_IMAGE_SCHEMA);
+    assert_eq!(store.row_content(&base.id, "r1").unwrap(), Some(content));
+}

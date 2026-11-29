@@ -414,7 +414,6 @@ export const editor: Messages['editor'] = {
     chooseFile: 'Izaberi fajl',
     link: 'Veza',
     notImage: 'Ovaj fajl nije slika.',
-    unreadableImage: 'Ova slika ne može da se pročita.',
     preparingImage: 'Priprema slike…',
     resize: 'Promeni veličinu · dvoklik: puna širina',
     widthPercent: '{value} %',
