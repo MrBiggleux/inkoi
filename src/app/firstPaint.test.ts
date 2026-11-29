@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const settings = new Map<string, unknown>();
@@ -231,5 +233,99 @@ describe('première image, sans copie de l’apparence', () => {
     expect(root.dataset.boot).toBeUndefined();
     expect(root.dataset.palette).toBe('koi-clair');
     answer();
+  });
+});
+
+describe('page vide d’avant le démarrage (public/first-paint.js)', () => {
+  const ROOT = path.resolve(__dirname, '../..');
+  const script = readFileSync(path.join(ROOT, 'public/first-paint.js'), 'utf8');
+  const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = readFileSync(path.join(ROOT, 'src/styles/themes.css'), 'utf8');
+  /** Exécute le script comme le navigateur, avant l'application. */
+  const run = () => {
+    delete root.dataset.bootKind;
+    // Le fichier tel qu'il est servi, sans passer par un module.
+    new Function(script)();
+    return root.dataset.bootKind;
+  };
+  const keep = async (
+    id: string,
+    flags = { followSystem: false, systemContrast: true },
+    colors?: Record<string, string>,
+  ) => {
+    const { writeBootAppearance, preset } = await launch();
+    const theme = colors ? { ...preset(id), id: 'custom', colors } : preset(id);
+    writeBootAppearance({ theme, ...flags });
+  };
+
+  it('chargé par index.html avant l’application, d’un fichier à part : aucun script en ligne', () => {
+    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+    expect(scripts.map(([, attributes]) => /src="([^"]+)"/.exec(attributes)?.[1])).toEqual([
+      '/first-paint.js',
+      '/src/main.tsx',
+    ]);
+    // Politique de sécurité du contenu (`script-src 'self'`) : rien entre les balises.
+    for (const [, , body] of scripts) expect(body.trim()).toBe('');
+    // Bloquant : ni module, ni `defer`, ni `async`, qui s'exécuteraient après la première image.
+    expect(scripts[0][1]).not.toMatch(/type=|defer|async/);
+  });
+
+  it('lit la copie de l’apparence sous sa clé', async () => {
+    const { BOOT_KEY } = await import('@/features/theme/boot');
+    expect(script).toContain(`getItem('${BOOT_KEY}')`);
+  });
+
+  it('thème sombre gardé sans suivre le système : page vide sombre', async () => {
+    await keep('lanterne-sombre');
+    expect(run()).toBe('dark');
+  });
+
+  it('thème clair gardé sans suivre le système : page vide claire', async () => {
+    await keep('papeterie-clair');
+    expect(run()).toBe('light');
+  });
+
+  it('le thème suit le système : rien à poser, la page vide le suit d’elle-même', async () => {
+    await keep('lanterne-sombre', { followSystem: true, systemContrast: true });
+    expect(run()).toBeUndefined();
+  });
+
+  it('couleurs personnalisées : la famille est fixée, même en suivant le système', async () => {
+    await keep(
+      'papeterie-sombre',
+      { followSystem: true, systemContrast: true },
+      { accent: '#ff0066' },
+    );
+    expect(run()).toBe('dark');
+  });
+
+  it.each([
+    ['pas de copie', null],
+    ['JSON abîmé', '{"v":1,"theme":'],
+    ['autre format', JSON.stringify({ v: 2, theme: { dark: true }, followSystem: false })],
+    [
+      'sans luminosité',
+      JSON.stringify({ v: 1, theme: { palette: 'ardoise' }, followSystem: false }),
+    ],
+  ])('%s : rien, sans erreur', async (_cas, raw) => {
+    const { BOOT_KEY } = await import('@/features/theme/boot');
+    if (raw) localStorage.setItem(BOOT_KEY, raw);
+    expect(run()).toBeUndefined();
+  });
+
+  it('la feuille de style donne cette luminosité à la page vide, tant que le thème n’est pas posé', () => {
+    for (const kind of ['light', 'dark'])
+      expect(css).toContain(
+        `:root:not([data-palette])[data-boot-kind='${kind}'] {\n  color-scheme: ${kind} !important;\n}`,
+      );
+  });
+
+  it('le thème posé, l’indication est retirée', async () => {
+    await keep('lanterne-sombre');
+    const { startAppearance } = await launch();
+    root.dataset.bootKind = 'dark';
+    startAppearance();
+    expect(root.dataset.bootKind).toBeUndefined();
+    expect(root.dataset).toMatchObject({ palette: 'lanterne-sombre', kind: 'dark' });
   });
 });

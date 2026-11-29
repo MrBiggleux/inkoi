@@ -774,7 +774,7 @@
 /*
  * Avant le thème : la page vide que le navigateur peint avant que l'application ne démarre (pas
  * encore de `data-palette`), puis, sans copie de l'apparence, l'attente des réglages
- * (`data-boot='pending'`, app/firstPaint.ts). Le thème du profil n'est pas encore connu : rien de
+ * (`data-boot='pending'`, app/firstPaint.ts). Le thème du profil n'est pas encore posé : rien de
  * l'application n'est montré, sur le fond du système, clair ou sombre comme lui. Ni la palette par
  * défaut sous un autre thème, ni un éclair clair avant un thème sombre. `!important` : le thème
  * pose `color-scheme` en ligne. Transitions coupées pendant l'attente : le thème du profil est
@@ -783,6 +783,15 @@
 :root:not([data-palette]),
 :root[data-boot='pending'] {
   color-scheme: light dark !important;
+}
+/* Thème gardé sans suivre le système : la page vide d'avant le démarrage prend sa luminosité, pas
+   celle du système (`data-boot-kind`, posé par public/first-paint.js d'après la copie de
+   l'apparence). */
+:root:not([data-palette])[data-boot-kind='light'] {
+  color-scheme: light !important;
+}
+:root:not([data-palette])[data-boot-kind='dark'] {
+  color-scheme: dark !important;
 }
 :root:not([data-palette]) body,
 :root[data-boot='pending'] body {

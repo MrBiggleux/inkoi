@@ -1197,10 +1197,16 @@ comme dans celle de la note rapide, qui partagent ce stockage :
 La lecture des réglages est lancée par `startAppearance`, avant le premier rendu ; `App` l'attend (`loadOnce`) au lieu
 de relire, et `load` rejoint une lecture en cours. Si le moteur n'a pas de thème alors qu'une copie existe (réglages
 remis à zéro ; moteur de démonstration, qui repart de rien à chaque rechargement), le thème et le suivi du système de
-la copie sont gardés. Avant que l'application ne démarre, la page vide du navigateur prend le fond du système
-(`:root:not([data-palette])`), pas celui de la palette par défaut. Reste : sous un thème d'une autre luminosité que
-le système, sans « suivre le système », cette page vide est de la luminosité du système le temps que le script se
-charge.
+la copie sont gardés.
+
+Avant que l'application ne démarre, le navigateur peint une page vide : elle prend le fond du système
+(`:root:not([data-palette])`), pas celui de la palette par défaut. Un thème gardé sans « suivre le système » peut
+être de l'autre luminosité (sombre sous un système clair) : `public/first-paint.js`, un script bloquant chargé par
+`index.html` avant l'application, lit la même copie et pose `data-boot-kind` sur `<html>`, et la page vide prend la
+luminosité du thème. Il est dans un fichier à part parce que la politique de sécurité du contenu refuse les scripts
+en ligne, et bloquant parce qu'un module ne s'exécute qu'après la première image ; `firstPaint.test.ts` l'exécute
+contre la copie écrite par `boot.ts`, pour que la clé et le format restent les mêmes. Reste hors de portée de la
+page : ce que la fenêtre native montre avant que la page ne peigne.
 
 **Halos** (ADR 0019 §3) : deux `radial-gradient` de l'accent aux coins opposés du fond de la fenêtre. `themes.css`
 les compose (`--halo-color`, `--halo-1`, `--halo-2`, `--halos`) sur `:root`, sur toute palette posée localement et

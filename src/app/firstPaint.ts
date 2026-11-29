@@ -23,6 +23,10 @@ export const FIRST_PAINT_LIMIT = 2000;
  *
  * Dans les deux cas, les réglages sont lus sans attendre le premier rendu ; `App` rejoint cette
  * lecture (`load` ne relit pas pendant qu'une lecture est en cours).
+ *
+ * Avant cela, le navigateur a pu peindre une page vide : elle est sur le fond du système, ou de
+ * la luminosité du thème s'il ne suit pas le système (`public/first-paint.js`, script bloquant
+ * d'`index.html`, qui lit la même copie).
  */
 export function startAppearance(): void {
   const root = document.documentElement;
@@ -32,6 +36,8 @@ export function startAppearance(): void {
   };
   const known = readBootAppearance() !== null;
   const ready = useThemeStore.getState().load();
+  // Luminosité donnée à la page vide d'avant le démarrage (public/first-paint.js) : elle a servi.
+  delete root.dataset.bootKind;
   if (known) {
     apply();
     return;
