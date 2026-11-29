@@ -3879,7 +3879,7 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     epique: 'M1',
     titre: 'feat(editor): images ajoutées à la main en pièces jointes',
     taille: 'S',
-    dependances: ['M1.2'],
+    dependances: ['M1.2', 'M1.6'],
     contexte:
       'Une image collée, déposée ou insérée par « / » finit toujours en `data:` dans le contenu, sans limite de poids (ADR 0020 §2).',
     aFaire: [
@@ -3898,7 +3898,7 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     epique: 'M1',
     titre: 'feat(import): images importées en pièces jointes',
     taille: 'L',
-    dependances: ['M1.2'],
+    dependances: ['M1.2', 'M1.6'],
     contexte:
       'Les importeurs incorporent toute image de 2 Mio ou moins, et celles qu’ils ont pu réduire : une page importée de Craft pèse 22 Mo (ADR 0020, constat).',
     aFaire: [
@@ -3918,18 +3918,39 @@ Le suivi de {{C7.3}} récupère déjà les tickets assignés (non terminés) à 
     epique: 'M1',
     titre: 'feat(core): alléger les pages et avertir de leur poids',
     taille: 'M',
-    dependances: ['M1.2'],
+    dependances: ['M1.2', 'M1.6'],
     contexte:
       'Les pages déjà importées gardent leurs images incorporées, et rien n’avertit du poids d’une page (ADR 0020 §4 et §5).',
     aFaire: [
       'Action « Alléger les pages » (Réglages › Données) : une page ou toutes, une page à la fois, en transaction, après une version « avant une conversion » ; deux images identiques donnent une seule pièce jointe',
-      'Interruptible et reprenable ; proposée seulement quand tous les appareils du coffre sont à jour, si {{M1.1}} montre que c’est nécessaire',
+      'Interruptible et reprenable ; une page allégée passe au schéma 2 ({{M1.6}}) : une ancienne version l’ouvre en lecture seule au lieu de retirer ses images',
       'Avertissement quand le contenu d’une page dépasse 2 Mo, avec l’action d’allègement',
       'Mesure ajoutée à `examples/perf` et à `docs/PERFORMANCE.md` : enregistrer un document de 2 000 blocs et 50 images ; `docs/ARCHITECTURE.md` corrigé (mentions périmées des pièces jointes)',
     ],
     criteres: [
       'Une page de 22 Mo passe sous 1 Mo sans perdre une image ni sa légende',
       'Un appareil qui reçoit la page allégée garde sa version d’avant',
+    ],
+    domaines: ['core', 'storage'],
+  },
+  {
+    cle: 'M1.6',
+    epique: 'M1',
+    titre: 'feat(core): schéma 2 pour une page qui cite une image en pièce jointe',
+    taille: 'M',
+    dependances: ['M1.1'],
+    contexte:
+      'Une version d’Inkoi qui ne connaît pas l’attribut `attachment` le retire en modifiant le bloc image ou un bloc voisin, et la perte se synchronise (établi par {{M1.1}}, ADR 0020 §7).',
+    aFaire: [
+      'Schéma de contenu 2 pour les documents et les bases (`content::current_schema`) : un document y passe dès que son contenu enregistré cite une image en pièce jointe, une base dès que le contenu d’une de ses lignes en cite une ; une page qui n’en cite aucune reste au schéma 1',
+      'Posé par le cœur à l’enregistrement, d’où que vienne l’écriture : éditeur (JSON et Yjs), contenu d’une ligne, import, synchronisation, version restaurée, retour de la corbeille',
+      'Message de lecture seule d’une page au schéma plus récent : il invite à mettre Inkoi à jour, dans les trois langues ; moteur de démonstration aligné',
+      'À décider dans l’issue : le schéma redescend-il quand la dernière image en pièce jointe est retirée ? Par défaut, non',
+    ],
+    criteres: [
+      'Test avec une version d’avant (schéma 1 seul connu) : la page s’ouvre en lecture seule, rien n’est réécrit, l’attribut `attachment` reste dans le JSON et dans l’état Yjs',
+      'Une page sans image en pièce jointe reste modifiable par cette version d’avant',
+      'Aucune page existante ne change de schéma à la mise à jour ; le format du coffre ne change pas',
     ],
     domaines: ['core', 'storage'],
   },

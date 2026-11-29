@@ -1,10 +1,12 @@
 # 0020. Images des documents : en pièces jointes, plus dans le contenu
 
-- Statut : **accepté** (29 novembre 2026 ; proposé le même jour).
+- Statut : **accepté** (29 novembre 2026 ; proposé le même jour). Complété le même jour, après le lot M1.1 :
+  § 7, anciennes versions d'Inkoi.
 - Épique : M1 « Images des documents » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
 - Touche : le schéma des documents (nœud `image`), l'éditeur, tous les importeurs, tous les exports. Ne
-  change pas le format du coffre. Lié aux ADR [0005](0005-synchronisation-crdt.md),
-  [0007](0007-cibles-de-performance.md) et [0018](0018-versions-des-pages.md).
+  change pas le format du coffre. Lié aux ADR [0003](0003-modele-de-domaine-relations-recherche.md),
+  [0005](0005-synchronisation-crdt.md), [0007](0007-cibles-de-performance.md) et
+  [0018](0018-versions-des-pages.md).
 
 ## Constat
 
@@ -90,8 +92,7 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0005, 0007, 0018) :
 - La conversion est une modification ordinaire : elle se synchronise, et les autres appareils gardent leur
   version « avant synchronisation ». C'est le comportement voulu.
 - Un appareil resté sur une version d'Inkoi qui ne connaît pas l'attribut ne doit pas perdre l'image en
-  enregistrant la page. À vérifier au premier lot ; si ce n'est pas garanti, l'action n'est proposée qu'une
-  fois tous les appareils du coffre à jour.
+  enregistrant la page. Le lot M1.1 a montré qu'il la perd : le garde-fou est au § 7.
 
 ### 5. Garde-fous
 
@@ -103,6 +104,46 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0005, 0007, 0018) :
 Le format du coffre, la recherche (seule la légende est indexée), les images `https:` choisies par
 l'utilisateur, et la règle des pièces jointes : aucune n'est supprimée. Un nettoyage des pièces jointes qui ne
 sont plus citées demandera une décision à part, avec un inventaire des références, versions comprises.
+
+### 7. Anciennes versions d'Inkoi
+
+Établi au lot M1.1 (#488, `imageAttachment.test.ts`), avec le nœud image tel qu'il était avant cet ADR :
+
+- la page s'ouvre sans erreur, et le bloc paraît vide ;
+- dès que cette version modifie le bloc image ou un bloc voisin, l'attribut `attachment` est retiré, et la
+  perte se synchronise vers les appareils à jour ;
+- le contenu d'une ligne de base, enregistré en JSON seul, le perd à la première modification ;
+- le fichier reste dans les pièces jointes : c'est le lien qui est perdu.
+
+Le garde-fou est le schéma de contenu de la page (`pages.content_schema`, ADR 0003 § 1, #94) : une version
+qui lit un schéma plus récent que celui qu'elle connaît ouvre la page en lecture seule (`readOnlyContent`)
+et ne la réécrit pas.
+
+- **Schéma 2.** Un document passe au schéma 2 dès que son contenu enregistré cite une image en pièce
+  jointe ; une base, dès que le contenu d'une de ses lignes en cite une. Une page qui n'en cite aucune reste
+  au schéma 1 : une ancienne version continue de la modifier.
+- **Posé par le cœur**, à l'enregistrement, d'où que vienne l'écriture : éditeur, importeur, action
+  « Alléger les pages », synchronisation, version restaurée, retour de la corbeille. Aucun lot ne peut
+  l'oublier (ADR 0006).
+- **Avant toute écriture.** Aucune image n'est écrite en pièce jointe tant que le garde-fou n'est pas en
+  place : le lot M1.6 précède les lots M1.3, M1.4 et M1.5.
+- Le schéma voyage déjà avec la page dans le coffre : son format ne change pas.
+
+Ce que cela coûte :
+
+- sur un appareil resté en arrière, une page qui a reçu une image en pièce jointe ne se modifie plus tant
+  qu'Inkoi n'y est pas mis à jour ; pour une base, c'est toute la base, le schéma étant celui de la page ;
+- le message de lecture seule existe déjà ; le lot M1.6 vérifie qu'il invite à mettre Inkoi à jour.
+
+Limites :
+
+- une version d'avant #94 (18 novembre 2026) ne connaît pas ce contrôle. Aucune version publiée n'est dans
+  ce cas ; seule une copie compilée entre l'arrivée de la synchronisation et #94 le serait ;
+- à fixer au lot M1.6 : le schéma redescend-il quand la dernière image en pièce jointe est retirée ? Par
+  défaut, non : une version de la page (ADR 0018) peut encore la citer.
+
+L'autre voie, ne rien écrire tant que tous les appareils du coffre ne sont pas à jour, est écartée : elle
+demande d'enregistrer la version de chaque appareil dans le coffre, ce qu'il ne fait pas.
 
 ## Conséquences
 
@@ -123,8 +164,11 @@ Une PR par lot. Les tickets sont dans `scripts/github/backlog.mjs` et dans la RO
 3. **M1.3** Images ajoutées à la main en pièces jointes.
 4. **M1.4** Importeurs : images en pièces jointes, images distantes téléchargées.
 5. **M1.5** Action « Alléger les pages », avertissement de poids et mesure de performance.
+6. **M1.6** Garde-fou du § 7 : schéma 2 pour une page qui cite une image en pièce jointe, lecture seule sur
+   une ancienne version.
 
-Le lot M1.2 précède les lots M1.3 et M1.4, pour qu'aucune image nouvelle ne manque dans un export.
+Les lots M1.2 et M1.6 précèdent les lots M1.3, M1.4 et M1.5 : aucune image nouvelle ne manque dans un export,
+et aucune n'est écrite sans le garde-fou. Le lot M1.6 ne dépend que du lot M1.1.
 
 ## Décisions prises à l'acceptation
 
@@ -135,5 +179,8 @@ L'auteur a accepté l'ADR le 29 novembre 2026 avec les réponses proposées aux 
 3. Images distantes d'un import par l'API : **téléchargées** dans les pièces jointes.
 4. Export Markdown : **image incorporée dans le fichier**, comme aujourd'hui.
 
-Reste à vérifier au lot M1.1 : ce que fait un appareil resté sur une version antérieure d'Inkoi quand il
-reçoit une page au nouveau format (§ 4).
+## Décision prise après le lot M1.1
+
+Le lot M1.1 a vérifié le point laissé ouvert à l'acceptation : une version antérieure d'Inkoi ne garde pas
+l'image d'une page au nouveau format. L'auteur a retenu le 29 novembre 2026 la lecture seule par le schéma de
+contenu de la page (§ 7), plutôt que d'attendre que tous les appareils du coffre soient à jour.

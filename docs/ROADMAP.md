@@ -655,17 +655,21 @@ cinq issues sont indépendantes.
 **M1. Images des documents** : sortir les images du contenu des pages. Ajoutée le 29 novembre 2026, après la
 comparaison des pages importées de Craft (une page de 22 Mo, dont 22 d'images incorporées) ; ADR 0020 accepté le
 même jour (allègement des pages existantes à la demande, fichier d'origine gardé jusqu'à 5 Mio, images distantes
-téléchargées).
+téléchargées). Complété après le lot M1.1 : une ancienne version d'Inkoi retire la pièce jointe d'une image en
+modifiant la page ; elle l'ouvrira en lecture seule (schéma de contenu 2, ADR 0020 § 7), et aucune image n'est
+écrite en pièce jointe avant ce garde-fou.
 
 - `feat(editor): le bloc image cite une pièce jointe` (M). Attribut `attachment` sur le nœud image, rendu,
   moteur de démonstration, comportement d'un ancien appareil.
 - `feat(export): les exports lisent une image en pièce jointe` (M, M1.1). Markdown, HTML, Word, PDF et livre.
-- `feat(editor): images ajoutées à la main en pièces jointes` (S, M1.2). Commande « / », collage et
+- `feat(editor): images ajoutées à la main en pièces jointes` (S, M1.2, M1.6). Commande « / », collage et
   glisser-déposer.
-- `feat(import): images importées en pièces jointes` (L, M1.2). Tous les importeurs, images distantes
+- `feat(import): images importées en pièces jointes` (L, M1.2, M1.6). Tous les importeurs, images distantes
   téléchargées, plus de limite de 2 Mio.
-- `feat(core): alléger les pages et avertir de leur poids` (M, M1.2). Action « Alléger les pages », avertissement
-  au-delà de 2 Mo, mesure de performance.
+- `feat(core): alléger les pages et avertir de leur poids` (M, M1.2, M1.6). Action « Alléger les pages »,
+  avertissement au-delà de 2 Mo, mesure de performance.
+- `feat(core): schéma 2 pour une page qui cite une image en pièce jointe` (M, M1.1). Lecture seule sur une
+  ancienne version, schéma posé par le cœur à l'enregistrement.
 
 ### Lignes ouvertes comme des pages (ADR 0021, accepté)
 
