@@ -635,6 +635,25 @@ pub struct DocState {
     pub awaiting: bool,
 }
 
+/// Format des mises à jour d'un document dans le journal du coffre (`inkoi-sync`), tant que rien
+/// n'y demande plus : celui de toutes les versions depuis #100.
+pub const FIRST_UPDATE_FORMAT: u16 = 1;
+/// Format des mises à jour d'un document à blocs passé au schéma 2 (image en pièce jointe,
+/// ADR 0020 §7). Une version d'avant arrête la lecture du journal devant lui : elle ne reçoit
+/// pas le nœud image, donc ne peut pas en retirer l'attribut `attachment`.
+pub const ATTACHMENT_IMAGE_UPDATE_FORMAT: u16 = 2;
+
+/// Format des mises à jour Yjs d'une page, d'après son type et son schéma. Le schéma voyage avec
+/// la version de page, mais une version d'avant l'ignore pour un document qu'elle tient en Yjs :
+/// c'est le journal qui doit s'arrêter devant elle. Carnets et diagrammes restent au format 1.
+pub fn update_format(kind: &PageKind, schema: u16) -> u16 {
+    if *kind == PageKind::Document && schema >= crate::content::ATTACHMENT_IMAGE_SCHEMA {
+        ATTACHMENT_IMAGE_UPDATE_FORMAT
+    } else {
+        FIRST_UPDATE_FORMAT
+    }
+}
+
 /// Différence à publier dans le coffre pour un document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocPush {
@@ -642,6 +661,8 @@ pub struct DocPush {
     pub update: Vec<u8>,
     /// Compteur de modifications lu : la publication ne l'efface que s'il n'a pas bougé.
     pub generation: i64,
+    /// Format sous lequel publier cette différence ([`update_format`] de la page, lu avec elle).
+    pub format: u16,
 }
 
 impl SqliteStore {
@@ -663,6 +684,10 @@ impl SqliteStore {
                 "INSERT INTO doc_states (page_id, state, shared, dirty) VALUES (?1, ?2, ?3, 1)",
                 params![id, state, empty_update()],
             )?;
+            // L'état amorcé porte tout le contenu, et sera publié : une page restée au schéma 1
+            // alors qu'elle cite déjà une image en pièce jointe (écrite avant le lot M1.6) monte
+            // ici, pour que son journal parte au format 2 (ADR 0020 §7).
+            s.raise_schema(&page)?;
             s.resync_page(id)?;
             Ok(DocState { state, awaiting: false })
         })
@@ -883,16 +908,27 @@ impl SqliteStore {
                 Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, i64>(2)?))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        rows.into_iter()
-            .map(|(page_id, shared, generation)| {
-                let state = self.read_doc_state(&page_id)?.map(|s| s.state).unwrap_or_default();
-                Ok(DocPush {
-                    update: diff(&state, &shared)?,
-                    page_id,
-                    generation,
-                })
-            })
-            .collect()
+        let mut pushes = Vec::with_capacity(rows.len());
+        for (page_id, shared, generation) in rows {
+            // Le format se lit sur la page (celle du carnet pour l'état d'une de ses pages,
+            // `carnet/page`). Sans elle (corbeille, suppression reçue, coffre remplacé), l'état
+            // n'est pas publié : on ne saurait plus dire son format, et il partirait au format 1
+            // avec ses images. Il garde ses modifications à publier, pour le retour de la page.
+            let owner = crate::ynotebook::split_doc_id(&page_id).map_or(page_id.as_str(), |(notebook, _)| notebook);
+            let format = match self.kind_and_schema(owner) {
+                Ok((kind, schema)) => update_format(&kind, schema),
+                Err(CoreError::PageNotFound(_)) => continue,
+                Err(e) => return Err(e),
+            };
+            let state = self.read_doc_state(&page_id)?.map(|s| s.state).unwrap_or_default();
+            pushes.push(DocPush {
+                update: diff(&state, &shared)?,
+                page_id,
+                generation,
+                format,
+            });
+        }
+        Ok(pushes)
     }
 
     /// La différence `push` est dans le coffre.

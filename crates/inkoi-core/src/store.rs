@@ -278,6 +278,8 @@ impl SqliteStore {
         }
         // Notes des lignes devenues un contenu riche (#163), avant les index qui le lisent.
         store.convert_row_notes_if_needed()?;
+        // Bases gardées entières par une version d'avant (schéma qu'elle ne connaissait pas).
+        store.settle_inline_rows()?;
         // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
         store.upgrade_notebooks()?;
         // Données dérivées à recalculer après une migration (tâches, #98).
@@ -351,6 +353,46 @@ impl SqliteStore {
             })
             .optional()?
             .ok_or_else(|| CoreError::PageNotFound(id.to_owned()))
+    }
+
+    /// Repose le schéma d'une page d'après le contenu qu'elle a en base (ADR 0020 §7), pour une
+    /// écriture qui ne passe ni par `update_page` ni par `import_page` : le retour de la
+    /// corbeille. Une entrée scellée du journal garde le sien, scellé avec son contenu.
+    pub(crate) fn settle_schema(&self, id: &str) -> Result<()> {
+        let (kind, schema) = self.kind_and_schema(id)?;
+        if !content::can_rise(&kind, schema) {
+            return Ok(());
+        }
+        let stored = self.load(id)?;
+        if stored.content_error.is_some() || crate::journal::is_sealed(&stored.page.content) {
+            return Ok(());
+        }
+        let mut page = stored.page;
+        self.assemble_rows(&mut page)?;
+        let after = content::schema_after(&kind, schema, content::documents(&kind, &page.content));
+        if after != schema {
+            self.write_schema(id, after)?;
+        }
+        Ok(())
+    }
+
+    /// Fait monter le schéma d'une page lue si son contenu le demande, sans la relire : pour ce
+    /// qui publie un contenu déjà en base sans le réécrire (amorce de l'état Yjs).
+    pub(crate) fn raise_schema(&self, page: &Page) -> Result<()> {
+        let after = content::schema_after(&page.kind, page.schema, content::documents(&page.kind, &page.content));
+        if after != page.schema {
+            self.write_schema(&page.id, after)?;
+        }
+        Ok(())
+    }
+
+    /// Écrit le schéma d'une page que son contenu vient de faire monter.
+    fn write_schema(&self, id: &str, schema: u16) -> Result<()> {
+        self.conn.execute(
+            "UPDATE pages SET content_schema = ?2 WHERE id = ?1",
+            params![id, schema],
+        )?;
+        Ok(())
     }
 
     /// Change les champs d'une page sans toucher à son contenu (titre, icône, couverture, parent,
@@ -563,8 +605,9 @@ impl SqliteStore {
     /// Crée une page ; à la racine, dans l'espace `space_id` (l'espace par défaut sans lui). Une
     /// sous-page prend toujours l'espace de son parent (E1.3, ADR 0017).
     pub fn create_page_in_space(&self, new: NewPage, space_id: Option<&str>) -> Result<Page> {
-        // Une version ne crée que ce qu'elle sait éditer.
-        let Some(schema) = content::current_schema(&new.kind) else {
+        // Une version ne crée que ce qu'elle sait éditer ; une page neuve part du schéma de son
+        // type, que son contenu fera monter (`content::schema_after`).
+        let Some(schema) = content::empty_schema(&new.kind) else {
             return Err(CoreError::UnknownKind(new.kind.as_str().to_owned()));
         };
         if let Some(parent) = &new.parent_id {
@@ -666,9 +709,19 @@ impl SqliteStore {
         if let Some(error) = &stored.content_error {
             self.quarantine(id, &stored.content_raw, error)?;
         }
+        // Schéma du contenu écrit (ADR 0020 §7) : décidé ici, jamais par l'appelant. Une base
+        // lit ses lignes une seule fois, en les rangeant (`store_rows`, plus bas).
+        let schema = match &patch.content {
+            Some(content) if stored.page.kind != PageKind::Database => content::schema_after(
+                &stored.page.kind,
+                stored.page.schema,
+                content::documents(&stored.page.kind, content),
+            ),
+            _ => stored.page.schema,
+        };
         // Bases (#97) : les lignes vont dans `db_rows`, le contenu garde le reste.
         let content_sql = match &patch.content {
-            Some(content) => crate::db_rows::content_to_store(&stored.page.kind, stored.page.schema, content),
+            Some(content) => crate::db_rows::content_to_store(&stored.page.kind, schema, content),
             None => stored.content_raw,
         };
         let cover_sql = match &patch.cover {
@@ -676,6 +729,7 @@ impl SqliteStore {
             None => stored.cover_raw,
         };
         let mut page = stored.page;
+        page.schema = schema;
         let moved = patch.parent_id.is_some();
         if let Some(title) = patch.title {
             page.title = title;
@@ -705,7 +759,7 @@ impl SqliteStore {
         page.updated_at = Utc::now();
         self.conn.execute(
             "UPDATE pages SET parent_id = ?2, title = ?3, icon = ?4, content = ?5,
-                              position = ?6, updated_at = ?7, cover = ?8
+                              position = ?6, updated_at = ?7, cover = ?8, content_schema = ?9
              WHERE id = ?1",
             params![
                 page.id,
@@ -716,6 +770,7 @@ impl SqliteStore {
                 page.position,
                 page.updated_at.to_rfc3339(),
                 cover_sql,
+                page.schema,
             ],
         )?;
         if moved {
@@ -727,6 +782,20 @@ impl SqliteStore {
             // Carnets (#2) : chaque page dans `notebook_pages`, tracés seulement s'ils sont fournis.
             touched = self.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
             let diff = self.store_rows(&page.id, &page.kind, page.schema, &mut page.content)?;
+            if page.kind == PageKind::Database {
+                // Schéma que demandent les contenus de lignes écrits ; des lignes laissées dans
+                // le JSON (inhabituelles) sont relues ici.
+                let after = match &diff {
+                    Some(diff) => diff.schema,
+                    None => {
+                        content::schema_after(&page.kind, page.schema, content::documents(&page.kind, &page.content))
+                    }
+                };
+                if after != page.schema {
+                    self.write_schema(&page.id, after)?;
+                    page.schema = after;
+                }
+            }
             self.index_links(&page.id, &page.kind, &page.content)?;
             self.index_tasks(&page.id, &page.kind, &page.content)?;
             // Base aux propriétés inchangées : seules ses lignes changées sont réindexées.
@@ -771,10 +840,16 @@ impl SqliteStore {
         }
         self.journal_unseal_into(&mut page)?;
         if let Some(content) = patch.content {
+            // Même règle que pour une page en clair : jamais réécrite par une version d'avant.
+            if !content::is_writable(&page.kind, page.schema) {
+                return Err(CoreError::ReadOnlyContent(id));
+            }
             content::validate(&page.kind, &content).map_err(|e| CoreError::InvalidContent {
                 page: id.clone(),
                 reason: e.0,
             })?;
+            // Le contenu en clair décide du schéma, avant d'être scellé avec lui.
+            page.schema = content::schema_after(&page.kind, page.schema, content::documents(&page.kind, &content));
             page.content = content;
         }
         if let Some(title) = patch.title {
@@ -840,6 +915,12 @@ impl SqliteStore {
     ///
     /// Un parent absent, ou qui ferait de la page sa propre descendante, est remplacé par la racine.
     pub fn import_page(&self, page: &Page) -> Result<()> {
+        self.import_page_stored(page).map(|_| ())
+    }
+
+    /// [`import_page`], qui rend le schéma écrit. Il peut dépasser celui de la page reçue : la
+    /// synchronisation réexamine alors la page, pour publier ce qui est vraiment en base.
+    pub fn import_page_stored(&self, page: &Page) -> Result<u16> {
         // Carnet d'une page reçu d'une version d'avant (#2) : il devient un carnet de pages.
         let upgraded;
         let page = if page.kind == PageKind::Notebook && page.schema < crate::notebook_pages::NOTEBOOK_SCHEMA {
@@ -851,29 +932,46 @@ impl SqliteStore {
         } else {
             page
         };
+        // Schéma (ADR 0020 §7) : celui de la page reçue, ou plus si son contenu le demande (page
+        // écrite par une version d'avant, archive, importeur). Jamais moins que celui déjà en
+        // base pour cette page et ce type : il ne redescend par aucun chemin. Une version
+        // concurrente écrite au schéma 1 peut gagner à l'horloge, alors que les fiches d'une base
+        // (gardées quand la ligne reçue n'a pas de `content`) citent encore une image.
+        // Une entrée scellée du journal garde le sien, scellé avec son contenu.
+        // Les autres types gardent celui de la page reçue (`content::schema_merges`).
+        let floor = if !content::schema_merges(&page.kind) || crate::journal::is_sealed(&page.content) {
+            page.schema
+        } else {
+            match self.kind_and_schema(&page.id) {
+                Ok((kind, stored)) if kind == page.kind => page.schema.max(stored),
+                Ok(_) | Err(CoreError::PageNotFound(_)) => page.schema,
+                Err(e) => return Err(e),
+            }
+        };
+        let schema = content::schema_after(&page.kind, floor, content::documents(&page.kind, &page.content));
         self.transaction(|s| {
             // Une page reçue qui retire beaucoup de contenu : version d'avant (ADR 0018 §2).
             let incoming = page.content.to_string().len() as u64;
             s.version_before_shrink(&page.id, incoming, crate::versions::VersionOrigin::BeforeSync)?;
-            s.import_page_inner(page)?;
+            s.import_page_inner(page, schema)?;
             // Entrée scellée reçue telle quelle (#111) : pas d'état Yjs, rien à indexer.
             if crate::journal::is_sealed(&page.content) {
                 s.conn
                     .execute("DELETE FROM doc_pending WHERE page_id = ?1", [&page.id])?;
                 s.conn
                     .execute("DELETE FROM doc_states WHERE page_id = ?1", [&page.id])?;
-                s.journal_refresh_head(&page.id, page.schema, &page.content)?;
+                s.journal_refresh_head(&page.id, schema, &page.content)?;
             }
-            s.store_notebook_pages(&page.id, &page.kind, page.schema, &page.content)?;
+            s.store_notebook_pages(&page.id, &page.kind, schema, &page.content)?;
             // Archive, corbeille : l'état Yjs d'un document suit le contenu importé (#101).
             s.reconcile_doc(page, None, None)?;
             // Base : ses lignes reçoivent leur contenu riche (#163), lu ensuite par les index.
             let content = if page.kind == PageKind::Database {
                 let mut content = page.content.clone();
-                let _ = s.store_rows(&page.id, &page.kind, page.schema, &mut content)?;
+                let _ = s.store_rows(&page.id, &page.kind, schema, &mut content)?;
                 std::borrow::Cow::Owned(content)
             } else {
-                let _ = s.store_rows(&page.id, &page.kind, page.schema, &mut serde_json::Value::Null)?;
+                let _ = s.store_rows(&page.id, &page.kind, schema, &mut serde_json::Value::Null)?;
                 std::borrow::Cow::Borrowed(&page.content)
             };
             s.index_links(&page.id, &page.kind, &content)?;
@@ -881,11 +979,11 @@ impl SqliteStore {
             s.index_search(&page.id, &page.kind, &content)?;
             // Entrée du journal reçue en clair alors qu'il est activé et ouvert : scellée (#111).
             s.journal_seal_pending()?;
-            Ok(())
+            Ok(schema)
         })
     }
 
-    fn import_page_inner(&self, page: &Page) -> Result<()> {
+    fn import_page_inner(&self, page: &Page, schema: u16) -> Result<()> {
         let parent_id = page
             .parent_id
             .as_deref()
@@ -916,12 +1014,12 @@ impl SqliteStore {
                 page.title,
                 page.icon,
                 page.kind.as_str(),
-                crate::db_rows::content_to_store(&page.kind, page.schema, &page.content),
+                crate::db_rows::content_to_store(&page.kind, schema, &page.content),
                 page.position,
                 page.created_at.to_rfc3339(),
                 page.updated_at.to_rfc3339(),
                 page.cover.as_ref().map(|c| c.to_string()),
-                page.schema,
+                schema,
             ],
         )?;
         // Espace (E1.3) : une page reçue prend celui de son parent ; à la racine, elle garde le
@@ -1607,12 +1705,12 @@ mod tests {
     #[test]
     fn newer_schema_is_read_only_and_kept_on_import() {
         let store = SqliteStore::open_in_memory().unwrap();
-        let raw = future_page(&store, "doc-v2", "document", 2);
-        let page = store.get_page("doc-v2").unwrap();
-        assert_eq!((page.kind.clone(), page.schema), (PageKind::Document, 2));
+        let raw = future_page(&store, "doc-v3", "document", 3);
+        let page = store.get_page("doc-v3").unwrap();
+        assert_eq!((page.kind.clone(), page.schema), (PageKind::Document, 3));
         let error = store
             .update_page(
-                "doc-v2",
+                "doc-v3",
                 PagePatch {
                     content: Some(json!({ "type": "doc", "content": [] })),
                     ..Default::default()
@@ -1620,7 +1718,7 @@ mod tests {
             )
             .unwrap_err();
         assert!(matches!(error, CoreError::ReadOnlyContent(_)));
-        assert_eq!(raw_content(&store, "doc-v2").0, raw);
+        assert_eq!(raw_content(&store, "doc-v3").0, raw);
         // Réimportée (archive, synchronisation) : le schéma suit la page.
         store
             .import_page(&Page {
@@ -1628,7 +1726,7 @@ mod tests {
                 ..page
             })
             .unwrap();
-        assert_eq!(store.get_page("copie").unwrap().schema, 2);
+        assert_eq!(store.get_page("copie").unwrap().schema, 3);
     }
 
     #[test]

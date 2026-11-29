@@ -15,47 +15,22 @@ import { JournalUnlockForm } from '@/features/journal/JournalLock';
 import { useLocale, useT, type MessageKey } from '@/i18n';
 import { backend } from '@/lib/backend';
 import { isEngineError } from '@/lib/backend/errors';
-import type { Page, PageKind, PageVersion, VersionSummary } from '@/lib/types';
+import type { PageVersion, VersionSummary } from '@/lib/types';
 import { toast } from '@/store/toasts';
 import { useUiStore } from '@/store/ui';
 import { useVersions } from '@/store/versions';
 import { restoreVersion, restoreVersionAsCopy } from './actions';
 import { CompareView } from './CompareView';
 import { ORIGIN_ICONS } from './origins';
-import { neighbour, previewContent, PREVIEW_ROWS } from './model';
+import { neighbour, PREVIEW_ROWS } from './model';
+import { pagePreviewHtml } from './previewHtml';
 import './versions.css';
-
-/** Types dont l'export HTML sert d'aperçu ; les autres montrent un résumé. */
-const PREVIEWABLE = new Set<PageKind>([
-  'document',
-  'notebook',
-  'database',
-  'spreadsheet',
-  'diagram',
-]);
 
 type Shown =
   | { state: 'loading' }
   | { state: 'locked' }
   | { state: 'failed' }
   | { state: 'ready'; version: PageVersion; html: string | null; total: number };
-
-/** HTML autonome de la version, par l'export (chargé à la demande, comme l'impression). */
-async function previewHtml(version: PageVersion): Promise<{ html: string | null; total: number }> {
-  const { page } = version;
-  if (!PREVIEWABLE.has(page.kind)) return { html: null, total: 0 };
-  const { content, total } = previewContent(page.kind, page.content);
-  // Images en pièces jointes (ADR 0020) : incorporées dans l'aperçu, que le cadre isolé ne
-  // pourrait pas aller chercher. Une version cite ses pièces jointes, jamais supprimées.
-  const [{ pageToHtml }, images, shown] = await Promise.all([
-    import('@/features/export/html'),
-    page.kind === 'notebook'
-      ? import('@/features/export/notebookImages').then((m) => m.notebookImageData(content))
-      : Promise.resolve(undefined),
-    import('@/features/export/images').then((m) => m.withPageImages({ ...page, content } as Page)),
-  ]);
-  return { html: pageToHtml(shown, images), total };
-}
 
 /**
  * Aperçu d'une version (V1.3, ADR 0018 §5), à la place de la page : barre (versions voisines,
@@ -77,7 +52,10 @@ export function VersionPreview({ pageId, versionId }: { pageId: string; versionI
     let cancelled = false;
     backend.getVersion(versionId).then(
       async (version) => {
-        const { html, total } = await previewHtml(version).catch(() => ({ html: null, total: 0 }));
+        const { html, total } = await pagePreviewHtml(version.page).catch(() => ({
+          html: null,
+          total: 0,
+        }));
         if (!cancelled)
           setShown({ id: versionId, value: { state: 'ready', version, html, total } });
       },

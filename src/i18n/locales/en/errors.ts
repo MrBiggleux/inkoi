@@ -8,7 +8,7 @@ export const errors: Messages['errors'] = {
   invalidData: 'Unreadable data',
   pageExists: 'This page already exists: it came back in the meantime (sync or import)',
   corruptContent: 'Unreadable page content, set aside without being changed',
-  readOnlyContent: 'Page created by a newer version of Inkoi: its content cannot be edited here',
+  readOnlyContent: 'Page created or edited by a newer version of Inkoi: update Inkoi to edit it',
   unknownKind: 'Page type unknown to this version of Inkoi',
   invalidContent: 'Content rejected: it does not match the page type',
   journalLocked: 'The journal is locked: unlock it to read or edit this entry',

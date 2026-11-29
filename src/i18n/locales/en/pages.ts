@@ -198,6 +198,14 @@ export const pages: Messages['pages'] = {
   readOnly: {
     title: 'Page from a newer version of Inkoi',
     body: 'This page ({kind}) was created by a newer version of Inkoi. It is kept as is and syncs normally: you can rename it, move it or put it in the trash, but its content only opens after an update.',
+    newerTitle: 'Page edited by a newer version of Inkoi',
+    newerBody:
+      'You can read it, rename it, move it or put it in the trash. To edit it, update Inkoi on this device.',
+    frame: 'Page content, read-only',
+    loading: 'Reading the page…',
+    unavailable: 'This version of Inkoi cannot display its content.',
+    truncated: 'Showing the first {shown} rows of {count}.',
+    embedded: 'This database was edited by a newer version of Inkoi: update Inkoi to edit it.',
     update: 'Check for updates',
     duplicate: 'This version of Inkoi cannot duplicate this page',
   },

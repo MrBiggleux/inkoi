@@ -288,6 +288,11 @@ impl SqliteStore {
     /// Enregistre le contenu riche d'une ligne (`None` : l'efface) et renvoie son aperçu. Passe
     /// par l'écriture de la base : seule cette ligne est réécrite et réindexée.
     pub fn set_row_content(&self, page_id: &str, row_id: &str, content: Option<Value>) -> Result<Option<Value>> {
+        // Base d'un schéma que cette version ne connaît pas : aucune de ses fiches n'est réécrite.
+        let (kind, schema) = self.kind_and_schema(page_id)?;
+        if !content::is_writable(&kind, schema) {
+            return Err(CoreError::ReadOnlyContent(page_id.to_owned()));
+        }
         // Version automatique d'avant (V1.2) : au plus une toutes les 10 minutes par base.
         self.auto_version(page_id)?;
         if let Some(content) = &content {
@@ -314,10 +319,15 @@ impl SqliteStore {
                 "UPDATE db_rows SET content = ?3 WHERE page_id = ?1 AND position = ?2",
                 params![page_id, position, content.as_ref().map(Value::to_string)],
             )?;
-            // La base a changé (synchronisation, récents).
+            // La base a changé (synchronisation, récents) ; une image en pièce jointe dans cette
+            // fiche la fait passer au schéma 2 (ADR 0020 §7), les autres fiches n'étant pas relues.
             s.conn.execute(
-                "UPDATE pages SET updated_at = ?2 WHERE id = ?1",
-                params![page_id, chrono::Utc::now().to_rfc3339()],
+                "UPDATE pages SET updated_at = ?2, content_schema = ?3 WHERE id = ?1",
+                params![
+                    page_id,
+                    chrono::Utc::now().to_rfc3339(),
+                    content::schema_after(&kind, schema, content.as_ref()),
+                ],
             )?;
             // Recherche : le bloc de cette ligne ; liens : ceux des contenus des fiches.
             let properties: Value = s
@@ -416,6 +426,50 @@ impl SqliteStore {
         })
     }
 
+    /// Range dans `db_rows` les lignes des bases qui les gardent dans leur JSON alors que cette
+    /// version sait les ranger. C'est l'état d'une base reçue au schéma 2 par une version d'Inkoi
+    /// qui ne connaissait que le schéma 1 (ADR 0020 §7) : elle l'a gardée entière, en lecture
+    /// seule. Une fois Inkoi à jour, rien ne la réécrit tant qu'on ne la modifie pas ; ses lignes
+    /// resteraient hors de `db_rows`, que lisent la recherche d'une ligne et les requêtes.
+    ///
+    /// À l'ouverture de la base, en une transaction. Ce qu'on lit de la page ne change pas, ni sa
+    /// date, ni son schéma : rien n'est à synchroniser. Une base dont une ligne n'est pas un
+    /// objet garde ses lignes où elles sont, comme avant.
+    pub(crate) fn settle_inline_rows(&self) -> Result<()> {
+        let candidates: Vec<(String, u16)> = {
+            let mut stmt = self.conn.prepare(
+                "SELECT p.id, p.content_schema FROM pages p
+                 WHERE p.kind = 'database' AND json_valid(p.content)
+                   AND json_type(p.content, '$.rows') = 'array'
+                   AND json_array_length(p.content, '$.rows') > 0
+                   AND NOT EXISTS (SELECT 1 FROM json_each(p.content, '$.rows') r WHERE r.type <> 'object')",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        let kind = PageKind::Database;
+        let inline: Vec<(String, u16)> = candidates
+            .into_iter()
+            .filter(|(_, schema)| content::is_writable(&kind, *schema))
+            .collect();
+        if inline.is_empty() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            for (id, schema) in &inline {
+                let mut content = s.get_page(id)?.content;
+                let Some(diff) = s.store_rows(id, &kind, *schema, &mut content)? else {
+                    continue;
+                };
+                s.conn.execute(
+                    "UPDATE pages SET content = ?2, content_schema = ?3 WHERE id = ?1",
+                    params![id, content_to_store(&kind, *schema, &content), diff.schema],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
     /// Lignes enregistrées d'une base, dans l'ordre (JSON brut).
     #[cfg(test)]
     pub(crate) fn stored_rows(&self, page_id: &str) -> Result<Vec<String>> {
@@ -428,7 +482,8 @@ impl SqliteStore {
 
     /// Range les lignes d'un contenu écrit, après l'écriture de la page (la table la référence).
     /// Seules les lignes qui changent sont réécrites. À appeler dans la transaction de l'écriture.
-    /// Renvoie ce qui a changé (`None` : lignes laissées dans le contenu), pour les index.
+    /// Renvoie ce qui a changé (`None` : lignes laissées dans le contenu), pour les index, et le
+    /// schéma de la base après ces lignes (`RowsDiff::schema`).
     ///
     /// Contenu riche (#163) : une ligne qui porte `content` l'enregistre (`null` l'efface) ; une
     /// ligne sans `content` garde le sien, retrouvé par son identifiant même si elle a changé de
@@ -446,7 +501,10 @@ impl SqliteStore {
             self.conn.execute("DELETE FROM db_rows WHERE page_id = ?1", [page_id])?;
             return Ok(None);
         };
-        let mut diff = RowsDiff::default();
+        let mut diff = RowsDiff {
+            schema,
+            ..RowsDiff::default()
+        };
         let current = self.stored_rows_with_content(page_id)?;
         // Lignes rangées appariées par identifiant (#97, audit lot 4) : une ligne insérée ou
         // retirée au milieu ne réécrit plus toutes les suivantes, elles changent seulement de
@@ -476,7 +534,13 @@ impl SqliteStore {
             object.remove("preview");
             let desired: Option<Value> = match explicit {
                 Some(Value::Null) => None,
-                Some(value) => Some(value),
+                Some(value) => {
+                    // Seul un contenu écrit peut faire monter le schéma de la base (ADR 0020 §7) :
+                    // les lignes sans `content` (toutes, quand l'interface enregistre une cellule)
+                    // ne sont pas relues.
+                    diff.schema = content::schema_after(kind, diff.schema, Some(&value));
+                    Some(value)
+                }
                 None => match notes.as_ref().and_then(Value::as_str).filter(|n| !n.is_empty()) {
                     Some(notes) => Some(notes_to_doc(notes)),
                     None => object
@@ -701,6 +765,8 @@ pub(crate) struct RowsDiff {
     pub removed: Vec<String>,
     /// Identifiants en double (avant ou après) : l'index de la base est refait en entier.
     pub full: bool,
+    /// Schéma de la base après ces lignes (`content::schema_after` sur chaque contenu écrit).
+    pub schema: u16,
 }
 
 /// JSON à garder dans `pages.content` : sans les lignes rangées dans `db_rows` (`"rows": []`),

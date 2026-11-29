@@ -49,9 +49,20 @@ use crate::error::{Result, SyncError};
 
 /// Dossier des journaux, dans le dossier de chaque appareil.
 pub const DOCS_DIR: &str = "docs";
-/// Format des fichiers du journal écrits par cette version. Un fichier d'un format plus récent
-/// n'est ni lu ni supprimé : la lecture s'arrête devant lui (`JournalRead::newer`).
-pub const JOURNAL_FORMAT: u16 = 1;
+/// Dernier format des fichiers du journal que cette version sait lire. Un fichier d'un format plus
+/// récent n'est ni lu ni supprimé : la lecture s'arrête devant lui (`JournalRead::newer`).
+///
+/// - **1** : depuis #100.
+/// - **2** : mises à jour d'un document à blocs au schéma 2, qui cite une image en pièce jointe
+///   (ADR 0020 §7, `inkoi_core::ydoc::update_format`). La trame est la même ; seul le numéro
+///   change, pour qu'une version d'avant s'arrête devant le fichier. Elle ne reçoit donc pas le
+///   nœud image, qu'elle réécrirait sans son attribut `attachment`.
+///
+/// Chaque fichier porte le format que demande son document : un document au schéma 1 reste
+/// écrit au format 1, lisible par toutes les versions.
+pub const JOURNAL_FORMAT: u16 = 2;
+/// Premier format du journal, lu par toutes les versions depuis #100.
+pub const FIRST_JOURNAL_FORMAT: u16 = 1;
 /// Début du texte clair de chaque fichier, avant le format.
 const FRAME_MAGIC: &[u8; 4] = b"IKJ1";
 const UPDATE_LABEL: &str = "doc-update";
@@ -167,18 +178,7 @@ struct Frame {
 }
 
 impl Frame {
-    fn encode(kind: Kind, seq: u64, device: &str, doc_id: &str, payload: &[u8]) -> Result<Vec<u8>> {
-        Self::encode_with_format(JOURNAL_FORMAT, kind, seq, device, doc_id, payload)
-    }
-
-    fn encode_with_format(
-        format: u16,
-        kind: Kind,
-        seq: u64,
-        device: &str,
-        doc_id: &str,
-        payload: &[u8],
-    ) -> Result<Vec<u8>> {
+    fn encode(format: u16, kind: Kind, seq: u64, device: &str, doc_id: &str, payload: &[u8]) -> Result<Vec<u8>> {
         let device_len = u8::try_from(device.len()).map_err(|_| SyncError::Corrupt("appareil".into()))?;
         let doc_len = u16::try_from(doc_id.len()).map_err(|_| SyncError::Corrupt("document".into()))?;
         let mut out = Vec::with_capacity(32 + device.len() + doc_id.len() + payload.len());
@@ -194,12 +194,13 @@ impl Frame {
         Ok(out)
     }
 
-    /// Lit l'en-tête ; un format plus récent est rendu tel quel (sans lire la suite) pour être signalé.
-    fn decode(plain: Vec<u8>) -> Result<Self> {
+    /// Lit l'en-tête ; un format plus récent que `known` est rendu tel quel (sans lire la suite)
+    /// pour être signalé.
+    fn decode(plain: Vec<u8>, known: u16) -> Result<Self> {
         let invalid = || SyncError::Corrupt("journal".into());
         let rest = plain.strip_prefix(FRAME_MAGIC).ok_or_else(invalid)?;
         let format = u16::from_be_bytes(rest.get(..2).ok_or_else(invalid)?.try_into().map_err(|_| invalid())?);
-        if format > JOURNAL_FORMAT {
+        if format > known {
             return Ok(Frame {
                 format,
                 kind: 0,
@@ -330,6 +331,8 @@ struct LogRead {
     seq: u64,
     /// Fichiers lus (instantané éventuel compris).
     read: Vec<(Kind, u64)>,
+    /// Format le plus récent parmi les fichiers lus (0 : rien de lu).
+    format: u16,
     unreadable: usize,
     newer: bool,
     missing: bool,
@@ -341,12 +344,26 @@ pub struct Journal<'a> {
     root: &'a Path,
     vault: &'a Vault,
     device: &'a str,
+    /// Dernier format lu : [`JOURNAL_FORMAT`], sauf pour jouer une version d'avant.
+    known: u16,
 }
 
 impl<'a> Journal<'a> {
     /// `device` : identifiant de cet appareil (32 caractères hexadécimaux), seul dossier écrit.
     pub fn new(root: &'a Path, vault: &'a Vault, device: &'a str) -> Self {
-        Self { root, vault, device }
+        Self {
+            root,
+            vault,
+            device,
+            known: JOURNAL_FORMAT,
+        }
+    }
+
+    /// Le même journal, lu comme par une version d'Inkoi qui ne connaît que les formats jusqu'à
+    /// `format` (tests et essais : ce que voit un appareil resté sur une version d'avant).
+    pub fn reading_up_to(mut self, format: u16) -> Self {
+        self.known = format.min(JOURNAL_FORMAT);
+        self
     }
 
     fn device_dir(&self, device: &str) -> PathBuf {
@@ -359,11 +376,17 @@ impl<'a> Journal<'a> {
 
     /// Ajoute une mise à jour Yjs (encodage v1) au journal de cet appareil ; renvoie son numéro.
     /// Une mise à jour qui ne se décode pas est refusée (elle empoisonnerait les autres appareils).
-    pub fn append(&self, doc_id: &str, update: &[u8]) -> Result<u64> {
+    ///
+    /// `format` : celui que demande le document (`inkoi_core::ydoc::update_format`), 1 ou 2. Un
+    /// format que cette version ne connaît pas est refusé : rien n'est écrit.
+    pub fn append(&self, doc_id: &str, update: &[u8], format: u16) -> Result<u64> {
+        if !(FIRST_JOURNAL_FORMAT..=JOURNAL_FORMAT).contains(&format) {
+            return Err(SyncError::Corrupt(format!("format {format} du journal")));
+        }
         check_update(update)?;
         let dir = self.own_dir(doc_id);
         let seq = Listing::read(&dir).last() + 1;
-        let plain = Frame::encode(Kind::Update, seq, self.device, doc_id, update)?;
+        let plain = Frame::encode(format, Kind::Update, seq, self.device, doc_id, update)?;
         write_atomic(
             &dir.join(file_name(Kind::Update, seq)),
             &seal(self.vault, Kind::Update, &plain)?,
@@ -387,7 +410,15 @@ impl<'a> Journal<'a> {
 
     /// Compacte le journal d'un document de cet appareil si la politique le demande. Rien n'est
     /// supprimé tant que le nouvel instantané n'est pas écrit, ni si un fichier n'a pas pu être lu.
-    pub fn compact(&self, doc_id: &str, policy: CompactPolicy) -> Result<Option<Compaction>> {
+    ///
+    /// `format` : celui que demande le document aujourd'hui, comme pour [`Journal::append`].
+    /// L'instantané prend le plus récent de ce format et de ceux des fichiers qu'il fusionne : un
+    /// document passé au format 2 n'est plus jamais écrit au format 1, ni par une mise à jour, ni
+    /// par un instantané.
+    pub fn compact(&self, doc_id: &str, policy: CompactPolicy, format: u16) -> Result<Option<Compaction>> {
+        if !(FIRST_JOURNAL_FORMAT..=JOURNAL_FORMAT).contains(&format) {
+            return Err(SyncError::Corrupt(format!("format {format} du journal")));
+        }
         let dir = self.own_dir(doc_id);
         let listing = Listing::read(&dir);
         let base = listing.snapshots.keys().next_back().copied().unwrap_or(0);
@@ -396,10 +427,10 @@ impl<'a> Journal<'a> {
         if pending.len() < policy.max_updates.max(1) && bytes < policy.max_bytes {
             return Ok(None);
         }
-        self.compact_now(doc_id, &dir, &listing)
+        self.compact_now(doc_id, &dir, &listing, format)
     }
 
-    fn compact_now(&self, doc_id: &str, dir: &Path, listing: &Listing) -> Result<Option<Compaction>> {
+    fn compact_now(&self, doc_id: &str, dir: &Path, listing: &Listing, format: u16) -> Result<Option<Compaction>> {
         let name = self.vault.file_name("doc", doc_id);
         let log = self.read_log(self.device, &name, dir, 0);
         // Un fichier de cet appareil illisible ou manquant : ne rien fusionner ni supprimer.
@@ -407,7 +438,10 @@ impl<'a> Journal<'a> {
             return Ok(None);
         }
         let state = merge(&log.updates)?;
-        let plain = Frame::encode(Kind::Snapshot, log.seq, self.device, doc_id, &state)?;
+        // L'instantané prend le format le plus récent de ce qu'il fusionne et de ce que demande
+        // le document : il contient tout ce qu'une version d'avant ne doit pas lire.
+        let format = log.format.max(format);
+        let plain = Frame::encode(format, Kind::Snapshot, log.seq, self.device, doc_id, &state)?;
         let sealed = seal(self.vault, Kind::Snapshot, &plain)?;
         write_atomic(&dir.join(file_name(Kind::Snapshot, log.seq)), &sealed)?;
         // Supprimés : tout ce que couvre le nouvel instantané (y compris les restes d'un
@@ -547,8 +581,8 @@ impl<'a> Journal<'a> {
         let data = std::fs::read(path).map_err(|_| Refusal::Unreadable)?;
         log.files_read += 1;
         let plain = open(self.vault, kind, &data).map_err(|_| Refusal::Unreadable)?;
-        let frame = Frame::decode(plain).map_err(|_| Refusal::Unreadable)?;
-        if frame.format > JOURNAL_FORMAT {
+        let frame = Frame::decode(plain, self.known).map_err(|_| Refusal::Unreadable)?;
+        if frame.format > self.known {
             return Err(Refusal::Newer);
         }
         // Le fichier doit être celui de son emplacement : appareil, document, nature et numéro.
@@ -565,6 +599,7 @@ impl<'a> Journal<'a> {
         log.doc_id = Some(frame.doc_id);
         log.updates.push(frame.payload);
         log.read.push((kind, seq));
+        log.format = log.format.max(frame.format);
         log.seq = seq;
         Ok(())
     }
@@ -599,8 +634,8 @@ mod tests {
 
     #[test]
     fn frames_round_trip() {
-        let plain = Frame::encode(Kind::Snapshot, 9, DEVICE_A, "doc", b"abc").unwrap();
-        let frame = Frame::decode(plain).unwrap();
+        let plain = Frame::encode(1, Kind::Snapshot, 9, DEVICE_A, "doc", b"abc").unwrap();
+        let frame = Frame::decode(plain, JOURNAL_FORMAT).unwrap();
         assert_eq!(
             (
                 frame.format,
@@ -612,7 +647,7 @@ mod tests {
             (1, 1, 9, DEVICE_A, "doc")
         );
         assert_eq!(frame.payload, b"abc");
-        assert!(Frame::decode(b"IKJ1\x00".to_vec()).is_err());
+        assert!(Frame::decode(b"IKJ1\x00".to_vec(), JOURNAL_FORMAT).is_err());
     }
 
     #[test]
@@ -620,12 +655,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (vault, _) = Vault::create_light("phrase").unwrap();
         let a = Journal::new(dir.path(), &vault, DEVICE_A);
-        assert_eq!(a.append("doc", &update("un")).unwrap(), 1);
+        assert_eq!(a.append("doc", &update("un"), 1).unwrap(), 1);
         // Mise à jour n° 2 écrite par une version plus récente d'Inkoi.
-        let plain = Frame::encode_with_format(2, Kind::Update, 2, DEVICE_A, "doc", b"?").unwrap();
+        let plain = Frame::encode(JOURNAL_FORMAT + 1, Kind::Update, 2, DEVICE_A, "doc", b"?").unwrap();
         let path = a.own_dir("doc").join(file_name(Kind::Update, 2));
         std::fs::write(&path, seal(&vault, Kind::Update, &plain).unwrap()).unwrap();
-        a.append("doc", &update("trois")).unwrap();
+        a.append("doc", &update("trois"), 1).unwrap();
 
         let b = Journal::new(dir.path(), &vault, DEVICE_B);
         let mut cursors = Cursors::default();
@@ -638,7 +673,7 @@ mod tests {
             max_updates: 1,
             max_bytes: 0,
         };
-        assert_eq!(a.compact("doc", policy).unwrap(), None);
+        assert_eq!(a.compact("doc", policy, 1).unwrap(), None);
         assert!(path.exists());
     }
 
@@ -647,7 +682,86 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (vault, _) = Vault::create_light("phrase").unwrap();
         let a = Journal::new(dir.path(), &vault, DEVICE_A);
-        assert!(a.append("doc", &[0xff, 0xff, 0xff]).is_err());
+        assert!(a.append("doc", &[0xff, 0xff, 0xff], 1).is_err());
         assert_eq!(a.own_state("doc").unwrap(), None);
+    }
+
+    /// ADR 0020 §7 : les mises à jour d'un document au schéma 2 sont écrites au format 2. Une
+    /// version qui ne connaît que le format 1 s'arrête devant elles, sans rien lire ni perdre, et
+    /// reprend où elle s'était arrêtée une fois à jour.
+    #[test]
+    fn an_older_version_stops_before_format_2_and_resumes_once_updated() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        let name = vault.file_name("doc", "doc");
+        a.append("doc", &update("avant l'image"), 1).unwrap();
+        a.append("doc", &update("image en pièce jointe"), 2).unwrap();
+        a.append("doc", &update("suite"), 2).unwrap();
+        // Un format inconnu de cette version n'est jamais écrit.
+        assert!(a.append("doc", &update("x"), JOURNAL_FORMAT + 1).is_err());
+        assert!(a.append("doc", &update("x"), 0).is_err());
+
+        let older = Journal::new(dir.path(), &vault, DEVICE_B).reading_up_to(1);
+        let mut cursors = Cursors::default();
+        let read = older.read_remote(&mut cursors).unwrap();
+        assert_eq!((read.newer, read.unreadable, read.docs.len()), (1, 0, 1));
+        assert_eq!(read.docs[0].update, update("avant l'image"));
+        assert_eq!(cursors.get(DEVICE_A, &name), 1);
+        // Passage suivant, toujours sur la version d'avant : rien de plus, rien de perdu.
+        let again = older.read_remote(&mut cursors).unwrap();
+        assert_eq!((again.newer, again.docs.len()), (1, 0));
+        assert_eq!(cursors.get(DEVICE_A, &name), 1);
+
+        // Mise à jour d'Inkoi sur cet appareil : la lecture reprend après le curseur.
+        let updated = Journal::new(dir.path(), &vault, DEVICE_B);
+        let read = updated.read_remote(&mut cursors).unwrap();
+        assert_eq!((read.newer, read.docs.len()), (0, 1));
+        assert_eq!(cursors.get(DEVICE_A, &name), 3);
+    }
+
+    /// Un instantané prend le format le plus récent de ce qu'il fusionne : compacter ne rend pas
+    /// lisible par une version d'avant ce qu'elle ne devait pas lire.
+    #[test]
+    fn a_snapshot_keeps_the_newest_format_it_merges() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, _) = Vault::create_light("phrase").unwrap();
+        let a = Journal::new(dir.path(), &vault, DEVICE_A);
+        let policy = CompactPolicy {
+            max_updates: 1,
+            max_bytes: 0,
+        };
+        // Document au schéma 1 : son instantané reste au format 1.
+        a.append("simple", &update("un"), 1).unwrap();
+        a.append("simple", &update("deux"), 1).unwrap();
+        assert!(a.compact("simple", policy, 1).unwrap().is_some());
+        // Document passé au schéma 2 en cours de route.
+        a.append("doc", &update("avant"), 1).unwrap();
+        a.append("doc", &update("image"), 2).unwrap();
+        // Le format du document au moment de compacter est oublié ici (1) : celui des fichiers
+        // fusionnés suffit à garder l'instantané au format 2.
+        assert!(a.compact("doc", policy, 1).unwrap().is_some());
+        // Document passé au format 2 sans rien avoir écrit depuis à ce format (il a fusionné
+        // l'image d'un autre appareil) : son instantané est au format 2, celui du document.
+        a.append("fusion", &update("avant"), 1).unwrap();
+        a.append("fusion", &update("encore avant"), 1).unwrap();
+        assert!(a.compact("fusion", policy, 2).unwrap().is_some());
+        assert!(a.compact("fusion", policy, JOURNAL_FORMAT + 1).is_err());
+
+        let older = Journal::new(dir.path(), &vault, DEVICE_B).reading_up_to(1);
+        let mut cursors = Cursors::default();
+        let read = older.read_remote(&mut cursors).unwrap();
+        let ids: Vec<&str> = read.docs.iter().map(|d| d.doc_id.as_str()).collect();
+        assert_eq!((read.newer, ids), (2, vec!["simple"]));
+        assert_eq!(cursors.get(DEVICE_A, &vault.file_name("doc", "doc")), 0);
+        assert_eq!(cursors.get(DEVICE_A, &vault.file_name("doc", "fusion")), 0);
+
+        let updated = Journal::new(dir.path(), &vault, DEVICE_B);
+        let read = updated.read_remote(&mut cursors).unwrap();
+        assert_eq!(
+            read.docs.iter().map(|d| d.doc_id.as_str()).collect::<Vec<_>>(),
+            ["doc", "fusion"]
+        );
+        assert_eq!(a.own_state("doc").unwrap(), Some(read.docs[0].update.clone()));
     }
 }

@@ -15,7 +15,6 @@ import { useMoodAttributes } from '@/features/appearance/mood';
 import { isReadOnlyPage } from '@/lib/pageKinds';
 import { useCoverRequest } from '@/store/coverRequest';
 import { useLibrary } from '@/store/library';
-import { useUpdates } from '@/store/updates';
 import { useUiStore } from '@/store/ui';
 import { useVersions } from '@/store/versions';
 import { useWorkspace } from '@/store/workspace';
@@ -23,6 +22,7 @@ import { BookPartNav } from '@/features/book/BookPartNav';
 import { PageTags } from '@/features/tags/PageTags';
 import { PageDescription } from './PageDescription';
 import { PageHeader } from './PageHeader';
+import { ReadOnlyPage } from './ReadOnlyPage';
 import { usePageViewMemory } from './pageViewMemory';
 import { Illustration } from '@/components/Illustration';
 
@@ -85,30 +85,6 @@ function Editor({ page }: { page: Page }) {
     case 'project':
       return <ProjectView page={page} />;
   }
-}
-
-/**
- * Page écrite par une version plus récente d'Inkoi (#94) : son contenu est gardé tel quel (le cœur
- * refuse de le réécrire). Titre, place et corbeille restent utilisables depuis l'en-tête.
- */
-function ReadOnlyPage({ page }: { page: Page }) {
-  const t = useT();
-  return (
-    <div className="page-failure-box page-readonly" role="note">
-      <strong>{t('pages.readOnly.title')}</strong>
-      <p>{t('pages.readOnly.body', { kind: page.kind })}</p>
-      <button
-        type="button"
-        className="btn"
-        onClick={() => {
-          useUpdates.getState().showDialog(true);
-          void useUpdates.getState().check();
-        }}
-      >
-        {t('pages.readOnly.update')}
-      </button>
-    </div>
-  );
 }
 
 /**

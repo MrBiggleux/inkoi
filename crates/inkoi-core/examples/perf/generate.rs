@@ -390,7 +390,7 @@ pub fn generate(store: &SqliteStore) -> inkoi_core::Result<Landmarks> {
                 cover: None,
                 kind: kind.clone(),
                 content,
-                schema: inkoi_core::content::current_schema(kind).unwrap_or(inkoi_core::FIRST_SCHEMA),
+                schema: inkoi_core::content::empty_schema(kind).unwrap_or(inkoi_core::FIRST_SCHEMA),
                 position: i as f64,
                 created_at: now - Duration::days(400) + Duration::minutes(i as i64),
                 updated_at: now - Duration::minutes((TOTAL - i) as i64),

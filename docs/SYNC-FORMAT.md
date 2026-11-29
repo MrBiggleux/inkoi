@@ -149,7 +149,10 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
 - **`format`** : format de la version. Il est absent des versions écrites avant #94, qui valent 1. Une version d'un
   format plus récent n'est ni lue ni remplacée (`SyncReport.newer`).
 - **`vv`** : vecteur de versions, un compteur par appareil. Le compteur est réservé avant l'écriture.
-- **`page`** : `null` pour une page supprimée.
+- **`page`** : `null` pour une page supprimée. Son `schema` est celui que le cœur a posé à l'enregistrement : 2
+  pour un document ou une base qui cite une image en pièce jointe (ADR 0020 §7), 1 sinon. Il n'entre dans
+  l'empreinte qu'au-delà de 1, et jamais pour un document tenu en Yjs (`yjs`), dont il n'est pas une modification.
+  Un appareil qui reçoit un schéma qu'il ne connaît pas garde la page en lecture seule.
 - **`meta`** : absent des versions écrites avant #86 ; les métadonnées locales sont alors gardées.
   Sa clé `description` (`{ "text", "hidden" }`, #287) n'est écrite que si la page en a une : les
   versions d'avant l'ignorent, et l'empreinte d'une page sans description ne change pas.
@@ -173,6 +176,25 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
   (attributs nuls et ordre des marques mis à part), devient une copie, et une version `yjs` qui la prolonge est publiée.
 - **Page reçue avant son journal** : un document dont la version est `yjs` et qui n'a pas encore d'état ici reste en
   lecture seule (aperçu de la version) jusqu'à l'arrivée du journal ; l'amorcer dupliquerait son texte.
+- **Schéma** (ADR 0020 §7) : il ne redescend pas, par aucun chemin.
+  - **Entre versions concurrentes**, il se fusionne au plus grand de ceux des têtes du même type : deux appareils
+    qui résolvent les mêmes têtes gardent la même page. Deux versions au même contenu, qui ne diffèrent que par
+    le schéma, ne donnent pas de copie « version en conflit ».
+  - **À l'écriture**, le cœur ne pose jamais un schéma plus petit que celui déjà en base pour la même page et le
+    même type (`import_page_stored`). Quand il garde ainsi plus que la version appliquée, la ligne de `sync_pages`
+    est marquée à réexaminer : le passage suivant publie la page telle qu'elle est en base. C'est le cas d'une
+    version écrite au schéma 1 par un appareil qui n'avait pas encore reçu l'image, et qui gagne à l'horloge ;
+    une base y garde en plus la fiche qui cite l'image (une ligne reçue sans `content` garde le sien).
+  - **Document tenu en Yjs** : son schéma n'entre pas dans l'empreinte. La première image d'un document ne publie
+    donc pas de version de page, et ne défait pas un renommage fait ailleurs au même moment. Chaque appareil le
+    pose d'après le contenu qu'il fusionne ; quand une version arrive, il prend le plus grand de celui d'ici et
+    des têtes. Deux appareils à jour peuvent en avoir un différent tant qu'aucune version ne passe (image
+    ajoutée puis retirée entre deux passages) : sans conséquence, le contenu ne cite alors aucune image.
+  - **Appareil resté sur une version d'avant** : il garde son schéma local pour un document qu'il tient en Yjs.
+    Le schéma d'un tel document ne le protège pas ; c'est le format du journal qui le fait (§ 5). S'il republie
+    la page à son schéma, l'appareil à jour n'y répond pas.
+  - **Entrée scellée du journal intime** : elle garde le schéma avec lequel elle a été scellée, version reçue
+    comprise.
 
 ## 5. Journal des mises à jour Yjs (coffre v2)
 
@@ -202,17 +224,17 @@ a déjà (`doc_states.shared`) et compacte son journal. Forme du `Y.Doc` : fragm
 
 Texte clair, avant la compression Deflate et le scellement :
 
-| Champ             | Taille   | Valeur                                          |
-| ----------------- | -------- | ----------------------------------------------- |
-| Signature         | 4 octets | `IKJ1`                                          |
-| Format            | 2 octets | `JOURNAL_FORMAT`, gros-boutiste ; 1 aujourd'hui |
-| Nature            | 1 octet  | 0 mise à jour, 1 instantané                     |
-| Numéro            | 8 octets | `<seq>`, gros-boutiste                          |
-| Longueur appareil | 1 octet  |                                                 |
-| Appareil          | variable | identifiant de l'appareil auteur, UTF-8         |
-| Longueur document | 2 octets | gros-boutiste                                   |
-| Document          | variable | identifiant du document, UTF-8                  |
-| Mise à jour Yjs   | le reste | encodage v1                                     |
+| Champ             | Taille   | Valeur                                  |
+| ----------------- | -------- | --------------------------------------- |
+| Signature         | 4 octets | `IKJ1`                                  |
+| Format            | 2 octets | gros-boutiste ; 1 ou 2 (ci-dessous)     |
+| Nature            | 1 octet  | 0 mise à jour, 1 instantané             |
+| Numéro            | 8 octets | `<seq>`, gros-boutiste                  |
+| Longueur appareil | 1 octet  |                                         |
+| Appareil          | variable | identifiant de l'appareil auteur, UTF-8 |
+| Longueur document | 2 octets | gros-boutiste                           |
+| Document          | variable | identifiant du document, UTF-8          |
+| Mise à jour Yjs   | le reste | encodage v1                             |
 
 Un fichier n'est retenu que s'il correspond à son emplacement :
 
@@ -224,19 +246,61 @@ Un fichier n'est retenu que s'il correspond à son emplacement :
 Un fichier déplacé, renuméroté ou présenté comme un instantané est donc refusé (compté comme illisible). Un appareil
 refuse aussi d'ajouter une mise à jour qui ne se décode pas : elle bloquerait les autres.
 
+### Formats
+
+Chaque fichier porte le format que demande son document ; `JOURNAL_FORMAT` (2) est le dernier que cette version
+sait lire. La trame est la même dans les deux formats : seul le numéro change.
+
+| Format | Depuis                 | Fichiers                                                                |
+| ------ | ---------------------- | ----------------------------------------------------------------------- |
+| 1      | #100                   | tout document, carnet ou diagramme dont la page ne demande rien de plus |
+| 2      | ADR 0020 §7 (lot M1.6) | mises à jour et instantanés d'un **document à blocs au schéma 2**       |
+
+- **Pourquoi** : une version d'avant ne connaît pas l'attribut `attachment` du nœud image, et le retire en
+  modifiant le bloc ou un bloc voisin. Le schéma de la page ne l'arrête pas pour un document qu'elle tient en Yjs
+  (§ 4). Devant un fichier au format 2, elle arrête la lecture de ce journal (`newer`) : elle ne reçoit pas le
+  nœud, garde le document tel qu'il était, encore modifiable, et ses propres mises à jour (format 1) fusionnent
+  chez les autres. Une fois à jour, elle reprend après son curseur.
+- **Qui décide** : le cœur (`ydoc::update_format`, d'après le type et le schéma de la page), **à l'écriture** de
+  chaque fichier : le schéma est lu avec la différence à publier, et le même format est donné à la mise à jour
+  et au compactage qui la suit. Un appareil à jour qui a fusionné l'image d'un autre est au schéma 2 : il n'écrit
+  plus jamais ce document au format 1, ni par une mise à jour ni par un instantané. Le schéma ne redescend pas :
+  le journal d'un document passé au format 2 y reste. Une page restée au schéma 1 alors qu'elle cite déjà une
+  image (écrite avant ce lot) monte au moment où son état Yjs est amorcé, avant d'être publiée.
+- **Document sans sa page** : le format se lit sur la page. L'état Yjs d'un document dont la page est absente
+  (mise à la corbeille, suppression reçue, coffre remplacé par « rejoindre en remplaçant ») n'est pas publié :
+  on ne saurait plus dire son format, et il partirait au format 1 avec ses images. Il garde ses modifications à
+  publier ; elles partent au retour de la page, au bon format. Même règle pour les états des pages d'un carnet
+  dont le carnet est absent.
+- **Compatibilité** : une version à jour lit les deux formats. L'en-tête du coffre ne change pas (format 2), ni
+  les versions de pages (`RECORD_FORMAT` 1). Un coffre où aucun document ne cite d'image en pièce jointe ne
+  contient que des fichiers au format 1.
+- **Ce que voit l'appareil resté en arrière** : une **copie figée** du document, celle d'avant la première
+  image, encore modifiable. Rien ne le dit sur le document. Le compte rendu de chaque passage compte un journal
+  arrêté par appareil à jour qui a écrit ce document depuis (`newer`), et les réglages de synchronisation
+  l'affichent : « 2 versions d'une version plus récente d'Inkoi, en attente de mise à jour ». Ses autres pages
+  se synchronisent normalement. Constaté par un essai avec le code d'avant ce lot (commit `e7c1581`).
+- **Tests** : `journal.rs` (lecteur limité au format 1 par `Journal::reading_up_to`), et
+  `tests/attachment_image_schema.rs` (trois appareils, dont un resté en arrière ; journal compacté par les
+  passages eux-mêmes ; page à la corbeille ; version concurrente au schéma 1 ; première image contre renommage).
+
 ### Écriture
 
-`Journal::append(document, mise à jour)` écrit `<seq>.enc` de façon atomique et renvoie le numéro. Les appels d'un
-même appareil sont sérialisés par l'appelant, comme un passage de synchronisation.
+`Journal::append(document, mise à jour, format)` écrit `<seq>.enc` de façon atomique et renvoie le numéro. Un format
+que cette version ne connaît pas est refusé, sans rien écrire. Les appels d'un même appareil sont sérialisés par
+l'appelant, comme un passage de synchronisation.
 
 ### Compactage
 
-`Journal::compact(document, politique)` se déclenche au-delà de **64 mises à jour** ou de **256 Kio** de fichiers
-depuis le dernier instantané (`CompactPolicy::default()`). Il suit trois étapes :
+`Journal::compact(document, politique, format)` se déclenche au-delà de **64 mises à jour** ou de **256 Kio** de
+fichiers depuis le dernier instantané (`CompactPolicy::default()`). `format` est celui que demande le document au
+moment de compacter, comme pour une mise à jour. Il suit trois étapes :
 
 1. lire le dernier instantané et toutes les mises à jour suivantes. Si un fichier de l'appareil est illisible,
    manquant ou d'un format plus récent, rien n'est fusionné ni supprimé ;
-2. écrire l'instantané `s<n>.enc`, `n` étant le dernier numéro lu ;
+2. écrire l'instantané `s<n>.enc`, `n` étant le dernier numéro lu, au plus récent du format demandé et de ceux
+   des fichiers fusionnés (un instantané qui contient une mise à jour au format 2, ou celui d'un document passé
+   au schéma 2, est au format 2) ;
 3. **seulement ensuite**, supprimer les mises à jour 1..=n et les instantanés plus anciens.
 
 Un arrêt entre les étapes 2 et 3 ne perd rien : les fichiers restants sont couverts et seront supprimés au compactage

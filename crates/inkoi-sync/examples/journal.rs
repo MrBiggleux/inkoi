@@ -91,7 +91,7 @@ fn main() {
         txn.encode_update_v1()
     };
     let start = Instant::now();
-    writer.append(DOC, &initial).expect("mise à jour initiale");
+    writer.append(DOC, &initial, 1).expect("mise à jour initiale");
     let initial_ms = ms(start);
 
     // 10 000 modifications d'un caractère, réparties sur le document.
@@ -106,10 +106,10 @@ fn main() {
             txn.encode_update_v1()
         };
         let start = Instant::now();
-        writer.append(DOC, &update).expect("ajout");
+        writer.append(DOC, &update, 1).expect("ajout");
         appends.push(ms(start));
         let start = Instant::now();
-        if writer.compact(DOC, policy).expect("compactage").is_some() {
+        if writer.compact(DOC, policy, 1).expect("compactage").is_some() {
             compactions.push(ms(start));
         }
     }
@@ -134,7 +134,7 @@ fn main() {
         texts[0].insert(&mut txn, 0, "y");
         let update = txn.encode_update_v1();
         drop(txn);
-        writer.append(DOC, &update).expect("ajout");
+        writer.append(DOC, &update, 1).expect("ajout");
     }
     let start = Instant::now();
     let one = reader.read_remote(&mut cursors).expect("lecture");

@@ -193,6 +193,15 @@ export const pages = {
   readOnly: {
     title: 'Page d’une version plus récente d’Inkoi',
     body: 'Cette page ({kind}) a été créée par une version plus récente d’Inkoi. Elle est gardée telle quelle et se synchronise normalement : vous pouvez la renommer, la déplacer ou la mettre à la corbeille, mais son contenu ne s’ouvre qu’après une mise à jour.',
+    newerTitle: 'Page modifiée par une version plus récente d’Inkoi',
+    newerBody:
+      'Vous pouvez la lire, la renommer, la déplacer ou la mettre à la corbeille. Pour la modifier, mettez Inkoi à jour sur cet appareil.',
+    frame: 'Contenu de la page, en lecture seule',
+    loading: 'Lecture de la page…',
+    unavailable: 'Cette version d’Inkoi ne sait pas afficher son contenu.',
+    truncated: 'Affichage limité aux {shown} premières lignes sur {count}.',
+    embedded:
+      'Cette base a été modifiée par une version plus récente d’Inkoi : mettez Inkoi à jour pour la modifier.',
     update: 'Rechercher une mise à jour',
     duplicate: 'Cette page ne peut pas être dupliquée par cette version d’Inkoi',
   },

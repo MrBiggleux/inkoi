@@ -1,10 +1,11 @@
 # 0020. Images des documents : en pièces jointes, plus dans le contenu
 
 - Statut : **accepté** (29 novembre 2026 ; proposé le même jour). Complété le même jour, après le lot M1.1 :
-  § 7, anciennes versions d'Inkoi.
+  § 7, anciennes versions d'Inkoi ; puis au lot M1.6 : § 7, journal au format 2.
 - Épique : M1 « Images des documents » (`scripts/github/backlog.mjs`, [ROADMAP](../ROADMAP.md)).
-- Touche : le schéma des documents (nœud `image`), l'éditeur, tous les importeurs, tous les exports. Ne
-  change pas le format du coffre. Lié aux ADR [0003](0003-modele-de-domaine-relations-recherche.md),
+- Touche : le schéma des documents (nœud `image`), l'éditeur, tous les importeurs, tous les exports, et le
+  format des fichiers du journal du coffre pour les documents qui citent une image en pièce jointe (§ 7).
+  Ne change ni l'en-tête du coffre ni les versions de pages. Lié aux ADR [0003](0003-modele-de-domaine-relations-recherche.md),
   [0005](0005-synchronisation-crdt.md), [0007](0007-cibles-de-performance.md) et
   [0018](0018-versions-des-pages.md).
 
@@ -101,7 +102,8 @@ Contraintes qui s'appliquent (CLAUDE.md, ADR 0005, 0007, 0018) :
 
 ### 6. Ce qui ne change pas
 
-Le format du coffre, la recherche (seule la légende est indexée), les images `https:` choisies par
+L'en-tête du coffre et ses versions de pages (le format des fichiers du journal change pour certains
+documents, § 7), la recherche (seule la légende est indexée), les images `https:` choisies par
 l'utilisateur, et la règle des pièces jointes : aucune n'est supprimée. Un nettoyage des pièces jointes qui ne
 sont plus citées demandera une décision à part, avec un inventaire des références, versions comprises.
 
@@ -115,35 +117,79 @@ sont plus citées demandera une décision à part, avec un inventaire des réfé
 - le contenu d'une ligne de base, enregistré en JSON seul, le perd à la première modification ;
 - le fichier reste dans les pièces jointes : c'est le lien qui est perdu.
 
-Le garde-fou est le schéma de contenu de la page (`pages.content_schema`, ADR 0003 § 1, #94) : une version
-qui lit un schéma plus récent que celui qu'elle connaît ouvre la page en lecture seule (`readOnlyContent`)
-et ne la réécrit pas.
+Le garde-fou a deux moitiés. Le lot M1.6 a établi, par un essai sur le code d'avant, qu'une ancienne version
+ne traite pas un document de la même façon selon qu'elle le tient en Yjs ou non.
 
-- **Schéma 2.** Un document passe au schéma 2 dès que son contenu enregistré cite une image en pièce
-  jointe ; une base, dès que le contenu d'une de ses lignes en cite une. Une page qui n'en cite aucune reste
-  au schéma 1 : une ancienne version continue de la modifier.
+- **Schéma 2 de la page** (`pages.content_schema`, ADR 0003 § 1, #94). Un document passe au schéma 2 dès que
+  son contenu enregistré cite une image en pièce jointe ; une base, dès que le contenu d'une de ses lignes en
+  cite une. Une page qui n'en cite aucune reste au schéma 1 : une ancienne version continue de la modifier.
+  Une version qui reçoit un schéma plus récent que celui qu'elle connaît ouvre la page en lecture seule
+  (`readOnlyContent`) et ne la réécrit pas. Cette moitié couvre une base, une page nouvelle pour l'ancien
+  appareil et un document qu'il ne tient pas en Yjs.
+- **Format 2 du journal** (`JOURNAL_FORMAT`, #100). Pour un document qu'elle tient en Yjs, c'est-à-dire tout
+  document ouvert dans l'éditeur ou reçu d'un appareil qui l'édite, une ancienne version garde son schéma
+  local et ignore celui de la version de page reçue ; le contenu lui arrive par le journal, qui ne portait
+  pas de schéma. Les mises à jour Yjs d'un document au schéma 2 sont donc écrites au format 2 du journal :
+  l'ancienne version arrête la lecture de ce journal devant lui, comme prévu depuis #100. Elle ne reçoit pas
+  le nœud image et n'a rien à retirer.
+  - Elle travaille alors sur une **copie figée**, pas en lecture seule : le document y reste tel qu'il était
+    avant la première image, encore modifiable. Ce qu'on y écrit arrive chez les autres et fusionne ; elle
+    rattrape tout à sa mise à jour. Ses autres pages se synchronisent normalement.
+  - Le format se décide à l'écriture, d'après le schéma de la page, pour les mises à jour comme pour les
+    instantanés d'un compactage : un appareil à jour qui a fusionné l'image d'un autre n'écrit plus jamais ce
+    document au format 1.
+  - Le format se lit sur la page. Un document dont la page est absente (corbeille, suppression reçue, coffre
+    remplacé) n'est donc pas publié : il attend le retour de sa page, avec ses modifications.
+  - Pour un tel document, le schéma n'est pas à lui seul une modification de la page : il n'entre pas dans
+    son empreinte, et la première image ne publie pas de version de page. Sans cela, elle l'emporterait sur
+    un renommage fait ailleurs au même moment. Chaque appareil pose le schéma d'après le contenu qu'il
+    fusionne, et prend le plus grand quand une version de page arrive.
 - **Posé par le cœur**, à l'enregistrement, d'où que vienne l'écriture : éditeur, importeur, action
   « Alléger les pages », synchronisation, version restaurée, retour de la corbeille. Aucun lot ne peut
   l'oublier (ADR 0006).
+- **Il ne redescend pas** quand la dernière image en pièce jointe est retirée, et un journal passé au
+  format 2 y reste. Une version de la page (ADR 0018) peut encore citer l'image ; deux appareils s'accordent
+  sur le plus grand des deux schémas, sans avoir à comparer leurs contenus ; et, pour une base, redescendre
+  demanderait de relire le contenu de toutes ses lignes à chaque enregistrement d'une fiche.
+  - Par aucun chemin : le schéma écrit n'est jamais plus petit que celui déjà en base pour la même page et le
+    même type. Une version concurrente écrite au schéma 1 par un appareil qui n'a pas encore reçu l'image
+    peut gagner à l'horloge ; la page garde alors le schéma 2 (une base garde la fiche qui cite l'image) et
+    le republie. Seule une entrée scellée du journal intime prend le schéma de la version reçue, scellé avec
+    son contenu, qui la remplace en entier.
+  - Entre deux versions concurrentes, le schéma se fusionne au plus grand, et deux versions au même contenu
+    ne donnent pas de copie « version en conflit ».
 - **Avant toute écriture.** Aucune image n'est écrite en pièce jointe tant que le garde-fou n'est pas en
   place : le lot M1.6 précède les lots M1.3, M1.4 et M1.5.
-- Le schéma voyage déjà avec la page dans le coffre : son format ne change pas.
+- **Format du coffre.** L'en-tête du coffre ne change pas, ni les versions de pages, où le schéma voyage
+  déjà. Le format des fichiers du journal change pour ces documents ; un coffre où aucun document ne cite
+  d'image en pièce jointe ne contient que des fichiers au format 1 ([SYNC-FORMAT](../SYNC-FORMAT.md), § 5).
 
-Ce que cela coûte :
+Ce que cela coûte, sur un appareil resté en arrière et tant qu'Inkoi n'y est pas mis à jour :
 
-- sur un appareil resté en arrière, une page qui a reçu une image en pièce jointe ne se modifie plus tant
-  qu'Inkoi n'y est pas mis à jour ; pour une base, c'est toute la base, le schéma étant celui de la page ;
-- le message de lecture seule existe déjà ; le lot M1.6 vérifie qu'il invite à mettre Inkoi à jour.
+- **lecture seule** : une base ou une page qu'il ne tient pas en Yjs ne se modifie plus dès qu'elle a reçu
+  une image en pièce jointe ; pour une base, c'est toute la base, le schéma étant celui de la page. Le
+  message de lecture seule invite à mettre Inkoi à jour ;
+- **copie figée** : un document qu'il tient en Yjs n'y suit plus les modifications des autres. Rien ne le dit
+  sur le document ; les réglages de synchronisation comptent seulement des « versions d'une version plus
+  récente d'Inkoi, en attente de mise à jour » ;
+- une page qui a reçu puis perdu sa dernière image reste dans cet état, le schéma ne redescendant pas.
 
 Limites :
 
 - une version d'avant #94 (18 novembre 2026) ne connaît pas ce contrôle. Aucune version publiée n'est dans
   ce cas ; seule une copie compilée entre l'arrivée de la synchronisation et #94 le serait ;
-- à fixer au lot M1.6 : le schéma redescend-il quand la dernière image en pièce jointe est retirée ? Par
-  défaut, non : une version de la page (ADR 0018) peut encore la citer.
+- sur un appareil revenu à une version d'avant avec la même base, la fiche d'une ligne d'une base au schéma 2
+  peut encore être réécrite : cette version ne contrôle pas ce chemin quand les lignes sont rangées à part.
+  Son interface n'ouvre la fiche que depuis la vue d'une base dans un document ;
+- une base, ou un document que personne ne tient en Yjs, ne fusionne pas : une image ajoutée puis retirée y
+  laisse le schéma 2, et compte comme une modification de la page. Elle l'emporte sur un renommage
+  concurrent plus ancien, comme toute modification de son contenu ;
+- une base reçue au schéma 2 par une ancienne version y reste entière dans son contenu, en lecture seule ; à
+  la mise à jour d'Inkoi, ses lignes sont rangées à l'ouverture, sans que rien de ce qu'on en lit ne change.
 
-L'autre voie, ne rien écrire tant que tous les appareils du coffre ne sont pas à jour, est écartée : elle
-demande d'enregistrer la version de chaque appareil dans le coffre, ce qu'il ne fait pas.
+Deux autres voies sont écartées. Ne rien écrire tant que tous les appareils du coffre ne sont pas à jour
+demande d'enregistrer la version de chaque appareil dans le coffre, ce qu'il ne fait pas. Passer le coffre au
+format 3 dès la première image arrêterait toute synchronisation des anciens appareils, pour toutes leurs pages.
 
 ## Conséquences
 
@@ -164,8 +210,8 @@ Une PR par lot. Les tickets sont dans `scripts/github/backlog.mjs` et dans la RO
 3. **M1.3** Images ajoutées à la main en pièces jointes.
 4. **M1.4** Importeurs : images en pièces jointes, images distantes téléchargées.
 5. **M1.5** Action « Alléger les pages », avertissement de poids et mesure de performance.
-6. **M1.6** Garde-fou du § 7 : schéma 2 pour une page qui cite une image en pièce jointe, lecture seule sur
-   une ancienne version.
+6. **M1.6** Garde-fou du § 7 : schéma 2 pour une page qui cite une image en pièce jointe, journal au format 2
+   pour un tel document, lecture seule ou copie figée sur une ancienne version.
 
 Les lots M1.2 et M1.6 précèdent les lots M1.3, M1.4 et M1.5 : aucune image nouvelle ne manque dans un export,
 et aucune n'est écrite sans le garde-fou. Le lot M1.6 ne dépend que du lot M1.1.
@@ -184,3 +230,12 @@ L'auteur a accepté l'ADR le 29 novembre 2026 avec les réponses proposées aux 
 Le lot M1.1 a vérifié le point laissé ouvert à l'acceptation : une version antérieure d'Inkoi ne garde pas
 l'image d'une page au nouveau format. L'auteur a retenu le 29 novembre 2026 la lecture seule par le schéma de
 contenu de la page (§ 7), plutôt que d'attendre que tous les appareils du coffre soient à jour.
+
+## Décision prise au lot M1.6
+
+Le lot M1.6 a établi, par un essai sur le code d'avant, que le schéma 2 ne protège pas un document qu'une
+ancienne version tient en Yjs : elle garde son schéma local, reçoit le nœud image par le journal, et peut le
+réécrire. L'auteur a retenu le 29 novembre 2026 le journal au format 2 pour ces documents (§ 7), plutôt qu'un
+coffre au format 3 ou que d'accepter la limite. La phrase d'origine, « le schéma voyage déjà avec la page dans
+le coffre : son format ne change pas », était fausse sur ce point : l'en-tête du coffre ne change pas, le
+format des fichiers du journal si.

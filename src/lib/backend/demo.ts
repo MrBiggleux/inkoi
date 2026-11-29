@@ -41,7 +41,7 @@ import type { ToolLogEntry, ToolOutcome } from '../ai/tools';
 import { demoToolCatalog, demoToolReply } from './demoAiTools';
 import { createDemoMcp, MCP_CONNECTOR } from './demoMcp';
 import { createDemoGitHub, GITHUB_DEMO_ACTIONS } from './demoGitHub';
-import { currentSchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
+import { emptySchema, isKnownKind, isReadOnlyPage } from '../pageKinds';
 import { lightNotebook, mergeNotebookPages, readNotebook } from '../notebook';
 import { linkedIssues, linkedPageIds, projectLinkIds } from '../pageLinks';
 import { bookContentError, bookOutline, countWords } from '../book';
@@ -58,6 +58,7 @@ import {
 import { RECIPES_WEB_IMPORT_KEY, type WebRecipe } from '../recipes';
 import type { Recording } from '../recordings';
 import type { TranscribeLanguage, Transcript } from '../transcribe';
+import { DemoPages } from './demoSchema';
 import { BackendError } from './errors';
 import type { DatabaseContent } from '@/features/database/model';
 import type { Backend } from './index';
@@ -900,7 +901,8 @@ export interface DemoOptions {
 }
 
 export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {}): Backend {
-  const pages = new Map<string, Page>();
+  // Le schéma d'une page suit son contenu à chaque écriture, comme dans le cœur (ADR 0020 §7).
+  const pages: Map<string, Page> = new DemoPages();
   // Espaces (E1.3), même règle que le cœur : une sous-page a l'espace de son parent. Seul
   // l'espace des pages racines est gardé ; celui des autres se lit en remontant à la racine.
   const now0 = new Date().toISOString();
@@ -1012,22 +1014,99 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
     args: ['--mcp', '--data', '~/Library/Application Support/io.github.mrbiggleux.notylus'],
     tools: ['list_spaces', 'search_pages', 'list_pages', 'read_page', 'list_tasks'],
   });
-  // `?future` : une page écrite par une version plus récente (#94), pour voir son affichage.
+  // `?future` : des pages écrites par une version plus récente (#94), pour voir leur affichage.
+  // Un type inconnu (rien ne s'en affiche), puis un document et une base d'un schéma plus récent,
+  // qui se lisent sans se modifier (ADR 0020 §7).
   if (demoParam('future')) {
     const now = new Date().toISOString();
-    pages.set('demo-future', {
-      id: 'demo-future',
-      parentId: null,
-      title: 'Diaporama 2027',
-      icon: null,
-      kind: 'slides' as PageKind,
-      content: { slides: [{ id: 's1', layout: 'title', title: 'Lancement' }] },
-      schema: 1,
-      cover: null,
-      position: 0.5,
-      createdAt: now,
-      updatedAt: now,
+    const future = (
+      page: Pick<Page, 'id' | 'title' | 'icon' | 'kind' | 'content' | 'schema'>,
+      position: number,
+    ) =>
+      pages.set(page.id, {
+        ...page,
+        parentId: null,
+        cover: null,
+        position,
+        createdAt: now,
+        updatedAt: now,
+      });
+    future(
+      {
+        id: 'demo-future',
+        title: 'Diaporama 2027',
+        icon: null,
+        kind: 'slides' as PageKind,
+        content: { slides: [{ id: 's1', layout: 'title', title: 'Lancement' }] },
+        schema: 1,
+      },
+      0.5,
+    );
+    const text = (value: string) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text: value }],
     });
+    future(
+      {
+        id: 'demo-future-document',
+        title: 'Compte rendu du 12 mars',
+        icon: '📝',
+        kind: 'document',
+        content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'heading',
+              attrs: { level: 2 },
+              content: [{ type: 'text', text: 'Décisions' }],
+            },
+            text('La maquette du carnet de voyage est validée, avec ses pages à onglets.'),
+            {
+              type: 'bulletList',
+              content: [
+                'Commander le papier pointillé',
+                'Réserver l’atelier de reliure',
+                'Envoyer les épreuves',
+              ].map((item) => ({ type: 'listItem', content: [text(item)] })),
+            },
+            { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'À suivre' }] },
+            text('Prochain point dans quinze jours, après le retour de l’imprimeur.'),
+          ],
+        },
+        schema: emptySchema('document') + 2,
+      },
+      0.6,
+    );
+    future(
+      {
+        id: 'demo-future-database',
+        title: 'Inventaire de l’atelier',
+        icon: '📦',
+        kind: 'database',
+        content: {
+          properties: [
+            { id: 'title', name: 'Article', type: 'title' },
+            { id: 'stock', name: 'En stock', type: 'number' },
+            { id: 'place', name: 'Rangement', type: 'text' },
+          ],
+          rows: [
+            ['Papier pointillé A5', 240, 'Étagère haute'],
+            ['Fil de lin ciré', 12, 'Tiroir de l’établi'],
+            ['Carton gris 2 mm', 35, 'Sous la presse'],
+            ['Toile de reliure', 8, 'Armoire'],
+          ].map(([title, stock, place], i) => ({
+            id: `r${i + 1}`,
+            cells: { title, stock, place },
+            ...(i === 0 && {
+              content: { type: 'doc', content: [text('Fournisseur : papeterie du port.')] },
+            }),
+          })),
+          views: [{ id: 'v1', name: 'Tout', type: 'table' }],
+        },
+        schema: emptySchema('database') + 2,
+      },
+      0.7,
+    );
   }
   // `?journal` : quelques entrées du journal (#110), dont ce jour-là il y a un et deux ans.
   if (demoParam('journal')) {
@@ -1413,7 +1492,7 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
         icon: input.icon ?? null,
         kind: input.kind,
         content: null,
-        schema: currentSchema(input.kind),
+        schema: emptySchema(input.kind),
         cover: null,
         position: Math.max(0, ...siblings.map((p) => p.position)) + 1,
         createdAt: now,
@@ -1461,7 +1540,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
       pages.set(id, page);
       // Contenu écrit hors de l'éditeur (agenda, modèles…) : l'éditeur repartira de lui (#101).
       if (patch.content !== undefined) docUpdates.delete(id);
-      return lightPage(structuredClone(page));
+      // Relue : son schéma a pu monter avec ce contenu (`DemoPages`).
+      return lightPage(structuredClone(pages.get(id) ?? page));
     },
 
     async updatePageFields(id, patch) {
@@ -1623,6 +1703,8 @@ export function createDemoBackend({ pickFile: pick = pickFile }: DemoOptions = {
 
     async setRowContent(pageId, rowId, content) {
       const page = await getPage(pageId);
+      // Base d'une version plus récente : aucune de ses fiches n'est réécrite, comme dans le cœur.
+      if (isReadOnlyPage(page)) throw new BackendError('readOnlyContent', pageId);
       const row = findRow(page, rowId);
       if (!row) throw new BackendError('pageNotFound', `${pageId}/${rowId}`);
       if (content === null) delete row.content;

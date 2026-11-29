@@ -145,7 +145,8 @@ pub struct Page {
     pub kind: PageKind,
     #[cfg_attr(test, ts(type = "unknown"))]
     pub content: serde_json::Value,
-    /// Schéma du contenu (`content::current_schema`) ; 1 pour tout contenu d'avant #94.
+    /// Schéma du contenu, posé par le cœur à chaque écriture (`content::schema_after`) ; 1 pour
+    /// tout contenu d'avant #94.
     #[serde(default = "crate::content::first_schema")]
     pub schema: u16,
     pub position: f64,

@@ -99,8 +99,8 @@ export const sync: Messages['sync'] = {
     attachments: { one: 'attachment', other: 'attachments' },
     conflicts: { one: 'conflict', other: 'conflicts' },
     newer: {
-      one: 'change from a newer version of Inkoi, waiting for an update',
-      other: 'changes from a newer version of Inkoi, waiting for an update',
+      one: 'item written by a newer version of Inkoi: update Inkoi to receive it',
+      other: 'items written by a newer version of Inkoi: update Inkoi to receive them',
     },
   },
   devices: 'Linked devices',

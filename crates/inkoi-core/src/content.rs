@@ -10,7 +10,12 @@
 //! - un schéma plus récent que celui que cette version connaît pour son type donne aussi un
 //!   contenu en lecture seule ;
 //! - un schéma ancien se migre : carnets 1 → 2 (`notebook_pages`, #2) à l'ouverture de la base, à
-//!   l'import et au retour de la corbeille ; tous les autres types sont en 1.
+//!   l'import et au retour de la corbeille.
+//!
+//! Le schéma d'une page est **posé par ce module**, à chaque écriture de contenu
+//! ([`schema_after`]) : aucun appelant ne le choisit. Un document ou une base passe au schéma 2
+//! dès que son contenu cite une image en pièce jointe (ADR 0020 §7), et n'en redescend pas ; les
+//! autres types sont en 1, les carnets en 2.
 //!
 //! Les champs non typés sont gardés (`rest`) : relire puis réécrire une vue ne perd rien.
 
@@ -19,13 +24,27 @@ use serde_json::{Map, Value};
 
 use crate::model::PageKind;
 
-/// Schéma d'un contenu écrit avant le versionnage (et de tous les contenus de cette version).
+/// Schéma d'un contenu écrit avant le versionnage, et de tout contenu qui ne demande rien de plus.
 pub const FIRST_SCHEMA: u16 = 1;
+
+/// Schéma d'un document ou d'une base qui cite une image en pièce jointe (ADR 0020 §7) : le nœud
+/// `image` y porte un attribut `attachment`, qu'une version d'avant retire en réécrivant la page.
+pub const ATTACHMENT_IMAGE_SCHEMA: u16 = 2;
 
 /// Dernier schéma que cette version sait lire et écrire, par type de page.
 pub fn current_schema(kind: &PageKind) -> Option<u16> {
     match kind {
         // Carnets de plusieurs pages (#2).
+        PageKind::Notebook => Some(crate::notebook_pages::NOTEBOOK_SCHEMA),
+        // Images en pièces jointes (ADR 0020).
+        PageKind::Document | PageKind::Database => Some(known_attachment_image_schema()),
+        kind => kind.is_known().then_some(FIRST_SCHEMA),
+    }
+}
+
+/// Schéma d'une page neuve, sans contenu : celui que [`schema_after`] fait ensuite monter.
+pub fn empty_schema(kind: &PageKind) -> Option<u16> {
+    match kind {
         PageKind::Notebook => Some(crate::notebook_pages::NOTEBOOK_SCHEMA),
         kind => kind.is_known().then_some(FIRST_SCHEMA),
     }
@@ -34,6 +53,106 @@ pub fn current_schema(kind: &PageKind) -> Option<u16> {
 /// Le contenu de cette page peut-il être réécrit par cette version ?
 pub fn is_writable(kind: &PageKind, schema: u16) -> bool {
     current_schema(kind).is_some_and(|current| schema <= current)
+}
+
+#[cfg(not(test))]
+fn known_attachment_image_schema() -> u16 {
+    ATTACHMENT_IMAGE_SCHEMA
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests : schéma des documents et des bases que la version simulée connaît.
+    static KNOWN_SCHEMA: std::cell::Cell<u16> = const { std::cell::Cell::new(ATTACHMENT_IMAGE_SCHEMA) };
+}
+
+#[cfg(test)]
+fn known_attachment_image_schema() -> u16 {
+    KNOWN_SCHEMA.get()
+}
+
+/// Tests : exécute `f` comme une version d'Inkoi qui ne connaît, pour les documents et les bases,
+/// que le schéma `known` (1 : une version d'avant les images en pièces jointes).
+#[cfg(test)]
+pub(crate) fn as_version_knowing<T>(known: u16, f: impl FnOnce() -> T) -> T {
+    struct Restore(u16);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            KNOWN_SCHEMA.set(self.0);
+        }
+    }
+    let _restore = Restore(KNOWN_SCHEMA.replace(known));
+    f()
+}
+
+/// Le document cite-t-il une image en pièce jointe ? Un nœud `image` dont l'attribut
+/// `attachment` est un texte non vide, où qu'il soit dans l'arbre (colonnes, encadrés, listes).
+/// Un identifiant qui n'en a pas la forme compte aussi : il est gardé dans le document.
+fn cites_attachment_image(document: &Value) -> bool {
+    // Parcours sans récursion, arrêté à la première image trouvée.
+    let mut pending = vec![document];
+    while let Some(node) = pending.pop() {
+        let Some(node) = node.as_object() else { continue };
+        if node.get("type").and_then(Value::as_str) == Some("image")
+            && node
+                .get("attrs")
+                .and_then(|attrs| attrs.get("attachment"))
+                .and_then(Value::as_str)
+                .is_some_and(|id| !id.is_empty())
+        {
+            return true;
+        }
+        if let Some(Value::Array(children)) = node.get("content") {
+            pending.extend(children);
+        }
+    }
+    false
+}
+
+/// Documents ProseMirror que porte le contenu d'une page : le contenu d'un document, le contenu
+/// riche de chaque ligne d'une base (#163). Aucun pour les autres types.
+pub fn documents<'a>(kind: &PageKind, content: &'a Value) -> impl Iterator<Item = &'a Value> + 'a {
+    let whole = (*kind == PageKind::Document).then_some(content);
+    let rows = (*kind == PageKind::Database)
+        .then(|| content.get("rows").and_then(Value::as_array))
+        .flatten();
+    whole
+        .into_iter()
+        .chain(rows.into_iter().flatten().filter_map(|row| row.get("content")))
+}
+
+/// Schéma d'une page après l'écriture de `written`, les documents qu'elle reçoit ([`documents`],
+/// ou le contenu d'une seule ligne) : **la seule fonction qui en décide** (ADR 0006, ADR 0020 §7).
+///
+/// - un document ou une base passe à [`ATTACHMENT_IMAGE_SCHEMA`] dès qu'un document écrit cite
+///   une image en pièce jointe ;
+/// - le schéma ne redescend pas : une version de la page peut encore citer l'image, le journal
+///   Yjs d'un document passé au format 2 y reste (`inkoi-sync`), et savoir qu'aucune ligne d'une
+///   base n'en cite plus demanderait de toutes les relire à chaque enregistrement d'une fiche ;
+/// - tout autre cas garde `previous` : un schéma que cette version ne connaît pas, un autre
+///   type, une entrée scellée du journal (son contenu en clair passe ici avant d'être scellé).
+///
+/// Une page déjà au schéma 2 ne relit rien : `written` n'est parcouru que tant qu'elle est en 1.
+pub fn schema_after<'a>(kind: &PageKind, previous: u16, written: impl IntoIterator<Item = &'a Value>) -> u16 {
+    if can_rise(kind, previous) && written.into_iter().any(cites_attachment_image) {
+        ATTACHMENT_IMAGE_SCHEMA
+    } else {
+        previous
+    }
+}
+
+/// Un contenu peut-il encore faire monter le schéma de cette page ? Faux : inutile de le lire.
+pub(crate) fn can_rise(kind: &PageKind, schema: u16) -> bool {
+    schema_merges(kind) && schema < ATTACHMENT_IMAGE_SCHEMA
+}
+
+/// Types dont le schéma ne redescend pas et se fusionne au plus grand entre deux versions d'une
+/// page (ADR 0020 §7) : documents et bases, dont la forme ne change pas d'un schéma à l'autre (le
+/// schéma 2 dit seulement qu'un nœud image peut porter un attribut de plus). Un carnet, lui,
+/// change de forme entre ses schémas 1 et 2 : son schéma suit toujours son contenu, et une
+/// version reçue au schéma 1 est convertie, jamais étiquetée 2.
+pub fn schema_merges(kind: &PageKind) -> bool {
+    matches!(kind, PageKind::Document | PageKind::Database)
 }
 
 /// Valeur par défaut de `Page.schema` (serde).
@@ -379,12 +498,168 @@ mod tests {
         assert_eq!(project.to_value(), raw);
         // Un schéma plus récent que celui connu : même règle, même pour un type connu.
         let doc = json!({ "type": "doc", "content": [] });
-        assert!(PageContent::read(&PageKind::Document, 2, &doc).unwrap().is_read_only());
+        assert!(!PageContent::read(&PageKind::Document, 2, &doc).unwrap().is_read_only());
+        assert!(PageContent::read(&PageKind::Document, 3, &doc).unwrap().is_read_only());
+        assert!(PageContent::read(&PageKind::Diagram, 2, &json!({}))
+            .unwrap()
+            .is_read_only());
         // Même un contenu de forme inattendue est gardé (il n'est pas à nous de juger).
         assert!(PageContent::read(&PageKind::Unknown("x".into()), 1, &json!("texte"))
             .unwrap()
             .is_read_only());
         assert!(is_writable(&PageKind::Notebook, 1));
         assert!(!is_writable(&PageKind::Unknown("journal".into()), 1));
+    }
+
+    fn image(attrs: Value) -> Value {
+        json!({ "type": "image", "attrs": attrs })
+    }
+
+    fn doc_of(blocks: Vec<Value>) -> Value {
+        json!({ "type": "doc", "content": blocks })
+    }
+
+    const FILE: &str = "0f8fad5b-d9cb-469f-a165-70867728950e.png";
+
+    /// ADR 0020 §7 : la règle, pour un document.
+    #[test]
+    fn a_document_asks_for_schema_2_when_it_cites_an_attachment_image() {
+        let after = |content: &Value| schema_after(&PageKind::Document, 1, documents(&PageKind::Document, content));
+        let text = json!({ "type": "paragraph", "content": [{ "type": "text", "text": "attachment" }] });
+        // Rien qui demande plus que le schéma 1.
+        for content in [
+            Value::Null,
+            doc_of(vec![]),
+            doc_of(vec![text.clone()]),
+            doc_of(vec![image(json!({ "src": "https://exemple.fr/a.png" }))]),
+            doc_of(vec![image(
+                json!({ "src": "data:image/png;base64,AAAA", "attachment": null }),
+            )]),
+            doc_of(vec![image(json!({ "attachment": "" }))]),
+            doc_of(vec![json!({ "type": "image" })]),
+            // Pièce jointe ordinaire (fichier) : un autre nœud, connu de toutes les versions.
+            doc_of(vec![
+                json!({ "type": "attachment", "attrs": { "id": FILE, "attachment": FILE } }),
+            ]),
+        ] {
+            assert_eq!(after(&content), 1, "{content}");
+        }
+        // Une image en pièce jointe, où qu'elle soit dans l'arbre.
+        let cited = image(json!({ "attachment": FILE, "caption": "Vue" }));
+        let nested = |node: Value| {
+            doc_of(vec![
+                text.clone(),
+                json!({ "type": "columns", "content": [
+                    { "type": "column", "content": [{ "type": "callout", "content": [
+                        { "type": "bulletList", "content": [{ "type": "listItem", "content": [node] }] }
+                    ] }] },
+                    { "type": "column", "content": [text.clone()] },
+                ] }),
+            ])
+        };
+        for content in [
+            doc_of(vec![cited.clone()]),
+            doc_of(vec![text.clone(), cited.clone()]),
+            nested(cited.clone()),
+            // Les deux à la fois, ou un identifiant qui n'en a pas la forme : gardés dans le document.
+            doc_of(vec![image(
+                json!({ "src": "https://exemple.fr/a.png", "attachment": FILE }),
+            )]),
+            doc_of(vec![image(json!({ "attachment": "../ailleurs" }))]),
+        ] {
+            assert_eq!(after(&content), ATTACHMENT_IMAGE_SCHEMA, "{content}");
+        }
+        assert_eq!(after(&nested(text.clone())), 1);
+    }
+
+    /// La règle pour une base : le contenu riche de ses lignes ; et ce qui ne bouge jamais.
+    #[test]
+    fn a_database_follows_its_rows_and_the_schema_never_goes_down() {
+        let after =
+            |kind: &PageKind, previous: u16, content: &Value| schema_after(kind, previous, documents(kind, content));
+        let cited = doc_of(vec![image(json!({ "attachment": FILE }))]);
+        let plain = doc_of(vec![json!({ "type": "paragraph" })]);
+        let base = |rows: Value| json!({ "properties": [], "rows": rows, "views": [] });
+        assert_eq!(after(&PageKind::Database, 1, &base(json!([]))), 1);
+        assert_eq!(
+            after(
+                &PageKind::Database,
+                1,
+                &base(json!([{ "id": "r1" }, { "id": "r2", "content": plain }]))
+            ),
+            1
+        );
+        assert_eq!(
+            after(
+                &PageKind::Database,
+                1,
+                &base(json!([{ "id": "r1" }, { "id": "r2", "content": cited }]))
+            ),
+            ATTACHMENT_IMAGE_SCHEMA
+        );
+        // Le contenu d'une seule ligne, écrit à part (`set_row_content`).
+        assert_eq!(
+            schema_after(&PageKind::Database, 1, Some(&cited)),
+            ATTACHMENT_IMAGE_SCHEMA
+        );
+        assert_eq!(schema_after(&PageKind::Database, 1, Some(&plain)), 1);
+        assert_eq!(schema_after(&PageKind::Database, 1, None), 1);
+
+        // Il ne redescend pas, et un schéma inconnu de cette version n'est jamais touché.
+        assert_eq!(after(&PageKind::Document, 2, &plain), 2);
+        assert_eq!(after(&PageKind::Document, 7, &cited), 7);
+        assert_eq!(after(&PageKind::Database, 2, &base(json!([]))), 2);
+        // Les autres types gardent le leur, même avec un contenu qui ressemble à un document.
+        for kind in PageKind::KNOWN {
+            if matches!(kind, PageKind::Document | PageKind::Database) {
+                continue;
+            }
+            let own = empty_schema(&kind).unwrap();
+            assert_eq!(after(&kind, own, &cited), own, "{kind:?}");
+            assert_eq!(schema_after(&kind, own, Some(&cited)), own, "{kind:?}");
+        }
+        assert_eq!(after(&PageKind::Unknown("slides".into()), 4, &cited), 4);
+    }
+
+    /// Suite de cas partagée avec le moteur de démonstration (`demoSchema.test.ts`) : les deux
+    /// posent le même schéma.
+    #[test]
+    fn shared_schema_cases() {
+        let fixture: Value = serde_json::from_str(include_str!("../tests/fixtures/content_schema_cases.json")).unwrap();
+        let cases = fixture["cases"].as_array().unwrap();
+        assert!(cases.len() >= 15);
+        for case in cases {
+            let kind = PageKind::parse(case["kind"].as_str().unwrap());
+            let previous = case["previous"].as_u64().unwrap() as u16;
+            assert_eq!(
+                u64::from(schema_after(&kind, previous, documents(&kind, &case["content"]))),
+                case["schema"].as_u64().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
+
+    /// Ce que cette version connaît, et d'où part une page neuve.
+    #[test]
+    fn known_and_empty_schemas() {
+        for kind in PageKind::KNOWN {
+            let (known, empty) = (current_schema(&kind).unwrap(), empty_schema(&kind).unwrap());
+            let expected = match kind {
+                PageKind::Document | PageKind::Database => (2, 1),
+                PageKind::Notebook => (2, 2),
+                _ => (1, 1),
+            };
+            assert_eq!((known, empty), expected, "{kind:?}");
+            assert!(is_writable(&kind, empty));
+        }
+        assert_eq!(empty_schema(&PageKind::Unknown("slides".into())), None);
+        // Une version d'avant les images en pièces jointes : schéma 1 seul connu.
+        as_version_knowing(1, || {
+            assert!(is_writable(&PageKind::Document, 1) && is_writable(&PageKind::Database, 1));
+            assert!(!is_writable(&PageKind::Document, 2) && !is_writable(&PageKind::Database, 2));
+            assert!(is_writable(&PageKind::Notebook, 2));
+        });
+        assert!(is_writable(&PageKind::Document, 2));
     }
 }

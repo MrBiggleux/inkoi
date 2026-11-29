@@ -13,7 +13,7 @@ export const errors = {
   pageExists: 'Cette page existe déjà : elle est revenue entre-temps (synchronisation ou import)',
   corruptContent: 'Contenu de la page illisible, mis de côté sans être modifié',
   readOnlyContent:
-    'Page créée par une version plus récente d’Inkoi : son contenu ne peut pas être modifié ici',
+    'Page créée ou modifiée par une version plus récente d’Inkoi : mettez Inkoi à jour pour la modifier',
   unknownKind: 'Type de page inconnu de cette version d’Inkoi',
   invalidContent: 'Contenu refusé : il ne correspond pas au type de la page',
   journalLocked: 'Le journal est verrouillé : déverrouillez-le pour lire ou modifier cette entrée',

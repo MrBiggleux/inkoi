@@ -9,7 +9,7 @@ export const errors: Messages['errors'] = {
   pageExists: 'Ova stranica već postoji: u međuvremenu se vratila (sinhronizacija ili uvoz)',
   corruptContent: 'Nečitljiv sadržaj stranice, sklonjen bez izmena',
   readOnlyContent:
-    'Stranicu je napravila novija verzija Inkoija: njen sadržaj se ovde ne može menjati',
+    'Stranicu je napravila ili izmenila novija verzija Inkoija: ažurirajte Inkoi da biste je menjali',
   unknownKind: 'Ova verzija Inkoija ne poznaje ovaj tip stranice',
   invalidContent: 'Sadržaj odbijen: ne odgovara tipu stranice',
   journalLocked: 'Dnevnik je zaključan: otključajte ga da biste čitali ili menjali ovaj unos',

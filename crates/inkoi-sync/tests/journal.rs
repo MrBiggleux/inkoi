@@ -48,7 +48,7 @@ impl Device {
             text.insert(&mut txn, at, insert);
             txn.encode_update_v1()
         };
-        journal.append(DOC, &update).unwrap()
+        journal.append(DOC, &update, 1).unwrap()
     }
 
     /// Lit le coffre et applique ce qui est arrivé.
@@ -157,7 +157,7 @@ fn compaction_keeps_the_document_and_shrinks_the_log() {
     let mut compactions = 0;
     for i in 5..95 {
         a.edit(&ja, i, if i % 2 == 0 { "y" } else { "z" });
-        if let Some(c) = ja.compact(DOC, policy).unwrap() {
+        if let Some(c) = ja.compact(DOC, policy, 1).unwrap() {
             assert_eq!(c.seq, u64::from(i) + 1);
             compactions += 1;
         }
@@ -204,13 +204,13 @@ fn small_logs_are_not_compacted() {
     let ja = Journal::new(dir.path(), &vault, A);
     let a = Device::new(A, 1);
     a.edit(&ja, 0, "court");
-    assert_eq!(ja.compact(DOC, CompactPolicy::default()).unwrap(), None);
+    assert_eq!(ja.compact(DOC, CompactPolicy::default(), 1).unwrap(), None);
     // La taille compte aussi.
     let by_size = CompactPolicy {
         max_updates: 1000,
         max_bytes: 1,
     };
-    let done = ja.compact(DOC, by_size).unwrap().unwrap();
+    let done = ja.compact(DOC, by_size, 1).unwrap().unwrap();
     assert_eq!((done.seq, done.merged, done.removed), (1, 1, 1));
     // Numéros toujours croissants après un compactage.
     assert_eq!(a.edit(&ja, 0, "!"), 2);

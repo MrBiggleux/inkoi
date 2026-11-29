@@ -29,6 +29,7 @@ use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 
 use chrono::{DateTime, Utc};
+use inkoi_core::content::schema_merges;
 pub use inkoi_core::is_attachment_id;
 use inkoi_core::{ydoc, Database, JournalEnvelope, Page, PageMeta, SpaceState, SqliteStore, SyncRow};
 use serde::Serialize;
@@ -38,7 +39,7 @@ use crate::crypto::{Vault, VaultHeader, VAULT_FORMAT};
 use crate::error::{Result, SyncError};
 use crate::journal::{CompactPolicy, Cursors, Journal};
 use crate::record::{
-    body_hash_with, content_hash, content_hash_in, open_attachment, open_json, published_space, record_format,
+    content_hash, content_hash_at, content_hash_in, open_attachment, open_json, published_space, record_format,
     seal_attachment, seal_json, DeviceInfo, PageRecord, RECORD_FORMAT,
 };
 use crate::vv::{compare, merge, Causality, VersionVector};
@@ -251,11 +252,15 @@ impl Candidate<'_> {
 
 /// Deux corps de page qui ne justifient pas de copie : deux documents tenus en Yjs (ils
 /// fusionnent), ou le même contenu (attributs nuls et ordre des marques mis à part quand l'un
-/// des deux vient de Yjs, #101).
+/// des deux vient de Yjs, #101). Le schéma d'un document ou d'une base n'en fait pas partie
+/// (ADR 0020 §7) : il se fusionne au plus grand, et deux versions au même contenu ne donnent pas
+/// une copie identique. Celui des autres types compte, comme avant.
 fn same_body(a: &Page, a_yjs: bool, b: &Page, b_yjs: bool) -> bool {
     match (a_yjs, b_yjs) {
         (true, true) => a.kind == b.kind,
-        (false, false) => body_hash_with(a, false) == body_hash_with(b, false),
+        (false, false) => {
+            a.kind == b.kind && a.content == b.content && (schema_merges(&a.kind) || a.schema == b.schema)
+        }
         _ => a.kind == b.kind && ydoc::normalize(&a.content) == ydoc::normalize(&b.content),
     }
 }
@@ -743,16 +748,43 @@ fn resolve(
     // Document tenu en Yjs ici (#101) : son contenu ne vient jamais d'une version, il fusionne
     // par le journal. Une version plus ancienne qui l'emporterait (appareil pas encore à jour)
     // ne donne que ses métadonnées ; son contenu, s'il diffère, devient une copie.
+    //
+    // Schéma d'un document ou d'une base (ADR 0020 §7) : il ne redescend pas, et se fusionne au
+    // plus grand de ceux des têtes du même type. Deux appareils qui résolvent les mêmes têtes
+    // gardent ainsi la même page. Pour un document tenu en Yjs, celui d'ici compte aussi : il suit
+    // le contenu d'ici, et celui de la version reçue peut le devancer (image ajoutée ailleurs,
+    // journal pas encore arrivé) ou rester en arrière (appareil sur une version d'avant, qui garde
+    // le sien). Une entrée scellée du journal garde son schéma, scellé avec son contenu, et les
+    // autres types le leur : un carnet change de forme d'un schéma à l'autre.
+    let merges = |p: &Page| schema_merges(&p.kind) && !inkoi_core::journal::is_sealed(&p.content);
+    let merged_schema = |own: u16, kind: &inkoi_core::PageKind| {
+        heads
+            .iter()
+            .filter_map(|h| h.page)
+            .filter(|p| p.kind == *kind && merges(p))
+            .fold(own, |top, p| top.max(p.schema))
+    };
     let keep_local = local.yjs && local.page.is_some();
     let kept: Option<Page> = match (winner.page, local.page.as_ref()) {
         (Some(w), Some(l)) if keep_local => Some(Page {
             content: l.content.clone(),
             kind: l.kind.clone(),
-            schema: l.schema,
+            schema: match (schema_merges(&l.kind), l.kind == w.kind) {
+                (true, _) => merged_schema(l.schema, &l.kind),
+                // Carnet, diagramme : le plus grand des deux, comme avant ce lot.
+                (false, true) => l.schema.max(w.schema),
+                (false, false) => l.schema,
+            },
+            ..w.clone()
+        }),
+        (Some(w), _) if merges(w) => Some(Page {
+            schema: merged_schema(w.schema, &w.kind),
             ..w.clone()
         }),
         (page, _) => page.cloned(),
     };
+    // La page gardée n'est pas la version retenue telle quelle : contenu d'ici, ou schéma fusionné.
+    let kept_differs = keep_local || kept.as_ref().map(|p| p.schema) != winner.page.map(|p| p.schema);
     let yjs = winner.yjs || keep_local;
     let body = kept.as_ref();
     let differs = |h: &Candidate| match (body, h.page) {
@@ -803,7 +835,14 @@ fn resolve(
             let copy_row = row(&copy.id, &vv, Some(&copy), &hash);
             out.copies.push((copy, copy_row));
         }
-        if copy_id.is_some() || heads.iter().any(|h| h.hash != winner.hash) {
+        // Signalé seulement si les versions diffèrent par autre chose que leur schéma.
+        let at_merged_schema = |c: &Candidate| match (c.page, kept.as_ref()) {
+            (Some(p), Some(k)) if p.kind == k.kind && merges(p) => {
+                content_hash_at(c.page, c.meta, c.yjs, c.space, k.schema)
+            }
+            _ => c.hash.clone(),
+        };
+        if copy_id.is_some() || heads.iter().any(|h| at_merged_schema(h) != at_merged_schema(winner)) {
             let title = kept
                 .as_ref()
                 .or(heads.iter().find_map(|h| h.page))
@@ -817,8 +856,11 @@ fn resolve(
         }
     }
 
-    // Contenu local gardé à la place de celui d'une version non Yjs : empreinte de la fusion.
-    let hash = if keep_local && !winner.yjs {
+    // Page gardée ici qui diffère de la version retenue (contenu d'une version non Yjs, type ou
+    // schéma d'un appareil resté en arrière) : empreinte de la fusion, celle de la page qui sera
+    // en base. Avec l'empreinte reçue, la page paraîtrait modifiée au passage suivant et les deux
+    // appareils se la renverraient sans fin.
+    let hash = if kept_differs {
         content_hash_in(kept.as_ref(), winner.meta, yjs, winner.space)
     } else {
         winner.hash.clone()
@@ -943,7 +985,18 @@ fn apply(
         ready.sort();
         for id in ready {
             if let Some(page) = pending.remove(id) {
-                import_with_doc_state(store, page, yjs_pages.contains(id))?;
+                let schema = import_with_doc_state(store, page, yjs_pages.contains(id))?;
+                // Le cœur a gardé un schéma plus haut que celui de la version appliquée (il ne
+                // redescend pas, ADR 0020 §7) : la page en base n'est pas cette version. Elle est
+                // réexaminée au passage suivant, qui publie ce qu'elle est vraiment.
+                if schema != page.schema && schema_merges(&page.kind) {
+                    if let Some(row) = plan.pages.get(id).and_then(|p| p.row.as_ref()) {
+                        store.put_sync_row(&SyncRow {
+                            updated_at: String::new(),
+                            ..row.clone()
+                        })?;
+                    }
+                }
                 report.changed.push(id.to_owned());
             }
         }
@@ -973,10 +1026,13 @@ fn apply(
 /// Écrit une page reçue. Le contenu d'un document qui a un état Yjs ici vient de cet état (#101) :
 /// celui de la page s'il existe, sinon celui que l'état donne. Un document tenu en Yjs ailleurs,
 /// sans état ici, attend son journal (lecture seule jusque-là : l'amorcer dupliquerait son texte).
-fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_core::Result<()> {
+///
+/// Renvoie le schéma que le cœur a écrit (ADR 0020 §7) : au moins celui de la page, plus si la
+/// page en base en avait un plus grand ou si son contenu le demande.
+fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_core::Result<u16> {
     // Entrée scellée du journal (#111) : écrite telle quelle, sans état Yjs.
     if inkoi_core::journal::is_sealed(&page.content) {
-        return store.import_page(page);
+        return store.import_page_stored(page);
     }
     match store.doc_awaiting(&page.id)? {
         Some(false) => {
@@ -985,16 +1041,16 @@ fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_c
                 Err(_) => store.doc_content(&page.id)?,
             };
             match content {
-                Some(content) => store.import_page(&Page {
+                Some(content) => store.import_page_stored(&Page {
                     content,
                     ..page.clone()
                 }),
-                None => store.import_page(page),
+                None => store.import_page_stored(page),
             }
         }
-        Some(true) => store.import_page(page),
+        Some(true) => store.import_page_stored(page),
         None => {
-            store.import_page(page)?;
+            let schema = store.import_page_stored(page)?;
             if yjs
                 && matches!(
                     page.kind,
@@ -1003,7 +1059,7 @@ fn import_with_doc_state(store: &SqliteStore, page: &Page, yjs: bool) -> inkoi_c
             {
                 store.await_doc_state(&page.id)?;
             }
-            Ok(())
+            Ok(schema)
         }
     }
 }
@@ -1039,9 +1095,10 @@ fn push_docs(store: &Mutex<SqliteStore>, options: &SyncOptions, report: &mut Syn
     let pushes = lock()?.doc_pushes()?;
     let journal = Journal::new(options.root, options.vault, options.device);
     for push in pushes {
-        journal.append(&push.page_id, &push.update)?;
+        // Document au schéma 2 (ADR 0020 §7) : format 2, devant lequel une version d'avant s'arrête.
+        journal.append(&push.page_id, &push.update, push.format)?;
         lock()?.doc_published(&push)?;
-        journal.compact(&push.page_id, CompactPolicy::default())?;
+        journal.compact(&push.page_id, CompactPolicy::default(), push.format)?;
         report.docs_sent += 1;
     }
     Ok(())

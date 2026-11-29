@@ -110,6 +110,35 @@ pub fn content_hash_with(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool
 /// « Personnel » : les empreintes d'avant les espaces ne changent pas, et aucune page n'est
 /// renvoyée pour rien après la mise à jour.
 pub fn content_hash_in(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool, space: Option<&str>) -> String {
+    content_hash_at(
+        page,
+        meta,
+        yjs,
+        space,
+        page.map_or(inkoi_core::FIRST_SCHEMA, |p| p.schema),
+    )
+}
+
+/// Le schéma entre-t-il dans les empreintes de cette version ? Au-delà de 1 seulement : les
+/// empreintes d'avant #94 ne changent pas. Jamais pour un document tenu en Yjs (ADR 0020 §7) :
+/// son schéma suit son contenu, qui fusionne par le journal, et chaque appareil le pose lui-même.
+/// Sinon la première image d'un document publierait une version de page, qui l'emporterait sur
+/// un renommage fait ailleurs au même moment. Carnets et diagrammes gardent leur empreinte.
+fn hashed_schema(kind: &inkoi_core::PageKind, schema: u16, yjs: bool) -> Option<u16> {
+    let merged_by_journal = yjs && *kind == inkoi_core::PageKind::Document;
+    (schema != inkoi_core::FIRST_SCHEMA && !merged_by_journal).then_some(schema)
+}
+
+/// [`content_hash_in`] au schéma `schema` plutôt qu'à celui de la page : ce que vaudrait cette
+/// version une fois son schéma fusionné au plus grand (deux versions qui ne diffèrent que par le
+/// schéma ne sont pas en conflit).
+pub fn content_hash_at(
+    page: Option<&Page>,
+    meta: Option<&PageMeta>,
+    yjs: bool,
+    space: Option<&str>,
+    schema: u16,
+) -> String {
     match page {
         None => "supprimée".into(),
         Some(p) => {
@@ -122,9 +151,8 @@ pub fn content_hash_in(page: Option<&Page>, meta: Option<&PageMeta>, yjs: bool, 
                 "content": hashed_content(p, yjs),
                 "position": p.position,
             });
-            // Le schéma n'y entre qu'au-delà de 1 : les empreintes d'avant #94 ne changent pas.
-            if p.schema != inkoi_core::FIRST_SCHEMA {
-                value["schema"] = p.schema.into();
+            if let Some(schema) = hashed_schema(&p.kind, schema, yjs) {
+                value["schema"] = schema.into();
             }
             if let Some(meta) = meta.filter(|m| !is_default_meta(m)) {
                 value["meta"] = serde_json::json!({
@@ -154,8 +182,8 @@ pub fn body_hash(page: &Page) -> String {
 /// [`body_hash`] : deux documents tenus en Yjs ne demandent jamais de copie, leurs corps fusionnent.
 pub fn body_hash_with(page: &Page, yjs: bool) -> String {
     let mut value = serde_json::json!({ "kind": page.kind, "content": hashed_content(page, yjs) });
-    if page.schema != inkoi_core::FIRST_SCHEMA {
-        value["schema"] = page.schema.into();
+    if let Some(schema) = hashed_schema(&page.kind, page.schema, yjs) {
+        value["schema"] = schema.into();
     }
     digest(&value)
 }
@@ -369,6 +397,28 @@ mod tests {
         let b = Page { schema: 2, ..a.clone() };
         assert_ne!(content_hash(Some(&b), None), unchanged);
         assert_ne!(body_hash(&b), body_hash(&a));
+        // Document tenu en Yjs (ADR 0020 §7) : son schéma n'est pas une modification de la page.
+        assert_eq!(
+            content_hash_with(Some(&b), None, true),
+            content_hash_with(Some(&a), None, true)
+        );
+        assert_eq!(body_hash_with(&b, true), body_hash_with(&a, true));
+        // Un carnet tenu en Yjs garde son schéma dans l'empreinte, comme avant.
+        let notebook = |schema| Page {
+            kind: PageKind::Notebook,
+            schema,
+            ..a.clone()
+        };
+        assert_ne!(
+            content_hash_with(Some(&notebook(2)), None, true),
+            content_hash_with(Some(&notebook(1)), None, true)
+        );
+        // L'empreinte d'une version à un autre schéma que le sien : celle de sa fusion.
+        assert_eq!(
+            content_hash_at(Some(&a), None, false, None, 2),
+            content_hash(Some(&b), None)
+        );
+        assert_eq!(content_hash_at(Some(&b), None, false, None, 1), unchanged);
         // Type inconnu : gardé dans l'empreinte comme dans la version.
         let c = Page {
             kind: PageKind::Unknown("slides".into()),

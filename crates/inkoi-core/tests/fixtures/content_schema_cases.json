@@ -1,0 +1,206 @@
+{
+  "about": "Schéma d'une page après l'écriture d'un contenu (ADR 0020 §7) : `content::schema_after` dans le cœur, et son approximation dans le moteur de démonstration (`src/lib/backend/demoSchema.ts`). `previous` : schéma de la page avant l'écriture ; `schema` : celui d'après.",
+  "cases": [
+    { "name": "page vierge", "kind": "document", "previous": 1, "content": null, "schema": 1 },
+    {
+      "name": "texte seul, même s'il contient le mot",
+      "kind": "document",
+      "previous": 1,
+      "content": {
+        "type": "doc",
+        "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "attachment" }] }]
+      },
+      "schema": 1
+    },
+    {
+      "name": "image par son adresse",
+      "kind": "document",
+      "previous": 1,
+      "content": { "type": "doc", "content": [{ "type": "image", "attrs": { "src": "https://exemple.fr/a.png" } }] },
+      "schema": 1
+    },
+    {
+      "name": "image incorporée, attribut nul",
+      "kind": "document",
+      "previous": 1,
+      "content": {
+        "type": "doc",
+        "content": [{ "type": "image", "attrs": { "src": "data:image/png;base64,AAAA", "attachment": null } }]
+      },
+      "schema": 1
+    },
+    {
+      "name": "attribut vide",
+      "kind": "document",
+      "previous": 1,
+      "content": { "type": "doc", "content": [{ "type": "image", "attrs": { "attachment": "" } }] },
+      "schema": 1
+    },
+    {
+      "name": "pièce jointe ordinaire (fichier)",
+      "kind": "document",
+      "previous": 1,
+      "content": {
+        "type": "doc",
+        "content": [{ "type": "attachment", "attrs": { "id": "plan.pdf", "attachment": "plan.pdf" } }]
+      },
+      "schema": 1
+    },
+    {
+      "name": "image en pièce jointe",
+      "kind": "document",
+      "previous": 1,
+      "content": {
+        "type": "doc",
+        "content": [
+          { "type": "paragraph" },
+          { "type": "image", "attrs": { "attachment": "0f8fad5b-d9cb-469f-a165-70867728950e.png", "caption": "Vue" } }
+        ]
+      },
+      "schema": 2
+    },
+    {
+      "name": "image en pièce jointe au fond d'une colonne, d'un encadré et d'une liste",
+      "kind": "document",
+      "previous": 1,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "columns",
+            "content": [
+              {
+                "type": "column",
+                "content": [
+                  {
+                    "type": "callout",
+                    "content": [
+                      {
+                        "type": "bulletList",
+                        "content": [
+                          {
+                            "type": "listItem",
+                            "content": [
+                              { "type": "image", "attrs": { "attachment": "0f8fad5b-d9cb-469f-a165-70867728950e.png" } }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              { "type": "column", "content": [{ "type": "paragraph" }] }
+            ]
+          }
+        ]
+      },
+      "schema": 2
+    },
+    {
+      "name": "adresse et pièce jointe à la fois",
+      "kind": "document",
+      "previous": 1,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "image",
+            "attrs": { "src": "https://exemple.fr/a.png", "attachment": "0f8fad5b-d9cb-469f-a165-70867728950e.png" }
+          }
+        ]
+      },
+      "schema": 2
+    },
+    {
+      "name": "identifiant qui n'en a pas la forme : gardé dans le document, donc protégé",
+      "kind": "document",
+      "previous": 1,
+      "content": { "type": "doc", "content": [{ "type": "image", "attrs": { "attachment": "../ailleurs" } }] },
+      "schema": 2
+    },
+    {
+      "name": "dernière image retirée : le schéma ne redescend pas",
+      "kind": "document",
+      "previous": 2,
+      "content": { "type": "doc", "content": [{ "type": "paragraph" }] },
+      "schema": 2
+    },
+    {
+      "name": "schéma d'une version plus récente : jamais touché",
+      "kind": "document",
+      "previous": 7,
+      "content": {
+        "type": "doc",
+        "content": [{ "type": "image", "attrs": { "attachment": "0f8fad5b-d9cb-469f-a165-70867728950e.png" } }]
+      },
+      "schema": 7
+    },
+    {
+      "name": "base sans contenu de ligne",
+      "kind": "database",
+      "previous": 1,
+      "content": { "properties": [], "rows": [{ "id": "r1", "cells": {} }], "views": [] },
+      "schema": 1
+    },
+    {
+      "name": "base dont une fiche est un simple texte",
+      "kind": "database",
+      "previous": 1,
+      "content": {
+        "properties": [],
+        "rows": [
+          { "id": "r1", "cells": {} },
+          { "id": "r2", "cells": {}, "content": { "type": "doc", "content": [{ "type": "paragraph" }] } }
+        ],
+        "views": []
+      },
+      "schema": 1
+    },
+    {
+      "name": "base dont une fiche cite une image en pièce jointe",
+      "kind": "database",
+      "previous": 1,
+      "content": {
+        "properties": [],
+        "rows": [
+          { "id": "r1", "cells": {} },
+          {
+            "id": "r2",
+            "cells": {},
+            "content": {
+              "type": "doc",
+              "content": [{ "type": "image", "attrs": { "attachment": "0f8fad5b-d9cb-469f-a165-70867728950e.png" } }]
+            }
+          }
+        ],
+        "views": []
+      },
+      "schema": 2
+    },
+    {
+      "name": "base déjà au schéma 2, fiche vidée",
+      "kind": "database",
+      "previous": 2,
+      "content": { "properties": [], "rows": [{ "id": "r1", "cells": {}, "content": null }], "views": [] },
+      "schema": 2
+    },
+    {
+      "name": "un autre type garde son schéma, même avec un contenu qui ressemble à un document",
+      "kind": "spreadsheet",
+      "previous": 1,
+      "content": {
+        "type": "doc",
+        "content": [{ "type": "image", "attrs": { "attachment": "0f8fad5b-d9cb-469f-a165-70867728950e.png" } }]
+      },
+      "schema": 1
+    },
+    {
+      "name": "carnet : toujours au sien",
+      "kind": "notebook",
+      "previous": 2,
+      "content": { "paper": "dotted", "pages": [] },
+      "schema": 2
+    }
+  ]
+}

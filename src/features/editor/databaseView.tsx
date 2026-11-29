@@ -6,6 +6,7 @@ import { PageIcon } from '@/components/PageIcon';
 import type { DatabaseContent, ViewType } from '@/features/database/model';
 import { addView, readDatabase } from '@/features/database/ops';
 import { backend } from '@/lib/backend';
+import { isReadOnlyPage } from '@/lib/pageKinds';
 import type { Page } from '@/lib/types';
 import { useWorkspace } from '@/store/workspace';
 import { currentPageId } from './pageLinks';
@@ -85,6 +86,8 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
   /** Choisit la base ; une vue du type demandé (kanban…) est ajoutée si elle n'existe pas. */
   const pick = async (id: string) => {
     const source = await backend.getPage(id);
+    // Base d'une version plus récente : citée telle quelle, sans lui ajouter de vue.
+    if (isReadOnlyPage(source)) return updateAttributes({ pageId: id, viewId: null });
     const { db, viewId } = ensureView(source.content, prefer);
     if (db !== source.content) await useWorkspace.getState().update(id, { content: db });
     updateAttributes({ pageId: id, viewId });
@@ -127,7 +130,11 @@ function DatabaseInlineView({ node, updateAttributes, editor, selected }: ReactN
           {summary && <ExternalLink size={13} />}
         </button>
       </div>
-      {summary && page ? (
+      {summary && page && isReadOnlyPage(page) ? (
+        // Base d'une version plus récente (#94, ADR 0020 §7) : aucune vue modifiable ici ; le
+        // titre mène à la page, qui la montre en lecture seule.
+        <p className="faint">{t('pages.readOnly.embedded')}</p>
+      ) : summary && page ? (
         <Suspense fallback={<div className="loading-bar" />}>
           <DatabaseView
             key={`${page.id}:${revision}`}

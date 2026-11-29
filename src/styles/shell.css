@@ -2006,6 +2006,23 @@
 .page-failure-box .btn {
   min-height: 44px;
 }
+/* Page d'une version plus récente (ReadOnlyPage.tsx) : l'avis, puis le contenu en lecture seule,
+   rendu dans un cadre isolé comme l'aperçu d'une version. */
+.page-readonly {
+  margin-bottom: 16px;
+}
+.page-readonly-note {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+}
+.page-readonly-frame {
+  display: block;
+  width: 100%;
+  min-height: 70vh;
+  border: var(--border-line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
 
 /* Corbeille (TrashDialog.tsx). */
 .trash-intro {

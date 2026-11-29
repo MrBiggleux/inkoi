@@ -29,6 +29,8 @@ pub mod obsidian;
 pub mod offline;
 pub mod onenote;
 pub mod pool;
+#[cfg(test)]
+mod schema_tests;
 pub mod search;
 pub mod spaces;
 pub mod store;
@@ -43,7 +45,7 @@ pub mod ydiagram;
 pub mod ydoc;
 pub mod ynotebook;
 
-pub use content::{PageContent, FIRST_SCHEMA};
+pub use content::{PageContent, ATTACHMENT_IMAGE_SCHEMA, FIRST_SCHEMA};
 pub use error::{CoreError, Result};
 pub use journal::{JournalEnvelope, JournalStatus};
 pub use model::{

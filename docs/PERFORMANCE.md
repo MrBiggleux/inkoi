@@ -488,3 +488,56 @@ simulé) ; le temps d'un appel dans l'application n'a pas été mesuré.
 
 La mesure « enregistrer un document de 2 000 blocs et 50 images » du jeu de l'ADR 0007 (côté cœur) reste à ajouter
 au lot M1.5.
+
+### Schéma 2 d'une page qui cite une image en pièce jointe (ADR 0020 §7, lot M1.6, 29 novembre 2026)
+
+Poste de l'auteur (macOS, Apple M4 Pro), build `--release`, jeu de référence généré par `--generate` ; quatre passages
+alternés, `main` (commit `e7c1581`) puis la branche du lot. Le cœur pose le schéma à chaque écriture de contenu
+(`content::schema_after`) ; le document de 2 000 blocs (463 Ko de JSON) ne cite aucune image en pièce jointe, c'est
+donc le cas où le contenu est parcouru à chaque enregistrement.
+
+| Opération (froid / chaud, ms)                            | Avant                     | Après                     | Cible |
+| -------------------------------------------------------- | ------------------------- | ------------------------- | ----: |
+| Enregistrement du document de 2 000 blocs                | 10,0 à 11,1 / 7,6 à 7,8   | 10,0 à 11,2 / 7,4 à 8,8   |    30 |
+| Saisie dans ce document, JSON seul                       | 8,0 à 8,8 / 7,1 à 7,2     | 8,1 à 8,2 / 7,1 à 8,4     |    30 |
+| Saisie depuis l'éditeur (mise à jour Yjs et JSON)        | 11,8 à 12,3 / 10,7 à 11,1 | 11,6 à 13,0 / 10,9 à 12,4 |    30 |
+| Écriture hors de l'éditeur d'un document en Yjs          | 10,5 à 11,0 / 9,2 à 9,7   | 11,0 à 11,5 / 9,3 à 10,4  |    30 |
+| Fiche d'une ligne : enregistrement de son contenu        | 2,9 à 3,5 / 1,8 à 2,1     | 2,9 à 3,0 / 1,8 à 2,1     |   100 |
+| Enregistrement d'une cellule de la base de 20 000 lignes | 39,6 à 39,8 / 31,4 à 32,1 | 38,3 à 40,7 / 31,1 à 33,1 |   100 |
+
+Les fourchettes se recouvrent : le coût ne se voit pas dans un enregistrement complet. Mesuré seul sur ce document
+(2 000 répétitions, trois passages) :
+
+| Calcul du schéma du document de 2 000 blocs               |         Durée |
+| --------------------------------------------------------- | ------------: |
+| Page au schéma 1 (contenu parcouru, aucune image trouvée) |    66 à 72 µs |
+| Page au schéma 2 (rien n'est relu)                        | moins de 1 µs |
+| Pour comparaison : sérialiser ce contenu pour SQLite      |  608 à 632 µs |
+
+- Le parcours ne copie rien et s'arrête à la première image en pièce jointe ; une page passée au schéma 2 n'est plus
+  parcourue, puisqu'il ne redescend pas. Il représente moins de 1 % d'un enregistrement.
+- Base : une première version relisait toutes les lignes pour y chercher un contenu écrit, ce qui ajoutait environ
+  1 ms à la cellule de la base de 20 000 lignes (31,6 à 32,0 ms avant, 32,3 à 33,4 ms après). Le contrôle se fait
+  maintenant dans la boucle qui range déjà les lignes (`store_rows`), sur les seuls contenus écrits : aucun quand
+  l'interface enregistre une cellule.
+- Fiche d'une ligne : une lecture de plus par la clé primaire (type et schéma de la base), et le contenu de la fiche
+  écrite est parcouru ; les autres fiches ne sont pas relues.
+
+Synchronisation (`cargo run --release -p inkoi-sync --example perf`, même base, trois passages alternés, code
+final du lot) : le format du journal se lit avec chaque différence à publier (type et schéma de la page, par sa clé
+primaire), et l'amorce d'un état Yjs parcourt le contenu qu'elle publie.
+
+| Passage (ms)                                        | Avant         | Après         | Cible |
+| --------------------------------------------------- | ------------- | ------------- | ----: |
+| Premier passage, coffre neuf (5 500 pages envoyées) | 7 996 à 8 120 | 8 014 à 8 091 |     — |
+| Passage sans changement                             | 20,4 à 22,6   | 20,5 à 22,0   |   300 |
+| Migration : amorce des 3 500 documents              | 391 à 398     | 397 à 416     |     — |
+| Passage qui publie les 3 500 documents amorcés      | 1 930 à 2 005 | 1 922 à 2 019 |     — |
+| Passage sans changement, documents en Yjs           | 21,2 à 22,6   | 20,7 à 21,5   |   300 |
+
+Les fourchettes se recouvrent ; le passage courant (sans changement) ne lit aucun schéma de plus. Ce que la mesure
+ne couvre pas : l'application d'une page reçue, qui lit en plus le type et le schéma de la page en base (une lecture
+par la clé primaire).
+
+Ouverture de la base : une requête cherche les bases dont les lignes sont restées dans leur JSON
+(`settle_inline_rows`) ; 2,7 ms sur la base de référence (350 bases, aucune à ranger), mesurée seule dans `sqlite3`.

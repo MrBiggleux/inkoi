@@ -674,14 +674,16 @@ impl SqliteStore {
         let stored = self.journal_seal_plain(&page.id, page.schema, &plain)?;
         self.conn.execute(
             "UPDATE pages SET parent_id = ?2, title = '', icon = NULL, cover = NULL, content = ?3,
-                              position = ?4, updated_at = ?5
+                              position = ?4, updated_at = ?5, content_schema = ?6
              WHERE id = ?1",
             params![
                 page.id,
                 page.parent_id,
                 stored.to_string(),
                 page.position,
-                page.updated_at.to_rfc3339()
+                page.updated_at.to_rfc3339(),
+                // Le schéma est scellé avec le contenu (`page_aad`) : il s'écrit avec lui.
+                page.schema,
             ],
         )?;
         // Rien du texte ne reste dans les index ni dans l'état Yjs.

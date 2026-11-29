@@ -258,6 +258,11 @@ impl SqliteStore {
             }
             // Carnet d'une page mis à la corbeille avant #2 : il devient un carnet de pages.
             s.upgrade_notebooks()?;
+            // Schéma (ADR 0020 §7) : une page revient avec celui que son contenu demande, même
+            // mise à la corbeille par une version qui ne le posait pas.
+            for page in &payload.pages {
+                s.settle_schema(&page.id)?;
+            }
             // Liens des pages restaurées (#96) : recalculés depuis leur contenu.
             for page in &payload.pages {
                 // Entrée du journal restaurée, journal ouvert (#111) : son titre revient aussitôt.

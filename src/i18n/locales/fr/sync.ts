@@ -105,8 +105,9 @@ export const sync = {
     attachments: { one: 'pièce jointe', other: 'pièces jointes' },
     conflicts: { one: 'conflit', other: 'conflits' },
     newer: {
-      one: 'version d’une version plus récente d’Inkoi, en attente de mise à jour',
-      other: 'versions d’une version plus récente d’Inkoi, en attente de mise à jour',
+      one: 'élément écrit par une version plus récente d’Inkoi : mettez Inkoi à jour pour le recevoir',
+      other:
+        'éléments écrits par une version plus récente d’Inkoi : mettez Inkoi à jour pour les recevoir',
     },
   },
   devices: 'Appareils reliés',

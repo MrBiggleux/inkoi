@@ -90,19 +90,53 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   (`height` : `small`, `medium` par défaut ou `large` ; `title` : icône et titre posés sur la couverture, #220) ; les images importées sont
   réduites (1800 px, JPEG) et stockées en `data:` avec la page, les liens doivent être en `https:`.
   `kind` vaut `document`, `notebook`, `database`, `spreadsheet`, `diagram`, `portfolio`, `book`, `project` ou
-  `folder` (dossier sans contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, 1 pour tout ce qui existe.
+  `folder` (dossier sans contenu). `schema` (migration n° 6, #94) : version de la forme du contenu, posée par le cœur
+  à chaque écriture ; 1, sauf un carnet (2) et un document ou une base qui cite une image en pièce jointe (2).
 - **Contenu typé et versionné** (#94, ADR 0003 §1) :
   - `PageKind::Unknown(nom)` garde un type écrit par une version plus récente (synchronisation, archive) au lieu de le
     lire comme un document. `crates/inkoi-core/src/content.rs` donne une vue typée du contenu par type (`PageContent` :
     document `{ type: "doc" }`, carnet, base, objets opaques pour le reste ; champs non typés gardés) et le dernier
-    schéma connu par type (`current_schema`).
+    schéma connu par type (`current_schema` : 2 pour un document, une base et un carnet, 1 pour le reste).
+  - **Schéma posé par le cœur** (ADR 0020 §7, lot M1.6) : `content::schema_after` est la seule fonction qui décide
+    du schéma d'un contenu, et aucun appelant ne le choisit. Un document passe au schéma 2 dès que son contenu
+    enregistré cite une image en pièce jointe (nœud `image` dont l'attribut `attachment` est un texte non vide, où
+    qu'il soit dans l'arbre) ; une base, dès que le contenu d'une de ses lignes en cite une. Une page neuve part
+    de `empty_schema` (1, ou 2 pour un carnet).
+    - Chemins : `update_page` (JSON de l'éditeur, version restaurée, réimport confirmé), `save_doc` et
+      `apply_remote_doc` (qui passent par lui), `set_row_content` (fiche d'une ligne : seule cette fiche est lue),
+      `import_page` (synchronisation, archive, importeurs), le retour de la corbeille (`settle_schema`), une
+      entrée scellée du journal (le contenu en clair décide, puis le schéma est scellé avec lui) et l'amorce de
+      l'état Yjs d'un document (`doc_state` : une page d'avant ce lot qui citerait déjà une image monte avant
+      d'être publiée).
+    - **Il ne redescend pas** quand la dernière image est retirée : une version de la page peut encore la citer,
+      le journal Yjs du document reste au format 2, et le savoir pour une base demanderait de relire toutes ses
+      lignes à chaque enregistrement d'une fiche. Par aucun chemin : une page reçue garde au moins le schéma
+      qu'elle porte, et jamais moins que celui déjà en base pour la même page et le même type
+      (`import_page_stored`, qui rend le schéma écrit). Seule une entrée scellée du journal prend celui de la
+      version reçue, scellé avec son contenu.
+    - Base gardée entière par une version d'avant (reçue à un schéma qu'elle ne connaissait pas) : ses lignes
+      sont rangées dans `db_rows` à l'ouverture (`settle_inline_rows`, 3 ms sur la base de référence quand il
+      n'y a rien à faire), sans changer ce qu'on en lit, ni sa date, ni son schéma.
+    - Coût sur le chemin chaud (ADR 0007) : le contenu d'un document n'est parcouru que tant que la page est au
+      schéma 1, sans allocation, et le parcours s'arrête à la première image trouvée ; une page au schéma 2 ne
+      relit rien. Mesures dans [PERFORMANCE.md](PERFORMANCE.md).
+    - Aucune migration : une page existante garde son schéma jusqu'à sa prochaine écriture.
+    - Tests : `schema_tests.rs` (chaque chemin, et une version qui ne connaît que le schéma 1 :
+      `content::as_version_knowing`), suite partagée `tests/fixtures/content_schema_cases.json`.
   - Règles du cœur : une page d'un type inconnu ou d'un schéma plus récent reste listée, renommable, déplaçable et
     supprimable, mais `update_page` refuse d'en réécrire le contenu (`ReadOnlyContent`, code `readOnlyContent`) ;
     `create_page` refuse un type inconnu (`unknownKind`) ; un contenu dont la forme ne correspond pas au type est refusé
     (`invalidContent`). Corbeille, archive (`schema` dans `pages.json`, 1 s'il manque) et `import_page` gardent le type et
     le schéma tels quels. Test d'acceptation : `unknown_kind_is_never_rewritten` (`store.rs`).
-  - Interface : `kindInfo(kind)` (icône et nom génériques), `isReadOnlyPage` (`src/lib/pageKinds.ts`) ; `PageView` affiche
-    un avis à la place de l'éditeur, le menu de la page n'offre ni copie, ni export, ni modèle. Démo : `?future`.
+  - Interface : `kindInfo(kind)` (icône et nom génériques), `isReadOnlyPage` (`src/lib/pageKinds.ts`, d'après
+    `CURRENT_SCHEMAS`, généré depuis `current_schema`) ; aucun éditeur ne s'ouvre, le menu de la page n'offre ni
+    copie, ni export, ni modèle. `ReadOnlyPage` (`src/app/`) affiche un avis qui invite à mettre Inkoi à jour ;
+    pour un type connu d'un schéma plus récent, la page **se lit** en dessous, rendue par l'export HTML dans un
+    cadre isolé (`pagePreviewHtml`, comme l'aperçu d'une version) : une base montre son tableau, puis le contenu
+    des fiches de ses lignes ; aucune fiche ne s'ouvre. Une vue de cette base dans un document (`databaseView.tsx`) montre le même avis au lieu
+    d'une vue modifiable. L'interface ne calcule jamais de schéma. Démo : `?future` (un type inconnu, un document
+    et une base d'un schéma plus récent) ; son moteur pose le schéma comme le cœur (`demoSchema.ts`, même suite
+    de cas).
   - Types du contrat **générés** depuis `model.rs` par ts-rs (dépendance de test seulement) dans
     `src/lib/generated/core.ts` ; `ts_export_is_up_to_date` échoue si le fichier n'est plus à jour (régénérer :
     `INKOI_BLESS=1 cargo test -p inkoi-core ts_export`). `src/lib/types.ts` en reprend les types et ne précise que les
@@ -177,10 +211,19 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   - Recherche : seule la légende est indexée, comme avant. Exports, impression, aperçu d'une version, lecteur de
     livre et livre (PDF, EPUB) : ils lisent l'image de la pièce jointe (lot M1.2, section « Export »).
   - **Appareil resté sur une version d'avant** (test `imageAttachment.test.ts`) : son schéma ne connaît pas
-    `attachment`. La page s'y ouvre sans erreur, le bloc image paraît vide, et une frappe loin de l'image ne touche
-    pas l'état Yjs. Mais modifier le bloc image ou un bloc voisin retire l'attribut de l'état Yjs, et la perte se
-    propage aux autres appareils ; le fichier, lui, reste dans les pièces jointes. Aucune image ne doit donc être
-    écrite en pièce jointe (lots M1.3 à M1.5) sans garde-fou pour ces appareils.
+    `attachment`. S'il recevait le nœud, modifier le bloc image ou un bloc voisin retirerait l'attribut de l'état
+    Yjs, et la perte se propagerait aux autres appareils. Le garde-fou (ADR 0020 §7, lot M1.6) a deux moitiés :
+    - la page passe au **schéma 2** (« Contenu typé et versionné », ci-dessus) : une version d'avant qui reçoit
+      ce schéma ouvre la page en lecture seule et ne la réécrit pas. C'est ce qui protège une base, une page
+      nouvelle pour cet appareil et un document qu'il ne tient pas en Yjs ;
+    - les mises à jour Yjs du document partent au **format 2 du journal** (« Synchronisation », ci-dessous) : une
+      version d'avant garde son schéma local pour un document qu'elle tient en Yjs, et ignore celui de la version
+      de page. Elle s'arrête donc devant le journal, ne reçoit jamais le nœud image et n'a rien à retirer. Elle
+      garde le document tel qu'il était avant la première image, encore modifiable ; ses saisies fusionnent chez
+      les autres, et elle reprend la lecture une fois à jour.
+    - Limite : sur un même appareil revenu à une version d'avant (même base), la fiche d'une ligne d'une base au
+      schéma 2 peut encore être réécrite, car cette version ne contrôle pas ce chemin quand les lignes sont
+      rangées dans `db_rows` ; son interface ne l'ouvre que depuis la vue d'une base dans un document.
 - **Markdown** (`features/editor/markdown.ts`, `@tiptap/markdown`) : le texte brut collé qui ressemble à du Markdown est
   interprété, sauf si le presse-papiers porte déjà du HTML mis en forme ou si le curseur est dans un bloc de code. La
   commande « Interpréter le Markdown » remplace les blocs sélectionnés par leur interprétation.
@@ -700,7 +743,12 @@ tenu à jour à chaque changement de format.
 - **Formats** (#94) : chaque version porte `format` (`RECORD_FORMAT`, 1 ; absent des versions d'avant). Une version d'un
   format plus récent n'est ni lue ni remplacée : elle est comptée dans `SyncReport.newer` (« en attente de mise à
   jour » dans les réglages). Le type et le schéma d'une page voyagent avec elle ; le schéma n'entre dans l'empreinte
-  qu'au-delà de 1 (les empreintes d'avant ne changent pas).
+  qu'au-delà de 1 (les empreintes d'avant ne changent pas). Un fichier du journal porte lui aussi son format : 1,
+  ou 2 pour les mises à jour et les instantanés d'un document au schéma 2 (ADR 0020 §7 ; `ydoc::update_format`
+  dans le cœur, `JOURNAL_FORMAT` dans `inkoi-sync`). Le format se décide à l'écriture de chaque fichier, d'après le
+  schéma de la page : un appareil à jour qui a fusionné l'image d'un autre n'écrit plus ce document au format 1.
+  Une version d'avant arrête la lecture de ce journal devant lui et le compte aussi dans `newer` ; elle garde du
+  document une copie figée, encore modifiable, dont les saisies fusionnent chez les autres.
 - **Journal Yjs** (coffre v2, ADR 0005, #100, `journal.rs`) : par appareil et par document, des mises à jour Yjs
   chiffrées et numérotées, compactées en instantanés au-delà de 64 mises à jour ou 256 Kio (l'instantané est écrit
   avant toute suppression). La lecture suit des curseurs gardés par l'appelant, s'arrête au premier trou ou fichier
@@ -717,6 +765,13 @@ tenu à jour à chaque changement de format.
   version plus ancienne (appareil pas encore à jour, sans `yjs`) n'écrase jamais un document tenu en Yjs : son contenu,
   s'il diffère, devient une copie. Une page reçue d'un appareil qui l'édite en Yjs, avant son journal, attend celui-ci
   en lecture seule (l'amorcer ici dupliquerait son texte à la fusion).
+- **Schéma et synchronisation** (ADR 0020 §7, détail dans [SYNC-FORMAT.md](SYNC-FORMAT.md) § 4) : entre versions
+  concurrentes, le schéma se fusionne au plus grand des têtes du même type, et deux versions au même contenu ne
+  font pas de copie. Le cœur ne l'écrit jamais plus petit que celui en base ; quand il garde plus que la version
+  appliquée, la page est réexaminée au passage suivant, qui la publie telle qu'elle est. Le schéma d'un document
+  tenu en Yjs n'entre pas dans son empreinte : la première image ne publie pas de version de page, donc ne
+  défait pas un renommage concurrent. L'état Yjs d'un document dont la page est absente (corbeille, coffre
+  remplacé) n'est pas publié : son format se lit sur la page (tests `attachment_image_schema.rs`).
 - **Suppressions** : version « supprimée » ; une modification l'emporte sur une suppression parallèle. Les sous-pages
   encore présentes d'une page supprimée ailleurs remontent d'un niveau.
 - **État local** (migration n° 3) : `sync_pages` (vecteur et empreinte de la dernière version échangée, `updated_at`

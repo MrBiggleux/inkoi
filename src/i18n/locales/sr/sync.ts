@@ -100,9 +100,9 @@ export const sync: Messages['sync'] = {
     attachments: { one: 'prilog', few: 'priloga', other: 'priloga' },
     conflicts: { one: 'sukob', few: 'sukoba', other: 'sukoba' },
     newer: {
-      one: 'izmena iz novije verzije Inkoija, čeka ažuriranje',
-      few: 'izmene iz novije verzije Inkoija, čekaju ažuriranje',
-      other: 'izmena iz novije verzije Inkoija, čeka ažuriranje',
+      one: 'stavka iz novije verzije Inkoija: ažurirajte Inkoi da biste je primili',
+      few: 'stavke iz novije verzije Inkoija: ažurirajte Inkoi da biste ih primili',
+      other: 'stavki iz novije verzije Inkoija: ažurirajte Inkoi da biste ih primili',
     },
   },
   devices: 'Povezani uređaji',

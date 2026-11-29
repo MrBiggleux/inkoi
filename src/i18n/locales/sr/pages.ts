@@ -200,6 +200,14 @@ export const pages: Messages['pages'] = {
   readOnly: {
     title: 'Stranica iz novije verzije Inkoija',
     body: 'Ovu stranicu ({kind}) napravila je novija verzija Inkoija. Čuva se nepromenjena i normalno se sinhronizuje: možete je preimenovati, premestiti ili baciti u korpu, ali se njen sadržaj otvara tek posle ažuriranja.',
+    newerTitle: 'Stranicu je izmenila novija verzija Inkoija',
+    newerBody:
+      'Možete je čitati, preimenovati, premestiti ili baciti u korpu. Da biste je menjali, ažurirajte Inkoi na ovom uređaju.',
+    frame: 'Sadržaj stranice, samo za čitanje',
+    loading: 'Čitanje stranice…',
+    unavailable: 'Ova verzija Inkoija ne može da prikaže njen sadržaj.',
+    truncated: 'Prikazano je prvih {shown} redova od {count}.',
+    embedded: 'Ovu bazu je izmenila novija verzija Inkoija: ažurirajte Inkoi da biste je menjali.',
     update: 'Proveri ažuriranja',
     duplicate: 'Ova verzija Inkoija ne može da duplira ovu stranicu',
   },

@@ -73,6 +73,23 @@ fn generated() -> String {
             .collect::<Vec<_>>()
             .join(", ")
     ));
+    // Miroir de `content::current_schema` : l'interface s'en sert pour n'ouvrir aucun éditeur sur
+    // une page d'un schéma plus récent ; elle ne décide jamais du schéma d'un contenu (ADR 0006).
+    let schemas = |schema: fn(&PageKind) -> Option<u16>| {
+        PageKind::KNOWN
+            .iter()
+            .map(|k| format!("{}: {}", k.as_str(), schema(k).unwrap_or(crate::content::FIRST_SCHEMA)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    out.push_str(&format!(
+        "\n/** Dernier schéma de contenu que cette version sait lire et écrire, par type de page. */\nexport const CURRENT_SCHEMAS: Readonly<Record<PageKind, number>> = {{ {} }};\n",
+        schemas(crate::content::current_schema)
+    ));
+    out.push_str(&format!(
+        "\n/** Schéma d'une page neuve, sans contenu, par type de page. */\nexport const EMPTY_SCHEMAS: Readonly<Record<PageKind, number>> = {{ {} }};\n",
+        schemas(crate::content::empty_schema)
+    ));
     out
 }
 
