@@ -5,7 +5,7 @@
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { focusOrigin } from './focus';
+import { focusOrigin, refocus } from './focus';
 import { useKitLabels } from './kitLabels';
 import { useModalSize } from './useModalSize';
 import './bestiaire.css';
@@ -109,7 +109,6 @@ export function Modal({
     const token = {};
     openModals.push(token);
     opening.current = token;
-    const before = origin instanceof HTMLElement ? origin : null;
     const node = box.current;
     const isTop = () => openModals.at(-1) === token;
 
@@ -164,7 +163,7 @@ export function Modal({
         opening.current = null;
         const active = document.activeElement;
         const lost = !active || active === document.body || !!node?.contains(active);
-        if (before?.isConnected && lost) before.focus();
+        if (lost) refocus(origin);
       });
     };
   }, [open, origin]);

@@ -684,6 +684,11 @@ export function PagesPanel() {
           if ((e.target as HTMLElement).closest('[role="treeitem"]')) return;
           e.preventDefault();
           setSelection(NO_IDS);
+          // Ce menu n'a pas de bouton : le focus va à la ligne courante de l'arbre, qui le
+          // reprendra à sa fermeture, ou à celle d'une fenêtre ouverte par une de ses entrées.
+          e.currentTarget
+            .querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]')
+            ?.focus({ preventScroll: true });
           setAreaPoint({ x: e.clientX, y: e.clientY });
         }}
         className={`tree-scroll${target?.kind === 'root' ? ' drop-root' : ''}${drag.draggedId ? ' dragging' : ''}`}

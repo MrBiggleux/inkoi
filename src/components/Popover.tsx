@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useFocusReturn } from '@/bestiaire/useFocusReturn';
 
 type Placement = 'bottom-start' | 'bottom-end' | 'right-start' | 'top-start';
 
@@ -26,7 +27,8 @@ const MARGIN = 8;
 /**
  * Fenêtre flottante ancrée à un élément, rendue dans `document.body` (portail)
  * pour échapper aux conteneurs qui rognent leur contenu. Se ferme au clic
- * extérieur et avec Échap, et reste dans l'écran.
+ * extérieur et avec Échap, et reste dans l'écran. Refermée avec le focus (entrée
+ * choisie, Échap depuis une entrée), elle le rend à son ancre (`useFocusReturn`).
  */
 export function Popover({
   anchor,
@@ -40,6 +42,7 @@ export function Popover({
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  useFocusReturn(ref, anchor);
 
   useLayoutEffect(() => {
     if (!anchor || !ref.current) return;

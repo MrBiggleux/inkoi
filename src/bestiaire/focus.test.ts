@@ -1,7 +1,7 @@
 // Repères du focus du kit : d'où vient une ouverture, et où le poser quand il n'a nulle part où
 // revenir.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { focusLost, focusOrigin, focusResting, restFocus } from './focus';
+import { focusLayer, focusLost, focusOrigin, focusResting, refocus, restFocus } from './focus';
 
 const add = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element = document.body) =>
   parent.appendChild(document.createElement(tag));
@@ -44,6 +44,59 @@ describe('focusOrigin', () => {
     press(button);
     button.remove();
     expect(focusOrigin()).toBeNull();
+  });
+});
+
+describe('focusOrigin depuis une couche passagère (menu, popover)', () => {
+  it('depuis une entrée de menu : le bouton du menu, l’entrée allant disparaître', () => {
+    const button = add('button');
+    const menu = add('div');
+    focusLayer(menu, button);
+    add('button', menu).focus();
+    expect(focusOrigin()).toBe(button);
+  });
+
+  it('depuis un sous-menu : le bouton du menu d’origine, de couche en couche', () => {
+    const button = add('button');
+    const menu = add('div');
+    focusLayer(menu, button);
+    const submenu = add('div');
+    focusLayer(submenu, add('button', menu));
+    add('button', submenu).focus();
+    expect(focusOrigin()).toBe(button);
+  });
+
+  it('entrée pressée sans prendre le focus (WebKit sous macOS) : le bouton du menu aussi', () => {
+    const button = add('button');
+    const menu = add('div');
+    focusLayer(menu, button);
+    press(add('button', menu));
+    expect(focusOrigin()).toBe(button);
+  });
+});
+
+describe('refocus', () => {
+  it('rend le focus à l’élément', () => {
+    const button = add('button');
+    expect(refocus(button)).toBe(true);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('élément qui ne peut pas le prendre (action masquée d’une ligne) : ce qui le porte', () => {
+    const row = add('div');
+    row.tabIndex = 0;
+    const hidden = add('span', add('span', row));
+    expect(refocus(hidden)).toBe(true);
+    expect(document.activeElement).toBe(row);
+  });
+
+  it('élément disparu, ou sans rien de focalisable autour : rien', () => {
+    const gone = add('button');
+    gone.remove();
+    expect(refocus(gone)).toBe(false);
+    expect(refocus(add('span', add('div')))).toBe(false);
+    expect(refocus(null)).toBe(false);
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

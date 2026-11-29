@@ -1,4 +1,4 @@
-import { focusLost, focusResting, restFocus } from '@/bestiaire/focus';
+import { focusLost, focusResting, refocus, restFocus } from '@/bestiaire/focus';
 import { useActiveEditor } from '@/features/editor/activeEditor';
 
 /**
@@ -47,8 +47,7 @@ export function focusPage() {
  */
 export function returnFocus(origin: Element | null, leaving?: Element | null) {
   if (!focusLost(leaving)) return;
-  if (origin instanceof HTMLElement && origin.isConnected && !leaving?.contains(origin))
-    origin.focus({ preventScroll: true });
+  if (!leaving?.contains(origin)) refocus(origin);
   if (focusLost(leaving)) focusPage();
 }
 

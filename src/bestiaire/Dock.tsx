@@ -53,7 +53,7 @@ import {
 import { beginDrag, useDrag, useDropSurface, useDropTarget } from './dockDrag';
 import { useDock, useNarrowScreen, type DockLabels } from './dockContext';
 import { GROUP_RATIO_LIMITS, type LayoutStore } from './dockLayout';
-import { focusLost, focusOrigin, restFocus } from './focus';
+import { focusLost, focusOrigin, refocus, restFocus } from './focus';
 import './dock.css';
 
 /** Icône de chaque zone (menu d'un onglet, guides de dépôt). */
@@ -190,9 +190,7 @@ function useDockFocus(
       t.opener = null;
       if (!seen || !focusLost()) return;
       t.inZone = false;
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
-      if (focusLost()) latest.current.toPage();
+      if (!refocus(opener)) latest.current.toPage();
     };
   }, [drawer, main]);
 
