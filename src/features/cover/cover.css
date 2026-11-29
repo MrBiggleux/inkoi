@@ -249,10 +249,22 @@
 
 /*
  * Titre sur la couverture : l'en-tête de la page se pose en bas du bandeau, sur un voile aux
- * jetons des médias ; le contenu commence juste sous la couverture.
+ * jetons des médias ; le contenu commence juste sous la couverture. La hauteur choisie devient un
+ * minimum : un titre sur plusieurs lignes (page étroite, téléphone) agrandit le bandeau au lieu d'en
+ * sortir par le haut.
  */
 .page-cover.title-on {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: auto;
+  min-height: max(170px, clamp(150px, 28vh, 260px));
+}
+.page-cover.title-on.height-small {
   min-height: 170px;
+}
+.page-cover.title-on.height-large {
+  min-height: clamp(240px, 44vh, 440px);
 }
 .page-cover.title-on::after {
   position: absolute;
@@ -262,12 +274,9 @@
   pointer-events: none;
 }
 .cover-overlay {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  position: relative;
   z-index: 1;
-  padding: 0 calc(var(--space) * 4);
+  padding: calc(var(--space) * 2) calc(var(--space) * 4) 0;
 }
 .cover-overlay .page-header {
   max-width: var(--content-width);

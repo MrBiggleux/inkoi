@@ -1232,6 +1232,13 @@ groupes d'onglets.
   (étiquette, description, couverture) quittent la rangée et restent dans le menu de la page (`PageMenu` ;
   `onAddCover` pour la couverture, propre à l'en-tête) : la rangée ne déborde plus et le bouton « … » reste dans la
   page. La tuile de l'icône et la pastille du type ne rétrécissent pas.
+- **Titre de page sur plusieurs lignes** (`PageHeader`) : une zone de texte d'une seule ligne de texte (Entrée
+  n'insère jamais de saut de ligne et mène au contenu d'un document ; un texte collé perd ses retours à la ligne), mais
+  qui passe à la ligne à l'écran et grandit avec son contenu : le titre reste entier quand la page est étroite. Sa
+  hauteur vient d'une réplique invisible superposée dans la même case de grille (`.page-title-box`, `shell.css`), sans
+  mesure en JavaScript ; la même réplique dit si le curseur est sur la dernière ligne (flèche bas : ligne suivante du
+  titre, puis le contenu). Posé sur une couverture, le titre agrandit le bandeau, dont la hauteur choisie devient un
+  minimum (`.page-cover.title-on`, `cover.css`).
 - **La coque ne défile jamais** : `.app` est en `overflow: clip`, et `.tree-scroll` est le bloc de référence de son
   mode d'emploi `.sr-only`. Un élément en position absolue échappe au défilement d'un ancêtre non positionné : posé
   après un arbre plus haut que son panneau, il rendait le document défilable et décalait toute l'application.

@@ -192,21 +192,29 @@
 }
 .format-styles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Trois colonnes dans un panneau de 300 px (barre de défilement comprise), deux s'il est plus
+     étroit : une colonne garde la place du nom le plus long (« Sous-titre », « Podnaslov »), en
+     `rem` pour suivre la taille du texte. */
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
   gap: 4px;
   width: 100%;
 }
+/* Chaque nom de style tient sur une ligne, dans les trois langues. */
+.format-style {
+  padding: 0 2px;
+  white-space: nowrap;
+}
 .format-style.style-title {
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 .format-style.style-subtitle {
-  font-size: 0.95rem;
-  font-weight: 650;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 .format-style.style-heading,
 .format-style.style-strong {
-  font-weight: 650;
+  font-weight: 600;
 }
 .format-style.style-caption {
   color: var(--text-muted);

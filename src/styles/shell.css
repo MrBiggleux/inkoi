@@ -1124,12 +1124,39 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/*
+ * Titre de la page : une zone de texte qui grandit avec son contenu. Elle est superposée, dans la
+ * même case de grille, à une réplique invisible de son texte, qui passe à la ligne aux mêmes
+ * endroits et lui donne sa hauteur : le titre reste entier quand la page est étroite (panneau de
+ * droite ouvert, téléphone), sans mesure en JavaScript.
+ */
+.page-title-box {
+  display: grid;
+}
+.page-title-box > .page-title {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.page-title-replica {
+  visibility: hidden;
+  pointer-events: none;
+}
 .page-title {
+  display: block;
   width: 100%;
-  padding: 0;
+  margin: 0;
+  /* Un peu de place sous la dernière ligne : avec une hauteur de ligne de 1,2, le bas des lettres
+     (g, p, q) dépasse la boîte de ligne ; sans elle, `overflow: hidden` le rognerait et le champ
+     défilerait d'un rien en suivant le curseur. */
+  padding: 0 0 0.15em;
   border: none;
   outline: none;
   background: transparent;
+  /* Mêmes retours à la ligne dans le champ et dans sa réplique. */
+  overflow: hidden;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  resize: none;
   font-family: var(--font-content);
   font-size: calc(
     var(--font-size-base) * var(--heading-scale) * var(--heading-scale) * var(--heading-scale) *
@@ -1138,9 +1165,6 @@
   font-weight: var(--heading-weight);
   letter-spacing: -0.02em;
   line-height: 1.2;
-  /* Titre plus long que la page (plus étroite avec le panneau de droite ouvert) : points de
-     suspension hors saisie, au lieu d'une coupe nette (docs/UI.md §4). */
-  text-overflow: ellipsis;
 }
 .page-title::placeholder {
   color: var(--text-faint);

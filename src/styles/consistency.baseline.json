@@ -165,8 +165,7 @@
     "fontSize": 2
   },
   "features/panels/panels.css": {
-    "fontSize": 5,
-    "fontWeight": 2,
+    "fontSize": 3,
     "border": 1
   },
   "features/portfolio/portfolio.css": {

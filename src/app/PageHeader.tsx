@@ -19,8 +19,29 @@ import { PageTags } from '@/features/tags/PageTags';
 import { useTagUi } from '@/features/tags/store';
 import { PageDescription } from './PageDescription';
 import { PageMenu } from './PageMenu';
+import { oneLine } from './pageTitle';
 
 const NO_PARENTS: PageSummary[] = [];
+
+/**
+ * Le curseur est-il sur la dernière ligne affichée du titre ? Lu dans la réplique du champ, qui
+ * passe à la ligne aux mêmes endroits : une zone de texte ne dit pas où est son curseur à l'écran.
+ */
+function onLastLine(replica: HTMLElement | null, offset: number): boolean {
+  const text = replica?.firstChild;
+  if (!text || text.nodeType !== Node.TEXT_NODE || !text.textContent) return true;
+  const length = text.textContent.length;
+  const lineTop = (at: number) => {
+    const start = Math.max(0, Math.min(at, length - 1));
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + 1);
+    // Sans moteur de mise en page (tests), pas de rectangles : une seule ligne.
+    const rects = range.getClientRects?.();
+    return rects?.length ? rects[rects.length - 1].top : 0;
+  };
+  return lineTop(offset) >= lineTop(length - 1) - 1;
+}
 
 /**
  * Fil d'Ariane (ADR 0019 §2) : les pages parentes, au-dessus du titre. Il a quitté la barre de
@@ -93,7 +114,8 @@ export function PageHeader({
     400,
   );
   // Page vierge tout juste créée : le curseur attend dans le titre, on la nomme sans clic.
-  const titleInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLTextAreaElement>(null);
+  const titleReplica = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeTitleFocus(page.id)) titleInput.current?.focus();
   }, [page.id]);
@@ -188,26 +210,49 @@ export function PageHeader({
           />
         )}
       </div>
-      <input
-        ref={titleInput}
-        className="page-title"
-        value={title}
-        placeholder={t('common.untitled')}
-        onChange={(e) => {
-          setTitle(e.target.value);
-          saveTitle(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          // Entrée ou flèche bas : du titre au texte de la page (document), comme sur une feuille.
-          if ((e.key !== 'Enter' && e.key !== 'ArrowDown') || e.nativeEvent.isComposing) return;
-          const editor = e.currentTarget
-            .closest('.page-scroll')
-            ?.querySelector<HTMLElement>('.page .editor-shell .ProseMirror');
-          if (!editor) return;
-          e.preventDefault();
-          editor.focus();
-        }}
-      />
+      {/*
+        Titre : un champ d'une seule ligne de texte, mais qui passe à la ligne à l'écran et grandit
+        avec son contenu, pour rester entier quand la page est étroite. La réplique invisible,
+        superposée dans la même case de grille, lui donne sa hauteur (shell.css).
+        Astuce React : c'est le pendant d'un `cdkTextareaAutosize` d'Angular, sans mesure en
+        JavaScript : la grille CSS suit seule la largeur de la page.
+      */}
+      <div className="page-title-box">
+        <div ref={titleReplica} className="page-title page-title-replica" aria-hidden>
+          {title || t('common.untitled')}
+        </div>
+        <textarea
+          ref={titleInput}
+          className="page-title"
+          rows={1}
+          value={title}
+          placeholder={t('common.untitled')}
+          onChange={(e) => {
+            const value = oneLine(e.target.value);
+            setTitle(value);
+            saveTitle(value);
+          }}
+          onKeyDown={(e) => {
+            if ((e.key !== 'Enter' && e.key !== 'ArrowDown') || e.nativeEvent.isComposing) return;
+            // Flèche bas dans un titre sur plusieurs lignes : d'abord la ligne suivante du titre.
+            if (
+              e.key === 'ArrowDown' &&
+              title &&
+              !onLastLine(titleReplica.current, e.currentTarget.selectionStart)
+            )
+              return;
+            // Entrée ou flèche bas : du titre au texte de la page (document), comme sur une
+            // feuille. Entrée n'insère jamais de saut de ligne, quel que soit le type de page.
+            const editor = e.currentTarget
+              .closest('.page-scroll')
+              ?.querySelector<HTMLElement>('.page .editor-shell .ProseMirror');
+            if (e.key === 'Enter') e.preventDefault();
+            if (!editor) return;
+            e.preventDefault();
+            editor.focus();
+          }}
+        />
+      </div>
       {/* Titre sur la couverture : la description passe sous la couverture (PageView). */}
       {!onCover && <PageTags pageId={page.id} />}
       {!onCover && <PageDescription pageId={page.id} />}
