@@ -78,6 +78,12 @@
 .db-empty {
   padding: 16px 4px;
 }
+/* Ces deux paragraphes gardent la marge du navigateur. Dans un document (vue intégrée, fiche
+   ouverte depuis elle), `.prose p` la mettrait à zéro : `revert` la rend telle quelle. */
+.database .db-empty,
+.row-drawer .row-dates {
+  margin: revert;
+}
 .view-empty {
   display: flex;
   flex-direction: column;

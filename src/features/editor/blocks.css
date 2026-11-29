@@ -373,14 +373,21 @@
   margin: calc(var(--space) * 1.2) 0;
   overflow-x: auto;
 }
-.prose table {
+/* Ces règles ne visent que les tableaux de l'éditeur, que Tiptap rend toujours dans
+   `.tableWrapper` (`TableView` : enveloppe > table > tbody > tr > cellule). Écrites pour tout
+   `table` de `.prose`, elles s'appliquaient aussi au tableau d'un bloc intégré dans le document
+   (vue Tableau d'une base, `.db-table`) : `table-layout: fixed` y écrasait les colonnes dans la
+   largeur de la page. `:where()` laisse à chaque règle la spécificité qu'elle avait
+   (`.prose table`, `.prose td`) : rien ne change pour les tableaux de l'éditeur, ni pour le CSS
+   personnalisé d'un thème qui les retouche. */
+.prose :where(.tableWrapper) > table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 0.95em;
 }
-.prose th,
-.prose td {
+.prose :where(.tableWrapper > table > tbody > tr) > th,
+.prose :where(.tableWrapper > table > tbody > tr) > td {
   position: relative;
   min-width: 60px;
   padding: 6px 10px;
@@ -388,12 +395,12 @@
   text-align: left;
   vertical-align: top;
 }
-.prose th {
+.prose :where(.tableWrapper > table > tbody > tr) > th {
   background: var(--bg-elev-2);
   font-weight: 600;
 }
-.prose td > p,
-.prose th > p {
+.prose :where(.tableWrapper > table > tbody > tr) > td > p,
+.prose :where(.tableWrapper > table > tbody > tr) > th > p {
   margin: 0;
 }
 .prose .selectedCell::after {

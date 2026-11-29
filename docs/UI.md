@@ -109,6 +109,10 @@ une **surface de contenu** (`.main`). Tout est dans `styles/shell.css`.
   `themes.css` ou de `contentColors.ts`, jamais d'une copie.
 - **Aide.** Pas de phrase d'aide ni de liste de raccourcis affichée en permanence dans la page : `title`, infobulle,
   état vide ou aide (F1).
+- **Vue de l'interface dans un document.** Un bloc qui rend une vue de l'interface au milieu d'un document (la vue
+  d'une base) lui donne le texte de l'interface : `font: var(--ui-font-size) / var(--ui-line-height) var(--font-ui)`,
+  les deux jetons de `styles/base.css` dont `body` tient sa taille et son interligne. Sans cela, tout ce qui n'a pas
+  sa propre taille hérite de celle du document. Le titre du bloc, lui, reste à l'échelle du texte de la page.
 - **Alignement.** Le bord gauche du contenu est le même d'un écran à l'autre : celui de `.page-scroll`. Une vue plein
   écran (accueil, bibliothèque) reprend cette gouttière au lieu de définir la sienne.
 - **État vide.** Illustration, une phrase, une action principale (DESIGN §3.5).

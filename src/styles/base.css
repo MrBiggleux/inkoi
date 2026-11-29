@@ -17,6 +17,13 @@
    */
   --control-h: 32px;
   --control-h-sm: 28px;
+  /*
+   * Texte de l'interface (docs/UI.md §1) : la taille et l'interligne de `body`. Une vue de
+   * l'interface rendue au milieu d'un document (vue d'une base intégrée) les reprend d'ici, au
+   * lieu d'hériter de la typographie de la page.
+   */
+  --ui-font-size: 0.8125rem;
+  --ui-line-height: 1.45;
 }
 
 *,
@@ -43,7 +50,7 @@ html {
 body {
   background: var(--bg);
   color: var(--text);
-  font: 0.8125rem/1.45 var(--font-ui);
+  font: var(--ui-font-size) / var(--ui-line-height) var(--font-ui);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   transition:

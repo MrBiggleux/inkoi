@@ -565,6 +565,16 @@
 .db-inline-title svg:last-child {
   color: var(--text-faint);
 }
+/* La vue, et la fiche d'une ligne rendue à côté d'elle, reprennent le texte de l'interface, comme
+   dans la page de la base (`body`). Sans cela, tout ce qui n'a pas sa propre taille (onglets des
+   vues, cartes, « Nouvelle ligne », message de vue vide, fiche) hérite de la taille et de
+   l'interligne du document, et des réglages que ProseMirror pose sur son contenu : ligatures
+   coupées (remises par `font`) et coupure au milieu des mots. Le titre du bloc reste, lui, à
+   l'échelle du texte du document. */
+.db-inline > :is(.database, .drawer) {
+  font: var(--ui-font-size) / var(--ui-line-height) var(--font-ui);
+  overflow-wrap: normal;
+}
 .db-inline .database {
   /* Défilement horizontal seulement (tableau large). Sans `overflow-y`, il vaudrait `auto` et
      deviendrait le conteneur de défilement des vues virtualisées : une barre verticale

@@ -137,7 +137,11 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
   d'origine ; `lib/embed.ts` en déduit l'adresse du lecteur, et la CSP `frame-src` n'autorise que ces services),
   `drawing` (tracés de l'encre des carnets dans le JSON, largeur logique 1000), `databaseView` (`pageId` d'une base,
   `viewId` propre au bloc : changer de vue dans le document ne change pas celle de la base), `codeBlock` coloré par
-  lowlight (highlight.js) avec les couleurs `--syn-*` du thème.
+  lowlight (highlight.js) avec les couleurs `--syn-*` du thème. Un bloc qui rend l'interface d'une autre
+  fonctionnalité (la vue d'une base) est sous `.prose` : une règle de l'éditeur écrite pour une balise nue s'y
+  appliquerait. Les règles de tableau passent donc par `.tableWrapper`, l'enveloppe que Tiptap donne à ses tableaux
+  (`tableStyles.test.ts`), et la vue reprend le texte de l'interface au lieu d'hériter de celui du document
+  (`--ui-font-size`, `--ui-line-height` : docs/UI.md §3).
 - Mentions : `dateMention` (`id`, `date`, `time`, `reminder`, `done`), `personMention` (`name`, personnes retenues
   dans le réglage `mentions.people`), menu `@` (`lib/naturalDate.ts` comprend « demain 9h », « lundi », « 25/12 »…).
   `docAgenda.ts` tire des documents les échéances du panneau Tâches : dates avec rappel, et dates écrites dans une
