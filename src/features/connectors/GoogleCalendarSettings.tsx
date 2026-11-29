@@ -116,9 +116,13 @@ function AccountCard({
   const { selectCalendar, refreshCalendars } = useGoogleCalendar.getState();
   const [reading, setReading] = useState(false);
   const name = account.email ?? t('googleCalendar.account.connectedAccount');
+  // Sans jeton : Google l'a refusé, ou le trousseau ne l'a pas rendu ; ce n'est pas le même
+  // remède, la ligne dit lequel.
   const hint = account.hasToken
     ? t('googleCalendar.account.readOnly')
-    : t('googleCalendar.account.reconnectHint');
+    : account.accessLost
+      ? t('googleCalendar.account.reconnectHint')
+      : t('googleCalendar.account.unreadableHint');
 
   const reload = () => {
     setReading(true);
@@ -290,14 +294,18 @@ function AccountsSection() {
       title: t('googleCalendar.account.disconnectTitle', {
         account: account.email ?? t('googleCalendar.account.connectedAccount'),
       }),
-      message: t('googleCalendar.account.disconnectMessage'),
+      // Sans jeton, rien ne peut être révoqué d'ici : la confirmation ne le promet pas.
+      message: account.hasToken
+        ? t('googleCalendar.account.disconnectMessage')
+        : t('googleCalendar.account.disconnectMessageNoToken'),
       confirmLabel: t('googleCalendar.account.disconnect'),
       danger: true,
     });
     if (!ok) return;
     try {
-      const revoked = await disconnect(account.id);
-      if (!revoked) toast(t('googleCalendar.account.notRevoked'), 'error');
+      const outcome = await disconnect(account.id);
+      if (outcome === 'unreachable') toast(t('googleCalendar.account.notRevoked'), 'error');
+      if (outcome === 'noToken') toast(t('googleCalendar.account.notRevokedNoToken'), 'error');
     } catch (e) {
       toast(describeError(e), 'error');
     }

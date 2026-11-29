@@ -11,6 +11,10 @@ import {
 
 export const GOOGLE_CALENDAR = 'google-calendar';
 
+/** Niveau d'accès d'un compte à un agenda (`accessRole` de l'API Google Agenda). */
+export type GoogleAccessRole =
+  'freeBusyReader' | 'reader' | 'writerWithoutPrivateAccess' | 'writer' | 'owner';
+
 export interface GoogleCalendarChoice {
   id: string;
   name: string;
@@ -18,7 +22,19 @@ export interface GoogleCalendarChoice {
   color: string | null;
   selected: boolean;
   primary: boolean;
+  /**
+   * Ce que ce compte voit de l'agenda ; absent tant que le cœur ne l'a pas lu. Quand plusieurs
+   * comptes affichent le même agenda, le cœur le fait lire par celui qui le voit le mieux.
+   */
+  accessRole?: GoogleAccessRole;
 }
+
+/**
+ * Ce qu'il en est chez Google après une déconnexion : accès révoqué (ou déjà refusé par
+ * Google), Google injoignable, ou jeton illisible au trousseau pendant cette session (il existe
+ * peut-être encore chez Google : rien n'a pu être révoqué).
+ */
+export type GoogleDisconnectOutcome = 'revoked' | 'unreachable' | 'noToken';
 
 export interface GoogleCalendarFeed {
   id: string;
@@ -35,6 +51,11 @@ export interface GoogleCalendarAccount {
   email: string | null;
   /** `false` : compte à reconnecter (accès retiré chez Google, ou jeton illisible au trousseau). */
   hasToken: boolean;
+  /**
+   * Google a refusé le jeton (accès retiré ou expiré). Sans jeton et sans cette marque, le jeton
+   * n'a pas pu être lu au trousseau : il existe peut-être encore.
+   */
+  accessLost?: boolean;
   calendars: GoogleCalendarChoice[];
 }
 
@@ -46,8 +67,10 @@ export interface GoogleCalendarConfig {
   feeds: GoogleCalendarFeed[];
   /** Au moins un compte a son jeton. */
   connected: boolean;
-  /** Réponse de `disconnect` : le jeton a bien été révoqué chez Google. */
+  /** Réponse de `disconnect` : le jeton a bien été révoqué chez Google (ou n'y valait plus). */
   revoked?: boolean;
+  /** Réponse de `disconnect` quand `revoked` est faux : pourquoi. */
+  notRevoked?: 'unreachable' | 'noToken';
   /** Réponse de `connect` : le compte ajouté, ou celui dont le jeton vient d'être remplacé. */
   connectedAccountId?: string;
 }
@@ -122,8 +145,8 @@ interface GoogleCalendarState {
    */
   connect: (accountId?: string) => Promise<GoogleCalendarAccount | null>;
   cancelConnect: () => Promise<void>;
-  /** Révoque l'accès de ce compte ; renvoie `false` si Google n'a pas pu être joint. */
-  disconnect: (accountId: string) => Promise<boolean>;
+  /** Oublie ce compte et révoque son accès ; dit si Google l'a bien révoqué. */
+  disconnect: (accountId: string) => Promise<GoogleDisconnectOutcome>;
   /** Relit la liste des agendas d'un compte. */
   refreshCalendars: (accountId: string) => Promise<void>;
 }
@@ -195,6 +218,14 @@ export const useGoogleCalendar = create<GoogleCalendarState>((set, get) => ({
       );
       set({ config });
       return config.accounts.find((a) => a.id === config.connectedAccountId) ?? null;
+    } catch (error) {
+      // Connexion réussie chez Google mais réglages refusés par le trousseau : le compte existe
+      // pour la session (le cœur le réenregistre dès qu'il le peut). La liste dit ce qui est.
+      const config = await getConnectorConfig<GoogleCalendarConfig>(GOOGLE_CALENDAR).catch(
+        () => null,
+      );
+      if (config) set({ config: read(config) });
+      throw error;
     } finally {
       set({ connecting: false });
     }
@@ -209,7 +240,8 @@ export const useGoogleCalendar = create<GoogleCalendarState>((set, get) => ({
       await invokeConnector<GoogleCalendarConfig>(GOOGLE_CALENDAR, 'disconnect', { accountId }),
     );
     set({ config });
-    return config.revoked !== false;
+    if (config.revoked !== false) return 'revoked';
+    return config.notRevoked === 'noToken' ? 'noToken' : 'unreachable';
   },
 
   async refreshCalendars(accountId) {

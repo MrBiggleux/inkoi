@@ -5,7 +5,7 @@
 //! Les erreurs sont structurées (`error.rs`) : côté TypeScript, la promesse est rejetée avec
 //! `{ code, subject?, detail? }`.
 
-use inkoi_connectors::{credentials, ConnectorInfo};
+use inkoi_connectors::{credentials, ConnectorInfo, ConnectorUpdates};
 use inkoi_core::{
     JournalStatus, NewPage, NewSpace, Page, PageMeta, PageMetaPatch, PagePatch, PageSummary, Space, SpacePatch,
     SqliteStore, TrashEntry,
@@ -401,8 +401,15 @@ pub async fn connectors_set_config(state: State<'_, AppState>, id: String, confi
     }
     let stored = connector.configure(config)?;
     let secrets = state.secrets.clone();
+    let unsaved = state.unsaved_connector_configs.clone();
     db::write(&state, move |s| {
-        secrets::save_connector_config(s, &id, &stored, secrets.as_ref())?;
+        // Par la réserve : ces réglages remplacent ceux qui attendaient, et attendent à leur
+        // tour si le trousseau les refuse (`connector_updates.rs`).
+        let updates = ConnectorUpdates {
+            config: Some(stored.clone()),
+            cache: None,
+        };
+        unsaved.save(s, &id, updates, secrets.as_ref())?;
         // Comptes GitHub retirés : leurs réponses gardées (C3.2) sont oubliées.
         if id == crate::github::GITHUB {
             crate::github::forget_removed_accounts(s, &stored)?;
@@ -428,20 +435,14 @@ pub(crate) async fn invoke_connector(state: &AppState, id: String, action: Strin
     let connector = state.connectors.read().await.get_enabled(&id)?;
     let result = connector.invoke(&action, input).await;
     // Ce que l'action a changé d'elle-même (compte connecté ou révoqué, cache) est enregistré,
-    // même si elle a échoué ensuite : un accès révoqué doit être oublié.
+    // même si elle a échoué ensuite : un accès révoqué doit être oublié. Des réglages que le
+    // trousseau refuse restent en réserve pour l'enregistrement suivant (`connector_updates.rs`) :
+    // un compte tout juste connecté ne vit pas qu'en mémoire.
     let updates = connector.take_updates();
     if updates.config.is_some() || updates.cache.is_some() {
         let secrets = state.secrets.clone();
-        db::write(state, move |store| {
-            if let Some(config) = &updates.config {
-                secrets::save_connector_config(store, &id, config, secrets.as_ref())?;
-            }
-            if let Some(cache) = &updates.cache {
-                store.set_setting(&format!("{CONNECTOR_CACHE_PREFIX}{id}"), cache)?;
-            }
-            Ok(())
-        })
-        .await?;
+        let unsaved = state.unsaved_connector_configs.clone();
+        db::write(state, move |store| unsaved.save(store, &id, updates, secrets.as_ref())).await?;
     }
     Ok(result?)
 }

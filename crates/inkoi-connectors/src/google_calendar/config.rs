@@ -47,6 +47,11 @@ pub struct Account {
     /// ou trousseau indisponible au lancement) ; ses agendas cochés restent.
     #[serde(default)]
     pub token: String,
+    /// Google a refusé le jeton (`invalid_grant` : accès retiré ou expiré). Sans cette marque,
+    /// un compte sans jeton est un compte dont le jeton n'a pas pu être lu au trousseau : il
+    /// existe peut-être encore chez Google, et la déconnexion ne peut alors rien révoquer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub access_lost: bool,
     /// Agendas du compte (`calendarList`), cochés ou non.
     #[serde(default)]
     pub calendars: Vec<CalendarChoice>,
@@ -81,6 +86,22 @@ impl Account {
     }
 }
 
+/// Niveau d'accès d'un compte à un agenda (`accessRole` de `calendarList`), avec les valeurs
+/// de l'API : <https://developers.google.com/workspace/calendar/api/v3/reference/calendarList>.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AccessRole {
+    /// Disponibilités seulement : les évènements arrivent sans titre ni détail.
+    FreeBusyReader,
+    /// Lecture ; le détail des évènements privés reste caché.
+    Reader,
+    /// Écriture, sans le détail des évènements privés.
+    WriterWithoutPrivateAccess,
+    /// Lecture et écriture, évènements privés compris.
+    Writer,
+    Owner,
+}
+
 /// Agenda d'un compte (`calendarList`), affiché ou non.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +116,28 @@ pub struct CalendarChoice {
     pub selected: bool,
     #[serde(default)]
     pub primary: bool,
+    /// Ce que ce compte voit de l'agenda. `None` : liste lue par une version qui ne le gardait
+    /// pas (ou valeur inconnue de l'API) ; la synchronisation relit alors la liste.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access_role: Option<AccessRole>,
+}
+
+impl CalendarChoice {
+    /// Qualité de lecture de l'agenda par ce compte, pour choisir qui le lit quand plusieurs
+    /// comptes l'affichent : plus c'est grand, plus le compte en voit.
+    pub fn access_rank(&self) -> u8 {
+        match self.access_role {
+            Some(AccessRole::Owner) => 5,
+            Some(AccessRole::Writer) => 4,
+            Some(AccessRole::WriterWithoutPrivateAccess) => 3,
+            Some(AccessRole::Reader) => 2,
+            Some(AccessRole::FreeBusyReader) => 0,
+            // Niveau pas encore connu : l'agenda principal est celui du compte ; les autres
+            // valent une lecture, le temps que la liste soit relue.
+            None if self.primary => 5,
+            None => 2,
+        }
+    }
 }
 
 /// Agenda lu par son adresse iCal secrète, sans OAuth (lecture seule).
@@ -119,6 +162,11 @@ pub struct GoogleCalendarConfig {
     /// Comptes connectés, tous avec le même client OAuth.
     #[serde(default)]
     pub accounts: Vec<Account>,
+    /// Numéro du dernier identifiant de compte attribué (`account-<n>`), comptes retirés
+    /// compris : un identifiant ne resert jamais, sinon un autre compte Google hériterait du
+    /// jeton, du cache ou du `syncToken` rangés sous l'identifiant d'un compte déconnecté.
+    #[serde(default)]
+    pub account_seq: u32,
     #[serde(default)]
     pub feeds: Vec<Feed>,
 }
@@ -172,12 +220,26 @@ impl GoogleCalendarConfig {
             .find(|a| a.email.as_deref().is_some_and(|e| e.eq_ignore_ascii_case(email)))
     }
 
-    /// Identifiant libre pour un nouveau compte (`account-1`, `account-2`…).
-    pub fn free_account_id(&self) -> String {
-        (1..)
-            .map(|n| format!("account-{n}"))
-            .find(|id| self.account(id).is_none())
-            .unwrap_or_default()
+    /// Plus grand numéro porté par un compte de la liste (`account-<n>`).
+    fn highest_account_number(&self) -> u32 {
+        self.accounts
+            .iter()
+            .filter_map(|a| a.id.strip_prefix("account-")?.parse().ok())
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Identifiant d'un nouveau compte (`account-1`, `account-2`…) : toujours un numéro jamais
+    /// attribué, même si les comptes qui le portaient ont été déconnectés depuis.
+    pub fn next_account_id(&mut self) -> String {
+        self.account_seq = self.account_seq.max(self.highest_account_number()) + 1;
+        format!("account-{}", self.account_seq)
+    }
+
+    /// Retire un compte ; son numéro reste pris.
+    pub fn remove_account(&mut self, id: &str) {
+        self.account_seq = self.account_seq.max(self.highest_account_number());
+        self.accounts.retain(|a| a.id != id);
     }
 
     /// L'agenda est coché dans au moins un compte, connecté ou à reconnecter.
@@ -190,6 +252,10 @@ impl GoogleCalendarConfig {
     /// Version pour l'interface : aucun secret, seulement des booléens.
     pub fn redacted(&self) -> Value {
         let mut value = serde_json::to_value(self).unwrap_or_default();
+        // Compteur interne : l'interface n'en fait rien.
+        if let Some(map) = value.as_object_mut() {
+            map.remove("accountSeq");
+        }
         value["client"]["secret"] = Value::String(String::new());
         value["client"]["hasSecret"] = Value::Bool(!self.client.secret.is_empty());
         if let Some(accounts) = value["accounts"].as_array_mut() {
@@ -267,6 +333,9 @@ impl GoogleCalendarConfig {
         Ok(GoogleCalendarConfig {
             client: OAuthClient { id: client_id, secret },
             accounts,
+            // Le compteur ne vient jamais de l'interface, et il survit aux comptes retirés
+            // (changement de client compris).
+            account_seq: previous.account_seq.max(previous.highest_account_number()),
             feeds,
         })
     }
@@ -284,9 +353,11 @@ impl GoogleCalendarConfig {
         // Un compte sans identifiant n'aurait pas de clé à lui au trousseau : il en reçoit un.
         for index in 0..stored.accounts.len() {
             if stored.accounts[index].id.trim().is_empty() {
-                stored.accounts[index].id = stored.free_account_id();
+                stored.accounts[index].id = stored.next_account_id();
             }
         }
+        // Réglages enregistrés avant le compteur : il repart du plus grand numéro présent.
+        stored.account_seq = stored.account_seq.max(stored.highest_account_number());
         // Rejouée comme une saisie dont la configuration précédente serait celle enregistrée :
         // même client, donc les comptes et leurs agendas restent.
         Self::from_input(saved, &stored)
@@ -370,6 +441,7 @@ mod tests {
             color: Some("#9fe1e7".into()),
             selected,
             primary: id.ends_with("@gmail.com"),
+            access_role: Some(AccessRole::Owner),
         }
     }
 
@@ -385,6 +457,7 @@ mod tests {
                     id: "account-1".into(),
                     email: Some("moi@gmail.com".into()),
                     token: "1//refresh".into(),
+                    access_lost: false,
                     calendars: vec![
                         calendar("moi@gmail.com", "Moi", true),
                         calendar("famille@group.calendar.google.com", "Famille", true),
@@ -394,12 +467,14 @@ mod tests {
                     id: "account-2".into(),
                     email: Some("travail@gmail.com".into()),
                     token: "1//travail".into(),
+                    access_lost: false,
                     calendars: vec![
                         calendar("travail@gmail.com", "Travail", true),
                         calendar("famille@group.calendar.google.com", "Famille", false),
                     ],
                 },
             ],
+            account_seq: 2,
             feeds: vec![Feed {
                 id: "feed-1".into(),
                 name: "Famille".into(),
@@ -588,12 +663,54 @@ mod tests {
     }
 
     #[test]
-    fn identifiants_des_comptes() {
+    fn un_identifiant_de_compte_ne_resert_jamais() {
         let mut config = connected();
-        assert_eq!(config.free_account_id(), "account-3");
-        config.accounts.remove(0);
-        assert_eq!(config.free_account_id(), "account-1");
-        assert_eq!(GoogleCalendarConfig::default().free_account_id(), LEGACY_ACCOUNT_ID);
+        assert_eq!(config.next_account_id(), "account-3");
+        assert_eq!(GoogleCalendarConfig::default().next_account_id(), LEGACY_ACCOUNT_ID);
+        // Le premier compte déconnecté : son numéro reste pris, comme celui du dernier.
+        let mut config = connected();
+        config.remove_account("account-1");
+        assert_eq!(config.next_account_id(), "account-3");
+        let mut config = connected();
+        config.remove_account("account-2");
+        assert_eq!(config.accounts.len(), 1);
+        assert_eq!(
+            config.next_account_id(),
+            "account-3",
+            "pas `account-2` une seconde fois"
+        );
+        config.remove_account("account-1");
+        assert_eq!(config.next_account_id(), "account-4");
+
+        // Le compteur est enregistré avec les réglages, pas montré à l'interface, et elle ne
+        // peut pas le changer.
+        let config = connected();
+        assert_eq!(serde_json::to_value(&config).unwrap()["accountSeq"], 2);
+        assert!(config.redacted().get("accountSeq").is_none());
+        let mut sent = config.redacted();
+        sent["accountSeq"] = json!(0);
+        assert_eq!(GoogleCalendarConfig::from_input(sent, &config).unwrap().account_seq, 2);
+
+        // Changer de client retire les comptes, pas leurs numéros.
+        let other = json!({ "client": { "id": "999-autre.apps.googleusercontent.com", "secret": "x" } });
+        let mut emptied = GoogleCalendarConfig::from_input(other, &config).unwrap();
+        assert!(emptied.accounts.is_empty());
+        assert_eq!(emptied.next_account_id(), "account-3");
+
+        // Réglages enregistrés avant le compteur : il repart du plus grand numéro présent.
+        let mut saved = serde_json::to_value(&config).unwrap();
+        saved.as_object_mut().unwrap().remove("accountSeq");
+        saved["accounts"].as_array_mut().unwrap().remove(0);
+        let mut restored = GoogleCalendarConfig::restore(saved).unwrap();
+        assert_eq!(restored.account_seq, 2);
+        assert_eq!(restored.next_account_id(), "account-3");
+        // Une installation à un seul compte : `account-1` est pris par le compte repris.
+        let mut legacy = GoogleCalendarConfig::restore(legacy()).unwrap();
+        assert_eq!(legacy.next_account_id(), "account-2");
+    }
+
+    #[test]
+    fn adresses_et_agendas_des_comptes() {
         // Une adresse se reconnaît sans tenir compte de la casse.
         assert_eq!(
             connected().account_by_email("Travail@Gmail.com").map(|a| a.id.as_str()),
@@ -603,6 +720,55 @@ mod tests {
         // Un agenda coché dans un compte au moins est affiché.
         assert!(connected().shows_calendar("famille@group.calendar.google.com"));
         assert!(!connected().shows_calendar("inconnu"));
+    }
+
+    #[test]
+    fn niveaux_d_acces_de_l_api() {
+        // Les valeurs de `accessRole`, telles que l'API les écrit.
+        let roles: Vec<AccessRole> = serde_json::from_value(json!([
+            "freeBusyReader",
+            "reader",
+            "writerWithoutPrivateAccess",
+            "writer",
+            "owner"
+        ]))
+        .unwrap();
+        let ranks: Vec<u8> = roles
+            .iter()
+            .map(|role| CalendarChoice {
+                access_role: Some(*role),
+                ..calendar("x", "X", true)
+            })
+            .map(|c| c.access_rank())
+            .collect();
+        assert!(
+            ranks.windows(2).all(|pair| pair[0] < pair[1]),
+            "du moins bon au meilleur : {ranks:?}"
+        );
+        assert_eq!(serde_json::to_value(&roles).unwrap()[2], "writerWithoutPrivateAccess");
+        assert!(serde_json::from_value::<AccessRole>(json!("none")).is_err());
+
+        // Niveau inconnu (liste lue par une version précédente) : l'agenda principal est celui
+        // du compte ; un autre vaut une lecture, donc mieux que les seules disponibilités.
+        let unknown = |primary| CalendarChoice {
+            access_role: None,
+            primary,
+            ..calendar("x", "X", true)
+        };
+        assert_eq!(unknown(true).access_rank(), ranks[4]);
+        assert_eq!(unknown(false).access_rank(), ranks[1]);
+        // Il n'est pas écrit tant qu'il est inconnu, et se relit sans lui.
+        let saved = serde_json::to_value(unknown(false)).unwrap();
+        assert!(saved.get("accessRole").is_none());
+        assert_eq!(
+            serde_json::from_value::<CalendarChoice>(saved).unwrap().access_role,
+            None
+        );
+        // La marque « accès refusé par Google » n'est écrite que posée.
+        let mut account = connected().accounts.remove(0);
+        assert!(serde_json::to_value(&account).unwrap().get("accessLost").is_none());
+        account.access_lost = true;
+        assert_eq!(serde_json::to_value(&account).unwrap()["accessLost"], true);
     }
 
     #[test]

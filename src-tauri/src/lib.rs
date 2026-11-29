@@ -8,6 +8,7 @@ mod ai_tools;
 mod background;
 mod books;
 mod commands;
+mod connector_updates;
 mod craft;
 mod data;
 mod db;
@@ -60,6 +61,9 @@ pub struct AppState {
     /// Base locale : un écrivain et des lecteurs WAL (#95), lus par `db.rs`.
     pub db: Arc<Database>,
     pub connectors: tokio::sync::RwLock<ConnectorRegistry>,
+    /// Réglages qu'un connecteur a changés de lui-même et qui n'ont pas pu être enregistrés
+    /// (trousseau indisponible) : réessayés avec l'enregistrement suivant (`connector_updates.rs`).
+    pub unsaved_connector_configs: Arc<connector_updates::UnsavedConfigs>,
     /// Le connecteur Notion, aussi inscrit au registre : ses imports passent par `notion.rs`.
     pub notion: Arc<NotionConnector>,
     /// Le connecteur Craft (#326), aussi inscrit au registre : ses imports passent par `craft.rs`.
@@ -205,6 +209,7 @@ pub fn run() {
                 ai,
                 db,
                 connectors: tokio::sync::RwLock::new(connectors),
+                unsaved_connector_configs: Arc::default(),
                 notion,
                 craft,
                 onenote,

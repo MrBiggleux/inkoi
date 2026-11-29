@@ -70,6 +70,54 @@ impl CalendarCache {
             events: Vec::new(),
         }
     }
+
+    /// Le compte qui a lu ce cache n'existe plus : les évènements restent lisibles, mais plus
+    /// aucun compte ne peut reprendre ce cache à son nom ni rejouer son `syncToken`.
+    pub fn forget_reader(&mut self) {
+        self.account.clear();
+        self.sync_token = None;
+    }
+
+    /// Rappels d'un évènement de ce cache : les siens, sinon ceux de l'agenda.
+    pub fn reminders_of(&self, event: &CachedEvent) -> Vec<u32> {
+        event
+            .reminders
+            .clone()
+            .unwrap_or_else(|| self.default_reminders.clone())
+    }
+}
+
+/// Un agenda vient d'être relu par un autre compte que celui qui tenait son cache. Les rappels
+/// sont propres à chaque compte (ceux de l'évènement comme ceux par défaut de l'agenda) : les
+/// minutes peuvent donc changer d'un lecteur à l'autre, et avec elles la clé d'un rappel côté
+/// interface (`google:<évènement>:<début>:<minutes>`). Sans précaution, un évènement dont le
+/// rappel a déjà sonné ressonnerait.
+///
+/// Pour chaque évènement connu des deux lectures dont les rappels diffèrent : si l'un d'eux
+/// (ancien ou nouveau) est déjà échu, l'évènement garde les rappels de l'ancien lecteur, tels
+/// qu'ils étaient avant le changement. Les évènements dont aucun rappel n'est encore échu
+/// prennent ceux du nouveau lecteur : rien n'a sonné, rien ne peut ressonner.
+pub fn keep_due_reminders(entry: &mut CalendarCache, previous: &CalendarCache, now: DateTime<Utc>) {
+    let before: std::collections::HashMap<&str, &CachedEvent> =
+        previous.events.iter().map(|e| (e.id.as_str(), e)).collect();
+    let defaults = entry.default_reminders.clone();
+    for event in &mut entry.events {
+        let Some(old) = before.get(event.id.as_str()) else {
+            continue;
+        };
+        let kept = previous.reminders_of(old);
+        let read = event.reminders.clone().unwrap_or_else(|| defaults.clone());
+        if kept == read {
+            continue;
+        }
+        let Some(start) = instant(&event.start) else {
+            continue;
+        };
+        let due = |minutes: &u32| start - Duration::minutes(i64::from(*minutes)) <= now;
+        if kept.iter().chain(&read).any(due) {
+            event.reminders = Some(kept);
+        }
+    }
 }
 
 /// Cache d'une adresse iCal : le fichier est relu en entier, sauf s'il n'a pas changé (ETag).

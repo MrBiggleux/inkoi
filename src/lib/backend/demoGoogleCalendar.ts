@@ -1,4 +1,5 @@
 import type {
+  GoogleAccessRole,
   GoogleCalendarAccount,
   GoogleCalendarChoice,
   GoogleCalendarConfig,
@@ -28,6 +29,7 @@ const CALENDARS: GoogleCalendarChoice[] = [
     color: COLORS.peacock,
     selected: true,
     primary: true,
+    accessRole: 'owner',
   },
   {
     id: 'famille@group.calendar.google.com',
@@ -35,6 +37,7 @@ const CALENDARS: GoogleCalendarChoice[] = [
     color: COLORS.basil,
     selected: true,
     primary: false,
+    accessRole: 'owner',
   },
   {
     id: 'fr.french#holiday@group.v.calendar.google.com',
@@ -42,6 +45,7 @@ const CALENDARS: GoogleCalendarChoice[] = [
     color: COLORS.tomato,
     selected: true,
     primary: false,
+    accessRole: 'reader',
   },
 ];
 
@@ -53,6 +57,7 @@ const WORK_CALENDARS: GoogleCalendarChoice[] = [
     color: COLORS.grape,
     selected: true,
     primary: true,
+    accessRole: 'owner',
   },
   {
     id: 'equipe@group.calendar.google.com',
@@ -60,8 +65,11 @@ const WORK_CALENDARS: GoogleCalendarChoice[] = [
     color: COLORS.banana,
     selected: true,
     primary: false,
+    accessRole: 'writer',
   },
-  { ...CALENDARS[1], selected: false },
+  // Partagé en lecture avec le compte de travail : s'il est coché des deux côtés, c'est le
+  // compte personnel, propriétaire, qui le lit.
+  { ...CALENDARS[1], selected: false, accessRole: 'reader' },
 ];
 
 /** Agendas d'un troisième compte, que « Ajouter un compte » connecte dans la démo. */
@@ -72,6 +80,7 @@ const CLUB_CALENDARS: GoogleCalendarChoice[] = [
     color: COLORS.flamingo,
     selected: true,
     primary: true,
+    accessRole: 'owner',
   },
 ];
 
@@ -81,6 +90,15 @@ const ACCOUNTS: GoogleCalendarAccount[] = [
   { id: 'account-2', email: WORK_CALENDARS[0].id, hasToken: true, calendars: WORK_CALENDARS },
   { id: 'account-3', email: CLUB_CALENDARS[0].id, hasToken: true, calendars: CLUB_CALENDARS },
 ];
+
+/** Qualité de lecture d'un agenda selon le niveau d'accès, comme `access_rank` du cœur. */
+const ACCESS_RANK: Record<GoogleAccessRole, number> = {
+  owner: 5,
+  writer: 4,
+  writerWithoutPrivateAccess: 3,
+  reader: 2,
+  freeBusyReader: 0,
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -244,14 +262,22 @@ export function createDemoGoogleCalendar() {
 
   /**
    * Agendas affichés : un agenda coché dans plusieurs comptes n'y est qu'une fois, sous le
-   * premier compte qui l'affiche (comme le cœur, qui ne le lit qu'une fois).
+   * compte qui le voit le mieux, le premier à égalité (comme le cœur, qui ne le fait lire que
+   * par celui-là).
    */
   const shown = () => {
-    const calendars = new Map<string, { account: GoogleCalendarAccount; name: string }>();
+    const calendars = new Map<
+      string,
+      { account: GoogleCalendarAccount; name: string; rank: number }
+    >();
     for (const account of state.accounts)
-      for (const calendar of account.calendars)
-        if (calendar.selected && !calendars.has(calendar.id))
-          calendars.set(calendar.id, { account, name: calendar.name });
+      for (const calendar of account.calendars) {
+        if (!calendar.selected) continue;
+        const rank = ACCESS_RANK[calendar.accessRole ?? 'reader'];
+        const current = calendars.get(calendar.id);
+        if (!current || rank > current.rank)
+          calendars.set(calendar.id, { account, name: calendar.name, rank });
+      }
     return calendars;
   };
 

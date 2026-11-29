@@ -30,13 +30,19 @@ export const googleCalendar: Messages['googleCalendar'] = {
       'This account’s access is revoked at Google, and the events of its calendars kept for offline reading are erased. Other accounts and iCal addresses stay.',
     disconnect: 'Disconnect',
     disconnectLabel: 'Disconnect {account}',
+    disconnectMessageNoToken:
+      'This account is forgotten, and the events of its calendars kept for offline reading are erased. Other accounts and iCal addresses stay.',
     notRevoked:
       'Account forgotten, but Google could not be reached: remove access in your Google account (Security → Third-party apps).',
+    notRevokedNoToken:
+      'Account forgotten, but its token could not be read from the keychain: access was not revoked. If it still exists, remove it in your Google account (Security → Third-party apps).',
     connectedAccount: 'Connected account',
     readOnly: 'Read-only access to calendars · token kept in the system keychain',
     reconnectTag: 'Reconnect needed',
     reconnectHint:
       'Access removed or expired at Google. Its selected calendars are kept; other accounts keep syncing.',
+    unreadableHint:
+      'Token unreadable in the system keychain. Restart Inkoi once the keychain is accessible, or reconnect this account. Its selected calendars are kept.',
     reconnect: 'Reconnect',
     reconnectLabel: 'Reconnect {account}',
     reconnectNotice:

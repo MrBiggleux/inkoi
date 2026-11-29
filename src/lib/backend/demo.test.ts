@@ -328,6 +328,10 @@ describe('moteur de démonstration', () => {
     const shared = await read();
     expect(shared.map((e) => e.id)).toEqual(before.map((e) => e.id));
     expect(new Set(shared.map((e) => e.id)).size).toBe(shared.length);
+    // Sous le compte qui le voit le mieux : le propriétaire, pas celui qui n'a que la lecture.
+    expect(both!.accounts.map((a) => a.calendars.find((c) => c.id === family)?.accessRole)).toEqual(
+      ['owner', 'reader'],
+    );
     expect(shared.every((e) => e.accountId === 'account-1')).toBe(true);
 
     // Le premier compte déconnecté : le second l'affiche toujours, sous son nom.

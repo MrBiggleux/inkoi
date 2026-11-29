@@ -35,13 +35,19 @@ export const googleCalendar = {
       'L’accès de ce compte est révoqué chez Google, et les évènements de ses agendas gardés pour la lecture hors ligne sont effacés. Les autres comptes et les adresses iCal restent.',
     disconnect: 'Déconnecter',
     disconnectLabel: 'Déconnecter {account}',
+    disconnectMessageNoToken:
+      'Ce compte est oublié, et les évènements de ses agendas gardés pour la lecture hors ligne sont effacés. Les autres comptes et les adresses iCal restent.',
     notRevoked:
       'Compte oublié, mais Google n’a pas pu être joint : retirez l’accès dans votre compte Google (Sécurité → Applications tierces).',
+    notRevokedNoToken:
+      'Compte oublié, mais son jeton n’a pas pu être lu dans le trousseau : l’accès n’a pas été révoqué. S’il existe encore, retirez-le dans votre compte Google (Sécurité → Applications tierces).',
     connectedAccount: 'Compte connecté',
     readOnly: 'Lecture seule des agendas · jeton gardé dans le trousseau du système',
     reconnectTag: 'À reconnecter',
     reconnectHint:
       'Accès retiré ou expiré chez Google. Ses agendas cochés sont gardés ; les autres comptes continuent.',
+    unreadableHint:
+      'Jeton illisible dans le trousseau du système. Relancez Inkoi une fois le trousseau accessible, ou reconnectez ce compte. Ses agendas cochés sont gardés.',
     reconnect: 'Reconnecter',
     reconnectLabel: 'Reconnecter {account}',
     reconnectNotice:

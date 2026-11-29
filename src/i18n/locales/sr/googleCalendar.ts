@@ -30,13 +30,19 @@ export const googleCalendar: Messages['googleCalendar'] = {
       'Pristup ovog naloga se opoziva kod Googlea, a događaji njegovih kalendara sačuvani za čitanje van mreže se brišu. Ostali nalozi i iCal adrese ostaju.',
     disconnect: 'Prekini vezu',
     disconnectLabel: 'Prekini vezu sa nalogom {account}',
+    disconnectMessageNoToken:
+      'Ovaj nalog se zaboravlja, a događaji njegovih kalendara sačuvani za čitanje van mreže se brišu. Ostali nalozi i iCal adrese ostaju.',
     notRevoked:
       'Nalog je zaboravljen, ali Google nije bio dostupan: uklonite pristup u svom Google nalogu (Bezbednost → Aplikacije trećih strana).',
+    notRevokedNoToken:
+      'Nalog je zaboravljen, ali njegov token nije mogao da se pročita iz priveska ključeva: pristup nije opozvan. Ako još postoji, uklonite ga u svom Google nalogu (Bezbednost → Aplikacije trećih strana).',
     connectedAccount: 'Povezan nalog',
     readOnly: 'Samo čitanje kalendara · token se čuva u privesku ključeva sistema',
     reconnectTag: 'Ponovo povezati',
     reconnectHint:
       'Pristup je uklonjen ili je istekao kod Googlea. Označeni kalendari su sačuvani; ostali nalozi nastavljaju.',
+    unreadableHint:
+      'Token nije moguće pročitati iz priveska ključeva sistema. Ponovo pokrenite Inkoi kada privezak bude dostupan ili ponovo povežite ovaj nalog. Označeni kalendari su sačuvani.',
     reconnect: 'Poveži ponovo',
     reconnectLabel: 'Ponovo poveži nalog {account}',
     reconnectNotice:
