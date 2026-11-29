@@ -158,6 +158,13 @@ ne traite pas un document de la même façon selon qu'elle le tient en Yjs ou no
     son contenu, qui la remplace en entier.
   - Entre deux versions concurrentes, le schéma se fusionne au plus grand, et deux versions au même contenu
     ne donnent pas de copie « version en conflit ».
+  - **Hypothèse.** Cette fusion et ce plancher prennent le schéma tel qu'il arrive, même plus grand que celui
+    que la version connaît : la page y passe alors en lecture seule, son contenu inchangé. C'est sûr tant qu'un
+    schéma futur d'un document ou d'une base ne fait qu'ajouter à la forme du contenu (un attribut, un type de
+    bloc), comme le schéma 2 : un contenu écrit à un schéma plus petit reste juste sous l'étiquette du plus
+    grand. Un schéma qui changerait la forme, comme celui du carnet entre 1 et 2, demanderait de retirer ce
+    type de `content::schema_merges`, de convertir le contenu reçu au lieu de l'étiqueter, et de revoir ce
+    plancher : sans cela, un contenu de l'ancienne forme porterait le schéma de la nouvelle.
 - **Avant toute écriture.** Aucune image n'est écrite en pièce jointe tant que le garde-fou n'est pas en
   place : le lot M1.6 précède les lots M1.3, M1.4 et M1.5.
 - **Format du coffre.** L'en-tête du coffre ne change pas, ni les versions de pages, où le schéma voyage
@@ -186,6 +193,9 @@ Limites :
   concurrent plus ancien, comme toute modification de son contenu ;
 - une base reçue au schéma 2 par une ancienne version y reste entière dans son contenu, en lecture seule ; à
   la mise à jour d'Inkoi, ses lignes sont rangées à l'ouverture, sans que rien de ce qu'on en lit ne change.
+  C'est une écriture que personne n'a demandée : elle est précédée d'une sauvegarde de la base, comme une
+  migration, et sans sauvegarde rien n'est rangé. Si la sauvegarde ou le rangement échoue, la base s'ouvre
+  quand même, ses lignes où elles étaient, et l'essai reprend au lancement suivant.
 
 Deux autres voies sont écartées. Ne rien écrire tant que tous les appareils du coffre ne sont pas à jour
 demande d'enregistrer la version de chaque appareil dans le coffre, ce qu'il ne fait pas. Passer le coffre au

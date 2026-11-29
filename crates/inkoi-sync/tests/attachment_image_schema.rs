@@ -901,6 +901,62 @@ fn a_notebook_version_at_schema_1_is_converted_not_relabelled() {
     assert_eq!(conflict_copies(&a).len(), 1);
 }
 
+/// Seconde relecture de la PR 495 : un carnet tenu en Yjs ici garde son contenu, donc son schéma.
+/// Une version retenue d'un schéma plus grand (appareil plus à jour) ne le lui donne pas : le
+/// contenu d'ici, de la forme du schéma 2, serait étiqueté d'un schéma dont il n'a pas la forme,
+/// et le carnet deviendrait illisible à l'écriture.
+#[test]
+fn a_notebook_held_in_yjs_keeps_its_schema_whatever_the_winning_version_says() {
+    let (folder, a, _b) = setup();
+    let root = folder.path();
+    let stroke = |id: &str| json!({ "id": id, "tool": "pen", "color": "#23324d", "size": 3, "points": [{ "x": 1, "y": 2, "p": 0.5 }] });
+    let pages = json!({ "paper": "dotted", "pages": [{ "id": "p1", "strokes": [stroke("s1")] }] });
+    let id = a.create(PageKind::Notebook, pages.clone());
+    // Publié, puis amorcé : le carnet est tenu en Yjs.
+    settle(root, &[&a]);
+    assert!(a.store.lock().unwrap().doc_state_ids().unwrap().contains(&id));
+    let local = a.page(&id);
+    assert_eq!(local.schema, inkoi_core::notebook_pages::NOTEBOOK_SCHEMA);
+
+    // Version concurrente d'un appareil plus à jour, plus récente : schéma et forme inconnus ici.
+    let newer = local.schema + 1;
+    let device = format!("{:032x}", 7);
+    let record = PageRecord {
+        format: 1,
+        id: id.clone(),
+        device: device.clone(),
+        vv: [(device.clone(), 1)].into(),
+        page: Some(Page {
+            title: "Carnet de bord, repris".into(),
+            content: json!({ "paper": "dotted", "sheets": { "p1": { "ink": [stroke("s9")] } } }),
+            schema: newer,
+            updated_at: local.updated_at + chrono::Duration::minutes(5),
+            ..local.clone()
+        }),
+        meta: None,
+        yjs: true,
+        space: None,
+    };
+    let dir = root.join("devices").join(&device).join("pages");
+    std::fs::create_dir_all(&dir).unwrap();
+    let name = format!("{}.enc", a.vault.file_name("page", &id));
+    std::fs::write(dir.join(name), seal_json(&a.vault, "page", &record).unwrap()).unwrap();
+
+    a.sync(root);
+    let kept = a.page(&id);
+    // Les métadonnées de la version retenue, le contenu et le schéma d'ici.
+    assert_eq!(kept.title, "Carnet de bord, repris");
+    assert_eq!(kept.content, local.content);
+    assert_eq!(kept.schema, local.schema, "le schéma suit le contenu gardé");
+    // Le carnet s'écrit toujours.
+    let more = json!({ "paper": "dotted", "pages": [{ "id": "p1", "strokes": [stroke("s1"), stroke("s2")] }] });
+    write(&a, &id, more);
+    assert_eq!(
+        a.page(&id).content["pages"][0]["strokes"].as_array().map(Vec::len),
+        Some(2)
+    );
+}
+
 /// De l'éditeur au coffre (lot M1.3) : la mise à jour Yjs que `y-tiptap` écrit pour une image
 /// ajoutée à la main (suite partagée `ydoc_cases.json`, lue aussi par l'éditeur) est publiée au
 /// format 2 dès le premier passage. Un appareil resté sur une version d'avant ne la lit pas.

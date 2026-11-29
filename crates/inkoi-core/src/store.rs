@@ -180,7 +180,12 @@ fn backup_into(conn: &Connection, dir: &Path, tag: &str) -> Result<PathBuf> {
     let utf8 = target
         .to_str()
         .ok_or_else(|| CoreError::Backup(std::io::Error::other("chemin de sauvegarde non UTF-8")))?;
-    conn.execute("VACUUM INTO ?1", [utf8])?;
+    if let Err(error) = conn.execute("VACUUM INTO ?1", [utf8]) {
+        // Copie interrompue (disque plein) : un fichier incomplet ne doit ni passer pour une
+        // sauvegarde, ni compter dans la rotation à la place d'une vraie.
+        let _ = std::fs::remove_file(&target);
+        return Err(error.into());
+    }
     prune_backups(dir, BACKUPS_KEPT).map_err(CoreError::Backup)?;
     Ok(target)
 }
@@ -265,7 +270,8 @@ impl SqliteStore {
 
     fn init(mut conn: Connection, backups: Option<&Path>) -> Result<Self> {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
-        migrate(&mut conn, MIGRATIONS, backups)?;
+        // Sauvegardée ici même avant une migration : cette copie vaut pour toute l'ouverture.
+        let saved = migrate(&mut conn, MIGRATIONS, backups)?.is_some();
         let store = Self {
             conn,
             read_only: false,
@@ -278,8 +284,12 @@ impl SqliteStore {
         }
         // Notes des lignes devenues un contenu riche (#163), avant les index qui le lisent.
         store.convert_row_notes_if_needed()?;
-        // Bases gardées entières par une version d'avant (schéma qu'elle ne connaissait pas).
-        store.settle_inline_rows()?;
+        // Bases gardées entières par une version d'avant (schéma qu'elle ne connaissait pas) :
+        // leurs lignes sont rangées, après une sauvegarde. Une erreur à cette étape (sauvegarde
+        // impossible, base que le rangement refuse) ne ferme pas la base à son utilisateur : les
+        // lignes restent dans le JSON de la page, lues comme avant, et l'essai reprend au
+        // lancement suivant.
+        let _ = store.settle_inline_rows(crate::db_rows::RowsBackup::before_settling(backups, saved));
         // Carnets d'une page (schéma 1) devenus des carnets de plusieurs pages (#2).
         store.upgrade_notebooks()?;
         // Données dérivées à recalculer après une migration (tâches, #98).

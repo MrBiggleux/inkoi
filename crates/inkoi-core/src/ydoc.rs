@@ -902,16 +902,14 @@ impl SqliteStore {
     pub fn doc_pushes(&self) -> Result<Vec<DocPush>> {
         let mut stmt = self
             .conn
-            .prepare("SELECT page_id, shared, dirty FROM doc_states WHERE dirty > 0 AND awaiting = 0")?;
+            .prepare("SELECT page_id, dirty FROM doc_states WHERE dirty > 0 AND awaiting = 0")?;
         let rows = stmt
-            .query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, i64>(2)?))
-            })?
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let mut pushes = Vec::with_capacity(rows.len());
-        for (page_id, shared, generation) in rows {
+        for (page_id, generation) in rows {
             // Le format se lit sur la page (celle du carnet pour l'état d'une de ses pages,
-            // `carnet/page`). Sans elle (corbeille, suppression reçue, coffre remplacé), l'état
+            // `carnet#page`). Sans elle (corbeille, suppression reçue, coffre remplacé), l'état
             // n'est pas publié : on ne saurait plus dire son format, et il partirait au format 1
             // avec ses images. Il garde ses modifications à publier, pour le retour de la page.
             let owner = crate::ynotebook::split_doc_id(&page_id).map_or(page_id.as_str(), |(notebook, _)| notebook);
@@ -920,6 +918,13 @@ impl SqliteStore {
                 Err(CoreError::PageNotFound(_)) => continue,
                 Err(e) => return Err(e),
             };
+            // L'état publié n'est lu que pour une page présente. Celui d'une page supprimée pour
+            // de bon reste en base, à publier pour toujours : lu avec les autres, il l'était en
+            // entier à chaque passage.
+            let shared: Vec<u8> = self
+                .conn
+                .prepare_cached("SELECT shared FROM doc_states WHERE page_id = ?1")?
+                .query_row([&page_id], |r| r.get(0))?;
             let state = self.read_doc_state(&page_id)?.map(|s| s.state).unwrap_or_default();
             pushes.push(DocPush {
                 update: diff(&state, &shared)?,

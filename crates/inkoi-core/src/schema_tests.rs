@@ -6,6 +6,7 @@ use rusqlite::params;
 use serde_json::{json, Value};
 
 use crate::content::{self, ATTACHMENT_IMAGE_SCHEMA};
+use crate::db_rows::RowsBackup;
 use crate::import::{write_pages, ImportFolder, ImportedPage};
 use crate::model::{NewPage, Page, PageKind, PageMetaPatch, PagePatch};
 use crate::versions::VersionOrigin;
@@ -833,6 +834,11 @@ fn a_database_received_by_an_older_version_gets_its_rows_stored_once_updated() {
     assert_eq!(read_before.content, received.content);
     assert!(stored_before.0.contains("Fil de lin"), "lignes dans le JSON de la page");
 
+    assert!(
+        backups(dir.path()).is_empty(),
+        "rien à ranger jusque-là : aucune sauvegarde"
+    );
+
     // Inkoi mis à jour, même base.
     let store = SqliteStore::open(&path).unwrap();
     assert_eq!(
@@ -840,6 +846,19 @@ fn a_database_received_by_an_older_version_gets_its_rows_stored_once_updated() {
         2,
         "lignes rangées dans db_rows"
     );
+    // Une sauvegarde a précédé le rangement : c'est la base d'avant, lignes dans le JSON.
+    let saved = backups(dir.path());
+    assert_eq!(saved.len(), 1, "{saved:?}");
+    assert!(saved[0].ends_with("-before-rows.db"), "{saved:?}");
+    let copy = rusqlite::Connection::open(dir.path().join("backups").join(&saved[0])).unwrap();
+    let (content, rows): (String, i64) = copy
+        .query_row(
+            "SELECT content, (SELECT count(*) FROM db_rows WHERE page_id = 'base') FROM pages WHERE id = 'base'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((content, rows), (stored_before.0.clone(), 0));
     let after = raw(&store);
     assert!(!after.0.contains("Fil de lin"));
     assert_eq!(
@@ -857,7 +876,179 @@ fn a_database_received_by_an_older_version_gets_its_rows_stored_once_updated() {
         store.row_content("base", "r2").unwrap(),
         Some(doc(&[text("Fournisseur du port"), image()]))
     );
-    // Une seconde ouverture ne réécrit rien.
+    // Une seconde ouverture ne réécrit rien, et ne sauvegarde rien.
     drop(store);
     assert_eq!(raw(&SqliteStore::open(&path).unwrap()), after);
+    assert_eq!(backups(dir.path()), saved);
+}
+
+/// Noms des sauvegardes faites à côté de la base, dans l'ordre.
+fn backups(dir: &std::path::Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir.join("backups")) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Base reçue d'un autre appareil, avec deux lignes.
+fn received_base(schema: u16) -> Page {
+    let now = chrono::Utc::now();
+    Page {
+        id: "base".into(),
+        parent_id: None,
+        title: "Inventaire".into(),
+        icon: None,
+        cover: None,
+        kind: PageKind::Database,
+        content: base(json!([
+            { "id": "r1", "cells": { "title": "Papier pointillé" } },
+            { "id": "r2", "cells": { "title": "Fil de lin" }, "content": doc(&[text("Fournisseur du port"), image()]) },
+        ])),
+        schema,
+        position: 1.0,
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+/// Base de l'utilisateur où une version d'avant a reçu une base au schéma 2 : lignes dans le JSON.
+fn file_with_inline_rows(dir: &std::path::Path) -> std::path::PathBuf {
+    let path = dir.join("notylus.db");
+    let store = SqliteStore::open(&path).unwrap();
+    content::as_version_knowing(1, || store.import_page(&received_base(ATTACHMENT_IMAGE_SCHEMA))).unwrap();
+    assert!(store.stored_rows("base").unwrap().is_empty());
+    path
+}
+
+/// Seconde relecture de la PR 495 : le rangement des lignes à l'ouverture est une écriture que
+/// personne n'a demandée. Sans rien à ranger, aucune sauvegarde n'est faite, à aucun lancement.
+#[test]
+fn nothing_to_settle_makes_no_backup_at_any_launch() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = dir.path().join("notylus.db");
+    {
+        let store = SqliteStore::open(&path).unwrap();
+        let rows = json!([{ "id": "r1", "cells": { "title": "Papier" } }]);
+        let id = create(&store, PageKind::Database, base(rows));
+        assert_eq!(store.stored_rows(&id).unwrap().len(), 1);
+        create(&store, PageKind::Document, doc(&[text("Un document"), image()]));
+    }
+    for _ in 0..3 {
+        drop(SqliteStore::open(&path).unwrap());
+        assert!(backups(dir.path()).is_empty());
+    }
+}
+
+/// Une base d'un schéma que cette version ne connaît pas garde ses lignes dans son JSON : elle
+/// n'est pas à ranger, et ne déclenche ni sauvegarde ni écriture, à aucun lancement.
+#[test]
+fn a_database_at_an_unknown_schema_is_left_alone_at_every_launch() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = dir.path().join("notylus.db");
+    let unknown = ATTACHMENT_IMAGE_SCHEMA + 1;
+    {
+        let store = SqliteStore::open(&path).unwrap();
+        store.import_page(&received_base(unknown)).unwrap();
+        assert!(store.stored_rows("base").unwrap().is_empty());
+    }
+    for _ in 0..2 {
+        let store = SqliteStore::open(&path).unwrap();
+        assert!(store.stored_rows("base").unwrap().is_empty());
+        assert_eq!(store.get_page("base").unwrap().schema, unknown);
+        assert_eq!(
+            store
+                .settle_inline_rows(RowsBackup::Into(&dir.path().join("backups")))
+                .unwrap(),
+            None
+        );
+        assert!(backups(dir.path()).is_empty());
+    }
+}
+
+/// Sans sauvegarde réussie, rien n'est rangé ; la base s'ouvre quand même, ses lignes là où elles
+/// étaient, et le rangement se fait au lancement où la sauvegarde redevient possible.
+#[test]
+fn without_a_backup_nothing_is_settled_and_the_base_still_opens() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = file_with_inline_rows(dir.path());
+    // Le dossier des sauvegardes ne peut pas être créé : un fichier porte son nom.
+    std::fs::write(dir.path().join("backups"), "pas un dossier").unwrap();
+    for _ in 0..2 {
+        let store = SqliteStore::open(&path).unwrap();
+        assert!(store.stored_rows("base").unwrap().is_empty(), "rien n'est rangé");
+        let page = store.get_page("base").unwrap();
+        assert_eq!(page.content, received_base(ATTACHMENT_IMAGE_SCHEMA).content);
+        assert!(matches!(
+            store.settle_inline_rows(RowsBackup::Into(&dir.path().join("backups"))),
+            Err(CoreError::Backup(_))
+        ));
+        assert!(store.stored_rows("base").unwrap().is_empty());
+    }
+    std::fs::remove_file(dir.path().join("backups")).unwrap();
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.stored_rows("base").unwrap().len(), 2);
+    assert_eq!(backups(dir.path()).len(), 1);
+}
+
+/// Un rangement qui échoue ne ferme pas la base, ne range rien à moitié, et ne fait pas de
+/// sauvegarde : répété à chaque lancement, il chasserait de la rotation celles d'avant migration.
+#[test]
+fn a_settling_that_fails_makes_no_backup_and_does_not_block_the_opening() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let path = file_with_inline_rows(dir.path());
+    let refuse = "CREATE TRIGGER refuse_r2 BEFORE INSERT ON db_rows WHEN NEW.position = 1
+                  BEGIN SELECT RAISE(ABORT, 'refusé'); END;";
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch(refuse)
+        .unwrap();
+    for _ in 0..2 {
+        let store = SqliteStore::open(&path).unwrap();
+        // La première ligne passait : elle n'est pas restée rangée seule.
+        assert!(store.stored_rows("base").unwrap().is_empty());
+        assert_eq!(
+            store.get_page("base").unwrap().content,
+            received_base(ATTACHMENT_IMAGE_SCHEMA).content
+        );
+        assert!(store
+            .settle_inline_rows(RowsBackup::Into(&dir.path().join("backups")))
+            .is_err());
+        assert!(backups(dir.path()).is_empty());
+    }
+    // L'obstacle levé, le lancement suivant sauvegarde et range.
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("DROP TRIGGER refuse_r2;")
+        .unwrap();
+    let store = SqliteStore::open(&path).unwrap();
+    assert_eq!(store.stored_rows("base").unwrap().len(), 2);
+    assert_eq!(backups(dir.path()).len(), 1);
+}
+
+/// La base vient d'être sauvegardée à cette ouverture, avant une migration : cette copie est
+/// celle d'avant le rangement, une seconde ne servirait à rien.
+#[test]
+fn a_backup_made_before_a_migration_covers_the_settling() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let store = SqliteStore::open(dir.path().join("notylus.db")).unwrap();
+    content::as_version_knowing(1, || store.import_page(&received_base(ATTACHMENT_IMAGE_SCHEMA))).unwrap();
+    assert!(store.stored_rows("base").unwrap().is_empty());
+    let folder = dir.path().join("backups");
+    let settled = store.settle_inline_rows(RowsBackup::before_settling(Some(&folder), true));
+    assert_eq!(settled.unwrap(), None);
+    assert_eq!(store.stored_rows("base").unwrap().len(), 2);
+    assert!(backups(dir.path()).is_empty());
+    // Base sans fichier (tests, outils) : rien à sauvegarder non plus.
+    assert!(matches!(
+        RowsBackup::before_settling(None, false),
+        RowsBackup::NotNeeded
+    ));
+    assert!(matches!(
+        RowsBackup::before_settling(Some(&folder), false),
+        RowsBackup::Into(_)
+    ));
 }

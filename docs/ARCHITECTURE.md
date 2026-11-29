@@ -116,7 +116,17 @@ Chaque nouvelle commande y ajoute sa simulation (environ 10 % de chaque issue d'
       version reçue, scellé avec son contenu.
     - Base gardée entière par une version d'avant (reçue à un schéma qu'elle ne connaissait pas) : ses lignes
       sont rangées dans `db_rows` à l'ouverture (`settle_inline_rows`, 3 ms sur la base de référence quand il
-      n'y a rien à faire), sans changer ce qu'on en lit, ni sa date, ni son schéma.
+      n'y a rien à faire), sans changer ce qu'on en lit, ni sa date, ni son schéma. Le schéma est filtré en SQL
+      avant toute lecture du JSON : une base d'un schéma encore inconnu n'est pas analysée à chaque lancement.
+      - C'est une écriture que personne n'a demandée : elle est précédée d'une sauvegarde
+        (`backups/notylus-<date>-<n°>-before-rows.db`, même rotation que celles d'avant migration), faite
+        seulement s'il y a quelque chose à ranger ; la copie faite avant une migration à la même ouverture en
+        tient lieu. Sans sauvegarde réussie, rien n'est rangé.
+      - Le rangement est d'abord essayé à blanc, dans une transaction annulée : la sauvegarde n'est faite que
+        pour un rangement qui aboutit. Un rangement qui échouerait à chaque lancement ferait sinon une copie à
+        chaque lancement, et la rotation chasserait les sauvegardes d'avant migration.
+      - Une erreur à cette étape ne ferme pas la base : les lignes restent dans le JSON de la page, lues comme
+        avant, et l'essai reprend au lancement suivant. Rien ne le signale à l'utilisateur.
     - Coût sur le chemin chaud (ADR 0007) : le contenu d'un document n'est parcouru que tant que la page est au
       schéma 1, sans allocation, et le parcours s'arrête à la première image trouvée ; une page au schéma 2 ne
       relit rien. Mesures dans [PERFORMANCE.md](PERFORMANCE.md).
@@ -576,7 +586,8 @@ recopiées) : pièce jointe d'abord, `src` en secours, identifiant invalide jama
   Rétroliens) : une requête au lieu de relire tous les documents.
 - Les migrations SQLite sont versionnées via `PRAGMA user_version` (`crates/inkoi-core/src/store.rs`, #79) :
   - avant la première migration d'une base existante, copie complète par `VACUUM INTO` dans `<données>/backups/`
-    (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré ;
+    (`notylus-<date>-<n°>-v<version>.db`, 5 gardées) ; si la copie échoue, rien n'est migré, et le fichier
+    incomplet est retiré (il ne compte pas dans la rotation) ;
   - chaque migration et son `user_version` sont dans une même transaction : une coupure laisse la base à la
     dernière version complète. Une migration ne contient donc ni `BEGIN`, ni `PRAGMA foreign_keys` (sans effet
     dans une transaction ; utiliser `PRAGMA defer_foreign_keys`) ;

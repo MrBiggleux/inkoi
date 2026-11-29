@@ -187,9 +187,12 @@ Chaque fichier `devices/<appareil>/pages/<nom>.enc` contient la dernière versio
     une base y garde en plus la fiche qui cite l'image (une ligne reçue sans `content` garde le sien).
   - **Document tenu en Yjs** : son schéma n'entre pas dans l'empreinte. La première image d'un document ne publie
     donc pas de version de page, et ne défait pas un renommage fait ailleurs au même moment. Chaque appareil le
-    pose d'après le contenu qu'il fusionne ; quand une version arrive, il prend le plus grand de celui d'ici et
-    des têtes. Deux appareils à jour peuvent en avoir un différent tant qu'aucune version ne passe (image
-    ajoutée puis retirée entre deux passages) : sans conséquence, le contenu ne cite alors aucune image.
+    pose d'après le contenu qu'il fusionne ; quand une version arrive et qu'elle est appliquée, il prend le plus
+    grand de celui d'ici et des têtes. Une version n'est appliquée que si son empreinte diffère de celle d'ici,
+    donc par autre chose que le schéma (titre, place, métadonnées) : reçue avec le schéma pour seule différence,
+    elle ne change rien ici, et le schéma reste celui que demande le contenu d'ici. Deux appareils à jour
+    peuvent donc en avoir un différent tant qu'aucune version n'est appliquée (image ajoutée puis retirée entre
+    deux passages) : sans conséquence, le contenu ne cite alors aucune image.
   - **Appareil resté sur une version d'avant** : il garde son schéma local pour un document qu'il tient en Yjs.
     Le schéma d'un tel document ne le protège pas ; c'est le format du journal qui le fait (§ 5). S'il republie
     la page à son schéma, l'appareil à jour n'y répond pas.
@@ -265,8 +268,13 @@ sait lire. La trame est la même dans les deux formats : seul le numéro change.
   chaque fichier : le schéma est lu avec la différence à publier, et le même format est donné à la mise à jour
   et au compactage qui la suit. Un appareil à jour qui a fusionné l'image d'un autre est au schéma 2 : il n'écrit
   plus jamais ce document au format 1, ni par une mise à jour ni par un instantané. Le schéma ne redescend pas :
-  le journal d'un document passé au format 2 y reste. Une page restée au schéma 1 alors qu'elle cite déjà une
-  image (écrite avant ce lot) monte au moment où son état Yjs est amorcé, avant d'être publiée.
+  le journal d'un document passé au format 2 y reste, tant que sa page reste en base. Un seul coin fait
+  exception : la page a été absente d'ici (corbeille, suppression reçue), le schéma gardé en base est parti avec
+  elle, et elle revient par une version au schéma 1 alors que son état Yjs ne cite plus d'image. Ce que cet
+  appareil écrit ensuite repart au format 1, sans danger : ces mises à jour ne portent aucune image, et la
+  première qui en citerait une ferait remonter le schéma avant d'être écrite. Une page restée au schéma 1 alors
+  qu'elle cite déjà une image (écrite avant ce lot) monte au moment où son état Yjs est amorcé, avant d'être
+  publiée.
 - **Document sans sa page** : le format se lit sur la page. L'état Yjs d'un document dont la page est absente
   (mise à la corbeille, suppression reçue, coffre remplacé par « rejoindre en remplaçant ») n'est pas publié :
   on ne saurait plus dire son format, et il partirait au format 1 avec ses images. Il garde ses modifications à

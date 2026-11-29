@@ -769,11 +769,12 @@ fn resolve(
         (Some(w), Some(l)) if keep_local => Some(Page {
             content: l.content.clone(),
             kind: l.kind.clone(),
-            schema: match (schema_merges(&l.kind), l.kind == w.kind) {
-                (true, _) => merged_schema(l.schema, &l.kind),
-                // Carnet, diagramme : le plus grand des deux, comme avant ce lot.
-                (false, true) => l.schema.max(w.schema),
-                (false, false) => l.schema,
+            // Le contenu gardé est celui d'ici : pour un type dont le schéma ne se fusionne pas
+            // (carnet, diagramme), son schéma aussi, quel que soit celui de la version retenue.
+            schema: if schema_merges(&l.kind) {
+                merged_schema(l.schema, &l.kind)
+            } else {
+                l.schema
             },
             ..w.clone()
         }),

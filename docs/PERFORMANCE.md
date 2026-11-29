@@ -570,3 +570,26 @@ par la clé primaire).
 
 Ouverture de la base : une requête cherche les bases dont les lignes sont restées dans leur JSON
 (`settle_inline_rows`) ; 2,7 ms sur la base de référence (350 bases, aucune à ranger), mesurée seule dans `sqlite3`.
+
+Ouverture de la base, suite du lot (30 novembre 2026) : `SqliteStore::open` chronométré sur une copie de la base de
+référence (build `--release`, 21 ouvertures par passage, trois passages alternés entre `main` à `c872084` et la
+branche). Le rangement des lignes est maintenant précédé d'une sauvegarde, et le schéma est filtré en SQL.
+
+| Ouverture (ms)                                                                 | Avant       | Après     |
+| ------------------------------------------------------------------------------ | ----------- | --------- |
+| Base de référence (350 bases, aucune à ranger)                                 | 4,7 à 5,0   | 4,6 à 4,7 |
+| La même, plus une base d'un schéma inconnu, 20 000 lignes dans son JSON (8 Mo) | 22,3 à 22,6 | 6,0 à 6,7 |
+| Lancement qui range une base de 20 000 lignes (une fois, cinq essais)          | 128 à 134   | 403 à 412 |
+
+- Rien à ranger : aucune sauvegarde, et le temps d'ouverture ne bouge pas.
+- Schéma inconnu : la base garde ses lignes dans son JSON tant qu'Inkoi n'est pas à jour. Ce JSON était analysé à
+  chaque lancement, le schéma n'étant regardé qu'ensuite ; il ne l'est plus. Le reste de l'écart avec la base de
+  référence est la lecture de la ligne elle-même, dont le schéma est rangé après le contenu.
+- Lancement qui range : il comprend l'essai à blanc, la sauvegarde (copie de 112 Mo par `VACUUM INTO`) et le
+  rangement. Payé une fois ; les ouvertures suivantes reviennent à 5 ms, sans autre sauvegarde.
+
+Synchronisation, même suite (trois passages alternés) : `doc_pushes` ne lit plus l'état publié d'un document dont la
+page est absente, au prix d'une lecture par clé primaire de plus pour chaque document à publier. Passage qui publie
+les 3 500 documents amorcés : 1 996 à 2 072 ms avant, 2 018 à 2 086 ms après ; passage sans changement : 21 à 23 ms
+des deux côtés. Le gain pour une base qui garde des états de pages supprimées n'est pas mesuré : le jeu de référence
+n'en contient pas.

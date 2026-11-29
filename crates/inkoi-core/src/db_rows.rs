@@ -18,6 +18,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Map, Value};
@@ -26,6 +27,30 @@ use crate::content;
 use crate::error::{CoreError, Result};
 use crate::model::{Page, PageKind};
 use crate::store::SqliteStore;
+
+/// Étiquette de la sauvegarde qui précède le rangement des lignes à l'ouverture
+/// ([`SqliteStore::settle_inline_rows`]) : `notylus-<date>-<n°>-before-rows.db`.
+pub(crate) const ROWS_BACKUP_TAG: &str = "before-rows";
+
+/// Sauvegarde qui doit précéder le rangement des lignes à l'ouverture.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum RowsBackup<'a> {
+    /// Dans ce dossier, juste avant de ranger : si elle échoue, rien n'est rangé.
+    Into(&'a Path),
+    /// Aucune de plus : la base vient d'être sauvegardée à cette ouverture, avant une migration,
+    /// ou elle n'a pas de fichier (base en mémoire des tests et des outils).
+    NotNeeded,
+}
+
+impl<'a> RowsBackup<'a> {
+    /// `backups` : dossier des sauvegardes de la base ; `saved` : déjà sauvegardée à cette ouverture.
+    pub(crate) fn before_settling(backups: Option<&'a Path>, saved: bool) -> Self {
+        match backups {
+            Some(dir) if !saved => Self::Into(dir),
+            _ => Self::NotNeeded,
+        }
+    }
+}
 
 /// Migration n° 8 : la table, puis le déplacement des lignes des bases existantes. Seules les
 /// bases dont toutes les lignes sont des objets sont concernées (même règle que [`splittable`]).
@@ -435,39 +460,73 @@ impl SqliteStore {
     /// À l'ouverture de la base, en une transaction. Ce qu'on lit de la page ne change pas, ni sa
     /// date, ni son schéma : rien n'est à synchroniser. Une base dont une ligne n'est pas un
     /// objet garde ses lignes où elles sont, comme avant.
-    pub(crate) fn settle_inline_rows(&self) -> Result<()> {
-        let candidates: Vec<(String, u16)> = {
-            let mut stmt = self.conn.prepare(
-                "SELECT p.id, p.content_schema FROM pages p
-                 WHERE p.kind = 'database' AND json_valid(p.content)
-                   AND json_type(p.content, '$.rows') = 'array'
-                   AND json_array_length(p.content, '$.rows') > 0
-                   AND NOT EXISTS (SELECT 1 FROM json_each(p.content, '$.rows') r WHERE r.type <> 'object')",
-            )?;
-            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            rows.collect::<std::result::Result<_, _>>()?
-        };
-        let kind = PageKind::Database;
-        let inline: Vec<(String, u16)> = candidates
-            .into_iter()
-            .filter(|(_, schema)| content::is_writable(&kind, *schema))
-            .collect();
+    ///
+    /// C'est une écriture que personne n'a demandée : comme une migration, elle est précédée
+    /// d'une sauvegarde de la base (`backup`), et sans sauvegarde réussie rien n'est rangé. Le
+    /// rangement est d'abord essayé à blanc, dans une transaction annulée : la sauvegarde n'est
+    /// faite que pour un rangement qui aboutit. Sans cela, un rangement qui échouerait à chaque
+    /// lancement ferait une sauvegarde à chaque lancement, et la rotation (`BACKUPS_KEPT`)
+    /// chasserait les sauvegardes d'avant migration.
+    ///
+    /// Renvoie la sauvegarde faite (`None` : rien à ranger, ou sauvegarde non demandée).
+    pub(crate) fn settle_inline_rows(&self, backup: RowsBackup<'_>) -> Result<Option<PathBuf>> {
+        let inline = self.inline_row_bases()?;
         if inline.is_empty() {
-            return Ok(());
+            return Ok(None);
         }
-        self.transaction(|s| {
-            for (id, schema) in &inline {
-                let mut content = s.get_page(id)?.content;
-                let Some(diff) = s.store_rows(id, &kind, *schema, &mut content)? else {
-                    continue;
-                };
-                s.conn.execute(
-                    "UPDATE pages SET content = ?2, content_schema = ?3 WHERE id = ?1",
-                    params![id, content_to_store(&kind, *schema, &content), diff.schema],
-                )?;
-            }
-            Ok(())
-        })
+        {
+            let dry = self.conn.unchecked_transaction()?;
+            let tried = self.store_inline_rows(&inline);
+            dry.rollback()?;
+            tried?;
+        }
+        let saved = match backup {
+            RowsBackup::Into(dir) => Some(self.backup(dir, ROWS_BACKUP_TAG)?),
+            RowsBackup::NotNeeded => None,
+        };
+        self.transaction(|s| s.store_inline_rows(&inline))?;
+        Ok(saved)
+    }
+
+    /// Bases à ranger par [`settle_inline_rows`] : lignes dans le JSON de la page, toutes des
+    /// objets, schéma que cette version sait écrire.
+    ///
+    /// Le schéma est filtré avant toute lecture du JSON, et par un `CASE`, seule forme dont SQLite
+    /// garantit l'ordre d'évaluation : une base d'un schéma encore inconnu garde ses lignes dans
+    /// son JSON aussi longtemps qu'Inkoi n'est pas à jour, et ce JSON serait sinon analysé en
+    /// entier à chaque lancement.
+    fn inline_row_bases(&self) -> Result<Vec<(String, u16)>> {
+        let Some(known) = content::current_schema(&PageKind::Database) else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self.conn.prepare(
+            "SELECT p.id, p.content_schema FROM pages p
+             WHERE p.kind = 'database'
+               AND CASE WHEN p.content_schema > ?1 THEN 0
+                   ELSE json_valid(p.content)
+                    AND json_type(p.content, '$.rows') = 'array'
+                    AND json_array_length(p.content, '$.rows') > 0
+                    AND NOT EXISTS (SELECT 1 FROM json_each(p.content, '$.rows') r WHERE r.type <> 'object')
+                   END",
+        )?;
+        let rows = stmt.query_map([known], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Range les lignes de ces bases. À appeler dans une transaction.
+    fn store_inline_rows(&self, bases: &[(String, u16)]) -> Result<()> {
+        let kind = PageKind::Database;
+        for (id, schema) in bases {
+            let mut content = self.get_page(id)?.content;
+            let Some(diff) = self.store_rows(id, &kind, *schema, &mut content)? else {
+                continue;
+            };
+            self.conn.execute(
+                "UPDATE pages SET content = ?2, content_schema = ?3 WHERE id = ?1",
+                params![id, content_to_store(&kind, *schema, &content), diff.schema],
+            )?;
+        }
+        Ok(())
     }
 
     /// Lignes enregistrées d'une base, dans l'ordre (JSON brut).
