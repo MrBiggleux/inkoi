@@ -126,9 +126,12 @@ Relevés par la chasse aux défauts du 27 novembre 2026 ; à vérifier sur tout 
 
 - **Le focus ne se perd pas.** Après une création, il est dans le champ à remplir (titre d'une page vierge) ; après la
   fermeture d'un menu ou d'une fenêtre, il revient d'où il vient. Il ne retombe jamais sur `<body>`. `Modal` et
-  `Menu` le rendent d'eux-mêmes ; ce qui se ferme autrement passe par `returnFocus` ou `holdFocus` (`app/focus.ts`,
-  comme la palette de commandes) : à l'élément d'origine, sinon à la page (`focusPage` : le texte du document, sinon
-  le conteneur défilant de la surface de contenu). Le dock fait de même quand une zone disparaît avec le focus.
+  `Menu` le rendent d'eux-mêmes, `Modal` aussi après un clic sur son fond ; ce qui se ferme autrement passe par
+  `returnFocus` ou `holdFocus` (`app/focus.ts`, comme la palette de commandes) : à l'élément d'origine, sinon à la
+  page (`focusPage` : le texte du document, sinon le conteneur défilant de la surface de contenu). Le dock fait de
+  même quand une zone disparaît avec le focus. L'élément d'origine se lit par `focusOrigin` (`bestiaire/focus.ts`),
+  au moment de l'ouverture et avant que le contenu ne prenne le focus : c'est celui qui a le focus, sinon le bouton
+  pressé à l'instant (WebKit, sous macOS, ne donne pas le focus à un bouton cliqué).
 - **Échap ferme ce qui est ouvert, où que soit le focus** : un panneau à voile (fiche, tiroir) écoute le document,
   pas seulement ses propres touches ; une liste ou un menu ouvert par-dessus se ferme d'abord. Un tiroir de panneaux
   (écran étroit) se ferme ainsi, même depuis la page restée sous son voile.

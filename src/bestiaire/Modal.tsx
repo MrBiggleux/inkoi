@@ -1,9 +1,11 @@
 // Repris de Gitsune `src/components/ui.tsx` (`Modal`, 36e18ba) ; écarts : focus initial, piège
-// du focus (Tab reste dans la fenêtre) et focus rendu à la fermeture ; classes d’Inkoi
-// (`overlay`, `modal`, `modal-head`) ; textes passés en props (pas d'i18n dans la suite).
+// du focus (Tab reste dans la fenêtre) et focus rendu à la fermeture, y compris par un clic sur
+// le fond et quand le contenu a un champ `autoFocus` ; classes d’Inkoi (`overlay`, `modal`,
+// `modal-head`) ; textes passés en props (pas d'i18n dans la suite).
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { focusOrigin } from './focus';
 import { useKitLabels } from './kitLabels';
 import { useModalSize } from './useModalSize';
 import './bestiaire.css';
@@ -49,7 +51,8 @@ const focusables = (root: HTMLElement) =>
  * - **Piège du focus** : Tab et Maj+Tab bouclent dans la fenêtre du dessus.
  * - **Échap** : ignoré tant qu'une liste, un popover ou un menu ouvert le gère lui-même (`Select`,
  *   `Popover`) ; une fenêtre empilée (confirmation) se ferme avant celle du dessous.
- * - À la fermeture, le focus revient à l'élément qui l'avait avant l'ouverture.
+ * - À la fermeture (Échap, bouton, clic sur le fond), le focus revient à l'élément qui l'avait
+ *   avant l'ouverture.
  * - **`resizable`** : poignée en bas à droite (double-clic : taille par défaut), bouton et
  *   double-clic sur le titre pour agrandir ; taille gardée par `useModalSize`. La hauteur
  *   effective est publiée dans `--modal-h` pour les contenus qui remplissent la fenêtre.
@@ -85,12 +88,28 @@ export function Modal({
   useEffect(() => {
     close.current = onClose;
   });
+  // Élément qui avait le focus avant l'ouverture, à qui le rendre à la fermeture. Lu pendant le
+  // rendu où la fenêtre s'ouvre, pas dans un effet : React pose le focus d'un champ `autoFocus`
+  // du contenu dès son insertion dans la page, avant les effets, et la fenêtre retenait alors
+  // l'un de ses propres champs, disparu à la fermeture.
+  // Astuce React : ajuster un état pendant le rendu (`if (open !== wasOpen) set…`) relance
+  // aussitôt ce rendu avec la nouvelle valeur, avant tout affichage.
+  const [origin, setOrigin] = useState(() => (open ? focusOrigin() : null));
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOrigin(focusOrigin());
+  }
+
+  // Ouverture en cours (voir le nettoyage de l'effet).
+  const opening = useRef<object | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const token = {};
     openModals.push(token);
-    const before = document.activeElement as HTMLElement | null;
+    opening.current = token;
+    const before = origin instanceof HTMLElement ? origin : null;
     const node = box.current;
     const isTop = () => openModals.at(-1) === token;
 
@@ -136,11 +155,19 @@ export function Modal({
       window.removeEventListener('keydown', onKey, true);
       openModals.splice(openModals.indexOf(token), 1);
       // Rend le focus, sauf s'il est déjà parti ailleurs (autre fenêtre ouverte entre-temps).
-      const active = document.activeElement;
-      const lost = !active || active === document.body || !!node?.contains(active);
-      if (before?.isConnected && lost) before.focus();
+      // Un instant plus tard : en développement, React rejoue une fois chaque effet (mode
+      // strict), et ce nettoyage-là n'est pas une fermeture. L'effet rejoué a alors déjà posé
+      // son propre jeton ; sans cette garde, le focus quittait le champ `autoFocus` du contenu
+      // dès l'ouverture.
+      queueMicrotask(() => {
+        if (opening.current !== token) return;
+        opening.current = null;
+        const active = document.activeElement;
+        const lost = !active || active === document.body || !!node?.contains(active);
+        if (before?.isConnected && lost) before.focus();
+      });
     };
-  }, [open]);
+  }, [open, origin]);
 
   return (
     <AnimatePresence>
@@ -150,7 +177,13 @@ export function Modal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+          onMouseDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            // Sans cela, le navigateur retire le focus après le clic sur le fond (rien à y
+            // cibler), une fois qu'il a été rendu : il finissait sur `<body>`.
+            e.preventDefault();
+            onClose();
+          }}
         >
           <motion.div
             ref={box}

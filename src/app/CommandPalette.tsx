@@ -68,6 +68,7 @@ import { toggleSidebar, useUiStore } from '@/store/ui';
 import { useWorkspace } from '@/store/workspace';
 import { spaceName, useHasSpaces, useSpaces } from '@/store/spaces';
 import type { PageSummary } from '@/lib/types';
+import { focusOrigin } from '@/bestiaire/focus';
 import { holdFocus, returnFocus } from './focus';
 
 interface Command {
@@ -194,7 +195,7 @@ function PaletteContent() {
   // Astuce React : l'état initial est calculé au premier rendu, donc avant que le champ de
   // recherche ne prenne le focus (`autoFocus`, posé à l'insertion dans la page) ; un effet le
   // lirait trop tard.
-  const [origin] = useState(() => document.activeElement);
+  const [origin] = useState(focusOrigin);
   const box = useRef<HTMLDivElement>(null);
   // Fermée sans passer par `close` (un raccourci ouvre les réglages, par exemple) : le champ de
   // recherche disparaît avec le focus, qui est rendu ici s'il n'est pas déjà ailleurs.

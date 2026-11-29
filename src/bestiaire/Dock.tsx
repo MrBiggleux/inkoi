@@ -53,7 +53,7 @@ import {
 import { beginDrag, useDrag, useDropSurface, useDropTarget } from './dockDrag';
 import { useDock, useNarrowScreen, type DockLabels } from './dockContext';
 import { GROUP_RATIO_LIMITS, type LayoutStore } from './dockLayout';
-import { focusLost, restFocus } from './focus';
+import { focusLost, focusOrigin, restFocus } from './focus';
 import './dock.css';
 
 /** Icône de chaque zone (menu d'un onglet, guides de dépôt). */
@@ -111,9 +111,6 @@ export function DockLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** Bouton ou lien pressé : celui qui ouvre un tiroir, même si le navigateur ne lui donne pas le focus. */
-const PRESSABLE = 'button, [role="button"], a[href]';
-
 /**
  * Focus du dock : il ne retombe pas sur `<body>` quand une zone disparaît avec lui.
  *
@@ -124,8 +121,8 @@ const PRESSABLE = 'button, [role="button"], a[href]';
  * - **Zone repliée ou fermée** alors que le focus y était (bouton de fermeture, raccourci, mode
  *   focus, fenêtre rétrécie) : le focus va à la page.
  *
- * Sous macOS, WebKit ne donne pas le focus à un bouton cliqué : le bouton pressé juste avant
- * l'ouverture est donc retenu à part, et sert quand le focus n'était nulle part.
+ * L'élément d'origine est celui de `focusOrigin` : sous macOS, WebKit ne donne pas le focus à un
+ * bouton cliqué, et c'est alors le bouton pressé juste avant l'ouverture.
  */
 function useDockFocus(
   drawer: Zone | null,
@@ -134,9 +131,8 @@ function useDockFocus(
 ) {
   const { focusPage } = useDock();
   // Astuce React : une ref garde ces repères d'un rendu à l'autre sans rien redessiner.
-  const track = useRef<{ inZone: boolean; pressed: Element | null; opener: Element | null }>({
+  const track = useRef<{ inZone: boolean; opener: Element | null }>({
     inZone: false,
-    pressed: null,
     opener: null,
   });
   const toPage = () => {
@@ -154,28 +150,14 @@ function useDockFocus(
     const onFocus = (e: FocusEvent) => {
       t.inZone = !!(e.target as Element | null)?.closest?.('.dock');
     };
-    const onPress = (e: PointerEvent) => {
-      t.pressed = (e.target as Element | null)?.closest?.(PRESSABLE) ?? null;
-    };
-    // Une touche entre le clic et l'ouverture : le tiroir ne vient pas de ce bouton.
-    const onKey = () => {
-      t.pressed = null;
-    };
     document.addEventListener('focusin', onFocus);
-    document.addEventListener('pointerdown', onPress, true);
-    document.addEventListener('keydown', onKey, true);
-    return () => {
-      document.removeEventListener('focusin', onFocus);
-      document.removeEventListener('pointerdown', onPress, true);
-      document.removeEventListener('keydown', onKey, true);
-    };
+    return () => document.removeEventListener('focusin', onFocus);
   }, []);
 
   useEffect(() => {
     if (!drawer) return;
     const t = track.current;
-    const active = document.activeElement;
-    t.opener = active && active !== document.body ? active : t.pressed;
+    t.opener = focusOrigin();
     // Fenêtre qui passe sous le seuil : une zone ancrée est un tiroir le temps d'un rendu, avant
     // que l'application ne la replie. Jamais affiché, ce tiroir-là n'a pas de focus à rendre.
     let seen = false;
